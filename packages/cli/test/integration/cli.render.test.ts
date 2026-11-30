@@ -192,6 +192,38 @@ describeBuilt('verbless render (requires `pnpm build`)', () => {
         expect(light.stdout).not.toBe(dark.stdout);
     });
 
+    // A `color` declaration (specs/dsl.md § Config Section, Colors) gives one
+    // source a value per theme: the same file renders `brand` as its light:
+    // hex under --theme light and its dark: hex under --theme dark. A theme it
+    // leaves out (grayscale here) keeps the default.
+    it('--theme resolves a declared color to its value for that theme', async () => {
+        const dsl = [
+            'nowline v1',
+            'config',
+            'color brand light:#2f855a dark:#48bb78',
+            'style chip',
+            '  bg: brand',
+            'roadmap r "R"',
+            'swimlane a "A"',
+            '  item x "X" duration:1w style:chip',
+            '',
+        ].join('\n');
+        const render = (theme: string) =>
+            runCliBuilt(['-', '--theme', theme, '-o', '-'], { stdin: dsl });
+        const [light, dark, grayscale] = await Promise.all([
+            render('light'),
+            render('dark'),
+            render('grayscale'),
+        ]);
+        for (const r of [light, dark, grayscale]) expect(r.exitCode).toBe(0);
+        expect(light.stdout).toContain('#2f855a');
+        expect(light.stdout).not.toContain('#48bb78');
+        expect(dark.stdout).toContain('#48bb78');
+        expect(dark.stdout).not.toContain('#2f855a');
+        expect(grayscale.stdout).not.toContain('#2f855a');
+        expect(grayscale.stdout).not.toContain('#48bb78');
+    });
+
     it('--theme grayscale is accepted and emits grayscale marker', async () => {
         const r = await runCliBuilt([
             path.join(examplesDir, 'minimal.nowline'),

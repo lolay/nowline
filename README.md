@@ -212,6 +212,7 @@ swimlane platform
 | `footnote` | A callout anchored to one or more entities. |
 | `person`, `team` | Ownership references. |
 | `non-working`, `working` | Days that consume no work (weekends, holidays, closures) and the exceptions that give them back. Config entries with `date:`, `start:` / `end:` or `every:`; a declaration named `weekend` replaces the business weekend. A dated closure with a title is labelled on the chart (`Thanksgiving · 2d`) and carried into the MS Project and Mermaid exports; a titled working day is labelled with the days it adds (`Crunch Saturday · +1d`). |
+| `color` | A named color with its own value per theme (`color brand light:#2f855a dark:#48bb78`), used by `bg:`, `fg:` and `text:` in styles, so one source reads well in a light render and a dark preview. |
 | `style`, `symbol`, `label`, `size`, `status`, `scale`, `calendar`, `default` | Config and declaration entries. |
 
 ### Properties

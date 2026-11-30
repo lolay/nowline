@@ -11,6 +11,7 @@ import {
 } from '../../generated/ast.js';
 import { isAllowedLink } from '../../util/allowed-link.js';
 import { isRealIsoDate, propKey } from '../../util/props.js';
+import { isColorReference } from '../include-colors.js';
 import { describeNode, suggestKey } from '../validator-utils.js';
 import { isWaveBannedProperty } from '../waves.js';
 import { acceptTr, isIdentifier } from './support.js';
@@ -421,8 +422,12 @@ export function checkRoadmapProperties(
     // intentionally empty
 }
 
+// A color key's value: a built-in name, alias or `none`, a hex value, or the
+// name of a `color` declaration. Whether a name resolves (NL.E0801 /
+// NL.E0819) is checkColorReferences' job at file scope, where the file's
+// colors and its includes are known.
 function isColorValue(val: string): boolean {
-    return COLOR_NAMES.has(val) || HEX_COLOR_RE.test(val);
+    return COLOR_NAMES.has(val) || HEX_COLOR_RE.test(val) || isColorReference(val);
 }
 
 /** NL.E0800 unless `value` is a `non-working:` value (`hide` or `show`). */

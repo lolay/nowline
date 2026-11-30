@@ -280,7 +280,7 @@ export const messages = {
     'NL.E0800': (a: { value: string }) =>
         `Invalid non-working value "${a.value}". Use hide or show.`,
     'NL.E0801': (a: { value: string; key: string }) =>
-        `Invalid color "${a.value}" for "${a.key}". Use a named color, hex value, or "none".`,
+        `Invalid color "${a.value}" for "${a.key}". Use a named color, hex value, "none", or the id of a color declared in config.`,
     'NL.E0802': (a: { value: string; key: string; allowed: string }) =>
         `Invalid value "${a.value}" for "${a.key}". Allowed: ${a.allowed}.`,
     'NL.E0803': (a: { key: string }) => `Unknown style property "${a.key}".`,
@@ -302,6 +302,20 @@ export const messages = {
         `${a.key}: "${a.value}" is neither a built-in (${a.builtins}) nor a declared symbol. Add "symbol ${a.value} unicode:..." earlier in config or use a quoted Unicode literal.`,
     'NL.E0812': (a: { key: string; value: string }) =>
         `${a.key}: symbol "${a.value}" is referenced before its declaration. Move "symbol ${a.value}" above this entry.`,
+    'NL.E0813': () =>
+        'A color needs an id so bg:, fg: and text: can name it, e.g. color brand "Brand" light:#2f855a dark:#48bb78.',
+    'NL.E0814': (a: { name: string; builtins: string }) =>
+        `Color id "${a.name}" collides with a built-in color name. Reserved: ${a.builtins}.`,
+    'NL.E0815': (a: { name: string }) =>
+        `Color "${a.name}" needs a value for at least one theme: light:, dark: or grayscale:.`,
+    'NL.E0816': (a: { name: string; key: string; value: string }) =>
+        `Color "${a.name}" ${a.key}: "${a.value}" is not a color. Use a hex value, a named color, or "none".`,
+    'NL.E0817': (a: { key: string }) =>
+        `Unknown color property "${a.key}". Allowed: light, dark, grayscale (or greyscale), link, description.`,
+    'NL.E0818': (a: { name: string; location: string }) =>
+        `Duplicate color id "${a.name}". First declared at ${a.location}.`,
+    'NL.E0819': (a: { key: string; value: string }) =>
+        `${a.key}: color "${a.value}" is referenced before its declaration. Move "color ${a.value}" above this entry.`,
 
     // Calendar declarations (non-working and working)
     'NL.E0900': (a: { kind: string }) =>

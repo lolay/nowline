@@ -3,6 +3,9 @@ export { grayscaleNamed, grayscaleTheme } from './grayscale.js';
 export { lightNamed, lightTheme } from './light.js';
 export type { EntityStyle, NamedColors, Theme } from './shape.js';
 
+import type { ColorDeclaration } from '@nowline/core';
+import { COLOR_THEME_KEY_ALIASES, propValue } from '@nowline/core/internal';
+
 import { darkNamed, darkTheme } from './dark.js';
 import { grayscaleNamed, grayscaleTheme } from './grayscale.js';
 import { lightNamed, lightTheme } from './light.js';
@@ -66,4 +69,35 @@ export function resolveColor(token: string, theme: Theme): string {
     const canonical = COLOR_ALIASES[token] ?? token;
     const hit = (named as unknown as Record<string, string>)[canonical];
     return typeof hit === 'string' ? hit : token;
+}
+
+// True for the tokens `resolveColor` maps on its own: `none`, a hex value,
+// and a built-in name or alias. Every built-in theme defines the same names.
+function isBuiltinColorToken(token: string): boolean {
+    if (token === 'none' || token.startsWith('#')) return true;
+    return Object.hasOwn(lightNamed, COLOR_ALIASES[token] ?? token);
+}
+
+// Resolve a style's color value (`bg:`, `fg:`, `text:`) against a theme,
+// including the name of a `color` declaration (specs/rendering.md § Custom
+// Colors): the declaration's value for this theme, itself resolved in this
+// theme, so `dark:red` is the dark theme's red. `undefined` means the
+// declaration has no value for this theme and the key stays unset. A name
+// that is neither built in nor declared passes through as written (the
+// validator reports it, NL.E0801).
+export function resolveStyleColor(
+    token: string,
+    theme: Theme,
+    colors: ReadonlyMap<string, ColorDeclaration>,
+): string | undefined {
+    if (isBuiltinColorToken(token)) return resolveColor(token, theme);
+    const decl = colors.get(token);
+    if (!decl) return token;
+    const value =
+        propValue(decl.properties, theme.name) ??
+        Object.entries(COLOR_THEME_KEY_ALIASES)
+            .filter(([, key]) => key === theme.name)
+            .map(([alias]) => propValue(decl.properties, alias))
+            .find((v) => v !== undefined);
+    return value === undefined ? undefined : resolveColor(value, theme);
 }

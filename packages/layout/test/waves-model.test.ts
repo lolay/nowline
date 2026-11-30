@@ -674,6 +674,37 @@ swimlane a
         expect(w2.style.text).toBe(lightTheme.wave.labelText);
     });
 
+    // A `color` with no value for the theme leaves `bg` unset: no tint
+    // (specs/rendering.md § Custom Colors).
+    it('a declared color tints under the theme it names and not under the others', async () => {
+        const source = (theme: 'light' | 'dark') =>
+            lay(
+                `nowline v1
+
+config
+
+color tint dark:#134e4a
+
+style lit
+  bg: tint
+
+roadmap r "R" start:2026-01-05 scale:1w
+
+wave w1 "One"
+wave w2 "Two" style:lit
+
+swimlane a
+  item a1 duration:2w wave:w1
+  item a2 duration:2w wave:w2
+`,
+                { theme },
+            );
+        const [, dark] = wavesOf(await source('dark'));
+        const [, light] = wavesOf(await source('light'));
+        expect(dark.style.tint).toBe('#134e4a');
+        expect(light.style.tint).toBeUndefined();
+    });
+
     it('text: wins over the automatic pick', async () => {
         const [, w2] = wavesOf(await styled('  bg: #ffffff\n  text: yellow', 'dark'));
         expect(w2.style.text).toBe(resolveColor('yellow', darkTheme));

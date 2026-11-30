@@ -1,3 +1,5 @@
+import type { ColorDeclaration } from '@nowline/core';
+import { COLOR_THEME_KEYS, propKey } from '@nowline/core/internal';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '../src/themes/contrast.js';
 import {
@@ -8,6 +10,7 @@ import {
     namedColors,
     normalizeThemeName,
     resolveColor,
+    resolveStyleColor,
     THEME_NAMES,
     themes,
 } from '../src/themes/index.js';
@@ -261,5 +264,57 @@ describe('non-working band theme token (specs/working-calendar.md 7.3)', () => {
         const fill = fillOf(grayscaleTheme) ?? '';
         expect(fill).toMatch(/^#[0-9a-fA-F]{6}$/);
         expect(isAchromatic(fill)).toBe(true);
+    });
+});
+
+// specs/rendering.md § Custom Colors. A `color` declaration is one hex or
+// named value per theme; the per-theme keys are core's COLOR_THEME_KEYS, which
+// must name exactly the built-in themes.
+describe('resolveStyleColor', () => {
+    const decl = (props: Record<string, string>) =>
+        ({
+            properties: Object.entries(props).map(([key, value]) => ({ key, value })),
+        }) as unknown as ColorDeclaration;
+    const colors = new Map([
+        ['brand', decl({ light: '#2f855a', dark: '#48bb78', grayscale: 'gray' })],
+        ['edge', decl({ dark: 'none' })],
+    ]);
+
+    it('keys the declaration by the built-in theme names', () => {
+        expect([...COLOR_THEME_KEYS]).toEqual([...THEME_NAMES]);
+        // propKey is how the value is looked up; the keys carry no colon.
+        expect(propKey({ key: 'light' })).toBe('light');
+    });
+
+    it("returns the theme's value, a named one resolved in that theme", () => {
+        expect(resolveStyleColor('brand', lightTheme, colors)).toBe('#2f855a');
+        expect(resolveStyleColor('brand', darkTheme, colors)).toBe('#48bb78');
+        expect(resolveStyleColor('brand', grayscaleTheme, colors)).toBe(
+            resolveColor('gray', grayscaleTheme),
+        );
+        expect(resolveStyleColor('edge', darkTheme, colors)).toBe('none');
+    });
+
+    it('reads a greyscale: value under the grayscale theme', () => {
+        const uk = new Map([['ink', decl({ greyscale: '#333333' })]]);
+        expect(resolveStyleColor('ink', grayscaleTheme, uk)).toBe('#333333');
+        expect(resolveStyleColor('ink', lightTheme, uk)).toBeUndefined();
+    });
+
+    it('returns undefined for a theme the declaration leaves out', () => {
+        expect(resolveStyleColor('edge', lightTheme, colors)).toBeUndefined();
+        expect(resolveStyleColor('edge', grayscaleTheme, colors)).toBeUndefined();
+    });
+
+    it('resolves built-in names, aliases, hex and none as resolveColor does', () => {
+        for (const token of ['red', 'grey', 'violet', '#abcdef', 'none']) {
+            for (const theme of [lightTheme, darkTheme, grayscaleTheme]) {
+                expect(resolveStyleColor(token, theme, colors)).toBe(resolveColor(token, theme));
+            }
+        }
+    });
+
+    it('passes an undeclared name through as written', () => {
+        expect(resolveStyleColor('nope', lightTheme, colors)).toBe('nope');
     });
 });
