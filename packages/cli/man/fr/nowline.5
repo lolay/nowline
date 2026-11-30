@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:2812f3e233bfca426cd8f10616695928c02e13e52086cc42f357aacc7eae804f
+.\" translated-from: nowline.5 sha256:de5e2e159e9f004f946077ff47d733eef22baa5635019101a2f08fb5efae311d
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -1859,9 +1859,16 @@ de la vague.
 \(em rattache une note de bas de page à la vague.
 .El
 .Pp
+Une référence peut nommer un travail déclaré plus loin\ : dans un
+couloir suivant, ou dans une piste suivante du même parallel.
+La mise en page la respecte comme une référence à un travail
+antérieur, si bien que l'ordre des couloirs ne change aucune date.
 Les dépendances cycliques à travers le graphe complet (y compris
-chaque élément des références sous forme de liste) sont une
-erreur de validation.
+chaque élément des références sous forme de liste, l'ordre des
+couloirs et des groupes, et l'imbrication) sont une erreur de
+validation\ : une référence anticipée à un élément plus loin dans le
+même couloir, ou une référence au group ou parallel englobant, ferme
+une telle boucle.
 .Ss Continuation de ligne
 Une barre oblique inverse
 .Sq \e
@@ -1967,7 +1974,8 @@ jamais de vagues).
 Les références anticipées sont une erreur.
 .It
 Pas de dépendances cycliques dans les chaînes
-.Sy after / before .
+.Sy after / before ,
+en comptant l'ordre des couloirs et des groupes et l'imbrication.
 .El
 .Ss Valeurs
 .Bl -bullet -offset indent -compact
@@ -2381,9 +2389,8 @@ Un
 .Sy after:
 ou
 .Sy before:
-que la mise en page ignore dans une roadmap avec vagues\ : référence
-anticipée, référence au group ou parallel englobant, ou référence à
-un jalon flottant.
+que la mise en page ignore dans une roadmap avec vagues\ : une
+référence à un jalon flottant.
 .It Sy NL.W0702
 .Sy wave:
 (y compris sur une ligne

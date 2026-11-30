@@ -1,6 +1,6 @@
 # Plan: honour forward `after:` references (heron)
 
-Status: design proposed, waiting on the Owner's go-ahead (cycle handling).
+Status: implemented and gated (make pre-commit green); waiting on the Owner about loops closed by a soft before:. PR not opened yet.
 Branch: `claude/nice-mayer-s6usob` (harness-assigned).
 
 ## Problem
@@ -41,7 +41,16 @@ presentation choice.
   validator tests for the new loop error, waves interplay.
 - Changelog fragment `.changelog/claude-nice-mayer-s6usob.txt`.
 
+## Decisions
+
+- Loops through lane order: error (Owner), rule 25, message names the
+  implicit link.
+- Validator half done by a subagent (`dependency-graph.ts`); engines by the
+  parent.
+
 ## Open question for the Owner
 
-Loops that close through lane order: error (consistent with rule 25) or
-warning that drops the closing reference (today's behaviour, now reported).
+A `before:` naming earlier work in the same lane (`item a` then
+`item b before:a`) now closes a loop and is an error. It used to render a
+painted overrun. Keep it an error, or leave loops closed only by `before:`
+edges out of rule 25 (soft, like WV11)?
