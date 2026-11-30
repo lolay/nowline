@@ -420,19 +420,8 @@ export const messages = {
             ? `before:${a.ref} on ${owner} can never be met: ${owner} is in wave "${a.wave}", which cannot start until "${a.ref}" (wave "${a.refWave}") has finished. The overrun will be painted.`
             : `before:${a.ref} on ${owner} can never be met: ${owner} is in wave "${a.wave}", which cannot finish before wave "${a.ref}" starts. The overrun will be painted.`;
     },
-    'NL.W1101': (a: W1101Args) => {
-        const owner = ownerText(a);
-        switch (a.reason) {
-            case 'forward-lane':
-                return `${a.key}:${a.ref} on ${owner} refers to "${a.ref}", which is in a later swimlane ("${a.lane}"). Layout places swimlanes in order and ignores references to work it has not placed yet, so it ignores this ${a.key}:. Move swimlane "${a.lane}" above swimlane "${a.ownLane}", or remove the ${a.key}:.`;
-            case 'forward-flow':
-                return `${a.key}:${a.ref} on ${owner} refers to "${a.ref}", which comes later in ${flowText(a.flow)}. Layout ignores references to work it has not placed yet, so it ignores this ${a.key}:. Move "${a.ref}" above ${owner}, or remove the ${a.key}:.`;
-            case 'ancestor':
-                return `${a.key}:${a.ref} on ${owner} refers to "${a.ref}", which contains it. Layout ignores references to an enclosing group or parallel, so it ignores this ${a.key}:. Remove the ${a.key}:.`;
-            case 'floating-milestone':
-                return `${a.key}:${a.ref} on ${owner} refers to milestone "${a.ref}", which has no date. Floating milestones are placed after all work, so layout ignores this ${a.key}:. Reference the milestone's predecessors or a wave instead.`;
-        }
-    },
+    'NL.W1101': (a: W1101Args) =>
+        `${a.key}:${a.ref} on ${ownerText(a)} refers to milestone "${a.ref}", which has no date. Floating milestones are placed after all work, so layout ignores this ${a.key}:. Reference the milestone's predecessors or a wave instead.`,
 
     // Layout insights (informational)
     'NL.I1000': (a: { name: string }) =>

@@ -71,6 +71,9 @@ describe('waves order: worked examples (specs/waves.md §11)', () => {
         ['Example 4', EXAMPLE_4],
         ['Example 5', EXAMPLE_5],
         ['Example 6', EXAMPLE_6],
+        // Its after: references name work in a later swimlane: layout honours
+        // them, and the waves agree.
+        ['Example 7', EXAMPLE_7],
         ['Example 8', EXAMPLE_8],
         ['Example 9', EXAMPLE_9],
         ['Example 10', EXAMPLE_10],
@@ -85,25 +88,6 @@ describe('waves order: worked examples (specs/waves.md §11)', () => {
             expect(await check(text)).toEqual([]);
         });
     }
-
-    it('Example 7: two NL.W1101 forward-lane warnings', async () => {
-        expect(await check(EXAMPLE_7)).toEqual([
-            {
-                line: 9,
-                severity: 'warning',
-                code: 'NL.W1101',
-                message:
-                    'after:schema on "forms" refers to "schema", which is in a later swimlane ("backend"). Layout places swimlanes in order and ignores references to work it has not placed yet, so it ignores this after:. Move swimlane "backend" above swimlane "frontend", or remove the after:.',
-            },
-            {
-                line: 10,
-                severity: 'warning',
-                code: 'NL.W1101',
-                message:
-                    'after:api on "wire-up" refers to "api", which is in a later swimlane ("backend"). Layout places swimlanes in order and ignores references to work it has not placed yet, so it ignores this after:. Move swimlane "backend" above swimlane "frontend", or remove the after:.',
-            },
-        ]);
-    });
 
     it('Example 13: one NL.E1103 sequence, with a3 folded into the run of a1', async () => {
         expect(await check(EXAMPLE_13)).toEqual([
@@ -571,11 +555,35 @@ describe('waves order: WV10 NL.E1103 variants', () => {
                 '  item c duration:1w wave:w1 after:b',
             ),
         );
-        // a's after:c closes the cycle: no NL.W1101 for it. c's after:b is a
-        // real ordering error of its own.
-        expect(ds.map((d) => [d.line, d.code ?? d.message.split(':')[0]])).toEqual([
-            [3, 'Circular dependency detected'],
+        // a's after:c closes the cycle. As a forward reference it still
+        // feeds the lower bounds, which stay bounded by the wave count, so
+        // the worklist stops; c's after:b (w2) then holds a back too.
+        expect(ds.map((d) => [d.line, d.code ?? d.message])).toEqual([
+            [3, 'Circular dependency detected: a → c → b → a.'],
+            [9, 'NL.E1103'],
             [11, 'NL.E1103'],
+        ]);
+    });
+
+    it('a forward after: inside a loop through lane order terminates', async () => {
+        // a waits for c, which follows a in the lane: a loop with no explicit
+        // cycle. Every item is in a later wave than the one before it, so
+        // each pass of the worklist would raise the bounds again if they
+        // were not capped by the wave count.
+        const ds = await check(
+            src3(
+                'swimlane s',
+                '  item a duration:1w wave:w1 after:c',
+                '  item b duration:1w wave:w2',
+                '  item c duration:1w wave:w3',
+            ),
+        );
+        expect(ds.map((d) => [d.line, d.code ?? d.message])).toEqual([
+            [
+                3,
+                'Circular dependency detected: a → c → b → a (c follows b in swimlane "s"; b follows a in swimlane "s").',
+            ],
+            [10, 'NL.E1103'],
         ]);
     });
 });
@@ -614,13 +622,16 @@ describe('waves order: WV11 NL.W1100', () => {
                 '  group g before:a',
                 '    item g1 duration:1w wave:w1',
                 '    item g2 duration:1w wave:w2',
+                'swimlane u',
                 '  item ok duration:1w wave:w2 before:g',
             ),
         );
         // g reaches w2, after a's w1; ok (w2) is after g's earliest wave (w1).
+        // ok sits in its own lane: before: on work earlier in its own flow
+        // would be a loop.
         expect(ds.map((d) => [d.line, d.code, d.message.split(':')[0]])).toEqual([
             [11, 'NL.W1100', 'before'],
-            [14, 'NL.W1100', 'before'],
+            [15, 'NL.W1100', 'before'],
         ]);
         expect(ds[0].message).toBe(
             'before:a on "g" can never be met: "g" is in wave "w2", which cannot start until "a" (wave "w1") has finished. The overrun will be painted.',
@@ -633,6 +644,7 @@ describe('waves order: WV11 NL.W1100', () => {
                 'anchor freeze date:2026-03-02\n\nwave w1\nwave w2\n\n' +
                 'swimlane s\n' +
                 '  item a duration:1w wave:w1\n' +
+                'swimlane u\n' +
                 '  item bg duration:1w before:a\n' +
                 '  group bgg before:a\n    item x duration:1w\n' +
                 '  item b duration:1w wave:w2 before:freeze\n' +
@@ -642,10 +654,58 @@ describe('waves order: WV11 NL.W1100', () => {
         );
         expect(ds).toEqual([]);
     });
+
+    it('before: later work is checked like before: earlier work', async () => {
+        const ds = await check(
+            src(
+                'swimlane s',
+                '  item a duration:1w wave:w2 before:b',
+                'swimlane t',
+                '  item b duration:1w wave:w1',
+            ),
+        );
+        expect(ds.map((d) => [d.line, d.code, d.message])).toEqual([
+            [
+                9,
+                'NL.W1100',
+                'before:b on "a" can never be met: "a" is in wave "w2", which cannot start until "b" (wave "w1") has finished. The overrun will be painted.',
+            ],
+        ]);
+    });
 });
 
-describe('waves order: WV12 NL.W1101', () => {
-    it('forward-flow: a later item in the same group', async () => {
+describe('waves order: forward references', () => {
+    it('an after: on work in a later swimlane feeds the lower bounds', async () => {
+        const ds = await check(
+            src(
+                'swimlane s',
+                '  item a duration:1w wave:w1 after:b',
+                'swimlane t',
+                '  item b duration:1w wave:w2',
+            ),
+        );
+        expect(ds.map((d) => [d.line, d.code, d.message])).toEqual([
+            [
+                9,
+                'NL.E1103',
+                'Item "a" (wave "w1") has after:b, but "b" is in later wave "w2". Wave "w2" cannot start until wave "w1" ends, so "a" could never start: move it to wave "w2" or later, or remove the after:.',
+            ],
+        ]);
+    });
+
+    it('an after: on a later track of the same parallel resolves without a finding', async () => {
+        const ds = await check(
+            src(
+                'swimlane s',
+                '  parallel p',
+                '    item a duration:1w wave:w1 after:b',
+                '    item b duration:1w wave:w1',
+            ),
+        );
+        expect(ds).toEqual([]);
+    });
+
+    it('a later item in the same group is a loop: the cycle check, no NL.W1101', async () => {
         const ds = await check(
             src(
                 'swimlane s',
@@ -655,32 +715,22 @@ describe('waves order: WV12 NL.W1101', () => {
             ),
         );
         expect(ds.map((d) => [d.line, d.code, d.message])).toEqual([
-            [
-                10,
-                'NL.W1101',
-                'after:b on "a" refers to "b", which comes later in group "g". Layout ignores references to work it has not placed yet, so it ignores this after:. Move "b" above "a", or remove the after:.',
-            ],
+            [3, undefined, 'Circular dependency detected: a → b → a (b follows a in group "g").'],
         ]);
     });
 
-    it('forward-flow: a before: on a later item in the lane; ancestor: an enclosing container', async () => {
+    it('a before: on a later item in the lane agrees with lane order: no finding', async () => {
         const ds = await check(
             src(
                 'swimlane s',
                 '  item a duration:1w wave:w1 before:b',
                 '  item b duration:1w wave:w1',
-                '  group g',
-                '    item c duration:1w wave:w1 after:g',
             ),
         );
-        expect(ds.map((d) => [d.line, d.code, d.message.split('. ')[0]])).toEqual([
-            [9, 'NL.W1101', 'before:b on "a" refers to "b", which comes later in swimlane "s"'],
-            // Layout registers a group's id only once its content is placed.
-            [12, 'NL.W1101', 'after:g on "c" refers to "g", which contains it'],
-        ]);
+        expect(ds).toEqual([]);
     });
 
-    it('ancestor: after: or before: its own group or parallel, at any depth', async () => {
+    it('an after: or before: on an enclosing group or parallel is a loop, at any depth', async () => {
         const ds = await check(
             src(
                 'swimlane s',
@@ -693,41 +743,45 @@ describe('waves order: WV12 NL.W1101', () => {
         );
         expect(ds.map((d) => [d.line, d.code, d.message])).toEqual([
             [
-                11,
-                'NL.W1101',
-                'after:g on "a" refers to "g", which contains it. Layout ignores references to an enclosing group or parallel, so it ignores this after:. Remove the after:.',
+                3,
+                undefined,
+                'Circular dependency detected: p → b → g → p (b is inside group "g"; g is inside parallel "p").',
             ],
             [
-                12,
-                'NL.W1101',
-                'before:p on "b" refers to "p", which contains it. Layout ignores references to an enclosing group or parallel, so it ignores this before:. Remove the before:.',
+                3,
+                undefined,
+                'Circular dependency detected: a → g → b → a (group "g" ends when b ends; b follows a in group "g").',
             ],
         ]);
     });
+});
 
+describe('waves order: WV12 NL.W1101', () => {
     it('an unnamed group or parallel owner is named by position', async () => {
         const ds = await check(
             src(
                 'swimlane s',
                 '  item a duration:1w wave:w1',
+                'swimlane t',
                 '  group before:a',
                 '    item g1 duration:1w wave:w2',
-                '  parallel after:z',
+                '  parallel after:m',
                 '    item p1 duration:1w wave:w2',
                 '    item p2 duration:1w wave:w2',
-                '  item z duration:1w wave:w2',
+                '',
+                'milestone m "M" after:a',
             ),
         );
         expect(ds.map((d) => [d.line, d.code, d.message])).toEqual([
             [
-                10,
+                11,
                 'NL.W1100',
-                'before:a on the group on line 10 can never be met: the group on line 10 is in wave "w2", which cannot start until "a" (wave "w1") has finished. The overrun will be painted.',
+                'before:a on the group on line 11 can never be met: the group on line 11 is in wave "w2", which cannot start until "a" (wave "w1") has finished. The overrun will be painted.',
             ],
             [
-                12,
+                13,
                 'NL.W1101',
-                'after:z on the parallel block on line 12 refers to "z", which comes later in swimlane "s". Layout ignores references to work it has not placed yet, so it ignores this after:. Move "z" above the parallel block on line 12, or remove the after:.',
+                'after:m on the parallel block on line 13 refers to milestone "m", which has no date. Floating milestones are placed after all work, so layout ignores this after:. Reference the milestone\'s predecessors or a wave instead.',
             ],
         ]);
     });
@@ -738,11 +792,12 @@ describe('waves order: WV12 NL.W1101', () => {
                 'swimlane s',
                 '  item a duration:1w wave:w1',
                 '  item b duration:1w wave:w2 after:m',
+                'swimlane t',
                 '  item c duration:1w wave:w2 before:m',
                 '',
                 'milestone m "M" after:a',
                 'milestone dated "D" date:2026-03-02',
-                'swimlane t',
+                'swimlane u',
                 '  item d duration:1w wave:w2 after:dated',
             ),
         );
@@ -753,14 +808,36 @@ describe('waves order: WV12 NL.W1101', () => {
                 'after:m on "b" refers to milestone "m", which has no date. Floating milestones are placed after all work, so layout ignores this after:. Reference the milestone\'s predecessors or a wave instead.',
             ],
             [
-                11,
+                12,
                 'NL.W1101',
                 'before:m on "c" refers to milestone "m", which has no date. Floating milestones are placed after all work, so layout ignores this before:. Reference the milestone\'s predecessors or a wave instead.',
             ],
         ]);
     });
 
-    it('a forward reference that closes an explicit cycle is left to the cycle check', async () => {
+    it('a floating-milestone reference that closes a loop through lane order is left to the cycle check', async () => {
+        // m waits for c, c follows b, b waits for m: no explicit cycle.
+        const ds = await check(
+            src(
+                'swimlane s',
+                '  item b duration:1w wave:w2 after:m',
+                '  item c duration:1w wave:w2 before:m',
+                'swimlane t',
+                '  item a duration:1w wave:w1',
+                '',
+                'milestone m "M" after:a',
+            ),
+        );
+        expect(ds.map((d) => [d.line, d.code, d.message])).toEqual([
+            [
+                3,
+                undefined,
+                'Circular dependency detected: b → m → c → b (c follows b in swimlane "s").',
+            ],
+        ]);
+    });
+
+    it('a floating-milestone reference that closes an explicit cycle is left to the cycle check', async () => {
         const ds = await check(
             src(
                 'swimlane s',
@@ -785,10 +862,12 @@ describe('waves order: WV12 NL.W1101', () => {
     });
 
     it('a roadmap without waves gets no order diagnostics', async () => {
+        // With waves, after:m would be NL.W1101 and after:c would feed WV10.
         const ds = await check(
             'nowline v1\n\nroadmap r "R" start:2026-01-05 scale:1w\n\n' +
-                'swimlane s\n  item a duration:1w after:b before:m\n  item b duration:1w\n\n' +
-                'milestone m "M" after:b\n',
+                'swimlane s\n  item a duration:1w after:c\n  item b duration:1w after:m\n' +
+                'swimlane t\n  item c duration:1w\n\n' +
+                'milestone m "M" after:c\n',
         );
         expect(ds).toEqual([]);
     });
@@ -841,18 +920,22 @@ describe('waves order: evaluateWaveOrder on a scope of lanes', () => {
         );
     });
 
-    it('on its own, the second file has no finding for z: its x is a forward reference', async () => {
+    it('on its own, the second file resolves z forward to its own x', async () => {
         const { scope, waves } = await scopeOf(fileB);
         const findings = evaluateWaveOrder(scope, waves);
+        // z reads x before x is placed: a forward reference, honoured, so z
+        // (w1) waits for x (w2). The loop it closes through lane order is
+        // the cycle check's.
         expect(findings.map((f) => ('code' in f ? [f.code, f.args] : []))).toEqual([
             [
-                'NL.W1101',
+                'NL.E1103',
                 {
-                    reason: 'forward-flow',
-                    key: 'after',
-                    ref: 'x',
+                    reason: 'after-item',
                     name: 'z',
-                    flow: { kind: 'swimlane', name: 'b' },
+                    wave: 'w1',
+                    refId: 'x',
+                    ref: 'x',
+                    refWave: 'w2',
                 },
             ],
             [

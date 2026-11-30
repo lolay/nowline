@@ -99,17 +99,13 @@ function flowText(f: FlowRef): string {
 }
 
 // The entity a W1100/W1101 is on: `« name »`, or by position when it is an
-// unnamed group or parallel. `of` gives the form after « de » (`du groupe`).
-function ownerText(
-    a: { name: string; kind?: WaveContainerKind; line?: number },
-    of = false,
-): string {
-    if (a.name || a.line === undefined) return of ? `de ${q(a.name)}` : q(a.name);
-    const text = flowText({
+// unnamed group or parallel.
+function ownerText(a: { name: string; kind?: WaveContainerKind; line?: number }): string {
+    if (a.name || a.line === undefined) return q(a.name);
+    return flowText({
         kind: a.kind === 'parallel' ? 'parallel-block' : 'group-block',
         line: a.line,
     });
-    return of ? `du ${text.slice('le '.length)}` : text;
 }
 
 function entityText(e: {
@@ -455,19 +451,8 @@ export const messages: MessageBundle = {
             ? `before:${a.ref} sur ${owner} ne peut jamais être respecté\u00A0: ${owner} est dans la vague ${q(a.wave)}, qui ne peut pas démarrer avant la fin de ${q(a.ref)} (vague ${q(a.refWave)}). Le dépassement sera peint.`
             : `before:${a.ref} sur ${owner} ne peut jamais être respecté\u00A0: ${owner} est dans la vague ${q(a.wave)}, qui ne peut pas se terminer avant le début de la vague ${q(a.ref)}. Le dépassement sera peint.`;
     },
-    'NL.W1101': (a: W1101Args) => {
-        const owner = ownerText(a);
-        switch (a.reason) {
-            case 'forward-lane':
-                return `${a.key}:${a.ref} sur ${owner} référence ${q(a.ref)}, qui se trouve dans une swimlane ultérieure (${q(a.lane)}). La mise en page place les swimlanes dans l'ordre et ignore les références à du travail qu'elle n'a pas encore placé, elle ignore donc ce ${a.key}:. Déplacez la swimlane ${q(a.lane)} au-dessus de la swimlane ${q(a.ownLane)}, ou retirez le ${a.key}:.`;
-            case 'forward-flow':
-                return `${a.key}:${a.ref} sur ${owner} référence ${q(a.ref)}, qui vient plus tard dans ${flowText(a.flow)}. La mise en page ignore les références à du travail qu'elle n'a pas encore placé, elle ignore donc ce ${a.key}:. Déplacez ${q(a.ref)} au-dessus ${ownerText(a, true)}, ou retirez le ${a.key}:.`;
-            case 'ancestor':
-                return `${a.key}:${a.ref} sur ${owner} référence ${q(a.ref)}, qui le contient. La mise en page ignore les références à un groupe ou un bloc parallèle englobant, elle ignore donc ce ${a.key}:. Retirez le ${a.key}:.`;
-            case 'floating-milestone':
-                return `${a.key}:${a.ref} sur ${owner} référence le jalon ${q(a.ref)}, qui n'a pas de date. Les jalons sans date sont placés après tout le travail, la mise en page ignore donc ce ${a.key}:. Référencez plutôt les prédécesseurs du jalon ou une vague.`;
-        }
-    },
+    'NL.W1101': (a: W1101Args) =>
+        `${a.key}:${a.ref} sur ${ownerText(a)} référence le jalon ${q(a.ref)}, qui n'a pas de date. Les jalons sans date sont placés après tout le travail, la mise en page ignore donc ce ${a.key}:. Référencez plutôt les prédécesseurs du jalon ou une vague.`,
 
     // Informations de mise en page
     'NL.I1006': (a: I1006Args) =>
