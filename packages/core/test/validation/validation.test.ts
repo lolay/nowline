@@ -332,6 +332,18 @@ swimlane s
             'roadmap r\nswimlane s\n  item x duration:1w\nfootnote a "A" on:x\nfootnote b "B" on:x\nfootnote c "C" on:x\n',
         );
         expect(w0706(three.diagnostics)).toEqual([]);
+        // An unresolved id stays NL.E0302 only, and a person stays NL.E0506 only.
+        const invalid = await parse(
+            [
+                'roadmap r',
+                'person sam "Sam"',
+                'swimlane s',
+                '  item x duration:1w',
+                ...[1, 2, 3, 4].map((n) => `footnote g${n} "G${n}" on:[nope, sam]`),
+                '',
+            ].join('\n'),
+        );
+        expect(w0706(invalid.diagnostics)).toEqual([]);
     });
 
     it('Rule 17: bg with bad color is an error', async () => {

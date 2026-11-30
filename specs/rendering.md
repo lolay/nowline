@@ -37,7 +37,7 @@ This document describes the public **output contract**. The internal layout-engi
 - **Anchors** — x, y, date, label, diamond marker, predecessor edges to referencing items
 - **Milestones** — x position (from `date` or computed from `after`), label, diamond marker in header, solid vertical cut line
 - **Dependency edges** — source point, target point, orthogonal segments with rounded corners (`after` relationships)
-- **Footnote indicators** — the footnote number run (`4,12`, or `1 +10` collapsed) on every entity a footnote names: item bars (`PositionedItem.footnoteText`), swimlane frame tabs, wave strip cells, group and parallel headers (`headerFootnotes`), and anchor and milestone labels (`footnoteRun`)
+- **Footnote indicators** — the footnote number run (`4,12`, or `1,2,+` past three numbers) on every entity a footnote names: item bars (`PositionedItem.footnoteText`), swimlane frame tabs, wave strip cells, group and parallel headers (`headerFootnotes`), and anchor and milestone labels (`footnoteRun`)
 - **Footnote area** — ordered list of footnote text, positioned below the roadmap boundary
 - **Resolved styles** — each entity carries a resolved style (all 15 style properties) computed from style precedence
 - **Parallel and group regions** — `box` spans exactly the container's dates horizontally and runs from the top of its header band to the bottom of its body; `headerHeight` is the header band's height (0 when it has none). See [Parallel and Group Rendering](#parallel-and-group-rendering).

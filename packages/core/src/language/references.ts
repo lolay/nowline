@@ -133,9 +133,12 @@ export interface CrowdedFootnoteTarget {
  * Each id that more than `FOOTNOTE_NUMBERS_SHOWN_MAX` footnotes in `file`
  * name (NL.W0706), reported once, at the first footnote past the limit. An
  * `on:` resolves in its own file only, so the file's count is the whole
- * count. A footnote naming the same id twice counts once.
+ * count. A footnote naming the same id twice counts once. Only ids that
+ * draw a number count: an unresolved id is NL.E0302's alone, and one the
+ * chart can't mark is NL.E0506's.
  */
 export function crowdedFootnoteTargets(file: NowlineFile): CrowdedFootnoteTarget[] {
+    const byId = firstDeclarations(file);
     const seen = new Map<string, { count: number; first?: Omit<CrowdedFootnoteTarget, 'count'> }>();
     for (const entry of file.roadmapEntries) {
         if (!isFootnoteDeclaration(entry)) continue;
@@ -146,6 +149,8 @@ export function crowdedFootnoteTargets(file: NowlineFile): CrowdedFootnoteTarget
             const vals = single ? [prop.value as string] : prop.values;
             vals.forEach((value, i) => {
                 if (!value || named.has(value)) return;
+                const target = byId.get(value);
+                if (!target || !hostsFootnoteNumber(target)) return;
                 named.add(value);
                 const tally = seen.get(value) ?? { count: 0 };
                 tally.count += 1;
