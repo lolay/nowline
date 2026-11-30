@@ -115,6 +115,7 @@ describe('valid color declarations', () => {
     it.each([
         ['every theme', 'color brand light:#2f855a dark:#48bb78 grayscale:#cccccc'],
         ['one theme', 'color edge dark:yellow'],
+        ['the greyscale alias', 'color c greyscale:#cccccc'],
         ['named values and aliases', 'color c light:grey dark:violet grayscale:white'],
         ['none', 'color c light:none dark:#000'],
         ['universal properties', 'color c "C" light:#fff link:https://example.com/brand'],

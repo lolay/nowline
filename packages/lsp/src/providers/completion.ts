@@ -13,8 +13,10 @@ import {
     BUILTIN_STATUSES,
     CALENDAR_MODES,
     COLOR_NAMES,
+    COLOR_THEME_KEY_ALIASES,
     COLOR_THEME_KEYS,
     collectNamedEntities,
+    colorDeclarations,
     entityKind,
     fileFromDocument,
     INCLUDE_MODES,
@@ -51,7 +53,10 @@ const REF_KEY_TO_KINDS: Record<string, ReadonlySet<string>> = {
 const COLOR_KEYS: ReadonlySet<string> = new Set(['bg', 'fg', 'text']);
 
 /** The per-theme keys of a `color` declaration; each takes a built-in colour or hex. */
-const COLOR_THEME_KEY_SET: ReadonlySet<string> = new Set(COLOR_THEME_KEYS);
+const COLOR_THEME_KEY_SET: ReadonlySet<string> = new Set([
+    ...COLOR_THEME_KEYS,
+    ...Object.keys(COLOR_THEME_KEY_ALIASES),
+]);
 
 /** Keys on an `include` line; both take an include mode. */
 const INCLUDE_MODE_KEYS: ReadonlySet<string> = new Set(['config', 'roadmap']);
@@ -128,10 +133,7 @@ export class NowlineCompletionProvider extends DefaultCompletionProvider {
             offer(COLOR_NAMES, 'built-in color');
         }
         if (COLOR_KEYS.has(hint.key)) {
-            for (const ent of collectNamedEntities(file)) {
-                if (ent.name && entityKind(ent) === 'color')
-                    acceptor(context, buildEntityItem(ent));
-            }
+            for (const color of colorDeclarations(file)) acceptor(context, buildEntityItem(color));
         }
         if (hint.key === 'calendar') offer(CALENDAR_MODES, 'calendar mode');
         if (INCLUDE_MODE_KEYS.has(hint.key)) offer(INCLUDE_MODES, 'include mode');

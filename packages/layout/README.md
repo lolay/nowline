@@ -50,9 +50,10 @@ model.includes;   // PositionedIncludeRegion[] — one per ResolveResult.isolate
   `specs/rendering.md` § The Positioned Model list.
 - **Theme store** (`src/themes/`) — per-theme files (`light.ts`, `dark.ts`) both
   typed by a single `Theme` interface in `shape.ts`. See § Theme store below.
-- **Style resolution** (`src/style-resolution.ts`) — the five-level precedence
-  chain (inline > entity style > label style > config defaults > system default)
-  baked into concrete hex colors from the selected theme.
+- **Style resolution** (`src/style-resolution.ts`) — the four-level precedence
+  chain (inline > entity style > config defaults > system default) baked into
+  concrete hex colors from the selected theme. A label's style colors only its
+  chip (`resolveLabelChipStyle`), never the entity the label is on.
 - **Calendar + timeline** (`src/calendar.ts`, `src/timeline.ts`) — duration
   literal resolution, timeline scale, tick placement, and header-position
   branching (`beside` vs `above`).

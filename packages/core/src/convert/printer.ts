@@ -21,6 +21,7 @@ const KEY_ORDER = [
     'light',
     'dark',
     'grayscale',
+    'greyscale',
     'link',
     'author',
     'every',

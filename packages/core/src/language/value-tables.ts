@@ -111,9 +111,19 @@ export const COLOR_NAMES: readonly string[] = [
  */
 export const COLOR_THEME_KEYS: readonly string[] = ['light', 'dark', 'grayscale'];
 
+/**
+ * Spellings a `color` line accepts for a per-theme key, mapped to the key
+ * (specs/dsl.md rule 17p). The US `grayscale` is canonical and the UK
+ * `greyscale` is accepted, as for `--theme` and the `grey` color.
+ */
+export const COLOR_THEME_KEY_ALIASES: Readonly<Record<string, string>> = {
+    greyscale: 'grayscale',
+};
+
 /** Every key a `color` line takes (specs/dsl.md rule 17p). */
 export const COLOR_DECLARATION_KEYS: readonly string[] = [
     ...COLOR_THEME_KEYS,
+    ...Object.keys(COLOR_THEME_KEY_ALIASES),
     'link',
     'description',
 ];

@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:968976ee6c162a66824167ce847f02d771f7460cf254e993eb6772456e16e463
+.\" translated-from: nowline.5 sha256:3436367f96aca308cfafd8667e70baba86375dcd8327cfc2b09239e992515219
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -469,7 +469,12 @@ et au moins l'une des propriétés
 .Sy dark:
 et
 .Sy grayscale: ,
-chacune donnant la valeur sous ce thème.
+chacune donnant la valeur sous ce thème
+.Po
+.Sy greyscale:
+est accepté pour
+.Sy grayscale:
+.Pc .
 .Pp
 Facultatif\ : un titre,
 .Sy description
@@ -2195,14 +2200,14 @@ aucun bandeau de dates n'est dessiné, ce qui déclenche l'avertissement
 .Sy NL.W0704 .
 Le style se résout à partir de
 .Sy default roadmap ,
-puis du style de chaque label de la ligne
-.Sy roadmap
-(le premier label l'emportant), puis de son propre
+puis de son propre
 .Sy style: ,
-la dernière clé l'emportant.
-Seuls les styles et labels déclarés dans le même fichier sont lus\ ; un
+la dernière clé l'emportant\ ; les labels de la ligne
+.Sy roadmap
+ne stylent que leurs chiclettes.
+Seuls les styles déclarés dans le même fichier sont lus\ ; un
 .Sy style:
-ou un label venant d'un include laisse la vérification silencieuse.
+venant d'un include laisse la vérification silencieuse.
 .It
 .Sy remaining:
 est soit un pourcentage
@@ -2567,7 +2572,7 @@ Un
 n'accepte que
 .Sy unicode: , ascii: , link:
 et
-.Sy description: ;
+.Sy description ;
 toute autre propriété est
 .Sy NL.E0809 .
 .It
@@ -2617,7 +2622,7 @@ ou toute autre valeur est
 Une
 .Sy color
 n'accepte que
-.Sy light: , dark: , grayscale: , link:
+.Sy light: , dark: , grayscale: Pq ou Sy greyscale: , Sy link:
 et
 .Sy description \ ;
 toute autre propriété est
