@@ -41,6 +41,7 @@ function headerNodeFor(
         styles: resolved.config.styles,
         defaults: resolved.config.defaults,
         labels: resolved.content.labels,
+        colors: resolved.config.colors,
     });
     return new HeaderNode({
         title: file.roadmapDecl?.title ?? file.roadmapDecl?.name ?? '',

@@ -1,0 +1,3 @@
+```release-note:added
+Highlighting and completion for `color` declarations: `color` and its `light:`, `dark:` and `grayscale:` keys are highlighted, `bg:`, `fg:` and `text:` complete the file's declared colors, the theme keys complete the built-in color names, and hovering a `color` declaration shows its value per theme.
+```

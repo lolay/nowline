@@ -5,7 +5,7 @@ import { parseNowlineJson } from '../../src/convert/parse-json.js';
 import { printNowlineFile } from '../../src/convert/printer.js';
 import { serializeToJson } from '../../src/convert/schema.js';
 import { parseSource } from '../../src/core/parse.js';
-import { examplesDir } from '../helpers.js';
+import { examplesDir, repoRoot } from '../helpers.js';
 
 const EXAMPLES = [
     'minimal.nowline',
@@ -80,3 +80,30 @@ function stripPositions(node: unknown): unknown {
     }
     return node;
 }
+
+// `color` declarations (specs/dsl.md § Config Section, Colors) appear in no
+// example (adding one would change its render), so the renderer fixture that
+// exercises them round-trips here, in both directions.
+describe('convert — round-trip of tests/custom-colors.nowline', () => {
+    const file = 'custom-colors.nowline';
+    const read = () => fs.readFile(path.join(repoRoot, 'tests', file), 'utf-8');
+
+    it('text -> json -> text is stable after first canonicalization', async () => {
+        const canonical = await textToText(await read(), file);
+        const canonicalJson = JSON.parse(await textToJsonString(canonical, file));
+        expect(printNowlineFile(canonicalJson.ast)).toBe(canonical);
+        expect(canonical).toContain(
+            '\ncolor brand "Customer brand" light:#2f855a dark:#48bb78 grayscale:#c8c8c8\n',
+        );
+    });
+
+    it('json -> text -> json is stable (after canonicalization)', async () => {
+        const firstJson = JSON.parse(
+            await textToJsonString(await textToText(await read(), file), file),
+        );
+        const secondJson = JSON.parse(
+            await textToJsonString(printNowlineFile(firstJson.ast), file),
+        );
+        expect(stripPositions(secondJson.ast)).toEqual(stripPositions(firstJson.ast));
+    });
+});

@@ -189,6 +189,15 @@ export const TESTS = [
     { slug: 'non-working-recurrence', theme: 'light', now: '2026-07-15' },
     { slug: 'logo-beside', theme: 'light', now: NOW },
     { slug: 'logo-above-xl', theme: 'light', now: NOW },
+    // One source in every theme: a `color` resolves to its value per theme.
+    { slug: 'custom-colors', theme: 'light', now: NOW },
+    { slug: 'custom-colors-dark', source: 'tests/custom-colors.nowline', theme: 'dark', now: NOW },
+    {
+        slug: 'custom-colors-grayscale',
+        source: 'tests/custom-colors.nowline',
+        theme: 'grayscale',
+        now: NOW,
+    },
 ];
 
 // The gallery's sections, in reading order. Each entry resolves to a source
@@ -204,7 +213,7 @@ export const GALLERY_GROUPS = [
         title: 'Tests',
         entries: TESTS.map((e) => ({
             ...e,
-            source: `tests/${e.slug}.nowline`,
+            source: e.source ?? `tests/${e.slug}.nowline`,
             svg: `tests/${e.slug}.svg`,
         })),
     },

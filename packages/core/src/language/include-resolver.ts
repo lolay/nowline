@@ -3,6 +3,7 @@ import { collectDocumentDiagnostics, type RawDiagnostic } from '../diagnostics/i
 import type {
     AnchorDeclaration,
     CalendarBlock,
+    ColorDeclaration,
     ConfigEntry,
     DefaultDeclaration,
     FootnoteDeclaration,
@@ -27,6 +28,7 @@ import type {
 import {
     isAnchorDeclaration,
     isCalendarBlock,
+    isColorDeclaration,
     isDefaultDeclaration,
     isFootnoteDeclaration,
     isLabelDeclaration,
@@ -55,6 +57,7 @@ import {
     resolve as resolvePath,
 } from '../util/posix-path.js';
 import { isRealIsoDate } from '../util/props.js';
+import { checkMergedColors } from './include-colors.js';
 import { checkIncludedReferences } from './include-references.js';
 import { checkMergedSwimlanes } from './include-swimlanes.js';
 import {
@@ -89,6 +92,10 @@ export interface ResolvedConfig {
     // a built-in identifier or an inline Unicode literal. See specs/dsl.md §
     // Symbol Declaration.
     symbols: Map<string, SymbolDeclaration>;
+    // Named colors from the `color` config keyword, by id. Layout resolves a
+    // `bg:` / `fg:` / `text:` that names one to its value for the theme being
+    // rendered. See specs/dsl.md § Config Section, Colors.
+    colors: Map<string, ColorDeclaration>;
     /**
      * Every `non-working` and `working` declaration of the file and its merged
      * includes (specs/working-calendar.md §4). Unnamed ones always merge; a
@@ -230,6 +237,7 @@ function emptyConfig(): ResolvedConfig {
         styles: new Map(),
         defaults: new Map(),
         symbols: new Map(),
+        colors: new Map(),
         calendarDeclarations: [],
     };
 }
@@ -332,6 +340,9 @@ export async function resolveIncludes(
     // Structural rule 6 holds for the merged result, isolated regions included;
     // the validator defers it here for a file whose includes can add a swimlane.
     ctx.diagnostics.push(...checkMergedSwimlanes(file, absPath, content, ctx.diagnostics));
+    // Rule 17r: a color named by the root but declared by none of its merged
+    // files; the validator defers it here for a file with a config:merge include.
+    ctx.diagnostics.push(...checkMergedColors(file, absPath, config, ctx.diagnostics));
     return {
         config,
         content,
@@ -629,6 +640,7 @@ function applyConfigMode(
     mergeMap(target.styles, child.styles, (name) => warn(name, 'Style'));
     mergeMap(target.defaults, child.defaults, (name) => warn(name, 'Default'));
     mergeMap(target.symbols, child.symbols, (name) => warn(name, 'Symbol'));
+    mergeMap(target.colors, child.colors, (name) => warn(name, 'Color'));
     mergeCalendarDeclarations(target.calendarDeclarations, child.calendarDeclarations, (decl) =>
         warn(decl.name as string, calendarKeywordLabel(decl)),
     );
@@ -786,6 +798,10 @@ function addConfigEntry(config: ResolvedConfig, entry: ConfigEntry): void {
     } else if (isSymbolDeclaration(entry)) {
         if (entry.name && !config.symbols.has(entry.name)) {
             config.symbols.set(entry.name, entry);
+        }
+    } else if (isColorDeclaration(entry)) {
+        if (entry.name && !config.colors.has(entry.name)) {
+            config.colors.set(entry.name, entry);
         }
     } else if (isDefaultDeclaration(entry)) {
         if (!config.defaults.has(entry.entityType)) {

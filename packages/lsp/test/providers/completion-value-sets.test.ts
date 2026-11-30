@@ -58,6 +58,12 @@ const CASES: { key: string; expected: readonly string[]; source: string }[] = [
         expected: CALENDAR_MODES,
         source: 'nowline v1\n\nroadmap r "R" start:2026-01-05 calendar:',
     },
+    // The per-theme keys of a `color` declaration take the same built-in names.
+    ...['light', 'dark', 'grayscale'].map((key) => ({
+        key: `color ${key}`,
+        expected: COLOR_NAMES,
+        source: `nowline v1\n\nconfig\n\ncolor brand ${key}:`,
+    })),
     ...['config', 'roadmap'].map((key) => ({
         key: `include ${key}`,
         expected: INCLUDE_MODES,
@@ -81,5 +87,41 @@ async function builtInValues(source: string): Promise<string[]> {
 describe('LSP completion: value sets match core', () => {
     it.each(CASES)('offers exactly the core table after $key:', async ({ expected, source }) => {
         expect(await builtInValues(source)).toEqual([...expected]);
+    });
+});
+
+// A `bg:`, `fg:` or `text:` value may also name a `color` declaration
+// (specs/dsl.md § Config Section, Colors). A `color` line's own values may
+// not, so its keys offer only the built-in names.
+describe('LSP completion: declared colors', () => {
+    const CONFIG =
+        'nowline v1\n\nconfig\n\ncolor brand "Brand" light:#2f855a dark:#48bb78\nstyle brand\n  bg: red\n';
+
+    async function colorItems(source: string) {
+        const doc = await parseDocument(source);
+        const lines = source.split('\n');
+        const list = await services().Nowline.lsp.CompletionProvider!.getCompletion(doc, {
+            textDocument: { uri: doc.uri.toString() },
+            position: { line: lines.length - 1, character: lines.at(-1)!.length },
+        });
+        return (list?.items ?? []).filter((item) => item.kind === CompletionItemKind.Color);
+    }
+
+    it.each([
+        ['bg (style block)', `${CONFIG}style chip\n  bg: `],
+        ['text (style block)', `${CONFIG}style chip\n  text: `],
+        ['fg (default line)', `${CONFIG}default item fg:`],
+    ])('offers the declared color after %s', async (_name, source) => {
+        const items = await colorItems(source);
+        expect(items.map((i) => [i.label, i.detail])).toEqual([['brand', 'color — Brand']]);
+    });
+
+    it('does not offer a color after style:, nor a style after bg:', async () => {
+        const afterStyle = await colorItems(`${CONFIG}default item style:`);
+        expect(afterStyle.map((i) => i.detail)).toEqual(['style']);
+    });
+
+    it('offers no color id after a color line key', async () => {
+        expect(await colorItems(`${CONFIG}color edge dark:`)).toEqual([]);
     });
 });

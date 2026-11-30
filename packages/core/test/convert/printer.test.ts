@@ -140,3 +140,24 @@ function stripPositions(node: unknown): unknown {
     }
     return node;
 }
+
+describe('printNowlineFile: color declarations', () => {
+    const roadmap = 'roadmap r "R"\nswimlane s "S"\n  item x "X" duration:1w\n';
+
+    it('prints the keyword and the theme keys in light, dark, grayscale order', async () => {
+        const out = await canonical(
+            `config\ncolor brand "Brand" grayscale:gray dark:#48bb78 link:https://example.com light:#2f855a\n  description "Customer brand"\n${roadmap}`,
+        );
+        expect(out).toContain(
+            '\ncolor brand "Brand" light:#2f855a dark:#48bb78 grayscale:gray link:https://example.com\n  description "Customer brand"\n',
+        );
+    });
+
+    it('round-trips a palette and the styles that name it', async () => {
+        const source = `config\n\ncolor brand light:#2f855a dark:#48bb78\n\ncolor edge dark:none\n\nstyle chip\n  bg: brand\n\ndefault item fg:edge\n\n${roadmap}`;
+        const once = await canonical(source);
+        expect(await canonical(once)).toBe(once);
+        expect(once).toContain('\ncolor edge dark:none\n');
+        expect(once).toContain('\ndefault item fg:edge\n');
+    });
+});

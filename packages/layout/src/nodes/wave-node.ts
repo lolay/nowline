@@ -23,7 +23,7 @@ import {
 import { footnoteNumbersOn, type LayoutContext } from '../layout-context.js';
 import { estimateTextWidth } from '../text-measure.js';
 import { contrastRatio, hexToRgb } from '../themes/contrast.js';
-import { resolveColor } from '../themes/index.js';
+import { resolveStyleColor } from '../themes/index.js';
 import type { Theme } from '../themes/shape.js';
 import {
     WAVE_CELL_INSET_PX,
@@ -428,7 +428,7 @@ function waveStyle(
     const color = (key: string): string | undefined => {
         const v = raw.get(key);
         if (v === undefined) return undefined;
-        const c = resolveColor(v, theme);
+        const c = resolveStyleColor(v, theme, ctx.styleCtx.colors);
         return c === 'none' ? undefined : c;
     };
     const tint = color('bg');

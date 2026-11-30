@@ -2,6 +2,7 @@ import type { AstNode, ValidationAcceptor, ValidationChecks } from 'langium';
 import type {
     AnchorDeclaration,
     CalendarBlock,
+    ColorDeclaration,
     DefaultDeclaration,
     EntityProperty,
     FootnoteDeclaration,
@@ -26,6 +27,7 @@ import type {
 import { isSwimlaneDeclaration } from '../generated/ast.js';
 import type { NowlineAstType, NowlineServices } from './nowline-module.js';
 import * as calendar from './validator/calendar.js';
+import * as colors from './validator/colors.js';
 import * as entities from './validator/entities.js';
 import * as properties from './validator/properties.js';
 import * as references from './validator/references.js';
@@ -58,6 +60,8 @@ export function registerValidationChecks(services: NowlineServices): void {
             validator.checkPersonDeclarations,
             validator.checkDuplicateSymbolIds,
             validator.checkSymbolReferences,
+            validator.checkDuplicateColorIds,
+            validator.checkColorReferences,
             validator.checkCalendarWeek,
             validator.checkDuplicateCalendarDeclarationIds,
         ],
@@ -136,6 +140,9 @@ export function registerValidationChecks(services: NowlineServices): void {
         StyleDeclaration: [validator.checkEntityIdOrTitle],
         StyleProperty: [validator.checkStylePropertyEnum],
         SymbolDeclaration: [validator.checkEntityIdOrTitle, validator.checkSymbolDeclaration],
+        // No checkEntityIdOrTitle: a missing id is the color's own NL.E0813, which covers a
+        // title-only declaration too. The own-key check replaces checkUnknownEntityProperties.
+        ColorDeclaration: [validator.checkColorDeclaration],
         // No checkEntityIdOrTitle: an id-less, title-less declaration is valid. The own-key
         // check replaces checkUnknownEntityProperties, which skips `wave:` and style keys.
         NonWorkingDeclaration: [validator.checkCalendarDeclaration],
@@ -402,5 +409,17 @@ export class NowlineValidator {
 
     checkSymbolReferences(file: NowlineFile, accept: ValidationAcceptor): void {
         symbols.checkSymbolReferences(file, accept);
+    }
+
+    checkColorDeclaration(decl: ColorDeclaration, accept: ValidationAcceptor): void {
+        colors.checkColorDeclaration(decl, accept);
+    }
+
+    checkDuplicateColorIds(file: NowlineFile, accept: ValidationAcceptor): void {
+        colors.checkDuplicateColorIds(file, accept);
+    }
+
+    checkColorReferences(file: NowlineFile, accept: ValidationAcceptor): void {
+        colors.checkColorReferences(file, accept);
     }
 }
