@@ -12,7 +12,7 @@ Fenced code block: ````nowline`
 
 ## Design Rules
 
-1. **~20 keywords (currently 24).** If the keyword count grows beyond ~20, the language is too complex. The `symbol` declaration was added to support custom-named symbols for `icon:` and `capacity-icon:`, the `wave` declaration to support barriers that span swimlanes (see [`specs/waves.md`](./waves.md) § 4.8 for its justification), and the `non-working` and `working` declarations to take days out of the schedule and put them back, so weekends, holidays and closures are data rather than code (see [`specs/working-calendar.md`](./working-calendar.md) § 4.1 and the handoff's decision 1 for the justification: they are one mechanism with one name, and no existing keyword can carry a dated or recurring list of days); further additions should stay rare.
+1. **~20 keywords (currently 25).** If the keyword count grows beyond ~20, the language is too complex. The `symbol` declaration was added to support custom-named symbols for `icon:` and `capacity-icon:`, the `wave` declaration to support barriers that span swimlanes (see [`specs/waves.md`](./waves.md) § 4.8 for its justification), and the `non-working` and `working` declarations to take days out of the schedule and put them back, so weekends, holidays and closures are data rather than code (see [`specs/working-calendar.md`](./working-calendar.md) § 4.1 and the handoff's decision 1 for the justification: they are one mechanism with one name, and no existing keyword can carry a dated or recurring list of days), and the `color` declaration to give an author's own colors a value per theme (a style key holds one value, so a per-theme color needs a declaration of its own, and `color` mirrors `symbol` rather than adding syntax inside a value); further additions should stay rare.
 2. **Indentation-significant.** Two-space or one-tab indent defines nesting. Spaces and tabs must not be mixed within a file — the parser rejects mixed indentation with a clear error identifying the first offending line. No braces, brackets, or explicit block delimiters.
 3. **Strings are double-quoted.** `"Auth refactor"`, not `Auth refactor` or `'Auth refactor'`.
 4. **Properties are key:value pairs** on the same line as the entity. All key-value pairs use `:` as the single separator — the DSL does not use `=`. Values containing spaces must be double-quoted.
@@ -47,7 +47,7 @@ nowline v1 locale:fr-CA
 
 The only directive property today is `locale:`, a BCP-47 tag controlling localized rendering and validator messages. Unknown directive keys are an error so typos surface immediately. See [`specs/localization.md`](./localization.md) for the full locale model, precedence chain, and bundle structure.
 
-`config` and `roadmap` are section markers, not indent-containers. Config keywords (`scale`, `style`, `symbol`, `default`, `calendar`, `non-working`, `working`) appear at the top level after `config`. Roadmap keywords (`person`, `team`, `anchor`, `label`, `size`, `status`, `wave`, `swimlane`, `milestone`, `footnote`) appear at the top level after `roadmap`. Indentation is used where nesting is real: style properties under `style`, `scale` and `calendar` block properties under their keyword, team members under `team`, and swimlane contents under `swimlane`.
+`config` and `roadmap` are section markers, not indent-containers. Config keywords (`scale`, `style`, `symbol`, `color`, `default`, `calendar`, `non-working`, `working`) appear at the top level after `config`. Roadmap keywords (`person`, `team`, `anchor`, `label`, `size`, `status`, `wave`, `swimlane`, `milestone`, `footnote`) appear at the top level after `roadmap`. Indentation is used where nesting is real: style properties under `style`, `scale` and `calendar` block properties under their keyword, team members under `team`, and swimlane contents under `swimlane`.
 
 ## Full Example
 
@@ -164,6 +164,7 @@ footnote capacity-risk "Team capacity risk" on:[mobile, platform]
 | `scale`     | Display settings for the timeline axis (properties indented beneath). Optional.                |
 | `style`     | Named visual definition (properties indented beneath).                                         |
 | `symbol`    | Named declaration of a custom symbol for use by `icon:` and `capacity-icon:` style properties. `[id] ["title"] unicode:"..."` (required) plus optional `ascii:"..."` fallback and universal properties. |
+| `color`     | Named color with a value per theme, for use by the `bg`, `fg` and `text` style properties. `id ["title"] light:#hex dark:#hex` (the id and both keys are required) plus optional `grayscale:#hex` and universal properties. See "Colors" under Config Section. |
 | `default`   | Default property values for a given entity type. One `default <entity> <properties>` declaration per entity type. |
 | `calendar`  | Day-arithmetic overrides (properties indented beneath). Only valid when `roadmap` declares `calendar:custom`. |
 | `non-working` | Days that consume no work: weekends, holidays, closures. `[id] ["title"]` plus exactly one of `date:` (a date or a list), `start:` and `end:` (an inclusive range), or `every:` (weekdays, with optional `start:` and `end:` bounds). Both id and title are optional. A declaration named `weekend` replaces the business preset's Saturday and Sunday. See "Non-working Declaration" below. |
@@ -688,7 +689,7 @@ Footnotes are numbered sequentially by document order: the file's own footnotes 
 
 | Category                             | What it contains                                                                                                     | Examples                                                       |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| **Config** (rendering configuration) | scale block, calendar block, styles, symbols, defaults, `non-working` and `working` declarations                                                                       | Everything between `config` and `roadmap` in the included file |
+| **Config** (rendering configuration) | scale block, calendar block, styles, symbols, colors, defaults, `non-working` and `working` declarations                                                                       | Everything between `config` and `roadmap` in the included file |
 | **Roadmap** (content)                | `roadmap` declaration, persons, teams, anchors, labels, sizes, statuses, waves, swimlanes (+ contained items/parallel/groups), milestones, footnotes | Everything after `roadmap` in the included file. Waves never merge: every participating file declares the same waves (Include Rule 12). |
 
 
@@ -728,7 +729,7 @@ Includes are processed in **file order, depth-first**. When the processor encoun
 
 On `merge`, when the parent and child both declare an entity with the same identifier:
 
-- **Config items** (styles, symbols): parent wins, child's definition is dropped, warning emitted.
+- **Config items** (styles, symbols, colors): parent wins, child's definition is dropped, warning emitted.
 - **Calendar declarations** (`non-working`, `working`): collisions are per keyword, so `non-working h` and `working h` coexist. A child's named declaration is dropped with the shadowing warning when the parent already held one with the same keyword and name; the warning reads `Non-working "h" from child.nowline is shadowed by the parent's definition.` (or `Working "h" …`) and has no code. Unnamed declarations never collide, so they all merge, and the order they merge in changes nothing (see "Non-working Declaration"). A child's own duplicate id is `NL.E0907` in the child, not a collision.
 - **Roadmap entities** (swimlanes, persons, teams, labels, sizes, statuses, anchors, milestones, footnotes, etc.): parent wins, child's entity is dropped, warning emitted. If a swimlane collides, its contained items are also dropped.
 - **Defaults**: `default <entity>` lines can be declared in both parent and child. On collision of entity type, the parent's `default <entity>` wins and a warning is emitted.
@@ -774,7 +775,7 @@ swimlane platform owner:platform
 
 #### Scoping rules for `config:isolate`
 
-- Config items (styles, symbols, defaults) from the isolated file are **not visible** to the parent or other includes.
+- Config items (styles, symbols, colors, defaults) from the isolated file are **not visible** to the parent or other includes.
 - Config items from the parent are **not visible** to the isolated file's entities.
 - Identifiers (items, swimlanes, anchors, etc.) are governed by `roadmap:` mode, not `config:` mode.
 
@@ -912,9 +913,9 @@ Style properties:
 
 | Property        | Type            | Description                                                                                                                                             |
 | --------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bg`            | color or `none` | Background/fill color. Named (`red`, `blue`, `yellow`, `green`, `orange`, `purple` (alias `violet`), `gray` (alias `grey`), `navy`, `white`), hex (`#2563eb`), or `none` (transparent). |
-| `fg`            | color or `none` | Border/outline color. Named, hex, or `none` (no border).                                                                                                |
-| `text`          | color or `none` | Text color. Named, hex, or `none` (hides text).                                                                                                         |
+| `bg`            | color or `none` | Background/fill color. Named (`red`, `blue`, `yellow`, `green`, `orange`, `purple` (alias `violet`), `gray` (alias `grey`), `navy`, `white`), a declared `color` id, hex (`#2563eb`), or `none` (transparent). |
+| `fg`            | color or `none` | Border/outline color. Named, a declared `color` id, hex, or `none` (no border).                                                                         |
+| `text`          | color or `none` | Text color. Named, a declared `color` id, hex, or `none` (hides text).                                                                                  |
 | `border`        | enum            | Border/line style: `solid`, `dashed`, `dotted`.                                                                                                         |
 | `icon`          | identifier or string | Named icon displayed on the entity. Built-in identifiers (rendered from a curated SVG library, identical across platforms): `shield`, `warning`, `lock`, plus the capacity-icon vocabulary. Custom: any identifier declared by a `symbol` declaration in config. Inline: a double-quoted Unicode literal (`"💰"`, `"\u{1F464}"`) — font-dependent. |
 | `shadow`        | enum            | Drop shadow: `none` (default), `subtle`, `soft`, `hard`.                                                                                                |
@@ -959,6 +960,38 @@ A `symbol` line accepts:
 The id is the lookup key used by `icon:my-symbol` and `capacity-icon:my-symbol`. Custom symbol ids cannot shadow built-in icon names (`none`, `multiplier`, `person`, `people`, `points`, `time`, `shield`, `warning`, `lock`) — the renderer's built-in vocabulary is reserved.
 
 `symbol` declarations must precede any reference. Authors use the inline Unicode-literal form (`capacity-icon:"💰"`) for one-off symbols; `symbol` declarations are for reusable named ones.
+
+**Colors** declare a named color with its own value in each theme, for use by the color keys `bg`, `fg` and `text`. A named color such as `red` already follows the theme (`#e53935` in light, `#f87171` in dark) and a hex value is the same in every theme; a `color` declaration gives an author's own hex values the first behaviour, so a customer's brand color reads well in a light CI render and in a dark editor preview from one source.
+
+```nowline
+config
+
+color brand "Customer brand" light:#2f855a dark:#48bb78
+color brand-ink light:#ffffff dark:#0b1220 grayscale:#000000
+
+style brand-chip "Customer"
+  bg: brand
+  fg: brand
+  text: brand-ink
+
+default label text:brand-ink
+```
+
+A `color` line accepts:
+
+- An id, **required**: it is the name `bg:`, `fg:` and `text:` use. The title is optional, as on every declaration.
+- `light:#hex`, **required**. The value under the light theme.
+- `dark:#hex`, **required**. The value under the dark theme.
+- `grayscale:#hex`, optional. The value under the grayscale theme; without it the grayscale theme uses the `light:` value, which is how a hex value behaves there today.
+- Universal properties: `description`, `link:`.
+
+Each value is a hex color in the form `bg:` takes (`#` and three to eight hex digits). A built-in named color, `none`, or another `color` id is not a value: a named color already follows the theme, and a value that names another color would make resolution a chain. Both `light:` and `dark:` are required because a color with one value cannot follow the theme; a color that is the same in every theme is a hex value written in the style itself.
+
+A `color` id is a color name in its own right, in its own namespace (a style, a symbol and a color may share an id). It must not be a built-in color name or alias (`red`, `blue`, `yellow`, `green`, `orange`, `purple`, `violet`, `gray`, `grey`, `navy`, `white`) or `none`, so a built-in name always means the built-in color. `color` declarations must precede any reference, as `symbol` declarations do. `color` is a keyword only where a config declaration starts: it stays valid as an identifier and a value (`item color "Color picker"`, `labels:[color]`, `owner:color`), and a v1 file that uses it that way keeps parsing.
+
+A color id may be used wherever a color key takes a value: `bg`, `fg` and `text` in `style` blocks and on `default <entity>` lines, and through them on every entity a style reaches (label chips, waves, the roadmap). Raw style properties are still banned on roadmap-section entities (rule 20), so a color id is never written on an item line directly. Under each theme the renderer resolves the id to that theme's value; see [`rendering.md` § Custom Colors](./rendering.md#custom-colors).
+
+Colors are config items, so includes treat them as they treat styles and symbols. Under `config:merge` (the default) a child's colors merge into the parent's config and the parent wins a collision, with the shadowing warning (`Color "brand" from brand.nowline is shadowed by the parent's definition.`). Under `config:ignore` they are dropped. Under `config:isolate` they are visible only inside the child, and the parent's colors are not visible to the child. A file can reference a color declared in a `config:merge` include, at any depth, as well as its own: that is the shared-palette pattern (`include "brand.nowline" roadmap:ignore`). It cannot reference a color of the file that includes it. See Validation Rules 17l to 17r for the checks and their codes.
 
 **Defaults** — set default property values for an entity type. Each line declares one default. Supported entity types: `item`, `label`, `swimlane`, `roadmap`, `parallel`, `group`, `milestone`, `footnote`, `anchor`.
 
@@ -1114,7 +1147,7 @@ Every entity declaration (`item`, `anchor`, `label`, `duration`, `status`, `wave
 keyword [id] ["title"] [key:value ...]
 ```
 
-- **Positional slots are only `id` and `title`.** At least one of the two must be present. A `wave` must have an id, because work references it with `wave:<id>` (WV1).
+- **Positional slots are only `id` and `title`.** At least one of the two must be present. A `wave` must have an id, because work references it with `wave:<id>` (WV1), and so must a `color`, because styles name it (rule 17l).
 - **Identifier** — unquoted, matches `[a-zA-Z_][a-zA-Z0-9_-]*`. Used for referencing. Optional — auto-generated from the title (kebab-cased) if omitted.
 - **Title** — a double-quoted string. Human-readable display name. Optional. **Titles are always double-quoted, even single-word titles** (the quote is how the parser distinguishes id from title).
 - The parser distinguishes them by format: unquoted = identifier, quoted = title.
@@ -1292,10 +1325,20 @@ Non-rules (intentionally not validated):
 17j. Duplicate `symbol` declaration ids within a single file are an error (same rule as duplicate `status` or `label` ids), reported as `NL.E0810`.
 17k. A `symbol` reference (`icon:NAME` or `capacity-icon:NAME`) must resolve to either a built-in or an earlier `symbol` declaration. A name that is neither is `NL.E0811`; forward references are an error (`NL.E0812`).
 
+**Color declarations**
+
+17l. Every `color` declaration has an id (`NL.E0813`): the id is what `bg:`, `fg:` and `text:` name, so a title-only `color "Brand" light:… dark:…` can never be used.
+17m. A `color` id must not be a built-in color name or alias (`red`, `blue`, `yellow`, `green`, `orange`, `purple`, `violet`, `gray`, `grey`, `navy`, `white`) or `none` (`NL.E0814`).
+17n. Every `color` declaration has both `light:` and `dark:` (`NL.E0815`, one error naming each missing key). `grayscale:` is optional and falls back to `light:`.
+17o. `light:`, `dark:` and `grayscale:` values are hex colors (`#` and three to eight hex digits, the form rule 19 accepts). A named color, `none`, a `color` id or any other value is `NL.E0816`, one error per value.
+17p. A `color` line takes only `light:`, `dark:`, `grayscale:`, `link:` and `description`; any other property is `NL.E0817`.
+17q. Duplicate `color` declaration ids within a single file are an error (same rule as duplicate `symbol` ids), reported as `NL.E0818`. A color id never collides with a style, symbol or entity id.
+17r. A color key (`bg`, `fg`, `text`) whose value is an identifier that is not a built-in color name, alias or `none` names a `color`. It resolves to a `color` declared earlier in the same file's config, or in a file the file includes with `config:merge` (directly or through further `config:merge` includes; an include's colors count as declared before every config entry, since includes come first). A name that resolves to neither is `NL.E0801`, and a name declared later in the same file is a forward reference, `NL.E0819`. A file never sees the colors of a file that includes it, and `config:ignore` and `config:isolate` includes contribute none. The validator reads only its own file, so in a file with a `config:merge` include it leaves a name it cannot find to `resolveIncludes`, which reports `NL.E0801` in that file, at the same line, column and span and with the same message, once the file's includes have merged (the pattern of Structural rule 6 and Reference rule 1).
+
 **Styles and content/rendering separation**
 
 18. `style:` references on entities and labels must resolve to a style declared in the applicable `config` scope.
-19. Style property values must be valid for their type: color properties (`bg`, `fg`, `text`) must be named colors (including aliases `grey` for `gray` and `violet` for `purple`), hex values, or `none`; `border` must be `solid`, `dashed`, or `dotted`; `shadow` must be `none`, `subtle`, `soft`, or `hard`; `font` must be `sans`, `serif`, or `mono`; `weight` must be `thin`, `light`, `normal`, or `bold`; `italic` must be `true` or `false`; `text-size`, `padding`, `spacing`, `header-height` must be `none`, `xs`, `sm`, `md`, `lg`, or `xl`; `corner-radius` must be `none`, `xs`, `sm`, `md`, `lg`, `xl`, or `full`; `bracket` must be `none`, `solid`, or `dashed`; `header-position` must be `beside` or `above`; `capacity-icon` must be `none`, `multiplier`, `person`, `people`, `points`, `time`, a custom `symbol` id, or a double-quoted Unicode literal; `timeline-position` must be `top`, `bottom`, or `both`; `minor-grid` must be `true` or `false`; `non-working` must be `hide` or `show` (any other value is `NL.E0800`, one error per value). An invalid color is `NL.E0801` and a value outside an enumerated key's list is `NL.E0802`, in a `style` block or on a `default` line; a key in a `style` block that is not a style property is `NL.E0803`.
+19. Style property values must be valid for their type: color properties (`bg`, `fg`, `text`) must be named colors (including aliases `grey` for `gray` and `violet` for `purple`), hex values, `none`, or the id of a `color` declaration (rule 17r); `border` must be `solid`, `dashed`, or `dotted`; `shadow` must be `none`, `subtle`, `soft`, or `hard`; `font` must be `sans`, `serif`, or `mono`; `weight` must be `thin`, `light`, `normal`, or `bold`; `italic` must be `true` or `false`; `text-size`, `padding`, `spacing`, `header-height` must be `none`, `xs`, `sm`, `md`, `lg`, or `xl`; `corner-radius` must be `none`, `xs`, `sm`, `md`, `lg`, `xl`, or `full`; `bracket` must be `none`, `solid`, or `dashed`; `header-position` must be `beside` or `above`; `capacity-icon` must be `none`, `multiplier`, `person`, `people`, `points`, `time`, a custom `symbol` id, or a double-quoted Unicode literal; `timeline-position` must be `top`, `bottom`, or `both`; `minor-grid` must be `true` or `false`; `non-working` must be `hide` or `show` (any other value is `NL.E0800`, one error per value). An invalid color is `NL.E0801` and a value outside an enumerated key's list is `NL.E0802`, in a `style` block or on a `default` line; a key in a `style` block that is not a style property is `NL.E0803`.
 20. Raw style properties (`bg`, `fg`, `text`, `border`, `icon`, `shadow`, `font`, `weight`, `italic`, `text-size`, `padding`, `spacing`, `header-height`, `corner-radius`, `bracket`, `header-position`, `capacity-icon`, `timeline-position`, `minor-grid`, `non-working`) may only appear in `style` blocks and `default <entity>` lines (both in config). Using them on any roadmap-section entity is an error (`NL.E0804`), including `non-working` on the `roadmap` line itself: write `default roadmap non-working:show` in config. The roadmap-only keys (`header-height`, `header-position`, `timeline-position`, `minor-grid`, `non-working`) are ignored on another entity's `default` line, which draws the warning `NL.W0703` (`default item minor-grid:true`); the file still validates. `default roadmap` takes them without a warning, and `style` blocks are not checked, since one block can be referenced by the roadmap and by other entities. When the roadmap's resolved style (its `default roadmap` line, then the style of each label on the `roadmap` line with the first label winning, then its own `style:`, a later key winning) sets `header-height:none` together with `timeline-position:bottom` or `both`, no date strip is drawn at all, which draws the warning `NL.W0704` on the `timeline-position` value. The check reads only styles and labels the file declares: a roadmap `style:` or label from an include could reset either key, so it stays silent then.
 
 **Defaults**

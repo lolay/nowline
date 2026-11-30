@@ -860,6 +860,18 @@ Modern dark background with high-contrast elements.
 - Subtle shadows may be adjusted or removed for dark contexts
 - Available via CLI flag (`--theme dark`) or embed config
 
+### Custom Colors
+
+A `color` declaration in config ([`dsl.md` § Config Section, Colors](./dsl.md#config-section)) names a color with one hex value per theme. A color key (`bg`, `fg`, `text`) that names it resolves at the same point a named color does (`resolveColor` in `packages/layout/src/themes/index.ts`), against the theme being rendered:
+
+| Theme | Value used |
+| --- | --- |
+| `light` | `light:` |
+| `dark` | `dark:` |
+| `grayscale` | `grayscale:` when the declaration has one, else `light:` |
+
+The lookup goes built-in name or alias first, then the colors the entity's config scope holds (the file's own and those of its `config:merge` includes, the parent winning a collision; an isolated region uses its own file's), then the value as written. A built-in name can never be shadowed (the validator rejects such an id), so adding a `color` never changes how an existing name renders. Because the value is resolved before anything reads it, contrast picks, the status-dot palette, wave tints and every other consumer of a resolved style see a plain hex value and need no change. A file that declares no `color` renders byte-for-byte as before.
+
 ### Custom Themes
 
 The `config > defaults` system enables per-roadmap theming — users set `font`, `text-size`, `padding`, `spacing`, `corner-radius`, `shadow`, colors, and other style properties on entity types via defaults. Named styles in config act as reusable theme tokens. No separate "theme" feature is needed — the style system is the theming system.
