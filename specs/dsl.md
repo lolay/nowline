@@ -958,7 +958,9 @@ A `symbol` line accepts:
 
 The id is the lookup key used by `icon:my-symbol` and `capacity-icon:my-symbol`. Custom symbol ids cannot shadow built-in icon names (`none`, `multiplier`, `person`, `people`, `points`, `time`, `shield`, `warning`, `lock`) — the renderer's built-in vocabulary is reserved.
 
-`symbol` declarations must precede any reference. Authors use the inline Unicode-literal form (`capacity-icon:"💰"`) for one-off symbols; `symbol` declarations are for reusable named ones.
+`symbol` declarations must precede any reference in the same file. Authors use the inline Unicode-literal form (`capacity-icon:"💰"`) for one-off symbols; `symbol` declarations are for reusable named ones.
+
+Symbols are config items, so includes treat them as they treat styles. Under `config:merge` (the default) a child's symbols merge into the parent's config and the parent wins a collision, with the shadowing warning. Under `config:ignore` they are dropped. Under `config:isolate` they are visible only inside the child, and the parent's symbols are not visible to the child. A file can reference a symbol declared in a `config:merge` include, at any depth, as well as its own: that is the shared icon set pattern (`include "icons.nowline" roadmap:ignore`). It cannot reference a symbol of the file that includes it. See Validation Rule 17k.
 
 **Defaults** — set default property values for an entity type. Each line declares one default. Supported entity types: `item`, `label`, `swimlane`, `roadmap`, `parallel`, `group`, `milestone`, `footnote`, `anchor`.
 
@@ -1290,7 +1292,7 @@ Non-rules (intentionally not validated):
 17h. `ascii:` value, if present, must be a quoted string of length ≤ 3 ASCII characters (`NL.E0808`). A `symbol` line takes only `unicode:`, `ascii:`, `link:`, and `description`; any other property is `NL.E0809`.
 17i. A `symbol` id must not match any built-in icon name (`none`, `multiplier`, `person`, `people`, `points`, `time`, `shield`, `warning`, `lock`, `calendar`, plus any other built-ins the renderer reserves). Shadowing is an error (`NL.E0805`).
 17j. Duplicate `symbol` declaration ids within a single file are an error (same rule as duplicate `status` or `label` ids), reported as `NL.E0810`.
-17k. A `symbol` reference (`icon:NAME` or `capacity-icon:NAME`) must resolve to either a built-in or an earlier `symbol` declaration. A name that is neither is `NL.E0811`; forward references are an error (`NL.E0812`).
+17k. A `symbol` reference (`icon:NAME` or `capacity-icon:NAME`) whose value is an identifier must resolve to a built-in, to a `symbol` declared earlier in the same file's config, or to a `symbol` in a file the file includes with `config:merge` (directly or through further `config:merge` includes; an include's symbols count as declared before every config entry, since includes come first). A name that resolves to none of these is `NL.E0811`, and a name declared later in the same file is a forward reference, `NL.E0812`. A file never sees the symbols of a file that includes it, and `config:ignore` and `config:isolate` includes contribute none. The validator reads only its own file, so in a file with a `config:merge` include it leaves a name it cannot find to `resolveIncludes`, which reports `NL.E0811` in that file, at the same line, column and span and with the same message, once the file's includes have merged (the pattern of Structural rule 6 and Reference rule 1). A double-quoted Unicode literal is not a reference (rule 17e).
 
 **Styles and content/rendering separation**
 
