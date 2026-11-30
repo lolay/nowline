@@ -230,6 +230,12 @@ interface ResolveContext {
     edges: Map<string, WaveIncludeEdge[]>;
     /** Children that failed include rule 12 (NL.E0202). */
     failedWaves: Set<string>;
+    /**
+     * Absolute paths of the files whose merged config may lack an item: a
+     * `config:merge` include of theirs, at any depth, was not merged or failed
+     * to parse. The deferred color and symbol checks stay silent for them.
+     */
+    incompleteConfig: Set<string>;
 }
 
 function emptyConfig(): ResolvedConfig {
@@ -321,6 +327,7 @@ export async function resolveIncludes(
         files: new Map(),
         edges: new Map(),
         failedWaves: new Set(),
+        incompleteConfig: new Set(),
     };
     const { config, content } = await resolveFile(file, absPath, ctx);
     // The wave S, P and G evaluations run once, over everything resolved.
@@ -344,8 +351,9 @@ export async function resolveIncludes(
     // `capacity-icon:`, that the root names but none of its merged files
     // declares; the validator defers them here for a file with a config:merge
     // include.
-    ctx.diagnostics.push(...checkMergedColors(file, absPath, config, ctx.diagnostics));
-    ctx.diagnostics.push(...checkMergedSymbols(file, absPath, config, ctx.diagnostics));
+    const configIncomplete = ctx.incompleteConfig.has(absPath);
+    ctx.diagnostics.push(...checkMergedColors(file, absPath, config, configIncomplete));
+    ctx.diagnostics.push(...checkMergedSymbols(file, absPath, config, configIncomplete));
     return {
         config,
         content,
@@ -389,22 +397,29 @@ async function resolveFile(
     const seenIncludes = new Set<string>();
     for (const inc of file.includes) {
         const childRelPath = inc.path;
+        const configMode = getIncludeMode(inc, 'config') ?? 'merge';
+        const roadmapMode = getIncludeMode(inc, 'roadmap') ?? 'merge';
         // Every include error is coded, at the path on the include line.
         const fail = <K extends MessageCode>(code: K, ...args: MessageArgs<K>): void => {
             ctx.diagnostics.push(includeError(absPath, inc, code, ...args));
         };
+        // A merged include that never arrives may have held a config item.
+        const skip = <K extends MessageCode>(code: K, ...args: MessageArgs<K>): void => {
+            fail(code, ...args);
+            if (configMode === 'merge') ctx.incompleteConfig.add(absPath);
+        };
 
         if (ctx.policy?.kind === 'disabled') {
-            fail('NL.E0209', { path: childRelPath });
+            skip('NL.E0209', { path: childRelPath });
             continue;
         }
         const located = await locateInclude(absPath, childRelPath, ctx);
         if ('refused' in located) {
-            fail('NL.E0208', located.refused);
+            skip('NL.E0208', located.refused);
             continue;
         }
         if ('unreadable' in located) {
-            fail('NL.E0203', located.unreadable);
+            skip('NL.E0203', located.unreadable);
             continue;
         }
         const childAbsPath = located.absPath;
@@ -421,29 +436,26 @@ async function resolveFile(
             const chain = [...ctx.resolving.slice(cycleStart), childAbsPath]
                 .map((p) => relative(ctx.displayBase, p))
                 .join(' → ');
-            fail('NL.E0204', { path: childRelPath, chain });
+            skip('NL.E0204', { path: childRelPath, chain });
             continue;
         }
         // `resolving` holds the chain down to this file, the root included,
         // so its length is the child's depth.
         if (ctx.resolving.length > MAX_INCLUDE_DEPTH) {
-            fail('NL.E0210', { path: childRelPath, max: MAX_INCLUDE_DEPTH });
+            skip('NL.E0210', { path: childRelPath, max: MAX_INCLUDE_DEPTH });
             continue;
         }
         if (!childAbsPath.endsWith('.nowline')) {
-            fail('NL.E0203', { reason: 'not-nowline', path: childRelPath });
+            skip('NL.E0203', { reason: 'not-nowline', path: childRelPath });
             continue;
         }
-
-        const configMode = getIncludeMode(inc, 'config') ?? 'merge';
-        const roadmapMode = getIncludeMode(inc, 'roadmap') ?? 'merge';
 
         let childFile: NowlineFile | undefined;
         try {
             const text = await ctx.readFile(childAbsPath);
             childFile = await parseString(ctx.services, text, childAbsPath);
         } catch (err) {
-            fail('NL.E0203', unreadableArgs(childRelPath, err));
+            skip('NL.E0203', unreadableArgs(childRelPath, err));
             continue;
         }
 
@@ -464,6 +476,12 @@ async function resolveFile(
         });
 
         applyConfigMode(config, childConfig, configMode, childAbsPath, ctx.diagnostics);
+        if (
+            configMode === 'merge' &&
+            (hasParseErrors(childFile) || ctx.incompleteConfig.has(childAbsPath))
+        ) {
+            ctx.incompleteConfig.add(absPath);
+        }
         applyRoadmapMode(
             content,
             childContent,

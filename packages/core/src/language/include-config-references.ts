@@ -59,32 +59,6 @@ export function configRuleNeedsIncludes(file: NowlineFile): boolean {
     });
 }
 
-// An include the resolver never merged: unreadable, circular, outside the
-// include root, includes disabled, or too deep. Any config item it would
-// have brought is missing from the merged config.
-const UNMERGED_INCLUDE_CODES: ReadonlySet<string> = new Set([
-    'NL.E0203',
-    'NL.E0204',
-    'NL.E0208',
-    'NL.E0209',
-    'NL.E0210',
-]);
-
-/**
- * True when an include was not merged, or was merged from a file that failed
- * to parse, so the merged config may lack an item one of them declares.
- * Other resolver errors (a wave rule, an included file's unresolved
- * reference, another rule's miss) leave the merged config whole.
- */
-export function anIncludeFailed(diagnostics: readonly ResolveDiagnostic[]): boolean {
-    return diagnostics.some(
-        (d) =>
-            d.severity === 'error' &&
-            (d.syntax !== undefined ||
-                (d.code !== undefined && UNMERGED_INCLUDE_CODES.has(d.code))),
-    );
-}
-
 /** How one deferred reference rule reads the file and reports a miss. */
 export interface MergedReferenceRule<K extends MessageCode> {
     references: (file: NowlineFile) => ConfigReference[];
@@ -97,18 +71,19 @@ export interface MergedReferenceRule<K extends MessageCode> {
 /**
  * `rule.code` at each reference of the root that names an item its merged
  * config does not hold, when the validator deferred the rule. Silent when
- * an include failed (`anIncludeFailed`): it may be the one that declares the
- * item.
+ * the root's merged config may be incomplete (a `config:merge` include, at
+ * any depth, was not merged or failed to parse): that include may be the one
+ * that declares the item.
  */
 export function checkMergedReferences<K extends MessageCode>(
     rootFile: NowlineFile,
     rootAbs: string,
     rootConfig: ResolvedConfig,
-    diagnostics: readonly ResolveDiagnostic[],
+    configIncomplete: boolean,
     rule: MergedReferenceRule<K>,
 ): ResolveDiagnostic[] {
     if (!configRuleNeedsIncludes(rootFile)) return [];
-    if (anIncludeFailed(diagnostics)) return [];
+    if (configIncomplete) return [];
     const out: ResolveDiagnostic[] = [];
     for (const ref of rule.references(rootFile)) {
         if (rule.isDeclared(rootConfig, ref.value)) continue;

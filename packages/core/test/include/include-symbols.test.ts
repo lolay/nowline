@@ -143,6 +143,27 @@ describe('symbols across includes', () => {
         expect(routedCodes(r)).not.toContain('NL.E0811');
     });
 
+    it.each(['config:ignore', 'config:isolate'])(
+        'still reports when only a %s include failed to parse',
+        async (mode) => {
+            const r = await resolveAt({
+                'parent.nowline': `include "icons.nowline" roadmap:ignore\ninclude "broken.nowline" ${mode} roadmap:ignore\nconfig\nstyle finance\n  icon: nope\nroadmap r\nswimlane s\n  item x duration:1w\n`,
+                'icons.nowline': icons,
+                'broken.nowline': 'config\nsymbol\n  )))\n',
+            });
+            expect(r.diagnostics.some((d) => d.syntax !== undefined)).toBe(true);
+            expect(routedCodes(r)).toContain('NL.E0811');
+        },
+    );
+
+    it('stays silent when a nested config:merge include failed to resolve', async () => {
+        const r = await resolveAt({
+            'parent.nowline': parent('roadmap:ignore', 'style finance\n  icon: nope'),
+            'icons.nowline': 'include "missing.nowline" roadmap:ignore\nconfig\n',
+        });
+        expect(r.diagnostics.map((d) => d.code)).toEqual(['NL.E0203']);
+    });
+
     it('stays silent when an include failed to resolve: it may hold the symbol', async () => {
         const r = await resolveAt({
             'parent.nowline': parent('roadmap:ignore', 'style finance\n  icon: budget'),

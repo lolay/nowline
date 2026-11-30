@@ -53,9 +53,9 @@ export function checkMergedSymbols(
     rootFile: NowlineFile,
     rootAbs: string,
     rootConfig: ResolvedConfig,
-    diagnostics: readonly ResolveDiagnostic[],
+    configIncomplete: boolean,
 ): ResolveDiagnostic[] {
-    return checkMergedReferences(rootFile, rootAbs, rootConfig, diagnostics, {
+    return checkMergedReferences(rootFile, rootAbs, rootConfig, configIncomplete, {
         references: symbolReferences,
         isDeclared: (config, name) => config.symbols.has(name),
         code: 'NL.E0811',

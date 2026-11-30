@@ -38,9 +38,9 @@ export function checkMergedColors(
     rootFile: NowlineFile,
     rootAbs: string,
     rootConfig: ResolvedConfig,
-    diagnostics: readonly ResolveDiagnostic[],
+    configIncomplete: boolean,
 ): ResolveDiagnostic[] {
-    return checkMergedReferences(rootFile, rootAbs, rootConfig, diagnostics, {
+    return checkMergedReferences(rootFile, rootAbs, rootConfig, configIncomplete, {
         references: colorReferences,
         isDeclared: (config, name) => config.colors.has(name),
         code: 'NL.E0801',
