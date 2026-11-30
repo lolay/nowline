@@ -6,7 +6,8 @@
 import { isItemDeclaration, isSwimlaneDeclaration } from '@nowline/core';
 import { describe, expect, it } from 'vitest';
 import { resolveStyle, type StyleContext } from '../src/style-resolution.js';
-import { lightTheme, resolveColor } from '../src/themes/index.js';
+import { darkTheme, grayscaleTheme, lightTheme, resolveColor } from '../src/themes/index.js';
+import type { Theme } from '../src/themes/shape.js';
 import { parseAndResolve } from './helpers.js';
 
 async function resolveRoadmap(source: string): Promise<{ nonWorking?: string }> {
@@ -16,6 +17,7 @@ async function resolveRoadmap(source: string): Promise<{ nonWorking?: string }> 
         styles: resolved.config.styles,
         defaults: resolved.config.defaults,
         labels: resolved.content.labels,
+        colors: resolved.config.colors,
     };
     return resolveStyle('roadmap', file.roadmapDecl?.properties ?? [], ctx) as {
         nonWorking?: string;
@@ -75,6 +77,7 @@ describe('resolveStyle: multiple styled labels', () => {
             styles: resolved.config.styles,
             defaults: resolved.config.defaults,
             labels: resolved.content.labels,
+            colors: resolved.config.colors,
         };
         const lane = file.roadmapEntries.find(isSwimlaneDeclaration);
         const item = lane?.content.find(isItemDeclaration);
@@ -113,6 +116,7 @@ describe('resolveStyle: `default <entity> style:`', () => {
             styles: resolved.config.styles,
             defaults: resolved.config.defaults,
             labels: resolved.content.labels,
+            colors: resolved.config.colors,
         };
         const lane = file.roadmapEntries.find(isSwimlaneDeclaration);
         const item = lane?.content.find(isItemDeclaration);
@@ -142,5 +146,61 @@ describe('resolveStyle: `default <entity> style:`', () => {
             ' style:calm',
         );
         expect(style.border).toBe('dotted');
+    });
+});
+
+// A `color` declaration (specs/rendering.md § Custom Colors): a color key that
+// names it takes the value for the theme being rendered, a named value
+// resolves in that theme, and a theme the color leaves out keeps whatever the
+// key would have been without it.
+describe('resolveStyle: custom colors per theme', () => {
+    const config = [
+        'color brand light:#2f855a dark:#48bb78',
+        'color alert light:#b91c1c dark:red',
+        'color edge dark:yellow',
+        'style chip',
+        '  bg: brand',
+        '  text: alert',
+        'default item fg:edge',
+    ].join('\n');
+
+    async function resolveItem(theme: Theme, itemProps = ' style:chip') {
+        const { file, resolved } = await parseAndResolve(
+            `nowline v1\n\nconfig\n\n${config}\n\nroadmap r "R" start:2026-01-05 scale:1w\n\nswimlane s\n  item a duration:1w${itemProps}\n`,
+        );
+        const ctx: StyleContext = {
+            theme,
+            styles: resolved.config.styles,
+            defaults: resolved.config.defaults,
+            labels: resolved.content.labels,
+            colors: resolved.config.colors,
+        };
+        const item = file.roadmapEntries
+            .find(isSwimlaneDeclaration)
+            ?.content.find(isItemDeclaration);
+        return resolveStyle('item', item?.properties ?? [], ctx);
+    }
+
+    it('takes the light: value under the light theme', async () => {
+        const style = await resolveItem(lightTheme);
+        expect(style.bg).toBe('#2f855a');
+        expect(style.text).toBe('#b91c1c');
+    });
+
+    it('takes the dark: value under the dark theme, a named one in the dark palette', async () => {
+        const style = await resolveItem(darkTheme);
+        expect(style.bg).toBe('#48bb78');
+        expect(style.text).toBe(resolveColor('red', darkTheme));
+        expect(style.fg).toBe(resolveColor('yellow', darkTheme));
+    });
+
+    it('keeps the default for a theme the color leaves out', async () => {
+        const plain = await resolveItem(grayscaleTheme, '');
+        const styled = await resolveItem(grayscaleTheme);
+        expect(styled.bg).toBe(plain.bg);
+        expect(styled.text).toBe(plain.text);
+        expect(styled.fg).toBe(plain.fg);
+        // Under light, `edge` has no value either: the border is the theme's.
+        expect((await resolveItem(lightTheme)).fg).toBe(lightTheme.entities.item.fg);
     });
 });

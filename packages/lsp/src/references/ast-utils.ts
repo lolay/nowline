@@ -1,5 +1,6 @@
 import type {
     AnchorDeclaration,
+    ColorDeclaration,
     EntityProperty,
     FootnoteDeclaration,
     GroupBlock,
@@ -21,6 +22,7 @@ import type {
 } from '@nowline/core';
 import {
     isAnchorDeclaration,
+    isColorDeclaration,
     isFootnoteDeclaration,
     isGroupBlock,
     isItemDeclaration,
@@ -90,6 +92,7 @@ export {
     BUILTIN_STATUSES,
     CALENDAR_MODES,
     COLOR_NAMES,
+    COLOR_THEME_KEYS,
     INCLUDE_MODES,
     NON_WORKING_DISPLAYS,
     STYLE_PROP_ENUMS,
@@ -106,6 +109,8 @@ export { propKey };
  * Includes both roadmap-section declarations (item, swimlane, person, …) and
  * config-section declarations (`style`, `symbol`) so cmd+click on
  * `style:enterprise-style` and `icon:my-symbol` resolves to the right place.
+ * `color` declarations are here so hover describes them and `bg:`, `fg:` and
+ * `text:` completion offers them.
  *
  * `non-working` and `working` declarations are here so `declarationAt` (hover)
  * sees them, but `collectNamedEntities` skips them: nothing references a
@@ -119,6 +124,7 @@ export type NamedEntity =
     | GroupBlock
     | StyleDeclaration
     | SymbolDeclaration
+    | ColorDeclaration
     | NonWorkingDeclaration
     | WorkingDeclaration;
 
@@ -266,6 +272,7 @@ export function declarationAt(leaf: CstNode | undefined): NamedEntity | undefine
         isWaveDeclaration(owner) ||
         isStyleDeclaration(owner) ||
         isSymbolDeclaration(owner) ||
+        isColorDeclaration(owner) ||
         isNonWorkingDeclaration(owner) ||
         isWorkingDeclaration(owner)
     ) {

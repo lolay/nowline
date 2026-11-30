@@ -1,5 +1,6 @@
 import {
     assignWaves,
+    isColorDeclaration,
     isGroupBlock,
     isItemDeclaration,
     isNonWorkingDeclaration,
@@ -95,7 +96,11 @@ export class NowlineHoverProvider implements HoverProvider {
         const props =
             (entity as { properties?: { key: string; value?: string; values?: string[] }[] })
                 .properties ?? [];
-        const surfaced = isCalendarDeclaration(entity) ? CALENDAR_SURFACED : ITEM_SURFACED;
+        const surfaced = isCalendarDeclaration(entity)
+            ? CALENDAR_SURFACED
+            : isColorDeclaration(entity)
+              ? COLOR_SURFACED
+              : ITEM_SURFACED;
         const rendered: string[] = [];
         for (const key of surfaced) {
             const prop = props.find((p) => propKey(p as { key: string }) === key);
@@ -125,6 +130,10 @@ const ITEM_SURFACED = ['status', 'owner', 'link', 'date', 'duration', 'size', 'e
 // A `non-working` / `working` declaration is described by its days, not by an
 // item's status or duration (specs/working-calendar.md §4.1).
 const CALENDAR_SURFACED = ['date', 'every', 'start', 'end'];
+
+// A `color` declaration is described by its value per theme (specs/dsl.md
+// § Config Section, Colors).
+const COLOR_SURFACED = ['light', 'dark', 'grayscale', 'link'];
 
 /**
  * Why a calendar declaration's title is never drawn, or undefined when it is

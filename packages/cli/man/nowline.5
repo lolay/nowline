@@ -42,7 +42,7 @@ files.
 .It
 .Sy config
 section (optional). Rendering configuration: styles, defaults,
-scale, calendar, symbols, non-working and working days.
+scale, calendar, symbols, colors, non-working and working days.
 .It
 .Sy roadmap
 section (required). Content: persons, teams, anchors, labels, sizes,
@@ -162,6 +162,7 @@ The included file's
 .Sy scale ,
 .Sy style ,
 .Sy symbol ,
+.Sy color ,
 .Sy default ,
 .Sy calendar ,
 .Sy non-working ,
@@ -305,12 +306,13 @@ section marker appears before
 .Sy roadmap .
 Config keywords sit at the top level (not indented under the
 marker) and define rendering vocabulary, defaults, axis settings,
-day arithmetic, non-working days, and custom symbols.
+day arithmetic, non-working days, custom symbols, and custom colors.
 .Pp
-Seven config keywords:
+Eight config keywords:
 .Sy scale ,
 .Sy style ,
 .Sy symbol ,
+.Sy color ,
 .Sy default ,
 .Sy calendar ,
 .Sy non-working ,
@@ -378,6 +380,79 @@ A
 .Sy symbol
 id must not shadow a built-in icon name
 .Pq Sy none , Sy multiplier , Sy person , Sy people , Sy points , Sy time , Sy shield , Sy warning , Sy lock .
+.Ss color \(em named color per theme
+A
+.Sy color
+declares a named color with its own value in each theme, for use by the
+.Sy bg: ,
+.Sy fg: ,
+and
+.Sy text:
+style properties.
+A built-in named color such as
+.Sy red
+already follows the theme, and a hex value is the same in every theme;
+a
+.Sy color
+declaration gives an author's own values the first behaviour, so one
+brand color reads well under the light theme and the dark theme alike.
+.Bd -literal -offset indent
+color brand "Customer brand" light:#2f855a dark:#48bb78
+color brand-ink light:white dark:#0b1220 grayscale:white
+color subtle-border dark:none
+
+style brand-chip "Customer"
+  bg: brand
+  fg: brand
+  text: brand-ink
+
+default item fg:subtle-border
+.Ed
+.Pp
+Required: an id, which is the name
+.Sy bg: ,
+.Sy fg: ,
+and
+.Sy text:
+use, and at least one of
+.Sy light: ,
+.Sy dark: ,
+and
+.Sy grayscale: ,
+each the value under that theme.
+.Pp
+Optional: a title,
+.Sy description ,
+and
+.Sy link: .
+.Pp
+A value is a hex color
+.Pq Sy #2563eb ,
+a built-in named color or alias, or
+.Sy none ;
+it cannot be another
+.Sy color
+id, so resolution never chains.
+A named value resolves in its own theme:
+.Sy dark:red
+is the dark theme's red.
+A theme the declaration leaves out keeps the default: under that theme,
+a key that names the color counts as unset, so
+.Sy subtle-border
+above changes item borders under the dark theme only.
+.Pp
+A
+.Sy color
+id must not be a built-in color name or alias
+.Pq Sy red , Sy blue , Sy yellow , Sy green , Sy orange , Sy purple , Sy violet , Sy gray , Sy grey , Sy navy , Sy white
+or
+.Sy none ,
+and a
+.Sy color
+must be declared before any reference to it.
+Colors have their own namespace: a style, a symbol, and a color may
+share an id.
+Includes treat colors as they treat styles and symbols.
 .Ss default \(em default property values per entity type
 .Sy default <entity> <properties>
 sets default property values for a given entity type.
@@ -1521,17 +1596,23 @@ Named
 .Pc ,
 hex
 .Pq Sy #2563eb ,
-or
+the id of a
+.Sy color
+declaration (a value per theme), or
 .Sy none
 (transparent).
 .It Sy fg
 Border/outline color.
-Named, hex, or
+Named, hex, a
+.Sy color
+id, or
 .Sy none
 (no border).
 .It Sy text
 Text color.
-Named, hex, or
+Named, hex, a
+.Sy color
+id, or
 .Sy none
 (hides text).
 .It Sy border
@@ -1917,8 +1998,11 @@ line:
 .Sy bg: , fg: ,
 and
 .Sy text:
-take a named color, a hex value, or
-.Sy none
+take a named color, a hex value,
+.Sy none ,
+or the id of a
+.Sy color
+declaration
 .Pq Sy NL.E0801 ;
 a key with a fixed set of values, such as
 .Sy border: , shadow: ,
@@ -2376,6 +2460,63 @@ declaration
 .Pq Sy NL.E0811 .
 Forward references are an error
 .Pq Sy NL.E0812 .
+.El
+.Ss Colors
+.Bl -bullet -offset indent -compact
+.It
+Every
+.Sy color
+declaration must have an id
+.Pq Sy NL.E0813
+and at least one of
+.Sy light: , dark: ,
+and
+.Sy grayscale:
+.Pq Sy NL.E0815 .
+.It
+.Sy light: , dark: ,
+and
+.Sy grayscale:
+values must be a hex color, a built-in named color or alias, or
+.Sy none ;
+a
+.Sy color
+id or any other value is
+.Sy NL.E0816 .
+.It
+A
+.Sy color
+takes only
+.Sy light: , dark: , grayscale: , link: ,
+and
+.Sy description ;
+any other property is
+.Sy NL.E0817 .
+.It
+A
+.Sy color
+id must not be a built-in color name or alias, or
+.Sy none
+.Pq Sy NL.E0814 ,
+and must be unique in the file
+.Pq Sy NL.E0818 .
+.It
+A
+.Sy bg: , fg: ,
+or
+.Sy text:
+value that is not a built-in color, a hex value, or
+.Sy none
+names a
+.Sy color .
+It must resolve to an earlier
+.Sy color
+declaration in the file or to one from a
+.Sy config:merge
+include
+.Pq Sy NL.E0801 .
+Forward references are an error
+.Pq Sy NL.E0819 .
 .El
 .Sh EXAMPLES
 A complete

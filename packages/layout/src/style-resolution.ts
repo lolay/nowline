@@ -1,4 +1,5 @@
 import type {
+    ColorDeclaration,
     DefaultDeclaration,
     EntityProperty,
     LabelDeclaration,
@@ -7,7 +8,7 @@ import type {
 } from '@nowline/core';
 import { propKey, styleLayers } from '@nowline/core/internal';
 import { isNonWorkingDisplay } from './non-working-display.js';
-import { resolveColor } from './themes/index.js';
+import { resolveColor, resolveStyleColor } from './themes/index.js';
 import type { EntityStyle, Theme } from './themes/shape.js';
 import type { ResolvedStyle, SizeBucket } from './types.js';
 
@@ -31,6 +32,9 @@ export interface StyleContext {
     defaults: Map<string, DefaultDeclaration>;
     // Map of label id → LabelDeclaration for resolving label styles.
     labels: Map<string, LabelDeclaration>;
+    // Map of color id → ColorDeclaration (resolveIncludes().config.colors):
+    // a `bg:` / `fg:` / `text:` that names one takes its value for `theme`.
+    colors: ReadonlyMap<string, ColorDeclaration>;
 }
 
 function entityStyleToResolved(e: EntityStyle, theme: Theme): ResolvedStyle {
@@ -64,17 +68,18 @@ function entityStyleToResolved(e: EntityStyle, theme: Theme): ResolvedStyle {
 }
 
 // Apply a single style property (from `style` blocks, `default` blocks, or
-// label styles) onto an accumulating ResolvedStyle.
-function applyProp(target: ResolvedStyle, key: string, value: string, theme: Theme): void {
+// label styles) onto an accumulating ResolvedStyle. A color key that names a
+// `color` with no value for this theme leaves the key as it was.
+function applyProp(target: ResolvedStyle, key: string, value: string, ctx: StyleContext): void {
     switch (key) {
         case 'bg':
-            target.bg = resolveColor(value, theme);
+            target.bg = resolveStyleColor(value, ctx.theme, ctx.colors) ?? target.bg;
             break;
         case 'fg':
-            target.fg = resolveColor(value, theme);
+            target.fg = resolveStyleColor(value, ctx.theme, ctx.colors) ?? target.fg;
             break;
         case 'text':
-            target.text = resolveColor(value, theme);
+            target.text = resolveStyleColor(value, ctx.theme, ctx.colors) ?? target.text;
             break;
         case 'border':
             if (value === 'solid' || value === 'dashed' || value === 'dotted')
@@ -155,23 +160,23 @@ function coerceSize(value: string, max: SizeBucket): SizeBucket {
 function applyStyleDecl(
     target: ResolvedStyle,
     decl: StyleDeclaration | undefined,
-    theme: Theme,
+    ctx: StyleContext,
 ): void {
     if (!decl) return;
     for (const p of decl.properties as StyleProperty[]) {
-        applyProp(target, propKey(p), p.value, theme);
+        applyProp(target, propKey(p), p.value, ctx);
     }
 }
 
 function applyProperties(
     target: ResolvedStyle,
     props: readonly EntityProperty[],
-    theme: Theme,
+    ctx: StyleContext,
 ): void {
     for (const p of props) {
         const key = propKey(p);
         if (p.value !== undefined) {
-            applyProp(target, key, p.value, theme);
+            applyProp(target, key, p.value, ctx);
         }
     }
 }
@@ -195,12 +200,12 @@ export function resolveStyle(
         switch (layer.level) {
             case 'default':
             case 'inline':
-                applyProperties(out, layer.props, ctx.theme);
+                applyProperties(out, layer.props, ctx);
                 break;
             case 'label':
                 break;
             default:
-                applyStyleDecl(out, layer.decl, ctx.theme);
+                applyStyleDecl(out, layer.decl, ctx);
         }
     }
     return out;

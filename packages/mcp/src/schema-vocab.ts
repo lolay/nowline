@@ -37,8 +37,18 @@ export const SCHEMA_VOCABULARY = {
     ],
     // Keywords of the `config` section. `non-working` and `working` declare
     // calendar days (specs/working-calendar.md); the others configure the
-    // chart's scale, calendar, styles, symbols and per-entity defaults.
-    configKeywords: ['scale', 'calendar', 'style', 'symbol', 'default', 'non-working', 'working'],
+    // chart's scale, calendar, styles, symbols, named colors and per-entity
+    // defaults.
+    configKeywords: [
+        'scale',
+        'calendar',
+        'style',
+        'symbol',
+        'color',
+        'default',
+        'non-working',
+        'working',
+    ],
     // Properties of a `non-working` / `working` declaration: one day (`date`),
     // a range (`start`, `end`), or a recurring weekday (`every`).
     calendarDeclarationKeys: ['date', 'start', 'end', 'every'],

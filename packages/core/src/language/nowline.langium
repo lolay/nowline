@@ -22,8 +22,8 @@ IncludeOption:
 // --- Config Entries ---
 
 ConfigEntry:
-    ScaleBlock | CalendarBlock | StyleDeclaration | SymbolDeclaration | DefaultDeclaration |
-    NonWorkingDeclaration | WorkingDeclaration;
+    ScaleBlock | CalendarBlock | StyleDeclaration | SymbolDeclaration | ColorDeclaration |
+    DefaultDeclaration | NonWorkingDeclaration | WorkingDeclaration;
 
 ScaleBlock:
     'scale'
@@ -35,9 +35,10 @@ CalendarBlock:
 
 // 'wave' appears here because it is a declaration keyword (WaveDeclaration) that the
 // lexer prefers over ID; a v1 file could already write e.g. `name: wave` in a block.
-// 'non-working' and 'working' are listed for the same reason (calendar declaration keywords).
+// 'non-working' and 'working' are listed for the same reason (calendar declaration keywords),
+// and 'color' too (ColorDeclaration keyword).
 BlockPropertyValue returns string:
-    ID | INTEGER | STRING | DURATION_LITERAL | 'wave' | 'non-working' | 'working';
+    ID | INTEGER | STRING | DURATION_LITERAL | 'wave' | 'non-working' | 'working' | 'color';
 
 StyleDeclaration:
     'style' (name=EntityName)? (title=STRING)?
@@ -45,6 +46,14 @@ StyleDeclaration:
 
 SymbolDeclaration:
     'symbol' (name=EntityName)? (title=STRING)?
+    (properties+=EntityProperty)*
+    (INDENT description=DescriptionDirective DEDENT)?;
+
+// A named color with a value per theme (specs/dsl.md § Config Section, Colors). The id is
+// optional here so a missing one gets the validator's NL.E0813 rather than a parse error;
+// the light:/dark:/grayscale: keys and their values are the validator's too.
+ColorDeclaration:
+    'color' (name=EntityName)? (title=STRING)?
     (properties+=EntityProperty)*
     (INDENT description=DescriptionDirective DEDENT)?;
 
@@ -56,9 +65,10 @@ SymbolDeclaration:
 // are not grammar keywords and therefore lex as ID without help. 'wave' is listed for
 // the same reason (WaveDeclaration keyword), so v1 values such as `icon:wave` keep parsing.
 // 'non-working' and 'working' (NonWorkingDeclaration / WorkingDeclaration keywords) follow
-// the 'wave' precedent. Longer words such as `non-working-team` still lex as ID.
+// the 'wave' precedent, and 'color' (ColorDeclaration keyword) follows them. Longer words
+// such as `non-working-team` or `color-blind` still lex as ID.
 StylePropertyValue returns string:
-    ID | COLOR_HEX | STRING | 'person' | 'wave' | 'non-working' | 'working';
+    ID | COLOR_HEX | STRING | 'person' | 'wave' | 'non-working' | 'working' | 'color';
 
 // Calendar declarations (specs/working-calendar.md). Id and title are optional; the
 // property shapes (date, start, end, every) are enforced by the validator, not the grammar.
@@ -94,7 +104,7 @@ RoadmapEntry:
 // word everywhere a v1 file could already write an identifier. 'non-working' and
 // 'working' are admitted for the same reason.
 EntityName returns string:
-    ID | 'wave' | 'non-working' | 'working';
+    ID | 'wave' | 'non-working' | 'working' | 'color';
 
 PersonDeclaration:
     'person' (name=EntityName)? (title=STRING)?
@@ -203,9 +213,9 @@ StyleProperty:
 // as a property-atom value (e.g. `default swimlane capacity-icon:person`). 'wave' is
 // listed for the same reason, so v1 values such as `after:wave` and `owner:wave` keep parsing.
 // 'non-working' and 'working' are listed for the same reason, so a bare value such as
-// `owner:working` keeps parsing.
+// `owner:working` keeps parsing. 'color' is listed for the same reason (`labels:[color]`).
 PropertyAtom returns string:
-    ID | STRING | DURATION_LITERAL | PERCENTAGE | URL | DATE_LITERAL | COLOR_HEX | DECIMAL | INTEGER | 'person' | 'wave' | 'non-working' | 'working';
+    ID | STRING | DURATION_LITERAL | PERCENTAGE | URL | DATE_LITERAL | COLOR_HEX | DECIMAL | INTEGER | 'person' | 'wave' | 'non-working' | 'working' | 'color';
 
 // --- Terminals ---
 // INDENT/DEDENT must be declared before ID to avoid Chevrotain unreachable-token errors.

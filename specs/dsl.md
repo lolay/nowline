@@ -164,7 +164,7 @@ footnote capacity-risk "Team capacity risk" on:[mobile, platform]
 | `scale`     | Display settings for the timeline axis (properties indented beneath). Optional.                |
 | `style`     | Named visual definition (properties indented beneath).                                         |
 | `symbol`    | Named declaration of a custom symbol for use by `icon:` and `capacity-icon:` style properties. `[id] ["title"] unicode:"..."` (required) plus optional `ascii:"..."` fallback and universal properties. |
-| `color`     | Named color with a value per theme, for use by the `bg`, `fg` and `text` style properties. `id ["title"] light:#hex dark:#hex` (the id and both keys are required) plus optional `grayscale:#hex` and universal properties. See "Colors" under Config Section. |
+| `color`     | Named color with a value per theme, for use by the `bg`, `fg` and `text` style properties. `id ["title"]` (the id is required) plus at least one of `light:`, `dark:` and `grayscale:` (a hex value, a built-in named color, or `none`) and universal properties. A theme the declaration leaves out keeps the key's default. See "Colors" under Config Section. |
 | `default`   | Default property values for a given entity type. One `default <entity> <properties>` declaration per entity type. |
 | `calendar`  | Day-arithmetic overrides (properties indented beneath). Only valid when `roadmap` declares `calendar:custom`. |
 | `non-working` | Days that consume no work: weekends, holidays, closures. `[id] ["title"]` plus exactly one of `date:` (a date or a list), `start:` and `end:` (an inclusive range), or `every:` (weekdays, with optional `start:` and `end:` bounds). Both id and title are optional. A declaration named `weekend` replaces the business preset's Saturday and Sunday. See "Non-working Declaration" below. |
@@ -961,31 +961,32 @@ The id is the lookup key used by `icon:my-symbol` and `capacity-icon:my-symbol`.
 
 `symbol` declarations must precede any reference. Authors use the inline Unicode-literal form (`capacity-icon:"💰"`) for one-off symbols; `symbol` declarations are for reusable named ones.
 
-**Colors** declare a named color with its own value in each theme, for use by the color keys `bg`, `fg` and `text`. A named color such as `red` already follows the theme (`#e53935` in light, `#f87171` in dark) and a hex value is the same in every theme; a `color` declaration gives an author's own hex values the first behaviour, so a customer's brand color reads well in a light CI render and in a dark editor preview from one source.
+**Colors** declare a named color with its own value in each theme, for use by the color keys `bg`, `fg` and `text`. A named color such as `red` already follows the theme (`#e53935` in light, `#f87171` in dark) and a hex value is the same in every theme; a `color` declaration gives an author's own values the first behaviour, so a customer's brand color reads well in a light CI render and in a dark editor preview from one source.
 
 ```nowline
 config
 
 color brand "Customer brand" light:#2f855a dark:#48bb78
-color brand-ink light:#ffffff dark:#0b1220 grayscale:#000000
+color brand-ink light:white dark:#0b1220 grayscale:white
+color subtle-border dark:none
 
 style brand-chip "Customer"
   bg: brand
   fg: brand
   text: brand-ink
 
-default label text:brand-ink
+default item fg:subtle-border
 ```
 
 A `color` line accepts:
 
 - An id, **required**: it is the name `bg:`, `fg:` and `text:` use. The title is optional, as on every declaration.
-- `light:#hex`, **required**. The value under the light theme.
-- `dark:#hex`, **required**. The value under the dark theme.
-- `grayscale:#hex`, optional. The value under the grayscale theme; without it the grayscale theme uses the `light:` value, which is how a hex value behaves there today.
+- `light:`, `dark:` and `grayscale:`, each optional, at least one **required**. Each is the value under that theme.
 - Universal properties: `description`, `link:`.
 
-Each value is a hex color in the form `bg:` takes (`#` and three to eight hex digits). A built-in named color, `none`, or another `color` id is not a value: a named color already follows the theme, and a value that names another color would make resolution a chain. Both `light:` and `dark:` are required because a color with one value cannot follow the theme; a color that is the same in every theme is a hex value written in the style itself.
+A value is anything a color key takes except a `color` id: a hex value (`#2563eb`), a built-in named color or alias (`red`, `grey`, …), or `none`. A named value resolves in its own theme, so `dark:red` is the dark theme's red and `grayscale:blue` the grayscale theme's blue. A `color` id is not a value, so resolution never chains.
+
+A theme the declaration leaves out keeps the default: under it, a key that names the color counts as unset, and the entity keeps the value it would have had without that key (from an earlier `default` line or label style, else the theme's own default). `color subtle-border dark:none` above changes item borders under the dark theme only. A color with a value for every theme is the common case; leaving one out is how an author changes one theme and keeps the others' defaults.
 
 A `color` id is a color name in its own right, in its own namespace (a style, a symbol and a color may share an id). It must not be a built-in color name or alias (`red`, `blue`, `yellow`, `green`, `orange`, `purple`, `violet`, `gray`, `grey`, `navy`, `white`) or `none`, so a built-in name always means the built-in color. `color` declarations must precede any reference, as `symbol` declarations do. `color` is a keyword only where a config declaration starts: it stays valid as an identifier and a value (`item color "Color picker"`, `labels:[color]`, `owner:color`), and a v1 file that uses it that way keeps parsing.
 
@@ -1329,8 +1330,8 @@ Non-rules (intentionally not validated):
 
 17l. Every `color` declaration has an id (`NL.E0813`): the id is what `bg:`, `fg:` and `text:` name, so a title-only `color "Brand" light:… dark:…` can never be used.
 17m. A `color` id must not be a built-in color name or alias (`red`, `blue`, `yellow`, `green`, `orange`, `purple`, `violet`, `gray`, `grey`, `navy`, `white`) or `none` (`NL.E0814`).
-17n. Every `color` declaration has both `light:` and `dark:` (`NL.E0815`, one error naming each missing key). `grayscale:` is optional and falls back to `light:`.
-17o. `light:`, `dark:` and `grayscale:` values are hex colors (`#` and three to eight hex digits, the form rule 19 accepts). A named color, `none`, a `color` id or any other value is `NL.E0816`, one error per value.
+17n. Every `color` declaration has at least one of `light:`, `dark:` and `grayscale:` (`NL.E0815`). A theme it leaves out keeps the key's default.
+17o. `light:`, `dark:` and `grayscale:` values are hex colors (`#` and three to eight hex digits, the form rule 19 accepts), built-in named colors or aliases, or `none`. A `color` id or any other value is `NL.E0816`, one error per value.
 17p. A `color` line takes only `light:`, `dark:`, `grayscale:`, `link:` and `description`; any other property is `NL.E0817`.
 17q. Duplicate `color` declaration ids within a single file are an error (same rule as duplicate `symbol` ids), reported as `NL.E0818`. A color id never collides with a style, symbol or entity id.
 17r. A color key (`bg`, `fg`, `text`) whose value is an identifier that is not a built-in color name, alias or `none` names a `color`. It resolves to a `color` declared earlier in the same file's config, or in a file the file includes with `config:merge` (directly or through further `config:merge` includes; an include's colors count as declared before every config entry, since includes come first). A name that resolves to neither is `NL.E0801`, and a name declared later in the same file is a forward reference, `NL.E0819`. A file never sees the colors of a file that includes it, and `config:ignore` and `config:isolate` includes contribute none. The validator reads only its own file, so in a file with a `config:merge` include it leaves a name it cannot find to `resolveIncludes`, which reports `NL.E0801` in that file, at the same line, column and span and with the same message, once the file's includes have merged (the pattern of Structural rule 6 and Reference rule 1).

@@ -308,7 +308,7 @@ export const messages: MessageBundle = {
     'NL.E0800': (a: { value: string }) =>
         `Valeur non-working invalide «\u00A0${a.value}\u00A0». Utilisez hide ou show.`,
     'NL.E0801': (a: { value: string; key: string }) =>
-        `Couleur invalide «\u00A0${a.value}\u00A0» pour «\u00A0${a.key}\u00A0». Utilisez une couleur nommée, une valeur hexadécimale ou «\u00A0none\u00A0».`,
+        `Couleur invalide «\u00A0${a.value}\u00A0» pour «\u00A0${a.key}\u00A0». Utilisez une couleur nommée, une valeur hexadécimale, «\u00A0none\u00A0» ou l'identifiant d'une couleur déclarée dans la config.`,
     'NL.E0802': (a: { value: string; key: string; allowed: string }) =>
         `Valeur invalide «\u00A0${a.value}\u00A0» pour «\u00A0${a.key}\u00A0». Valeurs admises\u00A0: ${a.allowed}.`,
     'NL.E0803': (a: { key: string }) => `Propriété de style inconnue «\u00A0${a.key}\u00A0».`,
@@ -332,6 +332,20 @@ export const messages: MessageBundle = {
         `${a.key}: «\u00A0${a.value}\u00A0» n'est ni une icône intégrée (${a.builtins}) ni un symbole déclaré. Ajoutez «\u00A0symbol ${a.value} unicode:...\u00A0» plus haut dans la config ou utilisez un littéral Unicode entre guillemets.`,
     'NL.E0812': (a: { key: string; value: string }) =>
         `${a.key}: le symbole «\u00A0${a.value}\u00A0» est référencé avant sa déclaration. Déplacez «\u00A0symbol ${a.value}\u00A0» au-dessus de cette entrée.`,
+    'NL.E0813': () =>
+        `Une couleur a besoin d'un identifiant pour que bg:, fg: et text: puissent la nommer, par exemple color brand "Brand" light:#2f855a dark:#48bb78.`,
+    'NL.E0814': (a: { name: string; builtins: string }) =>
+        `L'identifiant de couleur «\u00A0${a.name}\u00A0» entre en conflit avec un nom de couleur intégré. Réservés\u00A0: ${a.builtins}.`,
+    'NL.E0815': (a: { name: string }) =>
+        `La couleur «\u00A0${a.name}\u00A0» a besoin d'une valeur pour au moins un thème\u00A0: light:, dark: ou grayscale:.`,
+    'NL.E0816': (a: { name: string; key: string; value: string }) =>
+        `Couleur «\u00A0${a.name}\u00A0», ${a.key}: «\u00A0${a.value}\u00A0» n'est pas une couleur. Utilisez une valeur hexadécimale, une couleur nommée ou «\u00A0none\u00A0».`,
+    'NL.E0817': (a: { key: string }) =>
+        `Propriété de couleur inconnue «\u00A0${a.key}\u00A0». Valeurs admises\u00A0: light, dark, grayscale, link, description.`,
+    'NL.E0818': (a: { name: string; location: string }) =>
+        `Identifiant de couleur en double «\u00A0${a.name}\u00A0». Première déclaration à ${a.location}.`,
+    'NL.E0819': (a: { key: string; value: string }) =>
+        `${a.key}: la couleur «\u00A0${a.value}\u00A0» est référencée avant sa déclaration. Déplacez «\u00A0color ${a.value}\u00A0» au-dessus de cette entrée.`,
 
     // Déclarations de calendrier (non-working et working)
     'NL.E0900': (a: { kind: string }) =>
