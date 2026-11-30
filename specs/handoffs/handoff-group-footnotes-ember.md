@@ -4,26 +4,22 @@ Branch: `claude/nice-maxwell-esjnd7` (harness-assigned). Session handoff; remove
 
 ## Status
 
-Stopped at the AGENTS.md "Visual changes" gate, waiting on the maintainer's OK on placement and on how to handle the `on:` targets that draw nothing. Nothing implemented yet.
+Done and pushed (89f85eb): group/parallel header superscripts, NL.E0506 for on: naming person/team/label/size/status/footnote/roadmap (maintainer's call; teams.nowline retargeted to lane `mobile`), specs, fixture `tests/container-footnotes.nowline`, changelog fragment. `make pre-commit` green.
 
-## Proposed placement
+Maintainer decisions so far: placement at the right end of the title row; unlisted kinds and person/team are errors; anchor and milestone get drawn numbers in this PR (placement not yet approved).
 
-- Superscripts at the right end of the container's title row: right-anchored, rightmost digit `INLINE_DATE_GLYPH_INSET_RIGHT_PX` (6) short of `box.x + box.width`, stepping left by `ITEM_FOOTNOTE_INDICATOR_STEP_PX` (8). 8 px, weight 700 (the wave strip's superscript size), baseline 8 px below `box.y` (2 px above the title's).
-- The `before:` glyph moves one gap (4 px) left of the leftmost digit, as on an item bar. The cluster never slides onto the title or the `after:` glyph; when it would, it sits one gap past them (past the bracket's end), and `containerHeaderRightX` reserves it.
-- Color: the header's ink (group `fg`, parallel bracket stroke), i.e. the title's color, the same rule items follow (indicator in the text color of the surface it sits on).
-- One helper in `container-header-geometry.ts` computes the right-hand slots; `computeContainerInlineDatePins` and the footnote placement both call it; layout carries the positions on `PositionedGroup`/`PositionedParallel`, the renderer draws them.
-- Wave-only group with a footnote gets chrome (like `labels:`); untitled `bracket:none` container gains the header band.
-
-## Sweep finding
-
-`on:` accepts any declared id. Rendering `.scratch/sweep.nowline` (one footnote per kind) shows indicators only on item, swimlane, wave. No indicator on: anchor, milestone, person, team (all listed in dsl.md), group, parallel (this issue), label, size, status, footnote, roadmap (not listed). `--dry-run --strict` is clean for all. `examples/teams.nowline` footnotes a team (`on:mobile-team`), which draws nothing today.
+Finding: an "untitled bracket:none container" can't carry a footnote (on: needs an id, the id titles the container), so that edge case is vacuous; `hasFootnotes` stays in `containerChrome` anyway.
 
 ## Pending question (verbatim to the maintainer)
 
-1. Placement OK as in the mockups?
-2. Unlisted kinds (label, size, status, footnote, roadmap): new validation error?
-3. Listed but undrawn (anchor, milestone, person, team): error, draw, or follow-up?
+The triage session (session_01BNKwNZa4pBaQRZ6qMaVKjJ) asked to fold #282 (multi-number footnotes collide and spill off item bars) into this PR with one shared footnote-number helper for every host. Mockups: `.scratch/i282-pair.png`, `.scratch/markers-pair.png` (regenerate from `.scratch/i282.nowline` = #282 repro, `.scratch/markers.nowline`).
+
+1. Fold #282 in here, or separate PR?
+2. Number format: comma-joined run ("4,12", no space, matching swimlane tabs today); collapse to "first +N" when the run doesn't fit the host's slot; if even that doesn't fit in the bar, it moves to the spill column after the caption.
+3. Anchor/milestone: number right after the label text, 8 px bold superscript in the label colour, label box widened so the marker-row packer reserves it.
+
+No example or fixture has two or more footnotes on one host, so the comma format moves no existing diagram.
 
 ## Resume
 
-Rebuild with `make build-fast`; the mockups are regenerated from `.scratch/repro*.nowline` (gitignored, will be gone). Repro sources are in the issue and in the PR description draft.
+`make build-fast`, then continue from the answers above.
