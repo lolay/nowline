@@ -340,11 +340,16 @@ export async function resolveIncludes(
     // Structural rule 6 holds for the merged result, isolated regions included;
     // the validator defers it here for a file whose includes can add a swimlane.
     ctx.diagnostics.push(...checkMergedSwimlanes(file, absPath, content, ctx.diagnostics));
-    // Rule 17r: a color named by the root but declared by none of its merged
-    // files; the validator defers it here for a file with a config:merge include.
-    ctx.diagnostics.push(...checkMergedColors(file, absPath, config, ctx.diagnostics));
-    // Rule 17k: the same for a symbol named by `icon:` or `capacity-icon:`.
-    ctx.diagnostics.push(...checkMergedSymbols(file, absPath, config, ctx.diagnostics));
+    // Rules 17r and 17k: a color, or a symbol named by `icon:` or
+    // `capacity-icon:`, that the root names but none of its merged files
+    // declares; the validator defers them here for a file with a config:merge
+    // include. Both read the same snapshot, so one rule's report doesn't
+    // silence the other.
+    const beforeMergedRefs = [...ctx.diagnostics];
+    ctx.diagnostics.push(
+        ...checkMergedColors(file, absPath, config, beforeMergedRefs),
+        ...checkMergedSymbols(file, absPath, config, beforeMergedRefs),
+    );
     return {
         config,
         content,

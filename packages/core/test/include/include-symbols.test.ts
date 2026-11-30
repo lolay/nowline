@@ -95,6 +95,14 @@ describe('symbols across includes', () => {
         expect(routed[0].message).toBe(tr('en-US', 'NL.E0811', args));
     });
 
+    it('reports an unknown symbol alongside an unknown color', async () => {
+        const r = await resolveAt({
+            'parent.nowline': parent('roadmap:ignore', 'style finance\n  bg: nope\n  icon: nope'),
+            'icons.nowline': icons,
+        });
+        expect(routedCodes(r)).toEqual(['NL.E0801', 'NL.E0811']);
+    });
+
     it('leaves built-ins and inline literals alone', async () => {
         const r = await resolveAt({
             'parent.nowline': parent(
