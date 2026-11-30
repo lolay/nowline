@@ -126,6 +126,23 @@ describe('symbols across includes', () => {
         },
     );
 
+    it('still reports beside an error that leaves the merged config whole', async () => {
+        const r = await resolveAt({
+            'parent.nowline': `include "icons.nowline"\nconfig\nstyle finance\n  icon: nope\nroadmap r\nswimlane s\n  item x duration:1w\n`,
+            'icons.nowline': `${icons}roadmap c\nswimlane t\n  item y duration:1w after:missing\n`,
+        });
+        expect(routedCodes(r)).toEqual(['NL.E0302', 'NL.E0811']);
+    });
+
+    it('stays silent when an include failed to parse: it may hold the symbol', async () => {
+        const r = await resolveAt({
+            'parent.nowline': parent('roadmap:ignore', 'style finance\n  icon: nope'),
+            'icons.nowline': `${icons}symbol\n  )))\n`,
+        });
+        expect(r.diagnostics.some((d) => d.syntax !== undefined)).toBe(true);
+        expect(routedCodes(r)).not.toContain('NL.E0811');
+    });
+
     it('stays silent when an include failed to resolve: it may hold the symbol', async () => {
         const r = await resolveAt({
             'parent.nowline': parent('roadmap:ignore', 'style finance\n  icon: budget'),

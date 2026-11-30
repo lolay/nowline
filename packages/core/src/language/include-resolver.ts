@@ -343,13 +343,9 @@ export async function resolveIncludes(
     // Rules 17r and 17k: a color, or a symbol named by `icon:` or
     // `capacity-icon:`, that the root names but none of its merged files
     // declares; the validator defers them here for a file with a config:merge
-    // include. Both read the same snapshot, so one rule's report doesn't
-    // silence the other.
-    const beforeMergedRefs = [...ctx.diagnostics];
-    ctx.diagnostics.push(
-        ...checkMergedColors(file, absPath, config, beforeMergedRefs),
-        ...checkMergedSymbols(file, absPath, config, beforeMergedRefs),
-    );
+    // include.
+    ctx.diagnostics.push(...checkMergedColors(file, absPath, config, ctx.diagnostics));
+    ctx.diagnostics.push(...checkMergedSymbols(file, absPath, config, ctx.diagnostics));
     return {
         config,
         content,
