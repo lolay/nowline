@@ -380,6 +380,8 @@ export const messages: MessageBundle = {
         `${q(`timeline-position:${a.position}`)} n'affiche aucune date\u00A0: ${q('header-height:none')} retire tous les bandeaux de dates de la frise. Donnez à header-height la valeur xs, sm, md, lg ou xl pour les afficher.`,
     'NL.W0705': (a: { daysPerWeek: number; working: number }) =>
         `days-per-week vaut ${a.daysPerWeek}, mais la semaine laisse ${a.working} jours ouvrés.`,
+    'NL.W0706': (a: { entity: string; isDefault: boolean }) =>
+        `${q('labels')} sur ${a.isDefault ? q(`default ${a.entity}`) : a.entity} n'est pas dessiné\u00A0: seuls les éléments affichent des chips d'étiquette. Les étiquettes sont conservées comme métadonnées.`,
 
     // Vagues
     'NL.E1100': (a: E1100Args) =>

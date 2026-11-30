@@ -242,7 +242,7 @@
             "icu": true
         },
         "platform-2026-dark:json": {
-            "node": "476d22d28310bb3fe5ae2d239a6a425cbdb81e1610c24358add89dade07a9418",
+            "node": "a63319d33e2eda47199fd3841d0a3010000b3f74c916e00482715150d2017dc3",
             "icu": false
         },
         "platform-2026-dark:mermaid": {
@@ -275,7 +275,7 @@
             "icu": true
         },
         "platform-2026:json": {
-            "node": "476d22d28310bb3fe5ae2d239a6a425cbdb81e1610c24358add89dade07a9418",
+            "node": "a63319d33e2eda47199fd3841d0a3010000b3f74c916e00482715150d2017dc3",
             "icu": false
         },
         "platform-2026:mermaid": {

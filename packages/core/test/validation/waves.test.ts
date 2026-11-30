@@ -258,7 +258,8 @@ describe('waves: declaration rules (set S)', () => {
         const ds = await check(
             `${HEAD}label l\nwave w1 "W1" labels:[l] link:"https://example.com" owner:sam\n\nswimlane s\n  item a duration:1w wave:w1\n`,
         );
-        expect(codes(ds)).toEqual(['NL.W0700']);
+        // `labels:` is accepted but paints nothing on a wave (NL.W0706).
+        expect(codes(ds).sort()).toEqual(['NL.W0700', 'NL.W0706']);
     });
 
     it('WV4 NL.E1106: after: must name an anchor, a dated milestone or a date', async () => {
