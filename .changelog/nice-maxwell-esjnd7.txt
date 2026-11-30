@@ -11,7 +11,7 @@ Footnote numbers draw as one comma-joined run (`4,12`) on every entity, so two-d
 ```
 
 ```release-note:changed
-A footnote whose `on:` names a person, team, label, size, status, footnote or the roadmap is now an error (`NL.E0506`). None of these has a place on the chart for the footnote's number, so the note used to sit in the panel unreferenced. Attach it to an item, swimlane, group, parallel, anchor, milestone or wave instead.
+A footnote whose `on:` names a person, team, label, size, status, footnote or the roadmap is now an error (`NL.E0506`), in an included file too. None of these has a place on the chart for the footnote's number, so the note used to sit in the panel unreferenced. Attach it to an item, swimlane, group, parallel, anchor, milestone or wave instead.
 ```
 
 ```release-note:changed

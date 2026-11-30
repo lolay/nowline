@@ -1155,13 +1155,18 @@ footnote capacity-risk "Team capacity risk" on:[mobile, platform]
 .Ed
 .Pp
 .Sy on:
-is required and references one or more identifiers (item,
-swimlane, anchor, milestone, wave, person, team).
+is required and references one or more identifiers of entities
+the chart can mark with the footnote's number (item, swimlane,
+group, parallel, anchor, milestone, wave).
+Naming any other declared id (a person, team, label, size,
+status, footnote or the roadmap) is an error.
 Use bracket notation for multiples:
 .Sy on:[id1, id2] .
 Footnotes are numbered sequentially by document order; a
 superscript number appears on every entity the footnote attaches
 to.
+Several footnotes on one entity show as one ascending run, such as
+.Sy 2,4 .
 .Ss person and team \(em organisational vocabulary
 .Bd -literal -offset indent
 person sam "Sam Chen" link:https://github.com/samchen
