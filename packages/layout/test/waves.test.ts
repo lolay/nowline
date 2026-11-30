@@ -387,7 +387,7 @@ swimlane frontend
         expectBarriers(laid);
     });
 
-    it('Example 7: forward references stay ignored across passes', async () => {
+    it('Example 7: forward references are honoured, so lane order does not move the dates', async () => {
         const laid = await lay(`nowline v1
 
 roadmap lane-order "Lane order" start:2026-01-05 scale:1w
@@ -403,10 +403,10 @@ swimlane backend
   item api duration:3w wave:w2
 `);
         expectTable(laid, {
-            forms: [0, 1],
+            forms: [2, 3],
             schema: [0, 2],
-            'wire-up': [2, 4],
-            api: [2, 5],
+            'wire-up': [6, 8],
+            api: [3, 6],
         });
         expectBarriers(laid);
     });

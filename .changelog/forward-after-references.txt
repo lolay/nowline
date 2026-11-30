@@ -1,0 +1,7 @@
+```release-note:fixed
+An `after:` or `before:` naming work in a later swimlane, or in a later track of the same `parallel`, is now honoured instead of silently ignored, so swimlane order no longer changes the schedule. The chart, its dependency arrow and the XLSX, Mermaid and MS Project exports now agree on the dates.
+```
+
+```release-note:changed
+A loop that closes through lane order (for example `item a after:b` where `b` comes later in the same lane, or an `after:` naming the group or parallel that encloses the entity) is now reported as a circular dependency error. In a roadmap with waves, `NL.W1101` keeps only its floating-milestone variant: its `forward-lane`, `forward-flow` and `ancestor` variants are retired.
+```
