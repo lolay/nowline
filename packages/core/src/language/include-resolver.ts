@@ -60,6 +60,7 @@ import { isRealIsoDate } from '../util/props.js';
 import { checkMergedColors } from './include-colors.js';
 import { checkIncludedReferences } from './include-references.js';
 import { checkMergedSwimlanes } from './include-swimlanes.js';
+import { checkMergedSymbols } from './include-symbols.js';
 import {
     checkWaveAgreement,
     hasParseErrors,
@@ -342,6 +343,8 @@ export async function resolveIncludes(
     // Rule 17r: a color named by the root but declared by none of its merged
     // files; the validator defers it here for a file with a config:merge include.
     ctx.diagnostics.push(...checkMergedColors(file, absPath, config, ctx.diagnostics));
+    // Rule 17k: the same for a symbol named by `icon:` or `capacity-icon:`.
+    ctx.diagnostics.push(...checkMergedSymbols(file, absPath, config, ctx.diagnostics));
     return {
         config,
         content,
