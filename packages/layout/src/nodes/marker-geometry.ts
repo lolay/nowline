@@ -15,6 +15,8 @@
 // milestone), and the `MARKER_BOLD_WIDTH_FACTOR` corrects the
 // pessimistic 0.58 em width estimate for bold milestone labels.
 
+import { type FootnoteRun, fullFootnoteRun } from '../footnote-run.js';
+
 /** Height (px) of a single marker row in the timeline header band. */
 export const MARKER_ROW_PITCH_PX = 26;
 
@@ -41,3 +43,26 @@ export const MARKER_LABEL_HEIGHT_PX = 12;
  * side without overshooting layout space.
  */
 export const MARKER_BOLD_WIDTH_FACTOR = 1.05;
+
+/** Font size (px) of a marker's footnote run, a superscript after its label. */
+export const MARKER_FOOTNOTE_FONT_SIZE_PX = 8;
+
+/** Gap (px) between a marker's label text and its footnote run. */
+export const MARKER_FOOTNOTE_GAP_PX = 2;
+
+/** How far (px) the footnote run's baseline sits above the marker's centre
+ *  (the label's sits 4 px below it), so it reads as a superscript. */
+export const MARKER_FOOTNOTE_BASELINE_ABOVE_CENTER_PX = 1;
+
+/**
+ * An anchor's or milestone's footnote run (`"1,3"`, never collapsed: the
+ * label box makes room for it); undefined without footnotes.
+ */
+export function markerFootnoteRun(numbers: readonly number[]): FootnoteRun | undefined {
+    return fullFootnoteRun(numbers, MARKER_FOOTNOTE_FONT_SIZE_PX);
+}
+
+/** What a footnote run adds to a marker's label box: the gap and its width. */
+export function markerFootnoteReservePx(run: { width: number } | undefined): number {
+    return run ? MARKER_FOOTNOTE_GAP_PX + run.width : 0;
+}

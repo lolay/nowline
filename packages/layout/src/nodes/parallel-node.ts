@@ -128,7 +128,7 @@ export class ParallelNode {
             afterDate,
             beforeDate,
             title,
-            footnoteCount: footnotes.length,
+            footnoteNumbers: footnotes,
         });
         const headerFootnotes = containerHeaderFootnotes({
             box,

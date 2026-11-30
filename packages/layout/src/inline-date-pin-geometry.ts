@@ -26,6 +26,7 @@
 import { parseIsoDate } from '@nowline/core/internal';
 import {
     CONTAINER_BRACKET_LINE_OFFSET_PX,
+    containerHeaderFootnoteWidth,
     containerHeaderRightSlots,
 } from './container-header-geometry.js';
 import {
@@ -45,8 +46,9 @@ export interface ItemInlineDatePinInputs {
     /** ISO date string from `before:DATE`, or undefined when no inline `before`. */
     beforeDate: string | undefined;
     hasLinkIcon: boolean;
-    /** Number of footnote indicators rendered in the bar's top-RIGHT cluster. */
-    footnoteCount: number;
+    /** Width of the footnote run when it sits in the bar's top-RIGHT
+     *  cluster (`itemFootnoteRunInsideWidth`); 0 when spilled or absent. */
+    footnoteRunWidth: number;
 }
 
 /**
@@ -60,7 +62,7 @@ export interface ItemInlineDatePinInputs {
  * so the side semantics stay readable.
  */
 export function computeItemInlineDatePins(opts: ItemInlineDatePinInputs): InlineDatePin[] {
-    const { box, afterDate, beforeDate, hasLinkIcon, footnoteCount } = opts;
+    const { box, afterDate, beforeDate, hasLinkIcon, footnoteRunWidth } = opts;
     if (!afterDate && !beforeDate) return [];
 
     const pins: InlineDatePin[] = [];
@@ -93,7 +95,7 @@ export function computeItemInlineDatePins(opts: ItemInlineDatePinInputs): Inline
         // shared with the title first-line clearance, see
         // `itemBeforeGlyphInsideLeftX`.
         const rightEdge = box.x + box.width;
-        const insideLeftX = itemBeforeGlyphInsideLeftX(rightEdge, footnoteCount);
+        const insideLeftX = itemBeforeGlyphInsideLeftX(rightEdge, footnoteRunWidth);
         const glyphLeft: Point = spilled
             ? {
                   x: rightEdge + ITEM_CAPTION_SPILL_GAP_PX,
@@ -120,9 +122,9 @@ export interface ContainerInlineDatePinInputs {
     beforeDate: string | undefined;
     /** The title painted in the header, if any. */
     title: string | undefined;
-    /** Footnote superscripts at the right end of the title row; the
-     *  `before` glyph sits one gap left of them. */
-    footnoteCount: number;
+    /** Footnote numbers at the right end of the title row; the `before`
+     *  glyph sits one gap left of their run. */
+    footnoteNumbers: readonly number[];
 }
 
 /**
@@ -139,7 +141,7 @@ export interface ContainerInlineDatePinInputs {
 export function computeContainerInlineDatePins(
     opts: ContainerInlineDatePinInputs,
 ): InlineDatePin[] {
-    const { box, afterDate, beforeDate, title, footnoteCount } = opts;
+    const { box, afterDate, beforeDate, title, footnoteNumbers } = opts;
     if (!afterDate && !beforeDate) return [];
 
     const pins: InlineDatePin[] = [];
@@ -162,7 +164,7 @@ export function computeContainerInlineDatePins(
             title,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: true,
-            footnoteCount,
+            footnoteWidth: containerHeaderFootnoteWidth(footnoteNumbers),
         });
         pins.push({
             side: 'before',

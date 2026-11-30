@@ -19,13 +19,13 @@ import type {
 } from '@nowline/layout';
 import {
     CORNER_RADIUS_PX,
-    ITEM_FOOTNOTE_INDICATOR_STEP_PX,
     WAVE_BOUNDARY_WIDTH_PX,
     WAVE_CELL_INSET_PX,
     WAVE_CROSS_DASH,
     WAVE_HATCH_OPACITY,
     WAVE_HATCH_STROKE_PX,
     WAVE_HATCH_TILE_PX,
+    WAVE_STRIP_FOOTNOTE_FONT_SIZE_PX,
     WAVE_STRIP_LABEL_FONT_SIZE_PX,
     WAVE_STYLED_STRIP_MIX_OPACITY,
     WAVE_STYLED_TINT_OPACITY,
@@ -43,8 +43,7 @@ import { escText, num, tag, textTag } from './xml.js';
 /** Strip label baseline below the strip's vertical centre (10 px text). */
 const WAVE_LABEL_BASELINE_BELOW_CENTER_PX = 4;
 
-/** Footnote superscripts in the strip: size and baseline below the strip top. */
-const WAVE_SUPERSCRIPT_FONT_SIZE_PX = 8;
+/** Footnote run in the strip: baseline below the strip top. */
 const WAVE_SUPERSCRIPT_BASELINE_OFFSET_PX = 10;
 
 function waveHatchUrl(idPrefix: string, kind: WaveHatchKind): string {
@@ -390,25 +389,21 @@ export function renderWaveLabels(
             );
         }
         if (superscripts) {
-            // Right-aligned in the cell, walking left like an item's.
-            let fx = superscripts.rightX;
-            for (let k = w.footnoteIndicators.length - 1; k >= 0; k--) {
-                parts.push(
-                    textTag(
-                        {
-                            x: num(fx),
-                            y: num(strip.y + WAVE_SUPERSCRIPT_BASELINE_OFFSET_PX),
-                            'font-family': fonts.sans,
-                            'font-size': WAVE_SUPERSCRIPT_FONT_SIZE_PX,
-                            'font-weight': 700,
-                            fill: w.style.text,
-                            'text-anchor': 'end',
-                        },
-                        String(w.footnoteIndicators[k]),
-                    ),
-                );
-                fx -= ITEM_FOOTNOTE_INDICATOR_STEP_PX;
-            }
+            // Right-aligned in the cell, like an item's run.
+            parts.push(
+                textTag(
+                    {
+                        x: num(superscripts.rightX),
+                        y: num(strip.y + WAVE_SUPERSCRIPT_BASELINE_OFFSET_PX),
+                        'font-family': fonts.sans,
+                        'font-size': WAVE_STRIP_FOOTNOTE_FONT_SIZE_PX,
+                        'font-weight': 700,
+                        fill: w.style.text,
+                        'text-anchor': 'end',
+                    },
+                    superscripts.text,
+                ),
+            );
         }
     }
     if (parts.length === 0) return '';

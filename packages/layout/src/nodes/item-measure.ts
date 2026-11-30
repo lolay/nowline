@@ -29,7 +29,9 @@ import {
     ITEM_CAPTION_META_BASELINE_OFFSET_PX,
     ITEM_CAPTION_META_FONT_SIZE_PX,
     ITEM_CAPTION_TITLE_FONT_SIZE_PX,
+    type ItemFootnoteRun,
     itemCaptionLastBaselineOffset,
+    itemFootnoteRun,
     itemTitleFirstLineRightReservePx,
     LABEL_CHIP_GAP_ABOVE_PROGRESS_STRIP_PX,
     LABEL_CHIP_GAP_BETWEEN_PX,
@@ -37,7 +39,6 @@ import {
     LABEL_CHIP_ROW_STEP_PX,
     layoutSpillCluster,
     MIN_BAR_WIDTH_FOR_DOT_PX,
-    MIN_BAR_WIDTH_FOR_FOOTNOTE_PX,
     MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX,
     packSpillChips,
     type SpillChipPack,
@@ -350,12 +351,19 @@ export function resolveItemMeta(
 export function resolveTitleFirstLineReserve(
     barWidth: number,
     footnoteIndicators: readonly number[],
-    beforeRaw: readonly string[],
+    glyphs: { hasLinkIcon: boolean; afterRaw: readonly string[]; beforeRaw: readonly string[] },
 ): number {
+    const hasBeforeGlyph = pickInlineDate(glyphs.beforeRaw) !== undefined;
     return itemTitleFirstLineRightReservePx({
         barWidth,
-        footnoteLabels: footnoteIndicators.map(String),
-        hasBeforeGlyph: pickInlineDate(beforeRaw) !== undefined,
+        footnoteRun: itemFootnoteRun({
+            numbers: footnoteIndicators,
+            barWidth,
+            hasLinkIcon: glyphs.hasLinkIcon,
+            hasAfterGlyph: pickInlineDate(glyphs.afterRaw) !== undefined,
+            hasBeforeGlyph,
+        }),
+        hasBeforeGlyph,
     });
 }
 
@@ -473,7 +481,8 @@ interface CaptionCapInput {
     /** The bar's visual right edge, where the spill column starts. */
     barRightX: number;
     visualWidth: number;
-    footnoteCount: number;
+    /** The footnote run at the bar's visual width (`itemFootnoteRun`). */
+    footnoteRun: ItemFootnoteRun | undefined;
     meta: ResolvedItemMeta;
 }
 
@@ -507,7 +516,7 @@ function capCaptionAtAxisEnd(
         barRightX: input.barRightX,
         iconSpills: input.iconSpills,
         captionWidth,
-        footnoteCount: input.visualWidth < MIN_BAR_WIDTH_FOR_FOOTNOTE_PX ? input.footnoteCount : 0,
+        footnoteWidth: input.footnoteRun?.spills ? input.footnoteRun.width : 0,
         dotSpills: input.visualWidth < MIN_BAR_WIDTH_FOR_DOT_PX,
     });
     const capX = columns.captionCapX(input.barRightX);
@@ -618,7 +627,7 @@ export function measureItem(
         titleFirstLineRightReservePx: resolveTitleFirstLineReserve(
             naturalVisualWidth,
             footnoteIndicators,
-            beforeRaw,
+            { hasLinkIcon, afterRaw, beforeRaw },
         ),
     });
 
@@ -641,7 +650,13 @@ export function measureItem(
             iconSpills,
             barRightX: startX + itemBarInsetPx(naturalWidth) + visualWidth,
             visualWidth,
-            footnoteCount: footnoteIndicators.length,
+            footnoteRun: itemFootnoteRun({
+                numbers: footnoteIndicators,
+                barWidth: visualWidth,
+                hasLinkIcon,
+                hasAfterGlyph: pickInlineDate(afterRaw) !== undefined,
+                hasBeforeGlyph: pickInlineDate(beforeRaw) !== undefined,
+            }),
             meta,
         },
         ctx,

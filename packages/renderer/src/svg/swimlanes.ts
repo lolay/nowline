@@ -21,7 +21,7 @@ import {
     FRAME_TAB_HEIGHT_PX,
     FRAME_TAB_LABEL_BASELINE_OFFSET_PX,
     FRAME_TAB_OWNER_GLYPH_PX,
-    ITEM_FOOTNOTE_INDICATOR_STEP_PX,
+    footnoteRunText,
 } from '@nowline/layout';
 import { CAPACITY_ICON_SVG } from './icons.js';
 import { hasAfterPin, renderCapacitySuffix, renderInlineDatePins, renderItem } from './item.js';
@@ -114,29 +114,24 @@ function renderContainer(
         // The glyphs sit in the header's title row, never on a child, so
         // painting them before the children is safe.
         parts.push(renderInlineDatePins(c.inlineDatePins, c.style.fg));
-        // Footnote superscripts in the header's ink, the title's colour: an
-        // indicator takes the text colour of the surface it sits on, as on
-        // an item bar. Right-anchored, walking left like an item's.
+        // Footnote run in the header's ink, the title's colour: an indicator
+        // takes the text colour of the surface it sits on, as on an item bar.
         if (c.headerFootnotes) {
-            const { numbers, rightX, baselineY } = c.headerFootnotes;
-            for (let k = numbers.length - 1; k >= 0; k--) {
-                parts.push(
-                    textTag(
-                        {
-                            x: num(
-                                rightX - (numbers.length - 1 - k) * ITEM_FOOTNOTE_INDICATOR_STEP_PX,
-                            ),
-                            y: num(baselineY),
-                            'font-family': fonts.sans,
-                            'font-size': CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX,
-                            'font-weight': 700,
-                            fill: ink,
-                            'text-anchor': 'end',
-                        },
-                        String(numbers[k]),
-                    ),
-                );
-            }
+            const { text, rightX, baselineY } = c.headerFootnotes;
+            parts.push(
+                textTag(
+                    {
+                        x: num(rightX),
+                        y: num(baselineY),
+                        'font-family': fonts.sans,
+                        'font-size': CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX,
+                        'font-weight': 700,
+                        fill: ink,
+                        'text-anchor': 'end',
+                    },
+                    text,
+                ),
+            );
         }
     }
     for (const child of c.children) {
@@ -248,7 +243,7 @@ export function renderSwimlane(
     if (tab) {
         const LANE_BADGE_FONT_SIZE_PX = 10;
         const footnoteIndicatorText =
-            s.footnoteIndicators.length > 0 ? s.footnoteIndicators.join(',') : '';
+            s.footnoteIndicators.length > 0 ? footnoteRunText(s.footnoteIndicators) : '';
         const tabH = FRAME_TAB_HEIGHT_PX;
         const tabY = s.box.y + 10;
         const labelY = tabY + FRAME_TAB_LABEL_BASELINE_OFFSET_PX;

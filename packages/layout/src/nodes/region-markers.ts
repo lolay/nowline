@@ -18,7 +18,7 @@ import {
     markerRowPlacements,
     packMarkerRow,
 } from './marker-band.js';
-import { MARKER_ROW_PITCH_PX } from './marker-geometry.js';
+import { MARKER_ROW_PITCH_PX, markerFootnoteReservePx } from './marker-geometry.js';
 import { buildMilestones, type MilestonePlacement, positionMilestones } from './milestone-node.js';
 
 /**
@@ -147,7 +147,7 @@ function regionMarkerEntries(
     milestones: readonly MilestonePlacement[],
     ctx: LayoutContext,
 ): MarkerEntity[] {
-    const entries: MarkerEntity[] = datePinnedMarkerEntries(anchors, new Map(), ctx.scale);
+    const entries: MarkerEntity[] = datePinnedMarkerEntries(anchors, new Map(), ctx.scale, ctx);
     const milestoneEntry = (m: MilestonePlacement): MarkerEntity => ({
         id: m.id,
         centerX: m.slipX ?? m.x,
@@ -155,6 +155,7 @@ function regionMarkerEntries(
         title: m.title,
         fontSize: 10,
         bold: true,
+        ...(m.footnoteRun ? { footnoteWidth: markerFootnoteReservePx(m.footnoteRun) } : {}),
         ...(m.slipX !== undefined ? { slipFromX: m.x } : {}),
     });
     entries.push(...milestones.filter((m) => m.fixed).map(milestoneEntry));
@@ -172,6 +173,7 @@ function positionedEntry(m: PositionedAnchor | PositionedMilestone, bold: boolea
         title: m.title,
         fontSize: 10,
         bold,
+        ...(m.footnoteRun ? { footnoteWidth: markerFootnoteReservePx(m.footnoteRun) } : {}),
         // The label is forced right of the slipped diamond, as in the pack
         // (`regionMarkerEntries`) and f3's host entries.
         ...(slipX !== undefined ? { slipFromX: m.center.x } : {}),
@@ -189,7 +191,7 @@ export function seedRegionDatedEdges(
     content: Pick<IsolatedRegion['content'], 'anchors' | 'milestones'>,
     ctx: LayoutContext,
 ): void {
-    for (const e of datePinnedMarkerEntries(content.anchors, content.milestones, ctx.scale)) {
+    for (const e of datePinnedMarkerEntries(content.anchors, content.milestones, ctx.scale, ctx)) {
         ctx.entityLeftEdges.set(e.id, e.centerX);
         ctx.entityRightEdges.set(e.id, e.centerX);
     }

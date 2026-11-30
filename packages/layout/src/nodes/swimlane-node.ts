@@ -25,12 +25,12 @@ import {
     resolveCapacityIcon,
 } from '../capacity.js';
 import { propValue } from '../dsl-utils.js';
+import { footnoteRunText, footnoteRunWidth } from '../footnote-run.js';
 import { frameTabGeometry } from '../frame-tab-geometry.js';
 import { computeLaneUtilization, resolveLaneUtilizationThresholds } from '../lane-utilization.js';
 import { footnoteNumbersOn, type LayoutContext, type LayoutHelpers } from '../layout-context.js';
 import { resolveChildStart } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
-import { estimateTextWidth } from '../text-measure.js';
 import type { BoundingBox, PositionedCapacity, PositionedSwimlane } from '../types.js';
 import { sequenceRowTrack } from './row-track.js';
 
@@ -169,7 +169,10 @@ export class SwimlaneNode {
         const footnoteIndicators = footnoteNumbersOn(lane.name, ctx);
         const footnoteIndicatorWidthPx =
             footnoteIndicators.length > 0
-                ? estimateTextWidth(footnoteIndicators.join(','), LANE_CAPACITY_BADGE_FONT_SIZE_PX)
+                ? footnoteRunWidth(
+                      footnoteRunText(footnoteIndicators),
+                      LANE_CAPACITY_BADGE_FONT_SIZE_PX,
+                  )
                 : 0;
         // Title-tab geometry, computed once from the owner's display
         // title: the collision box below and the chiclet the renderer

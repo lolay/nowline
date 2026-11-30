@@ -9,12 +9,14 @@ import {
     ITEM_CAPTION_TITLE_LINE_HEIGHT_PX,
     ITEM_CAPTION_TITLE_MAX_LINES,
     ITEM_FOOTNOTE_INDICATOR_FONT_SIZE_PX,
+    type ItemFootnoteRunInputs,
     inlineDateGlyphSpills,
     itemAfterGlyphInsideLeftX,
     itemBeforeGlyphInsideLeftX,
     itemCaptionInsetX,
     itemCaptionLastBaselineOffset,
     itemCaptionMetaBaselineOffset,
+    itemFootnoteRun,
     itemTitleFirstLineRightReservePx,
     MIN_BAR_WIDTH_FOR_DOT_PX,
     MIN_BAR_WIDTH_FOR_FOOTNOTE_PX,
@@ -162,132 +164,148 @@ describe('itemBeforeGlyphInsideLeftX', () => {
         expect(itemBeforeGlyphInsideLeftX(100, 0)).toBe(67);
     });
 
-    it('sits 4px left of the leftmost footnote anchor when there are footnotes', () => {
-        // rightmost footnote anchors at 100 - 22 = 78; glyph right edge 74; left 62.
-        expect(itemBeforeGlyphInsideLeftX(100, 1)).toBe(62);
-        // Each extra footnote shifts it one 8px step further left.
-        expect(itemBeforeGlyphInsideLeftX(100, 3)).toBe(46);
+    it('sits 4px left of the footnote run when it is in the bar', () => {
+        // The run ends at 100 - 22 = 78 and "1" is 5.8 wide: glyph right
+        // edge 78 - 5.8 - 4, left edge 12 further.
+        expect(itemBeforeGlyphInsideLeftX(100, 5.8)).toBeCloseTo(56.2, 10);
+        // "1,2,3" is 29 wide.
+        expect(itemBeforeGlyphInsideLeftX(100, 29)).toBeCloseTo(33, 10);
     });
 
     it('measures from a right edge of 0 as a negative inside offset', () => {
         expect(itemBeforeGlyphInsideLeftX(0, 0)).toBe(-33);
-        expect(itemBeforeGlyphInsideLeftX(0, 1)).toBe(-38);
+        expect(itemBeforeGlyphInsideLeftX(0, 5.8)).toBeCloseTo(-43.8, 10);
+    });
+});
+
+describe('itemFootnoteRun (#282)', () => {
+    const run = (numbers: number[], barWidth: number, extra: Partial<ItemFootnoteRunInputs> = {}) =>
+        itemFootnoteRun({
+            numbers,
+            barWidth,
+            hasLinkIcon: false,
+            hasAfterGlyph: false,
+            hasBeforeGlyph: false,
+            ...extra,
+        });
+    const charW = ITEM_FOOTNOTE_INDICATOR_FONT_SIZE_PX * 0.58;
+
+    it('is undefined without footnotes', () => {
+        expect(run([], 100)).toBeUndefined();
+    });
+
+    it('joins two-digit numbers into one run, so "12" and "13" never touch', () => {
+        const r = run([12, 13], 70);
+        expect(r).toMatchObject({ text: '12,13', collapsed: false, spills: false });
+        expect(r?.width).toBeCloseTo(5 * charW, 10);
+    });
+
+    it('collapses to "first +N" in the bar when only that fits', () => {
+        // 60 px: room 60 - 22 = 38; the full run of 11 is 139 px, "1 +10" 29.
+        const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+        expect(run(numbers, 60)).toMatchObject({ text: '1 +10', collapsed: true, spills: false });
+    });
+
+    it('keeps 11 footnotes on a 34 px bar out of the bar, collapsed, never left of it', () => {
+        const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+        // Room 34 - 22 = 12 holds neither form: it spills, and past three
+        // numbers a spilled run is collapsed too.
+        expect(run(numbers, 34.36)).toMatchObject({ text: '1 +10', spills: true });
+    });
+
+    it('spills a short run in full', () => {
+        expect(run([3, 12], 34.36)).toMatchObject({ text: '3,12', collapsed: false, spills: true });
+    });
+
+    it('keeps clear of an in-bar link tile and after: glyph', () => {
+        // 60 px with a link tile: the run may start at 6 + 14 + 4 = 24, so
+        // the room is 60 - 22 - 24 = 14: "1" fits, "3,12" does not.
+        expect(run([1], 60, { hasLinkIcon: true })).toMatchObject({ spills: false });
+        expect(run([3, 12], 60, { hasLinkIcon: true })).toMatchObject({ spills: true });
+        // Without the tile the same run fits.
+        expect(run([3, 12], 60)).toMatchObject({ spills: false });
+        // An in-bar after: glyph (bar >= 40) takes 6 + 12 + 4 = 22.
+        expect(run([3, 12], 60, { hasAfterGlyph: true })).toMatchObject({ spills: true });
+    });
+
+    it('leaves room for an in-bar before: glyph left of the run', () => {
+        // 60 px: room 38, less 12 + 4 for the glyph = 22; "3,12" is 23.2.
+        expect(run([3, 12], 60, { hasBeforeGlyph: true })).toMatchObject({ spills: true });
+        expect(run([3, 12], 61.3, { hasBeforeGlyph: true })).toMatchObject({ spills: false });
+    });
+
+    it('always spills below the 23 px floor', () => {
+        expect(MIN_BAR_WIDTH_FOR_FOOTNOTE_PX).toBe(23);
+        expect(run([1], 22)).toMatchObject({ spills: true });
+    });
+
+    it('fits an in-bar run between the bar edge and its right slot', () => {
+        for (const width of [28, 40, 70, 120]) {
+            const r = run([4, 12], width);
+            if (r && !r.spills) expect(width - 22 - r.width).toBeGreaterThanOrEqual(0);
+        }
     });
 });
 
 describe('itemTitleFirstLineRightReservePx', () => {
     const digitW = 1 * ITEM_FOOTNOTE_INDICATOR_FONT_SIZE_PX * 0.58; // one "1" at size 10 = 5.8px
+    const reserve = (barWidth: number, numbers: number[], hasBeforeGlyph: boolean) =>
+        itemTitleFirstLineRightReservePx({
+            barWidth,
+            footnoteRun: itemFootnoteRun({
+                numbers,
+                barWidth,
+                hasLinkIcon: false,
+                hasAfterGlyph: false,
+                hasBeforeGlyph,
+            }),
+            hasBeforeGlyph,
+        });
 
     it('measures footnote digits at font size 10, the size the renderer paints them', () => {
         expect(ITEM_FOOTNOTE_INDICATOR_FONT_SIZE_PX).toBe(10);
     });
 
     it('is 21px with only the status dot: 17px to its left edge plus the 4px gap', () => {
-        expect(
-            itemTitleFirstLineRightReservePx({
-                barWidth: 148,
-                footnoteLabels: [],
-                hasBeforeGlyph: false,
-            }),
-        ).toBe(21);
+        expect(reserve(148, [], false)).toBe(21);
     });
 
     it('widens by the footnote digit when the item has one footnote', () => {
         // Digit right end at -22, left edge at -22 - 5.8, plus the 4px gap.
-        expect(
-            itemTitleFirstLineRightReservePx({
-                barWidth: 148,
-                footnoteLabels: ['1'],
-                hasBeforeGlyph: false,
-            }),
-        ).toBeCloseTo(22 + digitW + 4, 10);
+        expect(reserve(148, [1], false)).toBeCloseTo(22 + digitW + 4, 10);
     });
 
-    it('walks one 8px step further left per extra footnote', () => {
-        expect(
-            itemTitleFirstLineRightReservePx({
-                barWidth: 148,
-                footnoteLabels: ['1', '2'],
-                hasBeforeGlyph: false,
-            }),
-        ).toBeCloseTo(22 + 8 + digitW + 4, 10);
-    });
-
-    it('measures a wide late digit, not just the leftmost one', () => {
-        // Footnotes 9 and 100: the 3-digit label's left edge (-22 - 17.4) is
-        // further left than the 1-digit label's (-22 - 8 - 5.8).
-        expect(
-            itemTitleFirstLineRightReservePx({
-                barWidth: 148,
-                footnoteLabels: ['9', '100'],
-                hasBeforeGlyph: false,
-            }),
-        ).toBeCloseTo(22 + 3 * digitW + 4, 10);
+    it('widens by the whole run, separators included', () => {
+        // "1,2" is three characters wide.
+        expect(reserve(148, [1, 2], false)).toBeCloseTo(22 + 3 * digitW + 4, 10);
+        // "9,100": five characters.
+        expect(reserve(148, [9, 100], false)).toBeCloseTo(22 + 5 * digitW + 4, 10);
     });
 
     it('widens to the `before:` glyph left edge: 33px past the right edge plus the gap', () => {
-        expect(
-            itemTitleFirstLineRightReservePx({
-                barWidth: 148,
-                footnoteLabels: [],
-                hasBeforeGlyph: true,
-            }),
-        ).toBe(37);
+        expect(reserve(148, [], true)).toBe(37);
     });
 
     it('puts the `before:` glyph left of the footnotes when both are present', () => {
-        expect(
-            itemTitleFirstLineRightReservePx({
-                barWidth: 148,
-                footnoteLabels: ['1'],
-                hasBeforeGlyph: true,
-            }),
-        ).toBe(42);
+        // Run 22 + 5.8, gap 4, glyph 12, then the 4px clearance.
+        expect(reserve(148, [1], true)).toBeCloseTo(22 + digitW + 4 + 12 + 4, 10);
     });
 
     it('falls back to the plain 12px right inset on a bar too narrow to host the dot', () => {
-        expect(
-            itemTitleFirstLineRightReservePx({
-                barWidth: 16,
-                footnoteLabels: [],
-                hasBeforeGlyph: false,
-            }),
-        ).toBe(12);
+        expect(reserve(16, [], false)).toBe(12);
     });
 
     it('ignores decorations that spill out of a narrow bar', () => {
-        // 23px: footnotes fit (>= 23) but the dot (>= 24) spills, so only the
-        // footnote digit sets the reserve.
-        expect(
-            itemTitleFirstLineRightReservePx({
-                barWidth: 23,
-                footnoteLabels: ['1'],
-                hasBeforeGlyph: false,
-            }),
-        ).toBeCloseTo(22 + digitW + 4, 10);
-        // 30px: footnotes fit, the `before:` glyph (>= 40) spills.
-        expect(
-            itemTitleFirstLineRightReservePx({
-                barWidth: 30,
-                footnoteLabels: ['1'],
-                hasBeforeGlyph: true,
-            }),
-        ).toBeCloseTo(22 + digitW + 4, 10);
+        // 23px: the run has 1 px of room, so it spills, and so does the dot
+        // (>= 24): only the plain inset is left.
+        expect(reserve(23, [1], false)).toBe(12);
+        // 28px: the run fits (room 6) and the dot is inside.
+        expect(reserve(28, [1], false)).toBeCloseTo(22 + digitW + 4, 10);
+        // 30px: the run fits, the `before:` glyph (>= 40) spills.
+        expect(reserve(30, [1], true)).toBeCloseTo(22 + digitW + 4, 10);
         // 39px: still spilled; 40px: the glyph is inside and widens the reserve.
-        expect(
-            itemTitleFirstLineRightReservePx({
-                barWidth: 39,
-                footnoteLabels: [],
-                hasBeforeGlyph: true,
-            }),
-        ).toBe(21);
-        expect(
-            itemTitleFirstLineRightReservePx({
-                barWidth: 40,
-                footnoteLabels: [],
-                hasBeforeGlyph: true,
-            }),
-        ).toBe(37);
+        expect(reserve(39, [], true)).toBe(21);
+        expect(reserve(40, [], true)).toBe(37);
     });
 });
 
@@ -303,7 +321,7 @@ describe('status dot threshold', () => {
         const reserve = (barWidth: number) =>
             itemTitleFirstLineRightReservePx({
                 barWidth,
-                footnoteLabels: [],
+                footnoteRun: undefined,
                 hasBeforeGlyph: false,
             });
         // Inside: 17px to the dot's left edge plus the 4px gap. Spilled: the

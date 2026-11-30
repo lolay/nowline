@@ -15,7 +15,8 @@ import { parseAndResolve } from './helpers.js';
 
 // Restated rather than imported, so a drift in the shared constants shows up.
 const INSET_RIGHT = 6;
-const STEP = 8;
+/** Width of a run of `n` characters at the header's 8 px footnote size. */
+const runW = (n: number) => n * 8 * 0.58;
 const GAP = 4;
 const TILE = 12;
 const TITLE_EM = 10 * 0.58;
@@ -75,6 +76,7 @@ footnote f2 "Other" on:[launch]
 `);
         const par = firstParallel(model);
         expect(par.headerFootnotes?.numbers).toEqual([1, 2]);
+        expect(par.headerFootnotes?.text).toBe('1,2');
         expect(par.headerFootnotes!.rightX).toBeCloseTo(par.box.x + par.box.width - INSET_RIGHT);
     });
 
@@ -92,7 +94,7 @@ footnote f2 "Two" on:research
         const right = group.box.x + group.box.width - INSET_RIGHT;
         expect(group.headerFootnotes!.rightX).toBeCloseTo(right);
         const before = group.inlineDatePins!.find((p) => p.side === 'before')!;
-        expect(before.glyphTopLeft.x).toBeCloseTo(right - 2 * STEP - GAP - TILE);
+        expect(before.glyphTopLeft.x).toBeCloseTo(right - runW(3) - GAP - TILE);
     });
 
     it('slides the whole cluster past a title wider than the container', async () => {
@@ -108,10 +110,12 @@ footnote f1 "Note" on:p
         const par = firstParallel(model);
         const titleEnd = par.box.x + 22 * TITLE_EM;
         // Precondition: the flush-right slot would land on the title.
-        expect(par.box.x + par.box.width - INSET_RIGHT - STEP - GAP - TILE).toBeLessThan(titleEnd);
+        expect(par.box.x + par.box.width - INSET_RIGHT - runW(1) - GAP - TILE).toBeLessThan(
+            titleEnd,
+        );
         const before = par.inlineDatePins!.find((p) => p.side === 'before')!;
         expect(before.glyphTopLeft.x).toBeCloseTo(titleEnd + GAP);
-        expect(par.headerFootnotes!.rightX).toBeCloseTo(titleEnd + GAP + TILE + GAP + STEP);
+        expect(par.headerFootnotes!.rightX).toBeCloseTo(titleEnd + GAP + TILE + GAP + runW(1));
         // The row keeps the overhang: the next item drops below the block.
         const next = lane.children.find((c): c is PositionedItem => c.kind === 'item')!;
         expect(next.box.y).toBeGreaterThanOrEqual(par.box.y + par.box.height);

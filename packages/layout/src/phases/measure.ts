@@ -14,6 +14,7 @@ import { cappedPixelsPerDay } from '../canvas-width.js';
 import { propValue } from '../dsl-utils.js';
 import { resolveHeaderLogo } from '../header-logo.js';
 import type { LayoutOptions } from '../layout.js';
+import { indexFootnotes } from '../nodes/footnote-node.js';
 import { HeaderNode, type MeasuredHeader } from '../nodes/header-node.js';
 import {
     calendarMarkerEntries,
@@ -207,10 +208,14 @@ export function measureRoadmap(
     // entityRightEdges entry and silently fall through to `cursor.x`
     // (= the chart origin). After-only milestones still resolve later
     // once their predecessors are known.
+    // A marker's footnote run widens its label box (specs/rendering.md §
+    // Footnotes), so the pack reserves it from the start.
+    const footnotes = indexFootnotes(resolved.content.footnotes);
     const datePinnedEntries = datePinnedMarkerEntries(
         resolved.content.anchors,
         resolved.content.milestones,
         timeScale,
+        { footnoteIndex: footnotes.index, footnoteHosts: footnotes.hosts },
     );
 
     // Pack the date-pinned markers. Each entity gets a row index

@@ -14,11 +14,11 @@
 // renderer (the bracket, the title, the body) both read these helpers, so the
 // painted header and the space layout keeps for it can't drift apart.
 
+import { fullFootnoteRun } from './footnote-run.js';
 import {
     INLINE_DATE_GLYPH_GAP_PX,
     INLINE_DATE_GLYPH_INSET_RIGHT_PX,
     INLINE_DATE_GLYPH_TILE_SIZE_PX,
-    ITEM_FOOTNOTE_INDICATOR_STEP_PX,
 } from './item-bar-geometry.js';
 import { TEXT_SIZE_PX } from './themes/shared.js';
 import type { BoundingBox, ContainerHeaderFootnotes, PositionedTrackChild } from './types.js';
@@ -104,14 +104,21 @@ export function containerHeaderTitleX(boxX: number, hasAfterGlyph: boolean): num
 export interface ContainerHeaderRightSlots {
     /** Left x of the `before:` glyph; undefined without one. */
     beforeGlyphX: number | undefined;
-    /** Right x of the rightmost footnote superscript (painted with
-     *  `text-anchor: end`, earlier numbers one step left each); undefined
-     *  without footnotes. */
+    /** Right x of the footnote run (painted with `text-anchor: end`);
+     *  undefined without footnotes. */
     footnoteRightX: number | undefined;
 }
 
 /**
- * The right end of a header's title row: `[before glyph] [¹ ²]`, the same
+ * Width (px) of a header's footnote run (`"1,2"`, never collapsed: the
+ * header makes room for it); 0 without footnotes.
+ */
+export function containerHeaderFootnoteWidth(numbers: readonly number[]): number {
+    return fullFootnoteRun(numbers, CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX)?.width ?? 0;
+}
+
+/**
+ * The right end of a header's title row: `[before glyph] [¹,²]`, the same
  * order as an item bar's top-right cluster. The cluster sits
  * `INLINE_DATE_GLYPH_INSET_RIGHT_PX` short of the container's end (a
  * sibling may start on that end, level with the header), but never slides
@@ -127,10 +134,11 @@ export function containerHeaderRightSlots(opts: {
     title: string | undefined;
     hasAfterGlyph: boolean;
     hasBeforeGlyph: boolean;
-    footnoteCount: number;
+    /** Width of the footnote run (`containerHeaderFootnoteWidth`); 0 without. */
+    footnoteWidth: number;
 }): ContainerHeaderRightSlots {
-    const { box, title, hasAfterGlyph, hasBeforeGlyph, footnoteCount } = opts;
-    if (!hasBeforeGlyph && footnoteCount === 0) {
+    const { box, title, hasAfterGlyph, hasBeforeGlyph, footnoteWidth } = opts;
+    if (!hasBeforeGlyph && footnoteWidth === 0) {
         return { beforeGlyphX: undefined, footnoteRightX: undefined };
     }
     const tile = INLINE_DATE_GLYPH_TILE_SIZE_PX;
@@ -142,13 +150,12 @@ export function containerHeaderRightSlots(opts: {
     if (hasAfterGlyph) leftClearX = Math.max(leftClearX, box.x + tile);
     const minLeftX = leftClearX > box.x ? leftClearX + gap : box.x;
 
-    const footnotesWidth = footnoteCount * ITEM_FOOTNOTE_INDICATOR_STEP_PX;
-    const glyphWidth = hasBeforeGlyph ? tile + (footnoteCount > 0 ? gap : 0) : 0;
+    const glyphWidth = hasBeforeGlyph ? tile + (footnoteWidth > 0 ? gap : 0) : 0;
     const flushRightX = box.x + box.width - INLINE_DATE_GLYPH_INSET_RIGHT_PX;
-    const rightX = Math.max(flushRightX, minLeftX + glyphWidth + footnotesWidth);
+    const rightX = Math.max(flushRightX, minLeftX + glyphWidth + footnoteWidth);
     return {
-        beforeGlyphX: hasBeforeGlyph ? rightX - footnotesWidth - glyphWidth : undefined,
-        footnoteRightX: footnoteCount > 0 ? rightX : undefined,
+        beforeGlyphX: hasBeforeGlyph ? rightX - footnoteWidth - glyphWidth : undefined,
+        footnoteRightX: footnoteWidth > 0 ? rightX : undefined,
     };
 }
 
@@ -164,13 +171,13 @@ export function containerHeaderFootnotes(opts: {
     numbers: number[];
 }): ContainerHeaderFootnotes | undefined {
     const { box, numbers } = opts;
-    const { footnoteRightX } = containerHeaderRightSlots({
-        ...opts,
-        footnoteCount: numbers.length,
-    });
+    const run = fullFootnoteRun(numbers, CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX);
+    if (!run) return undefined;
+    const { footnoteRightX } = containerHeaderRightSlots({ ...opts, footnoteWidth: run.width });
     if (footnoteRightX === undefined) return undefined;
     return {
         numbers,
+        text: run.text,
         rightX: footnoteRightX,
         baselineY: box.y + CONTAINER_HEADER_FOOTNOTE_BASELINE_PX,
     };

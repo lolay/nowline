@@ -366,7 +366,7 @@ export function measureItemCaption(input: ItemCaptionInput): ItemCaptionMeasure 
         input.titleFirstLineRightReservePx ??
         itemTitleFirstLineRightReservePx({
             barWidth: visualWidth,
-            footnoteLabels: [],
+            footnoteRun: undefined,
             hasBeforeGlyph: false,
         });
     const firstLineWidth = Math.max(0, visualWidth - leftInset - firstLineReserve);

@@ -12,13 +12,14 @@ import {
     ITEM_CAPTION_META_BASELINE_OFFSET_PX,
     ITEM_CAPTION_SPILL_GAP_PX,
     ITEM_CAPTION_TITLE_FONT_SIZE_PX,
+    itemFootnoteRun,
+    itemFootnoteRunInsideWidth,
     LABEL_CHIP_GAP_ABOVE_PROGRESS_STRIP_PX,
     LABEL_CHIP_GAP_BETWEEN_PX,
     LABEL_CHIP_HEIGHT_PX,
     LABEL_CHIP_ROW_STEP_PX,
     layoutSpillCluster,
     MIN_BAR_WIDTH_FOR_DOT_PX,
-    MIN_BAR_WIDTH_FOR_FOOTNOTE_PX,
 } from '../item-bar-geometry.js';
 import type { LayoutContext, TrackCursor } from '../layout-context.js';
 import { nonWorkingPinOf, resolvePinnedOrSequentialStart } from '../start-rules.js';
@@ -152,7 +153,16 @@ export function sequenceItem(
     const dotSpills = itemBox.width < MIN_BAR_WIDTH_FOR_DOT_PX;
     // Measured on the same box width as the other two.
     const iconSpills = caption.iconSpills;
-    const footnoteSpillsForNarrow = itemBox.width < MIN_BAR_WIDTH_FOR_FOOTNOTE_PX;
+    // The footnote run: in the bar's top row when it fits (collapsed to
+    // "1 +10" if only that fits), else in the spill column
+    // (`itemFootnoteRun`).
+    const footnoteRun = itemFootnoteRun({
+        numbers: footnoteIndicators,
+        barWidth: itemBox.width,
+        hasLinkIcon,
+        hasAfterGlyph: pickInlineDate(afterRaw) !== undefined,
+        hasBeforeGlyph: pickInlineDate(beforeRaw) !== undefined,
+    });
     const textSpills = placed.textSpills || iconSpills;
     // The lines the title paints on (`resolveCaptionTitleLines`).
     const captionLines = caption.lines;
@@ -256,11 +266,7 @@ export function sequenceItem(
     const owner = ownerDisplay ?? propValue(props, 'owner');
     const description = node.description?.text;
 
-    // Footnote glyphs only need to spill when there's at least one
-    // indicator AND the bar is too narrow to host them at the inset-
-    // right anchor. Compute the final boolean here once we know the
-    // indicator count.
-    const footnoteSpills = footnoteIndicators.length > 0 && footnoteSpillsForNarrow;
+    const footnoteSpills = footnoteRun?.spills ?? false;
 
     // Spill-column x positions for the decorations. The cluster
     // mirrors the in-bar reading order so users see the same visual
@@ -300,7 +306,7 @@ export function sequenceItem(
         barRightX: itemBox.x + itemBox.width,
         iconSpills,
         captionWidth: captionSpillWidth,
-        footnoteCount: footnoteSpills ? footnoteIndicators.length : 0,
+        footnoteWidth: footnoteRun?.spills ? footnoteRun.width : 0,
         dotSpills,
     });
     const { iconSpillX, footnoteSpillStartX, dotSpillCx } = spill;
@@ -350,7 +356,7 @@ export function sequenceItem(
         afterDate: pickInlineDate(afterRaw),
         beforeDate: pickInlineDate(beforeRaw),
         hasLinkIcon,
-        footnoteCount: footnoteIndicators.length,
+        footnoteRunWidth: itemFootnoteRunInsideWidth(footnoteRun),
     });
 
     const result: PositionedItem = {
@@ -369,6 +375,7 @@ export function sequenceItem(
         statusDotColor: statusDotColor(status, style.bg, ctx.styleCtx.theme),
         progressFraction: progress,
         footnoteIndicators,
+        ...(footnoteRun ? { footnoteText: footnoteRun.text } : {}),
         labelChips,
         chipsOutside,
         chipsRightX,

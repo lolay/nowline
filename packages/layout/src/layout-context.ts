@@ -87,7 +87,10 @@ export function scheduledItemDays(ctx: LayoutContext, item: ItemDeclaration): nu
  * footnote (specs/dsl.md), so every host that draws superscripts (item,
  * swimlane, wave, group, parallel, anchor, milestone) reads them here.
  */
-export function footnoteNumbersOn(id: string | undefined, ctx: LayoutContext): number[] {
+export function footnoteNumbersOn(
+    id: string | undefined,
+    ctx: Pick<LayoutContext, 'footnoteIndex' | 'footnoteHosts'>,
+): number[] {
     if (!id) return [];
     const numbers = new Set<number>();
     for (const [fid, hosts] of ctx.footnoteHosts.entries()) {

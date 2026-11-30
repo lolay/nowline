@@ -16,7 +16,6 @@ import {
     ITEM_FOOTNOTE_INDICATOR_BASELINE_OFFSET_PX,
     ITEM_FOOTNOTE_INDICATOR_FONT_SIZE_PX,
     ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX,
-    ITEM_FOOTNOTE_INDICATOR_STEP_PX,
     ITEM_LINK_ICON_INSET_PX,
     ITEM_LINK_ICON_TILE_SIZE_PX,
     ITEM_STATUS_DOT_INSET_RIGHT_PX,
@@ -448,74 +447,45 @@ function renderItemCaption(
     return parts.join('');
 }
 
-/** Footnote superscript indicators, in the bar or spilled beside it. */
+/** The footnote run, in the bar or spilled beside it. */
 function renderItemFootnoteIndicators(
     i: PositionedItem,
     palette: Theme,
     fonts: FontFamilies,
 ): string {
-    const parts: string[] = [];
-    const captionOutsideTextColor = palette.entities.item.text;
-
-    // Footnote superscript indicators. Two render modes:
-    //   - In-bar (default): glyphs walk LEFT from
-    //     `bar.right - ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX`,
-    //     anchored end. They sit on the bar fill, so use the bar's
-    //     resolved text color for contrast (a hardcoded red was
-    //     getting lost on saturated mid-tone bars from `bg:blue`
-    //     labels). The "footnote = red" attention cue lives on the
-    //     footnote PANEL's red number column at the bottom of the
-    //     chart where red reads cleanly against white.
-    //   - Spilled (narrow bars): the glyphs render in the spill
-    //     column to the right of the bar, walking RIGHT from
-    //     `footnoteSpillStartX` so they read in the same numerical
-    //     order as the in-bar case. They sit on the chart bg, so
-    //     use the chart-tuned default text color (same as spilled
-    //     captions).
-    if (i.footnoteIndicators.length > 0) {
-        const footnoteY = i.box.y + ITEM_FOOTNOTE_INDICATOR_BASELINE_OFFSET_PX;
-        if (i.footnoteSpills && i.footnoteSpillStartX !== null) {
-            let fx = i.footnoteSpillStartX;
-            for (let k = 0; k < i.footnoteIndicators.length; k++) {
-                const n2 = i.footnoteIndicators[k];
-                parts.push(
-                    textTag(
-                        {
-                            x: num(fx),
-                            y: num(footnoteY),
-                            'font-family': fonts.sans,
-                            'font-size': ITEM_FOOTNOTE_INDICATOR_FONT_SIZE_PX,
-                            'font-weight': 700,
-                            fill: captionOutsideTextColor,
-                        },
-                        String(n2),
-                    ),
-                );
-                fx += ITEM_FOOTNOTE_INDICATOR_STEP_PX;
-            }
-        } else {
-            let fx = i.box.x + i.box.width - ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX;
-            for (let k = i.footnoteIndicators.length - 1; k >= 0; k--) {
-                const n2 = i.footnoteIndicators[k];
-                parts.push(
-                    textTag(
-                        {
-                            x: num(fx),
-                            y: num(footnoteY),
-                            'font-family': fonts.sans,
-                            'font-size': ITEM_FOOTNOTE_INDICATOR_FONT_SIZE_PX,
-                            'font-weight': 700,
-                            fill: i.style.text,
-                            'text-anchor': 'end',
-                        },
-                        String(n2),
-                    ),
-                );
-                fx -= ITEM_FOOTNOTE_INDICATOR_STEP_PX;
-            }
-        }
-    }
-    return parts.join('');
+    // One run of text (`"4,12"`, or `"1 +10"` collapsed), as layout chose
+    // it (`itemFootnoteRun`). Two render modes:
+    //   - In-bar (default): right-anchored
+    //     `ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX` from the bar's right
+    //     edge, left of the status dot. It sits on the bar fill, so it
+    //     uses the bar's resolved text color for contrast (a hardcoded red
+    //     got lost on saturated mid-tone bars from `bg:blue` labels). The
+    //     "footnote = red" attention cue lives on the footnote PANEL's red
+    //     number column at the bottom of the chart where red reads cleanly
+    //     against white.
+    //   - Spilled: start-anchored at `footnoteSpillStartX` in the column
+    //     right of the bar, on the chart bg, so it uses the chart-tuned
+    //     default text color (same as spilled captions).
+    const text = i.footnoteText;
+    if (!text) return '';
+    const footnoteY = i.box.y + ITEM_FOOTNOTE_INDICATOR_BASELINE_OFFSET_PX;
+    const spilled = i.footnoteSpills && i.footnoteSpillStartX !== null;
+    return textTag(
+        {
+            x: num(
+                spilled
+                    ? (i.footnoteSpillStartX ?? 0)
+                    : i.box.x + i.box.width - ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX,
+            ),
+            y: num(footnoteY),
+            'font-family': fonts.sans,
+            'font-size': ITEM_FOOTNOTE_INDICATOR_FONT_SIZE_PX,
+            'font-weight': 700,
+            fill: spilled ? palette.entities.item.text : i.style.text,
+            'text-anchor': spilled ? null : 'end',
+        },
+        text,
+    );
 }
 
 function renderItemLinkIcon(i: PositionedItem, options: RenderOptions, palette: Theme): string {

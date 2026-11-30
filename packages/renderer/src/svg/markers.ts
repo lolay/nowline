@@ -1,8 +1,18 @@
 // The marker layer: anchors, milestones and the cut lines they drop through the
 // chart body, with the diamonds and labels that sit in the marker row.
 
-import type { PositionedAnchor, PositionedMilestone, Theme } from '@nowline/layout';
-import { ACCENT_DASH_PATTERN } from '@nowline/layout';
+import type {
+    MarkerFootnoteRun,
+    PositionedAnchor,
+    PositionedMilestone,
+    Theme,
+} from '@nowline/layout';
+import {
+    ACCENT_DASH_PATTERN,
+    MARKER_FOOTNOTE_BASELINE_ABOVE_CENTER_PX,
+    MARKER_FOOTNOTE_FONT_SIZE_PX,
+    MARKER_FOOTNOTE_GAP_PX,
+} from '@nowline/layout';
 import type { FontFamilies } from './render.js';
 import { escText, num, tag, textTag } from './xml.js';
 
@@ -36,7 +46,7 @@ export function renderAnchor(a: PositionedAnchor, palette: Theme, fonts: FontFam
         fill: labelColor,
     };
     if (a.labelSide === 'left') labelAttrs['text-anchor'] = 'end';
-    const label = a.title ? textTag(labelAttrs, a.title) : '';
+    const label = markerLabel(labelAttrs, a.title, a.footnoteRun);
     return tag(
         'g',
         { 'data-layer': 'anchor', 'data-id': a.id ?? null },
@@ -110,12 +120,40 @@ export function renderMilestone(
         fill: labelColor,
     };
     if (m.labelSide === 'left') labelAttrs['text-anchor'] = 'end';
-    const label = m.title ? textTag(labelAttrs, m.title) : '';
+    const label = markerLabel(labelAttrs, m.title, m.footnoteRun);
     return tag(
         'g',
         { 'data-layer': 'milestone', 'data-id': m.id ?? null },
         hiddenDateTitle(m.hiddenDate) + flag + label,
     );
+}
+
+/** Baseline of a marker label below the marker's centre. */
+const MARKER_LABEL_BASELINE_BELOW_CENTER_PX = 4;
+
+/**
+ * A marker's label, with its footnote run as a superscript `<tspan>` right
+ * after the text (specs/rendering.md § Footnotes): the browser sets it past
+ * the real glyphs, and a left-flipped (end-anchored) label ends with it.
+ * Layout widened `labelBox` by the run, so the pack already made room.
+ */
+function markerLabel(
+    attrs: Record<string, string | number | null | undefined>,
+    title: string,
+    footnoteRun: MarkerFootnoteRun | undefined,
+): string {
+    if (!footnoteRun) return title ? textTag(attrs, title) : '';
+    const superscript = tag(
+        'tspan',
+        {
+            dx: MARKER_FOOTNOTE_GAP_PX,
+            dy: -(MARKER_LABEL_BASELINE_BELOW_CENTER_PX + MARKER_FOOTNOTE_BASELINE_ABOVE_CENTER_PX),
+            'font-size': MARKER_FOOTNOTE_FONT_SIZE_PX,
+            'font-weight': 700,
+        },
+        escText(footnoteRun.text),
+    );
+    return tag('text', attrs, escText(title) + superscript);
 }
 
 /**
