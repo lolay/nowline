@@ -2083,14 +2083,14 @@ no date strip is drawn at all, which draws the warning
 .Sy NL.W0704 .
 The style resolves from
 .Sy default roadmap ,
-then the style of each label on the
-.Sy roadmap
-line (the first label winning), then its own
+then its own
 .Sy style: ,
-a later key winning.
-Only styles and labels declared in the same file are read; a
+a later key winning; labels on the
+.Sy roadmap
+line style only their chips.
+Only styles declared in the same file are read; a
 .Sy style:
-or label from an include leaves the check silent.
+from an include leaves the check silent.
 .It
 .Sy remaining:
 is either a percentage

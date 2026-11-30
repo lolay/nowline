@@ -1,7 +1,7 @@
 // The roadmap's non-working display resolves through the style chain
 // (m2p phase 4, decision 2): a roadmap with no `default roadmap non-working:`
-// line resolves to `hide`, and the default line sets `show`. Also pins label
-// precedence: with several styled labels, the first label's style wins.
+// line resolves to `hide`, and the default line sets `show`. Also pins that a
+// label's style never reaches the entity it is on (specs/dsl.md, #279).
 
 import { isItemDeclaration, isSwimlaneDeclaration } from '@nowline/core';
 import { describe, expect, it } from 'vitest';
@@ -47,8 +47,8 @@ describe('resolveStyle for the roadmap: non-working', () => {
     });
 });
 
-describe('resolveStyle: multiple styled labels', () => {
-    async function resolveItem(labels: string): Promise<{ bg?: string; fg?: string }> {
+describe('resolveStyle: styled labels', () => {
+    async function resolveItem(itemProps: string): Promise<{ bg?: string; fg?: string }> {
         const { file, resolved } = await parseAndResolve(
             [
                 'nowline v1',
@@ -68,7 +68,7 @@ describe('resolveStyle: multiple styled labels', () => {
                 'label two style:second',
                 '',
                 'swimlane s',
-                `  item a duration:1w labels:${labels}`,
+                `  item a duration:1w${itemProps}`,
                 '',
             ].join('\n'),
         );
@@ -87,25 +87,23 @@ describe('resolveStyle: multiple styled labels', () => {
         };
     }
 
-    it('gives the first label precedence on a key both labels set', async () => {
-        const forward = await resolveItem('[one, two]');
-        const reversed = await resolveItem('[two, one]');
-        const red = (await resolveItem('one')).bg;
-        const green = (await resolveItem('two')).bg;
-        expect(red).not.toBe(green);
-        expect(forward.bg).toBe(red);
-        expect(reversed.bg).toBe(green);
-    });
+    it.each(['one', '[one, two]', '[two, one]'])(
+        'leave the item at its unlabelled style with labels:%s',
+        async (labels) => {
+            const plain = await resolveItem('');
+            expect(await resolveItem(` labels:${labels}`)).toEqual(plain);
+        },
+    );
 
-    it('still applies a key only a later label sets', async () => {
-        const reversed = await resolveItem('[two, one]');
-        expect(reversed.fg).toBe((await resolveItem('one')).fg);
+    it("let the item's own `style:` apply as usual", async () => {
+        const style = await resolveItem(' labels:[two] style:first');
+        expect(style.bg).toBe(resolveColor('red', lightTheme));
     });
 });
 
 // A `style:` ref on a `default <entity>` line applies at level 2: the
-// referenced block first, then the line's raw props, both below label styles
-// and the entity's own `style:`.
+// referenced block first, then the line's raw props, both below the entity's
+// own `style:`.
 describe('resolveStyle: `default <entity> style:`', () => {
     async function resolveItem(config: string, itemProps = '') {
         const { file, resolved } = await parseAndResolve(

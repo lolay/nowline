@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:d0f2855ad64976c653e0fd33c74b65b7efb1b535b67ab8643ac4ad6c6f6df0fa
+.\" translated-from: nowline.5 sha256:3ef6fb2abdb4a5a96833147b7014faeb1df3e865b177594fd23bb18530c33ed8
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -2200,14 +2200,14 @@ aucun bandeau de dates n'est dessiné, ce qui déclenche l'avertissement
 .Sy NL.W0704 .
 Le style se résout à partir de
 .Sy default roadmap ,
-puis du style de chaque label de la ligne
-.Sy roadmap
-(le premier label l'emportant), puis de son propre
+puis de son propre
 .Sy style: ,
-la dernière clé l'emportant.
-Seuls les styles et labels déclarés dans le même fichier sont lus\ ; un
+la dernière clé l'emportant\ ; les labels de la ligne
+.Sy roadmap
+ne stylent que leurs chiclettes.
+Seuls les styles déclarés dans le même fichier sont lus\ ; un
 .Sy style:
-ou un label venant d'un include laisse la vérification silencieuse.
+venant d'un include laisse la vérification silencieuse.
 .It
 .Sy remaining:
 est soit un pourcentage
