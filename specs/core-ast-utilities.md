@@ -166,26 +166,25 @@ A layering test (`packages/core/test/layering.test.ts`) reads the `import` lines
 
 Core owns the order; layout owns what a key means (colours, size buckets, theme fallbacks).
 
+Since #279 a label's `style:` is no longer a level: it styles only the label's chip ([`dsl.md`](./dsl.md) § Label Declaration), so the label layers and `StyleSources.labels` are gone and the chain is levels 2-4. The shape below is the current one.
+
 ```ts
 export interface StyleSources {
     styles: ReadonlyMap<string, StyleDeclaration>;
     defaults: ReadonlyMap<string, DefaultDeclaration>;
-    labels: ReadonlyMap<string, LabelDeclaration>;
 }
 
-/** One layer of rendering.md § Style Precedence levels 2-5, in application order. */
+/** One layer of rendering.md § Style Precedence levels 2-4, in application order. */
 export type StyleLayer =
-    | { level: 'default-style' | 'label-style' | 'entity-style'; id: string; decl: StyleDeclaration | undefined }
-    | { level: 'label'; id: string; label: undefined }            // a label this file does not declare
+    | { level: 'default-style' | 'entity-style'; id: string; decl: StyleDeclaration | undefined }
     | { level: 'default' | 'inline'; props: readonly EntityProperty[] };
 
 /**
- * Levels 2-5 for an entity of `entityType` with `props`: the `default`
- * line's `style:` then its own keys, each label's `style:` from last label to
- * first (so the first label wins), the entity's `style:`, its own keys. A
- * later layer wins a key. A `style:` or label that `sources` does not hold is
- * a layer with `decl` (or `label`) undefined, so a caller can tell "unset"
- * from "set somewhere it cannot see".
+ * Levels 2-4 for an entity of `entityType` with `props`: the `default` line's
+ * `style:` then its own keys, the entity's `style:`, its own keys. A later
+ * layer wins a key. A `style:` that `sources` does not hold is a layer with
+ * `decl` undefined, so a caller can tell "unset" from "set somewhere it cannot
+ * see". The entity's `labels:` add no layer.
  */
 export function styleLayers(
     entityType: string,
@@ -194,8 +193,8 @@ export function styleLayers(
 ): StyleLayer[];
 ```
 
-- **Layout.** `resolveStyle` (`style-resolution.ts:215-242`) becomes: theme default, then for each layer `applyStyleDecl` (style layers with a `decl`) or `applyProperties` (`default`, `inline`), skipping undefined ones. Its sources are `resolved.config.styles`, `defaults` and `content.labels`, as today.
-- **NL.W0704.** `checkHiddenTimelineStrip` builds file-local sources (first declaration wins, as `:1465-1480` does today), walks `styleLayers('roadmap', …)`, stays silent at the first layer with an undefined `decl` or `label`, and otherwise reads the last `header-height` and `timeline-position`. The rule's text and position do not change.
+- **Layout.** `resolveStyle` (`style-resolution.ts:215-242`) becomes: theme default, then for each layer `applyStyleDecl` (style layers with a `decl`) or `applyProperties` (`default`, `inline`), skipping undefined ones. Its sources are `resolved.config.styles` and `defaults`.
+- **NL.W0704.** `checkHiddenTimelineStrip` builds file-local sources (first declaration wins, as `:1465-1480` does today), walks `styleLayers('roadmap', …)`, stays silent at the first layer with an undefined `decl`, and otherwise reads the last `header-height` and `timeline-position`. The rule's text and position do not change.
 
 ### 3.4 `calendar-declarations.ts`: one classifier
 

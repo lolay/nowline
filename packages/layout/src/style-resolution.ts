@@ -29,7 +29,8 @@ export interface StyleContext {
     styles: Map<string, StyleDeclaration>;
     // Map of `default <entity>` per entity type. May be missing entries.
     defaults: Map<string, DefaultDeclaration>;
-    // Map of label id → LabelDeclaration for resolving label styles.
+    // Map of label id → LabelDeclaration, for the chips an item draws. A
+    // label's style never reaches the entity it is on.
     labels: Map<string, LabelDeclaration>;
 }
 
@@ -176,14 +177,14 @@ function applyProperties(
     }
 }
 
-// Five-level precedence chain from specs/rendering.md § Style Precedence:
+// Four-level precedence chain from specs/rendering.md § Style Precedence:
 // 1. system default (theme's EntityStyle for this type)
-// 2-5. core's `styleLayers`: the config `default <entity>` line (its `style:`
-//    ref, then its raw properties), label `style:` refs (the first label wins
-//    a shared key), the entity's own `style:` ref, then its inline properties
-//    (banned by the validator for roadmap entities; still supported for
-//    declared styles / defaults). A style or label this file does not declare
-//    changes nothing.
+// 2-4. core's `styleLayers`: the config `default <entity>` line (its `style:`
+//    ref, then its raw properties), the entity's own `style:` ref, then its
+//    inline properties (banned by the validator for roadmap entities; still
+//    supported for declared styles / defaults). A style this file does not
+//    declare changes nothing. Labels add nothing: a label's style is its
+//    chip's (`resolveLabelChipStyle`), never the host's (specs/dsl.md).
 export function resolveStyle(
     entityType: EntityTypeKey,
     props: EntityProperty[],
@@ -196,8 +197,6 @@ export function resolveStyle(
             case 'default':
             case 'inline':
                 applyProperties(out, layer.props, ctx.theme);
-                break;
-            case 'label':
                 break;
             default:
                 applyStyleDecl(out, layer.decl, ctx.theme);

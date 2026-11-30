@@ -1712,8 +1712,8 @@ describe('NL.W0703: roadmap-only style key on another default', () => {
 // Rule 20: header-height:none removes every timeline date strip, so a
 // timeline-position of bottom or both draws no dates (NL.W0704). The roadmap's
 // style resolves as in layout: `default roadmap` (its `style:` block, then its
-// own keys), the roadmap's label styles (the first label winning), then its own
-// `style:`, a later key winning.
+// own keys), then its own `style:`, a later key winning. Labels on the roadmap
+// line style only their chips, so they never change the outcome.
 describe('NL.W0704: header-height:none hides the timeline-position strip', () => {
     const body = 'swimlane s\n  item x duration:1w\n';
     const NBSP = '\u00A0';
@@ -1743,11 +1743,11 @@ describe('NL.W0704: header-height:none hides the timeline-position strip', () =>
         expect(w0704(r)).toHaveLength(1);
     });
 
-    it('warns when a label style on the roadmap supplies the key', async () => {
+    it('ignores a label style on the roadmap that would supply the key', async () => {
         const r = await parse(
             `config\nstyle low\n  timeline-position: bottom\ndefault roadmap header-height:none\nroadmap r labels:flat\nlabel flat style:low\n${body}`,
         );
-        expect(w0704(r)).toHaveLength(1);
+        expect(w0704(r)).toEqual([]);
     });
 
     it("warns when the default roadmap line's style block supplies the key", async () => {
@@ -1772,16 +1772,16 @@ describe('NL.W0704: header-height:none hides the timeline-position strip', () =>
         expect(w0704(r)).toEqual([]);
     });
 
-    it.each([
-        ['[roomy, flat]', []],
-        ['[flat, roomy]', ['NL.W0704']],
-    ])('gives the first label precedence with labels:%s', async (labels, codes) => {
-        const r = await parse(
-            `config\nstyle tall\n  header-height: lg\nstyle dense\n  header-height: none\ndefault roadmap timeline-position:both\nroadmap r labels:${labels}\nlabel roomy style:tall\nlabel flat style:dense\n${body}`,
-        );
-        expect(errorMessages(r.diagnostics)).toEqual([]);
-        expect(w0704(r).map((d) => (d.data as { code: string }).code)).toEqual(codes);
-    });
+    it.each(['[roomy]', '[roomy, flat]', '[flat, roomy]'])(
+        'still warns when roadmap labels:%s have styles that reset header-height',
+        async (labels) => {
+            const r = await parse(
+                `config\nstyle tall\n  header-height: lg\nstyle dense\n  header-height: none\ndefault roadmap header-height:none timeline-position:both\nroadmap r labels:${labels}\nlabel roomy style:tall\nlabel flat style:dense\n${body}`,
+            );
+            expect(errorMessages(r.diagnostics)).toEqual([]);
+            expect(w0704(r)).toHaveLength(1);
+        },
+    );
 
     it.each([
         ['top', 'default roadmap header-height:none timeline-position:top'],
@@ -1814,18 +1814,14 @@ describe('NL.W0704: header-height:none hides the timeline-position strip', () =>
         expect(w0704(r)).toEqual([]);
     });
 
-    it('stays silent when a roadmap label is not declared in this file', async () => {
+    it.each([
+        ['is not declared in this file', 'roadmap r labels:elsewhere'],
+        ['style is not declared in this file', 'roadmap r labels:flat\nlabel flat style:elsewhere'],
+    ])('still warns when a roadmap label %s', async (_case, lines) => {
         const r = await parse(
-            `config\ndefault roadmap header-height:none timeline-position:both\nroadmap r labels:elsewhere\n${body}`,
+            `config\ndefault roadmap header-height:none timeline-position:both\n${lines}\n${body}`,
         );
-        expect(w0704(r)).toEqual([]);
-    });
-
-    it('stays silent when a roadmap label style is not declared in this file', async () => {
-        const r = await parse(
-            `config\ndefault roadmap header-height:none timeline-position:both\nroadmap r labels:flat\nlabel flat style:elsewhere\n${body}`,
-        );
-        expect(w0704(r)).toEqual([]);
+        expect(w0704(r)).toHaveLength(1);
     });
 
     it("does not read the roadmap line's own keys", async () => {
