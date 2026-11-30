@@ -5,11 +5,12 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:2812f3e233bfca426cd8f10616695928c02e13e52086cc42f357aacc7eae804f
+.\" translated-from: nowline.5 sha256:3ef6fb2abdb4a5a96833147b7014faeb1df3e865b177594fd23bb18530c33ed8
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
-.\" include, style, symbol, default, scale, calendar, non-working, working)
+.\" include, style, symbol, color, default, scale, calendar, non-working,
+.\" working)
 .\" ainsi que les noms de
 .\" propriétés (size:, duration:, after:, before:, on:, owner:, capacity:,
 .\" labels:, link:, style:, status:, etc.) et les valeurs intégrées
@@ -66,7 +67,7 @@ Section
 .Sy config
 (facultative).
 Configuration de production\ : styles, valeurs par défaut, échelle,
-calendrier, symboles, jours non ouvrés et ouvrés.
+calendrier, symboles, couleurs, jours non ouvrés et ouvrés.
 .It
 Section
 .Sy roadmap
@@ -194,6 +195,7 @@ Les déclarations
 .Sy scale ,
 .Sy style ,
 .Sy symbol ,
+.Sy color ,
 .Sy default ,
 .Sy calendar ,
 .Sy non-working
@@ -355,12 +357,13 @@ apparaît avant
 Les mots-clés de configuration se trouvent au plus haut niveau (et
 non indentés sous le marqueur) et définissent vocabulaire de
 production, valeurs par défaut, paramètres d'axe, arithmétique des
-jours, jours non ouvrés et symboles personnalisés.
+jours, jours non ouvrés, symboles et couleurs personnalisés.
 .Pp
-Sept mots-clés de configuration\ :
+Huit mots-clés de configuration\ :
 .Sy scale ,
 .Sy style ,
 .Sy symbol ,
+.Sy color ,
 .Sy default ,
 .Sy calendar ,
 .Sy non-working ,
@@ -426,6 +429,85 @@ Un identifiant de
 .Sy symbol
 ne doit pas masquer le nom d'une icône intégrée
 .Pq Sy none , Sy multiplier , Sy person , Sy people , Sy points , Sy time , Sy shield , Sy warning , Sy lock .
+.Ss color \(em couleur nommée par thème
+Une déclaration
+.Sy color
+définit une couleur nommée avec sa propre valeur dans chaque thème,
+pour les propriétés de style
+.Sy bg: ,
+.Sy fg:
+et
+.Sy text: .
+Une couleur nommée intégrée comme
+.Sy red
+suit déjà le thème, et une valeur hexadécimale est la même dans tous
+les thèmes\ ; une déclaration
+.Sy color
+donne ce premier comportement aux valeurs propres de l'auteur, si bien
+qu'une couleur de marque reste lisible sous le thème clair comme sous
+le thème sombre.
+.Bd -literal -offset indent
+color brand "Customer brand" light:#2f855a dark:#48bb78
+color brand-ink light:white dark:#0b1220 grayscale:white
+color subtle-border dark:none
+
+style brand-chip "Customer"
+  bg: brand
+  fg: brand
+  text: brand-ink
+
+default item fg:subtle-border
+.Ed
+.Pp
+Obligatoire\ : un identifiant, le nom qu'utilisent
+.Sy bg: ,
+.Sy fg:
+et
+.Sy text: ,
+et au moins l'une des propriétés
+.Sy light: ,
+.Sy dark:
+et
+.Sy grayscale: ,
+chacune donnant la valeur sous ce thème
+.Po
+.Sy greyscale:
+est accepté pour
+.Sy grayscale:
+.Pc .
+.Pp
+Facultatif\ : un titre,
+.Sy description
+et
+.Sy link: .
+.Pp
+Une valeur est une couleur hexadécimale
+.Pq Sy #2563eb ,
+une couleur nommée intégrée ou un alias, ou
+.Sy none \ ;
+ce ne peut pas être un autre identifiant de
+.Sy color ,
+si bien que la résolution ne s'enchaîne jamais.
+Une valeur nommée se résout dans son propre thème\ :
+.Sy dark:red
+est le rouge du thème sombre.
+Un thème que la déclaration omet garde la valeur par défaut\ : sous ce
+thème, une clé qui nomme la couleur compte comme non définie, si bien que
+.Sy subtle-border
+ci-dessus ne modifie les bords des éléments que sous le thème sombre.
+.Pp
+Un identifiant de
+.Sy color
+ne doit pas être un nom de couleur intégré ou un alias
+.Pq Sy red , Sy blue , Sy yellow , Sy green , Sy orange , Sy purple , Sy violet , Sy gray , Sy grey , Sy navy , Sy white
+ni
+.Sy none ,
+et une
+.Sy color
+doit être déclarée avant toute référence.
+Les couleurs ont leur propre espace de noms\ : un style, un symbole et
+une couleur peuvent partager un identifiant.
+Les inclusions traitent les couleurs comme les styles et les symboles.
 .Ss default \(em valeurs par défaut par type d'entité
 .Sy default <entité> <propriétés>
 définit des valeurs de propriété par défaut pour un type d'entité
@@ -1612,17 +1694,23 @@ Nommée
 .Pc ,
 hexadécimale
 .Pq Sy #2563eb ,
-ou
+l'identifiant d'une déclaration
+.Sy color
+(une valeur par thème) ou
 .Sy none
 (transparent).
 .It Sy fg
 Couleur de bord / contour.
-Nommée, hexadécimale ou
+Nommée, hexadécimale, identifiant de
+.Sy color
+ou
 .Sy none
 (pas de bord).
 .It Sy text
 Couleur du texte.
-Nommée, hexadécimale ou
+Nommée, hexadécimale, identifiant de
+.Sy color
+ou
 .Sy none
 (masque le texte).
 .It Sy border
@@ -2031,8 +2119,10 @@ les clés
 .Sy bg: , fg:
 et
 .Sy text:
-prennent une couleur nommée, une valeur hexadécimale ou
+prennent une couleur nommée, une valeur hexadécimale,
 .Sy none
+ou l'identifiant d'une déclaration
+.Sy color
 .Pq Sy NL.E0801 ;
 une clé à ensemble de valeurs fixe, comme
 .Sy border: , shadow:
@@ -2482,7 +2572,7 @@ Un
 n'accepte que
 .Sy unicode: , ascii: , link:
 et
-.Sy description: ;
+.Sy description ;
 toute autre propriété est
 .Sy NL.E0809 .
 .It
@@ -2502,6 +2592,64 @@ antérieure
 .Pq Sy NL.E0811 .
 Les références anticipées sont une erreur
 .Pq Sy NL.E0812 .
+.El
+.Ss Couleurs
+.Bl -bullet -offset indent -compact
+.It
+Toute déclaration
+.Sy color
+doit avoir un identifiant
+.Pq Sy NL.E0813
+et au moins l'une des propriétés
+.Sy light: , dark:
+et
+.Sy grayscale:
+.Pq Sy NL.E0815 .
+.It
+Les valeurs de
+.Sy light: , dark:
+et
+.Sy grayscale:
+doivent être une couleur hexadécimale, une couleur nommée intégrée ou
+un alias, ou
+.Sy none \ ;
+un identifiant de
+.Sy color
+ou toute autre valeur est
+.Sy NL.E0816 .
+.It
+Une
+.Sy color
+n'accepte que
+.Sy light: , dark: , grayscale: Pq ou Sy greyscale: , Sy link:
+et
+.Sy description \ ;
+toute autre propriété est
+.Sy NL.E0817 .
+.It
+Un identifiant de
+.Sy color
+ne doit être ni un nom de couleur intégré ou un alias, ni
+.Sy none
+.Pq Sy NL.E0814 ,
+et doit être unique dans le fichier
+.Pq Sy NL.E0818 .
+.It
+Une valeur de
+.Sy bg: , fg:
+ou
+.Sy text:
+qui n'est ni une couleur intégrée, ni une valeur hexadécimale, ni
+.Sy none
+nomme une
+.Sy color .
+Elle doit résoudre vers une déclaration
+.Sy color
+antérieure du fichier ou vers une couleur d'une inclusion
+.Sy config:merge
+.Pq Sy NL.E0801 .
+Les références anticipées sont une erreur
+.Pq Sy NL.E0819 .
 .El
 .Sh EXEMPLES
 Un fichier

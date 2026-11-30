@@ -64,6 +64,7 @@ export function resolveScope(
         styles: resolved.config.styles,
         defaults: resolved.config.defaults,
         labels: resolved.content.labels,
+        colors: resolved.config.colors,
     };
     // Raw style props (including `timeline-position` and `minor-grid`) are
     // banned on the roadmap declaration itself, so the values come from the

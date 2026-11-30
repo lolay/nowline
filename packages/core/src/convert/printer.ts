@@ -18,6 +18,10 @@ const KEY_ORDER = [
     'style',
     'unicode',
     'ascii',
+    'light',
+    'dark',
+    'grayscale',
+    'greyscale',
     'link',
     'author',
     'every',
@@ -103,6 +107,8 @@ class Printer {
                 return this.styleDecl(entry);
             case 'SymbolDeclaration':
                 return this.simpleEntity('symbol', entry, 0);
+            case 'ColorDeclaration':
+                return this.simpleEntity('color', entry, 0);
             case 'NonWorkingDeclaration':
                 return this.simpleEntity('non-working', entry, 0);
             case 'WorkingDeclaration':

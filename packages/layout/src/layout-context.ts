@@ -231,7 +231,7 @@ function withNestedTeams(teams: Map<string, TeamDeclaration>): Map<string, TeamD
 
 /** The per-file half of a context: the root file, or an isolated region. */
 export interface ContextSource {
-    config: Pick<ResolvedConfig, 'styles' | 'defaults' | 'symbols'>;
+    config: Pick<ResolvedConfig, 'styles' | 'defaults' | 'symbols' | 'colors'>;
     content: Pick<
         ResolvedContent,
         'sizes' | 'labels' | 'teams' | 'persons' | 'anchors' | 'milestones'
@@ -275,6 +275,7 @@ export function createLayoutContext(
             styles: source.config.styles,
             defaults: source.config.defaults,
             labels: source.content.labels,
+            colors: source.config.colors,
         },
         // Each file declares its own sizes, resolved under the host's
         // calendar so a region's sized items render at the host's

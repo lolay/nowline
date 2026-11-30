@@ -97,6 +97,13 @@ export type MessageCode =
     | 'NL.E0810' // duplicate-symbol-id
     | 'NL.E0811' // unknown-icon-reference
     | 'NL.E0812' // icon-forward-reference
+    | 'NL.E0813' // color-requires-id
+    | 'NL.E0814' // color-id-reserved
+    | 'NL.E0815' // color-requires-theme-value
+    | 'NL.E0816' // invalid-color-theme-value
+    | 'NL.E0817' // unknown-color-property
+    | 'NL.E0818' // duplicate-color-id
+    | 'NL.E0819' // color-forward-reference
 
     // Config blocks (NL.E0900–E0999): non-working and working declarations
     | 'NL.E0900' // calendar-declaration-shape
@@ -204,6 +211,13 @@ export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.E0810',
     'NL.E0811',
     'NL.E0812',
+    'NL.E0813',
+    'NL.E0814',
+    'NL.E0815',
+    'NL.E0816',
+    'NL.E0817',
+    'NL.E0818',
+    'NL.E0819',
     'NL.E0900',
     'NL.E0901',
     'NL.E0902',

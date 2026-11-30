@@ -35,7 +35,9 @@ function run(cmd, args, opts = {}) {
 }
 
 async function renderOne(entry) {
-    const sourceRel = `tests/${entry.slug}.nowline`;
+    // A theme variant names its base fixture in `source`; every other entry
+    // renders the fixture of its own slug.
+    const sourceRel = entry.source ?? `tests/${entry.slug}.nowline`;
     const sourceAbs = resolve(repoRoot, sourceRel);
     if (!existsSync(sourceAbs)) {
         console.warn(`skip ${entry.slug}: missing source ${sourceRel}`);

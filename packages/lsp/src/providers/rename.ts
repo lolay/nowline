@@ -16,7 +16,7 @@ import {
     declarationAt,
     fileFromDocument,
     findDeclarationRange,
-    isCalendarDeclaration,
+    isOutsideEntityIndex,
     leafAt,
     propertyValueAt,
     propKey,
@@ -94,7 +94,7 @@ function renameRangeAt(document: LangiumDocument, position: Position): RenameTar
     const leaf = leafAt(document, offset);
     if (!leaf) return undefined;
     const decl = declarationAt(leaf);
-    if (decl && !isCalendarDeclaration(decl) && decl.name === leaf.text) {
+    if (decl && !isOutsideEntityIndex(decl) && decl.name === leaf.text) {
         return { id: decl.name, range: leaf.range };
     }
     const hit = propertyValueAt(leaf);

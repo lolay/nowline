@@ -8,7 +8,7 @@
     ],
     "steps": {
         "growCanvasForSpill": {
-            "count": 21,
+            "count": 22,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -19,6 +19,7 @@
                 "examples/nested/platform.nowline",
                 "examples/nested/web.nowline",
                 "examples/showcase.nowline",
+                "tests/custom-colors.nowline",
                 "tests/inline-date-corners.nowline",
                 "tests/isolate-include-multi.nowline",
                 "tests/item-bumps-up.nowline",
@@ -34,7 +35,7 @@
             ]
         },
         "extendTimeline": {
-            "count": 28,
+            "count": 29,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -48,6 +49,7 @@
                 "examples/platform-2026.nowline",
                 "examples/showcase.nowline",
                 "examples/waves.nowline",
+                "tests/custom-colors.nowline",
                 "tests/header-height-none.nowline",
                 "tests/header-height-xl.nowline",
                 "tests/inline-date-corners.nowline",
@@ -80,7 +82,7 @@
             ]
         },
         "fitWidths": {
-            "count": 35,
+            "count": 36,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -94,6 +96,7 @@
                 "examples/platform-2026.nowline",
                 "examples/showcase.nowline",
                 "examples/waves.nowline",
+                "tests/custom-colors.nowline",
                 "tests/grammar-properties.nowline",
                 "tests/header-height-none.nowline",
                 "tests/header-height-xl.nowline",
@@ -243,7 +246,7 @@
             ]
         },
         "nowline": {
-            "count": 57,
+            "count": 58,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -271,6 +274,7 @@
                 "examples/waves.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
+                "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/grammar-properties-include.nowline",
                 "tests/grammar-properties.nowline",
@@ -326,7 +330,7 @@
             ]
         },
         "header": {
-            "count": 63,
+            "count": 64,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -355,6 +359,7 @@
                 "examples/working-calendar.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
+                "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/grammar-properties-include.nowline",
                 "tests/grammar-properties.nowline",
@@ -394,7 +399,7 @@
             ]
         },
         "attribution": {
-            "count": 64,
+            "count": 65,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -423,6 +428,7 @@
                 "examples/working-calendar.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
+                "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/grammar-properties-include.nowline",
                 "tests/grammar-properties.nowline",
