@@ -1,0 +1,3 @@
+```release-note:changed
+**Breaking:** a label's `style:` now colors only the label's chip, as `specs/dsl.md` has always said. Items, groups and other entities that carry the label no longer take its colors, border or text style, so a tagged bar keeps its status tint or theme default. To color tagged bars, put `style:` on those items or use `default item style:`. ([#279](https://github.com/lolay/nowline/issues/279))
+```

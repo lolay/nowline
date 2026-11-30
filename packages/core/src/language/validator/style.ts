@@ -6,16 +6,11 @@ import type { ValidationAcceptor } from 'langium';
 import type {
     DefaultDeclaration,
     EntityProperty,
-    LabelDeclaration,
     NowlineFile,
     StyleDeclaration,
     StyleProperty,
 } from '../../generated/ast.js';
-import {
-    isDefaultDeclaration,
-    isLabelDeclaration,
-    isStyleDeclaration,
-} from '../../generated/ast.js';
+import { isDefaultDeclaration, isStyleDeclaration } from '../../generated/ast.js';
 import { propKey } from '../../util/props.js';
 import { styleLayers } from '../style-chain.js';
 import { defaultBannedMessage } from '../validator-utils.js';
@@ -83,10 +78,9 @@ export function checkDefaultDeclaration(
 // `none` drops every date strip, so `timeline-position:bottom|both` draws
 // nothing. Walks the roadmap's style chain (core's `styleLayers`, the one
 // @nowline/layout's resolveStyle applies): `default roadmap` (its `style:`
-// block, then its own keys), then the style of each label on the roadmap
-// line from last to first (so the first label wins), then the roadmap's
-// own `style:`, a later key winning. A style or label this file does not
-// declare (one from an include) could reset either key, so the check
+// block, then its own keys), then the roadmap's own `style:`, a later key
+// winning. Labels on the roadmap line do not style it. A style this file does
+// not declare (one from an include) could reset either key, so the check
 // stays silent then.
 export function checkHiddenTimelineStrip(file: NowlineFile, accept: ValidationAcceptor): void {
     const roadmap = file.roadmapDecl;
@@ -102,12 +96,6 @@ export function checkHiddenTimelineStrip(file: NowlineFile, accept: ValidationAc
             if (!defaults.has('roadmap')) defaults.set('roadmap', entry);
         }
     }
-    const labels = new Map<string, LabelDeclaration>();
-    for (const entry of file.roadmapEntries) {
-        if (isLabelDeclaration(entry) && entry.name && !labels.has(entry.name)) {
-            labels.set(entry.name, entry);
-        }
-    }
 
     let headerHeight: EntityProperty | StyleProperty | undefined;
     let position: EntityProperty | StyleProperty | undefined;
@@ -118,11 +106,7 @@ export function checkHiddenTimelineStrip(file: NowlineFile, accept: ValidationAc
             else if (key === 'timeline-position') position = prop;
         }
     };
-    for (const layer of styleLayers('roadmap', roadmap.properties, {
-        styles,
-        defaults,
-        labels,
-    })) {
+    for (const layer of styleLayers('roadmap', roadmap.properties, { styles, defaults })) {
         switch (layer.level) {
             // The roadmap line's own keys are raw style keys, an error of their
             // own; this check never read them.
@@ -131,10 +115,8 @@ export function checkHiddenTimelineStrip(file: NowlineFile, accept: ValidationAc
             case 'default':
                 apply(layer.props);
                 break;
-            // A label or style this file does not declare (an include may):
-            // the outcome is unknown, so stay silent.
-            case 'label':
-                return;
+            // A style this file does not declare (an include may): the
+            // outcome is unknown, so stay silent.
             default:
                 if (!layer.decl) return;
                 apply(layer.decl.properties);
