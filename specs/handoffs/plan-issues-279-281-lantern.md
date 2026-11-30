@@ -50,3 +50,7 @@ No `hello@nowline.io` anywhere. Don't add `support@nowline.io`: SUPPORT.md alrea
 Rendered at 0.13.0 with a footnote on every documented `on:` target: only item, swimlane and wave draw a number. Group and parallel (the issue) and also anchor, milestone, person and team are accepted by `--strict` and draw nothing. Anchors and milestones have a label to hang a number on; persons and teams have no drawn entity, so they need a decision (drop from dsl.md's target list with a warning, or a place to draw). The #280 session (started from its card) was told to sweep targets and report.
 
 lolay/nowline#282 reproduces exactly (fixed 8 px step per number; `pair` draws 12 at 210.09 and 13 at 218.09; `many` runs past its bar). Same code as #280. Folded into the #280 session's PR (session_01BNKwNY1TEQNSzBXGjXupJr) at the Owner's request; the separate card (task_3ed946da) was withdrawn.
+
+## lolay/nowline#286 group and parallel owner
+
+Reproduced at 0.13.0: passes `--strict`, no owner in the SVG. Accept as filed (no DSL change). Same header code as lolay/nowline#287, so it's a separate card (task_249e27c2) gated on #287 merging. Additions beyond the issue: an untitled container or wave-only group with `owner:` gains a header row (the issue's own repro uses an untitled parallel); define what gives way in a narrow header; the MS Project exporter drops group owners (`emitGroup` writes `ownerRefs: []` while lane summaries keep theirs).
