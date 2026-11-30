@@ -49,4 +49,4 @@ No `hello@nowline.io` anywhere. Don't add `support@nowline.io`: SUPPORT.md alrea
 
 Rendered at 0.13.0 with a footnote on every documented `on:` target: only item, swimlane and wave draw a number. Group and parallel (the issue) and also anchor, milestone, person and team are accepted by `--strict` and draw nothing. Anchors and milestones have a label to hang a number on; persons and teams have no drawn entity, so they need a decision (drop from dsl.md's target list with a warning, or a place to draw). The #280 session (started from its card) was told to sweep targets and report.
 
-lolay/nowline#282 reproduces exactly (fixed 8 px step per number; `pair` draws 12 at 210.09 and 13 at 218.09; `many` runs past its bar). Same code as #280, so it goes after #280 and builds one cluster helper for every host. Card task_3ed946da, gated on #280's PR merging.
+lolay/nowline#282 reproduces exactly (fixed 8 px step per number; `pair` draws 12 at 210.09 and 13 at 218.09; `many` runs past its bar). Same code as #280. Folded into the #280 session's PR (session_01BNKwNY1TEQNSzBXGjXupJr) at the Owner's request; the separate card (task_3ed946da) was withdrawn.
