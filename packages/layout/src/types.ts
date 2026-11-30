@@ -481,18 +481,19 @@ export interface PositionedItem {
      *  renders ahead of the (also-spilled) title so the icon stays
      *  visually attached to the title text. Implies `textSpills`. */
     iconSpills: boolean;
-    /** True when the bar is too narrow to host the footnote
-     *  superscript at its inset-right position. The indicator(s)
-     *  render in the spill column trailing the title text instead
-     *  of at the bar's upper-right corner. */
+    /** True when neither the full nor the collapsed footnote run fits
+     *  the bar's top row (`itemFootnoteRun`), or the bar is under
+     *  `MIN_BAR_WIDTH_FOR_FOOTNOTE_PX`. The run then renders in the
+     *  spill column trailing the title text instead of at the bar's
+     *  upper-right corner. */
     footnoteSpills: boolean;
     /** Pre-computed x positions for the spilled decorations. `null`
      *  when the matching `*Spills` flag is false (decoration stays
      *  inside the bar at its inset-anchored position). */
     dotSpillCx: number | null;
     iconSpillX: number | null;
-    /** First footnote indicator's left edge in the spill column.
-     *  Subsequent indicators walk right by `ITEM_FOOTNOTE_INDICATOR_STEP_PX`. */
+    /** Left x of the spilled footnote run (`footnoteText`, start-anchored)
+     *  in the spill column; null when the run stays in the bar or is absent. */
     footnoteSpillStartX: number | null;
     /** Right edge of the spilled-decoration cluster (inclusive of
      *  spilled title and footnote glyphs). Used by the row-packer

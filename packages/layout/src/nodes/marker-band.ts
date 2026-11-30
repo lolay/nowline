@@ -209,7 +209,7 @@ export interface MarkerEntity {
  * A marker label's width: bold labels widen by `MARKER_BOLD_WIDTH_FACTOR`,
  * and a footnote run after the text adds its gap and width.
  */
-function markerLabelWidth(
+export function markerLabelWidth(
     e: MarkerEntity,
     estimateTextWidth: (text: string, fontSize: number) => number,
 ): number {

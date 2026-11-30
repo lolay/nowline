@@ -37,13 +37,13 @@ import {
     type MarkerEntity,
     markerArrows,
     markerLabelsRightX,
+    markerLabelWidth,
     markerRowPlacements,
     nonWorkingRunMarkerId,
     packMarkerRow,
     workingExceptionMarkerId,
 } from '../nodes/marker-band.js';
 import {
-    MARKER_BOLD_WIDTH_FACTOR,
     MARKER_LABEL_GAP_PX,
     MARKER_ROW_PITCH_PX,
     markerFootnoteReservePx,
@@ -763,8 +763,8 @@ function diagramContentRightX(
             markerEntries.all.length - markerEntries.calendarCount,
         );
         for (const e of markers) {
-            const labelWidth =
-                estimateTextWidth(e.title, e.fontSize) * (e.bold ? MARKER_BOLD_WIDTH_FACTOR : 1);
+            // The pack's own width, footnote run included.
+            const labelWidth = markerLabelWidth(e, estimateTextWidth);
             rightX = Math.max(rightX, e.centerX + e.radius + MARKER_LABEL_GAP_PX + labelWidth);
         }
     }

@@ -34,6 +34,35 @@ swimlane backend "Backend"
         expect(labels).not.toContain('sam');
     });
 
+    it('proposes exactly the ids a footnote can mark inside `on:`', async () => {
+        // Validation rule 13a (NL.E0506): item, swimlane, group, parallel,
+        // anchor, milestone and wave draw the number; nothing else does.
+        const source = `nowline v1
+
+roadmap demo "Demo" start:2026-01-05 scale:1w
+
+anchor kickoff date:2026-01-05
+
+person sam "Sam Chen"
+
+swimlane backend "Backend"
+  item api "API" duration:2w
+
+footnote note "Note" on:`;
+        const doc = await parseDocument(source);
+        const provider = services().Nowline.lsp.CompletionProvider!;
+        const list = await provider.getCompletion(doc, {
+            textDocument: { uri: doc.uri.toString() },
+            position: {
+                line: source.split('\n').length - 1,
+                character: source.split('\n').pop()!.length,
+            },
+        });
+        const labels = list!.items.map((i) => i.label);
+        expect(labels).toEqual(expect.arrayContaining(['kickoff', 'backend', 'api']));
+        expect(labels).not.toContain('sam');
+    });
+
     it('filters `style:` suggestions to style declarations only', async () => {
         const source = `nowline v1
 

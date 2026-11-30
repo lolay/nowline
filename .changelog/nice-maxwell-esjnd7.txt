@@ -3,7 +3,7 @@ A footnote whose `on:` names a `group` or `parallel` now draws its number at the
 ```
 
 ```release-note:fixed
-A footnote whose `on:` names an `anchor` or `milestone` now draws its number as a superscript after the marker's label. Before, nothing on the chart pointed to the note.
+A footnote whose `on:` names an `anchor` or `milestone` now draws its number as a superscript after the marker's label. Before, nothing on the chart pointed to the note. Editor completion after `on:` now offers anchors too.
 ```
 
 ```release-note:fixed
@@ -12,4 +12,8 @@ Footnote numbers draw as one comma-joined run (`4,12`) on every entity, so two-d
 
 ```release-note:changed
 A footnote whose `on:` names a person, team, label, size, status, footnote or the roadmap is now an error (`NL.E0506`). None of these has a place on the chart for the footnote's number, so the note used to sit in the panel unreferenced. Attach it to an item, swimlane, group, parallel, anchor, milestone or wave instead.
+```
+
+```release-note:changed
+`@nowline/layout`: `ITEM_FOOTNOTE_INDICATOR_STEP_PX` is removed, since footnote numbers are one run of text rather than one per number. `itemTitleFirstLineRightReservePx` takes `footnoteRun` (from the newly exported `itemFootnoteRun`) in place of `footnoteLabels`. The new `footnoteRunText`, `fitFootnoteRun` and `FootnoteRun` exports format a run the way the renderer draws it, and `PositionedItem.footnoteText`, `PositionedGroup.headerFootnotes`, `PositionedParallel.headerFootnotes` and the anchor and milestone `footnoteRun` carry what each host paints.
 ```

@@ -50,4 +50,40 @@ describe('footnote runs on anchors and milestones', () => {
         const noted = model.milestones.find((x) => x.id === 'beta');
         expect(noted!.labelBox.width).toBeCloseTo(beta!.labelBox.width + 2 + 8 * 0.58, 10);
     });
+
+    it('counts the run when an isolated region sizes its box to the content edge', async () => {
+        // A dated milestone at the chart's right end is the rightmost
+        // content; the region box reaches past it by its pad, so the run
+        // widens the box by exactly its reserve.
+        const host = (footnotes: string) => `nowline v1
+
+include "./child.nowline" roadmap:isolate
+
+roadmap r "R" start:2026-01-05 scale:1w length:8w
+
+swimlane core "Core"
+  item api "API" duration:2w
+
+milestone ship "Shipping milestone" date:2026-02-23
+${footnotes}`;
+        const child = `nowline v1
+
+roadmap child "Child" start:2026-01-05 scale:1w
+
+swimlane a "A"
+  item alpha "Alpha" duration:1w
+`;
+        const regionRight = async (footnotes: string) => {
+            const { file, resolved } = await parseAndResolve(
+                host(footnotes),
+                '/virtual/test.nowline',
+                async () => child,
+            );
+            const box = layoutRoadmap(file, resolved, { theme: 'light' }).includes[0].box;
+            return box.x + box.width;
+        };
+        const bare = await regionRight('');
+        const noted = await regionRight('footnote f1 "One" on:ship\nfootnote f2 "Two" on:ship\n');
+        expect(noted - bare).toBeCloseTo(2 + 3 * 8 * 0.58, 10);
+    });
 });

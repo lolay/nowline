@@ -77,11 +77,6 @@ export function scheduledItemDays(ctx: LayoutContext, item: ItemDeclaration): nu
 }
 
 /**
- * Shared layout state passed through the per-entity sequencers and
- * Renderable nodes. Owns the resolved calendar/timeline/style scope plus
- * the running entity-edge maps that `after:` / `before:` references read.
- */
-/**
  * Footnotes whose `on:` names `id`, as 1-based numbers, ascending. Empty
  * for an entity with no id. Footnotes attach only through `on:` on the
  * footnote (specs/dsl.md), so every host that draws superscripts (item,
@@ -101,6 +96,11 @@ export function footnoteNumbersOn(
     return [...numbers].sort((a, b) => a - b);
 }
 
+/**
+ * Shared layout state passed through the per-entity sequencers and
+ * Renderable nodes. Owns the resolved calendar/timeline/style scope plus
+ * the running entity-edge maps that `after:` / `before:` references read.
+ */
 export interface LayoutContext {
     cal: ReturnType<typeof resolveCalendar>;
     /**

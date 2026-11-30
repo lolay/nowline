@@ -33,15 +33,20 @@ export interface FootnoteRun {
     collapsed: boolean;
 }
 
-/** Every number, comma-joined: `"4,12"`. */
-export function footnoteRunText(numbers: readonly number[]): string {
-    return numbers.join(FOOTNOTE_RUN_SEPARATOR);
+/** The numbers in integer order, whatever order the caller passed. */
+function ascending(numbers: readonly number[]): number[] {
+    return [...numbers].sort((a, b) => a - b);
 }
 
-/** The first number, then how many more: `"1 +10"`. One number is itself. */
+/** Every number, ascending and comma-joined: `"4,12"`, never `"12,4"`. */
+export function footnoteRunText(numbers: readonly number[]): string {
+    return ascending(numbers).join(FOOTNOTE_RUN_SEPARATOR);
+}
+
+/** The lowest number, then how many more: `"1 +10"`. One number is itself. */
 export function collapsedFootnoteRunText(numbers: readonly number[]): string {
     if (numbers.length <= 1) return footnoteRunText(numbers);
-    return `${numbers[0]} +${numbers.length - 1}`;
+    return `${ascending(numbers)[0]} +${numbers.length - 1}`;
 }
 
 /** Estimated width (px) of a run's text at `fontSize`. */
