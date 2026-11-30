@@ -295,6 +295,12 @@ describe('resolveStyleColor', () => {
         expect(resolveStyleColor('edge', darkTheme, colors)).toBe('none');
     });
 
+    it('reads a greyscale: value under the grayscale theme', () => {
+        const uk = new Map([['ink', decl({ greyscale: '#333333' })]]);
+        expect(resolveStyleColor('ink', grayscaleTheme, uk)).toBe('#333333');
+        expect(resolveStyleColor('ink', lightTheme, uk)).toBeUndefined();
+    });
+
     it('returns undefined for a theme the declaration leaves out', () => {
         expect(resolveStyleColor('edge', lightTheme, colors)).toBeUndefined();
         expect(resolveStyleColor('edge', grayscaleTheme, colors)).toBeUndefined();

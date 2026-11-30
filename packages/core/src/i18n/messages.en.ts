@@ -311,7 +311,7 @@ export const messages = {
     'NL.E0816': (a: { name: string; key: string; value: string }) =>
         `Color "${a.name}" ${a.key}: "${a.value}" is not a color. Use a hex value, a named color, or "none".`,
     'NL.E0817': (a: { key: string }) =>
-        `Unknown color property "${a.key}". Allowed: light, dark, grayscale, link, description.`,
+        `Unknown color property "${a.key}". Allowed: light, dark, grayscale (or greyscale), link, description.`,
     'NL.E0818': (a: { name: string; location: string }) =>
         `Duplicate color id "${a.name}". First declared at ${a.location}.`,
     'NL.E0819': (a: { key: string; value: string }) =>

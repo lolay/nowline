@@ -981,7 +981,7 @@ default item fg:subtle-border
 A `color` line accepts:
 
 - An id, **required**: it is the name `bg:`, `fg:` and `text:` use. The title is optional, as on every declaration.
-- `light:`, `dark:` and `grayscale:`, each optional, at least one **required**. Each is the value under that theme.
+- `light:`, `dark:` and `grayscale:`, each optional, at least one **required**. Each is the value under that theme. `greyscale:` is accepted for `grayscale:`, as `--theme greyscale` is.
 - Universal properties: `description`, `link:`.
 
 A value is anything a color key takes except a `color` id: a hex value (`#2563eb`), a built-in named color or alias (`red`, `grey`, …), or `none`. A named value resolves in its own theme, so `dark:red` is the dark theme's red and `grayscale:blue` the grayscale theme's blue. A `color` id is not a value, so resolution never chains.
@@ -1332,7 +1332,7 @@ Non-rules (intentionally not validated):
 17m. A `color` id must not be a built-in color name or alias (`red`, `blue`, `yellow`, `green`, `orange`, `purple`, `violet`, `gray`, `grey`, `navy`, `white`) or `none` (`NL.E0814`).
 17n. Every `color` declaration has at least one of `light:`, `dark:` and `grayscale:` (`NL.E0815`). A theme it leaves out keeps the key's default.
 17o. `light:`, `dark:` and `grayscale:` values are hex colors (`#` and three to eight hex digits, the form rule 19 accepts), built-in named colors or aliases, or `none`. A `color` id or any other value is `NL.E0816`, one error per value.
-17p. A `color` line takes only `light:`, `dark:`, `grayscale:`, `link:` and `description`; any other property is `NL.E0817`.
+17p. A `color` line takes only `light:`, `dark:`, `grayscale:` (or its alias `greyscale:`), `link:` and `description`; any other property is `NL.E0817`.
 17q. Duplicate `color` declaration ids within a single file are an error (same rule as duplicate `symbol` ids), reported as `NL.E0818`. A color id never collides with a style, symbol or entity id.
 17r. A color key (`bg`, `fg`, `text`) whose value is an identifier that is not a built-in color name, alias or `none` names a `color`. It resolves to a `color` declared earlier in the same file's config, or in a file the file includes with `config:merge` (directly or through further `config:merge` includes; an include's colors count as declared before every config entry, since includes come first). A name that resolves to neither is `NL.E0801`, and a name declared later in the same file is a forward reference, `NL.E0819`. A file never sees the colors of a file that includes it, and `config:ignore` and `config:isolate` includes contribute none. The validator reads only its own file, so in a file with a `config:merge` include it leaves a name it cannot find to `resolveIncludes`, which reports `NL.E0801` in that file, at the same line, column and span and with the same message, once the file's includes have merged (the pattern of Structural rule 6 and Reference rule 1).
 

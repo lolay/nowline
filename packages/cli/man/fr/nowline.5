@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:fe6c7a12a08423c8a6059792da868d481a012f292c8b4e48914096a2e906d395
+.\" translated-from: nowline.5 sha256:631b6feb7d361123769f2af4e43224cd5b85ac0f54afa5e80a876f1793778a01
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -469,7 +469,12 @@ et au moins l'une des propriétés
 .Sy dark:
 et
 .Sy grayscale: ,
-chacune donnant la valeur sous ce thème.
+chacune donnant la valeur sous ce thème
+.Po
+.Sy greyscale:
+est accepté pour
+.Sy grayscale:
+.Pc .
 .Pp
 Facultatif\ : un titre,
 .Sy description
@@ -2616,9 +2621,9 @@ ou toute autre valeur est
 Une
 .Sy color
 n'accepte que
-.Sy light: , dark: , grayscale: , link:
+.Sy light: , dark: , grayscale: Pq ou Sy greyscale: , Sy link:
 et
-.Sy description \ ;
+.Sy description: \ ;
 toute autre propriété est
 .Sy NL.E0817 .
 .It

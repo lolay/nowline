@@ -10,12 +10,16 @@ import { displayName } from '../validator-utils.js';
 import {
     COLOR_DECLARATION_KEYS,
     COLOR_NAMES as COLOR_NAME_LIST,
+    COLOR_THEME_KEY_ALIASES,
     COLOR_THEME_KEYS,
 } from '../value-tables.js';
 import { acceptTr, locationOf } from './support.js';
 import { COLOR_NAMES, HEX_COLOR_RE } from './tables.js';
 
-const THEME_KEYS: ReadonlySet<string> = new Set(COLOR_THEME_KEYS);
+const THEME_KEYS: ReadonlySet<string> = new Set([
+    ...COLOR_THEME_KEYS,
+    ...Object.keys(COLOR_THEME_KEY_ALIASES),
+]);
 const DECLARATION_KEYS: ReadonlySet<string> = new Set(COLOR_DECLARATION_KEYS);
 
 // --- Rules 17l to 17p: per-declaration checks ---

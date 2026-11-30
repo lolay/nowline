@@ -4,7 +4,7 @@ export { lightNamed, lightTheme } from './light.js';
 export type { EntityStyle, NamedColors, Theme } from './shape.js';
 
 import type { ColorDeclaration } from '@nowline/core';
-import { propValue } from '@nowline/core/internal';
+import { COLOR_THEME_KEY_ALIASES, propValue } from '@nowline/core/internal';
 
 import { darkNamed, darkTheme } from './dark.js';
 import { grayscaleNamed, grayscaleTheme } from './grayscale.js';
@@ -93,6 +93,11 @@ export function resolveStyleColor(
     if (isBuiltinColorToken(token)) return resolveColor(token, theme);
     const decl = colors.get(token);
     if (!decl) return token;
-    const value = propValue(decl.properties, theme.name);
+    const value =
+        propValue(decl.properties, theme.name) ??
+        Object.entries(COLOR_THEME_KEY_ALIASES)
+            .filter(([, key]) => key === theme.name)
+            .map(([alias]) => propValue(decl.properties, alias))
+            .find((v) => v !== undefined);
     return value === undefined ? undefined : resolveColor(value, theme);
 }

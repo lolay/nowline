@@ -92,6 +92,7 @@ export {
     BUILTIN_STATUSES,
     CALENDAR_MODES,
     COLOR_NAMES,
+    COLOR_THEME_KEY_ALIASES,
     COLOR_THEME_KEYS,
     INCLUDE_MODES,
     NON_WORKING_DISPLAYS,
@@ -109,8 +110,9 @@ export { propKey };
  * Includes both roadmap-section declarations (item, swimlane, person, …) and
  * config-section declarations (`style`, `symbol`) so cmd+click on
  * `style:enterprise-style` and `icon:my-symbol` resolves to the right place.
- * `color` declarations are here so hover describes them and `bg:`, `fg:` and
- * `text:` completion offers them.
+ * `color` declarations are here so hover describes them, but colors have a
+ * namespace of their own (specs/dsl.md rule 17q), so like the calendar
+ * declarations they stay out of the shared id index (`isOutsideEntityIndex`).
  *
  * `non-working` and `working` declarations are here so `declarationAt` (hover)
  * sees them, but `collectNamedEntities` skips them: nothing references a
@@ -150,6 +152,24 @@ export function isCalendarDeclaration(entity: AstNode): boolean {
 }
 
 /**
+ * True for a declaration that stays out of the shared id index, and so out of
+ * definition, references and rename: a calendar declaration (nothing names
+ * it) or a `color` (its ids live in their own namespace, so a color and a
+ * style or item may share an id; `bg:`, `fg:` and `text:` are not reference
+ * keys). Hover still describes the declaration itself.
+ */
+export function isOutsideEntityIndex(entity: AstNode): boolean {
+    return isCalendarDeclaration(entity) || isColorDeclaration(entity);
+}
+
+/** The file's named `color` declarations, in source order. */
+export function colorDeclarations(file: NowlineFile): ColorDeclaration[] {
+    return file.configEntries.filter(
+        (e): e is ColorDeclaration => isColorDeclaration(e) && Boolean(e.name),
+    );
+}
+
+/**
  * Collect every entity that owns an `id`, in the order of core's declaration
  * walk (config entries first, then roadmap entries with their track content or
  * nested teams): the roadmap-section entities `@nowline/core`'s
@@ -161,7 +181,7 @@ export function isCalendarDeclaration(entity: AstNode): boolean {
 export function collectNamedEntities(file: NowlineFile): NamedEntity[] {
     const out: NamedEntity[] = [];
     for (const node of declarations(file, { config: true })) {
-        if (!(node as { name?: string }).name || isCalendarDeclaration(node)) continue;
+        if (!(node as { name?: string }).name || isOutsideEntityIndex(node)) continue;
         out.push(node as NamedEntity);
     }
     return out;
