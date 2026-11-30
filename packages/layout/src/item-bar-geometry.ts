@@ -14,13 +14,7 @@
 // `box.width` used as the "right edge" / "bottom edge" anchor where
 // noted.
 
-import {
-    collapsedFootnoteRun,
-    FOOTNOTE_RUN_SPILL_MAX_NUMBERS,
-    type FootnoteRun,
-    fitFootnoteRun,
-    fullFootnoteRun,
-} from './footnote-run.js';
+import { type FootnoteRun, footnoteRun } from './footnote-run.js';
 
 // ---- Caption (title + meta text) ---------------------------------
 
@@ -296,25 +290,17 @@ function itemFootnoteRunRoomPx(opts: ItemFootnoteRunInputs): number {
 
 /**
  * Where an item's footnotes go (specs/rendering.md § Item Bars, "Footnote
- * run"): the full run in the bar's top row when it fits, else the
- * collapsed `"1 +10"` when that fits, else the spill column beside the
- * caption, in full up to `FOOTNOTE_RUN_SPILL_MAX_NUMBERS` numbers and
- * collapsed past that. Undefined without footnotes. Layout and the caption
- * fit read this one decision, and the renderer paints its `text`.
+ * run"): the run (`footnoteRunText`) in the bar's top row when it fits,
+ * else the spill column beside the caption. Undefined without footnotes.
+ * Layout and the caption fit read this one decision, and the renderer
+ * paints its `text`.
  */
 export function itemFootnoteRun(opts: ItemFootnoteRunInputs): ItemFootnoteRun | undefined {
-    const { numbers } = opts;
-    if (numbers.length === 0) return undefined;
-    const fontSize = ITEM_FOOTNOTE_INDICATOR_FONT_SIZE_PX;
-    if (opts.barWidth >= MIN_BAR_WIDTH_FOR_FOOTNOTE_PX) {
-        const inside = fitFootnoteRun(numbers, fontSize, itemFootnoteRunRoomPx(opts));
-        if (inside) return { ...inside, spills: false };
-    }
-    const spilled =
-        numbers.length <= FOOTNOTE_RUN_SPILL_MAX_NUMBERS
-            ? fullFootnoteRun(numbers, fontSize)
-            : collapsedFootnoteRun(numbers, fontSize);
-    return spilled ? { ...spilled, spills: true } : undefined;
+    const run = footnoteRun(opts.numbers, ITEM_FOOTNOTE_INDICATOR_FONT_SIZE_PX);
+    if (!run) return undefined;
+    const fitsInside =
+        opts.barWidth >= MIN_BAR_WIDTH_FOR_FOOTNOTE_PX && run.width <= itemFootnoteRunRoomPx(opts);
+    return { ...run, spills: !fitsInside };
 }
 
 /** Width (px) of the run when it sits inside the bar; 0 when spilled or absent. */

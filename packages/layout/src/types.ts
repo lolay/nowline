@@ -424,8 +424,8 @@ export interface PositionedItem {
     progressFraction: number; // 0..1; 1 == fully filled
     footnoteIndicators: number[]; // 1-based superscript numbers, empty when no footnotes
     /**
-     * The footnote run as painted: `"4,12"`, or `"1 +10"` when only the
-     * collapsed form fits (`itemFootnoteRun`). In the bar it ends
+     * The footnote run as painted: `"4,12"`, or `"1,2,+"` past three
+     * numbers (`footnoteRunText`). In the bar it ends
      * `ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX` from the right edge; spilled
      * it starts at `footnoteSpillStartX`. Omitted without footnotes.
      */
@@ -481,7 +481,7 @@ export interface PositionedItem {
      *  renders ahead of the (also-spilled) title so the icon stays
      *  visually attached to the title text. Implies `textSpills`. */
     iconSpills: boolean;
-    /** True when neither the full nor the collapsed footnote run fits
+    /** True when the footnote run doesn't fit
      *  the bar's top row (`itemFootnoteRun`), or the bar is under
      *  `MIN_BAR_WIDTH_FOR_FOOTNOTE_PX`. The run then renders in the
      *  spill column trailing the title text instead of at the bar's
@@ -1056,8 +1056,7 @@ export interface PositionedWaveStrip {
     inlineDatePin?: InlineDatePin;
     /**
      * The footnote run when `footnotesShown` and the wave has a `cell`:
-     * `text` as painted (`"1,2"`, or `"1 +3"` when only the collapsed run
-     * fits), `rightX` its right edge (end-anchored) and `halo` its backing
+     * `text` as painted (`"1,2"`, `footnoteRunText`), `rightX` its right edge (end-anchored) and `halo` its backing
      * box. Omitted otherwise.
      */
     superscripts?: { text: string; rightX: number; halo: BoundingBox };

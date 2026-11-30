@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:6f5431743da33cca28f162abfb9006710fa41db2e09ad310e1a09cdacb6416eb
+.\" translated-from: nowline.5 sha256:392ab2cbae14c006a88cd99c0e4288c897185712453343fc975d798f21e46b38
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -1327,6 +1327,10 @@ entité à laquelle la note se rattache.
 Plusieurs notes sur une même entité s'affichent en une seule suite
 croissante, par exemple
 .Sy 2,4 .
+Au-delà de trois, la suite affiche les deux premiers numéros et un
+signe plus, par exemple
+.Sy 1,2,+ ,
+et le validateur émet un avertissement.
 .Ss person et team \(em vocabulaire organisationnel
 .Bd -literal -offset indent
 person sam "Sam Chen" link:https://github.com/samchen

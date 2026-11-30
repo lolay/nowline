@@ -196,25 +196,25 @@ describe('itemFootnoteRun (#282)', () => {
 
     it('joins two-digit numbers into one run, so "12" and "13" never touch', () => {
         const r = run([12, 13], 70);
-        expect(r).toMatchObject({ text: '12,13', collapsed: false, spills: false });
+        expect(r).toMatchObject({ text: '12,13', truncated: false, spills: false });
         expect(r?.width).toBeCloseTo(5 * charW, 10);
     });
 
-    it('collapses to "first +N" in the bar when only that fits', () => {
-        // 60 px: room 60 - 22 = 38; the full run of 11 is 139 px, "1 +10" 29.
+    it('draws the truncated run in the bar when it fits', () => {
+        // 60 px: room 60 - 22 = 38; "1,2,+" is 29.
         const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-        expect(run(numbers, 60)).toMatchObject({ text: '1 +10', collapsed: true, spills: false });
+        expect(run(numbers, 60)).toMatchObject({ text: '1,2,+', truncated: true, spills: false });
     });
 
-    it('keeps 11 footnotes on a 34 px bar out of the bar, collapsed, never left of it', () => {
+    it('keeps 11 footnotes on a 34 px bar out of the bar, never left of it', () => {
         const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-        // Room 34 - 22 = 12 holds neither form: it spills, and past three
-        // numbers a spilled run is collapsed too.
-        expect(run(numbers, 34.36)).toMatchObject({ text: '1 +10', spills: true });
+        // Room 34 - 22 = 12 can't hold "1,2,+": it spills, the same text.
+        expect(run(numbers, 34.36)).toMatchObject({ text: '1,2,+', spills: true });
     });
 
-    it('spills a short run in full', () => {
-        expect(run([3, 12], 34.36)).toMatchObject({ text: '3,12', collapsed: false, spills: true });
+    it('spills a run that does not fit with the same text, never shortened to fit', () => {
+        expect(run([3, 12], 34.36)).toMatchObject({ text: '3,12', truncated: false, spills: true });
+        expect(run([1, 2, 3], 40)).toMatchObject({ text: '1,2,3', spills: true });
     });
 
     it('keeps clear of an in-bar link tile and after: glyph', () => {

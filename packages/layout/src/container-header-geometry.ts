@@ -14,7 +14,7 @@
 // renderer (the bracket, the title, the body) both read these helpers, so the
 // painted header and the space layout keeps for it can't drift apart.
 
-import { fullFootnoteRun } from './footnote-run.js';
+import { footnoteRun } from './footnote-run.js';
 import {
     INLINE_DATE_GLYPH_GAP_PX,
     INLINE_DATE_GLYPH_INSET_RIGHT_PX,
@@ -110,11 +110,11 @@ export interface ContainerHeaderRightSlots {
 }
 
 /**
- * Width (px) of a header's footnote run (`"1,2"`, never collapsed: the
+ * Width (px) of a header's footnote run (`"1,2"`, `footnoteRunText`; the
  * header makes room for it); 0 without footnotes.
  */
 export function containerHeaderFootnoteWidth(numbers: readonly number[]): number {
-    return fullFootnoteRun(numbers, CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX)?.width ?? 0;
+    return footnoteRun(numbers, CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX)?.width ?? 0;
 }
 
 /**
@@ -171,7 +171,7 @@ export function containerHeaderFootnotes(opts: {
     numbers: number[];
 }): ContainerHeaderFootnotes | undefined {
     const { box, numbers } = opts;
-    const run = fullFootnoteRun(numbers, CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX);
+    const run = footnoteRun(numbers, CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX);
     if (!run) return undefined;
     const { footnoteRightX } = containerHeaderRightSlots({ ...opts, footnoteWidth: run.width });
     if (footnoteRightX === undefined) return undefined;

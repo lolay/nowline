@@ -293,6 +293,47 @@ swimlane s
         ).toBe(false);
     });
 
+    it('Rule 13b: an entity with more than three footnotes is NL.W0706, once, at the fourth', async () => {
+        const w0706 = (
+            diagnostics: {
+                data?: unknown;
+                severity?: number;
+                range: { start: { line: number } };
+            }[],
+        ) =>
+            diagnostics.filter(
+                (d) => (d.data as { code?: string } | undefined)?.code === 'NL.W0706',
+            );
+        const r = await parse(
+            [
+                'roadmap r',
+                'swimlane s',
+                '  item x duration:1w',
+                '  item y duration:1w',
+                'footnote f1 "One" on:x',
+                'footnote f2 "Two" on:[x, y]',
+                // Naming x twice in one footnote counts once.
+                'footnote f3 "Three" on:[x, x]',
+                'footnote f4 "Four" on:[y, x]',
+                'footnote f5 "Five" on:x',
+                '',
+            ].join('\n'),
+        );
+        const found = w0706(r.diagnostics);
+        expect(found.map((d) => [d.severity, d.range.start.line, d.message])).toEqual([
+            [
+                2,
+                7,
+                '"x" has 5 footnotes, but the chart shows at most 3 numbers on one entity: it draws the first two and "+", and only the footnote panel lists the rest. Merge some of them.',
+            ],
+        ]);
+        // Three is quiet.
+        const three = await parse(
+            'roadmap r\nswimlane s\n  item x duration:1w\nfootnote a "A" on:x\nfootnote b "B" on:x\nfootnote c "C" on:x\n',
+        );
+        expect(w0706(three.diagnostics)).toEqual([]);
+    });
+
     it('Rule 17: bg with bad color is an error', async () => {
         const r = await parse(
             `config\nstyle bad\n  bg: xyzzy\nroadmap r\nswimlane s\n  item x duration:1w\n`,

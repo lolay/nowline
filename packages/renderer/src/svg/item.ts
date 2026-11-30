@@ -453,7 +453,7 @@ function renderItemFootnoteIndicators(
     palette: Theme,
     fonts: FontFamilies,
 ): string {
-    // One run of text (`"4,12"`, or `"1 +10"` collapsed), as layout chose
+    // One run of text (`"4,12"`, or `"1,2,+"` past three), as layout chose
     // it (`itemFootnoteRun`). Two render modes:
     //   - In-bar (default): right-anchored
     //     `ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX` from the bar's right

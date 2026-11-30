@@ -153,9 +153,8 @@ export function sequenceItem(
     const dotSpills = itemBox.width < MIN_BAR_WIDTH_FOR_DOT_PX;
     // Measured on the same box width as the other two.
     const iconSpills = caption.iconSpills;
-    // The footnote run: in the bar's top row when it fits (collapsed to
-    // "1 +10" if only that fits), else in the spill column
-    // (`itemFootnoteRun`).
+    // The footnote run: in the bar's top row when it fits, else in the
+    // spill column (`itemFootnoteRun`).
     const footnoteRun = itemFootnoteRun({
         numbers: footnoteIndicators,
         barWidth: itemBox.width,

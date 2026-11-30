@@ -1,6 +1,7 @@
 // Unresolved `after:`, `before:` and `on:` references (specs/dsl.md, Reference
-// rule 1, NL.E0302), and footnote `on:` targets the chart can't mark (rule
-// 13a, NL.E0506). Shared by the validator, for the file it validates, and the
+// rule 1, NL.E0302), footnote `on:` targets the chart can't mark (rule 13a,
+// NL.E0506), and entities with more footnotes than the chart shows (rule
+// 13b, NL.W0706). Shared by the validator, for the file it validates, and the
 // include resolver, for each included file (which is never validated).
 
 import type { AstNode } from 'langium';
@@ -20,6 +21,14 @@ import { ISO_DATE_RE, propKey } from '../util/props.js';
 import { firstDeclarations, referenceableIds, visitProperties } from './ast-walk.js';
 import { entityTypeLabel } from './validator-utils.js';
 import { isWaveBannedProperty } from './waves.js';
+
+/**
+ * Most footnote numbers the chart shows on one entity. Past this the run
+ * truncates to its first two numbers and "+" (specs/rendering.md §
+ * Footnotes), and the validator warns (NL.W0706). Layout reads the same
+ * constant, so the warning and the truncation can't disagree.
+ */
+export const FOOTNOTE_NUMBERS_SHOWN_MAX = 3;
 
 /** One `after:`, `before:` or `on:` element that names no id declared in its file. */
 export interface UnresolvedReference {
@@ -105,6 +114,51 @@ export function undrawableFootnoteTargets(file: NowlineFile): UndrawableFootnote
                 });
             });
         }
+    }
+    return out;
+}
+
+/** One entity named by more footnotes than the chart shows. */
+export interface CrowdedFootnoteTarget {
+    /** The `on:` property of the footnote that goes past the limit. */
+    prop: EntityProperty;
+    value: string;
+    /** The element's index in `on:[...]`; undefined for a single `on:id`. */
+    index: number | undefined;
+    /** How many footnotes in the file name `value`. */
+    count: number;
+}
+
+/**
+ * Each id that more than `FOOTNOTE_NUMBERS_SHOWN_MAX` footnotes in `file`
+ * name (NL.W0706), reported once, at the first footnote past the limit. An
+ * `on:` resolves in its own file only, so the file's count is the whole
+ * count. A footnote naming the same id twice counts once.
+ */
+export function crowdedFootnoteTargets(file: NowlineFile): CrowdedFootnoteTarget[] {
+    const seen = new Map<string, { count: number; first?: Omit<CrowdedFootnoteTarget, 'count'> }>();
+    for (const entry of file.roadmapEntries) {
+        if (!isFootnoteDeclaration(entry)) continue;
+        const named = new Set<string>();
+        for (const prop of entry.properties) {
+            if (propKey(prop) !== 'on') continue;
+            const single = prop.value !== undefined;
+            const vals = single ? [prop.value as string] : prop.values;
+            vals.forEach((value, i) => {
+                if (!value || named.has(value)) return;
+                named.add(value);
+                const tally = seen.get(value) ?? { count: 0 };
+                tally.count += 1;
+                if (tally.count === FOOTNOTE_NUMBERS_SHOWN_MAX + 1) {
+                    tally.first = { prop, value, index: single ? undefined : i };
+                }
+                seen.set(value, tally);
+            });
+        }
+    }
+    const out: CrowdedFootnoteTarget[] = [];
+    for (const { count, first } of seen.values()) {
+        if (first) out.push({ ...first, count });
     }
     return out;
 }

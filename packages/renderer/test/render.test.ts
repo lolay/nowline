@@ -2116,11 +2116,11 @@ footnote b "Note 13" on:pair
         expect(runsOf(svg, 'mixed').map(textOf)).toEqual(['4,12']);
     });
 
-    it('keeps 11 footnotes on a 34 px bar off the lane header, collapsed beside the caption', async () => {
+    it('keeps 11 footnotes on a 34 px bar off the lane header, truncated beside the caption', async () => {
         const model = await parseToModel(SOURCE);
         const svg = await renderSvg(model);
         const runs = runsOf(svg, 'many');
-        expect(runs.map(textOf)).toEqual(['1 +10']);
+        expect(runs.map(textOf)).toEqual(['1,2,+']);
         const bar = model.swimlanes[0].children[0].box;
         // Spilled: start-anchored right of the bar, never left of it.
         expect(attrOf(runs[0], 'text-anchor')).toBeUndefined();

@@ -15,7 +15,12 @@ import {
 } from '../../generated/ast.js';
 import { ISO_DATE_RE, isRealIsoDate, parseIsoDate, propKey } from '../../util/props.js';
 import { declarations, visitProperties } from '../ast-walk.js';
-import { undrawableFootnoteTargets, unresolvedReferences } from '../references.js';
+import {
+    crowdedFootnoteTargets,
+    FOOTNOTE_NUMBERS_SHOWN_MAX,
+    undrawableFootnoteTargets,
+    unresolvedReferences,
+} from '../references.js';
 import { entityTypeLabel } from '../validator-utils.js';
 import { isWaveBannedProperty } from '../waves.js';
 import { acceptTr, resolveLocalStart } from './support.js';
@@ -111,6 +116,18 @@ export function checkFootnoteTargets(file: NowlineFile, accept: ValidationAccept
                 : { node: prop, property: 'values', index },
             'NL.E0506',
             { value, type },
+        );
+    }
+    // Rule 13b (NL.W0706): more footnotes on one entity than the chart shows.
+    for (const { prop, value, index, count } of crowdedFootnoteTargets(file)) {
+        acceptTr(
+            accept,
+            'warning',
+            index === undefined
+                ? { node: prop, property: 'value' }
+                : { node: prop, property: 'values', index },
+            'NL.W0706',
+            { value, count, max: FOOTNOTE_NUMBERS_SHOWN_MAX },
         );
     }
 }

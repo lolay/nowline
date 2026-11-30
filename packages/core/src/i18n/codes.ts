@@ -123,6 +123,7 @@ export type MessageCode =
     | 'NL.W0703' // roadmap-only-key-on-default
     | 'NL.W0704' // timeline-strip-hidden
     | 'NL.W0705' // days-per-week-mismatch
+    | 'NL.W0706' // footnotes-past-shown-max
 
     // Waves (NL.E1100–E1199)
     | 'NL.E1100' // wave-needs-id
@@ -234,6 +235,7 @@ export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.W0703',
     'NL.W0704',
     'NL.W0705',
+    'NL.W0706',
     'NL.E1100',
     'NL.E1101',
     'NL.E1102',

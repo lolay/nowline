@@ -396,6 +396,8 @@ export const messages: MessageBundle = {
         `${q(`timeline-position:${a.position}`)} n'affiche aucune date\u00A0: ${q('header-height:none')} retire tous les bandeaux de dates de la frise. Donnez à header-height la valeur xs, sm, md, lg ou xl pour les afficher.`,
     'NL.W0705': (a: { daysPerWeek: number; working: number }) =>
         `days-per-week vaut ${a.daysPerWeek}, mais la semaine laisse ${a.working} jours ouvrés.`,
+    'NL.W0706': (a: { value: string; count: number; max: number }) =>
+        `«\u00A0${a.value}\u00A0» a ${a.count} notes de bas de page, mais le graphique affiche au plus ${a.max} numéros sur une entité\u00A0: il dessine les deux premiers et «\u00A0+\u00A0», et seul le panneau des notes liste les autres. Regroupez-en certaines.`,
 
     // Vagues
     'NL.E1100': (a: E1100Args) =>

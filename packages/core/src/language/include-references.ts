@@ -8,10 +8,15 @@
 import { tr } from '../i18n/index.js';
 import type { ResolveDiagnostic } from './include-resolver.js';
 import { hasParseErrors, nodeLocation, type WaveIncludeEdge } from './include-waves.js';
-import { undrawableFootnoteTargets, unresolvedReferences } from './references.js';
+import {
+    crowdedFootnoteTargets,
+    FOOTNOTE_NUMBERS_SHOWN_MAX,
+    undrawableFootnoteTargets,
+    unresolvedReferences,
+} from './references.js';
 
 /**
- * NL.E0302 and NL.E0506 for every file reachable from the root through `merge` and
+ * NL.E0302, NL.E0506 and NL.W0706 for every file reachable from the root through `merge` and
  * `isolate` edges, each file once, at the reference's property in that file.
  * A `roadmap:ignore` child's content is dropped, so it is not checked
  * (unless another edge reaches it). A child that failed to parse is skipped:
@@ -50,6 +55,21 @@ export function checkIncludedReferences(
                         sourcePath: edge.childAbs,
                         ...nodeLocation(prop),
                         code: 'NL.E0506',
+                        args,
+                    });
+                }
+                // NL.W0706 (rule 13b): more footnotes on one entity than
+                // the chart shows.
+                for (const { prop, value, count } of crowdedFootnoteTargets(edge.childFile)) {
+                    const args: [{ value: string; count: number; max: number }] = [
+                        { value, count, max: FOOTNOTE_NUMBERS_SHOWN_MAX },
+                    ];
+                    out.push({
+                        severity: 'warning',
+                        message: tr('en-US', 'NL.W0706', ...args),
+                        sourcePath: edge.childAbs,
+                        ...nodeLocation(prop),
+                        code: 'NL.W0706',
                         args,
                     });
                 }

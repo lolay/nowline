@@ -1,8 +1,9 @@
 nowline v1
 
 // Fixture for the footnote number run, the one format every host draws:
-// "4,12" comma-joined, collapsed to "1 +10" when only that fits, beside the
-// caption when even that does not fit the bar. The Work lane is #282's
+// "4,12" comma-joined, ascending, up to three numbers; past three the first
+// two and "+" ("1,2,+", with warning NL.W0706); beside the caption when the
+// run does not fit the bar. The Work lane is #282's
 // repro; the Notes lane and the markers show the same run on a lane tab, a
 // group header, an anchor and a milestone.
 //
@@ -13,7 +14,7 @@ roadmap demo "Footnote runs" start:2026-01-05 scale:1m
 anchor kickoff "Kickoff" date:2026-01-12
 
 swimlane work "Work"
-  // 11 footnotes on a 34 px bar: collapsed and spilled beside the caption.
+  // 11 footnotes on a 34 px bar: "1,2,+" beside the caption, and NL.W0706.
   item many "Eleven notes" duration:2w
   // Two-digit numbers in one run: "12,13", never "1213".
   item pair "Notes 12 and 13" duration:4w

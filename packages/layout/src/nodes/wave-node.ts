@@ -12,7 +12,7 @@
 import type { StyleProperty } from '@nowline/core';
 import { propKey } from '@nowline/core/internal';
 import { propValue } from '../dsl-utils.js';
-import { collapsedFootnoteRun, type FootnoteRun, fullFootnoteRun } from '../footnote-run.js';
+import { type FootnoteRun, footnoteRun as footnoteRunFor } from '../footnote-run.js';
 import type { LocaleStrings } from '../i18n.js';
 import { pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
@@ -153,23 +153,14 @@ export function buildWaves(
             ? INLINE_DATE_GLYPH_TILE_SIZE_PX + INLINE_DATE_GLYPH_GAP_PX
             : 0;
 
-        // Fit chain (§9.1): try every candidate beside the full footnote
-        // run, then beside the collapsed run ("1 +3"); when none fits with
-        // either, the numbers stay in the footnote panel only and the chain
-        // runs again on the label alone.
+        // Fit chain (§9.1): try every candidate beside the footnote run;
+        // when none fits, the numbers stay in the footnote panel only and
+        // the chain runs again on the label alone.
         let fit: LabelFit | undefined;
         let footnoteRun: FootnoteRun | undefined;
         if (!empty) {
-            const collapsed = collapsedFootnoteRun(
-                footnoteIndicators,
-                WAVE_STRIP_FOOTNOTE_FONT_SIZE_PX,
-            );
-            const candidates = [
-                fullFootnoteRun(footnoteIndicators, WAVE_STRIP_FOOTNOTE_FONT_SIZE_PX),
-                collapsed?.collapsed ? collapsed : undefined,
-            ];
-            for (const candidate of candidates) {
-                if (!candidate) continue;
+            const candidate = footnoteRunFor(footnoteIndicators, WAVE_STRIP_FOOTNOTE_FONT_SIZE_PX);
+            if (candidate) {
                 fit = fitStripLabel(
                     title,
                     span.id,
@@ -177,10 +168,7 @@ export function buildWaves(
                     visibleWidth,
                     candidate.width + glyphReserve,
                 );
-                if (fit) {
-                    footnoteRun = candidate;
-                    break;
-                }
+                if (fit) footnoteRun = candidate;
             }
             fit ??= fitStripLabel(title, span.id, i + 1, visibleWidth, glyphReserve);
         }

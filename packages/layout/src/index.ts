@@ -34,13 +34,15 @@ export {
     ARROW_HEAD_WIDTH_PX,
 } from './edge-routing.js';
 export {
-    collapsedFootnoteRunText,
+    FOOTNOTE_RUN_MAX_NUMBERS,
+    FOOTNOTE_RUN_MORE_MARKER,
     FOOTNOTE_RUN_SEPARATOR,
-    FOOTNOTE_RUN_SPILL_MAX_NUMBERS,
+    FOOTNOTE_RUN_TRUNCATED_NUMBERS,
     type FootnoteRun,
-    fitFootnoteRun,
+    footnoteRun,
     footnoteRunText,
     footnoteRunWidth,
+    isFootnoteRunTruncated,
 } from './footnote-run.js';
 export {
     estimateFrameTabOwnerWidth,
