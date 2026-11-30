@@ -1,8 +1,8 @@
 # Plan: issues 279, 280, 281 (lantern)
 
-Status: evaluation done, waiting on the Owner's decisions (below). Nothing implemented.
+Status: decided. Three cards queued (one per issue, each from main, each opens its own PR): task_f50de5ce (#279), task_7cc74ff3 (#280), task_1a3cfd2b (#281, config `color` declaration chosen). Discussions: enable it in lolay/infrastructure (prompt handed to the Owner). Nothing implemented in this session.
 
-Branch: `claude/optimistic-volta-sllhmk` (harness-assigned). Per-issue PRs need per-issue branches, pending the Owner's OK.
+Branch: `claude/optimistic-volta-sllhmk` (harness-assigned), holds only this file.
 
 ## lolay/nowline#279 label style fills the host bar
 
@@ -40,3 +40,7 @@ No. Three PRs. #279 and #281 both touch style resolution and dsl.md's style sect
 ## Support email
 
 No `hello@nowline.io` anywhere. Don't add `support@nowline.io`: SUPPORT.md already says community-supported, no SLA, and a support address implies a staffed channel the OSS doesn't have. Keep `security@nowline.io` (disclosure, not support). Found instead: SUPPORT.md and `.github/ISSUE_TEMPLATE/config.yml` point to GitHub Discussions, which is disabled on the repo, so both links 404.
+
+## Status colors vs label colors (Owner question)
+
+`status:` tints the bar by design: `applyStatusTheme` in `packages/layout/src/nodes/item-measure.ts` sets `bg` to `theme.statusTint` and `fg` to `theme.status` only while both are still the theme's item defaults. A label style that sets `bg` today suppresses the status tint. After #279, labels never touch the bar, so the status tint shows again. `status:blocked` is the intended way to make a bar read as blocked.
