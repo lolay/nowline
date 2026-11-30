@@ -1,0 +1,523 @@
+# Nowline Breaks
+
+**Status: Proposed**
+
+This is the design for `break`, a line nested under an `item` that pauses the item's work for a stretch of time. Nothing here is implemented. Where this file and [`dsl.md`](./dsl.md) disagree after implementation, fix whichever is wrong in the same PR.
+
+Related files:
+
+- **Handoff:** [`handoffs/handoff-item-break-ember.md`](./handoffs/handoff-item-break-ember.md).
+- **Approved mockups** (made with a throwaway packer prototype plus SVG post-processing, since reverted): [waves](./handoffs/item-break-mock-waves.png) (Example 1, 2 and 4) and [anchors](./handoffs/item-break-mock-anchors.png) (Example 3).
+- **Builds on:** [`waves.md`](./waves.md) (barriers), [`true-width-layout.md`](./true-width-layout.md) (bars on their dates), [`scheduler-unification.md`](./scheduler-unification.md) (engine C is canonical).
+
+## 1. Summary
+
+**A break is a pause in one item's work. The item keeps its total size or duration, the author states when the pause starts and ends, and the bar draws as several stretches on one row joined by a dotted line.**
+
+Motivation. An author wants one item that is worked in stretches with gaps: work in wave Foundations, nothing during Build, the rest in Launch. Today they write two or three items with the same title. Nowline never levels resources ([`principles.md`](./principles.md)), so the tool does not decide where the pauses go; the author states them.
+
+**Authoring.**
+
+- `break` is a line indented under an `item`, in the block that holds the optional `description`. Zero or more, in document order. It has no id and no title and cannot be referenced.
+- A break takes exactly two of `after:`, `before:` and `duration:`.
+- The item's `size:` or `duration:` stays its total work. A break adds elapsed time, never work.
+
+**Computation.** Each break resolves to a window `[stop, resume)` in which the item does no work. The work flows around the windows. The next child in the lane follows the item's end.
+
+**Drawing.** One row, one item, N stretches of equal height. A side that faces a gap is square, the outer ends keep the theme radius, a dotted connector runs along the bottom edge across each gap, and the caption is painted once.
+
+**Waves.** A break can end its pause when a wave opens (`before:<wave>`). On a waved item the work after that break then belongs to that wave, so one item can be a member of several waves, one per stretch.
+
+**Compatibility.** Files with no `break` parse, validate, lay out and render byte-identically, including their JSON AST (§8).
+
+**Surface added.** One keyword (`break`), no new property keys.
+
+## 2. Mental model
+
+A break is a pause, not a task. The item is one piece of work with one owner, one status and one total; the break says it stops for a while.
+
+- **Time versus work.** `duration:` and `size:` count work. A break counts only elapsed time. Add a break and the item's end moves later by the pause, never the work done.
+- **Two of three.** A pause has a start, an end and a length. Any two fix the third: `after:` is when it starts, `before:` is when it ends, `duration:` is how long it lasts.
+- **Offsets and references.** `after:` and `before:` take a relative offset into the item's own work (`after:2w`, `before:20%`) or the usual references (an item, group, parallel, milestone, anchor, wave or ISO date).
+- **`before:` is hard here.** Everywhere else `before:` is soft: nothing moves and a miss paints red. On a break it sets the resume date. This is the one place `before:` moves anything, and it is stated at the top so nobody carries the soft reading over.
+- **The item stays one block in its lane.** Nothing else in the same lane can run inside a gap. That is deliberate (§4.3); the other lane's work, or a later item, is how an author shows what preempted this one.
+
+## 3. Syntax
+
+### 3.1 Grammar (`packages/core/src/language/nowline.langium`)
+
+```langium
+ItemDeclaration:
+    'item' (name=EntityName)? (title=STRING)?
+    (properties+=EntityProperty)*
+    (INDENT (
+        (description=DescriptionDirective (breaks+=BreakDeclaration)*) |
+        (breaks+=BreakDeclaration)+
+    ) DEDENT)?;
+
+BreakDeclaration:
+    'break' (properties+=EntityProperty)*;
+```
+
+- A `break` is valid only in an item's block, after the optional `description`. Anywhere else, or before the `description`, it is a parse error.
+- It has no `name` and no `title` slot. `break "Pause"` is a parse error, not a titled break.
+- `DefaultEntityType` does not change, so `default break` is a parse error.
+- The AST keeps `description` single-valued, and adds `breaks: BreakDeclaration[]` on `ItemDeclaration`.
+
+### 3.2 Keys on a break
+
+| Key | Meaning |
+| --- | --- |
+| `after:` | When the pause starts (work stops). One offset, or a reference, or a list of references. |
+| `before:` | When the pause ends (work resumes). Same value forms. |
+| `duration:` | How long the pause lasts. A duration literal, counted in working time under the roadmap calendar like an item duration. |
+| `size:` | **Error** (`NL.E1201`). A pause has no effort; the hint says to put the work on the item and the pause length in `duration:`. |
+| `wave:` | **Error** (`NL.E1201`). The hint says to use `before:<wave>`. |
+| `status:`, `owner:`, `labels:`, `remaining:`, `capacity:`, `style:`, `link:`, `description` | **Error** (`NL.E1201`). These stay on the item. |
+
+Exactly two of `after:`, `before:` and `duration:` must be present. All three is an error and fewer than two is an error (`NL.E1200`).
+
+### 3.3 Offsets and references
+
+`after:` and `before:` each take one of two shapes.
+
+- **Offset.** A duration literal (`2w`) or a percent (`50%`). An offset cannot appear inside a list.
+- **Reference.** The usual forms of [`dsl.md` § Dependencies and Anchoring](./dsl.md#dependencies-and-anchoring): the id of an item, group, parallel, milestone, anchor or wave, an inline ISO date, or a list of those. The list meaning is the existing one: the latest for `after:`, the earliest for `before:`.
+
+References mean what they mean everywhere, applied to the pause.
+
+- `after:x`: the pause starts when x finishes. For a date or an anchor, on that date. For a wave, when it closes.
+- `before:x`: the pause ends when x starts. For a date or an anchor, on that date. For a wave, when it opens.
+
+Offsets count the item's own work, as bar time (the unit of `duration:`), not effort. The two differ only when `capacity:` is not 1.
+
+| Offset | Meaning |
+| --- | --- |
+| `after:2w` | Stop after 2w of this item's work, counted from the item's start or from the previous break's resume. Relative, never cumulative: an earlier break may stop on a date or an entity that moves, so a cumulative count would move with it. |
+| `after:50%` | The same, with that share of the item's **total** work. |
+| `before:1w` | Stop when 1w of work is left, counted from the end of the item's work. |
+| `before:20%` | The same, with that share of the total. |
+
+### 3.4 Valid pairs
+
+| Pair | Reading |
+| --- | --- |
+| `after:<offset>` + `duration:` | Stop after that much work, pause for that long. |
+| `after:<offset>` + `before:<ref>` | Stop after that much work, resume at the reference. |
+| `before:<offset>` + `duration:` | Stop when that much work is left, pause for that long. |
+| `after:<ref>` + `duration:` | Stop when the reference finishes, pause for that long. |
+| `after:<ref>` + `before:<ref>` | Stop when the first reference finishes, resume when the second starts. |
+| `duration:` + `before:<ref>` | Resume at the reference, having paused for that long, so the pause starts that long before it. |
+
+Errors (`NL.E1202`):
+
+- `after:<offset>` + `before:<offset>`: two split points in the work.
+- `before:<offset>` + `after:<ref>`: two stop points.
+
+**Known limit.** "Stop with 1w left and resume at `<ref>`" has no spelling, because one `before:` cannot be both the stop offset and the resume reference. Use `after:` with an offset or a reference to stop earlier.
+
+**Out of scope for v1.** "Resume when item x finishes" is not expressible: `before:x` means before x starts, the existing rule, and it is not bent. Dates, anchors, dated milestones and waves cover the common cases.
+
+### 3.5 Reserved keyword and v1 compatibility
+
+`break` becomes a reserved keyword, so the compatibility question is the one [`waves.md` §4.7 and §4.8](./waves.md#47-lexer-and-v1-compatibility) answered for `wave`.
+
+- **Bare-word uses keep parsing.** `EntityName` gains `| 'break'`, and `PropertyAtom`, `StylePropertyValue` and `BlockPropertyValue` gain `| 'break'` (the `'wave'` precedent in `nowline.langium`). `item break`, `after:break`, `labels:[break]` and `owner:break` therefore still parse, and the generated `name` type stays `string`. The design brief assumed an item id named `break` would stop parsing; with this precedent it does not (decision 1).
+- **Lexing.** `break:` lexes as a property key (longest match). `breaks` and `break-1` lex as `ID`.
+- **No greedy-name hazard.** The residual ambiguity `waves.md` records (a bare keyword followed by a `wave` line) cannot arise: a `break` line is always one level deeper than its item, so an `INDENT` token sits between them.
+- **Self-analysis gate.** As in waves, a test builds the parser with the production lookahead and `skipValidations: false` and asserts no definition error.
+
+**Keyword budget.** `dsl.md` Design Rule 1 moves from "currently 24" to "currently 25". `break` has identity-free but real semantics: a window with a shape (two of three keys), a place in the schedule and a seam in the drawing. `item` cannot nest, `after:` only delays, and a `breaks:[...]` property cannot hold records of two keys each. The rejected alternative is in §10.
+
+## 4. Semantics
+
+### 4.1 Resolution
+
+All quantities are working-day offsets from the roadmap origin, as in [`working-calendar.md`](./working-calendar.md) §5; a date that falls on a non-working day counts as the next working day (`NL.I1008` applies to a date on a break as it does on an item). `S[k]` is a wave's start from the barrier solver ([`waves.md`](./waves.md) §5.1). `W` is the item's total work, in working days.
+
+```
+s0 = max(seq, aft, F(first piece's wave))        // the item's start, today's rule
+t = s0; R = W; wave = ew(item)                    // current time, work left, current wave
+for each break b in document order, while R > 0:
+    (stop, resume) = timing(b, t, R, W)           // §4.2
+    next = b names a wave later than `wave` (waved item) ? that wave : wave
+    stop = max(stop, t)                           // a window never starts before the previous resume
+    if stop >= t + R: continue                    // nothing left after it: collapses
+    if next is a wave: resume = max(resume, S[next])   // work after the break is held at that wave's start
+    if stop > t: emit piece [t, stop) in `wave`; R -= stop - t; t = stop
+    if resume > t: t = resume                     // a gap; otherwise the break is collapsed
+    wave = next
+emit piece [t, t + R) in `wave`
+```
+
+- A **piece** is a run of work in one wave. A **stretch** is a maximal run of touching pieces, and is what is drawn. Pieces matter to the barrier, stretches to the picture. A collapsed break that moves membership leaves two pieces and one stretch (Example 2).
+- The item spans the first piece's start to the last piece's end. `end(x)` is the last piece's end everywhere `end(x)` is read today.
+- `timing(b, t, R, W)`, with offsets as work (a percent is `p x W`) and references as days (`after:` list: the latest end, `before:` list: the earliest start):
+
+| Keys | stop | resume |
+| --- | --- | --- |
+| `after:<offset o>` + `duration:` d | `t + o` | `stop + d` |
+| `after:<offset o>` + `before:<ref>` | `t + o` | start of ref |
+| `before:<offset l>` + `duration:` d | `t + max(R - l, 0)` | `stop + d` |
+| `after:<ref>` + `duration:` d | end of ref | `stop + d` |
+| `after:<ref>` + `before:<ref>` | end of first ref | start of second ref |
+| `duration:` d + `before:<ref>` | start of ref `- d` | start of ref |
+
+- **References that resolve at placement.** A break's references follow the item's own limits: a target must already be placed when the item is placed (§5, `NL.E1205`). `after:<item>` reads the item's end (the last piece), `before:<item>` its start (its first piece). Anchors, dated milestones and waves are always placed.
+- **The window length is not "resume minus stop" when clamped.** A resume that is floored by a wave, or a stop that is clamped to the previous resume, changes the window, never the work. `before:` stays hard: the resume is the reference's start, or later when a wave holds it.
+
+### 4.2 Collapse
+
+A break that opens no gap between two stretches of work draws nothing. The item is one plain bar: no seam, no dots, normal rounded corners, and no diagnostic when the cause depends on the schedule. The cases:
+
+- the stop is at or past the end of the work, or an offset is larger than the work left;
+- the resume is at or before the stop;
+- a window with no work on one side of it.
+
+A window that covers the item's start just delays the start: the first stretch begins at the resume. A window with no work before it that follows another window extends that gap.
+
+A collapsed break still moves wave membership. In Example 2 the first 5w end exactly when Foundations closes, so the break draws nothing, yet the last 4w belong to Build. The result is one 9w bar that crosses the Foundations/Build boundary. That is allowed, and [`true-width-layout.md`](./true-width-layout.md) §3.5 ("a bar can no longer paint past its wave's closing edge") gains the exception: a bar whose stretches are members of different waves can cross a boundary between them.
+
+### 4.3 The item as a whole
+
+- **Lane flow.** The next child in the lane, group or parallel track follows the item's end (the end of the last stretch). `after:<item>` elsewhere waits for that end. Item-level `after:`, `before:` and `wave:` keep their meaning for the item's start and end.
+- **Nothing runs inside a gap.** This holds by construction: the lane cursor sits at the item's end, so no later sibling starts inside the gap, and a parallel's tracks sit on rows of their own. It is the deliberate limit of this design (§10).
+- **`before:` on the item** compares the last stretch's end with the cap, as today. `NL.I1003` reads the same date.
+- **Item properties stay item-level.** `status:`, `remaining:`, `owner:`, `capacity:` and `labels:` do not vary by stretch. Progress fills the stretches in order of work. Lane utilization reads the item's load only inside stretches, so a pause reads zero load.
+- **Milestones, the date window and the now-line** read the last stretch's end as the item's end.
+
+### 4.4 Waves
+
+Membership becomes one wave per piece. The rules are [`waves.md`](./waves.md) §4.4 and §5 with these changes.
+
+- **No `wave:` on a break.** `before:<wave>` ends the pause when that wave opens.
+- **Waved item.** If the item has an effective wave, the work after a break that names a later wave belongs to the named wave: it is held at that wave's start and keeps that wave open until it finishes. Later stretches stay in it until another break names a later wave. This is forced: otherwise the resumed work would hold the earlier wave open and the named wave could never open.
+- **Order.** The named wave must be later than the wave current at that point, else `NL.E1204` (analogous to `NL.E1103`). A break that names no wave leaves the resumed work in the current wave, which stays open through it. If a `before:` list names several waves, the earliest declared is the named one; its start is also where the pause ends, since it is the earliest.
+- **Unwaved item (background work).** `before:<wave>` only times the resume. The item stays background on both sides and still draws hatched (Example 4).
+- **`after:<wave>`** on a break is allowed only on an unwaved item. On a waved item it is an error (`NL.E1204`); use an offset.
+- **Inherited waves.** A break may not name a wave when the item's effective wave comes from an enclosing `group wave:` or `parallel wave:`: that would opt out of the container's wave, which `NL.E1102` forbids (`NL.E1204`, decision 7).
+- **Barrier theorem** holds per piece: for every pair of pieces `x` in wave k and `y` in wave j, k < j, `end(x) <= E_k <= S_j <= start(y)`.
+- **Membership and counts.** `M_k` holds pieces. A wave's member count counts an item once however many pieces it has there. `heldBy_k` can name an item for the end of any one of its pieces.
+
+**Solver changes** (`packages/layout/src/wave-barrier.ts`, `packages/core/src/language/waves-plan.ts`):
+
+- `WavePlan` gains `pieceWaves(item): Array<number | undefined>`, one entry per piece in order, and `memberWave(item)` keeps returning the first.
+- `WavePass.floor` and `apply` take a wave index as well as a node. `accumulate(item, end)` becomes `accumulate(item, wave, end)`, called once per piece.
+- The pass loop and `solveWaveBarriers` are unchanged. Termination holds because a piece in wave j depends only on constants, `S_1..S_j` and `E_1..E_{j-1}`: its start is the previous piece's end, which depends on lower waves.
+- A break's references are not followed by the static order check. An unsatisfiable combination (for example a background item with `before:harden` followed in its lane by work in Launch) settles to the pass cap and layout emits the existing `NL.W1002` ("an ordering conflict that validation did not catch"). Decision 9.
+
+### 4.5 Interaction with existing features
+
+| Feature | Behaviour with breaks |
+| --- | --- |
+| `after:` / `before:` on the item | Unchanged for the item's start and end. |
+| `parallel`, `group` | An item with breaks is one track child with one end. A group or parallel ends at its latest child's end. |
+| Cycles | A break's references count as edges (`after:r` and `before:r` make the item depend on r). A cycle through them is the existing "Circular dependency detected" error. |
+| Inline dates | The existing rules apply to a date on a break: at most one per direction (`NL.E0410`), `start:` required (`NL.E0412`), on or after `start:` (`NL.E0413`). `NL.E0411`'s text gains "and on a break". |
+| `size:` with `capacity:` | An offset counts bar time, which is `effort / capacity`. A percent is of that bar time. |
+| Calendar | Windows and offsets count working days. Under `non-working:show` a stretch paints straight across shaded days like any bar. |
+| Includes | Break references follow `NL.E0302` (never cross a file). An included file's breaks take part in its scope's barrier. |
+| `status:done`, `remaining:` | No scheduling effect; the fill is §7. |
+| Dependency arrows, inline-date glyphs | A break's references draw no arrow and no glyph; the dotted connector already says it. |
+
+## 5. Validation rules
+
+Rules BK1 to BK8 run per file (and, through `resolveIncludes`, on every participating included file), beside the wave rules; BK9 is a layout-time warning. Codes are allocated in a new range, `NL.E1200` to `NL.E1299` (breaks), unused today (`codes.ts` ends at `NL.E1106`, `NL.W1101` and `NL.I1008`). The range comment in `packages/core/src/i18n/codes.ts` gains it.
+
+| # | Rule | Severity | Code |
+| --- | --- | --- | --- |
+| BK1 | `break` appears only in an item's block, after the optional `description`. | error | parse error |
+| BK2 | Exactly two of `after:`, `before:`, `duration:`. Variants `too-few`, `too-many`. | error | **NL.E1200** |
+| BK3 | A break takes no other key. Variants `size`, `wave`, `other`. | error | **NL.E1201** |
+| BK4 | No `after:<offset>` + `before:<offset>` (`two-splits`), no `before:<offset>` + `after:<ref>` (`two-stops`). | error | **NL.E1202** |
+| BK5 | Values: an offset or `duration:` is positive; a percent is in `(0%, 100%]`; an offset is not inside a list. Malformed literals keep the existing duration-pattern error. Variants `zero`, `percent`, `list`. | error | **NL.E1203** |
+| BK6 | Wave order (§4.4): a named wave is later than the current wave; `after:<wave>` only on an unwaved item; no named wave when the wave is inherited. Variants `not-later`, `after-wave`, `container-wave`. | error | **NL.E1204** |
+| BK7 | References resolve (`NL.E0302`), do not name the item itself (`self`) or an enclosing group or parallel (`container`), and are placed before the item (`forward`: a later item, or a floating milestone). The check reuses the `resolve(r, v)` walk of [`waves.md`](./waves.md) §6.3, in every roadmap. | error | **NL.E1205** |
+| BK8 | A break's references take part in cycle detection. | error | existing |
+| BK9 | A barrier that does not settle with breaks present. | warning | existing `NL.W1002` |
+
+**Cascade control and no duplicates.**
+
+- A break that fails BK2 skips BK4 to BK6 (the pair is unknown). A reference that does not resolve gets only `NL.E0302`.
+- `checkUnknownEntityProperties` skips a break's keys; `NL.W0700` never fires for them.
+- A break with an error resolves as collapsed for the later rules and for layout.
+
+**Why BK7 is an error and not WV12's warning.** A forward `after:` on an item is ignored and costs nothing the author did not already ask for. An ignored term on a break leaves the pair underdetermined, so it is an error (decision 8).
+
+**Messages (en-US).** Each code and variant gets an entry in `messages.en.ts` and `messages.fr.ts` (CI requires every en key in fr, `messages-coverage.test.ts`; [`localization.md`](./localization.md)). The validator stashes `{ code, args }` in `data` so the CLI re-formats in the operator's locale.
+
+| Code | Message |
+| --- | --- |
+| NL.E1200 `too-few` | `A break needs exactly two of after:, before: and duration: to fix its window; this one has {count}. Add {missing}.` |
+| NL.E1200 `too-many` | `A break takes exactly two of after:, before: and duration:; this one has all three. Remove one: two already fix the window.` |
+| NL.E1201 `size` | `"size:" is not allowed on a break: a pause has no effort. Keep the work on the item and give the pause a length with duration:.` |
+| NL.E1201 `wave` | `"wave:" is not allowed on a break. To resume in a later wave, use before:<wave>: the pause ends when that wave opens.` |
+| NL.E1201 `other` | `"{key}:" is not allowed on a break; only after:, before: and duration: describe a pause.` |
+| NL.E1202 `two-splits` | `after:{a} and before:{b} are both offsets into the item's work, so they name two split points. Give one a date, an anchor, a milestone or a wave, or use duration:.` |
+| NL.E1202 `two-stops` | `before:{a} and after:{b} both say when the pause starts. Pair before:<offset> with duration:, or after:<reference> with before:<reference>.` |
+| NL.E1203 | `{value} is not a valid break {key}: {reason}.` (`reason`: `a pause or offset must be longer than zero`, `a percent must be above 0% and at most 100%`, `an offset cannot be one element of a list`) |
+| NL.E1204 `not-later` | `Break on "{name}" names wave "{value}", but the work before it is in wave "{current}". Name a later wave, or remove the wave from before:.` |
+| NL.E1204 `after-wave` | `after:{value} on a break of "{name}" is not allowed because "{name}" is in wave "{wave}". Use an offset such as after:2w.` |
+| NL.E1204 `container-wave` | `Break on "{name}" names wave "{value}", but "{name}" takes wave "{wave}" from its enclosing {container}. Put wave: on the item instead of the {container}.` |
+| NL.E1205 `self` / `container` | `A break on "{name}" cannot refer to {what}: it would wait for itself.` |
+| NL.E1205 `forward` | `{key}:{ref} on a break of "{name}" refers to "{ref}", which is placed after "{name}". A break needs a date it can read when the item is placed: move "{ref}" above "{name}", or use a date, anchor, dated milestone or wave.` |
+
+## 6. Layout
+
+**One item, one footprint.** The row packer sees a single item whose footprint runs from the first stretch's start to the last stretch's end (or the spill cluster's right edge, whichever is later). No packer rule changes, and "rows never move up" ([`true-width-layout.md`](./true-width-layout.md) §3.2) is untouched: this is the reason the design is a nested `break` and not a link between two items (§10).
+
+**Engine C** (`packages/layout/src/schedule.ts`) is canonical.
+
+- A new pure function `resolveBreaks` in `packages/layout/src/break-windows.ts` implements §4.1 over a small axis interface (`advance`, `workBetween`, the wave floor), so engine C instantiates it with working-day indices and engine A with x.
+- `walkNode` resolves an item with breaks to pieces, accumulates each piece into its wave, and returns the last piece's end for the lane cursor and the `itemEnd` map. A new `itemStart` map holds item and wave starts for `before:` references; wave ids are seeded with `S_k`.
+- `ScheduledItem` gains `stretches?: ScheduledStretch[]` (`start`, `end`, `days`, `wave?`), present only when an item has a gap. `start`, `end` and `days` keep their meaning: first start, last end, total work. Items without a gap are byte-identical.
+
+**Engine A** (pixels) instantiates the same resolver with `scale.advanceX` and a new `workBetweenX` counterpart. `waveFloorX` and `accumulateWaveMember` take the piece's wave. `measureItem` takes the footprint from the stretches in place of `itemSpanPx(days)`. Engines A and C must agree on every stretch: the divergence register stays empty, and `date-truth.test.ts` checks each stretch's edges.
+
+**Positioned model.** `PositionedItem.box` stays the hull, so the packer, arrows and every consumer that reads one box keep working. It gains `stretches?: Array<{ x; width }>` (present only with 2 or more stretches). Utilization (`lane-utilization.ts`) walks the stretches. `dateSpan` is the hull.
+
+**Caption cluster.** The caption (title, meta line, link icon, status dot, footnotes, inline-date glyphs, label chips) is laid out once, against the first stretch.
+
+1. Inside the first stretch when it fits there, by the existing fit rules ([`rendering.md`](./rendering.md) "Item Bars").
+2. Otherwise the spill cluster (`layoutSpillCluster`) goes right of the first stretch, into the first gap, when its widest line ends before the second stretch's left edge.
+3. Otherwise right of the last stretch, as a normal spill, with the normal `NL.I1000` insight (decision 3).
+
+**Dependency arrows.** An arrow into the item lands on the first stretch's first day; an arrow out leaves the last stretch's last day. The ports read the stretch's width as they read a bar's. Each stretch is its own router obstacle, so a vertical leg may cross a gap (decision 11).
+
+## 7. Rendering
+
+The approved mockups show the look: [`item-break-mock-waves.png`](./handoffs/item-break-mock-waves.png) and [`item-break-mock-anchors.png`](./handoffs/item-break-mock-anchors.png).
+
+- **Stretches.** Every stretch has the item's height, so bottom edges align. All share the item's fill, border, status tint and, for background work, the hatch (and each stretch's boundary crossing marks, [`waves.md`](./waves.md) §9.3).
+- **Corners.** A side facing a gap is square, top and bottom. The item's outer ends keep the theme radius (`min(radius, width / 2, height / 2)`). Three stretches read `{ ]...[ ]...[ }`. A single stretch keeps today's `<rect>`; stretches with square sides draw as `<path>`.
+- **Seams.** The outer ends keep the 1 px seam of [`true-width-layout.md`](./true-width-layout.md) §3.1. A gap-facing side has no seam: it sits exactly on the stop or resume date, so the connector spans exactly the pause (decision 4).
+- **Connector.** A dotted line along the bottom edge across each gap, from one stretch's edge to the next, in the item border's colour and stroke width (1 px), dash `1 3` as in the mockup. It has its own `data-layer="break-connector"` and is emitted inside the item's group.
+- **Progress strip.** The fill runs through the stretches in order of work: the filled share of the item's total work covers the first stretch, then the next. `status:done` fills every stretch.
+- **Caption and decorations** are painted once, in the place §6 chose. Later stretches are bare. The meta line shows the item's total (size chip or duration), as today.
+- **Tooltip.** The item's `<title>` gains one line per gap, `Paused 2026-02-02 to 2026-02-23`, so the dates of a pause that depends on a wave or an anchor are readable (decision 12).
+- **Collapsed items** render exactly as a plain item.
+
+## 8. Exporters and tooling
+
+| Surface | Change |
+| --- | --- |
+| Grammar, AST, JSON | `BreakDeclaration` nodes in `ItemDeclaration.breaks`. Langium initializes every array, so the serializer omits an empty `breaks`, keeping every existing file's JSON byte-identical (decision 5). Additive; `NOWLINE_SCHEMA_VERSION` stays `'1'`. |
+| Printer (`packages/core/src/convert/printer.ts`; `packages/cli/src/convert/printer.ts` re-exports it) | `simpleEntity('item', ...)` prints the description, then each break as `break <props>` one level deeper. A break prints its keys in its own order, `after`, `before`, `duration` (the global `KEY_ORDER` would put `duration` first), so a pair reads as the examples here do. `roundtrip.test.ts` keeps text to JSON to text drift-free. |
+| Validator | §5. New file `packages/core/src/language/breaks.ts`, pure functions like `waves.ts`, called by the validator and by `resolveIncludes`. |
+| Messages | §5. `codes.ts` (type and allowed list), `messages.en.ts`, `messages.fr.ts`. |
+| LSP (`packages/lsp`) | Completion: `break` as a child of an item; `after`, `before`, `duration` after `break`; id and wave completion inside break values (`REF_KEY_TO_KINDS` already cover `after` and `before`). The AST walkers in `ast-utils.ts` visit `breaks[].properties` so references and rename find ids used there. Hover on a break states the pair in words from syntax alone (decision 13). Folding covers the break lines. No symbol (it has no id). |
+| TextMate and snippets | `break` joins the start-of-line pattern `^\s*(wave|non-working|working|break)(?![\w-])(?=\s)`; `duration`, `after` and `before` are already property keys. Sync with `packages/vscode-extension/scripts/sync-grammar.mjs`. Snippet `break` and `item-break`. |
+| MCP | `schema-vocab.ts` gains `breakPropertyKeys: ['after', 'before', 'duration']` and `entityTypes += 'break'`; `reference-cheatsheet.ts` and the man page feed `nowline://reference`. |
+| Man pages | `nowline.5` (en and fr): `.Ss break` under ITEM PROPERTIES, a Breaks subsection under VALIDATION, an example. `make lint-man` gates both. |
+| XLSX | **Items:** `Start` is the first stretch's start, `End` the last stretch's end, `Duration` the total work, so `End - Start` can exceed `Duration`. The `Wave` column lists the distinct waves of the pieces, `; `-joined. **New last sheet `Breaks`**, only when a break exists: Item ID, Item title, Order, Pause start, Resume, Pause (working days), After, Before, Duration (as written), Collapsed (yes or no, dates blank when yes). Existing sheet indices are unchanged. |
+| MS Project | MSPDI has no split task in its task list, so an item with a gap becomes one task per stretch at the item's outline level, named `{title} (part k of N)`, each with its stretch's duration. Part k+1 gets an FS link to part k with `LinkLag` equal to the pause. Predecessor links to the item's id attach to the last part, and the item's own predecessors to the first. The lag is fixed, so a pause that followed a wave or an anchor no longer follows it in MS Project: counted in the drop summary as `break-fixed (n)`, absent when zero. |
+| Mermaid | A Gantt task cannot have a gap, so an item with a gap becomes one task per stretch, ids `{id}-1` to `{id}-N`, titled `{title} (k/N)`. The item's id resolves to the last part for `after` tokens and lane chaining. The first part starts as today. Later parts start on their engine C date (`YYYY-MM-DD`) and last their stretch's days. Counted in the `%%` drop summary as `break-fixed (n)`. |
+| HTML, PDF, PNG | Inherit the SVG. |
+| Layout insights | No new code for a collapsed break (§4.2). A spill that falls back to the right of the last stretch raises the existing `NL.I1000`. |
+| Fixtures | `tests/break-pairs.nowline` (every valid pair and every error pair as comments), `tests/break-collapse.nowline` (each collapse case), `tests/break-waves.nowline` and `tests/break-anchors.nowline` (the two mock sources, now parseable), `tests/break-stress.nowline` (many stretches, stretches under 3 px, wrapped titles, label chips, capacity, `non-working:show`, spill fallbacks, background hatch). Each stresses one axis, as `tests/README.md` asks. |
+| Example | `examples/breaks.nowline`: a user-grounded roadmap in the shape of Example 1 (a release plan whose search, wallet and observability work pause across waves). `make build` renders it. |
+| Snapshots | No existing snapshot moves. Two new ones are added deliberately: `breaks` (light) and `break-stress`, in `snapshot.helpers.ts` `SAMPLES`. |
+| Docs | `dsl.md`: Design Rule 1, Keywords table, an "Item breaks" section, Item Properties (`wave` row: "one wave per stretch"), Validation rules BK1 to BK9, Dependencies (a break's `before:` is hard). `waves.md` §1, §3.1, §4.3, §5.1 (members are pieces). `rendering.md`: Item Bars, Dependency Arrows, XLSX and MS Project sections. `true-width-layout.md` §3.5 exception. `README.md` Entities table, `packages/core/README.md` (`ScheduledItem.stretches`). Changelog fragment `.changelog/item-break.txt`, `release-note:added`. |
+
+## 9. Worked examples
+
+Dates assume `start:2026-01-05 scale:1w calendar:full`.
+
+### Example 1: across waves
+
+```nowline
+// 2w in Foundations, nothing in Build, 2w in Launch, 2w in Harden.
+item search "Search rebuild" duration:6w wave:foundations status:in-progress
+  break after:2w before:launch
+  break after:2w before:harden
+```
+
+Search draws as three stretches on one row in the Web lane: Jan 5 to Jan 19 (Foundations), Mar 23 to Apr 6 (Launch) and Apr 20 to May 4 (Harden), joined by dotted lines along the bottom. Each `before:` names a later wave, so the work after it belongs to that wave and holds it open: the first stretch is a member of Foundations, the second of Launch, the third of Harden. Launch closes on Apr 20 because App store release runs until then, so the second pause ends there. The title wraps inside the first stretch and the later stretches are bare. See the [waves mockup](./handoffs/item-break-mock-waves.png).
+
+### Example 2: collapsed
+
+```nowline
+// Foundations closes when the first 5w end, so this is one plain 9w bar.
+item wallet "Wallet integration" duration:9w wave:foundations status:in-progress
+  break after:5w before:build
+```
+
+The first 5w are the last work in Foundations, so Foundations closes on Feb 9 and Build opens the same day. The pause would run from Feb 9 to Feb 9, so it opens no gap and draws nothing: Wallet is one plain 9w bar, Jan 5 to Mar 9, with normal rounded corners. It still crosses the Foundations/Build boundary, because the last 4w belong to Build. Without the break, Wallet would hold Foundations open until Mar 9.
+
+### Example 3: anchors
+
+```nowline
+// Stop after 2w, resume on `legal`; stop after 2 more weeks, resume on `freeze`.
+item warehouse "Warehouse migration" duration:5w status:in-progress owner:data
+  break after:2w before:legal
+  break after:2w before:freeze
+```
+
+With `anchor legal date:2026-02-23` and `anchor freeze date:2026-04-13`, Warehouse is three stretches: Jan 5 to Jan 19 (2w), Feb 23 to Mar 9 (2w) and Apr 13 to Apr 20 (the last 1w). It is unwaved, so nothing holds it. Each `after:2w` counts from the previous resume, not from the start, so moving `legal` moves the second stretch and the third still follows by its own 2w. The item ends Apr 20, and Dashboards, the next child in the lane, starts then. See the [anchors mockup](./handoffs/item-break-mock-anchors.png).
+
+### Example 4: a background item resumed by a wave
+
+```nowline
+item obs "Observability rollout" duration:6w status:in-progress
+  break after:3w before:launch
+```
+
+Observability has no wave, so `before:launch` only times the resume. It draws as two hatched stretches (Jan 5 to Jan 26, and Mar 23 to Apr 13), stays background on both sides and extends no wave. Its caption spills into the gap right of the first stretch, where it fits, and the dotted line runs under it.
+
+### Example 5: other pairs
+
+```nowline
+// A fixed-length pause: 2w of work, 3w off, then the rest.
+item migrate "Data migration" duration:4w
+  break after:2w duration:3w
+
+// A pause that starts on a date: work to Feb 2 (4w), pause 3w, the last 2w follow.
+item vendor "Vendor onboarding" duration:6w
+  break after:2026-02-02 duration:3w
+
+// A size-based item with a percent offset: 4w of effort, half done, 1w off.
+item reports "Reporting" size:l
+  break after:50% duration:1w
+
+// Resume on a date, having paused 2w, so the pause starts 2w before it.
+item audit "Audit prep" duration:4w
+  break duration:2w before:2026-01-26
+```
+
+`migrate` is Jan 5 to Jan 19, then Feb 9 to Feb 23. `vendor` is Jan 5 to Feb 2, then Feb 23 to Mar 9. `reports`, with `size l effort:4w`, is 2w, a 1w gap, then 2w; with `capacity:2` the bar time is 2w, so `after:50%` is 1w. `audit` resumes on Jan 26, so its pause is Jan 12 to Jan 26: Jan 5 to Jan 12, then Jan 26 to Feb 16. Each item here starts on Jan 5 in a lane of its own, and a date needs `start:` (rule 27).
+
+### Example 6 (invalid)
+
+```nowline
+item a duration:4w wave:launch
+  break after:2w before:build        // NL.E1204 not-later: Build is before Launch
+  break after:launch duration:1w     // NL.E1204 after-wave: use an offset
+  break after:1w before:1w           // NL.E1202 two-splits
+  break after:1w duration:1w before:2w  // NL.E1200 too-many
+  break size:2w duration:1w          // NL.E1201 size
+```
+
+## 10. Alternatives considered
+
+**`continues:<id>` linking two separate items.** Each half stays an item and the second says `continues:first`.
+
+- It allowed other work of the same lane between the halves.
+- It needed the first exception to "rows never move up" ([`true-width-layout.md`](./true-width-layout.md) §3.2): the second half starts later than the work between them but belongs on the first half's row.
+- It needed a fallback connector when the halves could not share a row.
+- It needed two ids and a duplicated title, which is the problem being solved.
+
+A nested `break` gives up "other work of the same lane runs inside the gap" (the deliberate limit of §4.3) and keeps one item, one id, one title and one footprint. Also out of scope: resource levelling, per-stretch status, owner, label or style, and the two limits of §3.4.
+
+**`breaks:[...]` as a property.** It cannot hold two keys per record, has no place for a pair's error messages and puts schedule logic in a value.
+
+## 11. Test strategy
+
+| Piece | A test that fails without it |
+| --- | --- |
+| Grammar, keyword edits | `break-identifier.test.ts`: `item break`, `after:break`, `labels:[break]` parse; the parser self-analysis (`skipValidations: false`) throws no definition error. |
+| JSON, printer | `roundtrip.test.ts` with a break source; a JSON test that a file with no break serializes byte-identically. |
+| Rules BK2 to BK8 | `breaks.test.ts`: one case per code and variant, the cascade rules, the cycle through a break. |
+| Messages | `messages-coverage.test.ts` fails on a missing fr key; `break-messages.test.ts` formats each variant. |
+| Resolver | `break-windows.test.ts`: every valid pair, `before:<offset>` clamping, the previous-resume clamp, each collapse case, a window over the start, a wave floor. |
+| Wave membership | `schedule-breaks-waves.test.ts`: Examples 1 and 2 (the wallet bar crosses the boundary; Foundations closes on its first stretch). |
+| Engine agreement | `date-truth.test.ts` extended to every stretch, and the generated roadmaps (`generated-roadmaps.ts`) gain breaks; the divergence register stays empty. |
+| Barrier | `wave-barrier` property test that the theorem holds per piece; the unsatisfiable case ends in `NL.W1002`. |
+| Packer | `no-overlap.test.ts`: no item lands on another item's stretch or inside a gap of the same row; `item-bumps-up` shapes unchanged. |
+| Renderer | The two new snapshots; a corner-radius unit test (square gap sides); a collapse test that a collapsed item's SVG equals the plain item's. |
+| Utilization, arrows | `lane-utilization.test.ts` reads zero load in a gap; `arrow-ports.test.ts` checks the first and last stretch ports. |
+| Exporters | `export-xlsx` (Breaks sheet, Start and End), `export-msproj` (parts, lag, drop count), `export-mermaid` (parts, ids, drop count). |
+| Byte stability | Every existing snapshot and determinism golden unchanged. |
+
+## 12. Migration plan
+
+No release is cut between m1 and m4: until m3 lands, a `break` validates but the item draws as a plain bar spanning its schedule.
+
+### m1 - Grammar, AST, validation, printer, editor support
+
+Each step leaves `make pre-commit` green; the feature is validated but not yet scheduled.
+
+#### s1 - Grammar and AST [exec]
+
+`BreakDeclaration`, the `'break'` edits to `EntityName` and the three value rules, `breaks` on `ItemDeclaration`, the omit-empty rule in the JSON serializer, and the self-analysis and identifier tests.
+
+#### s2 - Printer and round-trip [exec]
+
+Print breaks, add a round-trip test source under `packages/cli/test/` (not under `examples/`, which render).
+
+#### s3 - Validator and messages [deep]
+
+`breaks.ts`, BK2 to BK8, the placement-order `resolve(r, v)` walk in every roadmap, the cycle edges, the codes, the en and fr messages, `NL.E0411`'s text.
+
+#### s4 - LSP, TextMate, snippets, MCP vocabulary [exec]
+
+Completion, AST walkers, hover text, grammar sync, snippets, `schema-vocab.ts`.
+
+### m2 - Scheduling
+
+#### s1 - The resolver [deep]
+
+`break-windows.ts` and its unit tests (§4.1, §4.2) over the axis interface.
+
+#### s2 - Wave plan and order rules [deep]
+
+`pieceWaves` in `waves-plan.ts`, per-piece `WavePass`, the last-stretch wave in WV10 and WV11, the `WavePlan.memberWave` callers.
+
+#### s3 - Engine C and engine A [deep]
+
+Both engines in one step, because the agreement test would fail with one. `ScheduledItem.stretches`, `itemStart`, the pixel instance, `workBetweenX`, per-piece floors and accumulation. Interim drawing: the item is one bar from the first start to the last end, which the date-truth test accepts.
+
+### m3 - Layout, renderer, fixtures
+
+#### s1 - Positioned model, measure and caption cluster [deep]
+
+`stretches` on `PositionedItem`, the footprint in `measureItem`, the three-way caption placement.
+
+#### s2 - Renderer [exec]
+
+Per-corner paths, the connector and its layer, the progress fill, the tooltip, the hatch per stretch.
+
+#### s3 - Utilization and arrows [exec]
+
+Stretch loads, ports, router obstacles.
+
+#### s4 - Fixtures, example, snapshots [exec]
+
+The five `tests/break-*.nowline` files, `examples/breaks.nowline`, the two new snapshots, generated-roadmap and invariant test extensions, `true-width-layout.md` §3.5.
+
+### m4 - Exporters, docs, changelog
+
+#### s1 - Mermaid and MS Project [exec]
+
+Parts, ids, lag, drop counts.
+
+#### s2 - XLSX [exec]
+
+The `Breaks` sheet, `Start`, `End`, `Wave`.
+
+#### s3 - Docs and changelog [fast]
+
+`dsl.md`, `waves.md`, `rendering.md`, README, man pages (en, fr), MCP cheatsheet, `.changelog/item-break.txt`.
+
+## 13. Decisions taken while writing
+
+The settled design left these open. Each is grounded in the code or specs named and open to the maintainer's call.
+
+1. **`break` as a reserved word.** Applied the `wave` precedent (`EntityName` and the value rules), so an id named `break` keeps parsing; the brief expected it to stop. A line `break ...` under an item is the only new meaning.
+2. **Grammar shape.** `description` first, then breaks (`description` stays single-valued, so the JSON field is unchanged). A `description` after a break is a parse error.
+3. **Caption fallback.** When the spill cluster does not fit in the first gap, it goes right of the last stretch, with the normal `NL.I1000`.
+4. **No seam on gap-facing sides.** The stretch edge sits on the stop and resume dates, so the connector spans the pause exactly; outer ends keep the 1 px seam.
+5. **JSON.** `breaks` is omitted when empty, so existing files' JSON is byte-identical.
+6. **Piece versus stretch.** The scheduler tracks pieces (per wave) and draws stretches (merged touching pieces), so a collapsed break that moves membership is representable.
+7. **Inherited waves.** A break may not name a wave when the item's wave comes from an enclosing `group` or `parallel` (`NL.E1204 container-wave`), keeping `NL.E1102`'s no-opt-out rule. It can be lifted later.
+8. **Forward references on a break** are an error (`NL.E1205 forward`), not WV12's warning, and the check runs in every roadmap, because an ignored term leaves the pair underdetermined. A floating milestone is a forward reference.
+9. **Static order check ignores break references.** An unsatisfiable combination ends in `NL.W1002`. Following them statically needs to know whether work remains after the break, which depends on durations and dates.
+10. **Value limits.** Zero offsets and pauses are errors; a percent is in `(0%, 100%]`; `before:<offset>` larger than the work left stops immediately (it delays the stretch, and at the item's start delays the start).
+11. **Router.** Each stretch is its own obstacle, so an arrow's vertical leg may cross a gap.
+12. **Tooltip.** One `Paused A to B` line per gap.
+13. **LSP hover** on a break reads the pair in words from syntax; it does not need the schedule.
+14. **Wave lists.** In a `before:` list that names several waves, the earliest declared is the named wave. A date earlier than that wave's start is allowed and has no effect, because the wave holds the resume.
+15. **Counts.** An item counts once in a wave's member count however many pieces it has there; the XLSX `Wave` column lists the distinct waves.
+16. **Code range.** `NL.E1200` to `NL.E1299`, with no new warning or insight; `NL.W1002` and `NL.I1000` are reused.
+17. **Codes in exporters.** Mermaid and MS Project report a split item as `break-fixed (n)`, and both fix later parts to engine C dates or a lag, since neither format can follow a wave or an anchor.
+18. **Printer path.** The printer is `packages/core/src/convert/printer.ts`; the `packages/cli/src/convert/printer.ts` that `AGENTS.md` links re-exports it.
+19. **No `dsl.md` edits now.** Nothing in `dsl.md` misleads a reader today; the real edits land with the implementation (§8, Docs).
