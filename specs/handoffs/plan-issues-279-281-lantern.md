@@ -44,3 +44,9 @@ No `hello@nowline.io` anywhere. Don't add `support@nowline.io`: SUPPORT.md alrea
 ## Status colors vs label colors (Owner question)
 
 `status:` tints the bar by design: `applyStatusTheme` in `packages/layout/src/nodes/item-measure.ts` sets `bg` to `theme.statusTint` and `fg` to `theme.status` only while both are still the theme's item defaults. A label style that sets `bg` today suppresses the status tint. After #279, labels never touch the bar, so the status tint shows again. `status:blocked` is the intended way to make a bar read as blocked.
+
+## Second pass: lolay/nowline#280 verified, lolay/nowline#282 added
+
+Rendered at 0.13.0 with a footnote on every documented `on:` target: only item, swimlane and wave draw a number. Group and parallel (the issue) and also anchor, milestone, person and team are accepted by `--strict` and draw nothing. Anchors and milestones have a label to hang a number on; persons and teams have no drawn entity, so they need a decision (drop from dsl.md's target list with a warning, or a place to draw). The #280 session (started from its card) was told to sweep targets and report.
+
+lolay/nowline#282 reproduces exactly (fixed 8 px step per number; `pair` draws 12 at 210.09 and 13 at 218.09; `many` runs past its bar). Same code as #280, so it goes after #280 and builds one cluster helper for every host. Card task_3ed946da, gated on #280's PR merging.
