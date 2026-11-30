@@ -5,16 +5,20 @@
 import type { AstNode, ValidationAcceptor } from 'langium';
 import type { EntityProperty, NowlineFile } from '../../generated/ast.js';
 import {
+    isAnchorDeclaration,
+    isFootnoteDeclaration,
     isGroupBlock,
     isItemDeclaration,
+    isMilestoneDeclaration,
     isParallelBlock,
     isSizeDeclaration,
     isStatusDeclaration,
+    isSwimlaneDeclaration,
     isTeamDeclaration,
     isWaveDeclaration,
 } from '../../generated/ast.js';
 import { ISO_DATE_RE, isRealIsoDate, parseIsoDate, propKey } from '../../util/props.js';
-import { declarations, visitProperties } from '../ast-walk.js';
+import { declarations, firstDeclarations, visitProperties } from '../ast-walk.js';
 import { unresolvedReferences } from '../references.js';
 import { entityTypeLabel } from '../validator-utils.js';
 import { isWaveBannedProperty } from '../waves.js';
@@ -95,6 +99,49 @@ export function checkForwardReferences(file: NowlineFile, accept: ValidationAcce
 export function checkReferenceResolution(file: NowlineFile, accept: ValidationAcceptor): void {
     for (const { prop, key, value } of unresolvedReferences(file)) {
         acceptTr(accept, 'error', { node: prop }, 'NL.E0302', { key, value });
+    }
+}
+
+// --- Rule 13a: a footnote's `on:` names an entity that shows its number ---
+// The chart draws a footnote's superscript on items, swimlanes, groups,
+// parallels, anchors, milestones and waves (specs/rendering.md § Footnotes).
+// Any other declared id (a person, team, label, size, status, footnote or the
+// roadmap) has nowhere to show it, so the note would sit in the panel with
+// nothing on the chart pointing to it (NL.E0506). An id that resolves to
+// nothing is NL.E0302's.
+function hostsFootnoteNumber(node: AstNode): boolean {
+    return (
+        isItemDeclaration(node) ||
+        isSwimlaneDeclaration(node) ||
+        isGroupBlock(node) ||
+        isParallelBlock(node) ||
+        isAnchorDeclaration(node) ||
+        isMilestoneDeclaration(node) ||
+        isWaveDeclaration(node)
+    );
+}
+
+export function checkFootnoteTargets(file: NowlineFile, accept: ValidationAcceptor): void {
+    const byId = firstDeclarations(file);
+    for (const entry of file.roadmapEntries) {
+        if (!isFootnoteDeclaration(entry)) continue;
+        for (const prop of entry.properties) {
+            if (propKey(prop) !== 'on') continue;
+            const vals = prop.value !== undefined ? [prop.value] : prop.values;
+            vals.forEach((value, index) => {
+                const target = value ? byId.get(value) : undefined;
+                if (!target || hostsFootnoteNumber(target)) return;
+                acceptTr(
+                    accept,
+                    'error',
+                    prop.value !== undefined
+                        ? { node: prop, property: 'value' }
+                        : { node: prop, property: 'values', index },
+                    'NL.E0506',
+                    { value, type: entityTypeLabel(target) },
+                );
+            });
+        }
     }
 }
 

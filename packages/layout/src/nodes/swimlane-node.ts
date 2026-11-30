@@ -27,7 +27,7 @@ import {
 import { propValue } from '../dsl-utils.js';
 import { frameTabGeometry } from '../frame-tab-geometry.js';
 import { computeLaneUtilization, resolveLaneUtilizationThresholds } from '../lane-utilization.js';
-import type { LayoutContext, LayoutHelpers } from '../layout-context.js';
+import { footnoteNumbersOn, type LayoutContext, type LayoutHelpers } from '../layout-context.js';
 import { resolveChildStart } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
 import { estimateTextWidth } from '../text-measure.js';
@@ -108,25 +108,6 @@ function resolveLaneOwner(
 }
 
 /**
- * Footnote indicators (1-based numbers) that name this lane via `on:`,
- * sorted ascending. Empty when the lane has no name or no matching
- * footnote hosts. Computed up-front so the chiclet width reservation
- * and the painted footnote text use the same numbers.
- */
-function collectFootnoteIndicators(lane: SwimlaneDeclaration, ctx: LayoutContext): number[] {
-    if (!lane.name) return [];
-    const out: number[] = [];
-    for (const [fid, host] of ctx.footnoteHosts.entries()) {
-        if (host.includes(lane.name)) {
-            const n = ctx.footnoteIndex.get(fid);
-            if (n !== undefined) out.push(n);
-        }
-    }
-    out.sort((a, b) => a - b);
-    return out;
-}
-
-/**
  * Desired starting x for the first non-description child of a lane.
  * Returns undefined when the lane has no chartable children. Used by
  * the top-pad collapse decision (a row whose first item lives past the
@@ -185,7 +166,7 @@ export class SwimlaneNode {
         // width too, otherwise they paint on top of the owner / badge
         // for shrink-wrapped chiclets. Computed up front from the
         // pre-resolved footnote index/host map.
-        const footnoteIndicators = collectFootnoteIndicators(lane, ctx);
+        const footnoteIndicators = footnoteNumbersOn(lane.name, ctx);
         const footnoteIndicatorWidthPx =
             footnoteIndicators.length > 0
                 ? estimateTextWidth(footnoteIndicators.join(','), LANE_CAPACITY_BADGE_FONT_SIZE_PX)

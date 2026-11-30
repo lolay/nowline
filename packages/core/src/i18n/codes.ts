@@ -79,6 +79,7 @@ export type MessageCode =
     | 'NL.E0503' // milestone-requires-date-or-after
     | 'NL.E0504' // milestone-before-roadmap-start
     | 'NL.E0505' // footnote-requires-on
+    | 'NL.E0506' // footnote-target-not-drawn
 
     // Item (NL.E0600–E0699)
     | 'NL.E0600' // item-requires-size-or-duration
@@ -190,6 +191,7 @@ export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.E0503',
     'NL.E0504',
     'NL.E0505',
+    'NL.E0506',
     'NL.E0600',
     'NL.E0800',
     'NL.E0801',

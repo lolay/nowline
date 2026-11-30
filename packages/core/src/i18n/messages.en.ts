@@ -271,6 +271,8 @@ export const messages = {
     'NL.E0504': (a: { name: string; date: string; start: string }) =>
         `Milestone "${a.name}" date ${a.date} is before roadmap start ${a.start}.`,
     'NL.E0505': () => 'Footnote requires an "on:" property referencing one or more entities.',
+    'NL.E0506': (a: { value: string; type: string }) =>
+        `Footnote "on:" names ${a.type} "${a.value}", which has no place on the chart for the footnote number. Attach it to an item, swimlane, group, parallel, anchor, milestone or wave.`,
 
     // Item
     'NL.E0600': (a: { name: string }) =>

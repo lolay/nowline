@@ -585,6 +585,21 @@ export interface PositionedLabelChip {
     box: BoundingBox;
 }
 
+/**
+ * Footnote superscripts at the right end of a group's or parallel's title
+ * row (specs/rendering.md § Parallel and Group Rendering, "Footnote superscripts"). Placed by
+ * `containerHeaderRightSlots`, so they never collide with a `before:` glyph.
+ */
+export interface ContainerHeaderFootnotes {
+    /** 1-based footnote numbers, ascending. */
+    numbers: number[];
+    /** Right x of the last number (`text-anchor: end`); each earlier
+     *  number sits `ITEM_FOOTNOTE_INDICATOR_STEP_PX` further left. */
+    rightX: number;
+    /** Baseline y of the numbers. */
+    baselineY: number;
+}
+
 export interface PositionedGroup {
     kind: 'group';
     id?: string;
@@ -601,6 +616,8 @@ export interface PositionedGroup {
     /** Inline-date pins attached to this group (`after:DATE` / `before:DATE`).
      *  See `InlineDatePin` and specs/rendering.md "Inline-date glyph". */
     inlineDatePins?: InlineDatePin[];
+    /** Footnotes whose `on:` names this group; omitted when none. */
+    headerFootnotes?: ContainerHeaderFootnotes;
     style: ResolvedStyle;
     /**
      * True for an untitled group with no `style:` and no `labels:` that
@@ -623,6 +640,8 @@ export interface PositionedParallel {
     /** Inline-date pins attached to this parallel (`after:DATE` / `before:DATE`).
      *  See `InlineDatePin` and specs/rendering.md "Inline-date glyph". */
     inlineDatePins?: InlineDatePin[];
+    /** Footnotes whose `on:` names this parallel; omitted when none. */
+    headerFootnotes?: ContainerHeaderFootnotes;
     style: ResolvedStyle;
 }
 

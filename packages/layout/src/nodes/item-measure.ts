@@ -42,7 +42,7 @@ import {
     packSpillChips,
     type SpillChipPack,
 } from '../item-bar-geometry.js';
-import { type LayoutContext, scheduledItemDays } from '../layout-context.js';
+import { footnoteNumbersOn, type LayoutContext, scheduledItemDays } from '../layout-context.js';
 import { resolveLabelChipStyle, resolveStyle, type StyleContext } from '../style-resolution.js';
 import { ellipsizeToWidth, estimateTextWidth } from '../text-measure.js';
 import type { Theme } from '../themes/index.js';
@@ -344,30 +344,6 @@ export function resolveItemMeta(
 }
 
 /**
- * Footnote numbers attached to an item, ascending. Per `specs/dsl.md`,
- * footnotes attach via the `on:` property on the footnote declaration
- * only — there is no forward `footnote:` property on the host entity.
- * Walk `footnoteHosts` (built from each footnote's `on:` list) and
- * collect every footnote that names this item. The caption fit needs
- * them, since the indicators narrow the title's first line.
- */
-export function collectItemFootnoteIndicators(
-    name: string | undefined,
-    ctx: LayoutContext,
-): number[] {
-    const set = new Set<number>();
-    if (name) {
-        for (const [fid, hosts] of ctx.footnoteHosts.entries()) {
-            if (hosts.includes(name)) {
-                const n = ctx.footnoteIndex.get(fid);
-                if (n !== undefined) set.add(n);
-            }
-        }
-    }
-    return [...set].sort((a, b) => a - b);
-}
-
-/**
  * How far the title's first line must stay from the bar's right edge so
  * it clears the top-right decoration cluster.
  */
@@ -631,7 +607,7 @@ export function measureItem(
     // Footnote indicators and the `before:` glyph share the bar's
     // upper-right with the title's first line, so resolve them BEFORE the
     // caption is fit: the first line stops short of that cluster.
-    const footnoteIndicators = collectItemFootnoteIndicators(node.name, ctx);
+    const footnoteIndicators = footnoteNumbersOn(node.name, ctx);
     const captionFit = measureItemCaption({
         title,
         visualWidth,

@@ -299,6 +299,8 @@ export const messages: MessageBundle = {
         `La date ${a.date} du jalon «\u00A0${a.name}\u00A0» précède le début de la roadmap (${a.start}).`,
     'NL.E0505': () =>
         'Une note de bas de page exige une propriété «\u00A0on:\u00A0» référençant au moins une entité.',
+    'NL.E0506': (a: { value: string; type: string }) =>
+        `Le «\u00A0on:\u00A0» de la note de bas de page désigne ${a.type} «\u00A0${a.value}\u00A0», qui n'a aucune place sur le graphique pour le numéro de la note. Rattachez-la à un item, swimlane, group, parallel, anchor, milestone ou wave.`,
 
     // Élément
     'NL.E0600': (a: { name: string }) =>

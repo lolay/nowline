@@ -243,7 +243,7 @@
             ]
         },
         "nowline": {
-            "count": 57,
+            "count": 58,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -271,6 +271,7 @@
                 "examples/waves.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
+                "tests/container-footnotes.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/grammar-properties-include.nowline",
                 "tests/grammar-properties.nowline",
@@ -313,20 +314,21 @@
             ]
         },
         "footnotePanel": {
-            "count": 8,
+            "count": 9,
             "samples": [
                 "examples/long.nowline",
                 "examples/nested.nowline",
                 "examples/platform-2026.nowline",
                 "examples/product.nowline",
                 "examples/teams.nowline",
+                "tests/container-footnotes.nowline",
                 "tests/grammar-properties.nowline",
                 "tests/inline-date-corners.nowline",
                 "tests/title-line-breaks.nowline"
             ]
         },
         "header": {
-            "count": 63,
+            "count": 64,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -355,6 +357,7 @@
                 "examples/working-calendar.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
+                "tests/container-footnotes.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/grammar-properties-include.nowline",
                 "tests/grammar-properties.nowline",
@@ -394,7 +397,7 @@
             ]
         },
         "attribution": {
-            "count": 64,
+            "count": 65,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -423,6 +426,7 @@
                 "examples/working-calendar.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
+                "tests/container-footnotes.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/grammar-properties-include.nowline",
                 "tests/grammar-properties.nowline",

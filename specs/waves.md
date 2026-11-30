@@ -167,7 +167,7 @@ Scenario: lane `platform` does `auth` and `api` in Discover, then `sdk` in Build
 **The B idiom.**
 
 - `group wave:x` wraps a run of a lane's work.
-- In a roadmap with waves, a group with no title, no `style:` and no `labels:` that carries `wave:` draws nothing (§9.7). It only assigns membership.
+- In a roadmap with waves, a group with no title, no `style:`, no `labels:` and no footnote that carries `wave:` draws nothing (§9.7). It only assigns membership.
 - Prefer per-item `wave:` for one to three items, and `group wave:x` for longer runs.
 
 ## 4. Syntax
@@ -1044,9 +1044,9 @@ One line of 10 px `wave.labelText` at the chart origin: a hatch swatch with `Bac
 
 ### 9.7 Groups that carry `wave:`
 
-- In a roadmap with waves, a group with no title, no `style:` and no `labels:` that carries `wave:` draws no bracket and no label. It exists only to assign membership. An id alone is not a title: `group api-track wave:w1` draws nothing either (Example 4).
+- In a roadmap with waves, a group with no title, no `style:`, no `labels:` and no footnote naming it that carries `wave:` draws no bracket and no label. It exists only to assign membership. An id alone is not a title: `group api-track wave:w1` draws nothing either (Example 4).
 - Without this rule, the default themes' `bracket: solid` would paint a slate `[` exactly over the boundary at `S_k`, because `group wave:k` opens there.
-- A titled group with `wave:` keeps its bracket.
+- A titled group with `wave:` keeps its bracket, and so does one a footnote names: the number needs a header to sit in (specs/rendering.md § Wave-only groups).
 - The rule is gated on `wave:` being present.
 
 ### 9.8 Include regions

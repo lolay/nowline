@@ -1,0 +1,7 @@
+```release-note:fixed
+A footnote whose `on:` names a `group` or `parallel` now draws its number at the right end of the container's title row, beside any `before:` date glyph. Before, the note appeared in the footnote panel with nothing on the chart pointing to it. A wave-only group that a footnote names now draws its header so the number has somewhere to sit.
+```
+
+```release-note:changed
+A footnote whose `on:` names a person, team, label, size, status, footnote or the roadmap is now an error (`NL.E0506`). None of these has a place on the chart for the footnote's number, so the note used to sit in the panel unreferenced. Attach it to an item, swimlane, group, parallel, anchor, milestone or wave instead.
+```

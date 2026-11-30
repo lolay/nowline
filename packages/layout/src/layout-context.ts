@@ -81,6 +81,23 @@ export function scheduledItemDays(ctx: LayoutContext, item: ItemDeclaration): nu
  * Renderable nodes. Owns the resolved calendar/timeline/style scope plus
  * the running entity-edge maps that `after:` / `before:` references read.
  */
+/**
+ * Footnotes whose `on:` names `id`, as 1-based numbers, ascending. Empty
+ * for an entity with no id. Footnotes attach only through `on:` on the
+ * footnote (specs/dsl.md), so every host that draws superscripts (item,
+ * swimlane, wave, group, parallel, anchor, milestone) reads them here.
+ */
+export function footnoteNumbersOn(id: string | undefined, ctx: LayoutContext): number[] {
+    if (!id) return [];
+    const numbers = new Set<number>();
+    for (const [fid, hosts] of ctx.footnoteHosts.entries()) {
+        if (!hosts.includes(id)) continue;
+        const n = ctx.footnoteIndex.get(fid);
+        if (n !== undefined) numbers.add(n);
+    }
+    return [...numbers].sort((a, b) => a - b);
+}
+
 export interface LayoutContext {
     cal: ReturnType<typeof resolveCalendar>;
     /**

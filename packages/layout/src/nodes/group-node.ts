@@ -11,10 +11,15 @@
 // and latest end; see `container-header-geometry.ts`.
 
 import type { GroupBlock } from '@nowline/core';
-import { containerChrome } from '../container-header-geometry.js';
+import { containerChrome, containerHeaderFootnotes } from '../container-header-geometry.js';
 import { propValue, propValues } from '../dsl-utils.js';
 import { computeContainerInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
-import type { LayoutContext, LayoutHelpers, TrackCursor } from '../layout-context.js';
+import {
+    footnoteNumbersOn,
+    type LayoutContext,
+    type LayoutHelpers,
+    type TrackCursor,
+} from '../layout-context.js';
 import { resolvePinnedOrSequentialStart } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedGroup } from '../types.js';
@@ -54,18 +59,20 @@ export class GroupNode {
             resolvePinnedOrSequentialStart(node.properties, cursor.x, ctx),
             ctx,
         );
-        // In a roadmap with waves, a group with no title, no `style:` and
-        // no `labels:` that carries `wave:` only assigns membership: it
-        // draws nothing, which would otherwise sit exactly on the wave
-        // boundary its box opens at, and reserves nothing
+        const footnotes = footnoteNumbersOn(node.name, ctx);
+        // In a roadmap with waves, a group with no title, no `style:`, no
+        // `labels:` and no footnote that carries `wave:` only assigns
+        // membership: it draws nothing, which would otherwise sit exactly
+        // on the wave boundary its box opens at, and reserves nothing
         // (specs/waves.md §9.7). An id alone does not make it titled
-        // (Example 4's `api-track`).
+        // (Example 4's `api-track`); a footnote needs a header to sit in.
         const waveOnly =
             ctx.waves !== undefined &&
             node.title === undefined &&
             propValue(node.properties, 'wave') !== undefined &&
             propValue(node.properties, 'style') === undefined &&
-            propValues(node.properties, 'labels').length === 0;
+            propValues(node.properties, 'labels').length === 0 &&
+            footnotes.length === 0;
         const title = waveOnly ? undefined : (node.title ?? node.name);
 
         // Group children chain in time inside the group, so they
@@ -80,6 +87,7 @@ export class GroupNode {
             drawn: !waveOnly,
             hasTitle: Boolean(title),
             hasPins: Boolean(afterDate || beforeDate),
+            hasFootnotes: footnotes.length > 0,
             hasBracket: style.bracket !== 'none',
         });
 
@@ -122,7 +130,20 @@ export class GroupNode {
         ctx.currentFlowKey = previousFlowKey;
         const inlineDatePins = waveOnly
             ? []
-            : computeContainerInlineDatePins({ box, afterDate, beforeDate, title });
+            : computeContainerInlineDatePins({
+                  box,
+                  afterDate,
+                  beforeDate,
+                  title,
+                  footnoteCount: footnotes.length,
+              });
+        const headerFootnotes = containerHeaderFootnotes({
+            box,
+            title,
+            hasAfterGlyph: Boolean(afterDate),
+            hasBeforeGlyph: Boolean(beforeDate),
+            numbers: footnotes,
+        });
         return {
             kind: 'group',
             id,
@@ -132,6 +153,7 @@ export class GroupNode {
             children,
             style,
             inlineDatePins: inlineDatePins.length > 0 ? inlineDatePins : undefined,
+            ...(headerFootnotes ? { headerFootnotes } : {}),
             ...(waveOnly ? { waveOnly: true as const } : {}),
         };
     }

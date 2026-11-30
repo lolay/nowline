@@ -20,7 +20,7 @@ import {
     INLINE_DATE_GLYPH_TILE_SIZE_PX,
     ITEM_FOOTNOTE_INDICATOR_STEP_PX,
 } from '../item-bar-geometry.js';
-import type { LayoutContext } from '../layout-context.js';
+import { footnoteNumbersOn, type LayoutContext } from '../layout-context.js';
 import { estimateTextWidth } from '../text-measure.js';
 import { contrastRatio, hexToRgb } from '../themes/contrast.js';
 import { resolveColor } from '../themes/index.js';
@@ -129,7 +129,7 @@ export function buildWaves(
         const startDate = dateAtX(span.start, ctx);
         const endDate = spanEndDateAtX(span.start, span.end, ctx);
         const visibleOrdinal = empty ? undefined : ordinal++;
-        const footnoteIndicators = waveFootnoteIndicators(span.id, ctx);
+        const footnoteIndicators = footnoteNumbersOn(span.id, ctx);
         const style = waveStyle(decl.properties, visibleOrdinal, ctx);
 
         const cellLeft = Math.max(span.start, visLeft);
@@ -394,17 +394,6 @@ export function fitStripLabel(
     const hash = `#${ordinal}`;
     if (fits(hash)) return { kind: 'ordinal', label: hash };
     return undefined;
-}
-
-/** Footnotes whose `on:` names the wave, as 1-based numbers, ascending. */
-function waveFootnoteIndicators(id: string, ctx: LayoutContext): number[] {
-    const out: number[] = [];
-    for (const [fid, hosts] of ctx.footnoteHosts.entries()) {
-        if (!hosts.includes(id)) continue;
-        const n = ctx.footnoteIndex.get(fid);
-        if (n !== undefined) out.push(n);
-    }
-    return out.sort((a, b) => a - b);
 }
 
 /**

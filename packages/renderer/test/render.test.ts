@@ -2025,6 +2025,59 @@ milestone due "Partner due" date:2026-01-26 after:build
     });
 });
 
+describe('renderSvg — container footnote superscripts', () => {
+    it('draws a group footnote in its header, in the title ink (#280)', async () => {
+        const model = await parseToModel(`nowline v1
+
+roadmap demo "Demo" start:2026-01-05 scale:1m
+
+swimlane work "Work"
+  group research "Research"
+    item a "Spike A" duration:2w
+    item b "Spike B" duration:2w
+  item c "Other item" duration:2w
+
+footnote staffing "Waiting on staffing" on:research
+footnote other "Item note" on:c
+`);
+        const svg = await renderSvg(model);
+        const group = groupsMatching(svg, /<g data-id="research" data-layer="group">/)[0] ?? '';
+        // The group's own markup, not its items'.
+        const header = group.slice(0, group.indexOf('<g data-id="a"'));
+        const title = header.match(/<text[^>]*>Research<\/text>/)?.[0] ?? '';
+        const sup = header.match(/<text[^>]*>1<\/text>/)?.[0] ?? '';
+        expect(sup).not.toBe('');
+        expect(attrOf(sup, 'text-anchor')).toBe('end');
+        expect(attrOf(sup, 'font-size')).toBe('8');
+        expect(attrOf(sup, 'fill')).toBe(attrOf(title, 'fill'));
+        const { box, headerFootnotes } = model.swimlanes[0].children[0] as {
+            box: { x: number; width: number; y: number };
+            headerFootnotes: { rightX: number; baselineY: number };
+        };
+        expect(Number(attrOf(sup, 'x'))).toBeCloseTo(headerFootnotes.rightX);
+        expect(Number(attrOf(sup, 'x'))).toBeCloseTo(box.x + box.width - 6);
+        expect(Number(attrOf(sup, 'y'))).toBeCloseTo(box.y + 8);
+    });
+
+    it('draws a parallel footnote in its header, in the bracket ink', async () => {
+        const model = await parseToModel(`nowline v1
+roadmap r "R" start:2026-01-05 scale:1w
+swimlane s "S"
+  parallel launch "Launch"
+    item a "A" duration:3w
+    item b "B" duration:2w
+footnote f1 "Note" on:launch
+`);
+        const svg = await renderSvg(model);
+        const par = groupsMatching(svg, /<g data-id="launch" data-layer="parallel">/)[0] ?? '';
+        const header = par.slice(0, par.indexOf('<g data-id="a"'));
+        const title = header.match(/<text[^>]*>Launch<\/text>/)?.[0] ?? '';
+        const sup = header.match(/<text[^>]*>1<\/text>/)?.[0] ?? '';
+        expect(sup).not.toBe('');
+        expect(attrOf(sup, 'fill')).toBe(attrOf(title, 'fill'));
+    });
+});
+
 describe('renderSvg — isolated region footnotes', () => {
     it("heads a region's footnotes with its title in the shared panel", async () => {
         const model = await parseFilesToModel(

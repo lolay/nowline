@@ -230,6 +230,69 @@ swimlane s
         expect(errorMessages(r.diagnostics)).toEqual([]);
     });
 
+    it('Rule 13a: footnote on: an entity that draws its number is accepted', async () => {
+        const r = await parse(
+            [
+                'roadmap r start:2026-01-05',
+                'anchor k date:2026-01-12',
+                'swimlane s',
+                '  group g "G"',
+                '    item x duration:1w',
+                '  parallel p "P"',
+                '    item y duration:1w',
+                '    item z duration:1w',
+                'milestone m after:x',
+                'footnote f "Note" on:[s, g, p, x, k, m]',
+                '',
+            ].join('\n'),
+        );
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it('Rule 13a: footnote on: a kind the chart cannot mark is NL.E0506', async () => {
+        const r = await parse(
+            [
+                'roadmap r',
+                'person sam "Sam"',
+                'team plat "Platform"',
+                'label risky "Risky"',
+                'size med effort:1w',
+                'status waiting "Waiting"',
+                'swimlane s',
+                '  item x duration:1w',
+                'footnote f0 "Item" on:x',
+                'footnote f1 "Note" on:[sam, plat, risky, med, waiting, f0, r]',
+                '',
+            ].join('\n'),
+        );
+        const e0506 = r.diagnostics.filter(
+            (d) => (d.data as { code?: string } | undefined)?.code === 'NL.E0506',
+        );
+        expect(e0506.map((d) => d.message)).toEqual(
+            [
+                'person "sam"',
+                'team "plat"',
+                'label "risky"',
+                'size "med"',
+                'status "waiting"',
+                'footnote "f0"',
+                'roadmap "r"',
+            ].map(
+                (named) =>
+                    `Footnote "on:" names ${named}, which has no place on the chart for the footnote number. Attach it to an item, swimlane, group, parallel, anchor, milestone or wave.`,
+            ),
+        );
+        // An id that names nothing is NL.E0302's alone.
+        const missing = await parse(
+            `roadmap r\nswimlane s\n  item x duration:1w\nfootnote f "Note" on:nope\n`,
+        );
+        expect(
+            missing.diagnostics.some(
+                (d) => (d.data as { code?: string } | undefined)?.code === 'NL.E0506',
+            ),
+        ).toBe(false);
+    });
+
     it('Rule 17: bg with bad color is an error', async () => {
         const r = await parse(
             `config\nstyle bad\n  bg: xyzzy\nroadmap r\nswimlane s\n  item x duration:1w\n`,

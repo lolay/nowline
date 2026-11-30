@@ -20,18 +20,15 @@
 //
 //   Container (group, parallel): the glyphs sit in the header band, in the
 //   title row above the bracket (see `computeContainerInlineDatePins`).
-//   Containers don't carry status dots or footnote indicators, so the
-//   only neighbor to clear is the container's own title.
+//   The `before` glyph sits one gap left of the header's footnote
+//   superscripts, and neither slides onto the container's own title.
 
 import { parseIsoDate } from '@nowline/core/internal';
 import {
     CONTAINER_BRACKET_LINE_OFFSET_PX,
-    containerHeaderTitleWidth,
-    containerHeaderTitleX,
+    containerHeaderRightSlots,
 } from './container-header-geometry.js';
 import {
-    INLINE_DATE_GLYPH_GAP_PX,
-    INLINE_DATE_GLYPH_INSET_RIGHT_PX,
     INLINE_DATE_GLYPH_INSET_TOP_PX,
     INLINE_DATE_GLYPH_TILE_SIZE_PX,
     ITEM_CAPTION_SPILL_GAP_PX,
@@ -123,6 +120,9 @@ export interface ContainerInlineDatePinInputs {
     beforeDate: string | undefined;
     /** The title painted in the header, if any. */
     title: string | undefined;
+    /** Footnote superscripts at the right end of the title row; the
+     *  `before` glyph sits one gap left of them. */
+    footnoteCount: number;
 }
 
 /**
@@ -132,28 +132,21 @@ export interface ContainerInlineDatePinInputs {
  *
  *   - `after` takes the row's leftmost slot, on the container's start; the
  *     title follows one gap past it (`containerHeaderTitleX`).
- *   - `before` sits the standard inset short of the container's end (a
- *     sibling may start on that end, level with the header), but never
- *     slides left onto the title (estimated width) or the `after` glyph:
- *     when those run past its slot, it sits one gap past whichever ends
- *     last, beyond the bracket's end, and the row reserves it.
+ *   - `before` joins the right end of the row, one gap left of any footnote
+ *     superscripts, never sliding onto the title or the `after` glyph
+ *     (`containerHeaderRightSlots`).
  */
 export function computeContainerInlineDatePins(
     opts: ContainerInlineDatePinInputs,
 ): InlineDatePin[] {
-    const { box, afterDate, beforeDate, title } = opts;
+    const { box, afterDate, beforeDate, title, footnoteCount } = opts;
     if (!afterDate && !beforeDate) return [];
 
     const pins: InlineDatePin[] = [];
     const tileSize = INLINE_DATE_GLYPH_TILE_SIZE_PX;
     const topY = box.y + (CONTAINER_BRACKET_LINE_OFFSET_PX - tileSize) / 2;
-    // Right edge of whatever already occupies the row's left end.
-    let leftClearX = title
-        ? containerHeaderTitleX(box.x, Boolean(afterDate)) + containerHeaderTitleWidth(title)
-        : box.x;
 
     if (afterDate) {
-        leftClearX = Math.max(leftClearX, box.x + tileSize);
         pins.push({
             side: 'after',
             isoDate: afterDate,
@@ -164,12 +157,17 @@ export function computeContainerInlineDatePins(
     }
 
     if (beforeDate) {
-        const flushRightX = box.x + box.width - INLINE_DATE_GLYPH_INSET_RIGHT_PX - tileSize;
-        const clearX = leftClearX > box.x ? leftClearX + INLINE_DATE_GLYPH_GAP_PX : box.x;
+        const { beforeGlyphX } = containerHeaderRightSlots({
+            box,
+            title,
+            hasAfterGlyph: Boolean(afterDate),
+            hasBeforeGlyph: true,
+            footnoteCount,
+        });
         pins.push({
             side: 'before',
             isoDate: beforeDate,
-            glyphTopLeft: { x: Math.max(flushRightX, clearX), y: topY },
+            glyphTopLeft: { x: beforeGlyphX ?? box.x, y: topY },
             glyphSize: tileSize,
             spilled: false,
         });

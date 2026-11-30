@@ -12,6 +12,7 @@ import type {
 import {
     CONTAINER_BODY_FILL_OPACITY,
     CONTAINER_BRACKET_LINE_OFFSET_PX,
+    CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX,
     CONTAINER_HEADER_TITLE_BASELINE_PX,
     CONTAINER_HEADER_TITLE_FONT_SIZE_PX,
     CONTAINER_MAX_FILLED_DEPTH,
@@ -20,6 +21,7 @@ import {
     FRAME_TAB_HEIGHT_PX,
     FRAME_TAB_LABEL_BASELINE_OFFSET_PX,
     FRAME_TAB_OWNER_GLYPH_PX,
+    ITEM_FOOTNOTE_INDICATOR_STEP_PX,
 } from '@nowline/layout';
 import { CAPACITY_ICON_SVG } from './icons.js';
 import { hasAfterPin, renderCapacitySuffix, renderInlineDatePins, renderItem } from './item.js';
@@ -33,7 +35,8 @@ import { escAttr, num, tag, textTag } from './xml.js';
  * spanning exactly its dates, a header bracket over those dates (solid for
  * a group, dashed for a parallel by default; `bracket:` styles it), the
  * title at the container's start with any inline-date glyphs beside it,
- * then the children. A wave-only group draws only its children.
+ * footnote superscripts at the right end of the title row, then the
+ * children. A wave-only group draws only its children.
  *
  * `depth` is the container's nesting depth inside its lane, 1 for a
  * top-level container. A nested body takes a lighter tint, and bodies deeper
@@ -111,6 +114,30 @@ function renderContainer(
         // The glyphs sit in the header's title row, never on a child, so
         // painting them before the children is safe.
         parts.push(renderInlineDatePins(c.inlineDatePins, c.style.fg));
+        // Footnote superscripts in the header's ink, the title's colour: an
+        // indicator takes the text colour of the surface it sits on, as on
+        // an item bar. Right-anchored, walking left like an item's.
+        if (c.headerFootnotes) {
+            const { numbers, rightX, baselineY } = c.headerFootnotes;
+            for (let k = numbers.length - 1; k >= 0; k--) {
+                parts.push(
+                    textTag(
+                        {
+                            x: num(
+                                rightX - (numbers.length - 1 - k) * ITEM_FOOTNOTE_INDICATOR_STEP_PX,
+                            ),
+                            y: num(baselineY),
+                            'font-family': fonts.sans,
+                            'font-size': CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX,
+                            'font-weight': 700,
+                            fill: ink,
+                            'text-anchor': 'end',
+                        },
+                        String(numbers[k]),
+                    ),
+                );
+            }
+        }
     }
     for (const child of c.children) {
         parts.push(renderTrackChild(child, options, idPrefix, palette, fonts, depth));
