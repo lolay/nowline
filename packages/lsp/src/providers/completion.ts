@@ -13,6 +13,7 @@ import {
     BUILTIN_STATUSES,
     CALENDAR_MODES,
     COLOR_NAMES,
+    COLOR_THEME_KEYS,
     collectNamedEntities,
     entityKind,
     fileFromDocument,
@@ -49,6 +50,9 @@ const REF_KEY_TO_KINDS: Record<string, ReadonlySet<string>> = {
 /** Style keys whose value is a colour (the validator's `isColorValue` keys). */
 const COLOR_KEYS: ReadonlySet<string> = new Set(['bg', 'fg', 'text']);
 
+/** The per-theme keys of a `color` declaration; each takes a built-in colour or hex. */
+const COLOR_THEME_KEY_SET: ReadonlySet<string> = new Set(COLOR_THEME_KEYS);
+
 /** Keys on an `include` line; both take an include mode. */
 const INCLUDE_MODE_KEYS: ReadonlySet<string> = new Set(['config', 'roadmap']);
 
@@ -66,7 +70,9 @@ const INCLUDE_MODE_KEYS: ReadonlySet<string> = new Set(['config', 'roadmap']);
  *  - Working-calendar values: the weekday names after `every:` and `hide` /
  *    `show` after the `non-working:` display key.
  *  - Style values: each enumerated style key's values, and the built-in
- *    colour names after `bg:`, `fg:` and `text:` (hex stays free-form).
+ *    colour names plus the file's `color` declarations after `bg:`, `fg:` and
+ *    `text:` (hex stays free-form). A `color` line's `light:`, `dark:` and
+ *    `grayscale:` take the built-in names only: a colour id is not a value.
  *  - `calendar:` modes on the roadmap line and `config:` / `roadmap:` modes
  *    on an `include` line.
  */
@@ -118,7 +124,15 @@ export class NowlineCompletionProvider extends DefaultCompletionProvider {
         if (Object.hasOwn(STYLE_PROP_ENUMS, hint.key)) {
             offer(STYLE_PROP_ENUMS[hint.key], `${hint.key} value`);
         }
-        if (COLOR_KEYS.has(hint.key)) offer(COLOR_NAMES, 'built-in color');
+        if (COLOR_KEYS.has(hint.key) || COLOR_THEME_KEY_SET.has(hint.key)) {
+            offer(COLOR_NAMES, 'built-in color');
+        }
+        if (COLOR_KEYS.has(hint.key)) {
+            for (const ent of collectNamedEntities(file)) {
+                if (ent.name && entityKind(ent) === 'color')
+                    acceptor(context, buildEntityItem(ent));
+            }
+        }
         if (hint.key === 'calendar') offer(CALENDAR_MODES, 'calendar mode');
         if (INCLUDE_MODE_KEYS.has(hint.key)) offer(INCLUDE_MODES, 'include mode');
 
@@ -203,6 +217,8 @@ function kindFor(kind: string): CompletionItemKind {
             return CompletionItemKind.Color;
         case 'symbol':
             return CompletionItemKind.Snippet;
+        case 'color':
+            return CompletionItemKind.Color;
         case 'footnote':
             return CompletionItemKind.Text;
         case 'wave':

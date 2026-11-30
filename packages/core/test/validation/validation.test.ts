@@ -1353,7 +1353,8 @@ describe('non-working style key', () => {
 
 // Rule 19 style values and unknown style keys carry stable codes (NL.E0801
 // colour, NL.E0802 enum, NL.E0803 unknown key). The English text predates the
-// codes and must not change, so each case pins it exactly. Both paths are
+// codes and must not change by accident, so each case pins it exactly. NL.E0801
+// changed once on purpose, to name declared colors (specs/dsl.md rule 17r). Both paths are
 // covered: a `style` block (checkStylePropertyEnum) and a `default` line
 // (the entity-property switch).
 describe('style value codes', () => {
@@ -1379,15 +1380,15 @@ describe('style value codes', () => {
             name: 'bad colour in a style block',
             src: `config\nstyle s1\n  bg: chartreuse-ish\n${body}`,
             code: 'NL.E0801',
-            en: 'Invalid color "chartreuse-ish" for "bg". Use a named color, hex value, or "none".',
-            fr: `Couleur invalide \u00AB${NBSP}chartreuse-ish${NBSP}\u00BB pour \u00AB${NBSP}bg${NBSP}\u00BB. Utilisez une couleur nommée, une valeur hexadécimale ou \u00AB${NBSP}none${NBSP}\u00BB.`,
+            en: 'Invalid color "chartreuse-ish" for "bg". Use a named color, hex value, "none", or the id of a color declared in config.',
+            fr: `Couleur invalide \u00AB${NBSP}chartreuse-ish${NBSP}\u00BB pour \u00AB${NBSP}bg${NBSP}\u00BB. Utilisez une couleur nommée, une valeur hexadécimale, \u00AB${NBSP}none${NBSP}\u00BB ou l'identifiant d'une couleur déclarée dans la config.`,
         },
         {
             name: 'bad colour on a default line',
             src: `config\ndefault item fg:chartreuse-ish\n${body}`,
             code: 'NL.E0801',
-            en: 'Invalid color "chartreuse-ish" for "fg". Use a named color, hex value, or "none".',
-            fr: `Couleur invalide \u00AB${NBSP}chartreuse-ish${NBSP}\u00BB pour \u00AB${NBSP}fg${NBSP}\u00BB. Utilisez une couleur nommée, une valeur hexadécimale ou \u00AB${NBSP}none${NBSP}\u00BB.`,
+            en: 'Invalid color "chartreuse-ish" for "fg". Use a named color, hex value, "none", or the id of a color declared in config.',
+            fr: `Couleur invalide \u00AB${NBSP}chartreuse-ish${NBSP}\u00BB pour \u00AB${NBSP}fg${NBSP}\u00BB. Utilisez une couleur nommée, une valeur hexadécimale, \u00AB${NBSP}none${NBSP}\u00BB ou l'identifiant d'une couleur déclarée dans la config.`,
         },
         {
             name: 'bad enum value in a style block',

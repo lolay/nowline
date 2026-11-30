@@ -94,3 +94,30 @@ swimlane backend "Backend"
         expect(await hoverOnStatus('completed')).toBeUndefined();
     });
 });
+
+describe('NowlineHoverProvider: color declarations', () => {
+    it('shows the value per theme on the declaration', async () => {
+        const source = `nowline v1
+
+config
+
+color brand "Customer brand" light:#2f855a dark:#48bb78
+
+roadmap r "R"
+
+swimlane s
+  item x duration:1w
+`;
+        const doc = await parseDocument(source);
+        const hover = await services().Nowline.lsp.HoverProvider!.getHoverContent(doc, {
+            textDocument: { uri: doc.uri.toString() },
+            position: locate(source, 'brand', 0),
+        });
+        const text = (hover?.contents as { value: string } | undefined)?.value ?? '';
+        expect(text).toContain('**color `brand`**');
+        expect(text).toContain('_Customer brand_');
+        expect(text).toContain('- `light:` #2f855a');
+        expect(text).toContain('- `dark:` #48bb78');
+        expect(text).not.toContain('grayscale');
+    });
+});
