@@ -98,11 +98,12 @@ export interface ResolveLocation {
  * routed diagnostic points at the same column and span. Empty when the node
  * has no CST node.
  */
-export function nodeLocation(node: AstNode, property?: string): ResolveLocation {
+export function nodeLocation(node: AstNode, property?: string, index?: number): ResolveLocation {
     if (!node.$cstNode) return {};
     const { start, end } = getDiagnosticRange({
         node,
         ...(property === undefined ? {} : { property: property as Properties<AstNode> }),
+        ...(index === undefined ? {} : { index }),
     });
     return {
         line: start.line,

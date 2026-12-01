@@ -161,6 +161,7 @@ export {
 export type {
     RoadmapSchedule,
     ScheduledItem,
+    ScheduledStretch,
     ScheduledWave,
     ScheduleExtent,
     ScheduleOptions,

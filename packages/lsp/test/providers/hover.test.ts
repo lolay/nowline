@@ -121,3 +121,79 @@ swimlane s
         expect(text).not.toContain('grayscale');
     });
 });
+
+describe('NowlineHoverProvider: break', () => {
+    const head = `nowline v1
+
+roadmap demo "Demo" start:2026-01-05 scale:1w
+
+anchor kickoff date:2026-01-05
+
+wave build "Build"
+wave launch "Launch"
+
+swimlane backend "Backend"
+  item base "Base" duration:1w wave:build
+`;
+
+    async function hoverText(breakLine: string, at = 'break'): Promise<string | undefined> {
+        const source = `${head}  item api "API" duration:6w\n    ${breakLine}\n`;
+        const doc = await parseDocument(source);
+        // The cursor goes on `at` within the break line, not an earlier mention.
+        const lineAt = source.indexOf(`    ${breakLine}`);
+        const position = doc.textDocument.positionAt(lineAt + 4 + breakLine.indexOf(at));
+        const hover = await services().Nowline.lsp.HoverProvider!.getHoverContent(doc, {
+            textDocument: { uri: doc.uri.toString() },
+            position,
+        });
+        return (hover?.contents as { value: string } | undefined)?.value;
+    }
+
+    it('states an offset and a wave in words, from syntax alone', async () => {
+        const text = await hoverText('break after:2w before:launch');
+        expect(text).toContain('Pause: starts after 2w of work, ends when wave launch opens');
+    });
+
+    it('reads every valid pair', async () => {
+        const cases: [string, string][] = [
+            ['break after:2w duration:1w', 'Pause: starts after 2w of work, lasts 1w'],
+            ['break after:50% duration:1w', 'Pause: starts after 50% of the work, lasts 1w'],
+            ['break before:1w duration:2w', 'Pause: starts with 1w of work left, lasts 2w'],
+            ['break after:base duration:1w', 'Pause: starts when item base finishes, lasts 1w'],
+            [
+                'break after:build before:launch',
+                'Pause: starts when wave build closes, ends when wave launch opens',
+            ],
+            [
+                'break duration:1w before:kickoff',
+                'Pause: lasts 1w, ends when anchor kickoff is reached',
+            ],
+            [
+                'break after:2026-03-02 duration:1w',
+                'Pause: starts when 2026-03-02 is reached, lasts 1w',
+            ],
+            [
+                'break after:[base, build] duration:1w',
+                'Pause: starts when the last of: item base finishes; wave build closes, lasts 1w',
+            ],
+        ];
+        for (const [line, expected] of cases) {
+            expect(await hoverText(line), line).toContain(expected);
+        }
+    });
+
+    it('answers on the keys and values of the line too', async () => {
+        const text = await hoverText('break after:2w duration:1w', 'duration');
+        expect(text).toContain('Pause: starts after 2w of work, lasts 1w');
+    });
+
+    it('still describes a referenced id when the cursor is on it', async () => {
+        const text = await hoverText('break after:2w before:launch', 'launch');
+        expect(text).toContain('**wave `launch`**');
+    });
+
+    it('describes an incomplete or invalid break as written, without throwing', async () => {
+        expect(await hoverText('break')).toContain('Pause');
+        expect(await hoverText('break duration:1w')).toContain('Pause: lasts 1w');
+    });
+});

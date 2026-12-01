@@ -138,6 +138,8 @@ export class WavePass {
     readonly binding: Array<ItemDeclaration | undefined>;
     /** Members placed per wave. */
     readonly memberCount: number[];
+    // Items already counted per wave (one count per item however many pieces).
+    private readonly counted: Array<Set<ItemDeclaration>>;
 
     constructor(
         readonly plan: WavePlan,
@@ -147,15 +149,17 @@ export class WavePass {
         this.memberEnd = new Array<number>(n).fill(-Infinity);
         this.binding = new Array<ItemDeclaration | undefined>(n).fill(undefined);
         this.memberCount = new Array<number>(n).fill(0);
+        this.counted = Array.from({ length: n }, () => new Set<ItemDeclaration>());
     }
 
     /**
-     * The barrier floor of `node`: `S[ew]` for an item, and
-     * `max(S[ew(C)], S[lw(C)])` for a container (§5.1 start rule). Undefined
-     * for background work with no lead wave.
+     * The barrier floor of `node` placed in wave `ew` (1-based, undefined:
+     * none): `S[ew]` for an item, and `max(S[ew], S[lw(C)])` for a container
+     * (§5.1 start rule). Undefined for background work with no lead wave.
+     * An item with breaks floors each piece by that piece's own wave
+     * (specs/break.md §4.4); every other caller passes `plan.waveOf.get(node)`.
      */
-    floor(node: WaveNode): number | undefined {
-        const ew = this.plan.waveOf.get(node);
+    floor(node: WaveNode, ew: number | undefined): number | undefined {
         const lw = node.$type === 'ItemDeclaration' ? undefined : this.plan.leadOf.get(node);
         let f: number | undefined;
         if (ew !== undefined) f = this.S[ew - 1];
@@ -163,20 +167,27 @@ export class WavePass {
         return f;
     }
 
-    /** `max(start, floor(node))`, or `start` unchanged when there is no floor. */
-    apply(node: WaveNode, start: number): number {
-        const f = this.floor(node);
+    /** `max(start, floor(node, ew))`, or `start` unchanged when there is no floor. */
+    apply(node: WaveNode, ew: number | undefined, start: number): number {
+        const f = this.floor(node, ew);
         return f === undefined ? start : Math.max(start, f);
     }
 
-    /** Record a placed item's end; a no-op for background work. */
-    accumulate(item: ItemDeclaration, end: number): void {
-        const k = this.plan.memberWave(item);
-        if (k === undefined) return;
-        this.memberCount[k - 1]++;
-        if (end > this.memberEnd[k - 1]) {
-            this.memberEnd[k - 1] = end;
-            this.binding[k - 1] = item;
+    /**
+     * Record a placed piece's end in wave `ew` (1-based); a no-op for
+     * background work (`ew` undefined). Called once per piece: an item counts
+     * once in a wave's `memberCount` however many pieces it has there
+     * (specs/break.md §4.4).
+     */
+    accumulate(item: ItemDeclaration, ew: number | undefined, end: number): void {
+        if (ew === undefined) return;
+        if (!this.counted[ew - 1].has(item)) {
+            this.counted[ew - 1].add(item);
+            this.memberCount[ew - 1]++;
+        }
+        if (end > this.memberEnd[ew - 1]) {
+            this.memberEnd[ew - 1] = end;
+            this.binding[ew - 1] = item;
         }
     }
 }

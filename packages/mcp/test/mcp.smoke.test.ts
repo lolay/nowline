@@ -654,6 +654,7 @@ describe('@nowline/mcp — discovery tools', () => {
             directiveKeys: string[];
             entityTypes: string[];
             itemPropertyKeys: string[];
+            breakPropertyKeys: string[];
             configKeywords: string[];
             calendarDeclarationKeys: string[];
         };
@@ -662,6 +663,9 @@ describe('@nowline/mcp — discovery tools', () => {
         expect(structured.itemPropertyKeys).toContain('duration');
         expect(structured.entityTypes).toContain('wave');
         expect(structured.itemPropertyKeys).toContain('wave');
+        // Breaks (specs/break.md): the entity type and its three keys.
+        expect(structured.entityTypes).toContain('break');
+        expect(structured.breakPropertyKeys).toEqual(['after', 'before', 'duration']);
         // Working calendar (m2p phase 5b): the declaration keywords and their keys.
         expect(structured.configKeywords).toContain('non-working');
         expect(structured.configKeywords).toContain('working');
@@ -674,6 +678,14 @@ describe('@nowline/mcp — discovery tools', () => {
         const structured = result.structuredContent as { format: string; text: string };
         expect(structured.text).toContain('non-working');
         expect(structured.text).toContain('## Working calendar');
+    });
+
+    it('reference with no format teaches the break line', async () => {
+        const result = await client.callTool({ name: 'reference', arguments: {} });
+        expect(result.isError).toBeFalsy();
+        const structured = result.structuredContent as { text: string };
+        expect(structured.text).toContain('## Breaks');
+        expect(structured.text).toContain('  break after:2w before:launch');
     });
 });
 

@@ -683,11 +683,11 @@ describe('NL.E0411', () => {
     it('allows a wave after: and still names the disallowed type', () => {
         const msg = en('NL.E0411', { key: 'after', type: 'milestone' });
         expect(msg).toBe(
-            'Inline date in "after:" is not allowed on milestone. Allowed only on item, parallel, and group, and on a wave\'s after:; for a milestone use "date:" instead.',
+            'Inline date in "after:" is not allowed on milestone. Allowed only on item, parallel, and group, on a wave\'s after:, and on a break; for a milestone use "date:" instead.',
         );
         expect(msg).toMatch(/not allowed on milestone/i);
         expect(fr('NL.E0411', { key: 'after', type: 'milestone' })).toContain(
-            "et sur le \u00AB\u00A0after:\u00A0\u00BB d'une vague",
+            "sur le \u00AB\u00A0after:\u00A0\u00BB d'une vague et sur un break",
         );
     });
 });

@@ -14,6 +14,15 @@
 // per-code argument inference. Coverage of `MessageCode` is enforced by
 // the runtime test in `test/i18n/messages-coverage.test.ts`.
 
+import type {
+    BreakContainerKind,
+    E1200Args,
+    E1201Args,
+    E1202Args,
+    E1203Args,
+    E1204Args,
+    E1205Args,
+} from './break-message-types.js';
 import type { E0203Args, E0207Args, E0208Args } from './include-message-types.js';
 import type {
     E0202Args,
@@ -79,6 +88,12 @@ const KIND_NOUN: Record<WaveKind, string> = {
     style: 'style',
     symbol: 'symbol',
 };
+
+// `a`, `a or b`, `a, b or c`.
+function orList(items: string[]): string {
+    if (items.length <= 1) return items.join('');
+    return `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`;
+}
 
 const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -252,7 +267,7 @@ export const messages = {
     'NL.E0410': (a: { key: string }) =>
         `"${a.key}:" accepts at most one inline date per direction; collapse the multiple dates to a single binding date or use a declared anchor.`,
     'NL.E0411': (a: { key: string; type: string }) =>
-        `Inline date in "${a.key}:" is not allowed on ${a.type}. Allowed only on item, parallel, and group, and on a wave's after:; for a milestone use "date:" instead.`,
+        `Inline date in "${a.key}:" is not allowed on ${a.type}. Allowed only on item, parallel, and group, on a wave's after:, and on a break; for a milestone use "date:" instead.`,
     'NL.E0412': (a: { key: string; date: string }) =>
         `Inline date "${a.date}" in "${a.key}:" requires the roadmap to declare "start:". Add start:YYYY-MM-DD to the roadmap.`,
     'NL.E0413': (a: { key: string; date: string; start: string }) =>
@@ -425,6 +440,61 @@ export const messages = {
             : `"${a.key}:" is not allowed on wave "${a.name}". A wave's span comes from its items; only after: (an anchor, a dated milestone, or one ISO date) can hold back a wave's start.`,
     'NL.E1106': (a: E1106Args) =>
         `Wave "${a.name}" has after:${a.ref}, but "${a.ref}" is ${KIND_WITH_ARTICLE[a.kind]}. A wave's after: accepts only anchors, dated milestones, or one ISO date; to make a wave wait for work, put that work in an earlier wave.`,
+
+    // Breaks
+    'NL.E1200': (a: E1200Args) => {
+        switch (a.reason) {
+            case 'too-few':
+                return `A break needs exactly two of after:, before: and duration: to fix its window; this one has ${a.count}. Add ${
+                    a.count === 0 ? 'two' : 'one'
+                } of ${orList(a.missing.map((k) => `${k}:`))}.`;
+            case 'too-many':
+                return 'A break takes exactly two of after:, before: and duration:; this one has all three. Remove one: two already fix the window.';
+            case 'repeated':
+                return `A break takes each of after:, before: and duration: at most once; this one repeats ${a.key}:. Remove the extra ${a.key}:.`;
+        }
+    },
+    'NL.E1201': (a: E1201Args) => {
+        switch (a.reason) {
+            case 'size':
+                return '"size:" is not allowed on a break: a pause has no effort. Keep the work on the item and give the pause a length with duration:.';
+            case 'wave':
+                return '"wave:" is not allowed on a break. To resume in a later wave, use before:<wave>: the pause ends when that wave opens.';
+            case 'other':
+                return `"${a.key}:" is not allowed on a break; only after:, before: and duration: describe a pause.`;
+        }
+    },
+    'NL.E1202': (a: E1202Args) =>
+        a.reason === 'two-splits'
+            ? `after:${a.a} and before:${a.b} are both offsets into the item's work, so they name two split points. Give one a date, an anchor, a milestone or a wave, or use duration:.`
+            : `before:${a.a} and after:${a.b} both say when the pause starts. Pair before:<offset> with duration:, or after:<reference> with before:<reference>.`,
+    'NL.E1203': (a: E1203Args) => {
+        const reason = {
+            zero: 'a pause or offset must be longer than zero',
+            percent: 'a percent must be above 0% and at most 100%',
+            list: 'an offset cannot be one element of a list',
+        }[a.reason];
+        return `${a.value} is not a valid break ${a.key}: ${reason}.`;
+    },
+    'NL.E1204': (a: E1204Args) => {
+        switch (a.reason) {
+            case 'not-later':
+                return `Break on "${a.name}" names wave "${a.value}", but the work before it is in wave "${a.current}". Name a later wave, or remove the wave from before:.`;
+            case 'after-wave':
+                return `after:${a.value} on a break of "${a.name}" is not allowed because "${a.name}" is in wave "${a.wave}". Use an offset such as after:2w.`;
+            case 'container-wave': {
+                const container: Record<BreakContainerKind, string> = {
+                    group: 'group',
+                    parallel: 'parallel block',
+                };
+                return `Break on "${a.name}" names wave "${a.value}", but "${a.name}" takes wave "${a.wave}" from its enclosing ${container[a.container]}. Put wave: on the item instead of the ${container[a.container]}.`;
+            }
+        }
+    },
+    'NL.E1205': (a: E1205Args) =>
+        a.reason === 'floating-milestone'
+            ? `${a.key}:${a.ref} on a break of "${a.name}" refers to milestone "${a.ref}", which has no date. Floating milestones are placed after all work, so a break cannot read when it happens. Use a dated milestone, an anchor, a date or a wave.`
+            : `before:${a.ref} on a break of "${a.name}" refers to "${a.ref}", which contains "${a.name}". It starts no later than "${a.name}", so the pause would end before it began. Use a date, an anchor, a milestone, a wave or work outside "${a.ref}".`,
 
     // Layout warnings
     'NL.W1000': (a: { date: string; start: string; end: string }) =>

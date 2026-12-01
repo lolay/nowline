@@ -182,6 +182,16 @@ class Printer {
         this.maybeDescription(entry, depth + 1);
     }
 
+    // An item's block: the description, then each break one level deeper
+    // (specs/break.md §8). `breaks` is absent from the JSON of an item with none.
+    item(entry: JsonAstNode, depth: number): void {
+        this.simpleEntity('item', entry, depth);
+        for (const brk of asArray(entry.breaks)) {
+            assertType(brk, 'BreakDeclaration');
+            this.line(depth + 1, breakLine(brk));
+        }
+    }
+
     team(entry: JsonAstNode, depth: number): void {
         this.line(depth, declarationHeader('team', entry, asArray(entry.properties)));
         for (const child of asArray(entry.content)) {
@@ -216,7 +226,7 @@ class Printer {
     swimlaneContent(node: JsonAstNode, depth: number): void {
         switch (node.$type) {
             case 'ItemDeclaration':
-                this.simpleEntity('item', node, depth);
+                this.item(node, depth);
                 return;
             case 'ParallelBlock':
                 this.parallelBlock(node, depth);
@@ -282,8 +292,21 @@ function renderProperties(properties: JsonAstNode[]): string {
     return orderProperties(properties).map(renderProperty).join(' ');
 }
 
-function orderProperties(properties: JsonAstNode[]): JsonAstNode[] {
-    const indexOf = new Map(KEY_ORDER.map((k, i) => [k, i] as const));
+// A break prints its keys in its own order, so a pair reads `after:2w duration:1w`
+// (the global order would put `duration` first). Any other key, which the
+// validator rejects, follows alphabetically.
+const BREAK_KEY_ORDER = ['after', 'before', 'duration'];
+
+function breakLine(brk: JsonAstNode): string {
+    const props = orderProperties(asArray(brk.properties), BREAK_KEY_ORDER);
+    return ['break', ...props.map(renderProperty)].join(' ');
+}
+
+function orderProperties(
+    properties: JsonAstNode[],
+    keyOrder: readonly string[] = KEY_ORDER,
+): JsonAstNode[] {
+    const indexOf = new Map(keyOrder.map((k, i) => [k, i] as const));
     return [...properties].sort((a, b) => {
         const ak = propKey({ key: getString(a, 'key') });
         const bk = propKey({ key: getString(b, 'key') });

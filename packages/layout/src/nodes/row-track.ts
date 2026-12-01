@@ -127,7 +127,7 @@ export function sequenceRowTrack(
         // raw start.
         const predictedStart = ctx.scale.startX(desiredStart);
         const measure = measureItem(item, predictedStart, ctx);
-        const desiredEnd = predictedStart + measure.naturalWidth;
+        const desiredEnd = measure.itemStartX + measure.naturalWidth;
         // Row pitch = `step()` + the bar's growth. Keeps the inter-row
         // visible gap (= step - bandwidth) intact when a title wraps or an
         // item's labels wrap and grow the bar. The placed box is
@@ -135,7 +135,7 @@ export function sequenceRowTrack(
         const pitch = step + measure.barExtra;
         const { rowIndex, y: rowY } = packer.placeItem({
             childId: item.name ?? '',
-            desiredStart: predictedStart,
+            desiredStart: measure.itemStartX,
             desiredEnd,
             predictedHeight: pitch,
             pendingIds,
@@ -150,12 +150,14 @@ export function sequenceRowTrack(
         // painted box when the 1 px floor makes it wider. The row packer
         // keeps it, so a following bar never overlaps it.
         const itemLogicalEnd = Math.max(
-            predictedStart + measure.naturalWidth,
+            measure.itemStartX + measure.naturalWidth,
             positioned.box.x + positioned.box.width,
         );
         // The time cursor advances by the duration, so the next chained
         // item starts on its date, as in engine C.
-        const durationEnd = predictedStart + itemSpanPx(ctx, predictedStart, measure.durationDays);
+        const durationEnd = measure.breaks
+            ? measure.breaks.end
+            : predictedStart + itemSpanPx(ctx, predictedStart, measure.durationDays);
         timeCursorX = Math.max(timeCursorX, durationEnd);
 
         packer.commitItem({

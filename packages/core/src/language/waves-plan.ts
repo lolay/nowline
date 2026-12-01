@@ -4,10 +4,11 @@
 // membership and floors.
 
 import type { AstNode } from 'langium';
-import type { SwimlaneDeclaration, WaveDeclaration } from '../generated/ast.js';
+import type { ItemDeclaration, SwimlaneDeclaration, WaveDeclaration } from '../generated/ast.js';
 import { isItemDeclaration } from '../generated/ast.js';
 import type { MessageArgs } from '../i18n/index.js';
 import { tr } from '../i18n/index.js';
+import { pieceWavesOf } from './breaks.js';
 import type { ResolveDiagnostic, ResolveResult } from './include-resolver.js';
 import { resolvedContentLookup } from './include-waves.js';
 import { assignWaves, waveFloorDate } from './waves.js';
@@ -48,8 +49,27 @@ export interface WavePlan {
     waveOf: WeakMap<AstNode, number>;
     /** `lw(x)`, 1-based, for every such node with a lead wave. */
     leadOf: WeakMap<AstNode, number>;
-    /** The 1-based wave of a member (a leaf item with an effective wave), else undefined. */
+    /**
+     * The 1-based wave of a member (a leaf item with an effective wave), else
+     * undefined. For an item with breaks: the wave of its first piece.
+     */
     memberWave(node: AstNode): number | undefined;
+    /**
+     * The wave of each of an item's pieces, in order (specs/break.md §4.4):
+     * one entry per break plus one, computed statically from the item's
+     * effective wave and each break's `before:<wave>`; `undefined` entries are
+     * background. An item without breaks has one entry. Not an item: `[]`.
+     *
+     * The list is static: it has an entry for every break whether or not the
+     * break later collapses. The resolver (`resolveBreaks`, layout) emits a
+     * piece only for work that exists, so its pieces map onto this list by
+     * break index: piece `i` of the resolver is the stretch of work between
+     * break `i - 1` and break `i`, and a collapsed break contributes no piece
+     * of its own (the work on both sides belongs to the entries the plan gives
+     * the surrounding breaks). Walk the breaks in order and, for each one that
+     * emits a piece, read `pieceWaves(item)[breakIndexOfThatPiece]`.
+     */
+    pieceWaves(item: AstNode): ReadonlyArray<number | undefined>;
     /** True for a member of wave `k` (1-based), or of any wave when `k` is omitted. */
     isMember(node: AstNode, k?: number): boolean;
 }
@@ -86,6 +106,17 @@ export function buildWavePlan(resolved: ResolveResult): WavePlan | undefined {
 
     const memberWave = (node: AstNode): number | undefined =>
         isItemDeclaration(node) ? waveOf.get(node) : undefined;
+    const names = waves.map((w) => w.name as string);
+    const pieceCache = new WeakMap<ItemDeclaration, ReadonlyArray<number | undefined>>();
+    const pieceWaves = (node: AstNode): ReadonlyArray<number | undefined> => {
+        if (!isItemDeclaration(node)) return [];
+        let pieces = pieceCache.get(node);
+        if (!pieces) {
+            pieces = pieceWavesOf(node, { ids: index, names, waveOf }, lookup);
+            pieceCache.set(node, pieces);
+        }
+        return pieces;
+    };
     return {
         waves,
         index,
@@ -93,9 +124,8 @@ export function buildWavePlan(resolved: ResolveResult): WavePlan | undefined {
         waveOf,
         leadOf,
         memberWave,
-        isMember: (node, k) => {
-            const w = memberWave(node);
-            return w !== undefined && (k === undefined || w === k);
-        },
+        pieceWaves,
+        isMember: (node, k) =>
+            pieceWaves(node).some((w) => w !== undefined && (k === undefined || w === k)),
     };
 }

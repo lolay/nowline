@@ -36,9 +36,9 @@ CalendarBlock:
 // 'wave' appears here because it is a declaration keyword (WaveDeclaration) that the
 // lexer prefers over ID; a v1 file could already write e.g. `name: wave` in a block.
 // 'non-working' and 'working' are listed for the same reason (calendar declaration keywords),
-// and 'color' too (ColorDeclaration keyword).
+// and 'color' too (ColorDeclaration keyword), and 'break' (BreakDeclaration keyword).
 BlockPropertyValue returns string:
-    ID | INTEGER | STRING | DURATION_LITERAL | 'wave' | 'non-working' | 'working' | 'color';
+    ID | INTEGER | STRING | DURATION_LITERAL | 'wave' | 'non-working' | 'working' | 'color' | 'break';
 
 StyleDeclaration:
     'style' (name=EntityName)? (title=STRING)?
@@ -66,9 +66,10 @@ ColorDeclaration:
 // the same reason (WaveDeclaration keyword), so v1 values such as `icon:wave` keep parsing.
 // 'non-working' and 'working' (NonWorkingDeclaration / WorkingDeclaration keywords) follow
 // the 'wave' precedent, and 'color' (ColorDeclaration keyword) follows them. Longer words
-// such as `non-working-team` or `color-blind` still lex as ID.
+// such as `non-working-team` or `color-blind` still lex as ID. 'break' (BreakDeclaration
+// keyword) follows too; `breaks` and `break-1` lex as ID.
 StylePropertyValue returns string:
-    ID | COLOR_HEX | STRING | 'person' | 'wave' | 'non-working' | 'working' | 'color';
+    ID | COLOR_HEX | STRING | 'person' | 'wave' | 'non-working' | 'working' | 'color' | 'break';
 
 // Calendar declarations (specs/working-calendar.md). Id and title are optional; the
 // property shapes (date, start, end, every) are enforced by the validator, not the grammar.
@@ -103,9 +104,10 @@ RoadmapEntry:
 
 // v1 compatibility: `wave` now lexes as a keyword. EntityName re-admits the bare
 // word everywhere a v1 file could already write an identifier. 'non-working' and
-// 'working' are admitted for the same reason.
+// 'working' are admitted for the same reason, and so is 'break' (BreakDeclaration
+// keyword, specs/break.md §3.5).
 EntityName returns string:
-    ID | 'wave' | 'non-working' | 'working' | 'color';
+    ID | 'wave' | 'non-working' | 'working' | 'color' | 'break';
 
 PersonDeclaration:
     'person' (name=EntityName)? (title=STRING)?
@@ -158,10 +160,21 @@ SwimlaneDeclaration:
 SwimlaneContent:
     DescriptionDirective | ItemDeclaration | ParallelBlock | GroupBlock;
 
+// An item's block holds the optional description, then zero or more breaks
+// (specs/break.md §3.1). A break before the description is a parse error.
 ItemDeclaration:
     'item' (name=EntityName)? (title=STRING)?
     (properties+=EntityProperty)*
-    (INDENT description=DescriptionDirective DEDENT)?;
+    (INDENT (
+        (description=DescriptionDirective (breaks+=BreakDeclaration)*) |
+        (breaks+=BreakDeclaration)+
+    ) DEDENT)?;
+
+// A pause in the item's work. No name and no title slot: it has no id and cannot be
+// referenced, and `break "Pause"` is a parse error. Which keys it takes and how many
+// are the validator's, not the grammar's.
+BreakDeclaration:
+    'break' (properties+=EntityProperty)*;
 
 ParallelBlock:
     'parallel' (name=EntityName)? (title=STRING)?
@@ -214,9 +227,10 @@ StyleProperty:
 // as a property-atom value (e.g. `default swimlane capacity-icon:person`). 'wave' is
 // listed for the same reason, so v1 values such as `after:wave` and `owner:wave` keep parsing.
 // 'non-working' and 'working' are listed for the same reason, so a bare value such as
-// `owner:working` keeps parsing. 'color' is listed for the same reason (`labels:[color]`).
+// `owner:working` keeps parsing. 'color' is listed for the same reason (`labels:[color]`),
+// and so is 'break' (`after:break`, `labels:[break]`).
 PropertyAtom returns string:
-    ID | STRING | DURATION_LITERAL | PERCENTAGE | URL | DATE_LITERAL | COLOR_HEX | DECIMAL | INTEGER | 'person' | 'wave' | 'non-working' | 'working' | 'color';
+    ID | STRING | DURATION_LITERAL | PERCENTAGE | URL | DATE_LITERAL | COLOR_HEX | DECIMAL | INTEGER | 'person' | 'wave' | 'non-working' | 'working' | 'color' | 'break';
 
 // --- Terminals ---
 // INDENT/DEDENT must be declared before ID to avoid Chevrotain unreachable-token errors.

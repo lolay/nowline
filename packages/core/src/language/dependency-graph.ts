@@ -9,6 +9,8 @@
 // Explicit edges:
 //   - `after:r` on v: start(v) -> end(r).
 //   - `before:r` on v: start(r) -> end(v).
+//   - `after:r` on a break of item v: start(v) -> end(r); `before:r` on a break:
+//     start(v) -> start(r). Both count as `after:` edges (a break's `before:` is hard).
 // Implicit edges, the order layout schedules in:
 //   - sequence: in a swimlane or a group, each child starts after the previous
 //     sibling ends. A parallel's children are concurrent tracks: no sequence.
@@ -32,6 +34,7 @@ import type {
 import { isGroupBlock, isItemDeclaration, isSwimlaneDeclaration } from '../generated/ast.js';
 import { ISO_DATE_RE, propKey } from '../util/props.js';
 import { type TrackNode, trackChildren } from './ast-walk.js';
+import { isBreakOffset } from './break-values.js';
 
 /** Why an implicit edge exists. Explicit `after:`/`before:` edges carry none. */
 export type ImplicitEdge =
@@ -194,6 +197,34 @@ export function buildDependencyGraph(entries: Iterable<AstNode>): DependencyGrap
                     afterEdges.add(`${from}>${to}`);
                 } else {
                     addEdge(target ? startNode(target) : idNode(ref), endNode(owner));
+                }
+            }
+        }
+        // A break's references are edges of its item (specs/break.md §4.5): its
+        // `after:r` waits for r's end and its `before:r` for r's start. Both are
+        // `after:`-class edges, since a break's `before:` is hard (it sets the
+        // resume date), so a loop through either is an error, lane order
+        // included. An offset (`2w`, `50%`) is no reference.
+        if (isItemDeclaration(owner)) {
+            for (const brk of owner.breaks) {
+                for (const prop of brk.properties) {
+                    const key = propKey(prop);
+                    if (key !== 'after' && key !== 'before') continue;
+                    for (const ref of refValues(prop)) {
+                        if (isBreakOffset(ref)) continue;
+                        const target = declared(ref);
+                        const from = startNode(owner);
+                        const to =
+                            key === 'after'
+                                ? target
+                                    ? endNode(target)
+                                    : idNode(ref)
+                                : target
+                                  ? startNode(target)
+                                  : idNode(ref);
+                        addEdge(from, to);
+                        afterEdges.add(`${from}>${to}`);
+                    }
                 }
             }
         }
