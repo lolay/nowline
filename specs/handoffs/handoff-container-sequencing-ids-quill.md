@@ -3,7 +3,7 @@
 Branch: `claude/charming-faraday-dfsj4m` (harness-assigned task branch; the prompt's
 `fix/container-sequencing-ids` is the workstation name for the same topic).
 
-Status: round 2. Owner decided: honor swimlane `after:`; honor container and swimlane `before:` with option C (below). Waiting on approval of the option C mockups and the tail-fix before/after. Nothing implemented.
+Status: round 2. Owner decided: honor swimlane `after:`; honor container and swimlane `before:` with option C (below). Tail fix approved: clamp the tail to the bar and paint it behind the caption. Waiting on approval of option C, after a mock of a lane `before:` tint stacked on a capacity overrun. Nothing implemented.
 
 ## Probe (re-run 2026-12-01 on `d5cd31a`)
 
@@ -94,6 +94,12 @@ and `item c "Polish" duration:1w` (no own cap) added, and the parallel with `bef
 `item a "Design" duration:3w`, `item b "Build" duration:2w before:freeze`.
 Open sub-question: a wholly-late item's title is hidden under its own tail today (the
 tail paints after the caption, `renderer/src/svg/item.ts`).
+
+Round 3: `c-lane-cap` = `swimlane docs "Docs" capacity:2 before:freeze`, `Write docs`
+3w, then a parallel of `Review` 2w `before:freeze` and `Translate` 2w `capacity:2`, then
+`Publish` 1w. Mock 1: tint over the full lane height; its red bottom edge merges with the
+red utilization underline. Mock 2 (recommended): tint stops 8 px above the band's
+bottom, so the underline keeps its own strip.
 
 ## Resume
 
