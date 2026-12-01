@@ -543,10 +543,11 @@ itself.
 The entity's own value wins the whole key: an item's
 .Sy labels:[web]
 replaces a default
-.Sy labels:[platform] ,
-and
-.Sy labels:[]
-opts an item out.
+.Sy labels:[platform]
+rather than adding to it.
+An entity opts out of a key with
+.Sy none ,
+below.
 .Bl -tag -width "default milestone, anchor"
 .It Sy default item
 .Sy status: , labels: , capacity: .
@@ -593,6 +594,52 @@ section, as the
 .Sy roadmap
 line's may; a default line merged from an include must name one the
 including file declares.
+.Pp
+.Sy none
+unsets
+.Sy owner: ,
+.Sy status: ,
+.Sy capacity:
+and
+.Sy labels:
+on the entity that writes it: the entity reads as if neither it nor a
+default line named the key, so it is drawn and exported as absent
+(no owner, no status, which draws as
+.Sy planned ,
+a capacity of 1, no label chips; blank in XLSX, no MS Project
+assignment).
+.Bd -literal -offset indent
+default group owner:sam
+default item labels:[platform]
+\&...
+group g "G" owner:none
+  item a "A" duration:1w labels:none
+.Ed
+.Pp
+An empty list,
+.Sy labels:[]
+(or
+.Sy owner:[] ,
+.Sy status:[] ,
+.Sy capacity:[] ) ,
+is the list spelling of
+.Sy none .
+.Sy none
+is written bare: inside a list
+.Pq Sy owner:[sam, none]
+it is the error
+.Sy NL.E0415 .
+It is valid whether or not a default applies.
+On a
+.Sy default
+line it sets nothing and draws the warning
+.Sy NL.W0708 .
+.Sy none
+is reserved as an id
+.Pq Sy NL.E0305 .
+The utilization keys keep their own
+.Sy none ,
+.Dq no colour band .
 .Ss scale \(em axis display
 .Sy scale
 configures the timeline axis.

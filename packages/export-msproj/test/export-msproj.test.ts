@@ -371,6 +371,41 @@ milestone m "M" after:a
         );
     });
 
+    // specs/dsl.md § Defaults, "Unsetting a key": `owner:none` assigns no
+    // resource and is not counted as a dropped owner.
+    it('assigns nothing for an unset owner', async () => {
+        const src = `nowline v1
+
+config
+
+default swimlane owner:web
+default group owner:sam
+default milestone owner:web
+
+roadmap r "R" start:2026-01-05 owner:none
+
+person sam "Sam"
+team web "Web"
+
+swimlane lane "Lane" owner:none
+  item a "A" duration:1w owner:none
+  group g "G" owner:none
+    item b "B" duration:1w
+swimlane kept "Kept"
+  item c "C" duration:1w
+
+milestone m "M" after:a owner:none
+`;
+        const sink = vi.fn();
+        const xml = exportMsProjXml(await buildExportInputs(src), { onLossy: sink });
+        const web = uidOf(resource(xml, 'Web'));
+        const assignments = [
+            ...xml.matchAll(/<TaskUID>(\d+)<\/TaskUID>\s*<ResourceUID>(\d+)<\/ResourceUID>/g),
+        ].map((m) => `${m[1]}:${m[2]}`);
+        expect(assignments).toEqual([`${uidOf(task(xml, 'Kept'))}:${web}`]);
+        expect(sink).not.toHaveBeenCalled();
+    });
+
     it('drops a parallel link and owner and a non-web link, and counts them', async () => {
         const src = `nowline v1
 

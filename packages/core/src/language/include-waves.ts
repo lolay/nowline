@@ -28,6 +28,7 @@ import { basename } from '../util/posix-path.js';
 import { propKey } from '../util/props.js';
 import { singleLine } from '../util/single-line.js';
 import { forEachDeclaredId } from './ast-walk.js';
+import { isUnsetProp } from './default-props.js';
 import type {
     IncludeMode,
     ResolveDiagnostic,
@@ -140,7 +141,8 @@ function waveIds(waves: readonly WaveDeclaration[]): string[] {
 function presentation(wave: WaveDeclaration): Record<WavePresentationField, string> {
     const prop = (key: string): string => {
         const p = wave.properties.find((q) => propKey(q) === key);
-        if (!p) return '';
+        // `labels:none` and `labels:[]` read as absent (specs/dsl.md § Defaults).
+        if (!p || isUnsetProp(p)) return '';
         return p.value ?? p.values.join(', ');
     };
     return {

@@ -1,0 +1,11 @@
+```release-note:added
+`none` unsets `owner:`, `status:`, `capacity:` and `labels:` on one entity, cancelling the value a `default` line gives it: `default group owner:sam` plus `group g "G" owner:none` draws and exports a group with no owner. The entity reads as if neither it nor the default named the key, so XLSX leaves the cell blank and MS Project writes no assignment. `none` inside a list (`owner:[sam, none]`) is the new error `NL.E0415`, `none` on a `default` line is the new warning `NL.W0708`, and the editor offers `none` after those keys.
+```
+
+```release-note:changed
+`none` is reserved: declaring it as an id (`person none`, `status none`, `label none`) is the new error `NL.E0305`. Before, `owner:none` named an owner called "none".
+```
+
+```release-note:fixed
+`labels:[]` now parses, so an item can opt out of `default item labels:` as the spec described. Before, an empty list was a syntax error.
+```

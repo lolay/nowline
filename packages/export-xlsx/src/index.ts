@@ -173,8 +173,9 @@ function buildRoadmapSheet(
         ['Calendar', calendarLabel(calendar)],
         ['Generated', generated],
         // Rows below Generated are appended so earlier row numbers hold.
-        ['Owner', decl ? (getProp(decl, 'owner') ?? '') : ''],
-        ['Status', decl ? (getProp(decl, 'status') ?? '') : ''],
+        // `withDefaults` drops an `owner:none` or `status:none`.
+        ['Owner', decl ? (getProp(withDefaults('roadmap', decl, undefined), 'owner') ?? '') : ''],
+        ['Status', decl ? (getProp(withDefaults('roadmap', decl, undefined), 'status') ?? '') : ''],
         ['Link', decl ? (getProp(decl, 'link') ?? '') : ''],
         ['Description', decl ? (descriptionText(decl) ?? '') : ''],
     ];
@@ -467,7 +468,7 @@ function itemRow(
         end: scheduled?.end,
         status: getProp(applied, 'status') ?? '',
         remaining: getProp(item, 'remaining') ?? '',
-        owner: getProp(item, 'owner') ?? '',
+        owner: getProp(applied, 'owner') ?? '',
         after: getProps(item, 'after').join('; '),
         before: getProps(item, 'before').join('; '),
         labels: getProps(applied, 'labels').join('; '),
@@ -599,7 +600,7 @@ function walkTeam(team: TeamDeclaration, parent: string, sheet: ExcelJS.Workshee
         type: 'team',
         parent,
         link: getProp(team, 'link') ?? '',
-        owner: getProp(team, 'owner') ?? '',
+        owner: getProp(withDefaults('team', team, undefined), 'owner') ?? '',
         description: descriptionText(team) ?? '',
     });
     for (const child of team.content) {
@@ -645,8 +646,8 @@ function buildWavesSheet(wb: ExcelJS.Workbook, plan: WavePlan, schedule: Roadmap
             heldBy: scheduled?.heldBy ?? '',
             after: getProps(w, 'after').join('; '),
             description: w.description?.text ?? '',
-            owner: getProp(w, 'owner') ?? '',
-            status: getProp(w, 'status') ?? '',
+            owner: getProp(withDefaults('wave', w, undefined), 'owner') ?? '',
+            status: getProp(withDefaults('wave', w, undefined), 'status') ?? '',
             link: getProp(w, 'link') ?? '',
         });
     });

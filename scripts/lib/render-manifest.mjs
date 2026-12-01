@@ -159,6 +159,7 @@ export const TESTS = [
     { slug: 'capacity-items', theme: 'light', now: NOW },
     { slug: 'capacity-lanes', theme: 'light', now: NOW },
     { slug: 'size-and-capacity', theme: 'light', now: NOW },
+    { slug: 'defaults-unset', theme: 'light', now: NOW },
     { slug: 'utilization-states', theme: 'light', now: NOW },
     { slug: 'nested-both-headers', theme: 'light', now: NOW },
     { slug: 'header-height-xl', theme: 'light', now: NOW },

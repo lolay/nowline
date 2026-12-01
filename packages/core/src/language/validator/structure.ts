@@ -14,6 +14,7 @@ import { isStyleDeclaration, isSwimlaneDeclaration } from '../../generated/ast.j
 import { propKey } from '../../util/props.js';
 import { forEachDeclaredId } from '../ast-walk.js';
 import { swimlaneRuleNeedsIncludes } from '../include-swimlanes.js';
+import { UNSET_VALUE } from '../value-tables.js';
 import { acceptTr, locationOf } from './support.js';
 import {
     BCP47_RE,
@@ -125,11 +126,16 @@ export function checkEntityIdOrTitle(
 }
 
 // --- Rule 2: Unique identifiers ---
+// Also NL.E0305: `none` is not an id, because `owner:none`, `status:none` and
+// `labels:none` unset the key (specs/dsl.md § Defaults, Unsetting a key).
 export function checkUniqueIdentifiers(file: NowlineFile, accept: ValidationAcceptor): void {
     const seen = new Map<string, AstNode>();
 
     const register = (name: string | undefined, node: AstNode) => {
         if (!name) return;
+        if (name === UNSET_VALUE) {
+            acceptTr(accept, 'error', { node, property: 'name' }, 'NL.E0305', { name });
+        }
         const existing = seen.get(name);
         if (existing) {
             acceptTr(accept, 'error', { node }, 'NL.E0300', {

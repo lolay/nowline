@@ -251,6 +251,23 @@ export const DEFAULT_APPLIED_KEYS: Readonly<Record<string, readonly string[]>> =
 };
 
 /**
+ * The value that unsets a key on one entity (`specs/dsl.md` § Defaults,
+ * Unsetting a key): `owner:none` cancels `default group owner:sam` for that
+ * group, and reads as if the entity never wrote `owner:`. The same bareword
+ * means "no value" on the style and utilization keys. Reserved as an id
+ * (NL.E0305), so it can't also name a person, team, status or label.
+ */
+export const UNSET_VALUE = 'none';
+
+/**
+ * Keys `none` unsets (`UNSET_VALUE`): every key a default applies except the
+ * utilization thresholds, where `none` already means "no colour band" and
+ * the built-in level is written as a number. `labels:[]` unsets `labels:`
+ * too. On any other key `none` is an ordinary value.
+ */
+export const UNSETTABLE_KEYS: readonly string[] = ['owner', 'status', 'capacity', 'labels'];
+
+/**
  * Properties every entity declaration may carry (`specs/dsl.md` § Universal
  * Properties). `description` is not one: it is a sub-directive (`description
  * "text"` indented under the entity), and nothing reads a `description:`
