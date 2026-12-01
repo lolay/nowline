@@ -123,7 +123,7 @@ export type MessageCode =
     | 'NL.W0703' // roadmap-only-key-on-default
     | 'NL.W0704' // timeline-strip-hidden
     | 'NL.W0705' // days-per-week-mismatch
-    | 'NL.W0706' // labels-not-drawn
+    | 'NL.W0706' // metadata-only-property
     | 'NL.W0707' // footnotes-past-shown-max
 
     // Waves (NL.E1100–E1199)

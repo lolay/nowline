@@ -696,12 +696,14 @@ These values are starting points to be tuned in snapshot review; theme tests enf
 | PDF | Positioned model → vector PDF via PDFKit | m2c |
 | HTML | SVG embedded in a self-contained HTML page with viewport controls | m2c |
 | Markdown+Mermaid | Transpile DSL to closest Mermaid `gantt` representation | m2c |
-| XLSX | Formatted Excel workbook — multiple sheets for items, milestones, anchors, people/teams, and waves when declared. See XLSX details below. | m2c |
-| MS Project XML | MS Project XML (.xml) — items as tasks, swimlanes as summary tasks, `after` as predecessors, milestones as milestones, `owner` as resource assignment. Groups map to summary tasks, parallel items share predecessors; `after:` a group links to its summary task, `after:` a parallel to the task of each of its tracks. Lane order is written as links too, so MS Project schedules each task on the chart's start. Lossy: labels, styles, footnotes, bracket visuals have no PM tool equivalent. | m2c |
+| XLSX | Formatted Excel workbook — multiple sheets for items, milestones, anchors, people/teams, waves, swimlanes and groups, footnotes, and labels, sizes and statuses, each when declared. It carries the owner, status, link and description of entities that don't draw them. See XLSX details below. | m2c |
+| MS Project XML | MS Project XML (.xml) — items as tasks, swimlanes as summary tasks, `after` as predecessors, milestones as milestones, `owner` as resource assignment. Groups map to summary tasks, parallel items share predecessors; `after:` a group links to its summary task, `after:` a parallel to the task of each of its tracks. Lane order is written as links too, so MS Project schedules each task on the chart's start. `link:` is each task's and resource's Hyperlink and the `description` directive its Notes. Lossy: labels, styles, footnotes, bracket visuals have no PM tool equivalent. | m2c |
 
 ### XLSX Export
 
-Generated via ExcelJS. The workbook contains up to six sheets modeled on MS Project's Excel export conventions, adapted to the Nowline data model. The Milestones, Anchors, People and Teams, and Waves sheets are omitted when the roadmap contains no entities of that type; the Roadmap and Items sheets are always present.
+Generated via ExcelJS. The workbook contains up to nine sheets modeled on MS Project's Excel export conventions, adapted to the Nowline data model. The Milestones, Anchors, People and Teams, Waves, Swimlanes and Groups, Footnotes, and Labels, Sizes and Statuses sheets are omitted when the roadmap contains no entities of that type; the Roadmap and Items sheets are always present.
+
+The workbook is where an entity's metadata goes when the chart doesn't draw it: owner, status, link and description (see [`dsl.md` § Universal Properties](./dsl.md#universal-properties-all-entities)). Sheets and columns added later are appended (sheets after Waves, columns at the end of a sheet, rows at the end of the Roadmap sheet), so existing sheet indices, column positions and row numbers never change.
 
 #### Sheet 1: "Roadmap" (metadata)
 
@@ -715,6 +717,10 @@ Key-value summary of the roadmap:
 | Start | 2026-01-05 |
 | Calendar | business (Saturday and Sunday off; 5/22/65/260 days per week/month/quarter/year) |
 | Generated | 2026-04-14T12:00:00Z |
+| Owner | `owner:` on the roadmap line |
+| Status | `status:` on the roadmap line |
+| Link | `link:` on the roadmap line |
+| Description | the roadmap's `description` |
 
 `Start` is the roadmap's `start:` literal (blank when omitted). `Calendar` names the calendar the Duration column counts in: the mode, the weekdays the open-ended week takes off (Monday first, or `no days off`), and the days per week, month, quarter and year. `calendar:full` reads `full (no days off; 7/30/91/365 days per week/month/quarter/year)`, and a custom calendar reads `custom (no days off; 6/26/78/312 days per week/month/quarter/year)` for those four values.
 
@@ -758,6 +764,10 @@ Formatting:
 | Title | milestone title | |
 | Date | `date:` or computed from `after:` | Real date cell; falls back to the schedule-computed date when no `date:` is set |
 | After | `after:` value(s) | Semicolon-delimited predecessor IDs |
+| Owner | `owner:` value | |
+| Status | `status:` value | |
+| Link | `link:` URL | |
+| Description | `description` text | |
 
 #### Sheet 4: "Anchors"
 
@@ -766,6 +776,10 @@ Formatting:
 | ID | anchor identifier | |
 | Title | anchor title | |
 | Date | anchor date | ISO 8601 date |
+| Owner | `owner:` value | |
+| Status | `status:` value | |
+| Link | `link:` URL | |
+| Description | `description` text | |
 
 #### Sheet 5: "People and Teams"
 
@@ -776,10 +790,12 @@ Formatting:
 | Type | `person` or `team` | |
 | Parent Team | parent team id if nested | |
 | Link | `link:` URL | |
+| Owner | `owner:` value | Teams only; a person takes no `owner:` |
+| Description | `description` text | |
 
 #### Sheet 6: "Waves"
 
-Present only when the roadmap declares waves; always the last sheet, so existing sheet indices are unchanged. One row per wave, in declaration order. Dates come from the same schedule as the Items sheet, with the wave barriers applied.
+Present only when the roadmap declares waves; it follows People and Teams, and the sheets added later follow it, so existing sheet indices are unchanged. One row per wave, in declaration order. Dates come from the same schedule as the Items sheet, with the wave barriers applied.
 
 | Column | Source | Notes |
 |--------|--------|-------|
@@ -791,6 +807,51 @@ Present only when the roadmap declares waves; always the last sheet, so existing
 | Items | member count | Leaf items whose effective wave is this one |
 | Held by | binding member | The member with the latest end (id, falling back to title); blank when no member sets the wave's end (an empty wave, or one whose members all end at or before its start floor) |
 | After | `after:` value(s) | The start floor, semicolon-delimited |
+| Description | `description` text | |
+| Owner | `owner:` value | |
+| Status | `status:` value | |
+| Link | `link:` URL | |
+
+#### Sheet 7: "Swimlanes and Groups"
+
+Present when the roadmap has a swimlane. One row per swimlane, group and parallel, in source order, each followed by the groups and parallels inside it.
+
+| Column | Source | Notes |
+|--------|--------|-------|
+| ID | identifier | |
+| Title | title | |
+| Kind | `swimlane`, `group` or `parallel` | |
+| Parent | enclosing swimlane, group or parallel | Its id, falling back to its title; blank for a swimlane |
+| Owner | `owner:` value | |
+| Status | `status:` value | |
+| Link | `link:` URL | |
+| Description | `description` text | |
+
+#### Sheet 8: "Footnotes"
+
+Present when the roadmap declares a footnote. One row per footnote in the file, in document order.
+
+| Column | Source | Notes |
+|--------|--------|-------|
+| Number | document order | 1-based; the number the chart shows for the file's own footnotes |
+| ID | footnote identifier | |
+| Title | footnote title | |
+| On | `on:` value(s) | Semicolon-delimited targets |
+| Owner | `owner:` value | |
+| Link | `link:` URL | |
+| Description | `description` text | The text the footnote panel draws after the title |
+
+#### Sheet 9: "Labels, Sizes and Statuses"
+
+Present when the roadmap declares a label, size or status. One row per declaration, in source order.
+
+| Column | Source | Notes |
+|--------|--------|-------|
+| ID | identifier | |
+| Title | title | |
+| Kind | `label`, `size` or `status` | |
+| Effort | `effort:` literal | Sizes only |
+| Link | `link:` URL | |
 | Description | `description` text | |
 
 #### Mapping to MS Project Conventions
@@ -819,6 +880,7 @@ The MS Project exporter runs the schedule (`scheduleRoadmap`) to read the file's
 - **Calendar.** The Standard base calendar's working weekdays are the open-ended week's (`WorkingCalendar.workingWeekdays`): Monday to Friday under `calendar:business`, byte-identical to before, and all seven days, each with `WorkingTimes`, under `calendar:full` and `calendar:custom`. Each run of days the file's calendar differs from that week (a declared holiday or closure, a bounded recurrence's closed days, a working day inside a closed weekend) is one `<Exception>` in the base calendar, right after `</WeekDays>`, from `calendarExceptions` in `@nowline/layout`: `TimePeriod` from the first day at `T00:00:00` to the last at `T23:59:00`, `Occurrences` 1, `Name` the titles of the dated declarations behind it (XML-escaped, omitted without any), `Type` 1, `DayWorking` 0 or 1, and for a working day the weekday `WorkingTimes`. `<WorkWeeks>` is not written: a bounded recurrence becomes one exception per run it changes ([`specs/working-calendar.md`](./working-calendar.md) § 8).
 - **Groups and parallels.** A group is a summary task over its children, one outline level down; MS Project finishes it with its last child. A parallel has no task: its tracks sit at its own outline level. `after:` a group links to the group's summary task, and `after:` a parallel links to the task of each track (an item, or a group track's summary task), so MS Project starts the successor at the latest track end, as the chart does.
 - **Lane sequencing.** The chart starts each item, group or parallel where the node before it in its lane or group ended, so the export links each node finish-to-start to that node, beside its own `after:` links and wave links, each UID once. The previous node can be an item (its task), a group (its summary task, which MS Project finishes with its last child) or a parallel (every track's task, the same list `after:<parallel>` links to, so the successor waits for the latest track). A lane's first node gets no link and starts on the project start. A group's lane link and its `after:` go on its summary task, and its first child gets none: MS Project starts no subtask before its summary task's predecessors finish, which is the chart's rule that a group's children run in sequence from the group's start. A parallel has no task, so each track's task (an item, or a group track's summary task) takes the parallel's lane link and its `after:`. Task UIDs and IDs do not change. MS Project then lands every task on the chart's start except where the export already drops a term: an inline-date `after:` and an inline-date wave floor (no link and no constraint), and items in included files (the export walks the root file only).
+- **Link, notes and owners.** `link:` on an item, swimlane, group, milestone, anchor or wave (on its wave-end task), and on a person or team resource, is written as both `<Hyperlink>` and `<HyperlinkAddress>`; the `description` directive is `<Notes>`. They sit ahead of `<PredecessorLink>` on a task, and around `<CalendarUID>` on a resource, in MSPDI's order. `owner:` on a swimlane, group, item, milestone, anchor or wave becomes an `<Assignment>` of that task to the person or team resource. The roadmap line and a parallel have no task, so their `description`, `link:` and `owner:` are counted as `description`, `link` and `owner` drops, as is a `link:` that isn't a web or `mailto:` link; footnotes are counted whole, and label, size and status declarations are not written at all.
 - **Duration.** A task's `<Duration>` is the schedule's day count for the item times 480 minutes (`PT{n}M0S`), so `1w` is `PT2400M0S` on business and `PT3360M0S` on `calendar:full`. An item with no duration keeps 480 minutes, so it stays a one-day task rather than a zero-length one, which MS Project shows as a milestone. The exporter writes no `<MinutesPerWeek>` or `<DaysPerMonth>`, so MS Project displays a full-calendar week as 1.4 default weeks.
 
 When the roadmap declares waves:

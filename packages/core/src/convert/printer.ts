@@ -147,6 +147,7 @@ class Printer {
     roadmap(decl: JsonAstNode): void {
         assertType(decl, 'RoadmapDeclaration');
         this.line(0, declarationHeader('roadmap', decl, asArray(decl.properties)));
+        this.maybeDescription(decl, 1);
     }
 
     roadmapEntry(entry: JsonAstNode, depth: number): void {

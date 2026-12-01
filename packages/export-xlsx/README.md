@@ -1,6 +1,6 @@
 # @nowline/export-xlsx
 
-Five-sheet Excel workbook export for Nowline roadmaps. Built on
+Multi-sheet Excel workbook export for Nowline roadmaps. Built on
 [`exceljs`](https://github.com/exceljs/exceljs); tuned for determinism and
 filter/sort-friendly column shapes.
 
@@ -34,9 +34,18 @@ const xlsx = await exportXlsx(inputs, {
 |--------------------|---------|-------|
 | **Roadmap**        | Roadmap, Author, Scale, Start, Calendar, Generated                    | Workbook overview. `Calendar` names the calendar the Duration column counts in, e.g. `business (Saturday and Sunday off; 5/22/65/260 days per week/month/quarter/year)`. |
 | **Items**          | id, title, swimlane, group, parallel, status, owner, after, before, duration (days), duration (text), labels, description | One row per item. The numeric duration column is the chart's own day count under the file's calendar (sizes, `q` and `capacity:` included; 0 when the item has none) for SUM and filters; the text column preserves the original DSL literal (`2w`, `1m`, etc.). `End` is exclusive. |
-| **Milestones**     | id, title, after / before, date                                       | One row per milestone. |
-| **Anchors**        | id, title, date                                                       | One row per anchor. |
-| **People & Teams** | id, name, type (person\|team)                                          | Ownership references. |
+| **Milestones**     | id, title, date, after, owner, status, link, description              | One row per milestone. |
+| **Anchors**        | id, title, date, owner, status, link, description                     | One row per anchor. |
+| **People and Teams** | id, title, type (person\|team), parent team, link, owner, description | Ownership references. A team's owner only. |
+| **Waves**          | id, title, order, start, end, items, held by, after, description, owner, status, link | Only when the roadmap declares waves. |
+| **Swimlanes and Groups** | id, title, kind, parent, owner, status, link, description       | One row per swimlane, group and parallel. |
+| **Footnotes**      | number, id, title, on, owner, link, description                       | One row per footnote. |
+| **Labels, Sizes and Statuses** | id, title, kind, effort, link, description                | One row per declaration. |
+
+The Roadmap sheet also ends with Owner, Status, Link and Description rows.
+Sheets are omitted when the roadmap declares nothing for them, and new
+sheets, columns and rows are only ever appended, so existing positions
+hold.
 
 Conditional formatting on `Items.status` highlights `done`, `in-progress`,
 `blocked`, and any custom statuses defined in the AST.

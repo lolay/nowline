@@ -82,6 +82,15 @@ export const DEFAULT_BANNED: Record<DefaultEntityType, Set<string>> = {
 
 export const UNIVERSAL_ENTITY_PROPS: ReadonlySet<string> = new Set(UNIVERSAL_ENTITY_PROP_LIST);
 
+// Keys an entity accepts that are neither drawn nor exported: they stay in the
+// AST and JSON as metadata and draw the warning NL.W0706. Keyed by the entity's
+// DSL keyword, so `default <keyword>` lines read the same table. A key that is
+// drawn or exported anywhere for that entity does not belong here.
+export function isMetadataOnlyKey(entityKeyword: string, key: string): boolean {
+    // Only item bars draw label chips, and only the Items sheet exports labels.
+    return key === 'labels' && entityKeyword !== 'item';
+}
+
 export const ENTITY_KNOWN_PROPS: Record<string, ReadonlySet<string>> = Object.fromEntries(
     Object.entries(ENTITY_KNOWN_PROP_LISTS).map(([type, keys]) => [type, new Set(keys)]),
 );

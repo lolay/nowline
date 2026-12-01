@@ -141,7 +141,8 @@ describe('exportXlsx — Roadmap sheet Calendar row', () => {
         const labels = [1, 2, 3, 4, 5, 6].map((r) => sheet.getCell(`A${r}`).value);
         expect(labels).toEqual(['Roadmap', 'Author', 'Scale', 'Start', 'Calendar', 'Generated']);
         expect(sheet.getCell('B4').value).toBe('2026-01-05');
-        expect(sheet.getCell('A7').value).toBeNull();
+        // The metadata rows come after Generated, so rows 1-6 keep their place.
+        expect(sheet.getCell('A7').value).toBe('Owner');
     });
 
     it('formats only the Generated cell as a date, keyed to the label', async () => {

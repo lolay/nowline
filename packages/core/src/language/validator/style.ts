@@ -15,11 +15,17 @@ import { propKey } from '../../util/props.js';
 import { styleLayers } from '../style-chain.js';
 import { defaultBannedMessage } from '../validator-utils.js';
 import { acceptTr } from './support.js';
-import { DEFAULT_BANNED, DEFAULT_ENTITY_TYPES, ROADMAP_ONLY_STYLE_KEYS } from './tables.js';
+import {
+    DEFAULT_BANNED,
+    DEFAULT_ENTITY_TYPES,
+    isMetadataOnlyKey,
+    ROADMAP_ONLY_STYLE_KEYS,
+} from './tables.js';
 
 // --- Defaults rules 21-23: entity-type whitelist, duplicate-per-entity, banned props ---
 // Plus rule 20's roadmap-only keys on another entity's default (NL.W0703)
-// and `labels:` on any default but `default item` (NL.W0706).
+// and keys that are metadata only, such as `labels:` on any default but
+// `default item` (NL.W0706).
 export function checkDefaultDeclaration(
     decl: DefaultDeclaration,
     accept: ValidationAcceptor,
@@ -62,16 +68,16 @@ export function checkDefaultDeclaration(
         }
     }
 
-    // Only items draw label chips, so `labels:` on any other entity's
-    // default is metadata that paints nothing (NL.W0706).
-    if (decl.entityType !== 'item') {
-        for (const prop of decl.properties) {
-            if (propKey(prop) === 'labels') {
-                acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0706', {
-                    entity: decl.entityType,
-                    isDefault: true,
-                });
-            }
+    // A key the entity accepts but neither draws nor exports is metadata on
+    // its default line too (NL.W0706).
+    for (const prop of decl.properties) {
+        const key = propKey(prop);
+        if (isMetadataOnlyKey(decl.entityType, key)) {
+            acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0706', {
+                key,
+                entity: decl.entityType,
+                isDefault: true,
+            });
         }
     }
 
