@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:299f983ed05eaad3a69a24dec371d1bd3d89a4bc4e58daeed755fb450b40c458
+.\" translated-from: nowline.5 sha256:b29889ee6b8d4e9a9db321dcc296bb84070dd47d8d3d7b9112f53518df99f38f
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -2632,9 +2632,10 @@ et doit être unique dans le fichier
 Une référence
 .Sy symbol
 .Pq Sy icon:NOM ou Sy capacity-icon:NOM
-doit résoudre vers un nom intégré ou vers une déclaration
+doit résoudre vers un nom intégré, vers une déclaration
 .Sy symbol
-antérieure
+antérieure du fichier ou vers un symbole d'une inclusion
+.Sy config:merge
 .Pq Sy NL.E0811 .
 Les références anticipées sont une erreur
 .Pq Sy NL.E0812 .

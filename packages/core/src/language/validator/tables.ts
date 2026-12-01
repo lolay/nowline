@@ -3,7 +3,6 @@
 
 import type { DefaultEntityType } from '../../generated/ast.js';
 import {
-    BUILTIN_CAPACITY_ICONS,
     BUILTIN_ICON_NAMES,
     BUILTIN_STATUSES,
     CALENDAR_FIELDS as CALENDAR_FIELD_LIST,
@@ -28,7 +27,6 @@ export const SUPPORTED_VERSION = 'v1';
 // Built-in vocabularies come from value-tables.ts; the validator checks
 // membership, so it holds them as sets.
 export const BUILTIN_STATUS_SET: ReadonlySet<string> = new Set(BUILTIN_STATUSES);
-export const BUILTIN_CAPACITY_ICON_SET: ReadonlySet<string> = new Set(BUILTIN_CAPACITY_ICONS);
 export const BUILTIN_ICON_NAME_SET: ReadonlySet<string> = new Set(BUILTIN_ICON_NAMES);
 
 // Key vocabularies come from value-tables.ts too, held here as sets.

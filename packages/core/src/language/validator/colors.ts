@@ -5,7 +5,8 @@ import type { ValidationAcceptor } from 'langium';
 import type { ColorDeclaration, NowlineFile } from '../../generated/ast.js';
 import { isColorDeclaration } from '../../generated/ast.js';
 import { propKey } from '../../util/props.js';
-import { colorReferences, colorRuleNeedsIncludes } from '../include-colors.js';
+import { colorReferences } from '../include-colors.js';
+import { configRuleNeedsIncludes } from '../include-config-references.js';
 import { displayName } from '../validator-utils.js';
 import {
     COLOR_DECLARATION_KEYS,
@@ -84,7 +85,7 @@ export function checkColorReferences(file: NowlineFile, accept: ValidationAccept
             declaredAt.set(entry.name, i);
         }
     });
-    const deferUnknown = colorRuleNeedsIncludes(file);
+    const deferUnknown = configRuleNeedsIncludes(file);
     for (const { prop, key, value, entryIndex } of colorReferences(file)) {
         const at = declaredAt.get(value);
         if (at === undefined) {

@@ -1168,6 +1168,42 @@ swimlane s
         );
     });
 
+    it.each([
+        ['icon', 'budget'],
+        ['capacity-icon', 'budget'],
+    ])(
+        'Rule 17k: defers an unknown %s: to resolveIncludes in a file with a config:merge include',
+        async (key, value) => {
+            const r = await parse(
+                `include "icons.nowline" roadmap:ignore\nconfig\nstyle finance\n  ${key}: ${value}\nroadmap r\nswimlane s\n  item x duration:1w\n`,
+            );
+            expect(
+                errorMessages(r.diagnostics).filter((m) => /neither a built-in/.test(m)),
+            ).toEqual([]);
+        },
+    );
+
+    it.each(['config:ignore', 'config:isolate'])(
+        'Rule 17k: still reports an unknown symbol when the only include is %s',
+        async (mode) => {
+            const r = await parse(
+                `include "icons.nowline" ${mode} roadmap:ignore\nconfig\nstyle finance\n  icon: budget\nroadmap r\nswimlane s\n  item x duration:1w\n`,
+            );
+            expect(
+                hasError(errorMessages(r.diagnostics), /icon.*budget.*neither a built-in/i),
+            ).toBe(true);
+        },
+    );
+
+    it('Rule 17k: still reports a forward reference in a file with a config:merge include', async () => {
+        const r = await parse(
+            `include "icons.nowline"\nconfig\nstyle finance\n  icon: budget\nsymbol budget unicode:"💰"\nroadmap r\nswimlane s\n  item x duration:1w\n`,
+        );
+        expect(
+            hasError(errorMessages(r.diagnostics), /icon.*budget.*before its declaration/i),
+        ).toBe(true);
+    });
+
     it('Rule 17k: built-in icon name (shield) is accepted', async () => {
         const r = await parse(
             `config\nstyle danger\n  icon: shield\nroadmap r\nswimlane s\n  item x duration:1w\n`,
