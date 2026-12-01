@@ -172,8 +172,9 @@ export interface ResolveDiagnostic {
      * file's unresolved reference (NL.E0302), undeclared status (NL.E0303,
      * also on a default line merged into the root) or size (NL.E0304) or footnote on an entity the
      * chart can't mark (NL.E0506) or with more footnotes than it shows
-     * (NL.W0707), an included file's property value errors (NL.E0400 to
-     * NL.E0414, NL.E0800 to NL.E0803), and a root whose merged result
+     * (NL.W0707), an included file's property value errors (specs/dsl.md
+     * Include rule 17 lists the codes: among them NL.E0400 to NL.E0408,
+     * NL.E0410, NL.E0411, NL.E0414, NL.E0415 and NL.E0800 to NL.E0802), and a root whose merged result
      * has no swimlane (NL.E0004). Absent on the shadow
      * warnings, an included file's syntax error, and WV8.
      */
