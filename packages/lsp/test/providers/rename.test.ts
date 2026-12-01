@@ -40,6 +40,31 @@ describe('NowlineRenameProvider', () => {
         ).rejects.toThrow(/not a valid Nowline identifier/);
     });
 
+    // `none` unsets a key (specs/dsl.md § Defaults, "Unsetting a key").
+    it('does not rename from an unset owner:none', async () => {
+        const src = `${sample}swimlane ops "Ops" owner:none\n  item x "X" duration:1w status:none\n`;
+        const doc = await parseDocument(src);
+        const provider = services().Nowline.lsp.RenameProvider!;
+        const edit = await provider.rename(doc, {
+            textDocument: { uri: doc.uri.toString() },
+            position: locate(src, 'none', 0),
+            newName: 'sam',
+        });
+        expect(edit).toBeUndefined();
+    });
+
+    it('rejects none as a new id', async () => {
+        const doc = await parseDocument(sample);
+        const provider = services().Nowline.lsp.RenameProvider!;
+        await expect(
+            provider.rename(doc, {
+                textDocument: { uri: doc.uri.toString() },
+                position: locate(sample, 'api', 0),
+                newName: 'none',
+            }),
+        ).rejects.toThrow(/reserved/);
+    });
+
     it('returns the rename range for prepareRename on a declaration', async () => {
         const doc = await parseDocument(sample);
         const provider = services().Nowline.lsp.RenameProvider!;

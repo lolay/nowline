@@ -133,3 +133,27 @@ swimlane a "A"
         expect(s.items.get('plain')?.days).toBe(28);
     });
 });
+
+describe('unsetting a defaulted key on an item with breaks', () => {
+    const SOURCE = `${HEADER}
+swimlane a "A" owner:none
+  item unset "Unset" size:l status:none labels:none capacity:none owner:none
+    break after:50% duration:1w
+`;
+
+    it('draws the stretches as if the default never named the key', async () => {
+        const unset = (await itemsById(SOURCE)).get('unset');
+        expect(unset?.stretches).toHaveLength(2);
+        expect(unset?.status).toBe('planned');
+        expect(unset?.labelChips).toEqual([]);
+        expect(unset?.capacity).toBeNull();
+        expect(unset?.owner).toBeUndefined();
+    });
+
+    it('schedules the work at capacity 1 once capacity:none unsets the default', async () => {
+        const unset = (await scheduleOf(SOURCE)).items.get('unset');
+        // 8w of effort at capacity 1, not the default 2.
+        expect(unset?.days).toBe(56);
+        expect(unset?.stretches?.map((t) => t.days)).toEqual([28, 28]);
+    });
+});

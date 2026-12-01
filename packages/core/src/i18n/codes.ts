@@ -58,6 +58,7 @@ export type MessageCode =
     | 'NL.E0302' // unresolved-reference
     | 'NL.E0303' // undeclared-status
     | 'NL.E0304' // undeclared-size
+    | 'NL.E0305' // none-id-reserved
 
     // Property values (NL.E0400–E0499)
     | 'NL.E0400' // invalid-duration
@@ -74,6 +75,7 @@ export type MessageCode =
     | 'NL.E0412' // inline-date-needs-roadmap-start
     | 'NL.E0413' // inline-date-before-roadmap-start
     | 'NL.E0414' // invalid-link
+    | 'NL.E0415' // none-in-list
 
     // Anchor / milestone / footnote (NL.E0500–E0599)
     | 'NL.E0500' // anchor-requires-date
@@ -128,6 +130,7 @@ export type MessageCode =
     | 'NL.W0705' // days-per-week-mismatch
     | 'NL.W0706' // metadata-only-property
     | 'NL.W0707' // footnotes-past-shown-max
+    | 'NL.W0708' // unset-on-default
 
     // Waves (NL.E1100–E1199)
     | 'NL.E1100' // wave-needs-id
@@ -193,6 +196,7 @@ export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.E0302',
     'NL.E0303',
     'NL.E0304',
+    'NL.E0305',
     'NL.E0400',
     'NL.E0401',
     'NL.E0402',
@@ -207,6 +211,7 @@ export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.E0412',
     'NL.E0413',
     'NL.E0414',
+    'NL.E0415',
     'NL.E0500',
     'NL.E0501',
     'NL.E0502',
@@ -251,6 +256,7 @@ export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.W0705',
     'NL.W0706',
     'NL.W0707',
+    'NL.W0708',
     'NL.E1100',
     'NL.E1101',
     'NL.E1102',

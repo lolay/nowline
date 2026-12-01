@@ -226,3 +226,47 @@ describe('printNowlineFile: item breaks', () => {
         expect(await canonical(once)).toBe(once);
     });
 });
+
+// specs/dsl.md § Defaults, "Unsetting a key": the printer writes an unset key
+// back as written.
+describe('printNowlineFile: unset keys', () => {
+    const roadmap = 'roadmap r "R"\nswimlane s "S" owner:none\n';
+
+    it('prints an empty list as []', async () => {
+        const out = await canonical(`${roadmap}  item x "X" duration:1w labels:[]\n`);
+        expect(out).toContain('item x "X" duration:1w labels:[]');
+    });
+
+    it('prints none bare', async () => {
+        const out = await canonical(`${roadmap}  item x "X" duration:1w status:none labels:none\n`);
+        expect(out).toContain('swimlane s "S" owner:none');
+        expect(out).toMatch(/status:none/);
+        expect(out).toMatch(/labels:none/);
+    });
+
+    // Malformed JSON with neither `value` nor `values` must not print as a
+    // valid unset (`owner:[]`).
+    it('prints a property with no value fields as key:', () => {
+        const ast = {
+            $type: 'NowlineFile',
+            configEntries: [],
+            includes: [],
+            roadmapDecl: { $type: 'RoadmapDeclaration', name: 'r', properties: [] },
+            roadmapEntries: [
+                {
+                    $type: 'SwimlaneDeclaration',
+                    name: 's',
+                    properties: [{ $type: 'EntityProperty', key: 'owner' }],
+                    content: [],
+                },
+            ],
+        } as unknown as JsonAstNode;
+        expect(printNowlineFile(ast)).toContain('swimlane s owner:\n');
+    });
+
+    // Printed bare, `labels:[none]` (NL.E0415) would become a valid unset.
+    it('keeps [none] bracketed', async () => {
+        const out = await canonical(`${roadmap}  item x "X" duration:1w labels:[none]\n`);
+        expect(out).toContain('labels:[none]');
+    });
+});

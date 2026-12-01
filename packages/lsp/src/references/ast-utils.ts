@@ -97,6 +97,8 @@ export {
     INCLUDE_MODES,
     NON_WORKING_DISPLAYS,
     STYLE_PROP_ENUMS,
+    UNSET_VALUE,
+    UNSETTABLE_KEYS,
     WEEKDAYS as WEEKDAY_NAMES,
 } from '@nowline/core/internal';
 

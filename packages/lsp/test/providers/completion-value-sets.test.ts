@@ -7,6 +7,7 @@ import {
     INCLUDE_MODES,
     NON_WORKING_DISPLAYS,
     STYLE_PROP_ENUMS,
+    UNSET_VALUE,
     WEEKDAYS,
 } from '@nowline/core/internal';
 import { describe, expect, it } from 'vitest';
@@ -28,7 +29,17 @@ const STYLE_BLOCK = 'nowline v1\n\nconfig\n\nstyle s\n  ';
 const DEFAULT_LINE = 'nowline v1\n\nconfig\n\ndefault roadmap ';
 
 const CASES: { key: string; expected: readonly string[]; source: string }[] = [
-    { key: 'status', expected: BUILTIN_STATUSES, source: `${ROADMAP}  item a "A" status:` },
+    // `none` unsets the key (specs/dsl.md § Defaults, "Unsetting a key").
+    {
+        key: 'status',
+        expected: [...BUILTIN_STATUSES, UNSET_VALUE],
+        source: `${ROADMAP}  item a "A" status:`,
+    },
+    { key: 'owner', expected: [UNSET_VALUE], source: `${ROADMAP}  item a "A" owner:` },
+    { key: 'capacity', expected: [UNSET_VALUE], source: `${ROADMAP}  item a "A" capacity:` },
+    { key: 'labels', expected: [UNSET_VALUE], source: `${ROADMAP}  item a "A" labels:` },
+    // Inside a list `none` is NL.E0415, so it is not offered there.
+    { key: 'labels:[', expected: [], source: `${ROADMAP}  item a "A" labels:[` },
     { key: 'icon', expected: BUILTIN_ICON_NAMES, source: `${ROADMAP}  item a "A" icon:` },
     {
         key: 'capacity-icon',

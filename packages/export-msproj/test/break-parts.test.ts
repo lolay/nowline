@@ -46,6 +46,36 @@ swimlane b "B"
   item other "Other" duration:1w after:work
 `;
 
+describe('exportMsProjXml — an unset default key on an item with breaks', () => {
+    // MS Project has no label field, so a label the item ends up with is a drop.
+    const source = (labelsValue: string) => `nowline v1
+
+config
+
+default item labels:[x]
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+label x "X"
+
+swimlane a "A"
+  item work "Work" duration:4w${labelsValue}
+    break after:1w duration:1w
+`;
+
+    it('counts the default labels as dropped on an item that keeps them', async () => {
+        const { lossy, tasks } = await exportSource(source(''));
+        expect(tasks.filter((t) => t.name.startsWith('Work '))).toHaveLength(2);
+        expect(lossy.join('\n')).toContain('labels');
+    });
+
+    it('drops nothing when the item says labels:none', async () => {
+        const { lossy, tasks } = await exportSource(source(' labels:none'));
+        expect(tasks.filter((t) => t.name.startsWith('Work '))).toHaveLength(2);
+        expect(lossy.join('\n')).not.toContain('labels');
+    });
+});
+
 describe('exportMsProjXml — items with breaks', () => {
     it('writes one task per stretch, named (part k of N), at the item outline level', async () => {
         const { tasks, task } = await exportSource(SPLIT);

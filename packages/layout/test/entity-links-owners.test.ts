@@ -540,3 +540,30 @@ swimlane s "S"
         expect(owned.headerHeight).toBe(CONTAINER_HEADER_BAND_PX);
     });
 });
+
+// specs/dsl.md § Defaults, "Unsetting a key": `owner:none` draws no owner,
+// on the roadmap line and on a container whose default line sets one.
+describe('owner:none draws no owner', () => {
+    it('leaves the roadmap header and a defaulted group without an owner', async () => {
+        const model = await lay(`nowline v1
+
+config
+
+default group owner:sam
+
+roadmap r "Unset" start:2026-01-05 scale:1w author:"Planning office" owner:none
+
+${PEOPLE}
+swimlane s "S"
+  group g "G" owner:none
+    item a "A" duration:1w
+  group h "H"
+    item b "B" duration:1w
+`);
+        expect(model.header.ownerLines).toEqual([]);
+        expect(model.header.ownerKind).toBeUndefined();
+        const [unset, kept] = model.swimlanes[0].children as [PositionedGroup, PositionedGroup];
+        expect(unset.owner).toBeUndefined();
+        expect(kept.owner).toBe('Sam Chen');
+    });
+});

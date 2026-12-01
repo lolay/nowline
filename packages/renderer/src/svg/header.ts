@@ -25,7 +25,7 @@ import {
     headerOwnerIndent,
 } from '@nowline/layout';
 import { authoredTextAttrs, ownerGlyphMarkup } from './authored.js';
-import { linkAnchor, linkTileMarkup } from './link-tile.js';
+import { LINK_REL, linkAnchor, linkTileMarkup } from './link-tile.js';
 import type { AssetBytes, AssetResolver, FontFamilies, RenderOptions } from './render.js';
 import { sanitizeSvg, svgIntrinsicSize } from './sanitize.js';
 import { num, tag, textTag } from './xml.js';
@@ -236,7 +236,7 @@ export function renderAttributionMark(model: PositionedRoadmap, fonts: FontFamil
         {
             href: ATTRIBUTION_LINK,
             target: '_blank',
-            rel: 'noopener',
+            rel: LINK_REL,
             'aria-label': 'Powered by nowline',
         },
         tag('g', { 'data-layer': 'attribution' }, group),

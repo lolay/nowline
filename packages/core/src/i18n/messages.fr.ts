@@ -295,6 +295,8 @@ export const messages: MessageBundle = {
         a.kind === 'before'
             ? `La taille «\u00A0${a.value}\u00A0» est référencée avant sa déclaration. Placez «\u00A0size ${a.value}\u00A0» au-dessus de cette entité.`
             : `La taille «\u00A0${a.value}\u00A0» n'est pas déclarée. Ajoutez «\u00A0size ${a.value} effort:<littéral>\u00A0» plus haut dans la section roadmap.`,
+    'NL.E0305': (a: { name: string }) =>
+        `L'identifiant «\u00A0${a.name}\u00A0» est réservé\u00A0: none retire une propriété (owner:none, status:none, labels:none). Choisissez un autre identifiant.`,
 
     // Valeurs de propriété
     'NL.E0400': (a: { value: string }) =>
@@ -314,7 +316,7 @@ export const messages: MessageBundle = {
     'NL.E0407': (a: { value: string }) =>
         `Calendrier invalide «\u00A0${a.value}\u00A0». Doit être business, full ou custom.`,
     'NL.E0408': (a: { key: string }) =>
-        `La propriété «\u00A0${a.key}\u00A0» exige au moins une référence.`,
+        `La propriété «\u00A0${a.key}\u00A0» exige au moins une valeur.`,
     'NL.E0410': (a: { key: string }) =>
         `«\u00A0${a.key}:\u00A0» n'accepte qu'une seule date inline par direction\u00A0; regroupez les dates en une seule date contraignante ou utilisez une ancre déclarée.`,
     'NL.E0411': (a: { key: string; type: string }) =>
@@ -325,6 +327,8 @@ export const messages: MessageBundle = {
         `La date inline «\u00A0${a.date}\u00A0» dans «\u00A0${a.key}:\u00A0» précède le début de la roadmap (${a.start}).`,
     'NL.E0414': (a: { value: string }) =>
         `Lien invalide «\u00A0${a.value}\u00A0». Utilisez une URL absolue en http:// ou https://, ou une URL «\u00A0mailto:\u00A0» entre guillemets.`,
+    'NL.E0415': (a: { key: string }) =>
+        `«\u00A0none\u00A0» retire «\u00A0${a.key}:\u00A0» et ne peut pas figurer dans une liste. Écrivez ${a.key}:none seul.`,
 
     // Ancre / jalon / note de bas de page
     'NL.E0500': (a: { name: string }) =>
@@ -454,6 +458,8 @@ export const messages: MessageBundle = {
             : `${q(a.key)} sur ${a.isDefault ? q(`default ${a.entity}`) : a.entity} n'est ni dessiné ni exporté${a.key === 'labels' ? "\u00A0: seuls les éléments affichent des chips d'étiquette" : ''}. La valeur est conservée comme métadonnée.`,
     'NL.W0707': (a: { value: string; count: number; max: number }) =>
         `«\u00A0${a.value}\u00A0» a ${a.count} notes de bas de page, mais le graphique affiche au plus ${a.max} numéros sur une entité\u00A0: il dessine les deux premiers et «\u00A0+\u00A0», et seul le panneau des notes liste les autres. Regroupez-en certaines.`,
+    'NL.W0708': (a: { key: string; entityType: string }) =>
+        `«\u00A0${a.key}:none\u00A0» sur «\u00A0default ${a.entityType}\u00A0» ne fait rien\u00A0: une entité sans ${a.key}: n'en a déjà aucun. Retirez-le.`,
 
     // Vagues
     'NL.E1100': (a: E1100Args) =>

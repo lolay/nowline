@@ -10,6 +10,7 @@
 // rows (f7). Nothing here reads placement state.
 
 import type { NowlineFile, ResolveResult } from '@nowline/core';
+import { withDefaultProps } from '@nowline/core/internal';
 import { cappedPixelsPerDay } from '../canvas-width.js';
 import { propValue } from '../dsl-utils.js';
 import { resolveHeaderLogo } from '../header-logo.js';
@@ -132,7 +133,8 @@ export function measureRoadmap(
     // (when the caller loaded one) widens the card by its slot and can
     // make it taller; see header-logo.ts.
     const titleStr = file.roadmapDecl?.title ?? file.roadmapDecl?.name ?? '';
-    const roadmapProps = file.roadmapDecl?.properties ?? [];
+    // `withDefaultProps` drops an `owner:none` (specs/dsl.md § Defaults).
+    const roadmapProps = withDefaultProps('roadmap', file.roadmapDecl?.properties ?? [], undefined);
     const authorStr = propValue(roadmapProps, 'author');
     const teams = withNestedTeams(resolved.content.teams);
     const owner = resolveOwnerDisplay(propValue(roadmapProps, 'owner'), {

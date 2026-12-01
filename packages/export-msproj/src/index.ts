@@ -198,7 +198,8 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
     if (roadmap) {
         if (hasProp(roadmap, 'link')) drops.link += 1;
         if (descriptionText(roadmap) !== undefined) drops.description += 1;
-        if (hasProp(roadmap, 'owner')) drops.owner += 1;
+        // `owner:none` unsets it, so `withDefaults` drops it first.
+        if (hasProp(withDefaults('roadmap', roadmap, undefined), 'owner')) drops.owner += 1;
     }
 
     // Resources
@@ -864,7 +865,7 @@ function addWaveTasks(
             durationMinutes: 0,
             predecessors: [],
             chainUids: [],
-            ownerRefs: getProps(wave, 'owner') as string[],
+            ownerRefs: getProps(withDefaults('wave', wave, undefined), 'owner') as string[],
             extraPredecessorUids: preds,
             ...linkAndNotes(wave, drops),
         });
