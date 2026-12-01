@@ -14,11 +14,14 @@ import {
     CONTAINER_BODY_FILL_OPACITY,
     CONTAINER_BRACKET_LINE_OFFSET_PX,
     CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX,
+    CONTAINER_HEADER_OWNER_GLYPH_GAP_PX,
+    CONTAINER_HEADER_OWNER_GLYPH_PX,
     CONTAINER_HEADER_TITLE_BASELINE_PX,
     CONTAINER_HEADER_TITLE_FONT_SIZE_PX,
     CONTAINER_MAX_FILLED_DEPTH,
     CONTAINER_NESTED_BODY_FILL_OPACITY,
     CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX,
+    containerHeaderOwnerX,
     containerHeaderTitleX,
     FRAME_TAB_HEIGHT_PX,
     FRAME_TAB_LABEL_BASELINE_OFFSET_PX,
@@ -27,6 +30,7 @@ import {
 } from '@nowline/layout';
 import { CAPACITY_ICON_SVG } from './icons.js';
 import { hasAfterPin, renderCapacitySuffix, renderInlineDatePins, renderItem } from './item.js';
+import { linkAnchor, linkTileMarkup } from './link-tile.js';
 import { fontAttrs } from './primitives.js';
 import type { FontFamilies, RenderOptions } from './render.js';
 import { escAttr, num, tag, textTag } from './xml.js';
@@ -143,6 +147,32 @@ function renderContainer(
                         fill: ink,
                     },
                     c.title,
+                ),
+            );
+        }
+        // The owner follows the title in the header's ink, a person or
+        // people glyph first, as in a swimlane's frame tab.
+        if (c.owner && c.headerHeight > 0) {
+            const hasAfter = hasAfterPin(c.inlineDatePins);
+            const ownerX = containerHeaderOwnerX(c.box.x, hasAfter, c.title, c.style.font);
+            const baselineY = c.box.y + CONTAINER_HEADER_TITLE_BASELINE_PX;
+            const glyph = CAPACITY_ICON_SVG[c.ownerKind === 'person' ? 'person' : 'people'];
+            const glyphSize = CONTAINER_HEADER_OWNER_GLYPH_PX;
+            parts.push(
+                `<svg x="${num(ownerX)}" y="${num(baselineY - glyphSize * 0.85)}" width="${num(glyphSize)}" height="${num(glyphSize)}" viewBox="${glyph.viewBox}" style="color:${escAttr(ink)}" aria-hidden="true">${glyph.body}</svg>`,
+            );
+            parts.push(
+                textTag(
+                    {
+                        x: num(ownerX + glyphSize + CONTAINER_HEADER_OWNER_GLYPH_GAP_PX),
+                        y: num(baselineY),
+                        ...fontAttrs(c.style, fonts, CONTAINER_HEADER_TITLE_FONT_SIZE_PX),
+                        // Always regular, as layout reserves it, whatever
+                        // `weight:` the container's title takes.
+                        'font-weight': 400,
+                        fill: ink,
+                    },
+                    c.owner,
                 ),
             );
         }
@@ -331,18 +361,26 @@ export function renderSwimlane(
                 'stroke-width': 1,
             }),
         );
+        const titleText = textTag(
+            {
+                x: num(tab.titleX),
+                y: num(labelY),
+                'font-family': fonts[s.style.font],
+                'font-size': 12,
+                'font-weight': 600,
+                fill: tabText,
+            },
+            s.title,
+        );
+        // A linked lane's title and the tile after it open the link together.
+        // Layout reserved the tile's slot either way; `noLinks` leaves it empty.
         parts.push(
-            textTag(
-                {
-                    x: num(tab.titleX),
-                    y: num(labelY),
-                    'font-family': fonts[s.style.font],
-                    'font-size': 12,
-                    'font-weight': 600,
-                    fill: tabText,
-                },
-                s.title,
-            ),
+            s.link && !options.noLinks
+                ? linkAnchor(
+                      s.link.href,
+                      titleText + linkTileMarkup(s.link.x, s.link.y, s.link.icon, palette),
+                  )
+                : titleText,
         );
         if (s.owner) {
             // A person or people glyph leads the owner name, lifted onto
