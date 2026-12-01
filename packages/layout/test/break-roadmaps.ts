@@ -281,6 +281,27 @@ swimlane a "A"
   item z duration:1w
 `;
 
+/**
+ * A swimlane id in a break's `after:`: NL.E1205 `swimlane`, so the break
+ * collapses in both engines. The lane's own `after:x` is no loop through it.
+ */
+export const AFTER_SWIMLANE = `${FULL_HEADER}
+swimlane s "S"
+  item x "X" duration:4w
+    break after:t duration:1w
+swimlane t "T" after:x
+  item z "Z" duration:1w
+`;
+
+/** The same in `before:`, with the lane unrelated to the item's. */
+export const BEFORE_SWIMLANE = `${FULL_HEADER}
+swimlane s "S"
+  item x "X" duration:4w
+    break after:1w before:t
+swimlane t "T"
+  item z "Z" duration:1w
+`;
+
 /** A swimlane's `after:` floors its first item; the item's offsets count from there. */
 export const SWIMLANE_AFTER = `${FULL_HEADER}
 swimlane a "A"
@@ -307,5 +328,7 @@ export const BREAK_EXTRAS: Record<string, string> = {
     'waved chain': WAVED_CHAIN,
     'before:<enclosing group>': BEFORE_ENCLOSING_GROUP,
     'before:<enclosing parallel>': BEFORE_ENCLOSING_PARALLEL,
+    'after:<swimlane>': AFTER_SWIMLANE,
+    'before:<swimlane>': BEFORE_SWIMLANE,
     'swimlane after:': SWIMLANE_AFTER,
 };
