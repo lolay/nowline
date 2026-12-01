@@ -118,13 +118,16 @@ export class HeaderNode {
         // canvas width, fixed height) but still reads the wrapped lines.
         const sized = sizeBesideHeader(title, author, owner?.text, Boolean(link), style.font, logo);
         // Above-mode strip: fixed height, bumped when the logo plus its
-        // clearance is taller (`logo-size:xl`), and when an owner line
-        // makes the text taller, so the owner never paints on the chart.
+        // clearance is taller (`logo-size:xl`), and when an owner line or
+        // a link (whose tile wraps the title shorter) makes the text
+        // taller, so neither paints on the chart.
         const logoHeight = logo
             ? Math.max(HEADER_ABOVE_HEIGHT_PX, logo.height + 2 * HEADER_LOGO_PAD_Y_PX)
             : HEADER_ABOVE_HEIGHT_PX;
         const aboveHeight =
-            sized.ownerLines.length > 0 ? Math.max(logoHeight, sized.cardHeight) : logoHeight;
+            sized.ownerLines.length > 0 || link
+                ? Math.max(logoHeight, sized.cardHeight)
+                : logoHeight;
         return {
             position: style.headerPosition,
             titleLines: sized.titleLines,

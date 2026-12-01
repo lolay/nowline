@@ -118,6 +118,28 @@ describe('entity owners', () => {
         );
     });
 
+    it('draws a container owner at regular weight under a bold style', async () => {
+        const svg = await renderSvg(
+            await parseToModel(`nowline v1
+
+config
+
+style loud
+  weight: bold
+
+roadmap r "R" start:2026-01-05 length:12w
+
+person sam "Sam Chen"
+
+swimlane s "S"
+  group g "Discovery" style:loud owner:sam
+    item a "A" duration:2w
+`),
+        );
+        const group = layer(svg, 'group');
+        expect(group).toMatch(/<text [^>]*font-weight="400"[^>]*>Sam Chen<\/text>/);
+    });
+
     it('draws nothing new for a container without an owner', async () => {
         const svg = await renderSvg(
             await parseToModel(OWNED.replace(' owner:sam\n    item a', '\n    item a')),

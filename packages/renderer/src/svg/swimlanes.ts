@@ -160,6 +160,9 @@ function renderContainer(
                         x: num(ownerX + glyphSize + CONTAINER_HEADER_OWNER_GLYPH_GAP_PX),
                         y: num(baselineY),
                         ...fontAttrs(c.style, fonts, CONTAINER_HEADER_TITLE_FONT_SIZE_PX),
+                        // Always regular, as layout reserves it, whatever
+                        // `weight:` the container's title takes.
+                        'font-weight': 400,
                         fill: ink,
                     },
                     c.owner,

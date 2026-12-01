@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import {
     CONTAINER_HEADER_BAND_PX,
     CONTAINER_HEADER_OWNER_GAP_PX,
+    CONTAINER_HEADER_OWNER_GLYPH_PX,
+    containerHeaderLabelRightX,
     containerHeaderOwnerX,
     containerHeaderRightSlots,
     FRAME_TAB_INNER_GAP_PX,
@@ -137,6 +139,24 @@ swimlane s "S"
         expect(header.titleLines.length).toBe(2);
         // Two title lines, the author and the owner need more than 72 px.
         expect(header.box.height).toBeGreaterThan(72);
+        expect(header.box.height).toBeGreaterThanOrEqual(header.cardBox.height);
+        expect(timeline.box.y).toBeGreaterThanOrEqual(header.box.y + header.box.height);
+    });
+
+    it('grows the above band for a linked title that wraps', async () => {
+        const model = await lay(`nowline v1
+
+config
+
+default roadmap header-position:above
+
+roadmap r "Platform and infrastructure roadmap" start:2026-01-05 author:"Planning office" link:https://example.com/r
+
+swimlane s "S"
+  item a "A" duration:2w
+`);
+        const { header, timeline } = model;
+        expect(header.titleLines.length).toBeGreaterThanOrEqual(2);
         expect(header.box.height).toBeGreaterThanOrEqual(header.cardBox.height);
         expect(timeline.box.y).toBeGreaterThanOrEqual(header.box.y + header.box.height);
     });
@@ -337,6 +357,18 @@ swimlane s "S"
         const plainNext = plain.swimlanes[0].children[1] as PositionedItem;
         const ownedNext = owned.swimlanes[0].children[1] as PositionedItem;
         expect(ownedNext.box.y).toBeGreaterThan(plainNext.box.y);
+    });
+
+    it('reserves a monospace owner at a monospace em per character', () => {
+        const owner = 'illi-lili-ilil';
+        const sans = containerHeaderLabelRightX(0, false, 'G', owner);
+        const mono = containerHeaderLabelRightX(0, false, 'G', owner, 'mono');
+        const ownerStart = containerHeaderOwnerX(0, false, 'G', 'mono');
+        expect(mono).toBeGreaterThan(sans ?? 0);
+        // Glyph, gap, then 14 characters at 0.6 em × 10 px.
+        expect(mono).toBeGreaterThanOrEqual(
+            ownerStart + CONTAINER_HEADER_OWNER_GLYPH_PX + 3 + 14 * 0.6 * 10,
+        );
     });
 
     it('keeps the footnote run clear of the owner', () => {

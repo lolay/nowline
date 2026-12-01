@@ -161,7 +161,12 @@ export function containerHeaderLabelRightX(
             containerHeaderOwnerX(boxX, hasAfterGlyph, title, titleFont) +
             CONTAINER_HEADER_OWNER_GLYPH_PX +
             CONTAINER_HEADER_OWNER_GLYPH_GAP_PX +
-            containerHeaderTitleWidth(owner)
+            // The pessimistic estimate, or a monospace em per character
+            // under `mono`/`serif`, whichever is wider.
+            Math.max(
+                containerHeaderTitleWidth(owner),
+                estimateSemiboldTextWidth(owner, CONTAINER_HEADER_TITLE_FONT_SIZE_PX, titleFont),
+            )
         );
     }
     return title

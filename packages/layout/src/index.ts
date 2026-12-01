@@ -29,6 +29,7 @@ export {
     CONTAINER_MAX_FILLED_DEPTH,
     CONTAINER_NESTED_BODY_FILL_OPACITY,
     CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX,
+    containerHeaderLabelRightX,
     containerHeaderOwnerX,
     containerHeaderRightSlots,
     containerHeaderTitleX,
