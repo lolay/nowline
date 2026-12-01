@@ -350,9 +350,8 @@ export function checkUnknownEntityProperties(
         if (computedBanned?.has(key)) continue;
         if (key === 'wave' || isWaveBannedProperty(prop)) continue;
         // `description` is the indented directive, not a property: point there
-        // instead of offering a key to swap in. A roadmap has no directive
-        // (nothing to point at), so it gets the plain warning.
-        if (key === 'description' && node.$type !== 'RoadmapDeclaration') {
+        // instead of offering a key to swap in.
+        if (key === 'description') {
             acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0700', {
                 key,
                 entity: describeNode(node),

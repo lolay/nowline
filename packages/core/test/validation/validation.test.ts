@@ -1624,10 +1624,7 @@ swimlane s
         for (const w of warnings) {
             expect(w).toMatch(/Unknown property "description" on /);
             expect(w).not.toMatch(/Did you mean/);
-            // A roadmap has no description directive, so it gets no hint toward one.
-            if (!/ on roadmap /.test(w)) {
-                expect(w).toMatch(/indent it under the declaration as description "text"/);
-            }
+            expect(w).toMatch(/indent it under the declaration as description "text"/);
         }
         expect(errorMessages(r.diagnostics)).toEqual([]);
     });
@@ -1636,6 +1633,7 @@ swimlane s
         const r = await parse(
             `${[
                 `roadmap r "R" start:2026-01-05`,
+                `  description "A roadmap"`,
                 `swimlane s`,
                 `  description "A lane"`,
                 `  item a duration:1w`,
