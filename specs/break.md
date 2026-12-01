@@ -140,9 +140,10 @@ All quantities are working-day offsets from the roadmap origin, as in [`working-
 s0 = max(seq, aft, F(first piece's wave))        // the item's start, today's rule
 t = s0; R = W; wave = ew(item)                    // current time, work left, current wave
 for each break b in document order, while R > 0:
-    (stop, resume) = timing(b, t, R, W)           // §4.2
+    (stop, resume) = timing(b, t, R, W)           // table below
     next = b names a wave later than `wave` (waved item) ? that wave : wave
     stop = max(stop, t)                           // a window never starts before the previous resume
+    if b has a duration d and a stop: resume = stop + d   // the pause keeps its length when the stop is clamped
     if stop >= t + R: continue                    // nothing left after it: collapses
     if next is a wave: resume = max(resume, S[next])   // work after the break is held at that wave's start
     if stop > t: emit piece [t, stop) in `wave`; R -= stop - t; t = stop
@@ -153,14 +154,14 @@ emit piece [t, t + R) in `wave`
 
 - A **piece** is a run of work in one wave. A **stretch** is a maximal run of touching pieces, and is what is drawn. Pieces matter to the barrier, stretches to the picture. A collapsed break that moves membership leaves two pieces and one stretch (Example 2).
 - The item spans the first piece's start to the last piece's end. `end(x)` is the last piece's end everywhere `end(x)` is read today.
-- `timing(b, t, R, W)`, with offsets as work (a percent is `p x W`) and references as days (`after:` list: the latest end, `before:` list: the earliest start):
+- A break with an error resolves as collapsed and moves no wave (§5), so it is skipped. `timing(b, t, R, W)`, with offsets as work (a percent is `p x W`) and references as days (`after:` list: the latest end, `before:` list: the earliest start):
 
 | Keys | stop | resume |
 | --- | --- | --- |
-| `after:<offset o>` + `duration:` d | `t + o` | `stop + d` |
+| `after:<offset o>` + `duration:` d | `t + o` | `stop + d` (from the clamped stop) |
 | `after:<offset o>` + `before:<ref>` | `t + o` | start of ref |
-| `before:<offset l>` + `duration:` d | `t + max(R - l, 0)` | `stop + d` |
-| `after:<ref>` + `duration:` d | end of ref | `stop + d` |
+| `before:<offset l>` + `duration:` d | `t + max(R - l, 0)` | `stop + d` (from the clamped stop) |
+| `after:<ref>` + `duration:` d | end of ref | `stop + d` (from the clamped stop) |
 | `after:<ref>` + `before:<ref>` | end of first ref | start of second ref |
 | `duration:` d + `before:<ref>` | start of ref `- d` | start of ref |
 
@@ -168,7 +169,7 @@ emit piece [t, t + R) in `wave`
   - A floating milestone, which an item's reference ignores, is an error on a break (§5, `NL.E1205 floating-milestone`): an ignored term would leave the break with one of its two values.
   - `before:` moves a date here, so `before:` is an edge of the schedule like `after:`. A break's `after:` and `before:` are both edges of the item (to the target's end, to the target's start), and a loop through them, lane order included, is the existing "Circular dependency detected" error (rule 25), which names the implicit link (`b follows a in swimlane "s"`). `hasScheduleLoop`, which turns look-ahead off for a scope with a loop, counts them the same way. A scope with such a loop walks once with no look-ahead, so a break that reads nothing resolves as collapsed (§5, cascade control).
 - **Convergence.** #290's settle argues that ends only grow. A break breaks that: with `duration:3w` and `before:r` on 4w of work, a start of `r` at 6.9w gives an end of 7w and a start at 7w collapses the break and gives 4w. Termination rests on the graph instead: without a loop, each walk fixes one more level of the dependency order, so the same cap (one walk per named entity) holds.
-- **The window length is not "resume minus stop" when clamped.** A resume that is floored by a wave, or a stop that is clamped to the previous resume, changes the window, never the work. `before:` stays hard: the resume is the reference's start, or later when a wave holds it.
+- **The window length is not "resume minus stop" when clamped.** A resume that is floored by a wave, or a stop that is clamped to the previous resume, changes the window, never the work. A pause given by `duration:` and a stop keeps its length from the clamped stop (decision 26); `before:` stays hard: the resume is the reference's start, or later when a wave holds it.
 
 ### 4.2 Collapse
 
@@ -205,9 +206,10 @@ Membership becomes one wave per piece. The rules are [`waves.md`](./waves.md) §
 
 **Solver changes** (`packages/layout/src/wave-barrier.ts`, `packages/core/src/language/waves-plan.ts`):
 
-- `WavePlan` gains `pieceWaves(item): Array<number | undefined>`, one entry per piece in order, and `memberWave(item)` keeps returning the first.
+- `WavePlan` gains `pieceWaves(item): Array<number | undefined>`, one entry per piece in order, and `memberWave(item)` keeps returning the first. The list is static: one entry per break plus one, whether or not a break later collapses (decision 27).
 - `WavePass.floor` and `apply` take a wave index as well as a node. `accumulate(item, end)` becomes `accumulate(item, wave, end)`, called once per piece.
 - The pass loop and `solveWaveBarriers` are unchanged. A pass stays a function of the previous `S` and `E`: forward references, a break's included, settle inside the pass (§4.1). Termination holds because a piece in wave j depends only on constants, `S_1..S_j` and `E_1..E_{j-1}`: its start is the previous piece's end, which depends on lower waves.
+- The static order check (`waves-order.ts`) reads an item's first piece's wave where a rule is about its start and its last piece's wave where it is about its end (decision 28).
 - A break's references are not followed by the static order check (`waves-order.ts`: WV10 now follows an item's forward `after:`, but reads only `slot.node.properties`, never a break's). An unsatisfiable combination (for example a background item with `before:harden` followed in its lane by work in Launch) settles to the pass cap and layout emits the existing `NL.W1002` ("an ordering conflict that validation did not catch"). Decision 9.
 
 ### 4.5 Interaction with existing features
@@ -543,3 +545,6 @@ The settled design left these open. Each is grounded in the code or specs named 
 23. **Included files.** `resolveIncludes` runs BK2 to BK7 on every participating child (the walk `runResolverWaveChecks` uses, children that failed include rule 12 skipped), reporting at the child's path through `include-breaks.ts`. A break's unresolved references reach the child through `unresolvedReferences`. BK8 is not run on children: no loop check runs over an included file today, a break or not.
 24. **Where the rules look.** `BreakDeclaration` is not a declaration in `ast-walk.ts` (it has no id), so the shared walkers (`visitProperties`, `declarations`) do not visit it. `checkPropertyValues` skips every key a break may not take, so BK3 is the only diagnostic for it, and `NL.W0700`, `NL.E0804` and the like never run on a break. `unresolvedReferences`, `checkInlineDatePins` and `buildDependencyGraph` visit `item.breaks` themselves.
 25. **BK6 reads.** An item whose own `wave:` failed `NL.E1101` is background for BK6. `after-wave` names the wave current at that break (the item's, then each earlier valid break's). A break that errs under BK6 leaves the current wave alone.
+26. **A clamped stop keeps the pause length.** The §4.1 pseudocode computed `resume = stop + d` before clamping the stop to the previous resume, which makes acceptance case 15 (`after:(end 40) duration:10` after a resume at 50) collapse instead of extending the gap by 10. The resume of a `duration:`-with-a-stop break is now computed from the clamped stop (`resume = max(stop, t) + d`); a `duration:` + `before:<ref>` break still resumes at the reference. The pseudocode and the `timing` table say so.
+27. **`pieceWaves` is static, resolver pieces map onto it by break.** `pieceWaves(item)` has one entry per break plus one: the item's wave, then the wave current after each break (an errored break, one on an inherited wave, and one that names no later wave leave it alone; an unwaved item is background throughout). The resolver emits a piece only for work that exists, so a collapsed break contributes no piece of its own and its neighbours' pieces keep the entries the plan gives them. Engines read the resolver's own `wave` per piece (the caller marks a break `moveTo` by the same rule); the plan's list serves the static rules and exporters. An errored break is one with a BK2 to BK5 finding, a failed pair rule, an after-wave or not-later or container-wave finding, or a BK7 finding on a reference the plan's lookup resolves (anchors, milestones and waves only, so `enclosing` is not seen). BK6 now treats a break whose `after:` names a wave as errored for the wave walk (decision 25), where it previously could still advance the current wave.
+28. **First and last piece in the order rules.** WV11 compares an item's own `before:` cap with the wave it ends in (last piece), and a `before:<item>` target's start wave (first piece). WV10 keeps the first piece for where an item starts, and uses the last piece for where it ends: the lower bound `E(item)`, `ownConstant`, `ownWaveOrigin`, `laterBefore` and the `sequence` message's `refWave`. `memberWave` stays the first piece for the XLSX, MS Project and Mermaid wave columns until m4 lists every piece.

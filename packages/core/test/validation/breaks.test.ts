@@ -809,6 +809,7 @@ swimlane web "Web"
   item search "Search rebuild" duration:6w wave:foundations status:in-progress
     break after:2w before:launch
     break after:2w before:harden
+swimlane pay "Pay"
   item wallet "Wallet integration" duration:9w wave:foundations status:in-progress
     break after:5w before:build
 swimlane data "Data"

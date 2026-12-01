@@ -26,6 +26,7 @@ swimlane web "Web"
     description "Worked in stretches"
     break after:2w before:launch
     break after:2w duration:1w
+swimlane pay "Pay"
   item wallet "Wallet" duration:3w wave:build
 swimlane data "Data"
   item warehouse "Warehouse" duration:5w owner:data

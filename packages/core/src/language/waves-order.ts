@@ -37,6 +37,7 @@ import type {
 import { ISO_DATE_RE, propKey } from '../util/props.js';
 import { singleLine } from '../util/single-line.js';
 import { trackChildren, trackNodes } from './ast-walk.js';
+import { pieceWavesOf } from './breaks.js';
 import { buildDependencyGraph } from './dependency-graph.js';
 import { displayName, lineOf } from './validator-utils.js';
 import { assignWaves, type WaveFinding, type WaveRefLookup } from './waves.js';
@@ -84,6 +85,11 @@ interface Slot {
     /** Tick at which layout registers the node's id (a container: after its content). */
     reg: number;
     ew?: number;
+    /**
+     * The wave the work ends in: the last piece's wave for an item with breaks
+     * (specs/break.md §4.4), else `ew`. `ew` is where the work starts.
+     */
+    endEw?: number;
     lw?: number;
     /** `after:` edges layout resolves to placed work. */
     after: Array<{ from: number; prop: EntityProperty; ref: string }>;
@@ -206,6 +212,17 @@ export function evaluateWaveOrder(
 
     const { lanes, lookup } = scope;
     const { waveOf, leadOf } = assignWaves(lanes, waveIds);
+    const waveContext = {
+        ids: waveIds,
+        names: waves.map((w) => w.name ?? ''),
+        waveOf,
+    };
+    // The last piece's wave of an item with breaks, else its effective wave.
+    const endWaveOf = (node: Work): number | undefined => {
+        if (node.$type !== 'ItemDeclaration') return waveOf.get(node);
+        const pieces = pieceWavesOf(node, waveContext, lookup);
+        return pieces[pieces.length - 1];
+    };
 
     // --- Placement walk: lanes in order, children depth first. ---
     const slots: Slot[] = [];
@@ -222,6 +239,7 @@ export function evaluateWaveOrder(
             start: tick++,
             reg: -1,
             ew: waveOf.get(node),
+            endEw: endWaveOf(node),
             lw: leadOf.get(node),
             after: [],
             afterWaves: [],
@@ -322,7 +340,9 @@ export function evaluateWaveOrder(
     for (let i = slots.length - 1; i >= 0; i--) {
         const slot = slots[i];
         if (slot.node.$type === 'ItemDeclaration') {
-            maxW[i] = slot.ew;
+            // `before:` caps the item's end (its last piece's wave) and a
+            // `before:<item>` target is read at its start (its first piece's).
+            maxW[i] = slot.endEw;
             minW[i] = slot.ew;
             continue;
         }
@@ -409,7 +429,9 @@ export function evaluateWaveOrder(
         return out;
     };
     const computeE = (i: number): number => {
-        let v = valS[i];
+        // An item with breaks ends in its last piece's wave, which holds the end
+        // at that wave's start.
+        let v = isContainer(i) ? valS[i] : Math.max(valS[i], (slots[i].endEw ?? 0) - 1);
         for (const c of slots[i].children) v = Math.max(v, valE[c]);
         return v;
     };
@@ -471,7 +493,7 @@ export function evaluateWaveOrder(
             for (let t = terms.length - 1; t >= 0; t--) {
                 const term = terms[t];
                 if (term.kind === 'start') {
-                    const ew = slots[i].ew;
+                    const ew = slots[i].endEw;
                     if (ew !== undefined && ew - 1 === b) return { origin: i, via };
                 } else if (term.kind === 'child') {
                     stack.push({ i: term.from, via: i === s ? term.from : via });
@@ -485,7 +507,7 @@ export function evaluateWaveOrder(
     // for `after-item` and `sequence`. A container without a wave of its
     // own may span waves, so there is no wave to name for it.
     const ownConstant = (i: number, b: number): boolean => {
-        const ew = slots[i].ew;
+        const ew = slots[i].endEw;
         return ew !== undefined && ew - 1 === b;
     };
 
@@ -499,7 +521,7 @@ export function evaluateWaveOrder(
                 u = slots[u].parent;
                 continue;
             }
-            const ew = slots[prev].ew;
+            const ew = slots[prev].endEw;
             if (ew !== undefined && ew > k) return prev;
             u = prev;
         }
@@ -696,7 +718,7 @@ export function evaluateWaveOrder(
                             items: listed.map((i) => displayName(slots[i].node)),
                             itemWave: wave,
                             ref: cause.ref,
-                            refWave: waveName(slots[p].ew ?? b + 1),
+                            refWave: waveName(slots[p].endEw ?? b + 1),
                             flow: flowRef(flowOf(slots, lanes, p)),
                             last: displayName(slots[listed[listed.length - 1]].node),
                         };

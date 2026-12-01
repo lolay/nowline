@@ -283,19 +283,19 @@ function checkPair(brk: BreakDeclaration): BreakFinding[] {
 
 // --- BK6: wave order ---
 
-interface WaveContext {
+export interface WaveContext {
     /** Wave id to its 1-based index. */
     ids: ReadonlyMap<string, number>;
     /** Wave names by 0-based position. */
     names: readonly string[];
     /** `ew(x)`, 1-based, for every node with an effective wave. */
-    waveOf: ReadonlyMap<AstNode, number>;
+    waveOf: Pick<ReadonlyMap<AstNode, number>, 'get' | 'has'>;
 }
 
 // The enclosing group or parallel an item takes its wave from, when it has one.
 function inheritedContainer(
     item: ItemDeclaration,
-    waveOf: ReadonlyMap<AstNode, number>,
+    waveOf: WaveContext['waveOf'],
 ): BreakContainerKind | undefined {
     const parent = item.$container;
     if (!waveOf.has(parent)) return undefined;
@@ -307,25 +307,37 @@ function inheritedContainer(
 // BK6 for the whole item, so the wave current at each break is known: the
 // item's wave, then the wave each earlier valid break named. A break that
 // failed BK2 (`skip`) or errs here leaves the current wave alone: it resolves
-// as collapsed (§5, cascade control).
-function checkWaves(
+// as collapsed (§5, cascade control, decision 25). `pieces[i]` is the wave of
+// the item's i-th piece: the item's own wave, then the wave current after each
+// break, one entry per break plus one.
+function walkBreakWaves(
     item: ItemDeclaration,
     skip: ReadonlySet<BreakDeclaration>,
     waves: WaveContext,
-): BreakFinding[] {
+): { findings: BreakFinding[]; pieces: Array<number | undefined> } {
     const ew = waves.waveOf.get(item);
-    if (ew === undefined) return []; // background work: before:<wave> only times the resume
+    const breaks = breaksOf(item);
+    // Background work: before:<wave> only times the resume.
+    if (ew === undefined) {
+        return { findings: [], pieces: new Array<undefined>(breaks.length + 1).fill(undefined) };
+    }
     const name = displayName(item);
     const container = inheritedContainer(item, waves.waveOf);
     const findings: BreakFinding[] = [];
+    const pieces: Array<number | undefined> = [ew];
     let current = ew;
-    for (const brk of breaksOf(item)) {
-        if (skip.has(brk)) continue;
+    for (const brk of breaks) {
+        if (skip.has(brk)) {
+            pieces.push(current);
+            continue;
+        }
+        let errored = false;
         const after = brk.properties.find((p) => propKey(p) === 'after');
         const before = brk.properties.find((p) => propKey(p) === 'before');
         if (after) {
             for (const { value, index } of elementsOf(after)) {
                 if (!waves.ids.has(value)) continue;
+                errored = true;
                 findings.push({
                     severity: 'error',
                     code: 'NL.E1204',
@@ -335,42 +347,96 @@ function checkWaves(
                 });
             }
         }
-        if (!before) continue;
         // The earliest declared wave in the list is the one named.
         let named: number | undefined;
-        for (const { value } of elementsOf(before)) {
-            const k = waves.ids.get(value);
-            if (k !== undefined && (named === undefined || k < named)) named = k;
+        if (before) {
+            for (const { value } of elementsOf(before)) {
+                const k = waves.ids.get(value);
+                if (k !== undefined && (named === undefined || k < named)) named = k;
+            }
         }
-        if (named === undefined) continue;
-        const value = waves.names[named - 1];
-        const at = elementsOf(before).find((e) => e.value === value);
-        const where = { node: before, ...locate(at?.index) };
-        if (container !== undefined) {
-            findings.push({
-                severity: 'error',
-                code: 'NL.E1204',
-                args: {
-                    reason: 'container-wave',
-                    name,
-                    value,
-                    wave: waves.names[ew - 1],
-                    container,
-                },
-                ...where,
-            });
-        } else if (named <= current) {
-            findings.push({
-                severity: 'error',
-                code: 'NL.E1204',
-                args: { reason: 'not-later', name, value, current: waves.names[current - 1] },
-                ...where,
-            });
-        } else {
-            current = named;
+        if (before && named !== undefined) {
+            const value = waves.names[named - 1];
+            const at = elementsOf(before).find((e) => e.value === value);
+            const where = { node: before, ...locate(at?.index) };
+            if (container !== undefined) {
+                errored = true;
+                findings.push({
+                    severity: 'error',
+                    code: 'NL.E1204',
+                    args: {
+                        reason: 'container-wave',
+                        name,
+                        value,
+                        wave: waves.names[ew - 1],
+                        container,
+                    },
+                    ...where,
+                });
+            } else if (named <= current) {
+                errored = true;
+                findings.push({
+                    severity: 'error',
+                    code: 'NL.E1204',
+                    args: { reason: 'not-later', name, value, current: waves.names[current - 1] },
+                    ...where,
+                });
+            } else if (!errored) {
+                current = named;
+            }
+        }
+        pieces.push(current);
+    }
+    return { findings, pieces };
+}
+
+function checkWaves(
+    item: ItemDeclaration,
+    skip: ReadonlySet<BreakDeclaration>,
+    waves: WaveContext,
+): BreakFinding[] {
+    return walkBreakWaves(item, skip, waves).findings;
+}
+
+/**
+ * The breaks of `item` that carry an error under BK2 to BK5 or BK7, which
+ * layout resolves as collapsed (§5, cascade control). BK6 is not here: the
+ * wave walk decides it, because it depends on the wave current at the break.
+ * `lookup` resolves reference ids for BK7; without it BK7 is not checked.
+ */
+export function erroredBreaks(
+    item: ItemDeclaration,
+    lookup?: (id: string) => AstNode | undefined,
+): Set<BreakDeclaration> {
+    const out = new Set<BreakDeclaration>();
+    for (const brk of breaksOf(item)) {
+        const shape = checkShape(brk);
+        if (
+            shape.findings.length > 0 ||
+            !shape.pairKnown ||
+            checkPair(brk).length > 0 ||
+            (lookup !== undefined && checkReferences(item, brk, lookup).length > 0)
+        ) {
+            out.add(brk);
         }
     }
-    return findings;
+    return out;
+}
+
+/**
+ * The wave of each of `item`'s pieces, statically (specs/break.md §4.4): the
+ * item's effective wave, then the wave current after each break. One entry per
+ * break plus one, in order. A break with an error, or one on an item whose
+ * wave is inherited from a container, does not move the wave, and an unwaved
+ * item is background (`undefined`) in every piece. Consistent with BK6.
+ */
+export function pieceWavesOf(
+    item: ItemDeclaration,
+    waves: WaveContext,
+    lookup?: (id: string) => AstNode | undefined,
+): Array<number | undefined> {
+    if (breaksOf(item).length === 0) return [waves.waveOf.get(item)];
+    return walkBreakWaves(item, erroredBreaks(item, lookup), waves).pieces;
 }
 
 // --- BK7: references a break cannot take ---

@@ -317,7 +317,7 @@ export function scheduleRoadmap(
                 let start =
                     after.length > 0 ? Math.max(prevEnd, ...after.map(resolveAfterDay)) : prevEnd;
                 // The barrier floor is one more term in the max.
-                if (wave) start = wave.apply(node, start);
+                if (wave) start = wave.apply(node, wave.plan.waveOf.get(node), start);
                 const end = start + dur;
                 const scheduled: ScheduledItem = {
                     start: pointAt(start),
@@ -328,14 +328,15 @@ export function scheduleRoadmap(
                 workStart.set(node, start);
                 register(node.name, start, end);
                 if (node.name) scope.itemResults?.set(node.name, scheduled);
-                wave?.accumulate(node, end);
+                wave?.accumulate(node, wave.plan.memberWave(node), end);
                 return end;
             }
             if (isParallelBlock(node)) {
                 const { after } = startTermsOf(node.properties);
                 let containerStart =
                     after.length > 0 ? Math.max(prevEnd, ...after.map(resolveAfterDay)) : prevEnd;
-                if (wave) containerStart = wave.apply(node, containerStart);
+                if (wave)
+                    containerStart = wave.apply(node, wave.plan.waveOf.get(node), containerStart);
                 let parallelEnd = containerStart;
                 const tracks = trackChildren(node);
                 for (const child of tracks) {
@@ -351,7 +352,8 @@ export function scheduleRoadmap(
                 const { after } = startTermsOf(node.properties);
                 let containerStart =
                     after.length > 0 ? Math.max(prevEnd, ...after.map(resolveAfterDay)) : prevEnd;
-                if (wave) containerStart = wave.apply(node, containerStart);
+                if (wave)
+                    containerStart = wave.apply(node, wave.plan.waveOf.get(node), containerStart);
                 // `after:` a group waits for its last child's end.
                 const groupEnd = walkLane(node, containerStart);
                 const groupStart = earliest(trackChildren(node), containerStart);
