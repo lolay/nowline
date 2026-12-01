@@ -4,7 +4,7 @@ import { parse } from '../helpers.js';
 // specs/dsl.md § Defaults, "Unsetting a key": `none` (or `[]`) unsets
 // `owner:`, `status:`, `capacity:` and `labels:` on one entity. Valid
 // wherever the key is; inside a list it is NL.E0415, on a default line it is
-// NL.W0708, and `none` is reserved as an id (NL.E0304).
+// NL.W0708, and `none` is reserved as an id (NL.E0305).
 
 type Outcome = Awaited<ReturnType<typeof parse>>;
 
@@ -90,10 +90,10 @@ describe('unsetting a defaulted key', () => {
         );
     });
 
-    it('reserves none as an id (NL.E0304)', async () => {
+    it('reserves none as an id (NL.E0305)', async () => {
         for (const decl of ['person none "N"', 'team none "N"', 'status none', 'label none']) {
             const r = await parse(file('', `${decl}\nswimlane s\n  item x duration:1w`));
-            expect(codes(r), decl).toEqual(['NL.E0304']);
+            expect(codes(r), decl).toEqual(['NL.E0305']);
         }
     });
 

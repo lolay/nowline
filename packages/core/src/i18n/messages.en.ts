@@ -14,7 +14,13 @@
 // per-code argument inference. Coverage of `MessageCode` is enforced by
 // the runtime test in `test/i18n/messages-coverage.test.ts`.
 
-import type { E0203Args, E0207Args, E0208Args, E0303Args } from './include-message-types.js';
+import type {
+    E0203Args,
+    E0207Args,
+    E0208Args,
+    E0303Args,
+    E0304Args,
+} from './include-message-types.js';
 import type { W0703Args } from './style-message-types.js';
 import type {
     E0202Args,
@@ -250,7 +256,11 @@ export const messages = {
                 return `Status "${a.value}" on "default ${a.entity}" is not a built-in, and ${a.root}, the roadmap it applies to, does not declare it. Add "status ${a.value}" to the roadmap section of ${a.root}.`;
         }
     },
-    'NL.E0304': (a: { name: string }) =>
+    'NL.E0304': (a: E0304Args) =>
+        a.kind === 'before'
+            ? `Size "${a.value}" is referenced before its declaration. Move "size ${a.value}" above this entity.`
+            : `Size "${a.value}" is not declared. Add "size ${a.value} effort:<literal>" earlier in the roadmap section.`,
+    'NL.E0305': (a: { name: string }) =>
         `Id "${a.name}" is reserved: none unsets a key (owner:none, status:none, labels:none). Pick another id.`,
 
     // Property values

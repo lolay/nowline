@@ -40,7 +40,7 @@ export class NowlineDefinitionProvider implements DefinitionProvider {
         if (!hit) return undefined;
         if (!REFERENCE_PROP_KEYS.has(propKey(hit.prop))) return undefined;
         // `owner:none` unsets the key: it names no entity, even when a file
-        // declares `person none` (already NL.E0304).
+        // declares `person none` (already NL.E0305).
         if (hit.value === UNSET_VALUE) return undefined;
 
         const index = buildEntityIndex(file);

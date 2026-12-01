@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:cfc30a9a2592eba37f48f59af6cce28e9777c5aac7cddcb8d0ab68b2c0101cf4
+.\" translated-from: nowline.5 sha256:49d107927bdc876435b7f7c473935d346f993d24fb727f52a6bb66b999b38366
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -686,7 +686,7 @@ il ne fait rien et déclenche l'avertissement
 .Sy NL.W0708 .
 .Sy none
 est réservé comme identifiant
-.Pq Sy NL.E0304 .
+.Pq Sy NL.E0305 .
 Les clés d'utilisation gardent leur propre
 .Sy none ,
 .Dq aucune bande de couleur .
@@ -2397,8 +2397,12 @@ Un
 .Sy status:
 qui ne nomme ni un statut prédéfini ni un statut déclaré à temps est
 .Sy NL.E0303 .
+Un
+.Sy size:
+qui ne nomme aucune taille déclarée à temps est
+.Sy NL.E0304 .
 Les fichiers inclus sont vérifiés eux aussi, chacun selon ses propres
-statuts, et l'erreur est signalée dans le fichier inclus.
+tailles et statuts, et l'erreur est signalée dans le fichier inclus.
 Une ligne
 .Sy default
 fusionnée depuis une inclusion

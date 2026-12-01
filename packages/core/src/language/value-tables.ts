@@ -253,7 +253,7 @@ export const DEFAULT_APPLIED_KEYS: Readonly<Record<string, readonly string[]>> =
  * Unsetting a key): `owner:none` cancels `default group owner:sam` for that
  * group, and reads as if the entity never wrote `owner:`. The same bareword
  * means "no value" on the style and utilization keys. Reserved as an id
- * (NL.E0304), so it can't also name a person, team, status or label.
+ * (NL.E0305), so it can't also name a person, team, status or label.
  */
 export const UNSET_VALUE = 'none';
 

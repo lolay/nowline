@@ -636,7 +636,7 @@ line it sets nothing and draws the warning
 .Sy NL.W0708 .
 .Sy none
 is reserved as an id
-.Pq Sy NL.E0304 .
+.Pq Sy NL.E0305 .
 The utilization keys keep their own
 .Sy none ,
 .Dq no colour band .
@@ -2274,8 +2274,12 @@ A
 .Sy status:
 that names neither a built-in nor a status declared in time is
 .Sy NL.E0303 .
-Included files are checked too, each against its own statuses, and the
-error is reported in the included file.
+A
+.Sy size:
+that names no size declared in time is
+.Sy NL.E0304 .
+Included files are checked too, each against its own sizes and statuses,
+and the error is reported in the included file.
 A
 .Sy default
 line merged from a

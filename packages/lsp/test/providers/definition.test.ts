@@ -86,7 +86,7 @@ describe('NowlineDefinitionProvider', () => {
     });
 
     // `none` unsets a key (specs/dsl.md § Defaults, "Unsetting a key"), so it
-    // jumps nowhere, even to an invalid `person none` (NL.E0304).
+    // jumps nowhere, even to an invalid `person none` (NL.E0305).
     it('returns nothing from an unset owner:none', async () => {
         const src = `${sample}person none "N"\nswimlane ops "Ops" owner:none\n  item x "X" duration:1w\n`;
         const doc = await parseDocument(src);

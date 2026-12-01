@@ -60,7 +60,7 @@ export class NowlineRenameProvider implements RenameProvider {
                 `"${newName}" is not a valid Nowline identifier. Use letters, digits, underscores, and dashes (must start with a letter or underscore).`,
             );
         }
-        // `none` unsets a key (owner:none), so it can't be an id (NL.E0304).
+        // `none` unsets a key (owner:none), so it can't be an id (NL.E0305).
         if (newName === UNSET_VALUE) {
             throw new Error(`"${newName}" is reserved: it unsets a key. Pick another id.`);
         }
