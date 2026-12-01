@@ -147,7 +147,6 @@ export function renderHeader(
     // The owner's own `text` colours its name and glyph in place of the
     // author's colour; its `font`, `weight` and `italic` set the name, on
     // every wrapped line.
-    const ownerInk = h.ownerStyle?.text ?? authorColor;
     h.ownerLines.forEach((line, k) => {
         const y =
             lastTitleY +
@@ -159,7 +158,8 @@ export function renderHeader(
                     x: textX,
                     baselineY: y,
                     size: HEADER_OWNER_GLYPH_PX,
-                    ink: ownerInk,
+                    // An icon that outlives `text:none` takes the author's colour.
+                    ink: iconInk(h.ownerStyle?.text, authorColor),
                     kind: h.ownerKind,
                     icon: h.ownerIcon,
                     fonts,

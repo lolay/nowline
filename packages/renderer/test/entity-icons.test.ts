@@ -203,6 +203,8 @@ footnote "N" on:a owner:ana
         // Lane tab, group header, roadmap header and footnote entry.
         expect(svg.split(BUILTIN_ICON_SVG.lock.body).length - 1).toBe(4);
         expect(svg).not.toContain('>Ana<');
+        // Each icon keeps a colour of its own surface, never `none`.
+        expect(svg).not.toContain('color:none');
         expect(svg).not.toMatch(/<text[^>]*\/>/);
     });
 });

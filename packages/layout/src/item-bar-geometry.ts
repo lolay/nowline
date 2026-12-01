@@ -64,9 +64,10 @@ export const ITEM_META_ICON_SIZE_PX = 11;
 
 /**
  * Size (px) of a status's `icon:` in the status dot's place, centred on
- * the dot's centre.
+ * the dot's centre: the dot's diameter, so the icon takes exactly the room
+ * the dot's inset and the spill column reserve for it.
  */
-export const ITEM_STATUS_ICON_SIZE_PX = 12;
+export const ITEM_STATUS_ICON_SIZE_PX = 10;
 
 /**
  * Baseline-to-baseline pitch (px) between consecutive TITLE lines when

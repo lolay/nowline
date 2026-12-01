@@ -630,7 +630,7 @@ Slots, by entity:
 | `footnote` | Its panel entry, before the title's first row. Not on the superscript numbers on its hosts. | 11 px (`FOOTNOTE_ICON_PX`) |
 | `roadmap` | The header card, before the title's first line. | one em of the title, 16 px (`HEADER_TITLE_ICON_PX`) |
 | `wave` | Its strip label, before the label. | 12 px (`WAVE_STRIP_ICON_PX`) |
-| `status` | Replaces the status dot on every item with that status, centred on the dot (in the bar or spilled), in the dot's colour. | 12 px (`ITEM_STATUS_ICON_SIZE_PX`) |
+| `status` | Replaces the status dot on every item with that status, centred on the dot (in the bar or spilled), in the dot's colour. | 10 px, the dot's diameter (`ITEM_STATUS_ICON_SIZE_PX`) |
 | `size` | Before its token in the item meta line (`★ 3`), only where the size drives the meta line, in the meta line's colour or the token's own `text`. | 11 px (`ITEM_META_ICON_SIZE_PX`) |
 | `person`, `team` | Replaces the person or people glyph wherever it is an owner: a swimlane's frame tab, a group's or parallel's header and the roadmap header's owner line, at that glyph's size. In an item's meta line, where no glyph led it before, it leads the name. | the glyph's size; 11 px in the meta line |
 
