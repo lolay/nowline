@@ -217,7 +217,7 @@ Membership becomes one wave per piece. The rules are [`waves.md`](./waves.md) §
 | --- | --- |
 | `after:` / `before:` on the item | Unchanged for the item's start and end. |
 | `parallel`, `group` | An item with breaks is one track child with one end. A group or parallel ends at its latest child's end. |
-| Cycles | A break's references count as edges of the item: `after:r` waits for r's end, `before:r` for r's start, both as `after:`-class edges (a break's `before:` is hard). A cycle through them, explicit or through lane order, is the existing "Circular dependency detected" error. A reference to work in a later swimlane is no loop and is honoured; one to later work of the same lane is a loop (the later work follows the item). |
+| Cycles | A break's references count as edges of the item (a swimlane id is no edge, BK7 reports it): `after:r` waits for r's end, `before:r` for r's start, both as `after:`-class edges (a break's `before:` is hard). A cycle through them, explicit or through lane order, is the existing "Circular dependency detected" error. A reference to work in a later swimlane is no loop and is honoured; one to later work of the same lane is a loop (the later work follows the item). |
 | Forward references | Honoured as on an item (§4.1). |
 | Inline dates | The existing rules apply to a date on a break: at most one per direction (`NL.E0410`), `start:` required (`NL.E0412`), on or after `start:` (`NL.E0413`). `NL.E0411`'s text gains "and on a break". |
 | `size:` with `capacity:` | An offset counts bar time, which is `effort / capacity`. A percent is of that bar time. |

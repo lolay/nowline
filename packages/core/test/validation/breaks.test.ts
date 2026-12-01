@@ -593,7 +593,7 @@ describe('BK7 NL.E1205: references a break cannot take', () => {
         expect(ds[0].message).toContain('after:t on a break of "a" refers to swimlane "t"');
     });
 
-    it("swimlane has no waves needed, and an item's own after:<swimlane> stays silent", async () => {
+    it("an item's own after:<swimlane> stays silent, unchanged by BK7", async () => {
         const src = [
             'nowline v1',
             '',
