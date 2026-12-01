@@ -696,7 +696,8 @@ function buildContainersSheet(wb: ExcelJS.Workbook, lanes: readonly SwimlaneDecl
         const label = node.name ?? node.title ?? '';
         for (const child of node.content) {
             if (child.$type === 'GroupBlock') visit(child as GroupBlock, 'group', label);
-            else if (child.$type === 'ParallelBlock') visit(child as ParallelBlock, 'parallel', label);
+            else if (child.$type === 'ParallelBlock')
+                visit(child as ParallelBlock, 'parallel', label);
         }
     };
     for (const lane of lanes) visit(lane, 'swimlane', '');

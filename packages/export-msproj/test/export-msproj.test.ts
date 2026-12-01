@@ -269,11 +269,15 @@ milestone m "M" date:2026-02-02 owner:web
         expect(task(xml, 'A')).toContain(
             '<Hyperlink>https://example.com/a?x=1&amp;y=2</Hyperlink>\n      <HyperlinkAddress>https://example.com/a?x=1&amp;y=2</HyperlinkAddress>\n      <Notes>Item text</Notes>',
         );
-        expect(task(xml, 'Lane')).toContain('<HyperlinkAddress>https://example.com/lane</HyperlinkAddress>');
+        expect(task(xml, 'Lane')).toContain(
+            '<HyperlinkAddress>https://example.com/lane</HyperlinkAddress>',
+        );
         expect(task(xml, 'Lane')).toContain('<Notes>The lane</Notes>');
         expect(task(xml, 'G')).toContain('<Notes>The group</Notes>');
         expect(task(xml, 'M')).toContain('<Notes>Ship</Notes>');
-        expect(task(xml, 'Kickoff')).toContain('<HyperlinkAddress>https://example.com/k</HyperlinkAddress>');
+        expect(task(xml, 'Kickoff')).toContain(
+            '<HyperlinkAddress>https://example.com/k</HyperlinkAddress>',
+        );
         expect(task(xml, 'One (wave end)')).toContain('<Notes>First wave</Notes>');
         expect(task(xml, 'B')).not.toContain('<Notes>');
     });
@@ -297,9 +301,9 @@ milestone m "M" date:2026-02-02 owner:web
         const xml = exportMsProjXml(await buildExportInputs(SOURCE), { onLossy: () => {} });
         const sam = uidOf(resource(xml, 'Sam'));
         const web = uidOf(resource(xml, 'Web'));
-        const assignments = [...xml.matchAll(/<TaskUID>(\d+)<\/TaskUID>\s*<ResourceUID>(\d+)<\/ResourceUID>/g)].map(
-            (m) => `${m[1]}:${m[2]}`,
-        );
+        const assignments = [
+            ...xml.matchAll(/<TaskUID>(\d+)<\/TaskUID>\s*<ResourceUID>(\d+)<\/ResourceUID>/g),
+        ].map((m) => `${m[1]}:${m[2]}`);
         for (const [name, owner] of [
             ['Kickoff', sam],
             ['G', sam],
@@ -313,6 +317,8 @@ milestone m "M" date:2026-02-02 owner:web
     it('reports a parallel description as dropped, and nothing else', async () => {
         const sink = vi.fn();
         exportMsProjXml(await buildExportInputs(SOURCE), { onLossy: sink });
-        expect(sink).toHaveBeenCalledWith('nowline: msproj export dropped 1 feature kinds: description (1)');
+        expect(sink).toHaveBeenCalledWith(
+            'nowline: msproj export dropped 1 feature kinds: description (1)',
+        );
     });
 });

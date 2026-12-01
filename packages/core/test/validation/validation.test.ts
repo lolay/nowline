@@ -2556,7 +2556,10 @@ describe('owner: and status: on entities that export them', () => {
 
     it('keeps rule 15 for an anchor naming a later status', async () => {
         const r = await parse(
-            base({ anchor: ' status:later' }).replace('status review "Review"', 'status review "Review"\nstatus later'),
+            base({ anchor: ' status:later' }).replace(
+                'status review "Review"',
+                'status review "Review"\nstatus later',
+            ),
         );
         expect(errorMessages(r.diagnostics)).toEqual([
             'Status "later" is referenced before its declaration. Move "status later" above this entity.',

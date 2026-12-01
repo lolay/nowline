@@ -796,7 +796,9 @@ describe('exportXlsx — metadata', () => {
             'Link',
         ]);
         expect(
-            rowsOf(wb.getWorksheet('Waves')!).map((r) => pick(r, ['ID', 'Owner', 'Status', 'Link'])),
+            rowsOf(wb.getWorksheet('Waves')!).map((r) =>
+                pick(r, ['ID', 'Owner', 'Status', 'Link']),
+            ),
         ).toEqual([
             { ID: 'w1', Owner: 'web', Status: 'in-progress', Link: 'https://example.com/w1' },
         ]);
@@ -877,7 +879,13 @@ describe('exportXlsx — metadata', () => {
     });
 
     it('omits the footnote and vocabulary sheets when nothing declares them', async () => {
-        const wb = await read('nowline v1\n\nroadmap r "R" start:2026-01-05\n\nswimlane s\n  item a duration:1w\n');
-        expect(wb.worksheets.map((s) => s.name)).toEqual(['Roadmap', 'Items', 'Swimlanes and Groups']);
+        const wb = await read(
+            'nowline v1\n\nroadmap r "R" start:2026-01-05\n\nswimlane s\n  item a duration:1w\n',
+        );
+        expect(wb.worksheets.map((s) => s.name)).toEqual([
+            'Roadmap',
+            'Items',
+            'Swimlanes and Groups',
+        ]);
     });
 });
