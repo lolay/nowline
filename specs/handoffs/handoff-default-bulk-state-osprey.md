@@ -3,7 +3,8 @@
 Branch: `claude/quirky-sagan-ra9mpe` (harness-assigned). Queue: undrawn-props-kestrel 4,
 after lolay/nowline#293 (merged, in this branch's base `5194d9e`).
 
-Status: Owner answered (below); implementing.
+Status: implemented (core helper, layout, three exporters, validator, tests, dsl.md,
+both man pages, changelog). Next: `make pre-commit`, commit, draft PR.
 
 ## Facts
 

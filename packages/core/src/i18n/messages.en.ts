@@ -362,7 +362,9 @@ export const messages = {
     'NL.W0705': (a: { daysPerWeek: number; working: number }) =>
         `days-per-week is ${a.daysPerWeek}, but the week leaves ${a.working} working days.`,
     'NL.W0706': (a: { key: string; entity: string; isDefault: boolean }) =>
-        `"${a.key}" on ${a.isDefault ? `"default ${a.entity}"` : a.entity} is not drawn or exported${a.key === 'labels' ? ': only items show label chips' : ''}. It is kept as metadata.`,
+        a.isDefault && a.key !== 'labels'
+            ? `"${a.key}" on "default ${a.entity}" is not applied: set it on ${a.entity === 'roadmap' ? 'the roadmap line' : `each ${a.entity}`}. It is kept as metadata.`
+            : `"${a.key}" on ${a.isDefault ? `"default ${a.entity}"` : a.entity} is not drawn or exported${a.key === 'labels' ? ': only items show label chips' : ''}. It is kept as metadata.`,
     'NL.W0707': (a: { value: string; count: number; max: number }) =>
         `"${a.value}" has ${a.count} footnotes, but the chart shows at most ${a.max} numbers on one entity: it draws the first two and "+", and only the footnote panel lists the rest. Merge some of them.`,
 

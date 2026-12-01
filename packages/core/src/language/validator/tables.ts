@@ -8,6 +8,7 @@ import {
     CALENDAR_FIELDS as CALENDAR_FIELD_LIST,
     CALENDAR_MODES as CALENDAR_MODE_LIST,
     COLOR_NAMES as COLOR_NAME_LIST,
+    DEFAULT_APPLIED_KEYS as DEFAULT_APPLIED_KEY_LISTS,
     DEFAULT_ENTITY_TYPES as DEFAULT_ENTITY_TYPE_LIST,
     DIRECTIVE_FIELDS as DIRECTIVE_FIELD_LIST,
     ENTITY_KNOWN_PROPS as ENTITY_KNOWN_PROP_LISTS,
@@ -59,6 +60,8 @@ export const DEFAULT_ENTITY_TYPES: ReadonlySet<string> = new Set(DEFAULT_ENTITY_
 // `capacity` on `default swimlane` is banned because each lane's budget must be
 // explicit at its declaration site (per dsl.md). `capacity` on `default item` is
 // allowed (and a useful "every item consumes 1 unit by default" lever).
+// `after` and `before` are banned wherever the entity takes them: a default
+// dependency is an invisible one.
 export const DEFAULT_BANNED: Record<DefaultEntityType, Set<string>> = {
     item: new Set([
         'size',
@@ -74,18 +77,40 @@ export const DEFAULT_BANNED: Record<DefaultEntityType, Set<string>> = {
     anchor: new Set(['date', 'link', 'description']),
     footnote: new Set(['on', 'link', 'description']),
     label: new Set(['link', 'description']),
-    swimlane: new Set(['capacity']),
+    swimlane: new Set(['capacity', 'after', 'before']),
     roadmap: new Set(),
-    parallel: new Set(),
-    group: new Set(),
+    parallel: new Set(['after', 'before']),
+    group: new Set(['after', 'before']),
 };
 
 export const UNIVERSAL_ENTITY_PROPS: ReadonlySet<string> = new Set(UNIVERSAL_ENTITY_PROP_LIST);
 
+// The AST `$type` of the entity each `default <keyword>` line stands for,
+// so a default line reads the entity's own `ENTITY_KNOWN_PROPS`.
+export const DEFAULT_ENTITY_AST_TYPES: Readonly<Record<DefaultEntityType, string>> = {
+    item: 'ItemDeclaration',
+    label: 'LabelDeclaration',
+    swimlane: 'SwimlaneDeclaration',
+    roadmap: 'RoadmapDeclaration',
+    milestone: 'MilestoneDeclaration',
+    footnote: 'FootnoteDeclaration',
+    anchor: 'AnchorDeclaration',
+    parallel: 'ParallelBlock',
+    group: 'GroupBlock',
+};
+
+// Keys a `default <keyword>` line applies to the entities that don't set
+// them (`value-tables.ts`), held as sets. `style:` and raw style keys apply
+// through the style chain and are not listed.
+export const DEFAULT_APPLIED_KEYS: Record<string, ReadonlySet<string>> = Object.fromEntries(
+    Object.entries(DEFAULT_APPLIED_KEY_LISTS).map(([type, keys]) => [type, new Set(keys)]),
+);
+
 // Keys an entity accepts that are neither drawn nor exported: they stay in the
 // AST and JSON as metadata and draw the warning NL.W0706. Keyed by the entity's
-// DSL keyword, so `default <keyword>` lines read the same table. A key that is
-// drawn or exported anywhere for that entity does not belong here.
+// DSL keyword. A key that is drawn or exported anywhere for that entity does
+// not belong here. A `default <keyword>` line warns on these and on every
+// other key it accepts but does not apply (`checkDefaultDeclaration`).
 export function isMetadataOnlyKey(entityKeyword: string, key: string): boolean {
     // Only item bars draw label chips, and only the Items sheet exports labels.
     return key === 'labels' && entityKeyword !== 'item';

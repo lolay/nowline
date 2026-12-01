@@ -4,6 +4,7 @@
 
 export * from './language/ast-walk.js';
 export * from './language/calendar-declarations.js';
+export * from './language/default-props.js';
 export { hasScheduleLoop } from './language/dependency-graph.js';
 export * from './language/style-chain.js';
 export * from './language/value-tables.js';
