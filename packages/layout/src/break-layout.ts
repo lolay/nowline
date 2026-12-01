@@ -11,7 +11,7 @@ import { breakStatusOf, resolveBreakInputs } from './break-inputs.js';
 import { type BreakAxis, type ResolvedBreaks, resolveBreaks } from './break-windows.js';
 import type { LayoutContext } from './layout-context.js';
 import { aheadEdgeX } from './start-rules.js';
-import { WAVE_EDGE_TOLERANCE_PX } from './wave-layout.js';
+import { WAVE_EDGE_TOLERANCE_PX, waveEndX } from './wave-layout.js';
 
 /** The x axis of a layout context: positions in px, amounts in working days. */
 export function breakAxisX(ctx: Pick<LayoutContext, 'scale'>): BreakAxis {
@@ -54,7 +54,7 @@ export function resolveItemBreaksX(
         cal: ctx.cal,
         status: breakStatusOf(node, plan, ctx.breakRefs),
         refs: {
-            end: (ref) => ctx.entityRightEdges.get(ref) ?? aheadEdgeX(ref, 'end', ctx),
+            end: (ref) => waveEndX(ref, ctx) ?? aheadEdgeX(ref, 'end', ctx),
             start: (ref) => ctx.entityLeftEdges.get(ref) ?? aheadEdgeX(ref, 'start', ctx),
             date: (date) => ctx.scale.forward(date),
         },

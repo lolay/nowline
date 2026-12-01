@@ -10,7 +10,7 @@ import { formatIsoDate, parseIsoDate, propValues } from './dsl-utils.js';
 import type { LayoutContext } from './layout-context.js';
 import { startTermsOf } from './start-terms.js';
 import type { BoundingBox, PositionedItem } from './types.js';
-import { dateAtX, WAVE_EDGE_TOLERANCE_PX, waveFloorX } from './wave-layout.js';
+import { dateAtX, WAVE_EDGE_TOLERANCE_PX, waveEndX, waveFloorX } from './wave-layout.js';
 
 // Resolve the desired startX for a swimlane child: the latest of the
 // sequential default (`seqDefault`, the lane's rightmost time cursor across
@@ -72,7 +72,7 @@ export function resolvePinnedOrSequentialStart(
                 if (xd !== null) maxEnd = Math.max(maxEnd, xd);
                 continue;
             }
-            const endX = ctx.entityRightEdges.get(term.ref) ?? aheadEdgeX(term.ref, 'end', ctx);
+            const endX = waveEndX(term.ref, ctx) ?? aheadEdgeX(term.ref, 'end', ctx);
             if (endX !== undefined) maxEnd = Math.max(maxEnd, endX);
         }
         return maxEnd;
