@@ -154,6 +154,8 @@ interface EmitCtx {
     waves: WaveCtx | undefined;
     /** Each named group and parallel, which `after:` expands to its end tasks. */
     containers: ReadonlyMap<string, GroupBlock | ParallelBlock>;
+    /** Swimlane ids: no engine schedules against one, so `after:` skips them. */
+    laneIds: ReadonlySet<string>;
     /** Every task's Mermaid id, unique within the export. */
     ids: TaskIds;
     /** The `default <entity>` lines; `default item status:` reaches a task. */
@@ -228,6 +230,7 @@ export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}
         schedule,
         waves,
         containers: namedContainers(swimlanes),
+        laneIds: new Set(swimlanes.flatMap((lane) => (lane.name ? [lane.name] : []))),
         ids,
         defaults: inputs.resolved.config.defaults,
     };
@@ -545,6 +548,8 @@ function namedContainers(
 function expandAfter(after: readonly string[], ctx: EmitCtx): string[] {
     const out: string[] = [];
     for (const ref of after) {
+        // A swimlane is no task and no engine waits for one.
+        if (ctx.laneIds.has(ref)) continue;
         const container = ctx.containers.get(ref);
         for (const id of container ? endTaskIds(container, ctx.ids) : [ref]) {
             if (!out.includes(id)) out.push(id);

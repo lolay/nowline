@@ -157,3 +157,21 @@ swimlane docs "Docs" before:freeze
         expect(messages.join('\n')).toMatch(/before \(3\)/);
     });
 });
+
+describe('exportMsProjXml — a reference to a swimlane id', () => {
+    it('links to nothing, as in the chart', async () => {
+        const { tasks, inputs, xml, schedule } = await exportFixture(`nowline v1
+
+roadmap lanes "Lanes" start:2026-03-02
+
+swimlane platform "Platform"
+  item p "P" duration:2w
+
+swimlane docs "Docs" after:platform
+  item d "D" duration:1w after:platform
+`);
+        expect(tasks.find((t) => t.name === 'Docs')!.preds).toEqual([]);
+        expect(tasks.find((t) => t.name === 'D')!.preds).toEqual([]);
+        expect(startMismatches(xml, inputs.ast, schedule)).toEqual([]);
+    });
+});
