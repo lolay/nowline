@@ -353,10 +353,12 @@ swimlane work "Work"
             const { rows } = await itemRows(ISSUE_SOURCE);
             expect(rows.map((r) => r.id)).toEqual(['a1', 'a2', 'b1', 'c', 'd']);
             const byId = new Map(rows.map((r) => [r.id, r]));
-            expect(byId.get('a1')).toMatchObject({ group: 'outer.inner-a' });
-            expect(byId.get('b1')).toMatchObject({ group: 'outer.inner-b' });
-            expect(byId.get('d')).toMatchObject({ group: 'g2.g3' });
-            expect(byId.get('c')).toMatchObject({ group: '' });
+            // The parallels in the file are anonymous, so each row shows the
+            // innermost one's display label.
+            expect(byId.get('a1')).toMatchObject({ group: 'outer.inner-a', parallel: '<unnamed>' });
+            expect(byId.get('b1')).toMatchObject({ group: 'outer.inner-b', parallel: '<unnamed>' });
+            expect(byId.get('d')).toMatchObject({ group: 'g2.g3', parallel: '<unnamed>' });
+            expect(byId.get('c')).toMatchObject({ group: '', parallel: '<unnamed>' });
         });
 
         it('has one Items row per AST item at any nesting depth', async () => {
