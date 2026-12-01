@@ -34,8 +34,15 @@ import type {
     WavePlan,
 } from '@nowline/core';
 import { ISO_DATE_RE } from '@nowline/core/internal';
-import type { ExportInputs } from '@nowline/export-core';
-import { displayLabel, getProp, getProps, hasProp, roadmapTitle } from '@nowline/export-core';
+import type { ExportInputs, PropertyHost } from '@nowline/export-core';
+import {
+    descriptionText,
+    displayLabel,
+    getProp,
+    getProps,
+    hasProp,
+    roadmapTitle,
+} from '@nowline/export-core';
 import { calendarExceptions, type RoadmapSchedule, scheduleRoadmap } from '@nowline/layout';
 
 import { buildCalendarsBlock, STANDARD_RESOURCE_CALENDAR_UID } from './calendar.js';
@@ -83,6 +90,10 @@ interface TaskRow {
     nowlineId?: string;
     ownerRefs: string[];
     startsAt?: string;
+    /** `link:`, written as the task's Hyperlink and HyperlinkAddress. */
+    link?: string;
+    /** The `description` directive, written as the task's Notes. */
+    notes?: string;
     /** The source item, for wave membership. */
     node?: ItemDeclaration;
     /** The previous node in the lane or group: its task, or every track end of a parallel. */
@@ -96,6 +107,8 @@ interface ResourceRow {
     id: number;
     name: string;
     nowlineId?: string;
+    link?: string;
+    notes?: string;
 }
 
 /**
@@ -235,6 +248,7 @@ function collectTasks(
                 chainUids: [],
                 nowlineId: lane.name,
                 ownerRefs: getProps(lane, 'owner') as string[],
+                ...linkAndNotes(lane),
             });
             // A lane's first node links to nothing: it starts on the project start.
             walkSequence(lane.content, [], 2, ctx, drops, tasks, schedule);
@@ -254,8 +268,9 @@ function collectTasks(
                 predecessors: getProps(m, 'after') as string[],
                 chainUids: [],
                 nowlineId: m.name,
-                ownerRefs: [],
+                ownerRefs: getProps(m, 'owner') as string[],
                 startsAt: getProp(m, 'date'),
+                ...linkAndNotes(m),
             });
             if (hasProp(m, 'style')) drops.style += 1;
         } else if (entry.$type === 'AnchorDeclaration') {
@@ -271,8 +286,9 @@ function collectTasks(
                 predecessors: [],
                 chainUids: [],
                 nowlineId: a.name,
-                ownerRefs: [],
+                ownerRefs: getProps(a, 'owner') as string[],
                 startsAt: getProp(a, 'date'),
+                ...linkAndNotes(a),
             });
         }
     }
@@ -324,9 +340,7 @@ function walkNode(
     if (child.$type === 'ParallelBlock') {
         return walkParallel(child, entry, outline, ctx, drops, tasks, schedule);
     }
-    if (child.$type === 'DescriptionDirective') {
-        drops.description += 1;
-    }
+    // A lane's or group's description is its summary task's Notes.
     return entry;
 }
 
@@ -359,7 +373,8 @@ function emitGroup(
         predecessors: [...(getProps(group, 'after') as string[]), ...inheritedAfter],
         chainUids: entry,
         nowlineId: group.name,
-        ownerRefs: [],
+        ownerRefs: getProps(group, 'owner') as string[],
+        ...linkAndNotes(group),
     });
     walkSequence(group.content, [], outline + 1, ctx, drops, tasks, schedule);
     return uid;
@@ -383,6 +398,8 @@ function walkParallel(
     schedule: RoadmapSchedule,
 ): number[] {
     const after = getProps(parallel, 'after') as string[];
+    // A parallel has no task to carry its description.
+    if (descriptionText(parallel) !== undefined) drops.description += 1;
     const ends: number[] = [];
     for (const track of parallel.content) {
         if (track.$type === 'ItemDeclaration' || track.$type === 'GroupBlock') {
@@ -418,6 +435,7 @@ function emitTaskRow(
         nowlineId: item.name,
         ownerRefs: getProps(item, 'owner') as string[],
         node: item,
+        ...linkAndNotes(item),
     });
     return uid;
 }
@@ -427,7 +445,27 @@ function countDrops(item: ItemDeclaration, drops: DropCounts): void {
     if (hasProp(item, 'style')) drops.style += 1;
     if (hasProp(item, 'remaining')) drops.progress += 1;
     if (getProps(item, 'before').length > 0) drops.before += 1;
-    if (item.description) drops.description += 1;
+}
+
+function linkAndNotes(host: Parameters<typeof descriptionText>[0] & PropertyHost): {
+    link?: string;
+    notes?: string;
+} {
+    const out: { link?: string; notes?: string } = {};
+    const link = getProp(host, 'link');
+    if (link !== undefined) out.link = link;
+    const notes = descriptionText(host);
+    if (notes !== undefined) out.notes = notes;
+    return out;
+}
+
+/** Hyperlink and Notes, in MSPDI's order (both precede PredecessorLink). */
+function emitLinkAndNotes(row: { link?: string; notes?: string }, lines: string[]): void {
+    if (row.link !== undefined) {
+        lines.push(`      ${tag('Hyperlink', row.link)}`);
+        lines.push(`      ${tag('HyperlinkAddress', row.link)}`);
+    }
+    if (row.notes !== undefined) lines.push(`      ${tag('Notes', row.notes)}`);
 }
 
 function emitTask(
@@ -451,6 +489,7 @@ function emitTask(
     if (t.startsAt) {
         lines.push(`      <Start>${t.startsAt}T08:00:00</Start>`);
     }
+    emitLinkAndNotes(t, lines);
     const linked = new Set<number>();
     for (const pred of t.predecessors) {
         const uid = idToUid.get(pred);
@@ -550,8 +589,9 @@ function addWaveTasks(
             durationMinutes: 0,
             predecessors: [],
             chainUids: [],
-            ownerRefs: [],
+            ownerRefs: getProps(wave, 'owner') as string[],
             extraPredecessorUids: preds,
+            ...linkAndNotes(wave),
         });
         if (wave.name && !idToUid.has(wave.name)) idToUid.set(wave.name, endUids[i]);
     });
@@ -570,6 +610,7 @@ function collectResources(ast: NowlineFile): ResourceRow[] {
                 id: ctx.id++,
                 name: displayLabel(p),
                 nowlineId: p.name,
+                ...linkAndNotes(p),
             });
         } else if (entry.$type === 'TeamDeclaration') {
             collectTeam(entry as TeamDeclaration, out, ctx);
@@ -588,6 +629,7 @@ function collectTeam(
         id: ctx.id++,
         name: displayLabel(team),
         nowlineId: team.name,
+        ...linkAndNotes(team),
     });
     for (const child of team.content) {
         if (child.$type === 'TeamDeclaration') {
@@ -601,7 +643,13 @@ function emitResource(r: ResourceRow, lines: string[]): void {
     lines.push(`      ${tag('UID', r.uid)}`);
     lines.push(`      ${tag('ID', r.id)}`);
     lines.push(`      ${tag('Name', singleLine(r.name))}`);
+    // MSPDI order: Hyperlink and HyperlinkAddress after Name, Notes after CalendarUID.
+    if (r.link !== undefined) {
+        lines.push(`      ${tag('Hyperlink', r.link)}`);
+        lines.push(`      ${tag('HyperlinkAddress', r.link)}`);
+    }
     lines.push(`      <CalendarUID>${STANDARD_RESOURCE_CALENDAR_UID}</CalendarUID>`);
+    if (r.notes !== undefined) lines.push(`      ${tag('Notes', r.notes)}`);
     lines.push('    </Resource>');
 }
 
