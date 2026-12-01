@@ -5,12 +5,12 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:49d107927bdc876435b7f7c473935d346f993d24fb727f52a6bb66b999b38366
+.\" translated-from: nowline.5 sha256:f6604ac56e2ed11587cfcac1c53473a21613ce2520ff249a1ad2d5a9e2ba60b5
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
 .\" include, style, symbol, color, default, scale, calendar, non-working,
-.\" working)
+.\" working, break)
 .\" ainsi que les noms de
 .\" propriétés (size:, duration:, after:, before:, on:, owner:, capacity:,
 .\" labels:, link:, style:, status:, etc.) et les valeurs intégrées
@@ -1097,6 +1097,11 @@ ou
 Voir
 .Sx PROPRIÉTÉS D'ÉLÉMENT
 ci-dessous.
+Un élément peut mettre son travail en pause avec des lignes
+.Sy break
+imbriquées\ ; voir
+.Sx break
+sous PROPRIÉTÉS D'ÉLÉMENT.
 .Bd -literal -offset indent
 swimlane platform
   item auth-refactor "Auth refactor" size:l status:done
@@ -1790,6 +1795,187 @@ exigent
 .Sy on: .
 Omettre une propriété obligatoire est une erreur de validation
 nommant l'entité par identifiant ou titre.
+.Ss break \(em pause dans le travail d'un élément
+.Bd -literal -offset indent
+item id ["titre"] size:... | duration:... [wave:...]
+  [description "..."]
+  break after:... before:... duration:...
+.Ed
+.Pp
+Un
+.Sy break
+(pause) est une ligne indentée sous un
+.Sy item ,
+après la
+.Sy description
+facultative.
+Il met en pause le travail de cet élément pendant un laps de temps.
+L'élément garde son
+.Sy size:
+ou sa
+.Sy duration:
+totale\ ; une pause ajoute du temps écoulé, jamais du travail.
+Un élément peut avoir autant de pauses que voulu, dans l'ordre du
+document.
+Une pause n'a ni identifiant ni titre et ne peut pas être référencée\ ;
+ce n'est pas un mot-clé de la section roadmap.
+Ailleurs, ou avant la
+.Sy description ,
+c'est une erreur d'analyse.
+.Pp
+Une pause prend exactement deux des propriétés
+.Sy after: ,
+.Sy before:
+et
+.Sy duration: ,
+chacune au plus une fois.
+Deux suffisent à fixer la troisième\ :
+.Sy after:
+est le moment où la pause commence,
+.Sy before:
+celui où elle se termine et
+.Sy duration:
+sa longueur.
+.Bl -tag -width "duration:"
+.It Sy after:
+Moment où le travail s'arrête.
+Un seul décalage, ou des références.
+.It Sy before:
+Moment où le travail reprend.
+Un seul décalage, ou des références.
+.It Sy duration:
+Longueur de la pause, en temps ouvré selon le calendrier de la
+feuille de route, comme la durée d'un élément.
+.El
+.Pp
+Un décalage est une durée littérale
+.Pq Sy 2w
+ou un pourcentage
+.Pq Sy 50% .
+Il compte le travail propre de l'élément, en temps de barre, jamais la
+pause\ :
+.Sy after:2w
+arrête après 2w de travail comptées depuis le début de l'élément ou
+depuis la reprise de la pause précédente\ ;
+.Sy after:50%
+fait de même avec cette part du travail total de l'élément\ ;
+.Sy before:1w
+arrête quand il reste 1w de travail, et
+.Sy before:20%
+quand il en reste cette part.
+Les références sont un élément, un groupe, un parallèle, un jalon, une
+ancre, une vague ou une date ISO, ou une liste entre crochets de
+ceux-ci, et signifient ce qu'elles signifient ailleurs\ :
+.Sy after:x
+fait commencer la pause quand x se termine (pour une vague, quand elle
+se ferme)\ ;
+.Sy before:x
+la termine quand x démarre (pour une vague, quand elle s'ouvre).
+Une liste retient la fin la plus tardive pour
+.Sy after:
+et le début le plus précoce pour
+.Sy before: .
+Une référence peut désigner du travail déclaré plus loin.
+.Pp
+.Sy before:
+est strict sur une pause.
+Partout ailleurs
+.Sy before:
+est souple\ : rien ne bouge et un dépassement est peint.
+Sur une pause, il fixe la date de reprise.
+.Pp
+Paires valides\ :
+.Sy after:<décalage> + duration: \ ;
+.Sy after:<décalage> + before:<réf> \ ;
+.Sy before:<décalage> + duration: \ ;
+.Sy after:<réf> + duration: \ ;
+.Sy after:<réf> + before:<réf> \ ;
+.Sy duration: + before:<réf> .
+.Pp
+Les clés
+.Sy size: ,
+.Sy wave:
+et toute autre clé sont des erreurs sur une pause
+.Pq Sy NL.E1201 \ :
+le travail, le statut, le responsable, les étiquettes et le style
+restent sur l'élément.
+Pour reprendre dans une vague ultérieure, utilisez
+.Sy before:<vague> .
+.Pp
+Vagues.
+Sur un élément qui a une vague,
+.Sy before:<vague>
+termine la pause à l'ouverture de cette vague et déplace le travail
+qui suit la pause dans cette vague\ : un même élément peut donc
+appartenir à plusieurs vagues, une par tronçon\ ; la vague nommée doit
+être postérieure à la vague courante.
+Sur un élément sans vague
+.Pq travail de fond ,
+.Sy before:<vague>
+ne fait que dater la reprise, et l'élément reste du travail de fond de
+part et d'autre.
+.Pp
+Dessin.
+La barre est dessinée sur une seule ligne, en tronçons de même
+hauteur reliés par un connecteur en pointillés le long du bord
+inférieur à travers chaque intervalle.
+Un côté qui fait face à un intervalle est droit, les extrémités
+extérieures gardent le rayon du thème, et la légende n'est peinte
+qu'une fois.
+L'élément suivant du couloir démarre après le dernier tronçon\ ; rien
+d'autre dans le couloir ne s'exécute à l'intérieur d'un intervalle.
+Une pause qui n'ouvre aucun intervalle
+.Pq l'arrêt tombe à la fin du travail ou après, ou la reprise tombe à l'arrêt ou avant
+s'effondre et ne dessine rien\ ; l'élément est alors une barre simple.
+.Bd -literal -offset indent
+// 2w dans Foundations, rien dans Build, 2w dans Launch, 2w dans Harden.
+item search "Search rebuild" duration:6w wave:foundations
+  break after:2w before:launch
+  break after:2w before:harden
+
+// 2w de travail, 3w d'arrêt, puis le reste.
+item migrate "Data migration" duration:4w
+  break after:2w duration:3w
+
+// La moitié du travail faite, 1w d'arrêt.
+item reports "Reporting" size:l
+  break after:50% duration:1w
+.Ed
+.Pp
+Exports.
+L'export XLSX ajoute une dernière feuille
+.Sy Breaks ,
+seulement s'il existe une pause, avec les colonnes
+.Sy Item ID , Item title , Order , Pause start , Resume ,
+.Sy Pause (working days) , After , Before , Duration (as written)
+et
+.Sy Collapsed .
+Dans la feuille Items,
+.Sy Start
+est le début du premier tronçon,
+.Sy End
+la fin du dernier, et la colonne
+.Sy Wave
+liste les vagues distinctes où se trouve le travail planifié de
+l'élément, jointes par
+.Qq "; " .
+Une pause commence le premier jour ouvré où l'élément ne travaille pas.
+MS Project et Mermaid n'admettent pas d'intervalle dans une tâche\ :
+un élément avec intervalle est donc exporté en une tâche par tronçon\ ;
+dans MS Project
+.Qq "{title} (part k of N)"
+avec la pause comme décalage de lien, dans Mermaid les identifiants
+.Sy {id}-1
+à
+.Sy {id}-N
+intitulés
+.Qq "{title} (k/N)"
+avec une date de début calculée par le moteur pour chaque tronçon
+suivant (et pour le premier, lorsqu'une pause sur le début de
+l'élément le retarde).
+La pause est fixe dans les deux, elle ne suit donc plus une vague ni
+une ancre\ ; le résumé des éléments abandonnés les compte sous
+.Sy break-fixed .
 .Sh CAPACITÉ
 .Sy capacity:
 est une annotation facultative qui modélise le débit par pas de
@@ -2888,6 +3074,51 @@ la désigne) et
 (un élément dont la date
 .Sy after:
 tombe un jour non ouvré démarre le jour ouvré suivant).
+.Ss Pauses
+Ces règles s'appliquent aux fichiers qui utilisent
+.Sy break .
+Chacune a un code de diagnostic stable.
+.Bl -tag -width "NL.E1200" -offset indent -compact
+.It Sy NL.E1200
+Une pause n'a pas exactement deux des propriétés
+.Sy after: , before: , duration: ,
+ou répète l'une d'elles.
+.It Sy NL.E1201
+Une clé non autorisée sur une pause\ :
+.Sy size: , wave:
+ou toute autre clé.
+.It Sy NL.E1202
+.Sy after:<décalage>
+avec
+.Sy before:<décalage> ,
+ou
+.Sy before:<décalage>
+avec
+.Sy after:<réf> .
+.It Sy NL.E1203
+Une valeur nulle ou invalide\ : une pause ou un décalage doit être
+plus long que zéro, un pourcentage doit être supérieur à
+.Sy 0%
+et au plus égal à
+.Sy 100% ,
+un décalage ne peut pas être un élément d'une liste, et
+.Sy duration:
+est une valeur unique, pas une liste.
+.It Sy NL.E1204
+Ordre des vagues\ : une vague nommée doit être postérieure à la vague
+courante,
+.Sy after:<vague>
+n'est permis que sur un élément sans vague, et une pause ne peut pas
+nommer de vague quand la vague est héritée d'un group ou d'un
+parallel.
+.It Sy NL.E1205
+Une référence à un jalon flottant, ou un
+.Sy before:
+qui désigne un group ou un parallel contenant l'élément.
+.El
+.Pp
+Une boucle passant par les références d'une pause est l'erreur de
+dépendance circulaire existante.
 .Ss parallel et group
 .Bl -bullet -offset indent -compact
 .It

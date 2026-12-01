@@ -36,6 +36,7 @@ export const SCHEMA_VOCABULARY = {
         'wave',
         'milestone',
         'footnote',
+        'break',
     ],
     // Keywords of the `config` section. `non-working` and `working` declare
     // calendar days (specs/working-calendar.md); the others configure the
@@ -74,4 +75,7 @@ export const SCHEMA_VOCABULARY = {
         'link',
         'style',
     ],
+    // Properties valid on a `break` line, nested under an `item` after its
+    // optional description (specs/break.md): exactly two of the three.
+    breakPropertyKeys: ['after', 'before', 'duration'],
 } as const;

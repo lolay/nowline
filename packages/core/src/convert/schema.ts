@@ -61,6 +61,10 @@ function serializeNode(node: AstNode, includePositions: boolean): JsonAstNode {
     for (const [key, value] of Object.entries(node)) {
         if (key.startsWith('$')) continue;
         if (CONTAINER_KEYS.has(key) || RUNTIME_KEYS.has(key)) continue;
+        // Langium initializes every array. `breaks` is omitted when empty so a
+        // file with no break serializes byte-identically to before breaks
+        // existed (specs/break.md §8).
+        if (key === 'breaks' && Array.isArray(value) && value.length === 0) continue;
         out[key] = serializeValue(value, includePositions);
     }
     return out;

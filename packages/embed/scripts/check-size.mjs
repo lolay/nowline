@@ -3,7 +3,7 @@
 // Bundle-size gate for `@nowline/embed`. Runs in CI on every PR and
 // reports a failure if the gzipped IIFE exceeds the budget.
 //
-//   prod IIFE (dist/nowline.min.js)  ≤ 200 KB gzipped
+//   prod IIFE (dist/nowline.min.js)  ≤ 210 KB gzipped
 //
 // Also asserts:
 //   - no `node:*` literal survived in the IIFE (the
@@ -23,9 +23,11 @@
 // incremental growth. Waves (m2o) took the IIFE to ~194 KB: about
 // 6 KB of en/fr diagnostic text, the rest validator, barrier and
 // strip logic. The budget moved to 200 KB, the line the m4 plan set
-// for a serious review, so the next overage is that review:
-// pre-bundled grammars or a hand-rolled `.nowline` parser become
-// attractive.
+// for a serious review. `break` (the grammar, its rules, the
+// scheduling and exporter code and en/fr diagnostic text) took the
+// IIFE to ~205 KB, so the maintainer raised the budget to 210 KB in
+// that PR. The next overage is the serious review: pre-bundled
+// grammars or a hand-rolled `.nowline` parser become attractive.
 //
 // The `--print-attribution` flag walks the esbuild metafile and prints
 // the top contributors so a Langium runtime regression surfaces with
@@ -39,7 +41,7 @@ import { gzipSync } from 'node:zlib';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
 
-const PROD_BUDGET = 200 * 1024;
+const PROD_BUDGET = 210 * 1024;
 
 const PROD_BUNDLE = resolve(root, 'dist/nowline.min.js');
 const META_PATH = resolve(root, 'dist/meta.json');

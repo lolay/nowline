@@ -14,6 +14,7 @@
 //   NL.E0800–E0899  style / color / symbol
 //   NL.E0900–E0999  calendar declarations (non-working / working)
 //   NL.E1100–E1199  waves
+//   NL.E1200–E1299  breaks
 //   NL.W0700–W0799  warnings (silently-ignored input)
 //   NL.W1000–W1099  layout warnings (author intent lost)
 //   NL.W1100–W1199  wave warnings
@@ -140,6 +141,14 @@ export type MessageCode =
     | 'NL.E1105' // wave-disallowed-property
     | 'NL.E1106' // wave-after-invalid-target
 
+    // Breaks (NL.E1200–E1299)
+    | 'NL.E1200' // break-key-count
+    | 'NL.E1201' // break-disallowed-key
+    | 'NL.E1202' // break-invalid-pair
+    | 'NL.E1203' // break-invalid-value
+    | 'NL.E1204' // break-wave-order
+    | 'NL.E1205' // break-invalid-reference
+
     // Layout warnings (NL.W1000–W1099)
     | 'NL.W1000' // now-line-outside-window
     // NL.W1001 (wave-pin-moved) is retired with item pins; never reuse it.
@@ -255,6 +264,12 @@ export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.E1104',
     'NL.E1105',
     'NL.E1106',
+    'NL.E1200',
+    'NL.E1201',
+    'NL.E1202',
+    'NL.E1203',
+    'NL.E1204',
+    'NL.E1205',
     'NL.W1000',
     'NL.W1002',
     'NL.W1100',

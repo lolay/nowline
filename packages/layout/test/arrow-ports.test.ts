@@ -68,6 +68,9 @@ interface Span {
     start: number;
     end: number;
     box: BoundingBox;
+    /** An item with breaks: where its first stretch ends and its last one starts (dates in x). */
+    firstEnd?: number;
+    lastStart?: number;
 }
 
 function childrenOf(lanes: PositionedSwimlane[]): PositionedTrackChild[] {
@@ -134,9 +137,30 @@ function check(
         const bars: BoundingBox[] = [];
         for (const child of childrenOf(chart.lanes)) {
             if (child.kind === 'item') {
-                bars.push(child.box);
+                // Each stretch is its own bar: a vertical leg may cross a gap.
+                const stretches = child.stretches;
+                if (stretches) {
+                    for (const s of stretches) {
+                        bars.push({
+                            x: s.x,
+                            y: child.box.y,
+                            width: s.width,
+                            height: child.box.height,
+                        });
+                    }
+                } else bars.push(child.box);
                 const d = dates.get(child);
-                if (child.id && d) spans.set(child.id, { ...d, box: child.box });
+                if (child.id && d) {
+                    const first = stretches?.[0];
+                    const last = stretches?.[stretches.length - 1];
+                    spans.set(child.id, {
+                        ...d,
+                        box: child.box,
+                        ...(first && last
+                            ? { firstEnd: first.x + first.width, lastStart: last.x }
+                            : {}),
+                    });
+                }
             } else if (child.id) {
                 const { box } = child;
                 spans.set(child.id, { start: box.x, end: box.x + box.width, box });
@@ -158,7 +182,10 @@ function check(
                     out.push(`${label}: diagonal segment ${i}`);
                 }
             }
-            const firstDay = [target.start, Math.min(target.end, target.start + ppd)];
+            const firstDay = [
+                target.start,
+                Math.min(target.firstEnd ?? target.end, target.start + ppd),
+            ];
             if (!inRange(last.x, firstDay[0], firstDay[1])) {
                 out.push(
                     `${label}: ends at x ${last.x}, outside the target's first day ${firstDay}`,
@@ -171,7 +198,10 @@ function check(
             const source = spans.get(edge.fromId);
             const markerX = chart.markers.get(edge.fromId);
             if (source) {
-                const lastDay = [Math.max(source.start, source.end - ppd), source.end];
+                const lastDay = [
+                    Math.max(source.lastStart ?? source.start, source.end - ppd),
+                    source.end,
+                ];
                 if (!inRange(first.x, lastDay[0], lastDay[1])) {
                     out.push(
                         `${label}: starts at x ${first.x}, outside the source's last day ${lastDay}`,
@@ -377,5 +407,126 @@ swimlane s "S"
         const e = edgesOf(model).get('a>b');
         expect(e?.head).toBe('dot');
         expect(e?.headWidth).toBe(3);
+    });
+});
+
+describe('arrows to and from an item with breaks (specs/break.md §6)', () => {
+    const HEADER = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+`;
+    const stretchesOf = (model: PositionedRoadmap, id: string) => {
+        for (const child of childrenOf(model.swimlanes)) {
+            if (child.kind === 'item' && child.id === id) return child;
+        }
+        throw new Error(`no item ${id}`);
+    };
+
+    it('lands on the first stretch, its head as wide as that stretch', async () => {
+        // The first stretch is one day (about 6 px), the whole bar far wider.
+        const { model, out } = await layout(`${HEADER}
+swimlane a "A"
+  item pre duration:1w
+swimlane b "B"
+  item x duration:5d after:pre
+    break after:1d duration:2w
+`);
+        expect(out).toEqual([]);
+        const x = stretchesOf(model, 'x');
+        const first = x.stretches![0];
+        const e = edgesOf(model).get('pre>x')!;
+        const tip = e.waypoints.at(-1)!;
+        expect(tip.x).toBeGreaterThan(first.x);
+        expect(tip.x).toBeLessThan(first.x + first.width);
+        expect(e.headWidth).toBeCloseTo(Math.min(7, first.width), 6);
+        expect(e.headWidth).toBeLessThan(7);
+    });
+
+    it('leaves the last stretch, on its last day', async () => {
+        const { model, out } = await layout(`${HEADER}
+swimlane a "A"
+  item x duration:5w
+    break after:1w duration:2w
+swimlane b "B"
+  item y duration:1w after:x
+`);
+        expect(out).toEqual([]);
+        const x = stretchesOf(model, 'x');
+        const last = x.stretches![x.stretches!.length - 1];
+        const from = edgesOf(model).get('x>y')!.waypoints[0];
+        expect(from.x).toBeGreaterThan(last.x);
+        expect(from.x).toBeLessThanOrEqual(last.x + last.width + 1);
+        expect(from.x).toBeCloseTo(x.dateSpan.endX - model.timeline.pixelsPerDay / 2, 6);
+    });
+
+    it('draws no arrow for a same-row successor that starts where the last stretch ends', async () => {
+        const { model } = await layout(`${HEADER}
+swimlane a "A"
+  item x duration:5w
+    break after:1w duration:2w
+  item y duration:1w after:x
+`);
+        expect(model.edges).toEqual([]);
+    });
+
+    it('draws one dotted leg from the last stretch for a same-row successor that waits', async () => {
+        const { model, out } = await layout(`${HEADER}
+anchor later date:2026-03-23
+
+swimlane a "A"
+  item x duration:5w
+    break after:1w duration:2w
+  item y duration:1w after:[x, later]
+`);
+        expect(out).toEqual([]);
+        const x = stretchesOf(model, 'x');
+        const e = edgesOf(model).get('x>y')!;
+        expect(e.slack).toBe(true);
+        expect(e.waypoints).toHaveLength(2);
+        expect(e.waypoints[0].x).toBeCloseTo(x.dateSpan.endX, 6);
+        expect(e.waypoints[0].x).toBeGreaterThan(x.stretches![1].x);
+    });
+
+    it('measures a dotted stub from an anchor to the first stretch', async () => {
+        const source = (date: string) => `${HEADER}
+anchor go date:${date}
+
+swimlane a "A"
+  item pre duration:1w
+  item x duration:5w after:[pre, go]
+    break after:1w duration:2w
+`;
+        // On the anchor's date... the item starts later (after pre): a stub.
+        const { model, out } = await layout(source('2026-01-05'));
+        expect(out).toEqual([]);
+        const x = stretchesOf(model, 'x');
+        const stub = edgesOf(model).get('go>x')!;
+        expect(stub.slack).toBe(true);
+        expect(stub.waypoints.at(-1)!.x).toBeCloseTo(x.stretches![0].x, 6);
+        // An item that starts on its anchor touches the line: no stub.
+        const touching = await layout(source('2026-01-12'));
+        expect(edgesOf(touching.model).has('go>x')).toBe(false);
+    });
+
+    it('a vertical leg may cross a gap', async () => {
+        // Rows: s (ends Feb 2) / m (a gap Jan 19-Feb 9 under that day) / t (starts Feb 2).
+        const { model, out } = await layout(`${HEADER}
+swimlane a "A"
+  item s duration:4w
+swimlane b "B"
+  item m duration:6w
+    break after:2w duration:3w
+swimlane c "C"
+  item t duration:1w after:s
+`);
+        expect(out).toEqual([]);
+        const m = stretchesOf(model, 'm');
+        const [first, second] = m.stretches!;
+        const wp = edgesOf(model).get('s>t')!.waypoints;
+        // Both vertical legs drop through the pause, clear of every stretch edge.
+        for (const legX of [wp[0].x, wp.at(-1)!.x]) {
+            expect(legX).toBeGreaterThan(first.x + first.width);
+            expect(legX).toBeLessThan(second.x);
+        }
     });
 });

@@ -22,7 +22,7 @@
 // past the axis end grows the axis by the one column it was capped to.
 
 import { containerHeaderRightX } from '../container-header-geometry.js';
-import type { PositionedSwimlane, PositionedTrackChild } from '../types.js';
+import type { PositionedItem, PositionedSwimlane, PositionedTrackChild } from '../types.js';
 
 /**
  * Rightmost x anything in a placed track child paints: an item's bar, its
@@ -47,6 +47,20 @@ export function trackChildPaintedRightX(child: PositionedTrackChild): number {
     let right = Math.max(child.box.x + child.box.width, containerHeaderRightX(child));
     for (const sub of child.children) right = Math.max(right, trackChildPaintedRightX(sub));
     return right;
+}
+
+/**
+ * Rightmost x an item's spilled caption, decorations and chips reach, or
+ * negative infinity when nothing spills. `trackChildPaintedRightX` minus the
+ * bar: for an item with breaks the spill may sit in a gap, left of the hull's
+ * right edge.
+ */
+export function trackChildSpillRightX(item: PositionedItem): number {
+    const spills = item.textSpills || item.dotSpills || item.iconSpills || item.footnoteSpills;
+    return Math.max(
+        spills ? item.decorationsRightX : Number.NEGATIVE_INFINITY,
+        item.chipsOutside ? item.chipsRightX : Number.NEGATIVE_INFINITY,
+    );
 }
 
 /** Rightmost x reached by any leaf item bar across `swimlanes`, recursing

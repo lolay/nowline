@@ -29,6 +29,14 @@ export const ITEM_CAPTION_INSET_X_PX = 12;
  */
 export const ITEM_CAPTION_SPILL_GAP_PX = 6;
 
+/**
+ * The gutter (px) kept between a spilled cluster and the next bar on the row:
+ * the row packer adds it to the cluster's right edge, and a caption placed in
+ * the gap of an item with breaks keeps the same clearance before the next
+ * stretch.
+ */
+export const ITEM_SPILL_GUTTER_PX = 6;
+
 /** Baseline Y of the title text relative to the bar's top. */
 export const ITEM_CAPTION_TITLE_BASELINE_OFFSET_PX = 20;
 

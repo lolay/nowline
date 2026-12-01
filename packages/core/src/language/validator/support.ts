@@ -7,6 +7,7 @@ import type { NowlineFile } from '../../generated/ast.js';
 import type { MessageArgs, MessageCode } from '../../i18n/index.js';
 import { tr } from '../../i18n/index.js';
 import { isRealIsoDate, propKey } from '../../util/props.js';
+import type { BreakFinding } from '../breaks.js';
 import type { WaveFinding } from '../waves.js';
 
 export type StartState =
@@ -69,6 +70,18 @@ export function acceptWaveFinding(accept: ValidationAcceptor, finding: WaveFindi
     // The finding's `args` is the code's argument object; the union of codes
     // does not narrow through the generic, so widen it to one code here.
     acceptTr(accept, finding.severity, info, finding.code as 'NL.E1100', finding.args as never);
+}
+
+// Translate a break-rule finding (`breaks.ts`) into a diagnostic.
+export function acceptBreakFinding(accept: ValidationAcceptor, finding: BreakFinding): void {
+    const info: DiagnosticInfo = {
+        node: finding.node,
+        ...(finding.property === undefined
+            ? {}
+            : { property: finding.property as Properties<AstNode> }),
+        ...(finding.index === undefined ? {} : { index: finding.index }),
+    };
+    acceptTr(accept, finding.severity, info, finding.code as 'NL.E1200', finding.args as never);
 }
 
 export function locationOf(node: AstNode): string {

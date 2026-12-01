@@ -19,7 +19,7 @@ swimlane <id> "<title>"
   item <id> "<title>" duration:3w
 \`\`\`
 
-Entity types: \`swimlane\`, \`group\`, \`parallel\`, \`item\`, \`wave\`, \`milestone\`, \`anchor\`.
+Entity types: \`swimlane\`, \`group\`, \`parallel\`, \`item\`, \`break\` (a line under an item), \`wave\`, \`milestone\`, \`anchor\`.
 
 Items need \`duration:\` or \`size:\`. Use 2-space indentation under parents.
 
@@ -28,6 +28,15 @@ Items need \`duration:\` or \`size:\`. Use 2-space indentation under parents.
 \`duration:\` (or \`size:\`), \`status:\`, \`remaining:\`, \`owner:\`, \`wave:\`, \`after:\`, \`before:\`, \`labels:\`, \`link:\`, \`style:\`.
 
 There is NO \`progress:\` or \`color:\` key. Show completion with \`status:\` + \`remaining:\`; set visuals with a \`style:\` reference (see full reference).
+
+## Breaks
+
+\`\`\`
+item search "Search" duration:6w wave:build
+  break after:2w before:launch
+\`\`\`
+
+A \`break\` line under an item pauses its work: give exactly two of \`after:\`, \`before:\` and \`duration:\` (a \`2w\` or \`50%\` offset, an id, a wave, or a date). The item keeps its total duration; a break has no id, title or other keys.
 
 ## Progress & status
 

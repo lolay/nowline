@@ -75,6 +75,62 @@ export function rectFrame(
     });
 }
 
+/**
+ * A bar as a closed path, each end rounded to `r` or square: the shape of an
+ * item stretch, whose side that faces a gap is square (specs/break.md §7).
+ * Draws the same outline as `rectFrame`'s `<rect>` when both ends are round.
+ */
+export function endsPath(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number,
+    ends: { left: boolean; right: boolean },
+): string {
+    const rl = ends.left ? r : 0;
+    const rr = ends.right ? r : 0;
+    const arc = (radius: number, ex: number, ey: number): string =>
+        radius > 0 ? ` A${num(radius)} ${num(radius)} 0 0 1 ${num(ex)} ${num(ey)}` : '';
+    return (
+        `M${num(x + rl)} ${num(y)}` +
+        ` H${num(x + w - rr)}` +
+        arc(rr, x + w, y + rr) +
+        ` V${num(y + h - rr)}` +
+        arc(rr, x + w - rr, y + h) +
+        ` H${num(x + rl)}` +
+        arc(rl, x, y + h - rl) +
+        ` V${num(y + rl)}` +
+        arc(rl, x + rl, y) +
+        ' Z'
+    );
+}
+
+/**
+ * One stretch of an item with a real gap, as `rectFrame` draws a plain bar
+ * but as a `<path>` whose gap-facing sides are square. `ends` says which of
+ * the stretch's two ends are the item's own (rounded); the other faces a gap.
+ */
+export function stretchFrame(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    style: ResolvedStyle,
+    ends: { left: boolean; right: boolean },
+    extra: Record<string, string | number | undefined | null | boolean> = {},
+): string {
+    const r = Math.min(CORNER_RADIUS_PX[style.cornerRadius] ?? 4, h / 2, w / 2);
+    return tag('path', {
+        d: endsPath(x, y, w, h, r, ends),
+        fill: style.bg === 'none' ? 'transparent' : style.bg,
+        stroke: style.fg,
+        'stroke-width': 1,
+        'stroke-dasharray': strokeDash(style) ?? null,
+        ...extra,
+    });
+}
+
 /** `a ∩ b`, or undefined when they do not overlap. */
 export function intersectBox(a: BoundingBox, b: BoundingBox): BoundingBox | undefined {
     const x1 = Math.max(a.x, b.x);

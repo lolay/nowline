@@ -15,6 +15,7 @@ import {
     CONTAINER_HEADER_CLEARANCE_PX,
     containerHeaderRightX,
 } from '../container-header-geometry.js';
+import { ITEM_SPILL_GUTTER_PX } from '../item-bar-geometry.js';
 import { type LayoutContext, type LayoutHelpers, newCursor } from '../layout-context.js';
 import { RowPacker } from '../row-packer.js';
 import { resolveChildStart } from '../start-rules.js';
@@ -127,7 +128,7 @@ export function sequenceRowTrack(
         // raw start.
         const predictedStart = ctx.scale.startX(desiredStart);
         const measure = measureItem(item, predictedStart, ctx);
-        const desiredEnd = predictedStart + measure.naturalWidth;
+        const desiredEnd = measure.itemStartX + measure.naturalWidth;
         // Row pitch = `step()` + the bar's growth. Keeps the inter-row
         // visible gap (= step - bandwidth) intact when a title wraps or an
         // item's labels wrap and grow the bar. The placed box is
@@ -135,7 +136,7 @@ export function sequenceRowTrack(
         const pitch = step + measure.barExtra;
         const { rowIndex, y: rowY } = packer.placeItem({
             childId: item.name ?? '',
-            desiredStart: predictedStart,
+            desiredStart: measure.itemStartX,
             desiredEnd,
             predictedHeight: pitch,
             pendingIds,
@@ -150,12 +151,14 @@ export function sequenceRowTrack(
         // painted box when the 1 px floor makes it wider. The row packer
         // keeps it, so a following bar never overlaps it.
         const itemLogicalEnd = Math.max(
-            predictedStart + measure.naturalWidth,
+            measure.itemStartX + measure.naturalWidth,
             positioned.box.x + positioned.box.width,
         );
         // The time cursor advances by the duration, so the next chained
         // item starts on its date, as in engine C.
-        const durationEnd = predictedStart + itemSpanPx(ctx, predictedStart, measure.durationDays);
+        const durationEnd = measure.breaks
+            ? measure.breaks.end
+            : predictedStart + itemSpanPx(ctx, predictedStart, measure.durationDays);
         timeCursorX = Math.max(timeCursorX, durationEnd);
 
         packer.commitItem({
@@ -186,9 +189,14 @@ function firstTrackOffsetY(block: PositionedTrackChild): number {
  * `decorationsRightX` already aggregates the spilled dot / icon / footnote /
  * caption right edges from `sequenceItem`; the chip column tracks separately
  * via `chipsRightX`. A 6 px buffer leaves the next chained item's bar a
- * visible gutter past the spilled cluster instead of butting against it.
+ * visible gutter (`ITEM_SPILL_GUTTER_PX`) past the spilled cluster instead of
+ * butting against it.
  */
 function itemSpillReservation(item: PositionedItem): number | null {
+    // A caption cluster in the first gap of an item with breaks lies inside
+    // the item's hull, which the packer already holds (specs/break.md §6): it
+    // reserves nothing past the last stretch.
+    if (item.captionPlacement === 'gap') return null;
     const spills =
         item.textSpills ||
         item.chipsOutside ||
@@ -196,7 +204,10 @@ function itemSpillReservation(item: PositionedItem): number | null {
         item.iconSpills ||
         item.footnoteSpills;
     if (!spills) return null;
-    return Math.max(item.decorationsRightX, item.chipsOutside ? item.chipsRightX : 0) + 6;
+    return (
+        Math.max(item.decorationsRightX, item.chipsOutside ? item.chipsRightX : 0) +
+        ITEM_SPILL_GUTTER_PX
+    );
 }
 
 /**
