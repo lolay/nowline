@@ -256,6 +256,40 @@ describe('BK5 NL.E1203: value limits', () => {
         expect(codes(ds)).toEqual(['NL.E1203']);
     });
 
+    it('a list-valued duration is one error on the list, and nothing else', async () => {
+        const ds = await run(
+            'swimlane s',
+            '  item a duration:4w',
+            '    break after:1w duration:[1w, 2w]',
+        );
+        expect(at(ds)).toEqual([`NL.E1203@${FIRST + 2}`]);
+        expect(ds[0].message).toBe(
+            '[1w, 2w] is not a valid break duration: a duration is a single value, not a list.',
+        );
+        expect(ds[0]).toMatchObject({ severity: 'error' });
+    });
+
+    it('a list-valued duration skips the pair and wave rules', async () => {
+        const ds = await run(
+            'swimlane s',
+            '  item a duration:4w wave:launch',
+            '    break duration:[1w] before:build',
+        );
+        expect(at(ds)).toEqual([`NL.E1203@${FIRST + 2}`]);
+        expect(ds[0].message).toBe(
+            '[1w] is not a valid break duration: a duration is a single value, not a list.',
+        );
+    });
+
+    it('a malformed duration before a wave adds no wave error to NL.E0400', async () => {
+        const ds = await run(
+            'swimlane s',
+            '  item a duration:4w wave:launch',
+            '    break duration:wat before:build',
+        );
+        expect(codes(ds)).toEqual(['NL.E0400']);
+    });
+
     it('a malformed duration keeps the duration-pattern error alone', async () => {
         const ds = await run(
             'swimlane s',

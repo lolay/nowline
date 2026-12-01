@@ -7,7 +7,7 @@
 //   - BK2 NL.E1200  exactly two of after:, before:, duration:
 //   - BK3 NL.E1201  no other key
 //   - BK4 NL.E1202  no pair of two offsets, no `before:<offset>` with `after:<ref>`
-//   - BK5 NL.E1203  value limits; no offset inside a list
+//   - BK5 NL.E1203  value limits; no offset inside a list; `duration:` is one value
 //   - BK6 NL.E1204  wave order
 //   - BK7 NL.E1205  floating milestone, `before:<enclosing>`
 // BK1 is the grammar. BK8 lives in `dependency-graph.ts` (a break's references
@@ -17,7 +17,9 @@
 //
 // Cascade control (§5): a break that fails BK2 skips BK4 to BK6, because its
 // pair is unknown. A break whose values do not read as offset or reference
-// (an offset inside a list) skips BK4 and BK6 for the same reason. BK7 runs on
+// (an offset inside a list) skips BK4 and BK6 for the same reason, and so does
+// a `duration:` that is not one valid literal (NL.E0400 or the list variant of
+// NL.E1203): the break is errored and collapses, with no further diagnostic. BK7 runs on
 // every reference that resolves; one that does not is NL.E0302's alone. The
 // validator never runs the entity-property checks (NL.W0700 and friends) on a
 // break's keys: BK3 owns them.
@@ -188,11 +190,30 @@ function checkShape(brk: BreakDeclaration): { findings: BreakFinding[]; pairKnow
     }
 
     // BK5: value limits. Malformed literals keep the duration-pattern error
-    // (NL.E0400), which is not repeated here.
+    // (NL.E0400), which is not repeated here. A `duration:` that is not one
+    // valid literal (malformed, or a list) leaves the break without a pause
+    // length, so it is errored on the status path and collapses (`badDuration`).
+    let badDuration = false;
     for (const key of BREAK_KEYS) {
         for (const prop of byKey.get(key) ?? []) {
             if (key === 'duration') {
                 const v = prop.value;
+                if (v === undefined) {
+                    badDuration = true;
+                    findings.push({
+                        severity: 'error',
+                        code: 'NL.E1203',
+                        args: {
+                            reason: 'duration-list',
+                            key,
+                            value: `[${prop.values.join(', ')}]`,
+                        },
+                        node: prop,
+                        property: 'values',
+                    });
+                    continue;
+                }
+                if (!BREAK_DURATION_RE.test(v)) badDuration = true;
                 if (v !== undefined && BREAK_DURATION_RE.test(v) && Number.parseFloat(v) === 0) {
                     findings.push({
                         severity: 'error',
@@ -247,7 +268,10 @@ function checkShape(brk: BreakDeclaration): { findings: BreakFinding[]; pairKnow
     const shaped = ['after', 'before'].every((key) =>
         (byKey.get(key as BreakKey) ?? []).every((p) => shapeOf(p) !== 'invalid'),
     );
-    return { findings, pairKnown: !repeated && present.length === 2 && shaped };
+    return {
+        findings,
+        pairKnown: !repeated && present.length === 2 && shaped && !badDuration,
+    };
 }
 
 // --- BK4: invalid pairs ---

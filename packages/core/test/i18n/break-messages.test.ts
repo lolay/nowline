@@ -99,6 +99,9 @@ describe('NL.E1203', () => {
         expect(en('NL.E1203', { reason: 'list', key: 'before', value: '1w' })).toBe(
             '1w is not a valid break before: an offset cannot be one element of a list.',
         );
+        expect(
+            en('NL.E1203', { reason: 'duration-list', key: 'duration', value: '[1w, 2w]' }),
+        ).toBe('[1w, 2w] is not a valid break duration: a duration is a single value, not a list.');
     });
 });
 
@@ -182,6 +185,10 @@ describe('French bundle', () => {
         ['NL.E1203', fr('NL.E1203', { reason: 'zero', key: 'after', value: '0w' })],
         ['NL.E1203', fr('NL.E1203', { reason: 'percent', key: 'after', value: '0%' })],
         ['NL.E1203', fr('NL.E1203', { reason: 'list', key: 'before', value: '1w' })],
+        [
+            'NL.E1203',
+            fr('NL.E1203', { reason: 'duration-list', key: 'duration', value: '[1w, 2w]' }),
+        ],
         ['NL.E1204', fr('NL.E1204', { reason: 'not-later', name: 'a', value: 'b', current: 'c' })],
         ['NL.E1204', fr('NL.E1204', { reason: 'after-wave', name: 'a', value: 'b', wave: 'c' })],
         [

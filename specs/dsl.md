@@ -1531,10 +1531,10 @@ These rules apply to files that use `break`. BK1 is a parse error; BK2 to BK7 ru
 | BK2 | Exactly two of `after:`, `before:`, `duration:`, each at most once (variants `too-few`, `too-many`, `repeated`). | error | `NL.E1200` |
 | BK3 | A break takes no other key (variants `size`, `wave`, `other`). A break with such a key does not also report `too-few`. | error | `NL.E1201` |
 | BK4 | No `after:<offset>` + `before:<offset>` (`two-splits`), no `before:<offset>` + `after:<ref>` (`two-stops`). | error | `NL.E1202` |
-| BK5 | An offset or `duration:` is positive, a percent is in (0%, 100%], and an offset is not one element of a list (variants `zero`, `percent`, `list`). | error | `NL.E1203` |
+| BK5 | An offset or `duration:` is positive, a percent is in (0%, 100%], and an offset is not one element of a list, and `duration:` is a single value, not a list (variants `zero`, `percent`, `list`, `duration-list`). | error | `NL.E1203` |
 | BK6 | Wave order: a named wave is later than the current wave; `after:<wave>` only on an unwaved item; no named wave when the wave is inherited (variants `not-later`, `after-wave`, `container-wave`). | error | `NL.E1204` |
 | BK7 | References resolve (`NL.E0302`), do not name a floating milestone (`floating-milestone`), and a `before:` does not name a group or parallel that encloses the item (`enclosing`). A reference to later-declared work is fine. | error | `NL.E1205` |
 | BK8 | A break's references are edges of the item in rule 25, so a loop through them (a self reference, `after:<enclosing>`, a lane-order loop through `before:`) is reported. | error | rule 25 message |
 | BK9 | A barrier that does not settle with breaks present. | warning | `NL.W1002` |
 
-A break with an error resolves as collapsed for layout and moves no wave. A break that fails BK2 skips BK4 to BK6; a list with an offset (BK5 `list`) skips BK4 and BK6. `break` never draws the generic unknown-property warning `NL.W0700`, and a break's inline dates follow rules 24b, 27 and 28 (`NL.E0410`, `NL.E0412`, `NL.E0413`).
+A break with an error resolves as collapsed for layout and moves no wave. A break that fails BK2 skips BK4 to BK6; a list with an offset (BK5 `list`) and a `duration:` that is malformed or a list (BK5 `duration-list`) skip BK4 and BK6. `break` never draws the generic unknown-property warning `NL.W0700`, and a break's inline dates follow rules 24b, 27 and 28 (`NL.E0410`, `NL.E0412`, `NL.E0413`).

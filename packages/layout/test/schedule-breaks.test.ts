@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { type RoadmapSchedule, scheduleRoadmap } from '../src/index.js';
 import {
     BACKGROUND_AFTER_WAVE,
+    BAD_DURATION,
     BUSINESS,
     CAPACITY,
     ERRORED,
@@ -347,6 +348,20 @@ describe('errored breaks resolve as collapsed', () => {
             expect(s.items.get(id)?.stretches, id).toBeUndefined();
             expect(hull(s, id), id).toEqual(['2026-01-05', '2026-01-26']);
         }
+    });
+});
+
+describe('a break whose duration: is not one valid literal', () => {
+    it('collapses and moves no wave, malformed or a list', async () => {
+        const s = await scheduleOf(BAD_DURATION);
+        // `duration:wat` reads as no pause, not as a zero-length one that still
+        // moves `malformed` into Launch.
+        expect(s.items.get('malformed')?.stretches).toBeUndefined();
+        expect(hull(s, 'malformed')).toEqual(['2026-01-05', '2026-01-26']);
+        expect(s.items.get('malformed')?.waves).toEqual(['foundations']);
+        // A list-valued `duration:` is no pause either: the item stays whole.
+        expect(s.items.get('listed')?.stretches).toBeUndefined();
+        expect(hull(s, 'listed')).toEqual(['2026-01-05', '2026-01-26']);
     });
 });
 

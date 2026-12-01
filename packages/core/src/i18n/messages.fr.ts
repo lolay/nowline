@@ -540,6 +540,7 @@ export const messages: MessageBundle = {
             zero: 'une pause ou un décalage doit être supérieur à zéro',
             percent: 'un pourcentage doit être supérieur à 0 % et au plus 100 %',
             list: 'un décalage ne peut pas être un élément de liste',
+            'duration-list': 'une durée est une valeur unique, pas une liste',
         }[a.reason];
         return `${a.value} n'est pas un ${a.key} valide pour un break : ${reason}.`;
     },

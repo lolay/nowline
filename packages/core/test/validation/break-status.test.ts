@@ -103,4 +103,21 @@ describe('breakStatus', () => {
         );
         expect(errored).toEqual([0, 1]);
     });
+
+    it('counts a malformed duration: as errored, and moves no wave', async () => {
+        const { errored, status } = await statusOf(
+            'swimlane s\n  item a duration:4w wave:build\n    break duration:wat before:launch',
+            'a',
+        );
+        expect(errored).toEqual([0]);
+        expect(status.pieces).toEqual([1, 1]);
+    });
+
+    it('counts a list-valued duration: as errored', async () => {
+        const { errored } = await statusOf(
+            'swimlane s\n  item a duration:4w\n    break after:1w duration:[1w, 2w]',
+            'a',
+        );
+        expect(errored).toEqual([0]);
+    });
 });

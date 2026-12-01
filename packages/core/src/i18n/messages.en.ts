@@ -506,6 +506,7 @@ export const messages = {
             zero: 'a pause or offset must be longer than zero',
             percent: 'a percent must be above 0% and at most 100%',
             list: 'an offset cannot be one element of a list',
+            'duration-list': 'a duration is a single value, not a list',
         }[a.reason];
         return `${a.value} is not a valid break ${a.key}: ${reason}.`;
     },

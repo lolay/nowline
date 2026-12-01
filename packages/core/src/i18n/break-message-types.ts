@@ -22,7 +22,7 @@ export type E1201Args = { reason: 'size' } | { reason: 'wave' } | { reason: 'oth
 export type E1202Args = { reason: 'two-splits' | 'two-stops'; a: string; b: string };
 
 export type E1203Args = {
-    reason: 'zero' | 'percent' | 'list';
+    reason: 'zero' | 'percent' | 'list' | 'duration-list';
     key: 'after' | 'before' | 'duration';
     value: string;
 };

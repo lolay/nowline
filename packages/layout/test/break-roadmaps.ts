@@ -191,6 +191,25 @@ swimlane d "D"
     break after:1w duration:0w
 `;
 
+/**
+ * A `duration:` that is not one valid literal (NL.E0400 for `wat`, NL.E1203
+ * `duration-list` for a list) errors the break: it collapses and moves no wave.
+ */
+export const BAD_DURATION = `${FULL_HEADER}
+wave foundations "Foundations"
+wave launch "Launch"
+
+swimlane a "A"
+  item base duration:2w wave:foundations
+  item next duration:2w wave:launch
+swimlane b "B"
+  item malformed duration:3w wave:foundations
+    break duration:wat before:launch
+swimlane c "C"
+  item listed duration:3w
+    break after:1w duration:[1w, 2w]
+`;
+
 /** A loop through a break's reference: y follows x, and x resumes at y's start. */
 export const LOOP = `${FULL_HEADER}
 swimlane a "A"
@@ -281,6 +300,7 @@ export const BREAK_EXTRAS: Record<string, string> = {
     'window over the start': WINDOW_OVER_START,
     'background after:<wave>': BACKGROUND_AFTER_WAVE,
     errored: ERRORED,
+    'bad duration': BAD_DURATION,
     loop: LOOP,
     'forward in a parallel': FORWARD_IN_PARALLEL,
     'non-working:show': SHOW_WEEKENDS,
