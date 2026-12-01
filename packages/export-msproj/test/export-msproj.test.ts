@@ -314,6 +314,29 @@ milestone m "M" date:2026-02-02 owner:web
         }
     });
 
+    it('drops a parallel link and owner and a non-web link, and counts them', async () => {
+        const src = `nowline v1
+
+roadmap r "R" start:2026-01-05
+
+person sam "Sam"
+
+swimlane lane "Lane"
+  item a "A" duration:1w link:"javascript:alert(1)"
+  parallel p "P" link:https://example.com/p owner:sam
+    item c "C" duration:1w
+    item d "D" duration:1w
+`;
+        const sink = vi.fn();
+        const xml = exportMsProjXml(await buildExportInputs(src), { onLossy: sink });
+        expect(xml).not.toContain('javascript:');
+        expect(xml).not.toContain('<Hyperlink>');
+        expect(xml).not.toContain('<Assignment>');
+        expect(sink).toHaveBeenCalledWith(
+            'nowline: msproj export dropped 2 feature kinds: link (2), owner (1)',
+        );
+    });
+
     it('reports a parallel description as dropped, and nothing else', async () => {
         const sink = vi.fn();
         exportMsProjXml(await buildExportInputs(SOURCE), { onLossy: sink });

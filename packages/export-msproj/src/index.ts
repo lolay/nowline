@@ -33,6 +33,7 @@ import type {
     TeamDeclaration,
     WavePlan,
 } from '@nowline/core';
+import { isAllowedLink } from '@nowline/core';
 import { ISO_DATE_RE } from '@nowline/core/internal';
 import type { ExportInputs, PropertyHost } from '@nowline/export-core';
 import {
@@ -72,6 +73,10 @@ interface DropCounts {
     progress: number;
     before: number;
     description: number;
+    /** A `link:` with nowhere to go (a parallel) or not a web link. */
+    link: number;
+    /** A parallel's `owner:`: a parallel has no task to assign. */
+    owner: number;
     /** Wave members without an id: no link to their wave-end task. */
     waveNoId: number;
     /** Inline-date wave floors: MS Project links tasks, not dates. */
@@ -134,6 +139,8 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
         progress: 0,
         before: 0,
         description: 0,
+        link: 0,
+        owner: 0,
         waveNoId: 0,
         waveFloor: 0,
     };
@@ -146,7 +153,7 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
     const startDate = resolveStartDate(options.startDate, schedule.startDate);
 
     // Resources
-    const resources = collectResources(ast);
+    const resources = collectResources(ast, drops);
 
     // Tasks (walk roadmap entries in source order)
     const { tasks, parallelEnds } = collectTasks(ast, drops, schedule);
@@ -248,7 +255,7 @@ function collectTasks(
                 chainUids: [],
                 nowlineId: lane.name,
                 ownerRefs: getProps(lane, 'owner') as string[],
-                ...linkAndNotes(lane),
+                ...linkAndNotes(lane, drops),
             });
             // A lane's first node links to nothing: it starts on the project start.
             walkSequence(lane.content, [], 2, ctx, drops, tasks, schedule);
@@ -270,7 +277,7 @@ function collectTasks(
                 nowlineId: m.name,
                 ownerRefs: getProps(m, 'owner') as string[],
                 startsAt: getProp(m, 'date'),
-                ...linkAndNotes(m),
+                ...linkAndNotes(m, drops),
             });
             if (hasProp(m, 'style')) drops.style += 1;
         } else if (entry.$type === 'AnchorDeclaration') {
@@ -288,7 +295,7 @@ function collectTasks(
                 nowlineId: a.name,
                 ownerRefs: getProps(a, 'owner') as string[],
                 startsAt: getProp(a, 'date'),
-                ...linkAndNotes(a),
+                ...linkAndNotes(a, drops),
             });
         }
     }
@@ -374,7 +381,7 @@ function emitGroup(
         chainUids: entry,
         nowlineId: group.name,
         ownerRefs: getProps(group, 'owner') as string[],
-        ...linkAndNotes(group),
+        ...linkAndNotes(group, drops),
     });
     walkSequence(group.content, [], outline + 1, ctx, drops, tasks, schedule);
     return uid;
@@ -398,8 +405,10 @@ function walkParallel(
     schedule: RoadmapSchedule,
 ): number[] {
     const after = getProps(parallel, 'after') as string[];
-    // A parallel has no task to carry its description.
+    // A parallel has no task to carry its description, link or owner.
     if (descriptionText(parallel) !== undefined) drops.description += 1;
+    if (hasProp(parallel, 'link')) drops.link += 1;
+    if (hasProp(parallel, 'owner')) drops.owner += 1;
     const ends: number[] = [];
     for (const track of parallel.content) {
         if (track.$type === 'ItemDeclaration' || track.$type === 'GroupBlock') {
@@ -435,7 +444,7 @@ function emitTaskRow(
         nowlineId: item.name,
         ownerRefs: getProps(item, 'owner') as string[],
         node: item,
-        ...linkAndNotes(item),
+        ...linkAndNotes(item, drops),
     });
     return uid;
 }
@@ -447,13 +456,22 @@ function countDrops(item: ItemDeclaration, drops: DropCounts): void {
     if (getProps(item, 'before').length > 0) drops.before += 1;
 }
 
-function linkAndNotes(host: Parameters<typeof descriptionText>[0] & PropertyHost): {
+// A Hyperlink is live in MS Project, so only a web or mailto link is written,
+// the same filter the layout and renderer apply for callers that skip
+// validation (specs/dsl.md rule 16a); any other is counted as dropped.
+function linkAndNotes(
+    host: Parameters<typeof descriptionText>[0] & PropertyHost,
+    drops: DropCounts,
+): {
     link?: string;
     notes?: string;
 } {
     const out: { link?: string; notes?: string } = {};
     const link = getProp(host, 'link');
-    if (link !== undefined) out.link = link;
+    if (link !== undefined) {
+        if (isAllowedLink(link)) out.link = link;
+        else drops.link += 1;
+    }
     const notes = descriptionText(host);
     if (notes !== undefined) out.notes = notes;
     return out;
@@ -591,7 +609,7 @@ function addWaveTasks(
             chainUids: [],
             ownerRefs: getProps(wave, 'owner') as string[],
             extraPredecessorUids: preds,
-            ...linkAndNotes(wave),
+            ...linkAndNotes(wave, drops),
         });
         if (wave.name && !idToUid.has(wave.name)) idToUid.set(wave.name, endUids[i]);
     });
@@ -599,7 +617,7 @@ function addWaveTasks(
 
 // ---------- Resources ----------
 
-function collectResources(ast: NowlineFile): ResourceRow[] {
+function collectResources(ast: NowlineFile, drops: DropCounts): ResourceRow[] {
     const out: ResourceRow[] = [];
     const ctx = { uid: 1, id: 1 };
     for (const entry of ast.roadmapEntries) {
@@ -610,10 +628,10 @@ function collectResources(ast: NowlineFile): ResourceRow[] {
                 id: ctx.id++,
                 name: displayLabel(p),
                 nowlineId: p.name,
-                ...linkAndNotes(p),
+                ...linkAndNotes(p, drops),
             });
         } else if (entry.$type === 'TeamDeclaration') {
-            collectTeam(entry as TeamDeclaration, out, ctx);
+            collectTeam(entry as TeamDeclaration, out, ctx, drops);
         }
     }
     return out;
@@ -623,17 +641,18 @@ function collectTeam(
     team: TeamDeclaration,
     out: ResourceRow[],
     ctx: { uid: number; id: number },
+    drops: DropCounts,
 ): void {
     out.push({
         uid: ctx.uid++,
         id: ctx.id++,
         name: displayLabel(team),
         nowlineId: team.name,
-        ...linkAndNotes(team),
+        ...linkAndNotes(team, drops),
     });
     for (const child of team.content) {
         if (child.$type === 'TeamDeclaration') {
-            collectTeam(child as TeamDeclaration, out, ctx);
+            collectTeam(child as TeamDeclaration, out, ctx, drops);
         }
     }
 }
@@ -694,6 +713,8 @@ function formatDrops(drops: DropCounts): string | null {
         'progress',
         'before',
         'description',
+        'link',
+        'owner',
         'waveNoId',
         'waveFloor',
     ];

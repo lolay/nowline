@@ -666,9 +666,10 @@ function metadataCells(host: MetadataHost): Record<string, string> {
 // ---------- Sheet: Swimlanes and Groups ----------
 
 /**
- * One row per swimlane, group and parallel, in source order. Parent is the
- * enclosing container's id (or title); the Items sheet's Swimlane, Group and
- * Parallel columns join on the same labels.
+ * One row per swimlane, group and parallel, in source order, each followed by
+ * the groups and parallels inside it. ID and Parent are the plain id (Parent
+ * falls back to the enclosing container's title); the Items sheet writes a
+ * nested group as a dotted path, so the two don't always join directly.
  */
 function buildContainersSheet(wb: ExcelJS.Workbook, lanes: readonly SwimlaneDeclaration[]): void {
     const sheet = wb.addWorksheet('Swimlanes and Groups', {
