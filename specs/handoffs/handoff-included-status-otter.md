@@ -5,7 +5,7 @@ Branch: `claude/magical-dijkstra-4ph5ui` (runner-assigned). Nothing implemented 
 ## Blocked on
 
 1. lolay/nowline#296 (Apply bulk state on default lines) must merge first. Open, not merged, as of this handoff.
-2. Owner confirmation of the code allocation and message (question below).
+2. ~~Owner confirmation~~ answered 2026-12-01 (see Decisions).
 
 ## Findings
 
@@ -14,7 +14,12 @@ Branch: `claude/magical-dijkstra-4ph5ui` (runner-assigned). Nothing implemented 
 - Layout never resolves custom statuses (neutral fallback, `packages/layout/src/themes/shape.ts`), so the
   status set is a validation policy only.
 
-## Proposal put to the Owner (pending)
+## Decisions (Owner, 2026-12-01)
+
+- One code, `NL.E0303`, for every rule 15 status message: undeclared and referenced-before-declaration share it; the wording comes from an arg. (Owner picked this over a separate `NL.E0304` for the forward reference.)
+- A merged default's `status:` is checked against built-ins plus the root file's own `status` declarations.
+
+## Original proposal (superseded where Decisions differ)
 
 - `NL.E0303` status-undeclared `{ value, scope }`, used by the validator and the resolver:
   - entry: `Status "X" is not a built-in and has no declaration. Add "status X" earlier in the roadmap section.`
