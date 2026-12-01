@@ -37,7 +37,8 @@ import {
  * (rule 11); where they do, NL.E0207 is the error and the dates go
  * unjudged, as do those of a child that failed to parse and of what it
  * includes. A `roadmap:ignore` child is exempt from rule 11 and its content is
- * dropped, so its own `start:` is the only one that can judge it.
+ * dropped, so a `start:` of its own, when it declares one, judges it in place of its
+ * parent's; with none it takes its parent's, as any other child does.
  */
 function childStart(parent: NowlineFile, edge: WaveIncludeEdge, inherited: StartState): StartState {
     const child = edge.childFile;
