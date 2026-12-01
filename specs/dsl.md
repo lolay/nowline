@@ -1072,7 +1072,7 @@ swimlane core "Core"
   item b "B" duration:1w labels:[]   // same as labels:none
 ```
 
-- `labels:[]` is the list spelling of `labels:none`; the empty list unsets the other three keys too. On any other key an empty list is `NL.E0408` (the key needs at least one value). `none` is written bare: inside a list (`owner:[sam, none]`, `labels:[platform, none]`, `labels:[none]`) it is `NL.E0415`.
+- An empty list is the list spelling of `none` on each of the four keys: `labels:[]` unsets `labels:`, and `owner:[]`, `status:[]` and `capacity:[]` unset their own keys. On any other key an empty list is `NL.E0408` (the key needs at least one value). `none` is written bare: inside a list (`owner:[sam, none]`, `labels:[platform, none]`, `labels:[none]`) it is `NL.E0415`.
 - It is valid wherever the key is, whether or not a default applies. Without a default it changes nothing, and it does not warn, since a file's defaults may come from a file that includes it.
 - `status:none` draws as no status: `planned`. `capacity:none` is a capacity of 1, as when the key is absent. `owner:none` draws no owner and assigns no MS Project resource.
 - The AST and JSON keep the property as written (`owner:none`, `labels:[]`), and the printer writes it back the same way. Layout and the exporters read the key as absent: XLSX leaves the cell blank, MS Project writes no assignment, and Mermaid counts nothing as dropped.
@@ -1371,7 +1371,7 @@ The parser enforces these rules and produces clear error messages with file posi
 **Capacity**
 
 17a. `capacity:` on a `swimlane` must match a positive number literal (integer `\d+` or decimal `\d+\.\d+`). Percent form is not allowed on swimlanes. `capacity:none` and `capacity:[]` are also valid: they unset the key, and the lane has no capacity (Config Section, Defaults, "Unsetting a key").
-17b. `capacity:` on an `item` must match a positive number literal or percent literal (`\d+(\.\d+)?%`). The percent literal is parsed to its decimal equivalent (`50%` → `0.5`).
+17b. `capacity:` on an `item` must match a positive number literal or percent literal (`\d+(\.\d+)?%`). The percent literal is parsed to its decimal equivalent (`50%` → `0.5`). `capacity:none` and `capacity:[]` are also valid: they unset the key, and the item has capacity 1, as when it is absent (Config Section, Defaults, "Unsetting a key").
 17c. `capacity:` is not valid on `parallel` or `group` (same exclusion as `size`, `duration`, and `remaining`).
 17d. `utilization-warn-at:` and `utilization-over-at:` on a `swimlane` (or `default swimlane`) must each match either a positive percent literal (`\d+(\.\d+)?%`), a positive decimal (`\d+(\.\d+)?`, interpreted as a fraction — `0.8` ≡ `80%`), or the bareword `none`. Defaults: `utilization-warn-at:80%`, `utilization-over-at:100%`. When both numeric thresholds are present on the same lane (or merged from a `default swimlane`), `utilization-warn-at` must be ≤ `utilization-over-at`; otherwise it is a validation error. Not valid on any other entity type.
 17e. `capacity-icon:` value must be a built-in identifier (`none`, `multiplier`, `person`, `people`, `points`, `time`), an identifier matching a `symbol` declaration in scope, or a double-quoted Unicode literal. Like all raw style properties, it is only valid inside `style` blocks and `default <entity>` lines — not inline on entities. Defaults to `multiplier` when omitted. The same value-form rule applies to `icon:`.
