@@ -4,8 +4,9 @@ nowline v1
 // item with breaks has to share a row with, on a business calendar drawn with
 // `non-working:show`, so every stretch paints across shaded weekend bands.
 //
-// The pause on "Inside" is 12d, not a whole number of weeks, so a pause that
-// ends mid-week is stressed too.
+// The pause on "Inside" is 10d, a whole number of weeks, so the Design wave
+// closes on a Friday and the Build wave starts on the weekend after it, which
+// engine A draws at the previous wave's end and engine C dates on the Monday.
 //
 // What to look for when rendering this:
 //   - Many stretches: "Many stretches" is six hatched stretches (background
@@ -63,7 +64,7 @@ swimlane slivers "Slivers"
 
 swimlane captions "Caption placements"
   item inside "Inside: a title that wraps within its first stretch" duration:8w wave:design labels:[urgent, review]
-    break after:5w duration:12d
+    break after:5w duration:10d
   item gap "Gap" duration:6w wave:build status:in-progress
     break after:1w duration:3w
   item last "Last" duration:3w wave:build
