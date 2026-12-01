@@ -21,7 +21,13 @@ import type {
     E1204Args,
     E1205Args,
 } from './break-message-types.js';
-import type { E0203Args, E0207Args, E0208Args, E0303Args } from './include-message-types.js';
+import type {
+    E0203Args,
+    E0207Args,
+    E0208Args,
+    E0303Args,
+    E0304Args,
+} from './include-message-types.js';
 import type { MessageBundle } from './index.js';
 import type { W0703Args } from './style-message-types.js';
 import type {
@@ -285,6 +291,10 @@ export const messages: MessageBundle = {
                 return `Le statut «\u00A0${a.value}\u00A0» de «\u00A0default ${a.entity}\u00A0» n'est pas prédéfini, et ${a.root}, la roadmap à laquelle il s'applique, ne le déclare pas. Ajoutez «\u00A0status ${a.value}\u00A0» à la section roadmap de ${a.root}.`;
         }
     },
+    'NL.E0304': (a: E0304Args) =>
+        a.kind === 'before'
+            ? `La taille «\u00A0${a.value}\u00A0» est référencée avant sa déclaration. Placez «\u00A0size ${a.value}\u00A0» au-dessus de cette entité.`
+            : `La taille «\u00A0${a.value}\u00A0» n'est pas déclarée. Ajoutez «\u00A0size ${a.value} effort:<littéral>\u00A0» plus haut dans la section roadmap.`,
 
     // Valeurs de propriété
     'NL.E0400': (a: { value: string }) =>

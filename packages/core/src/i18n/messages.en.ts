@@ -23,7 +23,13 @@ import type {
     E1204Args,
     E1205Args,
 } from './break-message-types.js';
-import type { E0203Args, E0207Args, E0208Args, E0303Args } from './include-message-types.js';
+import type {
+    E0203Args,
+    E0207Args,
+    E0208Args,
+    E0303Args,
+    E0304Args,
+} from './include-message-types.js';
 import type { W0703Args } from './style-message-types.js';
 import type {
     E0202Args,
@@ -265,6 +271,10 @@ export const messages = {
                 return `Status "${a.value}" on "default ${a.entity}" is not a built-in, and ${a.root}, the roadmap it applies to, does not declare it. Add "status ${a.value}" to the roadmap section of ${a.root}.`;
         }
     },
+    'NL.E0304': (a: E0304Args) =>
+        a.kind === 'before'
+            ? `Size "${a.value}" is referenced before its declaration. Move "size ${a.value}" above this entity.`
+            : `Size "${a.value}" is not declared. Add "size ${a.value} effort:<literal>" earlier in the roadmap section.`,
 
     // Property values
     'NL.E0400': (a: { value: string }) =>
