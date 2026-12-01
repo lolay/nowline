@@ -17,6 +17,7 @@ import type {
     ParallelBlock,
     SwimlaneDeclaration,
 } from '@nowline/core';
+import { withDefaultProps } from '@nowline/core/internal';
 import {
     capacityIconDxTerms,
     estimateCapacitySuffixWidth,
@@ -170,7 +171,14 @@ export class SwimlaneNode {
         // draws (`PositionedSwimlane.tab`) are the same rectangle. Every
         // lane box sits at x 0 (`box` below); finalize sets only widths.
         const boxX = 0;
-        const owner = resolveOwnerDisplay(propValue(lane.properties, 'owner'), ctx);
+        // A lane without its own `owner:` takes `default swimlane owner:`.
+        const owner = resolveOwnerDisplay(
+            propValue(
+                withDefaultProps('swimlane', lane.properties, ctx.styleCtx.defaults),
+                'owner',
+            ),
+            ctx,
+        );
         const linkTarget = resolveLinkTarget(propValue(lane.properties, 'link'));
         const title = lane.title ?? lane.name ?? '';
         const tab = title

@@ -11,6 +11,7 @@
 // and latest end; see `container-header-geometry.ts`.
 
 import type { GroupBlock } from '@nowline/core';
+import { withDefaultProps } from '@nowline/core/internal';
 import {
     containerChrome,
     containerHeaderFootnotes,
@@ -65,21 +66,27 @@ export class GroupNode {
             ctx,
         );
         const footnotes = footnoteNumbersOn(node.name, ctx);
-        const ownerDisplay = resolveOwnerDisplay(propValue(node.properties, 'owner'), ctx);
+        const ownerDisplay = resolveOwnerDisplay(
+            // A block without its own `owner:` takes `default group owner:`.
+            propValue(withDefaultProps('group', node.properties, ctx.styleCtx.defaults), 'owner'),
+            ctx,
+        );
         // In a roadmap with waves, a group with no title, no `style:` and no
         // footnote that carries `wave:` only assigns membership: it draws
         // nothing, which would otherwise sit exactly on the wave boundary its
         // box opens at, and reserves nothing (specs/waves.md §9.7). An id
         // alone does not make it titled (Example 4's `api-track`), and
         // `labels:` does not count: a group draws no label chips (NL.W0706).
-        // A footnote or an owner does: each needs a header to sit in.
+        // A footnote or the group's own `owner:` does: each needs a header
+        // to sit in. A `default group owner:` does not, or every membership
+        // group in the roadmap would grow a header.
         const waveOnly =
             ctx.waves !== undefined &&
             node.title === undefined &&
             propValue(node.properties, 'wave') !== undefined &&
             propValue(node.properties, 'style') === undefined &&
             footnotes.length === 0 &&
-            ownerDisplay === undefined;
+            propValue(node.properties, 'owner') === undefined;
         const title = waveOnly ? undefined : (node.title ?? node.name);
         const owner = waveOnly ? undefined : ownerDisplay;
 

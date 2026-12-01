@@ -363,9 +363,13 @@ export const messages: MessageBundle = {
         `Identifiant ${a.kind} «\u00A0${a.name}\u00A0» en double.`,
 
     // Avertissements
-    'NL.W0700': (a: { key: string; entity: string; suggested: string }) =>
+    'NL.W0700': (a: { key: string; entity: string; suggested: string; directive?: boolean }) =>
         `Propriété inconnue «\u00A0${a.key}\u00A0» sur ${a.entity}. Le moteur de rendu l'ignore.${
-            a.suggested ? ` Vouliez-vous dire «\u00A0${a.suggested}\u00A0»\u00A0?` : ''
+            a.directive
+                ? ` «\u00A0${a.key}\u00A0» est une directive\u00A0: indentez-la sous la déclaration, sous la forme ${a.key} "texte".`
+                : a.suggested
+                  ? ` Vouliez-vous dire «\u00A0${a.suggested}\u00A0»\u00A0?`
+                  : ''
         }`,
     'NL.W0701': (a: W0701Args) =>
         `La vague ${q(a.id)} dans ${q(a.path)} diffère de la définition de ce fichier (${a.fields
@@ -393,7 +397,9 @@ export const messages: MessageBundle = {
     'NL.W0705': (a: { daysPerWeek: number; working: number }) =>
         `days-per-week vaut ${a.daysPerWeek}, mais la semaine laisse ${a.working} jours ouvrés.`,
     'NL.W0706': (a: { key: string; entity: string; isDefault: boolean }) =>
-        `${q(a.key)} sur ${a.isDefault ? q(`default ${a.entity}`) : a.entity} n'est ni dessiné ni exporté${a.key === 'labels' ? "\u00A0: seuls les éléments affichent des chips d'étiquette" : ''}. La valeur est conservée comme métadonnée.`,
+        a.isDefault && a.key !== 'labels'
+            ? `${q(a.key)} sur ${q(`default ${a.entity}`)} n'est pas appliqué\u00A0: indiquez-le ${a.entity === 'roadmap' ? 'sur la ligne roadmap' : `sur chaque ${a.entity}`}. La valeur est conservée comme métadonnée.`
+            : `${q(a.key)} sur ${a.isDefault ? q(`default ${a.entity}`) : a.entity} n'est ni dessiné ni exporté${a.key === 'labels' ? "\u00A0: seuls les éléments affichent des chips d'étiquette" : ''}. La valeur est conservée comme métadonnée.`,
     'NL.W0707': (a: { value: string; count: number; max: number }) =>
         `«\u00A0${a.value}\u00A0» a ${a.count} notes de bas de page, mais le graphique affiche au plus ${a.max} numéros sur une entité\u00A0: il dessine les deux premiers et «\u00A0+\u00A0», et seul le panneau des notes liste les autres. Regroupez-en certaines.`,
 

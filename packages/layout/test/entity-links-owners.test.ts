@@ -413,6 +413,60 @@ swimlane s "S"
         expect(parallel.headerHeight).toBe(CONTAINER_HEADER_BAND_PX);
     });
 
+    it('draws a default group or parallel owner, and a block owner over it', async () => {
+        const model = await lay(`nowline v1
+
+config
+
+default group owner:sam
+default parallel owner:platform-team
+
+roadmap r "Defaults" start:2026-01-05 scale:1w
+
+${PEOPLE}
+swimlane s "S"
+  group g "G"
+    item a "A" duration:1w
+  group h "H" owner:platform-team
+    item b "B" duration:1w
+  parallel p "P"
+    item c "C" duration:1w
+    item d "D" duration:1w
+`);
+        const [g, h, p] = model.swimlanes[0].children as [
+            PositionedGroup,
+            PositionedGroup,
+            PositionedParallel,
+        ];
+        expect(g.owner).toBe('Sam Chen');
+        expect(h.owner).toBe('Platform Team');
+        expect(p.owner).toBe('Platform Team');
+    });
+
+    it('keeps a wave-only group drawing nothing under a default group owner', async () => {
+        const model = await lay(`nowline v1
+
+config
+
+default group owner:sam
+
+roadmap r "Waves" start:2026-01-05 scale:1w
+
+${PEOPLE}
+wave w1
+wave w2
+
+swimlane s "S"
+  group wave:w1
+    item a "A" duration:1w
+  item b "B" duration:1w wave:w2
+`);
+        const group = model.swimlanes[0].children[0] as PositionedGroup;
+        expect(group.waveOnly).toBe(true);
+        expect(group.owner).toBeUndefined();
+        expect(group.headerHeight).toBe(0);
+    });
+
     it('draws the header of a wave group that carries an owner', async () => {
         const source = (owner: string) => `nowline v1
 

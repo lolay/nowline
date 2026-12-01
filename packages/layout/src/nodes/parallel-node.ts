@@ -7,6 +7,7 @@
 // nested `ParallelNode`.
 
 import type { GroupBlock, ItemDeclaration, ParallelBlock } from '@nowline/core';
+import { withDefaultProps } from '@nowline/core/internal';
 import {
     containerChrome,
     containerHeaderFootnotes,
@@ -55,7 +56,14 @@ export class ParallelNode {
         const beforeDate = pickInlineDate(beforeRaw);
         const title = node.title ?? node.name;
         const footnotes = footnoteNumbersOn(node.name, ctx);
-        const owner = resolveOwnerDisplay(propValue(node.properties, 'owner'), ctx);
+        const owner = resolveOwnerDisplay(
+            // A block without its own `owner:` takes `default parallel owner:`.
+            propValue(
+                withDefaultProps('parallel', node.properties, ctx.styleCtx.defaults),
+                'owner',
+            ),
+            ctx,
+        );
         const chrome = containerChrome({
             drawn: true,
             hasTitle: Boolean(title || owner),
