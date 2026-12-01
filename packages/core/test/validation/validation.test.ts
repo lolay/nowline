@@ -2409,6 +2409,23 @@ describe('NL.W0706: metadata-only properties', () => {
         expect(warningMessages(r.diagnostics)).toEqual([]);
     });
 
+    it("leaves a shared config's default status: to the files that include it", async () => {
+        // No roadmap section: `review` is declared by each including roadmap.
+        const r = await parse('nowline v1\nconfig\ndefault item status:review\n');
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it('suggests a style key only for a one-letter slip', async () => {
+        const typo = await parse(file({}, 'default item shadw:subtle'));
+        expect(warningMessages(typo.diagnostics)).toEqual([
+            'Unknown property "shadw" on "default item". The renderer ignores it. Did you mean "shadow"?',
+        ]);
+        const far = await parse(file({}, 'default milestone foo:1'));
+        expect(warningMessages(far.diagnostics)).toEqual([
+            'Unknown property "foo" on "default milestone". The renderer ignores it.',
+        ]);
+    });
+
     it('warns NL.W0700 on a key the entity does not know', async () => {
         const r = await parse(file({}, 'default milestone ownr:sam'));
         expect(errorMessages(r.diagnostics)).toEqual([]);

@@ -111,11 +111,16 @@ function checkDefaultKeys(
         if (key === 'wave') continue;
         if (UTILIZATION_KEYS.has(key) && entityType !== 'swimlane') continue;
         if (!known.has(key) && !UNIVERSAL_ENTITY_PROPS.has(key)) {
-            const candidates = [...known, ...UNIVERSAL_ENTITY_PROPS, ...STYLE_PROP_KEYS];
+            // The entity's keys first, as on its own line; a style key only
+            // for a one-letter slip, so `foo` doesn't suggest `fg`.
+            const suggested =
+                suggestKey(key, [...known, ...UNIVERSAL_ENTITY_PROPS]) ??
+                suggestKey(key, STYLE_PROP_KEYS, 1) ??
+                '';
             acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0700', {
                 key,
                 entity: where,
-                suggested: suggestKey(key, candidates) ?? '',
+                suggested,
             });
             continue;
         }
