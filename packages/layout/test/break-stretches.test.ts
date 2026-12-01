@@ -10,6 +10,7 @@ import {
     type PositionedTrackChild,
     scheduleRoadmap,
 } from '../src/index.js';
+import { ITEM_SPILL_GUTTER_PX, ITEM_STATUS_DOT_RADIUS_PX } from '../src/item-bar-geometry.js';
 import { FILE_A, FILE_W, FILE_W_NO_WALLET_BREAK, FULL_HEADER } from './break-roadmaps.js';
 import { parseAndResolve } from './helpers.js';
 
@@ -110,6 +111,30 @@ describe('PositionedItem.stretches', () => {
     });
 });
 
+describe('pause tooltips on a weekday calendar', () => {
+    const WEEKDAYS = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:business
+
+swimlane a "A"
+  item work "Work" duration:4w
+    break after:1w duration:2w
+`;
+
+    it('starts the pause on the first working day not worked, not the Saturday', async () => {
+        const item = itemsOf((await laidOut(WEEKDAYS)).model).get('work')!;
+        // Work ran Mon 01-05 to Fri 01-09; the stretch's exclusive end is Sat 01-10.
+        expect(item.pauseTooltips).toEqual(['Paused 2026-01-12 to 2026-01-26']);
+    });
+
+    it('is unchanged on a full calendar', async () => {
+        const item = itemsOf(
+            (await laidOut(WEEKDAYS.replace('calendar:business', 'calendar:full'))).model,
+        ).get('work')!;
+        expect(item.pauseTooltips).toEqual(['Paused 2026-01-12 to 2026-01-26']);
+    });
+});
+
 describe('caption cluster', () => {
     it('wraps a title inside the first stretch when it fits there', async () => {
         const item = itemsOf((await laidOut(FILE_W)).model).get('search')!;
@@ -154,6 +179,41 @@ swimlane a "A"
         expect(insights.some((i) => i.code === 'NL.I1000' && i.entityId === 'long')).toBe(true);
         // The row packer's footprint covers the spill: the next item drops a row.
         expect(items.get('next')!.box.y).toBeGreaterThan(item.box.y);
+    });
+});
+
+describe('caption clearance in the first gap', () => {
+    // A cluster in the gap keeps the gutter a spill keeps before the next bar
+    // elsewhere (ITEM_SPILL_GUTTER_PX): one exactly as wide as the gap must not
+    // touch the next stretch. Sweep the title width finely (an `i` is a few px)
+    // so some title ends within the gutter of the second stretch. The first
+    // stretch is a day wide, so the status dot spills and trails the cluster.
+    it('never places a caption closer to the next stretch than the spill gutter', async () => {
+        const placements: Array<string | undefined> = [];
+        let tightest = Number.POSITIVE_INFINITY;
+        for (let n = 1; n <= 110; n += 1) {
+            const source = `${FULL_HEADER}
+swimlane a "A"
+  item w "${'i'.repeat(n)}" duration:3d
+    break after:1d duration:8w
+`;
+            const item = itemsOf((await laidOut(source)).model).get('w')!;
+            const [, second] = item.stretches!;
+            placements.push(item.captionPlacement);
+            if (item.captionPlacement === 'gap') {
+                const clusterRight = item.dotSpillCx! + ITEM_STATUS_DOT_RADIUS_PX;
+                expect(clusterRight + ITEM_SPILL_GUTTER_PX, `${n} chars`).toBeLessThanOrEqual(
+                    second.x + TOL,
+                );
+                tightest = Math.min(tightest, second.x - clusterRight);
+            }
+        }
+        // The sweep covers both placements, in order: the title moves to `last`
+        // once it is within the gutter of the second stretch, not only past it.
+        expect(placements).toContain('gap');
+        expect(placements).toContain('last');
+        expect(placements.lastIndexOf('gap')).toBeLessThan(placements.indexOf('last'));
+        expect(tightest).toBeGreaterThanOrEqual(ITEM_SPILL_GUTTER_PX - TOL);
     });
 });
 

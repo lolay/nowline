@@ -448,7 +448,12 @@ function emitItem(
     const status = mapStatus(getProp(applied, 'status'));
     const after = expandAfter(getProps(item, 'after'), ctx);
     const scheduled = ctx.schedule.byNode.get(item);
-    const start = startTokenFor(after, chain, ctx.startDate, previousWaveOf(item, ctx.waves));
+    const natural = startTokenFor(after, chain, ctx.startDate, previousWaveOf(item, ctx.waves));
+    // A pause that covers the item's start delays it, and Mermaid's `after`
+    // cannot follow a break: the first task takes engine C's date instead.
+    const startPauses = scheduled?.breakWindows?.filter((w) => w?.overStart).length ?? 0;
+    drops.breakFixed += startPauses;
+    const start = scheduled && startPauses > 0 ? formatIsoDate(scheduled.start) : natural;
     const stretches = scheduled?.stretches;
 
     if (!stretches) {
@@ -461,9 +466,10 @@ function emitItem(
     }
 
     // A Gantt task has no gap, so each stretch is a task of its own (specs/
-    // break.md §8). The first starts as the item would; each later one on
-    // engine C's date, since Mermaid cannot follow the wave or anchor that
-    // ended the pause. The item's id, for `after` and the lane, is the last part.
+    // break.md §8). The first starts as the item would (or, after a pause over
+    // the start, on engine C's date); each later one on engine C's date, since
+    // Mermaid cannot follow the wave or anchor that ended the pause. The item's
+    // id, for `after` and the lane, is the last part.
     drops.breakFixed += stretches.length - 1;
     const name = escapeTaskName(displayLabel(item));
     stretches.forEach((stretch, k) => {

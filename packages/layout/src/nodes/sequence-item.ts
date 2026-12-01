@@ -464,16 +464,25 @@ export function syntheticItemKey(node: ItemDeclaration): string {
 
 /**
  * One `Paused <ISO start> to <ISO end>` line per gap of an item with breaks,
- * from engine C's stretches: a pause runs from a stretch's (exclusive) end to
- * the next stretch's start (specs/break.md §7).
+ * from engine C's stretches (specs/break.md §7). The pause starts on the first
+ * working day the item does not work: the day after a stretch's last worked
+ * day, skipping non-working days, so work that stopped on a Friday pauses from
+ * the Monday (not the Saturday the stretch's exclusive end falls on). It ends
+ * on the next stretch's first day.
  */
 function pauseTooltips(node: ItemDeclaration, ctx: LayoutContext): string[] {
     const stretches = ctx.schedule.byNode.get(node)?.stretches ?? [];
+    const { working } = ctx.schedule.calendar;
+    const { startDate } = ctx.schedule;
     const lines: string[] = [];
     for (let k = 0; k + 1 < stretches.length; k += 1) {
+        const pauseStart = working.dateAtWorkingIndex(
+            startDate,
+            working.workingIndexOf(startDate, stretches[k].end),
+        );
         lines.push(
             ctx.breakPaused
-                .replace('{start}', formatIsoDate(stretches[k].end))
+                .replace('{start}', formatIsoDate(pauseStart))
                 .replace('{end}', formatIsoDate(stretches[k + 1].start)),
         );
     }

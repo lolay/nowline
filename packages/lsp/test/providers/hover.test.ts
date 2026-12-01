@@ -182,6 +182,15 @@ swimlane backend "Backend"
         }
     });
 
+    it('reads a value the validator does not take as an offset as a reference', async () => {
+        // A quoted `"2h"` is one value that is not a duration literal, so core's
+        // isBreakOffset (the validator's rule) reads it as a reference; the hover
+        // must not call it an offset.
+        const text = await hoverText('break after:"2h" duration:1w');
+        expect(text).toContain('Pause: starts when item 2h finishes, lasts 1w');
+        expect(text).not.toContain('of work');
+    });
+
     it('answers on the keys and values of the line too', async () => {
         const text = await hoverText('break after:2w duration:1w', 'duration');
         expect(text).toContain('Pause: starts after 2w of work, lasts 1w');

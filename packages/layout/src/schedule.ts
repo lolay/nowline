@@ -97,20 +97,38 @@ export interface ScheduledItem {
     stretches?: ScheduledStretch[];
     /**
      * The pause each break opens, one entry per break in document order,
-     * undefined for a break that collapses; present only with `stretches`
-     * (specs/break.md decision 39). Read by the XLSX `Breaks` sheet.
+     * undefined for a break that collapses; present whenever some break opens
+     * one, a gap between stretches or a window over the item's start
+     * (specs/break.md decision 39). Read by the XLSX `Breaks` sheet and the
+     * Mermaid and MS Project exports.
      */
     breakWindows?: Array<ScheduledBreakWindow | undefined>;
+    /**
+     * The ids of the waves the scheduled work is in, each once, in order:
+     * present only for an item with breaks in a roadmap with waves, and empty
+     * for background work. A break that never opens (its wave comes after the
+     * work) is not listed, unlike the static `WavePlan.pieceWaves`.
+     */
+    waves?: string[];
 }
 
-/** The pause one break opens (UTC midnight; `start` is the day work stops, `end` the day it resumes). */
+/** The pause one break opens (UTC midnight; `start` is the first day work does not run, `end` the day it resumes). */
 export interface ScheduledBreakWindow {
-    /** The exclusive end of the work before the pause, as a stretch's `end`. */
+    /**
+     * The first working day the item does not work: the day after the last
+     * worked day, skipping non-working days (a Monday for work that stopped on
+     * a Friday). For a window over the item's start, the start it delays.
+     */
     start: Date;
     /** The first day of the work after it. */
     end: Date;
     /** The pause, in working days. */
     days: number;
+    /**
+     * True when no work precedes the pause: it covers the item's start and
+     * delays it, so `end` is the item's start (or a later window's `start`).
+     */
+    overStart: boolean;
 }
 
 /** One run of an item's work between breaks (UTC midnight; `end` exclusive). */
@@ -407,6 +425,7 @@ export function scheduleRoadmap(
                 let end = start + dur;
                 let stretches: ScheduledStretch[] | undefined;
                 let breakWindows: Array<ScheduledBreakWindow | undefined> | undefined;
+                let pieceWaveIds: string[] | undefined;
                 if (breaksOf(node).length === 0) {
                     wave?.accumulate(node, wave.plan.memberWave(node), end);
                 } else {
@@ -417,7 +436,7 @@ export function scheduleRoadmap(
                         cal,
                         status: breakStatusOf(node, wave?.plan, scope.refLookup),
                         refs: { end: endOfRef, start: startOfRef, date: dayOf },
-                        waveStart: (k) => wave!.S[k - 1],
+                        waveStart: (k) => wave?.S[k - 1],
                     });
                     const resolved = resolveBreaks(
                         { start, work: dur, wave: ew, breaks: inputs },
@@ -429,6 +448,15 @@ export function scheduleRoadmap(
                         for (const piece of resolved.pieces) {
                             wave.accumulate(node, piece.wave, piece.end);
                         }
+                        pieceWaveIds = [
+                            ...new Set(
+                                resolved.pieces.flatMap((piece) =>
+                                    piece.wave === undefined
+                                        ? []
+                                        : [wave.plan.waves[piece.wave - 1].name as string],
+                                ),
+                            ),
+                        ];
                     }
                     if (resolved.stretches.length > 1) {
                         stretches = resolved.stretches.map((s) => ({
@@ -439,12 +467,18 @@ export function scheduleRoadmap(
                                 ? { wave: wave.plan.waves[s.wave - 1].name as string }
                                 : {}),
                         }));
+                    }
+                    if (resolved.windows.some((w) => w !== undefined)) {
+                        // The pause starts on the first working day not worked,
+                        // the position of the stop (not a stretch's exclusive end,
+                        // which is a Saturday after a Friday).
                         breakWindows = resolved.windows.map((w) =>
                             w
                                 ? {
-                                      start: endAt(w.from, w.stop),
+                                      start: pointAt(w.stop),
                                       end: pointAt(w.resume),
                                       days: w.resume - w.stop,
+                                      overStart: w.overStart,
                                   }
                                 : undefined,
                         );
@@ -454,7 +488,9 @@ export function scheduleRoadmap(
                     start: pointAt(start),
                     end: endAt(start, end),
                     days: dur,
-                    ...(stretches ? { stretches, breakWindows } : {}),
+                    ...(stretches ? { stretches } : {}),
+                    ...(breakWindows ? { breakWindows } : {}),
+                    ...(pieceWaveIds ? { waves: pieceWaveIds } : {}),
                 };
                 if (scope.inByNode) itemByNode.set(node, scheduled);
                 workStart.set(node, start);

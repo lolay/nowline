@@ -12,6 +12,7 @@ import { buildExportInputs } from './helpers.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const TODAY = new Date(Date.UTC(2026, 1, 9));
+const iso = (d: Date): string => d.toISOString().slice(0, 10);
 
 async function exportSource(source: string, sourcePath?: string) {
     const inputs = await buildExportInputs(source, { today: TODAY, sourcePath });
@@ -150,6 +151,112 @@ swimlane a "A"
         expect(two.preds).toContain(p2.uid);
         expect(two.preds).not.toContain(p3.uid);
         expect(tasks.at(-1)!.name).toBe('Three (wave end)');
+    });
+
+    it('cuts a stretch that crosses a wave, so every wave opens on engine C dates', async () => {
+        // One collapses into Two at 5w (the first break), then a real gap
+        // before Three (the second): the first stretch runs through the One to
+        // Two boundary. One task for it would hold Two's opening to the end of
+        // the stretch, 2w late.
+        const source = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+wave one "One"
+wave two "Two"
+wave three "Three"
+
+swimlane a "A"
+  item x "X" duration:9w wave:one
+    break after:5w before:two
+    break after:2w before:three
+swimlane b "B"
+  item y "Y" duration:3w wave:two
+  item z "Z" duration:1w wave:three
+`;
+        const { tasks, task, xml, inputs, schedule, lossy } = await exportSource(source);
+        const x = schedule.items.get('x')!;
+        expect(x.stretches).toHaveLength(2);
+        // Parts: One's 5w, Two's 2w (touching), then Three's 2w after the gap.
+        expect(tasks.filter((t) => t.name.startsWith('X ')).map((t) => t.workingDays)).toEqual([
+            35, 14, 14,
+        ]);
+        const [p1, p2, p3] = [1, 2, 3].map((k) => task(`X (part ${k} of 3)`));
+        expect(p2.lags.size).toBe(0);
+        expect(p3.lags.get(p2.uid)).toBeGreaterThan(0);
+        expect(p3.preds).toEqual(expect.arrayContaining([p2.uid, task('Two (wave end)').uid]));
+        expect(task('One (wave end)').preds).toContain(p1.uid);
+        expect(task('One (wave end)').preds).not.toContain(p2.uid);
+        // Only the real pause is a fixed break.
+        expect(lossy.join('\n')).toContain('break-fixed (1)');
+        expect(startMismatches(xml, inputs.ast, schedule)).toEqual([]);
+        // Each wave closes where engine C closes it.
+        const { working } = schedule.calendar;
+        const dayOf = (d: Date) => working.workingIndexOf(schedule.startDate, d);
+        const starts = msProjectStarts(tasks, (iso) =>
+            working.workingIndexOf(schedule.startDate, new Date(`${iso}T00:00:00Z`)),
+        );
+        for (const id of ['one', 'two', 'three']) {
+            const end = task(`${id[0].toUpperCase()}${id.slice(1)} (wave end)`);
+            expect(starts.get(end.uid), `wave ${id} end`).toBe(dayOf(schedule.waves!.get(id)!.end));
+        }
+    });
+
+    describe('a pause over the start', () => {
+        // The pause covers the item's start: it opens no gap, so there is no part
+        // to carry the delay. The item starts no earlier than engine C's date.
+        const OVER_START = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:business
+
+swimlane a "A"
+  item v "V" duration:2w
+  item w "W" duration:2w
+    break after:v duration:3d
+  item x "X" duration:1w
+swimlane b "B"
+  item lead "Lead" duration:2w
+    break before:2w duration:1w
+`;
+
+        it('constrains the delayed item to start no earlier than engine C does', async () => {
+            const { xml, task, inputs, schedule, lossy } = await exportSource(OVER_START);
+            expect(iso(schedule.items.get('w')!.start)).toBe('2026-01-22');
+            expect(task('W').notBefore).toBe('2026-01-22');
+            // A lane-first item has no predecessor to carry a lag; it is constrained too.
+            expect(task('Lead').notBefore).toBe(iso(schedule.items.get('lead')!.start));
+            expect(task('V').notBefore).toBeUndefined();
+            expect(task('X').notBefore).toBeUndefined();
+            expect(xml).toContain('<ConstraintType>4</ConstraintType>');
+            expect(startMismatches(xml, inputs.ast, schedule)).toEqual([]);
+            expect(lossy.join('\n')).toContain('break-fixed (2)');
+        });
+
+        it('exports an item with no pause over its start without a constraint', async () => {
+            const plain = await exportSource(OVER_START.replace(/ {4}break .*\n/g, ''));
+            expect(plain.xml).not.toContain('ConstraintType');
+            expect(plain.lossy.join('\n')).not.toContain('break-fixed');
+        });
+
+        it('constrains the first part of an item that also has a gap', async () => {
+            const { task, tasks, xml, inputs, schedule } = await exportSource(`nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:business
+
+swimlane a "A"
+  item v "V" duration:2w
+  item w "W" duration:4w
+    break after:v duration:3d
+    break after:1w duration:1w
+`);
+            const parts = tasks.filter((t) => t.name.startsWith('W '));
+            expect(parts).toHaveLength(2);
+            expect(task('W (part 1 of 2)').notBefore).toBe(
+                iso(schedule.items.get('w')!.stretches![0].start),
+            );
+            expect(task('W (part 2 of 2)').notBefore).toBeUndefined();
+            expect(startMismatches(xml, inputs.ast, schedule)).toEqual([]);
+        });
     });
 
     for (const rel of ['examples/breaks.nowline', 'tests/break-anchors.nowline']) {

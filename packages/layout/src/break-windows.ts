@@ -91,16 +91,22 @@ export interface BreakStretch {
 }
 
 /**
- * The gap one break opens between two runs of work: the pause the exporters
- * report per break (the XLSX `Breaks` sheet).
+ * The pause one break opens: the window `[stop, resume)` the exporters report
+ * per break (the XLSX `Breaks` sheet). A pause between two runs of work is a
+ * gap; one that covers the item's start has no work before it and only
+ * delays the item.
  */
 export interface BreakWindow {
-    /** The start of the last piece before the pause (where the work ran up to `stop`). */
-    from: number;
-    /** Where the work stopped. */
+    /** Where the work stopped (for a window over the start, the item's start before it). */
     stop: number;
     /** Where the work resumed. */
     resume: number;
+    /**
+     * True when no work precedes the pause: it covers the item's start and
+     * delays it (specs/break.md §4.2). The exporters carry that delay to the
+     * first stretch, since neither Mermaid nor MS Project can follow a break.
+     */
+    overStart: boolean;
 }
 
 export interface ResolvedBreaks {
@@ -113,9 +119,9 @@ export interface ResolvedBreaks {
     /** The last piece's end. */
     end: number;
     /**
-     * One entry per break, in document order: the gap it opens after work and
-     * before work, or undefined when it collapses (or a window that only
-     * delays the item's start). Read by the exporters; the engines ignore it.
+     * One entry per break, in document order: the pause it opens (a gap
+     * between work, or a window over the item's start), or undefined when it
+     * collapses. Read by the exporters; the engines ignore it.
      */
     windows: Array<BreakWindow | undefined>;
 }
@@ -199,8 +205,7 @@ export function resolveBreaks(input: ResolveBreaksInput, axis: BreakAxis): Resol
         }
         // A resume at or before the stop opens no gap: the break is collapsed.
         if (gt(resume, t)) {
-            const prior = pieces[pieces.length - 1];
-            if (prior) windows[index] = { from: prior.start, stop: t, resume };
+            windows[index] = { stop: t, resume, overStart: pieces.length === 0 };
             t = resume;
         }
         wave = next;

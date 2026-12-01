@@ -1758,8 +1758,10 @@ is the first stretch's start,
 .Sy End
 the last stretch's end, and the
 .Sy Wave
-column lists the distinct waves of the item's pieces, joined by
+column lists the distinct waves the item's scheduled work is in, joined
+by
 .Qq "; " .
+A pause starts on the first working day the item does not work.
 MS Project and Mermaid have no gap in a task, so an item with a gap
 is exported as one task per stretch: in MS Project
 .Qq "{title} (part k of N)"
@@ -1769,7 +1771,8 @@ to
 .Sy {id}-N
 titled
 .Qq "{title} (k/N)"
-with an engine-dated start for each later stretch.
+with an engine-dated start for each later stretch (and for the first
+one, when a pause over the item's start delays it).
 The pause is fixed in both, so it no longer follows a wave or an
 anchor; the drop summary counts these as
 .Sy break-fixed .

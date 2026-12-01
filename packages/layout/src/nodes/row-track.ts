@@ -15,6 +15,7 @@ import {
     CONTAINER_HEADER_CLEARANCE_PX,
     containerHeaderRightX,
 } from '../container-header-geometry.js';
+import { ITEM_SPILL_GUTTER_PX } from '../item-bar-geometry.js';
 import { type LayoutContext, type LayoutHelpers, newCursor } from '../layout-context.js';
 import { RowPacker } from '../row-packer.js';
 import { resolveChildStart } from '../start-rules.js';
@@ -188,7 +189,8 @@ function firstTrackOffsetY(block: PositionedTrackChild): number {
  * `decorationsRightX` already aggregates the spilled dot / icon / footnote /
  * caption right edges from `sequenceItem`; the chip column tracks separately
  * via `chipsRightX`. A 6 px buffer leaves the next chained item's bar a
- * visible gutter past the spilled cluster instead of butting against it.
+ * visible gutter (`ITEM_SPILL_GUTTER_PX`) past the spilled cluster instead of
+ * butting against it.
  */
 function itemSpillReservation(item: PositionedItem): number | null {
     // A caption cluster in the first gap of an item with breaks lies inside
@@ -202,7 +204,10 @@ function itemSpillReservation(item: PositionedItem): number | null {
         item.iconSpills ||
         item.footnoteSpills;
     if (!spills) return null;
-    return Math.max(item.decorationsRightX, item.chipsOutside ? item.chipsRightX : 0) + 6;
+    return (
+        Math.max(item.decorationsRightX, item.chipsOutside ? item.chipsRightX : 0) +
+        ITEM_SPILL_GUTTER_PX
+    );
 }
 
 /**

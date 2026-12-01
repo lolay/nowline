@@ -246,6 +246,52 @@ ${breakLine}  item y "Y" duration:1w
         expect(collapsed.md).not.toContain('break-fixed');
     });
 
+    // A pause over the item's start delays the item and opens no gap: no part to
+    // carry the delay, so the first task takes engine C's date (specs/break.md §8).
+    describe('a pause over the start', () => {
+        const OVER_START = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:business
+
+swimlane a "A"
+  item v "V" duration:2w
+  item w "W" duration:2w
+    break after:v duration:3d
+  item x "X" duration:1w
+`;
+
+        it('starts the item where engine C does, not right after its predecessor', async () => {
+            const { md, schedule, inputs } = await exportSource(OVER_START);
+            const w = schedule.items.get('w')!;
+            // 2026-01-19 is v's end; the pause pushes w three working days on.
+            expect(iso(w.start)).toBe('2026-01-22');
+            expect(md).toContain('W :w, 2026-01-22, 10d');
+            expect(md).not.toContain('W :w, after v');
+            expectEngineCDates(md, inputs.ast, schedule);
+            // X still follows W.
+            expect(md).toContain('X :x, after w, 5d');
+        });
+
+        it('counts the fixed pause as break-fixed', async () => {
+            const { md } = await exportSource(OVER_START);
+            expect(md).toContain('break-fixed (1)');
+        });
+
+        it('leaves an item with no pause over its start as it was', async () => {
+            const plain = await exportSource(
+                OVER_START.replace('    break after:v duration:3d\n', ''),
+            );
+            expect(plain.md).toContain('W :w, after v, 10d');
+            expect(plain.md).not.toContain('break-fixed');
+        });
+
+        it('tests/break-collapse.nowline: every item lands on engine C dates', async () => {
+            const file = path.join(REPO, 'tests/break-collapse.nowline');
+            const { inputs, schedule, md } = await exportSource(readFileSync(file, 'utf8'), file);
+            expectEngineCDates(md, inputs.ast, schedule);
+        });
+    });
+
     for (const rel of ['examples/breaks.nowline', 'tests/break-anchors.nowline']) {
         it(`${rel}: every part, and what follows, lands on engine C's dates`, async () => {
             const file = path.join(REPO, rel);

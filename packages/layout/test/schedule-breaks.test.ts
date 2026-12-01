@@ -204,6 +204,75 @@ describe('calendar:business: breaks count working days', () => {
     });
 });
 
+describe('break windows: where each pause starts and ends', () => {
+    const windows = (s: RoadmapSchedule, id: string) =>
+        s.items
+            .get(id)
+            ?.breakWindows?.map(
+                (w) => w && ([iso(w.start), iso(w.end), w.days, w.overStart] as const),
+            );
+
+    it('starts a pause on the first working day not worked, not the Saturday', async () => {
+        const s = await scheduleOf(BUSINESS);
+        // `weekend`: five days of work Mon 01-05 to Fri 01-09 (the stretch ends,
+        // exclusive, on Saturday 01-10). The pause starts Monday 01-12, the first
+        // working day not worked, and runs to Monday 01-19: five working days.
+        expect(windows(s, 'weekend')).toEqual([['2026-01-12', '2026-01-19', 5, false]]);
+        // `pause`: Mon-Wed worked, so Thursday is the first day not worked.
+        expect(windows(s, 'pause')).toEqual([['2026-01-08', '2026-01-13', 3, false]]);
+    });
+
+    it('is unchanged on a full calendar', async () => {
+        const s = await scheduleOf(`${FULL_HEADER}
+swimlane a "A"
+  item x duration:4w
+    break after:1w duration:2w
+`);
+        expect(windows(s, 'x')).toEqual([['2026-01-12', '2026-01-26', 14, false]]);
+    });
+
+    it('records a pause over the start on an item with a single stretch', async () => {
+        const s = await scheduleOf(WINDOW_OVER_START);
+        expect(s.items.get('q')?.stretches).toBeUndefined();
+        // The stop (01-26 minus 1w) is the item's start, 01-19.
+        expect(windows(s, 'q')).toEqual([['2026-01-19', '2026-01-26', 7, true]]);
+    });
+
+    it('lists none for an item whose breaks all collapse', async () => {
+        const s = await scheduleOf(`${FULL_HEADER}
+swimlane a "A"
+  item x duration:3w
+    break after:10w duration:1w
+`);
+        expect(s.items.get('x')?.breakWindows).toBeUndefined();
+    });
+});
+
+describe('ScheduledItem.waves: the waves the scheduled work is in', () => {
+    it('lists each wave the pieces are in, in order', async () => {
+        const s = await scheduleOf(FILE_W);
+        expect(s.items.get('search')?.waves).toEqual(['foundations', 'launch', 'harden']);
+        // A collapsed break that moves membership still puts work in both waves.
+        expect(s.items.get('wallet')?.waves).toEqual(['foundations', 'build']);
+        // Background work is in none, and an item without breaks carries no list.
+        expect(s.items.get('obs')?.waves).toEqual([]);
+        expect(s.items.get('auth')?.waves).toBeUndefined();
+    });
+
+    it('does not list a wave a break names after all the work', async () => {
+        const s = await scheduleOf(`${FULL_HEADER}
+wave foundations "Foundations"
+wave launch "Launch"
+
+swimlane a "A"
+  item x duration:4w wave:foundations
+    break after:10w before:launch
+  item y duration:2w wave:launch
+`);
+        expect(s.items.get('x')?.waves).toEqual(['foundations']);
+    });
+});
+
 describe('capacity: an offset is bar time, not effort', () => {
     it('counts after:1w as 1w of the 2w bar, and a percent of that bar', async () => {
         const s = await scheduleOf(CAPACITY);
@@ -347,5 +416,35 @@ swimlane a "A"
         for (const id of ['x', 'y']) {
             expect(withBreak.items.get(id)).toEqual(plain.items.get(id));
         }
+    });
+});
+
+describe('one AST scheduled with and without its wave plan', () => {
+    // The break status (each piece's wave) reads the plan, so a result cached
+    // for one call must not leak into the other.
+    const dated = (s: RoadmapSchedule) =>
+        [...s.items.entries()].map(([id, it]) => [id, iso(it.start), iso(it.end)]);
+
+    it('schedules with waves and then with plan: null, as a fresh parse does', async () => {
+        const { file, resolved } = await parseAndResolve(FILE_W);
+        const withWaves = scheduleRoadmap(file, resolved, { today: TODAY });
+        expect(stretches(withWaves, 'wallet')).toBeUndefined();
+        const flat = scheduleRoadmap(file, resolved, { today: TODAY, plan: null });
+        const fresh = await parseAndResolve(FILE_W);
+        const expected = scheduleRoadmap(fresh.file, fresh.resolved, { today: TODAY, plan: null });
+        expect(dated(flat)).toEqual(dated(expected));
+        // And the waved answer is unchanged by the call in between.
+        expect(dated(scheduleRoadmap(file, resolved, { today: TODAY }))).toEqual(dated(withWaves));
+    });
+
+    it('schedules with plan: null and then with waves, keeping the wave moves', async () => {
+        const { file, resolved } = await parseAndResolve(FILE_W);
+        scheduleRoadmap(file, resolved, { today: TODAY, plan: null });
+        const withWaves = scheduleRoadmap(file, resolved, { today: TODAY });
+        const fresh = await parseAndResolve(FILE_W);
+        const expected = scheduleRoadmap(fresh.file, fresh.resolved, { today: TODAY });
+        expect(dated(withWaves)).toEqual(dated(expected));
+        // Wallet's break moves Build: Build opens where wallet's first piece ends.
+        expect(iso(withWaves.waves!.get('build')!.start)).toBe('2026-02-09');
     });
 });

@@ -48,12 +48,7 @@ import {
     roadmapTitle,
     withDefaults,
 } from '@nowline/export-core';
-import {
-    calendarExceptions,
-    type RoadmapSchedule,
-    type ScheduledItem,
-    scheduleRoadmap,
-} from '@nowline/layout';
+import { calendarExceptions, type RoadmapSchedule, scheduleRoadmap } from '@nowline/layout';
 
 import { buildCalendarsBlock, STANDARD_RESOURCE_CALENDAR_UID } from './calendar.js';
 import { minutesToMsProjDuration, workingDaysToMinutes } from './duration.js';
@@ -109,6 +104,11 @@ interface TaskRow {
     nowlineId?: string;
     ownerRefs: string[];
     startsAt?: string;
+    /**
+     * A date (`YYYY-MM-DD`) the task starts no earlier than, written as a Start
+     * No Earlier Than constraint: an item a break's pause over its start delays.
+     */
+    notBefore?: string;
     /** `link:`, written as the task's Hyperlink and HyperlinkAddress. */
     link?: string;
     /** The `description` directive, written as the task's Notes. */
@@ -490,12 +490,23 @@ function emitTaskRow(
     // Link and notes are read once so a dropped link counts once; every part
     // carries them, as every part carries the owner.
     const linkNotes = linkAndNotes(item, drops);
-    const crossing = stretches ? undefined : waveSplitParts(item, scheduled, schedule);
-    if (crossing) {
-        emitParts(item, crossing, entry, inheritedAfter, outline, ctx, tasks, schedule, linkNotes);
-        return tasks[tasks.length - 1].uid;
-    }
-    if (!stretches) {
+    // A stretch that runs through a wave boundary is cut where each wave it
+    // enters opens (specs/break.md §8, decision 41), so every wave's end task
+    // waits only for the work in that wave.
+    const base: PartSpan[] = stretches
+        ? stretches.map((s) => ({ start: s.start, days: s.days, wave: s.wave }))
+        : scheduled
+          ? [{ start: scheduled.start, days: scheduled.days, wave: firstWaveName(item, schedule) }]
+          : [];
+    // A pause that covers the item's start delays it, and MS Project's links
+    // cannot follow a break: the first task starts no earlier than engine C's
+    // date, counted as a fixed pause (specs/break.md §8).
+    const startPauses = scheduled?.breakWindows?.filter((w) => w?.overStart).length ?? 0;
+    drops.breakFixed += startPauses;
+    const notBefore = scheduled && startPauses > 0 ? scheduled.start : undefined;
+    const parts = splitAtWaves(item, base, schedule);
+    if (notBefore && parts.length > 0) parts[0] = { ...parts[0], notBefore };
+    if (parts.length <= 1) {
         const uid = ctx.uid++;
         tasks.push({
             uid,
@@ -510,6 +521,7 @@ function emitTaskRow(
             nowlineId: item.name,
             ownerRefs: ownerRefsOf('item', item, ctx),
             node: item,
+            ...(notBefore ? { notBefore: isoDate(notBefore) } : {}),
             ...linkNotes,
         });
         return uid;
@@ -517,20 +529,11 @@ function emitTaskRow(
 
     // MSPDI has no split task, so each stretch is a task at the item's outline
     // level (specs/break.md §8). The item's own predecessors and the lane link
-    // go on the first part; part k+1 follows part k with the pause as lag; the
-    // item's id, so every link to the item, names the last part.
-    drops.breakFixed += stretches.length - 1;
-    emitParts(
-        item,
-        stretches.map((s) => ({ start: s.start, days: s.days, wave: s.wave })),
-        entry,
-        inheritedAfter,
-        outline,
-        ctx,
-        tasks,
-        schedule,
-        linkNotes,
-    );
+    // go on the first part; part k+1 follows part k with the pause as lag (none
+    // inside a stretch); the item's id, so every link to the item, names the
+    // last part. Only the pauses are counted as fixed.
+    if (stretches) drops.breakFixed += stretches.length - 1;
+    emitParts(item, parts, entry, inheritedAfter, outline, ctx, tasks, schedule, linkNotes);
     return tasks[tasks.length - 1].uid;
 }
 
@@ -539,6 +542,8 @@ interface PartSpan {
     start: Date;
     days: number;
     wave?: string;
+    /** Set on the first part of an item a pause over its start delays: its start. */
+    notBefore?: Date;
 }
 
 /**
@@ -578,6 +583,7 @@ function emitParts(
             nowlineId: k === spans.length ? item.name : undefined,
             ownerRefs: ownerRefsOf('item', item, ctx),
             node: item,
+            ...(span.notBefore ? { notBefore: isoDate(span.notBefore) } : {}),
             part: {
                 k,
                 count: spans.length,
@@ -597,51 +603,58 @@ function emitParts(
     });
 }
 
-/**
- * The parts of an item with no gap that still crosses a wave boundary: a
- * collapsed break can move the work after it into a later wave, so one
- * stretch runs through two waves (specs/break.md §4.2, Example 2). One task
- * would hold the earlier wave's end task, and so every later wave, until the
- * whole item finished. Split at the start of each wave it enters, with no
- * lag. Undefined for any other item.
- */
-function waveSplitParts(
-    item: ItemDeclaration,
-    scheduled: ScheduledItem | undefined,
-    schedule: RoadmapSchedule,
-): PartSpan[] | undefined {
+function isoDate(date: Date): string {
+    return date.toISOString().slice(0, 10);
+}
+
+/** The name of the wave an item's first piece is in, when it has one. */
+function firstWaveName(item: ItemDeclaration, schedule: RoadmapSchedule): string | undefined {
     const plan = schedule.plan;
-    if (!plan || !scheduled || breaksOf(item).length === 0) return undefined;
+    if (!plan || breaksOf(item).length === 0) return undefined;
+    const first = plan.pieceWaves(item)[0];
+    return first === undefined ? undefined : (plan.waves[first - 1]?.name as string | undefined);
+}
+
+/**
+ * Cut each span at the start of every wave the item's pieces enter that opens
+ * inside it. A collapsed break can move the work after it into a later wave
+ * while the stretch runs on (specs/break.md §4.2, Example 2), and a stretch
+ * after a real gap can do the same. One task would hold the earlier wave's end
+ * task, and so every later wave, until the whole stretch finished. The parts
+ * inside a stretch touch (no lag); the pauses between stretches stay lag. The
+ * spans come back unchanged for an item with no breaks or no waves.
+ */
+function splitAtWaves(
+    item: ItemDeclaration,
+    spans: readonly PartSpan[],
+    schedule: RoadmapSchedule,
+): PartSpan[] {
+    const plan = schedule.plan;
+    if (!plan || breaksOf(item).length === 0) return [...spans];
     const { working } = schedule.calendar;
     const dayOf = (date: Date): number => working.workingIndexOf(schedule.startDate, date);
-    const first = dayOf(scheduled.start);
-    const last = dayOf(scheduled.end);
-    const entered = [
-        ...new Set(plan.pieceWaves(item).filter((w): w is number => w !== undefined)),
-    ].sort((a, b) => a - b);
-    const cuts: Array<{ at: number; wave: string }> = [];
-    for (const k of entered) {
+    // Where each wave the item enters opens, by working-day index.
+    const opens = new Map<number, string>();
+    for (const k of new Set(plan.pieceWaves(item).filter((w): w is number => w !== undefined))) {
         const id = plan.waves[k - 1]?.name;
         const wave = id === undefined ? undefined : schedule.waves?.get(id);
-        if (!id || !wave) continue;
-        const at = dayOf(wave.start);
-        if (at > first && at < last) cuts.push({ at, wave: id });
+        if (id && wave) opens.set(dayOf(wave.start), id);
     }
-    if (cuts.length === 0) return undefined;
-    const firstWave = plan.pieceWaves(item)[0];
-    const bounds = [first, ...cuts.map((c) => c.at), last];
-    const waves = [
-        firstWave === undefined ? undefined : plan.waves[firstWave - 1]?.name,
-        ...cuts.map((c) => c.wave),
-    ];
-    return waves.map((wave, i) => ({
-        start: working.dateAtWorkingIndex(schedule.startDate, bounds[i]),
-        days:
-            i === waves.length - 1
-                ? scheduled.days - (bounds[i] - first)
-                : bounds[i + 1] - bounds[i],
-        ...(wave !== undefined ? { wave: wave as string } : {}),
-    }));
+    return spans.flatMap((span) => {
+        const from = dayOf(span.start);
+        const to = from + span.days;
+        const cuts = [...opens.entries()]
+            .filter(([at]) => at > from && at < to)
+            .sort((x, y) => x[0] - y[0]);
+        if (cuts.length === 0) return [span];
+        const bounds = [from, ...cuts.map(([at]) => at), to];
+        const waves = [span.wave, ...cuts.map(([, id]) => id)];
+        return waves.map((wave, i) => ({
+            start: working.dateAtWorkingIndex(schedule.startDate, bounds[i]),
+            days: bounds[i + 1] - bounds[i],
+            ...(wave !== undefined ? { wave } : {}),
+        }));
+    });
 }
 
 // `applied` is the item with its `default item` keys (`withDefaults`), so
@@ -703,6 +716,12 @@ function emitTask(
     lines.push(`      <OutlineLevel>${t.outlineLevel}</OutlineLevel>`);
     if (t.startsAt) {
         lines.push(`      <Start>${t.startsAt}T08:00:00</Start>`);
+    }
+    if (t.notBefore) {
+        // ConstraintType 4: Start No Earlier Than.
+        lines.push(`      <Start>${t.notBefore}T08:00:00</Start>`);
+        lines.push('      <ConstraintType>4</ConstraintType>');
+        lines.push(`      <ConstraintDate>${t.notBefore}T08:00:00</ConstraintDate>`);
     }
     emitLinkAndNotes(t, lines);
     const linked = new Set<number>();

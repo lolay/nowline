@@ -277,6 +277,34 @@ describe('resolveBreaks: further cases', () => {
         ]);
     });
 
+    it('records a window over the start, and marks it as one that only delays', () => {
+        // `before:4` with 4 of work left stops at the start: no work precedes the pause.
+        const r = run(4, [{ before: { offset: 4 }, duration: 3 }], { start: 2 });
+        expect(spans(r)).toEqual([[5, 9]]);
+        expect(r.windows).toEqual([{ stop: 2, resume: 5, overStart: true }]);
+    });
+
+    it('records each window of two over the start, and a gap after them as no delay', () => {
+        const r = run(10, [
+            { before: { offset: 10 }, duration: 3 },
+            { before: { offset: 10 }, duration: 2 },
+            { after: { offset: 4 }, duration: 5 },
+        ]);
+        expect(spans(r)).toEqual([
+            [5, 9],
+            [14, 20],
+        ]);
+        expect(r.windows).toEqual([
+            { stop: 0, resume: 3, overStart: true },
+            { stop: 3, resume: 5, overStart: true },
+            { stop: 9, resume: 14, overStart: false },
+        ]);
+    });
+
+    it('records no window for a break that collapses', () => {
+        expect(run(5, [{ after: { offset: 9 }, duration: 3 }]).windows).toEqual([undefined]);
+    });
+
     it('a later wave-moving break keeps the item in the named wave', () => {
         const r = run(
             30,

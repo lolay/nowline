@@ -18,7 +18,7 @@ import {
     type WaveDeclaration,
     waveIndexMap,
 } from '@nowline/core';
-import { classifyCalendarDeclaration } from '@nowline/core/internal';
+import { classifyCalendarDeclaration, isBreakOffset } from '@nowline/core/internal';
 import type { AstNode, CstNode, LangiumDocument, MaybePromise } from 'langium';
 import type { HoverProvider } from 'langium/lsp';
 import type { CancellationToken, Hover, HoverParams, Range } from '../lsp-protocol.js';
@@ -146,7 +146,6 @@ function breakAt(leaf: CstNode): BreakDeclaration | undefined {
     return node;
 }
 
-const OFFSET = /^\d+(?:\.\d+)?(?:%|[a-zA-Z]+)$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function valuesOf(prop: EntityProperty | undefined): string[] {
@@ -196,7 +195,7 @@ function describeBreak(brk: BreakDeclaration, entities: ReadonlyMap<string, Name
     const after = valuesOf(prop('after'));
     const before = valuesOf(prop('before'));
     const duration = valuesOf(prop('duration'))[0];
-    const isOffset = (v: readonly string[]) => v.length === 1 && OFFSET.test(v[0]);
+    const isOffset = (v: readonly string[]) => v.length === 1 && isBreakOffset(v[0]);
     const share = (v: string) => (v.endsWith('%') ? `${v} of the work` : `${v} of work`);
     const left = (v: string) => `${share(v)} left`;
 

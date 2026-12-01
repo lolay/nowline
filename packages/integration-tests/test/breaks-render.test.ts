@@ -167,7 +167,7 @@ describe('items with breaks', () => {
         expect(svg.match(/data-layer="break-connector"/g)).toHaveLength(4);
         const warehouse = /<g data-id="warehouse" data-layer="item">(.*?)<\/g>/s.exec(svg)![1];
         expect(warehouse.match(/<path [^>]*stroke=/g)).toHaveLength(2);
-        expect(warehouse).toContain('Paused 2026-01-17 to 2026-02-23');
+        expect(warehouse).toContain('Paused 2026-01-19 to 2026-02-23');
     });
 
     it('rasterizes the stretches and the dotted connector to PNG', async () => {

@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:9dcff41316041b92079c6328d799cbd9c15ee348fdb090bfa69f46464d6618ad
+.\" translated-from: nowline.5 sha256:991c7865aa65f7b6d36b8c58c9011b2f1f77ecb9d07984edfca4d2b1b5807ca7
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -1863,8 +1863,10 @@ est le début du premier tronçon,
 .Sy End
 la fin du dernier, et la colonne
 .Sy Wave
-liste les vagues distinctes des morceaux de l'élément, jointes par
+liste les vagues distinctes où se trouve le travail planifié de
+l'élément, jointes par
 .Qq "; " .
+Une pause commence le premier jour ouvré où l'élément ne travaille pas.
 MS Project et Mermaid n'admettent pas d'intervalle dans une tâche\ :
 un élément avec intervalle est donc exporté en une tâche par tronçon\ ;
 dans MS Project
@@ -1876,7 +1878,8 @@ avec la pause comme décalage de lien, dans Mermaid les identifiants
 intitulés
 .Qq "{title} (k/N)"
 avec une date de début calculée par le moteur pour chaque tronçon
-suivant.
+suivant (et pour le premier, lorsqu'une pause sur le début de
+l'élément le retarde).
 La pause est fixe dans les deux, elle ne suit donc plus une vague ni
 une ancre\ ; le résumé des éléments abandonnés les compte sous
 .Sy break-fixed .

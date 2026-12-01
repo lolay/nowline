@@ -9,13 +9,11 @@
 
 import type { BreakDeclaration, ItemDeclaration, ResolvedContent, WavePlan } from '@nowline/core';
 import { breakStatus, breaksOf } from '@nowline/core';
+import { isBreakOffset } from '@nowline/core/internal';
 import type { AstNode } from 'langium';
 import type { BreakInput } from './break-windows.js';
 import { type CalendarConfig, literalToDays } from './calendar.js';
 import { parseIsoDate, propValue, propValues } from './dsl-utils.js';
-
-/** A `after:`/`before:` element that is an offset into the work, not a reference. */
-const OFFSET_RE = /^\d+(?:\.\d+)?(?:[dwmqy]|%)$/;
 
 /** What an engine knows about positions, in its own axis (a day index, an x). */
 export interface BreakRefs {
@@ -51,18 +49,31 @@ export function breakRefLookup(
     };
 }
 
-const statusMemo = new WeakMap<ItemDeclaration, ItemBreakStatus>();
+/** The memo key of a call with no wave plan: a roadmap with no waves. */
+const NO_PLAN: object = {};
+
+// Per wave plan, then per item: the pieces' waves read the plan, so the same
+// AST scheduled with waves and then without (`options.plan: null`) must not
+// share an answer.
+const statusMemo = new WeakMap<object, WeakMap<ItemDeclaration, ItemBreakStatus>>();
 
 /**
  * The validator's view of `item`'s breaks (errored ones, and the wave of each
- * piece), memoized per item: it depends on the AST and the wave plan alone.
+ * piece), memoized per wave plan and item: it depends on the AST and the plan
+ * alone (the lookup resolves the same anchors and milestones on every call).
  */
 export function breakStatusOf(
     item: ItemDeclaration,
     plan: WavePlan | undefined,
     lookup: BreakRefLookup,
 ): ItemBreakStatus {
-    let status = statusMemo.get(item);
+    const key = plan ?? NO_PLAN;
+    let byItem = statusMemo.get(key);
+    if (!byItem) {
+        byItem = new WeakMap();
+        statusMemo.set(key, byItem);
+    }
+    let status = byItem.get(item);
     if (!status) {
         const waves = plan
             ? {
@@ -72,7 +83,7 @@ export function breakStatusOf(
               }
             : { ids: new Map<string, number>(), names: [], waveOf: new WeakMap<AstNode, number>() };
         status = breakStatus(item, waves, lookup);
-        statusMemo.set(item, status);
+        byItem.set(item, status);
     }
     return status;
 }
@@ -83,8 +94,12 @@ export interface BreakInputArgs {
     cal: CalendarConfig;
     status: ItemBreakStatus;
     refs: BreakRefs;
-    /** `S_k` of wave `k` (1-based) in the engine's units. */
-    waveStart(index: number): number;
+    /**
+     * `S_k` of wave `k` (1-based) in the engine's units, or undefined when
+     * the engine has no wave solution (no waves in this call): a break then
+     * moves no wave.
+     */
+    waveStart(index: number): number | undefined;
 }
 
 /** An offset literal as an amount of work: bar time, a percent of the total. */
@@ -107,7 +122,7 @@ export function resolveBreakInputs(item: ItemDeclaration, args: BreakInputArgs):
         const side = (key: 'after' | 'before'): BreakInput['after'] => {
             const values = propValues(brk.properties, key);
             if (values.length === 0) return undefined;
-            if (values.length === 1 && OFFSET_RE.test(values[0])) {
+            if (values.length === 1 && isBreakOffset(values[0])) {
                 return { offset: offsetAmount(values[0], work, cal) };
             }
             // A reference list: the latest end (`after:`), the earliest start (`before:`).
@@ -145,7 +160,8 @@ export function resolveBreakInputs(item: ItemDeclaration, args: BreakInputArgs):
         const from = status.pieces[i];
         const to = status.pieces[i + 1];
         if (to !== undefined && to !== from) {
-            input.moveTo = { index: to, floor: args.waveStart(to) };
+            const floor = args.waveStart(to);
+            if (floor !== undefined) input.moveTo = { index: to, floor };
         }
         return input;
     });

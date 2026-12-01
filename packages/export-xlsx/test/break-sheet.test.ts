@@ -256,3 +256,92 @@ swimlane a "A"
         expect(work.Collapsed).toBe('no');
     });
 });
+
+describe('exportXlsx — a pause over the start', () => {
+    // `break after:v duration:3d` on `w` stops where `v` ends, which is where `w`
+    // would start: no work precedes the pause, so it delays `w` and opens no gap.
+    const OVER_START = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:business
+
+swimlane a "A"
+  item v "V" duration:2w
+  item w "W" duration:2w
+    break after:v duration:3d
+    break after:30w duration:1w
+`;
+
+    it('lists the pause with its dates and Collapsed: no, though the item has one stretch', async () => {
+        const wb = await workbook(OVER_START);
+        const all = rows(wb.getWorksheet('Breaks')!);
+        const pause = all.find((r) => r['Item ID'] === 'w' && r.Order === 1)!;
+        // v ends on Monday 01-19; w would start then and is delayed three working days.
+        expect(iso(pause['Pause start'])).toBe('2026-01-19');
+        expect(iso(pause.Resume)).toBe('2026-01-22');
+        expect(pause['Pause (working days)']).toBe(3);
+        expect(pause.Collapsed).toBe('no');
+        // The second break is past the work: it still reads as collapsed.
+        const past = all.find((r) => r['Item ID'] === 'w' && r.Order === 2)!;
+        expect(past.Collapsed).toBe('yes');
+        expect(past['Pause start']).toBe('');
+        // The item itself starts at the resume.
+        const w = rows(wb.getWorksheet('Items')!).find((r) => r.ID === 'w')!;
+        expect(iso(w.Start)).toBe('2026-01-22');
+    });
+
+    it('exposes breakWindows from the scheduler for an item with a single stretch', async () => {
+        const inputs = await buildExportInputs(OVER_START, { today: PINNED_DATE });
+        const w = scheduleRoadmap(inputs.ast, inputs.resolved, { today: PINNED_DATE }).items.get(
+            'w',
+        )!;
+        expect(w.stretches).toBeUndefined();
+        expect(w.breakWindows?.map((win) => win?.overStart)).toEqual([true, undefined]);
+    });
+});
+
+describe('exportXlsx — a pause starts on the first working day not worked', () => {
+    const WEEKDAYS = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:business
+
+swimlane a "A"
+  item work "Work" duration:4w
+    break after:1w duration:2w
+`;
+
+    it('starts the pause on the Monday after work that stopped on a Friday', async () => {
+        const wb = await workbook(WEEKDAYS);
+        const pause = rows(wb.getWorksheet('Breaks')!)[0];
+        // Work ran Mon 01-05 to Fri 01-09; the exclusive end is Saturday 01-10.
+        expect(iso(pause['Pause start'])).toBe('2026-01-12');
+        expect(iso(pause.Resume)).toBe('2026-01-26');
+        expect(pause['Pause (working days)']).toBe(10);
+    });
+
+    it('is unchanged on a full calendar', async () => {
+        const wb = await workbook(WEEKDAYS.replace('calendar:business', 'calendar:full'));
+        const pause = rows(wb.getWorksheet('Breaks')!)[0];
+        expect(iso(pause['Pause start'])).toBe('2026-01-12');
+        expect(iso(pause.Resume)).toBe('2026-01-26');
+        expect(pause['Pause (working days)']).toBe(14);
+    });
+});
+
+describe('exportXlsx — the Wave column lists the waves the work is in', () => {
+    it('does not list a wave a break names after all the work', async () => {
+        const wb = await workbook(`nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+wave foundations "Foundations"
+wave launch "Launch"
+
+swimlane a "A"
+  item x "X" duration:4w wave:foundations
+    break after:10w before:launch
+  item y "Y" duration:2w wave:launch
+`);
+        const items = rows(wb.getWorksheet('Items')!);
+        expect(items.find((r) => r.ID === 'x')!.Wave).toBe('foundations');
+    });
+});

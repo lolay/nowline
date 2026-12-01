@@ -15,6 +15,8 @@ export interface ParsedTask {
     workingDays: number;
     /** The `<Start>` date (YYYY-MM-DD), when the export writes one. */
     start?: string;
+    /** The date of a Start No Earlier Than constraint (YYYY-MM-DD), when the task has one. */
+    notBefore?: string;
     preds: number[];
     /** Each link's lag in working days, by predecessor UID; absent for no lag. */
     lags: Map<number, number>;
@@ -30,6 +32,9 @@ export function parseTasks(xml: string): ParsedTask[] {
         milestone: body.includes('<Milestone>1</Milestone>'),
         workingDays: Number(/<Duration>PT(?:0H)?(\d+)M/.exec(body)?.[1] ?? 0) / 480,
         start: /<Start>(\d{4}-\d{2}-\d{2})T/.exec(body)?.[1],
+        notBefore: body.includes('<ConstraintType>4</ConstraintType>')
+            ? /<ConstraintDate>(\d{4}-\d{2}-\d{2})T/.exec(body)?.[1]
+            : undefined,
         preds: [...body.matchAll(/<PredecessorUID>(\d+)<\/PredecessorUID>/g)].map((m) =>
             Number(m[1]),
         ),
@@ -53,7 +58,7 @@ export function parseTasks(xml: string): ParsedTask[] {
  * by UID: a task starts at the latest finish of its finish-to-start
  * predecessors and no earlier than its summary task, and a summary task
  * finishes with the latest of the tasks under it. `dayOf` turns a written
- * `<Start>` into a working-day index.
+ * `<Start>` or Start No Earlier Than date into a working-day index.
  */
 export function msProjectStarts(
     tasks: readonly ParsedTask[],
@@ -86,6 +91,7 @@ export function msProjectStarts(
                 : Math.max(
                       0,
                       up ? start(up) : 0,
+                      t.notBefore !== undefined ? dayOf(t.notBefore) : 0,
                       ...t.preds.map((uid) => finish(byUid.get(uid)!) + (t.lags.get(uid) ?? 0)),
                   );
         starts.set(t.uid, day);
@@ -125,7 +131,8 @@ export interface StartMismatch {
 /**
  * Runs MS Project's forward pass over an export and returns every item task
  * whose start is not engine C's, as dates. An item split by a break is one
- * task per stretch, and each part is checked against its stretch's start.
+ * task per stretch (cut again at each wave a stretch crosses), and each part
+ * is checked against its place in its stretch.
  */
 export function startMismatches(
     xml: string,
@@ -138,25 +145,42 @@ export function startMismatches(
         working.workingIndexOf(schedule.startDate, new Date(`${iso}T00:00:00Z`)),
     );
     const itemTasks = tasks.filter((t) => !t.summary && !t.milestone);
-    // Each item is one task, or `(part k of N)` tasks: one per stretch, or two
-    // or more where a gapless item crosses a wave boundary (only the first
-    // part of those is an engine C date).
+    // Each item is one task, or `(part k of N)` tasks: one per stretch, plus a
+    // cut inside a stretch at each wave it crosses. A part must start where
+    // engine C is at that point of its stretch: the stretch's start plus the
+    // work of the parts before it in the same stretch.
     const out: StartMismatch[] = [];
     let cursor = 0;
     for (const item of itemsInTaskOrder(ast)) {
         const scheduled = schedule.byNode.get(item)!;
         const count = Number(/\(part 1 of (\d+)\)$/.exec(itemTasks[cursor]?.name ?? '')?.[1] ?? 1);
-        const expected = scheduled.stretches?.map((s) => s.start) ?? [scheduled.start];
+        const stretches = scheduled.stretches ?? [{ start: scheduled.start, days: scheduled.days }];
+        let j = 0;
+        let offset = 0;
         for (let k = 0; k < count; k++) {
             const t = itemTasks[cursor + k];
             if (!t) throw new Error(`no task for part ${k + 1} of ${item.name ?? item.title}`);
-            if (k >= expected.length) continue;
+            const stretch = stretches[j];
+            if (!stretch) throw new Error(`part ${k + 1} of ${item.name ?? item.title} is extra`);
+            const expectedIndex =
+                working.workingIndexOf(schedule.startDate, stretch.start) + offset;
             const msProject = working
                 .dateAtWorkingIndex(schedule.startDate, starts.get(t.uid)!)
                 .toISOString()
                 .slice(0, 10);
-            const engineC = expected[k].toISOString().slice(0, 10);
+            const engineC = working
+                .dateAtWorkingIndex(schedule.startDate, expectedIndex)
+                .toISOString()
+                .slice(0, 10);
             if (msProject !== engineC) out.push({ task: t.name, msProject, engineC });
+            offset += t.workingDays;
+            if (offset >= stretch.days - 1e-6) {
+                j += 1;
+                offset = 0;
+            }
+        }
+        if (j !== stretches.length) {
+            throw new Error(`the parts of ${item.name ?? item.title} do not cover its stretches`);
         }
         cursor += count;
     }

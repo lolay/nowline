@@ -58,7 +58,7 @@ export function resolveItemBreaksX(
             start: (ref) => ctx.entityLeftEdges.get(ref) ?? aheadEdgeX(ref, 'start', ctx),
             date: (date) => ctx.scale.forward(date),
         },
-        waveStart: (k) => ctx.waves!.pass.S[k - 1],
+        waveStart: (k) => ctx.waves?.pass.S[k - 1],
     });
     const resolved = resolveBreaks(
         { start: startX, work, wave: plan?.waveOf.get(node), breaks: inputs },

@@ -34,6 +34,7 @@ import {
     ITEM_CAPTION_META_FONT_SIZE_PX,
     ITEM_CAPTION_SPILL_GAP_PX,
     ITEM_CAPTION_TITLE_FONT_SIZE_PX,
+    ITEM_SPILL_GUTTER_PX,
     type ItemFootnoteRun,
     itemCaptionLastBaselineOffset,
     itemFootnoteRun,
@@ -727,9 +728,9 @@ export function measureItem(
 
     // With stretches, the caption cluster has three places (specs/break.md
     // §6): inside the first stretch when nothing spills, else right of the
-    // first stretch, into the first gap, when the cluster ends before the
-    // second stretch's left edge, else right of the last stretch as a
-    // normal spill.
+    // first stretch, into the first gap, when the cluster ends a gutter
+    // before the second stretch's left edge, else right of the last stretch
+    // as a normal spill.
     let captionPlacement: ItemMeasure['captionPlacement'];
     let spillBarRightX: number | undefined;
     if (stretches) {
@@ -753,7 +754,9 @@ export function measureItem(
                     ? firstRight + ITEM_CAPTION_SPILL_GAP_PX + widestChipRow(chipPack.rows)
                     : 0;
             const clusterRight = Math.max(cluster.rightX, chipsRight);
-            if (clusterRight <= stretches[1].x) {
+            // The gap holds the cluster with the gutter a spill keeps before the
+            // next bar elsewhere: one exactly as wide as the gap would touch it.
+            if (clusterRight + ITEM_SPILL_GUTTER_PX <= stretches[1].x) {
                 captionPlacement = 'gap';
                 spillBarRightX = firstRight;
             } else {

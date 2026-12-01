@@ -335,7 +335,7 @@ function buildItemsSheet(
         }
     }
     if (plan) {
-        for (const r of rows) r.wave = waveIdOf(r.node, plan);
+        for (const r of rows) r.wave = waveIdOf(r.node, plan, schedule);
     }
     for (const { node: _node, ...r } of rows) sheet.addRow(r);
 
@@ -486,15 +486,15 @@ function itemRow(
 
 /**
  * The item's wave id (specs/waves.md §4.4); blank for background work. An item
- * with breaks lists the distinct waves of its pieces, in order, `; `-joined
- * (specs/break.md §8).
+ * with breaks lists the distinct waves its scheduled work is in, in order,
+ * `; `-joined (specs/break.md §8): a break whose wave comes after all the work
+ * adds none.
  */
-function waveIdOf(item: ItemDeclaration, plan: WavePlan): string {
+function waveIdOf(item: ItemDeclaration, plan: WavePlan, schedule: RoadmapSchedule): string {
     if (breaksOf(item).length > 0) {
-        const ids = plan
-            .pieceWaves(item)
-            .flatMap((k) => (k === undefined ? [] : [plan.waves[k - 1]?.name ?? '']));
-        return [...new Set(ids)].join('; ');
+        const scheduled =
+            schedule.byNode.get(item) ?? (item.name ? schedule.items.get(item.name) : undefined);
+        return (scheduled?.waves ?? []).join('; ');
     }
     const k = plan.memberWave(item);
     return k === undefined ? '' : (plan.waves[k - 1]?.name ?? '');
@@ -816,9 +816,10 @@ function buildVocabularySheet(
 
 /**
  * One row per `break`, in item order and then break order (specs/break.md §8).
- * A break that opens a gap carries its pause (the day the work stops, the day
- * it resumes, and the working days between); one that collapses, or fails
- * validation, is `yes` with the dates blank.
+ * A break that opens a pause carries it (the first working day the item does
+ * not work, the day it resumes, and the working days between), including one
+ * that only delays the item's start; one that collapses, or fails validation,
+ * is `yes` with the dates blank.
  */
 function buildBreaksSheet(
     wb: ExcelJS.Workbook,
@@ -847,7 +848,7 @@ function buildBreaksSheet(
         const scheduled =
             schedule.byNode.get(item) ?? (item.name ? schedule.items.get(item.name) : undefined);
         breaksOf(item).forEach((brk, i) => {
-            // An item with no gap has no windows: every break collapsed.
+            // An item with no pause has no windows: every break collapsed.
             const window = scheduled?.breakWindows?.[i];
             sheet.addRow({
                 itemId: item.name ?? '',
