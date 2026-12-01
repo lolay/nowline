@@ -17,19 +17,25 @@ import {
     HEADER_AUTHOR_LINE_HEIGHT_PX,
     HEADER_CARD_PADDING_TOP,
     HEADER_CARD_PADDING_X,
+    HEADER_LINK_TILE_RISE_PX,
+    HEADER_OWNER_GLYPH_GAP_PX,
+    HEADER_OWNER_GLYPH_PX,
     HEADER_TITLE_FONT_SIZE_PX,
     HEADER_TITLE_LINE_HEIGHT_PX,
     HEADER_TITLE_TO_AUTHOR_GAP_PX,
 } from '@nowline/layout';
+import { CAPACITY_ICON_SVG } from './icons.js';
+import { linkAnchor, linkTileMarkup } from './link-tile.js';
 import type { AssetBytes, AssetResolver, FontFamilies, RenderOptions } from './render.js';
 import { sanitizeSvg, svgIntrinsicSize } from './sanitize.js';
-import { num, tag, textTag } from './xml.js';
+import { escAttr, num, tag, textTag } from './xml.js';
 
 export function renderHeader(
     h: PositionedHeader,
     idPrefix: string,
     palette: Theme,
     fonts: FontFamilies,
+    options: Pick<RenderOptions, 'noLinks'> = {},
 ): string {
     // The layout has already sized the card to its (wrapped) text content
     // and stashed the bounds in `h.cardBox`, with `h.titleLines` /
@@ -76,11 +82,26 @@ export function renderHeader(
             ),
         );
     });
-    const titleText = titleParts.join('');
     const lastTitleY =
         textTopY +
         HEADER_CARD_PADDING_TOP +
         Math.max(0, h.titleLines.length - 1) * HEADER_TITLE_LINE_HEIGHT_PX;
+    // A linked roadmap's title and the tile after its last line open the
+    // link together. Layout sized the card for the tile either way;
+    // `noLinks` leaves its slot empty.
+    const titleText =
+        h.link && !options.noLinks
+            ? linkAnchor(
+                  h.link.href,
+                  titleParts.join('') +
+                      linkTileMarkup(
+                          textX + h.link.offsetX,
+                          lastTitleY - HEADER_LINK_TILE_RISE_PX,
+                          h.link.icon,
+                          palette,
+                      ),
+              )
+            : titleParts.join('');
     const authorColor = palette.header.author;
     const authorParts: string[] = [];
     h.authorLines.forEach((line, j) => {
@@ -93,6 +114,34 @@ export function renderHeader(
                             HEADER_TITLE_TO_AUTHOR_GAP_PX +
                             j * HEADER_AUTHOR_LINE_HEIGHT_PX,
                     ),
+                    'font-family': fonts[h.style.font],
+                    'font-size': HEADER_AUTHOR_FONT_SIZE_PX,
+                    fill: authorColor,
+                },
+                line,
+            ),
+        );
+    });
+    // The owner lines continue the author's stack, past a person or people
+    // glyph that leads the first, in the author's colour.
+    const ownerIndent = HEADER_OWNER_GLYPH_PX + HEADER_OWNER_GLYPH_GAP_PX;
+    h.ownerLines.forEach((line, k) => {
+        const y =
+            lastTitleY +
+            HEADER_TITLE_TO_AUTHOR_GAP_PX +
+            (h.authorLines.length + k) * HEADER_AUTHOR_LINE_HEIGHT_PX;
+        if (k === 0) {
+            const glyph = CAPACITY_ICON_SVG[h.ownerKind === 'person' ? 'person' : 'people'];
+            const size = HEADER_OWNER_GLYPH_PX;
+            authorParts.push(
+                `<svg x="${num(textX)}" y="${num(y - size * 0.85)}" width="${num(size)}" height="${num(size)}" viewBox="${glyph.viewBox}" style="color:${escAttr(authorColor)}" aria-hidden="true">${glyph.body}</svg>`,
+            );
+        }
+        authorParts.push(
+            textTag(
+                {
+                    x: num(textX + ownerIndent),
+                    y: num(y),
                     'font-family': fonts[h.style.font],
                     'font-size': HEADER_AUTHOR_FONT_SIZE_PX,
                     fill: authorColor,

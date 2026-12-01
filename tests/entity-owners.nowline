@@ -1,0 +1,26 @@
+nowline v1
+
+// Fixture for `owner:` beyond items and swimlanes: on the roadmap line
+// (under the author in the header card), and on group and parallel headers
+// (after the title). Each resolves the owner as an item does: a person's or
+// team's title, else the bare id.
+//
+// See specs/rendering.md "Header" and "Parallel and Group Rendering".
+
+roadmap owners "Entity owners" start:2026-01-05 length:12w author:"Planning office" owner:sam
+
+person sam "Sam Chen"
+team platform-team "Platform Team"
+
+swimlane platform "Platform" owner:platform-team
+  group discovery "Discovery" owner:sam
+    item a "Interviews" duration:2w
+    item b "Synthesis" duration:2w
+  parallel launch "Launch" owner:platform-team
+    item c "Web" duration:3w
+    item d "Mobile" duration:2w
+
+swimlane other "Other"
+  group spikes "Spikes" owner:contractor
+    item e "Spike" duration:2w
+  item f "Next" duration:2w

@@ -8,6 +8,7 @@
 // HeaderNode does not implement `Renderable`: that signature is built
 // around a time scale and a row band, which a header has no use for.
 
+import { estimateSemiboldTextWidth } from '../frame-tab-geometry.js';
 import {
     HEADER_AUTHOR_FONT_SIZE_PX,
     HEADER_AUTHOR_LINE_HEIGHT_PX,
@@ -16,18 +17,29 @@ import {
     HEADER_CARD_PADDING_X,
     HEADER_LOGO_GAP_PX,
     HEADER_LOGO_PAD_Y_PX,
+    HEADER_OWNER_GLYPH_GAP_PX,
+    HEADER_OWNER_GLYPH_PX,
     HEADER_TITLE_FONT_SIZE_PX,
     HEADER_TITLE_LINE_HEIGHT_PX,
     HEADER_TITLE_TO_AUTHOR_GAP_PX,
 } from '../header-card-geometry.js';
 import type { LogoDimensions, ScaledLogo } from '../header-logo.js';
+import { ITEM_LINK_ICON_TILE_SIZE_PX } from '../item-bar-geometry.js';
+import { TITLE_LINK_TILE_GAP_PX, wrapBeforeTile } from '../link-target.js';
+import type { OwnerDisplay } from '../owner-display.js';
 import { estimateTextWidth, wrapText } from '../text-measure.js';
 import {
     HEADER_ABOVE_HEIGHT_PX,
     HEADER_BESIDE_MAX_WIDTH_PX,
     HEADER_BESIDE_MIN_WIDTH_PX,
 } from '../themes/shared.js';
-import type { BoundingBox, HeaderPosition, PositionedHeader, ResolvedStyle } from '../types.js';
+import type {
+    BoundingBox,
+    HeaderPosition,
+    LinkTarget,
+    PositionedHeader,
+    ResolvedStyle,
+} from '../types.js';
 
 // Left margin between the canvas's left edge and the visible card. The
 // matching right-side breathing room is owned by `GUTTER_PX` (the canonical
@@ -46,6 +58,9 @@ export interface MeasuredHeader {
     position: HeaderPosition;
     titleLines: string[];
     authorLines: string[];
+    ownerLines: string[];
+    /** Left x of the link tile from the text column's x; undefined without a link. */
+    linkOffsetX?: number;
     cardWidth: number;
     /** Card height, grown when the logo is taller than the text. */
     cardHeight: number;
@@ -81,6 +96,10 @@ export interface HeaderNodeInput {
     /** The roadmap's title (or name); an empty string when it has neither. */
     title: string;
     author?: string;
+    /** The roadmap line's `owner:`, resolved; drawn under the author. */
+    owner?: OwnerDisplay;
+    /** The roadmap line's `link:`; the item's tile follows the title. */
+    link?: LinkTarget;
     /** The resolved `default roadmap` style; `headerPosition` picks the mode. */
     style: ResolvedStyle;
     /** The drawn logo size, when the file declares a logo and the caller loaded one. */
@@ -91,22 +110,30 @@ export class HeaderNode {
     constructor(private readonly input: HeaderNodeInput) {}
 
     measure(): MeasuredHeader {
-        const { title, author, style, logo } = this.input;
+        const { title, author, owner, link, style, logo } = this.input;
         const isBeside = style.headerPosition === 'beside';
         // Pre-size the beside-mode header card. Width = max line width +
         // padding, clamped to MIN..MAX with word-wrap once the title
         // exceeds MAX. Above mode keeps the fixed-strip geometry (full
         // canvas width, fixed height) but still reads the wrapped lines.
-        const sized = sizeBesideHeader(title, author, logo);
-        // Above-mode strip: fixed height, bumped only when the logo plus
-        // its clearance is taller (`logo-size:xl`).
-        const aboveHeight = logo
+        const sized = sizeBesideHeader(title, author, owner?.text, Boolean(link), style.font, logo);
+        // Above-mode strip: fixed height, bumped when the logo plus its
+        // clearance is taller (`logo-size:xl`), and when an owner line or
+        // a link (whose tile wraps the title shorter) makes the text
+        // taller, so neither paints on the chart.
+        const logoHeight = logo
             ? Math.max(HEADER_ABOVE_HEIGHT_PX, logo.height + 2 * HEADER_LOGO_PAD_Y_PX)
             : HEADER_ABOVE_HEIGHT_PX;
+        const aboveHeight =
+            sized.ownerLines.length > 0 || link
+                ? Math.max(logoHeight, sized.cardHeight)
+                : logoHeight;
         return {
             position: style.headerPosition,
             titleLines: sized.titleLines,
             authorLines: sized.authorLines,
+            ownerLines: sized.ownerLines,
+            ...(sized.linkOffsetX !== undefined ? { linkOffsetX: sized.linkOffsetX } : {}),
             cardWidth: sized.cardWidth,
             cardHeight: sized.cardHeight,
             textCardHeight: sized.textCardHeight,
@@ -130,7 +157,7 @@ export class HeaderNode {
      * band `aboveHeight` tall across the canvas, the card filling it.
      */
     place(measured: MeasuredHeader, frame: HeaderFrame): PositionedHeaderParts {
-        const { title, author, style } = this.input;
+        const { title, author, owner, link, style } = this.input;
         const isBeside = measured.position === 'beside';
         const box: BoundingBox = isBeside
             ? { x: 0, y: 0, width: measured.chartLeftX, height: frame.chartBottomY }
@@ -175,6 +202,11 @@ export class HeaderNode {
             author,
             titleLines: measured.titleLines,
             authorLines: measured.authorLines,
+            ownerLines: measured.ownerLines,
+            ...(owner && measured.ownerLines.length > 0 ? { ownerKind: owner.kind } : {}),
+            ...(link && measured.linkOffsetX !== undefined
+                ? { link: { ...link, offsetX: measured.linkOffsetX } }
+                : {}),
             cardBox,
             logo,
             ...(textInset ? { textInset } : {}),
@@ -187,6 +219,8 @@ export class HeaderNode {
 interface SizedHeader {
     titleLines: string[];
     authorLines: string[];
+    ownerLines: string[];
+    linkOffsetX?: number;
     cardWidth: number;
     cardHeight: number;
     textCardHeight: number;
@@ -197,21 +231,53 @@ interface SizedHeader {
 function sizeBesideHeader(
     title: string,
     author: string | undefined,
+    owner: string | undefined,
+    hasLink: boolean,
+    font: string,
     logo?: LogoDimensions,
 ): SizedHeader {
     const maxContentWidth = HEADER_BESIDE_MAX_WIDTH_PX - 2 * HEADER_CARD_PADDING_X;
-    const titleLines = wrapText(title, maxContentWidth, HEADER_TITLE_FONT_SIZE_PX);
+    // A linked title wraps short of the tile, so the tile after its last
+    // line stays inside the text column.
+    const linkSpan = hasLink ? TITLE_LINK_TILE_GAP_PX + ITEM_LINK_ICON_TILE_SIZE_PX : 0;
+    const titleLines = hasLink
+        ? wrapBeforeTile(
+              maxContentWidth,
+              linkSpan,
+              (budget) => wrapText(title, budget, HEADER_TITLE_FONT_SIZE_PX),
+              (line) => estimateSemiboldTextWidth(line, HEADER_TITLE_FONT_SIZE_PX, font),
+          )
+        : wrapText(title, maxContentWidth, HEADER_TITLE_FONT_SIZE_PX);
     const authorLines = wrapText(author ?? '', maxContentWidth, HEADER_AUTHOR_FONT_SIZE_PX);
+    // Owner lines start past the glyph; wrapped ones keep that indent.
+    const ownerIndent = HEADER_OWNER_GLYPH_PX + HEADER_OWNER_GLYPH_GAP_PX;
+    const ownerLines = wrapText(
+        owner ?? '',
+        maxContentWidth - ownerIndent,
+        HEADER_AUTHOR_FONT_SIZE_PX,
+    );
 
     let widest = 0;
     for (const line of titleLines)
         widest = Math.max(widest, estimateTextWidth(line, HEADER_TITLE_FONT_SIZE_PX));
     for (const line of authorLines)
         widest = Math.max(widest, estimateTextWidth(line, HEADER_AUTHOR_FONT_SIZE_PX));
+    for (const line of ownerLines)
+        widest = Math.max(
+            widest,
+            ownerIndent + estimateTextWidth(line, HEADER_AUTHOR_FONT_SIZE_PX),
+        );
+    let linkOffsetX: number | undefined;
+    if (hasLink) {
+        const last = titleLines[titleLines.length - 1] ?? '';
+        const lastWidth = estimateSemiboldTextWidth(last, HEADER_TITLE_FONT_SIZE_PX, font);
+        linkOffsetX = last ? lastWidth + TITLE_LINK_TILE_GAP_PX : 0;
+        widest = Math.max(widest, linkOffsetX + ITEM_LINK_ICON_TILE_SIZE_PX);
+    }
 
     // A logo sits left of the text and widens the card past the text-only
     // MAX clamp (which bounds the text column, not the logo slot).
-    const hasText = titleLines.length > 0 || authorLines.length > 0;
+    const hasText = titleLines.length > 0 || authorLines.length > 0 || ownerLines.length > 0;
     const logoSlot = logo ? logo.width + (hasText ? HEADER_LOGO_GAP_PX : 0) : 0;
 
     const naturalCardWidth = widest + 2 * HEADER_CARD_PADDING_X;
@@ -225,10 +291,11 @@ function sizeBesideHeader(
 
     const titleBlockHeight =
         titleLines.length > 0 ? (titleLines.length - 1) * HEADER_TITLE_LINE_HEIGHT_PX : 0;
+    // The owner lines stack under the author's, one subtitle block.
+    const subtitleLineCount = authorLines.length + ownerLines.length;
     const authorBlockHeight =
-        authorLines.length > 0
-            ? HEADER_TITLE_TO_AUTHOR_GAP_PX +
-              (authorLines.length - 1) * HEADER_AUTHOR_LINE_HEIGHT_PX
+        subtitleLineCount > 0
+            ? HEADER_TITLE_TO_AUTHOR_GAP_PX + (subtitleLineCount - 1) * HEADER_AUTHOR_LINE_HEIGHT_PX
             : 0;
     const textCardHeight =
         HEADER_CARD_PADDING_TOP + titleBlockHeight + authorBlockHeight + HEADER_CARD_PADDING_BOTTOM;
@@ -246,6 +313,8 @@ function sizeBesideHeader(
     return {
         titleLines,
         authorLines,
+        ownerLines,
+        ...(linkOffsetX !== undefined ? { linkOffsetX } : {}),
         cardWidth,
         cardHeight,
         textCardHeight,
