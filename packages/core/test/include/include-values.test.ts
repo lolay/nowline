@@ -168,6 +168,34 @@ describe('property values in included files', () => {
         ]);
     });
 
+    it('points at the offending list element and checks calendar date lists, as the child alone does', async () => {
+        const listed = [
+            'nowline v1',
+            '',
+            'config',
+            '',
+            'non-working date:[2026-01-01, 2026-02-30]',
+            'non-working start:[2026-03-32] end:2026-04-01',
+            '',
+            'roadmap c "c" start:2026-01-05',
+            '',
+            'swimlane s "S"',
+            '  item a "A" duration:1w after:[2026-02-30]',
+            '',
+        ].join('\n');
+        const alone = await parse(listed);
+        const r = await resolveAt({ 'host.nowline': host(''), 'child.nowline': listed });
+        const got = r.diagnostics.filter((d) => d.rule === 'value').map((d) => [d.code, d.range]);
+        // The resolver reports in source order; the validator in the order it checks.
+        const want = alone.diagnostics
+            .map((d) => [(d.data as { code?: string })?.code, d.range] as const)
+            .sort((a, b) => a[1].start.line - b[1].start.line);
+        expect(got).toEqual(want);
+        expect(got.map(([code]) => code)).toEqual(['NL.E0405', 'NL.E0405', 'NL.E0405']);
+        // The element, not the whole list: `2026-02-30` in the calendar `date:` list.
+        expect(got[0][1]?.start).toEqual({ line: 4, character: 30 });
+    });
+
     it('reports a grandchild, and a file reached twice only once', async () => {
         const mid = (inc: string) =>
             [

@@ -5,7 +5,12 @@
 // module: it imports no validator code, so the resolver can load it.
 
 import type { AstNode, ValidationAcceptor } from 'langium';
-import type { EntityProperty, StyleProperty } from '../generated/ast.js';
+import type {
+    EntityProperty,
+    NonWorkingDeclaration,
+    StyleProperty,
+    WorkingDeclaration,
+} from '../generated/ast.js';
 import {
     isBreakDeclaration,
     isDefaultDeclaration,
@@ -16,6 +21,7 @@ import { isAllowedLink } from '../util/allowed-link.js';
 import { isRealIsoDate, propKey } from '../util/props.js';
 import { acceptTr } from './accept-tr.js';
 import { isBreakKey } from './break-values.js';
+import { classifyCalendarDeclaration } from './calendar-declarations.js';
 import { isUnsetProp } from './default-props.js';
 import { isColorReference } from './include-colors.js';
 import {
@@ -390,4 +396,43 @@ function isUtilizationAllowedHere(parent: AstNode | undefined): boolean {
     if (isSwimlaneDeclaration(parent)) return true;
     if (isDefaultDeclaration(parent) && parent.entityType === 'swimlane') return true;
     return false;
+}
+
+/**
+ * NL.E0405 on each element of a `non-working` / `working` declaration's
+ * `date:` list, and on a one-element `start:` / `end:` bracket:
+ * `checkPropertyValues` reads a scalar `value` only, so these elements are
+ * checked here. The declaration's shape rules (NL.E0900 to NL.E0905) are the
+ * validator's alone.
+ */
+export function calendarDateValues(
+    decl: NonWorkingDeclaration | WorkingDeclaration,
+    accept: ValidationAcceptor,
+): void {
+    const { own } = classifyCalendarDeclaration(decl);
+
+    const dateProp = own.get('date');
+    if (dateProp && dateProp.values.length > 0) {
+        dateProp.values.forEach((value, index) => {
+            if (!isRealIsoDate(value)) {
+                acceptTr(
+                    accept,
+                    'error',
+                    { node: dateProp, property: 'values', index },
+                    'NL.E0405',
+                    { key: 'date', value },
+                );
+            }
+        });
+    }
+
+    for (const key of ['start', 'end'] as const) {
+        const prop = own.get(key);
+        if (prop && prop.values.length === 1 && !isRealIsoDate(prop.values[0])) {
+            acceptTr(accept, 'error', { node: prop, property: 'values', index: 0 }, 'NL.E0405', {
+                key,
+                value: prop.values[0],
+            });
+        }
+    }
 }

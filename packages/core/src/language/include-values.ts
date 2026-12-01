@@ -4,12 +4,21 @@
 // duration" and its siblings) over each one, in that file, as checking it on
 // its own would.
 
-import { type AstNode, AstUtils, type Properties, type ValidationAcceptor } from 'langium';
-import { isEntityProperty, isStyleProperty } from '../generated/ast.js';
+import { type AstNode, AstUtils, type ValidationAcceptor } from 'langium';
+import {
+    isEntityProperty,
+    isNonWorkingDeclaration,
+    isStyleProperty,
+    isWorkingDeclaration,
+} from '../generated/ast.js';
 import type { ResolveDiagnostic } from './include-resolver.js';
 import { hasParseErrors, nodeLocation, type WaveIncludeEdge } from './include-waves.js';
 import { inlineDatePins, UNJUDGED_START } from './inline-date-pins.js';
-import { checkPropertyValues, checkStylePropertyEnum } from './property-values.js';
+import {
+    calendarDateValues,
+    checkPropertyValues,
+    checkStylePropertyEnum,
+} from './property-values.js';
 
 /**
  * Every value error the validator reports on a property, for each file
@@ -38,7 +47,11 @@ export function checkIncludedValues(
                         severity,
                         message,
                         sourcePath: edge.childAbs,
-                        ...nodeLocation(info.node as AstNode, info.property as Properties<AstNode>),
+                        ...nodeLocation(
+                            info.node as AstNode,
+                            info.property as string | undefined,
+                            info.index,
+                        ),
                         ...(data?.code === undefined
                             ? {}
                             : { code: data.code as never, args: data.args ?? [] }),
@@ -49,6 +62,9 @@ export function checkIncludedValues(
                 for (const node of AstUtils.streamAllContents(edge.childFile)) {
                     if (isEntityProperty(node)) checkPropertyValues(node, accept);
                     else if (isStyleProperty(node)) checkStylePropertyEnum(node, accept);
+                    else if (isNonWorkingDeclaration(node) || isWorkingDeclaration(node)) {
+                        calendarDateValues(node, accept);
+                    }
                 }
                 // Inline dates on after:/before: (NL.E0405, NL.E0410, NL.E0411). The
                 // start rules (NL.E0412, NL.E0413) are not run: a child without a
