@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:c24048d53ae6db45e726542dcd24c2201afc0aedc69962a84c013c00df3e181d
+.\" translated-from: nowline.5 sha256:06c039bab3567f6d64f23aebdb68bb97ec329cae00502057837b5a03610445b2
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -989,7 +989,8 @@ agrandit aussi la bande de 72\ px de
 .Sy header-position:above .
 .It Sy owner:
 Identifiant de personne ou d'équipe.
-Non dessiné\ ; exporté dans la feuille Roadmap de l'export XLSX.
+Dessiné dans l'en-tête sous l'auteur, après un glyphe de personne ou
+d'équipe\ ; exporté dans la feuille Roadmap de l'export XLSX.
 .It Sy status:
 Un statut prédéfini ou déclaré n'importe où dans la section roadmap.
 Non dessiné\ ; exporté dans la feuille Roadmap de l'export XLSX.
@@ -1108,10 +1109,20 @@ ne change que les couleurs.
 Un
 .Sy parallel
 est dessiné de la même façon, ses pistes empilées dans son corps.
+Le
+.Sy owner:
+d'un
+.Sy group
+ou d'un
+.Sy parallel
+est dessiné après le titre de son en-tête, comme un couloir dessine
+son responsable.
 Dans une roadmap avec vagues, un
 .Sy group
-sans titre et sans
+sans titre, sans
 .Sy style:
+et sans
+.Sy owner:
 qui porte
 .Sy wave:
 ne dessine rien\ ; il ne fait qu'attribuer l'appartenance.
@@ -1433,6 +1444,10 @@ l'export XLSX.
 La
 .Sy description
 est dessinée dans le panneau des notes, après le titre.
+Un
+.Sy link:
+est dessiné comme une icône de lien juste après le titre, et le titre
+et l'icône ouvrent le lien.
 .Ss person et team \(em vocabulaire organisationnel
 .Bd -literal -offset indent
 person sam "Sam Chen" link:https://github.com/samchen
@@ -1517,7 +1532,13 @@ rien, avec l'avertissement
 .It Sy link:
 URL nue (sans guillemets).
 Un seul lien par entité.
-Dessiné sur un élément.
+Dessiné comme une icône de lien sur un élément, et après le titre
+sur la ligne
+.Sy roadmap ,
+un couloir et une note de bas de page, où le titre et l'icône
+ouvrent le lien ensemble\ ;
+.Fl -no-links
+ne dessine ni l'un ni l'autre.
 Sur toute entité, il est exporté\ : le classeur XLSX, et le lien
 hypertexte MS Project des tâches et ressources qu'il écrit.
 .It Sy style:
@@ -1570,7 +1591,14 @@ sont aussi valides sur la ligne
 les vagues, les ancres et les jalons, et
 .Sy owner
 sur les équipes et les notes de bas de page\ : ils y sont exportés mais
-pas dessinés.
+pas dessinés, sauf le
+.Sy owner
+de la ligne
+.Sy roadmap ,
+dessiné dans l'en-tête.
+Un couloir, un groupe ou un bloc parallèle dessine son
+.Sy owner
+dans son en-tête.
 .Sy wave
 est aussi valide sur les blocs parallèles et les groupes, mais pas
 sur les couloirs.

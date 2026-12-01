@@ -133,6 +133,19 @@ export interface PositionedHeader {
     // not need to do any text measurement of its own.
     titleLines: string[];
     authorLines: string[];
+    /**
+     * The roadmap's `owner:` lines, below the author's, the first led by a
+     * person or people glyph (`ownerKind`); empty without `owner:`.
+     */
+    ownerLines: string[];
+    /** What `owner:` names, for the glyph; set exactly when `ownerLines` is non-empty. */
+    ownerKind?: OwnerKind;
+    /**
+     * The roadmap's `link:` as the item's link tile, after the title's last
+     * line: `offsetX` from the text column's left x. Omitted without an
+     * allowed `link:`; the renderer also drops it under `noLinks`.
+     */
+    link?: HeaderLinkTile;
     // Bounding box of the visible white card inside `box`. The card hugs
     // its content (width = max line width + padding, clamped to MIN..MAX;
     // height grows for wrapped lines).
@@ -612,6 +625,28 @@ export type ResolvedCapacityIconRef =
 
 export type LinkIconKind = 'linear' | 'github' | 'jira' | 'generic' | 'none';
 
+/** What an `owner:` names, for the glyph that leads it: a person, or a team (or an unknown id). */
+export type OwnerKind = 'person' | 'team';
+
+/** A drawn link: the tile's colour family and the href it opens. */
+export interface LinkTarget {
+    icon: Exclude<LinkIconKind, 'none'>;
+    href: string;
+}
+
+/** The roadmap header's link tile, placed after the title's last line. */
+export interface HeaderLinkTile extends LinkTarget {
+    /** Left x of the tile, measured from the text column's left x. */
+    offsetX: number;
+}
+
+/** A link tile at a fixed canvas position (swimlane frame tab, footnote entry). */
+export interface PositionedLinkTile extends LinkTarget {
+    /** Top-left of the tile. */
+    x: number;
+    y: number;
+}
+
 export interface PositionedLabelChip {
     text: string;
     style: ResolvedStyle;
@@ -670,6 +705,10 @@ export interface PositionedGroup {
     inlineDatePins?: InlineDatePin[];
     /** Footnotes whose `on:` names this group; omitted when none. */
     headerFootnotes?: ContainerHeaderFootnotes;
+    /** The `owner:` display name, after the title in the header; omitted without one. */
+    owner?: string;
+    /** What `owner` names, for its glyph; set exactly when `owner` is. */
+    ownerKind?: OwnerKind;
     style: ResolvedStyle;
     /**
      * True for an untitled group with no `style:` that carries `wave:`,
@@ -696,6 +735,10 @@ export interface PositionedParallel {
     inlineDatePins?: InlineDatePin[];
     /** Footnotes whose `on:` names this parallel; omitted when none. */
     headerFootnotes?: ContainerHeaderFootnotes;
+    /** The `owner:` display name, as `PositionedGroup.owner`. */
+    owner?: string;
+    /** What `owner` names, as `PositionedGroup.ownerKind`. */
+    ownerKind?: OwnerKind;
     style: ResolvedStyle;
     /** The `before:` overrun, as `PositionedGroup.overrun`. */
     overrun?: ContainerOverrun;
@@ -720,7 +763,7 @@ export interface PositionedSwimlane {
      * `person` for a declared person, `team` otherwise (a team, or an id
      * that names neither). Set exactly when `owner` is.
      */
-    ownerKind?: 'person' | 'team';
+    ownerKind?: OwnerKind;
     /**
      * The owner's own style, from its `person` or `team` declaration:
      * `text` colours the name and its glyph, `font`, `weight` and `italic`
@@ -735,6 +778,12 @@ export interface PositionedSwimlane {
      * glyph stays.
      */
     ownerIcon?: LaneOwnerIcon;
+    /**
+     * The lane's `link:` as the item's link tile, in the frame tab right of
+     * the title (`tab.linkX`). Omitted without an allowed `link:`; the
+     * renderer also drops it under `noLinks`.
+     */
+    link?: PositionedLinkTile;
     // Footnote indicator numbers attached to this swimlane (via `on:` in the
     // footnote declaration). Rendered in the upper-right of the frame tab.
     footnoteIndicators: number[];
@@ -1018,6 +1067,12 @@ export interface PositionedFootnoteEntry {
      * when the footnote has no description.
      */
     descriptionLines?: PositionedFootnoteLine[];
+    /**
+     * The footnote's `link:` as the item's link tile, after the title's last
+     * row. Omitted without an allowed `link:`; the renderer also drops it
+     * under `noLinks`.
+     */
+    link?: PositionedLinkTile;
     style: ResolvedStyle;
     /**
      * The keys the footnote's style chain sets that a footnote draws: `fg`

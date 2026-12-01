@@ -202,9 +202,9 @@ export async function renderSvg(
     parts.push(renderNowline(model.nowline, palette, fonts));
 
     // Footnotes + header last (always on top)
-    parts.push(renderFootnotes(model.footnotes, idPrefix, palette, fonts));
+    parts.push(renderFootnotes(model.footnotes, idPrefix, palette, fonts, options));
     parts.push(renderWaveLegend(model.waveLegend, idPrefix, palette, fonts));
-    parts.push(renderHeader(model.header, idPrefix, palette, fonts));
+    parts.push(renderHeader(model.header, idPrefix, palette, fonts, options));
     parts.push(renderAttributionMark(model, fonts));
 
     // Logo (if header carries one)

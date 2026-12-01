@@ -47,6 +47,7 @@ export function translateTrackChildY(child: PositionedTrackChild, dy: number): v
 /** Move a swimlane band, its children and its nested lanes down by `dy`. */
 export function translateSwimlaneY(lane: PositionedSwimlane, dy: number): void {
     lane.box.y += dy;
+    if (lane.link) lane.link.y += dy;
     for (const child of lane.children) translateTrackChildY(child, dy);
     for (const nested of lane.nested) translateSwimlaneY(nested, dy);
 }

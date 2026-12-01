@@ -251,7 +251,7 @@ export interface LayoutContext {
  * nested team resolves to its title. The resolved content keys only the
  * file's top-level declarations. A top-level id wins over a nested one.
  */
-function withNestedTeams(teams: Map<string, TeamDeclaration>): Map<string, TeamDeclaration> {
+export function withNestedTeams(teams: Map<string, TeamDeclaration>): Map<string, TeamDeclaration> {
     const out = new Map(teams);
     const visit = (team: TeamDeclaration): void => {
         for (const member of team.content) {

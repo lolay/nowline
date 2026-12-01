@@ -3,7 +3,6 @@
 // indicators, link icon, overflow tail and label chips, plus the capacity suffix
 // and inline date pins that lanes and containers reuse.
 
-import { isAllowedLink } from '@nowline/core';
 import type { InlineDatePin, PositionedCapacity, PositionedItem, Theme } from '@nowline/layout';
 import {
     CORNER_RADIUS_PX,
@@ -29,6 +28,7 @@ import {
 } from '@nowline/layout';
 import { type FootnoteInks, footnoteRunMarkup, metaTextMarkup } from './authored.js';
 import { BUILTIN_ICON_SVG, CAPACITY_ICON_SVG } from './icons.js';
+import { linkAnchor, linkTileMarkup } from './link-tile.js';
 import { fontAttrs, rectFrame } from './primitives.js';
 import type { FontFamilies, RenderOptions } from './render.js';
 import { shadowFilterUrl } from './shadow.js';
@@ -504,46 +504,12 @@ function renderItemLinkIcon(i: PositionedItem, options: RenderOptions, palette: 
     // glyph rendered by `renderIncludeRegion`, distinct from this
     // item-level link icon.
     if (!options.noLinks && i.linkIcon && i.linkIcon !== 'none') {
-        const tileColor: Record<string, string> = {
-            linear: '#5e6ad2',
-            github: '#0f172a',
-            jira: '#0052cc',
-            generic: palette.item.linkIconFg,
-        };
-        const tile = tileColor[i.linkIcon] ?? tileColor.generic;
-        const tileSize = ITEM_LINK_ICON_TILE_SIZE_PX;
         const tileX =
             i.iconSpills && i.iconSpillX !== null
                 ? i.iconSpillX
                 : i.box.x + ITEM_LINK_ICON_INSET_PX;
         const tileY = i.box.y + ITEM_LINK_ICON_INSET_PX;
-        const tileRect = tag('rect', {
-            x: num(tileX),
-            y: num(tileY),
-            width: tileSize,
-            height: tileSize,
-            rx: 2,
-            ry: 2,
-            fill: tile,
-        });
-        const gx = tileX;
-        const gy = tileY;
-        const glyph = tag('path', {
-            d: `M${num(gx + 4)} ${num(gy + 10)} L${num(gx + 10)} ${num(gy + 4)} M${num(gx + 6)} ${num(gy + 4)} H${num(gx + 10)} V${num(gy + 8)}`,
-            stroke: '#ffffff',
-            fill: 'none',
-            'stroke-width': 1.1,
-            'stroke-linecap': 'round',
-            'stroke-linejoin': 'round',
-        });
-        const inner = tileRect + glyph;
-        // Defence in depth behind NL.E0414 and layout's parseLinkIcon: only an
-        // http(s) or mailto: URL becomes a live <a href>.
-        const link =
-            i.linkHref && isAllowedLink(i.linkHref)
-                ? tag('a', { href: i.linkHref, target: '_blank', rel: 'noopener' }, inner)
-                : inner;
-        parts.push(link);
+        parts.push(linkAnchor(i.linkHref, linkTileMarkup(tileX, tileY, i.linkIcon, palette)));
     }
     return parts.join('');
 }

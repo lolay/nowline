@@ -25,6 +25,7 @@
 // ("Headcount", "Sam Chen") overrun its estimate by most of the inner
 // gap while narrow text ("Sprint pts") reserved a wide hole.
 
+import { ITEM_LINK_ICON_TILE_SIZE_PX } from './item-bar-geometry.js';
 import type { AuthoredStyle } from './types.js';
 
 /** Font size (px) of the 600-weight title in `FONT_STACK.sans`. */
@@ -66,12 +67,34 @@ export function estimateFrameTabTitleWidth(title: string): number {
     return estimateClassedEm(title) * FRAME_TAB_TITLE_FONT_SIZE_PX;
 }
 
+/** Em width of a monospace character, the widest a narrow letter can draw. */
+const MONO_EM = 0.6;
+
+/**
+ * Estimated rendered width (px) of semibold (600) text at `fontSizePx`, by
+ * the frame tab's width classes. Places what follows a semibold title (a
+ * link tile, an owner) close behind it, where the pessimistic
+ * `estimateTextWidth` would leave a visible hole. The classes are
+ * calibrated to the sans stack; under `mono` or `serif` a narrow letter
+ * draws wider than its class, so every character counts at least a
+ * monospace em there.
+ */
+export function estimateSemiboldTextWidth(
+    text: string,
+    fontSizePx: number,
+    font: string = 'sans',
+): number {
+    const classed = estimateClassedEm(text);
+    const em = font === 'sans' ? classed : Math.max(classed, [...text].length * MONO_EM);
+    return em * fontSizePx;
+}
+
 // A bold owner name (its person's or team's `weight:bold`) draws a little
 // wider than the semibold the classes are calibrated to, and a mono one
 // wider again.
 const BOLD_WEIGHT_SCALE = 1.03;
-// One mono advance, with room for the common UI monospace fonts (SF Mono,
-// Menlo and DejaVu Sans Mono draw at about 0.6 em).
+// One mono advance for an owner name, with room for the common UI monospace
+// fonts (SF Mono, Menlo and DejaVu Sans Mono draw at about 0.6 em).
 const MONO_ADVANCE_EM = 0.63;
 
 /**
@@ -136,6 +159,8 @@ export interface FrameTabGeometry {
 
     /** Canvas X (px) where the title text is painted. */
     titleX: number;
+    /** Canvas X (px) of the link tile's left edge, right of the title; 0 when no link. */
+    linkX: number;
     /** Canvas X (px) where the owner glyph is painted; 0 when no owner. */
     ownerX: number;
     /** Canvas X (px) where the owner name is painted, past the glyph; 0 when no owner. */
@@ -170,7 +195,7 @@ export interface FrameTabGeometry {
  *
  * Layout order inside the chiclet, left → right:
  *
- *     [LEFT_INSET] title (INNER_GAP) glyph owner (INNER_GAP) badge (INNER_GAP) footnote [RIGHT_INSET]
+ *     [LEFT_INSET] title (INNER_GAP) link (INNER_GAP) glyph owner (INNER_GAP) badge (INNER_GAP) footnote [RIGHT_INSET]
  *
  * Each element is optional except title; gaps are inserted only between
  * present elements.
@@ -181,13 +206,29 @@ export function frameTabGeometry(
     owner: string | undefined,
     capacityBadgeWidth: number = 0,
     footnoteIndicatorWidth: number = 0,
+    hasLink: boolean = false,
+    /**
+     * The lane's resolved `font`. A link tile follows the title by the
+     * font-aware estimate, so it never lands on a `mono` or `serif` title;
+     * an unlinked tab keeps the sans-class estimate it always had.
+     */
+    titleFont: string = 'sans',
+    /** The owner's own style (`PositionedSwimlane.ownerStyle`), when it has one. */
     ownerStyle?: AuthoredStyle,
 ): FrameTabGeometry {
     const tabX = boxX + FRAME_TAB_OFFSET_FROM_BOX_PX;
     const titleX = tabX + FRAME_TAB_LEFT_INSET_PX;
 
-    const titleTextWidth = estimateFrameTabTitleWidth(title);
+    const titleTextWidth = hasLink
+        ? estimateSemiboldTextWidth(title, FRAME_TAB_TITLE_FONT_SIZE_PX, titleFont)
+        : estimateFrameTabTitleWidth(title);
     let cursorX = titleX + titleTextWidth;
+
+    let linkX = 0;
+    if (hasLink) {
+        linkX = cursorX + FRAME_TAB_INNER_GAP_PX;
+        cursorX = linkX + ITEM_LINK_ICON_TILE_SIZE_PX;
+    }
 
     let ownerTextWidth = 0;
     let ownerX = 0;
@@ -228,6 +269,7 @@ export function frameTabGeometry(
         capacityBadgeWidth,
         footnoteIndicatorWidth,
         titleX,
+        linkX,
         ownerX,
         ownerTextX,
         badgeX,

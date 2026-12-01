@@ -5,7 +5,8 @@
 import type { PositionedFootnoteArea, Theme } from '@nowline/layout';
 import { FOOTNOTE_HEADER_BASELINE_OFFSET_PX, FOOTNOTE_PANEL_PADDING_PX } from '@nowline/layout';
 import { authoredTextAttrs } from './authored.js';
-import type { FontFamilies } from './render.js';
+import { linkAnchor, linkTileMarkup } from './link-tile.js';
+import type { FontFamilies, RenderOptions } from './render.js';
 import { num, tag, textTag } from './xml.js';
 
 export function renderFootnotes(
@@ -13,6 +14,7 @@ export function renderFootnotes(
     idPrefix: string,
     palette: Theme,
     fonts: FontFamilies,
+    options: Pick<RenderOptions, 'noLinks'> = {},
 ): string {
     if (f.entries.length === 0) return '';
     const panelFill = palette.footnotePanel.fill;
@@ -82,22 +84,31 @@ export function renderFootnotes(
                 String(e.number),
             ),
         );
-        for (const line of e.titleLines) {
-            parts.push(
-                textTag(
-                    {
-                        x: num(line.x),
-                        y: num(line.y),
-                        'font-family': fonts.sans,
-                        'font-size': 11,
-                        'font-weight': 600,
-                        fill: titleColor,
-                        ...authoredTextAttrs(e.authored, fonts),
-                    },
-                    line.text,
-                ),
-            );
-        }
+        const titleParts = e.titleLines.map((line) =>
+            textTag(
+                {
+                    x: num(line.x),
+                    y: num(line.y),
+                    'font-family': fonts.sans,
+                    'font-size': 11,
+                    'font-weight': 600,
+                    fill: titleColor,
+                    ...authoredTextAttrs(e.authored, fonts),
+                },
+                line.text,
+            ),
+        );
+        // A linked footnote's title and the tile after it open the link
+        // together; `noLinks` drops both the tile and the anchor.
+        parts.push(
+            e.link && !options.noLinks
+                ? linkAnchor(
+                      e.link.href,
+                      titleParts.join('') +
+                          linkTileMarkup(e.link.x, e.link.y, e.link.icon, palette),
+                  )
+                : titleParts.join(''),
+        );
         for (const line of e.descriptionLines ?? []) {
             parts.push(
                 textTag(
