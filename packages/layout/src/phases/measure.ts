@@ -15,7 +15,7 @@ import { propValue } from '../dsl-utils.js';
 import { resolveEntityIcon } from '../entity-icon.js';
 import { resolveHeaderLogo } from '../header-logo.js';
 import type { LayoutOptions } from '../layout.js';
-import { withNestedTeams } from '../layout-context.js';
+import { vocabularyStyles, withNestedTeams } from '../layout-context.js';
 import { resolveLinkTarget } from '../link-target.js';
 import { indexFootnotes } from '../nodes/footnote-node.js';
 import { HeaderNode, type MeasuredHeader } from '../nodes/header-node.js';
@@ -28,10 +28,9 @@ import {
     packMarkerRow,
 } from '../nodes/marker-band.js';
 import { MARKER_ROW_CENTER_OFFSET_PX, MARKER_ROW_PITCH_PX } from '../nodes/marker-geometry.js';
-import { ownerIconEntry } from '../nodes/owner-icon.js';
 import { resolveOwnerDisplay } from '../owner-display.js';
 import { hasVisibleWaves } from '../schedule.js';
-import { resolveAuthoredStyle, resolveStyle } from '../style-resolution.js';
+import { resolveStyle } from '../style-resolution.js';
 import { estimateTextWidth } from '../text-measure.js';
 import {
     GUTTER_PX,
@@ -136,30 +135,18 @@ export function measureRoadmap(
     const titleStr = file.roadmapDecl?.title ?? file.roadmapDecl?.name ?? '';
     const roadmapProps = file.roadmapDecl?.properties ?? [];
     const authorStr = propValue(roadmapProps, 'author');
-    const ownerRaw = propValue(roadmapProps, 'owner');
     const teams = withNestedTeams(resolved.content.teams);
-    const owner = resolveOwnerDisplay(ownerRaw, { teams, persons: resolved.content.persons });
-    // The person's or team's `icon:` replaces the glyph that leads it.
-    const ownerDecl =
-        ownerRaw === undefined
-            ? undefined
-            : (teams.get(ownerRaw) ?? resolved.content.persons.get(ownerRaw));
-    const ownerIcon =
-        owner && ownerDecl
-            ? ownerIconEntry(
-                  resolveAuthoredStyle(
-                      ownerDecl.$type === 'TeamDeclaration' ? 'team' : 'person',
-                      ownerDecl.properties,
-                      styleCtx,
-                  ).icon,
-                  { symbols: resolved.config.symbols },
-              )
-            : {};
+    const owner = resolveOwnerDisplay(propValue(roadmapProps, 'owner'), {
+        teams,
+        persons: resolved.content.persons,
+        vocabularyStyles: vocabularyStyles(resolved.content, teams, styleCtx),
+        symbols: resolved.config.symbols,
+    });
     const link = resolveLinkTarget(propValue(roadmapProps, 'link'));
     const headerNode = new HeaderNode({
         title: titleStr,
         author: authorStr,
-        ...(owner ? { owner, ...ownerIcon } : {}),
+        ...(owner ? { owner } : {}),
         ...(link ? { link } : {}),
         style: headerStyle,
         icon: resolveEntityIcon(headerStyle.icon, resolved.config.symbols),

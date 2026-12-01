@@ -28,7 +28,6 @@ import { earliestBeforeCap } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedParallel, PositionedTrackChild } from '../types.js';
 import { waveFloorX } from '../wave-layout.js';
-import { ownerIconEntry, ownerStyleOf } from './owner-icon.js';
 
 export class ParallelNode {
     constructor(
@@ -58,16 +57,16 @@ export class ParallelNode {
         const beforeDate = pickInlineDate(beforeRaw);
         const title = node.title ?? node.name;
         const footnotes = footnoteNumbersOn(node.name, ctx);
-        // A block without its own `owner:` takes `default parallel owner:`.
-        const ownerRaw = propValue(
-            withDefaultProps('parallel', node.properties, ctx.styleCtx.defaults),
-            'owner',
+        const owner = resolveOwnerDisplay(
+            // A block without its own `owner:` takes `default parallel owner:`.
+            propValue(
+                withDefaultProps('parallel', node.properties, ctx.styleCtx.defaults),
+                'owner',
+            ),
+            ctx,
         );
-        const owner = resolveOwnerDisplay(ownerRaw, ctx);
-        // The parallel's own `icon:` leads its title in the header; the
-        // owner's replaces the glyph that leads the owner's name.
+        // The parallel's own `icon:` leads its title in the header.
         const icon = resolveEntityIcon(style.icon, ctx.symbols);
-        const ownerIcon = owner ? ownerIconEntry(ownerStyleOf(ownerRaw, ctx)?.icon, ctx) : {};
         const chrome = containerChrome({
             drawn: true,
             hasTitle: Boolean(title || owner),
@@ -150,6 +149,7 @@ export class ParallelNode {
             beforeDate,
             title,
             owner: owner?.text,
+            ownerStyle: owner?.style,
             titleFont: style.font,
             hasIcon: icon !== undefined,
             footnoteNumbers: footnotes,
@@ -158,6 +158,7 @@ export class ParallelNode {
             box,
             title,
             owner: owner?.text,
+            ownerStyle: owner?.style,
             titleFont: style.font,
             hasIcon: icon !== undefined,
             hasAfterGlyph: Boolean(afterDate),
@@ -175,6 +176,7 @@ export class ParallelNode {
             cap: earliestBeforeCap(beforeRaw, ctx),
             title,
             owner: owner?.text,
+            ownerStyle: owner?.style,
             titleFont: style.font,
             hasIcon: icon !== undefined,
             hasAfterGlyph: Boolean(afterDate),
@@ -191,7 +193,14 @@ export class ParallelNode {
             style,
             inlineDatePins: inlineDatePins.length > 0 ? inlineDatePins : undefined,
             ...(headerFootnotes ? { headerFootnotes } : {}),
-            ...(owner ? { owner: owner.text, ownerKind: owner.kind, ...ownerIcon } : {}),
+            ...(owner
+                ? {
+                      owner: owner.text,
+                      ownerKind: owner.kind,
+                      ...(owner.style ? { ownerStyle: owner.style } : {}),
+                      ...(owner.icon ? { ownerIcon: owner.icon } : {}),
+                  }
+                : {}),
             ...(icon ? { icon } : {}),
             ...(overrun ? { overrun } : {}),
         };

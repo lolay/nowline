@@ -15,7 +15,6 @@ import {
     CONTAINER_BRACKET_LINE_OFFSET_PX,
     CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX,
     CONTAINER_HEADER_ICON_PX,
-    CONTAINER_HEADER_OWNER_GLYPH_GAP_PX,
     CONTAINER_HEADER_OWNER_GLYPH_PX,
     CONTAINER_HEADER_TITLE_BASELINE_PX,
     CONTAINER_HEADER_TITLE_FONT_SIZE_PX,
@@ -23,6 +22,7 @@ import {
     CONTAINER_NESTED_BODY_FILL_OPACITY,
     CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX,
     containerHeaderIconX,
+    containerHeaderOwnerTextX,
     containerHeaderOwnerX,
     containerHeaderTitleX,
     FRAME_TAB_HEIGHT_PX,
@@ -31,8 +31,13 @@ import {
     FRAME_TAB_TITLE_ICON_PX,
     footnoteRunText,
 } from '@nowline/layout';
-import { authoredTextAttrs, type FootnoteInks, footnoteRunMarkup } from './authored.js';
-import { entityIconMarkup, iconInk, iconTopForBaseline, ownerGlyphMarkup } from './entity-icon.js';
+import {
+    authoredTextAttrs,
+    type FootnoteInks,
+    footnoteRunMarkup,
+    ownerGlyphMarkup,
+} from './authored.js';
+import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import { hasAfterPin, renderCapacitySuffix, renderInlineDatePins, renderItem } from './item.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
 import { fontAttrs } from './primitives.js';
@@ -177,41 +182,43 @@ function renderContainer(
         }
         // The owner follows the title in the header's ink, a person or
         // people glyph first, as in a swimlane's frame tab.
-        if (c.owner && c.headerHeight > 0) {
+        if (c.owner !== undefined && c.headerHeight > 0) {
             const hasAfter = hasAfterPin(c.inlineDatePins);
             const ownerX = containerHeaderOwnerX(c.box.x, hasAfter, c.title, c.style.font, hasIcon);
             const baselineY = c.box.y + CONTAINER_HEADER_TITLE_BASELINE_PX;
-            const glyphSize = CONTAINER_HEADER_OWNER_GLYPH_PX;
+            // The owner's own `text` colours the name and its glyph in place
+            // of the header's ink; its `font`, `weight` and `italic` set the
+            // name, which is regular and in the container's font otherwise.
+            // An icon that outlives `text:none` takes the header's ink.
+            const glyphInk = iconInk(c.ownerStyle?.text, ink);
             parts.push(
-                ownerGlyphMarkup(
-                    c.ownerIcon,
-                    c.ownerKind,
-                    ownerX,
+                ownerGlyphMarkup({
+                    x: ownerX,
                     baselineY,
-                    glyphSize,
-                    ink,
-                    fonts.sans,
-                ),
+                    size: CONTAINER_HEADER_OWNER_GLYPH_PX,
+                    ink: glyphInk,
+                    kind: c.ownerKind,
+                    icon: c.ownerIcon,
+                    fonts,
+                }),
             );
-            parts.push(
-                textTag(
-                    {
-                        // `icon:none` drops the glyph, and the name takes its slot.
-                        x: num(
-                            c.ownerIcon?.kind === 'none'
-                                ? ownerX
-                                : ownerX + glyphSize + CONTAINER_HEADER_OWNER_GLYPH_GAP_PX,
-                        ),
-                        y: num(baselineY),
-                        ...fontAttrs(c.style, fonts, CONTAINER_HEADER_TITLE_FONT_SIZE_PX),
-                        // Always regular, as layout reserves it, whatever
-                        // `weight:` the container's title takes.
-                        'font-weight': 400,
-                        fill: ink,
-                    },
-                    c.owner,
-                ),
-            );
+            // A name `text:none` hides leaves its icon alone.
+            if (c.owner !== '')
+                parts.push(
+                    textTag(
+                        {
+                            x: num(containerHeaderOwnerTextX(ownerX, c.ownerStyle)),
+                            y: num(baselineY),
+                            ...fontAttrs(c.style, fonts, CONTAINER_HEADER_TITLE_FONT_SIZE_PX),
+                            // Regular, as layout reserves it, whatever `weight:`
+                            // the container's title takes.
+                            'font-weight': 400,
+                            fill: ink,
+                            ...authoredTextAttrs(c.ownerStyle, fonts),
+                        },
+                        c.owner,
+                    ),
+                );
         }
         if (c.overrun?.caption) {
             const { text, rightX, baselineY } = c.overrun.caption;
@@ -442,15 +449,15 @@ export function renderSwimlane(
             // `icon:` replaces the glyph, and outlives a `text:none` that
             // hides the name (`owner` is then `''`), in the theme's colour.
             parts.push(
-                ownerGlyphMarkup(
-                    s.ownerIcon,
-                    s.ownerKind,
-                    tab.ownerX,
-                    labelY,
-                    FRAME_TAB_OWNER_GLYPH_PX,
-                    iconInk(s.ownerStyle?.text, ownerText),
-                    fonts.sans,
-                ),
+                ownerGlyphMarkup({
+                    x: tab.ownerX,
+                    baselineY: labelY,
+                    size: FRAME_TAB_OWNER_GLYPH_PX,
+                    ink: iconInk(s.ownerStyle?.text, ownerText),
+                    kind: s.ownerKind,
+                    icon: s.ownerIcon,
+                    fonts,
+                }),
             );
             if (s.owner !== '') {
                 parts.push(

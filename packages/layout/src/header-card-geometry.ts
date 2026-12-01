@@ -11,6 +11,9 @@
 // keep the layout's `HeaderNode` and the renderer's
 // `renderHeader` aligned by going through this module.
 
+import { ownerGlyphSlot } from './owner-display.js';
+import type { AuthoredStyle } from './types.js';
+
 /** Horizontal padding (px) inside the card from edge to text. */
 export const HEADER_CARD_PADDING_X = 16;
 
@@ -58,6 +61,14 @@ export const HEADER_OWNER_GLYPH_PX = HEADER_AUTHOR_FONT_SIZE_PX;
 
 /** Gap (px) between the owner glyph and the owner name. */
 export const HEADER_OWNER_GLYPH_GAP_PX = 3;
+
+/**
+ * How far (px) the owner lines sit in from the text column: past the glyph,
+ * or flush under the author when the owner's style sets `icon:none`.
+ */
+export function headerOwnerIndent(ownerStyle?: AuthoredStyle): number {
+    return ownerGlyphSlot(HEADER_OWNER_GLYPH_PX, HEADER_OWNER_GLYPH_GAP_PX, ownerStyle);
+}
 
 /**
  * How far (px) the link tile's top sits above the last title baseline, so

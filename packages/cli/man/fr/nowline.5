@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:8585ff82173be96831044e68f7fb2e22c57d8d521ce6b2937596e600e7ce4c00
+.\" translated-from: nowline.5 sha256:4cfd68d26571a7eebe2111c8332bc20cbcf08e8d5c5d91783272b08f1e35f1bc
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -1441,11 +1441,15 @@ signe plus, par exemple
 .Sy 1,2,+ ,
 et le validateur émet un avertissement.
 .Sy owner:
-est facultatif\ : non dessiné, exporté dans la feuille Footnotes de
-l'export XLSX.
+est facultatif\ : dessiné dans le panneau des notes, après le titre et
+avant la description, derrière un glyphe de personne ou de groupe, et
+exporté dans la feuille Footnotes de l'export XLSX.
+Quand le glyphe et le nom ne tiennent pas à côté du titre, les deux
+passent sur leur propre ligne.
 La
 .Sy description
-est dessinée dans le panneau des notes, après le titre.
+est dessinée dans le panneau des notes, après le titre et le
+propriétaire.
 Un
 .Sy link:
 est dessiné comme une icône de lien juste après le titre, et le titre
@@ -2057,18 +2061,17 @@ apparaît\ :
 Son nom là où il est un
 .Sy owner: ,
 dans la ligne meta d'un élément, dans la chiclette d'un swimlane, dans
-l'en-tête d'un group ou d'un parallel et sur la ligne du responsable de
-la carte d'en-tête de la roadmap.
+l'en-tête d'un groupe ou d'un bloc parallèle, dans l'en-tête de la
+feuille de route et dans l'entrée d'une note de bas de page.
 .Sy text
-colore le nom (et son glyphe),
+colore le nom (et le glyphe),
 .Sy font , weight
 et
 .Sy italic
 le mettent en forme, et
 .Sy icon
-remplace le glyphe de personne ou de groupe dans la chiclette, l'en-tête
-du conteneur et la carte d'en-tête, et précède le nom dans la ligne meta
-d'un élément.
+remplace le glyphe de personne ou de groupe partout où un glyphe précède
+le nom, et précède le nom dans la ligne meta d'un élément.
 .It Sy size
 Son jeton dans la ligne meta d'un élément\ :
 .Sy text , font , weight , italic ,

@@ -36,13 +36,11 @@ import { type OwnerDisplay, resolveOwnerDisplay } from '../owner-display.js';
 import { laneOverrun, resolveChildStart, resolvePinnedOrSequentialStart } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
 import type {
-    AuthoredStyle,
     BoundingBox,
     PositionedCapacity,
     PositionedLinkTile,
     PositionedSwimlane,
 } from '../types.js';
-import { ownerIconEntry, ownerStyleOf } from './owner-icon.js';
 import { sequenceRowTrack } from './row-track.js';
 
 /**
@@ -105,26 +103,12 @@ const LANE_LINK_TILE_INSET_Y_PX = 4;
 /**
  * The lane's owner as the frame tab shows it (`resolveOwnerDisplay`, through
  * `default swimlane owner:`), with the person's or team's own style.
- * Undefined without `owner:`, and when that style sets `text:none`, unless
- * it also sets an `icon:` that draws: then the name is `''` and the icon
- * shows alone.
  */
-function resolveLaneOwner(
-    lane: SwimlaneDeclaration,
-    ctx: LayoutContext,
-): (OwnerDisplay & { style?: AuthoredStyle }) | undefined {
-    const raw = propValue(
-        withDefaultProps('swimlane', lane.properties, ctx.styleCtx.defaults),
-        'owner',
+function resolveLaneOwner(lane: SwimlaneDeclaration, ctx: LayoutContext): OwnerDisplay | undefined {
+    return resolveOwnerDisplay(
+        propValue(withDefaultProps('swimlane', lane.properties, ctx.styleCtx.defaults), 'owner'),
+        ctx,
     );
-    const owner = resolveOwnerDisplay(raw, ctx);
-    if (!owner || raw === undefined) return owner;
-    const style = ownerStyleOf(raw, ctx);
-    if (style?.text === 'none') {
-        if (!resolveEntityIcon(style.icon, ctx.symbols)) return undefined;
-        return { ...owner, text: '', style };
-    }
-    return style ? { ...owner, style } : owner;
 }
 
 /**
@@ -319,7 +303,7 @@ export class SwimlaneNode {
                 owner: owner?.text,
                 ownerKind: owner?.kind,
                 ...(owner?.style ? { ownerStyle: owner.style } : {}),
-                ...ownerIconEntry(owner?.style?.icon, ctx),
+                ...(owner?.icon ? { ownerIcon: owner.icon } : {}),
                 ...(icon && tab ? { icon } : {}),
                 ...(link ? { link } : {}),
                 footnoteIndicators,

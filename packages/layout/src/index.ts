@@ -32,6 +32,7 @@ export {
     CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX,
     containerHeaderIconX,
     containerHeaderLabelRightX,
+    containerHeaderOwnerTextX,
     containerHeaderOwnerX,
     containerHeaderRightSlots,
     containerHeaderTitleX,
@@ -61,6 +62,7 @@ export {
 export {
     estimateFrameTabOwnerWidth,
     estimateFrameTabTitleWidth,
+    estimateOwnerTextWidth,
     FRAME_TAB_INNER_GAP_PX,
     FRAME_TAB_LEFT_INSET_PX,
     FRAME_TAB_MIN_WIDTH_PX,
@@ -90,6 +92,7 @@ export {
     HEADER_TITLE_ICON_PX,
     HEADER_TITLE_LINE_HEIGHT_PX,
     HEADER_TITLE_TO_AUTHOR_GAP_PX,
+    headerOwnerIndent,
 } from './header-card-geometry.js';
 export {
     type LogoDimensions,
@@ -160,6 +163,7 @@ export {
     type LayoutInsightContext,
     type LayoutInsightSeverity,
 } from './layout-insights.js';
+export { FOOTNOTE_OWNER_GLYPH_PX } from './nodes/footnote-node.js';
 export {
     MARKER_BOLD_WIDTH_FACTOR,
     MARKER_FOOTNOTE_BASELINE_ABOVE_CENTER_PX,

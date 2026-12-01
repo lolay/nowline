@@ -22,9 +22,11 @@ import {
     INLINE_DATE_GLYPH_INSET_RIGHT_PX,
     INLINE_DATE_GLYPH_TILE_SIZE_PX,
 } from './item-bar-geometry.js';
+import { estimateOwnerNameWidth, ownerGlyphSlot } from './owner-display.js';
 import { estimateTextWidth } from './text-measure.js';
 import { TEXT_SIZE_PX } from './themes/shared.js';
 import type {
+    AuthoredStyle,
     BoundingBox,
     ContainerHeaderFootnotes,
     ContainerOverrun,
@@ -173,8 +175,26 @@ export function containerHeaderOwnerX(
 }
 
 /**
- * Right x of a header's label, its icon, title and owner together (estimated
- * widths); undefined when it has none of them.
+ * Width (px) of the glyph slot before a header's owner name: the glyph and
+ * its gap, or nothing when the owner's style sets `icon:none`.
+ */
+export function containerHeaderOwnerGlyphSlot(ownerStyle?: AuthoredStyle): number {
+    return ownerGlyphSlot(
+        CONTAINER_HEADER_OWNER_GLYPH_PX,
+        CONTAINER_HEADER_OWNER_GLYPH_GAP_PX,
+        ownerStyle,
+    );
+}
+
+/** Left x of a header's owner name: past the glyph slot (`containerHeaderOwnerX` is the glyph's). */
+export function containerHeaderOwnerTextX(ownerX: number, ownerStyle?: AuthoredStyle): number {
+    return ownerX + containerHeaderOwnerGlyphSlot(ownerStyle);
+}
+
+/**
+ * Right x of a header's label, its title and owner together (estimated
+ * widths); undefined when it has neither. `ownerStyle` is the owner's own
+ * style: its font, weight and `icon:none` change what the owner takes.
  */
 export function containerHeaderLabelRightX(
     boxX: number,
@@ -182,18 +202,27 @@ export function containerHeaderLabelRightX(
     title: string | undefined,
     owner: string | undefined,
     titleFont?: string,
+    ownerStyle?: AuthoredStyle,
     hasIcon: boolean = false,
 ): number | undefined {
-    if (owner) {
+    // An owner of `''` is its icon alone (`text:none` with an `icon:`).
+    if (owner !== undefined) {
+        // An owner `font:` replaces the container's for the name.
+        const font = ownerStyle?.font ?? titleFont;
         return (
             containerHeaderOwnerX(boxX, hasAfterGlyph, title, titleFont, hasIcon) +
-            CONTAINER_HEADER_OWNER_GLYPH_PX +
-            CONTAINER_HEADER_OWNER_GLYPH_GAP_PX +
+            containerHeaderOwnerGlyphSlot(ownerStyle) +
             // The pessimistic estimate, or a monospace em per character
-            // under `mono`/`serif`, whichever is wider.
-            Math.max(
-                containerHeaderTitleWidth(owner),
-                estimateSemiboldTextWidth(owner, CONTAINER_HEADER_TITLE_FONT_SIZE_PX, titleFont),
+            // under `mono`/`serif`, whichever is wider; a styled name is
+            // measured as wide as its weight and font draw it.
+            estimateOwnerNameWidth(
+                owner,
+                CONTAINER_HEADER_TITLE_FONT_SIZE_PX,
+                ownerStyle,
+                Math.max(
+                    containerHeaderTitleWidth(owner),
+                    estimateSemiboldTextWidth(owner, CONTAINER_HEADER_TITLE_FONT_SIZE_PX, font),
+                ),
             )
         );
     }
@@ -241,6 +270,8 @@ export function containerHeaderRightSlots(opts: {
     title: string | undefined;
     /** The owner display name after the title, if any. */
     owner?: string;
+    /** The owner's own style, which sizes its glyph slot and name. */
+    ownerStyle?: AuthoredStyle;
     /** The title's resolved `font`, which places the owner; `sans` when omitted. */
     titleFont?: string;
     /** The container has an `icon:` ahead of its title. */
@@ -250,7 +281,16 @@ export function containerHeaderRightSlots(opts: {
     /** Width of the footnote run (`containerHeaderFootnoteWidth`); 0 without. */
     footnoteWidth: number;
 }): ContainerHeaderRightSlots {
-    const { box, title, owner, titleFont, hasAfterGlyph, hasBeforeGlyph, footnoteWidth } = opts;
+    const {
+        box,
+        title,
+        owner,
+        ownerStyle,
+        titleFont,
+        hasAfterGlyph,
+        hasBeforeGlyph,
+        footnoteWidth,
+    } = opts;
     const hasIcon = Boolean(opts.hasIcon);
     if (!hasBeforeGlyph && footnoteWidth === 0) {
         return { beforeGlyphX: undefined, footnoteRightX: undefined };
@@ -259,7 +299,15 @@ export function containerHeaderRightSlots(opts: {
     const gap = INLINE_DATE_GLYPH_GAP_PX;
     // Right edge of whatever already occupies the row's left end.
     let leftClearX =
-        containerHeaderLabelRightX(box.x, hasAfterGlyph, title, owner, titleFont, hasIcon) ?? box.x;
+        containerHeaderLabelRightX(
+            box.x,
+            hasAfterGlyph,
+            title,
+            owner,
+            titleFont,
+            ownerStyle,
+            hasIcon,
+        ) ?? box.x;
     if (hasAfterGlyph) leftClearX = Math.max(leftClearX, box.x + tile);
     const minLeftX = leftClearX > box.x ? leftClearX + gap : box.x;
 
@@ -280,6 +328,7 @@ export function containerHeaderFootnotes(opts: {
     box: BoundingBox;
     title: string | undefined;
     owner?: string;
+    ownerStyle?: AuthoredStyle;
     titleFont?: string;
     hasIcon?: boolean;
     hasAfterGlyph: boolean;
@@ -327,6 +376,7 @@ export function containerHeaderRightX(block: PositionedTrackChild): number {
             block.title,
             block.owner,
             block.style.font,
+            block.ownerStyle,
             block.icon !== undefined,
         );
         if (labelRight !== undefined) right = Math.max(right, labelRight);
@@ -351,14 +401,25 @@ export function containerOverrun(opts: {
     cap: { x: number; ref: string } | undefined;
     title: string | undefined;
     owner?: string;
+    ownerStyle?: AuthoredStyle;
     titleFont?: string;
     hasIcon?: boolean;
     hasAfterGlyph: boolean;
     hasBeforeGlyph: boolean;
     footnoteNumbers: readonly number[];
 }): ContainerOverrun | undefined {
-    const { box, headerHeight, endX, cap, title, owner, titleFont, hasAfterGlyph, hasBeforeGlyph } =
-        opts;
+    const {
+        box,
+        headerHeight,
+        endX,
+        cap,
+        title,
+        owner,
+        ownerStyle,
+        titleFont,
+        hasAfterGlyph,
+        hasBeforeGlyph,
+    } = opts;
     const hasIcon = Boolean(opts.hasIcon);
     if (cap === undefined || !opts.hasChildren || endX <= cap.x) return undefined;
     const overrun: ContainerOverrun = { x: Math.max(cap.x, box.x), anchorId: cap.ref };
@@ -371,6 +432,7 @@ export function containerOverrun(opts: {
         box,
         title,
         owner,
+        ownerStyle,
         titleFont,
         hasIcon,
         hasAfterGlyph,
@@ -390,6 +452,7 @@ export function containerOverrun(opts: {
         title,
         owner,
         titleFont,
+        ownerStyle,
         hasIcon,
     );
     let leftClearX = labelRight !== undefined ? labelRight + gap : box.x;

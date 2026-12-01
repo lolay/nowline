@@ -9,12 +9,19 @@
 // rows and region headings × FOOTNOTE_ROW_HEIGHT) + 16 px padding.
 
 import type { FootnoteDeclaration } from '@nowline/core';
+import { withDefaultProps } from '@nowline/core/internal';
 import { propValue, propValues } from '../dsl-utils.js';
 import { entityIconLeadPx, resolveEntityIcon, wrapLedByIcon } from '../entity-icon.js';
 import { estimateSemiboldTextWidth } from '../frame-tab-geometry.js';
 import { ITEM_LINK_ICON_TILE_SIZE_PX } from '../item-bar-geometry.js';
 import type { LayoutContext } from '../layout-context.js';
 import { resolveLinkTarget, wrapBeforeTile } from '../link-target.js';
+import {
+    estimateOwnerNameWidth,
+    type OwnerDisplay,
+    ownerGlyphSlot,
+    resolveOwnerDisplay,
+} from '../owner-display.js';
 import { isAuthoredStyleEmpty, resolveAuthoredStyle, resolveStyle } from '../style-resolution.js';
 import { estimateTextWidth, wrapText } from '../text-measure.js';
 import {
@@ -29,6 +36,7 @@ import type {
     PositionedFootnoteArea,
     PositionedFootnoteEntry,
     PositionedFootnoteLine,
+    PositionedFootnoteOwner,
 } from '../types.js';
 
 /** Each footnote's 1-based number (in document order) and its `on:` host ids. */
@@ -76,6 +84,12 @@ const FOOTNOTE_LINK_TILE_GAP_PX = 4;
 /** How far (px) the link tile's top sits above the title's baseline, so the
  *  14 px tile centres on the 11 px title's capitals. */
 const FOOTNOTE_LINK_TILE_RISE_PX = 11;
+/** Gap (px) between an entry's title (or its link tile) and its owner, and between its owner and the description. */
+const FOOTNOTE_OWNER_GAP_PX = 8;
+/** Size (px) of the person / people glyph that leads an owner: one em of the entry's text. */
+export const FOOTNOTE_OWNER_GLYPH_PX = FOOTNOTE_TEXT_FONT_SIZE_PX;
+/** Gap (px) between an owner's glyph and its name. */
+const FOOTNOTE_OWNER_GLYPH_GAP_PX = 3;
 
 /**
  * The panel below the chart, spanning the final canvas (`chartRightX`):
@@ -117,6 +131,14 @@ export function buildFootnotePanel(
             // The footnote's `icon:` leads its title's first row.
             const icon = resolveEntityIcon(authored.icon, source.symbols);
             const iconLead = entityIconLeadPx(icon, FOOTNOTE_ICON_PX);
+            // A footnote without its own `owner:` takes `default footnote owner:`.
+            const ownerDisplay = resolveOwnerDisplay(
+                propValue(
+                    withDefaultProps('footnote', f.properties, source.styleCtx.defaults),
+                    'owner',
+                ),
+                source,
+            );
             const lines = entryLines(
                 title,
                 description,
@@ -125,6 +147,7 @@ export function buildFootnotePanel(
                 linkSpan,
                 scale,
                 iconLead,
+                ownerDisplay,
             );
             const y = firstRowY + row * FOOTNOTE_ROW_HEIGHT;
             const at = (l: { x: number; row: number; text: string }): PositionedFootnoteLine => ({
@@ -153,6 +176,18 @@ export function buildFootnotePanel(
                         FOOTNOTE_LINK_TILE_GAP_PX,
                     y: last.y - FOOTNOTE_LINK_TILE_RISE_PX,
                 };
+            }
+            if (ownerDisplay && lines.owner) {
+                const owner: PositionedFootnoteOwner = {
+                    kind: ownerDisplay.kind,
+                    lines: lines.owner.lines.map(at),
+                };
+                if (lines.owner.glyphX !== undefined) {
+                    owner.glyph = { x: lines.owner.glyphX, y: at(lines.owner.lines[0]).y };
+                }
+                if (ownerDisplay.style) owner.style = ownerDisplay.style;
+                if (ownerDisplay.icon) owner.icon = ownerDisplay.icon;
+                entry.owner = owner;
             }
             if (!isAuthoredStyleEmpty(authored)) entry.authored = authored;
             if (icon) entry.icon = icon;
@@ -209,7 +244,14 @@ function entryLines(
     scale: { title: number; description: number } = { title: 1, description: 1 },
     /** Width the footnote's `icon:` takes ahead of the title's first row, gap included. */
     iconLead = 0,
-): { title: EntryLine[]; description: EntryLine[]; rows: number } {
+    /** The entry's `owner:`, led by its glyph and placed after the title. */
+    owner?: OwnerDisplay,
+): {
+    title: EntryLine[];
+    description: EntryLine[];
+    owner?: { glyphX: number | undefined; lines: EntryLine[] };
+    rows: number;
+} {
     const fullWidth = textRightX - titleX;
     // A wide (styled) run is measured against proportionally less room, and
     // a linked title wraps short of its tile, by the semibold estimate the
@@ -243,7 +285,64 @@ function entryLines(
         row,
         text,
     }));
-    if (!description) return { title: titleLines, description: [], rows: titleRows.length };
+
+    // The owner is one unit, glyph first: after the title (and its tile) on
+    // the title's last row when all of it fits there, else on rows of its
+    // own at the title's x, with the glyph on the first. A name wider than
+    // the panel wraps under its first line, past the glyph.
+    let ownerOut: { glyphX: number | undefined; lines: EntryLine[] } | undefined;
+    let ownerEndX: number | undefined;
+    let blockRows = titleRows.length;
+    if (owner) {
+        const slot = ownerGlyphSlot(
+            FOOTNOTE_OWNER_GLYPH_PX,
+            FOOTNOTE_OWNER_GLYPH_GAP_PX,
+            owner.style,
+        );
+        const nameWidth = (text: string): number =>
+            estimateOwnerNameWidth(
+                text,
+                FOOTNOTE_TEXT_FONT_SIZE_PX,
+                owner.style,
+                estimateTextWidth(text, FOOTNOTE_TEXT_FONT_SIZE_PX) * scale.description,
+            );
+        const lastTitle = titleRows[titleRows.length - 1] ?? '';
+        const besideX =
+            titleX +
+            (titleRows.length === 1 ? iconLead : 0) +
+            estimateSemiboldTextWidth(lastTitle, FOOTNOTE_TEXT_FONT_SIZE_PX) * scale.title +
+            linkSpan +
+            FOOTNOTE_OWNER_GAP_PX;
+        const glyphX = (x: number): number | undefined => (slot > 0 ? x : undefined);
+        if (besideX + slot + nameWidth(owner.text) <= textRightX) {
+            ownerOut = {
+                glyphX: glyphX(besideX),
+                lines: [{ x: besideX + slot, row: titleRows.length - 1, text: owner.text }],
+            };
+            ownerEndX = besideX + slot + nameWidth(owner.text);
+        } else {
+            const rows = wrapText(
+                owner.text,
+                fullWidth - slot,
+                FOOTNOTE_TEXT_FONT_SIZE_PX,
+                undefined,
+                nameWidth,
+            );
+            ownerOut = {
+                glyphX: glyphX(titleX),
+                lines: (rows.length > 0 ? rows : [owner.text]).map((text, i) => ({
+                    x: titleX + slot,
+                    row: titleRows.length + i,
+                    text,
+                })),
+            };
+            blockRows += ownerOut.lines.length;
+        }
+    }
+    const withOwner = ownerOut ? { owner: ownerOut } : {};
+    if (!description) {
+        return { title: titleLines, description: [], ...withOwner, rows: blockRows };
+    }
 
     const leadWidth = estimateTextWidth(DESCRIPTION_LEAD, FOOTNOTE_TEXT_FONT_SIZE_PX);
     const firstWord = description.trim().split(/\s+/)[0] ?? '';
@@ -261,13 +360,15 @@ function entryLines(
                       FOOTNOTE_LINK_TILE_GAP_PX +
                       iconLead
                 : 0,
+            // The description follows an owner beside the title by one gap.
+            ownerEndX !== undefined ? ownerEndX + FOOTNOTE_OWNER_GAP_PX - titleX : 0,
         );
     const besideTitle =
-        titleRows.length === 1 &&
+        blockRows === 1 &&
         leadWidth + estimateTextWidth(firstWord, FOOTNOTE_TEXT_FONT_SIZE_PX) * scale.description <=
             textRightX - columnX;
     const firstX = besideTitle ? columnX : titleX;
-    const firstRow = besideTitle ? titleRows.length - 1 : titleRows.length;
+    const firstRow = besideTitle ? blockRows - 1 : blockRows;
     const rows = fitsOrWraps(
         description,
         fullWidth / scale.description,
@@ -281,6 +382,7 @@ function entryLines(
     return {
         title: titleLines,
         description: descriptionLines,
+        ...withOwner,
         rows: firstRow + rows.length,
     };
 }

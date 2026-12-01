@@ -19,14 +19,15 @@ import {
     HEADER_CARD_PADDING_TOP,
     HEADER_CARD_PADDING_X,
     HEADER_LINK_TILE_RISE_PX,
-    HEADER_OWNER_GLYPH_GAP_PX,
     HEADER_OWNER_GLYPH_PX,
     HEADER_TITLE_FONT_SIZE_PX,
     HEADER_TITLE_ICON_PX,
     HEADER_TITLE_LINE_HEIGHT_PX,
     HEADER_TITLE_TO_AUTHOR_GAP_PX,
+    headerOwnerIndent,
 } from '@nowline/layout';
-import { entityIconMarkup, iconInk, iconTopForBaseline, ownerGlyphMarkup } from './entity-icon.js';
+import { authoredTextAttrs, ownerGlyphMarkup } from './authored.js';
+import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
 import type { AssetBytes, AssetResolver, FontFamilies, RenderOptions } from './render.js';
 import { sanitizeSvg, svgIntrinsicSize } from './sanitize.js';
@@ -142,35 +143,40 @@ export function renderHeader(
     });
     // The owner lines continue the author's stack, past a person or people
     // glyph that leads the first, in the author's colour.
-    const ownerIndent = HEADER_OWNER_GLYPH_PX + HEADER_OWNER_GLYPH_GAP_PX;
+    const ownerIndent = headerOwnerIndent(h.ownerStyle);
+    // The owner's own `text` colours its name and glyph in place of the
+    // author's colour; its `font`, `weight` and `italic` set the name, on
+    // every wrapped line.
+    const ownerInk = h.ownerStyle?.text ?? authorColor;
     h.ownerLines.forEach((line, k) => {
         const y =
             lastTitleY +
             HEADER_TITLE_TO_AUTHOR_GAP_PX +
             (h.authorLines.length + k) * HEADER_AUTHOR_LINE_HEIGHT_PX;
         if (k === 0) {
-            // The owner's `icon:` replaces the person or people glyph.
             authorParts.push(
-                ownerGlyphMarkup(
-                    h.ownerIcon,
-                    h.ownerKind,
-                    textX,
-                    y,
-                    HEADER_OWNER_GLYPH_PX,
-                    authorColor,
-                    fonts.sans,
-                ),
+                ownerGlyphMarkup({
+                    x: textX,
+                    baselineY: y,
+                    size: HEADER_OWNER_GLYPH_PX,
+                    ink: ownerInk,
+                    kind: h.ownerKind,
+                    icon: h.ownerIcon,
+                    fonts,
+                }),
             );
         }
+        // A name `text:none` hides leaves its glyph alone on the line.
+        if (line === '') return;
         authorParts.push(
             textTag(
                 {
-                    // `icon:none` drops the glyph, and the name takes its slot.
-                    x: num(h.ownerIcon?.kind === 'none' ? textX : textX + ownerIndent),
+                    x: num(textX + ownerIndent),
                     y: num(y),
                     'font-family': fonts[h.style.font],
                     'font-size': HEADER_AUTHOR_FONT_SIZE_PX,
                     fill: authorColor,
+                    ...authoredTextAttrs(h.ownerStyle, fonts),
                 },
                 line,
             ),

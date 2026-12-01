@@ -99,16 +99,30 @@ const BOLD_WEIGHT_SCALE = 1.03;
 const MONO_ADVANCE_EM = 0.63;
 
 /**
- * Estimated rendered width (px) of a frame-tab owner name, without its
- * glyph. `style` is the owner's authored style, when it has one.
+ * Estimated rendered width (px) of an owner name drawn at `fontSizePx`,
+ * without its glyph, by the frame tab's width classes. `style` is the
+ * owner's authored style, when it has one: a bold name draws wider, and a
+ * mono one at a fixed advance.
  */
-export function estimateFrameTabOwnerWidth(owner: string, style?: AuthoredStyle): number {
+export function estimateOwnerTextWidth(
+    owner: string,
+    fontSizePx: number,
+    style?: AuthoredStyle,
+): number {
     const weightScale = style?.weight === 'bold' ? BOLD_WEIGHT_SCALE : REGULAR_WEIGHT_SCALE;
     // Mono draws every glyph at one advance, so narrow letters don't count
     // narrow there.
     const em =
         style?.font === 'mono' ? [...owner].length * MONO_ADVANCE_EM : estimateClassedEm(owner);
-    return em * FRAME_TAB_OWNER_FONT_SIZE_PX * weightScale;
+    return em * fontSizePx * weightScale;
+}
+
+/**
+ * Estimated rendered width (px) of a frame-tab owner name, without its
+ * glyph. `style` is the owner's authored style, when it has one.
+ */
+export function estimateFrameTabOwnerWidth(owner: string, style?: AuthoredStyle): number {
+    return estimateOwnerTextWidth(owner, FRAME_TAB_OWNER_FONT_SIZE_PX, style);
 }
 
 /**

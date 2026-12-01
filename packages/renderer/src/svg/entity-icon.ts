@@ -5,7 +5,7 @@
 // at `size` px whose baseline sits where a library icon's bottom would
 // rest on a line of text.
 
-import type { EntityIcon, LaneOwnerIcon, OwnerKind } from '@nowline/layout';
+import type { EntityIcon } from '@nowline/layout';
 import { BUILTIN_ICON_SVG } from './icons.js';
 import { escAttr, num, textTag } from './xml.js';
 
@@ -58,26 +58,4 @@ export function iconTopForBaseline(baselineY: number, size: number): number {
  */
 export function iconInk(textColor: string | undefined, themeColor: string): string {
     return textColor === undefined || textColor === 'none' ? themeColor : textColor;
-}
-
-/**
- * The glyph that leads an owner's name (a lane tab's, a container header's, the roadmap header's):
- * the owner's `icon:` when it sets one, else a person or people glyph by
- * what the owner names, and nothing for `icon:none`.
- */
-export function ownerGlyphMarkup(
-    icon: LaneOwnerIcon | undefined,
-    ownerKind: OwnerKind | undefined,
-    x: number,
-    baselineY: number,
-    size: number,
-    ink: string,
-    fontFamily: string,
-): string {
-    if (icon?.kind === 'none') return '';
-    const glyph: EntityIcon = icon ?? {
-        kind: 'svg',
-        name: ownerKind === 'person' ? 'person' : 'people',
-    };
-    return entityIconMarkup(glyph, x, iconTopForBaseline(baselineY, size), size, ink, fontFamily);
 }

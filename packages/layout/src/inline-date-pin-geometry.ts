@@ -37,7 +37,7 @@ import {
     itemAfterGlyphInsideLeftX,
     itemBeforeGlyphInsideLeftX,
 } from './item-bar-geometry.js';
-import type { BoundingBox, InlineDatePin, Point } from './types.js';
+import type { AuthoredStyle, BoundingBox, InlineDatePin, Point } from './types.js';
 
 export interface ItemInlineDatePinInputs {
     box: BoundingBox;
@@ -124,6 +124,8 @@ export interface ContainerInlineDatePinInputs {
     title: string | undefined;
     /** The owner painted after the title, if any. */
     owner?: string;
+    /** The owner's own style, which sizes its glyph slot and name. */
+    ownerStyle?: AuthoredStyle;
     /** The title's resolved `font`, which places the owner. */
     titleFont?: string;
     /** The container has an `icon:` ahead of its title. */
@@ -147,7 +149,17 @@ export interface ContainerInlineDatePinInputs {
 export function computeContainerInlineDatePins(
     opts: ContainerInlineDatePinInputs,
 ): InlineDatePin[] {
-    const { box, afterDate, beforeDate, title, owner, titleFont, hasIcon, footnoteNumbers } = opts;
+    const {
+        box,
+        afterDate,
+        beforeDate,
+        title,
+        owner,
+        ownerStyle,
+        titleFont,
+        hasIcon,
+        footnoteNumbers,
+    } = opts;
     if (!afterDate && !beforeDate) return [];
 
     const pins: InlineDatePin[] = [];
@@ -169,6 +181,7 @@ export function computeContainerInlineDatePins(
             box,
             title,
             owner,
+            ownerStyle,
             titleFont,
             hasIcon,
             hasAfterGlyph: Boolean(afterDate),

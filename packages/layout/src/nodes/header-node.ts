@@ -18,17 +18,16 @@ import {
     HEADER_CARD_PADDING_X,
     HEADER_LOGO_GAP_PX,
     HEADER_LOGO_PAD_Y_PX,
-    HEADER_OWNER_GLYPH_GAP_PX,
-    HEADER_OWNER_GLYPH_PX,
     HEADER_TITLE_FONT_SIZE_PX,
     HEADER_TITLE_ICON_PX,
     HEADER_TITLE_LINE_HEIGHT_PX,
     HEADER_TITLE_TO_AUTHOR_GAP_PX,
+    headerOwnerIndent,
 } from '../header-card-geometry.js';
 import type { LogoDimensions, ScaledLogo } from '../header-logo.js';
 import { ITEM_LINK_ICON_TILE_SIZE_PX } from '../item-bar-geometry.js';
 import { TITLE_LINK_TILE_GAP_PX, wrapBeforeTile } from '../link-target.js';
-import type { OwnerDisplay } from '../owner-display.js';
+import { estimateOwnerNameWidth, type OwnerDisplay } from '../owner-display.js';
 import { estimateTextWidth, wrapText } from '../text-measure.js';
 import {
     HEADER_ABOVE_HEIGHT_PX,
@@ -36,10 +35,10 @@ import {
     HEADER_BESIDE_MIN_WIDTH_PX,
 } from '../themes/shared.js';
 import type {
+    AuthoredStyle,
     BoundingBox,
     EntityIcon,
     HeaderPosition,
-    LaneOwnerIcon,
     LinkTarget,
     PositionedHeader,
     ResolvedStyle,
@@ -108,8 +107,6 @@ export interface HeaderNodeInput {
     style: ResolvedStyle;
     /** The roadmap's `icon:`, ahead of the title's first line. */
     icon?: EntityIcon;
-    /** What the owner's `icon:` draws in place of its glyph; omitted when it sets none. */
-    ownerIcon?: LaneOwnerIcon;
     /** The drawn logo size, when the file declares a logo and the caller loaded one. */
     logo?: ScaledLogo;
 }
@@ -128,6 +125,7 @@ export class HeaderNode {
             title,
             author,
             owner?.text,
+            owner?.style,
             Boolean(link),
             style.font,
             logo,
@@ -173,7 +171,7 @@ export class HeaderNode {
      * band `aboveHeight` tall across the canvas, the card filling it.
      */
     place(measured: MeasuredHeader, frame: HeaderFrame): PositionedHeaderParts {
-        const { title, author, owner, link, style, icon, ownerIcon } = this.input;
+        const { title, author, owner, link, style, icon } = this.input;
         const isBeside = measured.position === 'beside';
         const box: BoundingBox = isBeside
             ? { x: 0, y: 0, width: measured.chartLeftX, height: frame.chartBottomY }
@@ -220,7 +218,11 @@ export class HeaderNode {
             authorLines: measured.authorLines,
             ownerLines: measured.ownerLines,
             ...(owner && measured.ownerLines.length > 0
-                ? { ownerKind: owner.kind, ...(ownerIcon ? { ownerIcon } : {}) }
+                ? {
+                      ownerKind: owner.kind,
+                      ...(owner.style ? { ownerStyle: owner.style } : {}),
+                      ...(owner.icon ? { ownerIcon: owner.icon } : {}),
+                  }
                 : {}),
             ...(link && measured.linkOffsetX !== undefined
                 ? { link: { ...link, offsetX: measured.linkOffsetX } }
@@ -251,6 +253,7 @@ function sizeBesideHeader(
     title: string,
     author: string | undefined,
     owner: string | undefined,
+    ownerStyle: AuthoredStyle | undefined,
     hasLink: boolean,
     font: string,
     logo?: LogoDimensions,
@@ -286,13 +289,23 @@ function sizeBesideHeader(
           )
         : wrapTitle(maxContentWidth);
     const authorLines = wrapText(author ?? '', maxContentWidth, HEADER_AUTHOR_FONT_SIZE_PX);
-    // Owner lines start past the glyph; wrapped ones keep that indent.
-    const ownerIndent = HEADER_OWNER_GLYPH_PX + HEADER_OWNER_GLYPH_GAP_PX;
-    const ownerLines = wrapText(
-        owner ?? '',
-        maxContentWidth - ownerIndent,
-        HEADER_AUTHOR_FONT_SIZE_PX,
-    );
+    // Owner lines start past the glyph; wrapped ones keep that indent. A
+    // bold or mono owner name is measured as wide as it draws.
+    const ownerIndent = headerOwnerIndent(ownerStyle);
+    const ownerWidth = (line: string): number =>
+        estimateOwnerNameWidth(line, HEADER_AUTHOR_FONT_SIZE_PX, ownerStyle);
+    // An owner whose name `text:none` hides but whose `icon:` stays is one
+    // line holding the glyph alone.
+    const ownerLines =
+        owner === ''
+            ? ['']
+            : wrapText(
+                  owner ?? '',
+                  maxContentWidth - ownerIndent,
+                  HEADER_AUTHOR_FONT_SIZE_PX,
+                  undefined,
+                  ownerWidth,
+              );
 
     let widest = 0;
     // The icon's lead counts on the title's first line (the only line, or `''`).
@@ -304,11 +317,7 @@ function sizeBesideHeader(
     });
     for (const line of authorLines)
         widest = Math.max(widest, estimateTextWidth(line, HEADER_AUTHOR_FONT_SIZE_PX));
-    for (const line of ownerLines)
-        widest = Math.max(
-            widest,
-            ownerIndent + estimateTextWidth(line, HEADER_AUTHOR_FONT_SIZE_PX),
-        );
+    for (const line of ownerLines) widest = Math.max(widest, ownerIndent + ownerWidth(line));
     let linkOffsetX: number | undefined;
     if (hasLink) {
         const last = titleLines[titleLines.length - 1] ?? '';

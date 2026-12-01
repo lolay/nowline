@@ -31,7 +31,6 @@ import { earliestBeforeCap, resolvePinnedOrSequentialStart } from '../start-rule
 import { resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedGroup } from '../types.js';
 import { waveFloorX } from '../wave-layout.js';
-import { ownerIconEntry, ownerStyleOf } from './owner-icon.js';
 import { sequenceRowTrack } from './row-track.js';
 
 export class GroupNode {
@@ -68,12 +67,11 @@ export class GroupNode {
             ctx,
         );
         const footnotes = footnoteNumbersOn(node.name, ctx);
-        // A block without its own `owner:` takes `default group owner:`.
-        const ownerRaw = propValue(
-            withDefaultProps('group', node.properties, ctx.styleCtx.defaults),
-            'owner',
+        const ownerDisplay = resolveOwnerDisplay(
+            // A block without its own `owner:` takes `default group owner:`.
+            propValue(withDefaultProps('group', node.properties, ctx.styleCtx.defaults), 'owner'),
+            ctx,
         );
-        const ownerDisplay = resolveOwnerDisplay(ownerRaw, ctx);
         // In a roadmap with waves, a group with no title, no `style:` and no
         // footnote that carries `wave:` only assigns membership: it draws
         // nothing, which would otherwise sit exactly on the wave boundary its
@@ -91,10 +89,8 @@ export class GroupNode {
             ownerDisplay === undefined;
         const title = waveOnly ? undefined : (node.title ?? node.name);
         const owner = waveOnly ? undefined : ownerDisplay;
-        // The group's own `icon:` leads its title in the header; the owner's
-        // replaces the glyph that leads the owner's name.
+        // The group's own `icon:` leads its title in the header.
         const icon = waveOnly ? undefined : resolveEntityIcon(style.icon, ctx.symbols);
-        const ownerIcon = owner ? ownerIconEntry(ownerStyleOf(ownerRaw, ctx)?.icon, ctx) : {};
 
         // Group children chain in time inside the group, so they
         // form one sub-flow under the parent's flow path. See
@@ -159,6 +155,7 @@ export class GroupNode {
                   beforeDate,
                   title,
                   owner: owner?.text,
+                  ownerStyle: owner?.style,
                   titleFont: style.font,
                   hasIcon: icon !== undefined,
                   footnoteNumbers: footnotes,
@@ -167,6 +164,7 @@ export class GroupNode {
             box,
             title,
             owner: owner?.text,
+            ownerStyle: owner?.style,
             titleFont: style.font,
             hasIcon: icon !== undefined,
             hasAfterGlyph: Boolean(afterDate),
@@ -183,6 +181,7 @@ export class GroupNode {
             cap: earliestBeforeCap(beforeRaw, ctx),
             title,
             owner: owner?.text,
+            ownerStyle: owner?.style,
             titleFont: style.font,
             hasIcon: icon !== undefined,
             hasAfterGlyph: Boolean(afterDate),
@@ -199,7 +198,14 @@ export class GroupNode {
             style,
             inlineDatePins: inlineDatePins.length > 0 ? inlineDatePins : undefined,
             ...(headerFootnotes ? { headerFootnotes } : {}),
-            ...(owner ? { owner: owner.text, ownerKind: owner.kind, ...ownerIcon } : {}),
+            ...(owner
+                ? {
+                      owner: owner.text,
+                      ownerKind: owner.kind,
+                      ...(owner.style ? { ownerStyle: owner.style } : {}),
+                      ...(owner.icon ? { ownerIcon: owner.icon } : {}),
+                  }
+                : {}),
             ...(icon ? { icon } : {}),
             ...(waveOnly ? { waveOnly: true as const } : {}),
             ...(overrun ? { overrun } : {}),
