@@ -3,7 +3,7 @@
 Branch: `claude/charming-faraday-dfsj4m` (harness-assigned task branch; the prompt's
 `fix/container-sequencing-ids` is the workstation name for the same topic).
 
-Status: proposal made, waiting on the Owner's per-case decision. Nothing implemented.
+Status: round 2. Owner decided: honor swimlane `after:`; honor container and swimlane `before:` with option C (below). Waiting on approval of the option C mockups and the tail-fix before/after. Nothing implemented.
 
 ## Probe (re-run 2026-12-01 on `d5cd31a`)
 
@@ -76,6 +76,24 @@ swimlane core "Core"
     item d "SDK" duration:2w
   item z "Item for contrast" duration:3w before:freeze
 ```
+
+## Owner decisions (round 1)
+
+- Swimlane `after:<id>`: honor.
+- Option C for `before:` on a group, a parallel and a swimlane: the container is behind its
+  entities; from the cap to the container's end its whole body (a lane: the full lane
+  height) takes the overflow fill and stroke, behind the items. An item is red only when
+  it has its own `before:`; it does not inherit the container's cap.
+- Tail fix: Owner asked for a before/after first.
+
+Round 2 mockups (body-only tint with the item tail's red outline, no caption; item tails
+clamped to the bar). Fixtures: `c-group` = the group example with `item b … before:freeze`
+and `item c "Polish" duration:1w` (no own cap) added, and the parallel with `before:` on
+`Docs` only; `c-lane` = `swimlane docs "Docs" before:freeze` with `Write docs` 3w,
+`Review` 2w `before:freeze`, `Publish` 1w; `tail` = `anchor freeze date:2026-01-19`,
+`item a "Design" duration:3w`, `item b "Build" duration:2w before:freeze`.
+Open sub-question: a wholly-late item's title is hidden under its own tail today (the
+tail paints after the caption, `renderer/src/svg/item.ts`).
 
 ## Resume
 
