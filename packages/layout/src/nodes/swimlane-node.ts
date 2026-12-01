@@ -230,6 +230,14 @@ export class SwimlaneNode {
         const track = sequenceRowTrack(lane, { leftX: laneLeftX, firstRowY: startY }, ctx, helpers);
         const { children } = track;
 
+        // A named lane is a reference target like a group: `after:` it waits for
+        // the duration end of its last work, `before:` it caps at the start of its
+        // first. It draws no arrow (specs/dsl.md "Dependencies and Anchoring").
+        if (lane.name) {
+            ctx.entityLeftEdges.set(lane.name, track.timeStartX);
+            ctx.entityRightEdges.set(lane.name, track.timeCursorX);
+        }
+
         // `track.packer.usedHeight()` measures from `startY` (the first row,
         // below the title tab); the swimlane band spans from `origin.y`
         // (the band top, above the tab). Add the tab offset back so the

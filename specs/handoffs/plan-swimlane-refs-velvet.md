@@ -1,6 +1,6 @@
 # Swimlane as an `after:` / `before:` target
 
-Status: s1 to s3 done. Next: s4 (engine A). Branch `claude/modest-babbage-1obstw` (name assigned by the harness).
+Status: s1 to s4 done. Next: s5 (breaks). Branch `claude/modest-babbage-1obstw` (name assigned by the harness).
 
 ## Context
 
@@ -69,7 +69,7 @@ In `dependency-graph.ts`, give a swimlane a start and an end node like a group (
 
 In `schedule.ts` `walkScope`, register each named lane's start (first work start) and end (last work end) in the scope's start/end maps after `walkLane`, so `endOfRef`/`startOfRef` resolve lane ids, forward references settle through `settleForwardRefs`, and `recordSpans` hands the spans to engine A. Milestones `after:<lane>` read the end. Tests in `lane-references.test.ts`: item/group/parallel/milestone/lane referencing a later and an earlier lane, empty lane, `before:<lane>` overrun reported (`NL.I1003`), and in a roadmap with waves, a trailing wave-less item extends the lane's end.
 
-#### s4 - [exec] Engine A: lane edges, no arrows
+#### ✅ s4 - [exec] Engine A: lane edges, no arrows
 
 In `nodes/swimlane-node.ts`, set `ctx.entityLeftEdges` / `entityRightEdges` for a named lane from its first work's left and last work's right, matching how `group-node.ts` does it. Make sure `edge-routing.ts` draws no arrow to a lane target. `engine-divergence-register.test.ts` stays green with no new divergence; update `finalize-coverage.json` once layout is final (it already fails on the s1 fixture: two steps gain one sample); extend `lane-references.test.ts` to assert pixel positions agree with engine C and that no arrow is emitted.
 

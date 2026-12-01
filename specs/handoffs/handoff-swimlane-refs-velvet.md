@@ -9,9 +9,10 @@ Branch: `claude/modest-babbage-1obstw` (name assigned by the harness). Plan: [`p
 
 - s2: `dependency-graph.ts` gives a swimlane start/end nodes (`ends`/`span` edges like a group); item `after:<lane>`/`before:<lane>` now add edges. Core tests rewritten and extended (1384 pass). The break-reference skip stays until s5.
 - s3: `schedule.ts` `walkSwimlane` registers each named lane's start (first work) and end (last work) like a group; 8 engine C tests in `packages/layout/test/lane-references.test.ts` (item/group/parallel/milestone/lane, forward ref, trailing parallel, empty lane, wave-less background). Pixel-layout assertions and the `before:` overrun test arrive with s4.
+- s4: `nodes/swimlane-node.ts` records a named lane's left/right edge (first work start, last work end) in `ctx.entityLeftEdges`/`entityRightEdges`. No arrow code needed: item and milestone arrows resolve only placed items, markers and waves, so a lane target draws none (asserted in `lane-references.test.ts`, 9 new engine A tests incl. `before:<lane>` overrun, `NL.I1003`, lane-on-lane cap). `finalize-coverage.json` updated (the new fixture joins `attribution`, `header`, `nowline`). Layout suite green, engine-divergence register unchanged.
 
 ## Pending
-- s4 onward. `make test` is red in layout until the register is updated: `finalize-coverage.json` fails on the s1 fixture (planned for s4).
+- s5 onward. `make test` is red in `export-msproj` until s6: `after-container.test.ts` ("links to nothing") and `lane-links.test.ts` (new fixture) assert the old lane-ignored behaviour. Packages after `export-msproj` in the run order have not run yet.
 - Found at s1: a new `tests/` fixture also needs `scripts/lib/render-manifest.mjs` and may shift `packages/layout/test/finalize-coverage.json`.
 
 ## Decisions
