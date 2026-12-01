@@ -14,7 +14,7 @@
 // `box.width` used as the "right edge" / "bottom edge" anchor where
 // noted.
 
-import { estimateTextWidth } from './text-measure.js';
+import { type FootnoteRun, footnoteRun } from './footnote-run.js';
 
 // ---- Caption (title + meta text) ---------------------------------
 
@@ -115,8 +115,8 @@ export const ITEM_STATUS_DOT_RADIUS_PX = 5;
 // ---- Footnote indicators (numbers next to status dot) ------------
 
 /**
- * X offset (px from bar's right edge) where the rightmost footnote
- * digit's anchor sits. Tuned to leave room for the status dot.
+ * X offset (px from bar's right edge) where the footnote run's right end
+ * sits (`text-anchor: end`). Tuned to leave room for the status dot.
  */
 export const ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX = 22;
 
@@ -124,18 +124,11 @@ export const ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX = 22;
 export const ITEM_FOOTNOTE_INDICATOR_BASELINE_OFFSET_PX = 14;
 
 /**
- * Font size (px) of the footnote indicator digits. The renderer paints
- * them at this size and layout measures them with it (to find the
- * cluster's left edge), so both read the same constant.
+ * Font size (px) of the footnote run. The renderer paints it at this size
+ * and layout measures it with it (to find the cluster's left edge), so
+ * both read the same constant.
  */
 export const ITEM_FOOTNOTE_INDICATOR_FONT_SIZE_PX = 10;
-
-/**
- * Horizontal step (px) between consecutive footnote indicators when
- * an item carries more than one footnote — they walk LEFT from the
- * status dot.
- */
-export const ITEM_FOOTNOTE_INDICATOR_STEP_PX = 8;
 
 // ---- Link icon tile (bottom-right) -------------------------------
 
@@ -239,12 +232,81 @@ export const MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX =
     ITEM_STATUS_DOT_RADIUS_PX;
 
 /**
- * Minimum bar width (px) needed to host the footnote indicator at
- * its inset-right position without overshooting the bar's left
- * edge or colliding with a leading link icon. Approximate width
- * for one digit is 8px (font-size 10, bold).
+ * Bar width (px) below which the footnote run always spills: its right
+ * end sits `ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX` in, so a narrower bar
+ * has no room left of it. A wider bar hosts the run only when it fits
+ * (`itemFootnoteRun`).
  */
 export const MIN_BAR_WIDTH_FOR_FOOTNOTE_PX = ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX + 1;
+
+/** What decides where an item's footnote run goes. */
+export interface ItemFootnoteRunInputs {
+    /** Footnote numbers, ascending. */
+    numbers: readonly number[];
+    /** Painted bar width (px). */
+    barWidth: number;
+    hasLinkIcon: boolean;
+    /** The item has an inline `after:DATE` glyph. */
+    hasAfterGlyph: boolean;
+    /** The item has an inline `before:DATE` glyph. */
+    hasBeforeGlyph: boolean;
+}
+
+/** An item's footnote run, and whether it moved into the spill column. */
+export interface ItemFootnoteRun extends FootnoteRun {
+    spills: boolean;
+}
+
+/**
+ * Room (px) for the footnote run in the bar's top row: from the left-hand
+ * decorations that stay inside the bar (the link tile, the `after:`
+ * glyph, else the bar's own left edge) to the run's right end, less the
+ * `before:` glyph that sits left of the run. The run never draws left of
+ * the bar.
+ */
+function itemFootnoteRunRoomPx(opts: ItemFootnoteRunInputs): number {
+    const { barWidth } = opts;
+    const linkInside = opts.hasLinkIcon && barWidth >= MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX;
+    const glyphsInside = !inlineDateGlyphSpills(barWidth);
+    let leftX = 0;
+    if (linkInside) {
+        leftX =
+            ITEM_LINK_ICON_INSET_PX + ITEM_LINK_ICON_TILE_SIZE_PX + ITEM_DECORATION_SPILL_GAP_PX;
+    }
+    if (opts.hasAfterGlyph && glyphsInside) {
+        leftX = Math.max(
+            leftX,
+            itemAfterGlyphInsideLeftX(0, linkInside) +
+                INLINE_DATE_GLYPH_TILE_SIZE_PX +
+                INLINE_DATE_GLYPH_GAP_PX,
+        );
+    }
+    const beforeReserve =
+        opts.hasBeforeGlyph && glyphsInside
+            ? INLINE_DATE_GLYPH_TILE_SIZE_PX + INLINE_DATE_GLYPH_GAP_PX
+            : 0;
+    return barWidth - ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX - leftX - beforeReserve;
+}
+
+/**
+ * Where an item's footnotes go (specs/rendering.md § Item Bars, "Footnote
+ * run"): the run (`footnoteRunText`) in the bar's top row when it fits,
+ * else the spill column beside the caption. Undefined without footnotes.
+ * Layout and the caption fit read this one decision, and the renderer
+ * paints its `text`.
+ */
+export function itemFootnoteRun(opts: ItemFootnoteRunInputs): ItemFootnoteRun | undefined {
+    const run = footnoteRun(opts.numbers, ITEM_FOOTNOTE_INDICATOR_FONT_SIZE_PX);
+    if (!run) return undefined;
+    const fitsInside =
+        opts.barWidth >= MIN_BAR_WIDTH_FOR_FOOTNOTE_PX && run.width <= itemFootnoteRunRoomPx(opts);
+    return { ...run, spills: !fitsInside };
+}
+
+/** Width (px) of the run when it sits inside the bar; 0 when spilled or absent. */
+export function itemFootnoteRunInsideWidth(footnoteRun: ItemFootnoteRun | undefined): number {
+    return footnoteRun && !footnoteRun.spills ? footnoteRun.width : 0;
+}
 
 /** What sits in a bar's spill column, in reading order. */
 export interface SpillClusterInput {
@@ -254,8 +316,8 @@ export interface SpillClusterInput {
     iconSpills: boolean;
     /** The spilled caption's width (its widest title line or the meta line), or null when it stays in the bar. */
     captionWidth: number | null;
-    /** Spilled footnote indicators; 0 when they stay in the bar. */
-    footnoteCount: number;
+    /** Width (px) of the spilled footnote run; 0 when it stays in the bar or is absent. */
+    footnoteWidth: number;
     /** The status dot spilled out of the bar. */
     dotSpills: boolean;
 }
@@ -296,10 +358,10 @@ export function layoutSpillCluster(input: SpillClusterInput): SpillCluster {
         needGap = true;
     }
     let footnoteSpillStartX: number | null = null;
-    if (input.footnoteCount > 0) {
+    if (input.footnoteWidth > 0) {
         if (needGap) cursor += ITEM_DECORATION_SPILL_GAP_PX;
         footnoteSpillStartX = cursor;
-        cursor += input.footnoteCount * ITEM_FOOTNOTE_INDICATOR_STEP_PX;
+        cursor += input.footnoteWidth;
         needGap = true;
     }
     let dotSpillCx: number | null = null;
@@ -398,27 +460,25 @@ export function itemAfterGlyphInsideLeftX(leftEdge: number, hasLinkIcon: boolean
  * for a bar whose right edge is at `rightEdge`. The glyph walks LEFT
  * from the rightmost top-decoration slot:
  *
- *   - rightmost footnote anchors at (rightEdge - INSET_RIGHT_PX)
- *   - the leftmost footnote sits one step further left per extra digit
- *   - the status dot's left edge sits at (rightEdge - INSET_RIGHT - DOT_RADIUS)
+ *   - the footnote run ends at (rightEdge - ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX)
+ *     and starts its measured width further left
+ *   - the status dot's left edge sits at (rightEdge - DOT_INSET_RIGHT - DOT_RADIUS)
  *   - the glyph sits one `INLINE_DATE_GLYPH_GAP_PX` further left than
- *     whichever of those is leftmost (footnotes win when present, since
- *     they are always left of the dot)
+ *     whichever of those is leftmost (the run wins when it is in the bar,
+ *     since it is always left of the dot)
  *
  * The one formula behind both the glyph placement
  * (`computeItemInlineDatePins`) and the title first-line clearance
  * (`itemTitleFirstLineRightReservePx`), so the two can never disagree.
  * Pass `rightEdge = 0` to get the offset from the bar's right edge
- * (negative, inside the bar) with exact integer arithmetic.
+ * (negative, inside the bar). `footnoteRunWidth` is the run's width when
+ * it sits in the bar (`itemFootnoteRunInsideWidth`), 0 otherwise.
  */
-export function itemBeforeGlyphInsideLeftX(rightEdge: number, footnoteCount: number): number {
+export function itemBeforeGlyphInsideLeftX(rightEdge: number, footnoteRunWidth: number): number {
     let anchorRightX: number;
-    if (footnoteCount > 0) {
-        const leftmostFootnoteCenter =
-            rightEdge -
-            ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX -
-            (footnoteCount - 1) * ITEM_FOOTNOTE_INDICATOR_STEP_PX;
-        anchorRightX = leftmostFootnoteCenter - INLINE_DATE_GLYPH_GAP_PX;
+    if (footnoteRunWidth > 0) {
+        const runLeft = rightEdge - ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX - footnoteRunWidth;
+        anchorRightX = runLeft - INLINE_DATE_GLYPH_GAP_PX;
     } else {
         const dotLeftEdge = rightEdge - ITEM_STATUS_DOT_INSET_RIGHT_PX - ITEM_STATUS_DOT_RADIUS_PX;
         anchorRightX = dotLeftEdge - INLINE_DATE_GLYPH_GAP_PX;
@@ -438,12 +498,8 @@ export function itemBeforeGlyphInsideLeftX(rightEdge: number, footnoteCount: num
 export interface ItemTitleFirstLineReserveInputs {
     /** Painted bar width (px): `box.width`. */
     barWidth: number;
-    /**
-     * Footnote indicator labels in the order the renderer paints them,
-     * left to right (ascending footnote number). Empty when the item
-     * carries no footnote.
-     */
-    footnoteLabels: readonly string[];
+    /** The item's footnote run (`itemFootnoteRun`); undefined without footnotes. */
+    footnoteRun: ItemFootnoteRun | undefined;
     /** True when the item has an inline `before:DATE` glyph. */
     hasBeforeGlyph: boolean;
 }
@@ -460,9 +516,8 @@ export interface ItemTitleFirstLineReserveInputs {
  *
  *   - status dot: left edge at (right - 17); absent below
  *     `MIN_BAR_WIDTH_FOR_DOT_PX` (24). Dot only gives 21.
- *   - footnote digits: leftmost digit's left edge at
- *     (right - 22 - (n-1) * 8 - width); absent when they spill
- *     (`MIN_BAR_WIDTH_FOR_FOOTNOTE_PX`).
+ *   - footnote run: its left edge at (right - 22 - its measured width);
+ *     absent when it spills (`itemFootnoteRun`).
  *   - `before:` glyph: its left x, from `itemBeforeGlyphInsideLeftX`;
  *     absent when it spills (`MIN_BAR_WIDTH_FOR_INLINE_DATE_PX`).
  *
@@ -470,7 +525,7 @@ export interface ItemTitleFirstLineReserveInputs {
  * negative) so the common cases are exact integers.
  */
 export function itemTitleFirstLineRightReservePx(opts: ItemTitleFirstLineReserveInputs): number {
-    const { barWidth, footnoteLabels, hasBeforeGlyph } = opts;
+    const { barWidth, footnoteRun, hasBeforeGlyph } = opts;
     let clusterLeft = Number.POSITIVE_INFINITY;
     if (barWidth >= MIN_BAR_WIDTH_FOR_DOT_PX) {
         clusterLeft = Math.min(
@@ -478,25 +533,12 @@ export function itemTitleFirstLineRightReservePx(opts: ItemTitleFirstLineReserve
             -(ITEM_STATUS_DOT_INSET_RIGHT_PX + ITEM_STATUS_DOT_RADIUS_PX),
         );
     }
-    const footnoteCount = footnoteLabels.length;
-    const footnotesInside = footnoteCount > 0 && barWidth >= MIN_BAR_WIDTH_FOR_FOOTNOTE_PX;
-    if (footnotesInside) {
-        // Digit `k` (0 = leftmost) anchors its RIGHT end at
-        // `-22 - (n-1-k) * 8`, so its left edge is that minus its width.
-        // Normally digit 0 reaches furthest left; checking all of them
-        // also covers a wide late digit (e.g. footnote 100 next to 9).
-        for (let k = 0; k < footnoteCount; k += 1) {
-            const anchorX =
-                -ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX -
-                (footnoteCount - 1 - k) * ITEM_FOOTNOTE_INDICATOR_STEP_PX;
-            const left =
-                anchorX -
-                estimateTextWidth(footnoteLabels[k], ITEM_FOOTNOTE_INDICATOR_FONT_SIZE_PX);
-            clusterLeft = Math.min(clusterLeft, left);
-        }
+    const insideWidth = itemFootnoteRunInsideWidth(footnoteRun);
+    if (insideWidth > 0) {
+        clusterLeft = Math.min(clusterLeft, -ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX - insideWidth);
     }
     if (hasBeforeGlyph && barWidth >= MIN_BAR_WIDTH_FOR_INLINE_DATE_PX) {
-        clusterLeft = Math.min(clusterLeft, itemBeforeGlyphInsideLeftX(0, footnoteCount));
+        clusterLeft = Math.min(clusterLeft, itemBeforeGlyphInsideLeftX(0, insideWidth));
     }
     return Math.max(ITEM_CAPTION_INSET_X_PX, -clusterLeft + ITEM_DECORATION_SPILL_GAP_PX);
 }

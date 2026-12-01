@@ -38,6 +38,7 @@ export function translateTrackChildY(child: PositionedTrackChild, dy: number): v
         if (child.overflowBox) child.overflowBox.y += dy;
         return;
     }
+    if (child.headerFootnotes) child.headerFootnotes.baselineY += dy;
     for (const c of child.children) translateTrackChildY(c, dy);
 }
 

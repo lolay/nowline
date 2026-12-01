@@ -37,15 +37,16 @@ import {
     type MarkerEntity,
     markerArrows,
     markerLabelsRightX,
+    markerLabelWidth,
     markerRowPlacements,
     nonWorkingRunMarkerId,
     packMarkerRow,
     workingExceptionMarkerId,
 } from '../nodes/marker-band.js';
 import {
-    MARKER_BOLD_WIDTH_FACTOR,
     MARKER_LABEL_GAP_PX,
     MARKER_ROW_PITCH_PX,
+    markerFootnoteReservePx,
 } from '../nodes/marker-geometry.js';
 import { positionMilestones } from '../nodes/milestone-node.js';
 import { buildNowline } from '../nodes/nowline-node.js';
@@ -691,6 +692,7 @@ function growCanvasForMarkerLabels(fx: FinalizeContext): boolean {
             title: e.title,
             fontSize: e.fontSize,
             bold: e.bold,
+            ...(e.footnoteWidth !== undefined ? { footnoteWidth: e.footnoteWidth } : {}),
             ...(slipX !== undefined ? { slipFromX: e.centerX } : {}),
         };
     });
@@ -703,6 +705,7 @@ function growCanvasForMarkerLabels(fx: FinalizeContext): boolean {
             title: m.title,
             fontSize: 10,
             bold: true,
+            ...(m.footnoteRun ? { footnoteWidth: markerFootnoteReservePx(m.footnoteRun) } : {}),
         });
     }
     const runEntries = calendarMarkerEntries(timeline.nonWorking, timeline.workingExceptions);
@@ -760,8 +763,8 @@ function diagramContentRightX(
             markerEntries.all.length - markerEntries.calendarCount,
         );
         for (const e of markers) {
-            const labelWidth =
-                estimateTextWidth(e.title, e.fontSize) * (e.bold ? MARKER_BOLD_WIDTH_FACTOR : 1);
+            // The pack's own width, footnote run included.
+            const labelWidth = markerLabelWidth(e, estimateTextWidth);
             rightX = Math.max(rightX, e.centerX + e.radius + MARKER_LABEL_GAP_PX + labelWidth);
         }
     }

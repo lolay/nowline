@@ -346,6 +346,10 @@ export const WAVE_LEGEND_GAP_PX = 8;
 // Wave strip and legend geometry (specs/waves.md §9.1, §9.5).
 /** Horizontal padding on each side of a strip label in the fit test. */
 export const WAVE_STRIP_LABEL_PAD_PX = 6;
+
+/** Font size (px) of a wave strip cell's footnote run; the renderer paints
+ *  it at this size and layout measures it with it. */
+export const WAVE_STRIP_FOOTNOTE_FONT_SIZE_PX = 8;
 /** Horizontal padding of a strip label's halo on each side. */
 export const WAVE_LABEL_HALO_PAD_PX = 2;
 /** Vertical inset of a strip label's halo from the strip's top and bottom. */

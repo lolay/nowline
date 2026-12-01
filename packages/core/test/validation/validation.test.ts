@@ -230,6 +230,122 @@ swimlane s
         expect(errorMessages(r.diagnostics)).toEqual([]);
     });
 
+    it('Rule 13a: footnote on: an entity that draws its number is accepted', async () => {
+        const r = await parse(
+            [
+                'roadmap r start:2026-01-05',
+                'anchor k date:2026-01-12',
+                'swimlane s',
+                '  group g "G"',
+                '    item x duration:1w',
+                '  parallel p "P"',
+                '    item y duration:1w',
+                '    item z duration:1w',
+                'milestone m after:x',
+                'footnote f "Note" on:[s, g, p, x, k, m]',
+                '',
+            ].join('\n'),
+        );
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it('Rule 13a: footnote on: a kind the chart cannot mark is NL.E0506', async () => {
+        const r = await parse(
+            [
+                'roadmap r',
+                'person sam "Sam"',
+                'team plat "Platform"',
+                'label risky "Risky"',
+                'size med effort:1w',
+                'status waiting "Waiting"',
+                'swimlane s',
+                '  item x duration:1w',
+                'footnote f0 "Item" on:x',
+                'footnote f1 "Note" on:[sam, plat, risky, med, waiting, f0, r]',
+                '',
+            ].join('\n'),
+        );
+        const e0506 = r.diagnostics.filter(
+            (d) => (d.data as { code?: string } | undefined)?.code === 'NL.E0506',
+        );
+        expect(e0506.map((d) => d.message)).toEqual(
+            [
+                'person "sam"',
+                'team "plat"',
+                'label "risky"',
+                'size "med"',
+                'status "waiting"',
+                'footnote "f0"',
+                'roadmap "r"',
+            ].map(
+                (named) =>
+                    `Footnote "on:" names ${named}, which has no place on the chart for the footnote number. Attach it to an item, swimlane, group, parallel, anchor, milestone or wave.`,
+            ),
+        );
+        // An id that names nothing is NL.E0302's alone.
+        const missing = await parse(
+            `roadmap r\nswimlane s\n  item x duration:1w\nfootnote f "Note" on:nope\n`,
+        );
+        expect(
+            missing.diagnostics.some(
+                (d) => (d.data as { code?: string } | undefined)?.code === 'NL.E0506',
+            ),
+        ).toBe(false);
+    });
+
+    it('Rule 13b: an entity with more than three footnotes is NL.W0707, once, at the fourth', async () => {
+        const w0706 = (
+            diagnostics: {
+                data?: unknown;
+                severity?: number;
+                range: { start: { line: number } };
+            }[],
+        ) =>
+            diagnostics.filter(
+                (d) => (d.data as { code?: string } | undefined)?.code === 'NL.W0707',
+            );
+        const r = await parse(
+            [
+                'roadmap r',
+                'swimlane s',
+                '  item x duration:1w',
+                '  item y duration:1w',
+                'footnote f1 "One" on:x',
+                'footnote f2 "Two" on:[x, y]',
+                // Naming x twice in one footnote counts once.
+                'footnote f3 "Three" on:[x, x]',
+                'footnote f4 "Four" on:[y, x]',
+                'footnote f5 "Five" on:x',
+                '',
+            ].join('\n'),
+        );
+        const found = w0706(r.diagnostics);
+        expect(found.map((d) => [d.severity, d.range.start.line, d.message])).toEqual([
+            [
+                2,
+                7,
+                '"x" has 5 footnotes, but the chart shows at most 3 numbers on one entity: it draws the first two and "+", and only the footnote panel lists the rest. Merge some of them.',
+            ],
+        ]);
+        // Three is quiet.
+        const three = await parse(
+            'roadmap r\nswimlane s\n  item x duration:1w\nfootnote a "A" on:x\nfootnote b "B" on:x\nfootnote c "C" on:x\n',
+        );
+        expect(w0706(three.diagnostics)).toEqual([]);
+        // An unresolved id stays NL.E0302 only, and a person stays NL.E0506 only.
+        const invalid = await parse(
+            [
+                'roadmap r',
+                'person sam "Sam"',
+                'swimlane s',
+                '  item x duration:1w',
+                ...[1, 2, 3, 4].map((n) => `footnote g${n} "G${n}" on:[nope, sam]`),
+                '',
+            ].join('\n'),
+        );
+        expect(w0706(invalid.diagnostics)).toEqual([]);
+    });
+
     it('Rule 17: bg with bad color is an error', async () => {
         const r = await parse(
             `config\nstyle bad\n  bg: xyzzy\nroadmap r\nswimlane s\n  item x duration:1w\n`,

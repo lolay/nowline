@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { defaultRowBand } from '../src/band-scale.js';
-import { itemTitleFirstLineRightReservePx } from '../src/item-bar-geometry.js';
+import { itemFootnoteRun, itemTitleFirstLineRightReservePx } from '../src/item-bar-geometry.js';
 import {
     fitItemCaption,
     type ItemCaptionInput,
@@ -312,7 +312,13 @@ describe('ItemNode', () => {
             const title = 'Ship the thing'; // 105.6px
             const withFootnote = itemTitleFirstLineRightReservePx({
                 barWidth: 148,
-                footnoteLabels: ['1'],
+                footnoteRun: itemFootnoteRun({
+                    numbers: [1],
+                    barWidth: 148,
+                    hasLinkIcon: false,
+                    hasAfterGlyph: false,
+                    hasBeforeGlyph: false,
+                }),
                 hasBeforeGlyph: false,
             });
             // Control: the dot-only reserve keeps it on one line.
@@ -327,7 +333,7 @@ describe('ItemNode', () => {
             const title = 'Ship the thing'; // 105.6px
             const withGlyph = itemTitleFirstLineRightReservePx({
                 barWidth: 148,
-                footnoteLabels: [],
+                footnoteRun: undefined,
                 hasBeforeGlyph: true,
             });
             // First line is 148 - 12 - 37 = 99px < 105.6px.

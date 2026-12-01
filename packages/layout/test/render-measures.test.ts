@@ -10,7 +10,6 @@ import {
     META_SUFFIX_DX_EM,
 } from '../src/capacity.js';
 import { estimateTextWidth as estimateTextWidthFromIndex } from '../src/index.js';
-import { ITEM_FOOTNOTE_INDICATOR_STEP_PX } from '../src/item-bar-geometry.js';
 import { type LayoutOptions, layoutRoadmap } from '../src/layout.js';
 import { MARKER_BOLD_WIDTH_FACTOR } from '../src/nodes/marker-geometry.js';
 import { fillLuminance, statusDotColor } from '../src/status-dot.js';
@@ -292,7 +291,9 @@ describe('wave strip label geometry', () => {
         expect(cell && strip).toBeTruthy();
         if (!cell || !strip) return;
         const cellRight = cell.x + cell.width;
-        const width = 2 * ITEM_FOOTNOTE_INDICATOR_STEP_PX;
+        // One run, "1,2", measured at the strip's 8 px footnote size.
+        const width = estimateTextWidth('1,2', 8);
+        expect(build.strip.superscripts?.text).toBe('1,2');
         expect(build.strip.superscripts?.rightX).toBe(cellRight - 6);
         expect(build.strip.superscripts?.halo.x).toBe(cellRight - 6 - width - 2);
         expect(build.strip.superscripts?.halo.width).toBeCloseTo(width + 4, 10);

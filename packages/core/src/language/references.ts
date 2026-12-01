@@ -1,11 +1,34 @@
 // Unresolved `after:`, `before:` and `on:` references (specs/dsl.md, Reference
-// rule 1, NL.E0302). Shared by the validator, for the file it validates, and
-// the include resolver, for each included file (which is never validated).
+// rule 1, NL.E0302), footnote `on:` targets the chart can't mark (rule 13a,
+// NL.E0506), and entities with more footnotes than the chart shows (rule
+// 13b, NL.W0707). Shared by the validator, for the file it validates, and the
+// include resolver, for each included file (which is never validated).
 
-import type { EntityProperty, NowlineFile } from '../generated/ast.js';
+import type { AstNode } from 'langium';
+import {
+    type EntityProperty,
+    isAnchorDeclaration,
+    isFootnoteDeclaration,
+    isGroupBlock,
+    isItemDeclaration,
+    isMilestoneDeclaration,
+    isParallelBlock,
+    isSwimlaneDeclaration,
+    isWaveDeclaration,
+    type NowlineFile,
+} from '../generated/ast.js';
 import { ISO_DATE_RE, propKey } from '../util/props.js';
-import { referenceableIds, visitProperties } from './ast-walk.js';
+import { firstDeclarations, referenceableIds, visitProperties } from './ast-walk.js';
+import { entityTypeLabel } from './validator-utils.js';
 import { isWaveBannedProperty } from './waves.js';
+
+/**
+ * Most footnote numbers the chart shows on one entity. Past this the run
+ * truncates to its first two numbers and "+" (specs/rendering.md §
+ * Footnotes), and the validator warns (NL.W0707). Layout reads the same
+ * constant, so the warning and the truncation can't disagree.
+ */
+export const FOOTNOTE_NUMBERS_SHOWN_MAX = 3;
 
 /** One `after:`, `before:` or `on:` element that names no id declared in its file. */
 export interface UnresolvedReference {
@@ -35,6 +58,112 @@ export function unresolvedReferences(file: NowlineFile): UnresolvedReference[] {
                 if (!declaredIds.has(v)) out.push({ prop, key, value: v });
             }
         });
+    }
+    return out;
+}
+
+/** One footnote `on:` element that names an entity the chart can't mark. */
+export interface UndrawableFootnoteTarget {
+    prop: EntityProperty;
+    value: string;
+    /** The element's index in `on:[...]`; undefined for a single `on:id`. */
+    index: number | undefined;
+    /** The named entity's kind, as diagnostics print it (`team`, `roadmap`). */
+    type: string;
+}
+
+/**
+ * Whether the chart draws a footnote's number on `node`: items, swimlanes,
+ * groups, parallels, anchors, milestones and waves (specs/rendering.md §
+ * Footnotes).
+ */
+function hostsFootnoteNumber(node: AstNode): boolean {
+    return (
+        isItemDeclaration(node) ||
+        isSwimlaneDeclaration(node) ||
+        isGroupBlock(node) ||
+        isParallelBlock(node) ||
+        isAnchorDeclaration(node) ||
+        isMilestoneDeclaration(node) ||
+        isWaveDeclaration(node)
+    );
+}
+
+/**
+ * Every footnote `on:` element in `file` that names a declared id the chart
+ * can't mark (a person, team, label, size, status, footnote or the roadmap):
+ * NL.E0506. An id that names nothing is NL.E0302's (`unresolvedReferences`).
+ */
+export function undrawableFootnoteTargets(file: NowlineFile): UndrawableFootnoteTarget[] {
+    const byId = firstDeclarations(file);
+    const out: UndrawableFootnoteTarget[] = [];
+    for (const entry of file.roadmapEntries) {
+        if (!isFootnoteDeclaration(entry)) continue;
+        for (const prop of entry.properties) {
+            if (propKey(prop) !== 'on') continue;
+            const single = prop.value !== undefined;
+            const vals = single ? [prop.value as string] : prop.values;
+            vals.forEach((value, i) => {
+                const target = value ? byId.get(value) : undefined;
+                if (!target || hostsFootnoteNumber(target)) return;
+                out.push({
+                    prop,
+                    value,
+                    index: single ? undefined : i,
+                    type: entityTypeLabel(target),
+                });
+            });
+        }
+    }
+    return out;
+}
+
+/** One entity named by more footnotes than the chart shows. */
+export interface CrowdedFootnoteTarget {
+    /** The `on:` property of the footnote that goes past the limit. */
+    prop: EntityProperty;
+    value: string;
+    /** The element's index in `on:[...]`; undefined for a single `on:id`. */
+    index: number | undefined;
+    /** How many footnotes in the file name `value`. */
+    count: number;
+}
+
+/**
+ * Each id that more than `FOOTNOTE_NUMBERS_SHOWN_MAX` footnotes in `file`
+ * name (NL.W0707), reported once, at the first footnote past the limit. An
+ * `on:` resolves in its own file only, so the file's count is the whole
+ * count. A footnote naming the same id twice counts once. Only ids that
+ * draw a number count: an unresolved id is NL.E0302's alone, and one the
+ * chart can't mark is NL.E0506's.
+ */
+export function crowdedFootnoteTargets(file: NowlineFile): CrowdedFootnoteTarget[] {
+    const byId = firstDeclarations(file);
+    const seen = new Map<string, { count: number; first?: Omit<CrowdedFootnoteTarget, 'count'> }>();
+    for (const entry of file.roadmapEntries) {
+        if (!isFootnoteDeclaration(entry)) continue;
+        const named = new Set<string>();
+        for (const prop of entry.properties) {
+            if (propKey(prop) !== 'on') continue;
+            const single = prop.value !== undefined;
+            const vals = single ? [prop.value as string] : prop.values;
+            vals.forEach((value, i) => {
+                if (!value || named.has(value)) return;
+                const target = byId.get(value);
+                if (!target || !hostsFootnoteNumber(target)) return;
+                named.add(value);
+                const tally = seen.get(value) ?? { count: 0 };
+                tally.count += 1;
+                if (tally.count === FOOTNOTE_NUMBERS_SHOWN_MAX + 1) {
+                    tally.first = { prop, value, index: single ? undefined : i };
+                }
+                seen.set(value, tally);
+            });
+        }
+    }
+    const out: CrowdedFootnoteTarget[] = [];
+    for (const { count, first } of seen.values()) {
+        if (first) out.push({ ...first, count });
     }
     return out;
 }

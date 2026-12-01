@@ -271,6 +271,8 @@ export const messages = {
     'NL.E0504': (a: { name: string; date: string; start: string }) =>
         `Milestone "${a.name}" date ${a.date} is before roadmap start ${a.start}.`,
     'NL.E0505': () => 'Footnote requires an "on:" property referencing one or more entities.',
+    'NL.E0506': (a: { value: string; type: string }) =>
+        `Footnote "on:" names ${a.type} "${a.value}", which has no place on the chart for the footnote number. Attach it to an item, swimlane, group, parallel, anchor, milestone or wave.`,
 
     // Item
     'NL.E0600': (a: { name: string }) =>
@@ -361,6 +363,8 @@ export const messages = {
         `days-per-week is ${a.daysPerWeek}, but the week leaves ${a.working} working days.`,
     'NL.W0706': (a: { entity: string; isDefault: boolean }) =>
         `"labels" on ${a.isDefault ? `"default ${a.entity}"` : a.entity} is not drawn: only items show label chips. The labels are kept as metadata.`,
+    'NL.W0707': (a: { value: string; count: number; max: number }) =>
+        `"${a.value}" has ${a.count} footnotes, but the chart shows at most ${a.max} numbers on one entity: it draws the first two and "+", and only the footnote panel lists the rest. Merge some of them.`,
 
     // Waves
     'NL.E1100': (a: E1100Args) =>

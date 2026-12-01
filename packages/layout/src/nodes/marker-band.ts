@@ -9,6 +9,7 @@
 
 import type { AnchorDeclaration, MilestoneDeclaration } from '@nowline/core';
 import { parseIsoDate, propValue } from '../dsl-utils.js';
+import { footnoteNumbersOn, type LayoutContext } from '../layout-context.js';
 import { GUTTER_PX } from '../themes/shared.js';
 import type { TimeScale } from '../time-scale.js';
 import type {
@@ -24,6 +25,8 @@ import {
     MARKER_LABEL_HEIGHT_PX,
     MARKER_ROW_CENTER_OFFSET_PX,
     MARKER_ROW_PITCH_PX,
+    markerFootnoteReservePx,
+    markerFootnoteRun,
 } from './marker-geometry.js';
 import type { MilestonePlacement } from './milestone-node.js';
 
@@ -46,6 +49,7 @@ export function datePinnedMarkerEntries(
     anchors: ReadonlyMap<string, AnchorDeclaration>,
     milestones: ReadonlyMap<string, MilestoneDeclaration>,
     scale: TimeScale,
+    footnotes: Pick<LayoutContext, 'footnoteIndex' | 'footnoteHosts'>,
 ): DatePinnedMarker[] {
     const entries: DatePinnedMarker[] = [];
     const add = (
@@ -64,6 +68,7 @@ export function datePinnedMarkerEntries(
             title: decl.title ?? id,
             fontSize: 10,
             bold: isMilestone,
+            ...markerFootnoteEntry(id, footnotes),
             date,
             isMilestone,
         });
@@ -188,6 +193,11 @@ export interface MarkerEntity {
     fontSize: number;
     bold: boolean;
     /**
+     * What the marker's footnote run adds to its label's width
+     * (`markerFootnoteReservePx`). Omitted without footnotes.
+     */
+    footnoteWidth?: number;
+    /**
      * A slipped milestone's planned x: its entry sits at the slipped x
      * (`centerX`, where the label goes), and the span from the planned
      * diamond to it is reserved on its row.
@@ -195,12 +205,31 @@ export interface MarkerEntity {
     slipFromX?: number;
 }
 
-/** A marker label's width: bold labels widen by `MARKER_BOLD_WIDTH_FACTOR`. */
-function markerLabelWidth(
+/**
+ * A marker label's width: bold labels widen by `MARKER_BOLD_WIDTH_FACTOR`,
+ * and a footnote run after the text adds its gap and width.
+ */
+export function markerLabelWidth(
     e: MarkerEntity,
     estimateTextWidth: (text: string, fontSize: number) => number,
 ): number {
-    return estimateTextWidth(e.title, e.fontSize) * (e.bold ? MARKER_BOLD_WIDTH_FACTOR : 1);
+    return (
+        estimateTextWidth(e.title, e.fontSize) * (e.bold ? MARKER_BOLD_WIDTH_FACTOR : 1) +
+        (e.footnoteWidth ?? 0)
+    );
+}
+
+/**
+ * The `footnoteWidth` a marker entry carries for the footnotes naming `id`
+ * (`markerFootnoteReservePx`); an empty object without footnotes, so an
+ * entry keeps its exact shape.
+ */
+export function markerFootnoteEntry(
+    id: string,
+    footnotes: Pick<LayoutContext, 'footnoteIndex' | 'footnoteHosts'>,
+): { footnoteWidth?: number } {
+    const run = markerFootnoteRun(footnoteNumbersOn(id, footnotes));
+    return run ? { footnoteWidth: markerFootnoteReservePx(run) } : {};
 }
 
 export interface PackedPlacement {

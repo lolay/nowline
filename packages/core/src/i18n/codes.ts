@@ -79,6 +79,7 @@ export type MessageCode =
     | 'NL.E0503' // milestone-requires-date-or-after
     | 'NL.E0504' // milestone-before-roadmap-start
     | 'NL.E0505' // footnote-requires-on
+    | 'NL.E0506' // footnote-target-not-drawn
 
     // Item (NL.E0600–E0699)
     | 'NL.E0600' // item-requires-size-or-duration
@@ -123,6 +124,7 @@ export type MessageCode =
     | 'NL.W0704' // timeline-strip-hidden
     | 'NL.W0705' // days-per-week-mismatch
     | 'NL.W0706' // labels-not-drawn
+    | 'NL.W0707' // footnotes-past-shown-max
 
     // Waves (NL.E1100–E1199)
     | 'NL.E1100' // wave-needs-id
@@ -198,6 +200,7 @@ export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.E0503',
     'NL.E0504',
     'NL.E0505',
+    'NL.E0506',
     'NL.E0600',
     'NL.E0800',
     'NL.E0801',
@@ -234,6 +237,7 @@ export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.W0704',
     'NL.W0705',
     'NL.W0706',
+    'NL.W0707',
     'NL.E1100',
     'NL.E1101',
     'NL.E1102',

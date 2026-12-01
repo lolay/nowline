@@ -299,6 +299,8 @@ export const messages: MessageBundle = {
         `La date ${a.date} du jalon «\u00A0${a.name}\u00A0» précède le début de la roadmap (${a.start}).`,
     'NL.E0505': () =>
         'Une note de bas de page exige une propriété «\u00A0on:\u00A0» référençant au moins une entité.',
+    'NL.E0506': (a: { value: string; type: string }) =>
+        `Le «\u00A0on:\u00A0» de la note de bas de page désigne ${a.type} «\u00A0${a.value}\u00A0», qui n'a aucune place sur le graphique pour le numéro de la note. Rattachez-la à un item, swimlane, group, parallel, anchor, milestone ou wave.`,
 
     // Élément
     'NL.E0600': (a: { name: string }) =>
@@ -396,6 +398,8 @@ export const messages: MessageBundle = {
         `days-per-week vaut ${a.daysPerWeek}, mais la semaine laisse ${a.working} jours ouvrés.`,
     'NL.W0706': (a: { entity: string; isDefault: boolean }) =>
         `${q('labels')} sur ${a.isDefault ? q(`default ${a.entity}`) : a.entity} n'est pas dessiné\u00A0: seuls les éléments affichent des chips d'étiquette. Les étiquettes sont conservées comme métadonnées.`,
+    'NL.W0707': (a: { value: string; count: number; max: number }) =>
+        `«\u00A0${a.value}\u00A0» a ${a.count} notes de bas de page, mais le graphique affiche au plus ${a.max} numéros sur une entité\u00A0: il dessine les deux premiers et «\u00A0+\u00A0», et seul le panneau des notes liste les autres. Regroupez-en certaines.`,
 
     // Vagues
     'NL.E1100': (a: E1100Args) =>

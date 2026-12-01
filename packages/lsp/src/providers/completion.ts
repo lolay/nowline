@@ -38,7 +38,7 @@ import {
 const REF_KEY_TO_KINDS: Record<string, ReadonlySet<string>> = {
     after: new Set(['item', 'milestone', 'anchor', 'parallel', 'group', 'wave']),
     before: new Set(['item', 'milestone', 'anchor', 'parallel', 'group', 'wave']),
-    on: new Set(['item', 'swimlane', 'parallel', 'group', 'milestone', 'wave']),
+    on: new Set(['item', 'swimlane', 'parallel', 'group', 'anchor', 'milestone', 'wave']),
     owner: new Set(['person', 'team']),
     style: new Set(['style']),
     size: new Set(['size']),

@@ -50,6 +50,7 @@ export function registerValidationChecks(services: NowlineServices): void {
             validator.checkRoadmapOnlyKeywordsPosition,
             validator.checkForwardReferences,
             validator.checkReferenceResolution,
+            validator.checkFootnoteTargets,
             validator.checkInlineDatePins,
             validator.checkCircularDependencies,
             validator.checkWaves,
@@ -390,6 +391,10 @@ export class NowlineValidator {
 
     checkReferenceResolution(file: NowlineFile, accept: ValidationAcceptor): void {
         references.checkReferenceResolution(file, accept);
+    }
+
+    checkFootnoteTargets(file: NowlineFile, accept: ValidationAcceptor): void {
+        references.checkFootnoteTargets(file, accept);
     }
 
     checkInlineDatePins(file: NowlineFile, accept: ValidationAcceptor): void {

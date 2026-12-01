@@ -14,9 +14,14 @@
 // renderer (the bracket, the title, the body) both read these helpers, so the
 // painted header and the space layout keeps for it can't drift apart.
 
-import { INLINE_DATE_GLYPH_GAP_PX, INLINE_DATE_GLYPH_TILE_SIZE_PX } from './item-bar-geometry.js';
+import { footnoteRun } from './footnote-run.js';
+import {
+    INLINE_DATE_GLYPH_GAP_PX,
+    INLINE_DATE_GLYPH_INSET_RIGHT_PX,
+    INLINE_DATE_GLYPH_TILE_SIZE_PX,
+} from './item-bar-geometry.js';
 import { TEXT_SIZE_PX } from './themes/shared.js';
-import type { PositionedTrackChild } from './types.js';
+import type { BoundingBox, ContainerHeaderFootnotes, PositionedTrackChild } from './types.js';
 
 /** Height (px) of a container's header band: title row, then the bracket. */
 export const CONTAINER_HEADER_BAND_PX = 18;
@@ -30,6 +35,14 @@ export const CONTAINER_HEADER_TITLE_FONT_SIZE_PX = TEXT_SIZE_PX.xs;
 
 /** Baseline of a header title, measured down from the header's top. */
 export const CONTAINER_HEADER_TITLE_BASELINE_PX = 10;
+
+/** Font size (px) of a header's footnote superscripts: the wave strip's,
+ *  a step below the title. */
+export const CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX = 8;
+
+/** Baseline of a header's footnote superscripts, measured down from the
+ *  header's top: 2 px above the title's, so they read as superscripts. */
+export const CONTAINER_HEADER_FOOTNOTE_BASELINE_PX = 8;
 
 /** Padding (px) between a container's body edge and its content, above and
  *  below only. */
@@ -64,17 +77,18 @@ export interface ContainerChrome {
 /**
  * The chrome a container reserves. A wave-only group draws nothing and
  * reserves nothing (specs/waves.md §9.7). Any other container pads its body;
- * it keeps a header band when there is a title, an inline-date glyph or a
- * visible bracket to put in it.
+ * it keeps a header band when there is a title, an inline-date glyph, a
+ * footnote superscript or a visible bracket to put in it.
  */
 export function containerChrome(opts: {
     drawn: boolean;
     hasTitle: boolean;
     hasPins: boolean;
+    hasFootnotes: boolean;
     hasBracket: boolean;
 }): ContainerChrome {
     if (!opts.drawn) return { header: 0, pad: 0 };
-    const hasHeader = opts.hasTitle || opts.hasPins || opts.hasBracket;
+    const hasHeader = opts.hasTitle || opts.hasPins || opts.hasFootnotes || opts.hasBracket;
     return { header: hasHeader ? CONTAINER_HEADER_BAND_PX : 0, pad: CONTAINER_BODY_PAD_PX };
 }
 
@@ -84,6 +98,89 @@ export function containerChrome(opts: {
  */
 export function containerHeaderTitleX(boxX: number, hasAfterGlyph: boolean): number {
     return hasAfterGlyph ? boxX + INLINE_DATE_GLYPH_TILE_SIZE_PX + INLINE_DATE_GLYPH_GAP_PX : boxX;
+}
+
+/** Where the right end of a header's title row puts its decorations. */
+export interface ContainerHeaderRightSlots {
+    /** Left x of the `before:` glyph; undefined without one. */
+    beforeGlyphX: number | undefined;
+    /** Right x of the footnote run (painted with `text-anchor: end`);
+     *  undefined without footnotes. */
+    footnoteRightX: number | undefined;
+}
+
+/**
+ * Width (px) of a header's footnote run (`"1,2"`, `footnoteRunText`; the
+ * header makes room for it); 0 without footnotes.
+ */
+export function containerHeaderFootnoteWidth(numbers: readonly number[]): number {
+    return footnoteRun(numbers, CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX)?.width ?? 0;
+}
+
+/**
+ * The right end of a header's title row: `[before glyph] [¹,²]`, the same
+ * order as an item bar's top-right cluster. The cluster sits
+ * `INLINE_DATE_GLYPH_INSET_RIGHT_PX` short of the container's end (a
+ * sibling may start on that end, level with the header), but never slides
+ * left onto the title (estimated width) or the `after` glyph: when those
+ * run past its slot, it starts one gap past whichever ends last, beyond the
+ * bracket's end, and the row reserves it (`containerHeaderRightX`). Layout
+ * places the glyph and the superscripts with this one helper, so the two
+ * can't collide.
+ */
+export function containerHeaderRightSlots(opts: {
+    /** The container's box: `box.x` and `box.width` are its dates. */
+    box: { x: number; width: number };
+    title: string | undefined;
+    hasAfterGlyph: boolean;
+    hasBeforeGlyph: boolean;
+    /** Width of the footnote run (`containerHeaderFootnoteWidth`); 0 without. */
+    footnoteWidth: number;
+}): ContainerHeaderRightSlots {
+    const { box, title, hasAfterGlyph, hasBeforeGlyph, footnoteWidth } = opts;
+    if (!hasBeforeGlyph && footnoteWidth === 0) {
+        return { beforeGlyphX: undefined, footnoteRightX: undefined };
+    }
+    const tile = INLINE_DATE_GLYPH_TILE_SIZE_PX;
+    const gap = INLINE_DATE_GLYPH_GAP_PX;
+    // Right edge of whatever already occupies the row's left end.
+    let leftClearX = title
+        ? containerHeaderTitleX(box.x, hasAfterGlyph) + containerHeaderTitleWidth(title)
+        : box.x;
+    if (hasAfterGlyph) leftClearX = Math.max(leftClearX, box.x + tile);
+    const minLeftX = leftClearX > box.x ? leftClearX + gap : box.x;
+
+    const glyphWidth = hasBeforeGlyph ? tile + (footnoteWidth > 0 ? gap : 0) : 0;
+    const flushRightX = box.x + box.width - INLINE_DATE_GLYPH_INSET_RIGHT_PX;
+    const rightX = Math.max(flushRightX, minLeftX + glyphWidth + footnoteWidth);
+    return {
+        beforeGlyphX: hasBeforeGlyph ? rightX - footnoteWidth - glyphWidth : undefined,
+        footnoteRightX: footnoteWidth > 0 ? rightX : undefined,
+    };
+}
+
+/**
+ * A container's footnote superscripts, placed by `containerHeaderRightSlots`;
+ * undefined without footnotes.
+ */
+export function containerHeaderFootnotes(opts: {
+    box: BoundingBox;
+    title: string | undefined;
+    hasAfterGlyph: boolean;
+    hasBeforeGlyph: boolean;
+    numbers: number[];
+}): ContainerHeaderFootnotes | undefined {
+    const { box, numbers } = opts;
+    const run = footnoteRun(numbers, CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX);
+    if (!run) return undefined;
+    const { footnoteRightX } = containerHeaderRightSlots({ ...opts, footnoteWidth: run.width });
+    if (footnoteRightX === undefined) return undefined;
+    return {
+        numbers,
+        text: run.text,
+        rightX: footnoteRightX,
+        baselineY: box.y + CONTAINER_HEADER_FOOTNOTE_BASELINE_PX,
+    };
 }
 
 /**
@@ -97,12 +194,12 @@ export function containerHeaderTitleWidth(title: string): number {
 
 /**
  * Rightmost x a container's own header paints: its title (at its estimated
- * width) and its inline-date glyphs. `-Infinity` for an item, or a container
- * with neither.
+ * width), its inline-date glyphs and its footnote superscripts. `-Infinity`
+ * for an item, or a container with none of them.
  */
 export function containerHeaderRightX(block: PositionedTrackChild): number {
     if (block.kind === 'item') return Number.NEGATIVE_INFINITY;
-    let right = Number.NEGATIVE_INFINITY;
+    let right = block.headerFootnotes?.rightX ?? Number.NEGATIVE_INFINITY;
     const pins = block.inlineDatePins ?? [];
     for (const pin of pins) right = Math.max(right, pin.glyphTopLeft.x + pin.glyphSize);
     if (block.title && block.headerHeight > 0) {

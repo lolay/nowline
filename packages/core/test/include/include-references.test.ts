@@ -220,3 +220,84 @@ describe('NL.E0302 in included files', () => {
         expect(unresolved(result)).toEqual([]);
     });
 });
+
+describe('NL.E0506 in included files', () => {
+    // A child footnote on a team: the child is parsed without validation, so
+    // the resolver reports it, in the child file, as the validator would.
+    const teamChild = [
+        'nowline v1',
+        '',
+        'roadmap child "Child" start:2026-01-05',
+        '',
+        'team plat "Platform"',
+        '',
+        'swimlane plugin "Plugin"',
+        '  item alpha "Plugin alpha" duration:3w',
+        '',
+        'footnote risk "Risk" on:[alpha, plat]',
+        '',
+    ].join('\n');
+    const args = { value: 'plat', type: 'team' };
+
+    it.each(['isolate', 'merge'])('roadmap:%s reports it in the child file', async (mode) => {
+        const result = await resolveAt({
+            'host.nowline': host(mode).replace(' after:launch', ''),
+            'child.nowline': teamChild,
+        });
+        const found = result.diagnostics.filter((d) => d.code === 'NL.E0506');
+        expect(found.map((d) => [path.basename(d.sourcePath), d.line, d.message])).toEqual([
+            ['child.nowline', 9, tr('en-US', 'NL.E0506', args)],
+        ]);
+        expect(found[0].args).toEqual([args]);
+        expect(isRoutedResolveDiagnostic(found[0])).toBe(true);
+        // The validator says the same of the child checked on its own.
+        const own = (await parse(teamChild)).diagnostics.find(
+            (d) => (d.data as { code?: string } | undefined)?.code === 'NL.E0506',
+        );
+        expect(own?.message).toBe(found[0].message);
+    });
+
+    it('roadmap:ignore stays silent', async () => {
+        const result = await resolveAt({
+            'host.nowline': host('ignore').replace(' after:launch', ''),
+            'child.nowline': teamChild,
+        });
+        expect(result.diagnostics.some((d) => d.code === 'NL.E0506')).toBe(false);
+    });
+});
+
+describe('NL.W0707 in included files', () => {
+    // Four child footnotes on one item: the child is parsed without
+    // validation, so the resolver warns, in the child file.
+    const crowdedChild = [
+        'nowline v1',
+        '',
+        'roadmap child "Child" start:2026-01-05',
+        '',
+        'swimlane plugin "Plugin"',
+        '  item alpha "Plugin alpha" duration:3w',
+        '',
+        'footnote n1 "One" on:alpha',
+        'footnote n2 "Two" on:alpha',
+        'footnote n3 "Three" on:alpha',
+        'footnote n4 "Four" on:alpha',
+        '',
+    ].join('\n');
+    const args = { value: 'alpha', count: 4, max: 3 };
+
+    it.each(['isolate', 'merge'])('roadmap:%s reports it in the child file', async (mode) => {
+        const result = await resolveAt({
+            'host.nowline': host(mode).replace(' after:launch', ''),
+            'child.nowline': crowdedChild,
+        });
+        const found = result.diagnostics.filter((d) => d.code === 'NL.W0707');
+        expect(
+            found.map((d) => [path.basename(d.sourcePath), d.severity, d.line, d.message]),
+        ).toEqual([['child.nowline', 'warning', 10, tr('en-US', 'NL.W0707', args)]]);
+        expect(isRoutedResolveDiagnostic(found[0])).toBe(true);
+        const own = (await parse(crowdedChild)).diagnostics.find(
+            (d) => (d.data as { code?: string } | undefined)?.code === 'NL.W0707',
+        );
+        expect(own?.message).toBe(found[0].message);
+    });
+});

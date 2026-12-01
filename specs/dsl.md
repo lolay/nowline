@@ -676,9 +676,9 @@ footnote capacity-risk "Team capacity risk" on:[mobile, platform]
   description "Both teams are understaffed through Q2."
 ```
 
-The `on:` property is required and references one or more identifiers (item, swimlane, anchor, milestone, wave, person, team). When referencing multiple entities, use bracket notation: `on:[id1, id2]`. Footnotes follow the universal `[id] ["title"]` pattern — a footnote with an id can itself be referenced.
+The `on:` property is required and references one or more identifiers of entities the chart can mark with the footnote's number: item, swimlane, group, parallel, anchor, milestone, wave. Any other declared id (a person, team, label, size, status, footnote or the roadmap) is an error (rule 13a), since the note would otherwise sit in the footnote panel with nothing on the chart pointing to it. When referencing multiple entities, use bracket notation: `on:[id1, id2]`. Footnotes follow the universal `[id] ["title"]` pattern. A footnote's id names the footnote only; it cannot be an `on:` target (rule 13a).
 
-Footnotes are numbered sequentially by document order: the file's own footnotes as declared, then each merged include's in include order (an isolated include's continue after those; see [Include Declaration](#include-declaration)). The id does not affect the number. A superscript number appears in the upper-right corner of every entity the footnote is attached to. The full footnote text renders in a footnote section below the roadmap. See `rendering.md` for visual treatment.
+Footnotes are numbered sequentially by document order: the file's own footnotes as declared, then each merged include's in include order (an isolated include's continue after those; see [Include Declaration](#include-declaration)). The id does not affect the number. Its number appears on every entity the footnote is attached to: in the upper-right of an item bar, a swimlane's frame tab, a wave's strip cell or a group's or parallel's title row, and as a superscript after an anchor's or milestone's label. An entity with several footnotes shows them as one run in ascending order (`2,4`); past three it shows the first two and `+` (`1,2,+`), and the validator warns (rule 13b). See `rendering.md` § Footnotes. The full footnote text renders in a footnote section below the roadmap. See `rendering.md` for visual treatment.
 
 ### Include Declaration
 
@@ -1295,6 +1295,8 @@ The parser enforces these rules and produces clear error messages with file posi
 11. `anchor` declarations must include a `date:` property.
 12. `milestone` declarations must include at least one of `date:` or `after:`.
 13. `footnote` declarations must include an `on:` property referencing one or more valid identifiers. Single: `on:id`. Multiple: `on:[id1, id2]`.
+13a. Each `on:` id must name an item, swimlane, group, parallel, anchor, milestone or wave: the entities that draw the footnote's number. Naming a person, team, label, size, status, footnote or the roadmap is an error (`NL.E0506`). An id that names nothing is `NL.E0302` (Reference rule 1) only. An included file's footnotes are checked the same way and reported in that file, as its unresolved references are.
+13b. An entity named by more than three footnotes is a warning (`NL.W0707`): the chart shows its first two numbers and `+`, and only the footnote panel lists the rest. It is reported once, at the `on:` of the fourth footnote naming it. An `on:` resolves in its own file, so the count is the file's; an included file's are reported in that file.
 
 **Status, labels, remaining**
 
