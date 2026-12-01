@@ -97,6 +97,16 @@ describe('unsetting a defaulted key', () => {
         }
     });
 
+    it('needs an element in [] on every key [] does not unset (NL.E0408)', async () => {
+        const r = await parse(
+            file(
+                'non-working w every:[]\ndefault item shadow:[]',
+                'swimlane s\n  item x duration:[] size:[]\n  item y duration:1w link:[] style:[]',
+            ),
+        );
+        expect(codes(r).filter((c) => c === 'NL.E0408')).toHaveLength(6);
+    });
+
     it('still needs an element in after:[] (NL.E0408)', async () => {
         const r = await parse(file('', 'swimlane s\n  item x duration:1w after:[]'));
         expect(codes(r)).toEqual(['NL.E0408']);

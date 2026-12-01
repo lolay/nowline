@@ -46,6 +46,13 @@ export function checkPropertyValues(prop: EntityProperty, accept: ValidationAcce
     const vals = prop.values;
     const allValues = val ? [val] : vals;
 
+    // An empty list parses so `labels:[]` can unset `labels:`; on any key
+    // `[]` doesn't unset it needs an element (NL.E0408).
+    if (val === undefined && vals.length === 0 && !UNSETTABLE_KEYS.includes(key)) {
+        acceptTr(accept, 'error', { node: prop }, 'NL.E0408', { key });
+        return;
+    }
+
     // `none` (or `[]`) unsets the key (specs/dsl.md § Defaults, Unsetting a
     // key): valid wherever the key is. Inside a list it is NL.E0415.
     if (UNSETTABLE_KEYS.includes(key)) {

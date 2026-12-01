@@ -262,7 +262,7 @@ export const messages = {
         `Invalid scale "${a.value}". Use a raw duration literal like 1w, 2w, 1q (no name lookup).`,
     'NL.E0407': (a: { value: string }) =>
         `Invalid calendar "${a.value}". Must be business, full, or custom.`,
-    'NL.E0408': (a: { key: string }) => `Property "${a.key}" requires at least one reference.`,
+    'NL.E0408': (a: { key: string }) => `Property "${a.key}" requires at least one value.`,
     'NL.E0410': (a: { key: string }) =>
         `"${a.key}:" accepts at most one inline date per direction; collapse the multiple dates to a single binding date or use a declared anchor.`,
     'NL.E0411': (a: { key: string; type: string }) =>

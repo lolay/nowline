@@ -284,7 +284,7 @@ export const messages: MessageBundle = {
     'NL.E0407': (a: { value: string }) =>
         `Calendrier invalide «\u00A0${a.value}\u00A0». Doit être business, full ou custom.`,
     'NL.E0408': (a: { key: string }) =>
-        `La propriété «\u00A0${a.key}\u00A0» exige au moins une référence.`,
+        `La propriété «\u00A0${a.key}\u00A0» exige au moins une valeur.`,
     'NL.E0410': (a: { key: string }) =>
         `«\u00A0${a.key}:\u00A0» n'accepte qu'une seule date inline par direction\u00A0; regroupez les dates en une seule date contraignante ou utilisez une ancre déclarée.`,
     'NL.E0411': (a: { key: string; type: string }) =>
