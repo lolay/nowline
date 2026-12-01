@@ -1,0 +1,53 @@
+nowline v1
+
+// Fixture for a styled person or team where `owner:` draws it beyond an
+// item's meta line and a lane tab: in a group's and a parallel's header
+// and under the author on the roadmap line. Each takes the owner's
+// `text`, `font`, `weight`, `italic` and `icon`, and `text:none` hides
+// the name. A footnote's `owner:` is exported but not drawn, so a styled
+// owner on it changes nothing.
+//
+// See specs/rendering.md "Styles on vocabulary and markers".
+
+config
+
+style bold-ink
+  text: purple
+  weight: bold
+
+style mono-ink
+  text: green
+  font: mono
+  italic: true
+  icon: time
+
+style bare
+  text: blue
+  icon: none
+
+style hidden
+  text: none
+
+roadmap owner-styles "Owner styles" start:2026-01-05 length:12w author:"Planning office" owner:sam
+
+person sam "Sam Chen" style:bold-ink
+person kim "Kim Ortiz" style:bare
+person lee "Lee Park" style:hidden
+team platform-team "Platform Team" style:mono-ink
+
+swimlane platform "Platform" owner:platform-team
+  group discovery "Discovery" owner:sam
+    item a "Interviews" duration:2w
+    item b "Synthesis" duration:2w
+  parallel launch "Launch" owner:platform-team
+    item c "Web" duration:3w
+    item d "Mobile" duration:2w
+  group review "Review" owner:kim
+    item e "Review" duration:1w
+  group hush "Hush" owner:lee
+    item f "Hush" duration:1w
+  group plain "Plain" owner:contractor
+    item g "Plain" duration:1w
+
+footnote vendor "Vendor contract" on:a owner:sam
+  description "Waiting on the vendor."
