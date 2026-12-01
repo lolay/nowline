@@ -1417,6 +1417,30 @@ swimlane platform "Backlog"
             ]);
         });
 
+        // `labels:none` and `labels:[]` both unset the key (specs/dsl.md §
+        // Defaults), so they match a wave that writes no labels.
+        it('NL.W0701 reads an unset labels: as no labels', async () => {
+            const result = await resolveAt({
+                'program.nowline': [
+                    'include "./c.nowline"',
+                    'roadmap r "R"',
+                    'wave w1 "One" labels:none',
+                    'wave w2 "Two"',
+                    'swimlane s',
+                    '  item x duration:1w wave:w1',
+                    '',
+                ].join('\n'),
+                'c.nowline': [
+                    'wave w1 "One"',
+                    'wave w2 "Two" labels:[]',
+                    'swimlane c',
+                    '  item y duration:1w wave:w2',
+                    '',
+                ].join('\n'),
+            });
+            expect(result.diagnostics).toEqual([]);
+        });
+
         it('a child that fails rule 12 is not evaluated further', async () => {
             const result = await resolveAt({
                 'program.nowline': `include "./c.nowline"\nroadmap r "R"\n${withWaves(['swimlane s', '  item x duration:1w wave:w1'])}`,

@@ -312,8 +312,9 @@ function renderProperty(prop: JsonAstNode): string {
     if (value !== undefined && value !== '') {
         return `${key}:${formatAtom(value)}`;
     }
-    // No scalar and no element: an empty list (`labels:[]` unsets `labels:`).
-    if (value === undefined) return `${key}:[]`;
+    // An empty list (`labels:[]` unsets `labels:`). A property missing both
+    // fields stays `key:`, so malformed JSON doesn't print as a valid unset.
+    if (value === undefined && Array.isArray(prop.values)) return `${key}:[]`;
     return `${key}:`;
 }
 

@@ -191,6 +191,26 @@ describe('printNowlineFile: unset keys', () => {
         expect(out).toMatch(/labels:none/);
     });
 
+    // Malformed JSON with neither `value` nor `values` must not print as a
+    // valid unset (`owner:[]`).
+    it('prints a property with no value fields as key:', () => {
+        const ast = {
+            $type: 'NowlineFile',
+            configEntries: [],
+            includes: [],
+            roadmapDecl: { $type: 'RoadmapDeclaration', name: 'r', properties: [] },
+            roadmapEntries: [
+                {
+                    $type: 'SwimlaneDeclaration',
+                    name: 's',
+                    properties: [{ $type: 'EntityProperty', key: 'owner' }],
+                    content: [],
+                },
+            ],
+        } as unknown as JsonAstNode;
+        expect(printNowlineFile(ast)).toContain('swimlane s owner:\n');
+    });
+
     // Printed bare, `labels:[none]` (NL.E0415) would become a valid unset.
     it('keeps [none] bracketed', async () => {
         const out = await canonical(`${roadmap}  item x "X" duration:1w labels:[none]\n`);

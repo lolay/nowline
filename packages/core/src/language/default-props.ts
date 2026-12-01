@@ -19,6 +19,20 @@ export function isUnsetProp(prop: EntityProperty): boolean {
     return prop.value === UNSET_VALUE;
 }
 
+// `props` minus every key whose first occurrence unsets it, later duplicates
+// included, so the key reads as absent the way `findProp` would have read it.
+function withoutUnsetKeys(props: EntityProperty[]): EntityProperty[] {
+    const unset = new Set<string>();
+    const seen = new Set<string>();
+    for (const prop of props) {
+        const key = propKey(prop);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (isUnsetProp(prop)) unset.add(key);
+    }
+    return unset.size === 0 ? props : props.filter((prop) => !unset.has(propKey(prop)));
+}
+
 /**
  * `props` as layout and the exporters read them: plus each key of the
  * `default <entityKeyword>` line in `defaults` that the entity does not set
@@ -34,7 +48,7 @@ export function withDefaultProps(
     props: EntityProperty[],
     defaults: ReadonlyMap<string, DefaultDeclaration> | undefined,
 ): EntityProperty[] {
-    const own = props.some(isUnsetProp) ? props.filter((prop) => !isUnsetProp(prop)) : props;
+    const own = withoutUnsetKeys(props);
     const decl = defaults?.get(entityKeyword);
     const applied = DEFAULT_APPLIED_KEYS[entityKeyword];
     if (!decl || !applied || applied.length === 0) return own;

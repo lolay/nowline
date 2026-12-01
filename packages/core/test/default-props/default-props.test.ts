@@ -112,6 +112,12 @@ describe('withDefaultProps: unsetting a key', () => {
         expect(props).toEqual([['duration=1w'], ['duration=1w', 'status=at-risk', 'capacity=2']]);
     });
 
+    // `findProp` reads the first occurrence, so a later duplicate stays unset.
+    it('drops a later duplicate of an unset key', async () => {
+        const props = await appliedItemProps('', ['item x duration:1w owner:none owner:sam']);
+        expect(props).toEqual([['duration=1w']]);
+    });
+
     it('drops an unset key with no default line', async () => {
         const props = await appliedItemProps('', ['item x duration:1w owner:none status:none']);
         expect(props).toEqual([['duration=1w']]);
