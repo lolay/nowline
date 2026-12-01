@@ -5,6 +5,7 @@
 import type { AstNode, ValidationAcceptor } from 'langium';
 import type { EntityProperty, NowlineFile } from '../../generated/ast.js';
 import {
+    isBreakDeclaration,
     isGroupBlock,
     isItemDeclaration,
     isParallelBlock,
@@ -165,7 +166,11 @@ export function checkInlineDatePins(file: NowlineFile, accept: ValidationAccepto
         const props = (entry as { properties?: EntityProperty[] }).properties ?? [];
         const wave = isWaveDeclaration(entry);
         const allowed =
-            isItemDeclaration(entry) || isParallelBlock(entry) || isGroupBlock(entry) || wave;
+            isItemDeclaration(entry) ||
+            isParallelBlock(entry) ||
+            isGroupBlock(entry) ||
+            isBreakDeclaration(entry) ||
+            wave;
 
         for (const prop of props) {
             const key = propKey(prop);
@@ -232,7 +237,10 @@ export function checkInlineDatePins(file: NowlineFile, accept: ValidationAccepto
     };
 
     for (const node of declarations(file)) {
-        if (!isNestedTeam(node)) visit(node);
+        if (isNestedTeam(node)) continue;
+        visit(node);
+        // A date on a break follows the item's inline-date rules (specs/break.md §4.5).
+        if (isItemDeclaration(node)) for (const brk of node.breaks) visit(brk);
     }
 }
 

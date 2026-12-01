@@ -161,7 +161,8 @@ function refValues(prop: EntityProperty): string[] {
     return (prop.value !== undefined ? [prop.value] : prop.values).filter((v) => !!v);
 }
 
-function isFloatingMilestone(node: AstNode | undefined): boolean {
+/** True for a milestone with no `date:`: layout places it after all work. */
+export function isFloatingMilestone(node: AstNode | undefined): boolean {
     return isMilestoneDeclaration(node) && !node.properties.some((p) => propKey(p) === 'date');
 }
 

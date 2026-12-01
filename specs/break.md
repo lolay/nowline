@@ -232,8 +232,8 @@ Rules BK1 to BK8 run per file (and, through `resolveIncludes`, on every particip
 | # | Rule | Severity | Code |
 | --- | --- | --- | --- |
 | BK1 | `break` appears only in an item's block, after the optional `description`. | error | parse error |
-| BK2 | Exactly two of `after:`, `before:`, `duration:`. Variants `too-few`, `too-many`. | error | **NL.E1200** |
-| BK3 | A break takes no other key. Variants `size`, `wave`, `other`. | error | **NL.E1201** |
+| BK2 | Exactly two of `after:`, `before:`, `duration:`, each at most once. Variants `too-few`, `too-many`, `repeated`. | error | **NL.E1200** |
+| BK3 | A break takes no other key. Variants `size`, `wave`, `other`. A break with such a key does not also report `too-few` (decision 21). | error | **NL.E1201** |
 | BK4 | No `after:<offset>` + `before:<offset>` (`two-splits`), no `before:<offset>` + `after:<ref>` (`two-stops`). | error | **NL.E1202** |
 | BK5 | Values: an offset or `duration:` is positive; a percent is in `(0%, 100%]`; an offset is not inside a list. Malformed literals keep the existing duration-pattern error. Variants `zero`, `percent`, `list`. | error | **NL.E1203** |
 | BK6 | Wave order (§4.4): a named wave is later than the current wave; `after:<wave>` only on an unwaved item; no named wave when the wave is inherited. Variants `not-later`, `after-wave`, `container-wave`. | error | **NL.E1204** |
@@ -243,7 +243,8 @@ Rules BK1 to BK8 run per file (and, through `resolveIncludes`, on every particip
 
 **Cascade control and no duplicates.**
 
-- A break that fails BK2 skips BK4 to BK6 (the pair is unknown). A reference that does not resolve gets only `NL.E0302`.
+- A break that fails BK2 skips BK4 to BK6 (the pair is unknown). A break with a list that holds an offset (BK5 `list`) skips BK4 and BK6 too: its shape is unknown (decision 22). BK7 runs on every reference that resolves, whatever BK2 found. A reference that does not resolve gets only `NL.E0302`, and an offset is never read as a reference, so it never gets one.
+- A break with a key it may not take (BK3) does not also report `too-few`: the key is often the missing one in disguise (`size:2w` for `after:2w`), as Example 6 shows (decision 21).
 - `checkUnknownEntityProperties` skips a break's keys; `NL.W0700` never fires for them.
 - A break with an error resolves as collapsed for the later rules and for layout.
 
@@ -253,7 +254,8 @@ Rules BK1 to BK8 run per file (and, through `resolveIncludes`, on every particip
 
 | Code | Message |
 | --- | --- |
-| NL.E1200 `too-few` | `A break needs exactly two of after:, before: and duration: to fix its window; this one has {count}. Add {missing}.` |
+| NL.E1200 `too-few` | `A break needs exactly two of after:, before: and duration: to fix its window; this one has {count}. Add {missing}.` (`{missing}` reads `one of before: or duration:` for a break with one key, `two of after:, before: or duration:` for none.) |
+| NL.E1200 `repeated` | `A break takes each of after:, before: and duration: at most once; this one repeats {key}:. Remove the extra {key}:.` |
 | NL.E1200 `too-many` | `A break takes exactly two of after:, before: and duration:; this one has all three. Remove one: two already fix the window.` |
 | NL.E1201 `size` | `"size:" is not allowed on a break: a pause has no effort. Keep the work on the item and give the pause a length with duration:.` |
 | NL.E1201 `wave` | `"wave:" is not allowed on a break. To resume in a later wave, use before:<wave>: the pause ends when that wave opens.` |
@@ -536,3 +538,8 @@ The settled design left these open. Each is grounded in the code or specs named 
     - #290's settle assumes ends only grow; a break can shorten an item as its `before:` target moves, so termination is argued from the loop check instead (§4.1, Convergence).
     - §6: `scope.itemStart` already exists on `main`; what is new is seeding wave starts into it and carrying starts in the look-ahead map. §4.4: a pass stays a function of `S` and `E` because forward references settle inside the pass.
     - Checked and still correct: the code range `NL.E1200` to `NL.E1299` (free), `wave-barrier.ts` (`WavePass.floor`, `apply`, `accumulate`), `waves-plan.ts` (`memberWave`), `wave-layout.ts` (`waveFloorX`, `accumulateWaveMember`), `item-measure.ts` (`measureItem`, `layoutSpillCluster`), the `'wave'` precedent in `nowline.langium`, the printer path, `NL.E0302`, `NL.E0410` to `NL.E0413`, and the `true-width-layout.md` §3.5 sentence. The other four commits only add `color` (a fourth bare-word precedent and the 25th keyword, so break is the 26th), footnote runs, `icon:` resolution and a `labels:` warning, none of which the design cites. `heldBy_k` in §4.4 is `heldBy` in `types.ts`.
+21. **BK2 and BK3 interplay, and a repeated key.** `break size:2w duration:1w` has one of the three pause keys, so a literal BK2 would add `too-few` to `NL.E1201 size`, yet §9 Example 6 shows `NL.E1201` alone. A break that has a BK3 key therefore skips `too-few` (`too-many` still applies). A repeated pause key (`after:1w after:2w`) is not covered by "exactly two", so it gets its own `NL.E1200 repeated` variant, one per extra key, in place of the count.
+22. **A list with an offset has no shape.** `after:[2w, x]` is BK5 `list` only: the offset is not read as an unresolved id (`NL.E0302`), and BK4 and BK6 skip the break until it is fixed, since whether the key is an offset or a reference is unknown.
+23. **Included files.** `resolveIncludes` runs BK2 to BK7 on every participating child (the walk `runResolverWaveChecks` uses, children that failed include rule 12 skipped), reporting at the child's path through `include-breaks.ts`. A break's unresolved references reach the child through `unresolvedReferences`. BK8 is not run on children: no loop check runs over an included file today, a break or not.
+24. **Where the rules look.** `BreakDeclaration` is not a declaration in `ast-walk.ts` (it has no id), so the shared walkers (`visitProperties`, `declarations`) do not visit it. `checkPropertyValues` skips every key a break may not take, so BK3 is the only diagnostic for it, and `NL.W0700`, `NL.E0804` and the like never run on a break. `unresolvedReferences`, `checkInlineDatePins` and `buildDependencyGraph` visit `item.breaks` themselves.
+25. **BK6 reads.** An item whose own `wave:` failed `NL.E1101` is background for BK6. `after-wave` names the wave current at that break (the item's, then each earlier valid break's). A break that errs under BK6 leaves the current wave alone.

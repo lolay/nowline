@@ -36,6 +36,12 @@ export {
 } from './i18n/index.js';
 export type * from './i18n/wave-message-types.js';
 export {
+    type BreakFinding,
+    type BreakFindingCode,
+    breaksOf,
+    evaluateBreaks,
+} from './language/breaks.js';
+export {
     type IncludedSyntaxError,
     type IncludeMode,
     type IncludePolicy,

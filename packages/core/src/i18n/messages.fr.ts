@@ -12,6 +12,15 @@
 // Les clés manquantes ici font silencieusement repli sur `messages.en.ts`,
 // donc une couverture partielle est sûre.
 
+import type {
+    BreakContainerKind,
+    E1200Args,
+    E1201Args,
+    E1202Args,
+    E1203Args,
+    E1204Args,
+    E1205Args,
+} from './break-message-types.js';
 import type { E0203Args, E0207Args, E0208Args } from './include-message-types.js';
 import type { MessageBundle } from './index.js';
 import type {
@@ -39,6 +48,12 @@ import type {
 
 // Un nom entre guillemets français, avec espaces insécables.
 const q = (s: string): string => `«\u00A0${s}\u00A0»`;
+
+// `a`, `a ou b`, `a, b ou c`.
+function ouList(items: string[]): string {
+    if (items.length <= 1) return items.join('');
+    return `${items.slice(0, -1).join(', ')} ou ${items[items.length - 1]}`;
+}
 
 // Descripteurs de genre d'entité reçus sous forme structurée (voir
 // `wave-message-types.ts`), avec article indéfini.
@@ -274,7 +289,7 @@ export const messages: MessageBundle = {
     'NL.E0410': (a: { key: string }) =>
         `«\u00A0${a.key}:\u00A0» n'accepte qu'une seule date inline par direction\u00A0; regroupez les dates en une seule date contraignante ou utilisez une ancre déclarée.`,
     'NL.E0411': (a: { key: string; type: string }) =>
-        `Une date inline dans «\u00A0${a.key}:\u00A0» n'est pas autorisée sur ${a.type}. Autorisée seulement sur item, parallel et group, et sur le «\u00A0after:\u00A0» d'une vague\u00A0; pour un milestone utilisez «\u00A0date:\u00A0» à la place.`,
+        `Une date inline dans «\u00A0${a.key}:\u00A0» n'est pas autorisée sur ${a.type}. Autorisée seulement sur item, parallel et group, sur le «\u00A0after:\u00A0» d'une vague et sur un break\u00A0; pour un milestone utilisez «\u00A0date:\u00A0» à la place.`,
     'NL.E0412': (a: { key: string; date: string }) =>
         `La date inline «\u00A0${a.date}\u00A0» dans «\u00A0${a.key}:\u00A0» exige que la roadmap déclare «\u00A0start:\u00A0». Ajoutez start:AAAA-MM-JJ à la roadmap.`,
     'NL.E0413': (a: { key: string; date: string; start: string }) =>
@@ -459,6 +474,61 @@ export const messages: MessageBundle = {
             : `«\u00A0${a.key}:\u00A0» n'est pas autorisé sur la vague ${q(a.name)}. L'étendue d'une vague découle de ses éléments\u00A0; seul after: (une ancre, un jalon daté ou une date ISO) peut retarder le début d'une vague.`,
     'NL.E1106': (a: E1106Args) =>
         `La vague ${q(a.name)} a after:${a.ref}, mais ${q(a.ref)} est ${KIND_WITH_ARTICLE[a.kind]}. Le after: d'une vague accepte seulement des ancres, des jalons datés ou une date ISO\u00A0; pour qu'une vague attende du travail, placez ce travail dans une vague antérieure.`,
+
+    // Pauses (break)
+    'NL.E1200': (a: E1200Args) => {
+        switch (a.reason) {
+            case 'too-few':
+                return `Un break exige exactement deux parmi after:, before: et duration: pour fixer sa fenêtre ; celui-ci en a ${a.count}. Ajoutez-en ${
+                    a.count === 0 ? 'deux' : 'un'
+                } parmi ${ouList(a.missing.map((k) => `${k}:`))}.`;
+            case 'too-many':
+                return `Un break accepte exactement deux parmi after:, before: et duration: ; celui-ci a les trois. Retirez-en un : deux suffisent à fixer la fenêtre.`;
+            case 'repeated':
+                return `Un break accepte chacun de after:, before: et duration: une seule fois ; celui-ci répète ${a.key}:. Retirez le ${a.key}: en trop.`;
+        }
+    },
+    'NL.E1201': (a: E1201Args) => {
+        switch (a.reason) {
+            case 'size':
+                return `« size: » n'est pas autorisé sur un break : une pause n'a pas d'effort. Gardez le travail sur l'élément et donnez une durée à la pause avec duration:.`;
+            case 'wave':
+                return `« wave: » n'est pas autorisé sur un break. Pour reprendre dans une vague ultérieure, utilisez before:<vague> : la pause se termine à l'ouverture de cette vague.`;
+            case 'other':
+                return `« ${a.key}: » n'est pas autorisé sur un break ; seuls after:, before: et duration: décrivent une pause.`;
+        }
+    },
+    'NL.E1202': (a: E1202Args) =>
+        a.reason === 'two-splits'
+            ? `after:${a.a} et before:${a.b} sont tous deux des décalages dans le travail de l'élément, ils désignent donc deux points de coupure. Donnez une date, une ancre, un jalon ou une vague à l'un des deux, ou utilisez duration:.`
+            : `before:${a.a} et after:${a.b} indiquent tous deux le début de la pause. Associez before:<décalage> à duration:, ou after:<référence> à before:<référence>.`,
+    'NL.E1203': (a: E1203Args) => {
+        const reason = {
+            zero: 'une pause ou un décalage doit être supérieur à zéro',
+            percent: 'un pourcentage doit être supérieur à 0 % et au plus 100 %',
+            list: 'un décalage ne peut pas être un élément de liste',
+        }[a.reason];
+        return `${a.value} n'est pas un ${a.key} valide pour un break : ${reason}.`;
+    },
+    'NL.E1204': (a: E1204Args) => {
+        switch (a.reason) {
+            case 'not-later':
+                return `Le break de ${q(a.name)} nomme la vague ${q(a.value)}, mais le travail qui le précède est dans la vague ${q(a.current)}. Nommez une vague ultérieure, ou retirez la vague de before:.`;
+            case 'after-wave':
+                return `after:${a.value} sur un break de ${q(a.name)} n'est pas autorisé, car ${q(a.name)} est dans la vague ${q(a.wave)}. Utilisez un décalage tel que after:2w.`;
+            case 'container-wave': {
+                const container: Record<BreakContainerKind, string> = {
+                    group: 'groupe',
+                    parallel: 'bloc parallèle',
+                };
+                return `Le break de ${q(a.name)} nomme la vague ${q(a.value)}, mais ${q(a.name)} reçoit la vague ${q(a.wave)} du ${container[a.container]} qui l'englobe. Placez wave: sur l'élément plutôt que sur le ${container[a.container]}.`;
+            }
+        }
+    },
+    'NL.E1205': (a: E1205Args) =>
+        a.reason === 'floating-milestone'
+            ? `${a.key}:${a.ref} sur un break de ${q(a.name)} référence le jalon ${q(a.ref)}, qui n'a pas de date. Les jalons sans date sont placés après tout le travail, un break ne peut donc pas lire quand il a lieu. Utilisez un jalon daté, une ancre, une date ou une vague.`
+            : `before:${a.ref} sur un break de ${q(a.name)} référence ${q(a.ref)}, qui contient ${q(a.name)}. Il commence au plus tard avec ${q(a.name)}, la pause se terminerait donc avant d'avoir commencé. Utilisez une date, une ancre, un jalon, une vague ou du travail extérieur à ${q(a.ref)}.`,
 
     // Avertissements de mise en page
     'NL.W1002': (a: W1002Args) =>

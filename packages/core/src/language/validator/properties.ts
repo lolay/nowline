@@ -5,12 +5,14 @@
 import type { AstNode, ValidationAcceptor } from 'langium';
 import type { EntityProperty, RoadmapDeclaration, StyleProperty } from '../../generated/ast.js';
 import {
+    isBreakDeclaration,
     isDefaultDeclaration,
     isItemDeclaration,
     isSwimlaneDeclaration,
 } from '../../generated/ast.js';
 import { isAllowedLink } from '../../util/allowed-link.js';
 import { isRealIsoDate, propKey } from '../../util/props.js';
+import { isBreakKey } from '../break-values.js';
 import { isColorReference } from '../include-colors.js';
 import { describeNode, suggestKey } from '../validator-utils.js';
 import { isWaveBannedProperty } from '../waves.js';
@@ -39,6 +41,9 @@ export function checkPropertyValues(prop: EntityProperty, accept: ValidationAcce
     // A key a wave may not take is NL.E1105 only (checkWaveDeclarations).
     if (isWaveBannedProperty(prop)) return;
     const key = propKey(prop);
+    // A key a break may not take is NL.E1201 only (evaluateBreaks); `duration:`
+    // keeps the duration-pattern check, and after:/before: need no value check here.
+    if (isBreakDeclaration(prop.$container) && !isBreakKey(key)) return;
     const val = prop.value;
     const vals = prop.values;
     const allValues = val ? [val] : vals;
