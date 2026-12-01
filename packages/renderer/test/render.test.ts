@@ -2363,6 +2363,21 @@ describe('renderSvg — a container `before:` overrun', () => {
         expect(group).toMatch(new RegExp(`fill="${CAPTION}"[^>]*>past 2026-02-02</text>`));
     });
 
+    it('turns the whole bracket red, left tick included, when late from its start', async () => {
+        const model = await parseToModel(
+            `${HEADER}swimlane s "S"\n  item a "A" duration:3w\n  parallel p "P" before:2026-01-12\n    item b "B" duration:1w\n    item c "C" duration:1w\n`,
+            { theme: 'light' },
+        );
+        const p = model.swimlanes[0].children.find((c) => c.kind === 'parallel');
+        if (p?.kind !== 'parallel' || !p.overrun) throw new Error('no overrun');
+        expect(p.overrun.x).toBe(p.box.x);
+        const svg = await renderSvg(model);
+        const block = svg.slice(svg.indexOf('<g data-id="p" data-layer="parallel">'));
+        const red = (block.match(/<path d="([^"]+)"[^>]*stroke="#ef4444"/) ?? [])[1] ?? '';
+        // Starts at the body's top on the left edge: the left tick is red too.
+        expect(red.startsWith(`M${p.box.x} ${p.box.y + p.headerHeight} V`)).toBe(true);
+    });
+
     it('paints nothing red for a container that meets its cap', async () => {
         const model = await parseToModel(
             `${HEADER}swimlane s "S"\n  parallel p "P" before:2026-02-16\n    item a "A" duration:2w\n    item b "B" duration:4w\n`,

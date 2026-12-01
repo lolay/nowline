@@ -6,10 +6,10 @@
 // non-working day (specs/working-calendar.md §6).
 
 import type { EntityProperty, GroupBlock, ItemDeclaration, ParallelBlock } from '@nowline/core';
-import { formatIsoDate, parseIsoDate } from './dsl-utils.js';
+import { formatIsoDate, parseIsoDate, propValues } from './dsl-utils.js';
 import type { LayoutContext } from './layout-context.js';
 import { startTermsOf } from './start-terms.js';
-import type { PositionedItem } from './types.js';
+import type { BoundingBox, PositionedItem } from './types.js';
 import { dateAtX, WAVE_EDGE_TOLERANCE_PX, waveFloorX } from './wave-layout.js';
 
 // Resolve the desired startX for a swimlane child: the latest of the
@@ -119,6 +119,29 @@ export function earliestBeforeCap(
         if (earliest === undefined || capX < earliest.x) earliest = { x: capX, ref };
     }
     return earliest;
+}
+
+/**
+ * A swimlane's `before:` overrun: its work runs from `startX` to `endX` (its
+ * duration end), and the overrun box runs from the earliest cap
+ * (`earliestBeforeCap`), or from `startX` when the work starts past it, to
+ * `endX`, over the lane band from `y` to `y + height` (specs/rendering.md
+ * "Before Constraints"). Undefined when the lane has no work, no cap, or
+ * ends by it.
+ */
+export function laneOverrun(
+    props: EntityProperty[],
+    span: { startX: number; endX: number; y: number; height: number },
+    ctx: LayoutContext,
+): { box: BoundingBox; ref: string } | undefined {
+    if (span.endX <= span.startX) return undefined;
+    const cap = earliestBeforeCap(propValues(props, 'before'), ctx);
+    if (cap === undefined || span.endX <= cap.x) return undefined;
+    const x = Math.max(cap.x, span.startX);
+    return {
+        box: { x, y: span.y, width: span.endX - x, height: span.height },
+        ref: cap.ref,
+    };
 }
 
 /**

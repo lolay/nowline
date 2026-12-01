@@ -108,3 +108,70 @@ swimlane follow "Follow"
         expect(tasks.find((t) => t.name === 'Wait')!.preds).toEqual([uidOf('A'), uidOf('Inner')]);
     });
 });
+
+describe('exportMsProjXml — swimlane after:', () => {
+    const LANE = `nowline v1
+
+roadmap lanes "Lanes" start:2026-03-02
+
+milestone beta "Beta" date:2026-03-16
+
+swimlane core "Core"
+  item a "A" duration:1w
+
+swimlane docs "Docs" after:beta
+  item d "D" duration:1w
+  item e "E" duration:1w
+`;
+
+    it("puts the lane's after: on its summary task", async () => {
+        const { tasks } = await exportFixture(LANE);
+        const uidOf = (name: string) => tasks.find((t) => t.name === name)!.uid;
+        expect(tasks.find((t) => t.name === 'Docs')!.preds).toEqual([uidOf('Beta')]);
+    });
+
+    it("lands the lane's first task on engine C's start", async () => {
+        const { inputs, xml, schedule } = await exportFixture(LANE);
+        expect(startMismatches(xml, inputs.ast, schedule)).toEqual([]);
+        expect(schedule.items.get('d')!.start.toISOString()).toBe('2026-03-16T00:00:00.000Z');
+    });
+});
+
+describe('exportMsProjXml — before: on a lane, group or parallel', () => {
+    it('counts each as dropped in the lossy report', async () => {
+        const inputs = await buildExportInputs(`nowline v1
+
+roadmap lanes "Lanes" start:2026-03-02
+
+anchor freeze date:2026-03-09
+
+swimlane docs "Docs" before:freeze
+  group g "G" before:freeze
+    item a "A" duration:1w
+  parallel p "P" before:freeze
+    item b "B" duration:1w
+    item c "C" duration:1w
+`);
+        const messages: string[] = [];
+        exportMsProjXml(inputs, { onLossy: (m) => messages.push(m) });
+        expect(messages.join('\n')).toMatch(/before \(3\)/);
+    });
+});
+
+describe('exportMsProjXml — a reference to a swimlane id', () => {
+    it('links to nothing, as in the chart', async () => {
+        const { tasks, inputs, xml, schedule } = await exportFixture(`nowline v1
+
+roadmap lanes "Lanes" start:2026-03-02
+
+swimlane platform "Platform"
+  item p "P" duration:2w
+
+swimlane docs "Docs" after:platform
+  item d "D" duration:1w after:platform
+`);
+        expect(tasks.find((t) => t.name === 'Docs')!.preds).toEqual([]);
+        expect(tasks.find((t) => t.name === 'D')!.preds).toEqual([]);
+        expect(startMismatches(xml, inputs.ast, schedule)).toEqual([]);
+    });
+});

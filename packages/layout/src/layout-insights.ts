@@ -166,6 +166,7 @@ function collectSwimlaneInsights(
     for (const item of items) {
         collectItemInsights(item, locale, out);
     }
+    collectLaneOverrun(lane, locale, out);
     collectContainerOverruns(lane.children, locale, out);
 
     const rowYs = new Set(items.map((i) => i.box.y));
@@ -183,6 +184,25 @@ function collectSwimlaneInsights(
     for (const nested of lane.nested) {
         collectSwimlaneInsights(nested, locale, out);
     }
+}
+
+/**
+ * NL.I1003 for a swimlane whose work runs past its own `before:` cap
+ * (specs/rendering.md "Before Constraints"), named by id, else title.
+ * Its groups and parallels report in `collectContainerOverruns`.
+ */
+function collectLaneOverrun(lane: PositionedSwimlane, locale: string, out: LayoutInsight[]): void {
+    if (!lane.overflowBox) return;
+    const name = lane.id ?? lane.title;
+    out.push(
+        makeInsight(
+            locale,
+            'NL.I1003',
+            'info',
+            { name, anchor: lane.overflowAnchorId, kind: 'swimlane' },
+            name,
+        ),
+    );
 }
 
 /**
