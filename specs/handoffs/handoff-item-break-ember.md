@@ -1,6 +1,6 @@
 # Handoff: item break (ember)
 
-Branch: `claude/friendly-edison-taz3ot`. Spec only; no code and no PR. The spec, this handoff and the mockups are committed and pushed.
+Branch: `claude/friendly-edison-taz3ot`. m1 of four milestones is implemented; no PR yet. The spec, this handoff and the mockups are committed and pushed.
 
 ## What was decided
 
@@ -23,7 +23,8 @@ A new DSL feature, `break`, nested under an `item`, pauses the item's work. The 
 1. Spec written, reconciled with main at `7acbce9` and pushed; maintainer review of `specs/break.md` starting with §13 (decision 20 records the reconciliation).
 2. Implementation by milestone (m1 to m4 in the spec), using cheaper subagents for the `[exec]` and `[fast]` steps and a stronger model for the `[deep]` ones (the validator, the resolver, the wave plan, both scheduling engines and the layout model).
 3. No release between m1 and m4: until m3, a break validates but the item draws as a plain bar.
-4. m1 in progress: s1 (grammar and AST) and s2 (printer and round-trip) are being implemented first; s3 (validator) and s4 (editor support) follow.
+4. m1 is done and pushed (commits `a7640a8`, `3dd7d7f`, `799fd83`): a break parses, prints, validates (`NL.E1200` to `NL.E1205`) and has editor and MCP support, but is not scheduled or drawn, so an item with breaks still renders as a plain bar of its total duration. `make pre-commit` was green at each step.
+5. Next is m2 (scheduling: the break resolver, wave membership per piece, engines C and A), all `[deep]`. It waits for the maintainer's go-ahead. Notes for it: a scope with a loop through a break already has `hasScheduleLoop` true; `breaks-inert.test.ts` (integration-tests and lsp) pins today's plain-bar behaviour and must be updated deliberately when breaks start to schedule; `specs/mcp.md` still lists the `schema` tool output without `breakPropertyKeys` (docs step, m4.s3).
 
 ## Side finding
 
