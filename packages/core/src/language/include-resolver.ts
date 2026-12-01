@@ -346,13 +346,17 @@ export async function resolveIncludes(
     );
     // References never cross a file boundary; report each included file's
     // unresolved ones in that file (an included file is never validated).
-    ctx.diagnostics.push(...checkIncludedReferences(absPath, ctx.edges));
     // Rule 15's status references, in each included file and on the default
     // lines the root's or an isolated region's config took from another file.
+    // The two passes are separate, so each file's findings are put back in
+    // source order, as that file's own validation reports them.
     ctx.diagnostics.push(
-        ...checkIncludedStatuses(file, absPath, config, content, ctx.edges, ctx.files, (abs) =>
-            relative(ctx.displayBase, abs),
-        ),
+        ...inSourceOrder([
+            ...checkIncludedReferences(absPath, ctx.edges),
+            ...checkIncludedStatuses(file, absPath, config, content, ctx.edges, ctx.files, (abs) =>
+                relative(ctx.displayBase, abs),
+            ),
+        ]),
     );
     // Structural rule 6 holds for the merged result, isolated regions included;
     // the validator defers it here for a file whose includes can add a swimlane.
@@ -1011,4 +1015,25 @@ function addRoadmapEntry(
     } else if (isFootnoteDeclaration(entry)) {
         addByKey(content.footnotes, entry, reserved.footnotes);
     }
+}
+
+/**
+ * `diagnostics` grouped by file, in the order each file first appears, and
+ * by line within a file (stable, so one line keeps its order; one without a
+ * line goes last).
+ */
+function inSourceOrder(diagnostics: ResolveDiagnostic[]): ResolveDiagnostic[] {
+    const fileOrder = new Map<string, number>();
+    for (const d of diagnostics) {
+        if (!fileOrder.has(d.sourcePath)) fileOrder.set(d.sourcePath, fileOrder.size);
+    }
+    const rank = (d: ResolveDiagnostic): [number, number] => [
+        fileOrder.get(d.sourcePath) ?? 0,
+        d.line ?? Number.POSITIVE_INFINITY,
+    ];
+    return [...diagnostics].sort((a, b) => {
+        const [fa, la] = rank(a);
+        const [fb, lb] = rank(b);
+        return fa - fb || (la === lb ? 0 : la < lb ? -1 : 1);
+    });
 }
