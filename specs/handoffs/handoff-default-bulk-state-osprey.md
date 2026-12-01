@@ -3,8 +3,7 @@
 Branch: `claude/quirky-sagan-ra9mpe` (harness-assigned). Queue: undrawn-props-kestrel 4,
 after lolay/nowline#293 (merged, in this branch's base `5194d9e`).
 
-Status: facts gathered, visual gate shown, waiting on the Owner's answers (below).
-Nothing implemented.
+Status: Owner answered (below); implementing.
 
 ## Facts
 
@@ -49,7 +48,7 @@ Before: the default line paints nothing. After: Design and Build turn at-risk,
 every item gets a Platform chip, Research and Design show `2×`, and the lane
 utilization bar covers all three items.
 
-## Questions pending (asked 2026-12-01)
+## Questions (asked 2026-12-01; answers at the end)
 
 1. Keys that start applying. Proposed: item `status`/`labels`/`capacity`;
    swimlane `owner`/`status`; group and parallel `owner`/`status`; milestone and
@@ -61,6 +60,15 @@ utilization bar covers all three items.
    `NL.W0706`.
 3. `NL.W0700` for keys unknown to the entity on default lines. Proposed: yes.
 4. Approve the render change shown above.
+
+## Owner's answers (2026-12-01)
+
+1. Full list.
+2. Ban `after`/`before` on swimlane/group/parallel defaults. "link is allowed. I would
+   warn": `link` on swimlane/group/parallel/roadmap defaults gets `NL.W0706`. Read as
+   also covering the non-style `default roadmap` keys (warn, not ban); flagged in the PR.
+3. Yes.
+4. Approved.
 
 ## Plan once answered
 
