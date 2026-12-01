@@ -85,6 +85,19 @@ describe('NowlineDefinitionProvider', () => {
         expect(links).toBeUndefined();
     });
 
+    // `none` unsets a key (specs/dsl.md § Defaults, "Unsetting a key"), so it
+    // jumps nowhere, even to an invalid `person none` (NL.E0304).
+    it('returns nothing from an unset owner:none', async () => {
+        const src = `${sample}person none "N"\nswimlane ops "Ops" owner:none\n  item x "X" duration:1w\n`;
+        const doc = await parseDocument(src);
+        const provider = services().Nowline.lsp.DefinitionProvider!;
+        const links = await provider.getDefinition(doc, {
+            textDocument: { uri: doc.uri.toString() },
+            position: locate(src, 'none', 1),
+        });
+        expect(links).toBeUndefined();
+    });
+
     // --- Expanded reference-property coverage ------------------------------
 
     it('jumps from "size:lg" to the size declaration', async () => {
