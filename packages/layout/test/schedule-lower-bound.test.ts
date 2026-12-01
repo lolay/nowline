@@ -32,7 +32,7 @@ import type {
     PositionedTrackChild,
 } from '../src/types.js';
 import { generateRoadmap, mulberry32 } from './generated-roadmaps.js';
-import { parseAndResolve } from './helpers.js';
+import { parseAndResolve, WEEKEND_BOUNDARY, WEEKEND_BOUNDARY_EMPTY_WAVE } from './helpers.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../..');
@@ -166,29 +166,6 @@ function violations(
 
 afterEach(() => setItemNodeTrace(undefined));
 
-/**
- * Two waves on a business calendar drawn with `non-working:show`, where the
- * first closes on a Friday: A chains `S_b` to the wave's exclusive end (the
- * Saturday), while C's `S_b` is a point, the Monday after the weekend. No
- * breaks involved (found with tests/break-stress.nowline's pause at a whole
- * number of weeks).
- */
-const WEEKEND_BOUNDARY = `nowline v1
-
-config
-
-default roadmap non-working:show
-
-roadmap wk "wk" start:2026-01-05 scale:1w calendar:business
-
-wave a "A"
-wave b "B"
-
-swimlane s "S"
-  item x "X" duration:10w wave:a
-  item y "Y" duration:2w wave:b
-`;
-
 describe("engine C's start is a lower bound of engine A's (scheduler-unification F4)", () => {
     it.each(sampleFiles())('%s', async (rel) => {
         const abs = path.join(REPO, rel);
@@ -204,6 +181,12 @@ describe("engine C's start is a lower bound of engine A's (scheduler-unification
         const { compared, out } = violations(file, resolved, TODAY);
         expect(out).toEqual([]);
         expect(compared).toBeGreaterThan(0);
+    });
+
+    it('holds for an empty wave after a Friday close under show', async () => {
+        const { file, resolved } = await parseAndResolve(WEEKEND_BOUNDARY_EMPTY_WAVE);
+        const { out } = violations(file, resolved, TODAY);
+        expect(out).toEqual([]);
     });
 
     it('holds on the 60 generated roadmaps with waves', async () => {

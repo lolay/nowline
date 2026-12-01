@@ -322,13 +322,17 @@ export function waveSeed(
     startDate: Date,
 ): WaveBarrierSeed {
     const spans = ids.map((id) => schedule.waves?.get(id));
+    // The exclusive end of the working day before `date`, where A chains a
+    // wave edge to the previous wave's end; `date` itself before the first day.
+    const before = (date: Date): Date => {
+        const day = calendar.workingIndexOf(startDate, date);
+        return day > 0 ? spanEndDate(calendar, startDate, day - 1, day) : date;
+    };
     return {
-        S: spans.map((w) => {
-            if (!w) return null;
-            const day = calendar.workingIndexOf(startDate, w.start);
-            const lead = day > 0 ? spanEndDate(calendar, startDate, day - 1, day) : w.start;
-            return scale.forward(lead);
-        }),
-        E: spans.map((w) => (w ? scale.forward(w.end) : null)),
+        S: spans.map((w) => (w ? scale.forward(before(w.start)) : null)),
+        // An empty wave's end is its start point, so it needs the same move.
+        E: spans.map((w) =>
+            w ? scale.forward(w.end.getTime() === w.start.getTime() ? before(w.end) : w.end) : null,
+        ),
     };
 }

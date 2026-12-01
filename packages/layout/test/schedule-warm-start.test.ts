@@ -16,7 +16,7 @@ import { layoutRoadmap } from '../src/layout.js';
 import { setScheduleWarmStart } from '../src/start-rules.js';
 import type { PositionedRoadmap } from '../src/types.js';
 import { generateRoadmap, mulberry32 } from './generated-roadmaps.js';
-import { parseAndResolve } from './helpers.js';
+import { parseAndResolve, WEEKEND_BOUNDARY } from './helpers.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../..');
@@ -65,29 +65,6 @@ function layBoth(
 }
 
 afterEach(() => setScheduleWarmStart(true));
-
-/**
- * Two waves on a business calendar drawn with `non-working:show`, where the
- * first closes on a Friday: A chains `S_b` to the wave's exclusive end (the
- * Saturday), while C's `S_b` is a point, the Monday after the weekend. No
- * breaks involved (found with tests/break-stress.nowline's pause at a whole
- * number of weeks).
- */
-const WEEKEND_BOUNDARY = `nowline v1
-
-config
-
-default roadmap non-working:show
-
-roadmap wk "wk" start:2026-01-05 scale:1w calendar:business
-
-wave a "A"
-wave b "B"
-
-swimlane s "S"
-  item x "X" duration:10w wave:a
-  item y "Y" duration:2w wave:b
-`;
 
 describe('warm start from the day schedule (scheduler-unification F4)', () => {
     const samples = waveSamples();
