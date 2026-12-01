@@ -261,3 +261,34 @@ swimlane s
         expect(links).toBeUndefined();
     });
 });
+
+describe('NowlineDefinitionProvider: break references', () => {
+    it('goes from an id in a break `after:` / `before:` to its declaration', async () => {
+        const source = `nowline v1
+
+roadmap demo "Demo" start:2026-01-05 scale:1w
+
+wave build "Build"
+wave launch "Launch"
+
+swimlane backend "Backend"
+  item base "Base" duration:1w wave:build
+  item api "API" duration:6w
+    break after:base before:launch
+`;
+        const doc = await parseDocument(source);
+        const provider = services().Nowline.lsp.DefinitionProvider!;
+        for (const [id, declLine] of [
+            ['base', 'item base'],
+            ['launch', 'wave launch'],
+        ] as const) {
+            const links =
+                (await provider.getDefinition(doc, {
+                    textDocument: { uri: doc.uri.toString() },
+                    position: locate(source, id, 1),
+                })) ?? [];
+            expect(links, id).toHaveLength(1);
+            expect(source.split('\n')[links[0].targetRange.start.line], id).toContain(declLine);
+        }
+    });
+});

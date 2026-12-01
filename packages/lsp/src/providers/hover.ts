@@ -1,5 +1,8 @@
 import {
     assignWaves,
+    type BreakDeclaration,
+    type EntityProperty,
+    isBreakDeclaration,
     isColorDeclaration,
     isGroupBlock,
     isItemDeclaration,
@@ -16,7 +19,7 @@ import {
     waveIndexMap,
 } from '@nowline/core';
 import { classifyCalendarDeclaration } from '@nowline/core/internal';
-import type { AstNode, LangiumDocument, MaybePromise } from 'langium';
+import type { AstNode, CstNode, LangiumDocument, MaybePromise } from 'langium';
 import type { HoverProvider } from 'langium/lsp';
 import type { CancellationToken, Hover, HoverParams, Range } from '../lsp-protocol.js';
 import { MarkupKind } from '../lsp-protocol.js';
@@ -77,6 +80,17 @@ export class NowlineHoverProvider implements HoverProvider {
             return this.hoverFor(file, target, leaf.range);
         }
 
+        const brk = breakAt(leaf);
+        if (brk) {
+            return {
+                range: leaf.range,
+                contents: {
+                    kind: MarkupKind.Markdown,
+                    value: ['**break**', '', describeBreak(brk, buildEntityIndex(file))].join('\n'),
+                },
+            };
+        }
+
         return undefined;
     }
 
@@ -123,6 +137,88 @@ export class NowlineHoverProvider implements HoverProvider {
             },
         };
     }
+}
+
+/** The `break` line the leaf sits on, wherever on the line (keyword, key or value). */
+function breakAt(leaf: CstNode): BreakDeclaration | undefined {
+    let node: AstNode | undefined = leaf.astNode;
+    while (node && !isBreakDeclaration(node)) node = node.$container;
+    return node;
+}
+
+const OFFSET = /^\d+(?:\.\d+)?(?:%|[a-zA-Z]+)$/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function valuesOf(prop: EntityProperty | undefined): string[] {
+    if (!prop) return [];
+    if (prop.values.length) return [...prop.values];
+    return prop.value === undefined ? [] : [prop.value];
+}
+
+/** One reference in a break's `after:` / `before:`, as the event it names. */
+function describeRef(
+    ref: string,
+    side: 'after' | 'before',
+    entities: ReadonlyMap<string, NamedEntity>,
+): string {
+    if (ISO_DATE.test(ref)) return `${ref} is reached`;
+    const ent = entities.get(ref);
+    const kind = ent ? entityKind(ent) : 'item';
+    switch (kind) {
+        case 'wave':
+            return `wave ${ref} ${side === 'after' ? 'closes' : 'opens'}`;
+        case 'anchor':
+        case 'milestone':
+            return `${kind} ${ref} is reached`;
+        default:
+            return `${kind} ${ref} ${side === 'after' ? 'finishes' : 'starts'}`;
+    }
+}
+
+function describeRefs(
+    refs: readonly string[],
+    side: 'after' | 'before',
+    entities: ReadonlyMap<string, NamedEntity>,
+): string {
+    const parts = refs.map((r) => describeRef(r, side, entities));
+    if (parts.length === 1) return parts[0];
+    return `${side === 'after' ? 'the last' : 'the first'} of: ${parts.join('; ')}`;
+}
+
+/**
+ * A break's pair in plain words, from the syntax alone (specs/break.md §13,
+ * decision 13): no schedule is needed, so it reads the same with a loop or an
+ * unresolved id. Anything the pair lacks or has too many of is described as
+ * written; the validator reports the shape.
+ */
+function describeBreak(brk: BreakDeclaration, entities: ReadonlyMap<string, NamedEntity>): string {
+    const prop = (key: string) => brk.properties.find((p) => propKey(p) === key);
+    const after = valuesOf(prop('after'));
+    const before = valuesOf(prop('before'));
+    const duration = valuesOf(prop('duration'))[0];
+    const isOffset = (v: readonly string[]) => v.length === 1 && OFFSET.test(v[0]);
+    const share = (v: string) => (v.endsWith('%') ? `${v} of the work` : `${v} of work`);
+    const left = (v: string) => `${share(v)} left`;
+
+    const parts: string[] = [];
+    if (after.length) {
+        parts.push(
+            isOffset(after)
+                ? `starts after ${share(after[0])}`
+                : `starts when ${describeRefs(after, 'after', entities)}`,
+        );
+    } else if (before.length && isOffset(before) && duration) {
+        parts.push(`starts with ${left(before[0])}`);
+    }
+    if (duration) parts.push(`lasts ${duration}`);
+    if (before.length && !(isOffset(before) && !after.length)) {
+        parts.push(
+            isOffset(before)
+                ? `ends with ${left(before[0])}`
+                : `ends when ${describeRefs(before, 'before', entities)}`,
+        );
+    }
+    return parts.length ? `Pause: ${parts.join(', ')}` : 'Pause';
 }
 
 const ITEM_SURFACED = ['status', 'owner', 'link', 'date', 'duration', 'size', 'effort', 'capacity'];

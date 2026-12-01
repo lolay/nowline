@@ -83,3 +83,42 @@ swimlane backend "Backend"
         expect(fileEdits!.every((e) => e.newText === 'priority')).toBe(true);
     });
 });
+
+describe('NowlineRenameProvider: break references', () => {
+    const source = `nowline v1
+
+roadmap demo "Demo" start:2026-01-05 scale:1w
+
+wave build "Build"
+wave launch "Launch"
+
+swimlane backend "Backend"
+  item base "Base" duration:1w wave:build
+  item api "API" duration:6w
+    break after:base before:launch
+`;
+
+    it('renames an id used in a break along with its declaration', async () => {
+        const doc = await parseDocument(source);
+        const provider = services().Nowline.lsp.RenameProvider!;
+        const edit = await provider.rename(doc, {
+            textDocument: { uri: doc.uri.toString() },
+            position: locate(source, 'launch', 0),
+            newName: 'go-live',
+        });
+        const edits = edit?.changes?.[doc.uri.toString()] ?? [];
+        // The wave declaration and the break's `before:launch`.
+        expect(edits).toHaveLength(2);
+        expect(edits.every((e) => e.newText === 'go-live')).toBe(true);
+    });
+
+    it('renames from the reference inside the break', async () => {
+        const doc = await parseDocument(source);
+        const edit = await services().Nowline.lsp.RenameProvider!.rename(doc, {
+            textDocument: { uri: doc.uri.toString() },
+            position: locate(source, 'base', 1),
+            newName: 'foundation',
+        });
+        expect(edit?.changes?.[doc.uri.toString()]).toHaveLength(2);
+    });
+});
