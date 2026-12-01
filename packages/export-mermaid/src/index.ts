@@ -290,6 +290,9 @@ function emitSwimlane(
     // Each lane starts its own sequential chain; the first non-`after` item
     // anchors at the roadmap start date.
     const chain: Chain = { prevIds: [] };
+    // A lane's own `after:` joins its first child, as a group's does.
+    joinContainerAfter(lane, chain, ctx);
+    if (getProps(lane, 'before').length > 0) drops.before += 1;
     for (const child of lane.content) {
         emitSwimlaneChild(child, breadcrumb, drops, out, chain, ctx);
     }
@@ -338,6 +341,7 @@ function emitGroup(
     // A group is a visual container within a lane — its items continue the
     // lane's sequential chain, which its own `after:` joins for the first child.
     joinContainerAfter(group, chain, ctx);
+    if (getProps(group, 'before').length > 0) drops.before += 1;
     for (const child of group.content as GroupContent[]) {
         if (child.$type === 'ItemDeclaration') {
             emitItem(child, drops, out, chain, ctx);
@@ -365,6 +369,7 @@ function emitParallel(
     // (the lane cursor as it was on entry, joined by the parallel's own
     // `after:`), not after the previous track.
     joinContainerAfter(parallel, chain, ctx);
+    if (getProps(parallel, 'before').length > 0) drops.before += 1;
     const entryIds = chain.prevIds;
     for (const child of parallel.content) {
         if (child.$type === 'ItemDeclaration') {
@@ -389,7 +394,7 @@ function emitParallel(
  * no other id would start on the day the chart renders.
  */
 function joinContainerAfter(
-    container: GroupBlock | ParallelBlock,
+    container: SwimlaneDeclaration | GroupBlock | ParallelBlock,
     chain: Chain,
     ctx: EmitCtx,
 ): void {

@@ -146,7 +146,7 @@ A bake or cool-down `gap:` remains possible future work (§12), because it is st
 | `style:`, `default swimlane` | `style:` only | **Adopt `style:`. No `default wave`.** |
 | `labels:`, `link:`, `description` | same | **Adopt.** Carried in the AST and JSON; not painted. `labels:` warns `NL.W0706`, as on every entity but an item. |
 | Footnote `on:lane` indicator | `on:wave` indicator in the strip cell | **Adopt.** |
-| Lane `after:` / `before:` (specified, not implemented) | Wave `after:`, constants only | **Adapt.** The floor can be an anchor, a dated milestone or one ISO date, so it never depends on the schedule. Wave `before:` is rejected; a dated milestone `after:<wave>` expresses a wave deadline. |
+| Lane `after:` / `before:` (specified; implemented since, see [`dsl.md`](./dsl.md) "Dependencies and Anchoring") | Wave `after:`, constants only | **Adapt.** The floor can be an anchor, a dated milestone or one ISO date, so it never depends on the schedule. Wave `before:` is rejected; a dated milestone `after:<wave>` expresses a wave deadline. |
 | Include merge: parent wins, with a warning | Every participating file must agree; a mismatch is an error | **Adapt, stricter.** Modelled on include rule 11 (`start:`). |
 | Isolate region: lanes scoped to the child | Region lanes join the global barriers | **Adapt.** Waves are shared like the time axis. |
 
@@ -432,7 +432,7 @@ end(x) ≤ E_k ≤ S_{k+1} ≤ E_{k+1} ≤ … ≤ S_j ≤ start(y)
 | `roadmap:merge` includes | Merged lanes take part automatically. Waves must agree (§7). |
 | `roadmap:isolate` includes | Region lanes are members and are floored. Region ids stay invisible to the parent, and wave identity is shared through the agreement rule (Example 19). |
 | Dependency arrows | Wave references draw no arrow, the same as inline dates. |
-| Swimlane `after:` / `before:` (specified, not implemented) | Untouched. |
+| Swimlane `after:` / `before:` | A lane's `after:` is one more term in its first child's start, before the child's wave floor; its `before:` draws an overrun. The static wave-order checks (WV10, WV11) do not read either. |
 | Approval, sign-off, wave status | None. A boundary is only a scheduling barrier. |
 
 ## 6. Validation rules

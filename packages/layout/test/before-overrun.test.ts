@@ -81,6 +81,21 @@ swimlane s "Team"
     });
 });
 
+describe('item before: tail height', () => {
+    it('covers a bar grown by a wrapped title', async () => {
+        const model = await laidOut(`
+swimlane s "Team"
+  item a "A" duration:3w
+  item b "A title long enough to wrap inside the bar" duration:5w before:freeze
+`);
+        const b = item(model, 'b');
+        // Taller than the 56 px band: the title wrapped.
+        expect(b.box.height).toBeGreaterThan(56);
+        expect(b.overflowBox?.y).toBe(b.box.y);
+        expect(b.overflowBox?.height).toBe(b.box.height);
+    });
+});
+
 describe('item before: tail label', () => {
     it('centres on the tail when the caption is clear of it', async () => {
         const model = await laidOut(`

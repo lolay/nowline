@@ -13,14 +13,17 @@
 //   - sequence: in a swimlane or a group, each child starts after the previous
 //     sibling ends. A parallel's children are concurrent tracks: no sequence.
 //   - inside: a child starts no earlier than its group or parallel starts, so
-//     it inherits the container's `after:` and sequence predecessor.
+//     it inherits the container's `after:` and sequence predecessor. A
+//     swimlane's children wait for the swimlane the same way, which carries
+//     its `after:`.
 //   - ends: a group ends with its last child; a parallel ends with every track.
 //   - span: a container ends no earlier than it starts.
 //
 // An id names its first declaration; a reference to a group or parallel waits
-// for its end. A swimlane's own `after:`/`before:` is not implemented by any
-// engine, so a swimlane stays one opaque node, as it always was here: no
-// implicit edge touches it. Inline date literals are not nodes.
+// for its end. A swimlane is one node, its start: its children wait for it
+// (`inside`), but it has no end node, since nothing schedules after a
+// swimlane, so a reference to a swimlane id closes no loop. Inline date
+// literals are not nodes.
 
 import type { AstNode } from 'langium';
 import type {
@@ -41,7 +44,11 @@ export type ImplicitEdge =
           earlier: TrackNode;
           flow: SwimlaneDeclaration | GroupBlock;
       }
-    | { kind: 'inside'; child: TrackNode; container: GroupBlock | ParallelBlock }
+    | {
+          kind: 'inside';
+          child: TrackNode;
+          container: GroupBlock | ParallelBlock | SwimlaneDeclaration;
+      }
     | { kind: 'ends'; child: TrackNode; container: GroupBlock | ParallelBlock }
     | { kind: 'span'; container: GroupBlock | ParallelBlock };
 
@@ -164,10 +171,13 @@ export function buildDependencyGraph(entries: Iterable<AstNode>): DependencyGrap
     };
 
     for (const entry of entries) {
-        single(entry);
+        const lane = single(entry);
         if (isSwimlaneDeclaration(entry)) {
             const children = trackChildren(entry);
-            for (const child of children) visitTrack(child);
+            for (const child of children) {
+                visitTrack(child);
+                addEdge(startNode(child), lane, { kind: 'inside', child, container: entry });
+            }
             sequence(entry, children);
         }
     }

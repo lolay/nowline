@@ -108,3 +108,31 @@ swimlane follow "Follow"
         expect(tasks.find((t) => t.name === 'Wait')!.preds).toEqual([uidOf('A'), uidOf('Inner')]);
     });
 });
+
+describe('exportMsProjXml — swimlane after:', () => {
+    const LANE = `nowline v1
+
+roadmap lanes "Lanes" start:2026-03-02
+
+milestone beta "Beta" date:2026-03-16
+
+swimlane core "Core"
+  item a "A" duration:1w
+
+swimlane docs "Docs" after:beta
+  item d "D" duration:1w
+  item e "E" duration:1w
+`;
+
+    it("puts the lane's after: on its summary task", async () => {
+        const { tasks } = await exportFixture(LANE);
+        const uidOf = (name: string) => tasks.find((t) => t.name === name)!.uid;
+        expect(tasks.find((t) => t.name === 'Docs')!.preds).toEqual([uidOf('Beta')]);
+    });
+
+    it("lands the lane's first task on engine C's start", async () => {
+        const { inputs, xml, schedule } = await exportFixture(LANE);
+        expect(startMismatches(xml, inputs.ast, schedule)).toEqual([]);
+        expect(schedule.items.get('d')!.start.toISOString()).toBe('2026-03-16T00:00:00.000Z');
+    });
+});

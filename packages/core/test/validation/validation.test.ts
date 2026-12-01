@@ -586,6 +586,41 @@ swimlane s
             ]);
         });
 
+        it("a swimlane's after: on its own work is an error", async () => {
+            const r = await parse(
+                lines('swimlane s after:b', '  item a duration:1w', '  item b duration:1w'),
+            );
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: s → b → s (b is inside swimlane "s").',
+            ]);
+        });
+
+        it("a swimlane's after: on another lane's work is not a loop", async () => {
+            const r = await parse(
+                lines(
+                    'swimlane s after:q',
+                    '  item a duration:1w',
+                    'swimlane t',
+                    '  item q duration:1w',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([]);
+        });
+
+        it('a loop through a later lane that waits on its after: is an error', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane s after:q',
+                    '  item a duration:1w',
+                    'swimlane t',
+                    '  item q duration:1w after:a',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: s → q → a → s (a is inside swimlane "s").',
+            ]);
+        });
+
         it('a forward reference within one lane is an error', async () => {
             const r = await parse(
                 lines('swimlane s', '  item a duration:1w after:b', '  item b duration:1w'),

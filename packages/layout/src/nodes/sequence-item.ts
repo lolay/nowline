@@ -115,7 +115,8 @@ export function sequenceItem(
             x: tailLeftX,
             y: cursor.y,
             width: logicalRight - tailLeftX,
-            height: ctx.bandScale.bandwidth(),
+            // The bar's full height, grown by a wrapped title or chips.
+            height: ctx.bandScale.bandwidth() + measure.barExtra,
         };
         overflowAnchorId = cap.ref;
     }

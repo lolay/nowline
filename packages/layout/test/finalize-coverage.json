@@ -199,7 +199,7 @@
             ]
         },
         "anchors": {
-            "count": 30,
+            "count": 31,
             "samples": [
                 "examples/continuation.nowline",
                 "examples/dependencies.nowline",
@@ -217,6 +217,7 @@
                 "examples/showcase.nowline",
                 "examples/teams.nowline",
                 "examples/working-calendar.nowline",
+                "tests/before-overruns.nowline",
                 "tests/footnote-runs.nowline",
                 "tests/grammar-properties.nowline",
                 "tests/header-height-none.nowline",
@@ -234,7 +235,7 @@
             ]
         },
         "dependencyEdges": {
-            "count": 15,
+            "count": 16,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -250,11 +251,12 @@
                 "tests/late-row-shifts.nowline",
                 "tests/nested-both-headers.nowline",
                 "tests/partner-multi.nowline",
+                "tests/swimlane-after.nowline",
                 "tests/text-wraps-inside-bars.nowline"
             ]
         },
         "nowline": {
-            "count": 61,
+            "count": 63,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -280,6 +282,7 @@
                 "examples/waves-program/api.nowline",
                 "examples/waves-program/web.nowline",
                 "examples/waves.nowline",
+                "tests/before-overruns.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
                 "tests/container-footnotes.nowline",
@@ -306,6 +309,7 @@
                 "tests/nested-both-headers.nowline",
                 "tests/partner-multi.nowline",
                 "tests/size-and-capacity.nowline",
+                "tests/swimlane-after.nowline",
                 "tests/text-fits-inside-bars.nowline",
                 "tests/text-spills-right.nowline",
                 "tests/utilization-states.nowline",
@@ -343,7 +347,7 @@
             ]
         },
         "header": {
-            "count": 67,
+            "count": 69,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -370,6 +374,7 @@
                 "examples/waves-program/web.nowline",
                 "examples/waves.nowline",
                 "examples/working-calendar.nowline",
+                "tests/before-overruns.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
                 "tests/container-footnotes.nowline",
@@ -398,6 +403,7 @@
                 "tests/non-working-show.nowline",
                 "tests/partner-multi.nowline",
                 "tests/size-and-capacity.nowline",
+                "tests/swimlane-after.nowline",
                 "tests/text-fits-inside-bars.nowline",
                 "tests/text-spills-right.nowline",
                 "tests/text-wraps-inside-bars.nowline",
@@ -415,7 +421,7 @@
             ]
         },
         "attribution": {
-            "count": 68,
+            "count": 70,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -442,6 +448,7 @@
                 "examples/waves-program/web.nowline",
                 "examples/waves.nowline",
                 "examples/working-calendar.nowline",
+                "tests/before-overruns.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
                 "tests/container-footnotes.nowline",
@@ -471,6 +478,7 @@
                 "tests/non-working-show.nowline",
                 "tests/partner-multi.nowline",
                 "tests/size-and-capacity.nowline",
+                "tests/swimlane-after.nowline",
                 "tests/text-fits-inside-bars.nowline",
                 "tests/text-spills-right.nowline",
                 "tests/text-wraps-inside-bars.nowline",

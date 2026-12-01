@@ -170,6 +170,8 @@ export const TESTS = [
     { slug: 'marker-predecessor-arrows', theme: 'light', now: NOW },
     { slug: 'milestone-overrun', theme: 'light', now: NOW },
     { slug: 'forward-references', theme: 'light', now: NOW },
+    { slug: 'swimlane-after', theme: 'light', now: NOW },
+    { slug: 'before-overruns', theme: 'light', now: NOW },
     { slug: 'waves-empty', theme: 'light', now: NOW },
     { slug: 'waves-parallel-group', theme: 'light', now: NOW },
     { slug: 'waves-gap-deadline', theme: 'light', now: NOW },

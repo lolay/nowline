@@ -223,6 +223,7 @@ function collectTasks(
         if (entry.$type === 'SwimlaneDeclaration') {
             const lane = entry as SwimlaneDeclaration;
             const summaryUid = ctx.uid;
+            if (getProps(lane, 'before').length > 0) drops.before += 1;
             tasks.push({
                 uid: ctx.uid++,
                 id: ctx.id++,
@@ -231,12 +232,16 @@ function collectTasks(
                 isSummary: true,
                 isMilestone: false,
                 durationMinutes: 0,
-                predecessors: [],
+                // MS Project starts no subtask before its summary task's
+                // predecessors finish, so the lane's `after:` delays its
+                // first node, as engine C does.
+                predecessors: getProps(lane, 'after') as string[],
                 chainUids: [],
                 nowlineId: lane.name,
                 ownerRefs: getProps(lane, 'owner') as string[],
             });
-            // A lane's first node links to nothing: it starts on the project start.
+            // A lane's first node links to nothing: it starts on the project
+            // start, or after the lane summary's predecessors.
             walkSequence(lane.content, [], 2, ctx, drops, tasks, schedule);
             // Summary spans all child rows — implicit in MSProject by id ranges,
             // but we don't bother computing FinishDate / actuals.
@@ -347,6 +352,7 @@ function emitGroup(
     tasks: TaskRow[],
     schedule: RoadmapSchedule,
 ): number {
+    if (getProps(group, 'before').length > 0) drops.before += 1;
     const uid = ctx.uid++;
     tasks.push({
         uid,
@@ -383,6 +389,7 @@ function walkParallel(
     schedule: RoadmapSchedule,
 ): number[] {
     const after = getProps(parallel, 'after') as string[];
+    if (getProps(parallel, 'before').length > 0) drops.before += 1;
     const ends: number[] = [];
     for (const track of parallel.content) {
         if (track.$type === 'ItemDeclaration' || track.$type === 'GroupBlock') {
