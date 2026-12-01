@@ -299,6 +299,16 @@ export function scheduleRoadmap(
             scope.itemEnd.set(name, end);
             scope.itemStart.set(name, start);
         };
+        // Where each node's work starts: an item's start, a container's
+        // earliest child start (its own start when it is empty). Engine A
+        // opens a container's box there, and a `before:<container>` caps at
+        // it, so a forward cap reads the same edge a placed one does.
+        const workStart = new Map<TrackNode, number>();
+        const earliest = (children: readonly TrackNode[], fallback: number): number => {
+            let min = Number.POSITIVE_INFINITY;
+            for (const child of children) min = Math.min(min, workStart.get(child) ?? min);
+            return Number.isFinite(min) ? min : fallback;
+        };
 
         const walkNode = (node: TrackNode, prevEnd: number): number => {
             if (isItemDeclaration(node)) {
@@ -315,6 +325,7 @@ export function scheduleRoadmap(
                     days: dur,
                 };
                 if (scope.inByNode) itemByNode.set(node, scheduled);
+                workStart.set(node, start);
                 register(node.name, start, end);
                 if (node.name) scope.itemResults?.set(node.name, scheduled);
                 wave?.accumulate(node, end);
@@ -326,11 +337,14 @@ export function scheduleRoadmap(
                     after.length > 0 ? Math.max(prevEnd, ...after.map(resolveAfterDay)) : prevEnd;
                 if (wave) containerStart = wave.apply(node, containerStart);
                 let parallelEnd = containerStart;
-                for (const child of trackChildren(node)) {
+                const tracks = trackChildren(node);
+                for (const child of tracks) {
                     parallelEnd = Math.max(parallelEnd, walkNode(child, containerStart));
                 }
                 // `after:` a parallel waits for its latest track end.
-                register(node.name, containerStart, parallelEnd);
+                const parallelStart = earliest(tracks, containerStart);
+                workStart.set(node, parallelStart);
+                register(node.name, parallelStart, parallelEnd);
                 return parallelEnd;
             }
             if (isGroupBlock(node)) {
@@ -340,7 +354,9 @@ export function scheduleRoadmap(
                 if (wave) containerStart = wave.apply(node, containerStart);
                 // `after:` a group waits for its last child's end.
                 const groupEnd = walkLane(node, containerStart);
-                register(node.name, containerStart, groupEnd);
+                const groupStart = earliest(trackChildren(node), containerStart);
+                workStart.set(node, groupStart);
+                register(node.name, groupStart, groupEnd);
                 return groupEnd;
             }
             return prevEnd;

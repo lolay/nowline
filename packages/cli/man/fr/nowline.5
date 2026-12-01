@@ -1974,7 +1974,7 @@ de la vague.
 .El
 .Pp
 Une référence peut nommer un travail déclaré plus loin\ : dans un
-couloir suivant, ou dans une piste suivante du même parallel.
+couloir suivant, ou dans une piste suivante du même bloc parallèle.
 La mise en page la respecte comme une référence à un travail
 antérieur, si bien que l'ordre des couloirs ne change aucune date.
 Les dépendances cycliques à travers le graphe complet (y compris
@@ -1982,8 +1982,8 @@ chaque élément des références sous forme de liste, l'ordre des
 couloirs et des groupes, et l'imbrication) sont une erreur de
 validation\ : un
 .Sy after:
-qui nomme un élément plus loin dans le même couloir, ou le group ou
-parallel englobant, ferme une telle boucle.
+qui nomme un élément plus loin dans le même couloir, ou le groupe ou
+bloc parallèle englobant, ferme une telle boucle.
 Une boucle fermée seulement par
 .Sy before:
 reste souple\ : la mise en page peint le dépassement.

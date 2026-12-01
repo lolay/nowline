@@ -184,6 +184,27 @@ swimlane refs "Refs"
         expect(a.overflowAnchorId).toBe('p');
     });
 
+    it('caps a forward before: at a group where its delayed first child starts', async () => {
+        // g opens at week 0 but its first child waits for x (week 3); the
+        // chart opens g's box at week 3, and so must a forward cap.
+        const lanes = {
+            s: 'swimlane s "Subject"\n  item a "A" duration:6w before:g',
+            r: 'swimlane r "Group"\n  group g "G"\n    item g1 "G1" duration:1w after:x',
+            q: 'swimlane q "Refs"\n  item x "X" duration:3w',
+        };
+        const capOf = async (order: Array<keyof typeof lanes>): Promise<number> => {
+            const { model } = await weeksOf(
+                `${HEADER}\n${order.map((k) => lanes[k]).join('\n\n')}\n`,
+            );
+            const items: PositionedItem[] = [];
+            for (const lane of model.swimlanes) collectItems(lane.children, items);
+            const a = items.find((i) => i.id === 'a')!;
+            expect(a.overflowAnchorId).toBe('g');
+            return Math.round((a.overflowBox!.x - model.timeline.originX) * 100) / 100;
+        };
+        expect(await capOf(['s', 'r', 'q'])).toBe(await capOf(['q', 'r', 's']));
+    });
+
     it('paints the overrun of a before: on the enclosing parallel', async () => {
         // A before: that closes a loop is soft (not a validation error): the
         // item cannot finish before its own parallel starts, so it overruns.
