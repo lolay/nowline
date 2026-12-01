@@ -1,4 +1,5 @@
 export {
+    descriptionText,
     displayLabel,
     getProp,
     getProps,
