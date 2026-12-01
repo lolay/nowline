@@ -14,6 +14,7 @@
 
 import type { E0203Args, E0207Args, E0208Args, E0303Args } from './include-message-types.js';
 import type { MessageBundle } from './index.js';
+import type { W0703Args } from './style-message-types.js';
 import type {
     E0202Args,
     E1100Args,
@@ -140,6 +141,12 @@ function namesAndText(names: string[]): string {
     const rest = names.length - shown.length;
     if (rest > 0) return `${shown.join(', ')} et ${rest} autre${rest > 1 ? 's' : ''}`;
     return `${shown.slice(0, -1).join(', ')} et ${shown[shown.length - 1]}`;
+}
+
+// « a », « a et b », « a, b et c ».
+function listFr(items: readonly string[]): string {
+    if (items.length <= 1) return items.join('');
+    return `${items.slice(0, -1).join(', ')} et ${items[items.length - 1]}`;
 }
 
 function waveListText(ids: string[]): string {
@@ -402,8 +409,16 @@ export const messages: MessageBundle = {
                       : `${a.target.kind} à la ligne ${a.target.line}`
                   : `${a.target.kind} ${q(a.target.name)}`
         } est ignoré\u00A0: cette roadmap ne déclare aucune vague. Déclarez des vagues avec «\u00A0wave <id>\u00A0» pour l'utiliser, ou retirez la propriété.`,
-    'NL.W0703': (a: { key: string; entityType: string }) =>
-        `${q(a.key)} sur ${q(`default ${a.entityType}`)} est ignoré\u00A0: c'est une clé de style propre à la roadmap. Définissez-la plutôt sur «\u00A0default roadmap\u00A0».`,
+    'NL.W0703': (a: W0703Args) => {
+        if (a.style !== undefined) {
+            const keys = a.keys ?? [a.key];
+            return `Le style ${q(a.style)} définit ${listFr(keys.map(q))}, que ${a.entity ?? a.entityType} ne dessine pas. ${keys.length > 1 ? 'Ces clés sont ignorées' : 'Cette clé est ignorée'} ici.`;
+        }
+        if (a.roadmapOnly) {
+            return `${q(a.key)} sur ${q(`default ${a.entityType}`)} est ignoré\u00A0: c'est une clé de style propre à la roadmap. Définissez-la plutôt sur «\u00A0default roadmap\u00A0».`;
+        }
+        return `${q(a.key)} sur ${q(`default ${a.entityType}`)} est ignoré\u00A0: ce type d'entité ne la dessine pas.`;
+    },
     'NL.W0704': (a: { position: string }) =>
         `${q(`timeline-position:${a.position}`)} n'affiche aucune date\u00A0: ${q('header-height:none')} retire tous les bandeaux de dates de la frise. Donnez à header-height la valeur xs, sm, md, lg ou xl pour les afficher.`,
     'NL.W0705': (a: { daysPerWeek: number; working: number }) =>

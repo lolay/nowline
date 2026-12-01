@@ -14,6 +14,7 @@ import {
     FRAME_TAB_LABEL_BASELINE_OFFSET_PX,
     includeChromeGeometry,
 } from '@nowline/layout';
+import type { FootnoteInks } from './authored.js';
 import { renderEdge } from './edges.js';
 import {
     renderAnchor,
@@ -33,6 +34,7 @@ export function renderIncludeRegion(
     idPrefix: string,
     palette: Theme,
     fonts: FontFamilies,
+    inks: FootnoteInks,
     model?: PositionedRoadmap,
 ): string {
     const border = palette.includeRegion.border;
@@ -173,7 +175,7 @@ export function renderIncludeRegion(
         .join('');
     // Nested swimlanes (laid out by buildIncludeRegions against the parent's timeline).
     const nested = r.nestedSwimlanes
-        .map((s) => renderSwimlane(s, options, idPrefix, palette, fonts))
+        .map((s) => renderSwimlane(s, options, idPrefix, palette, fonts, inks))
         .join('');
     // The region's own dependency edges, behind its bars as on the host.
     const edges = (r.edges ?? []).map((e) => renderEdge(e, palette)).join('');
@@ -184,8 +186,8 @@ export function renderIncludeRegion(
     const markers =
         anchors.map((a) => renderAnchorCutLine(a, palette)).join('') +
         milestones.map((m) => renderMilestoneCutLine(m, idPrefix, palette)).join('') +
-        anchors.map((a) => renderAnchor(a, palette, fonts)).join('') +
-        milestones.map((m) => renderMilestone(m, palette, fonts)).join('');
+        anchors.map((a) => renderAnchor(a, idPrefix, palette, fonts, inks)).join('') +
+        milestones.map((m) => renderMilestone(m, idPrefix, palette, fonts, inks)).join('');
 
     return tag(
         'g',

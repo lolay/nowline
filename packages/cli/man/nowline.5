@@ -1904,6 +1904,91 @@ option of
 .Xr nowline 1
 and its equivalent on every other surface override it.
 .El
+.Ss Styles on vocabulary and markers
+A
+.Sy person , team , size , status , anchor , milestone
+or
+.Sy footnote
+takes
+.Sy style:
+like any other entity, and anchors, milestones and footnotes take a
+.Sy default
+line too.
+Each draws only the keys that have somewhere to go where it shows:
+.Bl -tag -width "anchor, milestone"
+.It Sy person , team
+Its name where it is an
+.Sy owner: ,
+in an item's meta line and in a swimlane's frame tab.
+.Sy text
+colours the name (and the tab's glyph),
+.Sy font , weight
+and
+.Sy italic
+set it, and
+.Sy icon
+replaces the tab's person or people glyph.
+.It Sy size
+Its token in an item's meta line:
+.Sy text , font , weight , italic .
+.It Sy status
+The bar of every item that has it:
+.Sy bg
+tints the bar,
+.Sy fg
+colours its border, meta line and status dot, and
+.Sy text
+its title, each only where the item's own
+.Sy default item
+line and
+.Sy style:
+left the theme's value.
+A caption that spills out of a narrow bar takes the theme's colours.
+.It Sy anchor , milestone
+.Sy bg
+fills the diamond,
+.Sy fg
+outlines it and colours the cut line,
+.Sy border
+sets the cut line's dash
+.Pf ( Sy solid
+draws it unbroken),
+.Sy shadow
+shades the diamond, and
+.Sy text , font , weight
+and
+.Sy italic
+set the label.
+An overrun milestone keeps the theme's overrun colour where it marks the
+slip.
+.It Sy footnote
+.Sy fg
+colours its number, in the footnote panel and on every entity it is
+attached to,
+.Sy text
+its title and description,
+.Sy font
+both, and
+.Sy weight
+and
+.Sy italic
+the title.
+.El
+.Pp
+.Sy text:none
+on a person, team or size hides its name or token.
+.Sy text-size
+draws on none of them.
+Every other key draws nothing and warns
+.Sy NL.W0703 ,
+on the
+.Sy style:
+key (naming the keys) or on the key of a
+.Sy default anchor , default milestone
+or
+.Sy default footnote
+line.
+An entity with no style draws as before.
 .Pp
 Built-in icon names are rendered from a curated SVG library
 shipped with the renderer, not from Unicode emoji codepoints.
@@ -2279,6 +2364,19 @@ On any other
 .Sy default
 line they are ignored with the warning
 .Sy NL.W0703 .
+The same warning covers every key a
+.Sy person , team , size , status , anchor , milestone
+or
+.Sy footnote
+does not draw
+.Pq see Sx Styles on vocabulary and markers :
+on the key of a
+.Sy default anchor , default milestone
+or
+.Sy default footnote
+line, and on the
+.Sy style:
+key of any of the seven, naming every such key the style sets.
 .Sy style
 blocks are not checked.
 .It

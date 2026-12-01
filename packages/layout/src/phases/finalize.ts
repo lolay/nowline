@@ -47,6 +47,7 @@ import {
     MARKER_LABEL_GAP_PX,
     MARKER_ROW_PITCH_PX,
     markerFootnoteReservePx,
+    markerLabelBold,
 } from '../nodes/marker-geometry.js';
 import { positionMilestones } from '../nodes/milestone-node.js';
 import { buildNowline } from '../nodes/nowline-node.js';
@@ -704,7 +705,7 @@ function growCanvasForMarkerLabels(fx: FinalizeContext): boolean {
             radius: m.radius,
             title: m.title,
             fontSize: 10,
-            bold: true,
+            bold: markerLabelBold(true, m.authored),
             ...(m.footnoteRun ? { footnoteWidth: markerFootnoteReservePx(m.footnoteRun) } : {}),
         });
     }

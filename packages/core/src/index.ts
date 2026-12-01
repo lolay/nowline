@@ -34,6 +34,7 @@ export {
     registerBundle,
     tr,
 } from './i18n/index.js';
+export type * from './i18n/style-message-types.js';
 export type * from './i18n/wave-message-types.js';
 export {
     type IncludedSyntaxError,
