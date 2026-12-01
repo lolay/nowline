@@ -164,7 +164,8 @@ export const STYLE_PROP_KEYS: readonly string[] = [
 
 /**
  * Style keys only the roadmap reads (specs/dsl.md style table). On another
- * entity's `default` line they are a silent no-op, so they warn (NL.W0703).
+ * entity's `default` line they are a silent no-op, so they warn (NL.W0703,
+ * which also covers the keys `ENTITY_DRAWN_STYLE_KEYS` leaves out).
  * Style blocks are not checked: one block can be referenced by the roadmap
  * and by other entities alike, so the key there is not necessarily wrong.
  */
@@ -175,6 +176,26 @@ export const ROADMAP_ONLY_STYLE_KEYS: readonly string[] = [
     'minor-grid',
     'non-working',
 ];
+
+/**
+ * The style keys each of these entities draws, and where (specs/dsl.md
+ * "Styles on vocabulary and markers"): a person's or team's owner name, a
+ * size's token in the item meta line, a status's bar tint, border colour,
+ * dot and caption colour, an anchor's or milestone's diamond, label and cut
+ * line, a footnote's panel entry and superscript numbers. Every other style
+ * key set on one of them, through its `style:` or on its `default` line,
+ * draws nothing and warns (NL.W0703). Entities missing here are checked for
+ * the roadmap-only keys alone.
+ */
+export const ENTITY_DRAWN_STYLE_KEYS: Readonly<Record<string, readonly string[]>> = {
+    person: ['text', 'font', 'weight', 'italic', 'icon'],
+    team: ['text', 'font', 'weight', 'italic', 'icon'],
+    size: ['text', 'font', 'weight', 'italic'],
+    status: ['bg', 'fg', 'text'],
+    anchor: ['bg', 'fg', 'text', 'border', 'shadow', 'font', 'weight', 'italic'],
+    milestone: ['bg', 'fg', 'text', 'border', 'shadow', 'font', 'weight', 'italic'],
+    footnote: ['fg', 'text', 'font', 'weight', 'italic'],
+};
 
 /**
  * `utilization-warn-at:` / `utilization-over-at:` accept the literal `none`

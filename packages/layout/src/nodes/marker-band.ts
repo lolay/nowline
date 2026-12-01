@@ -10,6 +10,7 @@
 import type { AnchorDeclaration, MilestoneDeclaration } from '@nowline/core';
 import { parseIsoDate, propValue } from '../dsl-utils.js';
 import { footnoteNumbersOn, type LayoutContext } from '../layout-context.js';
+import { resolveAuthoredStyle, type StyleContext } from '../style-resolution.js';
 import { GUTTER_PX } from '../themes/shared.js';
 import type { TimeScale } from '../time-scale.js';
 import type {
@@ -27,6 +28,7 @@ import {
     MARKER_ROW_PITCH_PX,
     markerFootnoteReservePx,
     markerFootnoteRun,
+    markerLabelBold,
 } from './marker-geometry.js';
 import type { MilestonePlacement } from './milestone-node.js';
 
@@ -50,6 +52,7 @@ export function datePinnedMarkerEntries(
     milestones: ReadonlyMap<string, MilestoneDeclaration>,
     scale: TimeScale,
     footnotes: Pick<LayoutContext, 'footnoteIndex' | 'footnoteHosts'>,
+    styleCtx: StyleContext,
 ): DatePinnedMarker[] {
     const entries: DatePinnedMarker[] = [];
     const add = (
@@ -67,7 +70,14 @@ export function datePinnedMarkerEntries(
             radius: MARKER_DIAMOND_RADIUS_PX,
             title: decl.title ?? id,
             fontSize: 10,
-            bold: isMilestone,
+            bold: markerLabelBold(
+                isMilestone,
+                resolveAuthoredStyle(
+                    isMilestone ? 'milestone' : 'anchor',
+                    decl.properties,
+                    styleCtx,
+                ),
+            ),
             ...markerFootnoteEntry(id, footnotes),
             date,
             isMilestone,

@@ -180,10 +180,19 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
         inputs.resolved.config.defaults,
     );
 
-    // Predecessor lookup uses Nowline ids → task UIDs.
+    // Predecessor lookup uses Nowline ids → task UIDs. A swimlane's summary
+    // task is left out: no engine schedules against a lane id, so an
+    // `after:` naming one links to nothing, as in the chart.
+    const laneIds = new Set(
+        ast.roadmapEntries.flatMap((e) =>
+            e.$type === 'SwimlaneDeclaration' && (e as SwimlaneDeclaration).name
+                ? [(e as SwimlaneDeclaration).name as string]
+                : [],
+        ),
+    );
     const idToUid = new Map<string, number>();
     for (const t of tasks) {
-        if (t.nowlineId) idToUid.set(t.nowlineId, t.uid);
+        if (t.nowlineId && !laneIds.has(t.nowlineId)) idToUid.set(t.nowlineId, t.uid);
     }
     // Undefined when the roadmap declares no waves: nothing below changes.
     const wavePlan = schedule.plan;
@@ -266,6 +275,7 @@ function collectTasks(
         if (entry.$type === 'SwimlaneDeclaration') {
             const lane = entry as SwimlaneDeclaration;
             const summaryUid = ctx.uid;
+            if (getProps(lane, 'before').length > 0) drops.before += 1;
             tasks.push({
                 uid: ctx.uid++,
                 id: ctx.id++,
@@ -274,13 +284,17 @@ function collectTasks(
                 isSummary: true,
                 isMilestone: false,
                 durationMinutes: 0,
-                predecessors: [],
+                // MS Project starts no subtask before its summary task's
+                // predecessors finish, so the lane's `after:` delays its
+                // first node, as engine C does.
+                predecessors: getProps(lane, 'after') as string[],
                 chainUids: [],
                 nowlineId: lane.name,
                 ownerRefs: ownerRefsOf('swimlane', lane, ctx),
                 ...linkAndNotes(lane, drops),
             });
-            // A lane's first node links to nothing: it starts on the project start.
+            // A lane's first node links to nothing: it starts on the project
+            // start, or after the lane summary's predecessors.
             walkSequence(lane.content, [], 2, ctx, drops, tasks, schedule);
             // Summary spans all child rows — implicit in MSProject by id ranges,
             // but we don't bother computing FinishDate / actuals.
@@ -391,6 +405,7 @@ function emitGroup(
     tasks: TaskRow[],
     schedule: RoadmapSchedule,
 ): number {
+    if (getProps(group, 'before').length > 0) drops.before += 1;
     const uid = ctx.uid++;
     tasks.push({
         uid,
@@ -433,6 +448,7 @@ function walkParallel(
     schedule: RoadmapSchedule,
 ): number[] {
     const after = getProps(parallel, 'after') as string[];
+    if (getProps(parallel, 'before').length > 0) drops.before += 1;
     // A parallel has no task to carry its description, link or owner.
     if (descriptionText(parallel) !== undefined) drops.description += 1;
     if (hasProp(parallel, 'link')) drops.link += 1;

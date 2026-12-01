@@ -14,6 +14,7 @@ import {
     FRAME_TAB_LABEL_BASELINE_OFFSET_PX,
     includeChromeGeometry,
 } from '@nowline/layout';
+import type { FootnoteInks } from './authored.js';
 import { renderEdge } from './edges.js';
 import {
     renderAnchor,
@@ -22,7 +23,7 @@ import {
     renderMilestoneCutLine,
 } from './markers.js';
 import type { FontFamilies, RenderOptions } from './render.js';
-import { renderSwimlane } from './swimlanes.js';
+import { renderOverrunTint, renderSwimlane } from './swimlanes.js';
 import { renderNonWorkingBands } from './timeline.js';
 import { renderWaveBoundaries, renderWaveCrossings, renderWaveTints } from './waves.js';
 import { num, tag, textTag } from './xml.js';
@@ -33,6 +34,7 @@ export function renderIncludeRegion(
     idPrefix: string,
     palette: Theme,
     fonts: FontFamilies,
+    inks: FootnoteInks,
     model?: PositionedRoadmap,
 ): string {
     const border = palette.includeRegion.border;
@@ -165,9 +167,15 @@ export function renderIncludeRegion(
         : '';
     const waveOver = model?.waves ? renderWaveCrossings(r.waveCrossings) : '';
 
+    // A region lane has no band of its own (the region fill is its
+    // background), so its `before:` overrun is painted here, under its
+    // children, as `renderSwimlaneBg` paints a host lane's.
+    const laneOverruns = r.nestedSwimlanes
+        .map((s) => renderOverrunTint(s.overflowBox, palette))
+        .join('');
     // Nested swimlanes (laid out by buildIncludeRegions against the parent's timeline).
     const nested = r.nestedSwimlanes
-        .map((s) => renderSwimlane(s, options, idPrefix, palette, fonts))
+        .map((s) => renderSwimlane(s, options, idPrefix, palette, fonts, inks))
         .join('');
     // The region's own dependency edges, behind its bars as on the host.
     const edges = (r.edges ?? []).map((e) => renderEdge(e, palette)).join('');
@@ -178,8 +186,8 @@ export function renderIncludeRegion(
     const markers =
         anchors.map((a) => renderAnchorCutLine(a, palette)).join('') +
         milestones.map((m) => renderMilestoneCutLine(m, idPrefix, palette)).join('') +
-        anchors.map((a) => renderAnchor(a, palette, fonts)).join('') +
-        milestones.map((m) => renderMilestone(m, palette, fonts)).join('');
+        anchors.map((a) => renderAnchor(a, idPrefix, palette, fonts, inks)).join('') +
+        milestones.map((m) => renderMilestone(m, idPrefix, palette, fonts, inks)).join('');
 
     return tag(
         'g',
@@ -187,6 +195,7 @@ export function renderIncludeRegion(
         region +
             bandsUnder +
             waveUnder +
+            laneOverruns +
             edges +
             nested +
             waveOver +

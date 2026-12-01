@@ -5,13 +5,16 @@
 // then register it in the context's entity maps.
 
 import type { ItemDeclaration } from '@nowline/core';
+import { withDefaultProps } from '@nowline/core/internal';
 import { propValues } from '../dsl-utils.js';
 import { computeItemInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
     ITEM_CAPTION_INSET_X_PX,
     ITEM_CAPTION_META_BASELINE_OFFSET_PX,
+    ITEM_CAPTION_META_FONT_SIZE_PX,
     ITEM_CAPTION_SPILL_GAP_PX,
     ITEM_CAPTION_TITLE_FONT_SIZE_PX,
+    itemCaptionInsetX,
     itemFootnoteRun,
     itemFootnoteRunInsideWidth,
     LABEL_CHIP_GAP_ABOVE_PROGRESS_STRIP_PX,
@@ -30,11 +33,17 @@ import {
 import { statusDotColor } from '../status-dot.js';
 import { estimateTextWidth } from '../text-measure.js';
 import { PROGRESS_STRIP_HEIGHT_PX } from '../themes/shared.js';
-import type { BoundingBox, PositionedItem, PositionedLabelChip } from '../types.js';
+import type {
+    BoundingBox,
+    PositionedItem,
+    PositionedLabelChip,
+    ResolvedStyle,
+    StatusKind,
+} from '../types.js';
 import { waveHatchKind } from '../wave-hatch.js';
 import { accumulateWaveMember, waveFloorX, waveRoleOf } from '../wave-layout.js';
 import { itemSpanPx } from '../working-span.js';
-import { buildLabelChip, type ItemMeasure, measureItem } from './item-measure.js';
+import { buildLabelChip, type ItemMeasure, itemStatusStyle, measureItem } from './item-measure.js';
 import { ItemNode, traceItemNode } from './item-node.js';
 
 /**
@@ -81,7 +90,14 @@ export function sequenceItem(
         );
     }
     const { naturalWidth, style, status, progress, footnoteIndicators, caption } = measure;
-    const { metaText, ownerDisplay, capacity, capacityTrailingWidth } = measure.meta;
+    const {
+        metaText,
+        ownerDisplay,
+        capacity,
+        capacityTrailingWidth,
+        metaRuns,
+        metaStyleExtraWidth,
+    } = measure.meta;
     const linkInfo = measure.link;
     const hasLinkIcon = linkInfo.icon !== 'none';
     const chipSamples = measure.chips.samples;
@@ -96,24 +112,25 @@ export function sequenceItem(
     // (specs/true-width-layout.md §3.1).
     const durationEndX = placedStartX + itemSpanPx(ctx, placedStartX, measure.durationDays);
 
-    // Handle `before:` — item must end by the earliest cap. Each cap is
-    // either an entity id (looked up in entityLeftEdges) or an inline ISO
-    // date literal (resolved through the time scale). The validator enforces
-    // "at most one inline date per direction" so at most one element per
-    // before-list will hit the date path. The cap is a time path: the item
-    // overflows when its duration end passes it; the red tail runs to the
-    // painted end.
+    // Handle `before:` — the item must end by its earliest cap
+    // (`earliestBeforeCap`). The cap is a time path: the item overflows when
+    // its duration end passes it; the red tail runs to the painted end.
     let hasOverflow = false;
     let overflowBox: BoundingBox | undefined;
     let overflowAnchorId: string | undefined;
     const cap = earliestBeforeCap(beforeRaw, ctx);
     if (cap !== undefined && durationEndX > cap.x) {
         hasOverflow = true;
+        // The tail covers only the late part of this item: from the cap, or
+        // from the item's start when it starts past the cap, never leftward
+        // over the work ahead of it.
+        const tailLeftX = Math.max(cap.x, logicalLeft);
         overflowBox = {
-            x: cap.x,
+            x: tailLeftX,
             y: cursor.y,
-            width: logicalRight - cap.x,
-            height: ctx.bandScale.bandwidth(),
+            width: logicalRight - tailLeftX,
+            // The bar's full height, grown by a wrapped title or chips.
+            height: ctx.bandScale.bandwidth() + measure.barExtra,
         };
         overflowAnchorId = cap.ref;
     }
@@ -290,7 +307,10 @@ export function sequenceItem(
         // line (text + capacity suffix). `capacityTrailingWidth` is 0 when
         // no capacity suffix is rendered, so this stays a no-op for items
         // without `capacity:`.
-        const metaW = (metaText ? estimateTextWidth(metaText, 11) : 0) + capacityTrailingWidth;
+        const metaW =
+            (metaText ? estimateTextWidth(metaText, 11) : 0) +
+            capacityTrailingWidth +
+            metaStyleExtraWidth;
         captionSpillWidth = Math.max(titleW, metaW);
     }
     const spill = layoutSpillCluster({
@@ -350,6 +370,27 @@ export function sequenceItem(
         footnoteRunWidth: itemFootnoteRunInsideWidth(footnoteRun),
     });
 
+    const overflowLabel =
+        overflowBox && overflowAnchorId
+            ? placeOverflowLabel(overflowBox, `past ${overflowAnchorId}`, {
+                  textSpills,
+                  captionLeftX:
+                      itemBox.x +
+                      itemCaptionInsetX(
+                          hasLinkIcon,
+                          pickInlineDate(afterRaw) ? { barWidth: itemBox.width } : undefined,
+                      ),
+                  captionWidth: Math.max(
+                      0,
+                      ...captionLines.map((line) =>
+                          estimateTextWidth(line, ITEM_CAPTION_TITLE_FONT_SIZE_PX),
+                      ),
+                      (metaText ? estimateTextWidth(metaText, ITEM_CAPTION_META_FONT_SIZE_PX) : 0) +
+                          capacityTrailingWidth,
+                  ),
+              })
+            : undefined;
+
     const result: PositionedItem = {
         kind: 'item',
         id,
@@ -363,7 +404,7 @@ export function sequenceItem(
         box: itemBox,
         dateSpan: { startX: logicalLeft, endX: logicalRight },
         status,
-        statusDotColor: statusDotColor(status, style.bg, ctx.styleCtx.theme),
+        statusDotColor: itemStatusDotColor(node.properties, status, style, ctx),
         progressFraction: progress,
         footnoteIndicators,
         ...(footnoteRun ? { footnoteText: footnoteRun.text } : {}),
@@ -375,9 +416,11 @@ export function sequenceItem(
         hasOverflow,
         overflowBox,
         overflowAnchorId,
+        ...(overflowLabel ? { overflowLabel } : {}),
         owner,
         description,
         metaText,
+        ...(metaRuns ? { metaRuns } : {}),
         textSpills,
         dotSpills,
         iconSpills,
@@ -425,7 +468,53 @@ export function sequenceItem(
  * reference it). Distinct items always start at distinct positions, so the
  * handle is unique within a file.
  */
+/**
+ * The status dot's colour: a styled status's `fg` where it also set the
+ * bar's border (the item's own chain left `fg` at the theme's), else the
+ * theme's dot for the bar's fill (`statusDotColor`), so the dot never
+ * disagrees with an item that styles its own border.
+ */
+function itemStatusDotColor(
+    props: ItemDeclaration['properties'],
+    status: StatusKind,
+    style: ResolvedStyle,
+    ctx: LayoutContext,
+): string {
+    // As `measureItem` reads it: a `default item status:` counts.
+    const fg = itemStatusStyle(withDefaultProps('item', props, ctx.styleCtx.defaults), ctx)?.fg;
+    if (fg !== undefined && style.fg === fg) return fg;
+    return statusDotColor(status, style.bg, ctx.styleCtx.theme);
+}
+
 export function syntheticItemKey(node: ItemDeclaration): string {
     const start = node.$cstNode?.range.start;
     return `#item@${start ? start.line + 1 : 0}:${start ? start.character + 1 : 0}`;
+}
+
+/** A `past <cap>` label is painted only on a tail wider than this. */
+const OVERFLOW_LABEL_MIN_WIDTH_PX = 60;
+/** Clearance between an in-bar caption and the `past <cap>` label. */
+const OVERFLOW_LABEL_CAPTION_GAP_PX = 4;
+
+/**
+ * Where the `past <cap>` label goes on an overflow tail. The tail paints
+ * behind the caption, so the label takes the part of the tail right of an
+ * in-bar caption (a spilled caption leaves the whole tail), centred there,
+ * and is dropped when that part is not wider than
+ * `OVERFLOW_LABEL_MIN_WIDTH_PX` (specs/rendering.md "Before Constraints").
+ */
+function placeOverflowLabel(
+    tail: BoundingBox,
+    text: string,
+    caption: { textSpills: boolean; captionLeftX: number; captionWidth: number },
+): { x: number; text: string } | undefined {
+    const right = tail.x + tail.width;
+    const left = caption.textSpills
+        ? tail.x
+        : Math.max(
+              tail.x,
+              caption.captionLeftX + caption.captionWidth + OVERFLOW_LABEL_CAPTION_GAP_PX,
+          );
+    if (right - left <= OVERFLOW_LABEL_MIN_WIDTH_PX) return undefined;
+    return { x: (left + right) / 2, text };
 }

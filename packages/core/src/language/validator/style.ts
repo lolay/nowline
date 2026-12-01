@@ -2,7 +2,8 @@
 // (specs/core-ast-utilities.md §3.6). Moved out of nowline-validator.ts as-is; the class
 // forwards one method per check.
 
-import type { ValidationAcceptor } from 'langium';
+import type { AstNode, ValidationAcceptor } from 'langium';
+import { AstUtils } from 'langium';
 import type {
     DefaultDeclaration,
     DefaultEntityType,
@@ -15,13 +16,14 @@ import { isDefaultDeclaration, isStyleDeclaration } from '../../generated/ast.js
 import { propKey } from '../../util/props.js';
 import { isUnsetProp } from '../default-props.js';
 import { styleLayers } from '../style-chain.js';
-import { defaultBannedMessage, suggestKey } from '../validator-utils.js';
+import { defaultBannedMessage, describeNode, suggestKey } from '../validator-utils.js';
 import { acceptTr } from './support.js';
 import {
     DEFAULT_APPLIED_KEYS,
     DEFAULT_BANNED,
     DEFAULT_ENTITY_AST_TYPES,
     DEFAULT_ENTITY_TYPES,
+    ENTITY_DRAWN_STYLE_KEYS,
     ENTITY_KNOWN_PROPS,
     ROADMAP_ONLY_STYLE_KEYS,
     STYLE_PROP_KEYS,
@@ -29,9 +31,12 @@ import {
 } from './tables.js';
 
 // --- Defaults rules 21-23: entity-type whitelist, duplicate-per-entity, banned props ---
-// Plus rule 20's roadmap-only keys on another entity's default (NL.W0703),
-// keys the entity does not know (NL.W0700) and keys it knows that a default
-// does not apply (NL.W0706, rule 16b).
+// Plus rule 20's style keys the entity does not draw (NL.W0703): the
+// roadmap-only keys on another entity's default, every key outside
+// `ENTITY_DRAWN_STYLE_KEYS` on `default anchor|milestone|footnote`, and the
+// keys a `style:` there sets that the entity does not draw. Also keys the
+// entity does not know (NL.W0700) and keys it knows that a default does not
+// apply (NL.W0706, rule 16b).
 export function checkDefaultDeclaration(
     decl: DefaultDeclaration,
     accept: ValidationAcceptor,
@@ -77,16 +82,100 @@ export function checkDefaultDeclaration(
     checkDefaultKeys(decl, banned, accept);
 
     if (decl.entityType !== 'roadmap') {
+        const drawn = ENTITY_DRAWN_STYLE_KEYS[decl.entityType];
         for (const prop of decl.properties) {
             const key = propKey(prop);
-            if (ROADMAP_ONLY_STYLE_KEYS.has(key)) {
+            const roadmapOnly = ROADMAP_ONLY_STYLE_KEYS.has(key);
+            const undrawn = drawn !== undefined && STYLE_PROP_KEYS.has(key) && !drawn.has(key);
+            if (roadmapOnly || undrawn) {
                 acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0703', {
                     key,
                     entityType: decl.entityType,
+                    ...(roadmapOnly ? { roadmapOnly: true } : {}),
                 });
             }
         }
+        if (drawn !== undefined) {
+            checkStyleReferenceDrawn(
+                decl.properties,
+                decl.entityType,
+                `"default ${decl.entityType}"`,
+                localStyles(decl.$container),
+                accept,
+            );
+        }
     }
+}
+
+// The entity keyword of each declaration `ENTITY_DRAWN_STYLE_KEYS` covers.
+const DRAWN_KEY_ENTITY: Readonly<Record<string, string>> = {
+    PersonDeclaration: 'person',
+    TeamDeclaration: 'team',
+    SizeDeclaration: 'size',
+    StatusDeclaration: 'status',
+    AnchorDeclaration: 'anchor',
+    MilestoneDeclaration: 'milestone',
+    FootnoteDeclaration: 'footnote',
+};
+
+// --- Rule 20: a `style:` naming keys the entity does not draw (NL.W0703) ---
+// On a person, team, size, status, anchor, milestone or footnote, the
+// warning sits on the `style:` key and names every key the style sets that
+// the entity does not draw (`ENTITY_DRAWN_STYLE_KEYS`). The style block
+// itself is not checked: one block can serve entities that draw the key. A
+// style this file does not declare (one from an include) stays silent.
+export function checkStyleReferencesDrawn(file: NowlineFile, accept: ValidationAcceptor): void {
+    const styles = localStyles(file);
+    for (const node of AstUtils.streamAllContents(file)) {
+        const entityType = DRAWN_KEY_ENTITY[node.$type];
+        if (entityType === undefined) continue;
+        const decl = node as AstNode & {
+            properties: EntityProperty[];
+            name?: string;
+            title?: string;
+        };
+        checkStyleReferenceDrawn(decl.properties, entityType, describeNode(decl), styles, accept);
+    }
+}
+
+function checkStyleReferenceDrawn(
+    props: readonly EntityProperty[],
+    entityType: string,
+    entity: string,
+    styles: ReadonlyMap<string, StyleDeclaration>,
+    accept: ValidationAcceptor,
+): void {
+    const drawn = ENTITY_DRAWN_STYLE_KEYS[entityType];
+    if (drawn === undefined) return;
+    const prop = props.find((p) => propKey(p) === 'style');
+    const styleId = prop?.value;
+    if (!prop || !styleId) return;
+    const style = styles.get(styleId);
+    if (!style) return;
+    const keys: string[] = [];
+    for (const sp of style.properties) {
+        const key = propKey(sp);
+        if (STYLE_PROP_KEYS.has(key) && !drawn.has(key) && !keys.includes(key)) keys.push(key);
+    }
+    if (keys.length === 0) return;
+    acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0703', {
+        key: keys[0],
+        entityType,
+        style: styleId,
+        keys,
+        entity,
+    });
+}
+
+// The file's own style declarations, the first of each id winning.
+function localStyles(file: NowlineFile): Map<string, StyleDeclaration> {
+    const styles = new Map<string, StyleDeclaration>();
+    for (const entry of file.configEntries) {
+        if (isStyleDeclaration(entry) && entry.name && !styles.has(entry.name)) {
+            styles.set(entry.name, entry);
+        }
+    }
+    return styles;
 }
 
 // Every key on a default line that is not a style key and not banned:

@@ -31,6 +31,13 @@ export type WaveHatchKind = 'dark' | 'light';
 // roadmap-only knobs (`header-height`, `header-position`, `timeline-position`,
 // `minor-grid`, `non-working`).
 // Every one has a concrete value after resolution (theme + defaults fill gaps).
+/**
+ * The style keys an author set on an entity (`resolveAuthoredStyle`): only
+ * those keys are present. Vocabulary entities and markers carry it so the
+ * renderer draws them over the theme's own tokens.
+ */
+export type AuthoredStyle = Partial<ResolvedStyle>;
+
 export interface ResolvedStyle {
     bg: string; // hex or 'none'
     fg: string; // hex
@@ -381,6 +388,18 @@ export interface InlineDatePin {
     spilled: boolean;
 }
 
+/** A lane tab owner's `icon:` (`PositionedSwimlane.ownerIcon`). */
+export type LaneOwnerIcon =
+    | { kind: 'svg'; name: string }
+    | { kind: 'text'; text: string }
+    | { kind: 'none' };
+
+/** One run of an item's meta line; `style` is set on a styled token only. */
+export interface MetaRun {
+    text: string;
+    style?: AuthoredStyle;
+}
+
 export interface PositionedItem {
     kind: 'item';
     id?: string;
@@ -464,15 +483,24 @@ export interface PositionedItem {
     linkHref?: string;
     hasOverflow: boolean; // true when before: forced the item past its natural end
     overflowBox?: BoundingBox; // the offending tail, flagged red
-    // The id of the `before:` anchor/milestone the item overran. Used by the
-    // renderer to caption the overflow tail ("past <id>").
+    // The id of the `before:` cap the item overran (`NL.I1003`).
     overflowAnchorId?: string;
+    // The tail's `past <id>` label: its centre x and text. Omitted when the
+    // part of the tail clear of an in-bar caption is too narrow for it.
+    overflowLabel?: { x: number; text: string };
     owner?: string; // owner id (person/team) for annotation
     description?: string;
     // Pre-formatted secondary line shown under the title inside the item bar
     // (e.g. "1w" or "2w — 50% remaining"). Layout assembles this so the
     // renderer stays palette-and-string-dumb.
     metaText?: string;
+    /**
+     * `metaText` cut into runs where a token carries its own style: a size
+     * token styled by its `size` declaration, an owner styled by its
+     * `person` or `team` (`text`, `font`, `weight`, `italic`). The runs'
+     * texts join to `metaText`. Omitted when no token is styled.
+     */
+    metaRuns?: MetaRun[];
     // True when the title OR the meta line is wider than the bar's inner
     // padded width AND a word-wrap of the title can't make it fit (see
     // `titleLines`). We treat title + meta as an atomic block: if either
@@ -739,6 +767,20 @@ export interface PositionedSwimlane {
      */
     ownerKind?: OwnerKind;
     /**
+     * The owner's own style, from its `person` or `team` declaration:
+     * `text` colours the name and its glyph, `font`, `weight` and `italic`
+     * set the name, and `icon` replaces the glyph. Omitted when unstyled.
+     */
+    ownerStyle?: AuthoredStyle;
+    /**
+     * What the owner's `icon:` draws in place of the person / people glyph:
+     * a library icon by name, a text glyph (a symbol's `unicode:`, an inline
+     * literal, `×` for `multiplier`), or nothing (`none`). Omitted when the
+     * owner sets no icon, or one the library has no drawing for, and the
+     * glyph stays.
+     */
+    ownerIcon?: LaneOwnerIcon;
+    /**
      * The lane's `link:` as the item's link tile, in the frame tab right of
      * the title (`tab.linkX`). Omitted without an allowed `link:`; the
      * renderer also drops it under `noLinks`.
@@ -780,6 +822,16 @@ export interface PositionedSwimlane {
      * `swimlane.utilizationOk` / `…Warn` / `…Over` tokens.
      */
     utilization: PositionedLaneUtilization | null;
+    /**
+     * The overrun of this swimlane's `before:` cap: from the cap (or from its first work
+     * when it starts past the cap) to its duration end, over the full band height.
+     * The renderer tints it behind the children with the item tail's
+     * colours (specs/rendering.md "Before Constraints"). Omitted when the
+     * swimlane has no cap or ends by it.
+     */
+    overflowBox?: BoundingBox;
+    /** The `before:` element that set the overrun's cap (`NL.I1003`). */
+    overflowAnchorId?: string;
 }
 
 /**
@@ -858,6 +910,14 @@ export interface PositionedAnchor {
      */
     footnoteRun?: MarkerFootnoteRun;
     /**
+     * The keys the anchor's style chain sets that an anchor draws: `bg`
+     * fills the diamond, `fg` outlines it and colours the cut line,
+     * `border` dashes the cut line, `shadow` shades the diamond, and
+     * `text`, `font`, `weight`, `italic` set the label. Omitted when none
+     * is set.
+     */
+    authored?: AuthoredStyle;
+    /**
      * The anchor's `date:` (YYYY-MM-DD) when it falls on a non-working day
      * the axis hides; the renderer surfaces it as a `<title>`. Omitted on a
      * working day and under a calendar with no non-working days.
@@ -896,6 +956,12 @@ export interface PositionedMilestone {
     labelSide: 'left' | 'right';
     /** As `PositionedAnchor.footnoteRun`. */
     footnoteRun?: MarkerFootnoteRun;
+    /**
+     * As `PositionedAnchor.authored`, for the diamond where the milestone
+     * lands, its label and its cut line. The overrun colour of a missed
+     * date stays the theme's: it marks the slip, not the milestone.
+     */
+    authored?: AuthoredStyle;
     /**
      * True when the diamond sits on a wave boundary (within 0.5 px of any
      * `S_k` or `E_k` other than the origin; specs/waves.md §9.2). The
@@ -1020,6 +1086,13 @@ export interface PositionedFootnoteEntry {
      */
     link?: PositionedLinkTile;
     style: ResolvedStyle;
+    /**
+     * The keys the footnote's style chain sets that a footnote draws: `fg`
+     * colours its number here and every superscript of it, `text` its title
+     * and description, `font` both, `weight` and `italic` the title.
+     * Omitted when none is set.
+     */
+    authored?: AuthoredStyle;
 }
 
 /** One row of footnote text, at its baseline. */

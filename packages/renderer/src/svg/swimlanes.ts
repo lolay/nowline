@@ -3,6 +3,7 @@
 // containers that wrap a lane's items.
 
 import type {
+    BoundingBox,
     PositionedGroup,
     PositionedParallel,
     PositionedSwimlane,
@@ -27,7 +28,8 @@ import {
     FRAME_TAB_OWNER_GLYPH_PX,
     footnoteRunText,
 } from '@nowline/layout';
-import { CAPACITY_ICON_SVG } from './icons.js';
+import { authoredTextAttrs, type FootnoteInks, footnoteRunMarkup } from './authored.js';
+import { BUILTIN_ICON_SVG, CAPACITY_ICON_SVG } from './icons.js';
 import { hasAfterPin, renderCapacitySuffix, renderInlineDatePins, renderItem } from './item.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
 import { fontAttrs } from './primitives.js';
@@ -55,6 +57,7 @@ function renderContainer(
     idPrefix: string,
     palette: Theme,
     fonts: FontFamilies,
+    inks: FootnoteInks,
 ): string {
     const parts: string[] = [];
     const isDrawn = !(c.kind === 'group' && c.waveOnly);
@@ -116,10 +119,16 @@ function renderContainer(
                 }),
             );
             // Past the cap the bracket turns the tail's stroke colour, solid.
+            // A container late from its start (the cap at or before its left
+            // edge) turns red whole, its left end tick included.
             if (c.overrun) {
+                const lateFromStart = c.overrun.x <= x0;
+                const lateStart = lateFromStart
+                    ? `M${num(x0)} ${num(bodyY)} V${num(lineY)}`
+                    : `M${num(c.overrun.x)} ${num(lineY)}`;
                 parts.push(
                     tag('path', {
-                        d: `M${num(c.overrun.x)} ${num(lineY)} H${num(x1)} V${num(bodyY)}`,
+                        d: `${lateStart} H${num(x1)} V${num(bodyY)}`,
                         fill: 'none',
                         stroke: palette.item.overflowTailStroke,
                         'stroke-width': 1.2,
@@ -194,7 +203,8 @@ function renderContainer(
         if (c.headerFootnotes) {
             const { text, rightX, baselineY } = c.headerFootnotes;
             parts.push(
-                textTag(
+                tag(
+                    'text',
                     {
                         x: num(rightX),
                         y: num(baselineY),
@@ -204,13 +214,13 @@ function renderContainer(
                         fill: ink,
                         'text-anchor': 'end',
                     },
-                    text,
+                    footnoteRunMarkup(text, inks),
                 ),
             );
         }
     }
     for (const child of c.children) {
-        parts.push(renderTrackChild(child, options, idPrefix, palette, fonts, depth));
+        parts.push(renderTrackChild(child, options, idPrefix, palette, fonts, inks, depth));
     }
     return tag('g', { 'data-layer': c.kind, 'data-id': c.id ?? null }, parts.join(''));
 }
@@ -221,10 +231,11 @@ function renderTrackChild(
     idPrefix: string,
     palette: Theme,
     fonts: FontFamilies,
+    inks: FootnoteInks,
     parentDepth = 0,
 ): string {
-    if (c.kind === 'item') return renderItem(c, options, idPrefix, palette, fonts);
-    return renderContainer(c, parentDepth + 1, options, idPrefix, palette, fonts);
+    if (c.kind === 'item') return renderItem(c, options, idPrefix, palette, fonts, inks);
+    return renderContainer(c, parentDepth + 1, options, idPrefix, palette, fonts, inks);
 }
 
 // Renders only the swimlane's background tint rect. Emitted before the
@@ -293,8 +304,27 @@ export function renderSwimlaneBg(s: PositionedSwimlane, palette: Theme): string 
             fill: tint,
             stroke: borderColor,
             'stroke-width': 1,
-        }),
+        }) + renderOverrunTint(s.overflowBox, palette),
     );
+}
+
+/**
+ * A lane's `before:` overrun: the item tail's fill and stroke over the late
+ * part of its band, painted before the grid and the children so it sits
+ * behind them, as a group's or parallel's overrun fills its body
+ * (specs/rendering.md "Before Constraints"). Empty when there is no overrun.
+ */
+export function renderOverrunTint(box: BoundingBox | undefined, palette: Theme): string {
+    if (!box) return '';
+    return tag('rect', {
+        x: num(box.x),
+        y: num(box.y),
+        width: num(box.width),
+        height: num(box.height),
+        fill: palette.item.overflowTailFill,
+        stroke: palette.item.overflowTailStroke,
+        'stroke-width': 1,
+    });
 }
 
 export function renderSwimlane(
@@ -303,6 +333,7 @@ export function renderSwimlane(
     idPrefix: string,
     palette: Theme,
     fonts: FontFamilies,
+    inks: FootnoteInks,
 ): string {
     const tabFill = palette.swimlane.tabFill;
     const tabStroke = palette.swimlane.tabStroke;
@@ -358,12 +389,33 @@ export function renderSwimlane(
         );
         if (s.owner) {
             // A person or people glyph leads the owner name, lifted onto
-            // the text's x-height like the capacity badge's glyph.
-            const glyph = CAPACITY_ICON_SVG[s.ownerKind === 'person' ? 'person' : 'people'];
+            // the text's x-height like the capacity badge's glyph. The
+            // owner's own style colours both and sets the name's font; its
+            // `icon:` replaces the glyph.
+            const ownerInk = s.ownerStyle?.text ?? ownerText;
             const glyphSize = FRAME_TAB_OWNER_GLYPH_PX;
-            parts.push(
-                `<svg x="${num(tab.ownerX)}" y="${num(labelY - glyphSize * 0.85)}" width="${num(glyphSize)}" height="${num(glyphSize)}" viewBox="${glyph.viewBox}" style="color:${escAttr(ownerText)}" aria-hidden="true">${glyph.body}</svg>`,
-            );
+            const icon = s.ownerIcon;
+            if (icon?.kind === 'text') {
+                parts.push(
+                    textTag(
+                        {
+                            x: num(tab.ownerX),
+                            y: num(labelY),
+                            'font-family': fonts.sans,
+                            'font-size': glyphSize,
+                            fill: ownerInk,
+                        },
+                        icon.text,
+                    ),
+                );
+            } else if (icon?.kind !== 'none') {
+                const glyph =
+                    (icon?.kind === 'svg' ? BUILTIN_ICON_SVG[icon.name] : undefined) ??
+                    CAPACITY_ICON_SVG[s.ownerKind === 'person' ? 'person' : 'people'];
+                parts.push(
+                    `<svg x="${num(tab.ownerX)}" y="${num(labelY - glyphSize * 0.85)}" width="${num(glyphSize)}" height="${num(glyphSize)}" viewBox="${glyph.viewBox}" style="color:${escAttr(ownerInk)}" aria-hidden="true">${glyph.body}</svg>`,
+                );
+            }
             parts.push(
                 textTag(
                     {
@@ -372,6 +424,7 @@ export function renderSwimlane(
                         'font-family': fonts[s.style.font],
                         'font-size': 10,
                         fill: ownerText,
+                        ...authoredTextAttrs(s.ownerStyle, fonts),
                     },
                     s.owner,
                 ),
@@ -395,7 +448,8 @@ export function renderSwimlane(
         }
         if (footnoteIndicatorText) {
             parts.push(
-                textTag(
+                tag(
+                    'text',
                     {
                         x: num(tab.footnoteRightX),
                         y: num(tabY + 14),
@@ -405,13 +459,13 @@ export function renderSwimlane(
                         fill: footnoteColor,
                         'text-anchor': 'end',
                     },
-                    footnoteIndicatorText,
+                    footnoteRunMarkup(footnoteIndicatorText, inks),
                 ),
             );
         }
     }
     for (const c of s.children) {
-        parts.push(renderTrackChild(c, options, idPrefix, palette, fonts));
+        parts.push(renderTrackChild(c, options, idPrefix, palette, fonts, inks));
     }
     // m13: tri-state utilization underline along the band's bottom edge.
     // Painted after items so it overlays any item that happens to extend

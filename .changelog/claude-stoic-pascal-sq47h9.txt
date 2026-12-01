@@ -1,0 +1,7 @@
+```release-note:added
+`style:` now draws on a `person`, `team`, `size`, `status`, `anchor`, `milestone` and `footnote`, and on `default anchor`, `default milestone` and `default footnote` lines. A person's or team's style sets its owner name in the item meta line and the swimlane frame tab (and `icon:` replaces the tab's glyph), a size's style its token in the meta line, a status's style the tint, border, dot and title colour of its items' bars, an anchor's or milestone's style its diamond, label and cut line, and a footnote's style its number on every host and its panel entry. Files without these styles render exactly as before.
+```
+
+```release-note:changed
+`NL.W0703` now covers every style key one of those seven entities does not draw, not only the roadmap-only keys: on the key of a `default anchor|milestone|footnote` line, and on an entity's `style:` key, naming every such key the style sets. Its diagnostic `args` gain optional `roadmapOnly`, `style`, `keys` and `entity` fields.
+```

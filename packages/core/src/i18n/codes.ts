@@ -123,7 +123,7 @@ export type MessageCode =
     | 'NL.W0700' // unknown-entity-property
     | 'NL.W0701' // include-wave-presentation
     | 'NL.W0702' // wave-ignored-no-waves
-    | 'NL.W0703' // roadmap-only-key-on-default
+    | 'NL.W0703' // style-key-not-drawn
     | 'NL.W0704' // timeline-strip-hidden
     | 'NL.W0705' // days-per-week-mismatch
     | 'NL.W0706' // metadata-only-property

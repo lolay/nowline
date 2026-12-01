@@ -202,7 +202,7 @@
             ]
         },
         "anchors": {
-            "count": 31,
+            "count": 33,
             "samples": [
                 "examples/continuation.nowline",
                 "examples/dependencies.nowline",
@@ -220,6 +220,7 @@
                 "examples/showcase.nowline",
                 "examples/teams.nowline",
                 "examples/working-calendar.nowline",
+                "tests/before-overruns.nowline",
                 "tests/container-before-caps.nowline",
                 "tests/footnote-runs.nowline",
                 "tests/grammar-properties.nowline",
@@ -233,12 +234,13 @@
                 "tests/nested-both-headers.nowline",
                 "tests/non-working-recurrence.nowline",
                 "tests/partner-multi.nowline",
+                "tests/style-on-vocab.nowline",
                 "tests/waves-coarse.nowline",
                 "tests/waves-gap-deadline.nowline"
             ]
         },
         "dependencyEdges": {
-            "count": 15,
+            "count": 17,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -254,11 +256,13 @@
                 "tests/late-row-shifts.nowline",
                 "tests/nested-both-headers.nowline",
                 "tests/partner-multi.nowline",
+                "tests/style-on-vocab.nowline",
+                "tests/swimlane-after.nowline",
                 "tests/text-wraps-inside-bars.nowline"
             ]
         },
         "nowline": {
-            "count": 65,
+            "count": 68,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -284,6 +288,7 @@
                 "examples/waves-program/api.nowline",
                 "examples/waves-program/web.nowline",
                 "examples/waves.nowline",
+                "tests/before-overruns.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
                 "tests/container-before-caps.nowline",
@@ -314,6 +319,8 @@
                 "tests/nested-both-headers.nowline",
                 "tests/partner-multi.nowline",
                 "tests/size-and-capacity.nowline",
+                "tests/style-on-vocab.nowline",
+                "tests/swimlane-after.nowline",
                 "tests/text-fits-inside-bars.nowline",
                 "tests/text-spills-right.nowline",
                 "tests/utilization-states.nowline",
@@ -336,7 +343,7 @@
             ]
         },
         "footnotePanel": {
-            "count": 11,
+            "count": 12,
             "samples": [
                 "examples/long.nowline",
                 "examples/nested.nowline",
@@ -348,11 +355,12 @@
                 "tests/footnote-runs.nowline",
                 "tests/grammar-properties.nowline",
                 "tests/inline-date-corners.nowline",
+                "tests/style-on-vocab.nowline",
                 "tests/title-line-breaks.nowline"
             ]
         },
         "header": {
-            "count": 71,
+            "count": 74,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -379,6 +387,7 @@
                 "examples/waves-program/web.nowline",
                 "examples/waves.nowline",
                 "examples/working-calendar.nowline",
+                "tests/before-overruns.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
                 "tests/container-before-caps.nowline",
@@ -411,6 +420,8 @@
                 "tests/non-working-show.nowline",
                 "tests/partner-multi.nowline",
                 "tests/size-and-capacity.nowline",
+                "tests/style-on-vocab.nowline",
+                "tests/swimlane-after.nowline",
                 "tests/text-fits-inside-bars.nowline",
                 "tests/text-spills-right.nowline",
                 "tests/text-wraps-inside-bars.nowline",
@@ -428,7 +439,7 @@
             ]
         },
         "attribution": {
-            "count": 72,
+            "count": 75,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -455,6 +466,7 @@
                 "examples/waves-program/web.nowline",
                 "examples/waves.nowline",
                 "examples/working-calendar.nowline",
+                "tests/before-overruns.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
                 "tests/container-before-caps.nowline",
@@ -488,6 +500,8 @@
                 "tests/non-working-show.nowline",
                 "tests/partner-multi.nowline",
                 "tests/size-and-capacity.nowline",
+                "tests/style-on-vocab.nowline",
+                "tests/swimlane-after.nowline",
                 "tests/text-fits-inside-bars.nowline",
                 "tests/text-spills-right.nowline",
                 "tests/text-wraps-inside-bars.nowline",

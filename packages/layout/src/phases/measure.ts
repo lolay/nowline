@@ -229,6 +229,7 @@ export function measureRoadmap(
         resolved.content.milestones,
         timeScale,
         { footnoteIndex: footnotes.index, footnoteHosts: footnotes.hosts },
+        styleCtx,
     );
 
     // Pack the date-pinned markers. Each entity gets a row index

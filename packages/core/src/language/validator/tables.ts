@@ -11,6 +11,7 @@ import {
     DEFAULT_APPLIED_KEYS as DEFAULT_APPLIED_KEY_LISTS,
     DEFAULT_ENTITY_TYPES as DEFAULT_ENTITY_TYPE_LIST,
     DIRECTIVE_FIELDS as DIRECTIVE_FIELD_LIST,
+    ENTITY_DRAWN_STYLE_KEYS as ENTITY_DRAWN_STYLE_KEY_LISTS,
     ENTITY_KNOWN_PROPS as ENTITY_KNOWN_PROP_LISTS,
     INCLUDE_MODES as INCLUDE_MODE_LIST,
     NON_WORKING_DISPLAYS,
@@ -39,6 +40,11 @@ export const STYLE_PROP_KEYS: ReadonlySet<string> = new Set(STYLE_PROP_KEY_LIST)
 export const NON_WORKING_VALUES: ReadonlySet<string> = new Set(NON_WORKING_DISPLAYS);
 
 export const ROADMAP_ONLY_STYLE_KEYS: ReadonlySet<string> = new Set(ROADMAP_ONLY_STYLE_KEY_LIST);
+
+export const ENTITY_DRAWN_STYLE_KEYS: Readonly<Record<string, ReadonlySet<string>>> =
+    Object.fromEntries(
+        Object.entries(ENTITY_DRAWN_STYLE_KEY_LISTS).map(([type, keys]) => [type, new Set(keys)]),
+    );
 
 // Style enums, colour names and calendar modes come from value-tables.ts,
 // held here as sets for the membership checks.

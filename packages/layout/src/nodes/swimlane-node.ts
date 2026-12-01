@@ -31,11 +31,13 @@ import { frameTabGeometry } from '../frame-tab-geometry.js';
 import { computeLaneUtilization, resolveLaneUtilizationThresholds } from '../lane-utilization.js';
 import { footnoteNumbersOn, type LayoutContext, type LayoutHelpers } from '../layout-context.js';
 import { resolveLinkTarget } from '../link-target.js';
-import { resolveOwnerDisplay } from '../owner-display.js';
-import { resolveChildStart } from '../start-rules.js';
+import { type OwnerDisplay, resolveOwnerDisplay } from '../owner-display.js';
+import { laneOverrun, resolveChildStart, resolvePinnedOrSequentialStart } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
 import type {
+    AuthoredStyle,
     BoundingBox,
+    LaneOwnerIcon,
     PositionedCapacity,
     PositionedLinkTile,
     PositionedSwimlane,
@@ -99,6 +101,53 @@ const TAB_GUTTER_PX = 8;
 /** The link tile's top, down from the tab's top: centred in the 22 px tab. */
 const LANE_LINK_TILE_INSET_Y_PX = 4;
 
+// Library icons with a drawing; `shield`, `warning` and `lock` have none yet.
+const LANE_OWNER_SVG_ICONS: ReadonlySet<string> = new Set([
+    'person',
+    'people',
+    'points',
+    'time',
+    'calendar',
+]);
+
+/** The owner icon a lane tab draws for `icon` (`PositionedSwimlane.ownerIcon`). */
+function laneOwnerIconEntry(
+    icon: string | undefined,
+    ctx: LayoutContext,
+): { ownerIcon?: LaneOwnerIcon } {
+    if (icon === undefined) return {};
+    if (icon === 'none') return { ownerIcon: { kind: 'none' } };
+    if (LANE_OWNER_SVG_ICONS.has(icon)) return { ownerIcon: { kind: 'svg', name: icon } };
+    if (icon === 'shield' || icon === 'warning' || icon === 'lock') return {};
+    const resolved = resolveCapacityIcon(icon, ctx.symbols);
+    if (resolved === null) return { ownerIcon: { kind: 'none' } };
+    if (resolved.kind === 'builtin') return { ownerIcon: { kind: 'text', text: '\u00D7' } };
+    return { ownerIcon: { kind: 'text', text: resolved.text } };
+}
+
+/**
+ * The lane's owner as the frame tab shows it (`resolveOwnerDisplay`, through
+ * `default swimlane owner:`), with the person's or team's own style.
+ * Undefined without `owner:`, and when that style sets `text:none`.
+ */
+function resolveLaneOwner(
+    lane: SwimlaneDeclaration,
+    ctx: LayoutContext,
+): (OwnerDisplay & { style?: AuthoredStyle }) | undefined {
+    const raw = propValue(
+        withDefaultProps('swimlane', lane.properties, ctx.styleCtx.defaults),
+        'owner',
+    );
+    const owner = resolveOwnerDisplay(raw, ctx);
+    if (!owner || raw === undefined) return owner;
+    // A team wins over a person with the same id, as in `resolveOwnerDisplay`.
+    const style = ctx.teams.has(raw)
+        ? ctx.vocabularyStyles.teams.get(raw)
+        : ctx.vocabularyStyles.persons.get(raw);
+    if (style?.text === 'none') return undefined;
+    return style ? { ...owner, style } : owner;
+}
+
 /**
  * Desired starting x for the first non-description child of a lane.
  * Returns undefined when the lane has no chartable children. Used by
@@ -138,7 +187,9 @@ export class SwimlaneNode {
         const { lane, bandIndex } = this.input;
         const { helpers } = this;
         const style = resolveStyle('swimlane', lane.properties, ctx.styleCtx);
-        const laneLeftX = origin.x;
+        // A lane's `after:` delays its first child, as a group's does
+        // (specs/dsl.md "Dependencies and Anchoring"); it only ever delays.
+        const laneLeftX = resolvePinnedOrSequentialStart(lane.properties, origin.x, ctx);
         const step = ctx.bandScale.step();
 
         // Each swimlane root opens a fresh flow — its direct children
@@ -172,13 +223,7 @@ export class SwimlaneNode {
         // lane box sits at x 0 (`box` below); finalize sets only widths.
         const boxX = 0;
         // A lane without its own `owner:` takes `default swimlane owner:`.
-        const owner = resolveOwnerDisplay(
-            propValue(
-                withDefaultProps('swimlane', lane.properties, ctx.styleCtx.defaults),
-                'owner',
-            ),
-            ctx,
-        );
+        const owner = resolveLaneOwner(lane, ctx);
         const linkTarget = resolveLinkTarget(propValue(lane.properties, 'link'));
         const title = lane.title ?? lane.name ?? '';
         const tab = title
@@ -190,6 +235,7 @@ export class SwimlaneNode {
                   footnoteIndicatorWidthPx,
                   Boolean(linkTarget),
                   style.font,
+                  owner?.style,
               )
             : null;
         // The tile sits in the tab as it sits in an item bar: inset from the
@@ -261,6 +307,23 @@ export class SwimlaneNode {
               })()
             : null;
 
+        // The lane's `before:` overrun covers the full band height, from
+        // the cap to its work's duration end (specs/rendering.md "Before
+        // Constraints"). An empty lane has no work to overrun.
+        const overrun =
+            children.length > 0
+                ? laneOverrun(
+                      lane.properties,
+                      {
+                          startX: track.timeStartX,
+                          endX: track.timeCursorX,
+                          y: box.y,
+                          height: bandHeight,
+                      },
+                      ctx,
+                  )
+                : undefined;
+
         ctx.currentFlowKey = previousFlowKey;
         return {
             positioned: {
@@ -273,11 +336,14 @@ export class SwimlaneNode {
                 style,
                 owner: owner?.text,
                 ownerKind: owner?.kind,
+                ...(owner?.style ? { ownerStyle: owner.style } : {}),
+                ...laneOwnerIconEntry(owner?.style?.icon, ctx),
                 ...(link ? { link } : {}),
                 footnoteIndicators,
                 capacity,
                 tab,
                 utilization,
+                ...(overrun ? { overflowBox: overrun.box, overflowAnchorId: overrun.ref } : {}),
             },
             usedHeight: bandHeight,
             usedRightX,
