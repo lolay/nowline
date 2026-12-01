@@ -1,6 +1,6 @@
 # Swimlane as an `after:` / `before:` target
 
-Status: s1 done (preview built, waiting at the gate for Owner approval). Branch `claude/modest-babbage-1obstw` (name assigned by the harness).
+Status: s1, s2 done. Next: s3 (engine C). Branch `claude/modest-babbage-1obstw` (name assigned by the harness).
 
 ## Context
 
@@ -61,9 +61,9 @@ Per AGENTS.md "Visual changes": draft `tests/swimlane-references.nowline` (an it
 
 Stop until the Owner agrees with the before/after.
 
-#### s2 - [exec] Dependency graph: lane start/end nodes
+#### ✅ s2 - [exec] Dependency graph: lane start/end nodes
 
-In `dependency-graph.ts`, give a swimlane a start and an end node like a group (`ends` edges from each child, `span` edge), remove both `isSwimlaneDeclaration(target) → continue` skips, and route `after:<lane>` to the lane end, `before:<lane>` to the lane start. Keep `hasScheduleLoop` and the wave rules' use of the graph working. Tests: `after:<own lane>` is a rule-25 cycle naming the implicit link; a cross-lane loop through a lane reference is a cycle; a `before:`-only loop is not.
+In `dependency-graph.ts`, give a swimlane a start and an end node like a group (`ends` edges from each child, `span` edge), remove the item-reference `isSwimlaneDeclaration(target) → continue` skip (the break-reference skip stays until s5, so a break naming a lane is still only NL.E1205), and route `after:<lane>` to the lane end, `before:<lane>` to the lane start. Keep `hasScheduleLoop` and the wave rules' use of the graph working. Tests: `after:<own lane>` is a rule-25 cycle naming the implicit link; a cross-lane loop through a lane reference is a cycle; a `before:`-only loop is not.
 
 #### s3 - [exec] Engine C: register lane spans
 
@@ -71,7 +71,7 @@ In `schedule.ts` `walkScope`, register each named lane's start (first work start
 
 #### s4 - [exec] Engine A: lane edges, no arrows
 
-In `nodes/swimlane-node.ts`, set `ctx.entityLeftEdges` / `entityRightEdges` for a named lane from its first work's left and last work's right, matching how `group-node.ts` does it. Make sure `edge-routing.ts` draws no arrow to a lane target. `engine-divergence-register.test.ts` stays green with no new divergence; extend `lane-references.test.ts` to assert pixel positions agree with engine C and that no arrow is emitted.
+In `nodes/swimlane-node.ts`, set `ctx.entityLeftEdges` / `entityRightEdges` for a named lane from its first work's left and last work's right, matching how `group-node.ts` does it. Make sure `edge-routing.ts` draws no arrow to a lane target. `engine-divergence-register.test.ts` stays green with no new divergence; update `finalize-coverage.json` once layout is final (it already fails on the s1 fixture: two steps gain one sample); extend `lane-references.test.ts` to assert pixel positions agree with engine C and that no arrow is emitted.
 
 #### s5 - [exec] Breaks: lift NL.E1205 `swimlane`
 

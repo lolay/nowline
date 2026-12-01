@@ -607,9 +607,49 @@ swimlane s
             expect(cycles(r.diagnostics)).toEqual([]);
         });
 
-        it('a reference to a swimlane id closes no loop', async () => {
-            // Regression: before:s made the lane's node a source, so the
-            // lane's inside edge back from a closed a false loop.
+        it('an after: naming the lane that holds the item is an error', async () => {
+            const r = await parse(lines('swimlane s', '  item a duration:1w after:s'));
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: a → s → a (swimlane "s" ends when a ends).',
+            ]);
+        });
+
+        it("an after: naming a lane whose work waits on the item's lane is an error", async () => {
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  item a duration:1w after:t',
+                    'swimlane t',
+                    '  item q duration:1w after:a',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: a → t → q → a (swimlane "t" ends when q ends).',
+            ]);
+        });
+
+        it('an after: naming another lane is not a loop', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  item a duration:1w after:t',
+                    'swimlane t',
+                    '  item q duration:1w',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([]);
+        });
+
+        it("a lane's before: that only its own order closes is an unmeetable deadline, not a loop", async () => {
+            const r = await parse(
+                lines('swimlane s', '  item a duration:1w', '  item b duration:1w before:s'),
+            );
+            expect(cycles(r.diagnostics)).toEqual([]);
+        });
+
+        it('a before: on a lane whose work the item also waits for is an error, as for a group', async () => {
+            // `x` ends after `a`, and `a` is inside `s`, so `s` cannot start after `x`
+            // ends. A group in place of the lane draws the same error.
             const r = await parse(
                 lines(
                     'swimlane s',
@@ -618,7 +658,9 @@ swimlane s
                     '  item x duration:1w after:a before:s',
                 ),
             );
-            expect(cycles(r.diagnostics)).toEqual([]);
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: x → a → s → x (a is inside swimlane "s").',
+            ]);
         });
 
         it('a loop through a later lane that waits on its after: is an error', async () => {
