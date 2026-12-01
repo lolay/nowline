@@ -93,10 +93,12 @@ not the roadmap's `start:`.
 
 The following Nowline features are dropped from the export:
 
-- `label`, `style`, custom `status` definitions
-- `footnote` annotations
-- A parallel's `description`, `link:` and `owner:` (a parallel has no
-  task), and a `link:` that isn't a web or `mailto:` link
+- `label`, `size` and custom `status` declarations, their `link:` and
+  `description` included, and `style`
+- `footnote` annotations, with their `link:`, `owner:` and `description`
+- The `description`, `link:` and `owner:` of the `roadmap` line and of a
+  parallel (neither has a task), and a `link:` that isn't a web or
+  `mailto:` link
 - Half-days (a `non-working` declaration covers whole days only)
 
 `link:` is written as `<Hyperlink>` and `<HyperlinkAddress>`, and the

@@ -73,9 +73,9 @@ interface DropCounts {
     progress: number;
     before: number;
     description: number;
-    /** A `link:` with nowhere to go (a parallel) or not a web link. */
+    /** A `link:` with nowhere to go (a parallel, the roadmap) or not a web link. */
     link: number;
-    /** A parallel's `owner:`: a parallel has no task to assign. */
+    /** A parallel's or the roadmap's `owner:`: nothing to assign. */
     owner: number;
     /** Wave members without an id: no link to their wave-end task. */
     waveNoId: number;
@@ -151,6 +151,16 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
     const schedule =
         inputs.schedule ?? scheduleRoadmap(ast, inputs.resolved, { today: inputs.today });
     const startDate = resolveStartDate(options.startDate, schedule.startDate);
+
+    // The project carries no hyperlink, notes or owner of its own here, so
+    // the roadmap line's are dropped. Footnotes are counted whole, and label,
+    // size and status declarations have no MS Project counterpart at all.
+    const roadmap = ast.roadmapDecl;
+    if (roadmap) {
+        if (hasProp(roadmap, 'link')) drops.link += 1;
+        if (descriptionText(roadmap) !== undefined) drops.description += 1;
+        if (hasProp(roadmap, 'owner')) drops.owner += 1;
+    }
 
     // Resources
     const resources = collectResources(ast, drops);

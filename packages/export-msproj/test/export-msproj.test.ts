@@ -337,6 +337,25 @@ swimlane lane "Lane"
         );
     });
 
+    it('counts the roadmap line link, description and owner as dropped', async () => {
+        const src = `nowline v1
+
+roadmap r "R" start:2026-01-05 owner:sam link:https://example.com/r
+  description "Why"
+
+person sam "Sam"
+
+swimlane lane "Lane"
+  item a "A" duration:1w
+`;
+        const sink = vi.fn();
+        const xml = exportMsProjXml(await buildExportInputs(src), { onLossy: sink });
+        expect(xml).not.toContain('https://example.com/r');
+        expect(sink).toHaveBeenCalledWith(
+            'nowline: msproj export dropped 3 feature kinds: description (1), link (1), owner (1)',
+        );
+    });
+
     it('reports a parallel description as dropped, and nothing else', async () => {
         const sink = vi.fn();
         exportMsProjXml(await buildExportInputs(SOURCE), { onLossy: sink });
