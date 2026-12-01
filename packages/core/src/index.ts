@@ -28,6 +28,7 @@ export * from './generated/ast.js';
 export * from './generated/module.js';
 export { ALL_CODES, type MessageCode } from './i18n/codes.js';
 export type * from './i18n/include-message-types.js';
+export type * from './i18n/style-message-types.js';
 export {
     type MessageArgs,
     type MessageBundle,

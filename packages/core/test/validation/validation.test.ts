@@ -2160,6 +2160,130 @@ describe('NL.W0703: roadmap-only style key on another default', () => {
     });
 });
 
+// Rule 20: a person, team, size, status, anchor, milestone or footnote draws
+// only some style keys (ENTITY_DRAWN_STYLE_KEYS). A key it does not draw warns
+// NL.W0703: on the key itself on `default anchor|milestone|footnote`, and on
+// the `style:` key, naming every such key the referenced style sets.
+describe('NL.W0703: style keys a vocabulary or marker entity does not draw', () => {
+    const NBSP = '\u00A0';
+    type Outcome = Awaited<ReturnType<typeof parse>>;
+    const w0703 = (r: Outcome) =>
+        r.diagnostics.filter((d) => (d.data as { code?: string } | undefined)?.code === 'NL.W0703');
+    const lane = 'swimlane s\n  item x duration:1w\n';
+
+    it.each([
+        ['anchor', 'corner-radius:full'],
+        ['milestone', 'padding:lg'],
+        ['footnote', 'bg:red'],
+        ['footnote', 'shadow:soft'],
+        ['anchor', 'icon:shield'],
+    ])('warns on default %s %s', async (entity, prop) => {
+        const key = prop.split(':')[0];
+        const r = await parse(`config\ndefault ${entity} ${prop}\nroadmap r\n${lane}`);
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([
+            `"${key}" on "default ${entity}" is ignored: ${entity}s do not draw it.`,
+        ]);
+    });
+
+    it.each([
+        ['anchor', 'bg:red fg:blue text:navy border:dashed shadow:soft font:mono weight:bold italic:true'],
+        ['milestone', 'bg:red fg:blue text:navy border:dotted shadow:hard font:serif weight:thin italic:true'],
+        ['footnote', 'fg:purple text:navy font:mono weight:bold italic:true'],
+    ])('stays clean on default %s with the keys it draws', async (entity, props) => {
+        const r = await parse(`config\ndefault ${entity} ${props}\nroadmap r\n${lane}`);
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it('keeps the roadmap-only wording for a roadmap-only key on default milestone', async () => {
+        const r = await parse(`config\ndefault milestone minor-grid:true\nroadmap r\n${lane}`);
+        expect(warningMessages(r.diagnostics)).toEqual([
+            '"minor-grid" on "default milestone" is ignored: it is a roadmap-only style key. Set it on "default roadmap" instead.',
+        ]);
+    });
+
+    it('does not widen the check to entities outside the table', async () => {
+        const r = await parse(`config\ndefault item icon:shield bracket:solid\nroadmap r\n${lane}`);
+        expect(w0703(r)).toEqual([]);
+    });
+
+    const loud = 'config\nstyle loud\n  bg: red\n  shadow: soft\n  text: navy\n  padding: lg\n';
+
+    it.each([
+        ['person sam "Sam" style:loud', 'person "sam"', ['bg', 'shadow', 'padding']],
+        ['team core style:loud', 'team "core"', ['bg', 'shadow', 'padding']],
+        ['size med effort:1w style:loud', 'size "med"', ['bg', 'shadow', 'padding']],
+        ['status hold style:loud', 'status "hold"', ['shadow', 'padding']],
+        ['anchor k date:2026-01-05 style:loud', 'anchor "k"', ['padding']],
+        ['milestone m date:2026-01-12 style:loud', 'milestone "m"', ['padding']],
+        ['footnote "N" on:x style:loud', 'footnote "N"', ['bg', 'shadow', 'padding']],
+    ])('names the undrawn keys on the style: of %s', async (line, entity, keys) => {
+        const r = await parse(`${loud}roadmap r start:2026-01-05\n${line}\n${lane}`);
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        const list =
+            keys.length === 1
+                ? `"${keys[0]}"`
+                : `${keys
+                      .slice(0, -1)
+                      .map((k) => `"${k}"`)
+                      .join(', ')} and "${keys[keys.length - 1]}"`;
+        expect(warningMessages(r.diagnostics)).toEqual([
+            `Style "loud" sets ${list}, which ${entity} does not draw. ${keys.length > 1 ? 'They are' : 'It is'} ignored here.`,
+        ]);
+        const [diag] = w0703(r);
+        expect((diag.data as { args: [{ keys: string[] }] }).args[0].keys).toEqual(keys);
+    });
+
+    it('checks a team nested in a team', async () => {
+        const r = await parse(`${loud}roadmap r\nteam org\n  team core style:loud\n${lane}`);
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(w0703(r)).toHaveLength(1);
+    });
+
+    it('checks the style: on a default line', async () => {
+        const r = await parse(`${loud}default footnote style:loud\nroadmap r\n${lane}`);
+        expect(warningMessages(r.diagnostics)).toEqual([
+            'Style "loud" sets "bg", "shadow" and "padding", which "default footnote" does not draw. They are ignored here.',
+        ]);
+    });
+
+    it('stays clean when the style sets only keys the entity draws', async () => {
+        const r = await parse(
+            'config\nstyle ink\n  text: purple\n  weight: bold\n  italic: true\n  font: mono\nroadmap r\nperson sam "Sam" style:ink\nteam core style:ink\nsize med effort:1w style:ink\nfootnote "N" on:x style:ink\n' +
+                lane,
+        );
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it('stays clean on a status style of bg, fg and text', async () => {
+        const r = await parse(
+            `config\nstyle hold\n  bg: yellow\n  fg: orange\n  text: navy\nroadmap r\nstatus hold style:hold\n${lane}`,
+        );
+        expect(warningMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it('does not check the style block itself, nor an item using it', async () => {
+        const r = await parse(`${loud}roadmap r\nswimlane s\n  item x duration:1w style:loud\n`);
+        expect(warningMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it('translates both forms into French', async () => {
+        const r = await parse(
+            `nowline v1 locale:fr\n${loud}default anchor padding:sm\nroadmap r\nperson sam style:loud\n${lane}`,
+        );
+        const texts = w0703(r).map((d) => {
+            const { code, args } = d.data as { code: 'NL.W0703'; args: [never] };
+            return tr('fr', code, ...args);
+        });
+        expect(texts.sort()).toEqual([
+            `Le style «${NBSP}loud${NBSP}» définit «${NBSP}bg${NBSP}», «${NBSP}shadow${NBSP}» et «${NBSP}padding${NBSP}», que person "sam" ne dessine pas. Ces clés sont ignorées ici.`,
+            `«${NBSP}padding${NBSP}» sur «${NBSP}default anchor${NBSP}» est ignoré${NBSP}: ce type d'entité ne la dessine pas.`,
+        ]);
+    });
+});
+
 // Rule 20: header-height:none removes every timeline date strip, so a
 // timeline-position of bottom or both draws no dates (NL.W0704). The roadmap's
 // style resolves as in layout: `default roadmap` (its `style:` block, then its
