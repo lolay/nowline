@@ -51,10 +51,10 @@ import { PADDING_PX, PROGRESS_STRIP_HEIGHT_PX } from '../themes/shared.js';
 import type {
     AuthoredStyle,
     LinkIconKind,
+    MetaRun,
     PositionedCapacity,
     PositionedLabelChip,
     ResolvedSize,
-    MetaRun,
     ResolvedStyle,
     StatusKind,
 } from '../types.js';

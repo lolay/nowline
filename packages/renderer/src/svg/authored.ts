@@ -40,7 +40,9 @@ export function metaTextMarkup(
     if (!runs) return escText(metaText);
     return runs
         .map((run) =>
-            run.style ? tag('tspan', authoredTextAttrs(run.style, fonts), escText(run.text)) : escText(run.text),
+            run.style
+                ? tag('tspan', authoredTextAttrs(run.style, fonts), escText(run.text))
+                : escText(run.text),
         )
         .join('');
 }

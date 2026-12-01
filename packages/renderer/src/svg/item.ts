@@ -175,12 +175,7 @@ function renderItemMetaLine(opts: {
         ` font-size="${fontSize}" fill="${escAttr(color)}">`;
     const { text: numberStr, icon } = capacity;
     if (!icon) {
-        return (
-            openText +
-            metaMarkup +
-            `<tspan dx="${sepDx}">${escText(numberStr)}</tspan>` +
-            '</text>'
-        );
+        return `${openText}${metaMarkup}<tspan dx="${sepDx}">${escText(numberStr)}</tspan></text>`;
     }
     if (icon.kind === 'builtin' && icon.name === 'multiplier') {
         return (

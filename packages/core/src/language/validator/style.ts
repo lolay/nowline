@@ -140,13 +140,7 @@ export function checkStyleReferencesDrawn(file: NowlineFile, accept: ValidationA
             name?: string;
             title?: string;
         };
-        checkStyleReferenceDrawn(
-            decl.properties,
-            entityType,
-            describeNode(decl),
-            styles,
-            accept,
-        );
+        checkStyleReferenceDrawn(decl.properties, entityType, describeNode(decl), styles, accept);
     }
 }
 

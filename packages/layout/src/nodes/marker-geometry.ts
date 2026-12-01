@@ -50,7 +50,10 @@ export const MARKER_BOLD_WIDTH_FACTOR = 1.05;
  * semibold unless its style sets `weight`, an anchor's regular unless its
  * style sets `weight:bold`.
  */
-export function markerLabelBold(isMilestone: boolean, authored: AuthoredStyle | undefined): boolean {
+export function markerLabelBold(
+    isMilestone: boolean,
+    authored: AuthoredStyle | undefined,
+): boolean {
     const weight = authored?.weight;
     return weight === undefined ? isMilestone : weight === 'bold';
 }

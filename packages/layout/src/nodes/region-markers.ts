@@ -18,7 +18,11 @@ import {
     markerRowPlacements,
     packMarkerRow,
 } from './marker-band.js';
-import { MARKER_ROW_PITCH_PX, markerFootnoteReservePx, markerLabelBold } from './marker-geometry.js';
+import {
+    MARKER_ROW_PITCH_PX,
+    markerFootnoteReservePx,
+    markerLabelBold,
+} from './marker-geometry.js';
 import { buildMilestones, type MilestonePlacement, positionMilestones } from './milestone-node.js';
 
 /**
@@ -115,8 +119,12 @@ export function regionMarkerCanvasRightX(
     chartRightX: number,
 ): number {
     const entries: MarkerEntity[] = [
-        ...(region.anchors ?? []).map((a) => positionedEntry(a, markerLabelBold(false, a.authored))),
-        ...(region.milestones ?? []).map((m) => positionedEntry(m, markerLabelBold(true, m.authored))),
+        ...(region.anchors ?? []).map((a) =>
+            positionedEntry(a, markerLabelBold(false, a.authored)),
+        ),
+        ...(region.milestones ?? []).map((m) =>
+            positionedEntry(m, markerLabelBold(true, m.authored)),
+        ),
     ];
     if (entries.length === 0) return chartRightX;
     const rightX = markerLabelsRightX(

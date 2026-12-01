@@ -26,9 +26,9 @@ import {
     MARKER_LABEL_HEIGHT_PX,
     MARKER_ROW_CENTER_OFFSET_PX,
     MARKER_ROW_PITCH_PX,
-    markerLabelBold,
     markerFootnoteReservePx,
     markerFootnoteRun,
+    markerLabelBold,
 } from './marker-geometry.js';
 import type { MilestonePlacement } from './milestone-node.js';
 

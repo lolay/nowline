@@ -81,8 +81,14 @@ export function sequenceItem(
         );
     }
     const { naturalWidth, style, status, progress, footnoteIndicators, caption } = measure;
-    const { metaText, ownerDisplay, capacity, capacityTrailingWidth, metaRuns, metaStyleExtraWidth } =
-        measure.meta;
+    const {
+        metaText,
+        ownerDisplay,
+        capacity,
+        capacityTrailingWidth,
+        metaRuns,
+        metaStyleExtraWidth,
+    } = measure.meta;
     const linkInfo = measure.link;
     const hasLinkIcon = linkInfo.icon !== 'none';
     const chipSamples = measure.chips.samples;

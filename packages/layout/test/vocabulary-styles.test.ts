@@ -24,7 +24,7 @@ async function lay(source: string): Promise<PositionedRoadmap> {
 function item(model: PositionedRoadmap, id: string): PositionedItem {
     const lane = model.swimlanes[0] as PositionedSwimlane;
     const found = lane.children.find((c) => c.kind === 'item' && c.id === id);
-    if (!found || found.kind !== 'item') throw new Error(`no item ${id}`);
+    if (found?.kind !== 'item') throw new Error(`no item ${id}`);
     return found;
 }
 
@@ -204,7 +204,9 @@ ${lane}
 
     it('widens the lane tab for a bold owner', async () => {
         const plain = await lay(
-            roadmap('size med "M" effort:1w\nperson sam "Sam"\nteam core "Core Platform"\nstatus on-hold'),
+            roadmap(
+                'size med "M" effort:1w\nperson sam "Sam"\nteam core "Core Platform"\nstatus on-hold',
+            ),
         );
         const bold = await lay(
             roadmap(

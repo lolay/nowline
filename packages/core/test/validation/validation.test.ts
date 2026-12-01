@@ -2187,8 +2187,14 @@ describe('NL.W0703: style keys a vocabulary or marker entity does not draw', () 
     });
 
     it.each([
-        ['anchor', 'bg:red fg:blue text:navy border:dashed shadow:soft font:mono weight:bold italic:true'],
-        ['milestone', 'bg:red fg:blue text:navy border:dotted shadow:hard font:serif weight:thin italic:true'],
+        [
+            'anchor',
+            'bg:red fg:blue text:navy border:dashed shadow:soft font:mono weight:bold italic:true',
+        ],
+        [
+            'milestone',
+            'bg:red fg:blue text:navy border:dotted shadow:hard font:serif weight:thin italic:true',
+        ],
         ['footnote', 'fg:purple text:navy font:mono weight:bold italic:true'],
     ])('stays clean on default %s with the keys it draws', async (entity, props) => {
         const r = await parse(`config\ndefault ${entity} ${props}\nroadmap r\n${lane}`);

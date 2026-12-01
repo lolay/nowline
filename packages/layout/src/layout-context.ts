@@ -20,7 +20,11 @@ import type { BandScale } from './band-scale.js';
 import { type resolveCalendar, resolveSizes } from './calendar.js';
 import type { FootnoteIndex } from './nodes/footnote-node.js';
 import type { RoadmapSchedule, ScheduledSpan } from './schedule.js';
-import { isAuthoredStyleEmpty, resolveAuthoredStyle, type StyleContext } from './style-resolution.js';
+import {
+    isAuthoredStyleEmpty,
+    resolveAuthoredStyle,
+    type StyleContext,
+} from './style-resolution.js';
 import type { Theme } from './themes/shape.js';
 import type { TimeScale } from './time-scale.js';
 import type {
