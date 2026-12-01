@@ -136,3 +136,24 @@ swimlane docs "Docs" after:beta
         expect(schedule.items.get('d')!.start.toISOString()).toBe('2026-03-16T00:00:00.000Z');
     });
 });
+
+describe('exportMsProjXml — before: on a lane, group or parallel', () => {
+    it('counts each as dropped in the lossy report', async () => {
+        const inputs = await buildExportInputs(`nowline v1
+
+roadmap lanes "Lanes" start:2026-03-02
+
+anchor freeze date:2026-03-09
+
+swimlane docs "Docs" before:freeze
+  group g "G" before:freeze
+    item a "A" duration:1w
+  parallel p "P" before:freeze
+    item b "B" duration:1w
+    item c "C" duration:1w
+`);
+        const messages: string[] = [];
+        exportMsProjXml(inputs, { onLossy: (m) => messages.push(m) });
+        expect(messages.join('\n')).toMatch(/before \(3\)/);
+    });
+});

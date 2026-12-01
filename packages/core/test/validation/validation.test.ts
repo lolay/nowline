@@ -607,6 +607,20 @@ swimlane s
             expect(cycles(r.diagnostics)).toEqual([]);
         });
 
+        it('a reference to a swimlane id closes no loop', async () => {
+            // Regression: before:s made the lane's node a source, so the
+            // lane's inside edge back from a closed a false loop.
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  item a duration:1w',
+                    'swimlane t',
+                    '  item x duration:1w after:a before:s',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([]);
+        });
+
         it('a loop through a later lane that waits on its after: is an error', async () => {
             const r = await parse(
                 lines(

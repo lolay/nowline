@@ -461,7 +461,8 @@ export const messages = {
             parallel: 'Parallel block',
             swimlane: 'Swimlane',
         }[a.kind ?? 'item'];
-        const subject = a.name ? `${what} "${a.name}"` : `A ${what.toLowerCase()}`;
+        const article = what === 'Item' ? 'An' : 'A';
+        const subject = a.name ? `${what} "${a.name}"` : `${article} ${what.toLowerCase()}`;
         return a.anchor
             ? `${subject} extends past its "before:" anchor "${a.anchor}".`
             : `${subject} extends past its "before:" anchor.`;

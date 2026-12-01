@@ -237,6 +237,16 @@ swimlane s "Team"
         expect(container(model, 'g').overflowBox).toBeUndefined();
     });
 
+    it('is omitted for an empty block past its cap', async () => {
+        const model = await laidOut(`
+swimlane s "Team"
+  item a "A" duration:3w
+  parallel p "P" before:freeze
+`);
+        expect(container(model, 'p').overflowBox).toBeUndefined();
+        expect(collectLayoutInsights(model).some((i) => i.message.includes('"p"'))).toBe(false);
+    });
+
     it('reports NL.I1003 for each overrunning container', async () => {
         const model = await laidOut(body);
         const messages = collectLayoutInsights(model)

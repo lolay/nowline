@@ -232,7 +232,7 @@ export function renderSwimlaneBg(s: PositionedSwimlane, palette: Theme): string 
  * grid and the children so it sits behind them (specs/rendering.md
  * "Before Constraints"). Empty when there is no overrun.
  */
-function renderOverrunTint(box: BoundingBox | undefined, palette: Theme): string {
+export function renderOverrunTint(box: BoundingBox | undefined, palette: Theme): string {
     if (!box) return '';
     return tag('rect', {
         x: num(box.x),

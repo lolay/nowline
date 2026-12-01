@@ -21,9 +21,8 @@
 //
 // An id names its first declaration; a reference to a group or parallel waits
 // for its end. A swimlane is one node, its start: its children wait for it
-// (`inside`), but it has no end node, since nothing schedules after a
-// swimlane, so a reference to a swimlane id closes no loop. Inline date
-// literals are not nodes.
+// (`inside`). Nothing schedules against a swimlane's id, so a reference to
+// one adds no edge and closes no loop. Inline date literals are not nodes.
 
 import type { AstNode } from 'langium';
 import type {
@@ -197,6 +196,10 @@ export function buildDependencyGraph(entries: Iterable<AstNode>): DependencyGrap
             if (key !== 'after' && key !== 'before') continue;
             for (const ref of refValues(prop)) {
                 const target = declared(ref);
+                // No engine schedules against a swimlane's id, so a reference
+                // to one is no edge: the lane's node carries only its own
+                // `after:` and its children's `inside` edges.
+                if (target && isSwimlaneDeclaration(target)) continue;
                 if (key === 'after') {
                     const from = startNode(owner);
                     const to = target ? endNode(target) : idNode(ref);

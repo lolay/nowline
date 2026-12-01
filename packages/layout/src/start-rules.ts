@@ -131,6 +131,8 @@ export function containerOverrun(
     span: { startX: number; endX: number; y: number; height: number },
     ctx: LayoutContext,
 ): { box: BoundingBox; ref: string } | undefined {
+    // No work (an empty block) has nothing to overrun.
+    if (span.endX <= span.startX) return undefined;
     const cap = resolveBeforeCap(props, ctx);
     if (cap === undefined || span.endX <= cap.x) return undefined;
     const x = Math.max(cap.x, span.startX);
