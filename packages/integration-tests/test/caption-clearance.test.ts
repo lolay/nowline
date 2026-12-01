@@ -99,7 +99,12 @@ function paintedCaptionXByBar(svg: string): Map<string, number | undefined> {
         const rect = group.match(/<rect [^>]*>/)?.[0] ?? '';
         const attr = (el: string, name: string) =>
             Number(el.match(new RegExp(`(?:^|\\s)${name}="([^"]+)"`))?.[1]);
-        const key = barKey(attr(rect, 'x'), attr(rect, 'y'), attr(rect, 'width'));
+        // An item with breaks paints one `<path>` per stretch; its first one
+        // carries the caption, and is keyed by its top y and right edge.
+        const path = group.match(/<path d="M[\d.]+ ([\d.]+) H([\d.]+) /);
+        const key = path
+            ? firstStretchKey(Number(path[2]), Number(path[1]))
+            : barKey(attr(rect, 'x'), attr(rect, 'y'), attr(rect, 'width'));
         const texts = [...group.matchAll(/<text ([^>]*)>/g)].map((m) => m[1]);
         const caption =
             texts.find((t) => attr(t, 'font-size') === 13) ??
@@ -113,6 +118,16 @@ function paintedCaptionXByBar(svg: string): Map<string, number | undefined> {
 /** Rounded to hundredths, the precision the SVG writer keeps, so model and SVG keys agree. */
 function barKey(x: number, y: number, width: number): string {
     return [x, y, width].map((n) => Math.round(n * 100)).join(',');
+}
+
+/** The key of an item with breaks: its first stretch's right edge and the bar's top. */
+function firstStretchKey(right: number, y: number): string {
+    return `stretch:${Math.round(right * 100)},${Math.round(y * 100)}`;
+}
+
+/** The bar the caption sits in: the first stretch of an item with breaks, else the box. */
+function captionBar(item: PositionedItem): { x: number; width: number } {
+    return item.stretches?.[0] ?? item.box;
 }
 
 function* itemsOf(children: PositionedTrackChild[]): Generator<PositionedItem> {
@@ -144,7 +159,8 @@ interface Overlap {
 /** The first in-bar title line against the top-right cluster, or null when clear. */
 function firstLineOverlap(item: PositionedItem, captionX: number): Overlap | null {
     if (item.textSpills) return null;
-    const right = item.box.x + item.box.width;
+    const bar = captionBar(item);
+    const right = bar.x + bar.width;
     const line1 = item.titleLines?.[0] ?? item.title.split('\n')[0];
     const line1Right = captionX + line1.length * 13 * 0.58;
 
@@ -179,7 +195,7 @@ function leftOverlap(item: PositionedItem, captionX: number): LeftOverlap | null
     if (item.linkIcon !== 'none' && !item.iconSpills) {
         edges.push({
             decoration: 'link tile',
-            right: item.box.x + LINK_TILE_RIGHT_OFFSET_PX,
+            right: captionBar(item).x + LINK_TILE_RIGHT_OFFSET_PX,
         });
     }
     for (const pin of item.inlineDatePins ?? []) {
@@ -233,7 +249,10 @@ for (const dir of SOURCE_DIRS) {
             if (item.inlineDatePins?.some((p) => p.side === 'after' && !p.spilled)) {
                 scan.withAfterGlyph += 1;
             }
-            const key = barKey(item.box.x, item.box.y, item.box.width);
+            const first = item.stretches?.[0];
+            const key = first
+                ? firstStretchKey(first.x + first.width, item.box.y)
+                : barKey(item.box.x, item.box.y, item.box.width);
             if (!captionXs.has(key)) {
                 throw new Error(`${scan.name}: no painted item for ${JSON.stringify(item.title)}`);
             }

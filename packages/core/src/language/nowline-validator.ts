@@ -25,6 +25,7 @@ import type {
     WorkingDeclaration,
 } from '../generated/ast.js';
 import { isSwimlaneDeclaration } from '../generated/ast.js';
+import { evaluateBreaks } from './breaks.js';
 import type { NowlineAstType, NowlineServices } from './nowline-module.js';
 import * as calendar from './validator/calendar.js';
 import * as colors from './validator/colors.js';
@@ -33,7 +34,7 @@ import * as properties from './validator/properties.js';
 import * as references from './validator/references.js';
 import * as structure from './validator/structure.js';
 import * as style from './validator/style.js';
-import { acceptWaveFinding } from './validator/support.js';
+import { acceptBreakFinding, acceptWaveFinding } from './validator/support.js';
 import * as symbols from './validator/symbols.js';
 import { checkWaveDeclarations, evaluateWaveProperties, fileRefLookup, ownWaves } from './waves.js';
 import { evaluateWaveOrder } from './waves-order.js';
@@ -54,6 +55,7 @@ export function registerValidationChecks(services: NowlineServices): void {
             validator.checkInlineDatePins,
             validator.checkCircularDependencies,
             validator.checkWaves,
+            validator.checkBreaks,
             validator.checkDuplicateSizeIds,
             validator.checkCalendarBlockConsistency,
             validator.checkHiddenTimelineStrip,
@@ -353,6 +355,13 @@ export class NowlineValidator {
             lookup: fileRefLookup(file),
         };
         for (const finding of evaluateWaveOrder(scope, waves)) acceptWaveFinding(accept, finding);
+    }
+
+    // --- Breaks (specs/break.md §5): BK2-BK7 over every break in the file. BK8
+    // is checkCircularDependencies, which sees a break's references as edges of
+    // its item ---
+    checkBreaks(file: NowlineFile, accept: ValidationAcceptor): void {
+        for (const finding of evaluateBreaks(file)) acceptBreakFinding(accept, finding);
     }
 
     checkDuplicateSizeIds(file: NowlineFile, accept: ValidationAcceptor): void {

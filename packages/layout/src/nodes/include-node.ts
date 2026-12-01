@@ -63,6 +63,7 @@ export function buildIncludeRegions(
                 axisColumns: ctx.axisColumns,
                 bandScale: ctx.bandScale,
                 waves: ctx.waves,
+                breakPaused: ctx.breakPaused,
             },
             {
                 chartTopY: innerStartY,

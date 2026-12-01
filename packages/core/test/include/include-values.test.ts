@@ -137,6 +137,15 @@ describe('property values in included files', () => {
         expect(values(r)).toEqual([['child.nowline', 5, 'NL.E0415']]);
     });
 
+    it('reports a malformed duration on a break in an included file', async () => {
+        const withBreak = child.replace(
+            'duration:wat',
+            'duration:1w\n    break after:1w duration:oops',
+        );
+        const r = await resolveAt({ 'host.nowline': host(''), 'child.nowline': withBreak });
+        expect(values(r)).toEqual([['child.nowline', 6, 'NL.E0400']]);
+    });
+
     it('reports a grandchild, and a file reached twice only once', async () => {
         const mid = (inc: string) =>
             [

@@ -58,6 +58,30 @@ export function* trackNodes(lanes: Iterable<SwimlaneDeclaration>): Generator<Tra
     for (const lane of lanes) yield* trackDescendants(lane);
 }
 
+/**
+ * A lookup over the named swimlanes, groups, parallels and items of `lanes`:
+ * the declarations an `after:`, `before:` or break reference can name besides
+ * anchors, milestones and waves. The first declaration of a repeated id wins.
+ * The map is built on first use.
+ */
+export function trackRefLookup(
+    lanes: Iterable<SwimlaneDeclaration>,
+): (id: string) => AstNode | undefined {
+    let named: Map<string, AstNode> | undefined;
+    return (id) => {
+        if (!named) {
+            named = new Map();
+            for (const lane of lanes) {
+                if (lane.name && !named.has(lane.name)) named.set(lane.name, lane);
+                for (const node of trackNodes([lane])) {
+                    if (node.name && !named.has(node.name)) named.set(node.name, node);
+                }
+            }
+        }
+        return named.get(id);
+    };
+}
+
 // Track nodes under a swimlane, group or parallel, pre-order.
 function* trackDescendants(
     container: SwimlaneDeclaration | GroupBlock | ParallelBlock,

@@ -204,6 +204,7 @@ swimlane platform
 | `roadmap` | The top-level roadmap declaration. At most one per file. |
 | `swimlane` | A horizontal lane of work. |
 | `item` | A unit of work inside a swimlane. |
+| `break` | A line under an item that pauses its work for a stretch (`break after:2w before:launch`). Takes two of `after:`, `before:` and `duration:`; the item draws as stretches joined by a dotted line. |
 | `parallel` | A block whose children run concurrently. |
 | `group` | A logical grouping of items, rendered together. |
 | `anchor` | A named date on the timeline. |
@@ -223,6 +224,7 @@ item auth "Auth refactor"
   status: in-progress       // builtin or custom from config
   owner: sam                // id reference (person or team)
   wave: build               // barrier the item belongs to (a declared wave)
+  // `break after:2w duration:1w` on an indented line pauses the work for 1w after 2w
   after: kickoff            // dependency (single)
   after: [kickoff, approvals] // dependency (list)
   remaining: 30%             // percentage
@@ -272,6 +274,7 @@ Progressively-richer examples are included. Every build of `main` renders them, 
 - [`examples/nested.nowline`](./examples/nested.nowline) + [`examples/nested/`](./examples/nested) — parent Security swimlane plus five isolated per-team roadmap includes (iOS, Android, Web, Platform, Data). Demonstrates `roadmap:isolate`.
 - [`examples/waves.nowline`](./examples/waves.nowline) — `wave` barriers: three waves (Foundations, Build, Launch) across three lanes, a `group wave:` that assigns its children, unwaved background work, and milestones `after:` a wave.
 - [`examples/waves-program.nowline`](./examples/waves-program.nowline) + [`examples/waves-program/`](./examples/waves-program) — multi-team waves: web and API team files re-declare the same waves (with a start floor), so each renders alone and the program file merges them behind one barrier.
+- [`examples/breaks.nowline`](./examples/breaks.nowline) — `break`: search, wallet and observability work that pauses across waves, and a migration held by an anchor.
 
 ## Editor support
 

@@ -8,7 +8,10 @@
 // Checked on every item A places (main lanes and first-level isolated
 // regions) of every sample under `examples/` and `tests/`, laid out as
 // `nowline <file> --now 2026-02-09` lays them out, and on the 60 generated
-// roadmaps with waves.
+// roadmaps with waves. An item with breaks is also held to engine C's
+// stretches, one by one (specs/break.md §6): the interim drawing is one bar
+// from the first start to the last end, so the hull is what the box must match
+// and the stretches are read off the measure.
 
 import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -28,6 +31,7 @@ import type {
     PositionedSwimlane,
     PositionedTrackChild,
 } from '../src/types.js';
+import { BREAK_EXTRAS, BREAK_ROADMAPS } from './break-roadmaps.js';
 import { generateRoadmap, mulberry32 } from './generated-roadmaps.js';
 import { parseAndResolve } from './helpers.js';
 
@@ -129,6 +133,52 @@ function violations(
     return { compared, out };
 }
 
+/**
+ * Engine A's stretches of every item with breaks against engine C's, as
+ * logical x edges (`measure.breaks`). An item with no gap is one stretch in
+ * both. Returns each disagreement and how many items with breaks were compared.
+ */
+function stretchViolations(
+    file: NowlineFile,
+    resolved: ResolveResult,
+): { compared: number; out: string[] } {
+    const traced = new Map<PositionedItem, { measure: ItemMeasure; scale: TimeScale }>();
+    setItemNodeTrace((node, ctx, item) =>
+        traced.set(item, { measure: node.geometry as ItemMeasure, scale: ctx.time }),
+    );
+    const schedule = scheduleRoadmap(file, resolved, { plan: buildWavePlan(resolved) ?? null });
+    try {
+        layoutRoadmap(file, resolved, { schedule });
+    } finally {
+        setItemNodeTrace(undefined);
+    }
+    const out: string[] = [];
+    let compared = 0;
+    for (const { measure, scale } of traced.values()) {
+        if (!measure.breaks) continue;
+        const c = schedule.byNode.get(measure.node);
+        if (!c) continue;
+        compared++;
+        const expected = (c.stretches ?? [c]).map((t) => [
+            scale.forward(t.start),
+            scale.forward(t.end),
+        ]);
+        const actual = measure.breaks.stretches.map((t) => [t.start, t.end]);
+        const same =
+            expected.length === actual.length &&
+            expected.every(
+                (e, i) =>
+                    Math.abs(e[0] - actual[i][0]) < 1e-4 && Math.abs(e[1] - actual[i][1]) < 1e-4,
+            );
+        if (!same) {
+            out.push(
+                `${measure.node.name}: A ${JSON.stringify(actual)} vs C ${JSON.stringify(expected)}`,
+            );
+        }
+    }
+    return { compared, out };
+}
+
 afterEach(() => setItemNodeTrace(undefined));
 
 describe('every bar spans its scheduled dates (true-width layout)', () => {
@@ -150,5 +200,17 @@ describe('every bar spans its scheduled dates (true-width layout)', () => {
             expect(out, gen.source).toEqual([]);
             expect(compared, gen.source).toBeGreaterThan(0);
         }
+    });
+});
+
+describe('items with breaks span their scheduled dates and stretches', () => {
+    it.each(Object.entries({ ...BREAK_ROADMAPS, ...BREAK_EXTRAS }))('%s', async (_name, source) => {
+        const { file, resolved } = await parseAndResolve(source);
+        const hull = violations(file, resolved, TODAY);
+        expect(hull.out).toEqual([]);
+        expect(hull.compared).toBeGreaterThan(0);
+        const stretches = stretchViolations(file, resolved);
+        expect(stretches.out).toEqual([]);
+        expect(stretches.compared).toBeGreaterThan(0);
     });
 });

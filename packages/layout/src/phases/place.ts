@@ -93,6 +93,7 @@ export function placeChart(
             calendar,
             axisColumns: new AxisColumns(window, timeScale),
             bandScale: defaultRowBand(),
+            breakPaused: localeStrings(scope.locale).breakPaused,
             waves: plan
                 ? createWaveLayoutState(
                       plan,

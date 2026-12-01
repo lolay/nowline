@@ -6,7 +6,7 @@
 
 import type { ItemDeclaration } from '@nowline/core';
 import { withDefaultProps } from '@nowline/core/internal';
-import { propValues } from '../dsl-utils.js';
+import { formatIsoDate, propValues } from '../dsl-utils.js';
 import { computeItemInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
     ITEM_CAPTION_INSET_X_PX,
@@ -104,13 +104,16 @@ export function sequenceItem(
     const chipsOutside = measure.chips.outside;
     // Logical extent: the item's span in time; the bar box is inset from it
     // by its seams (specs/true-width-layout.md §3.1).
-    const logicalLeft = placedStartX;
-    const logicalRight = placedStartX + naturalWidth;
+    const logicalLeft = measure.itemStartX;
+    const logicalRight = logicalLeft + naturalWidth;
     // Duration end: where the item ends in time. The time paths take it
     // (the cursor, `after:` references, the wave barrier), so what follows
     // starts on its date, as in engine C; the bar is drawn inside it
     // (specs/true-width-layout.md §3.1).
-    const durationEndX = placedStartX + itemSpanPx(ctx, placedStartX, measure.durationDays);
+    // An item with breaks ends where its last piece does.
+    const durationEndX = measure.breaks
+        ? measure.breaks.end
+        : placedStartX + itemSpanPx(ctx, placedStartX, measure.durationDays);
 
     // Handle `before:` — the item must end by its earliest cap
     // (`earliestBeforeCap`). The cap is a time path: the item overflows when
@@ -121,14 +124,23 @@ export function sequenceItem(
     const cap = earliestBeforeCap(beforeRaw, ctx);
     if (cap !== undefined && durationEndX > cap.x) {
         hasOverflow = true;
-        // The tail covers only the late part of this item: from the cap, or
-        // from the item's start when it starts past the cap, never leftward
-        // over the work ahead of it.
-        const tailLeftX = Math.max(cap.x, logicalLeft);
+        // The tail covers only the late part of this item, never leftward
+        // over the work ahead of it: from the cap, or from the item's start
+        // when it starts past the cap. It belongs to the last stretch of an
+        // item with breaks: a cap inside a gap or an earlier stretch starts
+        // it at the last stretch's left edge, so it never paints across a
+        // gap (specs/break.md §4.3). `measure.breaks.stretches` are the
+        // item's px stretches, the last one's start being exactly on its date.
+        const gaps = measure.breaks?.stretches;
+        const tailFloorX =
+            gaps && gaps.length > 1
+                ? Math.max(logicalLeft, gaps[gaps.length - 1].start)
+                : logicalLeft;
+        const tailX = Math.max(cap.x, tailFloorX);
         overflowBox = {
-            x: tailLeftX,
+            x: tailX,
             y: cursor.y,
-            width: logicalRight - tailLeftX,
+            width: logicalRight - tailX,
             // The bar's full height, grown by a wrapped title or chips.
             height: ctx.bandScale.bandwidth() + measure.barExtra,
         };
@@ -143,6 +155,15 @@ export function sequenceItem(
     const placed = itemNode.place({ x: logicalLeft, y: cursor.y }, placeCtx);
     const itemBox = placed.box;
     const bandwidth = ctx.bandScale.bandwidth();
+    // An item with a real gap lays its caption out ONCE, against the first
+    // stretch (specs/break.md §6): `capBox` is the bar every in-bar
+    // decoration, the footnote run and the chips sit in, `spillBarRightX` where
+    // the spill column hangs from (the first stretch, else the last one).
+    const stretches = placed.stretches;
+    const capBox: BoundingBox = stretches
+        ? { x: stretches[0].x, y: itemBox.y, width: stretches[0].width, height: itemBox.height }
+        : itemBox;
+    const spillBarRightX = measure.spillBarRightX ?? itemBox.x + itemBox.width;
 
     // Narrow-bar decoration spill — when a bar is too narrow to host
     // the dot, link icon, or footnote with its full inset, those
@@ -157,14 +178,14 @@ export function sequenceItem(
     // title visually adjacent — otherwise a spilled icon would
     // float at `bar.right + 6` while the title stayed inside the
     // bar, breaking the icon→title affordance.
-    const dotSpills = itemBox.width < MIN_BAR_WIDTH_FOR_DOT_PX;
+    const dotSpills = capBox.width < MIN_BAR_WIDTH_FOR_DOT_PX;
     // Measured on the same box width as the other two.
     const iconSpills = caption.iconSpills;
     // The footnote run: in the bar's top row when it fits, else in the
     // spill column (`itemFootnoteRun`).
     const footnoteRun = itemFootnoteRun({
         numbers: footnoteIndicators,
-        barWidth: itemBox.width,
+        barWidth: capBox.width,
         hasLinkIcon,
         hasAfterGlyph: pickInlineDate(afterRaw) !== undefined,
         hasBeforeGlyph: pickInlineDate(beforeRaw) !== undefined,
@@ -240,7 +261,7 @@ export function sequenceItem(
         (chipsOutside && textSpills) || (!chipsOutside && chipSamples.length > 0);
     const chipRow0Y = stackBelowCaption ? Math.max(baseChipY, captionStackChipY) : baseChipY;
     const chipStartX = chipsOutside
-        ? itemBox.x + itemBox.width + ITEM_CAPTION_SPILL_GAP_PX
+        ? spillBarRightX + ITEM_CAPTION_SPILL_GAP_PX
         : itemBox.x + ITEM_CAPTION_INSET_X_PX;
 
     let chipsRightX = chipStartX;
@@ -314,7 +335,7 @@ export function sequenceItem(
         captionSpillWidth = Math.max(titleW, metaW);
     }
     const spill = layoutSpillCluster({
-        barRightX: itemBox.x + itemBox.width,
+        barRightX: spillBarRightX,
         iconSpills,
         captionWidth: captionSpillWidth,
         footnoteWidth: footnoteRun?.spills ? footnoteRun.width : 0,
@@ -339,7 +360,14 @@ export function sequenceItem(
     // A member's end feeds its wave's barrier: its duration end, the lane
     // cursor's advance in `sequenceRowTrack`, never a group box or a
     // caption spill (specs/waves.md §8.4).
-    accumulateWaveMember(node, durationEndX, ctx);
+    // One call per piece, each in its own wave (specs/break.md §4.4).
+    if (measure.breaks) {
+        for (const piece of measure.breaks.pieces) {
+            accumulateWaveMember(node, piece.end, ctx, piece.wave);
+        }
+    } else {
+        accumulateWaveMember(node, durationEndX, ctx);
+    }
     // Drawing / flow maps key on a registration handle EVERY item has: the
     // explicit id when present, else a synthetic, non-referenceable handle
     // (see `syntheticItemKey`). This lets a title-only item register its own
@@ -363,7 +391,7 @@ export function sequenceItem(
     cursor.height = Math.max(cursor.height, ctx.bandScale.step() + barExtra);
 
     const inlineDatePins = computeItemInlineDatePins({
-        box: itemBox,
+        box: capBox,
         afterDate: pickInlineDate(afterRaw),
         beforeDate: pickInlineDate(beforeRaw),
         hasLinkIcon,
@@ -402,6 +430,13 @@ export function sequenceItem(
             ? { titleLines: captionLines }
             : {}),
         box: itemBox,
+        ...(stretches
+            ? {
+                  stretches,
+                  captionPlacement: measure.captionPlacement,
+                  pauseTooltips: pauseTooltips(node, ctx, measure.drawnGaps),
+              }
+            : {}),
         dateSpan: { startX: logicalLeft, endX: logicalRight },
         status,
         statusDotColor: itemStatusDotColor(node.properties, status, style, ctx),
@@ -489,6 +524,39 @@ function itemStatusDotColor(
 export function syntheticItemKey(node: ItemDeclaration): string {
     const start = node.$cstNode?.range.start;
     return `#item@${start ? start.line + 1 : 0}:${start ? start.character + 1 : 0}`;
+}
+
+/**
+ * One `Paused <ISO start> to <ISO end>` line per gap of an item with breaks,
+ * from engine C's stretches (specs/break.md §7). The pause starts on the first
+ * working day the item does not work: the day after a stretch's last worked
+ * day, skipping non-working days, so work that stopped on a Friday pauses from
+ * the Monday (not the Saturday the stretch's exclusive end falls on). It ends
+ * on the next stretch's first day.
+ */
+function pauseTooltips(
+    node: ItemDeclaration,
+    ctx: LayoutContext,
+    drawnGaps?: readonly number[],
+): string[] {
+    const stretches = ctx.schedule.byNode.get(node)?.stretches ?? [];
+    const { working } = ctx.schedule.calendar;
+    const { startDate } = ctx.schedule;
+    const lines: string[] = [];
+    for (let k = 0; k + 1 < stretches.length; k += 1) {
+        // A pause too narrow to draw is not painted, so it gets no line.
+        if (drawnGaps && !drawnGaps.includes(k)) continue;
+        const pauseStart = working.dateAtWorkingIndex(
+            startDate,
+            working.workingIndexOf(startDate, stretches[k].end),
+        );
+        lines.push(
+            ctx.breakPaused
+                .replace('{start}', formatIsoDate(pauseStart))
+                .replace('{end}', formatIsoDate(stretches[k + 1].start)),
+        );
+    }
+    return lines;
 }
 
 /** A `past <cap>` label is painted only on a tail wider than this. */

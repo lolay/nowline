@@ -14,6 +14,7 @@ const EXAMPLES = [
     'inline-date-pins.nowline',
     'showcase.nowline',
     'waves.nowline',
+    'breaks.nowline',
     'working-calendar.nowline',
 ];
 
@@ -105,6 +106,56 @@ describe('convert — round-trip of tests/custom-colors.nowline', () => {
             await textToJsonString(printNowlineFile(firstJson.ast), file),
         );
         expect(stripPositions(secondJson.ast)).toEqual(stripPositions(firstJson.ast));
+    });
+});
+
+// Breaks (specs/break.md) appear in no example or fixture yet (layout does not draw
+// them, and `examples/` and `tests/` are rendered by the build), so their sources
+// round-trip inline, in both directions.
+const BREAK_SOURCES: Array<[string, string]> = [
+    [
+        'description then breaks',
+        'nowline v1\n\nroadmap r "R" start:2026-01-05 scale:1w\n\nswimlane s "S"\n  item a "A" duration:6w wave:w1\n    description "Why"\n    break after:2w before:launch\n    break before:1w duration:1w\n',
+    ],
+    [
+        'breaks only, keys out of order',
+        'nowline v1\n\nroadmap r "R" start:2026-01-05 scale:1w\n\nswimlane s "S"\n  item a duration:4w\n    break duration:2w before:2026-01-26\n    break duration:1w after:50%\n  item b duration:1w\n',
+    ],
+    [
+        'breaks inside a group and a parallel, and a value named break',
+        'nowline v1\n\nroadmap r "R" start:2026-01-05 scale:1w\n\nswimlane s "S"\n  group g\n    item break duration:4w\n      break after:2w duration:1w\n  parallel\n    item b duration:4w after:break\n      break after:break duration:1w\n',
+    ],
+];
+
+describe('convert — round-trip of items with breaks', () => {
+    for (const [label, source] of BREAK_SOURCES) {
+        it(`${label}: text -> json -> text is stable after first canonicalization`, async () => {
+            const canonical = await textToText(source, 'breaks.nowline');
+            expect(canonical).toContain('    break ');
+            const canonicalJson = JSON.parse(await textToJsonString(canonical, 'breaks.nowline'));
+            expect(printNowlineFile(canonicalJson.ast)).toBe(canonical);
+        });
+
+        it(`${label}: json -> text -> json is stable (after canonicalization)`, async () => {
+            const firstJson = JSON.parse(
+                await textToJsonString(
+                    await textToText(source, 'breaks.nowline'),
+                    'breaks.nowline',
+                ),
+            );
+            const parsed = parseNowlineJson(JSON.stringify(firstJson), 'breaks.nowline');
+            expect(parsed.ast.$type).toBe('NowlineFile');
+            const secondJson = JSON.parse(
+                await textToJsonString(printNowlineFile(firstJson.ast), 'breaks.nowline'),
+            );
+            expect(stripPositions(secondJson.ast)).toEqual(stripPositions(firstJson.ast));
+        });
+    }
+
+    it('canonical text puts a break keys in the order after, before, duration', async () => {
+        const canonical = await textToText(BREAK_SOURCES[1][1], 'breaks.nowline');
+        expect(canonical).toContain('    break before:2026-01-26 duration:2w\n');
+        expect(canonical).toContain('    break after:50% duration:1w\n');
     });
 });
 

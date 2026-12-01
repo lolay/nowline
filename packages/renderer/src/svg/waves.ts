@@ -32,7 +32,7 @@ import {
 } from '@nowline/layout';
 import { type FootnoteInks, footnoteRunMarkup } from './authored.js';
 import { renderInlineDatePins } from './item.js';
-import { intersectBox } from './primitives.js';
+import { endsPath, intersectBox } from './primitives.js';
 import type { FontFamilies } from './render.js';
 import { escText, num, tag, textTag } from './xml.js';
 
@@ -128,9 +128,19 @@ export function hatchOverlay(
     style: ResolvedStyle,
     kind: WaveHatchKind,
     idPrefix: string,
+    ends?: { left: boolean; right: boolean },
 ): string {
     const inset = 0.5;
     const rx = Math.min(CORNER_RADIUS_PX[style.cornerRadius] ?? 4, box.height / 2);
+    if (ends) {
+        // A stretch of an item with a gap: its gap-facing side is square.
+        const w = Math.max(0, box.width - 2 * inset);
+        const h = Math.max(0, box.height - 2 * inset);
+        return tag('path', {
+            d: endsPath(box.x + inset, box.y + inset, w, h, Math.min(rx, w / 2, h / 2), ends),
+            fill: waveHatchUrl(idPrefix, kind),
+        });
+    }
     return tag('rect', {
         x: num(box.x + inset),
         y: num(box.y + inset),

@@ -220,6 +220,15 @@ export function visitAllProperties(
         for (const p of file.roadmapDecl.properties) visit(p, file.roadmapDecl);
     }
     for (const entry of file.roadmapEntries) visitProperties(entry, visit);
+    // `BreakDeclaration` is not a declaration the shared walkers visit (it has
+    // no id), so the ids a break's `after:` / `before:` name are walked here
+    // (specs/break.md §8).
+    for (const node of declarations(file)) {
+        if (!isItemDeclaration(node)) continue;
+        for (const brk of node.breaks) {
+            for (const p of brk.properties) visit(p, brk);
+        }
+    }
 }
 
 /**

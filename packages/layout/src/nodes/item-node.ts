@@ -138,11 +138,15 @@ export interface ItemNodeGeometry {
     caption: ItemCaptionMeasure;
     /** Growth over the band height (a wrapped title, a chip column); 0 for none. */
     barExtra: number;
+    /** The bars of an item with a real gap (`stretchBoxes`), when it has one. */
+    stretches?: Array<{ x: number; width: number; work: number }>;
 }
 
 export interface PlacedItemGeometry {
     id: string;
     box: BoundingBox;
+    /** The item's stretches in x (`ItemNodeGeometry.stretches`). */
+    stretches?: Array<{ x: number; width: number; work: number }>;
     /**
      * X for the title/meta text. Equal to `box.x + TEXT_INSET_PX`
      * when text fits inside the bar; otherwise positioned just past
@@ -189,6 +193,83 @@ export function itemBarInsetPx(logicalWidth: number): number {
  */
 export function itemVisualWidth(logicalWidth: number): number {
     return Math.max(MIN_ITEM_WIDTH, logicalWidth - 2 * itemBarInsetPx(logicalWidth));
+}
+
+/** The narrowest pause (px) between two painted stretches that is still drawn. */
+export const MIN_DRAWN_GAP_PX = 1;
+
+/** The bars `planStretches` paints, and which gap sits between each pair. */
+export interface StretchPlan {
+    boxes: Array<{ x: number; width: number; work: number }>;
+    /** `gaps[j]` is the index (in the input) of the gap drawn between `boxes[j]` and `boxes[j + 1]`. */
+    gaps: number[];
+}
+
+/**
+ * The bars of an item with a real gap (specs/break.md §6, decision 37).
+ * `stretches` are the logical runs in px, `boxX` and `boxWidth` the item's hull
+ * box (the logical extent less a seam at each OUTER end). A side facing a gap
+ * has no seam: it sits exactly on the stop or resume date, so the connector
+ * spans exactly the pause. `work` is the stretch's working days, which the
+ * progress fill reads (a bar's pixel width is not its share of the work).
+ *
+ * A stretch narrower than `MIN_ITEM_WIDTH` is floored without moving a date a
+ * pause is measured from:
+ * - the first and last grow only at the item's outer end;
+ * - a stretch with a gap on both sides stays centred on its dates and grows by
+ *   at most half of each adjacent gap, so it never touches a neighbour;
+ * - two stretches left under `MIN_DRAWN_GAP_PX` apart paint as one bar with no
+ *   connector, as a collapsed break does (the schedule keeps its dates).
+ * Painted stretches never overlap and stay in order.
+ */
+export function planStretches(
+    stretches: ReadonlyArray<{ start: number; end: number; work: number }>,
+    boxX: number,
+    boxWidth: number,
+): StretchPlan {
+    const boxRight = boxX + boxWidth;
+    const last = stretches.length - 1;
+    const bars = stretches.map((s, k) => {
+        let left = k === 0 ? boxX : s.start;
+        let right = k === last ? boxRight : s.end;
+        if (right - left < MIN_ITEM_WIDTH) {
+            if (k === 0) left = Math.min(left, right - MIN_ITEM_WIDTH);
+            else if (k === last) right = Math.max(right, left + MIN_ITEM_WIDTH);
+            else {
+                const grow = (MIN_ITEM_WIDTH - (right - left)) / 2;
+                left -= Math.min(grow, (s.start - stretches[k - 1].end) / 2);
+                right += Math.min(grow, (stretches[k + 1].start - s.end) / 2);
+            }
+        }
+        return { x: left, right, work: s.work };
+    });
+    const boxes: StretchPlan['boxes'] = [];
+    const gaps: number[] = [];
+    let open = bars[0];
+    bars.slice(1).forEach((next, j) => {
+        if (next.x - open.right < MIN_DRAWN_GAP_PX) {
+            open = {
+                x: open.x,
+                right: Math.max(open.right, next.right),
+                work: open.work + next.work,
+            };
+            return;
+        }
+        boxes.push({ x: open.x, width: open.right - open.x, work: open.work });
+        gaps.push(j);
+        open = next;
+    });
+    boxes.push({ x: open.x, width: open.right - open.x, work: open.work });
+    return { boxes, gaps };
+}
+
+/** The painted bars of `planStretches`. */
+export function stretchBoxes(
+    stretches: ReadonlyArray<{ start: number; end: number; work: number }>,
+    boxX: number,
+    boxWidth: number,
+): Array<{ x: number; width: number; work: number }> {
+    return planStretches(stretches, boxX, boxWidth).boxes;
 }
 
 export interface ItemCaptionFit {
@@ -441,6 +522,7 @@ export class ItemNode implements Renderable<PlacedItemGeometry> {
         return {
             id: this.geometry.id,
             box,
+            ...(this.geometry.stretches ? { stretches: this.geometry.stretches } : {}),
             textX,
             textSpills,
             titleLines,

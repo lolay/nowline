@@ -444,6 +444,32 @@ export interface PositionedItem {
     titleTruncated?: true;
     box: BoundingBox;
     /**
+     * The bars of an item with a real gap, left to right: present only with
+     * two or more stretches (specs/break.md §6). `box` stays the hull (first
+     * stretch's left to last stretch's right), so the packer, arrows and every
+     * consumer of one box keep working. An outer end keeps its seam; a side
+     * that faces a gap sits exactly on the stop or resume date. An item whose
+     * breaks all collapse has none and is positioned as a plain item. `work`
+     * is the stretch's working days (the item's total is their sum), which
+     * the progress fill allocates by: progress is a share of the work, not of
+     * the painted width.
+     */
+    stretches?: Array<{ x: number; width: number; work: number }>;
+    /**
+     * Where the caption cluster (title, meta, link icon, footnotes, dot, chips
+     * outside) sits, only with `stretches` (specs/break.md §6): `inside` the
+     * first stretch, `gap` (spilled into the first gap, right of the first
+     * stretch) or `last` (a normal spill right of the last stretch, which
+     * raises `NL.I1000`). Everything in the bar is laid out against the first
+     * stretch.
+     */
+    captionPlacement?: 'inside' | 'gap' | 'last';
+    /**
+     * One localized line per gap, `Paused 2026-02-02 to 2026-02-23`, appended
+     * to the bar's tooltip. Present only with `stretches`.
+     */
+    pauseTooltips?: string[];
+    /**
      * The item's dates in x: its scheduled start and end through the time
      * scale. The bar (`box`) is drawn inside them, a seam in from each
      * (specs/true-width-layout.md §3.1); dependency arrows and milestone

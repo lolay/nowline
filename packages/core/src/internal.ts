@@ -3,9 +3,11 @@
 // Nothing here may import the validator.
 
 export * from './language/ast-walk.js';
+export { isBreakOffset } from './language/break-values.js';
 export * from './language/calendar-declarations.js';
 export * from './language/default-props.js';
 export { hasScheduleLoop } from './language/dependency-graph.js';
+export { resolvedContentLookup } from './language/include-waves.js';
 export * from './language/style-chain.js';
 export * from './language/value-tables.js';
 export * from './util/langium-retention.js';

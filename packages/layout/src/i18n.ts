@@ -26,6 +26,11 @@ export interface LocaleStrings {
     waveBackgroundItem: string;
     /** Legend entry beside the hatch swatch (specs/waves.md §9.5). */
     waveLegendBackground: string;
+    /**
+     * One hover line per gap of an item with breaks; `{start}` and `{end}`
+     * are ISO dates (`Paused 2026-02-02 to 2026-02-23`; specs/break.md §7).
+     */
+    breakPaused: string;
 }
 
 // Bundle entries keyed by language tag. The fallback chain strips the
@@ -44,6 +49,7 @@ const BUNDLES: Record<string, Partial<LocaleStrings>> = {
         waveNoItems: 'no items',
         waveBackgroundItem: 'Background (no wave)',
         waveLegendBackground: 'Background work (not in a wave)',
+        breakPaused: 'Paused {start} to {end}',
     },
     fr: {
         // Short form of "maintenant"; keeps the pill compact while staying
@@ -58,6 +64,7 @@ const BUNDLES: Record<string, Partial<LocaleStrings>> = {
         waveNoItems: 'aucun élément',
         waveBackgroundItem: 'Travail de fond (hors vague)',
         waveLegendBackground: 'Travail de fond (dans aucune vague)',
+        breakPaused: 'En pause du {start} au {end}',
     },
 };
 

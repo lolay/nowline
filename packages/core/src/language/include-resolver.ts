@@ -57,6 +57,7 @@ import {
     resolve as resolvePath,
 } from '../util/posix-path.js';
 import { isRealIsoDate } from '../util/props.js';
+import { checkIncludedBreaks } from './include-breaks.js';
 import { checkMergedColors } from './include-colors.js';
 import { checkIncludedReferences, checkIncludedStatuses } from './include-references.js';
 import { checkMergedSwimlanes } from './include-swimlanes.js';
@@ -348,6 +349,8 @@ export async function resolveIncludes(
             failed: ctx.failedWaves,
         }),
     );
+    // BK2 to BK7 on each included file's breaks (the validator never sees a child).
+    ctx.diagnostics.push(...checkIncludedBreaks(absPath, ctx.edges, ctx.failedWaves));
     // References never cross a file boundary; report each included file's
     // unresolved ones in that file (an included file is never validated).
     // Rule 15's status references, in each included file and on the default
