@@ -31,7 +31,12 @@ import { computeLaneUtilization, resolveLaneUtilizationThresholds } from '../lan
 import { footnoteNumbersOn, type LayoutContext, type LayoutHelpers } from '../layout-context.js';
 import { resolveChildStart } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
-import type { BoundingBox, PositionedCapacity, PositionedSwimlane } from '../types.js';
+import type {
+    AuthoredStyle,
+    BoundingBox,
+    PositionedCapacity,
+    PositionedSwimlane,
+} from '../types.js';
 import { sequenceRowTrack } from './row-track.js';
 
 /**
@@ -97,13 +102,29 @@ const TAB_GUTTER_PX = 8;
 function resolveLaneOwner(
     lane: SwimlaneDeclaration,
     ctx: LayoutContext,
-): { text: string; kind: 'person' | 'team' } | undefined {
+): { text: string; kind: 'person' | 'team'; style?: AuthoredStyle } | undefined {
     const ownerRaw = propValue(lane.properties, 'owner');
     if (!ownerRaw) return undefined;
+    const withStyle = (
+        text: string,
+        kind: 'person' | 'team',
+        style: AuthoredStyle | undefined,
+    ): { text: string; kind: 'person' | 'team'; style?: AuthoredStyle } | undefined => {
+        // `text:none` hides the owner, glyph and all.
+        if (style?.text === 'none') return undefined;
+        return style ? { text, kind, style } : { text, kind };
+    };
     const team = ctx.teams.get(ownerRaw);
-    if (team) return { text: team.title ?? ownerRaw, kind: 'team' };
+    if (team)
+        return withStyle(team.title ?? ownerRaw, 'team', ctx.vocabularyStyles.teams.get(ownerRaw));
     const person = ctx.persons.get(ownerRaw);
-    if (person) return { text: person.title ?? ownerRaw, kind: 'person' };
+    if (person) {
+        return withStyle(
+            person.title ?? ownerRaw,
+            'person',
+            ctx.vocabularyStyles.persons.get(ownerRaw),
+        );
+    }
     return { text: ownerRaw, kind: 'team' };
 }
 
@@ -182,7 +203,14 @@ export class SwimlaneNode {
         const owner = resolveLaneOwner(lane, ctx);
         const title = lane.title ?? lane.name ?? '';
         const tab = title
-            ? frameTabGeometry(boxX, title, owner?.text, badgeWidthPx, footnoteIndicatorWidthPx)
+            ? frameTabGeometry(
+                  boxX,
+                  title,
+                  owner?.text,
+                  badgeWidthPx,
+                  footnoteIndicatorWidthPx,
+                  owner?.style,
+              )
             : null;
         const tabRightX = tab?.rightX ?? 0;
         // First-row Y: when the first child's desired x is past the title
@@ -255,6 +283,7 @@ export class SwimlaneNode {
                 style,
                 owner: owner?.text,
                 ownerKind: owner?.kind,
+                ...(owner?.style ? { ownerStyle: owner.style } : {}),
                 footnoteIndicators,
                 capacity,
                 tab,

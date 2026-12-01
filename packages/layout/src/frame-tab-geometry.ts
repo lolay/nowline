@@ -25,6 +25,8 @@
 // ("Headcount", "Sam Chen") overrun its estimate by most of the inner
 // gap while narrow text ("Sprint pts") reserved a wide hole.
 
+import type { AuthoredStyle } from './types.js';
+
 /** Font size (px) of the 600-weight title in `FONT_STACK.sans`. */
 export const FRAME_TAB_TITLE_FONT_SIZE_PX = 12;
 
@@ -64,9 +66,20 @@ export function estimateFrameTabTitleWidth(title: string): number {
     return estimateClassedEm(title) * FRAME_TAB_TITLE_FONT_SIZE_PX;
 }
 
-/** Estimated rendered width (px) of a frame-tab owner name, without its glyph. */
-export function estimateFrameTabOwnerWidth(owner: string): number {
-    return estimateClassedEm(owner) * FRAME_TAB_OWNER_FONT_SIZE_PX * REGULAR_WEIGHT_SCALE;
+// A bold owner name (its person's or team's `weight:bold`) draws a little
+// wider than the semibold the classes are calibrated to, and a mono one
+// wider again.
+const BOLD_WEIGHT_SCALE = 1.03;
+const MONO_SCALE = 1.05;
+
+/**
+ * Estimated rendered width (px) of a frame-tab owner name, without its
+ * glyph. `style` is the owner's authored style, when it has one.
+ */
+export function estimateFrameTabOwnerWidth(owner: string, style?: AuthoredStyle): number {
+    const weightScale = style?.weight === 'bold' ? BOLD_WEIGHT_SCALE : REGULAR_WEIGHT_SCALE;
+    const fontScale = style?.font === 'mono' ? MONO_SCALE : 1;
+    return estimateClassedEm(owner) * FRAME_TAB_OWNER_FONT_SIZE_PX * weightScale * fontScale;
 }
 
 /**
@@ -163,6 +176,7 @@ export function frameTabGeometry(
     owner: string | undefined,
     capacityBadgeWidth: number = 0,
     footnoteIndicatorWidth: number = 0,
+    ownerStyle?: AuthoredStyle,
 ): FrameTabGeometry {
     const tabX = boxX + FRAME_TAB_OFFSET_FROM_BOX_PX;
     const titleX = tabX + FRAME_TAB_LEFT_INSET_PX;
@@ -177,7 +191,7 @@ export function frameTabGeometry(
         ownerTextWidth =
             FRAME_TAB_OWNER_GLYPH_PX +
             FRAME_TAB_OWNER_GLYPH_GAP_PX +
-            estimateFrameTabOwnerWidth(owner);
+            estimateFrameTabOwnerWidth(owner, ownerStyle);
         ownerX = cursorX + FRAME_TAB_INNER_GAP_PX;
         ownerTextX = ownerX + FRAME_TAB_OWNER_GLYPH_PX + FRAME_TAB_OWNER_GLYPH_GAP_PX;
         cursorX = ownerX + ownerTextWidth;

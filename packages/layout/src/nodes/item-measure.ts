@@ -49,10 +49,12 @@ import { ellipsizeToWidth, estimateTextWidth } from '../text-measure.js';
 import type { Theme } from '../themes/index.js';
 import { PADDING_PX, PROGRESS_STRIP_HEIGHT_PX } from '../themes/shared.js';
 import type {
+    AuthoredStyle,
     LinkIconKind,
     PositionedCapacity,
     PositionedLabelChip,
     ResolvedSize,
+    MetaRun,
     ResolvedStyle,
     StatusKind,
 } from '../types.js';
@@ -76,6 +78,38 @@ export interface ResolvedItemMeta {
     capacity: PositionedCapacity | null;
     /** Estimated px width of the capacity suffix (incl. its separator). */
     capacityTrailingWidth: number;
+    /**
+     * `metaText` cut into runs where a size token or owner carries its own
+     * style; undefined when none does (`PositionedItem.metaRuns`).
+     */
+    metaRuns: MetaRun[] | undefined;
+    /**
+     * Px the styled runs add past `metaText`'s estimate (a bold or mono
+     * token draws wider); 0 when no run is styled. Every meta width adds
+     * it, the capacity icon's x included.
+     */
+    metaStyleExtraWidth: number;
+}
+
+/**
+ * Width surcharge for a bold or mono token in the meta line, over
+ * `estimateTextWidth`'s regular sans estimate (as `MARKER_BOLD_WIDTH_FACTOR`
+ * does for marker labels).
+ */
+const META_TOKEN_WIDE_FACTOR = 1.05;
+
+/**
+ * The authored style of a status (`VocabularyStyles.statuses`): `bg` tints
+ * the bar, `fg` colours its border and status dot, `text` its caption, each
+ * only where the item's own style chain left the theme default. Undefined
+ * for a status with no style, and for a built-in one.
+ */
+export function itemStatusStyle(
+    props: EntityProperty[],
+    ctx: Pick<LayoutContext, 'vocabularyStyles'>,
+): AuthoredStyle | undefined {
+    const raw = propValue(props, 'status');
+    return raw === undefined ? undefined : ctx.vocabularyStyles.statuses.get(raw);
 }
 
 export interface ItemMeasure extends ItemNodeGeometry {
@@ -278,12 +312,27 @@ export function resolveItemMeta(
     const durationDrives =
         !!explicitDurationLiteral && /^\d+(?:\.\d+)?[dwmqy]$/.test(explicitDurationLiteral);
     const sizeChipText = sizeResolved ? (sizeResolved.title ?? sizeResolved.name) : '';
-    const driverToken: string | undefined = durationDrives
+    let driverToken: string | undefined = durationDrives
         ? explicitDurationLiteral
         : sizeChipText || undefined;
     const remainingRaw = propValue(props, 'remaining');
     const remainingLiteral = resolveDurationLiteral(remainingRaw, ctx);
-    const ownerDisplay = resolveActorDisplay(propValue(props, 'owner'), ctx);
+    // A styled size token and a styled owner draw in their own runs; a
+    // `text:none` hides the token (specs/dsl.md "Styles on vocabulary and
+    // markers").
+    const sizeStyle =
+        !durationDrives && sizeResolved
+            ? ctx.vocabularyStyles.sizes.get(sizeResolved.name)
+            : undefined;
+    if (sizeStyle?.text === 'none') driverToken = undefined;
+    const ownerRaw = propValue(props, 'owner');
+    const ownerStyle =
+        ownerRaw === undefined
+            ? undefined
+            : (ctx.vocabularyStyles.teams.get(ownerRaw) ??
+              (ctx.teams.has(ownerRaw) ? undefined : ctx.vocabularyStyles.persons.get(ownerRaw)));
+    const ownerDisplay =
+        ownerStyle?.text === 'none' ? undefined : resolveActorDisplay(ownerRaw, ctx);
     const metaHead = (): string => [driverToken, ownerDisplay].filter(Boolean).join(' ');
     let metaText: string | undefined;
     if (status === 'in-progress' && remainingLiteral) {
@@ -341,7 +390,70 @@ export function resolveItemMeta(
             separatorWidth +
             estimateCapacitySuffixWidth(capacityText, capacityIcon, META_FONT_SIZE_PX_LOCAL);
     }
-    return { metaText, ownerDisplay, capacity, capacityTrailingWidth };
+    const metaRuns = styledMetaRuns(metaText, [
+        { text: driverToken, style: sizeStyle },
+        { text: ownerDisplay, style: ownerStyle },
+    ]);
+    const metaStyleExtraWidth = metaRunsExtraWidth(metaRuns);
+    if (capacity?.iconDxTerms !== undefined && metaStyleExtraWidth > 0) {
+        capacity.iconDxTerms = [...capacity.iconDxTerms.slice(0, 1), metaStyleExtraWidth, ...capacity.iconDxTerms.slice(1)];
+    }
+    return {
+        metaText,
+        ownerDisplay,
+        capacity,
+        capacityTrailingWidth,
+        metaRuns,
+        metaStyleExtraWidth,
+    };
+}
+
+/**
+ * Cut `metaText` into runs at its leading tokens (the driver token, then
+ * the owner, space-separated: `metaHead`), giving each styled token its
+ * own run. Undefined when no token is styled, so an unstyled meta line
+ * stays one run.
+ */
+function styledMetaRuns(
+    metaText: string | undefined,
+    tokens: ReadonlyArray<{ text: string | undefined; style: AuthoredStyle | undefined }>,
+): MetaRun[] | undefined {
+    if (metaText === undefined) return undefined;
+    const present = tokens.filter((t): t is { text: string; style: AuthoredStyle | undefined } =>
+        Boolean(t.text),
+    );
+    if (!present.some((t) => t.style !== undefined)) return undefined;
+    const runs: MetaRun[] = [];
+    let rest = metaText;
+    present.forEach((t, i) => {
+        if (i > 0) {
+            runs.push({ text: ' ' });
+            rest = rest.slice(1);
+        }
+        runs.push(t.style ? { text: t.text, style: t.style } : { text: t.text });
+        rest = rest.slice(t.text.length);
+    });
+    if (rest) runs.push({ text: rest });
+    // Merge adjacent unstyled runs so the line has as few runs as it needs.
+    const merged: MetaRun[] = [];
+    for (const run of runs) {
+        const last = merged[merged.length - 1];
+        if (last && !last.style && !run.style) last.text += run.text;
+        else merged.push({ ...run });
+    }
+    return merged;
+}
+
+function metaRunsExtraWidth(runs: readonly MetaRun[] | undefined): number {
+    let extra = 0;
+    for (const run of runs ?? []) {
+        if (run.style?.weight === 'bold' || run.style?.font === 'mono') {
+            extra +=
+                estimateTextWidth(run.text, ITEM_CAPTION_META_FONT_SIZE_PX) *
+                (META_TOKEN_WIDE_FACTOR - 1);
+        }
+    }
+    return extra;
 }
 
 /**
@@ -386,14 +498,18 @@ function applyStatusTheme(
     resolved: ResolvedStyle,
     status: StatusKind,
     theme: Theme,
+    statusStyle: AuthoredStyle | undefined,
 ): ResolvedStyle {
     const key = THEME_STATUS_KEY[status];
     const style = { ...resolved };
     if (style.bg === theme.entities.item.bg) {
-        style.bg = theme.statusTint[key];
+        style.bg = statusStyle?.bg ?? theme.statusTint[key];
     }
     if (style.fg === theme.entities.item.fg) {
-        style.fg = theme.status[key];
+        style.fg = statusStyle?.fg ?? theme.status[key];
+    }
+    if (statusStyle?.text !== undefined && style.text === theme.entities.item.text) {
+        style.text = statusStyle.text;
     }
     return style;
 }
@@ -507,10 +623,11 @@ function capCaptionAtAxisEnd(
         0,
         ...lines.map((line) => estimateTextWidth(line, ITEM_CAPTION_TITLE_FONT_SIZE_PX)),
     );
-    const { metaText, capacityTrailingWidth } = input.meta;
+    const { metaText, capacityTrailingWidth, metaStyleExtraWidth } = input.meta;
     const metaWidth =
         (metaText ? estimateTextWidth(metaText, ITEM_CAPTION_META_FONT_SIZE_PX) : 0) +
-        capacityTrailingWidth;
+        capacityTrailingWidth +
+        metaStyleExtraWidth;
     const captionWidth = Math.max(titleWidth, metaWidth);
     const spill = layoutSpillCluster({
         barRightX: input.barRightX,
@@ -606,7 +723,12 @@ export function measureItem(
     // `bg:` / `fg:` keep their override. Per m2d handoff Resolution 3: layout
     // owns this so the renderer stays palette-dumb. The tokens live in the
     // theme (`statusTint`, `status`); the style is copied, never mutated.
-    const style = applyStatusTheme(resolvedStyle, status, ctx.styleCtx.theme);
+    const style = applyStatusTheme(
+        resolvedStyle,
+        status,
+        ctx.styleCtx.theme,
+        itemStatusStyle(props, ctx),
+    );
 
     // The secondary line shown inside the item bar, plus the capacity
     // suffix that renders after it.
@@ -621,7 +743,7 @@ export function measureItem(
         title,
         visualWidth,
         metaText: meta.metaText,
-        metaTrailingWidth: meta.capacityTrailingWidth,
+        metaTrailingWidth: meta.capacityTrailingWidth + meta.metaStyleExtraWidth,
         hasLinkIcon,
         hasAfterGlyph: pickInlineDate(afterRaw) !== undefined,
         titleFirstLineRightReservePx: resolveTitleFirstLineReserve(

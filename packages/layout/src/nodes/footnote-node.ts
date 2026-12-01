@@ -11,7 +11,7 @@
 import type { FootnoteDeclaration } from '@nowline/core';
 import { propValues } from '../dsl-utils.js';
 import type { LayoutContext } from '../layout-context.js';
-import { resolveStyle } from '../style-resolution.js';
+import { isAuthoredStyleEmpty, resolveAuthoredStyle, resolveStyle } from '../style-resolution.js';
 import { estimateTextWidth, wrapText } from '../text-measure.js';
 import {
     FOOTNOTE_HEADER_HEIGHT_PX,
@@ -112,6 +112,8 @@ export function buildFootnotePanel(
                 style: resolveStyle('footnote', f.properties, source.styleCtx),
             };
             if (lines.description.length > 0) entry.descriptionLines = lines.description.map(at);
+            const authored = resolveAuthoredStyle('footnote', f.properties, source.styleCtx);
+            if (!isAuthoredStyleEmpty(authored)) entry.authored = authored;
             if (region !== undefined) entry.region = region;
             entries.push(entry);
             row += lines.rows;

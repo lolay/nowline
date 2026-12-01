@@ -8,7 +8,7 @@
 import type { AnchorDeclaration } from '@nowline/core';
 import { formatIsoDate, parseIsoDate, propValue } from '../dsl-utils.js';
 import { footnoteNumbersOn, type LayoutContext } from '../layout-context.js';
-import { resolveStyle } from '../style-resolution.js';
+import { isAuthoredStyleEmpty, resolveAuthoredStyle, resolveStyle } from '../style-resolution.js';
 import type { Point, PositionedAnchor } from '../types.js';
 import {
     MARKER_DIAMOND_RADIUS_PX,
@@ -64,6 +64,8 @@ export class AnchorNode {
         const footnoteRun = markerFootnoteRun(footnoteNumbersOn(this.id, ctx));
         if (footnoteRun)
             positioned.footnoteRun = { text: footnoteRun.text, width: footnoteRun.width };
+        const authored = resolveAuthoredStyle('anchor', this.anchor.properties, ctx.styleCtx);
+        if (!isAuthoredStyleEmpty(authored)) positioned.authored = authored;
         // A date the axis hides keeps its own day as a tooltip
         // (specs/working-calendar.md §7.4). Under `show` the day is drawn,
         // and the anchor sits on it.

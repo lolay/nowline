@@ -16,6 +16,7 @@
 // pessimistic 0.58 em width estimate for bold milestone labels.
 
 import { type FootnoteRun, footnoteRun } from '../footnote-run.js';
+import type { AuthoredStyle } from '../types.js';
 
 /** Height (px) of a single marker row in the timeline header band. */
 export const MARKER_ROW_PITCH_PX = 26;
@@ -43,6 +44,16 @@ export const MARKER_LABEL_HEIGHT_PX = 12;
  * side without overshooting layout space.
  */
 export const MARKER_BOLD_WIDTH_FACTOR = 1.05;
+
+/**
+ * Whether a marker's label is measured bold: a milestone's label is
+ * semibold unless its style sets `weight`, an anchor's regular unless its
+ * style sets `weight:bold`.
+ */
+export function markerLabelBold(isMilestone: boolean, authored: AuthoredStyle | undefined): boolean {
+    const weight = authored?.weight;
+    return weight === undefined ? isMilestone : weight === 'bold';
+}
 
 /** Font size (px) of a marker's footnote run, a superscript after its label. */
 export const MARKER_FOOTNOTE_FONT_SIZE_PX = 8;

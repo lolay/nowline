@@ -34,7 +34,7 @@ import type { BoundingBox, PositionedItem, PositionedLabelChip } from '../types.
 import { waveHatchKind } from '../wave-hatch.js';
 import { accumulateWaveMember, waveFloorX, waveRoleOf } from '../wave-layout.js';
 import { itemSpanPx } from '../working-span.js';
-import { buildLabelChip, type ItemMeasure, measureItem } from './item-measure.js';
+import { buildLabelChip, type ItemMeasure, itemStatusStyle, measureItem } from './item-measure.js';
 import { ItemNode, traceItemNode } from './item-node.js';
 
 /**
@@ -81,7 +81,8 @@ export function sequenceItem(
         );
     }
     const { naturalWidth, style, status, progress, footnoteIndicators, caption } = measure;
-    const { metaText, ownerDisplay, capacity, capacityTrailingWidth } = measure.meta;
+    const { metaText, ownerDisplay, capacity, capacityTrailingWidth, metaRuns, metaStyleExtraWidth } =
+        measure.meta;
     const linkInfo = measure.link;
     const hasLinkIcon = linkInfo.icon !== 'none';
     const chipSamples = measure.chips.samples;
@@ -288,7 +289,10 @@ export function sequenceItem(
         // line (text + capacity suffix). `capacityTrailingWidth` is 0 when
         // no capacity suffix is rendered, so this stays a no-op for items
         // without `capacity:`.
-        const metaW = (metaText ? estimateTextWidth(metaText, 11) : 0) + capacityTrailingWidth;
+        const metaW =
+            (metaText ? estimateTextWidth(metaText, 11) : 0) +
+            capacityTrailingWidth +
+            metaStyleExtraWidth;
         captionSpillWidth = Math.max(titleW, metaW);
     }
     const spill = layoutSpillCluster({
@@ -361,7 +365,10 @@ export function sequenceItem(
         box: itemBox,
         dateSpan: { startX: logicalLeft, endX: logicalRight },
         status,
-        statusDotColor: statusDotColor(status, style.bg, ctx.styleCtx.theme),
+        // A styled status colours its dot with its `fg`.
+        statusDotColor:
+            itemStatusStyle(node.properties, ctx)?.fg ??
+            statusDotColor(status, style.bg, ctx.styleCtx.theme),
         progressFraction: progress,
         footnoteIndicators,
         ...(footnoteRun ? { footnoteText: footnoteRun.text } : {}),
@@ -376,6 +383,7 @@ export function sequenceItem(
         owner,
         description,
         metaText,
+        ...(metaRuns ? { metaRuns } : {}),
         textSpills,
         dotSpills,
         iconSpills,
