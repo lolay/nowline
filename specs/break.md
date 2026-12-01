@@ -6,8 +6,7 @@ This is the design for `break`, a line nested under an `item` that pauses the it
 
 Related files:
 
-- **Handoff:** [`handoffs/handoff-item-break-ember.md`](./handoffs/handoff-item-break-ember.md).
-- **Approved mockups** (made with a throwaway packer prototype plus SVG post-processing, since reverted): [waves](./handoffs/item-break-mock-waves.png) (Example 1, 2 and 4) and [anchors](./handoffs/item-break-mock-anchors.png) (Example 3).
+- **Fixtures that show the look:** [`tests/break-waves.nowline`](../tests/break-waves.nowline) (Example 1, 2 and 4), [`tests/break-anchors.nowline`](../tests/break-anchors.nowline) (Example 3) and [`examples/breaks.nowline`](../examples/breaks.nowline), rendered by `make build` and in the review gallery.
 - **Builds on:** [`waves.md`](./waves.md) (barriers), [`true-width-layout.md`](./true-width-layout.md) (bars on their dates), [`scheduler-unification.md`](./scheduler-unification.md) (engine C is canonical).
 
 ## 1. Summary
@@ -297,12 +296,12 @@ Everything that sits in a bar (link icon, status dot, an in-bar footnote run, in
 
 ## 7. Rendering
 
-The approved mockups show the look: [`item-break-mock-waves.png`](./handoffs/item-break-mock-waves.png) and [`item-break-mock-anchors.png`](./handoffs/item-break-mock-anchors.png).
+The fixtures `tests/break-waves.nowline` and `tests/break-anchors.nowline` show the look.
 
 - **Stretches.** Every stretch has the item's height, so bottom edges align. All share the item's fill, border, status tint and, for background work, the hatch (and each stretch's boundary crossing marks, [`waves.md`](./waves.md) §9.3).
 - **Corners.** A side facing a gap is square, top and bottom. The item's outer ends keep the theme radius (`min(radius, width / 2, height / 2)`). Three stretches read `{ ]...[ ]...[ }`. A single stretch keeps today's `<rect>`; stretches with square sides draw as `<path>`.
 - **Seams.** The outer ends keep the 1 px seam of [`true-width-layout.md`](./true-width-layout.md) §3.1. A gap-facing side has no seam: it sits exactly on the stop or resume date, so the connector spans exactly the pause (decision 4).
-- **Connector.** A dotted line along the bottom edge across each gap, from one stretch's edge to the next, in the item border's colour and stroke width (1 px), dash `1 3` as in the mockup. It has its own `data-layer="break-connector"` and is emitted inside the item's group.
+- **Connector.** A dotted line along the bottom edge across each gap, from one stretch's edge to the next, in the item border's colour and stroke width (1 px), dash `1 3`. It has its own `data-layer="break-connector"` and is emitted inside the item's group.
 - **Progress strip.** The fill runs through the stretches in order of work: the filled share of the item's total work covers the first stretch, then the next. `status:done` fills every stretch.
 - **Caption and decorations** are painted once, in the place §6 chose. Later stretches are bare. The meta line shows the item's total (size chip or duration), as today.
 - **Tooltip.** The item's `<title>` gains one line per gap, `Paused 2026-02-02 to 2026-02-23`, so the dates of a pause that depends on a wave or an anchor are readable (decision 12). Layout builds the lines from the locale's `breakPaused` template (`Paused {start} to {end}`, `En pause du {start} au {end}`) and engine C's stretch dates, after any background-item line; the renderer only joins them ([`localization.md`](./localization.md): the renderer has no locale table).
@@ -343,7 +342,7 @@ item search "Search rebuild" duration:6w wave:foundations status:in-progress
   break after:2w before:harden
 ```
 
-Search draws as three stretches on one row in the Web lane: Jan 5 to Jan 19 (Foundations), Mar 23 to Apr 6 (Launch) and Apr 20 to May 4 (Harden), joined by dotted lines along the bottom. Each `before:` names a later wave, so the work after it belongs to that wave and holds it open: the first stretch is a member of Foundations, the second of Launch, the third of Harden. Launch closes on Apr 20 because App store release runs until then, so the second pause ends there. The title wraps inside the first stretch and the later stretches are bare. See the [waves mockup](./handoffs/item-break-mock-waves.png).
+Search draws as three stretches on one row in the Web lane: Jan 5 to Jan 19 (Foundations), Mar 23 to Apr 6 (Launch) and Apr 20 to May 4 (Harden), joined by dotted lines along the bottom. Each `before:` names a later wave, so the work after it belongs to that wave and holds it open: the first stretch is a member of Foundations, the second of Launch, the third of Harden. Launch closes on Apr 20 because App store release runs until then, so the second pause ends there. The title wraps inside the first stretch and the later stretches are bare. See [`tests/break-waves.nowline`](../tests/break-waves.nowline).
 
 ### Example 2: collapsed
 
@@ -364,7 +363,7 @@ item warehouse "Warehouse migration" duration:5w status:in-progress owner:data
   break after:2w before:freeze
 ```
 
-With `anchor legal date:2026-02-23` and `anchor freeze date:2026-04-13`, Warehouse is three stretches: Jan 5 to Jan 19 (2w), Feb 23 to Mar 9 (2w) and Apr 13 to Apr 20 (the last 1w). It is unwaved, so nothing holds it. Each `after:2w` counts from the previous resume, not from the start, so moving `legal` moves the second stretch and the third still follows by its own 2w. The item ends Apr 20, and Dashboards, the next child in the lane, starts then. See the [anchors mockup](./handoffs/item-break-mock-anchors.png).
+With `anchor legal date:2026-02-23` and `anchor freeze date:2026-04-13`, Warehouse is three stretches: Jan 5 to Jan 19 (2w), Feb 23 to Mar 9 (2w) and Apr 13 to Apr 20 (the last 1w). It is unwaved, so nothing holds it. Each `after:2w` counts from the previous resume, not from the start, so moving `legal` moves the second stretch and the third still follows by its own 2w. The item ends Apr 20, and Dashboards, the next child in the lane, starts then. See [`tests/break-anchors.nowline`](../tests/break-anchors.nowline).
 
 ### Example 4: a background item resumed by a wave
 
