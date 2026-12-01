@@ -5,3 +5,7 @@
 ```release-note:added
 MS Project XML export writes `link:` as each task's and resource's `<Hyperlink>`/`<HyperlinkAddress>` and the `description` directive as `<Notes>`, on items, swimlanes, groups, milestones, anchors, wave-end tasks, people and teams. Owners of milestones, anchors, groups and waves become assignments, like a swimlane's. Descriptions are no longer reported as dropped, except a parallel's, which has no task.
 ```
+
+```release-note:fixed
+`status:` written as a list (`status:[paused]`) now goes through the same check as `status:paused`: an undeclared custom status, or one declared below the entity that uses it, is an error. Before, the list form skipped the check.
+```
