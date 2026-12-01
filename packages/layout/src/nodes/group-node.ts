@@ -151,6 +151,7 @@ export class GroupNode {
                   beforeDate,
                   title,
                   owner: owner?.text,
+                  ownerStyle: owner?.style,
                   titleFont: style.font,
                   footnoteNumbers: footnotes,
               });
@@ -158,6 +159,7 @@ export class GroupNode {
             box,
             title,
             owner: owner?.text,
+            ownerStyle: owner?.style,
             titleFont: style.font,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: Boolean(beforeDate),
@@ -173,6 +175,7 @@ export class GroupNode {
             cap: earliestBeforeCap(beforeRaw, ctx),
             title,
             owner: owner?.text,
+            ownerStyle: owner?.style,
             titleFont: style.font,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: Boolean(beforeDate),
@@ -188,7 +191,14 @@ export class GroupNode {
             style,
             inlineDatePins: inlineDatePins.length > 0 ? inlineDatePins : undefined,
             ...(headerFootnotes ? { headerFootnotes } : {}),
-            ...(owner ? { owner: owner.text, ownerKind: owner.kind } : {}),
+            ...(owner
+                ? {
+                      owner: owner.text,
+                      ownerKind: owner.kind,
+                      ...(owner.style ? { ownerStyle: owner.style } : {}),
+                      ...(owner.icon ? { ownerIcon: owner.icon } : {}),
+                  }
+                : {}),
             ...(waveOnly ? { waveOnly: true as const } : {}),
             ...(overrun ? { overrun } : {}),
         };

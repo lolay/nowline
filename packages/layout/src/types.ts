@@ -140,6 +140,10 @@ export interface PositionedHeader {
     ownerLines: string[];
     /** What `owner:` names, for the glyph; set exactly when `ownerLines` is non-empty. */
     ownerKind?: OwnerKind;
+    /** The owner's own style, as `PositionedSwimlane.ownerStyle`; omitted when unstyled. */
+    ownerStyle?: AuthoredStyle;
+    /** What the owner's `icon:` draws for the glyph, as `PositionedSwimlane.ownerIcon`. */
+    ownerIcon?: OwnerIcon;
     /**
      * The roadmap's `link:` as the item's link tile, after the title's last
      * line: `offsetX` from the text column's left x. Omitted without an
@@ -388,8 +392,8 @@ export interface InlineDatePin {
     spilled: boolean;
 }
 
-/** A lane tab owner's `icon:` (`PositionedSwimlane.ownerIcon`). */
-export type LaneOwnerIcon =
+/** An owner's `icon:`, which replaces its person or people glyph (`PositionedSwimlane.ownerIcon`). */
+export type OwnerIcon =
     | { kind: 'svg'; name: string }
     | { kind: 'text'; text: string }
     | { kind: 'none' };
@@ -711,6 +715,10 @@ export interface PositionedGroup {
     owner?: string;
     /** What `owner` names, for its glyph; set exactly when `owner` is. */
     ownerKind?: OwnerKind;
+    /** The owner's own style, as `PositionedSwimlane.ownerStyle`; omitted when unstyled. */
+    ownerStyle?: AuthoredStyle;
+    /** What the owner's `icon:` draws for the glyph, as `PositionedSwimlane.ownerIcon`. */
+    ownerIcon?: OwnerIcon;
     style: ResolvedStyle;
     /**
      * True for an untitled group with no `style:` that carries `wave:`,
@@ -741,6 +749,10 @@ export interface PositionedParallel {
     owner?: string;
     /** What `owner` names, as `PositionedGroup.ownerKind`. */
     ownerKind?: OwnerKind;
+    /** The owner's own style, as `PositionedGroup.ownerStyle`. */
+    ownerStyle?: AuthoredStyle;
+    /** What the owner's `icon:` draws, as `PositionedGroup.ownerIcon`. */
+    ownerIcon?: OwnerIcon;
     style: ResolvedStyle;
     /** The `before:` overrun, as `PositionedGroup.overrun`. */
     overrun?: ContainerOverrun;
@@ -779,7 +791,7 @@ export interface PositionedSwimlane {
      * owner sets no icon, or one the library has no drawing for, and the
      * glyph stays.
      */
-    ownerIcon?: LaneOwnerIcon;
+    ownerIcon?: OwnerIcon;
     /**
      * The lane's `link:` as the item's link tile, in the frame tab right of
      * the title (`tab.linkX`). Omitted without an allowed `link:`; the
@@ -1085,6 +1097,12 @@ export interface PositionedFootnoteEntry {
      * under `noLinks`.
      */
     link?: PositionedLinkTile;
+    /**
+     * The footnote's `owner:`, after the title (and its link tile) and
+     * before the description. Omitted without one, and when its style sets
+     * `text:none`.
+     */
+    owner?: PositionedFootnoteOwner;
     style: ResolvedStyle;
     /**
      * The keys the footnote's style chain sets that a footnote draws: `fg`
@@ -1096,6 +1114,24 @@ export interface PositionedFootnoteEntry {
 }
 
 /** One row of footnote text, at its baseline. */
+/**
+ * A footnote entry's owner. It is one unit: the glyph leads the first line,
+ * so it travels with the name when the whole owner does not fit beside the
+ * title and drops to a row of its own; a name wider than the panel wraps
+ * under its first line, past the glyph.
+ */
+export interface PositionedFootnoteOwner {
+    kind: OwnerKind;
+    /** Left x and baseline y of the glyph, on the first line; absent under `icon:none`. */
+    glyph?: Point;
+    /** The name's lines, each at its own x past the glyph. */
+    lines: PositionedFootnoteLine[];
+    /** The owner's own style, as `PositionedSwimlane.ownerStyle`; omitted when unstyled. */
+    style?: AuthoredStyle;
+    /** What the owner's `icon:` draws for the glyph, as `PositionedSwimlane.ownerIcon`. */
+    icon?: OwnerIcon;
+}
+
 export interface PositionedFootnoteLine {
     x: number;
     y: number;

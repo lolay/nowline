@@ -43,13 +43,16 @@ export function ellipsizeToWidth(text: string, maxWidth: number, fontSize: numbe
  *
  * `firstLineMaxWidth` (default `maxWidth`) narrows only the FIRST line,
  * for callers whose first line has to stay clear of something the later
- * lines are below (the item bar's top-right decorations).
+ * lines are below (the item bar's top-right decorations). `measure`
+ * replaces the flat `estimateTextWidth` estimate, for text that draws wider
+ * (a styled owner name).
  */
 export function wrapText(
     text: string,
     maxWidth: number,
     fontSize: number,
     firstLineMaxWidth: number = maxWidth,
+    measure: (line: string) => number = (line) => estimateTextWidth(line, fontSize),
 ): string[] {
     if (!text) return [];
     const words = text.split(/\s+/).filter((w) => w.length > 0);
@@ -59,7 +62,7 @@ export function wrapText(
     for (const word of words) {
         const trial = cur ? `${cur} ${word}` : word;
         const limit = lines.length === 0 ? firstLineMaxWidth : maxWidth;
-        if (cur && estimateTextWidth(trial, fontSize) > limit) {
+        if (cur && measure(trial) > limit) {
             lines.push(cur);
             cur = word;
         } else {

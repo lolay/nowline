@@ -14,13 +14,13 @@ import {
     CONTAINER_BODY_FILL_OPACITY,
     CONTAINER_BRACKET_LINE_OFFSET_PX,
     CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX,
-    CONTAINER_HEADER_OWNER_GLYPH_GAP_PX,
     CONTAINER_HEADER_OWNER_GLYPH_PX,
     CONTAINER_HEADER_TITLE_BASELINE_PX,
     CONTAINER_HEADER_TITLE_FONT_SIZE_PX,
     CONTAINER_MAX_FILLED_DEPTH,
     CONTAINER_NESTED_BODY_FILL_OPACITY,
     CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX,
+    containerHeaderOwnerTextX,
     containerHeaderOwnerX,
     containerHeaderTitleX,
     FRAME_TAB_HEIGHT_PX,
@@ -28,13 +28,17 @@ import {
     FRAME_TAB_OWNER_GLYPH_PX,
     footnoteRunText,
 } from '@nowline/layout';
-import { authoredTextAttrs, type FootnoteInks, footnoteRunMarkup } from './authored.js';
-import { BUILTIN_ICON_SVG, CAPACITY_ICON_SVG } from './icons.js';
+import {
+    authoredTextAttrs,
+    type FootnoteInks,
+    footnoteRunMarkup,
+    ownerGlyphMarkup,
+} from './authored.js';
 import { hasAfterPin, renderCapacitySuffix, renderInlineDatePins, renderItem } from './item.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
 import { fontAttrs } from './primitives.js';
 import type { FontFamilies, RenderOptions } from './render.js';
-import { escAttr, num, tag, textTag } from './xml.js';
+import { num, tag, textTag } from './xml.js';
 
 /**
  * A group or parallel, drawn above and around its content
@@ -158,21 +162,32 @@ function renderContainer(
             const hasAfter = hasAfterPin(c.inlineDatePins);
             const ownerX = containerHeaderOwnerX(c.box.x, hasAfter, c.title, c.style.font);
             const baselineY = c.box.y + CONTAINER_HEADER_TITLE_BASELINE_PX;
-            const glyph = CAPACITY_ICON_SVG[c.ownerKind === 'person' ? 'person' : 'people'];
-            const glyphSize = CONTAINER_HEADER_OWNER_GLYPH_PX;
+            // The owner's own `text` colours the name and its glyph in place
+            // of the header's ink; its `font`, `weight` and `italic` set the
+            // name, which is regular and in the container's font otherwise.
+            const ownerInk = c.ownerStyle?.text ?? ink;
             parts.push(
-                `<svg x="${num(ownerX)}" y="${num(baselineY - glyphSize * 0.85)}" width="${num(glyphSize)}" height="${num(glyphSize)}" viewBox="${glyph.viewBox}" style="color:${escAttr(ink)}" aria-hidden="true">${glyph.body}</svg>`,
+                ownerGlyphMarkup({
+                    x: ownerX,
+                    baselineY,
+                    size: CONTAINER_HEADER_OWNER_GLYPH_PX,
+                    ink: ownerInk,
+                    kind: c.ownerKind,
+                    icon: c.ownerIcon,
+                    fonts,
+                }),
             );
             parts.push(
                 textTag(
                     {
-                        x: num(ownerX + glyphSize + CONTAINER_HEADER_OWNER_GLYPH_GAP_PX),
+                        x: num(containerHeaderOwnerTextX(ownerX, c.ownerStyle)),
                         y: num(baselineY),
                         ...fontAttrs(c.style, fonts, CONTAINER_HEADER_TITLE_FONT_SIZE_PX),
-                        // Always regular, as layout reserves it, whatever
-                        // `weight:` the container's title takes.
+                        // Regular, as layout reserves it, whatever `weight:`
+                        // the container's title takes.
                         'font-weight': 400,
                         fill: ink,
+                        ...authoredTextAttrs(c.ownerStyle, fonts),
                     },
                     c.owner,
                 ),
@@ -393,29 +408,17 @@ export function renderSwimlane(
             // owner's own style colours both and sets the name's font; its
             // `icon:` replaces the glyph.
             const ownerInk = s.ownerStyle?.text ?? ownerText;
-            const glyphSize = FRAME_TAB_OWNER_GLYPH_PX;
-            const icon = s.ownerIcon;
-            if (icon?.kind === 'text') {
-                parts.push(
-                    textTag(
-                        {
-                            x: num(tab.ownerX),
-                            y: num(labelY),
-                            'font-family': fonts.sans,
-                            'font-size': glyphSize,
-                            fill: ownerInk,
-                        },
-                        icon.text,
-                    ),
-                );
-            } else if (icon?.kind !== 'none') {
-                const glyph =
-                    (icon?.kind === 'svg' ? BUILTIN_ICON_SVG[icon.name] : undefined) ??
-                    CAPACITY_ICON_SVG[s.ownerKind === 'person' ? 'person' : 'people'];
-                parts.push(
-                    `<svg x="${num(tab.ownerX)}" y="${num(labelY - glyphSize * 0.85)}" width="${num(glyphSize)}" height="${num(glyphSize)}" viewBox="${glyph.viewBox}" style="color:${escAttr(ownerInk)}" aria-hidden="true">${glyph.body}</svg>`,
-                );
-            }
+            parts.push(
+                ownerGlyphMarkup({
+                    x: tab.ownerX,
+                    baselineY: labelY,
+                    size: FRAME_TAB_OWNER_GLYPH_PX,
+                    ink: ownerInk,
+                    kind: s.ownerKind,
+                    icon: s.ownerIcon,
+                    fonts,
+                }),
+            );
             parts.push(
                 textTag(
                     {

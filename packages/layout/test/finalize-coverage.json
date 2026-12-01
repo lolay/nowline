@@ -259,7 +259,7 @@
             ]
         },
         "nowline": {
-            "count": 67,
+            "count": 68,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -293,6 +293,7 @@
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/entity-links.nowline",
+                "tests/entity-owner-styles.nowline",
                 "tests/entity-owners.nowline",
                 "tests/footnote-runs.nowline",
                 "tests/forward-references.nowline",
@@ -339,7 +340,7 @@
             ]
         },
         "footnotePanel": {
-            "count": 12,
+            "count": 13,
             "samples": [
                 "examples/long.nowline",
                 "examples/nested.nowline",
@@ -348,6 +349,7 @@
                 "examples/teams.nowline",
                 "tests/container-footnotes.nowline",
                 "tests/entity-links.nowline",
+                "tests/entity-owner-styles.nowline",
                 "tests/footnote-runs.nowline",
                 "tests/grammar-properties.nowline",
                 "tests/inline-date-corners.nowline",
@@ -356,7 +358,7 @@
             ]
         },
         "header": {
-            "count": 73,
+            "count": 74,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -391,6 +393,7 @@
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/entity-links.nowline",
+                "tests/entity-owner-styles.nowline",
                 "tests/entity-owners.nowline",
                 "tests/footnote-runs.nowline",
                 "tests/forward-references.nowline",
@@ -434,7 +437,7 @@
             ]
         },
         "attribution": {
-            "count": 74,
+            "count": 75,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -469,6 +472,7 @@
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/entity-links.nowline",
+                "tests/entity-owner-styles.nowline",
                 "tests/entity-owners.nowline",
                 "tests/footnote-runs.nowline",
                 "tests/forward-references.nowline",
