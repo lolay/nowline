@@ -21,6 +21,11 @@
 //   - wave barriers (roadmaps with waves only) — every start is floored by
 //     its wave's start S_k, iterated to a fixpoint by `solveWaveBarriers`
 //     (specs/waves.md §8.5)
+//   - breaks — an item with `break` lines resolves to pieces and stretches
+//     (`resolveBreaks`, specs/break.md §4.1) on the working-day axis: it
+//     starts at its first piece, ends at its last, and each piece joins its
+//     own wave. A break's references read like an item's (forward ones settle
+//     with `settleForwardRefs`); one that reads nothing collapses.
 //
 // Offsets are working-day indices from the start (specs/working-calendar.md
 // §5): dates convert with `workingIndexOf`, so an `after:` date on a
@@ -45,8 +50,21 @@ import type {
     SwimlaneDeclaration,
     WavePlan,
 } from '@nowline/core';
-import { buildWavePlan, isGroupBlock, isItemDeclaration, isParallelBlock } from '@nowline/core';
+import {
+    breaksOf,
+    buildWavePlan,
+    isGroupBlock,
+    isItemDeclaration,
+    isParallelBlock,
+} from '@nowline/core';
 import { hasScheduleLoop, type TrackNode, trackChildren } from '@nowline/core/internal';
+import {
+    type BreakRefLookup,
+    breakRefLookup,
+    breakStatusOf,
+    resolveBreakInputs,
+} from './break-inputs.js';
+import { type BreakAxis, resolveBreaks } from './break-windows.js';
 import { deriveItemDurationDays, resolveSizes } from './calendar.js';
 import { type ResolvedCalendar, resolveWorkingCalendar } from './calendar-resolver.js';
 import { parseIsoDate, propValue } from './dsl-utils.js';
@@ -64,6 +82,26 @@ export interface ScheduledItem {
      * neither, or names an undeclared size.
      */
     days: number;
+    /**
+     * The visible runs of work, present only when a break opens a real gap
+     * (specs/break.md §6). `start`, `end` and `days` above keep their meaning:
+     * the first stretch's start, the last stretch's end and the total work.
+     * Items without a gap carry no key.
+     */
+    stretches?: ScheduledStretch[];
+}
+
+/** One run of an item's work between breaks (UTC midnight; `end` exclusive). */
+export interface ScheduledStretch {
+    start: Date;
+    end: Date;
+    /** Work done in the stretch, in working days. */
+    days: number;
+    /**
+     * The id of the wave the stretch's first piece belongs to; omitted for
+     * background work and in a roadmap without waves.
+     */
+    wave?: string;
 }
 
 /** A named entity's scheduled span (UTC midnight; `end` exclusive). */
@@ -244,10 +282,13 @@ export function scheduleRoadmap(
         /** Named work's start day, registered with its end. */
         itemStart: Map<string, number>;
         /**
-         * The previous walk's `itemEnd`: what a reference to work this walk
-         * has not placed yet (a forward reference) reads.
+         * The previous walk's `itemEnd` and `itemStart`: what a reference to
+         * work this walk has not placed yet (a forward reference) reads. An
+         * `after:` reads an end, a break's `before:` a start.
          */
-        ahead: ReadonlyMap<string, number>;
+        ahead: ScopeRun;
+        /** Resolves a break's anchor, milestone and wave references (BK7). */
+        refLookup: BreakRefLookup;
         anchorEnd: ReadonlyMap<string, number>;
         milestoneEnd: ReadonlyMap<string, number>;
         sizes: typeof sizes;
@@ -268,15 +309,28 @@ export function scheduleRoadmap(
         // True once a reference resolved to nothing this walk has placed.
         let missed = false;
 
-        // Resolve a single `after:` element to a day-offset.
-        const resolveAfterDay = (term: AfterTerm): number => {
-            if ('date' in term) return dayOf(term.date);
-            const ref = term.ref;
+        // The end of the entity `ref` names: placed this walk, a constant, or
+        // (a forward reference) the previous walk's. Undefined when none has it.
+        const endOfRef = (ref: string): number | undefined => {
             if (scope.itemEnd.has(ref)) return scope.itemEnd.get(ref)!;
             if (scope.anchorEnd.has(ref)) return scope.anchorEnd.get(ref)!;
             if (scope.milestoneEnd.has(ref)) return scope.milestoneEnd.get(ref)!;
             missed = true;
-            return scope.ahead.get(ref) ?? 0;
+            return scope.ahead.ends.get(ref);
+        };
+        // The same for a start: a break's `before:` (a wave reads its `S_k`).
+        const startOfRef = (ref: string): number | undefined => {
+            if (scope.itemStart.has(ref)) return scope.itemStart.get(ref)!;
+            if (scope.anchorEnd.has(ref)) return scope.anchorEnd.get(ref)!;
+            if (scope.milestoneEnd.has(ref)) return scope.milestoneEnd.get(ref)!;
+            missed = true;
+            return scope.ahead.starts.get(ref);
+        };
+
+        // Resolve a single `after:` element to a day-offset.
+        const resolveAfterDay = (term: AfterTerm): number => {
+            if ('date' in term) return dayOf(term.date);
+            return endOfRef(term.ref) ?? 0;
         };
 
         // Walk a sequential lane or group, returning the end-day of the last
@@ -317,18 +371,54 @@ export function scheduleRoadmap(
                 let start =
                     after.length > 0 ? Math.max(prevEnd, ...after.map(resolveAfterDay)) : prevEnd;
                 // The barrier floor is one more term in the max.
-                if (wave) start = wave.apply(node, wave.plan.waveOf.get(node), start);
-                const end = start + dur;
+                const ew = wave?.plan.waveOf.get(node);
+                if (wave) start = wave.apply(node, ew, start);
+                let end = start + dur;
+                let stretches: ScheduledStretch[] | undefined;
+                if (breaksOf(node).length === 0) {
+                    wave?.accumulate(node, wave.plan.memberWave(node), end);
+                } else {
+                    // Breaks: the first piece sets the start, the last the end,
+                    // and each piece joins its own wave (specs/break.md §4.1).
+                    const inputs = resolveBreakInputs(node, {
+                        work: dur,
+                        cal,
+                        status: breakStatusOf(node, wave?.plan, scope.refLookup),
+                        refs: { end: endOfRef, start: startOfRef, date: dayOf },
+                        waveStart: (k) => wave!.S[k - 1],
+                    });
+                    const resolved = resolveBreaks(
+                        { start, work: dur, wave: ew, breaks: inputs },
+                        DAY_AXIS,
+                    );
+                    start = resolved.start;
+                    end = resolved.end;
+                    if (wave) {
+                        for (const piece of resolved.pieces) {
+                            wave.accumulate(node, piece.wave, piece.end);
+                        }
+                    }
+                    if (resolved.stretches.length > 1) {
+                        stretches = resolved.stretches.map((s) => ({
+                            start: pointAt(s.start),
+                            end: endAt(s.start, s.end),
+                            days: s.work,
+                            ...(wave && s.wave !== undefined
+                                ? { wave: wave.plan.waves[s.wave - 1].name as string }
+                                : {}),
+                        }));
+                    }
+                }
                 const scheduled: ScheduledItem = {
                     start: pointAt(start),
                     end: endAt(start, end),
                     days: dur,
+                    ...(stretches ? { stretches } : {}),
                 };
                 if (scope.inByNode) itemByNode.set(node, scheduled);
                 workStart.set(node, start);
                 register(node.name, start, end);
                 if (node.name) scope.itemResults?.set(node.name, scheduled);
-                wave?.accumulate(node, wave.plan.memberWave(node), end);
                 return end;
             }
             if (isParallelBlock(node)) {
@@ -379,20 +469,20 @@ export function scheduleRoadmap(
         return after.length > 0 ? Math.max(0, ...after.map(resolveAfterDay)) : undefined;
     };
 
-    // One scope's walk: fresh id maps (seeded with `seeds`, the wave ends),
-    // every lane in declaration order. Returns the scope's run.
+    // One scope's walk: fresh id maps (seeded with `seeds`, the wave ends and
+    // starts), every lane in declaration order. Returns the scope's run.
     const walkScope = (
         lanes: Iterable<SwimlaneDeclaration>,
         scope: Omit<WalkScope, 'itemEnd' | 'itemStart'>,
-        seeds: ReadonlyArray<[string, number]>,
+        seeds: WaveSeeds,
         wave: WavePass | undefined,
         reach: (day: number) => void,
     ): ScopeRun & { missed: boolean } => {
-        const ends = new Map<string, number>(seeds);
-        const starts = new Map<string, number>();
+        const ends = new Map<string, number>(seeds.ends);
+        const starts = new Map<string, number>(seeds.starts);
         const walker = makeWalker({ ...scope, itemEnd: ends, itemStart: starts }, wave, reach);
         for (const lane of lanes) walker.walkLane(lane, 0);
-        return { ends, starts, missed: walker.missed() };
+        return { ends, starts, seeded: seeds.ids, missed: walker.missed() };
     };
 
     // Whether a scope's forward references can settle: false when its
@@ -408,13 +498,14 @@ export function scheduleRoadmap(
         return ok;
     };
     // The look-ahead a scope's walk reads: none for a scope with a loop.
-    const aheadFor = (content: ResolvedContent, ahead: Ahead): ReadonlyMap<string, number> =>
-        settles(content) ? (ahead.get(content) ?? NO_ENDS) : NO_ENDS;
+    const aheadFor = (content: ResolvedContent, ahead: Ahead): ScopeRun =>
+        settles(content) ? (ahead.get(content) ?? NO_AHEAD) : NO_AHEAD;
 
     // Record a settled scope's spans for engine A.
     const recordSpans = (key: object, run: ScopeRun): void => {
         const spans = new Map<string, ScheduledSpan>();
         for (const [id, start] of run.starts) {
+            if (run.seeded.has(id)) continue; // a wave edge, not named work
             spans.set(id, { start: pointAt(start), end: endAt(start, run.ends.get(id)!) });
         }
         spansByContent.set(key, spans);
@@ -438,18 +529,20 @@ export function scheduleRoadmap(
         }
         seedDatedMilestones(content.milestones, regionMilestoneEnd);
         const regionSizes = resolveSizes(content.sizes, cal);
+        const regionLookup = breakRefLookup(content, undefined);
         const settled = settleForwardRefs((ahead) => {
             let reach = 0;
             const run = walkScope(
                 content.swimlanes.values(),
                 {
                     ahead: aheadFor(content, ahead),
+                    refLookup: regionLookup,
                     anchorEnd: regionAnchorEnd,
                     milestoneEnd: regionMilestoneEnd,
                     sizes: regionSizes,
                     inByNode: firstLevel,
                 },
-                [],
+                NO_SEEDS,
                 undefined,
                 (day) => {
                     reach = Math.max(reach, day);
@@ -468,7 +561,8 @@ export function scheduleRoadmap(
             {
                 itemEnd: run.ends,
                 itemStart: run.starts,
-                ahead: NO_ENDS,
+                ahead: NO_AHEAD,
+                refLookup: regionLookup,
                 anchorEnd: regionAnchorEnd,
                 milestoneEnd: regionMilestoneEnd,
                 sizes: regionSizes,
@@ -490,6 +584,7 @@ export function scheduleRoadmap(
     // The main lanes' settled ends, which the milestones resolve against.
     let mainEnds: Map<string, number>;
     const plan = options.plan !== undefined ? (options.plan ?? undefined) : buildWavePlan(resolved);
+    const mainLookup = breakRefLookup(resolved.content, plan);
     let waves: Map<string, ScheduledWave> | undefined;
     if (!plan) {
         const settled = settleForwardRefs((ahead) => {
@@ -500,13 +595,14 @@ export function scheduleRoadmap(
                 resolved.content.swimlanes.values(),
                 {
                     ahead: aheadFor(mainKey, ahead),
+                    refLookup: mainLookup,
                     anchorEnd,
                     milestoneEnd,
                     sizes,
                     itemResults,
                     inByNode: true,
                 },
-                [],
+                NO_SEEDS,
                 undefined,
                 (day) => {
                     reach = Math.max(reach, day);
@@ -536,8 +632,13 @@ export function scheduleRoadmap(
         let passMax = 0;
         const result = solveWaveBarriers(ids.length, 0, floors, (S, E) => {
             // Seed each wave id with E_k so `after:<wave>` resolves to the
-            // wave's end; anchors stay.
-            const seeds = ids.map((id, i): [string, number] => [id, E[i]]);
+            // wave's end, and with S_k so a break's `before:<wave>` resolves
+            // to the wave's start; anchors stay.
+            const seeds: WaveSeeds = {
+                ends: ids.map((id, i): [string, number] => [id, E[i]]),
+                starts: ids.map((id, i): [string, number] => [id, S[i]]),
+                ids: new Set(ids),
+            };
             const settled = settleForwardRefs((ahead) => {
                 itemResults = new Map();
                 itemByNode = new WeakMap();
@@ -551,6 +652,7 @@ export function scheduleRoadmap(
                     resolved.content.swimlanes.values(),
                     {
                         ahead: aheadFor(mainKey, ahead),
+                        refLookup: mainLookup,
                         anchorEnd,
                         milestoneEnd,
                         sizes,
@@ -573,6 +675,7 @@ export function scheduleRoadmap(
                         region.content.swimlanes.values(),
                         {
                             ahead: aheadFor(region.content, ahead),
+                            refLookup: breakRefLookup(region.content, plan),
                             anchorEnd: new Map(),
                             milestoneEnd: new Map(),
                             sizes: resolveSizes(region.content.sizes, cal),
@@ -621,7 +724,8 @@ export function scheduleRoadmap(
         {
             itemEnd: mainEnds,
             itemStart: new Map(),
-            ahead: NO_ENDS,
+            ahead: NO_AHEAD,
+            refLookup: mainLookup,
             anchorEnd,
             milestoneEnd,
             sizes,
@@ -668,7 +772,24 @@ export function scheduleRoadmap(
 interface ScopeRun {
     ends: Map<string, number>;
     starts: Map<string, number>;
+    /** Ids seeded into the maps (the waves), which are edges, not named work. */
+    seeded: ReadonlySet<string>;
 }
+
+/** The wave edges a walk seeds into its id maps: `E_k` into the ends, `S_k` into the starts. */
+interface WaveSeeds {
+    ends: ReadonlyArray<[string, number]>;
+    starts: ReadonlyArray<[string, number]>;
+    ids: ReadonlySet<string>;
+}
+
+const NO_SEEDS: WaveSeeds = { ends: [], starts: [], ids: new Set() };
+
+/** Engine C's break axis: a working-day index, where work and time are the same count. */
+const DAY_AXIS: BreakAxis = {
+    advance: (from, amount) => from + amount,
+    workBetween: (from, to) => to - from,
+};
 
 /** One walk of a layout unit: every scope it walks, keyed by its content. */
 interface WalkRun {
@@ -679,16 +800,18 @@ interface WalkRun {
     reach: number;
 }
 
-/** The previous walk's ends per scope, keyed by the scope's content. */
-type Ahead = ReadonlyMap<object, ReadonlyMap<string, number>>;
+/** The previous walk's run per scope, keyed by the scope's content. */
+type Ahead = ReadonlyMap<object, ScopeRun>;
 
-const NO_ENDS: ReadonlyMap<string, number> = new Map();
+const NO_AHEAD: ScopeRun = { ends: new Map(), starts: new Map(), seeded: new Set() };
 
 /**
  * Repeat `run` until forward references settle. The first walk reads no
- * look-ahead; each later one reads the previous walk's ends for work it
- * has not placed yet. A walk only moves work later, so the ends grow to the
- * least fixpoint, and a chain of forward references settles within one
+ * look-ahead; each later one reads the previous walk's ends (and starts, for
+ * a break's `before:`) for work it has not placed yet. Without breaks a walk
+ * only moves work later, so the ends grow to the least fixpoint; with them
+ * termination rests on the dependency graph instead (specs/break.md §4.1,
+ * Convergence). A chain of forward references settles within one
  * walk per named entity. A scope with a loop through lane order never
  * reads ahead (`hasScheduleLoop` turns it off up front), so the cap is a
  * backstop only: past it, `run` returns a walk with no look-ahead, which
@@ -701,27 +824,28 @@ function settleForwardRefs<R extends WalkRun>(run: (ahead: Ahead) => R): R & { s
     let cap = 1;
     for (const scope of out.scopes.values()) cap += scope.ends.size;
     for (let i = 0; i < cap; i++) {
-        const ahead = endsOf(out);
+        const ahead = out.scopes;
         out = run(ahead);
-        if (sameEnds(endsOf(out), ahead)) return { ...out, settled: true };
+        if (sameEnds(out.scopes, ahead)) return { ...out, settled: true };
     }
     return { ...run(new Map()), settled: false };
 }
 
-function endsOf(run: WalkRun): Map<object, ReadonlyMap<string, number>> {
-    const out = new Map<object, ReadonlyMap<string, number>>();
-    for (const [key, scope] of run.scopes) out.set(key, scope.ends);
-    return out;
-}
-
 function sameEnds(a: Ahead, b: Ahead): boolean {
     if (a.size !== b.size) return false;
-    for (const [key, ends] of a) {
+    for (const [key, run] of a) {
         const other = b.get(key);
-        if (!other || other.size !== ends.size) return false;
-        for (const [id, end] of ends) {
-            if (other.get(id) !== end) return false;
+        if (!other || !sameMap(run.ends, other.ends) || !sameMap(run.starts, other.starts)) {
+            return false;
         }
+    }
+    return true;
+}
+
+function sameMap(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean {
+    if (a.size !== b.size) return false;
+    for (const [id, value] of a) {
+        if (b.get(id) !== value) return false;
     }
     return true;
 }

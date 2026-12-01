@@ -16,6 +16,7 @@ import {
 } from '@nowline/core';
 import type { AxisColumns } from './axis-columns.js';
 import type { BandScale } from './band-scale.js';
+import { type BreakRefLookup, breakRefLookup } from './break-inputs.js';
 import { type resolveCalendar, resolveSizes } from './calendar.js';
 import type { FootnoteIndex } from './nodes/footnote-node.js';
 import type { RoadmapSchedule, ScheduledSpan } from './schedule.js';
@@ -146,6 +147,12 @@ export interface LayoutContext {
      * maps hold only what is placed (`aheadEdgeX`).
      */
     aheadSpans: ReadonlyMap<string, ScheduledSpan>;
+    /**
+     * Resolves a break's anchor, milestone and wave references to their
+     * declarations, so engine A marks the same breaks errored (BK7) as
+     * engine C (`breakStatusOf`).
+     */
+    breakRefs: BreakRefLookup;
     /**
      * Midpoint per MARKER (anchor or milestone), on the marker row.
      * Dependency arrows from a marker start on its cut line at this `x`.
@@ -322,6 +329,7 @@ export function createLayoutContext(
         entityLeftEdges: new Map(),
         entityRightEdges: new Map(),
         aheadSpans: shared.schedule.spansByContent.get(source.content) ?? new Map(),
+        breakRefs: breakRefLookup(source.content, shared.schedule.plan),
         entityMidpoints: new Map(),
         markerIds: new Set([...source.content.anchors.keys(), ...source.content.milestones.keys()]),
         placedItems: new Map(),

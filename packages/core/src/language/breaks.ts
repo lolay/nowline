@@ -30,6 +30,7 @@ import type {
     NowlineFile,
 } from '../generated/ast.js';
 import {
+    isBreakDeclaration,
     isGroupBlock,
     isItemDeclaration,
     isParallelBlock,
@@ -437,6 +438,28 @@ export function pieceWavesOf(
 ): Array<number | undefined> {
     if (breaksOf(item).length === 0) return [waves.waveOf.get(item)];
     return walkBreakWaves(item, erroredBreaks(item, lookup), waves).pieces;
+}
+
+/**
+ * What layout needs to resolve one item's breaks (specs/break.md §4.1, §5):
+ * the breaks the validator marks errored, which resolve as collapsed and move
+ * no wave (BK2 to BK5, BK7 on a reference `lookup` resolves, and BK6), and the
+ * wave of each piece (`pieceWavesOf`). For an item with no breaks the set is
+ * empty. Pass a `WaveContext` with empty maps for a roadmap without waves.
+ */
+export function breakStatus(
+    item: ItemDeclaration,
+    waves: WaveContext,
+    lookup?: (id: string) => AstNode | undefined,
+): { errored: Set<BreakDeclaration>; pieces: Array<number | undefined> } {
+    const errored = erroredBreaks(item, lookup);
+    const walk = walkBreakWaves(item, errored, waves);
+    // BK6 findings sit on a break's `after:` or `before:` property.
+    for (const finding of walk.findings) {
+        const owner = finding.node.$container;
+        if (isBreakDeclaration(owner)) errored.add(owner);
+    }
+    return { errored, pieces: walk.pieces };
 }
 
 // --- BK7: references a break cannot take ---

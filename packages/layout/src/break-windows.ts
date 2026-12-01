@@ -86,6 +86,8 @@ export interface BreakStretch {
     start: number;
     end: number;
     work: number;
+    /** The wave of the stretch's first piece (undefined: background). */
+    wave: number | undefined;
 }
 
 export interface ResolvedBreaks {
@@ -188,7 +190,7 @@ export function resolveBreaks(input: ResolveBreaksInput, axis: BreakAxis): Resol
             last.end = p.end;
             last.work += p.work;
         } else {
-            stretches.push({ start: p.start, end: p.end, work: p.work });
+            stretches.push({ start: p.start, end: p.end, work: p.work, wave: p.wave });
         }
     }
     return {

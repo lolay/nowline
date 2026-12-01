@@ -38,6 +38,7 @@ import { scheduleRoadmap } from '../src/schedule.js';
 import { ITEM_SEAM_PX } from '../src/themes/shared.js';
 import { TimeScale } from '../src/time-scale.js';
 import type { PositionedItem, PositionedRoadmap, PositionedSwimlane } from '../src/types.js';
+import { BREAK_EXTRAS, BREAK_ROADMAPS } from './break-roadmaps.js';
 import { parseAndResolve, parseAndResolveFiles } from './helpers.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -388,5 +389,18 @@ swimlane main "Main"
         expect(s && schedule.calendar.working.workingIndexOf(schedule.startDate, s.start)).toBe(
             GATE_DAY,
         );
+    });
+});
+
+// Items with breaks (specs/break.md §6, §12 m2.s3). No sample under `examples/`
+// or `tests/` has one yet, so the corpus above cannot catch a disagreement:
+// these roadmaps hold engine A's hull to engine C's, with and without waves,
+// under both calendars, in containers and on a forward reference. The
+// register stays empty, so any mismatch fails here.
+describe('engines A and C agree on items with breaks', () => {
+    it.each(Object.entries({ ...BREAK_ROADMAPS, ...BREAK_EXTRAS }))('%s', async (_name, source) => {
+        const { file, resolved } = await parseAndResolve(source);
+        const observed = observeResolved(file, resolved);
+        expect([...observed].map(([key, m]) => `${key}: A ${fmt(m.a)} C ${fmt(m.c)}`)).toEqual([]);
     });
 });

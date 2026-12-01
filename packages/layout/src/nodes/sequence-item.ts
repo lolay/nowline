@@ -84,13 +84,16 @@ export function sequenceItem(
     const chipsOutside = measure.chips.outside;
     // Logical extent: the item's span in time; the bar box is inset from it
     // by its seams (specs/true-width-layout.md §3.1).
-    const logicalLeft = placedStartX;
-    const logicalRight = placedStartX + naturalWidth;
+    const logicalLeft = measure.itemStartX;
+    const logicalRight = logicalLeft + naturalWidth;
     // Duration end: where the item ends in time. The time paths take it
     // (the cursor, `after:` references, the wave barrier), so what follows
     // starts on its date, as in engine C; the bar is drawn inside it
     // (specs/true-width-layout.md §3.1).
-    const durationEndX = placedStartX + itemSpanPx(ctx, placedStartX, measure.durationDays);
+    // An item with breaks ends where its last piece does.
+    const durationEndX = measure.breaks
+        ? measure.breaks.end
+        : placedStartX + itemSpanPx(ctx, placedStartX, measure.durationDays);
 
     // Handle `before:` — item must end by the earliest cap. Each cap is
     // either an entity id (looked up in entityLeftEdges) or an inline ISO
@@ -327,7 +330,14 @@ export function sequenceItem(
     // A member's end feeds its wave's barrier: its duration end, the lane
     // cursor's advance in `sequenceRowTrack`, never a group box or a
     // caption spill (specs/waves.md §8.4).
-    accumulateWaveMember(node, durationEndX, ctx);
+    // One call per piece, each in its own wave (specs/break.md §4.4).
+    if (measure.breaks) {
+        for (const piece of measure.breaks.pieces) {
+            accumulateWaveMember(node, piece.end, ctx, piece.wave);
+        }
+    } else {
+        accumulateWaveMember(node, durationEndX, ctx);
+    }
     // Drawing / flow maps key on a registration handle EVERY item has: the
     // explicit id when present, else a synthetic, non-referenceable handle
     // (see `syntheticItemKey`). This lets a title-only item register its own

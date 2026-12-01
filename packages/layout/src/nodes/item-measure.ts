@@ -4,13 +4,16 @@
 // without the start resolution and the `before:` caps: duration, width,
 // style and status tint, progress, meta line, link icon, chip samples,
 // caption fit, and the growth a wrapped title or a chip column adds to
-// the bar. It reads the scope, the scale and the footnote index, never an
-// entity edge or a placed item, so the row track can measure an item to
-// size its row and hand the same measure to `sequenceItem`, which places
-// it.
+// the bar. It reads the scope, the scale and the footnote index, never a
+// placed item, and an entity edge only for the references of an item's
+// breaks (`resolveItemBreaksX`, specs/break.md §6), so the row track can
+// measure an item to size its row and hand the same measure to
+// `sequenceItem`, which places it.
 
 import type { EntityProperty, ItemDeclaration, LabelDeclaration } from '@nowline/core';
 import { isAllowedLink } from '@nowline/core';
+import { resolveItemBreaksX } from '../break-layout.js';
+import type { ResolvedBreaks } from '../break-windows.js';
 import { deriveTotalEffortDays, resolveDuration } from '../calendar.js';
 import {
     capacityIconDxTerms,
@@ -82,8 +85,19 @@ export interface ItemMeasure extends ItemNodeGeometry {
     node: ItemDeclaration;
     /** The snapped start the bar is measured at (`ctx.scale.startX`). */
     startX: number;
+    /**
+     * Where the item's first stretch starts: `startX`, or the resume of a
+     * break whose pause covers the start (specs/break.md §4.2).
+     */
+    itemStartX: number;
+    /**
+     * The item's work resolved on the x axis, only for an item with breaks:
+     * its pieces (one wave each) and its stretches. The item still paints as
+     * one bar from the first start to the last end (`naturalWidth`).
+     */
+    breaks?: ResolvedBreaks;
     durationDays: number;
-    /** Logical width: the item's span in time. */
+    /** Logical width: the item's span in time, first start to last end. */
     naturalWidth: number;
     /**
      * The bar box width: the logical extent `(startX + naturalWidth) -
@@ -565,7 +579,10 @@ export function measureItem(
     // The bar spans exactly its dates (specs/true-width-layout.md §3.1):
     // the logical width is the span, and the box `ItemNode` paints is that
     // span less its seams, at least the 1 px floor.
-    const naturalWidth = itemSpanPx(ctx, startX, durationDays);
+    // An item with breaks spans its first start to its last end.
+    const breaks = resolveItemBreaksX(node, startX, durationDays, ctx);
+    const itemStartX = breaks ? breaks.start : startX;
+    const naturalWidth = breaks ? breaks.end - breaks.start : itemSpanPx(ctx, startX, durationDays);
     const visualWidth = itemVisualWidth(naturalWidth);
 
     const link = parseLinkIcon(propValue(props, 'link'));
@@ -648,7 +665,7 @@ export function measureItem(
         {
             textSpills,
             iconSpills,
-            barRightX: startX + itemBarInsetPx(naturalWidth) + visualWidth,
+            barRightX: itemStartX + itemBarInsetPx(naturalWidth) + visualWidth,
             visualWidth,
             footnoteRun: itemFootnoteRun({
                 numbers: footnoteIndicators,
@@ -688,6 +705,8 @@ export function measureItem(
         node,
         id: node.name ?? '',
         startX,
+        itemStartX,
+        ...(breaks ? { breaks } : {}),
         durationDays,
         naturalWidth,
         visualWidth,
