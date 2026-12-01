@@ -31,7 +31,7 @@ async function build(init: Parameters<typeof createLayoutContext>[3], waves?: ob
     const shared = {
         theme: themes.light,
         cal: { daysPerWeek: 5, hoursPerDay: 8 },
-        schedule: {},
+        schedule: { spansByContent: new WeakMap() },
         timeline: {},
         scale: {},
         calendar: {},

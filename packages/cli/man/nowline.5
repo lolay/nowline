@@ -1861,8 +1861,19 @@ of the wave.
 \(em attaches a footnote to the wave.
 .El
 .Pp
+A reference may name work declared later: in a later swimlane, or in
+a later track of the same parallel.
+Layout honours it as it honours a reference to earlier work, so
+swimlane order never changes a date.
 Circular dependencies across the full graph (including every
-element of list-form references) are a validation error.
+element of list-form references, lane and group order, and
+containment) are a validation error: an
+.Sy after:
+naming a later item in the same lane, or naming the enclosing group
+or parallel, closes such a loop.
+A loop closed only by
+.Sy before:
+is soft: layout paints the overrun.
 .Ss Line continuation
 A trailing
 .Sq \e
@@ -1964,7 +1975,7 @@ Forward references are an error.
 .It
 No circular dependencies in
 .Sy after / before
-chains.
+chains, counting lane and group order and containment.
 .El
 .Ss Values
 .Bl -bullet -offset indent -compact
@@ -2377,8 +2388,7 @@ An
 .Sy after:
 or
 .Sy before:
-that layout ignores in a roadmap with waves: a forward reference, a
-reference to the enclosing group or parallel, or a reference to a
+that layout ignores in a roadmap with waves: a reference to a
 floating milestone.
 .It Sy NL.W0702
 .Sy wave:

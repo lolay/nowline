@@ -440,87 +440,17 @@ describe('NL.W1100', () => {
 });
 
 describe('NL.W1101', () => {
-    it('forward-lane (Example 7)', () => {
-        expect(
-            en('NL.W1101', {
-                reason: 'forward-lane',
-                key: 'after',
-                ref: 'schema',
-                name: 'forms',
-                lane: 'backend',
-                ownLane: 'frontend',
-            }),
-        ).toBe(
-            'after:schema on "forms" refers to "schema", which is in a later swimlane ("backend"). Layout places swimlanes in order and ignores references to work it has not placed yet, so it ignores this after:. Move swimlane "backend" above swimlane "frontend", or remove the after:.',
-        );
-    });
-    it('forward-flow', () => {
-        expect(
-            en('NL.W1101', {
-                reason: 'forward-flow',
-                key: 'before',
-                ref: 'b',
-                name: 'a',
-                flow: { kind: 'group-block', line: 5 },
-            }),
-        ).toBe(
-            'before:b on "a" refers to "b", which comes later in the group on line 5. Layout ignores references to work it has not placed yet, so it ignores this before:. Move "b" above "a", or remove the before:.',
-        );
-    });
-    it('ancestor', () => {
-        expect(en('NL.W1101', { reason: 'ancestor', key: 'after', ref: 'g', name: 'a' })).toBe(
-            'after:g on "a" refers to "g", which contains it. Layout ignores references to an enclosing group or parallel, so it ignores this after:. Remove the after:.',
-        );
-    });
-    it('ancestor (fr)', () => {
-        expect(fr('NL.W1101', { reason: 'ancestor', key: 'before', ref: 'p', name: 'b' })).toBe(
-            'before:p sur \u00AB\u00A0b\u00A0\u00BB référence \u00AB\u00A0p\u00A0\u00BB, qui le contient. La mise en page ignore les références à un groupe ou un bloc parallèle englobant, elle ignore donc ce before:. Retirez le before:.',
-        );
-    });
     it('an unnamed group or parallel owner is named by position', () => {
         expect(
             en('NL.W1101', {
-                reason: 'forward-flow',
+                reason: 'floating-milestone',
                 key: 'after',
-                ref: 'z',
-                name: '',
-                kind: 'parallel',
-                line: 12,
-                flow: swimlaneA,
-            }),
-        ).toBe(
-            'after:z on the parallel block on line 12 refers to "z", which comes later in swimlane "a". Layout ignores references to work it has not placed yet, so it ignores this after:. Move "z" above the parallel block on line 12, or remove the after:.',
-        );
-        expect(
-            en('NL.W1101', {
-                reason: 'ancestor',
-                key: 'after',
-                ref: 'p',
+                ref: 'm',
                 name: '',
                 kind: 'group',
                 line: 4,
             }),
-        ).toMatch(/^after:p on the group on line 4 refers to "p", which contains it\./);
-        expect(
-            fr('NL.W1101', {
-                reason: 'forward-flow',
-                key: 'after',
-                ref: 'z',
-                name: '',
-                kind: 'group',
-                line: 4,
-                flow: swimlaneA,
-            }),
-        ).toContain('Déplacez \u00AB\u00A0z\u00A0\u00BB au-dessus du groupe à la ligne 4,');
-        expect(
-            fr('NL.W1101', {
-                reason: 'forward-flow',
-                key: 'after',
-                ref: 'z',
-                name: 'y',
-                flow: swimlaneA,
-            }),
-        ).toContain('Déplacez \u00AB\u00A0z\u00A0\u00BB au-dessus de \u00AB\u00A0y\u00A0\u00BB,');
+        ).toMatch(/^after:m on the group on line 4 refers to milestone "m", which has no date\./);
         expect(
             fr('NL.W1101', {
                 reason: 'floating-milestone',
@@ -537,6 +467,13 @@ describe('NL.W1101', () => {
             en('NL.W1101', { reason: 'floating-milestone', key: 'after', ref: 'm', name: 'a' }),
         ).toBe(
             'after:m on "a" refers to milestone "m", which has no date. Floating milestones are placed after all work, so layout ignores this after:. Reference the milestone\'s predecessors or a wave instead.',
+        );
+    });
+    it('floating-milestone (fr)', () => {
+        expect(
+            fr('NL.W1101', { reason: 'floating-milestone', key: 'before', ref: 'm', name: 'b' }),
+        ).toBe(
+            "before:m sur « b » référence le jalon « m », qui n'a pas de date. Les jalons sans date sont placés après tout le travail, la mise en page ignore donc ce before:. Référencez plutôt les prédécesseurs du jalon ou une vague.",
         );
     });
 });
@@ -870,13 +807,6 @@ describe('fr bundle', () => {
                 track: 'a2',
                 trackWave: 'w2',
             });
-            push('NL.W1101', {
-                reason: 'forward-flow',
-                key: 'after',
-                ref: 'b',
-                name: 'a',
-                flow,
-            });
         }
         for (const container of [
             undefined,
@@ -915,20 +845,11 @@ describe('fr bundle', () => {
         push('NL.W1100', { reason: 'item', ref: 'b', name: 'd', wave: 'w2', refWave: 'w1' });
         push('NL.W1100', { reason: 'wave', ref: 'w1', name: 'd', wave: 'w2' });
         for (const key of ['after', 'before'] as const) {
-            push('NL.W1101', {
-                reason: 'forward-lane',
-                key,
-                ref: 's',
-                name: 'f',
-                lane: 'backend',
-                ownLane: 'frontend',
-            });
             push('NL.W1101', { reason: 'floating-milestone', key, ref: 'm', name: 'a' });
-            push('NL.W1101', { reason: 'ancestor', key, ref: 'g', name: 'a' });
             push('NL.W1101', {
-                reason: 'ancestor',
+                reason: 'floating-milestone',
                 key,
-                ref: 'g',
+                ref: 'm',
                 name: '',
                 kind: 'group',
                 line: 4,

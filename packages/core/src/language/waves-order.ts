@@ -3,8 +3,8 @@
 //   - WV10 NL.E1103: the wave order can be realized; no member is forced to
 //     start after its own wave ends.
 //   - WV11 NL.W1100: a `before:` that can never be met.
-//   - WV12 NL.W1101: an `after:` or `before:` that layout ignores (a forward
-//     reference, or a floating milestone).
+//   - WV12 NL.W1101: an `after:` or `before:` that layout ignores (a floating
+//     milestone).
 //
 // The rules run over a layout scope: an ordered list of lanes that layout
 // places together. The validator passes a file's own lanes; the include
@@ -17,6 +17,7 @@ import type {
     EntityProperty,
     GroupBlock,
     ItemDeclaration,
+    MilestoneDeclaration,
     ParallelBlock,
     SwimlaneDeclaration,
     WaveDeclaration,
@@ -35,7 +36,8 @@ import type {
 } from '../i18n/wave-message-types.js';
 import { ISO_DATE_RE, propKey } from '../util/props.js';
 import { singleLine } from '../util/single-line.js';
-import { trackChildren } from './ast-walk.js';
+import { trackChildren, trackNodes } from './ast-walk.js';
+import { buildDependencyGraph } from './dependency-graph.js';
 import { displayName, lineOf } from './validator-utils.js';
 import { assignWaves, type WaveFinding, type WaveRefLookup } from './waves.js';
 
@@ -58,10 +60,10 @@ export interface WaveOrderScope {
 /** Options for `evaluateWaveOrder`. */
 export interface WaveOrderOptions {
     /**
-     * Leave a reference that closes an explicit `after:`/`before:` cycle to
-     * the circular-dependency check (default true). That check runs per
-     * file, so the include resolver passes false for its merged scopes: a
-     * cycle that crosses files would otherwise go unreported.
+     * Leave a floating-milestone reference that closes a cycle to the
+     * circular-dependency check (default true). That check runs per file,
+     * so the include resolver passes false for its merged scopes: a cycle
+     * that crosses files would otherwise go unreported.
      */
     suppressCycleRefs?: boolean;
 }
@@ -175,12 +177,16 @@ function isFloatingMilestone(node: AstNode | undefined): boolean {
  *   comes from an already explained violation is folded into that run. A
  *   `sequence` run lists the items of one wave, so it is kept per
  *   predecessor and wave.
- * - WV11 (NL.W1100). A `before:` whose target is placed earlier, or a wave,
- *   that the barrier makes unmeetable.
- * - WV12 (NL.W1101). An `after:` or `before:` naming work layout has not
- *   placed yet, or a floating milestone. A reference that closes an explicit
- *   `after:`/`before:` cycle is left to the circular-dependency check, unless
- *   `options.suppressCycleRefs` is false.
+ * - WV11 (NL.W1100). A `before:` whose target is work, or a wave, that the
+ *   barrier makes unmeetable.
+ * - WV12 (NL.W1101). An `after:` or `before:` naming a floating milestone. A
+ *   reference that closes a cycle is left to the circular-dependency check,
+ *   unless `options.suppressCycleRefs` is false.
+ *
+ * A reference to work placed later (a later swimlane, a later track, later in
+ * the same flow) resolves like one to work placed earlier, so it feeds WV10's
+ * lower bounds and WV11. A reference to an enclosing group or parallel is a
+ * loop (rule 25) and is skipped.
  *
  * Swimlane `after:`/`before:` are not implemented by any engine and are
  * ignored here.
@@ -243,19 +249,28 @@ export function evaluateWaveOrder(
     });
 
     // resolve(r, v): the last node with id r that layout registered before
-    // it reads v's references.
+    // it reads v's references, else a forward reference: the node's last
+    // registration (layout honours references to work it places later). A
+    // group or parallel that encloses v is not resolved: waiting for it is a
+    // loop, which rule 25 reports.
+    const encloses = (a: number, v: number): boolean => {
+        for (let p = slots[v].parent; p >= 0; p = slots[p].parent) {
+            if (p === a) return true;
+        }
+        return false;
+    };
     const resolve = (r: string, v: number): number | undefined => {
         const list = byId.get(r);
         if (!list) return undefined;
         for (let k = list.length - 1; k >= 0; k--) {
             if (slots[list[k]].reg < slots[v].start) return list[k];
         }
-        return undefined;
+        const last = list[list.length - 1];
+        return encloses(last, v) ? undefined : last;
     };
 
     const findings: WaveFinding[] = [];
-    const onCycle =
-        (options.suppressCycleRefs ?? true) ? cycleTest(slots, lanes, lookup) : () => false;
+    const onCycle = (options.suppressCycleRefs ?? true) ? cycleTest(lanes, lookup) : () => false;
 
     // --- References: the after: edges layout resolves, and WV12. ---
     for (let v = 0; v < slots.length; v++) {
@@ -269,47 +284,30 @@ export function evaluateWaveOrder(
                 const target = resolve(ref, v);
                 const j = target === undefined ? waveIds.get(ref) : undefined;
                 if (key === 'after') {
-                    if (target !== undefined) slot.after.push({ from: target, prop, ref });
+                    // A forward target that closes a loop is rule 25's error,
+                    // and layout ignores it: it feeds no bound here, so the
+                    // loop gets no wave-order advice that cannot fix it.
+                    const loops =
+                        target !== undefined &&
+                        slots[target].reg >= slot.start &&
+                        onCycle(slot.node, key, ref);
+                    if (target !== undefined && !loops)
+                        slot.after.push({ from: target, prop, ref });
                     else if (j !== undefined) slot.afterWaves.push({ prop, ref, j });
                 }
                 if (target !== undefined || j !== undefined) continue;
 
-                // WV12: work layout has not placed yet, or a floating
-                // milestone. Anchors and dated milestones resolve; an id that
-                // names nothing is the "does not resolve" error's.
-                const later = byId.get(ref)?.[0];
-                if (later === undefined && !isFloatingMilestone(lookup(ref))) continue;
-                if (onCycle(slot.node.name, key, ref)) continue;
-                // An enclosing group or parallel registers its id only once
-                // its content is placed, so layout never resolves it here.
-                let ancestor = false;
-                for (let a = slot.parent; a >= 0 && !ancestor; a = slots[a].parent) {
-                    ancestor = slots[a].node.name === ref;
-                }
+                // An enclosing group or parallel: a loop, rule 25's.
+                if (byId.has(ref)) continue;
+                // WV12: a floating milestone. Anchors and dated milestones
+                // resolve; an id that names nothing is the "does not resolve"
+                // error's.
+                if (!isFloatingMilestone(lookup(ref))) continue;
+                if (onCycle(slot.node, key, ref)) continue;
                 findings.push({
                     severity: 'warning',
                     code: 'NL.W1101',
-                    args:
-                        later === undefined
-                            ? { reason: 'floating-milestone', key, ref, ...owner }
-                            : ancestor
-                              ? { reason: 'ancestor', key, ref, ...owner }
-                              : slots[later].lane !== slot.lane
-                                ? {
-                                      reason: 'forward-lane',
-                                      key,
-                                      ref,
-                                      ...owner,
-                                      lane: displayName(lanes[slots[later].lane]),
-                                      ownLane: displayName(lanes[slot.lane]),
-                                  }
-                                : {
-                                      reason: 'forward-flow',
-                                      key,
-                                      ref,
-                                      ...owner,
-                                      flow: flowRef(commonFlow(slots, lanes, v, later)),
-                                  },
+                    args: { reason: 'floating-milestone', key, ref, ...owner },
                     node: prop,
                 });
             }
@@ -803,77 +801,44 @@ function flowOf(
     return parent < 0 ? lanes[slots[i].lane] : (slots[parent].node as GroupBlock | ParallelBlock);
 }
 
-// The innermost flow that strictly holds both a and b (same lane).
-function commonFlow(
-    slots: readonly Slot[],
-    lanes: readonly SwimlaneDeclaration[],
-    a: number,
-    b: number,
-): SwimlaneDeclaration | GroupBlock | ParallelBlock {
-    const holdsB = new Set<number>();
-    for (let n = slots[b].parent; n >= 0; n = slots[n].parent) holdsB.add(n);
-    for (let n = slots[a].parent; n >= 0; n = slots[n].parent) {
-        if (holdsB.has(n)) return slots[n].node as GroupBlock | ParallelBlock;
-    }
-    return lanes[slots[a].lane];
-}
-
-// True when the reference `key:ref` on the entity `id` closes an explicit
-// after:/before: cycle, the graph `checkCircularDependencies` walks: after:r
-// on v is the edge v -> r, before:r on v is r -> v. Lanes and the milestones
-// the scope references take part, as they do there.
+// True when the reference `key:ref` on `entity` closes a cycle in the graph
+// `checkCircularDependencies` walks (../dependency-graph.ts): after:r on v is
+// the edge start(v) -> end(r), before:r on v is start(r) -> end(v), plus the
+// order layout schedules a lane's work in. Lanes and the milestones the scope
+// references take part, as they do there.
 function cycleTest(
-    slots: readonly Slot[],
     lanes: readonly SwimlaneDeclaration[],
     lookup: WaveRefLookup,
-): (id: string | undefined, key: 'after' | 'before', ref: string) => boolean {
-    const edges = new Map<string, Set<string>>();
-    const addEdge = (from: string, to: string): void => {
-        const set = edges.get(from) ?? new Set<string>();
-        set.add(to);
-        edges.set(from, set);
-    };
+): (entity: AstNode, key: 'after' | 'before', ref: string) => boolean {
+    const milestones: MilestoneDeclaration[] = [];
+    const seen = new Set<string>();
     const pending: string[] = [];
-    const index = (id: string | undefined, props: readonly EntityProperty[]): void => {
-        if (!id) return;
-        for (const prop of props) {
+    const collect = (node: AstNode): void => {
+        for (const prop of (node as { properties?: EntityProperty[] }).properties ?? []) {
             const key = propKey(prop);
             if (key !== 'after' && key !== 'before') continue;
             for (const ref of refValues(prop)) {
-                if (ISO_DATE_RE.test(ref)) continue;
-                if (key === 'after') addEdge(id, ref);
-                else addEdge(ref, id);
-                pending.push(ref);
+                if (!ISO_DATE_RE.test(ref)) pending.push(ref);
             }
         }
     };
-    for (const lane of lanes) index(lane.name, lane.properties);
-    for (const slot of slots) index(slot.node.name, slot.node.properties);
-    const seenMilestones = new Set<string>();
+    for (const lane of lanes) collect(lane);
+    for (const node of trackNodes(lanes)) collect(node);
     while (pending.length > 0) {
         const ref = pending.pop() as string;
-        if (seenMilestones.has(ref)) continue;
-        seenMilestones.add(ref);
+        if (seen.has(ref)) continue;
+        seen.add(ref);
         const decl = lookup(ref);
-        if (isMilestoneDeclaration(decl)) index(decl.name, decl.properties);
-    }
-    const reaches = (from: string, to: string): boolean => {
-        const seen = new Set<string>([from]);
-        const stack = [from];
-        while (stack.length > 0) {
-            const n = stack.pop() as string;
-            if (n === to) return true;
-            for (const next of edges.get(n) ?? []) {
-                if (!seen.has(next)) {
-                    seen.add(next);
-                    stack.push(next);
-                }
-            }
+        if (isMilestoneDeclaration(decl)) {
+            milestones.push(decl);
+            collect(decl);
         }
-        return false;
-    };
-    return (id, key, ref) => {
-        if (!id) return false;
-        return key === 'after' ? reaches(ref, id) : reaches(id, ref);
+    }
+    const graph = buildDependencyGraph([...lanes, ...milestones]);
+    return (entity, key, ref) => {
+        const own = key === 'after' ? graph.startOf(entity) : graph.endOf(entity);
+        const other = key === 'after' ? graph.endOfId(ref) : graph.startOfId(ref);
+        if (own === undefined || other === undefined) return false;
+        return key === 'after' ? graph.reaches(other, own) : graph.reaches(own, other);
     };
 }

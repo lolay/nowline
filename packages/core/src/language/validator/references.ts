@@ -14,14 +14,22 @@ import {
     isWaveDeclaration,
 } from '../../generated/ast.js';
 import { ISO_DATE_RE, isRealIsoDate, parseIsoDate, propKey } from '../../util/props.js';
+import { singleLine } from '../../util/single-line.js';
 import { declarations, visitProperties } from '../ast-walk.js';
+import {
+    buildDependencyGraph,
+    type DependencyGraph,
+    findCycles,
+    type GraphNode,
+    type ImplicitEdge,
+} from '../dependency-graph.js';
 import {
     crowdedFootnoteTargets,
     FOOTNOTE_NUMBERS_SHOWN_MAX,
     undrawableFootnoteTargets,
     unresolvedReferences,
 } from '../references.js';
-import { entityTypeLabel } from '../validator-utils.js';
+import { entityTypeLabel, lineOf } from '../validator-utils.js';
 import { isWaveBannedProperty } from '../waves.js';
 import { acceptTr, resolveLocalStart } from './support.js';
 import { BUILTIN_STATUS_SET } from './tables.js';
@@ -228,98 +236,84 @@ export function checkInlineDatePins(file: NowlineFile, accept: ValidationAccepto
     }
 }
 
-// --- Rule 25: circular dependencies in after/before graph ---
+// --- Rule 25: circular dependencies in the schedule graph ---
+// The graph (../dependency-graph.ts) holds the explicit after:/before: edges
+// and the order layout schedules in: a swimlane's or group's children run in
+// sequence, a child starts with its container, and a container ends with its
+// content. A loop that closes through that order is an error the same as an
+// explicit after: cycle; the message names each implicit edge on the loop.
 export function checkCircularDependencies(file: NowlineFile, accept: ValidationAcceptor): void {
-    // Build forward-edge graph: id -> set of ids that must finish before id can start.
-    // `after:x` on entity y means y depends on x (edge y -> x).
-    // `before:y` on entity x means x must finish before y starts, so y depends on x (edge y -> x).
-    const deps = new Map<string, Set<string>>();
-    const addDep = (node: string, dep: string) => {
-        if (!deps.has(node)) deps.set(node, new Set());
-        deps.get(node)!.add(dep);
-    };
-
-    const indexDependents = (
-        idName: string | undefined,
-        props: EntityProperty[],
-        file: NowlineFile,
-    ) => {
-        if (!idName) return;
-        for (const prop of props) {
-            const key = propKey(prop);
-            if (key === 'after') {
-                const refs = prop.value ? [prop.value] : prop.values;
-                for (const r of refs) {
-                    if (!r) continue;
-                    // Inline date literals are not graph nodes — they pin
-                    // to a calendar position, not to another entity. Skip
-                    // them so they never participate in a cycle (per
-                    // specs/dsl.md rule 25).
-                    if (ISO_DATE_RE.test(r)) continue;
-                    addDep(idName, r);
-                }
-            } else if (key === 'before') {
-                const refs = prop.value ? [prop.value] : prop.values;
-                for (const r of refs) {
-                    if (!r) continue;
-                    if (ISO_DATE_RE.test(r)) continue;
-                    addDep(r, idName);
-                }
-            }
-        }
-        void file;
-    };
-
-    const visitEntry = (entry: AstNode): void => {
-        // A wave's after: names constants (anchors, dated milestones, a
-        // date) and its before: is NL.E1105, so neither is a schedule
-        // edge. Skipping them keeps the wave-deadline idiom
-        // (`wave w2 after:gate` + `milestone gate date:... after:w2`)
-        // from reading as a cycle.
-        if (isWaveDeclaration(entry)) return;
-        const id = (entry as { name?: string }).name;
-        const props = (entry as { properties?: EntityProperty[] }).properties ?? [];
-        indexDependents(id, props, file);
-    };
-
-    for (const node of declarations(file)) {
-        if (!isNestedTeam(node)) visitEntry(node);
-    }
-
-    // DFS for cycles.
-    const WHITE = 0,
-        GRAY = 1,
-        BLACK = 2;
-    const color = new Map<string, number>();
-    for (const id of deps.keys()) color.set(id, WHITE);
-
+    // A wave's after: names constants (anchors, dated milestones, a date)
+    // and its before: is NL.E1105, so neither is a schedule edge. Skipping
+    // them keeps the wave-deadline idiom (`wave w2 after:gate` +
+    // `milestone gate date:... after:w2`) from reading as a cycle. Teams
+    // nested in teams are never visited: only roadmap entries and their
+    // track content are.
+    const graph = buildDependencyGraph(
+        file.roadmapEntries.filter((entry) => !isWaveDeclaration(entry)),
+    );
     const reported = new Set<string>();
-    const dfs = (node: string, path: string[]): void => {
-        color.set(node, GRAY);
-        path.push(node);
-        for (const dep of deps.get(node) ?? []) {
-            const c = color.get(dep) ?? WHITE;
-            if (c === GRAY) {
-                const cycleStart = path.indexOf(dep);
-                const cycle = path.slice(cycleStart).concat(dep);
-                const key = [...cycle].sort().join('→');
-                if (!reported.has(key)) {
-                    reported.add(key);
-                    accept('error', `Circular dependency detected: ${cycle.join(' → ')}.`, {
-                        node: file.roadmapDecl ?? file,
-                    });
-                }
-            } else if (c === WHITE) {
-                dfs(dep, path);
-            }
-        }
-        path.pop();
-        color.set(node, BLACK);
-    };
-
-    for (const node of deps.keys()) {
-        if ((color.get(node) ?? WHITE) === WHITE) dfs(node, []);
+    for (const cycle of findCycles(graph)) {
+        const message = cycleMessage(graph, cycle);
+        if (reported.has(message)) continue;
+        reported.add(message);
+        accept('error', message, { node: file.roadmapDecl ?? file });
     }
+}
+
+// `Circular dependency detected: a1 → q → a2 → a1 (a2 follows a1 in swimlane "x").`
+// A group's or parallel's start and end collapse to one step; each implicit
+// edge on the loop is explained once, in order.
+function cycleMessage(graph: DependencyGraph, cycle: number[]): string {
+    const steps: string[] = [];
+    const reasons: string[] = [];
+    for (let k = 0; k < cycle.length; k++) {
+        const why = k > 0 ? graph.deps[cycle[k - 1]].get(cycle[k]) : undefined;
+        if (why?.kind === 'span') continue;
+        steps.push(nodeLabel(graph.nodes[cycle[k]]));
+        const reason = why && implicitReason(why);
+        if (reason && !reasons.includes(reason)) reasons.push(reason);
+    }
+    const tail = reasons.length > 0 ? ` (${reasons.join('; ')})` : '';
+    return `Circular dependency detected: ${steps.join(' → ')}${tail}.`;
+}
+
+function implicitReason(why: ImplicitEdge): string | undefined {
+    switch (why.kind) {
+        case 'sequence':
+            return `${entityLabel(why.later)} follows ${entityLabel(why.earlier)} in ${flowLabel(why.flow)}`;
+        case 'inside':
+            return `${entityLabel(why.child)} is inside ${flowLabel(why.container)}`;
+        case 'ends':
+            return `${flowLabel(why.container)} ends when ${entityLabel(why.child)} ends`;
+        case 'span':
+            return undefined;
+    }
+}
+
+function nodeLabel(node: GraphNode): string {
+    return 'id' in node ? node.id : entityLabel(node.entity);
+}
+
+// An entity by id, else title, else position (`the group on line 5`).
+function entityLabel(node: AstNode): string {
+    const { name, title } = node as { name?: string; title?: string };
+    if (name) return name;
+    if (title !== undefined) return singleLine(title);
+    return `the ${positionalKind(node)} on line ${lineOf(node)}`;
+}
+
+// A swimlane, group or parallel as a place: `swimlane "x"`, `group "g"`,
+// `parallel "p"`, or `the group on line 5` when it has neither id nor title.
+function flowLabel(node: AstNode): string {
+    const { name, title } = node as { name?: string; title?: string };
+    const label = name || (title === undefined ? undefined : singleLine(title));
+    if (label === undefined) return `the ${positionalKind(node)} on line ${lineOf(node)}`;
+    return `${entityTypeLabel(node)} "${label}"`;
+}
+
+function positionalKind(node: AstNode): string {
+    return isParallelBlock(node) ? 'parallel block' : entityTypeLabel(node);
 }
 
 // The rule 24 and rule 25 walks never looked inside a team, so a team nested

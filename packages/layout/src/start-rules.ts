@@ -72,12 +72,28 @@ export function resolvePinnedOrSequentialStart(
                 if (xd !== null) maxEnd = Math.max(maxEnd, xd);
                 continue;
             }
-            const endX = ctx.entityRightEdges.get(term.ref);
+            const endX = ctx.entityRightEdges.get(term.ref) ?? aheadEdgeX(term.ref, 'end', ctx);
             if (endX !== undefined) maxEnd = Math.max(maxEnd, endX);
         }
         return maxEnd;
     }
     return seqDefault;
+}
+
+/**
+ * The x of a named item, group or parallel this context has not placed yet
+ * (a forward reference), from engine C's span: its start for a `before:`
+ * cap, its end for an `after:`. Undefined when the id names no such work
+ * in this scope. Engine C settled the forward references, so the x is
+ * where the work will be placed.
+ */
+export function aheadEdgeX(
+    ref: string,
+    edge: 'start' | 'end',
+    ctx: LayoutContext,
+): number | undefined {
+    const span = ctx.aheadSpans.get(ref);
+    return span ? ctx.scale.forward(span[edge]) : undefined;
 }
 
 /**

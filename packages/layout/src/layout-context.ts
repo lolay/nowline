@@ -18,7 +18,7 @@ import type { AxisColumns } from './axis-columns.js';
 import type { BandScale } from './band-scale.js';
 import { type resolveCalendar, resolveSizes } from './calendar.js';
 import type { FootnoteIndex } from './nodes/footnote-node.js';
-import type { RoadmapSchedule } from './schedule.js';
+import type { RoadmapSchedule, ScheduledSpan } from './schedule.js';
 import type { StyleContext } from './style-resolution.js';
 import type { Theme } from './themes/shape.js';
 import type { TimeScale } from './time-scale.js';
@@ -139,6 +139,13 @@ export interface LayoutContext {
     bandScale: BandScale;
     entityLeftEdges: Map<string, number>;
     entityRightEdges: Map<string, number>;
+    /**
+     * Engine C's span of every named item, group and parallel in this
+     * context's scope. An `after:` or `before:` naming work not placed yet
+     * (a later swimlane, a later parallel track) reads it, since the edge
+     * maps hold only what is placed (`aheadEdgeX`).
+     */
+    aheadSpans: ReadonlyMap<string, ScheduledSpan>;
     /**
      * Midpoint per MARKER (anchor or milestone), on the marker row.
      * Dependency arrows from a marker start on its cut line at this `x`.
@@ -314,6 +321,7 @@ export function createLayoutContext(
         bandScale: shared.bandScale,
         entityLeftEdges: new Map(),
         entityRightEdges: new Map(),
+        aheadSpans: shared.schedule.spansByContent.get(source.content) ?? new Map(),
         entityMidpoints: new Map(),
         markerIds: new Set([...source.content.anchors.keys(), ...source.content.milestones.keys()]),
         placedItems: new Map(),

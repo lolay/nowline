@@ -1197,7 +1197,7 @@ swimlane platform "Backlog"
             ]);
         });
 
-        it('a cross-file cycle-closing forward reference still gets NL.W1101', async () => {
+        it('a cross-file cycle: the forward reference resolves; the back-reference is NL.E0302', async () => {
             const files = {
                 'program.nowline': `include "./c.nowline"\nroadmap r "R"\n${withWaves(['swimlane a', '  item x duration:1w wave:w1 after:y'])}`,
                 'c.nowline': withWaves(['swimlane b', '  item y duration:1w wave:w1 after:x']),
@@ -1210,19 +1210,11 @@ swimlane platform "Backlog"
                 services: Nowline,
                 readFile: makeFs(files),
             });
+            // x's after:y names work layout places later, which it honours.
+            // The loop needs y's after:x, which an included file cannot see:
+            // that reference is the error that surfaces it.
             expect(result.diagnostics.map((d) => [d.code, d.sourcePath, d.line])).toEqual([
-                ['NL.W1101', abs('program.nowline'), 5],
                 ['NL.E0302', abs('c.nowline'), 3],
-            ]);
-            expect(result.diagnostics[0].args).toEqual([
-                {
-                    reason: 'forward-lane',
-                    key: 'after',
-                    ref: 'y',
-                    name: 'x',
-                    lane: 'b',
-                    ownLane: 'a',
-                },
             ]);
         });
 

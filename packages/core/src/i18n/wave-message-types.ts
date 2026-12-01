@@ -125,26 +125,12 @@ export type W1100Args = (
 ) &
     WaveOwnerPosition;
 
-export type W1101Args = (
-    | {
-          reason: 'forward-lane';
-          key: 'after' | 'before';
-          ref: string;
-          name: string;
-          lane: string;
-          ownLane: string;
-      }
-    | {
-          reason: 'forward-flow';
-          key: 'after' | 'before';
-          ref: string;
-          name: string;
-          flow: FlowRef;
-      }
-    | { reason: 'ancestor'; key: 'after' | 'before'; ref: string; name: string }
-    | { reason: 'floating-milestone'; key: 'after' | 'before'; ref: string; name: string }
-) &
-    WaveOwnerPosition;
+export type W1101Args = {
+    reason: 'floating-milestone';
+    key: 'after' | 'before';
+    ref: string;
+    name: string;
+} & WaveOwnerPosition;
 
 export type W0702Args = {
     target:
