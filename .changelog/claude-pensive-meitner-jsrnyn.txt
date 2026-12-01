@@ -3,5 +3,5 @@
 ```
 
 ```release-note:added
-`owner:` on the `roadmap` line is now drawn in the header, under the author, and `owner:` on a group or parallel after its header title, each led by a person or people glyph as a swimlane's owner is. A group that only carries `wave:` now draws its header when it has an `owner:`.
+`owner:` on the `roadmap` line is now drawn in the header, under the author, and `owner:` on a group or parallel after its header title and on a footnote after its panel title, before its description (on its own row, glyph first, when it does not fit beside the title), each led by a person or people glyph as a swimlane's owner is. A group that only carries `wave:` now draws its header when it has an `owner:`.
 ```

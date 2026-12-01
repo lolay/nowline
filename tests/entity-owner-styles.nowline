@@ -4,8 +4,9 @@ nowline v1
 // item's meta line and a lane tab: in a group's and a parallel's header
 // and under the author on the roadmap line. Each takes the owner's
 // `text`, `font`, `weight`, `italic` and `icon`, and `text:none` hides
-// the name. A footnote's `owner:` is exported but not drawn, so a styled
-// owner on it changes nothing.
+// the name. A footnote draws its owner after its title (and link tile) and
+// before its description; the owner drops to a row of its own, glyph first,
+// when it does not fit beside the title.
 //
 // See specs/rendering.md "Styles on vocabulary and markers".
 
@@ -51,3 +52,12 @@ swimlane platform "Platform" owner:platform-team
 
 footnote vendor "Vendor contract" on:a owner:sam
   description "Waiting on the vendor."
+
+footnote infra "Infrastructure" on:c owner:platform-team link:https://example.com/infra
+  description "Capacity review pending."
+
+footnote long "PLATFORM RELIABILITY WORKSTREAM, PRODUCTION CUTOVER PROGRAM, Q3 2026 AUDIT" on:d owner:sam
+  description "The owner drops to its own row, glyph first."
+
+footnote quiet "Quiet" on:e owner:lee
+  description "Hidden owner draws nothing."
