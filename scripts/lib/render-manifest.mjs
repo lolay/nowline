@@ -78,6 +78,13 @@ export const EXAMPLES = [
     },
     { slug: 'waves-program', source: 'examples/waves-program.nowline', theme: 'light', now: NOW },
     {
+        slug: 'breaks',
+        source: 'examples/breaks.nowline',
+        theme: 'light',
+        now: NOW,
+        description: 'Items that pause and resume across waves, and on an anchor (`break`).',
+    },
+    {
         slug: 'platform-2026',
         source: 'examples/platform-2026.nowline',
         theme: 'light',
@@ -176,6 +183,12 @@ export const TESTS = [
     { slug: 'waves-isolate', theme: 'light', now: NOW },
     { slug: 'waves-coarse', theme: 'light', now: NOW },
     { slug: 'waves-all-empty', theme: 'light', now: NOW },
+    // Breaks (specs/break.md): pairs, collapse cases, the two approved mocks, and a stress file.
+    { slug: 'break-pairs', theme: 'light', now: NOW },
+    { slug: 'break-collapse', theme: 'light', now: NOW },
+    { slug: 'break-waves', theme: 'light', now: NOW },
+    { slug: 'break-anchors', theme: 'light', now: NOW },
+    { slug: 'break-stress', theme: 'light', now: NOW },
     // Its roadmap starts 2026-01-05 and runs to Feb 2, so `now` is pinned inside
     // that window (the shared NOW would sit after it and hide the now-line).
     { slug: 'weekends-show', theme: 'light', now: '2026-01-14' },

@@ -66,12 +66,14 @@ function walk(children: PositionedTrackChild[], out: LoadContributor[]): void {
     for (const child of children) {
         if (child.kind === 'item') {
             const load = inferItemLoad(child);
-            if (load > 0 && child.box.width > 0) {
-                out.push({
-                    startX: child.box.x,
-                    endX: child.box.x + child.box.width,
-                    load,
-                });
+            // An item with breaks carries its load only inside its stretches:
+            // a pause reads zero load from it (specs/break.md §4.3).
+            const bars = child.stretches ?? [child.box];
+            if (load > 0) {
+                for (const bar of bars) {
+                    if (bar.width <= 0) continue;
+                    out.push({ startX: bar.x, endX: bar.x + bar.width, load });
+                }
             }
         } else if (child.kind === 'parallel' || child.kind === 'group') {
             walk(child.children, out);

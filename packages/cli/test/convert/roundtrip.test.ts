@@ -14,6 +14,7 @@ const EXAMPLES = [
     'inline-date-pins.nowline',
     'showcase.nowline',
     'waves.nowline',
+    'breaks.nowline',
     'working-calendar.nowline',
 ];
 

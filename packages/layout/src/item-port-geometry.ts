@@ -31,14 +31,35 @@ function progressStripMidY(item: PositionedItem): number {
     return item.box.y + item.box.height - PROGRESS_STRIP_HEIGHT_PX / 2;
 }
 
-/** An item as an arrow end. */
-export function itemArrowEnd(item: PositionedItem, bandwidth: number): ArrowEnd {
-    const { box } = item;
+/**
+ * An item as an arrow end. An item with breaks is its first stretch when an
+ * arrow lands on it (`target`, the default) and its last stretch when one
+ * leaves it (`source`): the ports read that stretch's dates and width as
+ * they read a plain bar's (specs/break.md §6). A side facing a gap sits
+ * exactly on its date, so the stretch's edge is the date there.
+ */
+export function itemArrowEnd(
+    item: PositionedItem,
+    bandwidth: number,
+    role: 'source' | 'target' = 'target',
+): ArrowEnd {
+    const { box, stretches } = item;
+    let startX = item.dateSpan.startX;
+    let endX = item.dateSpan.endX;
+    let paintedX = box.x;
+    let paintedWidth = box.width;
+    if (stretches) {
+        const bar = role === 'target' ? stretches[0] : stretches[stretches.length - 1];
+        paintedX = bar.x;
+        paintedWidth = bar.width;
+        if (role === 'target') endX = bar.x + bar.width;
+        else startX = bar.x;
+    }
     return {
-        startX: item.dateSpan.startX,
-        endX: item.dateSpan.endX,
-        paintedX: box.x,
-        paintedWidth: box.width,
+        startX,
+        endX,
+        paintedX,
+        paintedWidth,
         top: box.y,
         bottom: box.y + box.height,
         rowY: box.y + bandwidth / 2,
@@ -65,5 +86,9 @@ export function containerArrowEnd(container: PositionedGroup | PositionedParalle
  * runs under the spilled title / meta text). Its x is the item's end date.
  */
 export function itemSlackAttachY(item: PositionedItem, bandwidth: number): number {
-    return item.textSpills ? progressStripMidY(item) : item.box.y + bandwidth / 2;
+    // A caption spilled into a gap is left of the last stretch the line
+    // leaves from, so only a caption right of the last stretch (or a plain
+    // bar's) shares the line's way out.
+    const underCaption = item.textSpills && item.captionPlacement !== 'gap';
+    return underCaption ? progressStripMidY(item) : item.box.y + bandwidth / 2;
 }

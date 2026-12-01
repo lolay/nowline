@@ -159,6 +159,11 @@ const KNOWN_LOSSES: Record<string, string> = {
     'tests/waves-coarse.nowline': 'inline-date wave floor (wave-floor)',
     'tests/waves-gap-deadline.nowline': 'inline-date wave floor (wave-floor)',
     'tests/waves-isolate.nowline': 'isolated region wave members (root file only)',
+    'examples/breaks.nowline': 'break parts (m4.s1: one task per stretch, not exported yet)',
+    'tests/break-anchors.nowline': 'break parts (m4.s1: one task per stretch, not exported yet)',
+    'tests/break-collapse.nowline': 'break parts (m4.s1: one task per stretch, not exported yet)',
+    'tests/break-stress.nowline': 'break parts (m4.s1: one task per stretch, not exported yet)',
+    'tests/break-waves.nowline': 'break parts (m4.s1: one task per stretch, not exported yet)',
 };
 
 describe("exportMsProjXml — every sample lands on engine C's starts", () => {

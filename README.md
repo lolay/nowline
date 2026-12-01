@@ -272,6 +272,7 @@ Progressively-richer examples are included. Every build of `main` renders them, 
 - [`examples/nested.nowline`](./examples/nested.nowline) + [`examples/nested/`](./examples/nested) — parent Security swimlane plus five isolated per-team roadmap includes (iOS, Android, Web, Platform, Data). Demonstrates `roadmap:isolate`.
 - [`examples/waves.nowline`](./examples/waves.nowline) — `wave` barriers: three waves (Foundations, Build, Launch) across three lanes, a `group wave:` that assigns its children, unwaved background work, and milestones `after:` a wave.
 - [`examples/waves-program.nowline`](./examples/waves-program.nowline) + [`examples/waves-program/`](./examples/waves-program) — multi-team waves: web and API team files re-declare the same waves (with a start floor), so each renders alone and the program file merges them behind one barrier.
+- [`examples/breaks.nowline`](./examples/breaks.nowline) — `break`: search, wallet and observability work that pauses across waves, and a migration held by an anchor.
 
 ## Editor support
 

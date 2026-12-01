@@ -112,10 +112,18 @@ export function sequenceItem(
     const cap = earliestBeforeCap(beforeRaw, ctx);
     if (cap !== undefined && durationEndX > cap.x) {
         hasOverflow = true;
+        // The tail belongs to the last stretch of an item with breaks: a cap
+        // inside a gap or an earlier stretch starts it at the last stretch's
+        // left edge, so it never paints across a gap (specs/break.md §4.3).
+        // `measure.breaks.stretches` are the item's px stretches, the last
+        // one's start being exactly on its date.
+        const gaps = measure.breaks?.stretches;
+        const tailX =
+            gaps && gaps.length > 1 ? Math.max(cap.x, gaps[gaps.length - 1].start) : cap.x;
         overflowBox = {
-            x: cap.x,
+            x: tailX,
             y: cursor.y,
-            width: logicalRight - cap.x,
+            width: logicalRight - tailX,
             height: ctx.bandScale.bandwidth(),
         };
         overflowAnchorId = cap.ref;
