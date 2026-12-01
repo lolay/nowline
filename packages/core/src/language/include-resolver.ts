@@ -56,9 +56,8 @@ import {
     relative,
     resolve as resolvePath,
 } from '../util/posix-path.js';
-import { isRealIsoDate } from '../util/props.js';
 import { checkIncludedBreaks } from './include-breaks.js';
-import { checkMergedColors } from './include-colors.js';
+import { checkIncludedColors, checkMergedColors } from './include-colors.js';
 import { checkIncludedReferences, checkIncludedStatuses } from './include-references.js';
 import { checkMergedSwimlanes } from './include-swimlanes.js';
 import { checkMergedSymbols } from './include-symbols.js';
@@ -71,19 +70,11 @@ import {
     runResolverWaveChecks,
     type WaveIncludeEdge,
 } from './include-waves.js';
+import { readStartProp } from './inline-date-pins.js';
 import type { NowlineServices } from './nowline-module.js';
 import { ownWaves } from './waves.js';
 
 export type IncludeMode = 'merge' | 'ignore' | 'isolate';
-
-// An impossible `start:` (`2026-02-30`) reads as absent, as it does in layout;
-// the validator reports it as NL.E0405. (`new Date` would roll it over to
-// March 2, so a parent and child could disagree on a day neither names.)
-function readStartProp(decl: RoadmapDeclaration | undefined): string | undefined {
-    const prop = decl?.properties.find((p) => p.key === 'start');
-    if (!prop?.value || !isRealIsoDate(prop.value)) return undefined;
-    return prop.value;
-}
 
 export interface ResolvedConfig {
     scale?: ScaleBlock;
@@ -360,7 +351,8 @@ export async function resolveIncludes(
     // source order, as that file's own validation reports them.
     ctx.diagnostics.push(
         ...inSourceOrder([
-            ...checkIncludedValues(absPath, ctx.edges),
+            ...checkIncludedValues(file, absPath, ctx.edges),
+            ...checkIncludedColors(absPath, ctx.edges, ctx.processed, ctx.incompleteConfig),
             ...checkIncludedReferences(absPath, ctx.edges),
             ...checkIncludedStatuses(file, absPath, config, content, ctx.edges, ctx.files, (abs) =>
                 relative(ctx.displayBase, abs),

@@ -146,7 +146,7 @@ describe('property values in included files', () => {
         expect(values(r)).toEqual([['child.nowline', 6, 'NL.E0400']]);
     });
 
-    it('reports an impossible, doubled or misplaced inline date, but leaves the start rules to the parent', async () => {
+    it('reports an impossible, doubled, misplaced or too early inline date', async () => {
         const dated = [
             'nowline v1',
             '',
@@ -158,12 +158,13 @@ describe('property values in included files', () => {
             'milestone m "M" after:2026-03-01',
             '',
         ].join('\n');
-        // The child declares no roadmap, so the parent's start applies: an
-        // inline date before it is the parent's call, not the child's.
+        // The child declares no roadmap, so the parent's start applies: the
+        // date before it is NL.E0413 (see include-start-dates.test.ts).
         const r = await resolveAt({ 'host.nowline': host(''), 'child.nowline': dated });
         expect(values(r).map(([, line, code]) => [line, code])).toEqual([
             [3, 'NL.E0405'],
             [4, 'NL.E0410'],
+            [5, 'NL.E0413'],
             [7, 'NL.E0411'],
         ]);
     });

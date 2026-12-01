@@ -1122,7 +1122,7 @@ swimlane platform "Backlog"
 
         it('floors are compared as resolved dates: different text, same date passes', async () => {
             const result = await resolveAt({
-                'program.nowline': `include "./c.nowline"\nroadmap r "R"\nanchor fy-budget date:2026-02-02\n${withWaves(['swimlane s', '  item x duration:1w wave:w1'], ['wave w1', 'wave w2 after:fy-budget'])}`,
+                'program.nowline': `include "./c.nowline"\nroadmap r "R" start:2026-01-05\nanchor fy-budget date:2026-02-02\n${withWaves(['swimlane s', '  item x duration:1w wave:w1'], ['wave w1', 'wave w2 after:fy-budget'])}`,
                 'c.nowline': withWaves(
                     ['swimlane c', '  item y duration:1w wave:w2'],
                     ['wave w1', 'wave w2 after:2026-02-02'],
