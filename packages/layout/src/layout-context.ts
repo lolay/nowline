@@ -4,6 +4,7 @@
 // the phases that drive them.
 
 import {
+    type EntityProperty,
     type GroupBlock,
     type ItemDeclaration,
     isTeamDeclaration,
@@ -19,10 +20,15 @@ import type { BandScale } from './band-scale.js';
 import { type resolveCalendar, resolveSizes } from './calendar.js';
 import type { FootnoteIndex } from './nodes/footnote-node.js';
 import type { RoadmapSchedule, ScheduledSpan } from './schedule.js';
-import type { StyleContext } from './style-resolution.js';
+import {
+    isAuthoredStyleEmpty,
+    resolveAuthoredStyle,
+    type StyleContext,
+} from './style-resolution.js';
 import type { Theme } from './themes/shape.js';
 import type { TimeScale } from './time-scale.js';
 import type {
+    AuthoredStyle,
     MarkerRowPlacement,
     Point,
     PositionedItem,
@@ -123,6 +129,8 @@ export interface LayoutContext {
      * Empty when the file declares no symbols.
      */
     symbols: Map<string, SymbolDeclaration>;
+    /** The styled vocabulary: each entry's authored style (`VocabularyStyles`). */
+    vocabularyStyles: VocabularyStyles;
     footnoteIndex: Map<string, number>;
     /** For each footnote id, the list of `on:` host ids it references. */
     footnoteHosts: Map<string, string[]>;
@@ -256,12 +264,49 @@ export function withNestedTeams(teams: Map<string, TeamDeclaration>): Map<string
     return out;
 }
 
+/**
+ * The authored style (`resolveAuthoredStyle`) of each size, person, team and
+ * status that has one, by id: an owner name and a size token in an item's
+ * meta line, a lane tab's owner, and a status's bar tint, border colour, dot
+ * and caption colour draw it. An unstyled entry is absent.
+ */
+export interface VocabularyStyles {
+    sizes: ReadonlyMap<string, AuthoredStyle>;
+    persons: ReadonlyMap<string, AuthoredStyle>;
+    teams: ReadonlyMap<string, AuthoredStyle>;
+    statuses: ReadonlyMap<string, AuthoredStyle>;
+}
+
+function vocabularyStyles(
+    content: Pick<ResolvedContent, 'sizes' | 'persons' | 'statuses'>,
+    teams: ReadonlyMap<string, TeamDeclaration>,
+    styleCtx: StyleContext,
+): VocabularyStyles {
+    const styled = (
+        entityType: string,
+        decls: ReadonlyMap<string, { properties: EntityProperty[] }>,
+    ): Map<string, AuthoredStyle> => {
+        const out = new Map<string, AuthoredStyle>();
+        for (const [id, decl] of decls) {
+            const style = resolveAuthoredStyle(entityType, decl.properties, styleCtx);
+            if (!isAuthoredStyleEmpty(style)) out.set(id, style);
+        }
+        return out;
+    };
+    return {
+        sizes: styled('size', content.sizes),
+        persons: styled('person', content.persons),
+        teams: styled('team', teams),
+        statuses: styled('status', content.statuses),
+    };
+}
+
 /** The per-file half of a context: the root file, or an isolated region. */
 export interface ContextSource {
     config: Pick<ResolvedConfig, 'styles' | 'defaults' | 'symbols' | 'colors'>;
     content: Pick<
         ResolvedContent,
-        'sizes' | 'labels' | 'teams' | 'persons' | 'anchors' | 'milestones'
+        'sizes' | 'labels' | 'teams' | 'persons' | 'statuses' | 'anchors' | 'milestones'
     >;
 }
 
@@ -294,24 +339,27 @@ export function createLayoutContext(
         markerRowPlacements?: Map<string, MarkerRowPlacement>;
     },
 ): LayoutContext {
+    const styleCtx: StyleContext = {
+        theme: shared.theme,
+        styles: source.config.styles,
+        defaults: source.config.defaults,
+        labels: source.content.labels,
+        colors: source.config.colors,
+    };
+    const teams = withNestedTeams(source.content.teams);
     return {
         cal: shared.cal,
         schedule: shared.schedule,
-        styleCtx: {
-            theme: shared.theme,
-            styles: source.config.styles,
-            defaults: source.config.defaults,
-            labels: source.content.labels,
-            colors: source.config.colors,
-        },
+        styleCtx,
         // Each file declares its own sizes, resolved under the host's
         // calendar so a region's sized items render at the host's
         // pixels-per-day scale.
         sizes: resolveSizes(source.content.sizes, shared.cal),
         labels: source.content.labels,
-        teams: withNestedTeams(source.content.teams),
+        teams,
         persons: source.content.persons,
         symbols: source.config.symbols,
+        vocabularyStyles: vocabularyStyles(source.content, teams, styleCtx),
         footnoteIndex: init.footnotes?.index ?? new Map(),
         footnoteHosts: init.footnotes?.hosts ?? new Map(),
         timeline: shared.timeline,

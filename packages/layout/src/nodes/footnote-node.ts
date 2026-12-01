@@ -14,7 +14,7 @@ import { estimateSemiboldTextWidth } from '../frame-tab-geometry.js';
 import { ITEM_LINK_ICON_TILE_SIZE_PX } from '../item-bar-geometry.js';
 import type { LayoutContext } from '../layout-context.js';
 import { resolveLinkTarget, wrapBeforeTile } from '../link-target.js';
-import { resolveStyle } from '../style-resolution.js';
+import { isAuthoredStyleEmpty, resolveAuthoredStyle, resolveStyle } from '../style-resolution.js';
 import { estimateTextWidth, wrapText } from '../text-measure.js';
 import {
     FOOTNOTE_HEADER_HEIGHT_PX,
@@ -22,6 +22,7 @@ import {
     FOOTNOTE_ROW_HEIGHT,
 } from '../themes/shared.js';
 import type {
+    AuthoredStyle,
     BoundingBox,
     PositionedFootnoteArea,
     PositionedFootnoteEntry,
@@ -104,9 +105,14 @@ export function buildFootnotePanel(
         for (const [id, f] of decls) {
             const title = f.title ?? id;
             const description = f.description?.text;
+            const authored = resolveAuthoredStyle('footnote', f.properties, source.styleCtx);
+            const scale = {
+                title: footnoteWidthScale(authored, true),
+                description: footnoteWidthScale(authored, false),
+            };
             const link = resolveLinkTarget(propValue(f.properties, 'link'));
             const linkSpan = link ? FOOTNOTE_LINK_TILE_GAP_PX + ITEM_LINK_ICON_TILE_SIZE_PX : 0;
-            const lines = entryLines(title, description, titleX, textRightX, linkSpan);
+            const lines = entryLines(title, description, titleX, textRightX, linkSpan, scale);
             const y = firstRowY + row * FOOTNOTE_ROW_HEIGHT;
             const at = (l: { x: number; row: number; text: string }): PositionedFootnoteLine => ({
                 x: l.x,
@@ -129,11 +135,13 @@ export function buildFootnotePanel(
                     ...link,
                     x:
                         last.x +
-                        estimateSemiboldTextWidth(last.text, FOOTNOTE_TEXT_FONT_SIZE_PX) +
+                        estimateSemiboldTextWidth(last.text, FOOTNOTE_TEXT_FONT_SIZE_PX) *
+                            scale.title +
                         FOOTNOTE_LINK_TILE_GAP_PX,
                     y: last.y - FOOTNOTE_LINK_TILE_RISE_PX,
                 };
             }
+            if (!isAuthoredStyleEmpty(authored)) entry.authored = authored;
             if (region !== undefined) entry.region = region;
             entries.push(entry);
             row += lines.rows;
@@ -183,19 +191,25 @@ function entryLines(
     textRightX: number,
     /** Width a link tile takes after the title, gap included; 0 without one. */
     linkSpan = 0,
+    /** How much wider than the estimate a styled title and description draw. */
+    scale: { title: number; description: number } = { title: 1, description: 1 },
 ): { title: EntryLine[]; description: EntryLine[]; rows: number } {
     const fullWidth = textRightX - titleX;
-    // A linked title wraps short of its tile, by the semibold estimate the
+    // A wide (styled) run is measured against proportionally less room, and
+    // a linked title wraps short of its tile, by the semibold estimate the
     // tile is placed with (`buildFootnotePanel`).
+    const fitTitle = (budget: number): string[] =>
+        fitsOrWraps(title, budget / scale.title, budget / scale.title);
     const titleRows =
         linkSpan > 0
             ? wrapBeforeTile(
                   fullWidth,
                   linkSpan,
-                  (budget) => fitsOrWraps(title, budget, budget),
-                  (line) => estimateSemiboldTextWidth(line, FOOTNOTE_TEXT_FONT_SIZE_PX),
+                  fitTitle,
+                  (line) =>
+                      estimateSemiboldTextWidth(line, FOOTNOTE_TEXT_FONT_SIZE_PX) * scale.title,
               )
-            : fitsOrWraps(title, fullWidth, fullWidth);
+            : fitTitle(fullWidth);
     const titleLines = titleRows.map((text, row) => ({ x: titleX, row, text }));
     if (!description) return { title: titleLines, description: [], rows: titleRows.length };
 
@@ -205,23 +219,27 @@ function entryLines(
         titleX +
         Math.max(
             FOOTNOTE_DESCRIPTION_MIN_OFFSET_PX,
-            title.length * FOOTNOTE_TITLE_CHAR_ADVANCE_PX + linkSpan,
+            title.length * FOOTNOTE_TITLE_CHAR_ADVANCE_PX * scale.title + linkSpan,
             // A link tile sits at the title's semibold-estimated end, which
             // runs past the per-character advance for capitals: the column
             // starts one gap past the tile.
             linkSpan > 0
-                ? estimateSemiboldTextWidth(title, FOOTNOTE_TEXT_FONT_SIZE_PX) +
+                ? estimateSemiboldTextWidth(title, FOOTNOTE_TEXT_FONT_SIZE_PX) * scale.title +
                       linkSpan +
                       FOOTNOTE_LINK_TILE_GAP_PX
                 : 0,
         );
     const besideTitle =
         titleRows.length === 1 &&
-        leadWidth + estimateTextWidth(firstWord, FOOTNOTE_TEXT_FONT_SIZE_PX) <=
+        leadWidth + estimateTextWidth(firstWord, FOOTNOTE_TEXT_FONT_SIZE_PX) * scale.description <=
             textRightX - columnX;
     const firstX = besideTitle ? columnX : titleX;
     const firstRow = besideTitle ? titleRows.length - 1 : titleRows.length;
-    const rows = fitsOrWraps(description, fullWidth, textRightX - firstX - leadWidth);
+    const rows = fitsOrWraps(
+        description,
+        fullWidth / scale.description,
+        (textRightX - firstX - leadWidth) / scale.description,
+    );
     const descriptionLines = rows.map((text, i) => ({
         x: i === 0 ? firstX : titleX,
         row: firstRow + i,
@@ -233,6 +251,20 @@ function entryLines(
         rows: firstRow + rows.length,
     };
 }
+
+/**
+ * How much wider than the regular sans estimate a footnote's styled text
+ * draws: a `font:mono` title or description, or a `weight:bold` title (the
+ * title's own semibold is already in the estimate), by the 1.05 the marker
+ * labels and meta line use; 1 otherwise, so an unstyled entry measures as
+ * before.
+ */
+function footnoteWidthScale(authored: AuthoredStyle, isTitle: boolean): number {
+    const wide = authored.font === 'mono' || (isTitle && authored.weight === 'bold');
+    return wide ? FOOTNOTE_WIDE_TEXT_FACTOR : 1;
+}
+
+const FOOTNOTE_WIDE_TEXT_FACTOR = 1.05;
 
 /**
  * `text` as is when it fits `firstWidth`, else wrapped (`wrapText`, which

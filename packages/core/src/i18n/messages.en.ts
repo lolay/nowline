@@ -15,6 +15,7 @@
 // the runtime test in `test/i18n/messages-coverage.test.ts`.
 
 import type { E0203Args, E0207Args, E0208Args, E0303Args } from './include-message-types.js';
+import type { W0703Args } from './style-message-types.js';
 import type {
     E0202Args,
     E1100Args,
@@ -138,6 +139,12 @@ function namesAndText(names: string[]): string {
     const rest = names.length - shown.length;
     if (rest > 0) return `${shown.join(', ')} and ${rest} more`;
     return `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`;
+}
+
+// "a", "a and b", "a, b and c".
+function listEn(items: readonly string[]): string {
+    if (items.length <= 1) return items.join('');
+    return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
 function waveListText(ids: string[]): string {
@@ -371,8 +378,16 @@ export const messages = {
                   ? `the ${a.target.kind === 'parallel' ? 'parallel block' : a.target.kind} on line ${a.target.line}`
                   : `${a.target.kind} "${a.target.name}"`
         } is ignored: this roadmap declares no waves. Declare waves with "wave <id>" to use it, or remove the property.`,
-    'NL.W0703': (a: { key: string; entityType: string }) =>
-        `"${a.key}" on "default ${a.entityType}" is ignored: it is a roadmap-only style key. Set it on "default roadmap" instead.`,
+    'NL.W0703': (a: W0703Args) => {
+        if (a.style !== undefined) {
+            const keys = a.keys ?? [a.key];
+            return `Style "${a.style}" sets ${listEn(keys.map((k) => `"${k}"`))}, which ${a.entity ?? a.entityType} does not draw. ${keys.length > 1 ? 'They are' : 'It is'} ignored here.`;
+        }
+        if (a.roadmapOnly) {
+            return `"${a.key}" on "default ${a.entityType}" is ignored: it is a roadmap-only style key. Set it on "default roadmap" instead.`;
+        }
+        return `"${a.key}" on "default ${a.entityType}" is ignored: ${a.entityType}s do not draw it.`;
+    },
     'NL.W0704': (a: { position: string }) =>
         `"timeline-position:${a.position}" draws no dates: "header-height:none" removes every timeline date strip. Set header-height to xs, sm, md, lg or xl to show them.`,
     'NL.W0705': (a: { daysPerWeek: number; working: number }) =>
