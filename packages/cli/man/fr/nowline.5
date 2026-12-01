@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:b017a4c5ee3dbc3f8512e5c517aaefb9fecd534889b24e97b606978714b74714
+.\" translated-from: nowline.5 sha256:ecee47125002cc74ae15b646c503c01271302da11cff08afc2f02c3a66474051
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -1439,11 +1439,15 @@ signe plus, par exemple
 .Sy 1,2,+ ,
 et le validateur émet un avertissement.
 .Sy owner:
-est facultatif\ : non dessiné, exporté dans la feuille Footnotes de
-l'export XLSX.
+est facultatif\ : dessiné dans le panneau des notes, après le titre et
+avant la description, derrière un glyphe de personne ou de groupe, et
+exporté dans la feuille Footnotes de l'export XLSX.
+Quand le glyphe et le nom ne tiennent pas à côté du titre, les deux
+passent sur leur propre ligne.
 La
 .Sy description
-est dessinée dans le panneau des notes, après le titre.
+est dessinée dans le panneau des notes, après le titre et le
+propriétaire.
 Un
 .Sy link:
 est dessiné comme une icône de lien juste après le titre, et le titre
@@ -2031,15 +2035,17 @@ apparaît\ :
 .It Sy person , team
 Son nom là où il est un
 .Sy owner: ,
-dans la ligne meta d'un élément et dans la chiclette d'un swimlane.
+dans la ligne meta d'un élément, dans la chiclette d'un swimlane, dans
+l'en-tête d'un groupe ou d'un bloc parallèle, dans l'en-tête de la
+feuille de route et dans l'entrée d'une note de bas de page.
 .Sy text
-colore le nom (et le glyphe de la chiclette),
+colore le nom (et le glyphe),
 .Sy font , weight
 et
 .Sy italic
 le mettent en forme, et
 .Sy icon
-remplace le glyphe de personne ou de groupe de la chiclette.
+remplace le glyphe de personne ou de groupe.
 .It Sy size
 Son jeton dans la ligne meta d'un élément\ :
 .Sy text , font , weight , italic .

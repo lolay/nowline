@@ -18,17 +18,17 @@ import {
     HEADER_CARD_PADDING_TOP,
     HEADER_CARD_PADDING_X,
     HEADER_LINK_TILE_RISE_PX,
-    HEADER_OWNER_GLYPH_GAP_PX,
     HEADER_OWNER_GLYPH_PX,
     HEADER_TITLE_FONT_SIZE_PX,
     HEADER_TITLE_LINE_HEIGHT_PX,
     HEADER_TITLE_TO_AUTHOR_GAP_PX,
+    headerOwnerIndent,
 } from '@nowline/layout';
-import { CAPACITY_ICON_SVG } from './icons.js';
+import { authoredTextAttrs, ownerGlyphMarkup } from './authored.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
 import type { AssetBytes, AssetResolver, FontFamilies, RenderOptions } from './render.js';
 import { sanitizeSvg, svgIntrinsicSize } from './sanitize.js';
-import { escAttr, num, tag, textTag } from './xml.js';
+import { num, tag, textTag } from './xml.js';
 
 export function renderHeader(
     h: PositionedHeader,
@@ -124,17 +124,27 @@ export function renderHeader(
     });
     // The owner lines continue the author's stack, past a person or people
     // glyph that leads the first, in the author's colour.
-    const ownerIndent = HEADER_OWNER_GLYPH_PX + HEADER_OWNER_GLYPH_GAP_PX;
+    const ownerIndent = headerOwnerIndent(h.ownerStyle);
+    // The owner's own `text` colours its name and glyph in place of the
+    // author's colour; its `font`, `weight` and `italic` set the name, on
+    // every wrapped line.
+    const ownerInk = h.ownerStyle?.text ?? authorColor;
     h.ownerLines.forEach((line, k) => {
         const y =
             lastTitleY +
             HEADER_TITLE_TO_AUTHOR_GAP_PX +
             (h.authorLines.length + k) * HEADER_AUTHOR_LINE_HEIGHT_PX;
         if (k === 0) {
-            const glyph = CAPACITY_ICON_SVG[h.ownerKind === 'person' ? 'person' : 'people'];
-            const size = HEADER_OWNER_GLYPH_PX;
             authorParts.push(
-                `<svg x="${num(textX)}" y="${num(y - size * 0.85)}" width="${num(size)}" height="${num(size)}" viewBox="${glyph.viewBox}" style="color:${escAttr(authorColor)}" aria-hidden="true">${glyph.body}</svg>`,
+                ownerGlyphMarkup({
+                    x: textX,
+                    baselineY: y,
+                    size: HEADER_OWNER_GLYPH_PX,
+                    ink: ownerInk,
+                    kind: h.ownerKind,
+                    icon: h.ownerIcon,
+                    fonts,
+                }),
             );
         }
         authorParts.push(
@@ -145,6 +155,7 @@ export function renderHeader(
                     'font-family': fonts[h.style.font],
                     'font-size': HEADER_AUTHOR_FONT_SIZE_PX,
                     fill: authorColor,
+                    ...authoredTextAttrs(h.ownerStyle, fonts),
                 },
                 line,
             ),
