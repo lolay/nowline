@@ -184,6 +184,23 @@ swimlane refs "Refs"
         expect(a.overflowAnchorId).toBe('p');
     });
 
+    it('paints the overrun of a before: on the enclosing parallel', async () => {
+        // A before: that closes a loop is soft (not a validation error): the
+        // item cannot finish before its own parallel starts, so it overruns.
+        const { model } = await weeksOf(`${HEADER}
+swimlane s "Subject"
+  item x "X" duration:1w
+  parallel pp
+    item a "A" duration:2w before:pp
+    item b "B" duration:1w
+`);
+        const items: PositionedItem[] = [];
+        for (const lane of model.swimlanes) collectItems(lane.children, items);
+        const a = items.find((i) => i.id === 'a')!;
+        expect(a.hasOverflow).toBe(true);
+        expect(a.overflowAnchorId).toBe('pp');
+    });
+
     it('honours a forward reference in a roadmap with waves', async () => {
         const { chart, schedule } = await weeksOf(`${HEADER}
 wave w1 "W1"

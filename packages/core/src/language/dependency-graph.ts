@@ -62,6 +62,8 @@ export interface DependencyGraph {
     startOfId(id: string): number | undefined;
     /** True when a path of one or more edges leads from `from` to `to`, or they are equal. */
     reaches(from: number, to: number): boolean;
+    /** True when the explicit edge `from -> to` comes from an `after:` (not only a `before:`). */
+    isAfter(from: number, to: number): boolean;
 }
 
 function propsOf(node: AstNode): readonly EntityProperty[] {
@@ -87,6 +89,8 @@ export function buildDependencyGraph(entries: Iterable<AstNode>): DependencyGrap
     const ids = new Map<string, AstNode>();
     const unresolved = new Map<string, number>();
     const owners: AstNode[] = [];
+    // Explicit edges an `after:` made, as `from>to`; the rest came from `before:`.
+    const afterEdges = new Set<string>();
 
     const addNode = (node: GraphNode): number => {
         nodes.push(node);
@@ -179,7 +183,10 @@ export function buildDependencyGraph(entries: Iterable<AstNode>): DependencyGrap
             for (const ref of refValues(prop)) {
                 const target = declared(ref);
                 if (key === 'after') {
-                    addEdge(startNode(owner), target ? endNode(target) : idNode(ref));
+                    const from = startNode(owner);
+                    const to = target ? endNode(target) : idNode(ref);
+                    addEdge(from, to);
+                    afterEdges.add(`${from}>${to}`);
                 } else {
                     addEdge(target ? startNode(target) : idNode(ref), endNode(owner));
                 }
@@ -217,6 +224,7 @@ export function buildDependencyGraph(entries: Iterable<AstNode>): DependencyGrap
             return target ? starts.get(target) : unresolved.get(id);
         },
         reaches,
+        isAfter: (from, to) => afterEdges.has(`${from}>${to}`),
     };
 }
 
@@ -228,6 +236,12 @@ export function buildDependencyGraph(entries: Iterable<AstNode>): DependencyGrap
  * edge's waiting end (the owner of an `after:`, the target of a `before:`). A
  * loop with the same explicit edges as an earlier one is left out, so one
  * mistake reads as one loop however many implicit paths close it.
+ *
+ * A loop that runs through an implicit edge is reported only when one of its
+ * explicit edges is an `after:`. A `before:` is soft: a loop closed only by
+ * `before:` and lane order (`item a`, then `item b before:a`) cannot move a
+ * date, so layout paints the overrun instead. A loop of explicit edges alone
+ * is reported whichever keys made it, as it always was.
  */
 export function findCycles(graph: DependencyGraph): number[][] {
     const component = components(graph);
@@ -240,11 +254,18 @@ export function findCycles(graph: DependencyGraph): number[][] {
             if (!back) continue;
             const cycle = [u, ...back];
             const explicit: string[] = [];
+            let hasImplicit = false;
+            let hasAfter = false;
             for (let k = 1; k < cycle.length; k++) {
-                if (graph.deps[cycle[k - 1]].get(cycle[k]) === undefined) {
-                    explicit.push(`${cycle[k - 1]}>${cycle[k]}`);
+                const [a, b] = [cycle[k - 1], cycle[k]];
+                if (graph.deps[a].get(b) === undefined) {
+                    explicit.push(`${a}>${b}`);
+                    hasAfter ||= graph.isAfter(a, b);
+                } else {
+                    hasImplicit = true;
                 }
             }
+            if (hasImplicit && !hasAfter) continue;
             const key = explicit.sort().join(',');
             if (covered.has(key)) continue;
             covered.add(key);

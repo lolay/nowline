@@ -1859,9 +1859,13 @@ Layout honours it as it honours a reference to earlier work, so
 swimlane order never changes a date.
 Circular dependencies across the full graph (including every
 element of list-form references, lane and group order, and
-containment) are a validation error: a forward reference to a later
-item in the same lane, or a reference to the enclosing group or
-parallel, closes such a loop.
+containment) are a validation error: an
+.Sy after:
+naming a later item in the same lane, or naming the enclosing group
+or parallel, closes such a loop.
+A loop closed only by
+.Sy before:
+is soft: layout paints the overrun.
 .Ss Line continuation
 A trailing
 .Sq \e

@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:a46d94f19fa35d621777ec68157ee69f67d44557057f861ad058bff206e548c7
+.\" translated-from: nowline.5 sha256:c85d90a5491a0654415aaacf1613f259d25c27d09efbe8ed985be26c0ad86cf0
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -1968,9 +1968,13 @@ antérieur, si bien que l'ordre des couloirs ne change aucune date.
 Les dépendances cycliques à travers le graphe complet (y compris
 chaque élément des références sous forme de liste, l'ordre des
 couloirs et des groupes, et l'imbrication) sont une erreur de
-validation\ : une référence anticipée à un élément plus loin dans le
-même couloir, ou une référence au group ou parallel englobant, ferme
-une telle boucle.
+validation\ : un
+.Sy after:
+qui nomme un élément plus loin dans le même couloir, ou le group ou
+parallel englobant, ferme une telle boucle.
+Une boucle fermée seulement par
+.Sy before:
+reste souple\ : la mise en page peint le dépassement.
 .Ss Continuation de ligne
 Une barre oblique inverse
 .Sq \e

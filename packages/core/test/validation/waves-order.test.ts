@@ -730,7 +730,7 @@ describe('waves order: forward references', () => {
         expect(ds).toEqual([]);
     });
 
-    it('an after: or before: on an enclosing group or parallel is a loop, at any depth', async () => {
+    it('an after: on an enclosing group is a loop; a before: on an enclosing parallel is soft', async () => {
         const ds = await check(
             src(
                 'swimlane s',
@@ -742,11 +742,6 @@ describe('waves order: forward references', () => {
             ),
         );
         expect(ds.map((d) => [d.line, d.code, d.message])).toEqual([
-            [
-                3,
-                undefined,
-                'Circular dependency detected: p → b → g → p (b is inside group "g"; g is inside parallel "p").',
-            ],
             [
                 3,
                 undefined,

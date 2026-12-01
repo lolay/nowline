@@ -1,6 +1,6 @@
 # Plan: honour forward `after:` references (heron)
 
-Status: implemented and gated (make pre-commit green); waiting on the Owner about loops closed by a soft before:. PR not opened yet.
+Status: implemented, including the before: decision; merged main; PR not opened yet.
 Branch: `claude/nice-mayer-s6usob` (harness-assigned).
 
 ## Problem
@@ -48,9 +48,6 @@ presentation choice.
 - Validator half done by a subagent (`dependency-graph.ts`); engines by the
   parent.
 
-## Open question for the Owner
-
-A `before:` naming earlier work in the same lane (`item a` then
-`item b before:a`) now closes a loop and is an error. It used to render a
-painted overrun. Keep it an error, or leave loops closed only by `before:`
-edges out of rule 25 (soft, like WV11)?
+- Loops closed only by `before:` and implicit order: soft, not an error
+  (Owner); layout paints the overrun. A loop of explicit edges alone stays
+  an error whichever keys make it.
