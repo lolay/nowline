@@ -928,7 +928,8 @@ also grows the 72 px band of
 .Sy header-position:above .
 .It Sy owner:
 Person or team identifier.
-Not drawn; exported to the XLSX Roadmap sheet.
+Drawn in the header under the author, after a person or people glyph;
+exported to the XLSX Roadmap sheet.
 .It Sy status:
 A built-in status or one declared anywhere in the roadmap section.
 Not drawn; exported to the XLSX Roadmap sheet.
@@ -1049,10 +1050,19 @@ changes only the colours.
 A
 .Sy parallel
 is drawn the same way, its tracks stacked in its body.
+The
+.Sy owner:
+of a
+.Sy group
+or
+.Sy parallel
+is drawn after its header title, as a swimlane draws its owner.
 In a roadmap with waves, a
 .Sy group
-with no title and no
+with no title, no
 .Sy style:
+and no
+.Sy owner:
 that carries
 .Sy wave:
 draws nothing; it only assigns membership.
@@ -1352,6 +1362,10 @@ is optional: not drawn, exported to the XLSX Footnotes sheet.
 The
 .Sy description
 is drawn in the footnote panel after the title.
+A
+.Sy link:
+is drawn as a link icon right after the title, and the title and icon
+open the link.
 .Ss person and team \(em organisational vocabulary
 .Bd -literal -offset indent
 person sam "Sam Chen" link:https://github.com/samchen
@@ -1431,7 +1445,12 @@ export; LSP hover also shows a wave's) but draw nothing, with the warning
 .It Sy link:
 Bare URL (no quotes).
 One link per entity.
-Drawn on an item.
+Drawn as a link icon on an item, and after the title on the
+.Sy roadmap
+line, a swimlane and a footnote, where the title and icon open the
+link together;
+.Fl -no-links
+draws neither.
 On every entity it is exported: the XLSX workbook, and MS Project's
 hyperlink on the tasks and resources it writes.
 .It Sy style:
@@ -1483,7 +1502,15 @@ are also valid on the
 .Sy roadmap
 line, waves, anchors and milestones, and
 .Sy owner
-on teams and footnotes, where they are exported but not drawn.
+on teams and footnotes, where they are exported but not drawn, except
+the
+.Sy roadmap
+line's
+.Sy owner ,
+drawn in the header.
+A swimlane, group or parallel draws its
+.Sy owner
+in its header.
 .Sy wave
 is also valid on parallel blocks and groups, but not on swimlanes.
 The rest are item-only.

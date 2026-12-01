@@ -11,6 +11,7 @@
 // and latest end; see `container-header-geometry.ts`.
 
 import type { GroupBlock } from '@nowline/core';
+import { withDefaultProps } from '@nowline/core/internal';
 import {
     containerChrome,
     containerHeaderFootnotes,
@@ -24,6 +25,7 @@ import {
     type LayoutHelpers,
     type TrackCursor,
 } from '../layout-context.js';
+import { resolveOwnerDisplay } from '../owner-display.js';
 import { earliestBeforeCap, resolvePinnedOrSequentialStart } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedGroup } from '../types.js';
@@ -64,20 +66,28 @@ export class GroupNode {
             ctx,
         );
         const footnotes = footnoteNumbersOn(node.name, ctx);
+        const ownerDisplay = resolveOwnerDisplay(
+            // A block without its own `owner:` takes `default group owner:`.
+            propValue(withDefaultProps('group', node.properties, ctx.styleCtx.defaults), 'owner'),
+            ctx,
+        );
         // In a roadmap with waves, a group with no title, no `style:` and no
         // footnote that carries `wave:` only assigns membership: it draws
         // nothing, which would otherwise sit exactly on the wave boundary its
         // box opens at, and reserves nothing (specs/waves.md §9.7). An id
         // alone does not make it titled (Example 4's `api-track`), and
         // `labels:` does not count: a group draws no label chips (NL.W0706).
-        // A footnote does: its number needs a header to sit in.
+        // A footnote or an owner does: each needs a header to sit in. A
+        // `default group owner:` counts as if written on the group.
         const waveOnly =
             ctx.waves !== undefined &&
             node.title === undefined &&
             propValue(node.properties, 'wave') !== undefined &&
             propValue(node.properties, 'style') === undefined &&
-            footnotes.length === 0;
+            footnotes.length === 0 &&
+            ownerDisplay === undefined;
         const title = waveOnly ? undefined : (node.title ?? node.name);
+        const owner = waveOnly ? undefined : ownerDisplay;
 
         // Group children chain in time inside the group, so they
         // form one sub-flow under the parent's flow path. See
@@ -90,7 +100,7 @@ export class GroupNode {
         const beforeDate = pickInlineDate(beforeRaw);
         const chrome = containerChrome({
             drawn: !waveOnly,
-            hasTitle: Boolean(title),
+            hasTitle: Boolean(title || owner),
             hasPins: Boolean(afterDate || beforeDate),
             hasFootnotes: footnotes.length > 0,
             hasBracket: style.bracket !== 'none',
@@ -140,11 +150,15 @@ export class GroupNode {
                   afterDate,
                   beforeDate,
                   title,
+                  owner: owner?.text,
+                  titleFont: style.font,
                   footnoteNumbers: footnotes,
               });
         const headerFootnotes = containerHeaderFootnotes({
             box,
             title,
+            owner: owner?.text,
+            titleFont: style.font,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: Boolean(beforeDate),
             numbers: footnotes,
@@ -158,6 +172,8 @@ export class GroupNode {
             hasChildren: children.length > 0,
             cap: earliestBeforeCap(beforeRaw, ctx),
             title,
+            owner: owner?.text,
+            titleFont: style.font,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: Boolean(beforeDate),
             footnoteNumbers: footnotes,
@@ -172,6 +188,7 @@ export class GroupNode {
             style,
             inlineDatePins: inlineDatePins.length > 0 ? inlineDatePins : undefined,
             ...(headerFootnotes ? { headerFootnotes } : {}),
+            ...(owner ? { owner: owner.text, ownerKind: owner.kind } : {}),
             ...(waveOnly ? { waveOnly: true as const } : {}),
             ...(overrun ? { overrun } : {}),
         };

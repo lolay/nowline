@@ -47,6 +47,21 @@ export const HEADER_TITLE_FONT_SIZE_PX = 16;
 /** Font size (px) of the author text (subtitle). */
 export const HEADER_AUTHOR_FONT_SIZE_PX = 11;
 
+/**
+ * Size (px) of the person / people glyph that leads the owner line: one em
+ * of the author text, as the frame tab's owner glyph is of its text.
+ */
+export const HEADER_OWNER_GLYPH_PX = HEADER_AUTHOR_FONT_SIZE_PX;
+
+/** Gap (px) between the owner glyph and the owner name. */
+export const HEADER_OWNER_GLYPH_GAP_PX = 3;
+
+/**
+ * How far (px) the link tile's top sits above the last title baseline, so
+ * the 14 px tile centres on the 16 px title's capitals.
+ */
+export const HEADER_LINK_TILE_RISE_PX = 13;
+
 /** Horizontal gap (px) between a company logo and the title / author text. */
 export const HEADER_LOGO_GAP_PX = 12;
 
