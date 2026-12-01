@@ -131,6 +131,12 @@ describe('property values in included files', () => {
         expect(d && isRoutedResolveDiagnostic(d)).toBe(true);
     });
 
+    it('lets none unset a key, and rejects it inside a list, as the child alone does', async () => {
+        const unset = child.replace('duration:wat', 'duration:1w capacity:none labels:[none]');
+        const r = await resolveAt({ 'host.nowline': host(''), 'child.nowline': unset });
+        expect(values(r)).toEqual([['child.nowline', 5, 'NL.E0415']]);
+    });
+
     it('reports a grandchild, and a file reached twice only once', async () => {
         const mid = (inc: string) =>
             [
