@@ -38,12 +38,19 @@ export function linkTileMarkup(x: number, y: number, icon: LinkIconKind, palette
 }
 
 /**
+ * `rel` on every `<a target="_blank">` the renderer writes. `noopener` stops
+ * the new tab reaching `window.opener`; `noreferrer` also keeps the
+ * embedding page's address out of the Referer header.
+ */
+export const LINK_REL = 'noopener noreferrer';
+
+/**
  * `inner` inside an `<a>` that opens `href` in a new tab. Defence in depth
  * behind NL.E0414 and layout's `parseLinkIcon`: only an http(s) or
  * mailto: URL becomes a live href; anything else returns `inner` bare.
  */
 export function linkAnchor(href: string | undefined, inner: string): string {
     return href && isAllowedLink(href)
-        ? tag('a', { href, target: '_blank', rel: 'noopener' }, inner)
+        ? tag('a', { href, target: '_blank', rel: LINK_REL }, inner)
         : inner;
 }

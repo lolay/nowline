@@ -2339,7 +2339,7 @@ swimlane build "Build"
         expect(svg).not.toContain('javascript:');
         // The only anchor left is the attribution mark's.
         expect(svg.match(/<a\b[^>]*>/g)).toEqual([
-            '<a aria-label="Powered by nowline" href="https://nowline.io" rel="noopener" target="_blank">',
+            '<a aria-label="Powered by nowline" href="https://nowline.io" rel="noopener noreferrer" target="_blank">',
         ]);
     });
 });

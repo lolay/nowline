@@ -46,6 +46,24 @@ function anchors(svg: string): string[] {
 }
 
 describe('entity links', () => {
+    it('opens every anchor in a new tab with rel="noopener noreferrer"', async () => {
+        // An item, roadmap, swimlane and footnote link, plus the attribution mark.
+        const svg = await renderSvg(
+            await parseToModel(
+                LINKED.replace(
+                    'item a "A" duration:2w',
+                    'item a "A" duration:2w link:https://example.com/item',
+                ),
+            ),
+        );
+        const tags = anchors(svg);
+        expect(tags).toHaveLength(5);
+        for (const a of tags) {
+            expect(a).toContain('target="_blank"');
+            expect(a).toContain('rel="noopener noreferrer"');
+        }
+    });
+
     it('wraps each linked title and its tile in one <a>', async () => {
         const svg = await renderSvg(await parseToModel(LINKED));
         const hrefs = anchors(svg).map((a) => a.match(/href="([^"]*)"/)?.[1]);
