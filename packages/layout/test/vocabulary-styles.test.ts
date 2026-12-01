@@ -122,6 +122,24 @@ roadmap r start:2026-01-05 length:8w
     });
 });
 
+describe('marker label width', () => {
+    it('measures an anchor label wide when its style sets font:mono', async () => {
+        const base = `nowline v1
+config
+style code
+  font: mono
+roadmap r start:2026-01-05 length:8w
+`;
+        const plain = await lay(
+            `${base}anchor k "A long anchor title" date:2026-01-12\nswimlane s\n  item a duration:1w\n`,
+        );
+        const mono = await lay(
+            `${base}anchor k "A long anchor title" date:2026-01-12 style:code\nswimlane s\n  item a duration:1w\n`,
+        );
+        expect(mono.anchors[0].labelBox.width).toBeGreaterThan(plain.anchors[0].labelBox.width);
+    });
+});
+
 describe('styled vocabulary in items and lane tabs', () => {
     const roadmap = (decls: string, lane = 'swimlane s owner:core') => `nowline v1
 ${STYLES}

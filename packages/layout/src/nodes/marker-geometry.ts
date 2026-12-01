@@ -46,14 +46,16 @@ export const MARKER_LABEL_HEIGHT_PX = 12;
 export const MARKER_BOLD_WIDTH_FACTOR = 1.05;
 
 /**
- * Whether a marker's label is measured bold: a milestone's label is
- * semibold unless its style sets `weight`, an anchor's regular unless its
- * style sets `weight:bold`.
+ * Whether a marker's label is measured wide (`MARKER_BOLD_WIDTH_FACTOR`): a
+ * milestone's label is semibold unless its style sets `weight`, an anchor's
+ * regular unless its style sets `weight:bold`, and a `font:mono` label is
+ * wide either way (mono draws past the regular sans estimate too).
  */
 export function markerLabelBold(
     isMilestone: boolean,
     authored: AuthoredStyle | undefined,
 ): boolean {
+    if (authored?.font === 'mono') return true;
     const weight = authored?.weight;
     return weight === undefined ? isMilestone : weight === 'bold';
 }
