@@ -504,7 +504,7 @@ function emitTaskRow(
     const startPauses = scheduled?.breakWindows?.filter((w) => w?.overStart).length ?? 0;
     drops.breakFixed += startPauses;
     const notBefore = scheduled && startPauses > 0 ? scheduled.start : undefined;
-    const parts = splitAtWaves(item, base, schedule);
+    const parts = splitAtWaves(item, base, schedule, scheduled?.waves);
     if (notBefore && parts.length > 0) parts[0] = { ...parts[0], notBefore };
     if (parts.length <= 1) {
         const uid = ctx.uid++;
@@ -616,9 +616,11 @@ function firstWaveName(item: ItemDeclaration, schedule: RoadmapSchedule): string
 }
 
 /**
- * Cut each span at the start of every wave the item's pieces enter that opens
- * inside it. A collapsed break can move the work after it into a later wave
- * while the stretch runs on (specs/break.md §4.2, Example 2), and a stretch
+ * Cut each span at the start of every wave the item's scheduled work is in
+ * (`ScheduledItem.waves`, never the static `WavePlan.pieceWaves`, which also
+ * lists a wave a break names after all the work: the schedule never entered
+ * it, so no part may be assigned to it) that opens inside it. A collapsed
+ * break can move the work after it into a later wave while the stretch runs on (specs/break.md §4.2, Example 2), and a stretch
  * after a real gap can do the same. One task would hold the earlier wave's end
  * task, and so every later wave, until the whole stretch finished. The parts
  * inside a stretch touch (no lag); the pauses between stretches stay lag. The
@@ -628,17 +630,17 @@ function splitAtWaves(
     item: ItemDeclaration,
     spans: readonly PartSpan[],
     schedule: RoadmapSchedule,
+    scheduledWaves: readonly string[] | undefined,
 ): PartSpan[] {
     const plan = schedule.plan;
-    if (!plan || breaksOf(item).length === 0) return [...spans];
+    if (!plan || !scheduledWaves || breaksOf(item).length === 0) return [...spans];
     const { working } = schedule.calendar;
     const dayOf = (date: Date): number => working.workingIndexOf(schedule.startDate, date);
-    // Where each wave the item enters opens, by working-day index.
+    // Where each wave the scheduled work enters opens, by working-day index.
     const opens = new Map<number, string>();
-    for (const k of new Set(plan.pieceWaves(item).filter((w): w is number => w !== undefined))) {
-        const id = plan.waves[k - 1]?.name;
-        const wave = id === undefined ? undefined : schedule.waves?.get(id);
-        if (id && wave) opens.set(dayOf(wave.start), id);
+    for (const id of scheduledWaves) {
+        const wave = schedule.waves?.get(id);
+        if (wave) opens.set(dayOf(wave.start), id);
     }
     return spans.flatMap((span) => {
         const from = dayOf(span.start);

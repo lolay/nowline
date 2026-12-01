@@ -202,6 +202,45 @@ swimlane b "B"
         }
     });
 
+    describe('a break that names a wave the schedule never enters', () => {
+        // The wave comes after all the work (`tail`'s Build, specs/break.md
+        // decision 46): the scheduler emits no work in it, so the cuts come from
+        // `ScheduledItem.waves` and no part is assigned to Build.
+        it('does not cut or assign a part for it (tail of break-collapse)', async () => {
+            const source = readFileSync(path.join(REPO, 'tests/break-collapse.nowline'), 'utf8');
+            const { tasks, task, schedule, xml, inputs } = await exportSource(source);
+            expect(schedule.items.get('tail')!.waves).toEqual(['foundations']);
+            expect(tasks.some((t) => t.name.startsWith('Tail hold (part'))).toBe(false);
+            expect(task('Tail hold').workingDays).toBe(21);
+            expect(startMismatches(xml, inputs.ast, schedule)).toEqual([]);
+        });
+
+        it('cuts only at the real gap when a later break names a dead wave', async () => {
+            const source = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+wave one "One"
+wave two "Two"
+wave three "Three"
+
+swimlane a "A"
+  item x "X" duration:6w wave:one
+    break after:2w duration:2w
+    break after:6w before:three
+swimlane b "B"
+  item y "Y" duration:2w wave:two
+`;
+            const { tasks, schedule, xml, inputs } = await exportSource(source);
+            const x = schedule.items.get('x')!;
+            expect(x.waves).toEqual(['one']);
+            expect(x.stretches).toHaveLength(2);
+            const parts = tasks.filter((t) => t.name.startsWith('X (part'));
+            expect(parts.map((t) => t.workingDays)).toEqual([14, 28]);
+            expect(startMismatches(xml, inputs.ast, schedule)).toEqual([]);
+        });
+    });
+
     describe('a pause over the start', () => {
         // The pause covers the item's start: it opens no gap, so there is no part
         // to carry the delay. The item starts no earlier than engine C's date.

@@ -5,13 +5,13 @@
 
 import type { AstNode } from 'langium';
 import type { ItemDeclaration, SwimlaneDeclaration, WaveDeclaration } from '../generated/ast.js';
-import { isItemDeclaration } from '../generated/ast.js';
+import { isItemDeclaration, isSwimlaneDeclaration } from '../generated/ast.js';
 import type { MessageArgs } from '../i18n/index.js';
 import { tr } from '../i18n/index.js';
 import { pieceWavesOf } from './breaks.js';
 import type { ResolveDiagnostic, ResolveResult } from './include-resolver.js';
 import { resolvedContentLookup } from './include-waves.js';
-import { assignWaves, waveFloorDate } from './waves.js';
+import { assignWaves, type WaveRefLookup, waveFloorDate } from './waves.js';
 
 /**
  * A resolver diagnostic's text in `locale`: the coded message when the
@@ -107,12 +107,24 @@ export function buildWavePlan(resolved: ResolveResult): WavePlan | undefined {
     const memberWave = (node: AstNode): number | undefined =>
         isItemDeclaration(node) ? waveOf.get(node) : undefined;
     const names = waves.map((w) => w.name as string);
+    // An item in an isolated region resolves that region's declarations, not the host's.
+    const regionLookups = new Map<AstNode, WaveRefLookup>();
+    for (const region of content.isolatedRegions) {
+        const regionLookup = resolvedContentLookup(region.content);
+        for (const lane of region.content.swimlanes.values()) regionLookups.set(lane, regionLookup);
+    }
+    const lookupFor = (node: AstNode): WaveRefLookup => {
+        if (regionLookups.size === 0) return lookup;
+        let top: AstNode = node;
+        while (top.$container && !isSwimlaneDeclaration(top)) top = top.$container;
+        return regionLookups.get(top) ?? lookup;
+    };
     const pieceCache = new WeakMap<ItemDeclaration, ReadonlyArray<number | undefined>>();
     const pieceWaves = (node: AstNode): ReadonlyArray<number | undefined> => {
         if (!isItemDeclaration(node)) return [];
         let pieces = pieceCache.get(node);
         if (!pieces) {
-            pieces = pieceWavesOf(node, { ids: index, names, waveOf }, lookup);
+            pieces = pieceWavesOf(node, { ids: index, names, waveOf }, lookupFor(node));
             pieceCache.set(node, pieces);
         }
         return pieces;

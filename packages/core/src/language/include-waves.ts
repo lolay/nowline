@@ -27,7 +27,7 @@ import type { WavePresentationField } from '../i18n/wave-message-types.js';
 import { basename } from '../util/posix-path.js';
 import { propKey } from '../util/props.js';
 import { singleLine } from '../util/single-line.js';
-import { forEachDeclaredId } from './ast-walk.js';
+import { forEachDeclaredId, trackRefLookup } from './ast-walk.js';
 import type {
     IncludeMode,
     ResolveDiagnostic,
@@ -62,10 +62,19 @@ export interface WaveIncludeEdge {
 
 /**
  * Resolves an id against resolved content the way layout seeds its edge
- * maps: anchors, then milestones, then waves, by map key.
+ * maps: anchors, then milestones, then waves, by map key; then the content's
+ * swimlanes, groups, parallels and items (what a break's BK7 check needs to
+ * see `before:<enclosing>`).
  */
-export function resolvedContentLookup(content: ResolvedContent): WaveRefLookup {
-    return (id) => content.anchors.get(id) ?? content.milestones.get(id) ?? content.waves?.get(id);
+export function resolvedContentLookup(
+    content: Pick<ResolvedContent, 'anchors' | 'milestones' | 'waves' | 'swimlanes'>,
+): WaveRefLookup {
+    const tracks = trackRefLookup(content.swimlanes.values());
+    return (id) =>
+        content.anchors.get(id) ??
+        content.milestones.get(id) ??
+        content.waves?.get(id) ??
+        tracks(id);
 }
 
 /** True when the file had a lexer or parser error. */

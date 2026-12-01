@@ -242,6 +242,26 @@ swimlane two "Two"
     break after:1w duration:1w
 `;
 
+/** `before:<enclosing group>`: NL.E1205 `enclosing`, so the break collapses. */
+export const BEFORE_ENCLOSING_GROUP = `${FULL_HEADER}
+swimlane a "A"
+  group g "G"
+    item x duration:4w
+      break after:1w before:g
+    item y duration:1w
+  item z duration:1w
+`;
+
+/** `before:<enclosing parallel>`: the same error, on a parallel's track. */
+export const BEFORE_ENCLOSING_PARALLEL = `${FULL_HEADER}
+swimlane a "A"
+  parallel p "P"
+    item x duration:4w
+      break after:1w before:p
+    item y duration:2w
+  item z duration:1w
+`;
+
 /** The extra cases, by name, with the acceptance files in `BREAK_ROADMAPS`. */
 export const BREAK_EXTRAS: Record<string, string> = {
     business: BUSINESS,
@@ -255,4 +275,6 @@ export const BREAK_EXTRAS: Record<string, string> = {
     'forward in a parallel': FORWARD_IN_PARALLEL,
     'non-working:show': SHOW_WEEKENDS,
     'waved chain': WAVED_CHAIN,
+    'before:<enclosing group>': BEFORE_ENCLOSING_GROUP,
+    'before:<enclosing parallel>': BEFORE_ENCLOSING_PARALLEL,
 };

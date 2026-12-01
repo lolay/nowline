@@ -274,7 +274,7 @@ export interface ContextSource {
     config: Pick<ResolvedConfig, 'styles' | 'defaults' | 'symbols' | 'colors'>;
     content: Pick<
         ResolvedContent,
-        'sizes' | 'labels' | 'teams' | 'persons' | 'anchors' | 'milestones'
+        'sizes' | 'labels' | 'teams' | 'persons' | 'anchors' | 'milestones' | 'swimlanes' | 'waves'
     >;
 }
 

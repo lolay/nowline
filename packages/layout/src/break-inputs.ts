@@ -9,7 +9,7 @@
 
 import type { BreakDeclaration, ItemDeclaration, ResolvedContent, WavePlan } from '@nowline/core';
 import { breakStatus, breaksOf } from '@nowline/core';
-import { isBreakOffset } from '@nowline/core/internal';
+import { isBreakOffset, resolvedContentLookup } from '@nowline/core/internal';
 import type { AstNode } from 'langium';
 import type { BreakInput } from './break-windows.js';
 import { type CalendarConfig, literalToDays } from './calendar.js';
@@ -33,16 +33,24 @@ export interface ItemBreakStatus {
     pieces: ReadonlyArray<number | undefined>;
 }
 
-/** Resolves an id to the declaration it names (anchors, milestones, waves). */
+/** Resolves an id to the declaration it names (anchors, milestones, waves, lanes, track nodes). */
 export type BreakRefLookup = (id: string) => AstNode | undefined;
 
-/** A lookup over a layout scope's anchors and milestones, and the roadmap's waves. */
+/**
+ * A lookup over one layout scope's declarations and the roadmap's waves. It is
+ * core's `resolvedContentLookup`, the one the wave plan hands the validator's
+ * BK7 check, so a break the validator errors (`before:<enclosing group or
+ * parallel>`, a floating milestone) errors here too. The scope is one
+ * `ResolvedContent`: an isolated include region resolves its own
+ * declarations, not the host's.
+ */
 export function breakRefLookup(
-    content: Pick<ResolvedContent, 'anchors' | 'milestones'>,
+    content: Pick<ResolvedContent, 'anchors' | 'milestones' | 'waves' | 'swimlanes'>,
     plan: WavePlan | undefined,
 ): BreakRefLookup {
+    const base = resolvedContentLookup(content);
     return (id) => {
-        const known = content.anchors.get(id) ?? content.milestones.get(id);
+        const known = base(id);
         if (known) return known;
         const k = plan?.index.get(id);
         return k === undefined ? undefined : plan?.waves[k - 1];
