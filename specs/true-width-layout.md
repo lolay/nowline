@@ -68,7 +68,7 @@ Arrows are drawn only for `after:` on items, as before, and they run on the date
 
 - **Anchors** keep the cut line and diamond. An item that starts on the anchor touches the line; an item that starts later gets a dotted stub from the line to its start.
 - **Milestones** sit on the scheduler's date, `after:` ones included (already so since lolay/nowline#167). Non-binding predecessors keep their dotted slack line; with true-width bars its start, the painted edge, is the end date.
-- **`before:` overflow** compares the duration end (lolay/nowline#167); with true-width bars the red tail runs from the cap to the end date.
+- **`before:` overflow** compares the duration end (lolay/nowline#167); with true-width bars the red tail runs from the cap, or from the item's start when it starts past the cap, to the end date. A swimlane's, group's or parallel's overrun spans its band or body from the cap to its end, behind its children ([`rendering.md`](./rendering.md) "Before Constraints").
 - **Isolated regions** draw their own markers, arrows and footnotes (lolay/nowline#166) with the host's rules, so every rule here applies inside a region too.
 - **Waves** are unchanged. A bar can no longer paint past its wave's closing edge.
 

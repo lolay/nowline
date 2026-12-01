@@ -1085,7 +1085,7 @@ Anchors are referenced by
 .Sy after:
 and
 .Sy before:
-on items, parallels, groups, and milestones to pin their position.
+on items, swimlanes, parallels, groups, and milestones to pin their position.
 .Ss label \(em semantic tag / chip vocabulary
 Labels live in the roadmap section so content and vocabulary live
 together; visual defaults live in
@@ -1542,11 +1542,23 @@ The entity starts after the referenced entity finishes.
 .Sy after:[a, b]
 starts after the latest finisher.
 Accepts item, milestone, anchor, parallel, group, or wave ids.
+On a swimlane, the lane's first child starts no earlier.
+It only ever delays.
 .It Sy before:
 Identifier or bracketed list.
 The entity must finish before the referenced entity starts.
 .Sy before:[a, b]
 finishes before the earliest starter.
+Nothing moves; a miss is drawn.
+An item gets a red tail over its late part.
+A parallel or group gets the same red over its body, behind its
+children, from the cap to its end, with its header bracket red past
+the cap and a
+.Sy past <cap>
+caption when it fits.
+A swimlane gets the same red over its full height.
+A child turns red only through its own
+.Sy before: .
 .It Sy wave:
 Wave id.
 Exactly one declared
