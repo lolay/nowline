@@ -111,10 +111,7 @@ describe('NL.E0303 in the validator', () => {
             .filter((d) => (d.data as { code?: string } | undefined)?.code === 'NL.E0303')
             .map((d) => [d.message, (d.data as { args: unknown[] }).args]);
         expect(coded).toEqual([
-            [
-                message({ kind: 'section', value: 'paused' }),
-                [{ kind: 'section', value: 'paused' }],
-            ],
+            [message({ kind: 'section', value: 'paused' }), [{ kind: 'section', value: 'paused' }]],
             [
                 message({ kind: 'earlier', value: 'stalled' }),
                 [{ kind: 'earlier', value: 'stalled' }],

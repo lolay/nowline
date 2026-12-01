@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:79ca1defb4da93ec942c1d027bec61a73d02998fa46359fd0a3254d4caef0d16
+.\" translated-from: nowline.5 sha256:e899db6fbbb47e1bea31eb0b7e441e74631668e19b4c1bc152296a88e58ff614
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -640,7 +640,9 @@ Un
 .Sy status:
 sur une ligne default peut nommer un statut déclaré n'importe où dans
 la section roadmap, comme celui de la ligne
-.Sy roadmap .
+.Sy roadmap \ ;
+une ligne default fusionnée depuis une inclusion doit nommer un statut
+que le fichier qui l'inclut déclare.
 .Ss scale \(em affichage de l'axe
 .Sy scale
 configure l'axe temporel.
@@ -2201,16 +2203,31 @@ Une référence
 ou
 .Sy wave:
 doit résoudre vers une déclaration apparaissant
-.Em plus tôt dans le fichier
-(ou dans une inclusion antérieure\ ; les inclusions ne fournissent
-jamais de vagues).
+.Em plus tôt dans le même fichier \ ;
+les déclarations ne traversent jamais une inclusion.
 Les références anticipées sont une erreur.
 La ligne
 .Sy roadmap
-précède toutes les déclarations\ ; son
+et les lignes
+.Sy default
+précèdent toutes les déclarations\ ; leur
 .Sy status:
 peut donc nommer un statut déclaré n'importe où dans la section
 roadmap.
+Un
+.Sy status:
+qui ne nomme ni un statut prédéfini ni un statut déclaré à temps est
+.Sy NL.E0303 .
+Les fichiers inclus sont vérifiés eux aussi, chacun selon ses propres
+statuts, et l'erreur est signalée dans le fichier inclus.
+Une ligne
+.Sy default
+fusionnée depuis une inclusion
+.Sy config:merge
+s'applique aux entités de la racine\ ; son
+.Sy status:
+doit donc nommer un statut prédéfini ou un statut que le fichier racine
+déclare.
 .It
 Pas de dépendances cycliques dans les chaînes
 .Sy after / before ,

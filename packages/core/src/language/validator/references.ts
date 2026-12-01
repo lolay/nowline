@@ -28,8 +28,8 @@ import {
     undrawableFootnoteTargets,
     unresolvedReferences,
 } from '../references.js';
-import { entityTypeLabel, lineOf } from '../validator-utils.js';
 import { statusProblems } from '../status-references.js';
+import { entityTypeLabel, lineOf } from '../validator-utils.js';
 import { isWaveBannedProperty } from '../waves.js';
 import { acceptTr, resolveLocalStart } from './support.js';
 

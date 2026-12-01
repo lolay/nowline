@@ -591,7 +591,8 @@ A
 on a default line may name a status declared anywhere in the roadmap
 section, as the
 .Sy roadmap
-line's may.
+line's may; a default line merged from an include must name one the
+including file declares.
 .Ss scale \(em axis display
 .Sy scale
 configures the timeline axis.
@@ -2082,14 +2083,29 @@ A
 or
 .Sy wave:
 reference must resolve to a declaration that appears
-.Em earlier in the file
-(or in an earlier include; waves are never contributed by includes).
+.Em earlier in the same file ;
+declarations never cross an include.
 Forward references are an error.
 The
 .Sy roadmap
-line comes before every declaration, so its
+line and the
+.Sy default
+lines come before every declaration, so their
 .Sy status:
 may name a status declared anywhere in the roadmap section.
+A
+.Sy status:
+that names neither a built-in nor a status declared in time is
+.Sy NL.E0303 .
+Included files are checked too, each against its own statuses, and the
+error is reported in the included file.
+A
+.Sy default
+line merged from a
+.Sy config:merge
+include applies to the root's entities, so its
+.Sy status:
+must name a built-in or a status the root file declares.
 .It
 No circular dependencies in
 .Sy after / before
