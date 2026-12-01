@@ -59,7 +59,7 @@ import {
 import { isRealIsoDate } from '../util/props.js';
 import { checkIncludedBreaks } from './include-breaks.js';
 import { checkMergedColors } from './include-colors.js';
-import { checkIncludedReferences } from './include-references.js';
+import { checkIncludedReferences, checkIncludedStatuses } from './include-references.js';
 import { checkMergedSwimlanes } from './include-swimlanes.js';
 import { checkMergedSymbols } from './include-symbols.js';
 import {
@@ -168,7 +168,8 @@ export interface ResolveDiagnostic {
     /**
      * Stable code of a coded diagnostic: every include error (NL.E0203 to
      * NL.E0210), the wave rules (specs/waves.md §7.4), an included
-     * file's unresolved reference (NL.E0302) or footnote on an entity the
+     * file's unresolved reference (NL.E0302), undeclared status (NL.E0303,
+     * also on a default line merged into the root) or footnote on an entity the
      * chart can't mark (NL.E0506) or with more footnotes than it shows
      * (NL.W0707), and a root whose merged result
      * has no swimlane (NL.E0004). Absent on the shadow
@@ -199,7 +200,7 @@ export type IncludedSyntaxError = Extract<RawDiagnostic, { origin: 'lexer' | 'pa
 /**
  * True for a resolver diagnostic that consumers report like a validator
  * diagnostic (file, line, localized, exit 1): a coded one (every include
- * error, the wave rules, NL.E0302, NL.E0506, NL.W0707 and NL.E0004), one from the wave checks, or an
+ * error, the wave rules, NL.E0302, NL.E0303, NL.E0506, NL.W0707 and NL.E0004), one from the wave checks, or an
  * included file's syntax error. What is left is the uncoded shadow warnings
  * (specs/waves.md §6.1).
  */
@@ -349,6 +350,13 @@ export async function resolveIncludes(
     // References never cross a file boundary; report each included file's
     // unresolved ones in that file (an included file is never validated).
     ctx.diagnostics.push(...checkIncludedReferences(absPath, ctx.edges));
+    // Rule 15's status references, in each included file and on the default
+    // lines the root's or an isolated region's config took from another file.
+    ctx.diagnostics.push(
+        ...checkIncludedStatuses(file, absPath, config, content, ctx.edges, ctx.files, (abs) =>
+            relative(ctx.displayBase, abs),
+        ),
+    );
     // Structural rule 6 holds for the merged result, isolated regions included;
     // the validator defers it here for a file whose includes can add a swimlane.
     ctx.diagnostics.push(...checkMergedSwimlanes(file, absPath, content, ctx.diagnostics));
