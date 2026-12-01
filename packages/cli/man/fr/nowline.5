@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:6185f9faf31b3cde2aebf682bfaff518cc6b4342e0ee94f37b1d3924b00ca0b7
+.\" translated-from: nowline.5 sha256:6410d2c9e16b5c393ebce3e25ee787a1f769262c2f00f4711ce0f3abf641ff31
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -640,7 +640,9 @@ Un
 .Sy status:
 sur une ligne default peut nommer un statut déclaré n'importe où dans
 la section roadmap, comme celui de la ligne
-.Sy roadmap .
+.Sy roadmap \ ;
+une ligne default fusionnée depuis une inclusion doit nommer un statut
+que le fichier qui l'inclut déclare.
 .Ss scale \(em affichage de l'axe
 .Sy scale
 configure l'axe temporel.
@@ -2213,16 +2215,34 @@ Une référence
 ou
 .Sy wave:
 doit résoudre vers une déclaration apparaissant
-.Em plus tôt dans le fichier
-(ou dans une inclusion antérieure\ ; les inclusions ne fournissent
-jamais de vagues).
+.Em plus tôt dans le même fichier \ ;
+la vérification ne regarde jamais un autre fichier, si bien qu'un parent
+ne peut pas nommer une taille ou un statut que seul un enfant déclare.
 Les références anticipées sont une erreur.
 La ligne
 .Sy roadmap
-précède toutes les déclarations\ ; son
+et les lignes
+.Sy default
+précèdent toutes les déclarations\ ; leur
 .Sy status:
 peut donc nommer un statut déclaré n'importe où dans la section
 roadmap.
+Un
+.Sy status:
+qui ne nomme ni un statut prédéfini ni un statut déclaré à temps est
+.Sy NL.E0303 .
+Les fichiers inclus sont vérifiés eux aussi, chacun selon ses propres
+statuts, et l'erreur est signalée dans le fichier inclus.
+Une ligne
+.Sy default
+fusionnée depuis une inclusion
+.Sy config:merge
+s'applique aux entités de la racine\ ; son
+.Sy status:
+doit donc nommer un statut prédéfini ou un statut que le fichier racine
+déclare (dans une région
+.Sy roadmap:isolate ,
+le fichier de la région).
 .It
 Pas de dépendances cycliques dans les chaînes
 .Sy after / before ,

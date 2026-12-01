@@ -12,7 +12,7 @@
 // Les clés manquantes ici font silencieusement repli sur `messages.en.ts`,
 // donc une couverture partielle est sûre.
 
-import type { E0203Args, E0207Args, E0208Args } from './include-message-types.js';
+import type { E0203Args, E0207Args, E0208Args, E0303Args } from './include-message-types.js';
 import type { MessageBundle } from './index.js';
 import type {
     E0202Args,
@@ -251,6 +251,18 @@ export const messages: MessageBundle = {
         `${a.type} doit comporter un identifiant, un titre, ou les deux.`,
     'NL.E0302': (a: { key: string; value: string }) =>
         `La référence «\u00A0${a.value}\u00A0» de «\u00A0${a.key}:\u00A0» ne désigne aucune entité déclarée dans ce fichier.`,
+    'NL.E0303': (a: E0303Args) => {
+        switch (a.kind) {
+            case 'section':
+                return `Le statut «\u00A0${a.value}\u00A0» n'est pas prédéfini et n'est pas déclaré. Ajoutez «\u00A0status ${a.value}\u00A0» à la section roadmap.`;
+            case 'earlier':
+                return `Le statut «\u00A0${a.value}\u00A0» n'est pas prédéfini et n'est pas déclaré. Ajoutez «\u00A0status ${a.value}\u00A0» plus haut dans la section roadmap.`;
+            case 'before':
+                return `Le statut «\u00A0${a.value}\u00A0» est référencé avant sa déclaration. Placez «\u00A0status ${a.value}\u00A0» au-dessus de cette entité.`;
+            case 'merged':
+                return `Le statut «\u00A0${a.value}\u00A0» de «\u00A0default ${a.entity}\u00A0» n'est pas prédéfini, et ${a.root}, la roadmap à laquelle il s'applique, ne le déclare pas. Ajoutez «\u00A0status ${a.value}\u00A0» à la section roadmap de ${a.root}.`;
+        }
+    },
 
     // Valeurs de propriété
     'NL.E0400': (a: { value: string }) =>
