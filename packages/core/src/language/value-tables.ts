@@ -208,6 +208,26 @@ export const DEFAULT_ENTITY_TYPES: readonly string[] = [
 ];
 
 /**
+ * Non-style keys a `default <entity>` line applies to every entity of that
+ * type that does not set the key itself (`specs/dsl.md` § Defaults): the
+ * keys the entity draws or exports. `style:` and the raw style keys apply
+ * through the style chain instead (`style-chain.ts`). Any other key the
+ * entity accepts is kept as metadata on the default line (NL.W0706); the
+ * keys no default may set are `DEFAULT_BANNED` in the validator's tables.
+ */
+export const DEFAULT_APPLIED_KEYS: Readonly<Record<string, readonly string[]>> = {
+    item: ['status', 'labels', 'capacity'],
+    swimlane: ['owner', 'status', 'utilization-warn-at', 'utilization-over-at'],
+    parallel: ['owner', 'status'],
+    group: ['owner', 'status'],
+    milestone: ['owner', 'status'],
+    anchor: ['owner', 'status'],
+    footnote: ['owner'],
+    label: [],
+    roadmap: [],
+};
+
+/**
  * Properties every entity declaration may carry (`specs/dsl.md` § Universal
  * Properties). `description` is not one: it is a sub-directive (`description
  * "text"` indented under the entity), and nothing reads a `description:`

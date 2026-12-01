@@ -17,6 +17,7 @@ import type {
     ParallelBlock,
     SwimlaneDeclaration,
 } from '@nowline/core';
+import { withDefaultProps } from '@nowline/core/internal';
 import {
     capacityIconDxTerms,
     estimateCapacitySuffixWidth,
@@ -98,7 +99,11 @@ function resolveLaneOwner(
     lane: SwimlaneDeclaration,
     ctx: LayoutContext,
 ): { text: string; kind: 'person' | 'team' } | undefined {
-    const ownerRaw = propValue(lane.properties, 'owner');
+    // A lane without its own `owner:` takes `default swimlane owner:`.
+    const ownerRaw = propValue(
+        withDefaultProps('swimlane', lane.properties, ctx.styleCtx.defaults),
+        'owner',
+    );
     if (!ownerRaw) return undefined;
     const team = ctx.teams.get(ownerRaw);
     if (team) return { text: team.title ?? ownerRaw, kind: 'team' };

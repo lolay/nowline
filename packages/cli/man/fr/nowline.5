@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:4cc72e8f5aa7746f5a9f6f295b94704db3f8820be47148f5552bd5ab902d971d
+.\" translated-from: nowline.5 sha256:79ca1defb4da93ec942c1d027bec61a73d02998fa46359fd0a3254d4caef0d16
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -544,6 +544,9 @@ Interdites, par type d'entité\ :
 .Sy date , link , description .
 .It Sy default footnote
 .Sy on , link , description .
+.It Sy default swimlane , parallel , group
+.Sy after , before
+\(em le séquencement crée des dépendances invisibles.
 .It Sy chaque ligne default
 .Sy wave
 \(em le séquencement crée des dépendances invisibles, et il n'existe
@@ -576,15 +579,68 @@ sur
 .Sy default swimlane
 \(em le budget de chaque couloir est volontairement explicite à son
 site de déclaration.
-.Sy utilization-warn-at: ,
-.Sy utilization-over-at: ,
+.Sy utilization-warn-at:
 et
+.Sy utilization-over-at:
+sont autorisées sur
+.Sy default swimlane \ ;
 .Sy capacity-icon:
-sont autorisées à la fois sur
-.Sy default swimlane
-et sur
-.Sy default item
-selon la règle habituelle des propriétés de présentation.
+est une clé de style, autorisée sur toute ligne
+.Sy default .
+.Pp
+Au-delà de la présentation, une ligne default applique les clés que
+l'entité dessine ou exporte à chaque entité de ce type qui ne définit
+pas la clé elle-même.
+La valeur propre de l'entité l'emporte sur toute la clé\ : le
+.Sy labels:[web]
+d'un élément remplace un
+.Sy labels:[platform]
+par défaut, et
+.Sy labels:[]
+exclut un élément.
+.Bl -tag -width "default milestone, anchor"
+.It Sy default item
+.Sy status: , labels: , capacity: .
+.It Sy default swimlane
+.Sy owner: , status: , utilization-warn-at: , utilization-over-at: .
+.It Sy default parallel , group
+.Sy owner: , status: .
+.It Sy default milestone , anchor
+.Sy owner: , status: .
+.It Sy default footnote
+.Sy owner: .
+.It Sy default label , roadmap
+Présentation seulement.
+.El
+.Pp
+Toute autre clé que l'entité accepte est conservée comme métadonnée
+sur la ligne default et déclenche l'avertissement
+.Sy NL.W0706 \ :
+.Sy link:
+sur
+.Sy default swimlane ,
+.Sy parallel ,
+.Sy group
+et
+.Sy roadmap ,
+.Sy labels:
+sur toute ligne default autre que
+.Sy default item ,
+et toute clé hors présentation sur
+.Sy default roadmap
+(indiquez
+.Sy author: ,
+.Sy start:
+et les autres sur la ligne
+.Sy roadmap ) .
+Une clé que l'entité n'accepte pas déclenche l'avertissement
+.Sy NL.W0700 ,
+comme sur la ligne de l'entité.
+Un
+.Sy status:
+sur une ligne default peut nommer un statut déclaré n'importe où dans
+la section roadmap, comme celui de la ligne
+.Sy roadmap .
 .Ss scale \(em affichage de l'axe
 .Sy scale
 configure l'axe temporel.
@@ -2297,14 +2353,16 @@ ne sont pas vérifiés.
 signale une clé qu'une entité accepte sans la dessiner ni l'exporter\ ;
 le fichier reste valide et la valeur reste dans le modèle et l'export
 JSON comme métadonnée.
-Il couvre aujourd'hui
+Sur les lignes d'entité, il couvre
 .Sy labels: ,
 qui ne dessine de chiclettes que sur un
 .Sy item ,
-sur toute autre entité et sur toute ligne
-.Sy default
-autre que
-.Sy default item .
+sur toute autre entité.
+Sur une ligne
+.Sy default ,
+il couvre toute clé que l'entité accepte et que la ligne default
+n'applique pas
+.Pq voir Sx SECTION CONFIG .
 .It
 Lorsque le style de la roadmap définit
 .Sy header-height:none
@@ -2672,7 +2730,11 @@ sur une ligne
 autre que
 .Sy default item
 ne dessine rien et déclenche l'avertissement
-.Sy NL.W0706 .
+.Sy NL.W0706 ,
+comme toute autre clé que l'entité accepte et que la ligne default
+n'applique pas.
+Une clé que l'entité n'accepte pas déclenche l'avertissement
+.Sy NL.W0700 .
 .El
 .Ss Symboles
 .Bl -bullet -offset indent -compact
