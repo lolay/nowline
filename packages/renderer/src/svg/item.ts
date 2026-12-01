@@ -631,11 +631,11 @@ function renderItemOverflowTail(i: PositionedItem, palette: Theme, fonts: FontFa
                 'stroke-width': 1,
             }),
         );
-        if (i.overflowAnchorId && i.overflowBox.width > 60) {
+        if (i.overflowLabel) {
             parts.push(
                 textTag(
                     {
-                        x: num(i.overflowBox.x + i.overflowBox.width / 2),
+                        x: num(i.overflowLabel.x),
                         y: num(i.overflowBox.y + i.overflowBox.height / 2 + 3),
                         'font-family': fonts.sans,
                         'font-size': 9,
@@ -643,7 +643,7 @@ function renderItemOverflowTail(i: PositionedItem, palette: Theme, fonts: FontFa
                         fill: captionColor,
                         'text-anchor': 'middle',
                     },
-                    `past ${i.overflowAnchorId}`,
+                    i.overflowLabel.text,
                 ),
             );
         }
@@ -715,6 +715,9 @@ export function renderItem(
     parts.push(renderItemTooltip(i));
     parts.push(renderItemBar(i, idPrefix));
     parts.push(renderItemProgress(i));
+    // The tail sits behind every decoration and the caption, so a late
+    // item keeps its title, dot and footnotes readable.
+    parts.push(renderItemOverflowTail(i, palette, fonts));
     parts.push(renderItemStatusDot(i, fonts));
     // Inline-date pins (after:DATE / before:DATE). Same z-order family as
     // the status dot and footnote indicators — small badge in the top
@@ -724,7 +727,6 @@ export function renderItem(
     parts.push(renderItemCaption(i, itemCaptionX(i, options), palette, fonts));
     parts.push(renderItemFootnoteIndicators(i, palette, fonts, inks));
     parts.push(renderItemLinkIcon(i, options, palette));
-    parts.push(renderItemOverflowTail(i, palette, fonts));
     parts.push(renderItemLabelChips(i, palette, fonts));
     return tag('g', { 'data-layer': 'item', 'data-id': i.id ?? null }, parts.join(''));
 }

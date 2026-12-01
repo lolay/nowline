@@ -1,0 +1,11 @@
+```release-note:fixed
+`after:` on a swimlane now delays the lane's first item, in the chart and in the Mermaid, MS Project and Excel exports; it was silently ignored. Naming work inside the same swimlane is a circular dependency.
+```
+
+```release-note:fixed
+`before:` on a swimlane now shows a miss: the late part of the lane turns the overrun red over its full height, behind its items, and `NL.I1003` reports it. It was silently ignored. Items inside turn red only through their own `before:`. The Mermaid and MS Project exports count `before:` on a swimlane, group or parallel as dropped.
+```
+
+```release-note:fixed
+An item's red `before:` tail no longer runs left of the item over earlier work when the item starts past its cap, and it now paints behind the item's title, status dot and footnote numbers, so a late item stays readable. It also covers the whole of a bar that a wrapped title made taller. Its `past <cap>` label moves clear of the title or is left out.
+```
