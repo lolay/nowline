@@ -12,7 +12,7 @@ Branch: `claude/confident-gates-lyv2i9` (runner-assigned; the prompt's `feature/
 
 | Entity | Where the icon draws | Size | Colour |
 | --- | --- | --- | --- |
-| item | Leading column of the bar: after the link tile and the in-bar `after:` glyph, before the title. The whole caption (every title line and the meta line) indents past it, as it does for the link tile. When the caption spills out of a narrow bar, the icon spills with it, ahead of the title. | 12 px, top-aligned with the `after:` glyph's row | the title's colour |
+| item | Inline at the start of the title's first line, as if it were an emoji plus a space, past the link tile and the in-bar `after:` glyph. Only line 1 carries it: line 2 and the meta line start at the normal caption inset. Wrap: all on one line if it fits; else the icon alone on line 1 and the whole title on line 2 if the title fits there; else a normal word break with the icon leading line 1. The two-line limit and the spill rule are unchanged; a spilled caption carries the icon at its head. | 12 px on the title's row | the title's colour |
 | swimlane | Frame tab, before the name; the tab widens by the icon and a 4 px gap | 12 px | the tab's text colour |
 | group, parallel | Header title row, before the title (past an `after:` glyph). An icon counts as header content, so an untitled container with one gets a header row. | 11 px | the header ink |
 | label | Its chip, before the text; the chip widens by the icon | 9 px | the chip's text colour |
@@ -44,6 +44,7 @@ Renders from a renderer-only hack (since reverted), saved to the session's outpu
 3. roadmap: before the header title.
 4. wave: before the strip label.
 5. An explicit `icon:` survives `text:none` (icon only), on every entity.
+6. Wrapping: the icon is part of the title's text (an emoji plus a space). Break after the icon when the whole title then fits on the next line, else break at a word; the meta line stays left-aligned. Applied to every title that wraps: item, footnote entry, roadmap header.
 
 Follow-on by the same rule (agent's call, reported): a person's or team's `icon:` also leads its name in an item's meta line.
 
