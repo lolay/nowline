@@ -22,7 +22,18 @@ import {
     UNIVERSAL_ENTITY_PROPS as UNIVERSAL_ENTITY_PROP_LIST,
 } from '../value-tables.js';
 
-export { UTILIZATION_NONE } from '../value-tables.js';
+// Value-form regexes live in value-tables.ts so the include resolver's value
+// checks (property-values.ts) can use them without reaching the validator.
+export {
+    DURATION_RE,
+    HEX_COLOR_RE,
+    PERCENTAGE_RE,
+    POSITIVE_DECIMAL_FRACTION_RE,
+    POSITIVE_INTEGER_RE,
+    POSITIVE_NUMBER_RE,
+    POSITIVE_PERCENT_RE,
+    UTILIZATION_NONE,
+} from '../value-tables.js';
 
 export const SUPPORTED_VERSION = 'v1';
 
@@ -177,24 +188,9 @@ export function suggestConcept(
     return undefined;
 }
 
-// Matches duration literals including decimals, e.g. `2w`, `0.5d`, `1.5m`.
-export const DURATION_RE = /^\d+(?:\.\d+)?[dwmqy]$/;
-export const PERCENTAGE_RE = /^\d+%$/;
-export const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
 export const VERSION_RE = /^v\d+$/;
 export const INTEGER_RE = /^\d+$/;
 export const BARE_DURATION_SUFFIX_RE = /^[dwmqy]$/;
-// Capacity numeric forms — the grammar already separates DECIMAL/INTEGER/PERCENTAGE
-// terminals, but the validator needs to enforce the spec's "positive number" rule
-// and to differentiate where percent is allowed (item) vs. banned (swimlane).
-export const POSITIVE_NUMBER_RE = /^\d+(\.\d+)?$/;
-export const POSITIVE_PERCENT_RE = /^\d+(\.\d+)?%$/;
-// Disambiguated forms used by `utilization-warn-at:` / `utilization-over-at:`.
-// A decimal-fraction MUST include the dot so its meaning is unambiguous; a
-// bare integer matches the integer regex and is rejected by the validator
-// with a hint to switch to either the percent or decimal-fraction form.
-export const POSITIVE_DECIMAL_FRACTION_RE = /^\d+\.\d+$/;
-export const POSITIVE_INTEGER_RE = /^\d+$/;
 // ASCII printable, length 1-3 — used by the glyph declaration validator for the
 // `ascii:"..."` fallback property after Langium has stripped the surrounding quotes.
 export const ASCII_FALLBACK_RE = /^[\x20-\x7E]{1,3}$/;

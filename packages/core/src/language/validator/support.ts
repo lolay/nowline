@@ -2,18 +2,15 @@
 // roadmap start lookup (specs/core-ast-utilities.md §3.6). Moved out of
 // nowline-validator.ts as-is.
 
-import type { AstNode, Properties, ValidationAcceptor, ValidationSeverity } from 'langium';
+import type { AstNode, Properties, ValidationAcceptor } from 'langium';
 import type { NowlineFile } from '../../generated/ast.js';
-import type { MessageArgs, MessageCode } from '../../i18n/index.js';
-import { tr } from '../../i18n/index.js';
 import { isRealIsoDate, propKey } from '../../util/props.js';
+import { acceptTr, type DiagnosticInfo } from '../accept-tr.js';
 import type { BreakFinding } from '../breaks.js';
+import type { StartState } from '../inline-date-pins.js';
 import type { WaveFinding } from '../waves.js';
 
-export type StartState =
-    | { kind: 'valid'; iso: string; date: Date }
-    | { kind: 'invalid' }
-    | { kind: 'missing' };
+export type { StartState } from '../inline-date-pins.js';
 
 export function resolveLocalStart(file: NowlineFile | undefined): StartState {
     const prop = file?.roadmapDecl?.properties.find((p) => propKey(p) === 'start');
@@ -23,35 +20,7 @@ export function resolveLocalStart(file: NowlineFile | undefined): StartState {
     return { kind: 'valid', iso: raw, date: new Date(raw) };
 }
 
-/**
- * Emit a localized validator diagnostic.
- *
- * Validator runs at parse time when only the file's locale is in scope.
- * The CLI re-formats with the operator's locale before printing —
- * see `specs/localization.md` for the two-chain model. We always
- * format the en-US text now so non-CLI consumers (LSP, tests) still
- * see usable copy, and stash `{ code, args }` in `data` so the CLI
- * can swap in the operator-locale text downstream.
- */
-export type DiagnosticInfo = {
-    node: AstNode;
-    property?: Properties<AstNode>;
-    keyword?: string;
-    index?: number;
-};
-
-export function acceptTr<K extends MessageCode>(
-    accept: ValidationAcceptor,
-    severity: ValidationSeverity,
-    info: DiagnosticInfo,
-    code: K,
-    ...args: MessageArgs<K>
-): void {
-    accept(severity, tr('en-US', code, ...args), {
-        ...info,
-        data: { code, args },
-    });
-}
+export { acceptTr, type DiagnosticInfo } from '../accept-tr.js';
 
 // Translate a wave-rule finding (`waves.ts`) into a diagnostic. Coded
 // findings go through `acceptTr`; the one uncoded rule (WV8) keeps its

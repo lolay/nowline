@@ -15,7 +15,7 @@ import {
     isNonWorkingDeclaration,
     isWorkingDeclaration,
 } from '../../generated/ast.js';
-import { isRealIsoDate, propKey } from '../../util/props.js';
+import { propKey } from '../../util/props.js';
 import type { CalendarDeclarationFacts } from '../calendar-declarations.js';
 import {
     CALENDAR_DECLARATION_KEYS,
@@ -23,6 +23,7 @@ import {
     isWeekday,
     replacesPresetWeekend,
 } from '../calendar-declarations.js';
+import { calendarDateValues } from '../property-values.js';
 import { entityTypeLabel } from '../validator-utils.js';
 import type { DiagnosticInfo } from './support.js';
 import { acceptTr } from './support.js';
@@ -155,36 +156,15 @@ export function checkCalendarDeclaration(
         acceptTr(accept, 'error', { node: decl }, 'NL.E0900', { kind });
     }
 
-    // `date:` elements. A single value is checked by checkPropertyValues.
-    const dateProp = own.get('date');
-    if (dateProp && dateProp.values.length > 0) {
-        dateProp.values.forEach((value, index) => {
-            if (!isRealIsoDate(value)) {
-                acceptTr(
-                    accept,
-                    'error',
-                    { node: dateProp, property: 'values', index },
-                    'NL.E0405',
-                    {
-                        key: 'date',
-                        value,
-                    },
-                );
-            }
-        });
-    }
+    // `date:` list elements and a one-element `start:`/`end:` bracket: NL.E0405,
+    // shared with the include resolver (calendarDateValues).
+    calendarDateValues(decl, accept);
 
     for (const key of ['start', 'end'] as const) {
         const prop = own.get(key);
         // A one-element bracket is the single date; two or more is a list.
         if (prop && prop.values.length > 1) {
             acceptTr(accept, 'error', { node: prop }, 'NL.E0902', { kind, key });
-        } else if (prop && prop.values.length === 1 && !isRealIsoDate(prop.values[0])) {
-            // checkPropertyValues reads `value` only, so the element is checked here.
-            acceptTr(accept, 'error', { node: prop, property: 'values', index: 0 }, 'NL.E0405', {
-                key,
-                value: prop.values[0],
-            });
         }
     }
 
