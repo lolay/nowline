@@ -4,9 +4,8 @@ nowline v1
 // item with breaks has to share a row with, on a business calendar drawn with
 // `non-working:show`, so every stretch paints across shaded weekend bands.
 //
-// The pause on "Inside" is 12d, not a whole number of weeks, so the Design
-// wave closes mid-week: a wave boundary that lands on a weekend under
-// `non-working:show` is a known engine A/C divergence unrelated to breaks.
+// The pause on "Inside" is 12d, not a whole number of weeks, so a pause that
+// ends mid-week is stressed too.
 //
 // What to look for when rendering this:
 //   - Many stretches: "Many stretches" is six hatched stretches (background
