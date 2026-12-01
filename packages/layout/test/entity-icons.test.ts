@@ -393,3 +393,45 @@ swimlane s style:none-icon
         expect(iconKeys(withNone)).toEqual([]);
     });
 });
+
+describe('an owner whose text:none hides the name but keeps an icon', () => {
+    const SOURCE = `nowline v1
+
+config
+
+style quiet
+  icon: lock
+  text: none
+
+style gone
+  text: none
+
+roadmap r "R" start:2026-01-05 length:8w owner:ana
+
+person ana "Ana" style:quiet
+person bo "Bo" style:gone
+
+swimlane s owner:ana
+  group g "G" owner:ana
+    item a duration:1w
+  group h "H" owner:bo
+    item b duration:1w
+
+footnote "N" on:a owner:ana
+`;
+
+    it('draws the icon alone in the tab, the headers and the footnote entry', async () => {
+        const model = await lay(SOURCE);
+        const lane = model.swimlanes[0] as PositionedSwimlane;
+        expect(lane.owner).toBe('');
+        expect(lane.ownerIcon).toEqual({ kind: 'svg', name: 'lock' });
+        const [g, h] = lane.children as PositionedGroup[];
+        expect(g.owner).toBe('');
+        expect(g.ownerIcon).toEqual({ kind: 'svg', name: 'lock' });
+        // Without an icon, text:none hides the owner altogether.
+        expect(h.owner).toBeUndefined();
+        expect(model.header.ownerLines).toEqual(['']);
+        expect(model.header.ownerIcon).toEqual({ kind: 'svg', name: 'lock' });
+        expect(model.footnotes.entries[0].owner?.lines.map((l) => l.text)).toEqual(['']);
+    });
+});

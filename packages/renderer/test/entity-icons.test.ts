@@ -177,3 +177,32 @@ swimlane s
         expect(nameX(svg)).toBeLessThan(nameX(plain));
     });
 });
+
+describe('an owner whose text:none keeps an icon', () => {
+    it('draws the icon alone, with no empty name, in every owner surface', async () => {
+        const svg = await renderSvg(
+            await parseToModel(`nowline v1
+
+config
+
+style quiet
+  icon: lock
+  text: none
+
+roadmap r "R" start:2026-01-05 length:8w owner:ana
+
+person ana "Ana" style:quiet
+
+swimlane s owner:ana
+  group g "G" owner:ana
+    item a duration:1w
+
+footnote "N" on:a owner:ana
+`),
+        );
+        // Lane tab, group header, roadmap header and footnote entry.
+        expect(svg.split(BUILTIN_ICON_SVG.lock.body).length - 1).toBe(4);
+        expect(svg).not.toContain('>Ana<');
+        expect(svg).not.toMatch(/<text[^>]*\/>/);
+    });
+});
