@@ -7,12 +7,10 @@ import type { NowlineFile } from '../../generated/ast.js';
 import { isRealIsoDate, propKey } from '../../util/props.js';
 import { acceptTr, type DiagnosticInfo } from '../accept-tr.js';
 import type { BreakFinding } from '../breaks.js';
+import type { StartState } from '../inline-date-pins.js';
 import type { WaveFinding } from '../waves.js';
 
-export type StartState =
-    | { kind: 'valid'; iso: string; date: Date }
-    | { kind: 'invalid' }
-    | { kind: 'missing' };
+export type { StartState } from '../inline-date-pins.js';
 
 export function resolveLocalStart(file: NowlineFile | undefined): StartState {
     const prop = file?.roadmapDecl?.properties.find((p) => propKey(p) === 'start');

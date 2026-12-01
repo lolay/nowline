@@ -8,6 +8,7 @@ import { type AstNode, AstUtils, type Properties, type ValidationAcceptor } from
 import { isEntityProperty, isStyleProperty } from '../generated/ast.js';
 import type { ResolveDiagnostic } from './include-resolver.js';
 import { hasParseErrors, nodeLocation, type WaveIncludeEdge } from './include-waves.js';
+import { inlineDatePins, UNJUDGED_START } from './inline-date-pins.js';
 import { checkPropertyValues, checkStylePropertyEnum } from './property-values.js';
 
 /**
@@ -49,6 +50,10 @@ export function checkIncludedValues(
                     if (isEntityProperty(node)) checkPropertyValues(node, accept);
                     else if (isStyleProperty(node)) checkStylePropertyEnum(node, accept);
                 }
+                // Inline dates on after:/before: (NL.E0405, NL.E0410, NL.E0411). The
+                // start rules (NL.E0412, NL.E0413) are not run: a child without a
+                // `roadmap` takes its start from its parent.
+                inlineDatePins(edge.childFile, accept, UNJUDGED_START);
             }
             walk(edge.childAbs);
         }
