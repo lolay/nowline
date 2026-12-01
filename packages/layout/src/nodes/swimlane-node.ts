@@ -26,6 +26,7 @@ import {
     resolveCapacityIcon,
 } from '../capacity.js';
 import { propValue } from '../dsl-utils.js';
+import { resolveEntityIcon } from '../entity-icon.js';
 import { footnoteRunText, footnoteRunWidth } from '../footnote-run.js';
 import { frameTabGeometry } from '../frame-tab-geometry.js';
 import { computeLaneUtilization, resolveLaneUtilizationThresholds } from '../lane-utilization.js';
@@ -188,6 +189,8 @@ export class SwimlaneNode {
         const owner = resolveLaneOwner(lane, ctx);
         const linkTarget = resolveLinkTarget(propValue(lane.properties, 'link'));
         const title = lane.title ?? lane.name ?? '';
+        // The lane's own `icon:` leads its title in the tab.
+        const icon = resolveEntityIcon(style.icon, ctx.symbols);
         const tab = title
             ? frameTabGeometry(
                   boxX,
@@ -198,6 +201,7 @@ export class SwimlaneNode {
                   Boolean(linkTarget),
                   style.font,
                   owner?.style,
+                  icon !== undefined,
               )
             : null;
         // The tile sits in the tab as it sits in an item bar: inset from the
@@ -300,6 +304,7 @@ export class SwimlaneNode {
                 ownerKind: owner?.kind,
                 ...(owner?.style ? { ownerStyle: owner.style } : {}),
                 ...(owner?.icon ? { ownerIcon: owner.icon } : {}),
+                ...(icon && tab ? { icon } : {}),
                 ...(link ? { link } : {}),
                 footnoteIndicators,
                 capacity,

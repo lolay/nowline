@@ -11,6 +11,7 @@
 //   - `before:r` on v: start(r) -> end(v).
 //   - `after:r` on a break of item v: start(v) -> end(r); `before:r` on a break:
 //     start(v) -> start(r). Both count as `after:` edges (a break's `before:` is hard).
+//     A swimlane is no target for either, as below.
 // Implicit edges, the order layout schedules in:
 //   - sequence: in a swimlane or a group, each child starts after the previous
 //     sibling ends. A parallel's children are concurrent tracks: no sequence.
@@ -226,6 +227,9 @@ export function buildDependencyGraph(entries: Iterable<AstNode>): DependencyGrap
                     for (const ref of refValues(prop)) {
                         if (isBreakOffset(ref)) continue;
                         const target = declared(ref);
+                        // A swimlane is no schedule target (NL.E1205 `swimlane`), as for
+                        // an item's own reference above: no edge, so no loop.
+                        if (target && isSwimlaneDeclaration(target)) continue;
                         const from = startNode(owner);
                         const to =
                             key === 'after'

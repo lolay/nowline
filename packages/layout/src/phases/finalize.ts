@@ -47,6 +47,7 @@ import {
     MARKER_LABEL_GAP_PX,
     MARKER_ROW_PITCH_PX,
     markerFootnoteReservePx,
+    markerIconEntry,
     markerLabelBold,
 } from '../nodes/marker-geometry.js';
 import { positionMilestones } from '../nodes/milestone-node.js';
@@ -693,6 +694,7 @@ function growCanvasForMarkerLabels(fx: FinalizeContext): boolean {
             title: e.title,
             fontSize: e.fontSize,
             bold: e.bold,
+            ...(e.iconWidth !== undefined ? { iconWidth: e.iconWidth } : {}),
             ...(e.footnoteWidth !== undefined ? { footnoteWidth: e.footnoteWidth } : {}),
             ...(slipX !== undefined ? { slipFromX: e.centerX } : {}),
         };
@@ -706,6 +708,7 @@ function growCanvasForMarkerLabels(fx: FinalizeContext): boolean {
             title: m.title,
             fontSize: 10,
             bold: markerLabelBold(true, m.authored),
+            ...markerIconEntry(m.authored),
             ...(m.footnoteRun ? { footnoteWidth: markerFootnoteReservePx(m.footnoteRun) } : {}),
         });
     }

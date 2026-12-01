@@ -15,6 +15,7 @@
 // milestone), and the `MARKER_BOLD_WIDTH_FACTOR` corrects the
 // pessimistic 0.58 em width estimate for bold milestone labels.
 
+import { ENTITY_ICON_GAP_PX } from '../entity-icon.js';
 import { type FootnoteRun, footnoteRun } from '../footnote-run.js';
 import type { AuthoredStyle } from '../types.js';
 
@@ -58,6 +59,22 @@ export function markerLabelBold(
     if (authored?.font === 'mono') return true;
     const weight = authored?.weight;
     return weight === undefined ? isMilestone : weight === 'bold';
+}
+
+/** Size (px) of an anchor's or milestone's `icon:`, between its diamond and
+ *  its label: one em of the 10 px label. */
+export const MARKER_LABEL_ICON_PX = 10;
+
+/**
+ * The width (px) a marker's `icon:` adds to its label, gap included, as an
+ * entry field (`MarkerEntity.iconWidth`); empty when its style sets none,
+ * so an entry keeps its exact shape.
+ */
+export function markerIconEntry(authored: AuthoredStyle | undefined): { iconWidth?: number } {
+    const icon = authored?.icon;
+    return icon === undefined || icon === '' || icon === 'none'
+        ? {}
+        : { iconWidth: MARKER_LABEL_ICON_PX + ENTITY_ICON_GAP_PX };
 }
 
 /** Font size (px) of a marker's footnote run, a superscript after its label. */

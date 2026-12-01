@@ -13,6 +13,7 @@ import {
     ATTRIBUTION_SCALE,
     ATTRIBUTION_TEXT,
     ATTRIBUTION_WORDMARK_FONT_SIZE,
+    ENTITY_ICON_GAP_PX,
     HEADER_AUTHOR_FONT_SIZE_PX,
     HEADER_AUTHOR_LINE_HEIGHT_PX,
     HEADER_CARD_PADDING_TOP,
@@ -20,11 +21,13 @@ import {
     HEADER_LINK_TILE_RISE_PX,
     HEADER_OWNER_GLYPH_PX,
     HEADER_TITLE_FONT_SIZE_PX,
+    HEADER_TITLE_ICON_PX,
     HEADER_TITLE_LINE_HEIGHT_PX,
     HEADER_TITLE_TO_AUTHOR_GAP_PX,
     headerOwnerIndent,
 } from '@nowline/layout';
 import { authoredTextAttrs, ownerGlyphMarkup } from './authored.js';
+import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import { LINK_REL, linkAnchor, linkTileMarkup } from './link-tile.js';
 import type { AssetBytes, AssetResolver, FontFamilies, RenderOptions } from './render.js';
 import { sanitizeSvg, svgIntrinsicSize } from './sanitize.js';
@@ -67,11 +70,27 @@ export function renderHeader(
     const textX = cardX + HEADER_CARD_PADDING_X + (h.textInset?.x ?? 0);
     const textTopY = cardY + (h.textInset?.y ?? 0);
     const titleParts: string[] = [];
+    // The roadmap's `icon:` leads the title's first line, like an emoji and a
+    // space; a first line of `''` is the icon alone.
+    const titleLead = h.icon ? HEADER_TITLE_ICON_PX + ENTITY_ICON_GAP_PX : 0;
+    if (h.icon) {
+        titleParts.push(
+            entityIconMarkup(
+                h.icon,
+                textX,
+                iconTopForBaseline(textTopY + HEADER_CARD_PADDING_TOP, HEADER_TITLE_ICON_PX),
+                HEADER_TITLE_ICON_PX,
+                iconInk(h.style.text, palette.entities.roadmap.text),
+                fonts[h.style.font],
+            ),
+        );
+    }
     h.titleLines.forEach((line, i) => {
+        if (line === '') return;
         titleParts.push(
             textTag(
                 {
-                    x: num(textX),
+                    x: num(i === 0 ? textX + titleLead : textX),
                     y: num(textTopY + HEADER_CARD_PADDING_TOP + i * HEADER_TITLE_LINE_HEIGHT_PX),
                     'font-family': fonts[h.style.font],
                     'font-size': HEADER_TITLE_FONT_SIZE_PX,
@@ -128,7 +147,6 @@ export function renderHeader(
     // The owner's own `text` colours its name and glyph in place of the
     // author's colour; its `font`, `weight` and `italic` set the name, on
     // every wrapped line.
-    const ownerInk = h.ownerStyle?.text ?? authorColor;
     h.ownerLines.forEach((line, k) => {
         const y =
             lastTitleY +
@@ -140,13 +158,16 @@ export function renderHeader(
                     x: textX,
                     baselineY: y,
                     size: HEADER_OWNER_GLYPH_PX,
-                    ink: ownerInk,
+                    // An icon that outlives `text:none` takes the author's colour.
+                    ink: iconInk(h.ownerStyle?.text, authorColor),
                     kind: h.ownerKind,
                     icon: h.ownerIcon,
                     fonts,
                 }),
             );
         }
+        // A name `text:none` hides leaves its glyph alone on the line.
+        if (line === '') return;
         authorParts.push(
             textTag(
                 {

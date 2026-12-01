@@ -6,6 +6,7 @@
 import type { InlineDatePin, PositionedCapacity, PositionedItem, Theme } from '@nowline/layout';
 import {
     CORNER_RADIUS_PX,
+    ENTITY_ICON_GAP_PX,
     ITEM_CAPTION_META_FONT_SIZE_PX,
     ITEM_CAPTION_SPILL_GAP_PX,
     ITEM_CAPTION_TITLE_BASELINE_OFFSET_PX,
@@ -17,16 +18,22 @@ import {
     ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX,
     ITEM_LINK_ICON_INSET_PX,
     ITEM_LINK_ICON_TILE_SIZE_PX,
+    ITEM_META_ICON_SIZE_PX,
     ITEM_STATUS_DOT_INSET_RIGHT_PX,
     ITEM_STATUS_DOT_INSET_TOP_PX,
     ITEM_STATUS_DOT_RADIUS_PX,
+    ITEM_STATUS_ICON_SIZE_PX,
+    ITEM_TITLE_ICON_SIZE_PX,
     itemCaptionInsetX,
     itemCaptionMetaBaselineOffset,
+    LABEL_CHIP_ICON_GAP_PX,
+    LABEL_CHIP_ICON_PX,
     META_SUFFIX_DX_EM,
     PROGRESS_STRIP_HEIGHT_PX,
     TEXT_SIZE_PX,
 } from '@nowline/layout';
 import { type FootnoteInks, footnoteRunMarkup, metaTextMarkup } from './authored.js';
+import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import { BUILTIN_ICON_SVG, CAPACITY_ICON_SVG } from './icons.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
 import { fontAttrs, rectFrame, stretchFrame } from './primitives.js';
@@ -149,6 +156,11 @@ function renderItemMetaLine(opts: {
     metaText: string | undefined;
     /** `metaText`'s inner markup: escaped, with a styled run per `<tspan>`. */
     metaMarkup: string;
+    /**
+     * Where the meta text ends, when it ends in an icon-only token
+     * (`metaIconOnlyEndX`): a text suffix starts there instead of flowing.
+     */
+    metaEndX?: number;
     capacity: PositionedCapacity | null;
     x: number;
     baselineY: number;
@@ -156,8 +168,9 @@ function renderItemMetaLine(opts: {
     fontFamily: string;
     color: string;
 }): string {
-    const { metaText, metaMarkup, capacity, x, baselineY, fontSize, fontFamily, color } = opts;
-    if (!metaText && !capacity) return '';
+    const { metaText, metaMarkup, metaEndX, capacity, x, baselineY, fontSize, fontFamily, color } =
+        opts;
+    if (metaText === undefined && !capacity) return '';
     const baseAttrs = {
         'font-family': fontFamily,
         'font-size': fontSize,
@@ -166,22 +179,28 @@ function renderItemMetaLine(opts: {
     if (!capacity) {
         return tag('text', { x: num(x), y: num(baselineY), ...baseAttrs }, metaMarkup);
     }
-    if (!metaText) {
+    if (metaText === undefined) {
         return renderCapacitySuffix(capacity, x, baselineY, fontSize, fontFamily, color);
     }
     const sepDx = num(fontSize * META_SUFFIX_DX_EM);
+    // After an icon-only token the suffix cannot flow on from the text, so
+    // it starts past the icon, at the same separator.
+    const sepAttr =
+        metaEndX === undefined
+            ? `dx="${sepDx}"`
+            : `x="${num(metaEndX + fontSize * META_SUFFIX_DX_EM)}"`;
     const openText =
         `<text x="${num(x)}" y="${num(baselineY)}" font-family="${escAttr(fontFamily)}"` +
         ` font-size="${fontSize}" fill="${escAttr(color)}">`;
     const { text: numberStr, icon } = capacity;
     if (!icon) {
-        return `${openText}${metaMarkup}<tspan dx="${sepDx}">${escText(numberStr)}</tspan></text>`;
+        return `${openText}${metaMarkup}<tspan ${sepAttr}>${escText(numberStr)}</tspan></text>`;
     }
     if (icon.kind === 'builtin' && icon.name === 'multiplier') {
         return (
             openText +
             metaMarkup +
-            `<tspan dx="${sepDx}">${escText(numberStr)}\u00D7</tspan>` +
+            `<tspan ${sepAttr}>${escText(numberStr)}\u00D7</tspan>` +
             '</text>'
         );
     }
@@ -190,7 +209,7 @@ function renderItemMetaLine(opts: {
         return (
             openText +
             metaMarkup +
-            `<tspan dx="${sepDx}">${escText(numberStr)}</tspan>` +
+            `<tspan ${sepAttr}>${escText(numberStr)}</tspan>` +
             `<tspan dx="${glyphDx}">${escText(icon.text)}</tspan>` +
             '</text>'
         );
@@ -397,7 +416,7 @@ function captionBarRightX(i: PositionedItem): number {
     return bar.x + bar.width;
 }
 
-function renderItemStatusDot(i: PositionedItem): string {
+function renderItemStatusDot(i: PositionedItem, fonts: FontFamilies): string {
     // Status-dot color — layout resolves it from the bar bg's relative
     // luminance and the item's status (`statusDotColor`, layout's
     // `status-dot.ts`), so the dot reads on pale and dark bars alike.
@@ -410,9 +429,22 @@ function renderItemStatusDot(i: PositionedItem): string {
         i.dotSpills && i.dotSpillCx !== null
             ? i.dotSpillCx
             : captionBarRightX(i) - ITEM_STATUS_DOT_INSET_RIGHT_PX;
+    const dotCy = i.box.y + ITEM_STATUS_DOT_INSET_TOP_PX;
+    // A status's `icon:` takes the dot's place, centred on it, in its colour.
+    if (i.statusIcon) {
+        const half = ITEM_STATUS_ICON_SIZE_PX / 2;
+        return entityIconMarkup(
+            i.statusIcon,
+            dotCx - half,
+            dotCy - half,
+            ITEM_STATUS_ICON_SIZE_PX,
+            i.statusDotColor,
+            fonts.sans,
+        );
+    }
     return tag('circle', {
         cx: num(dotCx),
-        cy: num(i.box.y + ITEM_STATUS_DOT_INSET_TOP_PX),
+        cy: num(dotCy),
         r: ITEM_STATUS_DOT_RADIUS_PX,
         fill: i.statusDotColor,
     });
@@ -466,6 +498,48 @@ function itemCaptionX(i: PositionedItem, options: RenderOptions): number {
     return captionX;
 }
 
+/**
+ * The icons of the meta line's tokens (a size's, person's or team's
+ * `icon:`), where layout placed them (`MetaRun.iconX`), each in its token's
+ * colour or the meta line's when the token hides its text.
+ */
+function renderItemMetaIcons(
+    i: PositionedItem,
+    captionX: number,
+    baselineY: number,
+    metaColor: string,
+    fonts: FontFamilies,
+): string {
+    const parts: string[] = [];
+    for (const run of i.metaRuns ?? []) {
+        if (!run.icon || run.iconX === undefined) continue;
+        // A spilled meta line takes the theme's colour, as its text does.
+        const ink = i.textSpills ? metaColor : iconInk(run.style?.text, metaColor);
+        parts.push(
+            entityIconMarkup(
+                run.icon,
+                captionX + run.iconX,
+                iconTopForBaseline(baselineY, ITEM_META_ICON_SIZE_PX),
+                ITEM_META_ICON_SIZE_PX,
+                ink,
+                fonts[i.style.font],
+            ),
+        );
+    }
+    return parts.join('');
+}
+
+/**
+ * Where the meta line ends when its last run is a token that shows only
+ * its icon: past the icon, so a capacity suffix clears it. Undefined
+ * otherwise, when the suffix flows on after the text.
+ */
+function metaIconOnlyEndX(i: PositionedItem, captionX: number): number | undefined {
+    const last = i.metaRuns?.[i.metaRuns.length - 1];
+    if (!last?.icon || last.text !== '' || last.iconX === undefined) return undefined;
+    return captionX + last.iconX + ITEM_META_ICON_SIZE_PX;
+}
+
 /** The title lines and the meta line (with its capacity suffix). */
 function renderItemCaption(
     i: PositionedItem,
@@ -495,12 +569,30 @@ function renderItemCaption(
     // line between two explicit breaks keeps its baseline slot but paints
     // nothing.
     const titleLines = i.titleLines ?? (i.title ? [i.title] : []);
+    // The item's `icon:` leads the title's first line like an emoji and a
+    // space: line 1 starts past it, every other line and the meta line at
+    // the caption's x. A first line of `''` is the icon alone. It takes the
+    // title's colour, or the theme's when `text:none` hides the title.
+    const titleBaselineY = i.box.y + ITEM_CAPTION_TITLE_BASELINE_OFFSET_PX;
+    const titleLeadX = i.icon ? ITEM_TITLE_ICON_SIZE_PX + ENTITY_ICON_GAP_PX : 0;
+    if (i.icon) {
+        parts.push(
+            entityIconMarkup(
+                i.icon,
+                captionX,
+                iconTopForBaseline(titleBaselineY, ITEM_TITLE_ICON_SIZE_PX),
+                ITEM_TITLE_ICON_SIZE_PX,
+                iconInk(titleColor, captionOutsideTextColor),
+                fonts[i.style.font],
+            ),
+        );
+    }
     titleLines.forEach((line, n) => {
         if (line === '') return;
         parts.push(
             textTag(
                 {
-                    x: num(captionX),
+                    x: num(n === 0 ? captionX + titleLeadX : captionX),
                     y: num(
                         i.box.y +
                             ITEM_CAPTION_TITLE_BASELINE_OFFSET_PX +
@@ -522,19 +614,25 @@ function renderItemCaption(
     // wide it actually rendered. Built-in SVG icon glyphs emit their
     // number and a sibling `<svg>` where layout placed them. See
     // `renderItemMetaLine` for the full case-by-case.
-    if (i.metaText || i.capacity) {
+    if (i.metaText !== undefined || i.capacity) {
+        const metaBaselineY = i.box.y + itemCaptionMetaBaselineOffset(titleLines.length);
         parts.push(
             renderItemMetaLine({
                 metaText: i.metaText,
-                metaMarkup: i.metaText ? metaTextMarkup(i.metaText, i.metaRuns, fonts) : '',
+                metaMarkup:
+                    i.metaText !== undefined
+                        ? metaTextMarkup(i.metaText, i.metaRuns, fonts, captionX)
+                        : '',
+                metaEndX: metaIconOnlyEndX(i, captionX),
                 capacity: i.capacity,
                 x: captionX,
-                baselineY: i.box.y + itemCaptionMetaBaselineOffset(titleLines.length),
+                baselineY: metaBaselineY,
                 fontSize: ITEM_CAPTION_META_FONT_SIZE_PX,
                 fontFamily: fonts[i.style.font],
                 color: metaColor,
             }),
         );
+        parts.push(renderItemMetaIcons(i, captionX, metaBaselineY, metaColor, fonts));
     }
     return parts.join('');
 }
@@ -646,7 +744,8 @@ function renderItemOverflowTail(i: PositionedItem, palette: Theme, fonts: FontFa
     return parts.join('');
 }
 
-function renderItemLabelChips(i: PositionedItem, fonts: FontFamilies): string {
+function renderItemLabelChips(i: PositionedItem, palette: Theme, fonts: FontFamilies): string {
+    const labelText = palette.entities.label.text;
     const parts: string[] = [];
 
     // Label chips
@@ -665,10 +764,27 @@ function renderItemLabelChips(i: PositionedItem, fonts: FontFamilies): string {
                 'stroke-width': 0.5,
             }),
         );
+        // A label's `icon:` leads its text; layout centred the two together
+        // (`iconDx`), so the text's centre moves right by half the icon's lead.
+        const lead = chip.icon ? LABEL_CHIP_ICON_PX + (chip.text ? LABEL_CHIP_ICON_GAP_PX : 0) : 0;
+        if (chip.icon && chip.iconDx !== undefined) {
+            parts.push(
+                entityIconMarkup(
+                    chip.icon,
+                    chip.box.x + chip.iconDx,
+                    chip.box.y + (chip.box.height - LABEL_CHIP_ICON_PX) / 2,
+                    LABEL_CHIP_ICON_PX,
+                    iconInk(chip.style.text, labelText),
+                    fonts[chip.style.font],
+                ),
+            );
+        }
+        // The text stays centred, in the room past the icon: the chip is
+        // sized from an estimate, and centring splits its error both ways.
         parts.push(
             textTag(
                 {
-                    x: num(chip.box.x + chip.box.width / 2),
+                    x: num(chip.box.x + chip.box.width / 2 + lead / 2),
                     y: num(chip.box.y + chip.box.height / 2 + 3),
                     ...fontAttrs(chip.style, fonts, TEXT_SIZE_PX.xs),
                     'text-anchor': 'middle',
@@ -695,7 +811,7 @@ export function renderItem(
     // The tail sits behind every decoration and the caption, so a late
     // item keeps its title, dot and footnotes readable.
     parts.push(renderItemOverflowTail(i, palette, fonts));
-    parts.push(renderItemStatusDot(i));
+    parts.push(renderItemStatusDot(i, fonts));
     // Inline-date pins (after:DATE / before:DATE). Same z-order family as
     // the status dot and footnote indicators — small badge in the top
     // decoration row. Color matches the bar's resolved meta (`fg`) so the
@@ -704,6 +820,6 @@ export function renderItem(
     parts.push(renderItemCaption(i, itemCaptionX(i, options), palette, fonts));
     parts.push(renderItemFootnoteIndicators(i, palette, fonts, inks));
     parts.push(renderItemLinkIcon(i, options, palette));
-    parts.push(renderItemLabelChips(i, fonts));
+    parts.push(renderItemLabelChips(i, palette, fonts));
     return tag('g', { 'data-layer': 'item', 'data-id': i.id ?? null }, parts.join(''));
 }

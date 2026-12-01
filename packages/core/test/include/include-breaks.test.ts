@@ -94,6 +94,23 @@ describe('breaks in an included file', () => {
         ]);
     });
 
+    it('a swimlane named by a child break is NL.E1205 at the child', async () => {
+        const result = await resolveAt({
+            'program.nowline': ROOT,
+            'c.nowline': child(
+                '  item y duration:4w',
+                '    break after:d duration:1w',
+                'swimlane d after:y',
+                '  item z duration:1w',
+            ),
+        });
+        // Not a circular dependency: nothing schedules against the lane.
+        expect(brief(result)).toEqual([
+            { code: 'NL.E1205', sourcePath: abs('c.nowline'), line: 4 },
+        ]);
+        expect(result.diagnostics[0].message).toContain('refers to swimlane "d"');
+    });
+
     it('an unresolved reference in a child break is NL.E0302 at the child', async () => {
         const result = await resolveAt({
             'program.nowline': ROOT,

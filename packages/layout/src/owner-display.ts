@@ -5,7 +5,7 @@
 // way an item's owner does.
 
 import type { PersonDeclaration, SymbolDeclaration, TeamDeclaration } from '@nowline/core';
-import { resolveCapacityIcon } from './capacity.js';
+import { resolveEntityIcon } from './entity-icon.js';
 import { estimateOwnerTextWidth } from './frame-tab-geometry.js';
 import { estimateTextWidth } from './text-measure.js';
 import type { AuthoredStyle, OwnerIcon, OwnerKind } from './types.js';
@@ -32,34 +32,21 @@ export interface OwnerActors {
     symbols: Map<string, SymbolDeclaration>;
 }
 
-// Library icons with a drawing; `shield`, `warning` and `lock` have none yet.
-const OWNER_SVG_ICONS: ReadonlySet<string> = new Set([
-    'person',
-    'people',
-    'points',
-    'time',
-    'calendar',
-]);
-
 /** The owner icon a style's `icon` draws, or undefined to draw the person or people glyph. */
 function ownerIcon(
     icon: string | undefined,
     symbols: Map<string, SymbolDeclaration>,
 ): OwnerIcon | undefined {
     if (icon === undefined) return undefined;
-    if (icon === 'none') return { kind: 'none' } as const;
-    if (OWNER_SVG_ICONS.has(icon)) return { kind: 'svg', name: icon } as const;
-    if (icon === 'shield' || icon === 'warning' || icon === 'lock') return undefined;
-    const resolved = resolveCapacityIcon(icon, symbols);
-    if (resolved === null) return { kind: 'none' } as const;
-    if (resolved.kind === 'builtin') return { kind: 'text', text: '×' } as const;
-    return { kind: 'text', text: resolved.text } as const;
+    return resolveEntityIcon(icon, symbols) ?? { kind: 'none' };
 }
 
 /**
  * The owner `raw` names, as a header draws it, with its own style; undefined
- * without one, and when that style sets `text:none`. A team wins over a
- * person with the same id, as for an item's owner.
+ * without one, and when that style sets `text:none`, unless it also sets an
+ * `icon:` that draws: then `text` is `''` and the icon shows alone
+ * (specs/rendering.md "Entity icons"). A team wins over a person with the
+ * same id, as for an item's owner.
  */
 export function resolveOwnerDisplay(
     raw: string | undefined,
@@ -75,9 +62,11 @@ export function resolveOwnerDisplay(
         : person
           ? actors.vocabularyStyles.persons.get(raw)
           : undefined;
-    if (style?.text === 'none') return undefined;
     if (!style) return { text, kind };
     const icon = ownerIcon(style.icon, actors.symbols);
+    if (style.text === 'none') {
+        return icon && icon.kind !== 'none' ? { text: '', kind, style, icon } : undefined;
+    }
     return { text, kind, style, ...(icon ? { icon } : {}) };
 }
 

@@ -18,6 +18,7 @@ import {
     containerOverrun,
 } from '../container-header-geometry.js';
 import { propValue, propValues } from '../dsl-utils.js';
+import { resolveEntityIcon } from '../entity-icon.js';
 import { computeContainerInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
     footnoteNumbersOn,
@@ -88,6 +89,8 @@ export class GroupNode {
             ownerDisplay === undefined;
         const title = waveOnly ? undefined : (node.title ?? node.name);
         const owner = waveOnly ? undefined : ownerDisplay;
+        // The group's own `icon:` leads its title in the header.
+        const icon = waveOnly ? undefined : resolveEntityIcon(style.icon, ctx.symbols);
 
         // Group children chain in time inside the group, so they
         // form one sub-flow under the parent's flow path. See
@@ -101,6 +104,7 @@ export class GroupNode {
         const chrome = containerChrome({
             drawn: !waveOnly,
             hasTitle: Boolean(title || owner),
+            hasIcon: icon !== undefined,
             hasPins: Boolean(afterDate || beforeDate),
             hasFootnotes: footnotes.length > 0,
             hasBracket: style.bracket !== 'none',
@@ -153,6 +157,7 @@ export class GroupNode {
                   owner: owner?.text,
                   ownerStyle: owner?.style,
                   titleFont: style.font,
+                  hasIcon: icon !== undefined,
                   footnoteNumbers: footnotes,
               });
         const headerFootnotes = containerHeaderFootnotes({
@@ -161,6 +166,7 @@ export class GroupNode {
             owner: owner?.text,
             ownerStyle: owner?.style,
             titleFont: style.font,
+            hasIcon: icon !== undefined,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: Boolean(beforeDate),
             numbers: footnotes,
@@ -177,6 +183,7 @@ export class GroupNode {
             owner: owner?.text,
             ownerStyle: owner?.style,
             titleFont: style.font,
+            hasIcon: icon !== undefined,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: Boolean(beforeDate),
             footnoteNumbers: footnotes,
@@ -199,6 +206,7 @@ export class GroupNode {
                       ...(owner.icon ? { ownerIcon: owner.icon } : {}),
                   }
                 : {}),
+            ...(icon ? { icon } : {}),
             ...(waveOnly ? { waveOnly: true as const } : {}),
             ...(overrun ? { overrun } : {}),
         };

@@ -98,7 +98,7 @@ export function formatCapacityNumber(value: number): string {
  */
 export type ResolvedCapacityIcon = ResolvedCapacityIconRef;
 
-function symbolUnicode(decl: SymbolDeclaration): string | undefined {
+export function symbolUnicode(decl: SymbolDeclaration): string | undefined {
     for (const p of decl.properties) {
         if (propKey(p) === 'unicode' && p.value) return p.value;
     }
@@ -220,7 +220,9 @@ export function capacityIconDxTerms(
 ): readonly number[] | undefined {
     if (icon?.kind !== 'builtin' || icon.name === 'multiplier') return undefined;
     const gapPx = fontSizePx * CAPACITY_ICON_GAP_EM;
-    if (metaText) {
+    // An empty meta text still leads the suffix: it is a meta line that is
+    // only an icon (a size's or owner's `icon:` with `text:none`).
+    if (metaText !== undefined) {
         return [
             estimateTextWidth(metaText, fontSizePx),
             fontSizePx * META_SUFFIX_DX_EM,

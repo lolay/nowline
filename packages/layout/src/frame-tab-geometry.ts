@@ -25,6 +25,7 @@
 // ("Headcount", "Sam Chen") overrun its estimate by most of the inner
 // gap while narrow text ("Sprint pts") reserved a wide hole.
 
+import { ENTITY_ICON_GAP_PX } from './entity-icon.js';
 import { ITEM_LINK_ICON_TILE_SIZE_PX } from './item-bar-geometry.js';
 import type { AuthoredStyle } from './types.js';
 
@@ -141,6 +142,9 @@ export const FRAME_TAB_OWNER_GLYPH_GAP_PX = 3;
  */
 export const FRAME_TAB_INNER_GAP_PX = 6;
 
+/** Size (px) of the lane's own `icon:`, ahead of the title. */
+export const FRAME_TAB_TITLE_ICON_PX = 12;
+
 /** Horizontal inset (px) from the chiclet's left edge to the title text. */
 export const FRAME_TAB_LEFT_INSET_PX = 12;
 
@@ -171,6 +175,8 @@ export interface FrameTabGeometry {
     /** Width (px) of the footnote indicator text as supplied by the caller; 0 when none. */
     footnoteIndicatorWidth: number;
 
+    /** Canvas X (px) of the lane's `icon:`, ahead of the title; omitted when it has none. */
+    iconX?: number;
     /** Canvas X (px) where the title text is painted. */
     titleX: number;
     /** Canvas X (px) of the link tile's left edge, right of the title; 0 when no link. */
@@ -209,10 +215,12 @@ export interface FrameTabGeometry {
  *
  * Layout order inside the chiclet, left → right:
  *
- *     [LEFT_INSET] title (INNER_GAP) link (INNER_GAP) glyph owner (INNER_GAP) badge (INNER_GAP) footnote [RIGHT_INSET]
+ *     [LEFT_INSET] icon title (INNER_GAP) link (INNER_GAP) glyph owner (INNER_GAP) badge (INNER_GAP) footnote [RIGHT_INSET]
  *
  * Each element is optional except title; gaps are inserted only between
- * present elements.
+ * present elements. The lane's `icon:` leads the title, `ENTITY_ICON_GAP_PX`
+ * before it. An owner whose name is `''` (its `text:none`, with an icon
+ * that outlives it) is its glyph alone.
  */
 export function frameTabGeometry(
     boxX: number,
@@ -229,9 +237,14 @@ export function frameTabGeometry(
     titleFont: string = 'sans',
     /** The owner's own style (`PositionedSwimlane.ownerStyle`), when it has one. */
     ownerStyle?: AuthoredStyle,
+    /** The lane has an `icon:` (`PositionedSwimlane.icon`), drawn ahead of the title. */
+    hasTitleIcon: boolean = false,
 ): FrameTabGeometry {
     const tabX = boxX + FRAME_TAB_OFFSET_FROM_BOX_PX;
-    const titleX = tabX + FRAME_TAB_LEFT_INSET_PX;
+    const titleX =
+        tabX +
+        FRAME_TAB_LEFT_INSET_PX +
+        (hasTitleIcon ? FRAME_TAB_TITLE_ICON_PX + ENTITY_ICON_GAP_PX : 0);
 
     const titleTextWidth = hasLink
         ? estimateSemiboldTextWidth(title, FRAME_TAB_TITLE_FONT_SIZE_PX, titleFont)
@@ -247,13 +260,17 @@ export function frameTabGeometry(
     let ownerTextWidth = 0;
     let ownerX = 0;
     let ownerTextX = 0;
-    if (owner) {
+    if (owner !== undefined) {
         // `icon:none` on the owner's style draws no glyph, so it takes no slot.
         const glyphSlot =
             ownerStyle?.icon === 'none'
                 ? 0
                 : FRAME_TAB_OWNER_GLYPH_PX + FRAME_TAB_OWNER_GLYPH_GAP_PX;
-        ownerTextWidth = glyphSlot + estimateFrameTabOwnerWidth(owner, ownerStyle);
+        // A glyph alone (the name hidden) takes no gap after it.
+        ownerTextWidth =
+            owner === ''
+                ? FRAME_TAB_OWNER_GLYPH_PX
+                : glyphSlot + estimateFrameTabOwnerWidth(owner, ownerStyle);
         ownerX = cursorX + FRAME_TAB_INNER_GAP_PX;
         ownerTextX = ownerX + glyphSlot;
         cursorX = ownerX + ownerTextWidth;
@@ -282,6 +299,7 @@ export function frameTabGeometry(
         ownerTextWidth,
         capacityBadgeWidth,
         footnoteIndicatorWidth,
+        ...(hasTitleIcon ? { iconX: tabX + FRAME_TAB_LEFT_INSET_PX } : {}),
         titleX,
         linkX,
         ownerX,

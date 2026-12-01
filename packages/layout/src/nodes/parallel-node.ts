@@ -14,6 +14,7 @@ import {
     containerOverrun,
 } from '../container-header-geometry.js';
 import { propValue, propValues } from '../dsl-utils.js';
+import { resolveEntityIcon } from '../entity-icon.js';
 import { computeContainerInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
     footnoteNumbersOn,
@@ -64,9 +65,12 @@ export class ParallelNode {
             ),
             ctx,
         );
+        // The parallel's own `icon:` leads its title in the header.
+        const icon = resolveEntityIcon(style.icon, ctx.symbols);
         const chrome = containerChrome({
             drawn: true,
             hasTitle: Boolean(title || owner),
+            hasIcon: icon !== undefined,
             hasPins: Boolean(afterDate || beforeDate),
             hasFootnotes: footnotes.length > 0,
             hasBracket: style.bracket !== 'none',
@@ -147,6 +151,7 @@ export class ParallelNode {
             owner: owner?.text,
             ownerStyle: owner?.style,
             titleFont: style.font,
+            hasIcon: icon !== undefined,
             footnoteNumbers: footnotes,
         });
         const headerFootnotes = containerHeaderFootnotes({
@@ -155,6 +160,7 @@ export class ParallelNode {
             owner: owner?.text,
             ownerStyle: owner?.style,
             titleFont: style.font,
+            hasIcon: icon !== undefined,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: Boolean(beforeDate),
             numbers: footnotes,
@@ -172,6 +178,7 @@ export class ParallelNode {
             owner: owner?.text,
             ownerStyle: owner?.style,
             titleFont: style.font,
+            hasIcon: icon !== undefined,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: Boolean(beforeDate),
             footnoteNumbers: footnotes,
@@ -194,6 +201,7 @@ export class ParallelNode {
                       ...(owner.icon ? { ownerIcon: owner.icon } : {}),
                   }
                 : {}),
+            ...(icon ? { icon } : {}),
             ...(overrun ? { overrun } : {}),
         };
     }
