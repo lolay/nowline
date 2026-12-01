@@ -1358,10 +1358,14 @@ Past three, the run shows the first two and a plus sign, such as
 .Sy 1,2,+ ,
 and the validator warns.
 .Sy owner:
-is optional: not drawn, exported to the XLSX Footnotes sheet.
+is optional: drawn in the footnote panel after the title and before the
+description, after a person or people glyph, and exported to the XLSX
+Footnotes sheet.
+When the glyph and name do not fit beside the title, both move to a row
+of their own.
 The
 .Sy description
-is drawn in the footnote panel after the title.
+is drawn in the footnote panel after the title and owner.
 A
 .Sy link:
 is drawn as a link icon right after the title, and the title and icon
@@ -1919,15 +1923,16 @@ Each draws only the keys that have somewhere to go where it shows:
 .It Sy person , team
 Its name where it is an
 .Sy owner: ,
-in an item's meta line and in a swimlane's frame tab.
+in an item's meta line, in a swimlane's frame tab, in a group's or
+parallel's header, in the roadmap header and in a footnote's entry.
 .Sy text
-colours the name (and the tab's glyph),
+colours the name (and the glyph),
 .Sy font , weight
 and
 .Sy italic
 set it, and
 .Sy icon
-replaces the tab's person or people glyph.
+replaces the person or people glyph.
 .It Sy size
 Its token in an item's meta line:
 .Sy text , font , weight , italic .
