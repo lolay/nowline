@@ -213,19 +213,12 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
         inputs.resolved.config.defaults,
     );
 
-    // Predecessor lookup uses Nowline ids → task UIDs. A swimlane's summary
-    // task is left out: no engine schedules against a lane id, so an
-    // `after:` naming one links to nothing, as in the chart.
-    const laneIds = new Set(
-        ast.roadmapEntries.flatMap((e) =>
-            e.$type === 'SwimlaneDeclaration' && (e as SwimlaneDeclaration).name
-                ? [(e as SwimlaneDeclaration).name as string]
-                : [],
-        ),
-    );
+    // Predecessor lookup uses Nowline ids → task UIDs. A swimlane's summary task
+    // is a target like a group's: MS Project finishes it with its last child, the
+    // lane's end in the chart.
     const idToUid = new Map<string, number>();
     for (const t of tasks) {
-        if (t.nowlineId && !laneIds.has(t.nowlineId)) idToUid.set(t.nowlineId, t.uid);
+        if (t.nowlineId) idToUid.set(t.nowlineId, t.uid);
     }
     // Undefined when the roadmap declares no waves: nothing below changes.
     const wavePlan = schedule.plan;

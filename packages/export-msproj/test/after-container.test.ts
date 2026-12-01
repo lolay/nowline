@@ -159,19 +159,22 @@ swimlane docs "Docs" before:freeze
 });
 
 describe('exportMsProjXml — a reference to a swimlane id', () => {
-    it('links to nothing, as in the chart', async () => {
+    it("links to the lane's summary task, which finishes with its last child", async () => {
         const { tasks, inputs, xml, schedule } = await exportFixture(`nowline v1
 
 roadmap lanes "Lanes" start:2026-03-02
 
 swimlane platform "Platform"
+  item design "Design" duration:1w
   item p "P" duration:2w
 
 swimlane docs "Docs" after:platform
   item d "D" duration:1w after:platform
 `);
-        expect(tasks.find((t) => t.name === 'Docs')!.preds).toEqual([]);
-        expect(tasks.find((t) => t.name === 'D')!.preds).toEqual([]);
+        const platform = tasks.find((t) => t.name === 'Platform')!;
+        expect(platform.summary).toBe(true);
+        expect(tasks.find((t) => t.name === 'Docs')!.preds).toEqual([platform.uid]);
+        expect(tasks.find((t) => t.name === 'D')!.preds).toEqual([platform.uid]);
         expect(startMismatches(xml, inputs.ast, schedule)).toEqual([]);
     });
 });

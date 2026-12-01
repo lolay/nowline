@@ -1,6 +1,6 @@
 # Swimlane as an `after:` / `before:` target
 
-Status: s1 to s5 done. Next: s6 (exporters). Branch `claude/modest-babbage-1obstw` (name assigned by the harness).
+Status: s1 to s6 done. `make test` green. Next: s7 (specs and man pages). Branch `claude/modest-babbage-1obstw` (name assigned by the harness).
 
 ## Context
 
@@ -77,7 +77,7 @@ In `nodes/swimlane-node.ts`, set `ctx.entityLeftEdges` / `entityRightEdges` for 
 
 Drop the `swimlane` reason from BK7 in `breaks.ts` and its message type and en/fr strings; let a break's `after:<lane>` stop at the lane end and `before:<lane>` resume at the lane start in both engines (`break-inputs.ts` ref lookup). Rewrite `break-swimlane.test.ts` from "collapses with an error" to "honoured in both engines"; update `breaks.test.ts`, `break-messages.test.ts`, `break-dependency-graph.test.ts`, `include-breaks.test.ts`.
 
-#### s6 - [exec] Exporters
+#### ✅ s6 - [exec] Exporters
 
 Remove the lane exclusion from the MS Project predecessor lookup so `after:<lane>` links to the lane's summary task; add a test. Confirm XLSX and Mermaid exports need no change (they read schedule dates).
 
