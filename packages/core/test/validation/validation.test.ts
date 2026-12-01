@@ -2554,6 +2554,19 @@ describe('owner: and status: on entities that export them', () => {
         ]);
     });
 
+    it('checks the list form status:[x] on the roadmap line and on an item', async () => {
+        const r = await parse(
+            base({ roadmap: ' status:[paused]' }).replace(
+                '  item a duration:1w wave:w1',
+                '  item a duration:1w wave:w1 status:[stalled]',
+            ),
+        );
+        expect(errorMessages(r.diagnostics)).toEqual([
+            'Status "paused" is not a built-in and has no declaration. Add "status paused" to the roadmap section.',
+            'Status "stalled" is not a built-in and has no declaration. Add "status stalled" earlier in the roadmap section.',
+        ]);
+    });
+
     it('keeps rule 15 for an anchor naming a later status', async () => {
         const r = await parse(
             base({ anchor: ' status:later' }).replace(
