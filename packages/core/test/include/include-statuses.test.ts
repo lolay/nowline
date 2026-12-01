@@ -288,6 +288,42 @@ describe('NL.E0303 on a default line merged into the root', () => {
         ]);
     });
 
+    it.each([
+        ['region.nowline does not declare it', '', [['shared.nowline', 4, 'region.nowline']]],
+        ['region.nowline declares it', 'status shipped\n\n', []],
+    ])(
+        "checks a default an isolated region's config merges against that region, when %s",
+        async (_, regionStatus, expected) => {
+            // `config:isolate` keeps the region's config out of the root, so
+            // only the region's items take the shared default.
+            const result = await resolveAt({
+                'host.nowline': host(' roadmap:isolate config:isolate').replace(
+                    './child.nowline',
+                    './region.nowline',
+                ),
+                'region.nowline': [
+                    'nowline v1',
+                    '',
+                    'include "./shared.nowline"',
+                    '',
+                    'roadmap g "G" start:2026-01-05',
+                    '',
+                    `${regionStatus}swimlane gs`,
+                    '  item b duration:1w',
+                    '',
+                ].join('\n'),
+                'shared.nowline': shared('shipped'),
+            });
+            expect(statuses(result)).toEqual(
+                expected.map(([file, line, root]) => [
+                    file,
+                    line,
+                    { kind: 'merged', value: 'shipped', entity: 'item', root },
+                ]),
+            );
+        },
+    );
+
     it('a root without a roadmap section is a shared config: silent', async () => {
         const result = await resolveAt({
             'host.nowline': 'nowline v1\n\ninclude "./child.nowline"\n',

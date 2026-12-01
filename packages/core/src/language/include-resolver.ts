@@ -348,15 +348,10 @@ export async function resolveIncludes(
     // unresolved ones in that file (an included file is never validated).
     ctx.diagnostics.push(...checkIncludedReferences(absPath, ctx.edges));
     // Rule 15's status references, in each included file and on the default
-    // lines the root's merged config took from one.
+    // lines the root's or an isolated region's config took from another file.
     ctx.diagnostics.push(
-        ...checkIncludedStatuses(
-            file,
-            absPath,
-            relative(ctx.displayBase, absPath),
-            config,
-            ctx.edges,
-            ctx.files,
+        ...checkIncludedStatuses(file, absPath, config, content, ctx.edges, ctx.files, (abs) =>
+            relative(ctx.displayBase, abs),
         ),
     );
     // Structural rule 6 holds for the merged result, isolated regions included;

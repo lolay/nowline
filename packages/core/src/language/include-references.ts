@@ -10,7 +10,7 @@ import { AstUtils } from 'langium';
 import type { NowlineFile } from '../generated/ast.js';
 import type { E0303Args } from '../i18n/index.js';
 import { tr } from '../i18n/index.js';
-import type { ResolveDiagnostic, ResolvedConfig } from './include-resolver.js';
+import type { ResolveDiagnostic, ResolvedConfig, ResolvedContent } from './include-resolver.js';
 import { hasParseErrors, nodeLocation, type WaveIncludeEdge } from './include-waves.js';
 import {
     crowdedFootnoteTargets,
@@ -94,19 +94,22 @@ export function checkIncludedReferences(
  *   each once, checked against its own statuses, as its own validation
  *   would (a `roadmap:ignore` child, and one that failed to parse, are
  *   skipped, as in `checkIncludedReferences`);
- * - every `default` line the root's merged config took from an included
- *   file, checked against the root file's own statuses, since it applies to
- *   the root's entities. Skipped when the root has no roadmap section (a
- *   shared config checked on its own) or failed to parse. A property the
- *   first check already reported is not reported again.
+ * - every `default` line a layout scope's config took from another file,
+ *   checked against the statuses of the file that owns the scope, since it
+ *   applies to that scope's entities. The scopes are the root and each
+ *   `roadmap:isolate` region (nested ones included), which keeps its own
+ *   config. The root scope is skipped when the root has no roadmap section
+ *   (a shared config checked on its own); a scope whose file failed to
+ *   parse is skipped. A position already reported is not reported again.
  */
 export function checkIncludedStatuses(
     rootFile: NowlineFile,
     rootAbs: string,
-    rootName: string,
     rootConfig: ResolvedConfig,
+    rootContent: ResolvedContent,
     edges: ReadonlyMap<string, readonly WaveIncludeEdge[]>,
     files: ReadonlyMap<NowlineFile, string>,
+    displayName: (abs: string) => string,
 ): ResolveDiagnostic[] {
     const out: ResolveDiagnostic[] = [];
     // By file and position, not node: a file reached through two includes is
@@ -142,22 +145,43 @@ export function checkIncludedStatuses(
     };
     walk(rootAbs);
 
-    if (!rootFile.roadmapDecl || hasParseErrors(rootFile)) return out;
-    for (const decl of rootConfig.defaults.values()) {
-        const declFile = AstUtils.findRootNode(decl) as NowlineFile;
-        if (declFile === rootFile) continue;
-        const declAbs = files.get(declFile);
-        if (declAbs === undefined || hasParseErrors(declFile)) continue;
-        for (const { prop, property, value } of mergedDefaultStatusProblems(decl, rootFile)) {
-            const at = nodeLocation(prop, property);
-            if (reported.has(key(declAbs, at))) continue;
-            push(declAbs, at, {
-                kind: 'merged',
-                value,
-                entity: decl.entityType,
-                root: rootName,
-            });
+    const checkScope = (
+        scopeFile: NowlineFile,
+        scopeAbs: string,
+        config: ResolvedConfig,
+        content: ResolvedContent,
+    ): void => {
+        if (scopeFile.roadmapDecl && !hasParseErrors(scopeFile)) {
+            for (const decl of config.defaults.values()) {
+                const declFile = AstUtils.findRootNode(decl) as NowlineFile;
+                if (declFile === scopeFile) continue;
+                const declAbs = files.get(declFile);
+                if (declAbs === undefined || hasParseErrors(declFile)) continue;
+                for (const { prop, property, value } of mergedDefaultStatusProblems(
+                    decl,
+                    scopeFile,
+                )) {
+                    const at = nodeLocation(prop, property);
+                    if (reported.has(key(declAbs, at))) continue;
+                    push(declAbs, at, {
+                        kind: 'merged',
+                        value,
+                        entity: decl.entityType,
+                        root: displayName(scopeAbs),
+                    });
+                }
+            }
         }
-    }
+        for (const region of content.isolatedRegions) {
+            const regionFile = region.content.roadmap
+                ? (AstUtils.findRootNode(region.content.roadmap) as NowlineFile)
+                : undefined;
+            const regionAbs = regionFile && files.get(regionFile);
+            if (regionFile && regionAbs !== undefined) {
+                checkScope(regionFile, regionAbs, region.config, region.content);
+            }
+        }
+    };
+    checkScope(rootFile, rootAbs, rootConfig, rootContent);
     return out;
 }
