@@ -27,7 +27,8 @@
 // scheduling and exporter code and en/fr diagnostic text) took the
 // IIFE to ~205 KB, so the maintainer raised the budget to 210 KB in
 // that PR. The next overage is the serious review: pre-bundled
-// grammars or a hand-rolled `.nowline` parser become attractive.
+// grammars or a hand-rolled `.nowline` parser become attractive. The
+// review is lolay/nowline#306.
 //
 // The `--print-attribution` flag walks the esbuild metafile and prints
 // the top contributors so a Langium runtime regression surfaces with

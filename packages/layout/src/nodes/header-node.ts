@@ -8,6 +8,7 @@
 // HeaderNode does not implement `Renderable`: that signature is built
 // around a time scale and a row band, which a header has no use for.
 
+import { entityIconLeadPx, wrapLedByIcon } from '../entity-icon.js';
 import { estimateSemiboldTextWidth } from '../frame-tab-geometry.js';
 import {
     HEADER_AUTHOR_FONT_SIZE_PX,
@@ -18,6 +19,7 @@ import {
     HEADER_LOGO_GAP_PX,
     HEADER_LOGO_PAD_Y_PX,
     HEADER_TITLE_FONT_SIZE_PX,
+    HEADER_TITLE_ICON_PX,
     HEADER_TITLE_LINE_HEIGHT_PX,
     HEADER_TITLE_TO_AUTHOR_GAP_PX,
     headerOwnerIndent,
@@ -35,6 +37,7 @@ import {
 import type {
     AuthoredStyle,
     BoundingBox,
+    EntityIcon,
     HeaderPosition,
     LinkTarget,
     PositionedHeader,
@@ -102,6 +105,8 @@ export interface HeaderNodeInput {
     link?: LinkTarget;
     /** The resolved `default roadmap` style; `headerPosition` picks the mode. */
     style: ResolvedStyle;
+    /** The roadmap's `icon:`, ahead of the title's first line. */
+    icon?: EntityIcon;
     /** The drawn logo size, when the file declares a logo and the caller loaded one. */
     logo?: ScaledLogo;
 }
@@ -110,7 +115,7 @@ export class HeaderNode {
     constructor(private readonly input: HeaderNodeInput) {}
 
     measure(): MeasuredHeader {
-        const { title, author, owner, link, style, logo } = this.input;
+        const { title, author, owner, link, style, logo, icon } = this.input;
         const isBeside = style.headerPosition === 'beside';
         // Pre-size the beside-mode header card. Width = max line width +
         // padding, clamped to MIN..MAX with word-wrap once the title
@@ -124,6 +129,7 @@ export class HeaderNode {
             Boolean(link),
             style.font,
             logo,
+            entityIconLeadPx(icon, HEADER_TITLE_ICON_PX),
         );
         // Above-mode strip: fixed height, bumped when the logo plus its
         // clearance is taller (`logo-size:xl`), and when an owner line or
@@ -165,7 +171,7 @@ export class HeaderNode {
      * band `aboveHeight` tall across the canvas, the card filling it.
      */
     place(measured: MeasuredHeader, frame: HeaderFrame): PositionedHeaderParts {
-        const { title, author, owner, link, style } = this.input;
+        const { title, author, owner, link, style, icon } = this.input;
         const isBeside = measured.position === 'beside';
         const box: BoundingBox = isBeside
             ? { x: 0, y: 0, width: measured.chartLeftX, height: frame.chartBottomY }
@@ -224,6 +230,7 @@ export class HeaderNode {
             cardBox,
             logo,
             ...(textInset ? { textInset } : {}),
+            ...(icon ? { icon } : {}),
             style,
         };
     }
@@ -250,36 +257,64 @@ function sizeBesideHeader(
     hasLink: boolean,
     font: string,
     logo?: LogoDimensions,
+    /** Width the roadmap's `icon:` takes ahead of the title's first line, gap included. */
+    iconLead = 0,
 ): SizedHeader {
     const maxContentWidth = HEADER_BESIDE_MAX_WIDTH_PX - 2 * HEADER_CARD_PADDING_X;
     // A linked title wraps short of the tile, so the tile after its last
-    // line stays inside the text column.
+    // line stays inside the text column. An icon leads the first line like
+    // an emoji and a space (`wrapLedByIcon`).
     const linkSpan = hasLink ? TITLE_LINK_TILE_GAP_PX + ITEM_LINK_ICON_TILE_SIZE_PX : 0;
+    const wrapTitle = (budget: number): string[] =>
+        wrapLedByIcon(
+            title,
+            iconLead,
+            budget,
+            budget,
+            (line) => estimateTextWidth(line, HEADER_TITLE_FONT_SIZE_PX),
+            (firstWidth) => wrapText(title, budget, HEADER_TITLE_FONT_SIZE_PX, firstWidth),
+        );
+    let wrapped: string[] = [];
     const titleLines = hasLink
         ? wrapBeforeTile(
               maxContentWidth,
               linkSpan,
-              (budget) => wrapText(title, budget, HEADER_TITLE_FONT_SIZE_PX),
-              (line) => estimateSemiboldTextWidth(line, HEADER_TITLE_FONT_SIZE_PX, font),
+              (budget) => {
+                  wrapped = wrapTitle(budget);
+                  return wrapped;
+              },
+              (line) =>
+                  estimateSemiboldTextWidth(line, HEADER_TITLE_FONT_SIZE_PX, font) +
+                  (wrapped.length === 1 ? iconLead : 0),
           )
-        : wrapText(title, maxContentWidth, HEADER_TITLE_FONT_SIZE_PX);
+        : wrapTitle(maxContentWidth);
     const authorLines = wrapText(author ?? '', maxContentWidth, HEADER_AUTHOR_FONT_SIZE_PX);
     // Owner lines start past the glyph; wrapped ones keep that indent. A
     // bold or mono owner name is measured as wide as it draws.
     const ownerIndent = headerOwnerIndent(ownerStyle);
     const ownerWidth = (line: string): number =>
         estimateOwnerNameWidth(line, HEADER_AUTHOR_FONT_SIZE_PX, ownerStyle);
-    const ownerLines = wrapText(
-        owner ?? '',
-        maxContentWidth - ownerIndent,
-        HEADER_AUTHOR_FONT_SIZE_PX,
-        undefined,
-        ownerWidth,
-    );
+    // An owner whose name `text:none` hides but whose `icon:` stays is one
+    // line holding the glyph alone.
+    const ownerLines =
+        owner === ''
+            ? ['']
+            : wrapText(
+                  owner ?? '',
+                  maxContentWidth - ownerIndent,
+                  HEADER_AUTHOR_FONT_SIZE_PX,
+                  undefined,
+                  ownerWidth,
+              );
 
     let widest = 0;
-    for (const line of titleLines)
-        widest = Math.max(widest, estimateTextWidth(line, HEADER_TITLE_FONT_SIZE_PX));
+    // The icon's lead counts on the title's first line (the only line, or `''`).
+    titleLines.forEach((line, i) => {
+        widest = Math.max(
+            widest,
+            (i === 0 ? iconLead : 0) + estimateTextWidth(line, HEADER_TITLE_FONT_SIZE_PX),
+        );
+    });
     for (const line of authorLines)
         widest = Math.max(widest, estimateTextWidth(line, HEADER_AUTHOR_FONT_SIZE_PX));
     for (const line of ownerLines) widest = Math.max(widest, ownerIndent + ownerWidth(line));
@@ -287,7 +322,8 @@ function sizeBesideHeader(
     if (hasLink) {
         const last = titleLines[titleLines.length - 1] ?? '';
         const lastWidth = estimateSemiboldTextWidth(last, HEADER_TITLE_FONT_SIZE_PX, font);
-        linkOffsetX = last ? lastWidth + TITLE_LINK_TILE_GAP_PX : 0;
+        const lastLead = titleLines.length === 1 ? iconLead : 0;
+        linkOffsetX = last ? lastLead + lastWidth + TITLE_LINK_TILE_GAP_PX : lastLead;
         widest = Math.max(widest, linkOffsetX + ITEM_LINK_ICON_TILE_SIZE_PX);
     }
 

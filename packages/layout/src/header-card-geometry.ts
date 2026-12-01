@@ -47,6 +47,9 @@ export const HEADER_TITLE_TO_AUTHOR_GAP_PX = 18;
 /** Font size (px) of the title text. */
 export const HEADER_TITLE_FONT_SIZE_PX = 16;
 
+/** Size (px) of the roadmap's `icon:`, ahead of the title's first line: one em. */
+export const HEADER_TITLE_ICON_PX = HEADER_TITLE_FONT_SIZE_PX;
+
 /** Font size (px) of the author text (subtitle). */
 export const HEADER_AUTHOR_FONT_SIZE_PX = 11;
 

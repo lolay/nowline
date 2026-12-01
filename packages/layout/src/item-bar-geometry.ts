@@ -50,6 +50,26 @@ export const ITEM_CAPTION_TITLE_FONT_SIZE_PX = 13;
 export const ITEM_CAPTION_META_FONT_SIZE_PX = 11;
 
 /**
+ * Size (px) of an item's `icon:` at the head of its title's first line
+ * (specs/rendering.md "Entity icons"). The title's line 1 narrows by it and
+ * `ENTITY_ICON_GAP_PX`.
+ */
+export const ITEM_TITLE_ICON_SIZE_PX = 12;
+
+/**
+ * Size (px) of a size's, person's or team's `icon:` ahead of its token in
+ * an item's meta line.
+ */
+export const ITEM_META_ICON_SIZE_PX = 11;
+
+/**
+ * Size (px) of a status's `icon:` in the status dot's place, centred on
+ * the dot's centre: the dot's diameter, so the icon takes exactly the room
+ * the dot's inset and the spill column reserve for it.
+ */
+export const ITEM_STATUS_ICON_SIZE_PX = 10;
+
+/**
  * Baseline-to-baseline pitch (px) between consecutive TITLE lines when
  * a long title word-wraps inside the bar. The meta line sits one more
  * pitch below the last title line for every extra title line, see
@@ -555,6 +575,12 @@ export function itemTitleFirstLineRightReservePx(opts: ItemTitleFirstLineReserve
 
 /** Height (px) of a label chip rectangle. */
 export const LABEL_CHIP_HEIGHT_PX = 13;
+
+/** Size (px) of a label's `icon:` inside its chip, ahead of the text. */
+export const LABEL_CHIP_ICON_PX = 9;
+
+/** Gap (px) between a chip's icon and its text. */
+export const LABEL_CHIP_ICON_GAP_PX = 3;
 
 /**
  * Vertical gap (px) between the top of the bottom progress strip and

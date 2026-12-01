@@ -28,6 +28,7 @@ import {
     MARKER_ROW_PITCH_PX,
     markerFootnoteReservePx,
     markerFootnoteRun,
+    markerIconEntry,
     markerLabelBold,
 } from './marker-geometry.js';
 import type { MilestonePlacement } from './milestone-node.js';
@@ -64,20 +65,19 @@ export function datePinnedMarkerEntries(
         if (!date) return;
         const x = scale.forwardWithinDomain(date);
         if (x === null) return;
+        const authored = resolveAuthoredStyle(
+            isMilestone ? 'milestone' : 'anchor',
+            decl.properties,
+            styleCtx,
+        );
         entries.push({
             id,
             centerX: x,
             radius: MARKER_DIAMOND_RADIUS_PX,
             title: decl.title ?? id,
             fontSize: 10,
-            bold: markerLabelBold(
-                isMilestone,
-                resolveAuthoredStyle(
-                    isMilestone ? 'milestone' : 'anchor',
-                    decl.properties,
-                    styleCtx,
-                ),
-            ),
+            bold: markerLabelBold(isMilestone, authored),
+            ...markerIconEntry(authored),
             ...markerFootnoteEntry(id, footnotes),
             date,
             isMilestone,
@@ -208,6 +208,11 @@ export interface MarkerEntity {
      */
     footnoteWidth?: number;
     /**
+     * What the marker's `icon:` adds to its label's width, gap included
+     * (`markerIconEntry`). Omitted without one.
+     */
+    iconWidth?: number;
+    /**
      * A slipped milestone's planned x: its entry sits at the slipped x
      * (`centerX`, where the label goes), and the span from the planned
      * diamond to it is reserved on its row.
@@ -217,7 +222,8 @@ export interface MarkerEntity {
 
 /**
  * A marker label's width: bold labels widen by `MARKER_BOLD_WIDTH_FACTOR`,
- * and a footnote run after the text adds its gap and width.
+ * a footnote run after the text adds its gap and width, and an `icon:`
+ * between the diamond and the text adds its own.
  */
 export function markerLabelWidth(
     e: MarkerEntity,
@@ -225,7 +231,8 @@ export function markerLabelWidth(
 ): number {
     return (
         estimateTextWidth(e.title, e.fontSize) * (e.bold ? MARKER_BOLD_WIDTH_FACTOR : 1) +
-        (e.footnoteWidth ?? 0)
+        (e.footnoteWidth ?? 0) +
+        (e.iconWidth ?? 0)
     );
 }
 

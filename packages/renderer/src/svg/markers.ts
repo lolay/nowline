@@ -10,11 +10,14 @@ import type {
 } from '@nowline/layout';
 import {
     ACCENT_DASH_PATTERN,
+    ENTITY_ICON_GAP_PX,
     MARKER_FOOTNOTE_BASELINE_ABOVE_CENTER_PX,
     MARKER_FOOTNOTE_FONT_SIZE_PX,
     MARKER_FOOTNOTE_GAP_PX,
+    MARKER_LABEL_ICON_PX,
 } from '@nowline/layout';
 import { authoredTextAttrs, type FootnoteInks, footnoteRunMarkup } from './authored.js';
+import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import type { FontFamilies } from './render.js';
 import { shadowFilterUrl } from './shadow.js';
 import { escText, num, tag } from './xml.js';
@@ -66,7 +69,11 @@ export function renderAnchor(
     // exactly and put the rightmost glyph 6 px from the diamond — same
     // rhythm the right-side labels already get from start-anchoring at
     // `diamondRight + 6`.
-    const labelX = a.labelSide === 'left' ? a.labelBox.x + a.labelBox.width : a.labelBox.x;
+    const { iconMarkup, textX: labelX } = markerLabelIcon(
+        a,
+        iconInk(a.authored?.text, labelColor),
+        fonts,
+    );
     const labelAttrs: Record<string, string | number | null | undefined> = {
         x: num(labelX),
         y: num(cy + 4),
@@ -80,7 +87,7 @@ export function renderAnchor(
     return tag(
         'g',
         { 'data-layer': 'anchor', 'data-id': a.id ?? null },
-        hiddenDateTitle(a.hiddenDate) + diamond + label,
+        hiddenDateTitle(a.hiddenDate) + diamond + iconMarkup + label,
     );
 }
 
@@ -148,7 +155,12 @@ export function renderMilestone(
     // See renderAnchor — left-flipped labels use `text-anchor: end` so
     // the visual right edge sits at `diamondLeft - 6`, matching the
     // 6 px rhythm of right-side labels.
-    const labelX = m.labelSide === 'left' ? m.labelBox.x + m.labelBox.width : m.labelBox.x;
+    // An overrun label keeps the overrun colour, its icon too.
+    const { iconMarkup, textX: labelX } = markerLabelIcon(
+        m,
+        overrunLabel ? overrun : iconInk(m.authored?.text, labelColor),
+        fonts,
+    );
     const labelAttrs: Record<string, string | number | null | undefined> = {
         x: num(labelX),
         y: num(cy + 4),
@@ -165,8 +177,34 @@ export function renderMilestone(
     return tag(
         'g',
         { 'data-layer': 'milestone', 'data-id': m.id ?? null },
-        hiddenDateTitle(m.hiddenDate) + flag + label,
+        hiddenDateTitle(m.hiddenDate) + flag + iconMarkup + label,
     );
+}
+
+/**
+ * A marker's `icon:` and where its label text starts. The icon sits between
+ * the diamond and the text: at the label box's left end when the label is
+ * on the right, at its right end when the label flips left (the text,
+ * end-anchored, stops one gap short of it). Without an icon the text takes
+ * the box's start, or its end when flipped, as before.
+ */
+function markerLabelIcon(
+    marker: PositionedAnchor | PositionedMilestone,
+    ink: string,
+    fonts: FontFamilies,
+): { iconMarkup: string; textX: number } {
+    const box = marker.labelBox;
+    const left = marker.labelSide === 'left';
+    const textX = left ? box.x + box.width : box.x;
+    if (!marker.icon) return { iconMarkup: '', textX };
+    const size = MARKER_LABEL_ICON_PX;
+    const lead = size + ENTITY_ICON_GAP_PX;
+    const iconX = left ? box.x + box.width - size : box.x;
+    const top = iconTopForBaseline(marker.center.y + MARKER_LABEL_BASELINE_BELOW_CENTER_PX, size);
+    return {
+        iconMarkup: entityIconMarkup(marker.icon, iconX, top, size, ink, fonts.sans),
+        textX: left ? textX - lead : textX + lead,
+    };
 }
 
 /** Baseline of a marker label below the marker's centre. */

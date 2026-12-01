@@ -4,11 +4,14 @@
 
 import type { PositionedFootnoteArea, Theme } from '@nowline/layout';
 import {
+    ENTITY_ICON_GAP_PX,
     FOOTNOTE_HEADER_BASELINE_OFFSET_PX,
+    FOOTNOTE_ICON_PX,
     FOOTNOTE_OWNER_GLYPH_PX,
     FOOTNOTE_PANEL_PADDING_PX,
 } from '@nowline/layout';
 import { authoredTextAttrs, ownerGlyphMarkup } from './authored.js';
+import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
 import type { FontFamilies, RenderOptions } from './render.js';
 import { num, tag, textTag } from './xml.js';
@@ -88,19 +91,36 @@ export function renderFootnotes(
                 String(e.number),
             ),
         );
+        // The footnote's `icon:` leads the title's first row, which layout
+        // started past it; a first row of `''` is the icon alone.
+        const first = e.titleLines[0];
+        if (e.icon && first) {
+            parts.push(
+                entityIconMarkup(
+                    e.icon,
+                    first.x - FOOTNOTE_ICON_PX - ENTITY_ICON_GAP_PX,
+                    iconTopForBaseline(first.y, FOOTNOTE_ICON_PX),
+                    FOOTNOTE_ICON_PX,
+                    iconInk(e.authored?.text, titleColor),
+                    fonts.sans,
+                ),
+            );
+        }
         const titleParts = e.titleLines.map((line) =>
-            textTag(
-                {
-                    x: num(line.x),
-                    y: num(line.y),
-                    'font-family': fonts.sans,
-                    'font-size': 11,
-                    'font-weight': 600,
-                    fill: titleColor,
-                    ...authoredTextAttrs(e.authored, fonts),
-                },
-                line.text,
-            ),
+            line.text === ''
+                ? ''
+                : textTag(
+                      {
+                          x: num(line.x),
+                          y: num(line.y),
+                          'font-family': fonts.sans,
+                          'font-size': 11,
+                          'font-weight': 600,
+                          fill: titleColor,
+                          ...authoredTextAttrs(e.authored, fonts),
+                      },
+                      line.text,
+                  ),
         );
         // A linked footnote's title and the tile after it open the link
         // together; `noLinks` drops both the tile and the anchor.
@@ -125,7 +145,8 @@ export function renderFootnotes(
                         x: owner.glyph.x,
                         baselineY: owner.glyph.y,
                         size: FOOTNOTE_OWNER_GLYPH_PX,
-                        ink: ownerInk,
+                        // An icon that outlives `text:none` keeps a colour.
+                        ink: iconInk(ownerInk, e.authored?.text ?? descColor),
                         kind: owner.kind,
                         icon: owner.icon,
                         fonts,
@@ -133,6 +154,7 @@ export function renderFootnotes(
                 );
             }
             for (const line of owner.lines) {
+                if (line.text === '') continue;
                 parts.push(
                     textTag(
                         {

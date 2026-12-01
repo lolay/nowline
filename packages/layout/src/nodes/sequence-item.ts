@@ -13,7 +13,6 @@ import {
     ITEM_CAPTION_META_BASELINE_OFFSET_PX,
     ITEM_CAPTION_META_FONT_SIZE_PX,
     ITEM_CAPTION_SPILL_GAP_PX,
-    ITEM_CAPTION_TITLE_FONT_SIZE_PX,
     itemCaptionInsetX,
     itemFootnoteRun,
     itemFootnoteRunInsideWidth,
@@ -44,7 +43,7 @@ import { waveHatchKind } from '../wave-hatch.js';
 import { accumulateWaveMember, waveFloorX, waveRoleOf } from '../wave-layout.js';
 import { itemSpanPx } from '../working-span.js';
 import { buildLabelChip, type ItemMeasure, itemStatusStyle, measureItem } from './item-measure.js';
-import { ItemNode, traceItemNode } from './item-node.js';
+import { estimateItemTitleWidth, ItemNode, traceItemNode } from './item-node.js';
 
 /**
  * Place `node` at `cursor` and advance the cursor: `cursor.x` to its
@@ -270,7 +269,7 @@ export function sequenceItem(
             const rowY = chipRow0Y + r * LABEL_CHIP_ROW_STEP_PX;
             let rowCursorX = chipStartX;
             for (const sample of chipPack.rows[r]) {
-                const chip = buildLabelChip(sample.id, ctx.styleCtx, rowCursorX, rowY);
+                const chip = buildLabelChip(sample.id, ctx.styleCtx, rowCursorX, rowY, ctx.symbols);
                 labelChips.push(chip);
                 rowCursorX += chip.box.width + LABEL_CHIP_GAP_BETWEEN_PX;
             }
@@ -280,7 +279,13 @@ export function sequenceItem(
     } else {
         let rowCursorX = chipStartX;
         for (const sample of chipSamples) {
-            const chip = buildLabelChip(sample.id, ctx.styleCtx, rowCursorX, chipRow0Y);
+            const chip = buildLabelChip(
+                sample.id,
+                ctx.styleCtx,
+                rowCursorX,
+                chipRow0Y,
+                ctx.symbols,
+            );
             labelChips.push(chip);
             rowCursorX += chip.box.width + LABEL_CHIP_GAP_BETWEEN_PX;
         }
@@ -321,9 +326,7 @@ export function sequenceItem(
         // longest line, not as the raw string (newlines included). A
         // caption capped at the chart's end arrives with its lines already
         // truncated (`measureItem`).
-        const titleW = Math.max(
-            ...captionLines.map((line) => estimateTextWidth(line, ITEM_CAPTION_TITLE_FONT_SIZE_PX)),
-        );
+        const titleW = estimateItemTitleWidth(captionLines, caption.titleLeadPx);
         // Spill column width is the wider of the title and the *full* meta
         // line (text + capacity suffix). `capacityTrailingWidth` is 0 when
         // no capacity suffix is rendered, so this stays a no-op for items
@@ -409,10 +412,7 @@ export function sequenceItem(
                           pickInlineDate(afterRaw) ? { barWidth: itemBox.width } : undefined,
                       ),
                   captionWidth: Math.max(
-                      0,
-                      ...captionLines.map((line) =>
-                          estimateTextWidth(line, ITEM_CAPTION_TITLE_FONT_SIZE_PX),
-                      ),
+                      estimateItemTitleWidth(captionLines, caption.titleLeadPx),
                       (metaText ? estimateTextWidth(metaText, ITEM_CAPTION_META_FONT_SIZE_PX) : 0) +
                           capacityTrailingWidth,
                   ),
@@ -469,6 +469,10 @@ export function sequenceItem(
         style,
         inlineDatePins: inlineDatePins.length > 0 ? inlineDatePins : undefined,
     };
+    // Icons exist only where an `icon:` is set (omitted, never undefined, so
+    // icon-free models keep their exact shape).
+    if (caption.icon) result.icon = caption.icon;
+    if (measure.statusIcon) result.statusIcon = measure.statusIcon;
     // Wave fields exist only in a roadmap with waves (omitted, never
     // undefined, so wave-free models keep their exact shape).
     const waveRole = waveRoleOf(node, ctx);
