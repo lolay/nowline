@@ -5,10 +5,10 @@ Queue: undrawn-props-kestrel 3. Sibling: lolay/nowline#293 (Queue 1, open) touch
 
 ## State
 
-Gate (AGENTS.md "Visual changes") presented, waiting on the Owner. Nothing implemented.
+Gate passed 2026-12-01: the Owner chose to fold the warning into `NL.W0703` and approved the table as drawn (queue a separate card for drawing `icon:`). Implementation in progress.
 Gate page: https://claude.ai/artifact/VFdpjm1A1259cwJCGPXqie (applicability table, before/after mockup, four judgment calls).
 
-## Pending questions (verbatim)
+## Questions asked at the gate (answered)
 
 1. Warning code: fold into `NL.W0703` (recommended: it already means "this style key does nothing on this entity"; generalise its slug to style-key-not-drawn, args gain a key list) or a new `NL.W0708`.
 2. Approve the applicability table as drawn, or overturn any of the four calls: text-size warns everywhere here; icon applies only to person/team (lane-tab owner glyph); status stays narrow (tint, border colour, dot, caption colour); footnote fg = number, text = words.
