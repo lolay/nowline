@@ -1,5 +1,5 @@
 ```release-note:added
-`owner:` and `status:` are now accepted on the `roadmap` line, a wave, an anchor and a milestone, and `owner:` on a team and a footnote; the `roadmap` line also takes an indented `description`. They aren't drawn. They are exported, along with `link:` and `description` on every entity: the XLSX workbook gains Owner, Status, Link and Description columns on the Milestones, Anchors, People and Teams and Waves sheets, four rows on the Roadmap sheet, and three sheets after Waves (Swimlanes and Groups; Footnotes; Labels, Sizes and Statuses). Existing sheets, columns and rows keep their positions.
+`owner:` and `status:` are now accepted on the `roadmap` line, a wave, an anchor and a milestone, and `owner:` on a team and a footnote; the `roadmap` line also takes an indented `description`. Apart from the `roadmap` line's `owner:`, which is drawn in the header, they aren't drawn. They are exported, along with `link:` and `description` on every entity: the XLSX workbook gains Owner, Status, Link and Description columns on the Milestones, Anchors, People and Teams and Waves sheets, four rows on the Roadmap sheet, and three sheets after Waves (Swimlanes and Groups; Footnotes; Labels, Sizes and Statuses). Existing sheets, columns and rows keep their positions.
 ```
 
 ```release-note:added

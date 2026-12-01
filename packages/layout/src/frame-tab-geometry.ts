@@ -25,6 +25,8 @@
 // ("Headcount", "Sam Chen") overrun its estimate by most of the inner
 // gap while narrow text ("Sprint pts") reserved a wide hole.
 
+import { ITEM_LINK_ICON_TILE_SIZE_PX } from './item-bar-geometry.js';
+
 /** Font size (px) of the 600-weight title in `FONT_STACK.sans`. */
 export const FRAME_TAB_TITLE_FONT_SIZE_PX = 12;
 
@@ -62,6 +64,28 @@ function estimateClassedEm(text: string): number {
 /** Estimated rendered width (px) of a frame-tab title. */
 export function estimateFrameTabTitleWidth(title: string): number {
     return estimateClassedEm(title) * FRAME_TAB_TITLE_FONT_SIZE_PX;
+}
+
+/** Em width of a monospace character, the widest a narrow letter can draw. */
+const MONO_EM = 0.6;
+
+/**
+ * Estimated rendered width (px) of semibold (600) text at `fontSizePx`, by
+ * the frame tab's width classes. Places what follows a semibold title (a
+ * link tile, an owner) close behind it, where the pessimistic
+ * `estimateTextWidth` would leave a visible hole. The classes are
+ * calibrated to the sans stack; under `mono` or `serif` a narrow letter
+ * draws wider than its class, so every character counts at least a
+ * monospace em there.
+ */
+export function estimateSemiboldTextWidth(
+    text: string,
+    fontSizePx: number,
+    font: string = 'sans',
+): number {
+    const classed = estimateClassedEm(text);
+    const em = font === 'sans' ? classed : Math.max(classed, [...text].length * MONO_EM);
+    return em * fontSizePx;
 }
 
 /** Estimated rendered width (px) of a frame-tab owner name, without its glyph. */
@@ -118,6 +142,8 @@ export interface FrameTabGeometry {
 
     /** Canvas X (px) where the title text is painted. */
     titleX: number;
+    /** Canvas X (px) of the link tile's left edge, right of the title; 0 when no link. */
+    linkX: number;
     /** Canvas X (px) where the owner glyph is painted; 0 when no owner. */
     ownerX: number;
     /** Canvas X (px) where the owner name is painted, past the glyph; 0 when no owner. */
@@ -152,7 +178,7 @@ export interface FrameTabGeometry {
  *
  * Layout order inside the chiclet, left → right:
  *
- *     [LEFT_INSET] title (INNER_GAP) glyph owner (INNER_GAP) badge (INNER_GAP) footnote [RIGHT_INSET]
+ *     [LEFT_INSET] title (INNER_GAP) link (INNER_GAP) glyph owner (INNER_GAP) badge (INNER_GAP) footnote [RIGHT_INSET]
  *
  * Each element is optional except title; gaps are inserted only between
  * present elements.
@@ -163,12 +189,27 @@ export function frameTabGeometry(
     owner: string | undefined,
     capacityBadgeWidth: number = 0,
     footnoteIndicatorWidth: number = 0,
+    hasLink: boolean = false,
+    /**
+     * The lane's resolved `font`. A link tile follows the title by the
+     * font-aware estimate, so it never lands on a `mono` or `serif` title;
+     * an unlinked tab keeps the sans-class estimate it always had.
+     */
+    titleFont: string = 'sans',
 ): FrameTabGeometry {
     const tabX = boxX + FRAME_TAB_OFFSET_FROM_BOX_PX;
     const titleX = tabX + FRAME_TAB_LEFT_INSET_PX;
 
-    const titleTextWidth = estimateFrameTabTitleWidth(title);
+    const titleTextWidth = hasLink
+        ? estimateSemiboldTextWidth(title, FRAME_TAB_TITLE_FONT_SIZE_PX, titleFont)
+        : estimateFrameTabTitleWidth(title);
     let cursorX = titleX + titleTextWidth;
+
+    let linkX = 0;
+    if (hasLink) {
+        linkX = cursorX + FRAME_TAB_INNER_GAP_PX;
+        cursorX = linkX + ITEM_LINK_ICON_TILE_SIZE_PX;
+    }
 
     let ownerTextWidth = 0;
     let ownerX = 0;
@@ -207,6 +248,7 @@ export function frameTabGeometry(
         capacityBadgeWidth,
         footnoteIndicatorWidth,
         titleX,
+        linkX,
         ownerX,
         ownerTextX,
         badgeX,
