@@ -361,7 +361,9 @@ export const messages = {
         `"timeline-position:${a.position}" draws no dates: "header-height:none" removes every timeline date strip. Set header-height to xs, sm, md, lg or xl to show them.`,
     'NL.W0705': (a: { daysPerWeek: number; working: number }) =>
         `days-per-week is ${a.daysPerWeek}, but the week leaves ${a.working} working days.`,
-    'NL.W0706': (a: { value: string; count: number; max: number }) =>
+    'NL.W0706': (a: { entity: string; isDefault: boolean }) =>
+        `"labels" on ${a.isDefault ? `"default ${a.entity}"` : a.entity} is not drawn: only items show label chips. The labels are kept as metadata.`,
+    'NL.W0707': (a: { value: string; count: number; max: number }) =>
         `"${a.value}" has ${a.count} footnotes, but the chart shows at most ${a.max} numbers on one entity: it draws the first two and "+", and only the footnote panel lists the rest. Merge some of them.`,
 
     // Waves

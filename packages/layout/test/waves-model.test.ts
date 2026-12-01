@@ -851,18 +851,23 @@ swimlane a
         return group as PositionedGroup;
     };
 
-    it('only an untitled group with wave: and no style:/labels: is wave-only', async () => {
+    it('only an untitled group with wave: and no style: is wave-only', async () => {
         expect((await groupIn('group wave:w2')).waveOnly).toBe(true);
         for (const header of [
             'group "Build" wave:w2',
             'group g1 "Build" wave:w2',
             'group wave:w2 style:s',
-            'group wave:w2 labels:x',
             'group',
         ]) {
             expect('waveOnly' in (await groupIn(header))).toBe(false);
         }
         expect('waveOnly' in (await groupIn('group', false))).toBe(false);
+    });
+
+    it('labels: does not keep a group drawn: it paints no chips (NL.W0706)', async () => {
+        const group = await groupIn('group wave:w2 labels:x');
+        expect(group.waveOnly).toBe(true);
+        expect(group.title).toBeUndefined();
     });
 
     it('an id alone does not title a wave-only group (Example 4)', async () => {

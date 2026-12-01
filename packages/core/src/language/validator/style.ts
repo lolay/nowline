@@ -18,7 +18,8 @@ import { acceptTr } from './support.js';
 import { DEFAULT_BANNED, DEFAULT_ENTITY_TYPES, ROADMAP_ONLY_STYLE_KEYS } from './tables.js';
 
 // --- Defaults rules 21-23: entity-type whitelist, duplicate-per-entity, banned props ---
-// Plus rule 20's roadmap-only keys on another entity's default (NL.W0703).
+// Plus rule 20's roadmap-only keys on another entity's default (NL.W0703)
+// and `labels:` on any default but `default item` (NL.W0706).
 export function checkDefaultDeclaration(
     decl: DefaultDeclaration,
     accept: ValidationAcceptor,
@@ -57,6 +58,19 @@ export function checkDefaultDeclaration(
             const key = propKey(prop);
             if (banned.has(key)) {
                 accept('error', defaultBannedMessage(key, decl.entityType), { node: prop });
+            }
+        }
+    }
+
+    // Only items draw label chips, so `labels:` on any other entity's
+    // default is metadata that paints nothing (NL.W0706).
+    if (decl.entityType !== 'item') {
+        for (const prop of decl.properties) {
+            if (propKey(prop) === 'labels') {
+                acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0706', {
+                    entity: decl.entityType,
+                    isDefault: true,
+                });
             }
         }
     }

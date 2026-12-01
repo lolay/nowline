@@ -50,7 +50,7 @@ A container no longer takes horizontal space. It is drawn above and around its c
 - **Body**: a shaded rectangle spanning exactly the container's dates, from the header down to below the last child, with padding above and below the content (6 px each). There is no left or right padding.
 - **Nesting** adds one header and its padding per level. A parallel stacks its children's tracks vertically inside its body.
 - **Styles**: the body shading takes the container's `bg`. The default themes give groups and parallels distinct light tints. The left `[` bracket, the styled group's box and title chiclet (`GROUP_TITLE_TAB_*`) and `GROUP_BRACKET_LABEL_OVERHANG_PX` retire. `bracket:` keeps its values and now styles the header bracket (`none` hides it); see §8 O5.
-- A wave-only group (no title, no `style:`, no `labels:`, carries `wave:`) still draws nothing.
+- A wave-only group (no title, no `style:`, carries `wave:`) still draws nothing.
 
 ### 3.4 Dependencies
 

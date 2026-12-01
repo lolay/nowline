@@ -60,18 +60,18 @@ export class GroupNode {
             ctx,
         );
         const footnotes = footnoteNumbersOn(node.name, ctx);
-        // In a roadmap with waves, a group with no title, no `style:`, no
-        // `labels:` and no footnote that carries `wave:` only assigns
-        // membership: it draws nothing, which would otherwise sit exactly
-        // on the wave boundary its box opens at, and reserves nothing
-        // (specs/waves.md §9.7). An id alone does not make it titled
-        // (Example 4's `api-track`); a footnote needs a header to sit in.
+        // In a roadmap with waves, a group with no title, no `style:` and no
+        // footnote that carries `wave:` only assigns membership: it draws
+        // nothing, which would otherwise sit exactly on the wave boundary its
+        // box opens at, and reserves nothing (specs/waves.md §9.7). An id
+        // alone does not make it titled (Example 4's `api-track`), and
+        // `labels:` does not count: a group draws no label chips (NL.W0706).
+        // A footnote does: its number needs a header to sit in.
         const waveOnly =
             ctx.waves !== undefined &&
             node.title === undefined &&
             propValue(node.properties, 'wave') !== undefined &&
             propValue(node.properties, 'style') === undefined &&
-            propValues(node.properties, 'labels').length === 0 &&
             footnotes.length === 0;
         const title = waveOnly ? undefined : (node.title ?? node.name);
 

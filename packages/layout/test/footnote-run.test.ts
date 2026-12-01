@@ -42,7 +42,7 @@ describe('footnote run', () => {
         expect(run?.width).toBeCloseTo(5 * 10 * 0.58, 10);
     });
 
-    it('truncates at the count NL.W0706 warns at', () => {
+    it('truncates at the count NL.W0707 warns at', () => {
         expect(FOOTNOTE_RUN_MAX_NUMBERS).toBe(FOOTNOTE_NUMBERS_SHOWN_MAX);
     });
 

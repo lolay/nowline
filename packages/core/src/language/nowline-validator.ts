@@ -74,6 +74,7 @@ export function registerValidationChecks(services: NowlineServices): void {
             validator.checkRoadmapProperties,
             validator.checkNoRawStyleProperties,
             validator.checkUnknownEntityProperties,
+            validator.checkUndrawnLabels,
         ],
         AnchorDeclaration: [
             validator.checkEntityIdOrTitle,
@@ -82,6 +83,7 @@ export function registerValidationChecks(services: NowlineServices): void {
             validator.checkNoRawStyleProperties,
             validator.checkNoFootnoteProperty,
             validator.checkUnknownEntityProperties,
+            validator.checkUndrawnLabels,
         ],
         SwimlaneDeclaration: [
             validator.checkEntityIdOrTitle,
@@ -89,6 +91,7 @@ export function registerValidationChecks(services: NowlineServices): void {
             validator.checkUtilizationOrdering,
             validator.checkNoFootnoteProperty,
             validator.checkUnknownEntityProperties,
+            validator.checkUndrawnLabels,
         ],
         ItemDeclaration: [
             validator.checkEntityIdOrTitle,
@@ -103,6 +106,7 @@ export function registerValidationChecks(services: NowlineServices): void {
             validator.checkNoRawStyleProperties,
             validator.checkNoFootnoteProperty,
             validator.checkUnknownEntityProperties,
+            validator.checkUndrawnLabels,
         ],
         GroupBlock: [
             validator.checkGroupMinChildren,
@@ -110,6 +114,7 @@ export function registerValidationChecks(services: NowlineServices): void {
             validator.checkNoRawStyleProperties,
             validator.checkNoFootnoteProperty,
             validator.checkUnknownEntityProperties,
+            validator.checkUndrawnLabels,
         ],
         MilestoneDeclaration: [
             validator.checkEntityIdOrTitle,
@@ -118,24 +123,28 @@ export function registerValidationChecks(services: NowlineServices): void {
             validator.checkNoRawStyleProperties,
             validator.checkNoFootnoteProperty,
             validator.checkUnknownEntityProperties,
+            validator.checkUndrawnLabels,
         ],
         FootnoteDeclaration: [
             validator.checkEntityIdOrTitle,
             validator.checkFootnoteOn,
             validator.checkNoRawStyleProperties,
             validator.checkUnknownEntityProperties,
+            validator.checkUndrawnLabels,
         ],
         PersonDeclaration: [
             validator.checkEntityIdOrTitle,
             validator.checkNoRawStyleProperties,
             validator.checkNoFootnoteProperty,
             validator.checkUnknownEntityProperties,
+            validator.checkUndrawnLabels,
         ],
         TeamDeclaration: [
             validator.checkEntityIdOrTitle,
             validator.checkNoRawStyleProperties,
             validator.checkNoFootnoteProperty,
             validator.checkUnknownEntityProperties,
+            validator.checkUndrawnLabels,
         ],
         StyleDeclaration: [validator.checkEntityIdOrTitle],
         StyleProperty: [validator.checkStylePropertyEnum],
@@ -151,18 +160,21 @@ export function registerValidationChecks(services: NowlineServices): void {
             validator.checkEntityIdOrTitle,
             validator.checkNoRawStyleProperties,
             validator.checkUnknownEntityProperties,
+            validator.checkUndrawnLabels,
         ],
         SizeDeclaration: [
             validator.checkEntityIdOrTitle,
             validator.checkSizeDeclaration,
             validator.checkNoRawStyleProperties,
             validator.checkUnknownEntityProperties,
+            validator.checkUndrawnLabels,
         ],
         StatusDeclaration: [
             validator.checkEntityIdOrTitle,
             validator.checkStatusDeclaration,
             validator.checkNoRawStyleProperties,
             validator.checkUnknownEntityProperties,
+            validator.checkUndrawnLabels,
         ],
         // No checkEntityIdOrTitle: a wave without an id is NL.E1100, not NL.E0301.
         // The S rules run file-wide in checkWaves (one shared id lookup).
@@ -170,6 +182,7 @@ export function registerValidationChecks(services: NowlineServices): void {
             validator.checkNoRawStyleProperties,
             validator.checkNoFootnoteProperty,
             validator.checkUnknownEntityProperties,
+            validator.checkUndrawnLabels,
         ],
         DefaultDeclaration: [validator.checkDefaultDeclaration, validator.checkUtilizationOrdering],
         CalendarBlock: [validator.checkCalendarBlock],
@@ -296,6 +309,18 @@ export class NowlineValidator {
         accept: ValidationAcceptor,
     ): void {
         properties.checkUnknownEntityProperties(node, accept);
+    }
+
+    checkUndrawnLabels(
+        node: {
+            $type: string;
+            properties: EntityProperty[];
+            name?: string;
+            title?: string;
+        },
+        accept: ValidationAcceptor,
+    ): void {
+        properties.checkUndrawnLabels(node, accept);
     }
 
     checkRoadmapProperties(_roadmap: RoadmapDeclaration, _accept: ValidationAcceptor): void {

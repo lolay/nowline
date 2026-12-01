@@ -15,7 +15,7 @@ A footnote whose `on:` names a person, team, label, size, status, footnote or th
 ```
 
 ```release-note:added
-A warning, `NL.W0706`, when more than three footnotes name one entity (in an included file too): the chart shows only the first two numbers and `+`, so the rest are reachable from the footnote panel alone.
+A warning, `NL.W0707`, when more than three footnotes name one entity (in an included file too): the chart shows only the first two numbers and `+`, so the rest are reachable from the footnote panel alone.
 ```
 
 ```release-note:changed

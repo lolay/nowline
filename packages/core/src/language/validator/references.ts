@@ -118,7 +118,7 @@ export function checkFootnoteTargets(file: NowlineFile, accept: ValidationAccept
             { value, type },
         );
     }
-    // Rule 13b (NL.W0706): more footnotes on one entity than the chart shows.
+    // Rule 13b (NL.W0707): more footnotes on one entity than the chart shows.
     for (const { prop, value, index, count } of crowdedFootnoteTargets(file)) {
         acceptTr(
             accept,
@@ -126,7 +126,7 @@ export function checkFootnoteTargets(file: NowlineFile, accept: ValidationAccept
             index === undefined
                 ? { node: prop, property: 'value' }
                 : { node: prop, property: 'values', index },
-            'NL.W0706',
+            'NL.W0707',
             { value, count, max: FOOTNOTE_NUMBERS_SHOWN_MAX },
         );
     }

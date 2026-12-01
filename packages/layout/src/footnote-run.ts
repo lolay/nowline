@@ -6,7 +6,7 @@
 //   "4,12"     every number, ascending and comma-joined, no space
 //   "1,2,+"    past FOOTNOTE_RUN_MAX_NUMBERS: the first two, then "+";
 //              the footnote panel lists them all, and the validator
-//              warns (NL.W0706)
+//              warns (NL.W0707)
 //
 // The text depends only on the numbers, never on the room a host has, so
 // the same entity reads the same at any scale. Layout measures a run with
@@ -22,7 +22,7 @@ export const FOOTNOTE_RUN_SEPARATOR = ',';
 
 /**
  * Most numbers a run shows in full; past this it truncates. Core's
- * constant, which NL.W0706 also reads.
+ * constant, which NL.W0707 also reads.
  */
 export const FOOTNOTE_RUN_MAX_NUMBERS = FOOTNOTE_NUMBERS_SHOWN_MAX;
 

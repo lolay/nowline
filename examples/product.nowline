@@ -56,7 +56,7 @@ anchor ga-date "GA Date" date:2026-06-01
 swimlane platform
   item auth-refactor "Auth refactor" size:lg after:kickoff status:done owner:sam labels:enterprise link:https://github.com/acme/platform/issues/123
   parallel after:auth-refactor
-    group audit-track "Audit Track" labels:security
+    group audit-track "Audit Track"
       item audit-log "Audit log v2" size:xl before:code-freeze remaining:30% labels:[enterprise, security]
         description "Comprehensive audit trail for all admin actions"
       item audit-ui "Audit UI" size:md

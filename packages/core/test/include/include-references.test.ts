@@ -266,7 +266,7 @@ describe('NL.E0506 in included files', () => {
     });
 });
 
-describe('NL.W0706 in included files', () => {
+describe('NL.W0707 in included files', () => {
     // Four child footnotes on one item: the child is parsed without
     // validation, so the resolver warns, in the child file.
     const crowdedChild = [
@@ -290,13 +290,13 @@ describe('NL.W0706 in included files', () => {
             'host.nowline': host(mode).replace(' after:launch', ''),
             'child.nowline': crowdedChild,
         });
-        const found = result.diagnostics.filter((d) => d.code === 'NL.W0706');
+        const found = result.diagnostics.filter((d) => d.code === 'NL.W0707');
         expect(
             found.map((d) => [path.basename(d.sourcePath), d.severity, d.line, d.message]),
-        ).toEqual([['child.nowline', 'warning', 10, tr('en-US', 'NL.W0706', args)]]);
+        ).toEqual([['child.nowline', 'warning', 10, tr('en-US', 'NL.W0707', args)]]);
         expect(isRoutedResolveDiagnostic(found[0])).toBe(true);
         const own = (await parse(crowdedChild)).diagnostics.find(
-            (d) => (d.data as { code?: string } | undefined)?.code === 'NL.W0706',
+            (d) => (d.data as { code?: string } | undefined)?.code === 'NL.W0707',
         );
         expect(own?.message).toBe(found[0].message);
     });

@@ -271,11 +271,11 @@ nowline - -n --format=json < roadmap.nowline     # json is the default here
 Each diagnostic is rendered in a biome/oxc-style frame via `@babel/code-frame`:
 
 ```
-roadmap.nowline:7:34 error: Unknown reference 'auth-refactro' in after — did you mean 'auth-refactor'?
+roadmap.nowline:7:37 error: Unknown reference 'auth-refactro' in after — did you mean 'auth-refactor'?
   5 |   item auth-refactor "Auth refactor" size:l
   6 |   parallel after:auth-refactor
-> 7 |     group audit-track "Audit Track" labels:security
-    |                                     ^^^^^^^^^^^^^^^
+> 7 |     group audit-track "Audit Track" after:auth-refactro
+    |                                     ^^^^^^^^^^^^^^^^^^^
   8 |       item audit-log "Audit log v2" size:xl before:code-freeze
 ```
 

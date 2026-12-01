@@ -629,8 +629,8 @@ export interface PositionedGroup {
     headerFootnotes?: ContainerHeaderFootnotes;
     style: ResolvedStyle;
     /**
-     * True for an untitled group with no `style:` and no `labels:` that
-     * carries `wave:`, in a roadmap with waves: it only assigns wave
+     * True for an untitled group with no `style:` that carries `wave:`,
+     * in a roadmap with waves (`labels:` doesn't count, NL.W0706): it only assigns wave
      * membership, so the renderer draws nothing for it (specs/waves.md §9.7).
      * Omitted otherwise.
      */

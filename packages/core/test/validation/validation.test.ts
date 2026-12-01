@@ -293,7 +293,7 @@ swimlane s
         ).toBe(false);
     });
 
-    it('Rule 13b: an entity with more than three footnotes is NL.W0706, once, at the fourth', async () => {
+    it('Rule 13b: an entity with more than three footnotes is NL.W0707, once, at the fourth', async () => {
         const w0706 = (
             diagnostics: {
                 data?: unknown;
@@ -302,7 +302,7 @@ swimlane s
             }[],
         ) =>
             diagnostics.filter(
-                (d) => (d.data as { code?: string } | undefined)?.code === 'NL.W0706',
+                (d) => (d.data as { code?: string } | undefined)?.code === 'NL.W0707',
             );
         const r = await parse(
             [
@@ -1894,6 +1894,137 @@ describe('NL.W0704: header-height:none hides the timeline-position strip', () =>
         const { code, args } = diag.data as { code: 'NL.W0704'; args: [{ position: string }] };
         expect(tr('fr', code, ...args)).toBe(
             `«${NBSP}timeline-position:bottom${NBSP}» n'affiche aucune date${NBSP}: «${NBSP}header-height:none${NBSP}» retire tous les bandeaux de dates de la frise. Donnez à header-height la valeur xs, sm, md, lg ou xl pour les afficher.`,
+        );
+    });
+});
+
+// Rule 16b: only item bars draw label chips. `labels:` anywhere else is kept
+// as metadata but paints nothing, so it warns (NL.W0706) on the `labels` key
+// and the file still validates.
+describe('NL.W0706: labels: that draw nothing', () => {
+    const NBSP = ' ';
+
+    type Outcome = Awaited<ReturnType<typeof parse>>;
+
+    const w0706 = (r: Outcome) =>
+        r.diagnostics.filter((d) => (d.data as { code?: string } | undefined)?.code === 'NL.W0706');
+
+    // One line per entity; `@L` marks where the case puts `labels:x`.
+    const file = (lines: Record<string, string>, defaults = ''): string => {
+        const at = (key: string, text: string) => text.replace(' @L', lines[key] ?? '');
+        return [
+            'nowline v1',
+            'config',
+            defaults,
+            at('roadmap', 'roadmap r "R" start:2026-01-05 @L'),
+            at('person', 'person sam "Sam" @L'),
+            at('team', 'team web "Web" @L'),
+            at('anchor', 'anchor kickoff date:2026-01-05 @L'),
+            at('label', 'label x "X" @L'),
+            at('size', 'size s effort:1w @L'),
+            at('status', 'status review "Review" @L'),
+            at('wave', 'wave w1 "One" @L'),
+            at('swimlane', 'swimlane lane @L'),
+            at('item', '  item a duration:1w wave:w1 @L'),
+            at('parallel', '  parallel p @L'),
+            at('group', '    group g "G" @L'),
+            '      item b duration:1w wave:w1',
+            '    item c duration:1w wave:w1',
+            at('milestone', 'milestone m "M" after:a @L'),
+            at('footnote', 'footnote f "F" on:a @L'),
+            '',
+        ]
+            .filter((line) => line !== '')
+            .join('\n');
+    };
+
+    it('the base file is clean', async () => {
+        const r = await parse(file({}));
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it.each([
+        ['roadmap', 'roadmap "r"'],
+        ['person', 'person "sam"'],
+        ['team', 'team "web"'],
+        ['anchor', 'anchor "kickoff"'],
+        ['label', 'label "x"'],
+        ['size', 'size "s"'],
+        ['status', 'status "review"'],
+        ['wave', 'wave "w1"'],
+        ['swimlane', 'swimlane "lane"'],
+        ['parallel', 'parallel "p"'],
+        ['group', 'group "g"'],
+        ['milestone', 'milestone "m"'],
+        ['footnote', 'footnote "f"'],
+    ])('warns on labels: on a %s', async (entity, described) => {
+        const r = await parse(file({ [entity]: ' labels:x' }));
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([
+            `"labels" on ${described} is not drawn: only items show label chips. The labels are kept as metadata.`,
+        ]);
+        const [diag] = w0706(r);
+        expect(diag.data).toEqual({
+            code: 'NL.W0706',
+            args: [{ entity: described, isDefault: false }],
+        });
+    });
+
+    it('marks the labels key, once per labels property', async () => {
+        const r = await parse(file({ group: ' labels:[x, y]' }));
+        const diags = w0706(r);
+        expect(diags).toHaveLength(1);
+        const line = file({ group: ' labels:[x, y]' }).split('\n')[diags[0].range.start.line];
+        expect(line.slice(diags[0].range.start.character, diags[0].range.end.character)).toBe(
+            'labels:',
+        );
+    });
+
+    it('does not warn on an item', async () => {
+        const r = await parse(file({ item: ' labels:[x, y]' }));
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it.each([
+        'label',
+        'swimlane',
+        'roadmap',
+        'milestone',
+        'footnote',
+        'anchor',
+        'parallel',
+        'group',
+    ])('warns on default %s labels:', async (entity) => {
+        const r = await parse(file({}, `default ${entity} labels:x`));
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([
+            `"labels" on "default ${entity}" is not drawn: only items show label chips. The labels are kept as metadata.`,
+        ]);
+        expect(w0706(r)[0].data).toEqual({
+            code: 'NL.W0706',
+            args: [{ entity, isDefault: true }],
+        });
+    });
+
+    it('does not warn on default item labels:', async () => {
+        const r = await parse(file({}, 'default item labels:[x]'));
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it('formats in French', async () => {
+        const r = await parse(file({ group: ' labels:x' }));
+        const { code, args } = w0706(r)[0].data as {
+            code: 'NL.W0706';
+            args: [{ entity: string; isDefault: boolean }];
+        };
+        expect(tr('fr', code, ...args)).toBe(
+            `«${NBSP}labels${NBSP}» sur group "g" n'est pas dessiné${NBSP}: seuls les éléments affichent des chips d'étiquette. Les étiquettes sont conservées comme métadonnées.`,
+        );
+        expect(tr('fr', code, { entity: 'swimlane', isDefault: true })).toContain(
+            `sur «${NBSP}default swimlane${NBSP}»`,
         );
     });
 });

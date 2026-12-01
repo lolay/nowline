@@ -16,7 +16,7 @@ import {
 } from './references.js';
 
 /**
- * NL.E0302, NL.E0506 and NL.W0706 for every file reachable from the root through `merge` and
+ * NL.E0302, NL.E0506 and NL.W0707 for every file reachable from the root through `merge` and
  * `isolate` edges, each file once, at the reference's property in that file.
  * A `roadmap:ignore` child's content is dropped, so it is not checked
  * (unless another edge reaches it). A child that failed to parse is skipped:
@@ -58,7 +58,7 @@ export function checkIncludedReferences(
                         args,
                     });
                 }
-                // NL.W0706 (rule 13b): more footnotes on one entity than
+                // NL.W0707 (rule 13b): more footnotes on one entity than
                 // the chart shows.
                 for (const { prop, value, count } of crowdedFootnoteTargets(edge.childFile)) {
                     const args: [{ value: string; count: number; max: number }] = [
@@ -66,10 +66,10 @@ export function checkIncludedReferences(
                     ];
                     out.push({
                         severity: 'warning',
-                        message: tr('en-US', 'NL.W0706', ...args),
+                        message: tr('en-US', 'NL.W0707', ...args),
                         sourcePath: edge.childAbs,
                         ...nodeLocation(prop),
-                        code: 'NL.W0706',
+                        code: 'NL.W0707',
                         args,
                     });
                 }

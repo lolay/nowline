@@ -1,7 +1,7 @@
 // Unresolved `after:`, `before:` and `on:` references (specs/dsl.md, Reference
 // rule 1, NL.E0302), footnote `on:` targets the chart can't mark (rule 13a,
 // NL.E0506), and entities with more footnotes than the chart shows (rule
-// 13b, NL.W0706). Shared by the validator, for the file it validates, and the
+// 13b, NL.W0707). Shared by the validator, for the file it validates, and the
 // include resolver, for each included file (which is never validated).
 
 import type { AstNode } from 'langium';
@@ -25,7 +25,7 @@ import { isWaveBannedProperty } from './waves.js';
 /**
  * Most footnote numbers the chart shows on one entity. Past this the run
  * truncates to its first two numbers and "+" (specs/rendering.md §
- * Footnotes), and the validator warns (NL.W0706). Layout reads the same
+ * Footnotes), and the validator warns (NL.W0707). Layout reads the same
  * constant, so the warning and the truncation can't disagree.
  */
 export const FOOTNOTE_NUMBERS_SHOWN_MAX = 3;
@@ -131,7 +131,7 @@ export interface CrowdedFootnoteTarget {
 
 /**
  * Each id that more than `FOOTNOTE_NUMBERS_SHOWN_MAX` footnotes in `file`
- * name (NL.W0706), reported once, at the first footnote past the limit. An
+ * name (NL.W0707), reported once, at the first footnote past the limit. An
  * `on:` resolves in its own file only, so the file's count is the whole
  * count. A footnote naming the same id twice counts once. Only ids that
  * draw a number count: an unresolved id is NL.E0302's alone, and one the
