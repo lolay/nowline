@@ -1370,7 +1370,7 @@ The parser enforces these rules and produces clear error messages with file posi
 
 **Capacity**
 
-17a. `capacity:` on a `swimlane` must match a positive number literal (integer `\d+` or decimal `\d+\.\d+`). Percent form is not allowed on swimlanes.
+17a. `capacity:` on a `swimlane` must match a positive number literal (integer `\d+` or decimal `\d+\.\d+`). Percent form is not allowed on swimlanes. `capacity:none` and `capacity:[]` are also valid: they unset the key, and the lane has no capacity (Config Section, Defaults, "Unsetting a key").
 17b. `capacity:` on an `item` must match a positive number literal or percent literal (`\d+(\.\d+)?%`). The percent literal is parsed to its decimal equivalent (`50%` → `0.5`).
 17c. `capacity:` is not valid on `parallel` or `group` (same exclusion as `size`, `duration`, and `remaining`).
 17d. `utilization-warn-at:` and `utilization-over-at:` on a `swimlane` (or `default swimlane`) must each match either a positive percent literal (`\d+(\.\d+)?%`), a positive decimal (`\d+(\.\d+)?`, interpreted as a fraction — `0.8` ≡ `80%`), or the bareword `none`. Defaults: `utilization-warn-at:80%`, `utilization-over-at:100%`. When both numeric thresholds are present on the same lane (or merged from a `default swimlane`), `utilization-warn-at` must be ≤ `utilization-over-at`; otherwise it is a validation error. Not valid on any other entity type.
