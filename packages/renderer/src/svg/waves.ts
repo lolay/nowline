@@ -18,8 +18,8 @@ import type {
     WaveHatchKind,
 } from '@nowline/layout';
 import {
-    ENTITY_ICON_GAP_PX,
     CORNER_RADIUS_PX,
+    ENTITY_ICON_GAP_PX,
     WAVE_BOUNDARY_WIDTH_PX,
     WAVE_CELL_INSET_PX,
     WAVE_CROSS_DASH,

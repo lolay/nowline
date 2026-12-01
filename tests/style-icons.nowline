@@ -48,13 +48,12 @@ anchor freeze "Code freeze" date:2026-02-02 style:locked
 milestone ga "GA" date:2026-03-23 style:secure
 
 wave first "First" style:risky
-wave second "Second"
 
 swimlane platform "Platform" owner:sam style:secure
   item auth "Auth hardening" duration:3w style:secure labels:[sox] wave:first
-  item keys "Key rotation" size:s3 owner:sam status:on-hold wave:first
-  item big "Big one" size:xl capacity:2 wave:first
-  group rollout "Rollout" style:risky owner:sam wave:second
+  item keys "Key rotation" size:s3 owner:sam status:on-hold
+  item big "Big one" size:xl capacity:2
+  group rollout "Rollout" style:risky owner:sam
     item canary "Canary" duration:2w
     item fleet "Fleet" duration:2w style:locked
 

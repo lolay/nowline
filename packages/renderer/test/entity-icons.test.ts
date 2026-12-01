@@ -143,7 +143,9 @@ swimlane s style:tint
     it('renders byte-identical with icon:none', async () => {
         const plain = await renderSvg(await parseToModel(PLAIN));
         const none = await renderSvg(
-            await parseToModel(PLAIN.replace('style tint\n  bg: blue', 'style tint\n  bg: blue\n  icon: none')),
+            await parseToModel(
+                PLAIN.replace('style tint\n  bg: blue', 'style tint\n  bg: blue\n  icon: none'),
+            ),
         );
         expect(none).toBe(plain);
     });

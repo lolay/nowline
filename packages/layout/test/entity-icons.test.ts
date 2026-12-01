@@ -4,6 +4,7 @@
 
 import type { NowlineFile, SymbolDeclaration } from '@nowline/core';
 import { describe, expect, it } from 'vitest';
+import { wrapLedByIcon } from '../src/entity-icon.js';
 import {
     CONTAINER_HEADER_BAND_PX,
     ENTITY_ICON_GAP_PX,
@@ -15,7 +16,6 @@ import {
     MARKER_LABEL_ICON_PX,
     resolveEntityIcon,
 } from '../src/index.js';
-import { wrapLedByIcon } from '../src/entity-icon.js';
 import { layoutRoadmap } from '../src/layout.js';
 import { fitItemCaption } from '../src/nodes/item-node.js';
 import { estimateTextWidth } from '../src/text-measure.js';
