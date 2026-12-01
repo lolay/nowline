@@ -38,3 +38,9 @@ Only authored keys change the render (detect via core `styleLayers`), so unstyle
 ## Resume
 
 After the Owner answers: implement layout (authored-key paint on PositionedAnchor/Milestone/FootnoteEntry, meta-line token runs, lane-tab owner style, status layer), renderer, validator warning, tests incl. no-warning cases, specs/dsl.md, specs/rendering.md, both man pages (French restamped per `.claude/skills/steward/SKILL.md`), `.changelog/` fragment, `make pre-commit`, draft PR with `.github/PULL_REQUEST_TEMPLATE.md` and "Queue: undrawn-props-kestrel 3". Remove this handoff before marking ready.
+
+## Progress (2026-12-01)
+
+Done and pushed: validator (`NL.W0703` folded), layout (`resolveAuthoredStyle`, markers, footnotes, meta runs, status layer, lane owner), renderer, tests, `tests/style-on-vocab.nowline`, specs, man pages (French restamped), changelog fragment. `make pre-commit` found the finalize-coverage register (`packages/layout/test/finalize-coverage.json`) needed the new fixture; regenerated (only additions). Next: green `make pre-commit`, open the draft PR (body drafted in `.scratch/pr-body.md`, rebuildable from the PR template), run `/code-review`, ship.
+
+The `icon:` follow-up card ("[deep] Draw icon: on items, lanes and markers") was sent with `spawn_task`, which timed out; it may not have queued. Its prompt is in the session's final report.
