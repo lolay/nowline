@@ -84,6 +84,33 @@ describeBuilt('include policy (requires `pnpm build`)', () => {
         });
     });
 
+    it('reports undeclared statuses in an included file as exit 1, at its lines', async () => {
+        // NL.E0303 (Validation Rule 15): the child is never validated itself.
+        const child = [
+            'config',
+            '',
+            'default item status:bogus',
+            '',
+            'roadmap c "C"',
+            '',
+            'swimlane cs',
+            '  item b duration:1w status:alsobogus',
+            '',
+        ].join('\n');
+        await withTree({ 'child.nowline': child }, async ({ root, cwd }) => {
+            const r = await run(
+                [...DRY_JSON, '--include-root', root],
+                `include "./child.nowline"\n\n${ROADMAP}`,
+                cwd,
+            );
+            expect(r.exitCode).toBe(1);
+            expect(r.diagnostics.map(brief)).toEqual([
+                ['child.nowline', 3, 21, 'NL.E0303'],
+                ['child.nowline', 8, 29, 'NL.E0303'],
+            ]);
+        });
+    });
+
     describe('--no-includes', () => {
         it('reports every include as NL.E0209 and reads nothing', async () => {
             await withTree({}, async ({ cwd }) => {

@@ -14,7 +14,7 @@
 // per-code argument inference. Coverage of `MessageCode` is enforced by
 // the runtime test in `test/i18n/messages-coverage.test.ts`.
 
-import type { E0203Args, E0207Args, E0208Args } from './include-message-types.js';
+import type { E0203Args, E0207Args, E0208Args, E0303Args } from './include-message-types.js';
 import type { W0703Args } from './style-message-types.js';
 import type {
     E0202Args,
@@ -238,6 +238,18 @@ export const messages = {
     'NL.E0301': (a: { type: string }) => `${a.type} must have an identifier, a title, or both.`,
     'NL.E0302': (a: { key: string; value: string }) =>
         `${a.key}: reference "${a.value}" does not resolve to any declared entity in this file.`,
+    'NL.E0303': (a: E0303Args) => {
+        switch (a.kind) {
+            case 'section':
+                return `Status "${a.value}" is not a built-in and has no declaration. Add "status ${a.value}" to the roadmap section.`;
+            case 'earlier':
+                return `Status "${a.value}" is not a built-in and has no declaration. Add "status ${a.value}" earlier in the roadmap section.`;
+            case 'before':
+                return `Status "${a.value}" is referenced before its declaration. Move "status ${a.value}" above this entity.`;
+            case 'merged':
+                return `Status "${a.value}" on "default ${a.entity}" is not a built-in, and ${a.root}, the roadmap it applies to, does not declare it. Add "status ${a.value}" to the roadmap section of ${a.root}.`;
+        }
+    },
 
     // Property values
     'NL.E0400': (a: { value: string }) =>
