@@ -228,4 +228,19 @@ describe('NL.E0304 in included files', () => {
             [6, 'NL.E0304'],
         ]);
     });
+
+    it('orders a status and a size on one line by column', async () => {
+        const result = await resolveAt({
+            'host.nowline': host(''),
+            'child.nowline': child.replace('  item b size:nope', '  item b status:x size:nope'),
+        });
+        expect(
+            result.diagnostics
+                .filter((d) => d.code === 'NL.E0303' || d.code === 'NL.E0304')
+                .map((d) => [d.range?.start.character, d.code]),
+        ).toEqual([
+            [16, 'NL.E0303'],
+            [23, 'NL.E0304'],
+        ]);
+    });
 });

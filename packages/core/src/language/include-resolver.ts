@@ -1018,22 +1018,26 @@ function addRoadmapEntry(
 }
 
 /**
- * `diagnostics` grouped by file, in the order each file first appears, and
- * by line within a file (stable, so one line keeps its order; one without a
- * line goes last).
+ * `diagnostics` grouped by file, in the order each file first appears, then
+ * by line and column within a file (stable, so equal positions keep their
+ * order; one without a line, or a column, goes last).
  */
 function inSourceOrder(diagnostics: ResolveDiagnostic[]): ResolveDiagnostic[] {
     const fileOrder = new Map<string, number>();
     for (const d of diagnostics) {
         if (!fileOrder.has(d.sourcePath)) fileOrder.set(d.sourcePath, fileOrder.size);
     }
-    const rank = (d: ResolveDiagnostic): [number, number] => [
+    const rank = (d: ResolveDiagnostic): number[] => [
         fileOrder.get(d.sourcePath) ?? 0,
         d.line ?? Number.POSITIVE_INFINITY,
+        d.range?.start.character ?? Number.POSITIVE_INFINITY,
     ];
     return [...diagnostics].sort((a, b) => {
-        const [fa, la] = rank(a);
-        const [fb, lb] = rank(b);
-        return fa - fb || (la === lb ? 0 : la < lb ? -1 : 1);
+        const ra = rank(a);
+        const rb = rank(b);
+        for (let i = 0; i < ra.length; i++) {
+            if (ra[i] !== rb[i]) return ra[i] < rb[i] ? -1 : 1;
+        }
+        return 0;
     });
 }
