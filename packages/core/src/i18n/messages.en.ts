@@ -450,10 +450,22 @@ export const messages = {
         `Label chips on item "${a.name}" did not fit inside the bar; they rendered in a spill column to the right.`,
     'NL.I1002': (a: { name: string }) =>
         `Item "${a.name}" is too narrow to show its marker at this scale; decorations spilled beside the bar.`,
-    'NL.I1003': (a: { name: string; anchor?: string }) =>
-        a.anchor
-            ? `Item "${a.name}" extends past its "before:" anchor "${a.anchor}".`
-            : `Item "${a.name}" extends past its "before:" anchor.`,
+    'NL.I1003': (a: {
+        name: string;
+        anchor?: string;
+        kind?: 'item' | 'group' | 'parallel' | 'swimlane';
+    }) => {
+        const what = {
+            item: 'Item',
+            group: 'Group',
+            parallel: 'Parallel block',
+            swimlane: 'Swimlane',
+        }[a.kind ?? 'item'];
+        const subject = a.name ? `${what} "${a.name}"` : `A ${what.toLowerCase()}`;
+        return a.anchor
+            ? `${subject} extends past its "before:" anchor "${a.anchor}".`
+            : `${subject} extends past its "before:" anchor.`;
+    },
     'NL.I1004': (a: { lane: string; rows: number }) =>
         `Swimlane "${a.lane}" packed into ${a.rows} rows to avoid overlap.`,
     'NL.I1005': (a: { lane: string }) =>

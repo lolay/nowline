@@ -17,6 +17,7 @@ import {
     newCursor,
     type TrackCursor,
 } from '../layout-context.js';
+import { containerOverrun } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedParallel, PositionedTrackChild } from '../types.js';
 import { waveFloorX } from '../wave-layout.js';
@@ -123,6 +124,16 @@ export class ParallelNode {
             ctx.entityRightEdges.set(id, maxTimeRight);
         }
 
+        const overrun = containerOverrun(
+            node.properties,
+            {
+                startX: box.x,
+                endX: maxTimeRight,
+                y: box.y + chrome.header,
+                height: box.height - chrome.header,
+            },
+            ctx,
+        );
         const inlineDatePins = computeContainerInlineDatePins({
             box,
             afterDate,
@@ -148,6 +159,7 @@ export class ParallelNode {
             style,
             inlineDatePins: inlineDatePins.length > 0 ? inlineDatePins : undefined,
             ...(headerFootnotes ? { headerFootnotes } : {}),
+            ...(overrun ? { overflowBox: overrun.box, overflowAnchorId: overrun.ref } : {}),
         };
     }
 }

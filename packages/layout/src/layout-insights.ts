@@ -145,6 +145,8 @@ function collectSwimlaneInsights(
         );
     }
 
+    collectOverrunInsights(lane, locale, out);
+
     const hasRed = lane.utilization?.segments.some((s) => s.classification === 'red') ?? false;
     if (hasRed) {
         out.push(makeInsight(locale, 'NL.I1005', 'info', { lane: laneName }, laneName));
@@ -153,6 +155,39 @@ function collectSwimlaneInsights(
     for (const nested of lane.nested) {
         collectSwimlaneInsights(nested, locale, out);
     }
+}
+
+/**
+ * NL.I1003 for a lane, group or parallel whose work runs past its own
+ * `before:` cap (specs/rendering.md "Before Constraints"): the lane first,
+ * then its containers in document order. An item's overrun reports in
+ * `collectItemInsights`.
+ */
+function collectOverrunInsights(
+    lane: PositionedSwimlane,
+    locale: string,
+    out: LayoutInsight[],
+): void {
+    const report = (
+        kind: 'group' | 'parallel' | 'swimlane',
+        name: string,
+        anchor: string | undefined,
+    ): void => {
+        out.push(
+            makeInsight(locale, 'NL.I1003', 'info', { name, anchor, kind }, name || undefined),
+        );
+    };
+    if (lane.overflowBox) report('swimlane', lane.id ?? lane.title, lane.overflowAnchorId);
+    const walk = (children: PositionedTrackChild[]): void => {
+        for (const child of children) {
+            if (child.kind === 'item') continue;
+            if (child.overflowBox) {
+                report(child.kind, child.id ?? child.title ?? '', child.overflowAnchorId);
+            }
+            walk(child.children);
+        }
+    };
+    walk(lane.children);
 }
 
 /**

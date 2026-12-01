@@ -6,10 +6,10 @@
 // non-working day (specs/working-calendar.md §6).
 
 import type { EntityProperty, GroupBlock, ItemDeclaration, ParallelBlock } from '@nowline/core';
-import { formatIsoDate } from './dsl-utils.js';
+import { formatIsoDate, parseIsoDate, propValues } from './dsl-utils.js';
 import type { LayoutContext } from './layout-context.js';
 import { startTermsOf } from './start-terms.js';
-import type { PositionedItem } from './types.js';
+import type { BoundingBox, PositionedItem } from './types.js';
 import { dateAtX, WAVE_EDGE_TOLERANCE_PX, waveFloorX } from './wave-layout.js';
 
 // Resolve the desired startX for a swimlane child: the latest of the
@@ -94,6 +94,50 @@ export function aheadEdgeX(
 ): number | undefined {
     const span = ctx.aheadSpans.get(ref);
     return span ? ctx.scale.forward(span[edge]) : undefined;
+}
+
+/**
+ * The earliest `before:` cap in `props` and the element that set it: a named
+ * entity's start (its placed left edge, else engine C's span for a forward
+ * reference) or an inline date's x. Undefined when no element resolves
+ * (none given, a date outside the window, an id that names no work here).
+ * The validator allows at most one inline date per direction.
+ */
+export function resolveBeforeCap(
+    props: EntityProperty[],
+    ctx: LayoutContext,
+): { x: number; ref: string } | undefined {
+    let cap: { x: number; ref: string } | undefined;
+    for (const ref of propValues(props, 'before')) {
+        const date = parseIsoDate(ref);
+        const x = date
+            ? (ctx.scale.forwardWithinDomain(date) ?? undefined)
+            : (ctx.entityLeftEdges.get(ref) ?? aheadEdgeX(ref, 'start', ctx));
+        if (x === undefined) continue;
+        if (cap === undefined || x < cap.x) cap = { x, ref };
+    }
+    return cap;
+}
+
+/**
+ * The overrun of a group, parallel or swimlane whose work runs from
+ * `startX` to `endX` (its duration end) against its `before:` cap: the box
+ * from the cap, or from `startX` when the work starts past it, to `endX`,
+ * spanning `y` to `y + height` (specs/rendering.md "Before Constraints").
+ * Undefined when the container has no cap or ends by it.
+ */
+export function containerOverrun(
+    props: EntityProperty[],
+    span: { startX: number; endX: number; y: number; height: number },
+    ctx: LayoutContext,
+): { box: BoundingBox; ref: string } | undefined {
+    const cap = resolveBeforeCap(props, ctx);
+    if (cap === undefined || span.endX <= cap.x) return undefined;
+    const x = Math.max(cap.x, span.startX);
+    return {
+        box: { x, y: span.y, width: span.endX - x, height: span.height },
+        ref: cap.ref,
+    };
 }
 
 /**

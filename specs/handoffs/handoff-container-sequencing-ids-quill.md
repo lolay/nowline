@@ -3,7 +3,7 @@
 Branch: `claude/charming-faraday-dfsj4m` (harness-assigned task branch; the prompt's
 `fix/container-sequencing-ids` is the workstation name for the same topic).
 
-Status: round 2. Owner decided: honor swimlane `after:`; honor container and swimlane `before:` with option C (below). Tail fix approved: clamp the tail to the bar and paint it behind the caption. Waiting on approval of option C, after a mock of a lane `before:` tint stacked on a capacity overrun. Nothing implemented.
+Status: implementing. Decided: honor swimlane `after:`; option C for `before:` on groups, parallels and swimlanes (lane tint full height, mock 1; body-only tint with outline, no caption); item tail clamped and painted behind the caption. Done: s1 tail fix, s2 overrun tints + NL.I1003 for containers (engine A also starts a lane at its `after:`). Next: s3 lane `after:` in engine C, dependency graph (inside edges to the lane), Mermaid/MS Project links; s4 specs, man pages, changelog; s5 before/after renders, draft PR.
 
 ## Probe (re-run 2026-12-01 on `d5cd31a`)
 

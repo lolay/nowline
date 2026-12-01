@@ -3,6 +3,7 @@
 // containers that wrap a lane's items.
 
 import type {
+    BoundingBox,
     PositionedGroup,
     PositionedParallel,
     PositionedSwimlane,
@@ -76,6 +77,9 @@ function renderContainer(
                 }),
             );
         }
+        // The overrun past the `before:` cap tints the body behind the
+        // children; only an item's own `before:` paints its bar red.
+        parts.push(renderOverrunTint(c.overflowBox, palette));
         // The title and the bracket share one ink, the header's: a group's
         // `fg`, a parallel's bracket stroke. The title sits on the lane band,
         // never on the body, so a `text:` colour chosen to read on `bg`
@@ -218,8 +222,27 @@ export function renderSwimlaneBg(s: PositionedSwimlane, palette: Theme): string 
             fill: tint,
             stroke: borderColor,
             'stroke-width': 1,
-        }),
+        }) + renderOverrunTint(s.overflowBox, palette),
     );
+}
+
+/**
+ * A lane's, group's or parallel's `before:` overrun: the item tail's fill
+ * and stroke over the late part of its band or body, painted before the
+ * grid and the children so it sits behind them (specs/rendering.md
+ * "Before Constraints"). Empty when there is no overrun.
+ */
+function renderOverrunTint(box: BoundingBox | undefined, palette: Theme): string {
+    if (!box) return '';
+    return tag('rect', {
+        x: num(box.x),
+        y: num(box.y),
+        width: num(box.width),
+        height: num(box.height),
+        fill: palette.item.overflowTailFill,
+        stroke: palette.item.overflowTailStroke,
+        'stroke-width': 1,
+    });
 }
 
 export function renderSwimlane(

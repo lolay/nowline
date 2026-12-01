@@ -29,7 +29,11 @@ import { footnoteRunText, footnoteRunWidth } from '../footnote-run.js';
 import { frameTabGeometry } from '../frame-tab-geometry.js';
 import { computeLaneUtilization, resolveLaneUtilizationThresholds } from '../lane-utilization.js';
 import { footnoteNumbersOn, type LayoutContext, type LayoutHelpers } from '../layout-context.js';
-import { resolveChildStart } from '../start-rules.js';
+import {
+    containerOverrun,
+    resolveChildStart,
+    resolvePinnedOrSequentialStart,
+} from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedCapacity, PositionedSwimlane } from '../types.js';
 import { sequenceRowTrack } from './row-track.js';
@@ -146,7 +150,9 @@ export class SwimlaneNode {
         const { lane, bandIndex } = this.input;
         const { helpers } = this;
         const style = resolveStyle('swimlane', lane.properties, ctx.styleCtx);
-        const laneLeftX = origin.x;
+        // A lane's `after:` delays its first child, as a group's does
+        // (specs/dsl.md "Dependencies and Anchoring"); it only ever delays.
+        const laneLeftX = resolvePinnedOrSequentialStart(lane.properties, origin.x, ctx);
         const step = ctx.bandScale.step();
 
         // Each swimlane root opens a fresh flow — its direct children
@@ -243,6 +249,23 @@ export class SwimlaneNode {
               })()
             : null;
 
+        // The lane's `before:` overrun covers the full band height, from
+        // the cap to its work's duration end (specs/rendering.md "Before
+        // Constraints"). An empty lane has no work to overrun.
+        const overrun =
+            children.length > 0
+                ? containerOverrun(
+                      lane.properties,
+                      {
+                          startX: track.timeStartX,
+                          endX: track.timeCursorX,
+                          y: box.y,
+                          height: bandHeight,
+                      },
+                      ctx,
+                  )
+                : undefined;
+
         ctx.currentFlowKey = previousFlowKey;
         return {
             positioned: {
@@ -259,6 +282,7 @@ export class SwimlaneNode {
                 capacity,
                 tab,
                 utilization,
+                ...(overrun ? { overflowBox: overrun.box, overflowAnchorId: overrun.ref } : {}),
             },
             usedHeight: bandHeight,
             usedRightX,

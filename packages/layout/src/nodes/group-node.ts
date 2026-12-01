@@ -20,7 +20,7 @@ import {
     type LayoutHelpers,
     type TrackCursor,
 } from '../layout-context.js';
-import { resolvePinnedOrSequentialStart } from '../start-rules.js';
+import { containerOverrun, resolvePinnedOrSequentialStart } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedGroup } from '../types.js';
 import { waveFloorX } from '../wave-layout.js';
@@ -128,6 +128,19 @@ export class GroupNode {
             ctx.entityRightEdges.set(id, timeCursorX);
         }
         ctx.currentFlowKey = previousFlowKey;
+        // A wave-only group draws nothing, so it shows no overrun either.
+        const overrun = waveOnly
+            ? undefined
+            : containerOverrun(
+                  node.properties,
+                  {
+                      startX: box.x,
+                      endX: timeCursorX,
+                      y: box.y + chrome.header,
+                      height: box.height - chrome.header,
+                  },
+                  ctx,
+              );
         const inlineDatePins = waveOnly
             ? []
             : computeContainerInlineDatePins({
@@ -154,6 +167,7 @@ export class GroupNode {
             style,
             inlineDatePins: inlineDatePins.length > 0 ? inlineDatePins : undefined,
             ...(headerFootnotes ? { headerFootnotes } : {}),
+            ...(overrun ? { overflowBox: overrun.box, overflowAnchorId: overrun.ref } : {}),
             ...(waveOnly ? { waveOnly: true as const } : {}),
         };
     }
