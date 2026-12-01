@@ -3,10 +3,14 @@
 // include mode, but an included file is parsed with `validation:false`, so
 // the validator never sees it. The include resolver calls
 // `checkIncludedReferences` once per root pipeline to report each included
-// file's unresolved references in that file, as its own validation would.
+// file's unresolved references in that file, as its own validation would,
+// and `checkIncludedStatuses` for Validation Rule 15's status references.
 
+import { AstUtils } from 'langium';
+import type { NowlineFile } from '../generated/ast.js';
+import type { E0303Args } from '../i18n/index.js';
 import { tr } from '../i18n/index.js';
-import type { ResolveDiagnostic } from './include-resolver.js';
+import type { ResolveDiagnostic, ResolvedConfig } from './include-resolver.js';
 import { hasParseErrors, nodeLocation, type WaveIncludeEdge } from './include-waves.js';
 import {
     crowdedFootnoteTargets,
@@ -14,6 +18,7 @@ import {
     undrawableFootnoteTargets,
     unresolvedReferences,
 } from './references.js';
+import { mergedDefaultStatusProblems, statusProblems } from './status-references.js';
 
 /**
  * NL.E0302, NL.E0506 and NL.W0707 for every file reachable from the root through `merge` and
@@ -78,5 +83,75 @@ export function checkIncludedReferences(
         }
     };
     walk(rootAbs);
+    return out;
+}
+
+/**
+ * NL.E0303 (Validation Rule 15) in included content, reported in the file
+ * that holds the `status:`:
+ *
+ * - every file reachable from the root through `merge` and `isolate` edges,
+ *   each once, checked against its own statuses, as its own validation
+ *   would (a `roadmap:ignore` child, and one that failed to parse, are
+ *   skipped, as in `checkIncludedReferences`);
+ * - every `default` line the root's merged config took from an included
+ *   file, checked against the root file's own statuses, since it applies to
+ *   the root's entities. Skipped when the root has no roadmap section (a
+ *   shared config checked on its own) or failed to parse. A property the
+ *   first check already reported is not reported again.
+ */
+export function checkIncludedStatuses(
+    rootFile: NowlineFile,
+    rootAbs: string,
+    rootName: string,
+    rootConfig: ResolvedConfig,
+    edges: ReadonlyMap<string, readonly WaveIncludeEdge[]>,
+    files: ReadonlyMap<NowlineFile, string>,
+): ResolveDiagnostic[] {
+    const out: ResolveDiagnostic[] = [];
+    const reported = new Set<object>();
+    const push = (sourcePath: string, at: ReturnType<typeof nodeLocation>, args: E0303Args) => {
+        out.push({
+            severity: 'error',
+            message: tr('en-US', 'NL.E0303', args),
+            sourcePath,
+            ...at,
+            code: 'NL.E0303',
+            args: [args],
+        });
+    };
+
+    const seen = new Set<string>([rootAbs]);
+    const walk = (abs: string): void => {
+        for (const edge of edges.get(abs) ?? []) {
+            if (edge.mode === 'ignore' || seen.has(edge.childAbs)) continue;
+            seen.add(edge.childAbs);
+            if (!hasParseErrors(edge.childFile)) {
+                for (const { prop, property, value, kind } of statusProblems(edge.childFile)) {
+                    reported.add(prop);
+                    push(edge.childAbs, nodeLocation(prop, property), { kind, value });
+                }
+            }
+            walk(edge.childAbs);
+        }
+    };
+    walk(rootAbs);
+
+    if (!rootFile.roadmapDecl || hasParseErrors(rootFile)) return out;
+    for (const decl of rootConfig.defaults.values()) {
+        const declFile = AstUtils.findRootNode(decl) as NowlineFile;
+        if (declFile === rootFile) continue;
+        const declAbs = files.get(declFile);
+        if (declAbs === undefined || hasParseErrors(declFile)) continue;
+        for (const { prop, property, value } of mergedDefaultStatusProblems(decl, rootFile)) {
+            if (reported.has(prop)) continue;
+            push(declAbs, nodeLocation(prop, property), {
+                kind: 'merged',
+                value,
+                entity: decl.entityType,
+                root: rootName,
+            });
+        }
+    }
     return out;
 }

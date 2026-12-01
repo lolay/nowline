@@ -5,12 +5,10 @@
 import type { AstNode, ValidationAcceptor } from 'langium';
 import type { EntityProperty, NowlineFile } from '../../generated/ast.js';
 import {
-    isDefaultDeclaration,
     isGroupBlock,
     isItemDeclaration,
     isParallelBlock,
     isSizeDeclaration,
-    isStatusDeclaration,
     isTeamDeclaration,
     isWaveDeclaration,
 } from '../../generated/ast.js';
@@ -31,44 +29,24 @@ import {
     unresolvedReferences,
 } from '../references.js';
 import { entityTypeLabel, lineOf } from '../validator-utils.js';
+import { statusProblems } from '../status-references.js';
 import { isWaveBannedProperty } from '../waves.js';
 import { acceptTr, resolveLocalStart } from './support.js';
-import { BUILTIN_STATUS_SET } from './tables.js';
 
 // --- Rule 15: size:/status: references resolve to earlier declarations ---
+// The status half is `statusProblems` (../status-references.ts), shared with
+// the include resolver, which reports it for included files (NL.E0303).
 export function checkForwardReferences(file: NowlineFile, accept: ValidationAcceptor): void {
-    // Declarations in source order across the file.
-    const sizeOrder = new Map<string, number>();
-    const statusOrder = new Map<string, number>();
-
-    for (let i = 0; i < file.roadmapEntries.length; i++) {
-        const entry = file.roadmapEntries[i];
-        if (isSizeDeclaration(entry) && entry.name) {
-            if (!sizeOrder.has(entry.name)) sizeOrder.set(entry.name, i);
-        } else if (isStatusDeclaration(entry) && entry.name) {
-            if (!statusOrder.has(entry.name)) statusOrder.set(entry.name, i);
-        }
+    for (const { prop, property, value, kind } of statusProblems(file)) {
+        acceptTr(accept, 'error', { node: prop, property }, 'NL.E0303', { value, kind });
     }
 
-    // The roadmap line and the `default` lines come before every
-    // declaration, so their `status:` may name a status declared anywhere in
-    // the roadmap section. A file without a roadmap section is a shared
-    // config: the files that include it declare its statuses, so its
-    // default lines go unchecked here.
-    const defaultProps = file.roadmapDecl
-        ? file.configEntries.flatMap((entry) =>
-              isDefaultDeclaration(entry) ? entry.properties : [],
-          )
-        : [];
-    for (const prop of [...(file.roadmapDecl?.properties ?? []), ...defaultProps]) {
-        if (propKey(prop) !== 'status') continue;
-        for (const val of statusValues(prop)) {
-            if (BUILTIN_STATUS_SET.has(val) || statusOrder.has(val)) continue;
-            accept(
-                'error',
-                `Status "${val}" is not a built-in and has no declaration. Add "status ${val}" to the roadmap section.`,
-                statusRange(prop),
-            );
+    // Declarations in source order across the file.
+    const sizeOrder = new Map<string, number>();
+    for (let i = 0; i < file.roadmapEntries.length; i++) {
+        const entry = file.roadmapEntries[i];
+        if (isSizeDeclaration(entry) && entry.name && !sizeOrder.has(entry.name)) {
+            sizeOrder.set(entry.name, i);
         }
     }
 
@@ -76,54 +54,24 @@ export function checkForwardReferences(file: NowlineFile, accept: ValidationAcce
         const entry = file.roadmapEntries[i];
         visitProperties(entry, (prop) => {
             if (isWaveBannedProperty(prop)) return;
-            const key = propKey(prop);
-            if (key === 'size' && prop.value) {
-                const val = prop.value;
-                const declIdx = sizeOrder.get(val);
-                if (declIdx === undefined) {
-                    accept(
-                        'error',
-                        `Size "${val}" is not declared. Add "size ${val} effort:<literal>" earlier in the roadmap section.`,
-                        { node: prop, property: 'value' },
-                    );
-                } else if (declIdx >= i) {
-                    accept(
-                        'error',
-                        `Size "${val}" is referenced before its declaration. Move "size ${val}" above this entity.`,
-                        { node: prop, property: 'value' },
-                    );
-                }
-            } else if (key === 'status') {
-                for (const val of statusValues(prop)) {
-                    if (BUILTIN_STATUS_SET.has(val)) continue;
-                    const declIdx = statusOrder.get(val);
-                    if (declIdx === undefined) {
-                        accept(
-                            'error',
-                            `Status "${val}" is not a built-in and has no declaration. Add "status ${val}" earlier in the roadmap section.`,
-                            statusRange(prop),
-                        );
-                    } else if (declIdx >= i) {
-                        accept(
-                            'error',
-                            `Status "${val}" is referenced before its declaration. Move "status ${val}" above this entity.`,
-                            statusRange(prop),
-                        );
-                    }
-                }
+            if (propKey(prop) !== 'size' || !prop.value) return;
+            const val = prop.value;
+            const declIdx = sizeOrder.get(val);
+            if (declIdx === undefined) {
+                accept(
+                    'error',
+                    `Size "${val}" is not declared. Add "size ${val} effort:<literal>" earlier in the roadmap section.`,
+                    { node: prop, property: 'value' },
+                );
+            } else if (declIdx >= i) {
+                accept(
+                    'error',
+                    `Size "${val}" is referenced before its declaration. Move "size ${val}" above this entity.`,
+                    { node: prop, property: 'value' },
+                );
             }
         });
     }
-}
-
-// A status is written `status:x`, but the list form `status:[x]` parses too,
-// so rule 15 checks every value either way.
-function statusValues(prop: EntityProperty): readonly string[] {
-    return prop.value ? [prop.value] : (prop.values ?? []);
-}
-
-function statusRange(prop: EntityProperty): { node: EntityProperty; property: 'value' | 'values' } {
-    return { node: prop, property: prop.value ? 'value' : 'values' };
 }
 
 // --- Rules 24/1 (reference): after/before/on must resolve to declared ids ---
