@@ -39,10 +39,12 @@ function formatIsoDate(d: Date): string {
  * collapses to a single space.
  */
 function itemLabel(item: PositionedItem): string {
-    if (item.id !== undefined) return item.id;
-    return /[\r\n]/.test(item.title)
-        ? item.title.replace(/\s*[\r\n]+\s*/g, ' ').trim()
-        : item.title;
+    return item.id ?? oneLine(item.title);
+}
+
+/** `text` with each run of explicit line breaks collapsed to one space. */
+function oneLine(text: string): string {
+    return /[\r\n]/.test(text) ? text.replace(/\s*[\r\n]+\s*/g, ' ').trim() : text;
 }
 
 function walkTrackChildren(
@@ -55,6 +57,33 @@ function walkTrackChildren(
         } else {
             walkTrackChildren(child.children, visit);
         }
+    }
+}
+
+/**
+ * NL.I1003 for every group and parallel under `children` whose end passes
+ * its `before:` cap (`overrun`), named by id, else title (on one line).
+ */
+function collectContainerOverruns(
+    children: PositionedTrackChild[],
+    locale: string,
+    out: LayoutInsight[],
+): void {
+    for (const child of children) {
+        if (child.kind === 'item') continue;
+        if (child.overrun) {
+            const name = child.id ?? (child.title ? oneLine(child.title) : child.kind);
+            out.push(
+                makeInsight(
+                    locale,
+                    'NL.I1003',
+                    'info',
+                    { name, anchor: child.overrun.anchorId, kind: child.kind },
+                    name,
+                ),
+            );
+        }
+        collectContainerOverruns(child.children, locale, out);
     }
 }
 
@@ -137,6 +166,7 @@ function collectSwimlaneInsights(
     for (const item of items) {
         collectItemInsights(item, locale, out);
     }
+    collectContainerOverruns(lane.children, locale, out);
 
     const rowYs = new Set(items.map((i) => i.box.y));
     if (rowYs.size > 1) {

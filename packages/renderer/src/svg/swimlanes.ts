@@ -17,6 +17,7 @@ import {
     CONTAINER_HEADER_TITLE_FONT_SIZE_PX,
     CONTAINER_MAX_FILLED_DEPTH,
     CONTAINER_NESTED_BODY_FILL_OPACITY,
+    CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX,
     containerHeaderTitleX,
     FRAME_TAB_HEIGHT_PX,
     FRAME_TAB_LABEL_BASELINE_OFFSET_PX,
@@ -76,6 +77,22 @@ function renderContainer(
                 }),
             );
         }
+        // A `before:` overrun fills the body from the cap to the end in the
+        // item tail's colours, under the children so every bar stays
+        // readable (specs/rendering.md "Before Constraints").
+        if (c.overrun) {
+            parts.push(
+                tag('rect', {
+                    x: num(c.overrun.x),
+                    y: num(bodyY),
+                    width: num(c.box.x + c.box.width - c.overrun.x),
+                    height: num(bodyHeight),
+                    fill: palette.item.overflowTailFill,
+                    stroke: palette.item.overflowTailStroke,
+                    'stroke-width': 1,
+                }),
+            );
+        }
         // The title and the bracket share one ink, the header's: a group's
         // `fg`, a parallel's bracket stroke. The title sits on the lane band,
         // never on the body, so a `text:` colour chosen to read on `bg`
@@ -94,6 +111,17 @@ function renderContainer(
                     'stroke-dasharray': c.style.bracket === 'dashed' ? '3 2' : null,
                 }),
             );
+            // Past the cap the bracket turns the tail's stroke colour, solid.
+            if (c.overrun) {
+                parts.push(
+                    tag('path', {
+                        d: `M${num(c.overrun.x)} ${num(lineY)} H${num(x1)} V${num(bodyY)}`,
+                        fill: 'none',
+                        stroke: palette.item.overflowTailStroke,
+                        'stroke-width': 1.2,
+                    }),
+                );
+            }
         }
         if (c.title && c.headerHeight > 0) {
             parts.push(
@@ -108,6 +136,23 @@ function renderContainer(
                         fill: ink,
                     },
                     c.title,
+                ),
+            );
+        }
+        if (c.overrun?.caption) {
+            const { text, rightX, baselineY } = c.overrun.caption;
+            parts.push(
+                textTag(
+                    {
+                        x: num(rightX),
+                        y: num(baselineY),
+                        'font-family': fonts.sans,
+                        'font-size': CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX,
+                        'font-weight': 700,
+                        fill: palette.item.overflowCaption,
+                        'text-anchor': 'end',
+                    },
+                    text,
                 ),
             );
         }
