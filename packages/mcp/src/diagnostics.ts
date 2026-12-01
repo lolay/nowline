@@ -97,7 +97,7 @@ export function collectMcpDiagnostics(
 
 /**
  * A routed include-resolver diagnostic (a wave rule, specs/waves.md §6.1, or
- * an included file's NL.E0302 or NL.E0303) as an MCP diagnostic: its stable code, the
+ * an included file's NL.E0302, NL.E0303 or NL.E0304) as an MCP diagnostic: its stable code, the
  * file it points into and a 1-based line and column, the validator's for the
  * same finding when the diagnostic carries a range (column 1 otherwise).
  * WV8, the one uncoded wave rule, is labelled like the validator's copy. An

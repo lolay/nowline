@@ -168,7 +168,7 @@ export interface ResolveDiagnostic {
      * Stable code of a coded diagnostic: every include error (NL.E0203 to
      * NL.E0210), the wave rules (specs/waves.md §7.4), an included
      * file's unresolved reference (NL.E0302), undeclared status (NL.E0303,
-     * also on a default line merged into the root) or footnote on an entity the
+     * also on a default line merged into the root) or size (NL.E0304) or footnote on an entity the
      * chart can't mark (NL.E0506) or with more footnotes than it shows
      * (NL.W0707), and a root whose merged result
      * has no swimlane (NL.E0004). Absent on the shadow
@@ -199,7 +199,7 @@ export type IncludedSyntaxError = Extract<RawDiagnostic, { origin: 'lexer' | 'pa
 /**
  * True for a resolver diagnostic that consumers report like a validator
  * diagnostic (file, line, localized, exit 1): a coded one (every include
- * error, the wave rules, NL.E0302, NL.E0303, NL.E0506, NL.W0707 and NL.E0004), one from the wave checks, or an
+ * error, the wave rules, NL.E0302, NL.E0303, NL.E0304, NL.E0506, NL.W0707 and NL.E0004), one from the wave checks, or an
  * included file's syntax error. What is left is the uncoded shadow warnings
  * (specs/waves.md §6.1).
  */

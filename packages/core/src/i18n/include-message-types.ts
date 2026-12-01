@@ -32,3 +32,13 @@ export interface E0207Args {
 export type E0303Args =
     | { kind: 'section' | 'earlier' | 'before'; value: string }
     | { kind: 'merged'; value: string; entity: string; root: string };
+
+/**
+ * A `size:` value that does not resolve (NL.E0304, Validation Rule 15).
+ * `earlier`: the file never declares the size. `before`: it declares it at
+ * or after the entry that names it.
+ */
+export interface E0304Args {
+    kind: 'earlier' | 'before';
+    value: string;
+}
