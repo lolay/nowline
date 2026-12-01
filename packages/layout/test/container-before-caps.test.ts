@@ -6,6 +6,7 @@
 // span). Layout records the overrun on the container and NL.I1003 reports it.
 
 import { describe, expect, it } from 'vitest';
+import { containerOverrun } from '../src/container-header-geometry.js';
 import {
     collectLayoutInsights,
     layoutRoadmap,
@@ -132,6 +133,33 @@ swimlane s "S"
     });
 });
 
+describe('containerOverrun caption fit', () => {
+    // A one-letter title ends at 5.8 px (0.58 em of 10 px), so the caption must
+    // start past 9.8 px. 'past 2026-02-02' is 78.3 px at the regular estimate
+    // and about 90 px bold; with no glyph or footnotes its right end sits 6 px
+    // short of the box's end.
+    const at = (width: number) =>
+        containerOverrun({
+            box: { x: 0, y: 0, width, height: 60 },
+            headerHeight: 18,
+            endX: width,
+            cap: { x: 10, ref: '2026-02-02' },
+            title: 'T',
+            hasAfterGlyph: false,
+            hasBeforeGlyph: false,
+            footnoteNumbers: [],
+        });
+
+    it('drops a bold caption that only the regular-weight estimate would fit', () => {
+        // rightX 94: 94 - 78.3 clears 9.8, 94 - 90 does not.
+        expect(at(100)?.caption).toBeUndefined();
+    });
+
+    it('keeps the caption when the bold width fits', () => {
+        expect(at(120)?.caption).toEqual({ text: 'past 2026-02-02', rightX: 114, baselineY: 10 });
+    });
+});
+
 describe('before: on a parallel', () => {
     it('overruns when its latest track ends past the cap', async () => {
         const model = await layoutOf(`anchor freeze date:2026-03-02
@@ -158,6 +186,16 @@ swimlane s "S"
     });
 });
 
+describe('an empty container', () => {
+    it('has no work to overrun, even placed after its cap', async () => {
+        const model = await layoutOf(`swimlane s "S"
+  item a "A" duration:4w
+  parallel p "P" before:2026-01-12
+`);
+        expect(containerById(model, 'p').overrun).toBeUndefined();
+    });
+});
+
 describe('NL.I1003 on a container', () => {
     it('names the group or parallel and the cap it passes', async () => {
         const model = await layoutOf(`anchor freeze date:2026-02-02
@@ -175,5 +213,19 @@ swimlane s "S"
             'Group "g" extends past its "before:" anchor "freeze".',
             'Parallel "p" extends past its "before:" anchor "2026-02-02".',
         ]);
+    });
+
+    it('names an id-less container by its title on one line', async () => {
+        const model = await layoutOf(`swimlane s "S"
+  group "Phase\\none" before:2026-01-12
+    item a "A" duration:3w
+`);
+        const insight = collectLayoutInsights(model, { locale: 'en-US' }).find(
+            (i) => i.code === 'NL.I1003',
+        );
+        expect(insight?.message).toBe(
+            'Group "Phase one" extends past its "before:" anchor "2026-01-12".',
+        );
+        expect(insight?.entityId).toBe('Phase one');
     });
 });

@@ -54,6 +54,10 @@ export const CONTAINER_HEADER_FOOTNOTE_BASELINE_PX = 8;
  *  tail's caption size. */
 export const CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX = 9;
 
+/** How much wider the bold overrun caption runs than `estimateTextWidth`'s
+ *  regular-weight estimate, so its fit check never lets it reach the title. */
+const OVERRUN_CAPTION_BOLD_WIDTH_FACTOR = 1.15;
+
 /** Padding (px) between a container's body edge and its content, above and
  *  below only. */
 export const CONTAINER_BODY_PAD_PX = 6;
@@ -241,7 +245,8 @@ export function containerOverrun(opts: {
     footnoteNumbers: readonly number[];
 }): ContainerOverrun | undefined {
     const { box, headerHeight, endX, cap, title, hasAfterGlyph, hasBeforeGlyph } = opts;
-    if (cap === undefined || endX <= cap.x) return undefined;
+    // An empty container holds no work to overrun.
+    if (cap === undefined || endX <= cap.x || box.width <= 0) return undefined;
     const overrun: ContainerOverrun = { x: Math.max(cap.x, box.x), anchorId: cap.ref };
     if (headerHeight === 0) return overrun;
 
@@ -267,7 +272,10 @@ export function containerOverrun(opts: {
         : box.x;
     if (hasAfterGlyph)
         leftClearX = Math.max(leftClearX, box.x + INLINE_DATE_GLYPH_TILE_SIZE_PX + gap);
-    if (rightX - estimateTextWidth(text, CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX) < leftClearX) {
+    const textWidth =
+        estimateTextWidth(text, CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX) *
+        OVERRUN_CAPTION_BOLD_WIDTH_FACTOR;
+    if (rightX - textWidth < leftClearX) {
         return overrun;
     }
     return {
