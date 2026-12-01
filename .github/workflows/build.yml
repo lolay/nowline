@@ -128,10 +128,22 @@ jobs:
         # shipped `bun compile` binaries (Homebrew, apt, GitHub Releases)
         # is reproducible. Tracked by Renovate's custom manager — see
         # `.github/renovate-shared.json`.
+        #
+        # `no-cache` on Windows: setup-bun's cache stores bun.exe as a path
+        # relative to the workspace (`..\..\..\Users\runneradmin\.bun\bin`),
+        # so a cache saved while the workspace was on C:\ restores into
+        # D:\Users\... once the runner image moves the workspace to D:\ and
+        # the step dies with "Unable to locate executable file:
+        # C:\Users\runneradmin\.bun\bin\bun.exe". That is what broke
+        # bin-windows-arm64 when the windows-11-arm image moved (20261115
+        # -> 20261123), and a hit on the exact key is never rewritten, so it
+        # never self-heals. Downloading Bun takes about a second, so the
+        # cache buys nothing here.
         if: matrix.kind == 'binary'
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.4.3'
+          no-cache: ${{ matrix.os == 'windows' }}
 
       - name: Build
         run: pnpm -r build
