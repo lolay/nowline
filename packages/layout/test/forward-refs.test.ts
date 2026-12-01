@@ -246,6 +246,27 @@ swimlane partner "Partner"
         expect(chart).toEqual({ a: [0, 2], b: [6, 8], p: [0, 6] });
     });
 
+    it('schedules a large roadmap with a loop in one walk per barrier pass', async () => {
+        // A loop the validator reports must not make the settle walk until
+        // its cap: 2,000 items took seconds before `hasScheduleLoop`.
+        const items = Array.from(
+            { length: 2000 },
+            (_, i) =>
+                `  item i${i} "I${i}" duration:1d wave:${i < 1000 ? 'w1' : 'w2'}${i === 0 ? ' after:i1999' : ''}`,
+        );
+        const { file, resolved } = await parseAndResolve(`${HEADER}
+wave w1 "W1"
+wave w2 "W2"
+
+swimlane s "S"
+${items.join('\n')}
+`);
+        const started = performance.now();
+        const schedule = scheduleOf(file, resolved);
+        expect(performance.now() - started).toBeLessThan(2000);
+        expect(schedule.spansByContent.get(resolved.content)).toBeUndefined();
+    });
+
     it('ignores the forward references of a loop through lane order', async () => {
         // a1 waits for q, q waits for a2, and a2 follows a1 in lane x: the
         // validator reports the loop, and layout ignores a1's after:q.

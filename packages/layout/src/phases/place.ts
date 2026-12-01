@@ -139,8 +139,8 @@ export function placeChart(
     // markers are never placed items), so pass-2 reruns reset them
     // to fresh empties. With waves, every reset re-seeds the wave
     // edges (`entityRightEdges[w_k] = E_k`, `entityLeftEdges[w_k] =
-    // S_k`) on top of the baseline, so forward references stay
-    // dropped exactly as they are without waves.
+    // S_k`) on top of the baseline. A forward reference, to work a pass
+    // has not placed yet, reads engine C's span instead (`aheadEdgeX`).
     const resetEntityMaps = (): void => {
         ctx.entityLeftEdges = new Map(baselineEntityLeft);
         ctx.entityRightEdges = new Map(baselineEntityRight);

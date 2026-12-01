@@ -519,7 +519,7 @@ The layout emits L (WV15–WV18).
 **Layout order and id resolution.**
 
 - All three rules walk a layout scope in placement order: lanes in their merged order, children in document order, depth first. `place(v)` is a node's position in that walk.
-- `resolve(r, v)` is the last node with id r (an item, group or parallel) whose `place` is less than `place(v)`, else the first node with id r placed after `v` (a forward reference, which layout honours). This mirrors layout's shared edge maps, including last-writer-wins when merged files reuse an id.
+- `resolve(r, v)` is the last node with id r (an item, group or parallel) whose `place` is less than `place(v)`, else the last node with id r, placed after `v` (a forward reference, which layout honours; the last, as both engines' maps keep the last writer). This mirrors layout's shared edge maps, including last-writer-wins when merged files reuse an id.
   - A reference from inside a container to that container (an ancestor) does not resolve here: it closes a loop. Rule 25 reports an `after:` one; a `before:` one is soft, and layout paints the overrun.
 - A reference that names a floating milestone is ignored by every engine. WV12 reports it.
 
@@ -559,7 +559,7 @@ violation: an item x with ew(x) = k and lbS(x) ≥ k    // forced to start at or
 - **When r is an item or container with `resolve(r, x)` defined:** warn when `maxW(x) > minW(r)`.
   - Proof: let m be the member of r in wave `minW(r)`. Then `end(x) > start(x) ≥ S_{maxW(x)} ≥ E_{minW(r)} ≥ end(m) > start(m) ≥ start(r)`.
 - **When r is a wave `w_j`:** warn when `maxW(x) ≥ j`.
-- **Skipped:** background subtrees. Forward targets belong to WV12. Misses driven by dates are never known statically; they stay the layout-time NL.I1003.
+- **Skipped:** background subtrees. A forward target is checked like a placed one. Misses driven by dates are never known statically; they stay the layout-time NL.I1003.
 
 **WV12 (warning).** Reported once per ignored reference, and only in roadmaps with waves. One variant: `floating-milestone`. The `forward-lane`, `forward-flow` and `ancestor` variants are retired: layout honours forward references, and an `after:` that closes a loop (through lane order, or to an enclosing group or parallel) is the "Circular dependency detected" error of rule 25; a loop closed only by `before:` is soft.
 

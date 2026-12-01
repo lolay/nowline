@@ -555,17 +555,16 @@ describe('waves order: WV10 NL.E1103 variants', () => {
                 '  item c duration:1w wave:w1 after:b',
             ),
         );
-        // a's after:c closes the cycle. As a forward reference it still
-        // feeds the lower bounds, which stay bounded by the wave count, so
-        // the worklist stops; c's after:b (w2) then holds a back too.
+        // a's after:c closes the cycle. A forward reference that closes a
+        // loop feeds no bound (its wave-order advice could not fix the
+        // loop); c's after:b (w2) still holds c back.
         expect(ds.map((d) => [d.line, d.code ?? d.message])).toEqual([
             [3, 'Circular dependency detected: a → c → b → a.'],
-            [9, 'NL.E1103'],
             [11, 'NL.E1103'],
         ]);
     });
 
-    it('a forward after: inside a loop through lane order terminates', async () => {
+    it('a forward after: inside a loop through lane order terminates and adds no wave error', async () => {
         // a waits for c, which follows a in the lane: a loop with no explicit
         // cycle. Every item is in a later wave than the one before it, so
         // each pass of the worklist would raise the bounds again if they
@@ -583,7 +582,6 @@ describe('waves order: WV10 NL.E1103 variants', () => {
                 3,
                 'Circular dependency detected: a → c → b → a (c follows b in swimlane "s"; b follows a in swimlane "s").',
             ],
-            [10, 'NL.E1103'],
         ]);
     });
 });
@@ -918,21 +916,10 @@ describe('waves order: evaluateWaveOrder on a scope of lanes', () => {
     it('on its own, the second file resolves z forward to its own x', async () => {
         const { scope, waves } = await scopeOf(fileB);
         const findings = evaluateWaveOrder(scope, waves);
-        // z reads x before x is placed: a forward reference, honoured, so z
-        // (w1) waits for x (w2). The loop it closes through lane order is
-        // the cycle check's.
+        // z reads x before x is placed: a forward reference, but it closes a
+        // loop through lane order, which is the cycle check's alone, so it
+        // feeds no bound. y's after:x (w2) still does.
         expect(findings.map((f) => ('code' in f ? [f.code, f.args] : []))).toEqual([
-            [
-                'NL.E1103',
-                {
-                    reason: 'after-item',
-                    name: 'z',
-                    wave: 'w1',
-                    refId: 'x',
-                    ref: 'x',
-                    refWave: 'w2',
-                },
-            ],
             [
                 'NL.E1103',
                 {

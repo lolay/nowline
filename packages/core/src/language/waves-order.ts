@@ -284,7 +284,15 @@ export function evaluateWaveOrder(
                 const target = resolve(ref, v);
                 const j = target === undefined ? waveIds.get(ref) : undefined;
                 if (key === 'after') {
-                    if (target !== undefined) slot.after.push({ from: target, prop, ref });
+                    // A forward target that closes a loop is rule 25's error,
+                    // and layout ignores it: it feeds no bound here, so the
+                    // loop gets no wave-order advice that cannot fix it.
+                    const loops =
+                        target !== undefined &&
+                        slots[target].reg >= slot.start &&
+                        onCycle(slot.node, key, ref);
+                    if (target !== undefined && !loops)
+                        slot.after.push({ from: target, prop, ref });
                     else if (j !== undefined) slot.afterWaves.push({ prop, ref, j });
                 }
                 if (target !== undefined || j !== undefined) continue;

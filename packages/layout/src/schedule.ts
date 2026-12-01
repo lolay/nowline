@@ -15,8 +15,9 @@
 //   - forward references — an `after:` naming work placed later (a later
 //     swimlane, a later parallel track) reads that work's end from the
 //     previous walk, and the walk repeats until no end moves
-//     (`settleForwardRefs`); a loop through lane order never settles and
-//     falls back to one walk that ignores it, as the validator reports it
+//     (`settleForwardRefs`); a scope whose `after:` references and lane
+//     order form a loop (`hasScheduleLoop`, rule 25's error) walks once and
+//     ignores its forward references
 //   - wave barriers (roadmaps with waves only) — every start is floored by
 //     its wave's start S_k, iterated to a fixpoint by `solveWaveBarriers`
 //     (specs/waves.md §8.5)
@@ -45,7 +46,7 @@ import type {
     WavePlan,
 } from '@nowline/core';
 import { buildWavePlan, isGroupBlock, isItemDeclaration, isParallelBlock } from '@nowline/core';
-import { type TrackNode, trackChildren } from '@nowline/core/internal';
+import { hasScheduleLoop, type TrackNode, trackChildren } from '@nowline/core/internal';
 import { deriveItemDurationDays, resolveSizes } from './calendar.js';
 import { type ResolvedCalendar, resolveWorkingCalendar } from './calendar-resolver.js';
 import { parseIsoDate, propValue } from './dsl-utils.js';
@@ -376,6 +377,22 @@ export function scheduleRoadmap(
         return { ends, starts, missed: walker.missed() };
     };
 
+    // Whether a scope's forward references can settle: false when its
+    // `after:` references and lane order form a loop (rule 25's error), so
+    // the scope walks once with no look-ahead instead of up to the cap.
+    const settlesMemo = new Map<object, boolean>();
+    const settles = (content: ResolvedContent): boolean => {
+        let ok = settlesMemo.get(content);
+        if (ok === undefined) {
+            ok = !hasScheduleLoop(content.swimlanes.values());
+            settlesMemo.set(content, ok);
+        }
+        return ok;
+    };
+    // The look-ahead a scope's walk reads: none for a scope with a loop.
+    const aheadFor = (content: ResolvedContent, ahead: Ahead): ReadonlyMap<string, number> =>
+        settles(content) ? (ahead.get(content) ?? NO_ENDS) : NO_ENDS;
+
     // Record a settled scope's spans for engine A.
     const recordSpans = (key: object, run: ScopeRun): void => {
         const spans = new Map<string, ScheduledSpan>();
@@ -408,7 +425,7 @@ export function scheduleRoadmap(
             const run = walkScope(
                 content.swimlanes.values(),
                 {
-                    ahead: ahead.get(content) ?? NO_ENDS,
+                    ahead: aheadFor(content, ahead),
                     anchorEnd: regionAnchorEnd,
                     milestoneEnd: regionMilestoneEnd,
                     sizes: regionSizes,
@@ -420,11 +437,15 @@ export function scheduleRoadmap(
                     reach = Math.max(reach, day);
                 },
             );
-            return { scopes: new Map([[content, run]]), missed: run.missed, reach };
+            return {
+                scopes: new Map([[content, run]]),
+                missed: run.missed && settles(content),
+                reach,
+            };
         });
         reachMax(settled.reach);
         const run = settled.scopes.get(content)!;
-        if (firstLevel && settled.settled) recordSpans(content, run);
+        if (firstLevel && settled.settled && settles(content)) recordSpans(content, run);
         const { resolveAfterDay } = makeWalker(
             {
                 itemEnd: run.ends,
@@ -460,7 +481,7 @@ export function scheduleRoadmap(
             const run = walkScope(
                 resolved.content.swimlanes.values(),
                 {
-                    ahead: ahead.get(mainKey) ?? NO_ENDS,
+                    ahead: aheadFor(mainKey, ahead),
                     anchorEnd,
                     milestoneEnd,
                     sizes,
@@ -473,11 +494,15 @@ export function scheduleRoadmap(
                     reach = Math.max(reach, day);
                 },
             );
-            return { scopes: new Map([[mainKey, run]]), missed: run.missed, reach };
+            return {
+                scopes: new Map([[mainKey, run]]),
+                missed: run.missed && settles(mainKey),
+                reach,
+            };
         });
         reachMax(settled.reach);
         const run = settled.scopes.get(mainKey)!;
-        if (settled.settled) recordSpans(mainKey, run);
+        if (settled.settled && settles(mainKey)) recordSpans(mainKey, run);
         mainEnds = run.ends;
     } else {
         // Wave barriers (specs/waves.md §8.5): iterate the lane walk to the
@@ -507,7 +532,7 @@ export function scheduleRoadmap(
                 const main = walkScope(
                     resolved.content.swimlanes.values(),
                     {
-                        ahead: ahead.get(mainKey) ?? NO_ENDS,
+                        ahead: aheadFor(mainKey, ahead),
                         anchorEnd,
                         milestoneEnd,
                         sizes,
@@ -519,7 +544,7 @@ export function scheduleRoadmap(
                     reachPass,
                 );
                 scopes.set(mainKey, main);
-                let missed = main.missed;
+                let missed = main.missed && settles(mainKey);
                 // Exactly one level of isolated regions, each with fresh id
                 // maps seeded only with the wave edges. Region items join
                 // the barrier and `byNode`; their ids stay out of `items`.
@@ -529,7 +554,7 @@ export function scheduleRoadmap(
                     const run = walkScope(
                         region.content.swimlanes.values(),
                         {
-                            ahead: ahead.get(region.content) ?? NO_ENDS,
+                            ahead: aheadFor(region.content, ahead),
                             anchorEnd: new Map(),
                             milestoneEnd: new Map(),
                             sizes: resolveSizes(region.content.sizes, cal),
@@ -540,7 +565,7 @@ export function scheduleRoadmap(
                         reachPass,
                     );
                     scopes.set(region.content, run);
-                    missed ||= run.missed;
+                    missed ||= run.missed && settles(region.content);
                 }
                 return { scopes, missed, reach, pass };
             });
@@ -554,7 +579,9 @@ export function scheduleRoadmap(
         // so floors and empty trailing waves stay inside the window.
         reachMax(Math.max(passMax, ...result.S, ...result.E.slice(-1)));
         if (finalSettled) {
-            for (const [key, run] of finalScopes!) recordSpans(key, run);
+            for (const [key, run] of finalScopes!) {
+                if (settles(key as ResolvedContent)) recordSpans(key, run);
+            }
         }
         mainEnds = finalScopes!.get(mainKey)!.ends;
         waves = new Map();
@@ -644,10 +671,11 @@ const NO_ENDS: ReadonlyMap<string, number> = new Map();
  * look-ahead; each later one reads the previous walk's ends for work it
  * has not placed yet. A walk only moves work later, so the ends grow to the
  * least fixpoint, and a chain of forward references settles within one
- * walk per named entity. A loop that closes through lane order (an error,
- * specs/dsl.md Reference rule 2) grows without bound: after the cap it
- * returns a walk with no look-ahead, which ignores the forward references
- * as layout did before it honoured them, and `settled` is false.
+ * walk per named entity. A scope with a loop through lane order never
+ * reads ahead (`hasScheduleLoop` turns it off up front), so the cap is a
+ * backstop only: past it, `run` returns a walk with no look-ahead, which
+ * ignores the forward references as layout did before it honoured them,
+ * and `settled` is false.
  */
 function settleForwardRefs<R extends WalkRun>(run: (ahead: Ahead) => R): R & { settled: boolean } {
     let out = run(new Map());

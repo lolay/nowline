@@ -671,6 +671,27 @@ swimlane s
             expect(cycles(r.diagnostics)).toEqual([]);
         });
 
+        it('an explicit before: cycle is reported even where lane order gives shorter loops', async () => {
+            // a0 → b6 → a1 → b3 → a0 is all before:; each of its edges also
+            // closes a shorter loop through lane order, which is soft.
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  item a0 duration:1w before:b3',
+                    '  item a1 duration:1w before:b6',
+                    '  item a2 duration:1w before:a0',
+                    'swimlane t',
+                    '  item b3 duration:1w before:a1',
+                    '  item b4 duration:1w',
+                    '  item b5 duration:1w',
+                    '  item b6 duration:1w before:a0',
+                ),
+            );
+            const found = cycles(r.diagnostics);
+            expect(found).toHaveLength(1);
+            expect(found[0]).not.toContain('(');
+        });
+
         it('a loop through lane order that holds an after: is an error, before: or not', async () => {
             const r = await parse(
                 lines(
