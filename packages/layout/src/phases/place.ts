@@ -40,6 +40,7 @@ import {
     seedWaveEdges,
     WAVE_EDGE_TOLERANCE_PX,
 } from '../wave-layout.js';
+import { spanEndDate, type WorkingCalendar } from '../working-calendar.js';
 import type { DateWindow, RoadmapScope } from './date-window.js';
 import type { MeasuredRoadmap } from './measure.js';
 
@@ -207,7 +208,9 @@ export function placeChart(
         // `S_k` and `E_k`, projected, are a lower bound of engine A's, so
         // the passes start from them and settle on the same fixpoint in
         // fewer passes.
-        const seed = isScheduleWarmStart() ? waveSeed(waves.ids, schedule, timeScale) : undefined;
+        const seed = isScheduleWarmStart()
+            ? waveSeed(waves.ids, schedule, timeScale, ctx.calendar, ctx.timeline.startDate)
+            : undefined;
         const solved = solveWaveBarriers(
             waves.ids.length,
             waves.origin,
@@ -302,18 +305,30 @@ export function placeChart(
 }
 
 /**
- * The barrier driver's warm start: engine C's wave spans projected to px
- * (`start` is `S_k`; the exclusive `end` projects to `E_k`). A wave C did
+ * The barrier driver's warm start: engine C's wave spans projected to px,
+ * each a lower bound of engine A's edge. `E_k` is C's exclusive end. `S_k`
+ * is C's start, a point (a working day), moved back to the exclusive end of
+ * the working day before it: engine A chains `S_k` to `E_{k-1}`, which under
+ * `non-working:show` is the first non-working day when the previous wave
+ * closes on a Friday, while C's point is the Monday after the weekend.
+ * Under `hide` the two project to the same x, so nothing moves. A wave C did
  * not schedule seeds nothing.
  */
-function waveSeed(
+export function waveSeed(
     ids: readonly string[],
     schedule: RoadmapSchedule,
     scale: TimeScale,
+    calendar: WorkingCalendar,
+    startDate: Date,
 ): WaveBarrierSeed {
     const spans = ids.map((id) => schedule.waves?.get(id));
     return {
-        S: spans.map((w) => (w ? scale.forward(w.start) : null)),
+        S: spans.map((w) => {
+            if (!w) return null;
+            const day = calendar.workingIndexOf(startDate, w.start);
+            const lead = day > 0 ? spanEndDate(calendar, startDate, day - 1, day) : w.start;
+            return scale.forward(lead);
+        }),
         E: spans.map((w) => (w ? scale.forward(w.end) : null)),
     };
 }

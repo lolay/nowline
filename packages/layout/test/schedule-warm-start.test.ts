@@ -66,6 +66,29 @@ function layBoth(
 
 afterEach(() => setScheduleWarmStart(true));
 
+/**
+ * Two waves on a business calendar drawn with `non-working:show`, where the
+ * first closes on a Friday: A chains `S_b` to the wave's exclusive end (the
+ * Saturday), while C's `S_b` is a point, the Monday after the weekend. No
+ * breaks involved (found with tests/break-stress.nowline's pause at a whole
+ * number of weeks).
+ */
+const WEEKEND_BOUNDARY = `nowline v1
+
+config
+
+default roadmap non-working:show
+
+roadmap wk "wk" start:2026-01-05 scale:1w calendar:business
+
+wave a "A"
+wave b "B"
+
+swimlane s "S"
+  item x "X" duration:10w wave:a
+  item y "Y" duration:2w wave:b
+`;
+
 describe('warm start from the day schedule (scheduler-unification F4)', () => {
     const samples = waveSamples();
 
@@ -87,6 +110,14 @@ describe('warm start from the day schedule (scheduler-unification F4)', () => {
         const coldPasses = cold.waveSolve?.passes ?? 0;
         if (coldPasses > 1) expect(warm.waveSolve?.passes ?? 0).toBeLessThan(coldPasses);
         else expect(warm.waveSolve?.passes ?? 0).toBe(coldPasses);
+    });
+
+    it('seeds a wave that follows a Friday close under show from below, so passes drop', async () => {
+        const { file, resolved } = await parseAndResolve(WEEKEND_BOUNDARY);
+        const { cold, warm } = layBoth(file, resolved, TODAY);
+        expect(placement(warm)).toBe(placement(cold));
+        expect(cold.waveSolve?.passes).toBeGreaterThan(1);
+        expect(warm.waveSolve?.passes).toBeLessThan(cold.waveSolve?.passes ?? 0);
     });
 
     it('same layout in no more barrier passes on the 60 generated roadmaps', async () => {
