@@ -24,6 +24,8 @@ import {
     NON_WORKING_DISPLAYS,
     REFERENCE_PROP_KEYS,
     STYLE_PROP_ENUMS,
+    UNSET_VALUE,
+    UNSETTABLE_KEYS,
     WEEKDAY_NAMES,
 } from '../references/ast-utils.js';
 
@@ -122,6 +124,10 @@ export class NowlineCompletionProvider extends DefaultCompletionProvider {
         };
 
         if (hint.key === 'status') offer(BUILTIN_STATUSES, 'built-in status');
+        // `none` unsets the key, written bare: inside a list it is NL.E0415.
+        if (UNSETTABLE_KEYS.includes(hint.key) && !hint.inList) {
+            offer([UNSET_VALUE], `unset ${hint.key}:`);
+        }
         if (hint.key === 'every') offer(WEEKDAY_NAMES, 'weekday');
         if (hint.key === 'non-working') offer(NON_WORKING_DISPLAYS, 'non-working display');
         if (hint.key === 'icon') offer(BUILTIN_ICON_NAMES, 'built-in icon');
@@ -151,6 +157,8 @@ export class NowlineCompletionProvider extends DefaultCompletionProvider {
 
 export interface PropertyValueContext {
     key: string;
+    /** The cursor sits inside the value's `[...]` list. */
+    inList: boolean;
 }
 
 /**
@@ -168,9 +176,11 @@ export interface PropertyValueContext {
 function detectPropertyValueContext(context: CompletionContext): PropertyValueContext | undefined {
     const text = context.textDocument.getText();
     let i = context.tokenOffset - 1;
+    let inList = false;
     while (i >= 0) {
         const ch = text[i];
         if (ch === ':') break;
+        if (ch === '[') inList = true;
         if (ch === '\n' || ch === '\r') return undefined;
         if (!/[A-Za-z0-9_\-,. \t[\]"'%/]/.test(ch)) return undefined;
         i--;
@@ -180,7 +190,7 @@ function detectPropertyValueContext(context: CompletionContext): PropertyValueCo
     while (j >= 0 && /[A-Za-z0-9_-]/.test(text[j])) j--;
     const key = text.slice(j + 1, i);
     if (!key) return undefined;
-    return { key };
+    return { key, inList };
 }
 
 function buildEntityItem(entity: NamedEntity): CompletionItem {

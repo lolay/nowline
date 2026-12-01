@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:93e8c241d7c667c90793ce7e64ebcf480e8c4149dac6b934e35c28fca1e161b1
+.\" translated-from: nowline.5 sha256:49d107927bdc876435b7f7c473935d346f993d24fb727f52a6bb66b999b38366
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -595,9 +595,10 @@ La valeur propre de l'entité l'emporte sur toute la clé\ : le
 .Sy labels:[web]
 d'un élément remplace un
 .Sy labels:[platform]
-par défaut, et
-.Sy labels:[]
-exclut un élément.
+par défaut au lieu de s'y ajouter.
+Une entité se retire d'une clé avec
+.Sy none ,
+ci-dessous.
 .Bl -tag -width "default milestone, anchor"
 .It Sy default item
 .Sy status: , labels: , capacity: .
@@ -643,6 +644,52 @@ la section roadmap, comme celui de la ligne
 .Sy roadmap \ ;
 une ligne default fusionnée depuis une inclusion doit nommer un statut
 que le fichier qui l'inclut déclare.
+.Pp
+.Sy none
+retire
+.Sy owner: ,
+.Sy status: ,
+.Sy capacity:
+et
+.Sy labels:
+de l'entité qui l'écrit\ : l'entité se lit comme si ni elle ni une ligne
+default n'avait nommé la clé, et elle est dessinée et exportée sans
+elle (aucun responsable, aucun statut, ce qui se dessine comme
+.Sy planned ,
+une capacité de 1, aucune étiquette\ ; vide dans XLSX, aucune
+affectation MS Project).
+.Bd -literal -offset indent
+default group owner:sam
+default item labels:[platform]
+\&...
+group g "G" owner:none
+  item a "A" duration:1w labels:none
+.Ed
+.Pp
+Une liste vide,
+.Sy labels:[]
+(ou
+.Sy owner:[] ,
+.Sy status:[] ,
+.Sy capacity:[] ) ,
+est la forme liste de
+.Sy none .
+.Sy none
+s'écrit seul\ : dans une liste
+.Pq Sy owner:[sam, none]
+c'est l'erreur
+.Sy NL.E0415 .
+Il est valide qu'une valeur par défaut s'applique ou non.
+Sur une ligne
+.Sy default ,
+il ne fait rien et déclenche l'avertissement
+.Sy NL.W0708 .
+.Sy none
+est réservé comme identifiant
+.Pq Sy NL.E0305 .
+Les clés d'utilisation gardent leur propre
+.Sy none ,
+.Dq aucune bande de couleur .
 .Ss scale \(em affichage de l'axe
 .Sy scale
 configure l'axe temporel.

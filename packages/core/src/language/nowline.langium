@@ -197,10 +197,12 @@ DescriptionDirective:
 // EntityProperty uses a single "key:" token so that keywords like `status`, `size`,
 // `label`, `style`, etc. still parse unambiguously as property keys when followed by `:`.
 // The validator strips the trailing `:` and validates the key text.
+// An empty list parses (`labels:[]` unsets `labels:`, specs/dsl.md § Defaults);
+// the validator reports it where a key needs an element (NL.E0408).
 EntityProperty:
     key=PROPERTY_KEY_WITH_COLON (
         value=PropertyAtom |
-        '[' values+=PropertyAtom (',' values+=PropertyAtom)* ']'
+        '[' (values+=PropertyAtom (',' values+=PropertyAtom)*)? ']'
     );
 
 BlockProperty:

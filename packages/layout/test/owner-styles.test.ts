@@ -308,4 +308,15 @@ describe('owner on a footnote entry', () => {
         );
         expect(model.footnotes.entries[0].owner?.style?.weight).toBe('bold');
     });
+
+    // specs/dsl.md § Defaults, "Unsetting a key".
+    it('draws no owner for owner:none under default footnote owner:', async () => {
+        const model = await lay(
+            roadmap(
+                'person sam "Sam Chen" style:bold-ink',
+                '  item a duration:2w\n\nfootnote "Vendor" on:a owner:none\n',
+            ).replace('config\n', 'config\n\ndefault footnote owner:sam\n'),
+        );
+        expect('owner' in model.footnotes.entries[0]).toBe(false);
+    });
 });

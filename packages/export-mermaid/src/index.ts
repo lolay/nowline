@@ -640,7 +640,7 @@ function formatIsoDate(d: Date): string {
 function countDrops(item: ItemDeclaration, applied: PropertyHost, drops: DropCounts): void {
     if (getProps(applied, 'labels').length > 0) drops.labels += 1;
     if (hasProp(item, 'remaining')) drops.remaining += 1;
-    if (hasProp(item, 'owner')) drops.owner += 1;
+    if (hasProp(applied, 'owner')) drops.owner += 1;
     if (getProps(item, 'before').length > 0) drops.before += 1;
     if (hasProp(item, 'style')) drops.style += 1;
     if (item.description) drops.description += 1;

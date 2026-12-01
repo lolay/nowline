@@ -11,7 +11,7 @@ import type { DefaultDeclaration, EntityProperty, NowlineFile } from '../generat
 import { isDefaultDeclaration, isStatusDeclaration } from '../generated/ast.js';
 import { propKey } from '../util/props.js';
 import { visitProperties } from './ast-walk.js';
-import { BUILTIN_STATUSES } from './value-tables.js';
+import { BUILTIN_STATUSES, UNSET_VALUE } from './value-tables.js';
 import { isWaveBannedProperty } from './waves.js';
 
 const BUILTIN_STATUS_SET: ReadonlySet<string> = new Set(BUILTIN_STATUSES);
@@ -110,8 +110,11 @@ export function mergedDefaultStatusProblems(
 
 // A status is written `status:x`, but the list form `status:[x]` parses too,
 // so rule 15 checks every value either way.
+// `none` unsets the key rather than naming a status (specs/dsl.md § Defaults,
+// "Unsetting a key"); in a list it is NL.E0415.
 function statusValues(prop: EntityProperty): readonly string[] {
-    return prop.value ? [prop.value] : (prop.values ?? []);
+    const values = prop.value ? [prop.value] : (prop.values ?? []);
+    return values.filter((value) => value !== UNSET_VALUE);
 }
 
 function statusProperty(prop: EntityProperty): 'value' | 'values' {

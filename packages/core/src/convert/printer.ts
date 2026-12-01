@@ -1,3 +1,4 @@
+import { UNSET_VALUE } from '../language/value-tables.js';
 import { ISO_DATE_RE, propKey } from '../util/props.js';
 import type { JsonAstNode } from './schema.js';
 
@@ -300,7 +301,9 @@ function renderProperty(prop: JsonAstNode): string {
     const key = propKey({ key: getString(prop, 'key') });
     const values = asStringArray(prop.values);
     const value = prop.value as string | undefined;
-    if (values.length >= 2) {
+    // `[none]` keeps its brackets: printed bare it would turn NL.E0415 into a
+    // valid unset.
+    if (values.length >= 2 || (values.length === 1 && values[0] === UNSET_VALUE)) {
         return `${key}:[${values.map(formatAtom).join(', ')}]`;
     }
     if (values.length === 1) {
@@ -309,6 +312,9 @@ function renderProperty(prop: JsonAstNode): string {
     if (value !== undefined && value !== '') {
         return `${key}:${formatAtom(value)}`;
     }
+    // An empty list (`labels:[]` unsets `labels:`). A property missing both
+    // fields stays `key:`, so malformed JSON doesn't print as a valid unset.
+    if (value === undefined && Array.isArray(prop.values)) return `${key}:[]`;
     return `${key}:`;
 }
 

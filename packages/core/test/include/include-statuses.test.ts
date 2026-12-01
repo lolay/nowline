@@ -332,3 +332,27 @@ describe('NL.E0303 on a default line merged into the root', () => {
         expect(statuses(result)).toEqual([]);
     });
 });
+
+// `status:none` unsets the key rather than naming a status (specs/dsl.md §
+// Defaults, "Unsetting a key"), in an included file as in the root.
+describe('NL.E0303 skips status:none in included files', () => {
+    it('reports nothing for status:none on an included item or merged default', async () => {
+        const result = await resolveAt({
+            'host.nowline': host(''),
+            'child.nowline': [
+                'nowline v1',
+                '',
+                'config',
+                '',
+                'default item status:none',
+                '',
+                'roadmap child "Child" start:2026-01-05',
+                '',
+                'swimlane plugin "Plugin"',
+                '  item b duration:1w status:none',
+                '',
+            ].join('\n'),
+        });
+        expect(statuses(result)).toEqual([]);
+    });
+});
