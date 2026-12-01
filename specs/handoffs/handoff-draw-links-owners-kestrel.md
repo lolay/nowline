@@ -3,10 +3,11 @@
 Branch: `claude/pensive-meitner-jsrnyn` (harness-assigned). Base: `main` at `5194d9e`,
 after lolay/nowline#293 (card 1, merged). Queue: undrawn-props-kestrel 2.
 
-Status: visual-change gate. Base and prototype renders made; prototype saved as a patch
-and stashed, code reverted. Waiting on the Owner's agreement. Nothing implemented.
+Status: the Owner agreed to the treatment as shown (2026-12-01). Prototype applied and
+finished: tests, specs, man pages (French restamped), changelog fragment and the
+finalize coverage register done; `make pre-commit` running, then a draft PR.
 
-## Pending question (asked verbatim)
+## Gate question (answered: agree as shown)
 
 "Draw `link:` and `owner:` as shown in the before/after renders? Links: the item's link
 tile after the title, title and tile in one `<a>` (roadmap header after the title's last

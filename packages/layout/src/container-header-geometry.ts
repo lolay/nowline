@@ -15,6 +15,7 @@
 // painted header and the space layout keeps for it can't drift apart.
 
 import { footnoteRun } from './footnote-run.js';
+import { estimateSemiboldTextWidth } from './frame-tab-geometry.js';
 import {
     INLINE_DATE_GLYPH_GAP_PX,
     INLINE_DATE_GLYPH_INSET_RIGHT_PX,
@@ -41,6 +42,16 @@ export const CONTAINER_HEADER_TITLE_FONT_SIZE_PX = TEXT_SIZE_PX.xs;
 
 /** Baseline of a header title, measured down from the header's top. */
 export const CONTAINER_HEADER_TITLE_BASELINE_PX = 10;
+
+/** Gap (px) between a header's title and the owner glyph after it. */
+export const CONTAINER_HEADER_OWNER_GAP_PX = 6;
+
+/** Size (px) of the person / people glyph that leads a header's owner:
+ *  one em of the title text, as the frame tab's owner glyph is of its. */
+export const CONTAINER_HEADER_OWNER_GLYPH_PX = CONTAINER_HEADER_TITLE_FONT_SIZE_PX;
+
+/** Gap (px) between a header's owner glyph and the owner name. */
+export const CONTAINER_HEADER_OWNER_GLYPH_GAP_PX = 3;
 
 /** Font size (px) of a header's footnote superscripts: the wave strip's,
  *  a step below the title. */
@@ -114,6 +125,46 @@ export function containerHeaderTitleX(boxX: number, hasAfterGlyph: boolean): num
     return hasAfterGlyph ? boxX + INLINE_DATE_GLYPH_TILE_SIZE_PX + INLINE_DATE_GLYPH_GAP_PX : boxX;
 }
 
+/**
+ * Left x of a header's owner glyph: one gap past the title, or the title's
+ * own slot when the header has no title.
+ */
+export function containerHeaderOwnerX(
+    boxX: number,
+    hasAfterGlyph: boolean,
+    title: string | undefined,
+): number {
+    const titleX = containerHeaderTitleX(boxX, hasAfterGlyph);
+    return title
+        ? titleX +
+              estimateSemiboldTextWidth(title, CONTAINER_HEADER_TITLE_FONT_SIZE_PX) +
+              CONTAINER_HEADER_OWNER_GAP_PX
+        : titleX;
+}
+
+/**
+ * Right x of a header's label, its title and owner together (estimated
+ * widths); undefined when it has neither.
+ */
+export function containerHeaderLabelRightX(
+    boxX: number,
+    hasAfterGlyph: boolean,
+    title: string | undefined,
+    owner: string | undefined,
+): number | undefined {
+    if (owner) {
+        return (
+            containerHeaderOwnerX(boxX, hasAfterGlyph, title) +
+            CONTAINER_HEADER_OWNER_GLYPH_PX +
+            CONTAINER_HEADER_OWNER_GLYPH_GAP_PX +
+            containerHeaderTitleWidth(owner)
+        );
+    }
+    return title
+        ? containerHeaderTitleX(boxX, hasAfterGlyph) + containerHeaderTitleWidth(title)
+        : undefined;
+}
+
 /** Where the right end of a header's title row puts its decorations. */
 export interface ContainerHeaderRightSlots {
     /** Left x of the `before:` glyph; undefined without one. */
@@ -146,21 +197,21 @@ export function containerHeaderRightSlots(opts: {
     /** The container's box: `box.x` and `box.width` are its dates. */
     box: { x: number; width: number };
     title: string | undefined;
+    /** The owner display name after the title, if any. */
+    owner?: string;
     hasAfterGlyph: boolean;
     hasBeforeGlyph: boolean;
     /** Width of the footnote run (`containerHeaderFootnoteWidth`); 0 without. */
     footnoteWidth: number;
 }): ContainerHeaderRightSlots {
-    const { box, title, hasAfterGlyph, hasBeforeGlyph, footnoteWidth } = opts;
+    const { box, title, owner, hasAfterGlyph, hasBeforeGlyph, footnoteWidth } = opts;
     if (!hasBeforeGlyph && footnoteWidth === 0) {
         return { beforeGlyphX: undefined, footnoteRightX: undefined };
     }
     const tile = INLINE_DATE_GLYPH_TILE_SIZE_PX;
     const gap = INLINE_DATE_GLYPH_GAP_PX;
     // Right edge of whatever already occupies the row's left end.
-    let leftClearX = title
-        ? containerHeaderTitleX(box.x, hasAfterGlyph) + containerHeaderTitleWidth(title)
-        : box.x;
+    let leftClearX = containerHeaderLabelRightX(box.x, hasAfterGlyph, title, owner) ?? box.x;
     if (hasAfterGlyph) leftClearX = Math.max(leftClearX, box.x + tile);
     const minLeftX = leftClearX > box.x ? leftClearX + gap : box.x;
 
@@ -180,6 +231,7 @@ export function containerHeaderRightSlots(opts: {
 export function containerHeaderFootnotes(opts: {
     box: BoundingBox;
     title: string | undefined;
+    owner?: string;
     hasAfterGlyph: boolean;
     hasBeforeGlyph: boolean;
     numbers: number[];
@@ -207,8 +259,9 @@ export function containerHeaderTitleWidth(title: string): number {
 }
 
 /**
- * Rightmost x a container's own header paints: its title (at its estimated
- * width), its inline-date glyphs and its footnote superscripts. `-Infinity`
+ * Rightmost x a container's own header paints: its title and owner (at
+ * their estimated widths), its inline-date glyphs and its footnote
+ * superscripts. `-Infinity`
  * for an item, or a container with none of them.
  */
 export function containerHeaderRightX(block: PositionedTrackChild): number {
@@ -216,12 +269,15 @@ export function containerHeaderRightX(block: PositionedTrackChild): number {
     let right = block.headerFootnotes?.rightX ?? Number.NEGATIVE_INFINITY;
     const pins = block.inlineDatePins ?? [];
     for (const pin of pins) right = Math.max(right, pin.glyphTopLeft.x + pin.glyphSize);
-    if (block.title && block.headerHeight > 0) {
+    if (block.headerHeight > 0) {
         const hasAfter = pins.some((pin) => pin.side === 'after');
-        right = Math.max(
-            right,
-            containerHeaderTitleX(block.box.x, hasAfter) + containerHeaderTitleWidth(block.title),
+        const labelRight = containerHeaderLabelRightX(
+            block.box.x,
+            hasAfter,
+            block.title,
+            block.owner,
         );
+        if (labelRight !== undefined) right = Math.max(right, labelRight);
     }
     return right;
 }
@@ -242,11 +298,12 @@ export function containerOverrun(opts: {
     hasChildren: boolean;
     cap: { x: number; ref: string } | undefined;
     title: string | undefined;
+    owner?: string;
     hasAfterGlyph: boolean;
     hasBeforeGlyph: boolean;
     footnoteNumbers: readonly number[];
 }): ContainerOverrun | undefined {
-    const { box, headerHeight, endX, cap, title, hasAfterGlyph, hasBeforeGlyph } = opts;
+    const { box, headerHeight, endX, cap, title, owner, hasAfterGlyph, hasBeforeGlyph } = opts;
     if (cap === undefined || !opts.hasChildren || endX <= cap.x) return undefined;
     const overrun: ContainerOverrun = { x: Math.max(cap.x, box.x), anchorId: cap.ref };
     if (headerHeight === 0) return overrun;
@@ -257,6 +314,7 @@ export function containerOverrun(opts: {
     const slots = containerHeaderRightSlots({
         box,
         title,
+        owner,
         hasAfterGlyph,
         hasBeforeGlyph,
         footnoteWidth,
@@ -268,9 +326,8 @@ export function containerOverrun(opts: {
         clusterLeftX !== undefined
             ? clusterLeftX - gap
             : box.x + box.width - INLINE_DATE_GLYPH_INSET_RIGHT_PX;
-    let leftClearX = title
-        ? containerHeaderTitleX(box.x, hasAfterGlyph) + containerHeaderTitleWidth(title) + gap
-        : box.x;
+    const labelRight = containerHeaderLabelRightX(box.x, hasAfterGlyph, title, owner);
+    let leftClearX = labelRight !== undefined ? labelRight + gap : box.x;
     if (hasAfterGlyph)
         leftClearX = Math.max(leftClearX, box.x + INLINE_DATE_GLYPH_TILE_SIZE_PX + gap);
     const textWidth =

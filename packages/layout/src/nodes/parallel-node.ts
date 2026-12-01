@@ -12,7 +12,7 @@ import {
     containerHeaderFootnotes,
     containerOverrun,
 } from '../container-header-geometry.js';
-import { propValues } from '../dsl-utils.js';
+import { propValue, propValues } from '../dsl-utils.js';
 import { computeContainerInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
     footnoteNumbersOn,
@@ -21,6 +21,7 @@ import {
     newCursor,
     type TrackCursor,
 } from '../layout-context.js';
+import { resolveOwnerDisplay } from '../owner-display.js';
 import { earliestBeforeCap } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedParallel, PositionedTrackChild } from '../types.js';
@@ -54,9 +55,10 @@ export class ParallelNode {
         const beforeDate = pickInlineDate(beforeRaw);
         const title = node.title ?? node.name;
         const footnotes = footnoteNumbersOn(node.name, ctx);
+        const owner = resolveOwnerDisplay(propValue(node.properties, 'owner'), ctx);
         const chrome = containerChrome({
             drawn: true,
-            hasTitle: Boolean(title),
+            hasTitle: Boolean(title || owner),
             hasPins: Boolean(afterDate || beforeDate),
             hasFootnotes: footnotes.length > 0,
             hasBracket: style.bracket !== 'none',
@@ -134,11 +136,13 @@ export class ParallelNode {
             afterDate,
             beforeDate,
             title,
+            owner: owner?.text,
             footnoteNumbers: footnotes,
         });
         const headerFootnotes = containerHeaderFootnotes({
             box,
             title,
+            owner: owner?.text,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: Boolean(beforeDate),
             numbers: footnotes,
@@ -153,6 +157,7 @@ export class ParallelNode {
             hasChildren: children.length > 0,
             cap: earliestBeforeCap(beforeRaw, ctx),
             title,
+            owner: owner?.text,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: Boolean(beforeDate),
             footnoteNumbers: footnotes,
@@ -167,6 +172,7 @@ export class ParallelNode {
             style,
             inlineDatePins: inlineDatePins.length > 0 ? inlineDatePins : undefined,
             ...(headerFootnotes ? { headerFootnotes } : {}),
+            ...(owner ? { owner: owner.text, ownerKind: owner.kind } : {}),
             ...(overrun ? { overrun } : {}),
         };
     }

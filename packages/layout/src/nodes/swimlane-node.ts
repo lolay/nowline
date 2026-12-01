@@ -29,9 +29,16 @@ import { footnoteRunText, footnoteRunWidth } from '../footnote-run.js';
 import { frameTabGeometry } from '../frame-tab-geometry.js';
 import { computeLaneUtilization, resolveLaneUtilizationThresholds } from '../lane-utilization.js';
 import { footnoteNumbersOn, type LayoutContext, type LayoutHelpers } from '../layout-context.js';
+import { resolveLinkTarget } from '../link-target.js';
+import { resolveOwnerDisplay } from '../owner-display.js';
 import { resolveChildStart } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
-import type { BoundingBox, PositionedCapacity, PositionedSwimlane } from '../types.js';
+import type {
+    BoundingBox,
+    PositionedCapacity,
+    PositionedLinkTile,
+    PositionedSwimlane,
+} from '../types.js';
 import { sequenceRowTrack } from './row-track.js';
 
 /**
@@ -88,24 +95,8 @@ export interface SwimlaneOrigin {
 const TAB_TOP_Y = 10; // matches renderer: tabY = box.y + 10
 const TAB_BOTTOM_Y = 38; // tab (height 22) plus 6 px breathing room
 const TAB_GUTTER_PX = 8;
-
-/**
- * The lane's owner as the frame tab shows it: the person's or team's
- * title (nested teams included), else the bare id, plus which glyph leads
- * it. Undefined without `owner:`.
- */
-function resolveLaneOwner(
-    lane: SwimlaneDeclaration,
-    ctx: LayoutContext,
-): { text: string; kind: 'person' | 'team' } | undefined {
-    const ownerRaw = propValue(lane.properties, 'owner');
-    if (!ownerRaw) return undefined;
-    const team = ctx.teams.get(ownerRaw);
-    if (team) return { text: team.title ?? ownerRaw, kind: 'team' };
-    const person = ctx.persons.get(ownerRaw);
-    if (person) return { text: person.title ?? ownerRaw, kind: 'person' };
-    return { text: ownerRaw, kind: 'team' };
-}
+/** The link tile's top, down from the tab's top: centred in the 22 px tab. */
+const LANE_LINK_TILE_INSET_Y_PX = 4;
 
 /**
  * Desired starting x for the first non-description child of a lane.
@@ -179,11 +170,29 @@ export class SwimlaneNode {
         // draws (`PositionedSwimlane.tab`) are the same rectangle. Every
         // lane box sits at x 0 (`box` below); finalize sets only widths.
         const boxX = 0;
-        const owner = resolveLaneOwner(lane, ctx);
+        const owner = resolveOwnerDisplay(propValue(lane.properties, 'owner'), ctx);
+        const linkTarget = resolveLinkTarget(propValue(lane.properties, 'link'));
         const title = lane.title ?? lane.name ?? '';
         const tab = title
-            ? frameTabGeometry(boxX, title, owner?.text, badgeWidthPx, footnoteIndicatorWidthPx)
+            ? frameTabGeometry(
+                  boxX,
+                  title,
+                  owner?.text,
+                  badgeWidthPx,
+                  footnoteIndicatorWidthPx,
+                  Boolean(linkTarget),
+              )
             : null;
+        // The tile sits in the tab as it sits in an item bar: inset from the
+        // tab's top (22 px tab, 14 px tile, 4 px above and below).
+        const link: PositionedLinkTile | undefined =
+            linkTarget && tab
+                ? {
+                      ...linkTarget,
+                      x: tab.linkX,
+                      y: origin.y + TAB_TOP_Y + LANE_LINK_TILE_INSET_Y_PX,
+                  }
+                : undefined;
         const tabRightX = tab?.rightX ?? 0;
         // First-row Y: when the first child's desired x is past the title
         // tab, top-align with the tab and reclaim ~28 px per lane.
@@ -255,6 +264,7 @@ export class SwimlaneNode {
                 style,
                 owner: owner?.text,
                 ownerKind: owner?.kind,
+                ...(link ? { link } : {}),
                 footnoteIndicators,
                 capacity,
                 tab,
