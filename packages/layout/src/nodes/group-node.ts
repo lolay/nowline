@@ -155,6 +155,7 @@ export class GroupNode {
             box,
             headerHeight: chrome.header,
             endX: timeCursorX,
+            hasChildren: children.length > 0,
             cap: earliestBeforeCap(beforeRaw, ctx),
             title,
             hasAfterGlyph: Boolean(afterDate),

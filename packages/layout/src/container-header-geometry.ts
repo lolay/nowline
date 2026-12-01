@@ -238,6 +238,8 @@ export function containerOverrun(opts: {
     box: BoundingBox;
     headerHeight: number;
     endX: number;
+    /** False for a container with no children: it holds no work to overrun. */
+    hasChildren: boolean;
     cap: { x: number; ref: string } | undefined;
     title: string | undefined;
     hasAfterGlyph: boolean;
@@ -245,8 +247,7 @@ export function containerOverrun(opts: {
     footnoteNumbers: readonly number[];
 }): ContainerOverrun | undefined {
     const { box, headerHeight, endX, cap, title, hasAfterGlyph, hasBeforeGlyph } = opts;
-    // An empty container holds no work to overrun.
-    if (cap === undefined || endX <= cap.x || box.width <= 0) return undefined;
+    if (cap === undefined || !opts.hasChildren || endX <= cap.x) return undefined;
     const overrun: ContainerOverrun = { x: Math.max(cap.x, box.x), anchorId: cap.ref };
     if (headerHeight === 0) return overrun;
 

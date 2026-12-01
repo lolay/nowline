@@ -150,6 +150,7 @@ export class ParallelNode {
             box,
             headerHeight: chrome.header,
             endX: maxTimeRight,
+            hasChildren: children.length > 0,
             cap: earliestBeforeCap(beforeRaw, ctx),
             title,
             hasAfterGlyph: Boolean(afterDate),

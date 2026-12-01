@@ -143,6 +143,7 @@ describe('containerOverrun caption fit', () => {
             box: { x: 0, y: 0, width, height: 60 },
             headerHeight: 18,
             endX: width,
+            hasChildren: true,
             cap: { x: 10, ref: '2026-02-02' },
             title: 'T',
             hasAfterGlyph: false,
@@ -183,6 +184,19 @@ swimlane s "S"
     item eu "EU" duration:6w
 `);
         expect(containerById(model, 'p').overrun).toBeUndefined();
+    });
+});
+
+describe('a zero-width container', () => {
+    it('still overruns when it has children', async () => {
+        const model = await layoutOf(`swimlane s "S"
+  item a "A" duration:4w
+  group g "G" before:2026-01-12
+    item m "M" duration:0d
+`);
+        const g = containerById(model, 'g');
+        expect(g.box.width).toBe(0);
+        expect(g.overrun?.anchorId).toBe('2026-01-12');
     });
 });
 
