@@ -15,7 +15,7 @@ import { cappedPixelsPerDay } from '../canvas-width.js';
 import { propValue } from '../dsl-utils.js';
 import { resolveHeaderLogo } from '../header-logo.js';
 import type { LayoutOptions } from '../layout.js';
-import { withNestedTeams } from '../layout-context.js';
+import { vocabularyStyles, withNestedTeams } from '../layout-context.js';
 import { resolveLinkTarget } from '../link-target.js';
 import { indexFootnotes } from '../nodes/footnote-node.js';
 import { HeaderNode, type MeasuredHeader } from '../nodes/header-node.js';
@@ -136,9 +136,12 @@ export function measureRoadmap(
     // `withDefaultProps` drops an `owner:none` (specs/dsl.md § Defaults).
     const roadmapProps = withDefaultProps('roadmap', file.roadmapDecl?.properties ?? [], undefined);
     const authorStr = propValue(roadmapProps, 'author');
+    const teams = withNestedTeams(resolved.content.teams);
     const owner = resolveOwnerDisplay(propValue(roadmapProps, 'owner'), {
-        teams: withNestedTeams(resolved.content.teams),
+        teams,
         persons: resolved.content.persons,
+        vocabularyStyles: vocabularyStyles(resolved.content, teams, styleCtx),
+        symbols: resolved.config.symbols,
     });
     const link = resolveLinkTarget(propValue(roadmapProps, 'link'));
     const headerNode = new HeaderNode({
