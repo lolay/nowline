@@ -10,10 +10,13 @@
 // rows (f7). Nothing here reads placement state.
 
 import type { NowlineFile, ResolveResult } from '@nowline/core';
+import { withDefaultProps } from '@nowline/core/internal';
 import { cappedPixelsPerDay } from '../canvas-width.js';
 import { propValue } from '../dsl-utils.js';
 import { resolveHeaderLogo } from '../header-logo.js';
 import type { LayoutOptions } from '../layout.js';
+import { withNestedTeams } from '../layout-context.js';
+import { resolveLinkTarget } from '../link-target.js';
 import { indexFootnotes } from '../nodes/footnote-node.js';
 import { HeaderNode, type MeasuredHeader } from '../nodes/header-node.js';
 import {
@@ -25,6 +28,7 @@ import {
     packMarkerRow,
 } from '../nodes/marker-band.js';
 import { MARKER_ROW_CENTER_OFFSET_PX, MARKER_ROW_PITCH_PX } from '../nodes/marker-geometry.js';
+import { resolveOwnerDisplay } from '../owner-display.js';
 import { hasVisibleWaves } from '../schedule.js';
 import { resolveStyle } from '../style-resolution.js';
 import { estimateTextWidth } from '../text-measure.js';
@@ -129,10 +133,19 @@ export function measureRoadmap(
     // (when the caller loaded one) widens the card by its slot and can
     // make it taller; see header-logo.ts.
     const titleStr = file.roadmapDecl?.title ?? file.roadmapDecl?.name ?? '';
-    const authorStr = propValue(file.roadmapDecl?.properties ?? [], 'author');
+    // `withDefaultProps` drops an `owner:none` (specs/dsl.md § Defaults).
+    const roadmapProps = withDefaultProps('roadmap', file.roadmapDecl?.properties ?? [], undefined);
+    const authorStr = propValue(roadmapProps, 'author');
+    const owner = resolveOwnerDisplay(propValue(roadmapProps, 'owner'), {
+        teams: withNestedTeams(resolved.content.teams),
+        persons: resolved.content.persons,
+    });
+    const link = resolveLinkTarget(propValue(roadmapProps, 'link'));
     const headerNode = new HeaderNode({
         title: titleStr,
         author: authorStr,
+        ...(owner ? { owner } : {}),
+        ...(link ? { link } : {}),
         style: headerStyle,
         logo: resolveHeaderLogo(file, options.logo),
     });

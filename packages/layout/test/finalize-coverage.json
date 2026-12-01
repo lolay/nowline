@@ -258,7 +258,7 @@
             ]
         },
         "nowline": {
-            "count": 63,
+            "count": 65,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -291,6 +291,8 @@
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/defaults-unset.nowline",
+                "tests/entity-links.nowline",
+                "tests/entity-owners.nowline",
                 "tests/footnote-runs.nowline",
                 "tests/forward-references.nowline",
                 "tests/grammar-properties-include.nowline",
@@ -334,7 +336,7 @@
             ]
         },
         "footnotePanel": {
-            "count": 10,
+            "count": 11,
             "samples": [
                 "examples/long.nowline",
                 "examples/nested.nowline",
@@ -342,6 +344,7 @@
                 "examples/product.nowline",
                 "examples/teams.nowline",
                 "tests/container-footnotes.nowline",
+                "tests/entity-links.nowline",
                 "tests/footnote-runs.nowline",
                 "tests/grammar-properties.nowline",
                 "tests/inline-date-corners.nowline",
@@ -349,7 +352,7 @@
             ]
         },
         "header": {
-            "count": 69,
+            "count": 71,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -383,6 +386,8 @@
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/defaults-unset.nowline",
+                "tests/entity-links.nowline",
+                "tests/entity-owners.nowline",
                 "tests/footnote-runs.nowline",
                 "tests/forward-references.nowline",
                 "tests/grammar-properties-include.nowline",
@@ -423,7 +428,7 @@
             ]
         },
         "attribution": {
-            "count": 70,
+            "count": 72,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -457,6 +462,8 @@
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/defaults-unset.nowline",
+                "tests/entity-links.nowline",
+                "tests/entity-owners.nowline",
                 "tests/footnote-runs.nowline",
                 "tests/forward-references.nowline",
                 "tests/grammar-properties-include.nowline",

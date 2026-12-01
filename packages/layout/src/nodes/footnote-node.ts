@@ -9,8 +9,11 @@
 // rows and region headings × FOOTNOTE_ROW_HEIGHT) + 16 px padding.
 
 import type { FootnoteDeclaration } from '@nowline/core';
-import { propValues } from '../dsl-utils.js';
+import { propValue, propValues } from '../dsl-utils.js';
+import { estimateSemiboldTextWidth } from '../frame-tab-geometry.js';
+import { ITEM_LINK_ICON_TILE_SIZE_PX } from '../item-bar-geometry.js';
 import type { LayoutContext } from '../layout-context.js';
+import { resolveLinkTarget, wrapBeforeTile } from '../link-target.js';
 import { resolveStyle } from '../style-resolution.js';
 import { estimateTextWidth, wrapText } from '../text-measure.js';
 import {
@@ -65,6 +68,11 @@ const FOOTNOTE_DESCRIPTION_MIN_OFFSET_PX = 120;
 /** Per-character advance the description column is placed by. */
 const FOOTNOTE_TITLE_CHAR_ADVANCE_PX = 6;
 const DESCRIPTION_LEAD = '— ';
+/** Gap (px) between an entry's title and its link tile. */
+const FOOTNOTE_LINK_TILE_GAP_PX = 4;
+/** How far (px) the link tile's top sits above the title's baseline, so the
+ *  14 px tile centres on the 11 px title's capitals. */
+const FOOTNOTE_LINK_TILE_RISE_PX = 11;
 
 /**
  * The panel below the chart, spanning the final canvas (`chartRightX`):
@@ -96,7 +104,9 @@ export function buildFootnotePanel(
         for (const [id, f] of decls) {
             const title = f.title ?? id;
             const description = f.description?.text;
-            const lines = entryLines(title, description, titleX, textRightX);
+            const link = resolveLinkTarget(propValue(f.properties, 'link'));
+            const linkSpan = link ? FOOTNOTE_LINK_TILE_GAP_PX + ITEM_LINK_ICON_TILE_SIZE_PX : 0;
+            const lines = entryLines(title, description, titleX, textRightX, linkSpan);
             const y = firstRowY + row * FOOTNOTE_ROW_HEIGHT;
             const at = (l: { x: number; row: number; text: string }): PositionedFootnoteLine => ({
                 x: l.x,
@@ -112,6 +122,18 @@ export function buildFootnotePanel(
                 style: resolveStyle('footnote', f.properties, source.styleCtx),
             };
             if (lines.description.length > 0) entry.descriptionLines = lines.description.map(at);
+            if (link) {
+                // After the title's last row, which wraps short of the tile.
+                const last = entry.titleLines[entry.titleLines.length - 1];
+                entry.link = {
+                    ...link,
+                    x:
+                        last.x +
+                        estimateSemiboldTextWidth(last.text, FOOTNOTE_TEXT_FONT_SIZE_PX) +
+                        FOOTNOTE_LINK_TILE_GAP_PX,
+                    y: last.y - FOOTNOTE_LINK_TILE_RISE_PX,
+                };
+            }
             if (region !== undefined) entry.region = region;
             entries.push(entry);
             row += lines.rows;
@@ -159,9 +181,21 @@ function entryLines(
     description: string | undefined,
     titleX: number,
     textRightX: number,
+    /** Width a link tile takes after the title, gap included; 0 without one. */
+    linkSpan = 0,
 ): { title: EntryLine[]; description: EntryLine[]; rows: number } {
     const fullWidth = textRightX - titleX;
-    const titleRows = fitsOrWraps(title, fullWidth, fullWidth);
+    // A linked title wraps short of its tile, by the semibold estimate the
+    // tile is placed with (`buildFootnotePanel`).
+    const titleRows =
+        linkSpan > 0
+            ? wrapBeforeTile(
+                  fullWidth,
+                  linkSpan,
+                  (budget) => fitsOrWraps(title, budget, budget),
+                  (line) => estimateSemiboldTextWidth(line, FOOTNOTE_TEXT_FONT_SIZE_PX),
+              )
+            : fitsOrWraps(title, fullWidth, fullWidth);
     const titleLines = titleRows.map((text, row) => ({ x: titleX, row, text }));
     if (!description) return { title: titleLines, description: [], rows: titleRows.length };
 
@@ -169,7 +203,18 @@ function entryLines(
     const firstWord = description.trim().split(/\s+/)[0] ?? '';
     const columnX =
         titleX +
-        Math.max(FOOTNOTE_DESCRIPTION_MIN_OFFSET_PX, title.length * FOOTNOTE_TITLE_CHAR_ADVANCE_PX);
+        Math.max(
+            FOOTNOTE_DESCRIPTION_MIN_OFFSET_PX,
+            title.length * FOOTNOTE_TITLE_CHAR_ADVANCE_PX + linkSpan,
+            // A link tile sits at the title's semibold-estimated end, which
+            // runs past the per-character advance for capitals: the column
+            // starts one gap past the tile.
+            linkSpan > 0
+                ? estimateSemiboldTextWidth(title, FOOTNOTE_TEXT_FONT_SIZE_PX) +
+                      linkSpan +
+                      FOOTNOTE_LINK_TILE_GAP_PX
+                : 0,
+        );
     const besideTitle =
         titleRows.length === 1 &&
         leadWidth + estimateTextWidth(firstWord, FOOTNOTE_TEXT_FONT_SIZE_PX) <=

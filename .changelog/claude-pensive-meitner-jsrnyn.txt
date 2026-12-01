@@ -1,0 +1,7 @@
+```release-note:added
+`link:` on the `roadmap` line, a swimlane and a footnote is now drawn: the item's link icon follows the title in the header card, the swimlane's frame tab and the footnote panel entry, and the title and icon open the link together. `--no-links` draws neither, as on an item.
+```
+
+```release-note:added
+`owner:` on the `roadmap` line is now drawn in the header, under the author, and `owner:` on a group or parallel after its header title, each led by a person or people glyph as a swimlane's owner is. A group that only carries `wave:` now draws its header when it has an `owner:`.
+```

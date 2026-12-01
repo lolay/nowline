@@ -2745,3 +2745,28 @@ describe('owner: and status: on entities that export them', () => {
         ]);
     });
 });
+
+// `link:` on the roadmap line, a swimlane and a footnote, and `owner:` on the
+// roadmap line, a group and a parallel, are drawn (specs/rendering.md), so
+// none of them warns: no NL.W0700, no NL.W0706.
+describe('drawn link: and owner: beyond items', () => {
+    it('accepts them without a warning', async () => {
+        const r = await parse(
+            [
+                'nowline v1',
+                'roadmap r "R" start:2026-01-05 owner:sam link:https://example.com/r',
+                'person sam "Sam"',
+                'team web "Web"',
+                'swimlane lane owner:web link:https://github.com/acme/lane',
+                '  group g "G" owner:sam',
+                '    item a duration:1w',
+                '  parallel p "P" owner:web',
+                '    item b duration:1w',
+                '    item c duration:1w',
+                'footnote f "F" on:a link:https://example.com/f',
+            ].join('\n'),
+        );
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([]);
+    });
+});
