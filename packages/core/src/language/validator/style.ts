@@ -157,7 +157,7 @@ function checkStyleReferenceDrawn(
         if (STYLE_PROP_KEYS.has(key) && !drawn.has(key) && !keys.includes(key)) keys.push(key);
     }
     if (keys.length === 0) return;
-    acceptTr(accept, 'warning', { node: prop, property: 'value' }, 'NL.W0703', {
+    acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0703', {
         key: keys[0],
         entityType,
         style: styleId,

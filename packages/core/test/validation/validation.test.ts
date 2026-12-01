@@ -2241,6 +2241,14 @@ describe('NL.W0703: style keys a vocabulary or marker entity does not draw', () 
         expect((diag.data as { args: [{ keys: string[] }] }).args[0].keys).toEqual(keys);
     });
 
+    it('puts the warning on the style: key, not the style id', async () => {
+        const r = await parse(`${loud}roadmap r start:2026-01-05\nstatus hold style:loud\n${lane}`);
+        const [diag] = w0703(r);
+        const line = 'status hold style:loud';
+        expect(diag.range.start.character).toBe(line.indexOf('style'));
+        expect(diag.range.end.character).toBe(line.indexOf('loud'));
+    });
+
     it('checks a team nested in a team', async () => {
         const r = await parse(`${loud}roadmap r\nteam org\n  team core style:loud\n${lane}`);
         expect(errorMessages(r.diagnostics)).toEqual([]);

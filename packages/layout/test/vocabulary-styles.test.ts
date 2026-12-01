@@ -5,6 +5,7 @@
 
 import type { NowlineFile } from '@nowline/core';
 import { describe, expect, it } from 'vitest';
+import { estimateFrameTabOwnerWidth } from '../src/frame-tab-geometry.js';
 import { layoutRoadmap } from '../src/layout.js';
 import type { PositionedItem, PositionedRoadmap, PositionedSwimlane } from '../src/types.js';
 import { parseAndResolve } from './helpers.js';
@@ -264,6 +265,26 @@ ${lane}
         expect(lane.owner).toBe('Core');
         expect(lane.ownerStyle).toEqual({ text: '#8e24aa', icon: 'time' });
         expect(lane.ownerIcon).toEqual({ kind: 'svg', name: 'time' });
+    });
+
+    it('drops the glyph slot for an owner whose style sets icon:none', async () => {
+        const plain = await lay(
+            roadmap('size med "M" effort:1w\nperson sam "Sam"\nteam core "Core"\nstatus on-hold'),
+        );
+        const bare = await lay(
+            roadmap(
+                'size med "M" effort:1w\nperson sam "Sam"\nteam core "Core" style:bare\nstatus on-hold',
+            ).replace('config\n', 'config\n\nstyle bare\n  icon: none\n'),
+        );
+        expect(bare.swimlanes[0].ownerIcon).toEqual({ kind: 'none' });
+        expect(bare.swimlanes[0].tab?.tabW).toBeLessThan(plain.swimlanes[0].tab?.tabW ?? 0);
+    });
+
+    it('measures a mono owner at a fixed advance, narrow letters included', () => {
+        const owner = 'iiiiiiii';
+        expect(estimateFrameTabOwnerWidth(owner, { font: 'mono' })).toBeGreaterThan(
+            owner.length * 10 * 0.55,
+        );
     });
 
     it('widens the lane tab for a bold owner', async () => {

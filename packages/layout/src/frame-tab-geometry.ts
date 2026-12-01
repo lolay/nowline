@@ -70,7 +70,9 @@ export function estimateFrameTabTitleWidth(title: string): number {
 // wider than the semibold the classes are calibrated to, and a mono one
 // wider again.
 const BOLD_WEIGHT_SCALE = 1.03;
-const MONO_SCALE = 1.05;
+// One mono advance, with room for the common UI monospace fonts (SF Mono,
+// Menlo and DejaVu Sans Mono draw at about 0.6 em).
+const MONO_ADVANCE_EM = 0.63;
 
 /**
  * Estimated rendered width (px) of a frame-tab owner name, without its
@@ -78,8 +80,11 @@ const MONO_SCALE = 1.05;
  */
 export function estimateFrameTabOwnerWidth(owner: string, style?: AuthoredStyle): number {
     const weightScale = style?.weight === 'bold' ? BOLD_WEIGHT_SCALE : REGULAR_WEIGHT_SCALE;
-    const fontScale = style?.font === 'mono' ? MONO_SCALE : 1;
-    return estimateClassedEm(owner) * FRAME_TAB_OWNER_FONT_SIZE_PX * weightScale * fontScale;
+    // Mono draws every glyph at one advance, so narrow letters don't count
+    // narrow there.
+    const em =
+        style?.font === 'mono' ? [...owner].length * MONO_ADVANCE_EM : estimateClassedEm(owner);
+    return em * FRAME_TAB_OWNER_FONT_SIZE_PX * weightScale;
 }
 
 /**
@@ -188,12 +193,14 @@ export function frameTabGeometry(
     let ownerX = 0;
     let ownerTextX = 0;
     if (owner) {
-        ownerTextWidth =
-            FRAME_TAB_OWNER_GLYPH_PX +
-            FRAME_TAB_OWNER_GLYPH_GAP_PX +
-            estimateFrameTabOwnerWidth(owner, ownerStyle);
+        // `icon:none` on the owner's style draws no glyph, so it takes no slot.
+        const glyphSlot =
+            ownerStyle?.icon === 'none'
+                ? 0
+                : FRAME_TAB_OWNER_GLYPH_PX + FRAME_TAB_OWNER_GLYPH_GAP_PX;
+        ownerTextWidth = glyphSlot + estimateFrameTabOwnerWidth(owner, ownerStyle);
         ownerX = cursorX + FRAME_TAB_INNER_GAP_PX;
-        ownerTextX = ownerX + FRAME_TAB_OWNER_GLYPH_PX + FRAME_TAB_OWNER_GLYPH_GAP_PX;
+        ownerTextX = ownerX + glyphSlot;
         cursorX = ownerX + ownerTextWidth;
     }
 
