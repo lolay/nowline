@@ -666,6 +666,8 @@ describe('@nowline/mcp — discovery tools', () => {
         // Breaks (specs/break.md): the entity type and its three keys.
         expect(structured.entityTypes).toContain('break');
         expect(structured.breakPropertyKeys).toEqual(['after', 'before', 'duration']);
+        // `description` is a directive, not a property key (NL.W0700 warns on the property form).
+        expect(structured.itemPropertyKeys).not.toContain('description');
         // Working calendar (m2p phase 5b): the declaration keywords and their keys.
         expect(structured.configKeywords).toContain('non-working');
         expect(structured.configKeywords).toContain('working');

@@ -378,9 +378,13 @@ export const messages: MessageBundle = {
         `Identifiant ${a.kind} «\u00A0${a.name}\u00A0» en double.`,
 
     // Avertissements
-    'NL.W0700': (a: { key: string; entity: string; suggested: string }) =>
+    'NL.W0700': (a: { key: string; entity: string; suggested: string; directive?: boolean }) =>
         `Propriété inconnue «\u00A0${a.key}\u00A0» sur ${a.entity}. Le moteur de rendu l'ignore.${
-            a.suggested ? ` Vouliez-vous dire «\u00A0${a.suggested}\u00A0»\u00A0?` : ''
+            a.directive
+                ? ` «\u00A0${a.key}\u00A0» est une directive\u00A0: indentez-la sous la déclaration, sous la forme ${a.key} "texte".`
+                : a.suggested
+                  ? ` Vouliez-vous dire «\u00A0${a.suggested}\u00A0»\u00A0?`
+                  : ''
         }`,
     'NL.W0701': (a: W0701Args) =>
         `La vague ${q(a.id)} dans ${q(a.path)} diffère de la définition de ce fichier (${a.fields

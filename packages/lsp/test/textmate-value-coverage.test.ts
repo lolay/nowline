@@ -109,13 +109,10 @@ describe('TextMate: core key tables', () => {
     });
 
     it('colours every entity property key as a key', () => {
-        // `description` is a sub-directive (`description "text"`); the
-        // validator tolerates `description:` as a common typo, so the
-        // grammar does not colour that form.
         const keys = new Set(
-            [...Object.values(ENTITY_KNOWN_PROPS).flatMap((set) => [...set])].concat(
-                [...UNIVERSAL_ENTITY_PROPS].filter((key) => key !== 'description'),
-            ),
+            [...Object.values(ENTITY_KNOWN_PROPS).flatMap((set) => [...set])].concat([
+                ...UNIVERSAL_ENTITY_PROPS,
+            ]),
         );
         expect(keys).toContain('utilization-over-at');
         for (const key of keys) {

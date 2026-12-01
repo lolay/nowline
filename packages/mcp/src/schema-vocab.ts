@@ -56,7 +56,9 @@ export const SCHEMA_VOCABULARY = {
     // a range (`start`, `end`), or a recurring weekday (`every`).
     calendarDeclarationKeys: ['date', 'start', 'end', 'every'],
     // Properties valid on `item` declarations: item-specific keys plus the
-    // universal properties (`labels`, `link`, `style`, `description`).
+    // universal properties (`labels`, `link`, `style`). `description` is
+    // deliberately absent: it is the indented `description "text"` directive,
+    // and written as a `description:` property the validator warns on it.
     // Visual treatment is a single `style:` reference — raw color/style
     // props (`bg`, `fg`, `text`, ...) live in `style`/`default` config blocks.
     itemPropertyKeys: [
@@ -72,7 +74,6 @@ export const SCHEMA_VOCABULARY = {
         'labels',
         'link',
         'style',
-        'description',
     ],
     // Properties valid on a `break` line, nested under an `item` after its
     // optional description (specs/break.md): exactly two of the three.
