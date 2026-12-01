@@ -390,7 +390,7 @@ export function sequenceItem(
             ? {
                   stretches,
                   captionPlacement: measure.captionPlacement,
-                  pauseTooltips: pauseTooltips(node, ctx),
+                  pauseTooltips: pauseTooltips(node, ctx, measure.drawnGaps),
               }
             : {}),
         dateSpan: { startX: logicalLeft, endX: logicalRight },
@@ -470,12 +470,18 @@ export function syntheticItemKey(node: ItemDeclaration): string {
  * the Monday (not the Saturday the stretch's exclusive end falls on). It ends
  * on the next stretch's first day.
  */
-function pauseTooltips(node: ItemDeclaration, ctx: LayoutContext): string[] {
+function pauseTooltips(
+    node: ItemDeclaration,
+    ctx: LayoutContext,
+    drawnGaps?: readonly number[],
+): string[] {
     const stretches = ctx.schedule.byNode.get(node)?.stretches ?? [];
     const { working } = ctx.schedule.calendar;
     const { startDate } = ctx.schedule;
     const lines: string[] = [];
     for (let k = 0; k + 1 < stretches.length; k += 1) {
+        // A pause too narrow to draw is not painted, so it gets no line.
+        if (drawnGaps && !drawnGaps.includes(k)) continue;
         const pauseStart = working.dateAtWorkingIndex(
             startDate,
             working.workingIndexOf(startDate, stretches[k].end),

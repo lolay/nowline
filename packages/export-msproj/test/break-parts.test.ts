@@ -202,6 +202,36 @@ swimlane b "B"
         }
     });
 
+    describe('a break that moves a whole item into a later wave without a gap', () => {
+        const SOURCE = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+wave one "One"
+wave two "Two"
+
+swimlane a "A"
+  item x "X" duration:2w wave:one
+    break duration:10w before:two
+swimlane b "B"
+  item y "Y" duration:1w wave:one
+  item z "Z" duration:1w wave:two
+`;
+
+        it('makes the plain task a member of the wave its work is in, on engine C dates', async () => {
+            const { tasks, task, xml, inputs, schedule } = await exportSource(SOURCE);
+            const x = schedule.items.get('x')!;
+            expect(x.waves).toEqual(['two']);
+            expect(x.stretches).toBeUndefined();
+            expect(tasks.filter((t) => t.name.startsWith('X'))).toHaveLength(1);
+            const xt = task('X');
+            expect(task('One (wave end)').preds).not.toContain(xt.uid);
+            expect(task('Two (wave end)').preds).toContain(xt.uid);
+            expect(xt.preds).toContain(task('One (wave end)').uid);
+            expect(startMismatches(xml, inputs.ast, schedule)).toEqual([]);
+        });
+    });
+
     describe('a break that names a wave the schedule never enters', () => {
         // The wave comes after all the work (`tail`'s Build, specs/break.md
         // decision 46): the scheduler emits no work in it, so the cuts come from

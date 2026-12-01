@@ -448,7 +448,12 @@ function emitItem(
     const status = mapStatus(getProp(applied, 'status'));
     const after = expandAfter(getProps(item, 'after'), ctx);
     const scheduled = ctx.schedule.byNode.get(item);
-    const natural = startTokenFor(after, chain, ctx.startDate, previousWaveOf(item, ctx.waves));
+    const natural = startTokenFor(
+        after,
+        chain,
+        ctx.startDate,
+        previousWaveOf(item, ctx.waves, scheduled?.waves),
+    );
     // A pause that covers the item's start delays it, and Mermaid's `after`
     // cannot follow a break: the first task takes engine C's date instead.
     const startPauses = scheduled?.breakWindows?.filter((w) => w?.overStart).length ?? 0;
@@ -639,10 +644,23 @@ function endTaskIds(node: TrackNode, ctx: Pick<EmitCtx, 'ids' | 'schedule'>): st
     return [parts > 1 ? partId(id, parts) : id];
 }
 
-/** The previous wave's id for a member of wave k >= 2; undefined otherwise. */
-function previousWaveOf(item: ItemDeclaration, waves: WaveCtx | undefined): string | undefined {
+/**
+ * The previous wave's id for a member of wave k >= 2; undefined otherwise. An
+ * item with breaks is a member of the wave its work starts in
+ * (`ScheduledItem.waves[0]`): a break can move all of it into a later wave than
+ * the static `memberWave` (specs/break.md §4.2).
+ */
+function previousWaveOf(
+    item: ItemDeclaration,
+    waves: WaveCtx | undefined,
+    scheduledWaves?: readonly string[],
+): string | undefined {
     if (!waves) return undefined;
-    const k = waves.plan.memberWave(item);
+    const k = scheduledWaves
+        ? scheduledWaves.length > 0
+            ? waves.ids.indexOf(scheduledWaves[0]) + 1 || undefined
+            : undefined
+        : waves.plan.memberWave(item);
     return k !== undefined && k >= 2 ? waves.ids[k - 2] : undefined;
 }
 

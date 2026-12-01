@@ -344,3 +344,33 @@ swimlane a "A"
         expectEngineCDates(md, inputs.ast, schedule);
     });
 });
+
+// A break can move an item wholly into a later wave without a visible gap.
+describe('exportMermaid — a break that moves a whole item into a later wave', () => {
+    const SOURCE = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+wave one "One"
+wave two "Two"
+
+swimlane a "A"
+  item x "X" duration:2w wave:one
+    break duration:10w before:two
+swimlane b "B"
+  item y "Y" duration:1w wave:one
+  item z "Z" duration:1w wave:two
+`;
+
+    it("writes one task on engine C's dates, after the wave it is in", async () => {
+        const { md, inputs, schedule } = await exportSource(SOURCE);
+        expect(schedule.items.get('x')!.waves).toEqual(['two']);
+        expect(schedule.items.get('x')!.stretches).toBeUndefined();
+        const xs = taskLines(md).filter((t) => t.id === 'x');
+        expect(xs).toHaveLength(1);
+        expectEngineCDates(md, inputs.ast, schedule);
+        expect(md).toContain(
+            `:milestone, one, ${schedule.waves!.get('one')!.end.toISOString().slice(0, 10)}`,
+        );
+    });
+});

@@ -121,6 +121,12 @@ interface TaskRow {
     extraPredecessorUids?: number[];
     /** Set on each task of an item split by a break (specs/break.md §8). */
     part?: TaskPart;
+    /**
+     * Set on the plain task of an item with breaks: the wave its scheduled work
+     * is in (`ScheduledItem.waves[0]`), undefined for background work. It
+     * replaces the static `WavePlan.memberWave`, which a break can contradict.
+     */
+    scheduledWave?: { id?: string };
 }
 
 /** One stretch of an item with a gap, exported as a task of its own. */
@@ -496,7 +502,7 @@ function emitTaskRow(
     const base: PartSpan[] = stretches
         ? stretches.map((s) => ({ start: s.start, days: s.days, wave: s.wave }))
         : scheduled
-          ? [{ start: scheduled.start, days: scheduled.days, wave: firstWaveName(item, schedule) }]
+          ? [{ start: scheduled.start, days: scheduled.days, wave: scheduled.waves?.[0] }]
           : [];
     // A pause that covers the item's start delays it, and MS Project's links
     // cannot follow a break: the first task starts no earlier than engine C's
@@ -522,6 +528,9 @@ function emitTaskRow(
             ownerRefs: ownerRefsOf('item', item, ctx),
             node: item,
             ...(notBefore ? { notBefore: isoDate(notBefore) } : {}),
+            // The one task is a member of the wave its work is in, which a
+            // break can move away from the item's declared wave.
+            ...(scheduled?.waves ? { scheduledWave: { id: parts[0]?.wave } } : {}),
             ...linkNotes,
         });
         return uid;
@@ -605,14 +614,6 @@ function emitParts(
 
 function isoDate(date: Date): string {
     return date.toISOString().slice(0, 10);
-}
-
-/** The name of the wave an item's first piece is in, when it has one. */
-function firstWaveName(item: ItemDeclaration, schedule: RoadmapSchedule): string | undefined {
-    const plan = schedule.plan;
-    if (!plan || breaksOf(item).length === 0) return undefined;
-    const first = plan.pieceWaves(item)[0];
-    return first === undefined ? undefined : (plan.waves[first - 1]?.name as string | undefined);
 }
 
 /**
@@ -820,9 +821,11 @@ function addWaveTasks(
         // is held by that wave's barrier and holds its end.
         const k = t.part
             ? waveIndexOf(plan, t.part.wave)
-            : t.node
-              ? plan.memberWave(t.node)
-              : undefined;
+            : t.scheduledWave
+              ? waveIndexOf(plan, t.scheduledWave.id)
+              : t.node
+                ? plan.memberWave(t.node)
+                : undefined;
         if (k === undefined) continue;
         const extra = [...floorUids[k - 1]];
         if (k >= 2) extra.unshift(endUids[k - 2]);

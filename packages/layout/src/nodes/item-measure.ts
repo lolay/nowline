@@ -69,8 +69,8 @@ import {
     itemBarInsetPx,
     itemVisualWidth,
     measureItemCaption,
+    planStretches,
     resolveCaptionTitleLines,
-    stretchBoxes,
 } from './item-node.js';
 
 /** A label chip measured at its natural width, before it is placed. */
@@ -106,6 +106,12 @@ export interface ItemMeasure extends ItemNodeGeometry {
      * spilled right of the last stretch (specs/break.md §6).
      */
     captionPlacement?: 'inside' | 'gap' | 'last';
+    /**
+     * Only with `stretches`: for each drawn pause, the index of its gap in
+     * `breaks.stretches` (a pause too narrow to draw merged its two stretches,
+     * so it is not listed; specs/break.md decision 37).
+     */
+    drawnGaps?: number[];
     /**
      * The x the spill column hangs from, only with `stretches`: the first
      * stretch's right edge for `inside` and `gap`, the last one's for `last`.
@@ -633,10 +639,18 @@ export function measureItem(
     // An item with a real gap draws one bar per stretch and lays its caption
     // out ONCE, against the first (specs/break.md §6): every fit below reads
     // that bar's width, `visualWidth` stays the hull `ItemNode` boxes.
-    const stretches =
+    // Pauses too narrow to draw merge their neighbours into one bar
+    // (`planStretches`); with one bar left the item paints as a plain one.
+    const plan =
         breaks && breaks.stretches.length > 1
-            ? stretchBoxes(breaks.stretches, itemStartX + itemBarInsetPx(naturalWidth), visualWidth)
+            ? planStretches(
+                  breaks.stretches,
+                  itemStartX + itemBarInsetPx(naturalWidth),
+                  visualWidth,
+              )
             : undefined;
+    const stretches = plan && plan.boxes.length > 1 ? plan.boxes : undefined;
+    const drawnGaps = stretches ? plan?.gaps : undefined;
     const captionBarWidth = stretches ? stretches[0].width : visualWidth;
 
     const link = parseLinkIcon(propValue(props, 'link'));
@@ -811,7 +825,7 @@ export function measureItem(
         startX,
         itemStartX,
         ...(breaks ? { breaks } : {}),
-        ...(stretches ? { stretches, captionPlacement, spillBarRightX } : {}),
+        ...(stretches ? { stretches, drawnGaps, captionPlacement, spillBarRightX } : {}),
         captionBarWidth,
         durationDays,
         naturalWidth,
