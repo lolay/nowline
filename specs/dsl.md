@@ -321,6 +321,8 @@ These properties and directives are valid on every entity type: items, swimlanes
 | `style`              | identifier    | Single reference to a named style declared in config. `style:enterprise`. This is the only visual property allowed on an entity. |
 | `description`        | sub-directive | Indented under the entity. Longer explanatory text. `description "Details here"`                     |
 
+`description` is a directive only. Written as a property (`item a duration:1w description:"x"`) it draws the unknown-property warning `NL.W0700`, with a hint to indent `description "x"` under the declaration, because nothing reads the property form.
+
 **Content vs. rendering separation.** Entities in the roadmap section carry only semantic information (identity, ownership, sequencing, sizing, state, categorisation) plus an optional single `style:id` reference. Raw style properties (`bg`, `fg`, `text`, `border`, `icon`, `shadow`, `font`, `weight`, `italic`, `text-size`, `padding`, `spacing`, `header-height`, `corner-radius`, `bracket`, `header-position`, `capacity-icon`, `timeline-position`, `minor-grid`, `non-working`) may only appear in `style` blocks and `default <entity>` lines — both of which live in `config`. To flag an item in red, declare a named style in config (`style flagged` with `bg: red` properties indented beneath) and reference it (`item blocked-work style:flagged`).
 
 
@@ -1020,6 +1022,8 @@ default group padding:xs spacing:xs
 | `default milestone`| `date`, `after`, `link`, `description`                                  | `date`/`after` are identity/sizing properties — at least one is required per milestone.                                                         |
 | `default anchor`   | `date`, `link`, `description`                                           | `date` is required and anchor-specific.                                                                                                         |
 | `default footnote` | `on`, `link`, `description`                                             | `on` is the attachment target — identity-defining.                                                                                              |
+
+`description` is banned on every `default <entity>` line, including `default swimlane`, `default roadmap`, `default parallel` and `default group`: it is a per-entity directive, and the `description:` property form is read by nothing.
 
 **`wave` is banned on every `default <entity>` line**, for the same reason as `after:` (sequencing creates invisible dependencies). The check depends on the roadmap: when it has waves, `default <entity> wave:…` is an error with the Validation Rule 23 message; when it has none, it is the warning `NL.W0702`, because v1 files may already carry the key. There is no `default wave`.
 

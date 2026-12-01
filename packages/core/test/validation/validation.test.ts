@@ -1596,11 +1596,76 @@ swimlane s
     });
 
     it('NL.W0700: typo close to a known key includes a "did you mean" suggestion', async () => {
-        const r = await parse(`roadmap r\nswimlane s\n  item a duration:1w descripton:"x"\n`);
+        const r = await parse(`roadmap r\nswimlane s\n  item a duration:1w ownr:jane\n`);
         const warnings = warningMessages(r.diagnostics);
-        const hit = warnings.find((m) => /Unknown property "descripton"/.test(m));
+        const hit = warnings.find((m) => /Unknown property "ownr"/.test(m));
         expect(hit).toBeDefined();
-        expect(hit).toMatch(/Did you mean "description"\?/);
+        expect(hit).toMatch(/Did you mean "owner"\?/);
+    });
+
+    it('NL.W0700: description: as a property warns on every entity and points to the directive', async () => {
+        const r = await parse(
+            `${[
+                `roadmap r "R" start:2026-01-05 description:"a"`,
+                `anchor k date:2026-01-12 description:"b"`,
+                `swimlane s description:"c"`,
+                `  item a duration:1w description:"d"`,
+                `  parallel p description:"e"`,
+                `    item b duration:1w`,
+                `    item c duration:1w`,
+                `  group g description:"f"`,
+                `    item d duration:1w`,
+                `milestone m date:2026-02-02 description:"g"`,
+                `footnote fn "N" on:a description:"h"`,
+            ].join('\n')}\n`,
+        );
+        const warnings = warningMessages(r.diagnostics).filter((m) => /Unknown property/.test(m));
+        expect(warnings).toHaveLength(8);
+        for (const w of warnings) {
+            expect(w).toMatch(/Unknown property "description" on /);
+            expect(w).not.toMatch(/Did you mean/);
+            // A roadmap has no description directive, so it gets no hint toward one.
+            if (!/ on roadmap /.test(w)) {
+                expect(w).toMatch(/indent it under the declaration as description "text"/);
+            }
+        }
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it('NL.W0700: the description directive form draws no warning', async () => {
+        const r = await parse(
+            `${[
+                `roadmap r "R" start:2026-01-05`,
+                `swimlane s`,
+                `  description "A lane"`,
+                `  item a duration:1w`,
+                `    description "An item"`,
+                `milestone m date:2026-02-02`,
+                `  description "A milestone"`,
+            ].join('\n')}\n`,
+        );
+        expect(r.parserErrors).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([]);
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it('NL.W0700: description: on a default line is an error on every entity type', async () => {
+        const r = await parse(
+            `${[
+                `config`,
+                `default item description:"x"`,
+                `default swimlane description:"x"`,
+                `default roadmap description:"x"`,
+                `default parallel description:"x"`,
+                `default group description:"x"`,
+                `roadmap r`,
+                `swimlane s`,
+                `  item a duration:1w`,
+            ].join('\n')}\n`,
+        );
+        expect(
+            errorMessages(r.diagnostics).filter((m) => /"description" cannot be set on/.test(m)),
+        ).toHaveLength(5);
     });
 
     it('NL.W0700: "progress" on an item suggests status: + remaining:', async () => {
