@@ -2,6 +2,7 @@
 // chart body, with the diamonds and labels that sit in the marker row.
 
 import type {
+    AuthoredStyle,
     MarkerFootnoteRun,
     PositionedAnchor,
     PositionedMilestone,
@@ -13,20 +14,48 @@ import {
     MARKER_FOOTNOTE_FONT_SIZE_PX,
     MARKER_FOOTNOTE_GAP_PX,
 } from '@nowline/layout';
+import { authoredTextAttrs, type FootnoteInks, footnoteRunMarkup } from './authored.js';
 import type { FontFamilies } from './render.js';
-import { escText, num, tag, textTag } from './xml.js';
+import { shadowFilterUrl } from './shadow.js';
+import { escText, num, tag } from './xml.js';
 
-export function renderAnchor(a: PositionedAnchor, palette: Theme, fonts: FontFamilies): string {
+/**
+ * The dash a marker's cut line takes from its `border:` (specs/rendering.md
+ * "Styles on vocabulary and markers"): `solid` draws none, `dashed` and
+ * `dotted` their pattern; unset keeps the marker's own `fallback`.
+ */
+function cutLineDash(
+    border: AuthoredStyle['border'],
+    fallback: string,
+    patterns: { dashed: string; dotted: string },
+): string | null {
+    if (border === undefined) return fallback;
+    if (border === 'solid') return null;
+    return patterns[border];
+}
+
+const ANCHOR_CUT_DASH = '1 3';
+const ANCHOR_CUT_DASHES = { dashed: '4 3', dotted: ANCHOR_CUT_DASH };
+const MILESTONE_CUT_DASHES = { dashed: ACCENT_DASH_PATTERN, dotted: '1 4' };
+
+export function renderAnchor(
+    a: PositionedAnchor,
+    idPrefix: string,
+    palette: Theme,
+    fonts: FontFamilies,
+    inks: FootnoteInks,
+): string {
     const size = a.radius;
     const cx = a.center.x;
     const cy = a.center.y;
-    const fill = palette.anchorDiamond.fill;
-    const stroke = palette.anchorDiamond.stroke;
+    const fill = a.authored?.bg ?? palette.anchorDiamond.fill;
+    const stroke = a.authored?.fg ?? palette.anchorDiamond.stroke;
     const diamond = tag('path', {
         d: `M${num(cx)} ${num(cy - size)} L${num(cx + size)} ${num(cy)} L${num(cx)} ${num(cy + size)} L${num(cx - size)} ${num(cy)} Z`,
         fill,
         stroke,
         'stroke-width': 1.25,
+        filter: a.authored?.shadow ? shadowFilterUrl(idPrefix, a.authored.shadow) : null,
     });
     const labelColor = palette.anchorDiamond.label;
     // For left-flipped labels, anchor the text at its RIGHT edge using
@@ -44,9 +73,10 @@ export function renderAnchor(a: PositionedAnchor, palette: Theme, fonts: FontFam
         'font-family': fonts.sans,
         'font-size': 10,
         fill: labelColor,
+        ...authoredTextAttrs(a.authored, fonts),
     };
     if (a.labelSide === 'left') labelAttrs['text-anchor'] = 'end';
-    const label = markerLabel(labelAttrs, a.title, a.footnoteRun);
+    const label = markerLabel(labelAttrs, a.title, a.footnoteRun, inks);
     return tag(
         'g',
         { 'data-layer': 'anchor', 'data-id': a.id ?? null },
@@ -55,7 +85,7 @@ export function renderAnchor(a: PositionedAnchor, palette: Theme, fonts: FontFam
 }
 
 export function renderAnchorCutLine(a: PositionedAnchor, palette: Theme): string {
-    const stroke = palette.anchorDiamond.cutLine;
+    const stroke = a.authored?.fg ?? palette.anchorDiamond.cutLine;
     return tag('line', {
         x1: num(a.center.x),
         y1: num(a.center.y + a.radius + 1),
@@ -63,26 +93,34 @@ export function renderAnchorCutLine(a: PositionedAnchor, palette: Theme): string
         y2: num(a.cutBottomY),
         stroke,
         'stroke-width': 1,
-        'stroke-dasharray': '1 3',
+        'stroke-dasharray': cutLineDash(a.authored?.border, ANCHOR_CUT_DASH, ANCHOR_CUT_DASHES),
     });
 }
 
 export function renderMilestone(
     m: PositionedMilestone,
+    idPrefix: string,
     palette: Theme,
     fonts: FontFamilies,
+    inks: FootnoteInks,
 ): string {
     const cx = m.center.x;
     const cy = m.center.y;
     const r = m.radius;
     const overrun = palette.milestoneDiamond.cutLineOverrun;
-    const diamond = (x: number, fill: string): string =>
+    const shadow = m.authored?.shadow ? shadowFilterUrl(idPrefix, m.authored.shadow) : null;
+    // The milestone's own diamond takes its `bg` fill and `fg` outline; the
+    // overrun diamond on a missed date keeps the theme's overrun colour.
+    const diamond = (x: number, fill: string, stroke: string = fill): string =>
         tag('path', {
             d: `M${num(x)} ${num(cy - r)} L${num(x + r)} ${num(cy)} L${num(x)} ${num(cy + r)} L${num(x - r)} ${num(cy)} Z`,
             fill,
-            stroke: fill,
+            stroke,
             'stroke-width': 1,
+            filter: shadow,
         });
+    const ownFill = m.authored?.bg ?? palette.milestoneDiamond.fill;
+    const ownStroke = m.authored?.fg ?? ownFill;
     // An overrun dated milestone paints its diamond in the overrun colour
     // (specs/rendering.md, Milestones). When it slipped, that diamond marks
     // the missed date and a dotted span runs on to a second diamond, in the
@@ -101,12 +139,12 @@ export function renderMilestone(
                 'stroke-dasharray': '3 3',
                 'stroke-linecap': 'round',
             }) +
-            diamond(slipX, palette.milestoneDiamond.fill);
+            diamond(slipX, ownFill, ownStroke);
     } else {
-        flag = diamond(cx, m.isOverrun ? overrun : palette.milestoneDiamond.fill);
+        flag = m.isOverrun ? diamond(cx, overrun) : diamond(cx, ownFill, ownStroke);
     }
-    const labelColor =
-        m.isOverrun && slipX === undefined ? overrun : palette.milestoneDiamond.label;
+    const overrunLabel = m.isOverrun && slipX === undefined;
+    const labelColor = overrunLabel ? overrun : palette.milestoneDiamond.label;
     // See renderAnchor — left-flipped labels use `text-anchor: end` so
     // the visual right edge sits at `diamondLeft - 6`, matching the
     // 6 px rhythm of right-side labels.
@@ -118,9 +156,12 @@ export function renderMilestone(
         'font-size': 10,
         'font-weight': 600,
         fill: labelColor,
+        ...authoredTextAttrs(m.authored, fonts),
     };
+    // An overrun label keeps the overrun colour: it marks the slip.
+    if (overrunLabel) labelAttrs.fill = overrun;
     if (m.labelSide === 'left') labelAttrs['text-anchor'] = 'end';
-    const label = markerLabel(labelAttrs, m.title, m.footnoteRun);
+    const label = markerLabel(labelAttrs, m.title, m.footnoteRun, inks);
     return tag(
         'g',
         { 'data-layer': 'milestone', 'data-id': m.id ?? null },
@@ -141,8 +182,9 @@ function markerLabel(
     attrs: Record<string, string | number | null | undefined>,
     title: string,
     footnoteRun: MarkerFootnoteRun | undefined,
+    inks: FootnoteInks,
 ): string {
-    if (!footnoteRun) return title ? textTag(attrs, title) : '';
+    if (!footnoteRun) return title ? tag('text', attrs, escText(title)) : '';
     const superscript = tag(
         'tspan',
         {
@@ -151,7 +193,7 @@ function markerLabel(
             'font-size': MARKER_FOOTNOTE_FONT_SIZE_PX,
             'font-weight': 700,
         },
-        escText(footnoteRun.text),
+        footnoteRunMarkup(footnoteRun.text, inks),
     );
     return tag('text', attrs, escText(title) + superscript);
 }
@@ -177,7 +219,7 @@ export function renderMilestoneCutLine(
     const stroke =
         m.isOverrun && m.slip === undefined
             ? palette.milestoneDiamond.cutLineOverrun
-            : palette.milestoneDiamond.cutLineNormal;
+            : (m.authored?.fg ?? palette.milestoneDiamond.cutLineNormal);
     const parts: string[] = [];
     // A milestone on a wave boundary draws no cut line: the boundary
     // already marks that instant (specs/waves.md §9.2).
@@ -190,7 +232,11 @@ export function renderMilestoneCutLine(
                 y2: num(m.cutBottomY),
                 stroke,
                 'stroke-width': 2,
-                'stroke-dasharray': ACCENT_DASH_PATTERN,
+                'stroke-dasharray': cutLineDash(
+                    m.authored?.border,
+                    ACCENT_DASH_PATTERN,
+                    MILESTONE_CUT_DASHES,
+                ),
                 'stroke-linecap': 'round',
             }),
         );

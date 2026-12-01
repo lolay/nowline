@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:14ad77b6993846df5fb42c1118017bc4d1258c99d1d95170f620f7db85ec13e5
+.\" translated-from: nowline.5 sha256:70a95d394b0e724628f13c02f3e1178601384936801f981de54dec7a7a5d87ef
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -2003,6 +2003,91 @@ de
 .Xr nowline 1
 et son équivalent sur chaque autre surface la remplacent.
 .El
+.Ss Styles du vocabulaire et des marqueurs
+Un
+.Sy person , team , size , status , anchor , milestone
+ou
+.Sy footnote
+prend
+.Sy style:
+comme toute autre entité, et les ancres, jalons et notes de bas de page
+prennent aussi une ligne
+.Sy default .
+Chacun ne dessine que les clés qui trouvent leur place là où il
+apparaît\ :
+.Bl -tag -width "anchor, milestone"
+.It Sy person , team
+Son nom là où il est un
+.Sy owner: ,
+dans la ligne meta d'un élément et dans la chiclette d'un swimlane.
+.Sy text
+colore le nom (et le glyphe de la chiclette),
+.Sy font , weight
+et
+.Sy italic
+le mettent en forme, et
+.Sy icon
+remplace le glyphe de personne ou de groupe de la chiclette.
+.It Sy size
+Son jeton dans la ligne meta d'un élément\ :
+.Sy text , font , weight , italic .
+.It Sy status
+La barre de chaque élément qui l'a\ :
+.Sy bg
+teinte la barre,
+.Sy fg
+colore sa bordure, sa ligne meta et sa pastille de statut, et
+.Sy text
+son titre, chacun seulement là où la ligne
+.Sy default item
+et le
+.Sy style:
+de l'élément ont laissé la valeur du thème.
+Une légende qui déborde d'une barre étroite prend les couleurs du thème.
+.It Sy anchor , milestone
+.Sy bg
+remplit le losange,
+.Sy fg
+le borde et colore la ligne de coupe,
+.Sy border
+fixe le tireté de la ligne de coupe
+.Pf ( Sy solid
+la trace pleine),
+.Sy shadow
+ombre le losange, et
+.Sy text , font , weight
+et
+.Sy italic
+mettent en forme le libellé.
+Un jalon dépassé garde la couleur de dépassement du thème là où elle
+marque le glissement.
+.It Sy footnote
+.Sy fg
+colore son numéro, dans le panneau des notes et sur chaque entité à
+laquelle elle est rattachée,
+.Sy text
+son titre et sa description,
+.Sy font
+les deux, et
+.Sy weight
+et
+.Sy italic
+le titre.
+.El
+.Pp
+.Sy text:none
+sur une personne, une équipe ou une taille masque son nom ou son jeton.
+.Sy text-size
+ne se dessine sur aucun d'eux.
+Toute autre clé ne dessine rien et déclenche l'avertissement
+.Sy NL.W0703 ,
+sur la clé
+.Sy style:
+(en nommant les clés) ou sur la clé d'une ligne
+.Sy default anchor , default milestone
+ou
+.Sy default footnote .
+Une entité sans style se dessine comme avant.
 .Pp
 Les noms d'icône intégrés sont rendus à partir d'une bibliothèque
 SVG conservée et livrée avec le moteur de production, et non à
@@ -2397,6 +2482,19 @@ Sur toute autre ligne
 .Sy default ,
 elles sont ignorées avec l'avertissement
 .Sy NL.W0703 .
+Le même avertissement couvre toute clé qu'un
+.Sy person , team , size , status , anchor , milestone
+ou
+.Sy footnote
+ne dessine pas
+.Pq voir Sx Styles du vocabulaire et des marqueurs :
+sur la clé d'une ligne
+.Sy default anchor , default milestone
+ou
+.Sy default footnote ,
+et sur la clé
+.Sy style:
+de chacun des sept, en nommant toute clé de ce genre que le style définit.
 Les blocs
 .Sy style
 ne sont pas vérifiés.

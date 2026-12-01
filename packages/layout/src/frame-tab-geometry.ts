@@ -26,6 +26,7 @@
 // gap while narrow text ("Sprint pts") reserved a wide hole.
 
 import { ITEM_LINK_ICON_TILE_SIZE_PX } from './item-bar-geometry.js';
+import type { AuthoredStyle } from './types.js';
 
 /** Font size (px) of the 600-weight title in `FONT_STACK.sans`. */
 export const FRAME_TAB_TITLE_FONT_SIZE_PX = 12;
@@ -88,9 +89,25 @@ export function estimateSemiboldTextWidth(
     return em * fontSizePx;
 }
 
-/** Estimated rendered width (px) of a frame-tab owner name, without its glyph. */
-export function estimateFrameTabOwnerWidth(owner: string): number {
-    return estimateClassedEm(owner) * FRAME_TAB_OWNER_FONT_SIZE_PX * REGULAR_WEIGHT_SCALE;
+// A bold owner name (its person's or team's `weight:bold`) draws a little
+// wider than the semibold the classes are calibrated to, and a mono one
+// wider again.
+const BOLD_WEIGHT_SCALE = 1.03;
+// One mono advance for an owner name, with room for the common UI monospace
+// fonts (SF Mono, Menlo and DejaVu Sans Mono draw at about 0.6 em).
+const MONO_ADVANCE_EM = 0.63;
+
+/**
+ * Estimated rendered width (px) of a frame-tab owner name, without its
+ * glyph. `style` is the owner's authored style, when it has one.
+ */
+export function estimateFrameTabOwnerWidth(owner: string, style?: AuthoredStyle): number {
+    const weightScale = style?.weight === 'bold' ? BOLD_WEIGHT_SCALE : REGULAR_WEIGHT_SCALE;
+    // Mono draws every glyph at one advance, so narrow letters don't count
+    // narrow there.
+    const em =
+        style?.font === 'mono' ? [...owner].length * MONO_ADVANCE_EM : estimateClassedEm(owner);
+    return em * FRAME_TAB_OWNER_FONT_SIZE_PX * weightScale;
 }
 
 /**
@@ -196,6 +213,8 @@ export function frameTabGeometry(
      * an unlinked tab keeps the sans-class estimate it always had.
      */
     titleFont: string = 'sans',
+    /** The owner's own style (`PositionedSwimlane.ownerStyle`), when it has one. */
+    ownerStyle?: AuthoredStyle,
 ): FrameTabGeometry {
     const tabX = boxX + FRAME_TAB_OFFSET_FROM_BOX_PX;
     const titleX = tabX + FRAME_TAB_LEFT_INSET_PX;
@@ -215,12 +234,14 @@ export function frameTabGeometry(
     let ownerX = 0;
     let ownerTextX = 0;
     if (owner) {
-        ownerTextWidth =
-            FRAME_TAB_OWNER_GLYPH_PX +
-            FRAME_TAB_OWNER_GLYPH_GAP_PX +
-            estimateFrameTabOwnerWidth(owner);
+        // `icon:none` on the owner's style draws no glyph, so it takes no slot.
+        const glyphSlot =
+            ownerStyle?.icon === 'none'
+                ? 0
+                : FRAME_TAB_OWNER_GLYPH_PX + FRAME_TAB_OWNER_GLYPH_GAP_PX;
+        ownerTextWidth = glyphSlot + estimateFrameTabOwnerWidth(owner, ownerStyle);
         ownerX = cursorX + FRAME_TAB_INNER_GAP_PX;
-        ownerTextX = ownerX + FRAME_TAB_OWNER_GLYPH_PX + FRAME_TAB_OWNER_GLYPH_GAP_PX;
+        ownerTextX = ownerX + glyphSlot;
         cursorX = ownerX + ownerTextWidth;
     }
 

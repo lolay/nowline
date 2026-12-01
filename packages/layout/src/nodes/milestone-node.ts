@@ -21,8 +21,9 @@ import type { MilestoneDeclaration } from '@nowline/core';
 import { formatIsoDate, parseIsoDate, propValue, propValues } from '../dsl-utils.js';
 import { itemSlackAttachY } from '../item-port-geometry.js';
 import { footnoteNumbersOn, type LayoutContext } from '../layout-context.js';
-import { resolveStyle } from '../style-resolution.js';
+import { isAuthoredStyleEmpty, resolveAuthoredStyle, resolveStyle } from '../style-resolution.js';
 import type {
+    AuthoredStyle,
     MarkerFootnoteRun,
     MarkerRowPlacement,
     Point,
@@ -214,6 +215,8 @@ export interface MilestonePlacement {
     hiddenDate?: string;
     /** Footnotes whose `on:` names the milestone; omitted without. */
     footnoteRun?: MarkerFootnoteRun;
+    /** As `PositionedMilestone.authored`. */
+    authored?: AuthoredStyle;
 }
 
 export class MilestoneNode {
@@ -325,6 +328,8 @@ export class MilestoneNode {
         const footnoteRun = markerFootnoteRun(footnoteNumbersOn(this.id, ctx));
         if (footnoteRun)
             placement.footnoteRun = { text: footnoteRun.text, width: footnoteRun.width };
+        const authored = resolveAuthoredStyle('milestone', m.properties, ctx.styleCtx);
+        if (!isAuthoredStyleEmpty(authored)) placement.authored = authored;
         // On a wave boundary the boundary line carries the vertical. A
         // slipped milestone's cut line sits at `slipX`; an overrun one that
         // did not slip keeps its red cut line, so it never counts as on a
@@ -402,6 +407,7 @@ export function positionMilestones(
         if (p.overrunDate !== undefined) positioned.overrunDate = p.overrunDate;
         if (p.hiddenDate !== undefined) positioned.hiddenDate = p.hiddenDate;
         if (p.footnoteRun !== undefined) positioned.footnoteRun = p.footnoteRun;
+        if (p.authored !== undefined) positioned.authored = p.authored;
         return positioned;
     });
 }
