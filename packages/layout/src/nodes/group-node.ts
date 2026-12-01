@@ -77,16 +77,15 @@ export class GroupNode {
         // box opens at, and reserves nothing (specs/waves.md §9.7). An id
         // alone does not make it titled (Example 4's `api-track`), and
         // `labels:` does not count: a group draws no label chips (NL.W0706).
-        // A footnote or the group's own `owner:` does: each needs a header
-        // to sit in. A `default group owner:` does not, or every membership
-        // group in the roadmap would grow a header.
+        // A footnote or an owner does: each needs a header to sit in. A
+        // `default group owner:` counts as if written on the group.
         const waveOnly =
             ctx.waves !== undefined &&
             node.title === undefined &&
             propValue(node.properties, 'wave') !== undefined &&
             propValue(node.properties, 'style') === undefined &&
             footnotes.length === 0 &&
-            propValue(node.properties, 'owner') === undefined;
+            ownerDisplay === undefined;
         const title = waveOnly ? undefined : (node.title ?? node.name);
         const owner = waveOnly ? undefined : ownerDisplay;
 

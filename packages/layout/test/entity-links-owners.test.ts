@@ -443,7 +443,7 @@ swimlane s "S"
         expect(p.owner).toBe('Platform Team');
     });
 
-    it('keeps a wave-only group drawing nothing under a default group owner', async () => {
+    it("draws a wave group's header for a default group owner, as for its own", async () => {
         const model = await lay(`nowline v1
 
 config
@@ -462,9 +462,9 @@ swimlane s "S"
   item b "B" duration:1w wave:w2
 `);
         const group = model.swimlanes[0].children[0] as PositionedGroup;
-        expect(group.waveOnly).toBe(true);
-        expect(group.owner).toBeUndefined();
-        expect(group.headerHeight).toBe(0);
+        expect(group.waveOnly).toBeUndefined();
+        expect(group.owner).toBe('Sam Chen');
+        expect(group.headerHeight).toBe(CONTAINER_HEADER_BAND_PX);
     });
 
     it('draws the header of a wave group that carries an owner', async () => {

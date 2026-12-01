@@ -1042,7 +1042,7 @@ One line of 10 px `wave.labelText` at the chart origin: a hatch swatch with `Bac
 
 ### 9.7 Groups that carry `wave:`
 
-- In a roadmap with waves, a group with no title, no `style:`, no `owner:` and no footnote naming it that carries `wave:` draws no bracket and no label. It exists only to assign membership. An id alone is not a title: `group api-track wave:w1` draws nothing either (Example 4). `labels:` does not keep the group drawn, since only items draw label chips (`NL.W0706`): `group wave:w1 labels:x` draws nothing too.
+- In a roadmap with waves, a group with no title, no `style:`, no `owner:` (written on it or applied by `default group owner:`) and no footnote naming it that carries `wave:` draws no bracket and no label. It exists only to assign membership. An id alone is not a title: `group api-track wave:w1` draws nothing either (Example 4). `labels:` does not keep the group drawn, since only items draw label chips (`NL.W0706`): `group wave:w1 labels:x` draws nothing too.
 - Without this rule, the default themes' `bracket: solid` would paint a slate `[` exactly over the boundary at `S_k`, because `group wave:k` opens there.
 - A titled group with `wave:` keeps its bracket, and so do one a footnote names and one with `owner:`: the number and the owner each need a header to sit in (specs/rendering.md § Wave-only groups).
 - The rule is gated on `wave:` being present.
