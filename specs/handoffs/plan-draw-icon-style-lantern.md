@@ -1,6 +1,6 @@
 # Plan: draw `icon:` where an entity has a slot
 
-Status: m1 proposal shown to the Owner; waiting on the four design questions below before implementing.
+Status: design approved by the Owner (answers below); implementing m1.s1.
 
 Branch: `claude/confident-gates-lyv2i9` (runner-assigned; the prompt's `feature/draw-icon-style` is the topic name only).
 
@@ -18,17 +18,17 @@ Branch: `claude/confident-gates-lyv2i9` (runner-assigned; the prompt's `feature/
 | label | Its chip, before the text; the chip widens by the icon | 9 px | the chip's text colour |
 | anchor, milestone | Marker row, between the diamond and the label (mirrored when the label flips left) | 11 px | the label's colour |
 | footnote | Its panel entry, before the title. Not on the superscripts on hosts. | 11 px | the title's colour |
-| person, team | Today: replaces the lane tab's owner glyph. Add: replaces the group/parallel header's owner glyph too, and `shield`, `warning`, `lock` now draw. | as today | as today |
-| status | Question 1 | | |
-| size | Question 2 | | |
-| roadmap | Question 3 | | |
-| wave | Question 4 | | |
+| person, team | Replaces the lane tab's owner glyph (today) and the group/parallel header's owner glyph (new), and leads its name in an item's meta line (new, like size). `shield`, `warning`, `lock` now draw. | as today; 11 px in the meta line | as today; the meta line's colour |
+| status | Replaces the status dot on every item with that status | 12 px, centred on the dot | the dot's colour |
+| size | Before its token in the meta line (`★ 3`) | 11 px | the meta line's colour |
+| roadmap | Before the header card's title | the title's cap height | the title's colour |
+| wave | Before the strip label, like the date-floor glyph; dropped when the cell is too narrow | 12 px | the label's colour |
 
-Value forms, every slot: a library name draws its SVG; a `symbol` id draws its `unicode:` as text; an inline literal draws as text; `multiplier` draws `×`; `none` (the default) draws nothing and reserves nothing. Where `text:none` hides the slot's text, the icon goes with it.
+Value forms, every slot: a library name draws its SVG; a `symbol` id draws its `unicode:` as text; an inline literal draws as text; `multiplier` draws `×`; `none` (the default) draws nothing and reserves nothing. An explicit `icon:` survives `text:none`: the words are hidden and the icon draws alone in the slot's theme colour. A person or team without `icon:` still hides its default glyph with its name.
 
 Library: add Lucide `shield`, `triangle-alert` (as `warning`) and `lock` to `RENDERER_BUILTIN_ICON_SVG`, 24x24, `currentColor`, ASCII `S`, `!`, `L` (to confirm against the rendering.md glyph table).
 
-Warnings (`NL.W0703`): `icon` joins the drawn keys of anchor, milestone and footnote (it warns there today). Entities answered "warn" below keep or gain the warning.
+Warnings (`NL.W0703`): every entity that takes `style:` now has a slot, so `icon` warns nowhere: it joins the drawn keys of size, status, anchor, milestone and footnote.
 
 Unstyled renders: no rendered fixture under `examples/` or `tests/` sets `icon:` today (only `tests/grammar-properties.nowline`, which is not rendered), so every existing SVG and snapshot stays byte-identical. A new `tests/style-icons.nowline` fixture covers every slot.
 
@@ -37,12 +37,15 @@ Unstyled renders: no rendered fixture under `examples/` or `tests/` sets `icon:`
 Renders from a renderer-only hack (since reverted), saved to the session's outputs bucket:
 `icon-slots.nowline`, `icon-slots-before.png`, `icon-slots-after.png`, `icon-mock-hack.patch`.
 
-## Questions for the Owner
+## Decisions (Owner, 2026-12-01)
 
-1. status: replace the status dot with the icon, in the dot's colour, on every item with that status (recommended), or warn.
-2. size: warn, no slot (recommended), or draw before the size token in the meta line.
-3. roadmap: draw before the header card's title (recommended), or warn (the logo already fills that role).
-4. wave: draw before the strip label, like the date-floor glyph (recommended), or warn.
+1. status: replace the status dot.
+2. size: draw before the token (`★ 3`). Use cases discussed: points, a flag on a bucket, glyph-only tokens (a Unicode glyph can already be the size's title).
+3. roadmap: before the header title.
+4. wave: before the strip label.
+5. An explicit `icon:` survives `text:none` (icon only), on every entity.
+
+Follow-on by the same rule (agent's call, reported): a person's or team's `icon:` also leads its name in an item's meta line.
 
 ## Steps (after the answers)
 
