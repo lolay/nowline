@@ -5,10 +5,11 @@
 // `checkIncludedReferences` once per root pipeline to report each included
 // file's unresolved references in that file, as its own validation would,
 // and `checkIncludedStatuses` for Validation Rule 15's status references.
+// `checkIncludedReferences` also reports its `size:` references (NL.E0304).
 
 import { AstUtils } from 'langium';
 import type { NowlineFile } from '../generated/ast.js';
-import type { E0303Args } from '../i18n/index.js';
+import type { E0303Args, E0304Args } from '../i18n/index.js';
 import { tr } from '../i18n/index.js';
 import type { ResolveDiagnostic, ResolvedConfig, ResolvedContent } from './include-resolver.js';
 import { hasParseErrors, nodeLocation, type WaveIncludeEdge } from './include-waves.js';
@@ -18,10 +19,11 @@ import {
     undrawableFootnoteTargets,
     unresolvedReferences,
 } from './references.js';
+import { sizeProblems } from './size-references.js';
 import { mergedDefaultStatusProblems, statusProblems } from './status-references.js';
 
 /**
- * NL.E0302, NL.E0506 and NL.W0707 for every file reachable from the root through `merge` and
+ * NL.E0302, NL.E0304, NL.E0506 and NL.W0707 for every file reachable from the root through `merge` and
  * `isolate` edges, each file once, at the reference's property in that file.
  * A `roadmap:ignore` child's content is dropped, so it is not checked
  * (unless another edge reaches it). A child that failed to parse is skipped:
@@ -47,6 +49,20 @@ export function checkIncludedReferences(
                         // The validator reports NL.E0302 on the whole property.
                         ...nodeLocation(prop),
                         code: 'NL.E0302',
+                        args,
+                    });
+                }
+                // NL.E0304 (rule 15): a `size:` the child never declares, or
+                // declares at or after the entry, as its own validation says.
+                for (const { prop, value, kind } of sizeProblems(edge.childFile)) {
+                    const args: [E0304Args] = [{ kind, value }];
+                    out.push({
+                        severity: 'error',
+                        message: tr('en-US', 'NL.E0304', ...args),
+                        sourcePath: edge.childAbs,
+                        // The validator reports NL.E0304 on the property's value.
+                        ...nodeLocation(prop, 'value'),
+                        code: 'NL.E0304',
                         args,
                     });
                 }
