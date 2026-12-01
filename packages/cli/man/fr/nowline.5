@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:49d107927bdc876435b7f7c473935d346f993d24fb727f52a6bb66b999b38366
+.\" translated-from: nowline.5 sha256:2b52a6ce38a580ff6b3669102a773abef40af01f1cb2bf75fb79e8de4d91ac36
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -2794,6 +2794,13 @@ mêmes bornes de départ résolues, que le parent
 Un titre ou une autre présentation différents donnent
 l'avertissement
 .Sy NL.W0701 .
+.It
+Chaque valeur de propriété d'un fichier inclus est vérifiée comme dans
+le fichier racine, quel que soit le mode d'inclusion\ : une durée, une date, un lien, une couleur ou une valeur de style
+invalide donne la même erreur que le fichier seul
+.Pq par exemple Sy NL.E0400 ,
+signalée dans le fichier inclus à la ligne de la propriété.
+Un fichier qui n'a pas pu être analysé est ignoré.
 .It
 Avec
 .Sy config:merge ,
