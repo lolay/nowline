@@ -167,6 +167,7 @@ export const TESTS = [
     { slug: 'late-row-shifts', theme: 'light', now: NOW },
     { slug: 'marker-predecessor-arrows', theme: 'light', now: NOW },
     { slug: 'milestone-overrun', theme: 'light', now: NOW },
+    { slug: 'forward-references', theme: 'light', now: NOW },
     { slug: 'waves-empty', theme: 'light', now: NOW },
     { slug: 'waves-parallel-group', theme: 'light', now: NOW },
     { slug: 'waves-gap-deadline', theme: 'light', now: NOW },

@@ -12,6 +12,11 @@
 //     (work has no fixed start pin: `date:` / `start:` on an item are
 //     unknown keys, specs/dsl.md § Item Properties); a parallel ends at its
 //     latest track end, a group at its last child's end
+//   - forward references — an `after:` naming work placed later (a later
+//     swimlane, a later parallel track) reads that work's end from the
+//     previous walk, and the walk repeats until no end moves
+//     (`settleForwardRefs`); a loop through lane order never settles and
+//     falls back to one walk that ignores it, as the validator reports it
 //   - wave barriers (roadmaps with waves only) — every start is floored by
 //     its wave's start S_k, iterated to a fixpoint by `solveWaveBarriers`
 //     (specs/waves.md §8.5)
@@ -60,6 +65,12 @@ export interface ScheduledItem {
     days: number;
 }
 
+/** A named entity's scheduled span (UTC midnight; `end` exclusive). */
+export interface ScheduledSpan {
+    start: Date;
+    end: Date;
+}
+
 /**
  * Result of scheduling a roadmap. All dates are UTC midnight.
  *
@@ -83,6 +94,15 @@ export interface RoadmapSchedule {
     milestoneByNode: WeakMap<MilestoneDeclaration, Date>;
     /** Named anchors: their declared or computed date. */
     anchors: Map<string, Date>;
+    /**
+     * The span of every named item, group and parallel, per layout scope:
+     * keyed by the scope's `ResolvedContent` (the root's, and each isolated
+     * region's that layout draws). Engine A reads it to resolve an `after:`
+     * or `before:` naming work it has not placed yet (a forward reference).
+     * A scope whose forward references never settled (a loop through lane
+     * order) has no entry, so engine A ignores them as engine C did.
+     */
+    spansByContent: WeakMap<object, ReadonlyMap<string, ScheduledSpan>>;
     /**
      * Waves by id, in declaration order (specs/waves.md §8.5). Present only
      * when the roadmap declares waves.
@@ -174,19 +194,19 @@ export function scheduleRoadmap(
         contentEndDay = Math.max(contentEndDay, day);
     };
 
-    // These maps accumulate end-day offsets (from startDate) for cross-entity
-    // `after:` resolution. In a roadmap with waves the item maps are rebuilt on
-    // every barrier pass.
-    let itemEnd = new Map<string, number>(); // item, group, parallel or wave id → end day
+    // Anchors and dated milestones are constants every walk resolves
+    // `after:` against; named work's ends live in each walk's own maps.
     const anchorEnd = new Map<string, number>(); // id → date day
     const milestoneEnd = new Map<string, number>(); // id → date day
 
-    // Result maps (Date objects).
+    // Result maps (Date objects). Every walk rebuilds the item maps; the
+    // last walk's stand.
     let itemResults = new Map<string, ScheduledItem>();
     let itemByNode = new WeakMap<ItemDeclaration, ScheduledItem>();
     const milestoneResults = new Map<string, Date>();
     const milestoneByNode = new WeakMap<MilestoneDeclaration, Date>();
     const anchorResults = new Map<string, Date>();
+    const spansByContent = new WeakMap<object, ReadonlyMap<string, ScheduledSpan>>();
 
     // Pre-seed named anchors (they may be referenced by item after: before we
     // walk the lanes).
@@ -215,10 +235,18 @@ export function scheduleRoadmap(
     };
     seedDatedMilestones(resolved.content.milestones, milestoneEnd);
 
-    // The id maps one walk resolves `after:` against: the main lanes share
-    // the maps above; an isolated region gets fresh maps.
+    // The id maps one walk resolves `after:` against: the main lanes have
+    // theirs, each isolated region its own.
     interface WalkScope {
+        /** Named work's end day, registered as the walk places it. */
         itemEnd: Map<string, number>;
+        /** Named work's start day, registered with its end. */
+        itemStart: Map<string, number>;
+        /**
+         * The previous walk's `itemEnd`: what a reference to work this walk
+         * has not placed yet (a forward reference) reads.
+         */
+        ahead: ReadonlyMap<string, number>;
         anchorEnd: ReadonlyMap<string, number>;
         milestoneEnd: ReadonlyMap<string, number>;
         sizes: typeof sizes;
@@ -227,14 +255,6 @@ export function scheduleRoadmap(
         /** False for a nested region: its items count in the extent only. */
         inByNode: boolean;
     }
-    const mainScope = (): WalkScope => ({
-        itemEnd,
-        anchorEnd,
-        milestoneEnd,
-        sizes,
-        itemResults,
-        inByNode: true,
-    });
 
     // `wave` is the current barrier pass, undefined when there are no waves;
     // `reach` receives every lane cursor, so a container start that passes
@@ -244,6 +264,9 @@ export function scheduleRoadmap(
         wave: WavePass | undefined,
         reach: (day: number) => void,
     ) => {
+        // True once a reference resolved to nothing this walk has placed.
+        let missed = false;
+
         // Resolve a single `after:` element to a day-offset.
         const resolveAfterDay = (term: AfterTerm): number => {
             if ('date' in term) return dayOf(term.date);
@@ -251,7 +274,8 @@ export function scheduleRoadmap(
             if (scope.itemEnd.has(ref)) return scope.itemEnd.get(ref)!;
             if (scope.anchorEnd.has(ref)) return scope.anchorEnd.get(ref)!;
             if (scope.milestoneEnd.has(ref)) return scope.milestoneEnd.get(ref)!;
-            return 0;
+            missed = true;
+            return scope.ahead.get(ref) ?? 0;
         };
 
         // Walk a sequential lane or group, returning the end-day of the last
@@ -269,6 +293,12 @@ export function scheduleRoadmap(
             return prevEnd;
         };
 
+        const register = (name: string | undefined, start: number, end: number): void => {
+            if (!name) return;
+            scope.itemEnd.set(name, end);
+            scope.itemStart.set(name, start);
+        };
+
         const walkNode = (node: TrackNode, prevEnd: number): number => {
             if (isItemDeclaration(node)) {
                 const dur = deriveItemDurationDays(node.properties, scope.sizes, cal);
@@ -284,10 +314,8 @@ export function scheduleRoadmap(
                     days: dur,
                 };
                 if (scope.inByNode) itemByNode.set(node, scheduled);
-                if (node.name) {
-                    scope.itemEnd.set(node.name, end);
-                    scope.itemResults?.set(node.name, scheduled);
-                }
+                register(node.name, start, end);
+                if (node.name) scope.itemResults?.set(node.name, scheduled);
                 wave?.accumulate(node, end);
                 return end;
             }
@@ -301,7 +329,7 @@ export function scheduleRoadmap(
                     parallelEnd = Math.max(parallelEnd, walkNode(child, containerStart));
                 }
                 // `after:` a parallel waits for its latest track end.
-                if (node.name) scope.itemEnd.set(node.name, parallelEnd);
+                register(node.name, containerStart, parallelEnd);
                 return parallelEnd;
             }
             if (isGroupBlock(node)) {
@@ -311,13 +339,13 @@ export function scheduleRoadmap(
                 if (wave) containerStart = wave.apply(node, containerStart);
                 // `after:` a group waits for its last child's end.
                 const groupEnd = walkLane(node, containerStart);
-                if (node.name) scope.itemEnd.set(node.name, groupEnd);
+                register(node.name, containerStart, groupEnd);
                 return groupEnd;
             }
             return prevEnd;
         };
 
-        return { walkLane, resolveAfterDay };
+        return { walkLane, resolveAfterDay, missed: (): boolean => missed };
     };
 
     // A milestone is a point: its `date:`, else its latest predecessor end.
@@ -332,13 +360,37 @@ export function scheduleRoadmap(
         return after.length > 0 ? Math.max(0, ...after.map(resolveAfterDay)) : undefined;
     };
 
+    // One scope's walk: fresh id maps (seeded with `seeds`, the wave ends),
+    // every lane in declaration order. Returns the scope's run.
+    const walkScope = (
+        lanes: Iterable<SwimlaneDeclaration>,
+        scope: Omit<WalkScope, 'itemEnd' | 'itemStart'>,
+        seeds: ReadonlyArray<[string, number]>,
+        wave: WavePass | undefined,
+        reach: (day: number) => void,
+    ): ScopeRun & { missed: boolean } => {
+        const ends = new Map<string, number>(seeds);
+        const starts = new Map<string, number>();
+        const walker = makeWalker({ ...scope, itemEnd: ends, itemStart: starts }, wave, reach);
+        for (const lane of lanes) walker.walkLane(lane, 0);
+        return { ends, starts, missed: walker.missed() };
+    };
+
+    // Record a settled scope's spans for engine A.
+    const recordSpans = (key: object, run: ScopeRun): void => {
+        const spans = new Map<string, ScheduledSpan>();
+        for (const [id, start] of run.starts) {
+            spans.set(id, { start: pointAt(start), end: endAt(start, run.ends.get(id)!) });
+        }
+        spansByContent.set(key, spans);
+    };
+
     // An isolated region in a roadmap without waves: fresh id maps, its own
     // sizes (specs/scheduler-unification.md §8, decision 2), its anchors and
     // milestones (resolved inside the region and counted in the extent, never
     // in the results) and its nested regions.
     // First-level region items join `byNode`; their ids stay out of `items`.
     const scheduleRegion = (content: ResolvedContent, firstLevel: boolean): void => {
-        const regionItemEnd = new Map<string, number>();
         const regionAnchorEnd = new Map<string, number>();
         const regionMilestoneEnd = new Map<string, number>();
         for (const [id, anchor] of content.anchors) {
@@ -350,18 +402,42 @@ export function scheduleRoadmap(
             }
         }
         seedDatedMilestones(content.milestones, regionMilestoneEnd);
-        const { walkLane, resolveAfterDay } = makeWalker(
+        const regionSizes = resolveSizes(content.sizes, cal);
+        const settled = settleForwardRefs((ahead) => {
+            let reach = 0;
+            const run = walkScope(
+                content.swimlanes.values(),
+                {
+                    ahead: ahead.get(content) ?? NO_ENDS,
+                    anchorEnd: regionAnchorEnd,
+                    milestoneEnd: regionMilestoneEnd,
+                    sizes: regionSizes,
+                    inByNode: firstLevel,
+                },
+                [],
+                undefined,
+                (day) => {
+                    reach = Math.max(reach, day);
+                },
+            );
+            return { scopes: new Map([[content, run]]), missed: run.missed, reach };
+        });
+        reachMax(settled.reach);
+        const run = settled.scopes.get(content)!;
+        if (firstLevel && settled.settled) recordSpans(content, run);
+        const { resolveAfterDay } = makeWalker(
             {
-                itemEnd: regionItemEnd,
+                itemEnd: run.ends,
+                itemStart: run.starts,
+                ahead: NO_ENDS,
                 anchorEnd: regionAnchorEnd,
                 milestoneEnd: regionMilestoneEnd,
-                sizes: resolveSizes(content.sizes, cal),
-                inByNode: firstLevel,
+                sizes: regionSizes,
+                inByNode: false,
             },
             undefined,
             reachMax,
         );
-        for (const lane of content.swimlanes.values()) walkLane(lane, 0);
         for (const [id, ms] of content.milestones) {
             const day = milestoneDay(ms, resolveAfterDay);
             if (day === undefined) continue;
@@ -371,64 +447,116 @@ export function scheduleRoadmap(
         for (const nested of content.isolatedRegions) scheduleRegion(nested.content, false);
     };
 
+    const mainKey = resolved.content;
+    // The main lanes' settled ends, which the milestones resolve against.
+    let mainEnds: Map<string, number>;
     const plan = options.plan !== undefined ? (options.plan ?? undefined) : buildWavePlan(resolved);
     let waves: Map<string, ScheduledWave> | undefined;
     if (!plan) {
-        const { walkLane } = makeWalker(mainScope(), undefined, reachMax);
-        for (const lane of resolved.content.swimlanes.values()) {
-            walkLane(lane, 0);
-        }
+        const settled = settleForwardRefs((ahead) => {
+            itemResults = new Map();
+            itemByNode = new WeakMap();
+            let reach = 0;
+            const run = walkScope(
+                resolved.content.swimlanes.values(),
+                {
+                    ahead: ahead.get(mainKey) ?? NO_ENDS,
+                    anchorEnd,
+                    milestoneEnd,
+                    sizes,
+                    itemResults,
+                    inByNode: true,
+                },
+                [],
+                undefined,
+                (day) => {
+                    reach = Math.max(reach, day);
+                },
+            );
+            return { scopes: new Map([[mainKey, run]]), missed: run.missed, reach };
+        });
+        reachMax(settled.reach);
+        const run = settled.scopes.get(mainKey)!;
+        if (settled.settled) recordSpans(mainKey, run);
+        mainEnds = run.ends;
     } else {
         // Wave barriers (specs/waves.md §8.5): iterate the lane walk to the
-        // least fixpoint. The final pass's results are the schedule.
+        // least fixpoint. The final pass's results are the schedule. Each
+        // barrier pass settles its forward references first, so a pass is
+        // a function of `S` alone.
         const ids = plan.waves.map((w) => w.name as string);
         const floors = waveFloorDays(plan, startDate, calendar);
         let finalPass: WavePass | undefined;
+        let finalScopes: Map<object, ScopeRun> | undefined;
+        let finalSettled = true;
         // The extent of the latest pass; the final one ran with the solved S/E.
         let passMax = 0;
-        const reachPass = (day: number): void => {
-            passMax = Math.max(passMax, day);
-        };
         const result = solveWaveBarriers(ids.length, 0, floors, (S, E) => {
-            // Reset the item maps, keep the anchors, and seed each wave id
-            // with E_k so `after:<wave>` resolves to the wave's end.
+            // Seed each wave id with E_k so `after:<wave>` resolves to the
+            // wave's end; anchors stay.
             const seeds = ids.map((id, i): [string, number] => [id, E[i]]);
-            itemEnd = new Map(seeds);
-            itemResults = new Map();
-            itemByNode = new WeakMap();
-            passMax = 0;
-            const pass = new WavePass(plan, S);
-            const { walkLane } = makeWalker(mainScope(), pass, reachPass);
-            for (const lane of resolved.content.swimlanes.values()) {
-                walkLane(lane, 0);
-            }
-            // Exactly one level of isolated regions, each with fresh id maps
-            // seeded only with the wave edges. Region items join the barrier
-            // and `byNode`; their ids stay out of `items`. Region anchors,
-            // region milestones and nested regions are not walked: engine A
-            // draws none of them.
-            for (const region of resolved.content.isolatedRegions) {
-                const regionWalker = makeWalker(
+            const settled = settleForwardRefs((ahead) => {
+                itemResults = new Map();
+                itemByNode = new WeakMap();
+                let reach = 0;
+                const reachPass = (day: number): void => {
+                    reach = Math.max(reach, day);
+                };
+                const pass = new WavePass(plan, S);
+                const scopes = new Map<object, ScopeRun>();
+                const main = walkScope(
+                    resolved.content.swimlanes.values(),
                     {
-                        itemEnd: new Map(seeds),
-                        anchorEnd: new Map(),
-                        milestoneEnd: new Map(),
-                        sizes: resolveSizes(region.content.sizes, cal),
+                        ahead: ahead.get(mainKey) ?? NO_ENDS,
+                        anchorEnd,
+                        milestoneEnd,
+                        sizes,
+                        itemResults,
                         inByNode: true,
                     },
+                    seeds,
                     pass,
                     reachPass,
                 );
-                for (const lane of region.content.swimlanes.values()) {
-                    regionWalker.walkLane(lane, 0);
+                scopes.set(mainKey, main);
+                let missed = main.missed;
+                // Exactly one level of isolated regions, each with fresh id
+                // maps seeded only with the wave edges. Region items join
+                // the barrier and `byNode`; their ids stay out of `items`.
+                // Region anchors, region milestones and nested regions are
+                // not walked: engine A draws none of them.
+                for (const region of resolved.content.isolatedRegions) {
+                    const run = walkScope(
+                        region.content.swimlanes.values(),
+                        {
+                            ahead: ahead.get(region.content) ?? NO_ENDS,
+                            anchorEnd: new Map(),
+                            milestoneEnd: new Map(),
+                            sizes: resolveSizes(region.content.sizes, cal),
+                            inByNode: true,
+                        },
+                        seeds,
+                        pass,
+                        reachPass,
+                    );
+                    scopes.set(region.content, run);
+                    missed ||= run.missed;
                 }
-            }
-            finalPass = pass;
-            return pass;
+                return { scopes, missed, reach, pass };
+            });
+            passMax = settled.reach;
+            finalPass = settled.pass;
+            finalScopes = settled.scopes;
+            finalSettled = settled.settled;
+            return settled.pass;
         });
         // The content end covers the last wave's end and every wave start,
         // so floors and empty trailing waves stay inside the window.
         reachMax(Math.max(passMax, ...result.S, ...result.E.slice(-1)));
+        if (finalSettled) {
+            for (const [key, run] of finalScopes!) recordSpans(key, run);
+        }
+        mainEnds = finalScopes!.get(mainKey)!.ends;
         waves = new Map();
         for (const span of summarizeWaves(plan, result, finalPass!, 0, floors)) {
             waves.set(span.id, {
@@ -444,7 +572,19 @@ export function scheduleRoadmap(
 
     // Milestones, after the items so after: can resolve item end-days, and
     // wave ids their E_k.
-    const { resolveAfterDay } = makeWalker(mainScope(), undefined, reachMax);
+    const { resolveAfterDay } = makeWalker(
+        {
+            itemEnd: mainEnds,
+            itemStart: new Map(),
+            ahead: NO_ENDS,
+            anchorEnd,
+            milestoneEnd,
+            sizes,
+            inByNode: false,
+        },
+        undefined,
+        reachMax,
+    );
     for (const [id, ms] of resolved.content.milestones) {
         const day = milestoneDay(ms, resolveAfterDay);
         if (day === undefined) continue;
@@ -463,7 +603,6 @@ export function scheduleRoadmap(
             scheduleRegion(region.content, true);
         }
     }
-
     return {
         startDate,
         calendar: resolvedCalendar,
@@ -472,11 +611,73 @@ export function scheduleRoadmap(
         milestones: milestoneResults,
         milestoneByNode,
         anchors: anchorResults,
+        spansByContent,
         ...(waves ? { waves } : {}),
         ...(plan ? { plan } : {}),
         resolved,
         extent: { contentEndDay },
     };
+}
+
+/** One scope's walk: named work's end and start days. */
+interface ScopeRun {
+    ends: Map<string, number>;
+    starts: Map<string, number>;
+}
+
+/** One walk of a layout unit: every scope it walks, keyed by its content. */
+interface WalkRun {
+    scopes: Map<object, ScopeRun>;
+    /** True when some reference resolved to nothing the walk had placed. */
+    missed: boolean;
+    /** The latest day the walk's lane cursors reached. */
+    reach: number;
+}
+
+/** The previous walk's ends per scope, keyed by the scope's content. */
+type Ahead = ReadonlyMap<object, ReadonlyMap<string, number>>;
+
+const NO_ENDS: ReadonlyMap<string, number> = new Map();
+
+/**
+ * Repeat `run` until forward references settle. The first walk reads no
+ * look-ahead; each later one reads the previous walk's ends for work it
+ * has not placed yet. A walk only moves work later, so the ends grow to the
+ * least fixpoint, and a chain of forward references settles within one
+ * walk per named entity. A loop that closes through lane order (an error,
+ * specs/dsl.md Reference rule 2) grows without bound: after the cap it
+ * returns a walk with no look-ahead, which ignores the forward references
+ * as layout did before it honoured them, and `settled` is false.
+ */
+function settleForwardRefs<R extends WalkRun>(run: (ahead: Ahead) => R): R & { settled: boolean } {
+    let out = run(new Map());
+    if (!out.missed) return { ...out, settled: true };
+    let cap = 1;
+    for (const scope of out.scopes.values()) cap += scope.ends.size;
+    for (let i = 0; i < cap; i++) {
+        const ahead = endsOf(out);
+        out = run(ahead);
+        if (sameEnds(endsOf(out), ahead)) return { ...out, settled: true };
+    }
+    return { ...run(new Map()), settled: false };
+}
+
+function endsOf(run: WalkRun): Map<object, ReadonlyMap<string, number>> {
+    const out = new Map<object, ReadonlyMap<string, number>>();
+    for (const [key, scope] of run.scopes) out.set(key, scope.ends);
+    return out;
+}
+
+function sameEnds(a: Ahead, b: Ahead): boolean {
+    if (a.size !== b.size) return false;
+    for (const [key, ends] of a) {
+        const other = b.get(key);
+        if (!other || other.size !== ends.size) return false;
+        for (const [id, end] of ends) {
+            if (other.get(id) !== end) return false;
+        }
+    }
+    return true;
 }
 
 function utcMidnight(d: Date): Date {

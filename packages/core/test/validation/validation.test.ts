@@ -439,6 +439,225 @@ swimlane s
         expect(hasError(errorMessages(r.diagnostics), /Circular dependency/i)).toBe(true);
     });
 
+    // Rule 25 counts the order layout schedules in: lane and group order,
+    // and containment. A loop closed through it is an error like an explicit
+    // cycle, and the message names each implicit edge on the loop.
+    describe('Rule 25: loops through lane order and containment', () => {
+        const cycles = (diagnostics: Parameters<typeof errorMessages>[0]) =>
+            errorMessages(diagnostics).filter((m) => m.startsWith('Circular dependency'));
+        const lines = (...rows: string[]) => `roadmap r\n${rows.join('\n')}\n`;
+
+        it('an explicit cycle names no implicit edge', async () => {
+            const r = await parse(
+                lines('swimlane s', '  item a duration:1w after:b', '  item b duration:1w after:a'),
+            );
+            expect(cycles(r.diagnostics)).toEqual(['Circular dependency detected: a → b → a.']);
+        });
+
+        it('a loop through a later swimlane is an error that names the lane order', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane x',
+                    '  item a1 duration:1w after:q',
+                    '  item a2 duration:1w',
+                    'swimlane y',
+                    '  item q duration:1w after:a2',
+                    '  item r duration:1w',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: a1 → q → a2 → a1 (a2 follows a1 in swimlane "x").',
+            ]);
+        });
+
+        it('a forward reference within one lane is an error', async () => {
+            const r = await parse(
+                lines('swimlane s', '  item a duration:1w after:b', '  item b duration:1w'),
+            );
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: a → b → a (b follows a in swimlane "s").',
+            ]);
+        });
+
+        it('a forward reference within one group is an error', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  group g',
+                    '    item a duration:1w after:b',
+                    '    item b duration:1w',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: a → b → a (b follows a in group "g").',
+            ]);
+        });
+
+        it('a reference to an enclosing group is an error', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  group g',
+                    '    item a duration:1w after:g',
+                    '    item b duration:1w',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: a → g → b → a (group "g" ends when b ends; b follows a in group "g").',
+            ]);
+        });
+
+        it('a reference to an enclosing parallel, two levels up, is an error', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  parallel p',
+                    '    group g',
+                    '      item a duration:1w before:p',
+                    '    item c duration:1w',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: p → a → g → p (a is inside group "g"; g is inside parallel "p").',
+            ]);
+        });
+
+        it('a forward reference to a later swimlane with no loop is not an error', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane data',
+                    '  item a duration:1w',
+                    '  item b duration:1w after:p',
+                    'swimlane partner',
+                    '  item p duration:1w',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([]);
+        });
+
+        it('a reference between two tracks of one parallel is not an error', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  parallel p',
+                    '    item a duration:1w after:b',
+                    '    item b duration:1w',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([]);
+        });
+
+        it('a group that is a parallel track is sequential inside', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  parallel p',
+                    '    group g',
+                    '      item a duration:1w after:b',
+                    '      item b duration:1w',
+                    '    item c duration:1w after:b',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: a → b → a (b follows a in group "g").',
+            ]);
+        });
+
+        it("a child inherits its container's place in the lane", async () => {
+            // p waits for c; c starts with g; g follows p.
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  item p duration:1w after:c',
+                    '  group g',
+                    '    item c duration:1w',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: p → c → g → p (c is inside group "g"; g follows p in swimlane "s").',
+            ]);
+        });
+
+        it('a reference to a parallel waits for every track', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  parallel p',
+                    '    item t1 duration:1w',
+                    '    item t2 duration:1w after:z',
+                    '  item z duration:1w',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: t2 → z → p → t2 (z follows p in swimlane "s"; parallel "p" ends when t2 ends).',
+            ]);
+        });
+
+        it('a milestone keeps its place in the graph', async () => {
+            // m waits for b, b follows a, a waits for m.
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  item a duration:1w after:m',
+                    '  item b duration:1w',
+                    'milestone m after:b',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: a → m → b → a (b follows a in swimlane "s").',
+            ]);
+        });
+
+        it('an unnamed group or parallel is named by position', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  item a duration:1w after:b',
+                    '  group',
+                    '    item b duration:1w',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: a → b → the group on line 4 → a (b is inside the group on line 4; the group on line 4 follows a in swimlane "s").',
+            ]);
+        });
+
+        it('a titled entity without an id is named by its title', async () => {
+            const r = await parse(
+                lines('swimlane s', '  item "Design" duration:1w after:b', '  item b duration:1w'),
+            );
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: Design → b → Design (b follows Design in swimlane "s").',
+            ]);
+        });
+
+        it('one mistake is one report, however many paths close it', async () => {
+            // The parallel ends with each of its three tracks; z follows it.
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  parallel p after:z',
+                    '    item t1 duration:1w',
+                    '    item t2 duration:1w',
+                    '    item t3 duration:1w',
+                    '  item z duration:1w',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([
+                'Circular dependency detected: p → z → p (z follows p in swimlane "s").',
+            ]);
+        });
+
+        it('a long swimlane does not exhaust the stack', async () => {
+            const items = Array.from({ length: 3000 }, (_, i) => `  item i${i} duration:1d`);
+            items[0] = '  item i0 duration:1d after:i2999';
+            const r = await parse(lines('swimlane s', ...items));
+            const found = cycles(r.diagnostics);
+            expect(found).toHaveLength(1);
+            expect(found[0]).toMatch(/^Circular dependency detected: i0 → i2999 → i2998 → /);
+        });
+    });
+
     it('Include rule: duplicate config option is an error', async () => {
         const r = await parse(
             `include "./a.nowline" config:merge config:ignore\nroadmap r\nswimlane s\n  item x duration:1w\n`,

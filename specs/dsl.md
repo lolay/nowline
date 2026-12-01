@@ -1199,9 +1199,11 @@ Both `after:` and `before:` accept a single identifier, a single ISO date litera
 
 An item, group, or parallel with `after:` in a swimlane or group starts once both the previous item in its lane and every referenced entity have finished, so `after:` only ever delays: it never starts a lane child before the item that precedes it in the lane.
 
+**Lane order is presentation.** A reference may name work declared anywhere in the roadmap: in a later swimlane, or in a later track of the same `parallel`. Layout honours it exactly as it honours a reference to earlier work, so moving a swimlane up or down never changes a date. The same holds for `before:`, which caps at the target's scheduled start. A reference that closes a loop is a circular dependency (rule 25), including a loop that runs through lane order: `item a after:b` where `b` comes later in the same lane, a reference to the group or parallel that encloses the entity, or a chain such as `a1 after:q`, `q after:a2` where `a2` follows `a1` in its lane. Layout ignores the forward references of a file with such a loop. A reference to a floating milestone (one with no `date:`) is still ignored: floating milestones are placed after all work.
+
 Wave references draw no dependency arrow. A wave's own `after:` accepts only constants (an anchor, a dated milestone, or one ISO date); see "Wave Declaration".
 
-Circular dependencies across the full graph (including every element of list-form references) are a validation error. Inline date literals are not graph nodes and do not participate in cycle detection, and neither are a wave's own `after:` edges (their targets are constants).
+Circular dependencies across the full graph (including every element of list-form references, lane and group order, and containment) are a validation error. Inline date literals are not graph nodes and do not participate in cycle detection, and neither are a wave's own `after:` edges (their targets are constants).
 
 #### Inline date pins
 
@@ -1356,7 +1358,7 @@ Non-rules (intentionally not validated):
 24. `after:` and `before:` on any entity accept a single identifier, a single ISO date literal, or a bracketed list mixing both. Each non-date element must resolve to an item, milestone, anchor, parallel, group, or wave identifier declared in the same file (`NL.E0302`, Reference rule 1). A wave's own `after:` is narrower: see WV4.
 24a. **Inline date pins are valid only on `item`, `parallel`, and `group`, and on a wave's `after:`.** An ISO date literal in `after:` or `before:` on `milestone`, `swimlane`, `anchor`, `footnote`, `person`, or `team` is a validation error (`NL.E0411`: "Allowed only on item, parallel, and group, and on a wave's after:"). A wave's `before:` is reported only by `NL.E1105`, never by `NL.E0411`.
 24b. **At most one inline date per direction.** A list with two or more ISO date literals in the same `after:` or the same `before:` property is a validation error (`NL.E0410`). Mixing one date with any number of id references in the same list is allowed.
-25. Circular dependency detection operates on the full graph across all `after:`/`before:` references (including every element of list-form references). **Inline date literals are not graph nodes** and do not participate in cycle detection. **A wave's own `after:` edges are skipped**: their targets are constants, so `wave w2 after:gate` together with `milestone gate date:… after:w2` (the wave-deadline idiom) is not a cycle. Cycles that run through wave barriers are WV10.
+25. Circular dependency detection operates on the full graph across all `after:`/`before:` references (including every element of list-form references), plus the order layout imposes: each child of a swimlane or group follows the previous one (the tracks of a `parallel` do not), a reference to a group waits for its last child and one to a parallel for every track, and a child cannot start before its group or parallel does. So a loop through lane order is an error too, and the message names the implicit link (`a2 follows a1 in swimlane "x"`). **Inline date literals are not graph nodes** and do not participate in cycle detection. **A wave's own `after:` edges are skipped**: their targets are constants, so `wave w2 after:gate` together with `milestone gate date:… after:w2` (the wave-deadline idiom) is not a cycle. Cycles that run through wave barriers are WV10.
 
 **Roadmap `start:`**
 
@@ -1416,7 +1418,7 @@ These rules apply to files that use `wave` or `wave:`. A roadmap *has waves* whe
 | WV9 | When the roadmap has no waves, every `wave:` key is ignored. This replaces WV5–WV8 for the file. | warning | `NL.W0702` |
 | WV10 | The wave order can be realized: no member is forced to start at or after the end of its own wave. In every lane or group flow, assigned waves must not decrease, a block's successor must not be in an earlier wave than any of its tracks, and no `after:` may name the item's own wave, a later wave, or work in a later wave, directly or through a chain of other work. | error | `NL.E1103` |
 | WV11 | A `before:` that the wave structure guarantees can never be met (for example, work in wave 2 with `before:` an item in wave 1). Misses that depend on durations or dates stay the layout-time `NL.I1003`. | warning | `NL.W1100` |
-| WV12 | In a roadmap with waves, an `after:` or `before:` that layout ignores: a forward reference (to a later swimlane, or later in the same flow), a reference to the group or parallel that encloses it, or a reference to a floating milestone. A reference that closes an explicit cycle is left to rule 25. | warning | `NL.W1101` |
+| WV12 | In a roadmap with waves, an `after:` or `before:` that layout ignores: a reference to a floating milestone. A forward reference is honoured (see "Dependencies and Anchoring"), and a reference that closes a loop is left to rule 25. | warning | `NL.W1101` |
 | WV13 | Include wave agreement (Include Rule 12). | error | `NL.E0202` |
 | WV14 | An included wave's presentation (title, `style:`, `labels:`, `link:`, `description`) differs from the parent's. | warning | `NL.W0701` |
 

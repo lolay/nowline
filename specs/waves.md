@@ -414,7 +414,7 @@ end(x) ≤ E_k ≤ S_{k+1} ≤ E_{k+1} ≤ … ≤ S_j ≤ start(y)
 | `parallel` | Each track is floored by its own wave. "Children start together" becomes "start together unless a barrier holds a track back", which is already how `after:` on a track behaves. Tracks may be in different waves. The implicit join is unchanged. The block's successor must not be in an earlier wave than any track (WV10, variant `join`). `parallel wave:k` assigns every track (Example 4). |
 | `group` | Sequential. A group without `wave:` may span waves: its box crosses the boundary, with idle time inside. It never opens in a column earlier than its first piece of work (`L(C)`). `group wave:k` puts every descendant in wave k and floors the group's start at `S_k` (Example 5). |
 | `after:` an item or container placed **earlier** | The max, as today. A target in the same wave in an earlier lane is fine, and it lengthens that wave for every lane (Example 6). A target in a later wave is NL.E1103. A target in an earlier wave is redundant. |
-| `after:` / `before:` an item placed **later** (forward reference) | Ignored by layout, as today. In a roadmap with waves this draws NL.W1101, because lane order now changes where every lane's columns fall (Example 7). |
+| `after:` / `before:` an item placed **later** (forward reference) | Honoured, as in a roadmap without waves ([`dsl.md`](./dsl.md) "Dependencies and Anchoring"): lane order is presentation, so it never changes where a lane's columns fall (Example 7). A reference that closes a loop through lane order is a circular dependency (rule 25), and layout then ignores it. |
 | `after:` an anchor, a dated milestone or an inline date | Combined with the floor by max; whichever is later wins, silently (Example 9). |
 | `after:` / `before:` a floating milestone | Ignored by layout, as today: floating milestones are placed after every lane. In a roadmap with waves this draws NL.W1101. Prefer `after:<wave>`. |
 | `after:<wave>` | `start ≥ E_k`. Use it for background work and milestones. On a member of a later wave it is redundant. On an entity whose wave is k or earlier it is NL.E1103 (Examples 8 and 14). |
@@ -482,7 +482,7 @@ The layout emits L (WV15–WV18).
 | WV9 | When the roadmap has no waves, every `wave:` key is ignored. This replaces WV5–WV8 for the file. | warning | **NL.W0702** | P |
 | WV10 | The wave order can be realized: no member is forced to start after its own wave ends (§6.3). | error | **NL.E1103** | G |
 | WV11 | A `before:` can never be met (§6.3). | warning | **NL.W1100** | G |
-| WV12 | In a roadmap with waves, an `after:` or `before:` that layout ignores: a forward reference, a reference to an enclosing group or parallel, or a floating milestone. | warning | **NL.W1101** | G |
+| WV12 | In a roadmap with waves, an `after:` or `before:` that layout ignores: a reference to a floating milestone. | warning | **NL.W1101** | G |
 | WV13 | Include wave agreement (§7.2). | error | **NL.E0202** | I |
 | WV14 | An included wave's presentation differs from the parent's. | warning | **NL.W0701** | I |
 | WV15 | *Retired with item pins* ([`dsl.md` § Pinning is not supported](./dsl.md#pinning-is-not-supported)): a barrier moved an item pin. | — | ~~NL.W1001~~ | L |
@@ -519,9 +519,9 @@ The layout emits L (WV15–WV18).
 **Layout order and id resolution.**
 
 - All three rules walk a layout scope in placement order: lanes in their merged order, children in document order, depth first. `place(v)` is a node's position in that walk.
-- `resolve(r, v)` is the last node with id r (an item, group or parallel) whose `place` is less than `place(v)`. This mirrors layout's shared edge maps, including last-writer-wins when merged files reuse an id.
-  - As in layout, a group or parallel enters the maps only once its content is placed. A reference from inside a container to that container is therefore a forward reference.
-- A reference with no `resolve(r, v)`, or one that names a floating milestone, is ignored by every engine. WV12 reports it.
+- `resolve(r, v)` is the last node with id r (an item, group or parallel) whose `place` is less than `place(v)`, else the first node with id r placed after `v` (a forward reference, which layout honours). This mirrors layout's shared edge maps, including last-writer-wins when merged files reuse an id.
+  - A reference from inside a container to that container (an ancestor) does not resolve: it closes a loop, which rule 25 reports, and layout ignores it.
+- A reference that names a floating milestone is ignored by every engine. WV12 reports it.
 
 **Lower bounds.** For every node v, WV10 computes the largest `j` such that `start(v) ≥ E_j` is forced.
 
@@ -561,7 +561,7 @@ violation: an item x with ew(x) = k and lbS(x) ≥ k    // forced to start at or
 - **When r is a wave `w_j`:** warn when `maxW(x) ≥ j`.
 - **Skipped:** background subtrees. Forward targets belong to WV12. Misses driven by dates are never known statically; they stay the layout-time NL.I1003.
 
-**WV12 (warning).** Reported once per ignored reference, and only in roadmaps with waves. Variants: `forward-lane`, `forward-flow`, `ancestor` and `floating-milestone`. `ancestor` is a reference to a group or parallel that encloses the entity: layout registers a container's id only after its content is placed, so it never resolves such a reference, and moving the target is not possible. A reference that closes an explicit `after:`/`before:` cycle is not reported: the existing "Circular dependency detected" error covers it.
+**WV12 (warning).** Reported once per ignored reference, and only in roadmaps with waves. One variant: `floating-milestone`. The `forward-lane`, `forward-flow` and `ancestor` variants are retired: layout honours forward references, and a reference that closes a loop (through lane order, or to an enclosing group or parallel) is the "Circular dependency detected" error of rule 25.
 
 ### 6.4 Messages (en-US)
 
@@ -596,9 +596,6 @@ violation: an item x with ew(x) = k and lbS(x) ≥ k    // forced to start at or
 | NL.E1106 | `Wave "{name}" has after:{ref}, but "{ref}" is {kind}. A wave's after: accepts only anchors, dated milestones, or one ISO date; to make a wave wait for work, put that work in an earlier wave.` |
 | NL.W1100 `item` | `before:{ref} on "{name}" can never be met: "{name}" is in wave "{wave}", which cannot start until "{ref}" (wave "{refWave}") has finished. The overrun will be painted.` |
 | NL.W1100 `wave` | `before:{ref} on "{name}" can never be met: "{name}" is in wave "{wave}", which cannot finish before wave "{ref}" starts. The overrun will be painted.` |
-| NL.W1101 `forward-lane` | `{key}:{ref} on "{name}" refers to "{ref}", which is in a later swimlane ("{lane}"). Layout places swimlanes in order and ignores references to work it has not placed yet, so it ignores this {key}:. Move swimlane "{lane}" above swimlane "{ownLane}", or remove the {key}:.` |
-| NL.W1101 `forward-flow` | `{key}:{ref} on "{name}" refers to "{ref}", which comes later in {flow}. Layout ignores references to work it has not placed yet, so it ignores this {key}:. Move "{ref}" above "{name}", or remove the {key}:.` |
-| NL.W1101 `ancestor` | `{key}:{ref} on "{name}" refers to "{ref}", which contains it. Layout ignores references to an enclosing group or parallel, so it ignores this {key}:. Remove the {key}:.` |
 | NL.W1101 `floating-milestone` | `{key}:{ref} on "{name}" refers to milestone "{ref}", which has no date. Floating milestones are placed after all work, so layout ignores this {key}:. Reference the milestone's predecessors or a wave instead.` |
 | NL.W0702 | `"wave:" on {target} is ignored: this roadmap declares no waves. Declare waves with "wave <id>" to use it, or remove the property.` (`{target}`: `item "a1"`, `swimlane "a"`, `"default item"`, or `the parallel block on line 14` for an unnamed block) |
 | NL.E0202 `mismatch` | `Included "{path}" declares waves [{child}], but this file's waves are [{parent}]. Every included roadmap must declare the same waves in the same order: copy this file's wave lines into "{path}".` |
@@ -775,7 +772,7 @@ Effects:
 
 - `after:<wave>`, `before:<wave>` and a floating `milestone after:<wave>` resolve through the existing lookups unchanged.
 - WV2 makes a collision between a wave id and another id an error, so the shared maps are unambiguous.
-- Resetting each pass keeps forward references dropped exactly as they are today.
+- Resetting each pass empties the maps of work this pass has not placed yet; a forward reference reads that work's span from engine C (`RoadmapSchedule.spansByContent`), which settled its forward references inside each barrier pass.
 
 `LayoutContext` has no visual-edge maps: dependency-arrow and slack-arrow ports are derived from the final item boxes in `placedItems`, so resetting `placedItems` each pass is enough.
 
@@ -1439,9 +1436,9 @@ backend   ##.|###..
 frontend  #.f|...ww
 ```
 
-### Example 7: lane order matters for cross-lane `after:`
+### Example 7: lane order does not matter for cross-lane `after:`
 
-Shows the forward-reference warning. Layout places lanes in order, as it does today, so a reference to a later lane is ignored. In a roadmap with waves, that moves every lane's columns.
+Shows a forward reference. `frontend` is declared above `backend`, yet `after:schema` and `after:api` are honoured: lane order is presentation, so the dates are those of the fix, backend first, and Example 6.
 
 ```nowline
 nowline v1
@@ -1461,24 +1458,19 @@ swimlane backend
 
 | Item | Wave | Start–end | Binding constraint |
 |---|---|---|---|
-| forms | w1 | W0–W1 | lane start (`after:schema` ignored) |
+| forms | w1 | W2–W3 | `after:schema` (forward) |
 | schema | w1 | W0–W2 | lane start |
-| wire-up | w2 | W2–W4 | barrier W2 (`after:api` ignored) |
-| api | w2 | W2–W5 | lane = barrier W2 |
+| wire-up | w2 | W6–W8 | `after:api` (forward) |
+| api | w2 | W3–W6 | barrier W3 |
 
-Waves: w1 [W0, W2], w2 [W2, W5].
+Waves: w1 [W0, W3], w2 [W3, W8].
 
-Diagnostics:
-
-- Line 9 (warning): `NL.W1101 after:schema on "forms" refers to "schema", which is in a later swimlane ("backend"). Layout places swimlanes in order and ignores references to work it has not placed yet, so it ignores this after:. Move swimlane "backend" above swimlane "frontend", or remove the after:.`
-- Line 10 (warning): the same, for `after:api` on "wire-up".
-
-**Fix.** Move `backend` above `frontend`. This gives the same item dates as Example 6 (which also has `mocks`): forms W2–W3, w1 [W0, W3], api W3–W6, wire-up W6–W8, w2 [W3, W8].
+Diagnostics: none. Moving `backend` above `frontend` gives the same dates.
 
 ```
-wk        01|234
-frontend  f.|ww.
-backend   ##|aaa
+wk        012|34567
+frontend  ..f|...ww
+backend   ##.|aaa..
 ```
 
 ### Example 8: `after:<wave>` on background work and milestones
@@ -1764,7 +1756,7 @@ swimlane u
 - **Line 13:** `NL.E1103 Item "c" (wave "w1") has after:w1, but work cannot wait for the end of its own wave or a later one. Use an earlier wave, or move "c" to a later wave.`
 - **Line 16 (warning):** `NL.W1100 before:b on "d" can never be met: "d" is in wave "w2", which cannot start until "b" (wave "w1") has finished. The overrun will be painted.`
 
-All three references point to earlier lanes, so none of them triggers NL.W1101.
+All three references point to earlier lanes.
 
 ### Example 15 (invalid): a hidden chain through background work
 
@@ -2091,7 +2083,7 @@ swimlane a wave:alpha
 | `default wave` and a wave `owner:` | Defer. |
 | Fix the remaining engine A divergences ((g) is fixed) | Separate PR, with a deliberate snapshot bump. |
 | MS Project implicit lane-sequence links, for all roadmaps | Done after m4.15, with a deliberate msproj golden bump ([`scheduler-unification.md`](./scheduler-unification.md) § Known open gaps). |
-| Honour forward `after:` references | Rejected for now. In a roadmap with waves this would change behaviour as soon as the first wave line is added. NL.W1101 makes the problem visible instead. |
+| Honour forward `after:` references | Done, for every roadmap, with or without waves ([`dsl.md`](./dsl.md) "Dependencies and Anchoring"), so adding the first wave line changes nothing about them. NL.W1101 keeps only its floating-milestone variant. |
 
 ## 13. Open questions (decided)
 

@@ -1142,7 +1142,7 @@ swimlane b
 });
 
 describe('scheduleRoadmap — wave barrier details', () => {
-    it('Example 7: forward references stay ignored across passes', async () => {
+    it('Example 7: forward references are honoured across passes', async () => {
         const { sched } = await buildWaveSchedule(`nowline v1
 
 roadmap lane-order "Lane order" start:2026-01-05 scale:1w
@@ -1158,14 +1158,14 @@ swimlane backend
   item api duration:3w wave:w2
 `);
         expectItems(sched, BUSINESS_WEEK, {
-            forms: [0, 1],
-            'wire-up': [2, 4],
+            forms: [2, 3],
+            'wire-up': [6, 8],
             schema: [0, 2],
-            api: [2, 5],
+            api: [3, 6],
         });
         expectWaves(sched, BUSINESS_WEEK, {
-            w1: { span: [0, 2], members: 2, heldBy: 'schema' },
-            w2: { span: [2, 5], members: 2, heldBy: 'api' },
+            w1: { span: [0, 3], members: 2, heldBy: 'forms' },
+            w2: { span: [3, 8], members: 2, heldBy: 'wire-up' },
         });
     });
 

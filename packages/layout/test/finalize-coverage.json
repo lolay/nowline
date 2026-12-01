@@ -8,7 +8,7 @@
     ],
     "steps": {
         "growCanvasForSpill": {
-            "count": 22,
+            "count": 23,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -20,6 +20,7 @@
                 "examples/nested/web.nowline",
                 "examples/showcase.nowline",
                 "tests/custom-colors.nowline",
+                "tests/forward-references.nowline",
                 "tests/inline-date-corners.nowline",
                 "tests/isolate-include-multi.nowline",
                 "tests/item-bumps-up.nowline",
@@ -35,7 +36,7 @@
             ]
         },
         "extendTimeline": {
-            "count": 29,
+            "count": 30,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -50,6 +51,7 @@
                 "examples/showcase.nowline",
                 "examples/waves.nowline",
                 "tests/custom-colors.nowline",
+                "tests/forward-references.nowline",
                 "tests/header-height-none.nowline",
                 "tests/header-height-xl.nowline",
                 "tests/inline-date-corners.nowline",
@@ -82,7 +84,7 @@
             ]
         },
         "fitWidths": {
-            "count": 36,
+            "count": 37,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -97,6 +99,7 @@
                 "examples/showcase.nowline",
                 "examples/waves.nowline",
                 "tests/custom-colors.nowline",
+                "tests/forward-references.nowline",
                 "tests/grammar-properties.nowline",
                 "tests/header-height-none.nowline",
                 "tests/header-height-xl.nowline",
@@ -227,7 +230,7 @@
             ]
         },
         "dependencyEdges": {
-            "count": 14,
+            "count": 15,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -237,6 +240,7 @@
                 "examples/nested/platform.nowline",
                 "examples/showcase.nowline",
                 "examples/sizing.nowline",
+                "tests/forward-references.nowline",
                 "tests/inline-date-corners.nowline",
                 "tests/isolate-include-multi.nowline",
                 "tests/late-row-shifts.nowline",
@@ -246,7 +250,7 @@
             ]
         },
         "nowline": {
-            "count": 58,
+            "count": 59,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -276,6 +280,7 @@
                 "tests/capacity-lanes.nowline",
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
+                "tests/forward-references.nowline",
                 "tests/grammar-properties-include.nowline",
                 "tests/grammar-properties.nowline",
                 "tests/header-height-none.nowline",
@@ -330,7 +335,7 @@
             ]
         },
         "header": {
-            "count": 64,
+            "count": 65,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -361,6 +366,7 @@
                 "tests/capacity-lanes.nowline",
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
+                "tests/forward-references.nowline",
                 "tests/grammar-properties-include.nowline",
                 "tests/grammar-properties.nowline",
                 "tests/header-height-none.nowline",
@@ -399,7 +405,7 @@
             ]
         },
         "attribution": {
-            "count": 65,
+            "count": 66,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -430,6 +436,7 @@
                 "tests/capacity-lanes.nowline",
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
+                "tests/forward-references.nowline",
                 "tests/grammar-properties-include.nowline",
                 "tests/grammar-properties.nowline",
                 "tests/header-height-none.nowline",

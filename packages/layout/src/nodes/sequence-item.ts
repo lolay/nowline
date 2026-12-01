@@ -21,7 +21,7 @@ import {
     MIN_BAR_WIDTH_FOR_FOOTNOTE_PX,
 } from '../item-bar-geometry.js';
 import type { LayoutContext, TrackCursor } from '../layout-context.js';
-import { nonWorkingPinOf, resolvePinnedOrSequentialStart } from '../start-rules.js';
+import { aheadEdgeX, nonWorkingPinOf, resolvePinnedOrSequentialStart } from '../start-rules.js';
 import { statusDotColor } from '../status-dot.js';
 import { estimateTextWidth } from '../text-measure.js';
 import { PROGRESS_STRIP_HEIGHT_PX } from '../themes/shared.js';
@@ -108,7 +108,7 @@ export function sequenceItem(
             const inlineDate = parseIsoDate(ref);
             const capX = inlineDate
                 ? (ctx.scale.forwardWithinDomain(inlineDate) ?? undefined)
-                : ctx.entityLeftEdges.get(ref);
+                : (ctx.entityLeftEdges.get(ref) ?? aheadEdgeX(ref, 'start', ctx));
             if (capX === undefined) continue;
             if (earliestCapX === undefined || capX < earliestCapX) {
                 earliestCapX = capX;
