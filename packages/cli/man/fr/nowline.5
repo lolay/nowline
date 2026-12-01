@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:7b93b2aea19bdd550d064e36435e878549f0f22b547d8c31628ac4a9f378e2d2
+.\" translated-from: nowline.5 sha256:50d5303cae2fbdd438185131ad1b832e19cbace5243ad8003aa649d6db8bb087
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -1151,7 +1151,7 @@ Les ancres sont référencées par
 .Sy after:
 et
 .Sy before:
-sur les éléments, blocs parallèles, groupes et jalons pour fixer
+sur les éléments, couloirs, blocs parallèles, groupes et jalons pour fixer
 leur position.
 .Ss label \(em vocabulaire d'étiquettes / chips sémantiques
 Les étiquettes vivent dans la section roadmap pour que contenu et
@@ -1632,11 +1632,23 @@ L'entité démarre après la fin de l'entité référencée.
 démarre après le dernier des terminaux.
 Accepte des identifiants d'élément, jalon, ancre, parallel, group
 ou vague.
+Sur un couloir, le premier enfant du couloir ne démarre pas plus tôt.
+Il ne fait que retarder.
 .It Sy before:
 Identifiant ou liste entre crochets.
 L'entité doit se terminer avant le début de l'entité référencée.
 .Sy before:[a, b]
 se termine avant le premier des démarrants.
+Rien ne bouge\ ; un dépassement est dessiné.
+Un élément reçoit une queue rouge sur sa partie en retard.
+Un bloc parallèle ou un groupe reçoit le même rouge sur son corps,
+derrière ses enfants, de la limite jusqu'à sa fin, avec son crochet
+d'en-tête rouge après la limite et une légende
+.Sy past <cap>
+quand elle tient.
+Un couloir reçoit le même rouge sur toute sa hauteur.
+Un enfant ne devient rouge que par son propre
+.Sy before: .
 .It Sy wave:
 Identifiant de vague.
 Exactement une

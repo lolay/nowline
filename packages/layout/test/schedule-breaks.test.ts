@@ -23,6 +23,7 @@ import {
     IN_GROUP,
     IN_PARALLEL,
     LOOP,
+    SWIMLANE_AFTER,
     WAVED_CHAIN,
     WINDOW_OVER_START,
 } from './break-roadmaps.js';
@@ -397,6 +398,20 @@ describe('a waved chain of breaks', () => {
         ]);
         expect(iso(s.waves!.get('b')!.end)).toBe('2026-02-09');
         expect(hull(s, 'second')).toEqual(['2026-02-09', '2026-02-23']);
+    });
+});
+
+describe('a swimlane after: delays an item with breaks', () => {
+    it('starts the first stretch at the lane floor and counts offsets from there', async () => {
+        const s = await scheduleOf(SWIMLANE_AFTER);
+        // `base` ends 2026-01-19, the lane's floor. x works 1w, pauses 1w, then 3w;
+        // y follows x's end.
+        expect(stretches(s, 'x')).toEqual([
+            ['2026-01-19', '2026-01-26'],
+            ['2026-02-02', '2026-02-23'],
+        ]);
+        expect(hull(s, 'x')).toEqual(['2026-01-19', '2026-02-23']);
+        expect(hull(s, 'y')).toEqual(['2026-02-23', '2026-03-02']);
     });
 });
 

@@ -166,6 +166,8 @@ interface EmitCtx {
     waves: WaveCtx | undefined;
     /** Each named group and parallel, which `after:` expands to its end tasks. */
     containers: ReadonlyMap<string, GroupBlock | ParallelBlock>;
+    /** Swimlane ids: no engine schedules against one, so `after:` skips them. */
+    laneIds: ReadonlySet<string>;
     /** Every task's Mermaid id, unique within the export. */
     ids: TaskIds;
     /**
@@ -259,6 +261,7 @@ export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}
         schedule,
         waves,
         containers: namedContainers(swimlanes),
+        laneIds: new Set(swimlanes.flatMap((lane) => (lane.name ? [lane.name] : []))),
         ids,
         parts,
         lastParts,
@@ -333,6 +336,9 @@ function emitSwimlane(
     // Each lane starts its own sequential chain; the first non-`after` item
     // anchors at the roadmap start date.
     const chain: Chain = { prevIds: [] };
+    // A lane's own `after:` joins its first child, as a group's does.
+    joinContainerAfter(lane, chain, ctx);
+    if (getProps(lane, 'before').length > 0) drops.before += 1;
     for (const child of lane.content) {
         emitSwimlaneChild(child, breadcrumb, drops, out, chain, ctx);
     }
@@ -381,6 +387,7 @@ function emitGroup(
     // A group is a visual container within a lane — its items continue the
     // lane's sequential chain, which its own `after:` joins for the first child.
     joinContainerAfter(group, chain, ctx);
+    if (getProps(group, 'before').length > 0) drops.before += 1;
     for (const child of group.content as GroupContent[]) {
         if (child.$type === 'ItemDeclaration') {
             emitItem(child, drops, out, chain, ctx);
@@ -408,6 +415,7 @@ function emitParallel(
     // (the lane cursor as it was on entry, joined by the parallel's own
     // `after:`), not after the previous track.
     joinContainerAfter(parallel, chain, ctx);
+    if (getProps(parallel, 'before').length > 0) drops.before += 1;
     const entryIds = chain.prevIds;
     for (const child of parallel.content) {
         if (child.$type === 'ItemDeclaration') {
@@ -432,7 +440,7 @@ function emitParallel(
  * no other id would start on the day the chart renders.
  */
 function joinContainerAfter(
-    container: GroupBlock | ParallelBlock,
+    container: SwimlaneDeclaration | GroupBlock | ParallelBlock,
     chain: Chain,
     ctx: EmitCtx,
 ): void {
@@ -644,6 +652,8 @@ function namedContainers(
 function expandAfter(after: readonly string[], ctx: EmitCtx): string[] {
     const out: string[] = [];
     for (const ref of after) {
+        // A swimlane is no task and no engine waits for one.
+        if (ctx.laneIds.has(ref)) continue;
         const container = ctx.containers.get(ref);
         for (const id of container ? endTaskIds(container, ctx) : [ctx.lastParts.get(ref) ?? ref]) {
             if (!out.includes(id)) out.push(id);

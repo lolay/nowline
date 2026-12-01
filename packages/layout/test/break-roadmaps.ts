@@ -262,6 +262,16 @@ swimlane a "A"
   item z duration:1w
 `;
 
+/** A swimlane's `after:` floors its first item; the item's offsets count from there. */
+export const SWIMLANE_AFTER = `${FULL_HEADER}
+swimlane a "A"
+  item base duration:2w
+swimlane b "B" after:base
+  item x duration:4w
+    break after:1w duration:1w
+  item y duration:1w
+`;
+
 /** The extra cases, by name, with the acceptance files in `BREAK_ROADMAPS`. */
 export const BREAK_EXTRAS: Record<string, string> = {
     business: BUSINESS,
@@ -277,4 +287,5 @@ export const BREAK_EXTRAS: Record<string, string> = {
     'waved chain': WAVED_CHAIN,
     'before:<enclosing group>': BEFORE_ENCLOSING_GROUP,
     'before:<enclosing parallel>': BEFORE_ENCLOSING_PARALLEL,
+    'swimlane after:': SWIMLANE_AFTER,
 };

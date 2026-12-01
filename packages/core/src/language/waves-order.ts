@@ -195,8 +195,9 @@ export function isFloatingMilestone(node: AstNode | undefined): boolean {
  * lower bounds and WV11. A reference to an enclosing group or parallel is a
  * loop (rule 25) and is skipped.
  *
- * Swimlane `after:`/`before:` are not implemented by any engine and are
- * ignored here.
+ * A swimlane's own `after:` (it only delays the lane's children) and
+ * `before:` (soft, an overrun tint) are not read here: a lane `after:` is
+ * not taken as a lower bound, so it can only hide a finding, never add one.
  */
 export function evaluateWaveOrder(
     scope: WaveOrderScope,

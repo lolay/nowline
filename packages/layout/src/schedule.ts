@@ -558,7 +558,13 @@ export function scheduleRoadmap(
         const ends = new Map<string, number>(seeds.ends);
         const starts = new Map<string, number>(seeds.starts);
         const walker = makeWalker({ ...scope, itemEnd: ends, itemStart: starts }, wave, reach);
-        for (const lane of lanes) walker.walkLane(lane, 0);
+        for (const lane of lanes) {
+            // A lane's `after:` delays its first child, as a group's does.
+            const { after } = startTermsOf(lane.properties);
+            const laneStart =
+                after.length > 0 ? Math.max(0, ...after.map(walker.resolveAfterDay)) : 0;
+            walker.walkLane(lane, laneStart);
+        }
         return { ends, starts, seeded: seeds.ids, missed: walker.missed() };
     };
 
