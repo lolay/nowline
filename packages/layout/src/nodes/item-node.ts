@@ -139,14 +139,14 @@ export interface ItemNodeGeometry {
     /** Growth over the band height (a wrapped title, a chip column); 0 for none. */
     barExtra: number;
     /** The bars of an item with a real gap (`stretchBoxes`), when it has one. */
-    stretches?: Array<{ x: number; width: number }>;
+    stretches?: Array<{ x: number; width: number; work: number }>;
 }
 
 export interface PlacedItemGeometry {
     id: string;
     box: BoundingBox;
     /** The item's stretches in x (`ItemNodeGeometry.stretches`). */
-    stretches?: Array<{ x: number; width: number }>;
+    stretches?: Array<{ x: number; width: number; work: number }>;
     /**
      * X for the title/meta text. Equal to `box.x + TEXT_INSET_PX`
      * when text fits inside the bar; otherwise positioned just past
@@ -200,20 +200,22 @@ export function itemVisualWidth(logicalWidth: number): number {
  * the logical runs in px, `boxX` and `boxWidth` the item's hull box (the
  * logical extent less a seam at each OUTER end). A side facing a gap has no
  * seam: it sits exactly on the stop or resume date, so the connector spans
- * exactly the pause. Each bar is at least `MIN_ITEM_WIDTH` wide.
+ * exactly the pause. Each bar is at least `MIN_ITEM_WIDTH` wide. `work` is
+ * the stretch's working days, which the progress fill reads (a bar's pixel
+ * width is not its share of the work).
  */
 export function stretchBoxes(
-    stretches: ReadonlyArray<{ start: number; end: number }>,
+    stretches: ReadonlyArray<{ start: number; end: number; work: number }>,
     boxX: number,
     boxWidth: number,
-): Array<{ x: number; width: number }> {
+): Array<{ x: number; width: number; work: number }> {
     const boxRight = boxX + boxWidth;
     const last = stretches.length - 1;
     return stretches.map((s, k) => {
         const left = k === 0 ? boxX : s.start;
         const right = k === last ? boxRight : s.end;
         const width = Math.max(MIN_ITEM_WIDTH, right - left);
-        return { x: k === last ? Math.min(left, boxRight - width) : left, width };
+        return { x: k === last ? Math.min(left, boxRight - width) : left, width, work: s.work };
     });
 }
 

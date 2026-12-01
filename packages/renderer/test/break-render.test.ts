@@ -288,6 +288,47 @@ swimlane a "A"
         expect(Number(fill[0].width)).toBeLessThan(bars[0].right - bars[0].x);
     });
 
+    it('allocates the fill by work, not by painted width (non-working:show)', async () => {
+        // Business calendar, weekends shown. The first stretch is 5 working
+        // days from Wed Jan 7 and spans a weekend; the second is 5 working
+        // days from Mon Jan 19 and does not, so the first is wider for the
+        // same work. Half the work done fills the first stretch exactly.
+        const model = await parseToModel(
+            `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:business
+
+swimlane a "A"
+  item lead "Lead" duration:2d
+  item a "Half done" duration:10d status:in-progress remaining:50%
+    break after:5d duration:3d
+`,
+            { theme: 'light', today: TODAY, nonWorking: 'show' },
+        );
+        const markup = itemGroup(await renderSvg(model), 'a');
+        const bars = barsOf(markup);
+        expect(bars).toHaveLength(2);
+        const w0 = bars[0].right - bars[0].x;
+        const w1 = bars[1].right - bars[1].x;
+        expect(w0).toBeGreaterThan(w1 + 1);
+        const fill = strips(markup);
+        expect(fill).toHaveLength(1);
+        expect(Number(fill[0].x)).toBeCloseTo(bars[0].x, 6);
+        expect(Number(fill[0].width)).toBeCloseTo(w0, 6);
+    });
+
+    it('does not divide by zero for an item with stretches and no work', async () => {
+        const model = await parseToModel(
+            `${HEADER}
+swimlane a "A"
+  item a "Done" duration:4w status:done
+    break after:2w duration:2w
+`,
+            { theme: 'light', today: TODAY },
+        );
+        expect(await renderSvg(model)).not.toContain('NaN');
+    });
+
     it('fills every stretch for status:done', async () => {
         const markup = itemGroup(
             await svgOf(`${HEADER}

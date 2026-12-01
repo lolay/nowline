@@ -413,9 +413,12 @@ export interface PositionedItem {
      * stretch's left to last stretch's right), so the packer, arrows and every
      * consumer of one box keep working. An outer end keeps its seam; a side
      * that faces a gap sits exactly on the stop or resume date. An item whose
-     * breaks all collapse has none and is positioned as a plain item.
+     * breaks all collapse has none and is positioned as a plain item. `work`
+     * is the stretch's working days (the item's total is their sum), which
+     * the progress fill allocates by: progress is a share of the work, not of
+     * the painted width.
      */
-    stretches?: Array<{ x: number; width: number }>;
+    stretches?: Array<{ x: number; width: number; work: number }>;
     /**
      * Where the caption cluster (title, meta, link icon, footnotes, dot, chips
      * outside) sits, only with `stretches` (specs/break.md §6): `inside` the

@@ -344,21 +344,26 @@ function renderItemBar(i: PositionedItem, idPrefix: string): string {
  */
 function renderItemProgress(i: PositionedItem): string {
     if (i.stretches && i.progressFraction > 0) {
-        // The fill runs through the stretches in order of work; a finished
-        // item fills every one (specs/break.md §7).
+        // Progress is a share of the item's WORK. The fill runs through the
+        // stretches in order, each by the share of its own work it covers, so
+        // a stretch's painted width (a spanned weekend under `non-working:show`,
+        // the 1 px minimum) never changes how far the fill reaches. A finished
+        // item fills every stretch (specs/break.md §7).
         const y = i.box.y + i.box.height - PROGRESS_STRIP_HEIGHT_PX;
-        const total = i.stretches.reduce((sum, s) => sum + s.width, 0);
-        let left = i.progressFraction >= 1 ? total : Math.max(0, total * i.progressFraction);
+        const totalWork = i.stretches.reduce((sum, s) => sum + s.work, 0);
+        const done = i.progressFraction >= 1;
+        let left = done ? totalWork : Math.max(0, totalWork * i.progressFraction);
         const strips: string[] = [];
         for (const s of i.stretches) {
-            if (left <= 0) break;
-            const pw = Math.min(s.width, left);
-            left -= pw;
+            if (!done && left <= 0) break;
+            // A stretch with no work (zero-work item) fills whole only when done.
+            const share = done || s.work <= 0 ? 1 : Math.min(1, left / s.work);
+            left -= s.work;
             strips.push(
                 tag('rect', {
                     x: num(s.x),
                     y: num(y),
-                    width: num(pw),
+                    width: num(s.width * share),
                     height: PROGRESS_STRIP_HEIGHT_PX,
                     fill: i.style.fg,
                     opacity: 0.55,
