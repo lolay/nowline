@@ -609,6 +609,23 @@ export interface ContainerHeaderFootnotes {
     baselineY: number;
 }
 
+/**
+ * A group's or parallel's `before:` overrun: its end in time (a group's last
+ * child end, a parallel's latest track end) passes the earliest cap it names
+ * (specs/rendering.md "Before Constraints").
+ */
+export interface ContainerOverrun {
+    /** Where the red starts, running to the box's right edge: the earliest
+     *  cap's x, or the box's left edge when the cap falls before it. */
+    x: number;
+    /** The cap as written: an id or an inline ISO date. */
+    anchorId: string;
+    /** The `past <cap>` caption in the header's title row, right-aligned
+     *  (`text-anchor: end`) short of the `before:` glyph and footnote run;
+     *  omitted without a header or when it would reach the title. */
+    caption?: { text: string; rightX: number; baselineY: number };
+}
+
 export interface PositionedGroup {
     kind: 'group';
     id?: string;
@@ -635,6 +652,8 @@ export interface PositionedGroup {
      * Omitted otherwise.
      */
     waveOnly?: true;
+    /** The `before:` overrun; omitted when the group meets its caps. */
+    overrun?: ContainerOverrun;
 }
 
 export interface PositionedParallel {
@@ -652,6 +671,8 @@ export interface PositionedParallel {
     /** Footnotes whose `on:` names this parallel; omitted when none. */
     headerFootnotes?: ContainerHeaderFootnotes;
     style: ResolvedStyle;
+    /** The `before:` overrun, as `PositionedGroup.overrun`. */
+    overrun?: ContainerOverrun;
 }
 
 export type PositionedTrackChild = PositionedItem | PositionedParallel | PositionedGroup;

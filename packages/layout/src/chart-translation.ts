@@ -27,8 +27,9 @@ import type {
 
 /**
  * Move a positioned item, group or parallel (and everything inside it)
- * down by `dy`: its box, its inline-date glyphs, and for an item its
- * label chips and `before:` overflow box.
+ * down by `dy`: its box, its inline-date glyphs, for an item its label
+ * chips and `before:` overflow box, and for a container its footnote run
+ * and `before:` overrun caption.
  */
 export function translateTrackChildY(child: PositionedTrackChild, dy: number): void {
     child.box.y += dy;
@@ -39,6 +40,7 @@ export function translateTrackChildY(child: PositionedTrackChild, dy: number): v
         return;
     }
     if (child.headerFootnotes) child.headerFootnotes.baselineY += dy;
+    if (child.overrun?.caption) child.overrun.caption.baselineY += dy;
     for (const c of child.children) translateTrackChildY(c, dy);
 }
 

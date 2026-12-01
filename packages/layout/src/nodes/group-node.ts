@@ -11,7 +11,11 @@
 // and latest end; see `container-header-geometry.ts`.
 
 import type { GroupBlock } from '@nowline/core';
-import { containerChrome, containerHeaderFootnotes } from '../container-header-geometry.js';
+import {
+    containerChrome,
+    containerHeaderFootnotes,
+    containerOverrun,
+} from '../container-header-geometry.js';
 import { propValue, propValues } from '../dsl-utils.js';
 import { computeContainerInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
@@ -20,7 +24,7 @@ import {
     type LayoutHelpers,
     type TrackCursor,
 } from '../layout-context.js';
-import { resolvePinnedOrSequentialStart } from '../start-rules.js';
+import { earliestBeforeCap, resolvePinnedOrSequentialStart } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedGroup } from '../types.js';
 import { waveFloorX } from '../wave-layout.js';
@@ -82,7 +86,8 @@ export class GroupNode {
         ctx.nextGroupId += 1;
         ctx.currentFlowKey = `${previousFlowKey}/group:${node.name ?? `group-${ctx.nextGroupId}`}`;
         const afterDate = pickInlineDate(propValues(node.properties, 'after'));
-        const beforeDate = pickInlineDate(propValues(node.properties, 'before'));
+        const beforeRaw = propValues(node.properties, 'before');
+        const beforeDate = pickInlineDate(beforeRaw);
         const chrome = containerChrome({
             drawn: !waveOnly,
             hasTitle: Boolean(title),
@@ -144,6 +149,18 @@ export class GroupNode {
             hasBeforeGlyph: Boolean(beforeDate),
             numbers: footnotes,
         });
+        // `before:` is a time path, as on an item: the group overruns when
+        // its last child's duration end passes the earliest cap.
+        const overrun = containerOverrun({
+            box,
+            headerHeight: chrome.header,
+            endX: timeCursorX,
+            cap: earliestBeforeCap(beforeRaw, ctx),
+            title,
+            hasAfterGlyph: Boolean(afterDate),
+            hasBeforeGlyph: Boolean(beforeDate),
+            footnoteNumbers: footnotes,
+        });
         return {
             kind: 'group',
             id,
@@ -155,6 +172,7 @@ export class GroupNode {
             inlineDatePins: inlineDatePins.length > 0 ? inlineDatePins : undefined,
             ...(headerFootnotes ? { headerFootnotes } : {}),
             ...(waveOnly ? { waveOnly: true as const } : {}),
+            ...(overrun ? { overrun } : {}),
         };
     }
 }

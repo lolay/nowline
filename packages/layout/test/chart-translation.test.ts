@@ -45,6 +45,8 @@ swimlane s "S"
     item p1 "Delta" duration:3w
     group inner "Inner" after:2026-01-26
       item i1 "Iota" duration:2w
+  group over "Overrun" before:freeze
+    item o1 "Omicron" duration:6w
 `;
 
 function entities(children: PositionedTrackChild[]): PositionedTrackChild[] {
@@ -94,6 +96,7 @@ describe('translateSwimlaneY / translateTrackChildY', () => {
         expect(items.some((i) => i.labelChips.length > 0 && !i.chipsOutside)).toBe(true);
         expect(items.some((i) => i.labelChips.length > 0 && i.chipsOutside)).toBe(true);
         expect(items.some((i) => i.overflowBox !== undefined)).toBe(true);
+        expect(all.some((e) => e.kind !== 'item' && e.overrun?.caption !== undefined)).toBe(true);
         expect(items.some((i) => i.inlineDatePins?.some((p) => !p.spilled))).toBe(true);
         expect(items.some((i) => i.inlineDatePins?.some((p) => p.spilled))).toBe(true);
         const pinnedContainers = all.filter(
@@ -108,7 +111,8 @@ describe('translateSwimlaneY / translateTrackChildY', () => {
 
         const before = structuredClone(lane);
         translateSwimlaneY(lane, 17);
-        expect(numericDrift(before, lane, 17)).toEqual([]);
+        // `baselineY` is a text baseline: a container's overrun caption.
+        expect(numericDrift(before, lane, 17, '', ['y', 'baselineY'])).toEqual([]);
     });
 });
 

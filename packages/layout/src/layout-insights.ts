@@ -58,6 +58,33 @@ function walkTrackChildren(
     }
 }
 
+/**
+ * NL.I1003 for every group and parallel under `children` whose end passes
+ * its `before:` cap (`overrun`), named by id, else title.
+ */
+function collectContainerOverruns(
+    children: PositionedTrackChild[],
+    locale: string,
+    out: LayoutInsight[],
+): void {
+    for (const child of children) {
+        if (child.kind === 'item') continue;
+        if (child.overrun) {
+            const name = child.id ?? child.title ?? child.kind;
+            out.push(
+                makeInsight(
+                    locale,
+                    'NL.I1003',
+                    'info',
+                    { name, anchor: child.overrun.anchorId, kind: child.kind },
+                    name,
+                ),
+            );
+        }
+        collectContainerOverruns(child.children, locale, out);
+    }
+}
+
 function collectItemInsights(item: PositionedItem, locale: string, out: LayoutInsight[]): void {
     const name = itemLabel(item);
 
@@ -137,6 +164,7 @@ function collectSwimlaneInsights(
     for (const item of items) {
         collectItemInsights(item, locale, out);
     }
+    collectContainerOverruns(lane.children, locale, out);
 
     const rowYs = new Set(items.map((i) => i.box.y));
     if (rowYs.size > 1) {
