@@ -61,7 +61,8 @@ export function checkIncludedValues(
                 };
                 for (const node of AstUtils.streamAllContents(edge.childFile)) {
                     if (isEntityProperty(node)) checkPropertyValues(node, accept);
-                    else if (isStyleProperty(node)) checkStylePropertyEnum(node, accept);
+                    else if (isStyleProperty(node))
+                        checkStylePropertyEnum(node, accept, { unknownKeys: false });
                     else if (isNonWorkingDeclaration(node) || isWorkingDeclaration(node)) {
                         calendarDateValues(node, accept);
                     }

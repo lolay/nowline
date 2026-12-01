@@ -334,7 +334,13 @@ export function checkPropertyValues(prop: EntityProperty, accept: ValidationAcce
 // symbol name, or inline string literal) plus forward-reference resolution are
 // enforced by checkSymbolReferences at file scope so style blocks and
 // `default <entity>` lines share a single code path.
-export function checkStylePropertyEnum(prop: StyleProperty, accept: ValidationAcceptor): void {
+export function checkStylePropertyEnum(
+    prop: StyleProperty,
+    accept: ValidationAcceptor,
+    // The include resolver checks values only; an unknown key (NL.E0803) is the
+    // validator's, as the unknown-key warnings are.
+    { unknownKeys = true }: { unknownKeys?: boolean } = {},
+): void {
     const key = propKey(prop);
     const val = prop.value;
 
@@ -356,7 +362,7 @@ export function checkStylePropertyEnum(prop: StyleProperty, accept: ValidationAc
                 allowed: [...allowed].join(', '),
             });
         }
-    } else if (!STYLE_PROP_KEYS.has(key)) {
+    } else if (unknownKeys && !STYLE_PROP_KEYS.has(key)) {
         acceptTr(accept, 'error', { node: prop, property: 'key' }, 'NL.E0803', { key });
     }
 }

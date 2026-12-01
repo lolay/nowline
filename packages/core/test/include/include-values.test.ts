@@ -196,6 +196,26 @@ describe('property values in included files', () => {
         expect(got[0][1]?.start).toEqual({ line: 4, character: 30 });
     });
 
+    it('leaves an unknown style key to the root, as the unknown-key warnings are', async () => {
+        const unknownKey = [
+            'nowline v1',
+            '',
+            'config',
+            '',
+            'style chip',
+            '  sparkle: lots',
+            '  border: wavy',
+            '',
+            'roadmap c "c" start:2026-01-05',
+            '',
+            'swimlane s "S"',
+            '  item a "A" duration:1w',
+            '',
+        ].join('\n');
+        const r = await resolveAt({ 'host.nowline': host(''), 'child.nowline': unknownKey });
+        expect(values(r)).toEqual([['child.nowline', 6, 'NL.E0802']]);
+    });
+
     it('reports a grandchild, and a file reached twice only once', async () => {
         const mid = (inc: string) =>
             [
