@@ -1,0 +1,7 @@
+```release-note:added
+`owner:` and `status:` are now accepted on the `roadmap` line, a wave, an anchor and a milestone, and `owner:` on a team and a footnote; the `roadmap` line also takes an indented `description`. They aren't drawn. They are exported, along with `link:` and `description` on every entity: the XLSX workbook gains Owner, Status, Link and Description columns on the Milestones, Anchors, People and Teams and Waves sheets, four rows on the Roadmap sheet, and three sheets after Waves (Swimlanes and Groups; Footnotes; Labels, Sizes and Statuses). Existing sheets, columns and rows keep their positions.
+```
+
+```release-note:added
+MS Project XML export writes `link:` as each task's and resource's `<Hyperlink>`/`<HyperlinkAddress>` and the `description` directive as `<Notes>`, on items, swimlanes, groups, milestones, anchors, wave-end tasks, people and teams. Owners of milestones, anchors, groups and waves become assignments, like a swimlane's. Descriptions are no longer reported as dropped, except a parallel's, which has no task.
+```
