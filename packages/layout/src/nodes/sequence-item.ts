@@ -5,7 +5,7 @@
 // then register it in the context's entity maps.
 
 import type { ItemDeclaration } from '@nowline/core';
-import { propValue, propValues } from '../dsl-utils.js';
+import { propValues } from '../dsl-utils.js';
 import { computeItemInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
     ITEM_CAPTION_INSET_X_PX,
@@ -252,7 +252,9 @@ export function sequenceItem(
     // `footnoteIndicators` (one superscript per footnote that names this
     // item) was resolved above, before the caption fit.
 
-    const owner = ownerDisplay ?? propValue(props, 'owner');
+    // The measure read `owner:` with the item's defaults and unsets applied
+    // (`withDefaultProps`), so `owner:none` leaves it undefined.
+    const owner = ownerDisplay;
     const description = node.description?.text;
 
     const footnoteSpills = footnoteRun?.spills ?? false;

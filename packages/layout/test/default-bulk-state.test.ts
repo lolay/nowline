@@ -169,6 +169,18 @@ describe('unsetting a defaulted key', () => {
         expect(empty?.status).toBe('at-risk');
     });
 
+    it('gives an item with owner:none no owner', async () => {
+        const items = itemsById(
+            await lay(
+                ROADMAP.replace(
+                    'item bare "Bare" duration:2w',
+                    'item bare "Bare" duration:2w owner:none',
+                ),
+            ),
+        );
+        expect(items.get('bare')?.owner).toBeUndefined();
+    });
+
     it('draws no owner on a lane with owner:none', async () => {
         const model = await lay(`nowline v1
 
