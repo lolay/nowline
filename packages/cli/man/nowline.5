@@ -2492,9 +2492,11 @@ A
 .Sy symbol
 reference
 .Pq Sy icon:NAME or Sy capacity-icon:NAME
-must resolve to a built-in or an earlier
+must resolve to a built-in, an earlier
 .Sy symbol
-declaration
+declaration in the file, or a symbol from a
+.Sy config:merge
+include
 .Pq Sy NL.E0811 .
 Forward references are an error
 .Pq Sy NL.E0812 .

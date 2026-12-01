@@ -102,6 +102,17 @@ describe('colors across includes', () => {
         expect(routed[0].message).toBe(tr('en-US', 'NL.E0801', { value: 'nope', key: 'fg' }));
     });
 
+    it('still reports beside an error that leaves the merged config whole', async () => {
+        const r = await resolveAt({
+            'parent.nowline': `include "brand.nowline"\nconfig\nstyle chip\n  bg: nope\nroadmap r\nswimlane s\n  item x duration:1w\n`,
+            'brand.nowline': `${palette}roadmap c\nswimlane t\n  item y duration:1w after:missing\n`,
+        });
+        expect(r.diagnostics.filter(isRoutedResolveDiagnostic).map((d) => d.code)).toEqual([
+            'NL.E0302',
+            'NL.E0801',
+        ]);
+    });
+
     it('stays silent when an include failed to resolve: it may hold the color', async () => {
         const r = await resolveAt({
             'parent.nowline': parent('roadmap:ignore', 'style chip\n  bg: brand'),
