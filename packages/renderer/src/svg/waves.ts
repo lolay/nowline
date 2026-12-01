@@ -26,11 +26,13 @@ import {
     WAVE_HATCH_STROKE_PX,
     WAVE_HATCH_TILE_PX,
     WAVE_STRIP_FOOTNOTE_FONT_SIZE_PX,
+    WAVE_STRIP_ICON_PX,
     WAVE_STRIP_LABEL_FONT_SIZE_PX,
     WAVE_STYLED_STRIP_MIX_OPACITY,
     WAVE_STYLED_TINT_OPACITY,
 } from '@nowline/layout';
 import { type FootnoteInks, footnoteRunMarkup } from './authored.js';
+import { entityIconMarkup } from './entity-icon.js';
 import { renderInlineDatePins } from './item.js';
 import { intersectBox } from './primitives.js';
 import type { FontFamilies } from './render.js';
@@ -375,6 +377,19 @@ export function renderWaveLabels(
         if (w.strip.label !== undefined && labelDraw) {
             // Centred on the visible span, but never under the superscripts.
             parts.push(waveCellFill(w, labelDraw.halo));
+            // The wave's `icon:` leads the label, vertically centred in the strip.
+            if (labelDraw.icon && labelDraw.iconX !== undefined) {
+                parts.push(
+                    entityIconMarkup(
+                        labelDraw.icon,
+                        labelDraw.iconX,
+                        strip.y + (strip.height - WAVE_STRIP_ICON_PX) / 2,
+                        WAVE_STRIP_ICON_PX,
+                        w.style.text,
+                        fonts.sans,
+                    ),
+                );
+            }
             parts.push(
                 textTag(
                     {

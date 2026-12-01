@@ -244,6 +244,9 @@ export const FOOTNOTE_HEADER_HEIGHT_PX = 28;
  */
 export const FOOTNOTE_PANEL_PADDING_PX = 16;
 
+/** Size (px) of a footnote's `icon:`, ahead of its title in the panel. */
+export const FOOTNOTE_ICON_PX = 11;
+
 /** Baseline Y of the "Footnotes" header text relative to the panel top. */
 export const FOOTNOTE_HEADER_BASELINE_OFFSET_PX = 22;
 
@@ -346,6 +349,9 @@ export const WAVE_LEGEND_GAP_PX = 8;
 // Wave strip and legend geometry (specs/waves.md §9.1, §9.5).
 /** Horizontal padding on each side of a strip label in the fit test. */
 export const WAVE_STRIP_LABEL_PAD_PX = 6;
+
+/** Size (px) of a wave's `icon:`, ahead of its strip label: the date-floor glyph's size. */
+export const WAVE_STRIP_ICON_PX = 12;
 
 /** Font size (px) of a wave strip cell's footnote run; the renderer paints
  *  it at this size and layout measures it with it. */

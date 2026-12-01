@@ -14,6 +14,7 @@ import {
     containerOverrun,
 } from '../container-header-geometry.js';
 import { propValue, propValues } from '../dsl-utils.js';
+import { resolveEntityIcon } from '../entity-icon.js';
 import { computeContainerInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
     footnoteNumbersOn,
@@ -27,6 +28,7 @@ import { earliestBeforeCap } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedParallel, PositionedTrackChild } from '../types.js';
 import { waveFloorX } from '../wave-layout.js';
+import { ownerIconEntry, ownerStyleOf } from './owner-icon.js';
 
 export class ParallelNode {
     constructor(
@@ -56,17 +58,20 @@ export class ParallelNode {
         const beforeDate = pickInlineDate(beforeRaw);
         const title = node.title ?? node.name;
         const footnotes = footnoteNumbersOn(node.name, ctx);
-        const owner = resolveOwnerDisplay(
-            // A block without its own `owner:` takes `default parallel owner:`.
-            propValue(
-                withDefaultProps('parallel', node.properties, ctx.styleCtx.defaults),
-                'owner',
-            ),
-            ctx,
+        // A block without its own `owner:` takes `default parallel owner:`.
+        const ownerRaw = propValue(
+            withDefaultProps('parallel', node.properties, ctx.styleCtx.defaults),
+            'owner',
         );
+        const owner = resolveOwnerDisplay(ownerRaw, ctx);
+        // The parallel's own `icon:` leads its title in the header; the
+        // owner's replaces the glyph that leads the owner's name.
+        const icon = resolveEntityIcon(style.icon, ctx.symbols);
+        const ownerIcon = owner ? ownerIconEntry(ownerStyleOf(ownerRaw, ctx)?.icon, ctx) : {};
         const chrome = containerChrome({
             drawn: true,
             hasTitle: Boolean(title || owner),
+            hasIcon: icon !== undefined,
             hasPins: Boolean(afterDate || beforeDate),
             hasFootnotes: footnotes.length > 0,
             hasBracket: style.bracket !== 'none',
@@ -146,6 +151,7 @@ export class ParallelNode {
             title,
             owner: owner?.text,
             titleFont: style.font,
+            hasIcon: icon !== undefined,
             footnoteNumbers: footnotes,
         });
         const headerFootnotes = containerHeaderFootnotes({
@@ -153,6 +159,7 @@ export class ParallelNode {
             title,
             owner: owner?.text,
             titleFont: style.font,
+            hasIcon: icon !== undefined,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: Boolean(beforeDate),
             numbers: footnotes,
@@ -169,6 +176,7 @@ export class ParallelNode {
             title,
             owner: owner?.text,
             titleFont: style.font,
+            hasIcon: icon !== undefined,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: Boolean(beforeDate),
             footnoteNumbers: footnotes,
@@ -183,7 +191,8 @@ export class ParallelNode {
             style,
             inlineDatePins: inlineDatePins.length > 0 ? inlineDatePins : undefined,
             ...(headerFootnotes ? { headerFootnotes } : {}),
-            ...(owner ? { owner: owner.text, ownerKind: owner.kind } : {}),
+            ...(owner ? { owner: owner.text, ownerKind: owner.kind, ...ownerIcon } : {}),
+            ...(icon ? { icon } : {}),
             ...(overrun ? { overrun } : {}),
         };
     }

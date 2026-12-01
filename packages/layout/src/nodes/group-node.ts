@@ -18,6 +18,7 @@ import {
     containerOverrun,
 } from '../container-header-geometry.js';
 import { propValue, propValues } from '../dsl-utils.js';
+import { resolveEntityIcon } from '../entity-icon.js';
 import { computeContainerInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
     footnoteNumbersOn,
@@ -30,6 +31,7 @@ import { earliestBeforeCap, resolvePinnedOrSequentialStart } from '../start-rule
 import { resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedGroup } from '../types.js';
 import { waveFloorX } from '../wave-layout.js';
+import { ownerIconEntry, ownerStyleOf } from './owner-icon.js';
 import { sequenceRowTrack } from './row-track.js';
 
 export class GroupNode {
@@ -66,11 +68,12 @@ export class GroupNode {
             ctx,
         );
         const footnotes = footnoteNumbersOn(node.name, ctx);
-        const ownerDisplay = resolveOwnerDisplay(
-            // A block without its own `owner:` takes `default group owner:`.
-            propValue(withDefaultProps('group', node.properties, ctx.styleCtx.defaults), 'owner'),
-            ctx,
+        // A block without its own `owner:` takes `default group owner:`.
+        const ownerRaw = propValue(
+            withDefaultProps('group', node.properties, ctx.styleCtx.defaults),
+            'owner',
         );
+        const ownerDisplay = resolveOwnerDisplay(ownerRaw, ctx);
         // In a roadmap with waves, a group with no title, no `style:` and no
         // footnote that carries `wave:` only assigns membership: it draws
         // nothing, which would otherwise sit exactly on the wave boundary its
@@ -88,6 +91,10 @@ export class GroupNode {
             ownerDisplay === undefined;
         const title = waveOnly ? undefined : (node.title ?? node.name);
         const owner = waveOnly ? undefined : ownerDisplay;
+        // The group's own `icon:` leads its title in the header; the owner's
+        // replaces the glyph that leads the owner's name.
+        const icon = waveOnly ? undefined : resolveEntityIcon(style.icon, ctx.symbols);
+        const ownerIcon = owner ? ownerIconEntry(ownerStyleOf(ownerRaw, ctx)?.icon, ctx) : {};
 
         // Group children chain in time inside the group, so they
         // form one sub-flow under the parent's flow path. See
@@ -101,6 +108,7 @@ export class GroupNode {
         const chrome = containerChrome({
             drawn: !waveOnly,
             hasTitle: Boolean(title || owner),
+            hasIcon: icon !== undefined,
             hasPins: Boolean(afterDate || beforeDate),
             hasFootnotes: footnotes.length > 0,
             hasBracket: style.bracket !== 'none',
@@ -152,6 +160,7 @@ export class GroupNode {
                   title,
                   owner: owner?.text,
                   titleFont: style.font,
+                  hasIcon: icon !== undefined,
                   footnoteNumbers: footnotes,
               });
         const headerFootnotes = containerHeaderFootnotes({
@@ -159,6 +168,7 @@ export class GroupNode {
             title,
             owner: owner?.text,
             titleFont: style.font,
+            hasIcon: icon !== undefined,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: Boolean(beforeDate),
             numbers: footnotes,
@@ -174,6 +184,7 @@ export class GroupNode {
             title,
             owner: owner?.text,
             titleFont: style.font,
+            hasIcon: icon !== undefined,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: Boolean(beforeDate),
             footnoteNumbers: footnotes,
@@ -188,7 +199,8 @@ export class GroupNode {
             style,
             inlineDatePins: inlineDatePins.length > 0 ? inlineDatePins : undefined,
             ...(headerFootnotes ? { headerFootnotes } : {}),
-            ...(owner ? { owner: owner.text, ownerKind: owner.kind } : {}),
+            ...(owner ? { owner: owner.text, ownerKind: owner.kind, ...ownerIcon } : {}),
+            ...(icon ? { icon } : {}),
             ...(waveOnly ? { waveOnly: true as const } : {}),
             ...(overrun ? { overrun } : {}),
         };

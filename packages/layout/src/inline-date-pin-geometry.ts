@@ -126,6 +126,8 @@ export interface ContainerInlineDatePinInputs {
     owner?: string;
     /** The title's resolved `font`, which places the owner. */
     titleFont?: string;
+    /** The container has an `icon:` ahead of its title. */
+    hasIcon?: boolean;
     /** Footnote numbers at the right end of the title row; the `before`
      *  glyph sits one gap left of their run. */
     footnoteNumbers: readonly number[];
@@ -145,7 +147,7 @@ export interface ContainerInlineDatePinInputs {
 export function computeContainerInlineDatePins(
     opts: ContainerInlineDatePinInputs,
 ): InlineDatePin[] {
-    const { box, afterDate, beforeDate, title, owner, titleFont, footnoteNumbers } = opts;
+    const { box, afterDate, beforeDate, title, owner, titleFont, hasIcon, footnoteNumbers } = opts;
     if (!afterDate && !beforeDate) return [];
 
     const pins: InlineDatePin[] = [];
@@ -168,6 +170,7 @@ export function computeContainerInlineDatePins(
             title,
             owner,
             titleFont,
+            hasIcon,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: true,
             footnoteWidth: containerHeaderFootnoteWidth(footnoteNumbers),

@@ -12,6 +12,7 @@
 import type { StyleProperty } from '@nowline/core';
 import { propKey } from '@nowline/core/internal';
 import { propValue } from '../dsl-utils.js';
+import { entityIconLeadPx, resolveEntityIcon } from '../entity-icon.js';
 import { type FootnoteRun, footnoteRun as footnoteRunFor } from '../footnote-run.js';
 import type { LocaleStrings } from '../i18n.js';
 import { pickInlineDate } from '../inline-date-pin-geometry.js';
@@ -35,12 +36,14 @@ import {
     WAVE_LEGEND_SWATCH_HEIGHT_PX,
     WAVE_LEGEND_SWATCH_WIDTH_PX,
     WAVE_STRIP_FOOTNOTE_FONT_SIZE_PX,
+    WAVE_STRIP_ICON_PX,
     WAVE_STRIP_LABEL_FONT_SIZE_PX,
     WAVE_STRIP_LABEL_PAD_PX,
     WAVE_STYLED_STRIP_MIX_OPACITY,
 } from '../themes/shared.js';
 import type {
     BoundingBox,
+    EntityIcon,
     InlineDatePin,
     PositionedIncludeRegion,
     PositionedItem,
@@ -155,10 +158,15 @@ export function buildWaves(
 
         // Fit chain (§9.1): try every candidate beside the footnote run;
         // when none fits, the numbers stay in the footnote panel only and
-        // the chain runs again on the label alone.
-        let fit: LabelFit | undefined;
-        let footnoteRun: FootnoteRun | undefined;
-        if (!empty) {
+        // the chain runs again on the label alone. The wave's `icon:` leads
+        // its label (`iconLead`); when no candidate fits beside it, the
+        // chain runs again without the icon, which is dropped.
+        const icon = waveIcon(decl.properties, ctx);
+        const fitLabel = (
+            lead: number,
+        ): { fit: LabelFit | undefined; footnoteRun: FootnoteRun | undefined } => {
+            let fit: LabelFit | undefined;
+            let footnoteRun: FootnoteRun | undefined;
             const candidate = footnoteRunFor(footnoteIndicators, WAVE_STRIP_FOOTNOTE_FONT_SIZE_PX);
             if (candidate) {
                 fit = fitStripLabel(
@@ -166,11 +174,22 @@ export function buildWaves(
                     span.id,
                     i + 1,
                     visibleWidth,
-                    candidate.width + glyphReserve,
+                    candidate.width + glyphReserve + lead,
                 );
                 if (fit) footnoteRun = candidate;
             }
-            fit ??= fitStripLabel(title, span.id, i + 1, visibleWidth, glyphReserve);
+            fit ??= fitStripLabel(title, span.id, i + 1, visibleWidth, glyphReserve + lead);
+            return { fit, footnoteRun };
+        };
+        let fit: LabelFit | undefined;
+        let footnoteRun: FootnoteRun | undefined;
+        let iconLead = 0;
+        if (!empty) {
+            if (icon) {
+                ({ fit, footnoteRun } = fitLabel(entityIconLeadPx(icon, WAVE_STRIP_ICON_PX)));
+                if (fit) iconLead = entityIconLeadPx(icon, WAVE_STRIP_ICON_PX);
+            }
+            if (!fit) ({ fit, footnoteRun } = fitLabel(0));
         }
         const footnotesShown = footnoteRun !== undefined;
 
@@ -249,26 +268,36 @@ export function buildWaves(
                 };
             }
             if (fit) {
+                // The label and the icon before it centre as one run.
                 const textWidth = stripLabelWidth(fit.label);
+                const runWidth = textWidth + iconLead;
                 const rightBound = superscriptWidth
                     ? Math.min(
                           labelX,
-                          paintedRight - WAVE_STRIP_LABEL_PAD_PX - superscriptWidth - textWidth / 2,
+                          paintedRight - WAVE_STRIP_LABEL_PAD_PX - superscriptWidth - runWidth / 2,
                       )
                     : labelX;
-                const x = inlineDatePin
+                const runX = inlineDatePin
                     ? Math.max(
                           rightBound,
                           inlineDatePin.glyphTopLeft.x +
                               INLINE_DATE_GLYPH_TILE_SIZE_PX +
                               INLINE_DATE_GLYPH_GAP_PX +
-                              textWidth / 2,
+                              runWidth / 2,
                       )
                     : rightBound;
-                const haloWidth = textWidth + 2 * WAVE_LABEL_HALO_PAD_PX;
+                const iconX = runX - runWidth / 2;
+                const x = iconLead > 0 ? iconX + iconLead + textWidth / 2 : runX;
+                const haloWidth = runWidth + 2 * WAVE_LABEL_HALO_PAD_PX;
                 labelDraw = {
                     x,
-                    halo: { x: x - haloWidth / 2, y: haloY, width: haloWidth, height: haloHeight },
+                    halo: {
+                        x: runX - haloWidth / 2,
+                        y: haloY,
+                        width: haloWidth,
+                        height: haloHeight,
+                    },
+                    ...(icon && iconLead > 0 ? { icon, iconX } : {}),
                 };
             }
         }
@@ -394,6 +423,23 @@ export function fitStripLabel(
     const hash = `#${ordinal}`;
     if (fits(hash)) return { kind: 'ordinal', label: hash };
     return undefined;
+}
+
+/**
+ * A wave's `icon:`, from its named `style:` read raw as its colours are
+ * (there is no `default wave`); undefined without one.
+ */
+function waveIcon(
+    properties: Parameters<typeof propValue>[0],
+    ctx: LayoutContext,
+): EntityIcon | undefined {
+    const styleId = propValue(properties, 'style');
+    const decl = styleId ? ctx.styleCtx.styles.get(styleId) : undefined;
+    let icon: string | undefined;
+    for (const p of (decl?.properties ?? []) as StyleProperty[]) {
+        if (propKey(p) === 'icon') icon = p.value;
+    }
+    return resolveEntityIcon(icon, ctx.symbols);
 }
 
 /**
