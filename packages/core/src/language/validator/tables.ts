@@ -59,6 +59,8 @@ export const DEFAULT_ENTITY_TYPES: ReadonlySet<string> = new Set(DEFAULT_ENTITY_
 // `capacity` on `default swimlane` is banned because each lane's budget must be
 // explicit at its declaration site (per dsl.md). `capacity` on `default item` is
 // allowed (and a useful "every item consumes 1 unit by default" lever).
+// `description` is banned on every entity's default: it is a per-entity
+// directive, and a `description:` property is read by nothing.
 export const DEFAULT_BANNED: Record<DefaultEntityType, Set<string>> = {
     item: new Set([
         'size',
@@ -74,10 +76,10 @@ export const DEFAULT_BANNED: Record<DefaultEntityType, Set<string>> = {
     anchor: new Set(['date', 'link', 'description']),
     footnote: new Set(['on', 'link', 'description']),
     label: new Set(['link', 'description']),
-    swimlane: new Set(['capacity']),
-    roadmap: new Set(),
-    parallel: new Set(),
-    group: new Set(),
+    swimlane: new Set(['capacity', 'description']),
+    roadmap: new Set(['description']),
+    parallel: new Set(['description']),
+    group: new Set(['description']),
 };
 
 export const UNIVERSAL_ENTITY_PROPS: ReadonlySet<string> = new Set(UNIVERSAL_ENTITY_PROP_LIST);

@@ -335,9 +335,13 @@ export const messages = {
     'NL.E0907': (a: { kind: string; name: string }) => `Duplicate ${a.kind} id "${a.name}".`,
 
     // Warnings
-    'NL.W0700': (a: { key: string; entity: string; suggested: string }) =>
+    'NL.W0700': (a: { key: string; entity: string; suggested: string; directive?: boolean }) =>
         `Unknown property "${a.key}" on ${a.entity}. The renderer ignores it.${
-            a.suggested ? ` Did you mean "${a.suggested}"?` : ''
+            a.directive
+                ? ` "${a.key}" is a directive: indent it under the declaration as ${a.key} "text".`
+                : a.suggested
+                  ? ` Did you mean "${a.suggested}"?`
+                  : ''
         }`,
 
     'NL.W0701': (a: W0701Args) =>
