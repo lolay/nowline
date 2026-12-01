@@ -28,7 +28,7 @@ import {
     undrawableFootnoteTargets,
     unresolvedReferences,
 } from '../references.js';
-import { statusProblems } from '../status-references.js';
+import { type StatusProblem, statusProblems } from '../status-references.js';
 import { entityTypeLabel, lineOf } from '../validator-utils.js';
 import { isWaveBannedProperty } from '../waves.js';
 import { acceptTr, resolveLocalStart } from './support.js';
@@ -37,8 +37,15 @@ import { acceptTr, resolveLocalStart } from './support.js';
 // The status half is `statusProblems` (../status-references.ts), shared with
 // the include resolver, which reports it for included files (NL.E0303).
 export function checkForwardReferences(file: NowlineFile, accept: ValidationAcceptor): void {
-    for (const { prop, property, value, kind } of statusProblems(file)) {
+    // Entry problems are reported as the walk below meets their property, so
+    // size and status errors stay in source order; the roadmap and default
+    // lines come before every entry.
+    const statusAt = new Map<EntityProperty, StatusProblem[]>();
+    const reportStatus = ({ prop, property, value, kind }: StatusProblem): void =>
         acceptTr(accept, 'error', { node: prop, property }, 'NL.E0303', { value, kind });
+    for (const problem of statusProblems(file)) {
+        if (problem.kind === 'section') reportStatus(problem);
+        else statusAt.set(problem.prop, [...(statusAt.get(problem.prop) ?? []), problem]);
     }
 
     // Declarations in source order across the file.
@@ -53,6 +60,7 @@ export function checkForwardReferences(file: NowlineFile, accept: ValidationAcce
     for (let i = 0; i < file.roadmapEntries.length; i++) {
         const entry = file.roadmapEntries[i];
         visitProperties(entry, (prop) => {
+            for (const problem of statusAt.get(prop) ?? []) reportStatus(problem);
             if (isWaveBannedProperty(prop)) return;
             if (propKey(prop) !== 'size' || !prop.value) return;
             const val = prop.value;

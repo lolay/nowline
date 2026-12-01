@@ -2084,7 +2084,8 @@ or
 .Sy wave:
 reference must resolve to a declaration that appears
 .Em earlier in the same file ;
-declarations never cross an include.
+the check never looks in another file, so a parent cannot name a size or
+status only a child declares.
 Forward references are an error.
 The
 .Sy roadmap

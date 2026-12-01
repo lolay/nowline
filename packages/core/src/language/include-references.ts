@@ -109,8 +109,14 @@ export function checkIncludedStatuses(
     files: ReadonlyMap<NowlineFile, string>,
 ): ResolveDiagnostic[] {
     const out: ResolveDiagnostic[] = [];
-    const reported = new Set<object>();
+    // By file and position, not node: a file reached through two includes is
+    // parsed once per include, so the walk and the merged config can hold
+    // different copies of the same property.
+    const reported = new Set<string>();
+    const key = (sourcePath: string, at: ReturnType<typeof nodeLocation>): string =>
+        `${sourcePath}:${at.range?.start.line}:${at.range?.start.character}`;
     const push = (sourcePath: string, at: ReturnType<typeof nodeLocation>, args: E0303Args) => {
+        reported.add(key(sourcePath, at));
         out.push({
             severity: 'error',
             message: tr('en-US', 'NL.E0303', args),
@@ -128,7 +134,6 @@ export function checkIncludedStatuses(
             seen.add(edge.childAbs);
             if (!hasParseErrors(edge.childFile)) {
                 for (const { prop, property, value, kind } of statusProblems(edge.childFile)) {
-                    reported.add(prop);
                     push(edge.childAbs, nodeLocation(prop, property), { kind, value });
                 }
             }
@@ -144,8 +149,9 @@ export function checkIncludedStatuses(
         const declAbs = files.get(declFile);
         if (declAbs === undefined || hasParseErrors(declFile)) continue;
         for (const { prop, property, value } of mergedDefaultStatusProblems(decl, rootFile)) {
-            if (reported.has(prop)) continue;
-            push(declAbs, nodeLocation(prop, property), {
+            const at = nodeLocation(prop, property);
+            if (reported.has(key(declAbs, at))) continue;
+            push(declAbs, at, {
                 kind: 'merged',
                 value,
                 entity: decl.entityType,

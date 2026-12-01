@@ -199,7 +199,7 @@ export type IncludedSyntaxError = Extract<RawDiagnostic, { origin: 'lexer' | 'pa
 /**
  * True for a resolver diagnostic that consumers report like a validator
  * diagnostic (file, line, localized, exit 1): a coded one (every include
- * error, the wave rules, NL.E0302, NL.E0506, NL.W0707 and NL.E0004), one from the wave checks, or an
+ * error, the wave rules, NL.E0302, NL.E0303, NL.E0506, NL.W0707 and NL.E0004), one from the wave checks, or an
  * included file's syntax error. What is left is the uncoded shadow warnings
  * (specs/waves.md §6.1).
  */

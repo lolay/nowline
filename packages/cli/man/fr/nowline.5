@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:e899db6fbbb47e1bea31eb0b7e441e74631668e19b4c1bc152296a88e58ff614
+.\" translated-from: nowline.5 sha256:11969f6c229703ca352cc41b5d677a8fb8f817824e0ce2d7a27686ac8050af16
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -2204,7 +2204,8 @@ ou
 .Sy wave:
 doit résoudre vers une déclaration apparaissant
 .Em plus tôt dans le même fichier \ ;
-les déclarations ne traversent jamais une inclusion.
+la vérification ne regarde jamais un autre fichier, si bien qu'un parent
+ne peut pas nommer une taille ou un statut que seul un enfant déclare.
 Les références anticipées sont une erreur.
 La ligne
 .Sy roadmap

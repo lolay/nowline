@@ -119,6 +119,21 @@ describe('NL.E0303 in the validator', () => {
             [message({ kind: 'before', value: 'later' }), [{ kind: 'before', value: 'later' }]],
         ]);
     });
+    it('keeps size and status errors in source order', async () => {
+        const r = await parse(
+            [
+                'nowline v1',
+                '',
+                'roadmap r "R" start:2026-01-05',
+                '',
+                'swimlane s',
+                '  item a size:x',
+                '  item b duration:1w status:y',
+                '',
+            ].join('\n'),
+        );
+        expect(r.diagnostics.map((d) => d.range.start.line)).toEqual([5, 6]);
+    });
 });
 
 describe('NL.E0303 in included files', () => {
@@ -254,6 +269,22 @@ describe('NL.E0303 on a default line merged into the root', () => {
                 4,
                 { kind: 'merged', value: 'shipped', entity: 'item', root: 'host.nowline' },
             ],
+        ]);
+    });
+
+    it('reports a file parsed twice through two includes once', async () => {
+        // `s` merges its config through the roadmap:ignore edge (one parse)
+        // and is walked through `a` (a second parse of the same file).
+        const result = await resolveAt({
+            'host.nowline': host(' roadmap:ignore').replace(
+                'include "./child.nowline" roadmap:ignore',
+                'include "./child.nowline" roadmap:ignore\ninclude "./a.nowline"',
+            ),
+            'a.nowline': 'nowline v1\n\ninclude "./child.nowline"\n',
+            'child.nowline': child.replace(' status:alsobogus', ''),
+        });
+        expect(statuses(result)).toEqual([
+            ['child.nowline', 4, { kind: 'section', value: 'bogus' }],
         ]);
     });
 
