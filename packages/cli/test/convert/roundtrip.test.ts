@@ -107,3 +107,29 @@ describe('convert — round-trip of tests/custom-colors.nowline', () => {
         expect(stripPositions(secondJson.ast)).toEqual(stripPositions(firstJson.ast));
     });
 });
+
+// An unset key (specs/dsl.md § Defaults, "Unsetting a key") appears in no
+// example, so the renderer fixture that exercises it round-trips here.
+describe('convert — round-trip of tests/defaults-unset.nowline', () => {
+    const file = 'defaults-unset.nowline';
+    const read = () => fs.readFile(path.join(repoRoot, 'tests', file), 'utf-8');
+
+    it('text -> json -> text is stable after first canonicalization', async () => {
+        const canonical = await textToText(await read(), file);
+        const canonicalJson = JSON.parse(await textToJsonString(canonical, file));
+        expect(printNowlineFile(canonicalJson.ast)).toBe(canonical);
+        expect(canonical).toContain('labels:[]');
+        expect(canonical).toContain('swimlane spike "Spike" owner:none');
+        expect(canonical).toMatch(/item b "Unsets all three" .*capacity:none/);
+    });
+
+    it('json -> text -> json is stable (after canonicalization)', async () => {
+        const firstJson = JSON.parse(
+            await textToJsonString(await textToText(await read(), file), file),
+        );
+        const secondJson = JSON.parse(
+            await textToJsonString(printNowlineFile(firstJson.ast), file),
+        );
+        expect(stripPositions(secondJson.ast)).toEqual(stripPositions(firstJson.ast));
+    });
+});

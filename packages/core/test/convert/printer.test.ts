@@ -173,3 +173,27 @@ describe('printNowlineFile: roadmap description', () => {
         expect(await canonical(out)).toBe(out);
     });
 });
+
+// specs/dsl.md § Defaults, "Unsetting a key": the printer writes an unset key
+// back as written.
+describe('printNowlineFile: unset keys', () => {
+    const roadmap = 'roadmap r "R"\nswimlane s "S" owner:none\n';
+
+    it('prints an empty list as []', async () => {
+        const out = await canonical(`${roadmap}  item x "X" duration:1w labels:[]\n`);
+        expect(out).toContain('item x "X" duration:1w labels:[]');
+    });
+
+    it('prints none bare', async () => {
+        const out = await canonical(`${roadmap}  item x "X" duration:1w status:none labels:none\n`);
+        expect(out).toContain('swimlane s "S" owner:none');
+        expect(out).toMatch(/status:none/);
+        expect(out).toMatch(/labels:none/);
+    });
+
+    // Printed bare, `labels:[none]` (NL.E0415) would become a valid unset.
+    it('keeps [none] bracketed', async () => {
+        const out = await canonical(`${roadmap}  item x "X" duration:1w labels:[none]\n`);
+        expect(out).toContain('labels:[none]');
+    });
+});

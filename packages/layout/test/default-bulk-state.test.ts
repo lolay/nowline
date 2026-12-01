@@ -147,3 +147,42 @@ swimlane b "B" owner:sam
         expect(b.owner).toBe('Sam Chen');
     });
 });
+
+// specs/dsl.md § Defaults, "Unsetting a key": `none` (or `labels:[]`) keeps
+// the default off, and the entity draws as if no line named the key.
+describe('unsetting a defaulted key', () => {
+    it('draws an item with none as if neither it nor the default set the key', async () => {
+        const items = itemsById(
+            await lay(
+                ROADMAP.replace(
+                    'item own "Own" duration:2w status:done labels:[web] capacity:1',
+                    'item own "Own" duration:2w status:none labels:none capacity:none\n  item empty "Empty" duration:2w labels:[]',
+                ),
+            ),
+        );
+        const own = items.get('own');
+        expect(own?.status).toBe('planned');
+        expect(own?.labelChips).toEqual([]);
+        expect(own?.capacity).toBeNull();
+        const empty = items.get('empty');
+        expect(empty?.labelChips).toEqual([]);
+        expect(empty?.status).toBe('at-risk');
+    });
+
+    it('draws no owner on a lane with owner:none', async () => {
+        const model = await lay(`nowline v1
+
+config
+
+default swimlane owner:web
+
+roadmap r "Owners" start:2026-01-05
+
+team web "Web Team"
+
+swimlane a "A" owner:none
+  item x duration:1w
+`);
+        expect(model.swimlanes[0].owner).toBeUndefined();
+    });
+});

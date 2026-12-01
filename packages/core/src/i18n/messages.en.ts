@@ -231,6 +231,8 @@ export const messages = {
     'NL.E0301': (a: { type: string }) => `${a.type} must have an identifier, a title, or both.`,
     'NL.E0302': (a: { key: string; value: string }) =>
         `${a.key}: reference "${a.value}" does not resolve to any declared entity in this file.`,
+    'NL.E0303': (a: { name: string }) =>
+        `Id "${a.name}" is reserved: none unsets a key (owner:none, status:none, labels:none). Pick another id.`,
 
     // Property values
     'NL.E0400': (a: { value: string }) =>
@@ -259,6 +261,8 @@ export const messages = {
         `Inline date "${a.date}" in "${a.key}:" is before roadmap start ${a.start}.`,
     'NL.E0414': (a: { value: string }) =>
         `Invalid link "${a.value}". Use an absolute http:// or https:// URL, or a quoted "mailto:" URL.`,
+    'NL.E0415': (a: { key: string }) =>
+        `"none" unsets ${a.key}: and can't share a list. Write ${a.key}:none on its own.`,
 
     // Anchor / milestone / footnote
     'NL.E0500': (a: { name: string }) => `Anchor "${a.name}" requires a "date:" property.`,
@@ -371,6 +375,8 @@ export const messages = {
             : `"${a.key}" on ${a.isDefault ? `"default ${a.entity}"` : a.entity} is not drawn or exported${a.key === 'labels' ? ': only items show label chips' : ''}. It is kept as metadata.`,
     'NL.W0707': (a: { value: string; count: number; max: number }) =>
         `"${a.value}" has ${a.count} footnotes, but the chart shows at most ${a.max} numbers on one entity: it draws the first two and "+", and only the footnote panel lists the rest. Merge some of them.`,
+    'NL.W0708': (a: { key: string; entityType: string }) =>
+        `"${a.key}:none" on "default ${a.entityType}" sets nothing: an entity without ${a.key}: already has none. Remove it.`,
 
     // Waves
     'NL.E1100': (a: E1100Args) =>

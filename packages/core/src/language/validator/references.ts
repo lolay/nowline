@@ -31,6 +31,7 @@ import {
     unresolvedReferences,
 } from '../references.js';
 import { entityTypeLabel, lineOf } from '../validator-utils.js';
+import { UNSET_VALUE } from '../value-tables.js';
 import { isWaveBannedProperty } from '../waves.js';
 import { acceptTr, resolveLocalStart } from './support.js';
 import { BUILTIN_STATUS_SET } from './tables.js';
@@ -117,9 +118,11 @@ export function checkForwardReferences(file: NowlineFile, accept: ValidationAcce
 }
 
 // A status is written `status:x`, but the list form `status:[x]` parses too,
-// so rule 15 checks every value either way.
+// so rule 15 checks every value either way. `none` unsets the key rather than
+// naming a status (NL.E0415 when it sits in a list).
 function statusValues(prop: EntityProperty): readonly string[] {
-    return prop.value ? [prop.value] : (prop.values ?? []);
+    const values = prop.value ? [prop.value] : (prop.values ?? []);
+    return values.filter((value) => value !== UNSET_VALUE);
 }
 
 function statusRange(prop: EntityProperty): { node: EntityProperty; property: 'value' | 'values' } {

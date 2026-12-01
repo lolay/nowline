@@ -251,6 +251,8 @@ export const messages: MessageBundle = {
         `${a.type} doit comporter un identifiant, un titre, ou les deux.`,
     'NL.E0302': (a: { key: string; value: string }) =>
         `La référence «\u00A0${a.value}\u00A0» de «\u00A0${a.key}:\u00A0» ne désigne aucune entité déclarée dans ce fichier.`,
+    'NL.E0303': (a: { name: string }) =>
+        `L'identifiant «\u00A0${a.name}\u00A0» est réservé\u00A0: none retire une propriété (owner:none, status:none, labels:none). Choisissez un autre identifiant.`,
 
     // Valeurs de propriété
     'NL.E0400': (a: { value: string }) =>
@@ -281,6 +283,8 @@ export const messages: MessageBundle = {
         `La date inline «\u00A0${a.date}\u00A0» dans «\u00A0${a.key}:\u00A0» précède le début de la roadmap (${a.start}).`,
     'NL.E0414': (a: { value: string }) =>
         `Lien invalide «\u00A0${a.value}\u00A0». Utilisez une URL absolue en http:// ou https://, ou une URL «\u00A0mailto:\u00A0» entre guillemets.`,
+    'NL.E0415': (a: { key: string }) =>
+        `«\u00A0none\u00A0» retire «\u00A0${a.key}:\u00A0» et ne peut pas figurer dans une liste. Écrivez ${a.key}:none seul.`,
 
     // Ancre / jalon / note de bas de page
     'NL.E0500': (a: { name: string }) =>
@@ -402,6 +406,8 @@ export const messages: MessageBundle = {
             : `${q(a.key)} sur ${a.isDefault ? q(`default ${a.entity}`) : a.entity} n'est ni dessiné ni exporté${a.key === 'labels' ? "\u00A0: seuls les éléments affichent des chips d'étiquette" : ''}. La valeur est conservée comme métadonnée.`,
     'NL.W0707': (a: { value: string; count: number; max: number }) =>
         `«\u00A0${a.value}\u00A0» a ${a.count} notes de bas de page, mais le graphique affiche au plus ${a.max} numéros sur une entité\u00A0: il dessine les deux premiers et «\u00A0+\u00A0», et seul le panneau des notes liste les autres. Regroupez-en certaines.`,
+    'NL.W0708': (a: { key: string; entityType: string }) =>
+        `«\u00A0${a.key}:none\u00A0» sur «\u00A0default ${a.entityType}\u00A0» ne fait rien\u00A0: une entité sans ${a.key}: n'en a déjà aucun. Retirez-le.`,
 
     // Vagues
     'NL.E1100': (a: E1100Args) =>

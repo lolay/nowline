@@ -940,6 +940,70 @@ footnote f "F" on:a
         ]);
     });
 
+    // specs/dsl.md § Defaults, "Unsetting a key": `none` leaves the cell
+    // blank, as if neither the entity nor a default line set the key.
+    it('leaves an unset key blank', async () => {
+        const wb = await read(`nowline v1
+
+config
+
+default item status:at-risk labels:[x] capacity:2
+default swimlane owner:web status:blocked
+default group owner:sam
+default milestone owner:web status:at-risk
+default footnote owner:web
+
+roadmap r "R" start:2026-01-05 owner:none status:none
+
+person sam "Sam"
+team web "Web" owner:none
+label x "X"
+
+swimlane lane "Lane" owner:none status:none
+  item a duration:1w status:none labels:none owner:none
+  item b duration:1w labels:[]
+  group g "G" owner:none
+    item c duration:1w
+
+milestone m "M" after:a owner:none status:none
+footnote f "F" on:a owner:none
+`);
+        expect(
+            rowsOf(wb.getWorksheet('Items')!).map((r) =>
+                pick(r, ['ID', 'Status', 'Labels', 'Owner']),
+            ),
+        ).toEqual([
+            { ID: 'a', Status: '', Labels: '', Owner: '' },
+            { ID: 'b', Status: 'at-risk', Labels: '', Owner: '' },
+            { ID: 'c', Status: 'at-risk', Labels: 'x', Owner: '' },
+        ]);
+        expect(
+            rowsOf(wb.getWorksheet('Swimlanes and Groups')!).map((r) =>
+                pick(r, ['ID', 'Owner', 'Status']),
+            ),
+        ).toEqual([
+            { ID: 'lane', Owner: '', Status: '' },
+            { ID: 'g', Owner: '', Status: '' },
+        ]);
+        expect(
+            rowsOf(wb.getWorksheet('Milestones')!).map((r) => pick(r, ['ID', 'Owner', 'Status'])),
+        ).toEqual([{ ID: 'm', Owner: '', Status: '' }]);
+        expect(rowsOf(wb.getWorksheet('Footnotes')!).map((r) => pick(r, ['ID', 'Owner']))).toEqual([
+            { ID: 'f', Owner: '' },
+        ]);
+        expect(
+            rowsOf(wb.getWorksheet('People and Teams')!).map((r) => pick(r, ['ID', 'Owner'])),
+        ).toEqual([
+            { ID: 'sam', Owner: '' },
+            { ID: 'web', Owner: '' },
+        ]);
+        const roadmap = wb.getWorksheet('Roadmap')!;
+        const cells = new Map<unknown, unknown>();
+        roadmap.eachRow((row) => cells.set(row.getCell(1).value, row.getCell(2).value));
+        expect(cells.get('Owner')).toBe('');
+        expect(cells.get('Status')).toBe('');
+    });
+
     it('omits the footnote and vocabulary sheets when nothing declares them', async () => {
         const wb = await read(
             'nowline v1\n\nroadmap r "R" start:2026-01-05\n\nswimlane s\n  item a duration:1w\n',

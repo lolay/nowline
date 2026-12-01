@@ -316,7 +316,7 @@ These properties and directives are valid on every entity type: items, swimlanes
 
 | Property / Directive | Type          | Description                                                                                          |
 | -------------------- | ------------- | ---------------------------------------------------------------------------------------------------- |
-| `labels`             | list          | Tags. `labels:[enterprise, security]`. Drawn on items only: each label renders as an atomic chiclet inside the bar; chips that don't fit on a single row wrap to additional rows and the bar grows downward. See `specs/rendering.md` "Labels" for the wrapping contract. On every other entity the labels are kept as metadata (AST and JSON; LSP hover also shows a wave's) but paint nothing, and draw the warning `NL.W0706` (Validation Rule 16b). |
+| `labels`             | list          | Tags. `labels:[enterprise, security]`. `labels:none` or `labels:[]` unsets it (Config Section, Defaults, "Unsetting a key"). Drawn on items only: each label renders as an atomic chiclet inside the bar; chips that don't fit on a single row wrap to additional rows and the bar grows downward. See `specs/rendering.md` "Labels" for the wrapping contract. On every other entity the labels are kept as metadata (AST and JSON; LSP hover also shows a wave's) but paint nothing, and draw the warning `NL.W0706` (Validation Rule 16b). |
 | `link`               | URL           | Single URL to external content. Drawn on an item (a link icon). On every entity it is exported: the XLSX workbook's Link column or row, and MS Project's `<Hyperlink>` on the tasks and resources it writes. |
 | `style`              | identifier    | Single reference to a named style declared in config. `style:enterprise`. This is the only visual property allowed on an entity. |
 | `description`        | sub-directive | Indented under the entity, the `roadmap` line included. Longer explanatory text. `description "Details here"`. Drawn on a footnote (the panel text after its title). On every entity it is exported: the XLSX workbook's Description column or row, and MS Project's `<Notes>` on the tasks and resources it writes. |
@@ -328,7 +328,7 @@ These properties and directives are valid on every entity type: items, swimlanes
 
 ### Item Properties
 
-These properties are specific to items. `status`, `owner`, `after`, and `before` are also valid on swimlanes, parallel blocks, and groups. `owner` and `status` are also valid on the `roadmap` line, a wave, an anchor and a milestone, and `owner` on a team and a footnote: there they are not drawn but are exported (the XLSX workbook, and an MS Project assignment for an owner). `wave` is also valid on parallel blocks and groups, but not on swimlanes.
+These properties are specific to items. `status`, `owner`, `after`, and `before` are also valid on swimlanes, parallel blocks, and groups. `owner` and `status` are also valid on the `roadmap` line, a wave, an anchor and a milestone, and `owner` on a team and a footnote: there they are not drawn but are exported (the XLSX workbook, and an MS Project assignment for an owner). `wave` is also valid on parallel blocks and groups, but not on swimlanes. `owner:none`, `status:none` and `capacity:none` unset the key, cancelling a `default` line's value (Config Section, Defaults, "Unsetting a key").
 
 
 | Property    | Type                  | Description                                                                                                                             |
@@ -1031,7 +1031,7 @@ default group padding:xs spacing:xs
 
 **`wave` is banned on every `default <entity>` line**, for the same reason as `after:` (sequencing creates invisible dependencies). The check depends on the roadmap: when it has waves, `default <entity> wave:…` is an error with the Validation Rule 23 message; when it has none, it is the warning `NL.W0702`, because v1 files may already carry the key. There is no `default wave`.
 
-Allowed on every `default <entity>`: presentation properties (`style:` and raw style properties — see next paragraph), plus any non-banned property the entity accepts. A default line applies a key the entity draws or exports to every entity of that type that does not set the key itself; the entity's own value wins the whole key, so an item's `labels:[web]` replaces a default `labels:[platform]` rather than adding to it, and `labels:[]` opts an item out. The keys a default applies, beyond presentation:
+Allowed on every `default <entity>`: presentation properties (`style:` and raw style properties — see next paragraph), plus any non-banned property the entity accepts. A default line applies a key the entity draws or exports to every entity of that type that does not set the key itself; the entity's own value wins the whole key, so an item's `labels:[web]` replaces a default `labels:[platform]` rather than adding to it. An entity opts out of a key with `none` (see "Unsetting a key" below). The keys a default applies, beyond presentation:
 
 | Default line | Applies |
 | --- | --- |
@@ -1043,6 +1043,30 @@ Allowed on every `default <entity>`: presentation properties (`style:` and raw s
 | `default label`, `default roadmap` | presentation only |
 
 Any other key the entity accepts is kept as metadata on the default line and draws the warning `NL.W0706` (Validation Rule 16b): `link:` on `default swimlane`, `default parallel`, `default group` and `default roadmap`, `labels:` on every default but `default item` (only items draw label chips), and every non-presentation key on `default roadmap` (one roadmap per file: set `author:`, `start:` and the rest on the `roadmap` line). A key the entity does not accept draws the unknown-property warning `NL.W0700`, as on the entity's own line. A `status:` on a default line is checked like the roadmap line's (Validation Rule 15).
+
+**Unsetting a key.** `none` unsets `owner:`, `status:`, `capacity:` and `labels:` on the entity that writes it: the entity reads as if it never wrote the key, and as if no default line named it. A defaulted value behaves exactly as if written on the entity, and an unset one exactly as if neither wrote it, so it is drawn, exported and validated the same way as a key that was never there.
+
+```nowline
+config
+
+default group owner:sam
+default item status:at-risk labels:[platform] capacity:2
+
+roadmap r "R" start:2026-01-05
+
+swimlane core "Core"
+  group g "G" owner:none          // no owner
+    item a "A" duration:1w status:none labels:none capacity:none
+  item b "B" duration:1w labels:[]   // same as labels:none
+```
+
+- `labels:[]` is the list spelling of `labels:none`; the empty list unsets the other three keys too. `none` is written bare: inside a list (`owner:[sam, none]`, `labels:[platform, none]`, `labels:[none]`) it is `NL.E0415`.
+- It is valid wherever the key is, whether or not a default applies. Without a default it changes nothing, and it does not warn, since a file's defaults may come from a file that includes it.
+- `status:none` draws as no status: `planned`. `capacity:none` is a capacity of 1, as when the key is absent. `owner:none` draws no owner and assigns no MS Project resource.
+- The AST and JSON keep the property as written (`owner:none`, `labels:[]`), and the printer writes it back the same way. Layout and the exporters read the key as absent: XLSX leaves the cell blank, MS Project writes no assignment, and Mermaid counts nothing as dropped.
+- On a `default` line it sets nothing (an entity without the key is already unset) and draws the warning `NL.W0708`.
+- `none` is reserved as an id (`NL.E0303`), so `owner:none` can never name a person or team called `none`, nor `status:none` a declared status.
+- `utilization-warn-at:none` and `utilization-over-at:none` keep their own meaning, "no colour band" (Validation Rule 17d). To get the built-in threshold back on a lane under a `default swimlane` threshold, write it: `utilization-warn-at:80%`.
 
 `capacity` is allowed on `default item` (e.g. `default item capacity:1`). It is **not** allowed on `default swimlane` because each lane's budget is intentionally explicit at its declaration site. `utilization-warn-at:` and `utilization-over-at:` (the capacity-adjacent properties), in contrast, are allowed on `default swimlane` (rule 17d); `capacity-icon:` is a style key, allowed on any `default` line.
 
@@ -1273,7 +1297,7 @@ The parser enforces these rules and produces clear error messages with file posi
 ### Structural rules
 
 1. Exactly one `roadmap` declaration per file. Included files' `roadmap` declarations are governed by the `roadmap:` mode.
-2. All identifiers are unique across the merged result (items, parallel blocks, groups, anchors, persons, teams, milestones, footnotes, waves share one namespace). On merge collision, parent wins and a warning is emitted (waves excepted; see Include Rule 12).
+2. All identifiers are unique across the merged result (items, parallel blocks, groups, anchors, persons, teams, milestones, footnotes, waves share one namespace). On merge collision, parent wins and a warning is emitted (waves excepted; see Include Rule 12). `none` is not an identifier: it unsets a key (`owner:none`), so declaring it is `NL.E0303`.
 3. Every entity must have at least an identifier or a title (or both).
 4. File structure must follow the section order: `nowline` directive (optional), includes, `config`, `roadmap`. The `nowline` directive, if present, must be the first non-comment, non-blank line.
 5. The `nowline` directive version must match `v\d+`. If the version is newer than the parser supports, emit an error identifying the required version.
@@ -1321,9 +1345,9 @@ The parser enforces these rules and produces clear error messages with file posi
 
 **Status, labels, remaining**
 
-14. `status` values are a built-in value (`planned`, `in-progress` (alias `active`), `done` (alias `completed`), `at-risk`, `blocked`) or a value declared by a `status` declaration in the roadmap section.
+14. `status` values are a built-in value (`planned`, `in-progress` (alias `active`), `done` (alias `completed`), `at-risk`, `blocked`) or a value declared by a `status` declaration in the roadmap section, or `none`, which unsets the key (Config Section, Defaults, "Unsetting a key").
 15. A `size:`, `status:`, or `wave:` property reference must resolve to a declaration that appears **earlier in the file** (or in an earlier include, per `config:`/`roadmap:` mode). Forward references are a validation error. The error message should point to both the reference site and suggest the declaration location. The `roadmap` line and the `default` lines come before every declaration, so their `status:` may name a status declared anywhere in the roadmap section. A file with no roadmap section is a shared config: its default lines' `status:` values are left to the files that include it. For `wave:`, "earlier" means earlier in the roadmap section of the same file than the top-level entry that contains the reference (includes never contribute waves; see Include Rule 12), and the error is `NL.E1101` (WV6).
-16. `labels` values are identifiers (rule 5). Undeclared labels are valid (no config entry required).
+16. `labels` values are identifiers (rule 5). Undeclared labels are valid (no config entry required). `labels:none` and `labels:[]` unset the key.
 16a. A `link:` value, on any entity, is an absolute `http://` or `https://` URL, or a quoted `mailto:` URL (`NL.E0414`). Quoted or bare, the scheme is what counts: `link:"javascript:alert(1)"`, `link:"./spec.md"` and `link:spec` are errors. The rendered link is a live `<a href>` in the embed, the preview and the HTML export, so the layout and the renderer also drop a non-web link when a caller skips validation.
 16b. `NL.W0706` marks a key an entity accepts but neither draws nor exports: the value stays in the AST and JSON as metadata, the warning sits on the key, and the file still validates and renders. On entity lines it covers `labels:`: it draws chips only on an `item`, and only the XLSX Items sheet exports it, so `labels:` on any other entity (`roadmap`, `swimlane`, `parallel`, `group`, `milestone`, `anchor`, `footnote`, `wave`, `label`, `size`, `status`, `person`, `team`) warns. `owner:`, `status:`, `link:` and the `description` directive are exported wherever they are accepted (see Universal Properties and Item Properties), so they don't draw it. On a `default <entity>` line it covers every key the entity accepts that the default does not apply (see Config Section, Defaults): `"link" on "default swimlane" is not applied: set it on each swimlane. It is kept as metadata.` A key the entity does not accept is `NL.W0700` there, as on the entity's own line. `description:` written as a property instead of the directive is not this warning: it draws the unknown-property warning `NL.W0700` on an entity line (see Universal Properties) and is an error on every `default <entity>` line (Validation Rule 23).
 17. `remaining` values are either a percentage (`0%`–`100%`) or a single-eng effort literal (`\d+(\.\d+)?[dwmqy]`, e.g. `1w`, `0.5d`). Both forms normalize to a percent of the item's total effort during layout: `percent = remaining_literal ÷ total_effort`, where `total_effort = size.effort` for sized items, or `duration_literal × item_capacity` for duration-literal'd items (`item_capacity` defaults to `1`). When the literal exceeds total effort (computed percent `> 100%`), the layout step emits a soft warning and clamps the painted bar to 100% remaining; rendering is never blocked.
@@ -1373,6 +1397,7 @@ Non-rules (intentionally not validated):
 21. The first positional argument after `default` must be one of the supported entity types: `item`, `label`, `swimlane`, `roadmap`, `parallel`, `group`, `milestone`, `footnote`, `anchor`.
 22. Duplicate `default <entity>` declarations for the same entity type within a single file are an error. On include with `config:merge`, the parent's `default <entity>` wins over the child (existing merge semantics apply).
 23. A `default <entity>` declaration that sets a banned property (see the "Banned on `default`" table, which bans `after` and `before` on every default whose entity takes them) is an error. The error names the banned property, the entity type, and points to the table. `wave` is banned on every `default <entity>` line when the roadmap has waves; when it has none, the key draws the warning `NL.W0702` instead (WV8 and WV9).
+23a. `none` (or `[]`) on `owner:`, `status:`, `capacity:` or `labels:` on a `default <entity>` line sets nothing and draws the warning `NL.W0708`. On an entity it unsets the key; written inside a list with other values, or alone in brackets (`owner:[sam, none]`, `labels:[none]`), it is `NL.E0415` (Config Section, Defaults, "Unsetting a key").
 
 **Dependencies**
 

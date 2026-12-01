@@ -11,8 +11,10 @@ import {
 } from '../../generated/ast.js';
 import { isAllowedLink } from '../../util/allowed-link.js';
 import { isRealIsoDate, propKey } from '../../util/props.js';
+import { isUnsetProp } from '../default-props.js';
 import { isColorReference } from '../include-colors.js';
 import { describeNode, entityTypeLabel, suggestKey } from '../validator-utils.js';
+import { UNSET_VALUE, UNSETTABLE_KEYS } from '../value-tables.js';
 import { isWaveBannedProperty } from '../waves.js';
 import { acceptTr, isIdentifier } from './support.js';
 import {
@@ -43,6 +45,16 @@ export function checkPropertyValues(prop: EntityProperty, accept: ValidationAcce
     const val = prop.value;
     const vals = prop.values;
     const allValues = val ? [val] : vals;
+
+    // `none` (or `[]`) unsets the key (specs/dsl.md § Defaults, Unsetting a
+    // key): valid wherever the key is. Inside a list it is NL.E0415.
+    if (UNSETTABLE_KEYS.includes(key)) {
+        if (isUnsetProp(prop)) return;
+        if (vals.includes(UNSET_VALUE)) {
+            acceptTr(accept, 'error', { node: prop, property: 'values' }, 'NL.E0415', { key });
+            return;
+        }
+    }
 
     switch (key) {
         case 'status':
@@ -387,6 +399,8 @@ export function checkMetadataOnlyProperties(
     for (const prop of node.properties) {
         const key = propKey(prop);
         if (!isMetadataOnlyKey(keyword, key)) continue;
+        // `labels:none` keeps nothing to warn about.
+        if (isUnsetProp(prop)) continue;
         acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0706', {
             key,
             entity: describeNode(node),

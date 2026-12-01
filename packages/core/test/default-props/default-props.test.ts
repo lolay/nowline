@@ -97,3 +97,55 @@ describe('withDefaultProps', () => {
         ]);
     });
 });
+
+// specs/dsl.md § Defaults, "Unsetting a key": `none` (or `[]`) keeps the
+// default off and then reads as no key at all.
+describe('withDefaultProps: unsetting a key', () => {
+    it('keeps each default off and drops the unset keys', async () => {
+        const props = await appliedItemProps(
+            'default item status:at-risk labels:[a, b] capacity:2',
+            [
+                'item x duration:1w status:none labels:none capacity:none',
+                'item y duration:1w labels:[]',
+            ],
+        );
+        expect(props).toEqual([['duration=1w'], ['duration=1w', 'status=at-risk', 'capacity=2']]);
+    });
+
+    it('drops an unset key with no default line', async () => {
+        const props = await appliedItemProps('', ['item x duration:1w owner:none status:none']);
+        expect(props).toEqual([['duration=1w']]);
+    });
+
+    it("does not apply a default line's own none", async () => {
+        const props = await appliedItemProps('default item status:none labels:[] capacity:2', [
+            'item x duration:1w',
+        ]);
+        expect(props).toEqual([['duration=1w', 'capacity=2']]);
+    });
+
+    it('drops unset keys for an entity no default applies to', async () => {
+        const { ast } = await parse(
+            'nowline v1\nroadmap r owner:none status:none author:"A"\nswimlane s\n  item x duration:1w\n',
+            { validate: false },
+        );
+        const roadmap = ast.roadmapDecl;
+        if (!roadmap) throw new Error('no roadmap');
+        expect(summarize(withDefaultProps('roadmap', roadmap.properties, undefined))).toEqual([
+            'author=A',
+        ]);
+        expect(summarize(withDefaultProps('wave', roadmap.properties, undefined))).toEqual([
+            'author=A',
+        ]);
+    });
+
+    it('cancels a default swimlane owner', async () => {
+        const { ast } = await parse(
+            'nowline v1\nconfig\ndefault swimlane owner:web\nroadmap r\nswimlane s owner:none\n  item x duration:1w\n',
+            { validate: false },
+        );
+        const lane = ast.roadmapEntries.find(isSwimlaneDeclaration);
+        if (!lane) throw new Error('no lane');
+        expect(withDefaultProps('swimlane', lane.properties, defaultsOf(ast))).toEqual([]);
+    });
+});

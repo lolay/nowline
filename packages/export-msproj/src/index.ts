@@ -165,7 +165,8 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
     if (roadmap) {
         if (hasProp(roadmap, 'link')) drops.link += 1;
         if (descriptionText(roadmap) !== undefined) drops.description += 1;
-        if (hasProp(roadmap, 'owner')) drops.owner += 1;
+        // `owner:none` unsets it, so `withDefaults` drops it first.
+        if (hasProp(withDefaults('roadmap', roadmap, undefined), 'owner')) drops.owner += 1;
     }
 
     // Resources
@@ -456,7 +457,8 @@ function emitTaskRow(
     tasks: TaskRow[],
     schedule: RoadmapSchedule,
 ): number {
-    countDrops(item, withDefaults('item', item, ctx.defaults), drops);
+    const applied = withDefaults('item', item, ctx.defaults);
+    countDrops(item, applied, drops);
     const uid = ctx.uid++;
     tasks.push({
         uid,
@@ -469,7 +471,7 @@ function emitTaskRow(
         predecessors: [...(getProps(item, 'after') as string[]), ...inheritedAfter],
         chainUids: entry,
         nowlineId: item.name,
-        ownerRefs: getProps(item, 'owner') as string[],
+        ownerRefs: getProps(applied, 'owner') as string[],
         node: item,
         ...linkAndNotes(item, drops),
     });
@@ -636,7 +638,7 @@ function addWaveTasks(
             durationMinutes: 0,
             predecessors: [],
             chainUids: [],
-            ownerRefs: getProps(wave, 'owner') as string[],
+            ownerRefs: getProps(withDefaults('wave', wave, undefined), 'owner') as string[],
             extraPredecessorUids: preds,
             ...linkAndNotes(wave, drops),
         });

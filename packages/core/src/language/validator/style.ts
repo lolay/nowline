@@ -13,6 +13,7 @@ import type {
 } from '../../generated/ast.js';
 import { isDefaultDeclaration, isStyleDeclaration } from '../../generated/ast.js';
 import { propKey } from '../../util/props.js';
+import { isUnsetProp } from '../default-props.js';
 import { styleLayers } from '../style-chain.js';
 import { defaultBannedMessage, suggestKey } from '../validator-utils.js';
 import { acceptTr } from './support.js';
@@ -91,7 +92,8 @@ export function checkDefaultDeclaration(
 // Every key on a default line that is not a style key and not banned:
 // unknown to the entity is NL.W0700, as on the entity's own line; accepted
 // by the entity but not applied from a default (DEFAULT_APPLIED_KEYS) is
-// kept as metadata, NL.W0706.
+// kept as metadata, NL.W0706. `none` (or `[]`) on an unsettable key sets
+// nothing, NL.W0708.
 function checkDefaultKeys(
     decl: DefaultDeclaration,
     banned: ReadonlySet<string> | undefined,
@@ -121,6 +123,14 @@ function checkDefaultKeys(
                 key,
                 entity: where,
                 suggested,
+            });
+            continue;
+        }
+        // A default that unsets applies nothing: the entity is unset anyway.
+        if (isUnsetProp(prop)) {
+            acceptTr(accept, 'warning', { node: prop, property: 'value' }, 'NL.W0708', {
+                key,
+                entityType,
             });
             continue;
         }
