@@ -3,8 +3,8 @@
 Branch: `claude/beautiful-clarke-cehnm4` (harness-assigned). Base: `main` at `58bd13c`
 (after lolay/nowline#288 `NL.W0706` and lolay/nowline#285).
 
-Status: Step 1 (inventory) done; Owner answered the first dialog (below). **Waiting on
-the Owner** to approve the PR split and PR 1 scope. Nothing implemented yet.
+Status: Step 1 (inventory) done; Owner answered the first dialog (below). Split and PR 1
+scope approved; cards 2-4 and two unnumbered cards queued. PR 1 in progress. Nothing implemented yet.
 
 ## How the facts were gathered
 
@@ -84,6 +84,10 @@ milestone `date`/`after`, footnote `on`, size `effort`, wave `after`, swimlane
   milestone Meta; footnote Meta; parallel, group Display + Meta.
 - status: roadmap Meta; wave Meta; anchor, milestone Meta.
 - Marker/footnote style and default lines: "see the previous question".
+- Second dialog: PR 1 adds XLSX sheets (Swimlanes and Groups; Footnotes; Labels,
+  Sizes and Statuses) so every Meta cell exports.
+- Unmarked cells: link: exports everywhere; footnote and swimlane link: also Display
+  (Owner, 2026-12-01). status: on person/team/footnote stays W0700.
 
 ## Proposed split (awaiting approval)
 
@@ -93,8 +97,8 @@ Runner pushes only to this branch, so PRs 2-4 become cards for new sessions.
    milestone/footnote; status on roadmap/wave/anchor/milestone; `description` directive
    on roadmap, a grammar change), XLSX export of every Meta cell, generalized
    `NL.W0706` wherever no sensible export exists.
-2. Display (visual, gated): roadmap link and owner in the header; owner on group and
-   parallel headers.
+2. Display (visual, gated): link on roadmap, swimlane and footnote; roadmap owner in
+   the header; owner on group and parallel headers.
 3. Display (visual, gated): style on person, team, size, status, anchor, milestone,
    footnote, plus a warning for style keys an entity can't apply.
 4. Default lines (likely visual, gated): apply bulk state per `dsl.md:1024`
