@@ -20,10 +20,11 @@ A new DSL feature, `break`, nested under an `item`, pauses the item's work. The 
 
 ## What is pending
 
-1. Maintainer review of `specs/break.md`, starting with §13.
+1. Spec written, reconciled with main at `7acbce9` and pushed; maintainer review of `specs/break.md` starting with §13 (decision 20 records the reconciliation).
 2. Implementation by milestone (m1 to m4 in the spec), using cheaper subagents for the `[exec]` and `[fast]` steps and a stronger model for the `[deep]` ones (the validator, the resolver, the wave plan, both scheduling engines and the layout model).
 3. No release between m1 and m4: until m3, a break validates but the item draws as a plain bar.
+4. m1 in progress: s1 (grammar and AST) and s2 (printer and round-trip) are being implemented first; s3 (validator) and s4 (editor support) follow.
 
-## Side finding, queued separately
+## Side finding
 
-Outside wave roadmaps, an `after:` that names an item in a later swimlane is silently ignored by layout, and its dependency arrow draws backwards. Waves have `NL.W1101` for this inside wave roadmaps; plain roadmaps have no diagnostic. It is unrelated to breaks except that `NL.E1205 forward` (a break's reference placed after its item) applies in every roadmap, so the two will want one shared placement-order walk.
+Fixed on main by #290 (`7acbce9`): forward `after:` and `before:` references are honoured and loops through lane order are a circular-dependency error. The spec was reconciled with it (`specs/break.md` decision 20).
