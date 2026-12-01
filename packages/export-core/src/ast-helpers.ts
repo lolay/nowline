@@ -3,7 +3,8 @@
 // `EntityProperty[]` with `{ key, value?, values[] }`. Walking that shape
 // directly is verbose; these helpers keep the exporters readable.
 
-import type { EntityProperty, RoadmapDeclaration } from '@nowline/core';
+import type { DefaultDeclaration, EntityProperty, RoadmapDeclaration } from '@nowline/core';
+import { withDefaultProps } from '@nowline/core/internal';
 
 export type PropertyHost = {
     properties?: EntityProperty[];
@@ -31,6 +32,24 @@ export function getProps(host: PropertyHost, key: string): readonly string[] {
 
 export function hasProp(host: PropertyHost, key: string): boolean {
     return host.properties?.some((p) => p.key === key) ?? false;
+}
+
+/** The `default <entity>` lines by entity keyword (`ResolvedConfig.defaults`). */
+export type DefaultLines = ReadonlyMap<string, DefaultDeclaration>;
+
+/**
+ * `host` as `getProp` should read it: its own properties plus the keys its
+ * `default <keyword>` line applies and it does not set (specs/dsl.md §
+ * Defaults). Returns `host` itself when the default line adds nothing.
+ */
+export function withDefaults<H extends PropertyHost>(
+    keyword: string,
+    host: H,
+    defaults: DefaultLines | undefined,
+): H {
+    const properties = host.properties ?? [];
+    const merged = withDefaultProps(keyword, properties, defaults);
+    return merged === properties ? host : { ...host, properties: merged };
 }
 
 /** Display label: title if present, otherwise name (id), otherwise '<unnamed>'. */

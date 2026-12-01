@@ -221,6 +221,19 @@ ${lane}
         expect(item(plain, 'a').style.bg).not.toBe('#fef3c7');
     });
 
+    it('colours the dot from a status set on default item', async () => {
+        const model = await lay(
+            roadmap(
+                'size med "M" effort:1w\nperson sam "Sam"\nteam core\nstatus on-hold style:hold',
+            )
+                .replace('config\n', 'config\n\ndefault item status:on-hold\n')
+                .replace(' status:on-hold capacity:2', ' capacity:2'),
+        );
+        const a = item(model, 'a');
+        expect(a.style.bg).toBe('#fef3c7');
+        expect(a.statusDotColor).toBe('#b45309');
+    });
+
     it('keeps the theme dot when the item styles its own border', async () => {
         const model = await lay(
             roadmap(

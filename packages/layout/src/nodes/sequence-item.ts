@@ -5,6 +5,7 @@
 // then register it in the context's entity maps.
 
 import type { ItemDeclaration } from '@nowline/core';
+import { withDefaultProps } from '@nowline/core/internal';
 import { propValue, propValues } from '../dsl-utils.js';
 import { computeItemInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
@@ -452,7 +453,8 @@ function itemStatusDotColor(
     style: ResolvedStyle,
     ctx: LayoutContext,
 ): string {
-    const fg = itemStatusStyle(props, ctx)?.fg;
+    // As `measureItem` reads it: a `default item status:` counts.
+    const fg = itemStatusStyle(withDefaultProps('item', props, ctx.styleCtx.defaults), ctx)?.fg;
     if (fg !== undefined && style.fg === fg) return fg;
     return statusDotColor(status, style.bg, ctx.styleCtx.theme);
 }

@@ -11,6 +11,7 @@
 
 import type { EntityProperty, ItemDeclaration, LabelDeclaration } from '@nowline/core';
 import { isAllowedLink } from '@nowline/core';
+import { withDefaultProps } from '@nowline/core/internal';
 import { deriveTotalEffortDays, resolveDuration } from '../calendar.js';
 import {
     capacityIconDxTerms,
@@ -668,8 +669,11 @@ export function measureItem(
     startX: number,
     ctx: LayoutContext,
 ): ItemMeasure {
-    const props = node.properties;
-    const resolvedStyle = resolveStyle('item', props, ctx.styleCtx);
+    // `default item` supplies `status:`, `labels:` and `capacity:` the item
+    // does not set (specs/dsl.md § Defaults); style keys come through
+    // `resolveStyle`'s own chain, from the raw properties.
+    const props = withDefaultProps('item', node.properties, ctx.styleCtx.defaults);
+    const resolvedStyle = resolveStyle('item', node.properties, ctx.styleCtx);
     // Sizing precedence (specs/dsl.md § "Sizing precedence"):
     //   1. `duration:LITERAL` wins as the calendar duration — `size:NAME`
     //      becomes a pure annotation (chip only).

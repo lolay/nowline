@@ -2426,8 +2426,9 @@ describe('NL.W0704: header-height:none hides the timeline-position strip', () =>
 });
 
 // Rule 16b: a key the entity accepts but neither draws nor exports is kept as
-// metadata and warns (NL.W0706) on the key; the file still validates. Today
-// that is `labels:` anywhere but an item: only item bars draw label chips.
+// metadata and warns (NL.W0706) on the key; the file still validates. On an
+// entity line that is `labels:` anywhere but an item: only item bars draw
+// label chips. On a default line it is any key the default does not apply.
 describe('NL.W0706: metadata-only properties', () => {
     const NBSP = ' ';
 
@@ -2539,6 +2540,108 @@ describe('NL.W0706: metadata-only properties', () => {
         const r = await parse(file({}, 'default item labels:[x]'));
         expect(errorMessages(r.diagnostics)).toEqual([]);
         expect(warningMessages(r.diagnostics)).toEqual([]);
+    });
+
+    // specs/dsl.md § Defaults: the keys a default applies validate clean.
+    // `review` is declared after the config section, as the roadmap line's
+    // status may be.
+    it.each([
+        ['item', 'status:at-risk labels:[x] capacity:2'],
+        ['swimlane', 'owner:web status:review utilization-warn-at:80%'],
+        ['parallel', 'owner:web status:blocked'],
+        ['group', 'owner:sam status:done'],
+        ['milestone', 'owner:sam status:at-risk'],
+        ['anchor', 'owner:web status:planned'],
+        ['footnote', 'owner:sam'],
+    ])('accepts the keys default %s applies', async (entity, keys) => {
+        const r = await parse(file({}, `default ${entity} ${keys}`));
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it('checks status: on a default line against rule 15', async () => {
+        const r = await parse(file({}, 'default item status:bogus'));
+        expect(errorMessages(r.diagnostics)).toEqual([
+            'Status "bogus" is not a built-in and has no declaration. Add "status bogus" to the roadmap section.',
+        ]);
+    });
+
+    it.each([
+        ['swimlane', 'link', 'link:https://example.com', 'each swimlane'],
+        ['parallel', 'link', 'link:https://example.com', 'each parallel'],
+        ['group', 'link', 'link:https://example.com', 'each group'],
+        ['roadmap', 'link', 'link:https://example.com', 'the roadmap line'],
+        ['roadmap', 'author', 'author:"A"', 'the roadmap line'],
+        ['roadmap', 'start', 'start:2026-02-02', 'the roadmap line'],
+        ['roadmap', 'owner', 'owner:sam', 'the roadmap line'],
+        ['roadmap', 'status', 'status:at-risk', 'the roadmap line'],
+    ])('keeps default %s %s as metadata', async (entity, key, prop, where) => {
+        const r = await parse(file({}, `default ${entity} ${prop}`));
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([
+            `"${key}" on "default ${entity}" is not applied: set it on ${where}. It is kept as metadata.`,
+        ]);
+        expect(w0706(r)[0].data).toEqual({
+            code: 'NL.W0706',
+            args: [{ key, entity, isDefault: true }],
+        });
+    });
+
+    it.each([
+        ['swimlane', 'after'],
+        ['swimlane', 'before'],
+        ['parallel', 'after'],
+        ['parallel', 'before'],
+        ['group', 'after'],
+        ['group', 'before'],
+    ])('bans default %s %s:', async (entity, key) => {
+        const r = await parse(file({}, `default ${entity} ${key}:a`));
+        expect(errorMessages(r.diagnostics)).toEqual([
+            `"${key}" cannot be set on "default ${entity}". Identity-defining, sizing, sequencing, reference, and prose properties must be explicit on each entity.`,
+        ]);
+        expect(warningMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it("leaves a shared config's default status: to the files that include it", async () => {
+        // No roadmap section: `review` is declared by each including roadmap.
+        const r = await parse('nowline v1\nconfig\ndefault item status:review\n');
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it('suggests a style key only for a one-letter slip', async () => {
+        const typo = await parse(file({}, 'default item shadw:subtle'));
+        expect(warningMessages(typo.diagnostics)).toEqual([
+            'Unknown property "shadw" on "default item". The renderer ignores it. Did you mean "shadow"?',
+        ]);
+        const far = await parse(file({}, 'default milestone foo:1'));
+        expect(warningMessages(far.diagnostics)).toEqual([
+            'Unknown property "foo" on "default milestone". The renderer ignores it.',
+        ]);
+    });
+
+    it('warns NL.W0700 on a key the entity does not know', async () => {
+        const r = await parse(file({}, 'default milestone ownr:sam'));
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([
+            'Unknown property "ownr" on "default milestone". The renderer ignores it. Did you mean "owner"?',
+        ]);
+    });
+
+    it('reports utilization-* on default item once, as the error', async () => {
+        const r = await parse(file({}, 'default item utilization-warn-at:80%'));
+        expect(errorMessages(r.diagnostics)).toEqual([
+            '"utilization-warn-at:" is only valid on "swimlane" or "default swimlane".',
+        ]);
+        expect(warningMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it('formats a key a default does not apply in French', () => {
+        expect(tr('fr', 'NL.W0706', { key: 'link', entity: 'group', isDefault: true })).toBe(
+            `«${NBSP}link${NBSP}» sur «${NBSP}default group${NBSP}» n'est pas appliqué${NBSP}: indiquez-le sur chaque group. La valeur est conservée comme métadonnée.`,
+        );
+        expect(
+            tr('fr', 'NL.W0706', { key: 'author', entity: 'roadmap', isDefault: true }),
+        ).toContain('indiquez-le sur la ligne roadmap.');
     });
 
     it('formats in French', async () => {

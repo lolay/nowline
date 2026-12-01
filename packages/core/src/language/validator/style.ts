@@ -6,6 +6,7 @@ import type { AstNode, ValidationAcceptor } from 'langium';
 import { AstUtils } from 'langium';
 import type {
     DefaultDeclaration,
+    DefaultEntityType,
     EntityProperty,
     NowlineFile,
     StyleDeclaration,
@@ -14,24 +15,27 @@ import type {
 import { isDefaultDeclaration, isStyleDeclaration } from '../../generated/ast.js';
 import { propKey } from '../../util/props.js';
 import { styleLayers } from '../style-chain.js';
-import { defaultBannedMessage, describeNode } from '../validator-utils.js';
+import { defaultBannedMessage, describeNode, suggestKey } from '../validator-utils.js';
 import { acceptTr } from './support.js';
 import {
+    DEFAULT_APPLIED_KEYS,
     DEFAULT_BANNED,
+    DEFAULT_ENTITY_AST_TYPES,
     DEFAULT_ENTITY_TYPES,
     ENTITY_DRAWN_STYLE_KEYS,
-    isMetadataOnlyKey,
+    ENTITY_KNOWN_PROPS,
     ROADMAP_ONLY_STYLE_KEYS,
     STYLE_PROP_KEYS,
+    UNIVERSAL_ENTITY_PROPS,
 } from './tables.js';
 
 // --- Defaults rules 21-23: entity-type whitelist, duplicate-per-entity, banned props ---
 // Plus rule 20's style keys the entity does not draw (NL.W0703): the
 // roadmap-only keys on another entity's default, every key outside
 // `ENTITY_DRAWN_STYLE_KEYS` on `default anchor|milestone|footnote`, and the
-// keys a `style:` there sets that the entity does not draw. Also keys that
-// are metadata only, such as `labels:` on any default but `default item`
-// (NL.W0706).
+// keys a `style:` there sets that the entity does not draw. Also keys the
+// entity does not know (NL.W0700) and keys it knows that a default does not
+// apply (NL.W0706, rule 16b).
 export function checkDefaultDeclaration(
     decl: DefaultDeclaration,
     accept: ValidationAcceptor,
@@ -74,18 +78,7 @@ export function checkDefaultDeclaration(
         }
     }
 
-    // A key the entity accepts but neither draws nor exports is metadata on
-    // its default line too (NL.W0706).
-    for (const prop of decl.properties) {
-        const key = propKey(prop);
-        if (isMetadataOnlyKey(decl.entityType, key)) {
-            acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0706', {
-                key,
-                entity: decl.entityType,
-                isDefault: true,
-            });
-        }
-    }
+    checkDefaultKeys(decl, banned, accept);
 
     if (decl.entityType !== 'roadmap') {
         const drawn = ENTITY_DRAWN_STYLE_KEYS[decl.entityType];
@@ -183,6 +176,56 @@ function localStyles(file: NowlineFile): Map<string, StyleDeclaration> {
     }
     return styles;
 }
+
+// Every key on a default line that is not a style key and not banned:
+// unknown to the entity is NL.W0700, as on the entity's own line; accepted
+// by the entity but not applied from a default (DEFAULT_APPLIED_KEYS) is
+// kept as metadata, NL.W0706.
+function checkDefaultKeys(
+    decl: DefaultDeclaration,
+    banned: ReadonlySet<string> | undefined,
+    accept: ValidationAcceptor,
+): void {
+    const entityType = decl.entityType as DefaultEntityType;
+    const known = ENTITY_KNOWN_PROPS[DEFAULT_ENTITY_AST_TYPES[entityType]];
+    const applied = DEFAULT_APPLIED_KEYS[entityType];
+    if (!known || !applied) return;
+    const where = `"default ${entityType}"`;
+    for (const prop of decl.properties) {
+        const key = propKey(prop);
+        if (banned?.has(key)) continue;
+        if (key === 'style' || STYLE_PROP_KEYS.has(key)) continue;
+        // `wave` belongs to the wave rules (NL.W0702 or the ban), and
+        // `utilization-*` off a swimlane default is already an error.
+        if (key === 'wave') continue;
+        if (UTILIZATION_KEYS.has(key) && entityType !== 'swimlane') continue;
+        if (!known.has(key) && !UNIVERSAL_ENTITY_PROPS.has(key)) {
+            // The entity's keys first, as on its own line; a style key only
+            // for a one-letter slip, so `foo` doesn't suggest `fg`.
+            const suggested =
+                suggestKey(key, [...known, ...UNIVERSAL_ENTITY_PROPS]) ??
+                suggestKey(key, STYLE_PROP_KEYS, 1) ??
+                '';
+            acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0700', {
+                key,
+                entity: where,
+                suggested,
+            });
+            continue;
+        }
+        if (applied.has(key)) continue;
+        acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0706', {
+            key,
+            entity: entityType,
+            isDefault: true,
+        });
+    }
+}
+
+const UTILIZATION_KEYS: ReadonlySet<string> = new Set([
+    'utilization-warn-at',
+    'utilization-over-at',
+]);
 
 // --- Rule 20: header-height:none hides the timeline-position strips (NL.W0704) ---
 // `none` drops every date strip, so `timeline-position:bottom|both` draws
