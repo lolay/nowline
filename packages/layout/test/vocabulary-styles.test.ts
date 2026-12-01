@@ -122,6 +122,28 @@ roadmap r start:2026-01-05 length:8w
     });
 });
 
+describe('footnote wrap with a styled font', () => {
+    it('wraps a mono description sooner than a plain one', async () => {
+        const words = Array.from({ length: 120 }, (_, i) => `word${i % 7}x`).join(' ');
+        const source = (style: string) => `nowline v1
+config
+style code
+  font: mono
+roadmap r start:2026-01-05 length:4w
+swimlane s
+  item a duration:1w
+footnote "N" on:a${style}
+  description "${words}"
+`;
+        const plain = await lay(source(''));
+        const mono = await lay(source(' style:code'));
+        const rowTexts = (m: PositionedRoadmap) =>
+            (m.footnotes.entries[0].descriptionLines ?? []).map((l) => l.text);
+        expect(rowTexts(mono)).not.toEqual(rowTexts(plain));
+        expect(rowTexts(mono).length).toBeGreaterThanOrEqual(rowTexts(plain).length);
+    });
+});
+
 describe('marker label width', () => {
     it('measures an anchor label wide when its style sets font:mono', async () => {
         const base = `nowline v1
@@ -197,6 +219,17 @@ ${lane}
         expect(a.style.text).toBe('#78350f');
         expect(a.statusDotColor).toBe('#b45309');
         expect(item(plain, 'a').style.bg).not.toBe('#fef3c7');
+    });
+
+    it('keeps the theme dot when the item styles its own border', async () => {
+        const model = await lay(
+            roadmap(
+                'size med "M" effort:1w\nperson sam "Sam"\nteam core\nstatus on-hold style:hold',
+            ).replace('owner:sam status:on-hold', 'owner:sam status:on-hold style:gate'),
+        );
+        const a = item(model, 'a');
+        expect(a.style.fg).toBe('#fb8c00');
+        expect(a.statusDotColor).not.toBe('#b45309');
     });
 
     it("leaves the item's own style above the status style", async () => {

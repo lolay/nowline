@@ -30,7 +30,13 @@ import {
 import { statusDotColor } from '../status-dot.js';
 import { estimateTextWidth } from '../text-measure.js';
 import { PROGRESS_STRIP_HEIGHT_PX } from '../themes/shared.js';
-import type { BoundingBox, PositionedItem, PositionedLabelChip } from '../types.js';
+import type {
+    BoundingBox,
+    PositionedItem,
+    PositionedLabelChip,
+    ResolvedStyle,
+    StatusKind,
+} from '../types.js';
 import { waveHatchKind } from '../wave-hatch.js';
 import { accumulateWaveMember, waveFloorX, waveRoleOf } from '../wave-layout.js';
 import { itemSpanPx } from '../working-span.js';
@@ -371,10 +377,7 @@ export function sequenceItem(
         box: itemBox,
         dateSpan: { startX: logicalLeft, endX: logicalRight },
         status,
-        // A styled status colours its dot with its `fg`.
-        statusDotColor:
-            itemStatusStyle(node.properties, ctx)?.fg ??
-            statusDotColor(status, style.bg, ctx.styleCtx.theme),
+        statusDotColor: itemStatusDotColor(node.properties, status, style, ctx),
         progressFraction: progress,
         footnoteIndicators,
         ...(footnoteRun ? { footnoteText: footnoteRun.text } : {}),
@@ -437,6 +440,23 @@ export function sequenceItem(
  * reference it). Distinct items always start at distinct positions, so the
  * handle is unique within a file.
  */
+/**
+ * The status dot's colour: a styled status's `fg` where it also set the
+ * bar's border (the item's own chain left `fg` at the theme's), else the
+ * theme's dot for the bar's fill (`statusDotColor`), so the dot never
+ * disagrees with an item that styles its own border.
+ */
+function itemStatusDotColor(
+    props: ItemDeclaration['properties'],
+    status: StatusKind,
+    style: ResolvedStyle,
+    ctx: LayoutContext,
+): string {
+    const fg = itemStatusStyle(props, ctx)?.fg;
+    if (fg !== undefined && style.fg === fg) return fg;
+    return statusDotColor(status, style.bg, ctx.styleCtx.theme);
+}
+
 export function syntheticItemKey(node: ItemDeclaration): string {
     const start = node.$cstNode?.range.start;
     return `#item@${start ? start.line + 1 : 0}:${start ? start.character + 1 : 0}`;

@@ -950,7 +950,7 @@ All style properties are optional. Unset properties inherit from the system defa
 | ------ | -------------- | ------------- |
 | `person`, `team` | Its name where it is an `owner:`: in an item's meta line, and in a swimlane's frame tab, after a person or people glyph | `text` colours the name (and the tab's glyph), `font`, `weight` and `italic` set it, and `icon` replaces the tab's glyph |
 | `size` | Its token in an item's meta line, when `size:` drives the bar | `text`, `font`, `weight`, `italic` |
-| `status` | The bar of every item that has it | `bg` tints the bar, `fg` colours its border, meta line and status dot, and `text` its title, each only where the item's own chain (`default item`, then its `style:`) left the theme's value |
+| `status` | The bar of every item that has it | `bg` tints the bar, `fg` colours its border, meta line and status dot, and `text` its title, each only where the item's own chain (`default item`, then its `style:`) left the theme's value. A caption that spills out of a narrow bar onto the chart takes the theme's colours, as an item's own `text` does |
 | `anchor`, `milestone` | Its diamond, its label in the marker row and its cut line | `bg` fills the diamond, `fg` outlines it and colours the cut line, `border` sets the cut line's dash (`solid` draws it unbroken), `shadow` shades the diamond, and `text`, `font`, `weight` and `italic` set the label |
 | `footnote` | Its entry in the footnote panel, and its number on every entity it is attached to | `fg` colours the number, in the panel and on every host, `text` colours the title and description, `font` sets both, and `weight` and `italic` set the title |
 

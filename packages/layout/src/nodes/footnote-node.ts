@@ -19,6 +19,7 @@ import {
     FOOTNOTE_ROW_HEIGHT,
 } from '../themes/shared.js';
 import type {
+    AuthoredStyle,
     BoundingBox,
     PositionedFootnoteArea,
     PositionedFootnoteEntry,
@@ -96,7 +97,11 @@ export function buildFootnotePanel(
         for (const [id, f] of decls) {
             const title = f.title ?? id;
             const description = f.description?.text;
-            const lines = entryLines(title, description, titleX, textRightX);
+            const authored = resolveAuthoredStyle('footnote', f.properties, source.styleCtx);
+            const lines = entryLines(title, description, titleX, textRightX, {
+                title: footnoteWidthScale(authored, true),
+                description: footnoteWidthScale(authored, false),
+            });
             const y = firstRowY + row * FOOTNOTE_ROW_HEIGHT;
             const at = (l: { x: number; row: number; text: string }): PositionedFootnoteLine => ({
                 x: l.x,
@@ -112,7 +117,6 @@ export function buildFootnotePanel(
                 style: resolveStyle('footnote', f.properties, source.styleCtx),
             };
             if (lines.description.length > 0) entry.descriptionLines = lines.description.map(at);
-            const authored = resolveAuthoredStyle('footnote', f.properties, source.styleCtx);
             if (!isAuthoredStyleEmpty(authored)) entry.authored = authored;
             if (region !== undefined) entry.region = region;
             entries.push(entry);
@@ -161,9 +165,11 @@ function entryLines(
     description: string | undefined,
     titleX: number,
     textRightX: number,
+    scale: { title: number; description: number } = { title: 1, description: 1 },
 ): { title: EntryLine[]; description: EntryLine[]; rows: number } {
     const fullWidth = textRightX - titleX;
-    const titleRows = fitsOrWraps(title, fullWidth, fullWidth);
+    // A wide (styled) run is measured against proportionally less room.
+    const titleRows = fitsOrWraps(title, fullWidth / scale.title, fullWidth / scale.title);
     const titleLines = titleRows.map((text, row) => ({ x: titleX, row, text }));
     if (!description) return { title: titleLines, description: [], rows: titleRows.length };
 
@@ -171,14 +177,21 @@ function entryLines(
     const firstWord = description.trim().split(/\s+/)[0] ?? '';
     const columnX =
         titleX +
-        Math.max(FOOTNOTE_DESCRIPTION_MIN_OFFSET_PX, title.length * FOOTNOTE_TITLE_CHAR_ADVANCE_PX);
+        Math.max(
+            FOOTNOTE_DESCRIPTION_MIN_OFFSET_PX,
+            title.length * FOOTNOTE_TITLE_CHAR_ADVANCE_PX * scale.title,
+        );
     const besideTitle =
         titleRows.length === 1 &&
-        leadWidth + estimateTextWidth(firstWord, FOOTNOTE_TEXT_FONT_SIZE_PX) <=
+        leadWidth + estimateTextWidth(firstWord, FOOTNOTE_TEXT_FONT_SIZE_PX) * scale.description <=
             textRightX - columnX;
     const firstX = besideTitle ? columnX : titleX;
     const firstRow = besideTitle ? titleRows.length - 1 : titleRows.length;
-    const rows = fitsOrWraps(description, fullWidth, textRightX - firstX - leadWidth);
+    const rows = fitsOrWraps(
+        description,
+        fullWidth / scale.description,
+        (textRightX - firstX - leadWidth) / scale.description,
+    );
     const descriptionLines = rows.map((text, i) => ({
         x: i === 0 ? firstX : titleX,
         row: firstRow + i,
@@ -190,6 +203,20 @@ function entryLines(
         rows: firstRow + rows.length,
     };
 }
+
+/**
+ * How much wider than the regular sans estimate a footnote's styled text
+ * draws: a `font:mono` title or description, or a `weight:bold` title (the
+ * title's own semibold is already in the estimate), by the 1.05 the marker
+ * labels and meta line use; 1 otherwise, so an unstyled entry measures as
+ * before.
+ */
+function footnoteWidthScale(authored: AuthoredStyle, isTitle: boolean): number {
+    const wide = authored.font === 'mono' || (isTitle && authored.weight === 'bold');
+    return wide ? FOOTNOTE_WIDE_TEXT_FACTOR : 1;
+}
+
+const FOOTNOTE_WIDE_TEXT_FACTOR = 1.05;
 
 /**
  * `text` as is when it fits `firstWidth`, else wrapped (`wrapText`, which
