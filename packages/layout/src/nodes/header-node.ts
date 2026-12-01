@@ -25,7 +25,7 @@ import {
 } from '../header-card-geometry.js';
 import type { LogoDimensions, ScaledLogo } from '../header-logo.js';
 import { ITEM_LINK_ICON_TILE_SIZE_PX } from '../item-bar-geometry.js';
-import { TITLE_LINK_TILE_GAP_PX } from '../link-target.js';
+import { TITLE_LINK_TILE_GAP_PX, wrapBeforeTile } from '../link-target.js';
 import type { OwnerDisplay } from '../owner-display.js';
 import { estimateTextWidth, wrapText } from '../text-measure.js';
 import {
@@ -240,7 +240,14 @@ function sizeBesideHeader(
     // A linked title wraps short of the tile, so the tile after its last
     // line stays inside the text column.
     const linkSpan = hasLink ? TITLE_LINK_TILE_GAP_PX + ITEM_LINK_ICON_TILE_SIZE_PX : 0;
-    const titleLines = wrapText(title, maxContentWidth - linkSpan, HEADER_TITLE_FONT_SIZE_PX);
+    const titleLines = hasLink
+        ? wrapBeforeTile(
+              maxContentWidth,
+              linkSpan,
+              (budget) => wrapText(title, budget, HEADER_TITLE_FONT_SIZE_PX),
+              (line) => estimateSemiboldTextWidth(line, HEADER_TITLE_FONT_SIZE_PX, font),
+          )
+        : wrapText(title, maxContentWidth, HEADER_TITLE_FONT_SIZE_PX);
     const authorLines = wrapText(author ?? '', maxContentWidth, HEADER_AUTHOR_FONT_SIZE_PX);
     // Owner lines start past the glyph; wrapped ones keep that indent.
     const ownerIndent = HEADER_OWNER_GLYPH_PX + HEADER_OWNER_GLYPH_GAP_PX;

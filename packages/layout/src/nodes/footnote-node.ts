@@ -13,7 +13,7 @@ import { propValue, propValues } from '../dsl-utils.js';
 import { estimateSemiboldTextWidth } from '../frame-tab-geometry.js';
 import { ITEM_LINK_ICON_TILE_SIZE_PX } from '../item-bar-geometry.js';
 import type { LayoutContext } from '../layout-context.js';
-import { resolveLinkTarget } from '../link-target.js';
+import { resolveLinkTarget, wrapBeforeTile } from '../link-target.js';
 import { resolveStyle } from '../style-resolution.js';
 import { estimateTextWidth, wrapText } from '../text-measure.js';
 import {
@@ -185,8 +185,17 @@ function entryLines(
     linkSpan = 0,
 ): { title: EntryLine[]; description: EntryLine[]; rows: number } {
     const fullWidth = textRightX - titleX;
-    const titleWidth = fullWidth - linkSpan;
-    const titleRows = fitsOrWraps(title, titleWidth, titleWidth);
+    // A linked title wraps short of its tile, by the semibold estimate the
+    // tile is placed with (`buildFootnotePanel`).
+    const titleRows =
+        linkSpan > 0
+            ? wrapBeforeTile(
+                  fullWidth,
+                  linkSpan,
+                  (budget) => fitsOrWraps(title, budget, budget),
+                  (line) => estimateSemiboldTextWidth(line, FOOTNOTE_TEXT_FONT_SIZE_PX),
+              )
+            : fitsOrWraps(title, fullWidth, fullWidth);
     const titleLines = titleRows.map((text, row) => ({ x: titleX, row, text }));
     if (!description) return { title: titleLines, description: [], rows: titleRows.length };
 

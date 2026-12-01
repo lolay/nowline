@@ -161,6 +161,28 @@ swimlane s "S"
         expect(timeline.box.y).toBeGreaterThanOrEqual(header.box.y + header.box.height);
     });
 
+    it('wraps a long monospace linked title so the tile stays in the card', async () => {
+        const model = await lay(`nowline v1
+
+config
+
+default roadmap font:mono
+
+roadmap r "abcdefghij klmnopqrs" start:2026-01-05 link:https://example.com/r
+
+swimlane s "S"
+  item a "A" duration:2w
+`);
+        const { header } = model;
+        // 20 characters fit the 188 px wrap budget at 0.58 em, but draw
+        // 0.6 em each in a monospace font, so the tile would pass the card.
+        expect(header.titleLines.length).toBeGreaterThan(1);
+        // The text column is the card less its 16 px padding on each side.
+        expect((header.link?.offsetX ?? 0) + ITEM_LINK_ICON_TILE_SIZE_PX).toBeLessThanOrEqual(
+            header.cardBox.width - 2 * 16 + 1e-9,
+        );
+    });
+
     it('places the tile past a monospace title', async () => {
         const source = (font: string) => `nowline v1
 
@@ -286,6 +308,34 @@ footnote n "VENDOR CONTRACT TERMS" on:a link:https://example.com/note
         const column = entry.descriptionLines?.[0];
         expect(column?.y).toBe(entry.y);
         expect((entry.link?.x ?? 0) + ITEM_LINK_ICON_TILE_SIZE_PX).toBeLessThan(column?.x ?? 0);
+    });
+});
+
+describe('footnote link tile, wrapping', () => {
+    it('wraps a capitalised linked title so the tile stays in the panel', async () => {
+        const source = (title: string) => `nowline v1
+
+roadmap r "Notes" start:2026-01-05 length:6w
+
+swimlane s "S"
+  item a "A" duration:2w
+
+footnote n "${title}" on:a link:https://example.com/note
+`;
+        // The title column runs from 32 px in to 16 px short of the panel's
+        // right edge. Fill one line by the 0.58 em wrap estimate with wide
+        // capitals, which the tile's semibold estimate counts at 0.9 em.
+        const probe = await lay(source('X'));
+        const columnWidth = probe.footnotes.box.width - 48;
+        const words: string[] = [];
+        while (((words.length + 1) * 4 - 1) * 0.58 * 11 <= columnWidth - 18) words.push('WWW');
+        const model = await lay(source(words.join(' ')));
+        const panel = model.footnotes.box;
+        const entry = model.footnotes.entries[0];
+        expect(entry.titleLines.length).toBeGreaterThan(1);
+        expect((entry.link?.x ?? 0) + ITEM_LINK_ICON_TILE_SIZE_PX).toBeLessThanOrEqual(
+            panel.x + panel.width - 16,
+        );
     });
 });
 
