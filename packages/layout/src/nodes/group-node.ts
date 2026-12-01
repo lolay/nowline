@@ -145,12 +145,14 @@ export class GroupNode {
                   beforeDate,
                   title,
                   owner: owner?.text,
+                  titleFont: style.font,
                   footnoteNumbers: footnotes,
               });
         const headerFootnotes = containerHeaderFootnotes({
             box,
             title,
             owner: owner?.text,
+            titleFont: style.font,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: Boolean(beforeDate),
             numbers: footnotes,
@@ -165,6 +167,7 @@ export class GroupNode {
             cap: earliestBeforeCap(beforeRaw, ctx),
             title,
             owner: owner?.text,
+            titleFont: style.font,
             hasAfterGlyph: Boolean(afterDate),
             hasBeforeGlyph: Boolean(beforeDate),
             footnoteNumbers: footnotes,

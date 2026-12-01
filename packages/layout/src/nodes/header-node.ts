@@ -116,12 +116,15 @@ export class HeaderNode {
         // padding, clamped to MIN..MAX with word-wrap once the title
         // exceeds MAX. Above mode keeps the fixed-strip geometry (full
         // canvas width, fixed height) but still reads the wrapped lines.
-        const sized = sizeBesideHeader(title, author, owner?.text, Boolean(link), logo);
-        // Above-mode strip: fixed height, bumped only when the logo plus
-        // its clearance is taller (`logo-size:xl`).
-        const aboveHeight = logo
+        const sized = sizeBesideHeader(title, author, owner?.text, Boolean(link), style.font, logo);
+        // Above-mode strip: fixed height, bumped when the logo plus its
+        // clearance is taller (`logo-size:xl`), and when an owner line
+        // makes the text taller, so the owner never paints on the chart.
+        const logoHeight = logo
             ? Math.max(HEADER_ABOVE_HEIGHT_PX, logo.height + 2 * HEADER_LOGO_PAD_Y_PX)
             : HEADER_ABOVE_HEIGHT_PX;
+        const aboveHeight =
+            sized.ownerLines.length > 0 ? Math.max(logoHeight, sized.cardHeight) : logoHeight;
         return {
             position: style.headerPosition,
             titleLines: sized.titleLines,
@@ -227,6 +230,7 @@ function sizeBesideHeader(
     author: string | undefined,
     owner: string | undefined,
     hasLink: boolean,
+    font: string,
     logo?: LogoDimensions,
 ): SizedHeader {
     const maxContentWidth = HEADER_BESIDE_MAX_WIDTH_PX - 2 * HEADER_CARD_PADDING_X;
@@ -256,7 +260,7 @@ function sizeBesideHeader(
     let linkOffsetX: number | undefined;
     if (hasLink) {
         const last = titleLines[titleLines.length - 1] ?? '';
-        const lastWidth = estimateSemiboldTextWidth(last, HEADER_TITLE_FONT_SIZE_PX);
+        const lastWidth = estimateSemiboldTextWidth(last, HEADER_TITLE_FONT_SIZE_PX, font);
         linkOffsetX = last ? lastWidth + TITLE_LINK_TILE_GAP_PX : 0;
         widest = Math.max(widest, linkOffsetX + ITEM_LINK_ICON_TILE_SIZE_PX);
     }

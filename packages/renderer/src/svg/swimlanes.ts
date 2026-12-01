@@ -147,7 +147,7 @@ function renderContainer(
         // people glyph first, as in a swimlane's frame tab.
         if (c.owner && c.headerHeight > 0) {
             const hasAfter = hasAfterPin(c.inlineDatePins);
-            const ownerX = containerHeaderOwnerX(c.box.x, hasAfter, c.title);
+            const ownerX = containerHeaderOwnerX(c.box.x, hasAfter, c.title, c.style.font);
             const baselineY = c.box.y + CONTAINER_HEADER_TITLE_BASELINE_PX;
             const glyph = CAPACITY_ICON_SVG[c.ownerKind === 'person' ? 'person' : 'people'];
             const glyphSize = CONTAINER_HEADER_OWNER_GLYPH_PX;

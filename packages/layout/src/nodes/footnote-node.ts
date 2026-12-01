@@ -197,6 +197,14 @@ function entryLines(
         Math.max(
             FOOTNOTE_DESCRIPTION_MIN_OFFSET_PX,
             title.length * FOOTNOTE_TITLE_CHAR_ADVANCE_PX + linkSpan,
+            // A link tile sits at the title's semibold-estimated end, which
+            // runs past the per-character advance for capitals: the column
+            // starts one gap past the tile.
+            linkSpan > 0
+                ? estimateSemiboldTextWidth(title, FOOTNOTE_TEXT_FONT_SIZE_PX) +
+                      linkSpan +
+                      FOOTNOTE_LINK_TILE_GAP_PX
+                : 0,
         );
     const besideTitle =
         titleRows.length === 1 &&

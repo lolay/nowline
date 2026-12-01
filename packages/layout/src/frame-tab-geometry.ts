@@ -66,14 +66,26 @@ export function estimateFrameTabTitleWidth(title: string): number {
     return estimateClassedEm(title) * FRAME_TAB_TITLE_FONT_SIZE_PX;
 }
 
+/** Em width of a monospace character, the widest a narrow letter can draw. */
+const MONO_EM = 0.6;
+
 /**
- * Estimated rendered width (px) of semibold (600) sans text at `fontSizePx`,
- * by the frame tab's width classes. Places what follows a semibold title
- * (a link tile, an owner) close behind it, where the pessimistic
- * `estimateTextWidth` would leave a visible hole.
+ * Estimated rendered width (px) of semibold (600) text at `fontSizePx`, by
+ * the frame tab's width classes. Places what follows a semibold title (a
+ * link tile, an owner) close behind it, where the pessimistic
+ * `estimateTextWidth` would leave a visible hole. The classes are
+ * calibrated to the sans stack; under `mono` or `serif` a narrow letter
+ * draws wider than its class, so every character counts at least a
+ * monospace em there.
  */
-export function estimateSemiboldTextWidth(text: string, fontSizePx: number): number {
-    return estimateClassedEm(text) * fontSizePx;
+export function estimateSemiboldTextWidth(
+    text: string,
+    fontSizePx: number,
+    font: string = 'sans',
+): number {
+    const classed = estimateClassedEm(text);
+    const em = font === 'sans' ? classed : Math.max(classed, [...text].length * MONO_EM);
+    return em * fontSizePx;
 }
 
 /** Estimated rendered width (px) of a frame-tab owner name, without its glyph. */

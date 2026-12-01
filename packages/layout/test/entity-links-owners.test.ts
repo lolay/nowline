@@ -119,6 +119,49 @@ swimlane s "S"
     });
 });
 
+describe('roadmap header owner and link, regressions', () => {
+    it('grows the above band so the owner line stays off the chart', async () => {
+        const model = await lay(`nowline v1
+
+config
+
+default roadmap header-position:above
+
+roadmap r "Platform and infrastructure roadmap" start:2026-01-05 author:"Planning office" owner:sam
+
+${PEOPLE}
+swimlane s "S"
+  item a "A" duration:2w
+`);
+        const { header, timeline } = model;
+        expect(header.titleLines.length).toBe(2);
+        // Two title lines, the author and the owner need more than 72 px.
+        expect(header.box.height).toBeGreaterThan(72);
+        expect(header.box.height).toBeGreaterThanOrEqual(header.cardBox.height);
+        expect(timeline.box.y).toBeGreaterThanOrEqual(header.box.y + header.box.height);
+    });
+
+    it('places the tile past a monospace title', async () => {
+        const source = (font: string) => `nowline v1
+
+config
+
+default roadmap font:${font}
+
+roadmap r "ill" start:2026-01-05 link:https://example.com/r
+
+swimlane s "S"
+  item a "A" duration:2w
+`;
+        const sans = await lay(source('sans'));
+        const mono = await lay(source('mono'));
+        // Three narrow letters: the sans classes count 0.28 em each, a
+        // monospace font draws 0.6 em each.
+        expect(mono.header.link?.offsetX).toBeGreaterThanOrEqual(3 * 0.6 * 16);
+        expect(mono.header.link?.offsetX).toBeGreaterThan(sans.header.link?.offsetX ?? 0);
+    });
+});
+
 describe('swimlane link tile', () => {
     it('puts the tile in the frame tab between the title and the owner', async () => {
         const model = await lay(`nowline v1
@@ -185,7 +228,49 @@ footnote n "A rather long footnote title" on:a ${link}
     });
 });
 
+describe('footnote link tile, regressions', () => {
+    it('keeps the description column past the tile for a capitalised title', async () => {
+        const model = await lay(`nowline v1
+
+roadmap r "Notes" start:2026-01-05 length:30w
+
+swimlane s "S"
+  item a "A" duration:2w
+
+footnote n "VENDOR CONTRACT TERMS" on:a link:https://example.com/note
+  description "Details."
+`);
+        const entry = model.footnotes.entries[0];
+        const column = entry.descriptionLines?.[0];
+        expect(column?.y).toBe(entry.y);
+        expect((entry.link?.x ?? 0) + ITEM_LINK_ICON_TILE_SIZE_PX).toBeLessThan(column?.x ?? 0);
+    });
+});
+
 describe('group and parallel owners', () => {
+    it('places the owner past a monospace title', async () => {
+        const model = await lay(`nowline v1
+
+config
+
+style code
+  font: mono
+
+roadmap r "Containers" start:2026-01-05 scale:1w
+
+${PEOPLE}
+swimlane s "S"
+  group g "Infra" style:code owner:sam
+    item a "A" duration:4w
+`);
+        const group = model.swimlanes[0].children[0] as PositionedGroup;
+        expect(group.style.font).toBe('mono');
+        const ownerX = containerHeaderOwnerX(group.box.x, false, group.title, group.style.font);
+        // "Infra" in a monospace font: 5 × 0.6 em × 10 px, then the gap.
+        expect(ownerX).toBeGreaterThanOrEqual(group.box.x + 30 + CONTAINER_HEADER_OWNER_GAP_PX);
+        expect(containerHeaderOwnerX(group.box.x, false, group.title)).toBeLessThan(ownerX);
+    });
+
     it('resolves each owner and reserves it in the header', async () => {
         const model = await lay(`nowline v1
 
