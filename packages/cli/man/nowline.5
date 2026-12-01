@@ -1245,9 +1245,11 @@ opts the wave into a column tint,
 .Sy fg
 colours its boundary line,
 .Sy text
-its strip label, and
+its strip label,
 .Sy border
-sets the boundary dash.
+sets the boundary dash, and
+.Sy icon
+leads the strip label.
 .It Sy owner: , status:
 Not painted.
 Exported to the XLSX Waves sheet; MS Project assigns the owner to the
@@ -1788,13 +1790,35 @@ id, or
 Identifier or string.
 Built-in identifiers
 .Po
-.Sy shield , warning , lock , plus the capacity-icon vocabulary
+.Sy shield , warning , lock , calendar ,
+plus the capacity-icon vocabulary;
+.Sy multiplier
+draws
+.Sy \(mu
 .Pc ;
 custom: any identifier declared by a
 .Sy symbol
-declaration; inline: a double-quoted Unicode literal
-.Pq Sy "\(rs"
-\(em font-dependent.
+declaration, drawn as its
+.Sy unicode: ;
+inline: a double-quoted Unicode literal
+.Pq Sy "\(rs" ,
+font-dependent.
+.Sy none
+(default) draws nothing and reserves no space.
+The icon draws in the entity's slot, ahead of the text it leads and in
+that text's colour: an item's title, a swimlane's frame tab, a group's or
+parallel's header, a label chip, the roadmap header's title, a wave's strip
+label, and the slots listed under
+.Sx Styles on vocabulary and markers .
+An explicit
+.Sy icon:
+survives
+.Sy text:none :
+the words are hidden and the icon draws alone.
+Every entity that takes
+.Sy style:
+draws it, so it never warns
+.Sy NL.W0703 .
 .It Sy shadow
 .Sy none Pq default | subtle | soft | hard .
 .It Sy font
@@ -1907,18 +1931,23 @@ Each draws only the keys that have somewhere to go where it shows:
 .It Sy person , team
 Its name where it is an
 .Sy owner: ,
-in an item's meta line and in a swimlane's frame tab.
+in an item's meta line, in a swimlane's frame tab, in a group's or
+parallel's header and on the roadmap header's owner line.
 .Sy text
-colours the name (and the tab's glyph),
+colours the name (and its glyph),
 .Sy font , weight
 and
 .Sy italic
 set it, and
 .Sy icon
-replaces the tab's person or people glyph.
+replaces the person or people glyph in the frame tab, the container header
+and the roadmap header, and leads the name in an item's meta line.
 .It Sy size
 Its token in an item's meta line:
-.Sy text , font , weight , italic .
+.Sy text , font , weight , italic ,
+and
+.Sy icon
+before the token.
 .It Sy status
 The bar of every item that has it:
 .Sy bg
@@ -1931,6 +1960,8 @@ its title, each only where the item's own
 line and
 .Sy style:
 left the theme's value.
+.Sy icon
+replaces the status dot, in the dot's colour.
 A caption that spills out of a narrow bar takes the theme's colours.
 .It Sy anchor , milestone
 .Sy bg
@@ -1942,11 +1973,13 @@ sets the cut line's dash
 .Pf ( Sy solid
 draws it unbroken),
 .Sy shadow
-shades the diamond, and
+shades the diamond,
 .Sy text , font , weight
 and
 .Sy italic
-set the label.
+set the label, and
+.Sy icon
+draws between the diamond and the label.
 An overrun milestone keeps the theme's overrun colour where it marks the
 slip.
 .It Sy footnote
@@ -1956,15 +1989,20 @@ attached to,
 .Sy text
 its title and description,
 .Sy font
-both, and
+both,
 .Sy weight
 and
 .Sy italic
-the title.
+the title, and
+.Sy icon
+draws before the title in the panel entry (not on the numbers).
 .El
 .Pp
 .Sy text:none
-on a person, team or size hides its name or token.
+on a person, team or size hides its name or token, and a person's or
+team's default glyph with it; an explicit
+.Sy icon:
+survives and draws alone.
 .Sy text-size
 draws on none of them.
 Every other key draws nothing and warns

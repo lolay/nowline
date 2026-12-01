@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:06c039bab3567f6d64f23aebdb68bb97ec329cae00502057837b5a03610445b2
+.\" translated-from: nowline.5 sha256:40fd08c827bec819dd0d623f0cd157e8cadcb7f5391b4d7c0fb896fe0cdc9a0a
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -1321,9 +1321,11 @@ du style teinte la colonne de la vague,
 .Sy fg
 colore sa ligne de frontière,
 .Sy text
-son étiquette de bande et
+son étiquette de bande,
 .Sy border
-fixe le tracé de la frontière.
+fixe le tracé de la frontière, et
+.Sy icon
+précède l'étiquette de bande.
 .It Sy owner: , status:
 Non dessinés.
 Exportés dans la feuille Waves de l'export XLSX\ ; MS Project affecte
@@ -1890,13 +1892,36 @@ ou
 Identifiant ou chaîne.
 Identifiants intégrés
 .Po
-.Sy shield , warning , lock , plus le vocabulaire capacity-icon
+.Sy shield , warning , lock , calendar ,
+plus le vocabulaire capacity-icon\ ;
+.Sy multiplier
+dessine
+.Sy \(mu
 .Pc \ ;
 personnalisé\ : tout identifiant déclaré par une déclaration
-.Sy symbol \ ;
+.Sy symbol ,
+dessiné sous la forme de son
+.Sy unicode: \ ;
 en ligne\ : un littéral Unicode entre guillemets doubles
-.Pq Sy "\(rs"
-\(em dépend de la police.
+.Pq Sy "\(rs" ,
+qui dépend de la police.
+.Sy none
+(par défaut) ne dessine rien et ne réserve aucune place.
+L'icône se dessine dans l'emplacement de l'entité, devant le texte
+qu'elle précède et dans la couleur de ce texte\ : le titre d'un élément,
+la chiclette d'un swimlane, l'en-tête d'un group ou d'un parallel, la
+chiclette d'un label, le titre de la carte d'en-tête de la roadmap,
+l'étiquette de bande d'une vague, et les emplacements décrits sous
+.Sx Styles du vocabulaire et des marqueurs .
+Un
+.Sy icon:
+explicite survit à
+.Sy text:none \ :
+les mots sont masqués et l'icône se dessine seule.
+Toute entité qui prend
+.Sy style:
+la dessine, donc elle ne déclenche jamais
+.Sy NL.W0703 .
 .It Sy shadow
 .Sy none Pq par défaut | subtle | soft | hard .
 .It Sy font
@@ -2019,18 +2044,25 @@ apparaît\ :
 .It Sy person , team
 Son nom là où il est un
 .Sy owner: ,
-dans la ligne meta d'un élément et dans la chiclette d'un swimlane.
+dans la ligne meta d'un élément, dans la chiclette d'un swimlane, dans
+l'en-tête d'un group ou d'un parallel et sur la ligne du responsable de
+la carte d'en-tête de la roadmap.
 .Sy text
-colore le nom (et le glyphe de la chiclette),
+colore le nom (et son glyphe),
 .Sy font , weight
 et
 .Sy italic
 le mettent en forme, et
 .Sy icon
-remplace le glyphe de personne ou de groupe de la chiclette.
+remplace le glyphe de personne ou de groupe dans la chiclette, l'en-tête
+du conteneur et la carte d'en-tête, et précède le nom dans la ligne meta
+d'un élément.
 .It Sy size
 Son jeton dans la ligne meta d'un élément\ :
-.Sy text , font , weight , italic .
+.Sy text , font , weight , italic ,
+et
+.Sy icon
+devant le jeton.
 .It Sy status
 La barre de chaque élément qui l'a\ :
 .Sy bg
@@ -2043,6 +2075,8 @@ son titre, chacun seulement là où la ligne
 et le
 .Sy style:
 de l'élément ont laissé la valeur du thème.
+.Sy icon
+remplace la pastille de statut, dans la couleur de la pastille.
 Une légende qui déborde d'une barre étroite prend les couleurs du thème.
 .It Sy anchor , milestone
 .Sy bg
@@ -2054,11 +2088,13 @@ fixe le tireté de la ligne de coupe
 .Pf ( Sy solid
 la trace pleine),
 .Sy shadow
-ombre le losange, et
+ombre le losange,
 .Sy text , font , weight
 et
 .Sy italic
-mettent en forme le libellé.
+mettent en forme le libellé, et
+.Sy icon
+se dessine entre le losange et le libellé.
 Un jalon dépassé garde la couleur de dépassement du thème là où elle
 marque le glissement.
 .It Sy footnote
@@ -2068,15 +2104,21 @@ laquelle elle est rattachée,
 .Sy text
 son titre et sa description,
 .Sy font
-les deux, et
+les deux,
 .Sy weight
 et
 .Sy italic
-le titre.
+le titre, et
+.Sy icon
+se dessine devant le titre dans l'entrée du panneau (pas sur les
+numéros).
 .El
 .Pp
 .Sy text:none
-sur une personne, une équipe ou une taille masque son nom ou son jeton.
+sur une personne, une équipe ou une taille masque son nom ou son jeton,
+et avec lui le glyphe par défaut d'une personne ou d'une équipe\ ; un
+.Sy icon:
+explicite survit et se dessine seul.
 .Sy text-size
 ne se dessine sur aucun d'eux.
 Toute autre clé ne dessine rien et déclenche l'avertissement

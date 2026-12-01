@@ -686,6 +686,8 @@ function renderItemLabelChips(i: PositionedItem, palette: Theme, fonts: FontFami
                 ),
             );
         }
+        // The text stays centred, in the room past the icon: the chip is
+        // sized from an estimate, and centring splits its error both ways.
         parts.push(
             textTag(
                 {

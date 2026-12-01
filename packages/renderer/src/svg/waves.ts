@@ -18,6 +18,7 @@ import type {
     WaveHatchKind,
 } from '@nowline/layout';
 import {
+    ENTITY_ICON_GAP_PX,
     CORNER_RADIUS_PX,
     WAVE_BOUNDARY_WIDTH_PX,
     WAVE_CELL_INSET_PX,
@@ -393,13 +394,19 @@ export function renderWaveLabels(
             parts.push(
                 textTag(
                     {
-                        x: num(labelDraw.x),
+                        // Beside an icon the label starts one gap past it, so
+                        // the real text hugs it whatever its estimated width.
+                        x: num(
+                            labelDraw.icon && labelDraw.iconX !== undefined
+                                ? labelDraw.iconX + WAVE_STRIP_ICON_PX + ENTITY_ICON_GAP_PX
+                                : labelDraw.x,
+                        ),
                         y: num(baselineY),
                         'font-family': fonts.sans,
                         'font-size': WAVE_STRIP_LABEL_FONT_SIZE_PX,
                         'font-weight': 600,
                         fill: w.style.text,
-                        'text-anchor': 'middle',
+                        'text-anchor': labelDraw.icon ? 'start' : 'middle',
                     },
                     w.strip.label,
                 ),
