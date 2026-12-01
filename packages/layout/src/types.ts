@@ -423,6 +423,13 @@ export interface PositionedItem {
     statusDotColor: string;
     progressFraction: number; // 0..1; 1 == fully filled
     footnoteIndicators: number[]; // 1-based superscript numbers, empty when no footnotes
+    /**
+     * The footnote run as painted: `"4,12"`, or `"1,2,+"` past three
+     * numbers (`footnoteRunText`). In the bar it ends
+     * `ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX` from the right edge; spilled
+     * it starts at `footnoteSpillStartX`. Omitted without footnotes.
+     */
+    footnoteText?: string;
     labelChips: PositionedLabelChip[];
     /** Inline-date pins attached to this item (`after:DATE` / `before:DATE`).
      *  Empty (or undefined) when the item has no inline-date pins. See
@@ -474,18 +481,19 @@ export interface PositionedItem {
      *  renders ahead of the (also-spilled) title so the icon stays
      *  visually attached to the title text. Implies `textSpills`. */
     iconSpills: boolean;
-    /** True when the bar is too narrow to host the footnote
-     *  superscript at its inset-right position. The indicator(s)
-     *  render in the spill column trailing the title text instead
-     *  of at the bar's upper-right corner. */
+    /** True when the footnote run doesn't fit
+     *  the bar's top row (`itemFootnoteRun`), or the bar is under
+     *  `MIN_BAR_WIDTH_FOR_FOOTNOTE_PX`. The run then renders in the
+     *  spill column trailing the title text instead of at the bar's
+     *  upper-right corner. */
     footnoteSpills: boolean;
     /** Pre-computed x positions for the spilled decorations. `null`
      *  when the matching `*Spills` flag is false (decoration stays
      *  inside the bar at its inset-anchored position). */
     dotSpillCx: number | null;
     iconSpillX: number | null;
-    /** First footnote indicator's left edge in the spill column.
-     *  Subsequent indicators walk right by `ITEM_FOOTNOTE_INDICATOR_STEP_PX`. */
+    /** Left x of the spilled footnote run (`footnoteText`, start-anchored)
+     *  in the spill column; null when the run stays in the bar or is absent. */
     footnoteSpillStartX: number | null;
     /** Right edge of the spilled-decoration cluster (inclusive of
      *  spilled title and footnote glyphs). Used by the row-packer
@@ -585,6 +593,22 @@ export interface PositionedLabelChip {
     box: BoundingBox;
 }
 
+/**
+ * Footnote superscripts at the right end of a group's or parallel's title
+ * row (specs/rendering.md § Parallel and Group Rendering, "Footnote superscripts"). Placed by
+ * `containerHeaderRightSlots`, so they never collide with a `before:` glyph.
+ */
+export interface ContainerHeaderFootnotes {
+    /** 1-based footnote numbers, ascending. */
+    numbers: number[];
+    /** The painted run, `"1,2"` (`footnoteRunText`). */
+    text: string;
+    /** Right x of the run (`text-anchor: end`). */
+    rightX: number;
+    /** Baseline y of the numbers. */
+    baselineY: number;
+}
+
 export interface PositionedGroup {
     kind: 'group';
     id?: string;
@@ -601,6 +625,8 @@ export interface PositionedGroup {
     /** Inline-date pins attached to this group (`after:DATE` / `before:DATE`).
      *  See `InlineDatePin` and specs/rendering.md "Inline-date glyph". */
     inlineDatePins?: InlineDatePin[];
+    /** Footnotes whose `on:` names this group; omitted when none. */
+    headerFootnotes?: ContainerHeaderFootnotes;
     style: ResolvedStyle;
     /**
      * True for an untitled group with no `style:` that carries `wave:`,
@@ -623,6 +649,8 @@ export interface PositionedParallel {
     /** Inline-date pins attached to this parallel (`after:DATE` / `before:DATE`).
      *  See `InlineDatePin` and specs/rendering.md "Inline-date glyph". */
     inlineDatePins?: InlineDatePin[];
+    /** Footnotes whose `on:` names this parallel; omitted when none. */
+    headerFootnotes?: ContainerHeaderFootnotes;
     style: ResolvedStyle;
 }
 
@@ -725,6 +753,12 @@ export interface PositionedLaneUtilization {
     overFraction: number | null;
 }
 
+/** A marker's footnote run after its label (specs/rendering.md § Footnotes). */
+export interface MarkerFootnoteRun {
+    text: string;
+    width: number;
+}
+
 export interface PositionedAnchor {
     id?: string;
     title: string;
@@ -747,6 +781,12 @@ export interface PositionedAnchor {
     // (start-anchored text) — no further geometry decisions.
     labelBox: BoundingBox;
     labelSide: 'left' | 'right';
+    /**
+     * Footnotes whose `on:` names the anchor: the run's text (`"1,3"`) and
+     * width. It ends at `labelBox`'s right end, which includes it; the
+     * label text takes the rest. Omitted without footnotes.
+     */
+    footnoteRun?: MarkerFootnoteRun;
     /**
      * The anchor's `date:` (YYYY-MM-DD) when it falls on a non-working day
      * the axis hides; the renderer surfaces it as a `<title>`. Omitted on a
@@ -784,6 +824,8 @@ export interface PositionedMilestone {
     // See PositionedAnchor.labelBox — same packing logic applies.
     labelBox: BoundingBox;
     labelSide: 'left' | 'right';
+    /** As `PositionedAnchor.footnoteRun`. */
+    footnoteRun?: MarkerFootnoteRun;
     /**
      * True when the diamond sits on a wave boundary (within 0.5 px of any
      * `S_k` or `E_k` other than the origin; specs/waves.md §9.2). The
@@ -1013,12 +1055,11 @@ export interface PositionedWaveStrip {
      */
     inlineDatePin?: InlineDatePin;
     /**
-     * The footnote superscripts when `footnotesShown` and the wave has a
-     * `cell`: `rightX` is the last superscript's right edge (they walk left
-     * by `ITEM_FOOTNOTE_INDICATOR_STEP_PX`, end-anchored) and `halo` their
-     * backing box. Omitted otherwise.
+     * The footnote run when `footnotesShown` and the wave has a `cell`:
+     * `text` as painted (`"1,2"`, `footnoteRunText`), `rightX` its right edge (end-anchored) and `halo` its backing
+     * box. Omitted otherwise.
      */
-    superscripts?: { rightX: number; halo: BoundingBox };
+    superscripts?: { text: string; rightX: number; halo: BoundingBox };
     /**
      * Which step of the fit chain won: the title, the id, the title
      * ellipsized to 3 or more characters plus "…", the 1-based `#k`, or

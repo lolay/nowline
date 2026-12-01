@@ -1,0 +1,23 @@
+```release-note:fixed
+A footnote whose `on:` names a `group` or `parallel` now draws its number at the right end of the container's title row, beside any `before:` date glyph. Before, the note appeared in the footnote panel with nothing on the chart pointing to it. A wave-only group that a footnote names now draws its header so the number has somewhere to sit.
+```
+
+```release-note:fixed
+A footnote whose `on:` names an `anchor` or `milestone` now draws its number as a superscript after the marker's label. Before, nothing on the chart pointed to the note. Editor completion after `on:` now offers anchors too.
+```
+
+```release-note:fixed
+Footnote numbers draw as one comma-joined run in ascending order (`4,12`) on every entity, so two-digit numbers no longer run together (`12` and `13` used to read as `1213`). Past three numbers the run shows the first two and `+` (`1,2,+`); the footnote panel still lists them all. When the run doesn't fit an item bar it moves beside the caption instead of spilling off the bar's left edge. The `before:` date glyph and the caption's first line now clear the run's real width (#282).
+```
+
+```release-note:changed
+A footnote whose `on:` names a person, team, label, size, status, footnote or the roadmap is now an error (`NL.E0506`), in an included file too. None of these has a place on the chart for the footnote's number, so the note used to sit in the panel unreferenced. Attach it to an item, swimlane, group, parallel, anchor, milestone or wave instead.
+```
+
+```release-note:added
+A warning, `NL.W0707`, when more than three footnotes name one entity (in an included file too): the chart shows only the first two numbers and `+`, so the rest are reachable from the footnote panel alone.
+```
+
+```release-note:changed
+`@nowline/layout`: `ITEM_FOOTNOTE_INDICATOR_STEP_PX` is removed, since footnote numbers are one run of text rather than one per number. `itemTitleFirstLineRightReservePx` takes `footnoteRun` (from the newly exported `itemFootnoteRun`) in place of `footnoteLabels`. The new `footnoteRunText`, `footnoteRun`, `FootnoteRun` and `FOOTNOTE_RUN_MAX_NUMBERS` exports format a run the way the renderer draws it (`@nowline/core` exports the shared limit as `FOOTNOTE_NUMBERS_SHOWN_MAX`), and `PositionedItem.footnoteText`, `PositionedGroup.headerFootnotes`, `PositionedParallel.headerFootnotes` and the anchor and milestone `footnoteRun` carry what each host paints.
+```

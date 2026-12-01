@@ -149,6 +149,7 @@ function sampleFiles(): string[] {
  */
 const KNOWN_LOSSES: Record<string, string> = {
     'examples/inline-date-pins.nowline': 'inline-date after: (no link, no constraint)',
+    'tests/container-footnotes.nowline': 'inline-date after: (no link, no constraint)',
     'tests/inline-date-corners.nowline': 'inline-date after: (no link, no constraint)',
     'tests/late-row-shifts.nowline': 'inline-date after: (no link, no constraint)',
     'tests/weekends-show.nowline': 'inline-date after: (no link, no constraint)',

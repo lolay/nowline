@@ -29,7 +29,9 @@ import {
     ITEM_CAPTION_META_BASELINE_OFFSET_PX,
     ITEM_CAPTION_META_FONT_SIZE_PX,
     ITEM_CAPTION_TITLE_FONT_SIZE_PX,
+    type ItemFootnoteRun,
     itemCaptionLastBaselineOffset,
+    itemFootnoteRun,
     itemTitleFirstLineRightReservePx,
     LABEL_CHIP_GAP_ABOVE_PROGRESS_STRIP_PX,
     LABEL_CHIP_GAP_BETWEEN_PX,
@@ -37,12 +39,11 @@ import {
     LABEL_CHIP_ROW_STEP_PX,
     layoutSpillCluster,
     MIN_BAR_WIDTH_FOR_DOT_PX,
-    MIN_BAR_WIDTH_FOR_FOOTNOTE_PX,
     MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX,
     packSpillChips,
     type SpillChipPack,
 } from '../item-bar-geometry.js';
-import { type LayoutContext, scheduledItemDays } from '../layout-context.js';
+import { footnoteNumbersOn, type LayoutContext, scheduledItemDays } from '../layout-context.js';
 import { resolveLabelChipStyle, resolveStyle, type StyleContext } from '../style-resolution.js';
 import { ellipsizeToWidth, estimateTextWidth } from '../text-measure.js';
 import type { Theme } from '../themes/index.js';
@@ -344,42 +345,25 @@ export function resolveItemMeta(
 }
 
 /**
- * Footnote numbers attached to an item, ascending. Per `specs/dsl.md`,
- * footnotes attach via the `on:` property on the footnote declaration
- * only — there is no forward `footnote:` property on the host entity.
- * Walk `footnoteHosts` (built from each footnote's `on:` list) and
- * collect every footnote that names this item. The caption fit needs
- * them, since the indicators narrow the title's first line.
- */
-export function collectItemFootnoteIndicators(
-    name: string | undefined,
-    ctx: LayoutContext,
-): number[] {
-    const set = new Set<number>();
-    if (name) {
-        for (const [fid, hosts] of ctx.footnoteHosts.entries()) {
-            if (hosts.includes(name)) {
-                const n = ctx.footnoteIndex.get(fid);
-                if (n !== undefined) set.add(n);
-            }
-        }
-    }
-    return [...set].sort((a, b) => a - b);
-}
-
-/**
  * How far the title's first line must stay from the bar's right edge so
  * it clears the top-right decoration cluster.
  */
 export function resolveTitleFirstLineReserve(
     barWidth: number,
     footnoteIndicators: readonly number[],
-    beforeRaw: readonly string[],
+    glyphs: { hasLinkIcon: boolean; afterRaw: readonly string[]; beforeRaw: readonly string[] },
 ): number {
+    const hasBeforeGlyph = pickInlineDate(glyphs.beforeRaw) !== undefined;
     return itemTitleFirstLineRightReservePx({
         barWidth,
-        footnoteLabels: footnoteIndicators.map(String),
-        hasBeforeGlyph: pickInlineDate(beforeRaw) !== undefined,
+        footnoteRun: itemFootnoteRun({
+            numbers: footnoteIndicators,
+            barWidth,
+            hasLinkIcon: glyphs.hasLinkIcon,
+            hasAfterGlyph: pickInlineDate(glyphs.afterRaw) !== undefined,
+            hasBeforeGlyph,
+        }),
+        hasBeforeGlyph,
     });
 }
 
@@ -497,7 +481,8 @@ interface CaptionCapInput {
     /** The bar's visual right edge, where the spill column starts. */
     barRightX: number;
     visualWidth: number;
-    footnoteCount: number;
+    /** The footnote run at the bar's visual width (`itemFootnoteRun`). */
+    footnoteRun: ItemFootnoteRun | undefined;
     meta: ResolvedItemMeta;
 }
 
@@ -531,7 +516,7 @@ function capCaptionAtAxisEnd(
         barRightX: input.barRightX,
         iconSpills: input.iconSpills,
         captionWidth,
-        footnoteCount: input.visualWidth < MIN_BAR_WIDTH_FOR_FOOTNOTE_PX ? input.footnoteCount : 0,
+        footnoteWidth: input.footnoteRun?.spills ? input.footnoteRun.width : 0,
         dotSpills: input.visualWidth < MIN_BAR_WIDTH_FOR_DOT_PX,
     });
     const capX = columns.captionCapX(input.barRightX);
@@ -631,7 +616,7 @@ export function measureItem(
     // Footnote indicators and the `before:` glyph share the bar's
     // upper-right with the title's first line, so resolve them BEFORE the
     // caption is fit: the first line stops short of that cluster.
-    const footnoteIndicators = collectItemFootnoteIndicators(node.name, ctx);
+    const footnoteIndicators = footnoteNumbersOn(node.name, ctx);
     const captionFit = measureItemCaption({
         title,
         visualWidth,
@@ -642,7 +627,7 @@ export function measureItem(
         titleFirstLineRightReservePx: resolveTitleFirstLineReserve(
             naturalVisualWidth,
             footnoteIndicators,
-            beforeRaw,
+            { hasLinkIcon, afterRaw, beforeRaw },
         ),
     });
 
@@ -665,7 +650,13 @@ export function measureItem(
             iconSpills,
             barRightX: startX + itemBarInsetPx(naturalWidth) + visualWidth,
             visualWidth,
-            footnoteCount: footnoteIndicators.length,
+            footnoteRun: itemFootnoteRun({
+                numbers: footnoteIndicators,
+                barWidth: visualWidth,
+                hasLinkIcon,
+                hasAfterGlyph: pickInlineDate(afterRaw) !== undefined,
+                hasBeforeGlyph: pickInlineDate(beforeRaw) !== undefined,
+            }),
             meta,
         },
         ctx,

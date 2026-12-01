@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:c85d90a5491a0654415aaacf1613f259d25c27d09efbe8ed985be26c0ad86cf0
+.\" translated-from: nowline.5 sha256:d932d4824d746420f5daf9295d836a9e08dc5315e2b32adb36730cc5b89b5e22
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -1322,12 +1322,24 @@ footnote capacity-risk "Team capacity risk" on:[mobile, platform]
 .Pp
 .Sy on:
 est obligatoire et référence un ou plusieurs identifiants
-(élément, couloir, ancre, jalon, vague, personne, équipe).
+d'entités sur lesquelles le graphique peut afficher le numéro de
+la note (élément, couloir, groupe, bloc parallèle, ancre, jalon,
+vague).
+Nommer tout autre identifiant déclaré (une personne, une équipe,
+une étiquette, une taille, un statut, une note de bas de page ou
+la roadmap) est une erreur.
 Pour plusieurs cibles, utilisez la notation entre crochets\ :
 .Sy on:[id1, id2] .
 Les notes de bas de page sont numérotées séquentiellement par
 ordre du document\ ; un numéro en exposant apparaît sur chaque
 entité à laquelle la note se rattache.
+Plusieurs notes sur une même entité s'affichent en une seule suite
+croissante, par exemple
+.Sy 2,4 .
+Au-delà de trois, la suite affiche les deux premiers numéros et un
+signe plus, par exemple
+.Sy 1,2,+ ,
+et le validateur émet un avertissement.
 .Ss person et team \(em vocabulaire organisationnel
 .Bd -literal -offset indent
 person sam "Sam Chen" link:https://github.com/samchen

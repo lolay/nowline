@@ -20,9 +20,10 @@
 import type { MilestoneDeclaration } from '@nowline/core';
 import { formatIsoDate, parseIsoDate, propValue, propValues } from '../dsl-utils.js';
 import { itemSlackAttachY } from '../item-port-geometry.js';
-import type { LayoutContext } from '../layout-context.js';
+import { footnoteNumbersOn, type LayoutContext } from '../layout-context.js';
 import { resolveStyle } from '../style-resolution.js';
 import type {
+    MarkerFootnoteRun,
     MarkerRowPlacement,
     Point,
     PositionedMilestone,
@@ -30,7 +31,7 @@ import type {
     SlackCorridor,
 } from '../types.js';
 import { isOnWaveBoundary, WAVE_EDGE_TOLERANCE_PX } from '../wave-layout.js';
-import { MARKER_DIAMOND_RADIUS_PX } from './marker-geometry.js';
+import { MARKER_DIAMOND_RADIUS_PX, markerFootnoteRun } from './marker-geometry.js';
 
 /**
  * One predecessor of a milestone with everything placement and the
@@ -211,6 +212,8 @@ export interface MilestonePlacement {
     overrunByWave?: string;
     overrunDate?: string;
     hiddenDate?: string;
+    /** Footnotes whose `on:` names the milestone; omitted without. */
+    footnoteRun?: MarkerFootnoteRun;
 }
 
 export class MilestoneNode {
@@ -319,6 +322,9 @@ export class MilestoneNode {
             cutBottomY: ctx.swimlaneBottomY,
         };
         if (slipX !== undefined) placement.slipX = slipX;
+        const footnoteRun = markerFootnoteRun(footnoteNumbersOn(this.id, ctx));
+        if (footnoteRun)
+            placement.footnoteRun = { text: footnoteRun.text, width: footnoteRun.width };
         // On a wave boundary the boundary line carries the vertical. A
         // slipped milestone's cut line sits at `slipX`; an overrun one that
         // did not slip keeps its red cut line, so it never counts as on a
@@ -395,6 +401,7 @@ export function positionMilestones(
         if (p.overrunByWave !== undefined) positioned.overrunByWave = p.overrunByWave;
         if (p.overrunDate !== undefined) positioned.overrunDate = p.overrunDate;
         if (p.hiddenDate !== undefined) positioned.hiddenDate = p.hiddenDate;
+        if (p.footnoteRun !== undefined) positioned.footnoteRun = p.footnoteRun;
         return positioned;
     });
 }

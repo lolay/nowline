@@ -7,10 +7,11 @@
 // nested `ParallelNode`.
 
 import type { GroupBlock, ItemDeclaration, ParallelBlock } from '@nowline/core';
-import { containerChrome } from '../container-header-geometry.js';
+import { containerChrome, containerHeaderFootnotes } from '../container-header-geometry.js';
 import { propValues } from '../dsl-utils.js';
 import { computeContainerInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
+    footnoteNumbersOn,
     type LayoutContext,
     type LayoutHelpers,
     newCursor,
@@ -46,10 +47,12 @@ export class ParallelNode {
         const afterDate = pickInlineDate(propValues(node.properties, 'after'));
         const beforeDate = pickInlineDate(propValues(node.properties, 'before'));
         const title = node.title ?? node.name;
+        const footnotes = footnoteNumbersOn(node.name, ctx);
         const chrome = containerChrome({
             drawn: true,
             hasTitle: Boolean(title),
             hasPins: Boolean(afterDate || beforeDate),
+            hasFootnotes: footnotes.length > 0,
             hasBracket: style.bracket !== 'none',
         });
         const firstTrackY = cursor.y + chrome.header + chrome.pad;
@@ -125,6 +128,14 @@ export class ParallelNode {
             afterDate,
             beforeDate,
             title,
+            footnoteNumbers: footnotes,
+        });
+        const headerFootnotes = containerHeaderFootnotes({
+            box,
+            title,
+            hasAfterGlyph: Boolean(afterDate),
+            hasBeforeGlyph: Boolean(beforeDate),
+            numbers: footnotes,
         });
 
         return {
@@ -136,6 +147,7 @@ export class ParallelNode {
             children,
             style,
             inlineDatePins: inlineDatePins.length > 0 ? inlineDatePins : undefined,
+            ...(headerFootnotes ? { headerFootnotes } : {}),
         };
     }
 }

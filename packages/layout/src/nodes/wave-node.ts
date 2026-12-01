@@ -12,15 +12,15 @@
 import type { StyleProperty } from '@nowline/core';
 import { propKey } from '@nowline/core/internal';
 import { propValue } from '../dsl-utils.js';
+import { type FootnoteRun, footnoteRun as footnoteRunFor } from '../footnote-run.js';
 import type { LocaleStrings } from '../i18n.js';
 import { pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
     INLINE_DATE_GLYPH_GAP_PX,
     INLINE_DATE_GLYPH_INSET_LEFT_PX,
     INLINE_DATE_GLYPH_TILE_SIZE_PX,
-    ITEM_FOOTNOTE_INDICATOR_STEP_PX,
 } from '../item-bar-geometry.js';
-import type { LayoutContext } from '../layout-context.js';
+import { footnoteNumbersOn, type LayoutContext } from '../layout-context.js';
 import { estimateTextWidth } from '../text-measure.js';
 import { contrastRatio, hexToRgb } from '../themes/contrast.js';
 import { resolveStyleColor } from '../themes/index.js';
@@ -34,6 +34,7 @@ import {
     WAVE_LEGEND_SWATCH_GAP_PX,
     WAVE_LEGEND_SWATCH_HEIGHT_PX,
     WAVE_LEGEND_SWATCH_WIDTH_PX,
+    WAVE_STRIP_FOOTNOTE_FONT_SIZE_PX,
     WAVE_STRIP_LABEL_FONT_SIZE_PX,
     WAVE_STRIP_LABEL_PAD_PX,
     WAVE_STYLED_STRIP_MIX_OPACITY,
@@ -129,7 +130,7 @@ export function buildWaves(
         const startDate = dateAtX(span.start, ctx);
         const endDate = spanEndDateAtX(span.start, span.end, ctx);
         const visibleOrdinal = empty ? undefined : ordinal++;
-        const footnoteIndicators = waveFootnoteIndicators(span.id, ctx);
+        const footnoteIndicators = footnoteNumbersOn(span.id, ctx);
         const style = waveStyle(decl.properties, visibleOrdinal, ctx);
 
         const cellLeft = Math.max(span.start, visLeft);
@@ -152,26 +153,26 @@ export function buildWaves(
             ? INLINE_DATE_GLYPH_TILE_SIZE_PX + INLINE_DATE_GLYPH_GAP_PX
             : 0;
 
-        // Fit chain (§9.1): try every candidate beside the footnote
-        // superscripts; when none fits with them, the superscripts move
-        // to the legend and the chain runs again on the label alone.
+        // Fit chain (§9.1): try every candidate beside the footnote run;
+        // when none fits, the numbers stay in the footnote panel only and
+        // the chain runs again on the label alone.
         let fit: LabelFit | undefined;
-        let footnotesShown = false;
+        let footnoteRun: FootnoteRun | undefined;
         if (!empty) {
-            if (footnoteIndicators.length > 0) {
-                const superscriptWidth =
-                    footnoteIndicators.length * ITEM_FOOTNOTE_INDICATOR_STEP_PX;
+            const candidate = footnoteRunFor(footnoteIndicators, WAVE_STRIP_FOOTNOTE_FONT_SIZE_PX);
+            if (candidate) {
                 fit = fitStripLabel(
                     title,
                     span.id,
                     i + 1,
                     visibleWidth,
-                    superscriptWidth + glyphReserve,
+                    candidate.width + glyphReserve,
                 );
-                footnotesShown = fit !== undefined;
+                if (fit) footnoteRun = candidate;
             }
             fit ??= fitStripLabel(title, span.id, i + 1, visibleWidth, glyphReserve);
         }
+        const footnotesShown = footnoteRun !== undefined;
 
         // An empty wave is not drawn (§9.1); the NL.I1006 insight names it.
         const labelX = empty ? span.start : (cellLeft + cellRight) / 2;
@@ -233,9 +234,7 @@ export function buildWaves(
                 };
             }
             const paintedRight = cell.x + cell.width;
-            const superscriptWidth = footnotesShown
-                ? footnoteIndicators.length * ITEM_FOOTNOTE_INDICATOR_STEP_PX
-                : 0;
+            const superscriptWidth = footnoteRun?.width ?? 0;
             if (superscriptWidth) {
                 const right = paintedRight - WAVE_STRIP_LABEL_PAD_PX + WAVE_LABEL_HALO_PAD_PX;
                 const left =
@@ -244,6 +243,7 @@ export function buildWaves(
                     superscriptWidth -
                     WAVE_LABEL_HALO_PAD_PX;
                 superscripts = {
+                    text: footnoteRun?.text ?? '',
                     rightX: paintedRight - WAVE_STRIP_LABEL_PAD_PX,
                     halo: { x: left, y: haloY, width: right - left, height: haloHeight },
                 };
@@ -394,17 +394,6 @@ export function fitStripLabel(
     const hash = `#${ordinal}`;
     if (fits(hash)) return { kind: 'ordinal', label: hash };
     return undefined;
-}
-
-/** Footnotes whose `on:` names the wave, as 1-based numbers, ascending. */
-function waveFootnoteIndicators(id: string, ctx: LayoutContext): number[] {
-    const out: number[] = [];
-    for (const [fid, hosts] of ctx.footnoteHosts.entries()) {
-        if (!hosts.includes(id)) continue;
-        const n = ctx.footnoteIndex.get(fid);
-        if (n !== undefined) out.push(n);
-    }
-    return out.sort((a, b) => a - b);
 }
 
 /**

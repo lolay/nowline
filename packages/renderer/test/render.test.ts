@@ -2025,6 +2025,148 @@ milestone due "Partner due" date:2026-01-26 after:build
     });
 });
 
+describe('renderSvg — container footnote superscripts', () => {
+    it('draws a group footnote in its header, in the title ink (#280)', async () => {
+        const model = await parseToModel(`nowline v1
+
+roadmap demo "Demo" start:2026-01-05 scale:1m
+
+swimlane work "Work"
+  group research "Research"
+    item a "Spike A" duration:2w
+    item b "Spike B" duration:2w
+  item c "Other item" duration:2w
+
+footnote staffing "Waiting on staffing" on:research
+footnote other "Item note" on:c
+`);
+        const svg = await renderSvg(model);
+        const group = groupsMatching(svg, /<g data-id="research" data-layer="group">/)[0] ?? '';
+        // The group's own markup, not its items'.
+        const header = group.slice(0, group.indexOf('<g data-id="a"'));
+        const title = header.match(/<text[^>]*>Research<\/text>/)?.[0] ?? '';
+        const sup = header.match(/<text[^>]*>1<\/text>/)?.[0] ?? '';
+        expect(sup).not.toBe('');
+        expect(attrOf(sup, 'text-anchor')).toBe('end');
+        expect(attrOf(sup, 'font-size')).toBe('8');
+        expect(attrOf(sup, 'fill')).toBe(attrOf(title, 'fill'));
+        const { box, headerFootnotes } = model.swimlanes[0].children[0] as {
+            box: { x: number; width: number; y: number };
+            headerFootnotes: { rightX: number; baselineY: number };
+        };
+        expect(Number(attrOf(sup, 'x'))).toBeCloseTo(headerFootnotes.rightX);
+        expect(Number(attrOf(sup, 'x'))).toBeCloseTo(box.x + box.width - 6);
+        expect(Number(attrOf(sup, 'y'))).toBeCloseTo(box.y + 8);
+    });
+
+    it('draws a parallel footnote in its header, in the bracket ink', async () => {
+        const model = await parseToModel(`nowline v1
+roadmap r "R" start:2026-01-05 scale:1w
+swimlane s "S"
+  parallel launch "Launch"
+    item a "A" duration:3w
+    item b "B" duration:2w
+footnote f1 "Note" on:launch
+`);
+        const svg = await renderSvg(model);
+        const par = groupsMatching(svg, /<g data-id="launch" data-layer="parallel">/)[0] ?? '';
+        const header = par.slice(0, par.indexOf('<g data-id="a"'));
+        const title = header.match(/<text[^>]*>Launch<\/text>/)?.[0] ?? '';
+        const sup = header.match(/<text[^>]*>1<\/text>/)?.[0] ?? '';
+        expect(sup).not.toBe('');
+        expect(attrOf(sup, 'fill')).toBe(attrOf(title, 'fill'));
+    });
+});
+
+describe('renderSvg — footnote runs (#282)', () => {
+    const SOURCE = `nowline v1
+
+roadmap demo "Demo" start:2026-01-05 scale:1m
+
+swimlane work "Work"
+  item many "Eleven notes" duration:2w
+  item pair "Notes 12 and 13" duration:4w
+  item mixed "Notes 4 and 12" duration:4w
+  item linked "Linked" duration:2w link:https://example.com
+
+footnote f1 "Note 1" on:many
+footnote f2 "Note 2" on:many
+footnote f3 "Note 3" on:[many, linked]
+footnote f4 "Note 4" on:[many, mixed]
+footnote f5 "Note 5" on:many
+footnote f6 "Note 6" on:many
+footnote f7 "Note 7" on:many
+footnote f8 "Note 8" on:many
+footnote f9 "Note 9" on:many
+footnote f10 "Note 10" on:many
+footnote f11 "Note 11" on:many
+footnote a "Note 12" on:[pair, mixed, linked]
+footnote b "Note 13" on:pair
+`;
+    /** The bold 10 px footnote texts in an item's own group. */
+    const runsOf = (svg: string, id: string): string[] =>
+        itemGroup(svg, id).match(
+            /<text[^>]*font-size="10" font-weight="700"[^>]*>[^<]*<\/text>/g,
+        ) ?? [];
+    const textOf = (el: string): string => el.replace(/^<text[^>]*>|<\/text>$/g, '');
+
+    it('draws two-digit numbers as one comma run, so they never run together', async () => {
+        const svg = await renderSvg(await parseToModel(SOURCE));
+        expect(runsOf(svg, 'pair').map(textOf)).toEqual(['12,13']);
+        expect(runsOf(svg, 'mixed').map(textOf)).toEqual(['4,12']);
+    });
+
+    it('keeps 11 footnotes on a 34 px bar off the lane header, truncated beside the caption', async () => {
+        const model = await parseToModel(SOURCE);
+        const svg = await renderSvg(model);
+        const runs = runsOf(svg, 'many');
+        expect(runs.map(textOf)).toEqual(['1,2,+']);
+        const bar = model.swimlanes[0].children[0].box;
+        // Spilled: start-anchored right of the bar, never left of it.
+        expect(attrOf(runs[0], 'text-anchor')).toBeUndefined();
+        expect(Number(attrOf(runs[0], 'x'))).toBeGreaterThan(bar.x + bar.width);
+    });
+
+    it('keeps the link tile and caption where they were on the narrow linked bar', async () => {
+        const model = await parseToModel(SOURCE);
+        const svg = await renderSvg(model);
+        const linked = model.swimlanes[0].children[3];
+        if (linked.kind !== 'item') throw new Error('expected an item');
+        // The run spills after the caption: [icon] [caption] [3,12].
+        expect(linked.footnoteSpills).toBe(true);
+        expect(linked.iconSpillX).not.toBeNull();
+        const run = runsOf(svg, 'linked')[0];
+        expect(textOf(run)).toBe('3,12');
+        const caption = itemGroup(svg, 'linked').match(/<text[^>]*>Linked<\/text>/)?.[0] ?? '';
+        expect(Number(attrOf(run, 'x'))).toBeGreaterThan(Number(attrOf(caption, 'x')));
+    });
+});
+
+describe('renderSvg — marker footnote superscripts', () => {
+    it('sets an anchor and a milestone footnote as a tspan after the label', async () => {
+        const svg = await renderSvg(
+            await parseToModel(`nowline v1
+
+roadmap r "Markers" start:2026-01-05 scale:1w length:12w
+
+anchor kickoff "Kickoff" date:2026-01-12
+
+swimlane work "Work"
+  item a "Build" duration:3w after:kickoff
+
+milestone ga "GA" date:2026-03-30
+
+footnote f1 "One" on:kickoff
+footnote f2 "Two" on:[kickoff, ga]
+`),
+        );
+        expect(svg).toMatch(
+            /<text[^>]*>Kickoff<tspan dx="2" dy="-5" font-size="8" font-weight="700">1,2<\/tspan><\/text>/,
+        );
+        expect(svg).toMatch(/>GA<tspan dx="2" dy="-5" font-size="8" font-weight="700">2<\/tspan>/);
+    });
+});
+
 describe('renderSvg — isolated region footnotes', () => {
     it("heads a region's footnotes with its title in the shared panel", async () => {
         const model = await parseFilesToModel(

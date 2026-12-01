@@ -23,7 +23,12 @@ import {
     type GraphNode,
     type ImplicitEdge,
 } from '../dependency-graph.js';
-import { unresolvedReferences } from '../references.js';
+import {
+    crowdedFootnoteTargets,
+    FOOTNOTE_NUMBERS_SHOWN_MAX,
+    undrawableFootnoteTargets,
+    unresolvedReferences,
+} from '../references.js';
 import { entityTypeLabel, lineOf } from '../validator-utils.js';
 import { isWaveBannedProperty } from '../waves.js';
 import { acceptTr, resolveLocalStart } from './support.js';
@@ -103,6 +108,35 @@ export function checkForwardReferences(file: NowlineFile, accept: ValidationAcce
 export function checkReferenceResolution(file: NowlineFile, accept: ValidationAcceptor): void {
     for (const { prop, key, value } of unresolvedReferences(file)) {
         acceptTr(accept, 'error', { node: prop }, 'NL.E0302', { key, value });
+    }
+}
+
+// --- Rule 13a: a footnote's `on:` names an entity that shows its number ---
+// The check itself is `undrawableFootnoteTargets` (../references.ts), shared
+// with the include resolver, which reports it for included files.
+export function checkFootnoteTargets(file: NowlineFile, accept: ValidationAcceptor): void {
+    for (const { prop, value, index, type } of undrawableFootnoteTargets(file)) {
+        acceptTr(
+            accept,
+            'error',
+            index === undefined
+                ? { node: prop, property: 'value' }
+                : { node: prop, property: 'values', index },
+            'NL.E0506',
+            { value, type },
+        );
+    }
+    // Rule 13b (NL.W0707): more footnotes on one entity than the chart shows.
+    for (const { prop, value, index, count } of crowdedFootnoteTargets(file)) {
+        acceptTr(
+            accept,
+            'warning',
+            index === undefined
+                ? { node: prop, property: 'value' }
+                : { node: prop, property: 'values', index },
+            'NL.W0707',
+            { value, count, max: FOOTNOTE_NUMBERS_SHOWN_MAX },
+        );
     }
 }
 

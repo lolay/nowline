@@ -19,10 +19,13 @@ export {
     CONTAINER_BODY_PAD_PX,
     CONTAINER_BRACKET_LINE_OFFSET_PX,
     CONTAINER_HEADER_BAND_PX,
+    CONTAINER_HEADER_FOOTNOTE_BASELINE_PX,
+    CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX,
     CONTAINER_HEADER_TITLE_BASELINE_PX,
     CONTAINER_HEADER_TITLE_FONT_SIZE_PX,
     CONTAINER_MAX_FILLED_DEPTH,
     CONTAINER_NESTED_BODY_FILL_OPACITY,
+    containerHeaderRightSlots,
     containerHeaderTitleX,
 } from './container-header-geometry.js';
 export {
@@ -30,6 +33,17 @@ export {
     ARROW_HEAD_MIN_PX,
     ARROW_HEAD_WIDTH_PX,
 } from './edge-routing.js';
+export {
+    FOOTNOTE_RUN_MAX_NUMBERS,
+    FOOTNOTE_RUN_MORE_MARKER,
+    FOOTNOTE_RUN_SEPARATOR,
+    FOOTNOTE_RUN_TRUNCATED_NUMBERS,
+    type FootnoteRun,
+    footnoteRun,
+    footnoteRunText,
+    footnoteRunWidth,
+    isFootnoteRunTruncated,
+} from './footnote-run.js';
 export {
     estimateFrameTabOwnerWidth,
     estimateFrameTabTitleWidth,
@@ -92,7 +106,6 @@ export {
     ITEM_FOOTNOTE_INDICATOR_BASELINE_OFFSET_PX,
     ITEM_FOOTNOTE_INDICATOR_FONT_SIZE_PX,
     ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX,
-    ITEM_FOOTNOTE_INDICATOR_STEP_PX,
     ITEM_LINK_ICON_INSET_PX,
     ITEM_LINK_ICON_TILE_SIZE_PX,
     ITEM_LINK_ICON_TO_CAPTION_GAP_PX,
@@ -100,9 +113,13 @@ export {
     ITEM_STATUS_DOT_INSET_TOP_PX,
     ITEM_STATUS_DOT_RADIUS_PX,
     type ItemCaptionAfterGlyph,
+    type ItemFootnoteRun,
+    type ItemFootnoteRunInputs,
     itemCaptionInsetX,
     itemCaptionLastBaselineOffset,
     itemCaptionMetaBaselineOffset,
+    itemFootnoteRun,
+    itemFootnoteRunInsideWidth,
     itemTitleFirstLineRightReservePx,
     LABEL_CHIP_GAP_ABOVE_PROGRESS_STRIP_PX,
     LABEL_CHIP_GAP_BETWEEN_PX,
@@ -119,7 +136,12 @@ export {
     type LayoutInsightContext,
     type LayoutInsightSeverity,
 } from './layout-insights.js';
-export { MARKER_BOLD_WIDTH_FACTOR } from './nodes/marker-geometry.js';
+export {
+    MARKER_BOLD_WIDTH_FACTOR,
+    MARKER_FOOTNOTE_BASELINE_ABOVE_CENTER_PX,
+    MARKER_FOOTNOTE_FONT_SIZE_PX,
+    MARKER_FOOTNOTE_GAP_PX,
+} from './nodes/marker-geometry.js';
 export {
     isNonWorkingDisplay,
     NON_WORKING_DISPLAYS,
@@ -204,6 +226,7 @@ export {
     WAVE_LEGEND_SWATCH_GAP_PX,
     WAVE_LEGEND_SWATCH_HEIGHT_PX,
     WAVE_LEGEND_SWATCH_WIDTH_PX,
+    WAVE_STRIP_FOOTNOTE_FONT_SIZE_PX,
     WAVE_STRIP_HEIGHT_PX,
     WAVE_STRIP_LABEL_FONT_SIZE_PX,
     WAVE_STRIP_LABEL_PAD_PX,

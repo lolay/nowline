@@ -8,7 +8,7 @@
     ],
     "steps": {
         "growCanvasForSpill": {
-            "count": 23,
+            "count": 24,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -20,6 +20,7 @@
                 "examples/nested/web.nowline",
                 "examples/showcase.nowline",
                 "tests/custom-colors.nowline",
+                "tests/footnote-runs.nowline",
                 "tests/forward-references.nowline",
                 "tests/inline-date-corners.nowline",
                 "tests/isolate-include-multi.nowline",
@@ -36,7 +37,7 @@
             ]
         },
         "extendTimeline": {
-            "count": 30,
+            "count": 31,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -51,6 +52,7 @@
                 "examples/showcase.nowline",
                 "examples/waves.nowline",
                 "tests/custom-colors.nowline",
+                "tests/footnote-runs.nowline",
                 "tests/forward-references.nowline",
                 "tests/header-height-none.nowline",
                 "tests/header-height-xl.nowline",
@@ -84,7 +86,7 @@
             ]
         },
         "fitWidths": {
-            "count": 37,
+            "count": 38,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -99,6 +101,7 @@
                 "examples/showcase.nowline",
                 "examples/waves.nowline",
                 "tests/custom-colors.nowline",
+                "tests/footnote-runs.nowline",
                 "tests/forward-references.nowline",
                 "tests/grammar-properties.nowline",
                 "tests/header-height-none.nowline",
@@ -196,7 +199,7 @@
             ]
         },
         "anchors": {
-            "count": 29,
+            "count": 30,
             "samples": [
                 "examples/continuation.nowline",
                 "examples/dependencies.nowline",
@@ -214,6 +217,7 @@
                 "examples/showcase.nowline",
                 "examples/teams.nowline",
                 "examples/working-calendar.nowline",
+                "tests/footnote-runs.nowline",
                 "tests/grammar-properties.nowline",
                 "tests/header-height-none.nowline",
                 "tests/header-height-xl.nowline",
@@ -250,7 +254,7 @@
             ]
         },
         "nowline": {
-            "count": 59,
+            "count": 61,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -278,8 +282,10 @@
                 "examples/waves.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
+                "tests/container-footnotes.nowline",
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
+                "tests/footnote-runs.nowline",
                 "tests/forward-references.nowline",
                 "tests/grammar-properties-include.nowline",
                 "tests/grammar-properties.nowline",
@@ -322,20 +328,22 @@
             ]
         },
         "footnotePanel": {
-            "count": 8,
+            "count": 10,
             "samples": [
                 "examples/long.nowline",
                 "examples/nested.nowline",
                 "examples/platform-2026.nowline",
                 "examples/product.nowline",
                 "examples/teams.nowline",
+                "tests/container-footnotes.nowline",
+                "tests/footnote-runs.nowline",
                 "tests/grammar-properties.nowline",
                 "tests/inline-date-corners.nowline",
                 "tests/title-line-breaks.nowline"
             ]
         },
         "header": {
-            "count": 65,
+            "count": 67,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -364,8 +372,10 @@
                 "examples/working-calendar.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
+                "tests/container-footnotes.nowline",
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
+                "tests/footnote-runs.nowline",
                 "tests/forward-references.nowline",
                 "tests/grammar-properties-include.nowline",
                 "tests/grammar-properties.nowline",
@@ -405,7 +415,7 @@
             ]
         },
         "attribution": {
-            "count": 66,
+            "count": 68,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -434,8 +444,10 @@
                 "examples/working-calendar.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
+                "tests/container-footnotes.nowline",
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
+                "tests/footnote-runs.nowline",
                 "tests/forward-references.nowline",
                 "tests/grammar-properties-include.nowline",
                 "tests/grammar-properties.nowline",

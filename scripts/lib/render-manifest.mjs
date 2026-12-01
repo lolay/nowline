@@ -164,6 +164,8 @@ export const TESTS = [
     { slug: 'header-height-xl', theme: 'light', now: NOW },
     { slug: 'header-height-none', theme: 'light', now: NOW },
     { slug: 'inline-date-corners', theme: 'light', now: NOW },
+    { slug: 'container-footnotes', theme: 'light', now: NOW },
+    { slug: 'footnote-runs', theme: 'light', now: NOW },
     { slug: 'late-row-shifts', theme: 'light', now: NOW },
     { slug: 'marker-predecessor-arrows', theme: 'light', now: NOW },
     { slug: 'milestone-overrun', theme: 'light', now: NOW },

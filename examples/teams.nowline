@@ -28,7 +28,7 @@ swimlane mobile owner:mobile-team
 milestone beta "Beta" after:[auth, api-v2]
 milestone ga "GA" date:2026-12-01 after:[offline, push]
 
-footnote eng-capacity "Mobile team capacity risk" on:mobile-team
+footnote eng-capacity "Mobile team capacity risk" on:mobile
   description "Mobile team is understaffed through Q2."
 
 footnote vendor-dep "Vendor dependency" on:[auth, api-v2]
