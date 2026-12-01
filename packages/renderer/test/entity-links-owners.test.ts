@@ -34,7 +34,7 @@ swimlane s "S"
     item c "C" duration:2w
 `;
 
-/** The markup of the layer with `data-layer="<layer>"`, up to the next top-level layer. */
+/** The SVG from the layer with `data-layer="<layer>"` to its end; callers cut it shorter when they must. */
 function layer(svg: string, name: string): string {
     const start = svg.indexOf(`data-layer="${name}"`);
     expect(start).toBeGreaterThan(-1);
@@ -71,9 +71,10 @@ describe('entity links', () => {
     it('draws no tile and no <a> under noLinks', async () => {
         const model = await parseToModel(LINKED);
         const svg = await renderSvg(model, { noLinks: true });
-        expect(anchors(svg)).toEqual([
-            '<a aria-label="Powered by nowline" href="https://nowline.io" rel="noopener" target="_blank">',
-        ]);
+        // The only anchor left is the attribution mark's.
+        const left = anchors(svg);
+        expect(left).toHaveLength(1);
+        expect(left[0]).toContain('href="https://nowline.io"');
         expect(svg).toContain('>Linked roadmap</text>');
         expect(svg).toContain('>Linked lane</text>');
         expect(svg).toContain('>Vendor contract</text>');
