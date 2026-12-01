@@ -13,6 +13,7 @@ import {
     propertyValueAt,
     propKey,
     REFERENCE_PROP_KEYS,
+    UNSET_VALUE,
     visitAllProperties,
 } from '../references/ast-utils.js';
 
@@ -70,7 +71,12 @@ function resolveTargetId(leaf: CstNode): string | undefined {
     if (decl && isOutsideEntityIndex(decl)) return undefined;
     if (decl?.name) return decl.name;
     const propHit = propertyValueAt(leaf);
-    if (propHit && REFERENCE_PROP_KEYS.has(propKey(propHit.prop))) {
+    // `owner:none` unsets the key: it names no entity, so it has no references.
+    if (
+        propHit &&
+        REFERENCE_PROP_KEYS.has(propKey(propHit.prop)) &&
+        propHit.value !== UNSET_VALUE
+    ) {
         return propHit.value;
     }
     return undefined;

@@ -21,6 +21,7 @@ import {
     propertyValueAt,
     propKey,
     REFERENCE_PROP_KEYS,
+    UNSET_VALUE,
     visitAllProperties,
 } from '../references/ast-utils.js';
 
@@ -58,6 +59,10 @@ export class NowlineRenameProvider implements RenameProvider {
             throw new Error(
                 `"${newName}" is not a valid Nowline identifier. Use letters, digits, underscores, and dashes (must start with a letter or underscore).`,
             );
+        }
+        // `none` unsets a key (owner:none), so it can't be an id (NL.E0304).
+        if (newName === UNSET_VALUE) {
+            throw new Error(`"${newName}" is reserved: it unsets a key. Pick another id.`);
         }
 
         const edits: TextEdit[] = [];
@@ -98,7 +103,8 @@ function renameRangeAt(document: LangiumDocument, position: Position): RenameTar
         return { id: decl.name, range: leaf.range };
     }
     const hit = propertyValueAt(leaf);
-    if (hit && REFERENCE_PROP_KEYS.has(propKey(hit.prop))) {
+    // `owner:none` unsets the key: it names no entity, so there is nothing to rename.
+    if (hit && REFERENCE_PROP_KEYS.has(propKey(hit.prop)) && hit.value !== UNSET_VALUE) {
         return { id: hit.value, range: hit.valueNode.range };
     }
     return undefined;

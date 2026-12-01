@@ -26,6 +26,19 @@ describe('NowlineReferencesProvider', () => {
         expect(refs).toHaveLength(2);
     });
 
+    // `none` unsets a key (specs/dsl.md § Defaults, "Unsetting a key").
+    it('finds no references from an unset owner:none', async () => {
+        const src = `${sample}swimlane ops "Ops" owner:none\n  item x "X" duration:1w status:none\n`;
+        const doc = await parseDocument(src);
+        const provider = services().Nowline.lsp.ReferencesProvider!;
+        const refs = await provider.findReferences(doc, {
+            textDocument: { uri: doc.uri.toString() },
+            position: locate(src, 'none', 0),
+            context: { includeDeclaration: true },
+        });
+        expect(refs).toEqual([]);
+    });
+
     it('omits the declaration when includeDeclaration is false', async () => {
         const doc = await parseDocument(sample);
         const provider = services().Nowline.lsp.ReferencesProvider!;
