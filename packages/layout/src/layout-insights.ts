@@ -39,10 +39,12 @@ function formatIsoDate(d: Date): string {
  * collapses to a single space.
  */
 function itemLabel(item: PositionedItem): string {
-    if (item.id !== undefined) return item.id;
-    return /[\r\n]/.test(item.title)
-        ? item.title.replace(/\s*[\r\n]+\s*/g, ' ').trim()
-        : item.title;
+    return item.id ?? oneLine(item.title);
+}
+
+/** `text` with each run of explicit line breaks collapsed to one space. */
+function oneLine(text: string): string {
+    return /[\r\n]/.test(text) ? text.replace(/\s*[\r\n]+\s*/g, ' ').trim() : text;
 }
 
 function walkTrackChildren(
@@ -55,6 +57,33 @@ function walkTrackChildren(
         } else {
             walkTrackChildren(child.children, visit);
         }
+    }
+}
+
+/**
+ * NL.I1003 for every group and parallel under `children` whose end passes
+ * its `before:` cap (`overrun`), named by id, else title (on one line).
+ */
+function collectContainerOverruns(
+    children: PositionedTrackChild[],
+    locale: string,
+    out: LayoutInsight[],
+): void {
+    for (const child of children) {
+        if (child.kind === 'item') continue;
+        if (child.overrun) {
+            const name = child.id ?? (child.title ? oneLine(child.title) : child.kind);
+            out.push(
+                makeInsight(
+                    locale,
+                    'NL.I1003',
+                    'info',
+                    { name, anchor: child.overrun.anchorId, kind: child.kind },
+                    name,
+                ),
+            );
+        }
+        collectContainerOverruns(child.children, locale, out);
     }
 }
 
@@ -137,6 +166,8 @@ function collectSwimlaneInsights(
     for (const item of items) {
         collectItemInsights(item, locale, out);
     }
+    collectLaneOverrun(lane, locale, out);
+    collectContainerOverruns(lane.children, locale, out);
 
     const rowYs = new Set(items.map((i) => i.box.y));
     if (rowYs.size > 1) {
@@ -144,8 +175,6 @@ function collectSwimlaneInsights(
             makeInsight(locale, 'NL.I1004', 'info', { lane: laneName, rows: rowYs.size }, laneName),
         );
     }
-
-    collectOverrunInsights(lane, locale, out);
 
     const hasRed = lane.utilization?.segments.some((s) => s.classification === 'red') ?? false;
     if (hasRed) {
@@ -158,36 +187,22 @@ function collectSwimlaneInsights(
 }
 
 /**
- * NL.I1003 for a lane, group or parallel whose work runs past its own
- * `before:` cap (specs/rendering.md "Before Constraints"): the lane first,
- * then its containers in document order. An item's overrun reports in
- * `collectItemInsights`.
+ * NL.I1003 for a swimlane whose work runs past its own `before:` cap
+ * (specs/rendering.md "Before Constraints"), named by id, else title.
+ * Its groups and parallels report in `collectContainerOverruns`.
  */
-function collectOverrunInsights(
-    lane: PositionedSwimlane,
-    locale: string,
-    out: LayoutInsight[],
-): void {
-    const report = (
-        kind: 'group' | 'parallel' | 'swimlane',
-        name: string,
-        anchor: string | undefined,
-    ): void => {
-        out.push(
-            makeInsight(locale, 'NL.I1003', 'info', { name, anchor, kind }, name || undefined),
-        );
-    };
-    if (lane.overflowBox) report('swimlane', lane.id ?? lane.title, lane.overflowAnchorId);
-    const walk = (children: PositionedTrackChild[]): void => {
-        for (const child of children) {
-            if (child.kind === 'item') continue;
-            if (child.overflowBox) {
-                report(child.kind, child.id ?? child.title ?? '', child.overflowAnchorId);
-            }
-            walk(child.children);
-        }
-    };
-    walk(lane.children);
+function collectLaneOverrun(lane: PositionedSwimlane, locale: string, out: LayoutInsight[]): void {
+    if (!lane.overflowBox) return;
+    const name = lane.id ?? lane.title;
+    out.push(
+        makeInsight(
+            locale,
+            'NL.I1003',
+            'info',
+            { name, anchor: lane.overflowAnchorId, kind: 'swimlane' },
+            name,
+        ),
+    );
 }
 
 /**

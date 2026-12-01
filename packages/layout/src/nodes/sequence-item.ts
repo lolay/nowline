@@ -25,8 +25,8 @@ import {
 } from '../item-bar-geometry.js';
 import type { LayoutContext, TrackCursor } from '../layout-context.js';
 import {
+    earliestBeforeCap,
     nonWorkingPinOf,
-    resolveBeforeCap,
     resolvePinnedOrSequentialStart,
 } from '../start-rules.js';
 import { statusDotColor } from '../status-dot.js';
@@ -99,12 +99,12 @@ export function sequenceItem(
     const durationEndX = placedStartX + itemSpanPx(ctx, placedStartX, measure.durationDays);
 
     // Handle `before:` — the item must end by its earliest cap
-    // (`resolveBeforeCap`). The cap is a time path: the item overflows when
+    // (`earliestBeforeCap`). The cap is a time path: the item overflows when
     // its duration end passes it; the red tail runs to the painted end.
     let hasOverflow = false;
     let overflowBox: BoundingBox | undefined;
     let overflowAnchorId: string | undefined;
-    const cap = resolveBeforeCap(props, ctx);
+    const cap = earliestBeforeCap(beforeRaw, ctx);
     if (cap !== undefined && durationEndX > cap.x) {
         hasOverflow = true;
         // The tail covers only the late part of this item: from the cap, or

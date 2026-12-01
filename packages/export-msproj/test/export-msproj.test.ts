@@ -219,3 +219,205 @@ swimlane lane "Lane"
         expect(xml).toContain('<Name>Plan A\\nB</Name>');
     });
 });
+
+// `link:` and the `description` directive travel as MS Project's own Hyperlink
+// and Notes fields on every task and resource the exporter writes; owners of
+// milestones, anchors, groups and waves become Assignments like a lane's.
+describe('exportMsProjXml — link, notes and owners', () => {
+    const SOURCE = `nowline v1
+
+roadmap r "R" start:2026-01-05
+
+person sam "Sam" link:https://example.com/sam
+  description "Lead"
+team web "Web"
+  description "Frontend"
+  person sam
+anchor kick "Kickoff" date:2026-01-12 owner:sam link:https://example.com/k
+wave w1 "One" owner:web
+  description "First wave"
+
+swimlane lane "Lane" link:https://example.com/lane
+  description "The lane"
+  item a "A" duration:1w wave:w1 link:https://example.com/a?x=1&y=2
+    description "Item text"
+  group g "G" owner:sam
+    description "The group"
+    item b "B" duration:1w
+  parallel p "P"
+    description "Not a task"
+    item c "C" duration:1w
+    item d "D" duration:1w
+
+milestone m "M" date:2026-02-02 owner:web
+  description "Ship"
+`;
+
+    const task = (xml: string, name: string): string => {
+        const start = xml.indexOf(`<Name>${name}</Name>`);
+        expect(start).toBeGreaterThan(-1);
+        return xml.slice(xml.lastIndexOf('<Task>', start), xml.indexOf('</Task>', start));
+    };
+    const resource = (xml: string, name: string): string => {
+        const start = xml.indexOf(`<Name>${name}</Name>`, xml.indexOf('<Resources>'));
+        return xml.slice(xml.lastIndexOf('<Resource>', start), xml.indexOf('</Resource>', start));
+    };
+    const uidOf = (block: string): string => /<UID>(\d+)<\/UID>/.exec(block)?.[1] ?? '';
+
+    it('writes Hyperlink and Notes on items, lanes, groups, milestones, anchors and waves', async () => {
+        const xml = exportMsProjXml(await buildExportInputs(SOURCE), { onLossy: () => {} });
+        expect(task(xml, 'A')).toContain(
+            '<Hyperlink>https://example.com/a?x=1&amp;y=2</Hyperlink>\n      <HyperlinkAddress>https://example.com/a?x=1&amp;y=2</HyperlinkAddress>\n      <Notes>Item text</Notes>',
+        );
+        expect(task(xml, 'Lane')).toContain(
+            '<HyperlinkAddress>https://example.com/lane</HyperlinkAddress>',
+        );
+        expect(task(xml, 'Lane')).toContain('<Notes>The lane</Notes>');
+        expect(task(xml, 'G')).toContain('<Notes>The group</Notes>');
+        expect(task(xml, 'M')).toContain('<Notes>Ship</Notes>');
+        expect(task(xml, 'Kickoff')).toContain(
+            '<HyperlinkAddress>https://example.com/k</HyperlinkAddress>',
+        );
+        expect(task(xml, 'One (wave end)')).toContain('<Notes>First wave</Notes>');
+        expect(task(xml, 'B')).not.toContain('<Notes>');
+    });
+
+    it('keeps Hyperlink and Notes ahead of PredecessorLink', async () => {
+        const xml = exportMsProjXml(await buildExportInputs(SOURCE), { onLossy: () => {} });
+        const g = task(xml, 'G');
+        expect(g.indexOf('<Notes>')).toBeLessThan(g.indexOf('<PredecessorLink>'));
+    });
+
+    it('writes Hyperlink after Name and Notes after CalendarUID on resources', async () => {
+        const xml = exportMsProjXml(await buildExportInputs(SOURCE), { onLossy: () => {} });
+        const sam = resource(xml, 'Sam');
+        expect(sam).toMatch(
+            /<Name>Sam<\/Name>\s*<Hyperlink>https:\/\/example.com\/sam<\/Hyperlink>\s*<HyperlinkAddress>https:\/\/example.com\/sam<\/HyperlinkAddress>\s*<CalendarUID>\d+<\/CalendarUID>\s*<Notes>Lead<\/Notes>/,
+        );
+        expect(resource(xml, 'Web')).toContain('<Notes>Frontend</Notes>');
+    });
+
+    it('assigns the owners of milestones, anchors, groups and waves', async () => {
+        const xml = exportMsProjXml(await buildExportInputs(SOURCE), { onLossy: () => {} });
+        const sam = uidOf(resource(xml, 'Sam'));
+        const web = uidOf(resource(xml, 'Web'));
+        const assignments = [
+            ...xml.matchAll(/<TaskUID>(\d+)<\/TaskUID>\s*<ResourceUID>(\d+)<\/ResourceUID>/g),
+        ].map((m) => `${m[1]}:${m[2]}`);
+        for (const [name, owner] of [
+            ['Kickoff', sam],
+            ['G', sam],
+            ['M', web],
+            ['One (wave end)', web],
+        ]) {
+            expect(assignments).toContain(`${uidOf(task(xml, name))}:${owner}`);
+        }
+    });
+
+    // specs/dsl.md § Defaults: a default line's `owner:` assigns the lanes,
+    // groups, milestones and anchors that set none; a parallel's has no task
+    // and a default item `labels:` has no field, so both count as drops.
+    it('assigns and counts the owners and labels that default lines supply', async () => {
+        const src = `nowline v1
+
+config
+
+default item labels:[x]
+default swimlane owner:web
+default group owner:sam
+default parallel owner:sam
+default milestone owner:web
+default anchor owner:sam
+
+roadmap r "R" start:2026-01-05
+
+person sam "Sam"
+team web "Web"
+label x "X"
+anchor kick "Kickoff" date:2026-01-05
+
+swimlane lane "Lane"
+  item a "A" duration:1w
+  group g "G"
+    item b "B" duration:1w
+  parallel p "P"
+    item c "C" duration:1w
+    item d "D" duration:1w
+swimlane own "Own" owner:sam
+  item e "E" duration:1w labels:[]
+
+milestone m "M" after:a
+`;
+        const sink = vi.fn();
+        const xml = exportMsProjXml(await buildExportInputs(src), { onLossy: sink });
+        const sam = uidOf(resource(xml, 'Sam'));
+        const web = uidOf(resource(xml, 'Web'));
+        const assignments = [
+            ...xml.matchAll(/<TaskUID>(\d+)<\/TaskUID>\s*<ResourceUID>(\d+)<\/ResourceUID>/g),
+        ].map((m) => `${m[1]}:${m[2]}`);
+        expect(assignments.sort()).toEqual(
+            [
+                ['Lane', web],
+                ['G', sam],
+                ['Own', sam],
+                ['M', web],
+                ['Kickoff', sam],
+            ]
+                .map(([name, owner]) => `${uidOf(task(xml, name))}:${owner}`)
+                .sort(),
+        );
+        expect(sink).toHaveBeenCalledWith(
+            'nowline: msproj export dropped 2 feature kinds: labels (4), owner (1)',
+        );
+    });
+
+    it('drops a parallel link and owner and a non-web link, and counts them', async () => {
+        const src = `nowline v1
+
+roadmap r "R" start:2026-01-05
+
+person sam "Sam"
+
+swimlane lane "Lane"
+  item a "A" duration:1w link:"javascript:alert(1)"
+  parallel p "P" link:https://example.com/p owner:sam
+    item c "C" duration:1w
+    item d "D" duration:1w
+`;
+        const sink = vi.fn();
+        const xml = exportMsProjXml(await buildExportInputs(src), { onLossy: sink });
+        expect(xml).not.toContain('javascript:');
+        expect(xml).not.toContain('<Hyperlink>');
+        expect(xml).not.toContain('<Assignment>');
+        expect(sink).toHaveBeenCalledWith(
+            'nowline: msproj export dropped 2 feature kinds: link (2), owner (1)',
+        );
+    });
+
+    it('counts the roadmap line link, description and owner as dropped', async () => {
+        const src = `nowline v1
+
+roadmap r "R" start:2026-01-05 owner:sam link:https://example.com/r
+  description "Why"
+
+person sam "Sam"
+
+swimlane lane "Lane"
+  item a "A" duration:1w
+`;
+        const sink = vi.fn();
+        const xml = exportMsProjXml(await buildExportInputs(src), { onLossy: sink });
+        expect(xml).not.toContain('https://example.com/r');
+        expect(sink).toHaveBeenCalledWith(
+            'nowline: msproj export dropped 3 feature kinds: description (1), link (1), owner (1)',
+        );
+    });
+
+    it('reports a parallel description as dropped, and nothing else', async () => {
+        const sink = vi.fn();
+        exportMsProjXml(await buildExportInputs(SOURCE), { onLossy: sink });
+        expect(sink).toHaveBeenCalledWith(
+            'nowline: msproj export dropped 1 feature kinds: description (1)',
+        );
+    });
+});

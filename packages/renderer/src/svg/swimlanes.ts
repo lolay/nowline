@@ -18,6 +18,7 @@ import {
     CONTAINER_HEADER_TITLE_FONT_SIZE_PX,
     CONTAINER_MAX_FILLED_DEPTH,
     CONTAINER_NESTED_BODY_FILL_OPACITY,
+    CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX,
     containerHeaderTitleX,
     FRAME_TAB_HEIGHT_PX,
     FRAME_TAB_LABEL_BASELINE_OFFSET_PX,
@@ -77,9 +78,22 @@ function renderContainer(
                 }),
             );
         }
-        // The overrun past the `before:` cap tints the body behind the
-        // children; only an item's own `before:` paints its bar red.
-        parts.push(renderOverrunTint(c.overflowBox, palette));
+        // A `before:` overrun fills the body from the cap to the end in the
+        // item tail's colours, under the children so every bar stays
+        // readable (specs/rendering.md "Before Constraints").
+        if (c.overrun) {
+            parts.push(
+                tag('rect', {
+                    x: num(c.overrun.x),
+                    y: num(bodyY),
+                    width: num(c.box.x + c.box.width - c.overrun.x),
+                    height: num(bodyHeight),
+                    fill: palette.item.overflowTailFill,
+                    stroke: palette.item.overflowTailStroke,
+                    'stroke-width': 1,
+                }),
+            );
+        }
         // The title and the bracket share one ink, the header's: a group's
         // `fg`, a parallel's bracket stroke. The title sits on the lane band,
         // never on the body, so a `text:` colour chosen to read on `bg`
@@ -98,6 +112,23 @@ function renderContainer(
                     'stroke-dasharray': c.style.bracket === 'dashed' ? '3 2' : null,
                 }),
             );
+            // Past the cap the bracket turns the tail's stroke colour, solid.
+            // A container late from its start (the cap at or before its left
+            // edge) turns red whole, its left end tick included.
+            if (c.overrun) {
+                const lateFromStart = c.overrun.x <= x0;
+                const lateStart = lateFromStart
+                    ? `M${num(x0)} ${num(bodyY)} V${num(lineY)}`
+                    : `M${num(c.overrun.x)} ${num(lineY)}`;
+                parts.push(
+                    tag('path', {
+                        d: `${lateStart} H${num(x1)} V${num(bodyY)}`,
+                        fill: 'none',
+                        stroke: palette.item.overflowTailStroke,
+                        'stroke-width': 1.2,
+                    }),
+                );
+            }
         }
         if (c.title && c.headerHeight > 0) {
             parts.push(
@@ -112,6 +143,23 @@ function renderContainer(
                         fill: ink,
                     },
                     c.title,
+                ),
+            );
+        }
+        if (c.overrun?.caption) {
+            const { text, rightX, baselineY } = c.overrun.caption;
+            parts.push(
+                textTag(
+                    {
+                        x: num(rightX),
+                        y: num(baselineY),
+                        'font-family': fonts.sans,
+                        'font-size': CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX,
+                        'font-weight': 700,
+                        fill: palette.item.overflowCaption,
+                        'text-anchor': 'end',
+                    },
+                    text,
                 ),
             );
         }
@@ -227,10 +275,10 @@ export function renderSwimlaneBg(s: PositionedSwimlane, palette: Theme): string 
 }
 
 /**
- * A lane's, group's or parallel's `before:` overrun: the item tail's fill
- * and stroke over the late part of its band or body, painted before the
- * grid and the children so it sits behind them (specs/rendering.md
- * "Before Constraints"). Empty when there is no overrun.
+ * A lane's `before:` overrun: the item tail's fill and stroke over the late
+ * part of its band, painted before the grid and the children so it sits
+ * behind them, as a group's or parallel's overrun fills its body
+ * (specs/rendering.md "Before Constraints"). Empty when there is no overrun.
  */
 export function renderOverrunTint(box: BoundingBox | undefined, palette: Theme): string {
     if (!box) return '';

@@ -97,43 +97,45 @@ export function aheadEdgeX(
 }
 
 /**
- * The earliest `before:` cap in `props` and the element that set it: a named
- * entity's start (its placed left edge, else engine C's span for a forward
- * reference) or an inline date's x. Undefined when no element resolves
- * (none given, a date outside the window, an id that names no work here).
- * The validator allows at most one inline date per direction.
+ * The earliest `before:` cap among `refs`, with the ref that set it. Each
+ * ref is an inline ISO date (its x through the time scale) or an entity id:
+ * placed work, an anchor or a milestone through `ctx.entityLeftEdges`, work
+ * not placed yet through `aheadEdgeX` (its scheduled start). A ref that
+ * resolves to nothing (a floating milestone, an unknown id, a date outside
+ * the window) caps nothing. Items, groups and parallels share it: each
+ * overruns when its duration end passes `x`.
  */
-export function resolveBeforeCap(
-    props: EntityProperty[],
+export function earliestBeforeCap(
+    refs: readonly string[],
     ctx: LayoutContext,
 ): { x: number; ref: string } | undefined {
-    let cap: { x: number; ref: string } | undefined;
-    for (const ref of propValues(props, 'before')) {
-        const date = parseIsoDate(ref);
-        const x = date
-            ? (ctx.scale.forwardWithinDomain(date) ?? undefined)
+    let earliest: { x: number; ref: string } | undefined;
+    for (const ref of refs) {
+        const inlineDate = parseIsoDate(ref);
+        const capX = inlineDate
+            ? (ctx.scale.forwardWithinDomain(inlineDate) ?? undefined)
             : (ctx.entityLeftEdges.get(ref) ?? aheadEdgeX(ref, 'start', ctx));
-        if (x === undefined) continue;
-        if (cap === undefined || x < cap.x) cap = { x, ref };
+        if (capX === undefined) continue;
+        if (earliest === undefined || capX < earliest.x) earliest = { x: capX, ref };
     }
-    return cap;
+    return earliest;
 }
 
 /**
- * The overrun of a group, parallel or swimlane whose work runs from
- * `startX` to `endX` (its duration end) against its `before:` cap: the box
- * from the cap, or from `startX` when the work starts past it, to `endX`,
- * spanning `y` to `y + height` (specs/rendering.md "Before Constraints").
- * Undefined when the container has no cap or ends by it.
+ * A swimlane's `before:` overrun: its work runs from `startX` to `endX` (its
+ * duration end), and the overrun box runs from the earliest cap
+ * (`earliestBeforeCap`), or from `startX` when the work starts past it, to
+ * `endX`, over the lane band from `y` to `y + height` (specs/rendering.md
+ * "Before Constraints"). Undefined when the lane has no work, no cap, or
+ * ends by it.
  */
-export function containerOverrun(
+export function laneOverrun(
     props: EntityProperty[],
     span: { startX: number; endX: number; y: number; height: number },
     ctx: LayoutContext,
 ): { box: BoundingBox; ref: string } | undefined {
-    // No work (an empty block) has nothing to overrun.
     if (span.endX <= span.startX) return undefined;
-    const cap = resolveBeforeCap(props, ctx);
+    const cap = earliestBeforeCap(propValues(props, 'before'), ctx);
     if (cap === undefined || span.endX <= cap.x) return undefined;
     const x = Math.max(cap.x, span.startX);
     return {

@@ -7,9 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
     collectLayoutInsights,
     layoutRoadmap,
-    type PositionedGroup,
     type PositionedItem,
-    type PositionedParallel,
     type PositionedRoadmap,
     type PositionedSwimlane,
     type PositionedTrackChild,
@@ -140,33 +138,17 @@ swimlane s "Team"
     });
 });
 
-function container(model: PositionedRoadmap, id: string): PositionedGroup | PositionedParallel {
-    const walk = (
-        children: PositionedTrackChild[],
-    ): PositionedGroup | PositionedParallel | undefined => {
-        for (const child of children) {
-            if (child.kind === 'item') continue;
-            if (child.id === id) return child;
-            const found = walk(child.children);
-            if (found) return found;
-        }
-        return undefined;
-    };
-    for (const lane of model.swimlanes) {
-        const found = walk(lane.children);
-        if (found) return found;
-    }
-    throw new Error(`no container ${id}`);
-}
-
 function lane(model: PositionedRoadmap, id: string): PositionedSwimlane {
     const found = model.swimlanes.find((l) => l.id === id);
     if (!found) throw new Error(`no lane ${id}`);
     return found;
 }
 
-describe('group and parallel before: overrun', () => {
-    const body = `
+// A group's or parallel's own overrun is covered by
+// container-before-caps.test.ts; here, only that it is not inherited.
+describe('container before: and its children', () => {
+    it('paints only the children that carry a before: of their own', async () => {
+        const model = await laidOut(`
 swimlane s "Team"
   group api "API" before:freeze
     item a "A" duration:1w
@@ -175,89 +157,11 @@ swimlane s "Team"
   parallel p "P" before:freeze
     item d "D" duration:1w before:freeze
     item e "E" duration:2w
-`;
-
-    it('covers the body from the cap to the end', async () => {
-        const model = await laidOut(body);
-        const api = container(model, 'api');
-        const box = api.overflowBox;
-        if (!box) throw new Error('no overrun');
-        expect(dayAt(model, box.x)).toBe(14);
-        expect(box.x + box.width).toBe(api.box.x + api.box.width);
-        expect(box.y).toBe(api.box.y + api.headerHeight);
-        expect(box.y + box.height).toBe(api.box.y + api.box.height);
-        expect(api.overflowAnchorId).toBe('freeze');
-    });
-
-    it('covers the whole body when the container starts past the cap', async () => {
-        const model = await laidOut(body);
-        const p = container(model, 'p');
-        expect(p.overflowBox?.x).toBe(p.box.x);
-        expect(p.overflowBox?.width).toBe(p.box.width);
-    });
-
-    it('does not paint the children that carry no before: of their own', async () => {
-        const model = await laidOut(body);
+`);
         expect(item(model, 'b').hasOverflow).toBe(true);
         expect(item(model, 'c').hasOverflow).toBe(false);
         expect(item(model, 'd').hasOverflow).toBe(true);
         expect(item(model, 'e').hasOverflow).toBe(false);
-    });
-
-    it('applies an inline before: date too', async () => {
-        const model = await laidOut(`
-swimlane s "Team"
-  group g "G" before:2026-01-12
-    item a "A" duration:2w
-`);
-        const box = container(model, 'g').overflowBox;
-        expect(box && dayAt(model, box.x)).toBe(7);
-    });
-
-    it('reads a forward reference to later work', async () => {
-        const model = await laidOut(`
-swimlane s "Team"
-  group g "G" before:late
-    item a "A" duration:3w
-
-swimlane t "Other"
-  item lead "Lead" duration:1w
-  item late "Late" duration:1w
-`);
-        const box = container(model, 'g').overflowBox;
-        expect(box && dayAt(model, box.x)).toBe(7);
-    });
-
-    it('is omitted when the container ends by its cap', async () => {
-        const model = await laidOut(`
-swimlane s "Team"
-  group g "G" before:freeze
-    item a "A" duration:2w
-`);
-        expect(container(model, 'g').overflowBox).toBeUndefined();
-    });
-
-    it('is omitted for an empty block past its cap', async () => {
-        const model = await laidOut(`
-swimlane s "Team"
-  item a "A" duration:3w
-  parallel p "P" before:freeze
-`);
-        expect(container(model, 'p').overflowBox).toBeUndefined();
-        expect(collectLayoutInsights(model).some((i) => i.message.includes('"p"'))).toBe(false);
-    });
-
-    it('reports NL.I1003 for each overrunning container', async () => {
-        const model = await laidOut(body);
-        const messages = collectLayoutInsights(model)
-            .filter((i) => i.code === 'NL.I1003')
-            .map((i) => i.message);
-        expect(messages).toContain('Group "api" extends past its "before:" anchor "freeze".');
-        expect(messages).toContain(
-            'Parallel block "p" extends past its "before:" anchor "freeze".',
-        );
-        expect(messages).toContain('Item "b" extends past its "before:" anchor "freeze".');
-        expect(messages.some((m) => m.includes('"c"'))).toBe(false);
     });
 });
 

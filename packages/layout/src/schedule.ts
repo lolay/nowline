@@ -36,6 +36,7 @@
 // wave spans; the Mermaid exporter reads the wave spans.
 
 import type {
+    DefaultDeclaration,
     GroupBlock,
     ItemDeclaration,
     MilestoneDeclaration,
@@ -46,7 +47,12 @@ import type {
     WavePlan,
 } from '@nowline/core';
 import { buildWavePlan, isGroupBlock, isItemDeclaration, isParallelBlock } from '@nowline/core';
-import { hasScheduleLoop, type TrackNode, trackChildren } from '@nowline/core/internal';
+import {
+    hasScheduleLoop,
+    type TrackNode,
+    trackChildren,
+    withDefaultProps,
+} from '@nowline/core/internal';
 import { deriveItemDurationDays, resolveSizes } from './calendar.js';
 import { type ResolvedCalendar, resolveWorkingCalendar } from './calendar-resolver.js';
 import { parseIsoDate, propValue } from './dsl-utils.js';
@@ -251,6 +257,11 @@ export function scheduleRoadmap(
         anchorEnd: ReadonlyMap<string, number>;
         milestoneEnd: ReadonlyMap<string, number>;
         sizes: typeof sizes;
+        /**
+         * The scope's `default` lines: an item's `capacity:` may come from
+         * `default item` (specs/dsl.md § Defaults).
+         */
+        defaults: ReadonlyMap<string, DefaultDeclaration>;
         /** Id-keyed results; omitted for a region, whose ids stay invisible. */
         itemResults?: Map<string, ScheduledItem>;
         /** False for a nested region: its items count in the extent only. */
@@ -312,7 +323,11 @@ export function scheduleRoadmap(
 
         const walkNode = (node: TrackNode, prevEnd: number): number => {
             if (isItemDeclaration(node)) {
-                const dur = deriveItemDurationDays(node.properties, scope.sizes, cal);
+                const dur = deriveItemDurationDays(
+                    withDefaultProps('item', node.properties, scope.defaults),
+                    scope.sizes,
+                    cal,
+                );
                 const { after } = startTermsOf(node.properties);
                 let start =
                     after.length > 0 ? Math.max(prevEnd, ...after.map(resolveAfterDay)) : prevEnd;
@@ -429,7 +444,11 @@ export function scheduleRoadmap(
     // milestones (resolved inside the region and counted in the extent, never
     // in the results) and its nested regions.
     // First-level region items join `byNode`; their ids stay out of `items`.
-    const scheduleRegion = (content: ResolvedContent, firstLevel: boolean): void => {
+    const scheduleRegion = (
+        content: ResolvedContent,
+        defaults: ReadonlyMap<string, DefaultDeclaration>,
+        firstLevel: boolean,
+    ): void => {
         const regionAnchorEnd = new Map<string, number>();
         const regionMilestoneEnd = new Map<string, number>();
         for (const [id, anchor] of content.anchors) {
@@ -451,6 +470,7 @@ export function scheduleRoadmap(
                     anchorEnd: regionAnchorEnd,
                     milestoneEnd: regionMilestoneEnd,
                     sizes: regionSizes,
+                    defaults,
                     inByNode: firstLevel,
                 },
                 [],
@@ -476,6 +496,7 @@ export function scheduleRoadmap(
                 anchorEnd: regionAnchorEnd,
                 milestoneEnd: regionMilestoneEnd,
                 sizes: regionSizes,
+                defaults,
                 inByNode: false,
             },
             undefined,
@@ -487,7 +508,9 @@ export function scheduleRoadmap(
             regionMilestoneEnd.set(id, day);
             reachMax(day);
         }
-        for (const nested of content.isolatedRegions) scheduleRegion(nested.content, false);
+        for (const nested of content.isolatedRegions) {
+            scheduleRegion(nested.content, nested.config.defaults, false);
+        }
     };
 
     const mainKey = resolved.content;
@@ -507,6 +530,7 @@ export function scheduleRoadmap(
                     anchorEnd,
                     milestoneEnd,
                     sizes,
+                    defaults: resolved.config.defaults,
                     itemResults,
                     inByNode: true,
                 },
@@ -558,6 +582,7 @@ export function scheduleRoadmap(
                         anchorEnd,
                         milestoneEnd,
                         sizes,
+                        defaults: resolved.config.defaults,
                         itemResults,
                         inByNode: true,
                     },
@@ -580,6 +605,7 @@ export function scheduleRoadmap(
                             anchorEnd: new Map(),
                             milestoneEnd: new Map(),
                             sizes: resolveSizes(region.content.sizes, cal),
+                            defaults: region.config.defaults,
                             inByNode: true,
                         },
                         seeds,
@@ -629,6 +655,7 @@ export function scheduleRoadmap(
             anchorEnd,
             milestoneEnd,
             sizes,
+            defaults: resolved.config.defaults,
             inByNode: false,
         },
         undefined,
@@ -649,7 +676,7 @@ export function scheduleRoadmap(
     // Isolated regions without waves (with waves they joined the passes).
     if (!plan) {
         for (const region of resolved.content.isolatedRegions) {
-            scheduleRegion(region.content, true);
+            scheduleRegion(region.content, region.config.defaults, true);
         }
     }
     return {

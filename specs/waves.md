@@ -142,7 +142,7 @@ A bake or cool-down `gap:` remains possible future work (§12), because it is st
 | Alternating row tints | Alternating strip cells; no column tint by default | **Adapt.** Column tints over tinted rows produce a four-tone checkerboard (§9.4). `style:` with `bg` opts a wave into a tint. |
 | Band border is the separator | A 2 px boundary line at each barrier | **Adapt.** It differs from every other vertical line in weight, hue and dash (§9.6). |
 | Frame tab label (top-left) | Strip cell label (header row) | **Adapt.** A column header belongs on top. |
-| `owner:`, `capacity:`, `status:` | none | **Reject.** A wave crosses teams by definition, and cross-team capacity is resource leveling (a non-goal). A status on a wave reads as gate approval. |
+| `owner:`, `capacity:`, `status:` | `owner:` and `status:` as exported metadata; no `capacity:` | **Adapt.** A wave crosses teams by definition, and cross-team capacity is resource leveling (a non-goal), so `capacity:` is rejected. `owner:` and `status:` are kept as data, not drawn: the XLSX Waves sheet exports both and MS Project assigns the owner to the wave-end task. (Originally rejected; adopted as metadata in the undrawn-properties work, `specs/dsl.md` Validation Rule 16b.) |
 | `style:`, `default swimlane` | `style:` only | **Adopt `style:`. No `default wave`.** |
 | `labels:`, `link:`, `description` | same | **Adopt.** Carried in the AST and JSON; not painted. `labels:` warns `NL.W0706`, as on every entity but an item. |
 | Footnote `on:lane` indicator | `on:wave` indicator in the strip cell | **Adopt.** |
@@ -211,7 +211,8 @@ Mechanical edits that come with it:
 | title (positional) | optional | The strip label. Falls back to the id. |
 | `after:` | optional; one value or a list | **Start floor `A_k`.** The wave cannot open before the latest of its elements. Each element must be an anchor id, the id of a milestone that has `date:`, or an ISO date (at most one date). Any other kind of entity is NL.E1106. Inline dates follow NL.E0410, NL.E0412 and NL.E0413. |
 | `style:` | optional (universal) | Wave colours (§9.4). |
-| `labels:`, `link:`, `description` | optional (universal) | Not painted. All three are carried in the AST and JSON; LSP hover shows `labels:` and `description`, and the XLSX Waves sheet writes `description` only. `labels:` draws the warning `NL.W0706`. |
+| `owner:`, `status:` | optional | Not painted. Exported: the XLSX Waves sheet's Owner and Status columns, and the owner as an MS Project assignment on the wave-end task. |
+| `labels:`, `link:`, `description` | optional (universal) | Not painted. All three are carried in the AST and JSON; LSP hover shows `labels:` and `description`. The XLSX Waves sheet writes `link:` and `description`, and MS Project writes them on the wave-end task. `labels:` is exported nowhere and draws the warning `NL.W0706`. |
 | `footnote:` | error (existing rule 13a) | Waves host footnotes through `on:`. |
 | `before:`, `date:`, `start:`, `length:`, `duration:`, `size:`, `capacity:`, `remaining:`, `wave:` | **error** (NL.E1105) | A wave's span comes from its items. A wave deadline is a dated milestone `after:<wave>` (Example 11). NL.E1105 is the only diagnostic for these keys. |
 | any other key | warning (existing NL.W0700) | Ignored. |
@@ -2080,7 +2081,8 @@ swimlane a wave:alpha
 | A shared `waves.nowline` that provides waves to the files that include it | Defer. It needs deferred validation: the validator would have to see waves that only arrive with includes. It also needs an LSP that resolves includes. Re-declaring is explicit and already the convention for sizes and labels. |
 | Bake or cool-down time between waves (`gap:`) | Defer. A wave `after:` date or an explicit buffer item covers it today. |
 | Barrier slack visuals (per-lane idle segments), and "current wave" emphasis at the now-line | Defer. Both are optional additions that don't change the model. |
-| `default wave` and a wave `owner:` | Defer. |
+| `default wave` | Defer. |
+| A wave `owner:` | Done as exported metadata (not drawn): `owner:` and `status:` on a wave go to the XLSX Waves sheet, and the owner to an MS Project assignment. |
 | Fix the remaining engine A divergences ((g) is fixed) | Separate PR, with a deliberate snapshot bump. |
 | MS Project implicit lane-sequence links, for all roadmaps | Done after m4.15, with a deliberate msproj golden bump ([`scheduler-unification.md`](./scheduler-unification.md) § Known open gaps). |
 | Honour forward `after:` references | Done, for every roadmap, with or without waves ([`dsl.md`](./dsl.md) "Dependencies and Anchoring"), so adding the first wave line changes nothing about them. NL.W1101 keeps only its floating-milestone variant. |

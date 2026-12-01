@@ -7,7 +7,11 @@
 // nested `ParallelNode`.
 
 import type { GroupBlock, ItemDeclaration, ParallelBlock } from '@nowline/core';
-import { containerChrome, containerHeaderFootnotes } from '../container-header-geometry.js';
+import {
+    containerChrome,
+    containerHeaderFootnotes,
+    containerOverrun,
+} from '../container-header-geometry.js';
 import { propValues } from '../dsl-utils.js';
 import { computeContainerInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
@@ -17,7 +21,7 @@ import {
     newCursor,
     type TrackCursor,
 } from '../layout-context.js';
-import { containerOverrun } from '../start-rules.js';
+import { earliestBeforeCap } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedParallel, PositionedTrackChild } from '../types.js';
 import { waveFloorX } from '../wave-layout.js';
@@ -46,7 +50,8 @@ export class ParallelNode {
         // wave where it is placed. A no-op without waves.
         const startX = waveFloorX(node, cursor.x, ctx);
         const afterDate = pickInlineDate(propValues(node.properties, 'after'));
-        const beforeDate = pickInlineDate(propValues(node.properties, 'before'));
+        const beforeRaw = propValues(node.properties, 'before');
+        const beforeDate = pickInlineDate(beforeRaw);
         const title = node.title ?? node.name;
         const footnotes = footnoteNumbersOn(node.name, ctx);
         const chrome = containerChrome({
@@ -124,16 +129,6 @@ export class ParallelNode {
             ctx.entityRightEdges.set(id, maxTimeRight);
         }
 
-        const overrun = containerOverrun(
-            node.properties,
-            {
-                startX: box.x,
-                endX: maxTimeRight,
-                y: box.y + chrome.header,
-                height: box.height - chrome.header,
-            },
-            ctx,
-        );
         const inlineDatePins = computeContainerInlineDatePins({
             box,
             afterDate,
@@ -149,6 +144,19 @@ export class ParallelNode {
             numbers: footnotes,
         });
 
+        // `before:` is a time path: the parallel overruns when its latest
+        // track end passes the earliest cap.
+        const overrun = containerOverrun({
+            box,
+            headerHeight: chrome.header,
+            endX: maxTimeRight,
+            hasChildren: children.length > 0,
+            cap: earliestBeforeCap(beforeRaw, ctx),
+            title,
+            hasAfterGlyph: Boolean(afterDate),
+            hasBeforeGlyph: Boolean(beforeDate),
+            footnoteNumbers: footnotes,
+        });
         return {
             kind: 'parallel',
             id,
@@ -159,7 +167,7 @@ export class ParallelNode {
             style,
             inlineDatePins: inlineDatePins.length > 0 ? inlineDatePins : undefined,
             ...(headerFootnotes ? { headerFootnotes } : {}),
-            ...(overrun ? { overflowBox: overrun.box, overflowAnchorId: overrun.ref } : {}),
+            ...(overrun ? { overrun } : {}),
         };
     }
 }

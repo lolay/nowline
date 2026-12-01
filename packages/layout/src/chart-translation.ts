@@ -27,18 +27,20 @@ import type {
 
 /**
  * Move a positioned item, group or parallel (and everything inside it)
- * down by `dy`: its box, its inline-date glyphs, its `before:` overflow
- * box, and for an item its label chips.
+ * down by `dy`: its box, its inline-date glyphs, for an item its label
+ * chips and `before:` overflow box, and for a container its footnote run
+ * and `before:` overrun caption.
  */
 export function translateTrackChildY(child: PositionedTrackChild, dy: number): void {
     child.box.y += dy;
     for (const pin of child.inlineDatePins ?? []) pin.glyphTopLeft.y += dy;
-    if (child.overflowBox) child.overflowBox.y += dy;
     if (child.kind === 'item') {
         for (const chip of child.labelChips) chip.box.y += dy;
+        if (child.overflowBox) child.overflowBox.y += dy;
         return;
     }
     if (child.headerFootnotes) child.headerFootnotes.baselineY += dy;
+    if (child.overrun?.caption) child.overrun.caption.baselineY += dy;
     for (const c of child.children) translateTrackChildY(c, dy);
 }
 

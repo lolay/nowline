@@ -2343,3 +2343,46 @@ swimlane build "Build"
         ]);
     });
 });
+
+describe('renderSvg — a container `before:` overrun', () => {
+    const HEADER = 'nowline v1\n\nroadmap r "R" start:2026-01-05 scale:1w calendar:full\n\n';
+    // The light theme's item tail colours (`overflowTailFill`, `overflowCaption`).
+    const TAIL_FILL = '#fee2e2';
+    const CAPTION = '#b91c1c';
+
+    it('fills the body past the cap under the children and captions it', async () => {
+        const model = await parseToModel(
+            `${HEADER}swimlane s "S"\n  group g "G" before:2026-02-02\n    item a "A" duration:6w\n`,
+            { theme: 'light' },
+        );
+        const svg = await renderSvg(model);
+        const group = svg.slice(svg.indexOf('<g data-id="g" data-layer="group">'));
+        const fill = group.indexOf(`fill="${TAIL_FILL}"`);
+        expect(fill).toBeGreaterThan(-1);
+        expect(fill).toBeLessThan(group.indexOf('data-layer="item"'));
+        expect(group).toMatch(new RegExp(`fill="${CAPTION}"[^>]*>past 2026-02-02</text>`));
+    });
+
+    it('turns the whole bracket red, left tick included, when late from its start', async () => {
+        const model = await parseToModel(
+            `${HEADER}swimlane s "S"\n  item a "A" duration:3w\n  parallel p "P" before:2026-01-12\n    item b "B" duration:1w\n    item c "C" duration:1w\n`,
+            { theme: 'light' },
+        );
+        const p = model.swimlanes[0].children.find((c) => c.kind === 'parallel');
+        if (p?.kind !== 'parallel' || !p.overrun) throw new Error('no overrun');
+        expect(p.overrun.x).toBe(p.box.x);
+        const svg = await renderSvg(model);
+        const block = svg.slice(svg.indexOf('<g data-id="p" data-layer="parallel">'));
+        const red = (block.match(/<path d="([^"]+)"[^>]*stroke="#ef4444"/) ?? [])[1] ?? '';
+        // Starts at the body's top on the left edge: the left tick is red too.
+        expect(red.startsWith(`M${p.box.x} ${p.box.y + p.headerHeight} V`)).toBe(true);
+    });
+
+    it('paints nothing red for a container that meets its cap', async () => {
+        const model = await parseToModel(
+            `${HEADER}swimlane s "S"\n  parallel p "P" before:2026-02-16\n    item a "A" duration:2w\n    item b "B" duration:4w\n`,
+            { theme: 'light' },
+        );
+        expect(await renderSvg(model)).not.toContain(TAIL_FILL);
+    });
+});

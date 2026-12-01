@@ -1,0 +1,3 @@
+```release-note:changed
+`description:` written as a property (`item a duration:1w description:"x"`) now draws the unknown-property warning `NL.W0700` on every entity, with a hint to use the indented `description "x"` directive, which is the only form anything reads. `description:` on `default swimlane`, `default roadmap`, `default parallel` and `default group` is now an error, as it already was on the other `default` lines. The MCP `schema` tool no longer lists `description` among `itemPropertyKeys`.
+```

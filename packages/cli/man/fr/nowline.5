@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:8fe1974982db6c5c4f245e7fcde6be8bc78bdab7009de80e6f65f019688ee341
+.\" translated-from: nowline.5 sha256:6185f9faf31b3cde2aebf682bfaff518cc6b4342e0ee94f37b1d3924b00ca0b7
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -544,6 +544,9 @@ Interdites, par type d'entité\ :
 .Sy date , link , description .
 .It Sy default footnote
 .Sy on , link , description .
+.It Sy default swimlane , parallel , group
+.Sy after , before
+\(em le séquencement crée des dépendances invisibles.
 .It Sy chaque ligne default
 .Sy wave
 \(em le séquencement crée des dépendances invisibles, et il n'existe
@@ -576,15 +579,68 @@ sur
 .Sy default swimlane
 \(em le budget de chaque couloir est volontairement explicite à son
 site de déclaration.
-.Sy utilization-warn-at: ,
-.Sy utilization-over-at: ,
+.Sy utilization-warn-at:
 et
+.Sy utilization-over-at:
+sont autorisées sur
+.Sy default swimlane \ ;
 .Sy capacity-icon:
-sont autorisées à la fois sur
-.Sy default swimlane
-et sur
-.Sy default item
-selon la règle habituelle des propriétés de présentation.
+est une clé de style, autorisée sur toute ligne
+.Sy default .
+.Pp
+Au-delà de la présentation, une ligne default applique les clés que
+l'entité dessine ou exporte à chaque entité de ce type qui ne définit
+pas la clé elle-même.
+La valeur propre de l'entité l'emporte sur toute la clé\ : le
+.Sy labels:[web]
+d'un élément remplace un
+.Sy labels:[platform]
+par défaut, et
+.Sy labels:[]
+exclut un élément.
+.Bl -tag -width "default milestone, anchor"
+.It Sy default item
+.Sy status: , labels: , capacity: .
+.It Sy default swimlane
+.Sy owner: , status: , utilization-warn-at: , utilization-over-at: .
+.It Sy default parallel , group
+.Sy owner: , status: .
+.It Sy default milestone , anchor
+.Sy owner: , status: .
+.It Sy default footnote
+.Sy owner: .
+.It Sy default label , roadmap
+Présentation seulement.
+.El
+.Pp
+Toute autre clé que l'entité accepte est conservée comme métadonnée
+sur la ligne default et déclenche l'avertissement
+.Sy NL.W0706 \ :
+.Sy link:
+sur
+.Sy default swimlane ,
+.Sy parallel ,
+.Sy group
+et
+.Sy roadmap ,
+.Sy labels:
+sur toute ligne default autre que
+.Sy default item ,
+et toute clé hors présentation sur
+.Sy default roadmap
+(indiquez
+.Sy author: ,
+.Sy start:
+et les autres sur la ligne
+.Sy roadmap ) .
+Une clé que l'entité n'accepte pas déclenche l'avertissement
+.Sy NL.W0700 ,
+comme sur la ligne de l'entité.
+Un
+.Sy status:
+sur une ligne default peut nommer un statut déclaré n'importe où dans
+la section roadmap, comme celui de la ligne
+.Sy roadmap .
 .Ss scale \(em affichage de l'axe
 .Sy scale
 configure l'axe temporel.
@@ -929,7 +985,19 @@ d'en-tête\ ;
 .Sy xl
 agrandit aussi la bande de 72\ px de
 .Sy header-position:above .
+.It Sy owner:
+Identifiant de personne ou d'équipe.
+Non dessiné\ ; exporté dans la feuille Roadmap de l'export XLSX.
+.It Sy status:
+Un statut prédéfini ou déclaré n'importe où dans la section roadmap.
+Non dessiné\ ; exporté dans la feuille Roadmap de l'export XLSX.
 .El
+.Pp
+La ligne
+.Sy roadmap
+accepte aussi une sous-directive
+.Sy description
+indentée, exportée dans la feuille Roadmap de l'export XLSX.
 .Pp
 Treize mots-clés de la section roadmap\ :
 .Sy swimlane , item , parallel , group ,
@@ -1056,6 +1124,11 @@ anchor code-freeze "Code Freeze" date:2026-05-01
 .Pp
 .Sy date:
 est obligatoire.
+.Sy owner:
+et
+.Sy status:
+sont facultatifs\ : non dessinés, exportés dans la feuille Anchors de
+l'export XLSX (et le responsable comme affectation MS Project).
 Les ancres sont référencées par
 .Sy after:
 et
@@ -1238,16 +1311,23 @@ colore sa ligne de frontière,
 son étiquette de bande et
 .Sy border
 fixe le tracé de la frontière.
+.It Sy owner: , status:
+Non dessinés.
+Exportés dans la feuille Waves de l'export XLSX\ ; MS Project affecte
+le responsable à la tâche de fin de vague.
 .It Sy labels: , link: , description
 Non dessinées.
 Conservées dans le modèle et l'export JSON\ ; l'infobulle LSP affiche
 .Sy labels:
 et
-.Sy description ,
-et la feuille Waves de l'export XLSX n'écrit que
+.Sy description .
+La feuille Waves de l'export XLSX et la tâche de fin de vague MS Project
+portent
+.Sy link:
+et
 .Sy description .
 .Sy labels:
-déclenche l'avertissement
+n'est exporté nulle part et déclenche l'avertissement
 .Sy NL.W0706 .
 .El
 .Pp
@@ -1311,6 +1391,11 @@ Avec les deux,
 est une cible visée, pas un plafond strict\ ; le glissement (les
 dépendances ne convergeant pas vers la date cible) est un sujet de
 production, pas une erreur de validation.
+.Sy owner:
+et
+.Sy status:
+sont facultatifs\ : non dessinés, exportés dans la feuille Milestones
+de l'export XLSX (et le responsable comme affectation MS Project).
 .Ss footnote \(em annotation rattachable
 .Bd -literal -offset indent
 footnote "Vendor dependency" on:audit-log
@@ -1340,6 +1425,12 @@ Au-delà de trois, la suite affiche les deux premiers numéros et un
 signe plus, par exemple
 .Sy 1,2,+ ,
 et le validateur émet un avertissement.
+.Sy owner:
+est facultatif\ : non dessiné, exporté dans la feuille Footnotes de
+l'export XLSX.
+La
+.Sy description
+est dessinée dans le panneau des notes, après le titre.
 .Ss person et team \(em vocabulaire organisationnel
 .Bd -literal -offset indent
 person sam "Sam Chen" link:https://github.com/samchen
@@ -1394,7 +1485,14 @@ que
 prennent en charge
 .Sy link:
 et la sous-directive
-.Sy description .
+.Sy description ,
+exportés dans la feuille People and Teams de l'export XLSX et dans la
+ressource MS Project.
+Un
+.Sy team
+accepte aussi
+.Sy owner: ,
+exporté dans la même feuille.
 .Sh PROPRIÉTÉS UNIVERSELLES
 Ces propriétés sont valides sur tous les types d'entités\ :
 éléments, couloirs, blocs parallèles, groupes, jalons, ancres,
@@ -1417,6 +1515,9 @@ rien, avec l'avertissement
 .It Sy link:
 URL nue (sans guillemets).
 Un seul lien par entité.
+Dessiné sur un élément.
+Sur toute entité, il est exporté\ : le classeur XLSX, et le lien
+hypertexte MS Project des tâches et ressources qu'il écrit.
 .It Sy style:
 Identifiant.
 Référence unique vers un style nommé déclaré dans
@@ -1425,9 +1526,14 @@ C'est la seule propriété visuelle autorisée sur une entité de la
 section roadmap.
 .It Sy description
 Sous-directive.
-Indentée sous l'entité.
+Indentée sous l'entité, ligne
+.Sy roadmap
+comprise.
 Texte explicatif plus long\ :
 .Sy description "Détails ici" .
+Dessinée sur une note de bas de page.
+Sur toute entité, elle est exportée\ : le classeur XLSX, et les notes
+MS Project des tâches et ressources qu'il écrit.
 .El
 .Pp
 .Sy Séparation contenu / production .
@@ -1454,6 +1560,15 @@ qui vivent toutes deux dans
 et
 .Sy before
 sont aussi valides sur les couloirs, blocs parallèles et groupes.
+.Sy owner
+et
+.Sy status
+sont aussi valides sur la ligne
+.Sy roadmap ,
+les vagues, les ancres et les jalons, et
+.Sy owner
+sur les équipes et les notes de bas de page\ : ils y sont exportés mais
+pas dessinés.
 .Sy wave
 est aussi valide sur les blocs parallèles et les groupes, mais pas
 sur les couloirs.
@@ -1491,9 +1606,13 @@ L'entité doit se terminer avant le début de l'entité référencée.
 se termine avant le premier des démarrants.
 Rien ne bouge\ ; un dépassement est dessiné.
 Un élément reçoit une queue rouge sur sa partie en retard.
-Un couloir, un bloc parallèle ou un groupe reçoit le même rouge derrière
-ses enfants, de la limite jusqu'à sa fin\ ; un enfant ne devient rouge
-que par son propre
+Un bloc parallèle ou un groupe reçoit le même rouge sur son corps,
+derrière ses enfants, de la limite jusqu'à sa fin, avec son crochet
+d'en-tête rouge après la limite et une légende
+.Sy past <cap>
+quand elle tient.
+Un couloir reçoit le même rouge sur toute sa hauteur.
+Un enfant ne devient rouge que par son propre
 .Sy before: .
 .It Sy wave:
 Identifiant de vague.
@@ -2098,6 +2217,12 @@ doit résoudre vers une déclaration apparaissant
 (ou dans une inclusion antérieure\ ; les inclusions ne fournissent
 jamais de vagues).
 Les références anticipées sont une erreur.
+La ligne
+.Sy roadmap
+précède toutes les déclarations\ ; son
+.Sy status:
+peut donc nommer un statut déclaré n'importe où dans la section
+roadmap.
 .It
 Pas de dépendances cycliques dans les chaînes
 .Sy after / before ,
@@ -2236,17 +2361,20 @@ Les blocs
 .Sy style
 ne sont pas vérifiés.
 .It
-.Sy labels:
-ne dessine de chiclettes que sur un
-.Sy item .
-Sur toute autre entité, et sur toute ligne
-.Sy default
-autre que
-.Sy default item ,
-il ne dessine rien et déclenche l'avertissement
-.Sy NL.W0706 \ ;
-le fichier reste valide et les étiquettes restent dans le modèle et
-l'export JSON comme métadonnées.
+.Sy NL.W0706
+signale une clé qu'une entité accepte sans la dessiner ni l'exporter\ ;
+le fichier reste valide et la valeur reste dans le modèle et l'export
+JSON comme métadonnée.
+Sur les lignes d'entité, il couvre
+.Sy labels: ,
+qui ne dessine de chiclettes que sur un
+.Sy item ,
+sur toute autre entité.
+Sur une ligne
+.Sy default ,
+il couvre toute clé que l'entité accepte et que la ligne default
+n'applique pas
+.Pq voir Sx SECTION CONFIG .
 .It
 Lorsque le style de la roadmap définit
 .Sy header-height:none
@@ -2614,7 +2742,11 @@ sur une ligne
 autre que
 .Sy default item
 ne dessine rien et déclenche l'avertissement
-.Sy NL.W0706 .
+.Sy NL.W0706 ,
+comme toute autre clé que l'entité accepte et que la ligne default
+n'applique pas.
+Une clé que l'entité n'accepte pas déclenche l'avertissement
+.Sy NL.W0700 .
 .El
 .Ss Symboles
 .Bl -bullet -offset indent -compact

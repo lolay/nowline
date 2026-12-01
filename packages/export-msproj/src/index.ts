@@ -33,9 +33,18 @@ import type {
     TeamDeclaration,
     WavePlan,
 } from '@nowline/core';
+import { isAllowedLink } from '@nowline/core';
 import { ISO_DATE_RE } from '@nowline/core/internal';
-import type { ExportInputs } from '@nowline/export-core';
-import { displayLabel, getProp, getProps, hasProp, roadmapTitle } from '@nowline/export-core';
+import type { DefaultLines, ExportInputs, PropertyHost } from '@nowline/export-core';
+import {
+    descriptionText,
+    displayLabel,
+    getProp,
+    getProps,
+    hasProp,
+    roadmapTitle,
+    withDefaults,
+} from '@nowline/export-core';
 import { calendarExceptions, type RoadmapSchedule, scheduleRoadmap } from '@nowline/layout';
 
 import { buildCalendarsBlock, STANDARD_RESOURCE_CALENDAR_UID } from './calendar.js';
@@ -65,6 +74,10 @@ interface DropCounts {
     progress: number;
     before: number;
     description: number;
+    /** A `link:` with nowhere to go (a parallel, the roadmap) or not a web link. */
+    link: number;
+    /** A parallel's or the roadmap's `owner:`: nothing to assign. */
+    owner: number;
     /** Wave members without an id: no link to their wave-end task. */
     waveNoId: number;
     /** Inline-date wave floors: MS Project links tasks, not dates. */
@@ -83,6 +96,10 @@ interface TaskRow {
     nowlineId?: string;
     ownerRefs: string[];
     startsAt?: string;
+    /** `link:`, written as the task's Hyperlink and HyperlinkAddress. */
+    link?: string;
+    /** The `description` directive, written as the task's Notes. */
+    notes?: string;
     /** The source item, for wave membership. */
     node?: ItemDeclaration;
     /** The previous node in the lane or group: its task, or every track end of a parallel. */
@@ -96,6 +113,8 @@ interface ResourceRow {
     id: number;
     name: string;
     nowlineId?: string;
+    link?: string;
+    notes?: string;
 }
 
 /**
@@ -107,6 +126,11 @@ interface WalkCtx {
     uid: number;
     id: number;
     parallelEnds: Map<string, number[]>;
+    /**
+     * The `default <entity>` lines: a lane, group, milestone or anchor
+     * without its own `owner:` takes its default's (specs/dsl.md § Defaults).
+     */
+    defaults: DefaultLines;
 }
 
 const PROJECT_XMLNS = 'http://schemas.microsoft.com/project';
@@ -121,6 +145,8 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
         progress: 0,
         before: 0,
         description: 0,
+        link: 0,
+        owner: 0,
         waveNoId: 0,
         waveFloor: 0,
     };
@@ -132,11 +158,26 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
         inputs.schedule ?? scheduleRoadmap(ast, inputs.resolved, { today: inputs.today });
     const startDate = resolveStartDate(options.startDate, schedule.startDate);
 
+    // The project carries no hyperlink, notes or owner of its own here, so
+    // the roadmap line's are dropped. Footnotes are counted whole, and label,
+    // size and status declarations have no MS Project counterpart at all.
+    const roadmap = ast.roadmapDecl;
+    if (roadmap) {
+        if (hasProp(roadmap, 'link')) drops.link += 1;
+        if (descriptionText(roadmap) !== undefined) drops.description += 1;
+        if (hasProp(roadmap, 'owner')) drops.owner += 1;
+    }
+
     // Resources
-    const resources = collectResources(ast);
+    const resources = collectResources(ast, drops);
 
     // Tasks (walk roadmap entries in source order)
-    const { tasks, parallelEnds } = collectTasks(ast, drops, schedule);
+    const { tasks, parallelEnds } = collectTasks(
+        ast,
+        drops,
+        schedule,
+        inputs.resolved.config.defaults,
+    );
 
     // Predecessor lookup uses Nowline ids → task UIDs.
     const idToUid = new Map<string, number>();
@@ -215,9 +256,10 @@ function collectTasks(
     ast: NowlineFile,
     drops: DropCounts,
     schedule: RoadmapSchedule,
+    defaults: DefaultLines,
 ): { tasks: TaskRow[]; parallelEnds: Map<string, number[]> } {
     const tasks: TaskRow[] = [];
-    const ctx: WalkCtx = { uid: 1, id: 1, parallelEnds: new Map() };
+    const ctx: WalkCtx = { uid: 1, id: 1, parallelEnds: new Map(), defaults };
 
     for (const entry of ast.roadmapEntries) {
         if (entry.$type === 'SwimlaneDeclaration') {
@@ -238,7 +280,8 @@ function collectTasks(
                 predecessors: getProps(lane, 'after') as string[],
                 chainUids: [],
                 nowlineId: lane.name,
-                ownerRefs: getProps(lane, 'owner') as string[],
+                ownerRefs: ownerRefsOf('swimlane', lane, ctx),
+                ...linkAndNotes(lane, drops),
             });
             // A lane's first node links to nothing: it starts on the project
             // start, or after the lane summary's predecessors.
@@ -259,8 +302,9 @@ function collectTasks(
                 predecessors: getProps(m, 'after') as string[],
                 chainUids: [],
                 nowlineId: m.name,
-                ownerRefs: [],
+                ownerRefs: ownerRefsOf('milestone', m, ctx),
                 startsAt: getProp(m, 'date'),
+                ...linkAndNotes(m, drops),
             });
             if (hasProp(m, 'style')) drops.style += 1;
         } else if (entry.$type === 'AnchorDeclaration') {
@@ -276,8 +320,9 @@ function collectTasks(
                 predecessors: [],
                 chainUids: [],
                 nowlineId: a.name,
-                ownerRefs: [],
+                ownerRefs: ownerRefsOf('anchor', a, ctx),
                 startsAt: getProp(a, 'date'),
+                ...linkAndNotes(a, drops),
             });
         }
     }
@@ -329,9 +374,7 @@ function walkNode(
     if (child.$type === 'ParallelBlock') {
         return walkParallel(child, entry, outline, ctx, drops, tasks, schedule);
     }
-    if (child.$type === 'DescriptionDirective') {
-        drops.description += 1;
-    }
+    // A lane's or group's description is its summary task's Notes.
     return entry;
 }
 
@@ -365,7 +408,8 @@ function emitGroup(
         predecessors: [...(getProps(group, 'after') as string[]), ...inheritedAfter],
         chainUids: entry,
         nowlineId: group.name,
-        ownerRefs: [],
+        ownerRefs: ownerRefsOf('group', group, ctx),
+        ...linkAndNotes(group, drops),
     });
     walkSequence(group.content, [], outline + 1, ctx, drops, tasks, schedule);
     return uid;
@@ -379,6 +423,11 @@ function emitGroup(
  * `after:<parallel>` link to every track's task and MS Project starts the
  * successor at the latest of them. Returns those track ends.
  */
+/** The entity's `owner:` list, or its default line's when it sets none. */
+function ownerRefsOf(keyword: string, host: PropertyHost, ctx: WalkCtx): string[] {
+    return [...getProps(withDefaults(keyword, host, ctx.defaults), 'owner')];
+}
+
 function walkParallel(
     parallel: ParallelBlock,
     entry: number[],
@@ -390,6 +439,10 @@ function walkParallel(
 ): number[] {
     const after = getProps(parallel, 'after') as string[];
     if (getProps(parallel, 'before').length > 0) drops.before += 1;
+    // A parallel has no task to carry its description, link or owner.
+    if (descriptionText(parallel) !== undefined) drops.description += 1;
+    if (hasProp(parallel, 'link')) drops.link += 1;
+    if (hasProp(withDefaults('parallel', parallel, ctx.defaults), 'owner')) drops.owner += 1;
     const ends: number[] = [];
     for (const track of parallel.content) {
         if (track.$type === 'ItemDeclaration' || track.$type === 'GroupBlock') {
@@ -410,7 +463,7 @@ function emitTaskRow(
     tasks: TaskRow[],
     schedule: RoadmapSchedule,
 ): number {
-    countDrops(item, drops);
+    countDrops(item, withDefaults('item', item, ctx.defaults), drops);
     const uid = ctx.uid++;
     tasks.push({
         uid,
@@ -425,16 +478,48 @@ function emitTaskRow(
         nowlineId: item.name,
         ownerRefs: getProps(item, 'owner') as string[],
         node: item,
+        ...linkAndNotes(item, drops),
     });
     return uid;
 }
 
-function countDrops(item: ItemDeclaration, drops: DropCounts): void {
-    if (getProps(item, 'labels').length > 0) drops.labels += 1;
+// `applied` is the item with its `default item` keys (`withDefaults`), so
+// a default `labels:` counts as a drop too.
+function countDrops(item: ItemDeclaration, applied: PropertyHost, drops: DropCounts): void {
+    if (getProps(applied, 'labels').length > 0) drops.labels += 1;
     if (hasProp(item, 'style')) drops.style += 1;
     if (hasProp(item, 'remaining')) drops.progress += 1;
     if (getProps(item, 'before').length > 0) drops.before += 1;
-    if (item.description) drops.description += 1;
+}
+
+// A Hyperlink is live in MS Project, so only a web or mailto link is written,
+// the same filter the layout and renderer apply for callers that skip
+// validation (specs/dsl.md rule 16a); any other is counted as dropped.
+function linkAndNotes(
+    host: Parameters<typeof descriptionText>[0] & PropertyHost,
+    drops: DropCounts,
+): {
+    link?: string;
+    notes?: string;
+} {
+    const out: { link?: string; notes?: string } = {};
+    const link = getProp(host, 'link');
+    if (link !== undefined) {
+        if (isAllowedLink(link)) out.link = link;
+        else drops.link += 1;
+    }
+    const notes = descriptionText(host);
+    if (notes !== undefined) out.notes = notes;
+    return out;
+}
+
+/** Hyperlink and Notes, in MSPDI's order (both precede PredecessorLink). */
+function emitLinkAndNotes(row: { link?: string; notes?: string }, lines: string[]): void {
+    if (row.link !== undefined) {
+        lines.push(`      ${tag('Hyperlink', row.link)}`);
+        lines.push(`      ${tag('HyperlinkAddress', row.link)}`);
+    }
+    if (row.notes !== undefined) lines.push(`      ${tag('Notes', row.notes)}`);
 }
 
 function emitTask(
@@ -458,6 +543,7 @@ function emitTask(
     if (t.startsAt) {
         lines.push(`      <Start>${t.startsAt}T08:00:00</Start>`);
     }
+    emitLinkAndNotes(t, lines);
     const linked = new Set<number>();
     for (const pred of t.predecessors) {
         const uid = idToUid.get(pred);
@@ -557,8 +643,9 @@ function addWaveTasks(
             durationMinutes: 0,
             predecessors: [],
             chainUids: [],
-            ownerRefs: [],
+            ownerRefs: getProps(wave, 'owner') as string[],
             extraPredecessorUids: preds,
+            ...linkAndNotes(wave, drops),
         });
         if (wave.name && !idToUid.has(wave.name)) idToUid.set(wave.name, endUids[i]);
     });
@@ -566,7 +653,7 @@ function addWaveTasks(
 
 // ---------- Resources ----------
 
-function collectResources(ast: NowlineFile): ResourceRow[] {
+function collectResources(ast: NowlineFile, drops: DropCounts): ResourceRow[] {
     const out: ResourceRow[] = [];
     const ctx = { uid: 1, id: 1 };
     for (const entry of ast.roadmapEntries) {
@@ -577,9 +664,10 @@ function collectResources(ast: NowlineFile): ResourceRow[] {
                 id: ctx.id++,
                 name: displayLabel(p),
                 nowlineId: p.name,
+                ...linkAndNotes(p, drops),
             });
         } else if (entry.$type === 'TeamDeclaration') {
-            collectTeam(entry as TeamDeclaration, out, ctx);
+            collectTeam(entry as TeamDeclaration, out, ctx, drops);
         }
     }
     return out;
@@ -589,16 +677,18 @@ function collectTeam(
     team: TeamDeclaration,
     out: ResourceRow[],
     ctx: { uid: number; id: number },
+    drops: DropCounts,
 ): void {
     out.push({
         uid: ctx.uid++,
         id: ctx.id++,
         name: displayLabel(team),
         nowlineId: team.name,
+        ...linkAndNotes(team, drops),
     });
     for (const child of team.content) {
         if (child.$type === 'TeamDeclaration') {
-            collectTeam(child as TeamDeclaration, out, ctx);
+            collectTeam(child as TeamDeclaration, out, ctx, drops);
         }
     }
 }
@@ -608,7 +698,13 @@ function emitResource(r: ResourceRow, lines: string[]): void {
     lines.push(`      ${tag('UID', r.uid)}`);
     lines.push(`      ${tag('ID', r.id)}`);
     lines.push(`      ${tag('Name', singleLine(r.name))}`);
+    // MSPDI order: Hyperlink and HyperlinkAddress after Name, Notes after CalendarUID.
+    if (r.link !== undefined) {
+        lines.push(`      ${tag('Hyperlink', r.link)}`);
+        lines.push(`      ${tag('HyperlinkAddress', r.link)}`);
+    }
     lines.push(`      <CalendarUID>${STANDARD_RESOURCE_CALENDAR_UID}</CalendarUID>`);
+    if (r.notes !== undefined) lines.push(`      ${tag('Notes', r.notes)}`);
     lines.push('    </Resource>');
 }
 
@@ -653,6 +749,8 @@ function formatDrops(drops: DropCounts): string | null {
         'progress',
         'before',
         'description',
+        'link',
+        'owner',
         'waveNoId',
         'waveFloor',
     ];

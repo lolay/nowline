@@ -69,8 +69,15 @@ import type {
 } from '@nowline/core';
 import { isGroupBlock, isParallelBlock } from '@nowline/core';
 import { parseIsoDate, type TrackNode, trackChildren, trackNodes } from '@nowline/core/internal';
-import type { ExportInputs } from '@nowline/export-core';
-import { displayLabel, getProp, getProps, hasProp, roadmapTitle } from '@nowline/export-core';
+import type { DefaultLines, ExportInputs, PropertyHost } from '@nowline/export-core';
+import {
+    displayLabel,
+    getProp,
+    getProps,
+    hasProp,
+    roadmapTitle,
+    withDefaults,
+} from '@nowline/export-core';
 import {
     type CalendarException,
     calendarExceptions,
@@ -149,6 +156,8 @@ interface EmitCtx {
     containers: ReadonlyMap<string, GroupBlock | ParallelBlock>;
     /** Every task's Mermaid id, unique within the export. */
     ids: TaskIds;
+    /** The `default <entity>` lines; `default item status:` reaches a task. */
+    defaults: DefaultLines;
 }
 
 /** A declaration emitted as a Mermaid task (a wave end milestone aside). */
@@ -220,6 +229,7 @@ export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}
         waves,
         containers: namedContainers(swimlanes),
         ids,
+        defaults: inputs.resolved.config.defaults,
     };
     for (const lane of swimlanes) {
         emitSwimlane(lane, [lane.name ?? slugify(displayLabel(lane))], drops, out, ctx);
@@ -409,9 +419,11 @@ function emitItem(
     chain: Chain,
     ctx: EmitCtx,
 ): void {
-    countDrops(item, drops);
+    // `default item` may supply `status:` and `labels:` (specs/dsl.md § Defaults).
+    const applied = withDefaults('item', item, ctx.defaults);
+    countDrops(item, applied, drops);
     const id = taskIdOf(item, ctx.ids);
-    const status = mapStatus(getProp(item, 'status'));
+    const status = mapStatus(getProp(applied, 'status'));
     const after = expandAfter(getProps(item, 'after'), ctx);
     const duration = daysToMermaid(ctx.schedule.byNode.get(item)?.days) ?? '1d';
     const start = startTokenFor(after, chain, ctx.startDate, previousWaveOf(item, ctx.waves));
@@ -620,8 +632,8 @@ function formatIsoDate(d: Date): string {
     return `${y}-${m}-${day}`;
 }
 
-function countDrops(item: ItemDeclaration, drops: DropCounts): void {
-    if (getProps(item, 'labels').length > 0) drops.labels += 1;
+function countDrops(item: ItemDeclaration, applied: PropertyHost, drops: DropCounts): void {
+    if (getProps(applied, 'labels').length > 0) drops.labels += 1;
     if (hasProp(item, 'remaining')) drops.remaining += 1;
     if (hasProp(item, 'owner')) drops.owner += 1;
     if (getProps(item, 'before').length > 0) drops.before += 1;

@@ -1,10 +1,13 @@
 export {
+    type DefaultLines,
+    descriptionText,
     displayLabel,
     getProp,
     getProps,
     hasProp,
     type PropertyHost,
     roadmapTitle,
+    withDefaults,
 } from './ast-helpers.js';
 export { _clearBrowserFontsCache, loadBundledFontsForBrowser } from './fonts/browser.js';
 export {

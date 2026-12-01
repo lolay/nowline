@@ -161,3 +161,15 @@ describe('printNowlineFile: color declarations', () => {
         expect(once).toContain('\ndefault item fg:edge\n');
     });
 });
+
+describe('printNowlineFile: roadmap description', () => {
+    it('prints the description indented under the roadmap line', async () => {
+        const src =
+            'nowline v1\n\nroadmap r "R" owner:sam status:at-risk\n  description "Why this roadmap exists"\n\nswimlane s "S"\n  item x "X" duration:1w\n';
+        const out = await canonical(src);
+        expect(out).toContain(
+            'roadmap r "R" status:at-risk owner:sam\n  description "Why this roadmap exists"\n',
+        );
+        expect(await canonical(out)).toBe(out);
+    });
+});

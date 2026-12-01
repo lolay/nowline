@@ -3,7 +3,7 @@
 ```
 
 ```release-note:fixed
-`before:` on a swimlane, group or parallel now shows a miss: the late part of its band or body turns the overrun red behind its items, and `NL.I1003` reports it. It was silently ignored for an id, and an inline date drew only its glyph. Items inside turn red only through their own `before:`. The Mermaid and MS Project exports count it as dropped.
+`before:` on a swimlane now shows a miss: the late part of the lane turns the overrun red over its full height, behind its items, and `NL.I1003` reports it. It was silently ignored. Items inside turn red only through their own `before:`. The Mermaid and MS Project exports count `before:` on a swimlane, group or parallel as dropped.
 ```
 
 ```release-note:fixed

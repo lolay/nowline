@@ -335,9 +335,13 @@ export const messages = {
     'NL.E0907': (a: { kind: string; name: string }) => `Duplicate ${a.kind} id "${a.name}".`,
 
     // Warnings
-    'NL.W0700': (a: { key: string; entity: string; suggested: string }) =>
+    'NL.W0700': (a: { key: string; entity: string; suggested: string; directive?: boolean }) =>
         `Unknown property "${a.key}" on ${a.entity}. The renderer ignores it.${
-            a.suggested ? ` Did you mean "${a.suggested}"?` : ''
+            a.directive
+                ? ` "${a.key}" is a directive: indent it under the declaration as ${a.key} "text".`
+                : a.suggested
+                  ? ` Did you mean "${a.suggested}"?`
+                  : ''
         }`,
 
     'NL.W0701': (a: W0701Args) =>
@@ -361,8 +365,10 @@ export const messages = {
         `"timeline-position:${a.position}" draws no dates: "header-height:none" removes every timeline date strip. Set header-height to xs, sm, md, lg or xl to show them.`,
     'NL.W0705': (a: { daysPerWeek: number; working: number }) =>
         `days-per-week is ${a.daysPerWeek}, but the week leaves ${a.working} working days.`,
-    'NL.W0706': (a: { entity: string; isDefault: boolean }) =>
-        `"labels" on ${a.isDefault ? `"default ${a.entity}"` : a.entity} is not drawn: only items show label chips. The labels are kept as metadata.`,
+    'NL.W0706': (a: { key: string; entity: string; isDefault: boolean }) =>
+        a.isDefault && a.key !== 'labels'
+            ? `"${a.key}" on "default ${a.entity}" is not applied: set it on ${a.entity === 'roadmap' ? 'the roadmap line' : `each ${a.entity}`}. It is kept as metadata.`
+            : `"${a.key}" on ${a.isDefault ? `"default ${a.entity}"` : a.entity} is not drawn or exported${a.key === 'labels' ? ': only items show label chips' : ''}. It is kept as metadata.`,
     'NL.W0707': (a: { value: string; count: number; max: number }) =>
         `"${a.value}" has ${a.count} footnotes, but the chart shows at most ${a.max} numbers on one entity: it draws the first two and "+", and only the footnote panel lists the rest. Merge some of them.`,
 
@@ -453,19 +459,19 @@ export const messages = {
     'NL.I1003': (a: {
         name: string;
         anchor?: string;
-        kind?: 'item' | 'group' | 'parallel' | 'swimlane';
+        kind?: 'group' | 'parallel' | 'swimlane';
     }) => {
-        const what = {
-            item: 'Item',
-            group: 'Group',
-            parallel: 'Parallel block',
-            swimlane: 'Swimlane',
-        }[a.kind ?? 'item'];
-        const article = what === 'Item' ? 'An' : 'A';
-        const subject = a.name ? `${what} "${a.name}"` : `${article} ${what.toLowerCase()}`;
+        const noun =
+            a.kind === 'group'
+                ? 'Group'
+                : a.kind === 'parallel'
+                  ? 'Parallel'
+                  : a.kind === 'swimlane'
+                    ? 'Swimlane'
+                    : 'Item';
         return a.anchor
-            ? `${subject} extends past its "before:" anchor "${a.anchor}".`
-            : `${subject} extends past its "before:" anchor.`;
+            ? `${noun} "${a.name}" extends past its "before:" anchor "${a.anchor}".`
+            : `${noun} "${a.name}" extends past its "before:" anchor.`;
     },
     'NL.I1004': (a: { lane: string; rows: number }) =>
         `Swimlane "${a.lane}" packed into ${a.rows} rows to avoid overlap.`,

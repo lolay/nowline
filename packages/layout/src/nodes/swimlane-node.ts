@@ -17,6 +17,7 @@ import type {
     ParallelBlock,
     SwimlaneDeclaration,
 } from '@nowline/core';
+import { withDefaultProps } from '@nowline/core/internal';
 import {
     capacityIconDxTerms,
     estimateCapacitySuffixWidth,
@@ -29,11 +30,7 @@ import { footnoteRunText, footnoteRunWidth } from '../footnote-run.js';
 import { frameTabGeometry } from '../frame-tab-geometry.js';
 import { computeLaneUtilization, resolveLaneUtilizationThresholds } from '../lane-utilization.js';
 import { footnoteNumbersOn, type LayoutContext, type LayoutHelpers } from '../layout-context.js';
-import {
-    containerOverrun,
-    resolveChildStart,
-    resolvePinnedOrSequentialStart,
-} from '../start-rules.js';
+import { laneOverrun, resolveChildStart, resolvePinnedOrSequentialStart } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedCapacity, PositionedSwimlane } from '../types.js';
 import { sequenceRowTrack } from './row-track.js';
@@ -102,7 +99,11 @@ function resolveLaneOwner(
     lane: SwimlaneDeclaration,
     ctx: LayoutContext,
 ): { text: string; kind: 'person' | 'team' } | undefined {
-    const ownerRaw = propValue(lane.properties, 'owner');
+    // A lane without its own `owner:` takes `default swimlane owner:`.
+    const ownerRaw = propValue(
+        withDefaultProps('swimlane', lane.properties, ctx.styleCtx.defaults),
+        'owner',
+    );
     if (!ownerRaw) return undefined;
     const team = ctx.teams.get(ownerRaw);
     if (team) return { text: team.title ?? ownerRaw, kind: 'team' };
@@ -254,7 +255,7 @@ export class SwimlaneNode {
         // Constraints"). An empty lane has no work to overrun.
         const overrun =
             children.length > 0
-                ? containerOverrun(
+                ? laneOverrun(
                       lane.properties,
                       {
                           startX: track.timeStartX,

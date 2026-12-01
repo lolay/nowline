@@ -1,5 +1,5 @@
 ```release-note:added
-New warning `NL.W0706`: `labels:` on anything but an item (a group, parallel, swimlane, milestone, anchor, footnote, wave, label, size, status, person, team or the `roadmap` line) draws nothing, since only item bars show label chips. The same goes for `labels:` on any `default` line other than `default item`. The file still validates and renders, and the labels stay in the AST and JSON as metadata. ([#279](https://github.com/lolay/nowline/issues/279))
+New warning `NL.W0706`: a property an entity accepts but neither draws nor exports is kept as metadata, and the warning names the key. Today that is `labels:` on anything but an item (a group, parallel, swimlane, milestone, anchor, footnote, wave, label, size, status, person, team or the `roadmap` line), since only item bars show label chips and only the XLSX Items sheet exports labels. The same goes for `labels:` on any `default` line other than `default item`. The file still validates and renders, and the labels stay in the AST and JSON. ([#279](https://github.com/lolay/nowline/issues/279))
 ```
 
 ```release-note:changed

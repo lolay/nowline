@@ -611,6 +611,23 @@ export interface ContainerHeaderFootnotes {
     baselineY: number;
 }
 
+/**
+ * A group's or parallel's `before:` overrun: its end in time (a group's last
+ * child end, a parallel's latest track end) passes the earliest cap it names
+ * (specs/rendering.md "Before Constraints").
+ */
+export interface ContainerOverrun {
+    /** Where the red starts, running to the box's right edge: the earliest
+     *  cap's x, or the box's left edge when the cap falls before it. */
+    x: number;
+    /** The cap as written: an id or an inline ISO date. */
+    anchorId: string;
+    /** The `past <cap>` caption in the header's title row, right-aligned
+     *  (`text-anchor: end`) short of the `before:` glyph and footnote run;
+     *  omitted without a header or when it would reach the title. */
+    caption?: { text: string; rightX: number; baselineY: number };
+}
+
 export interface PositionedGroup {
     kind: 'group';
     id?: string;
@@ -629,16 +646,6 @@ export interface PositionedGroup {
     inlineDatePins?: InlineDatePin[];
     /** Footnotes whose `on:` names this group; omitted when none. */
     headerFootnotes?: ContainerHeaderFootnotes;
-    /**
-     * The overrun of this group's `before:` cap: from the cap (or from its start
-     * when it starts past the cap) to its duration end, over the body (below the header).
-     * The renderer tints it behind the children with the item tail's
-     * colours (specs/rendering.md "Before Constraints"). Omitted when the
-     * group has no cap or ends by it.
-     */
-    overflowBox?: BoundingBox;
-    /** The `before:` element that set the overrun's cap (`NL.I1003`). */
-    overflowAnchorId?: string;
     style: ResolvedStyle;
     /**
      * True for an untitled group with no `style:` that carries `wave:`,
@@ -647,6 +654,8 @@ export interface PositionedGroup {
      * Omitted otherwise.
      */
     waveOnly?: true;
+    /** The `before:` overrun; omitted when the group meets its caps. */
+    overrun?: ContainerOverrun;
 }
 
 export interface PositionedParallel {
@@ -663,17 +672,9 @@ export interface PositionedParallel {
     inlineDatePins?: InlineDatePin[];
     /** Footnotes whose `on:` names this parallel; omitted when none. */
     headerFootnotes?: ContainerHeaderFootnotes;
-    /**
-     * The overrun of this parallel's `before:` cap: from the cap (or from its start
-     * when it starts past the cap) to its duration end, over the body (below the header).
-     * The renderer tints it behind the children with the item tail's
-     * colours (specs/rendering.md "Before Constraints"). Omitted when the
-     * parallel has no cap or ends by it.
-     */
-    overflowBox?: BoundingBox;
-    /** The `before:` element that set the overrun's cap (`NL.I1003`). */
-    overflowAnchorId?: string;
     style: ResolvedStyle;
+    /** The `before:` overrun, as `PositionedGroup.overrun`. */
+    overrun?: ContainerOverrun;
 }
 
 export type PositionedTrackChild = PositionedItem | PositionedParallel | PositionedGroup;

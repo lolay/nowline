@@ -662,6 +662,8 @@ describe('@nowline/mcp — discovery tools', () => {
         expect(structured.itemPropertyKeys).toContain('duration');
         expect(structured.entityTypes).toContain('wave');
         expect(structured.itemPropertyKeys).toContain('wave');
+        // `description` is a directive, not a property key (NL.W0700 warns on the property form).
+        expect(structured.itemPropertyKeys).not.toContain('description');
         // Working calendar (m2p phase 5b): the declaration keywords and their keys.
         expect(structured.configKeywords).toContain('non-working');
         expect(structured.configKeywords).toContain('working');

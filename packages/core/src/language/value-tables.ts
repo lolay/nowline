@@ -208,15 +208,32 @@ export const DEFAULT_ENTITY_TYPES: readonly string[] = [
 ];
 
 /**
- * Properties every entity declaration may carry (`specs/dsl.md` § Universal
- * Properties). `description` is technically a sub-directive (`description
- * "text"` indented under the entity), not an EntityProperty, but we accept it
- * here too: authors who type `description:"text"` as a property aren't doing
- * anything meaningful, but the typo is common enough that warning on it adds
- * noise rather than signal — the value is at least carried into the AST and
- * could be surfaced later if we choose to.
+ * Non-style keys a `default <entity>` line applies to every entity of that
+ * type that does not set the key itself (`specs/dsl.md` § Defaults): the
+ * keys the entity draws or exports. `style:` and the raw style keys apply
+ * through the style chain instead (`style-chain.ts`). Any other key the
+ * entity accepts is kept as metadata on the default line (NL.W0706); the
+ * keys no default may set are `DEFAULT_BANNED` in the validator's tables.
  */
-export const UNIVERSAL_ENTITY_PROPS: readonly string[] = ['labels', 'link', 'style', 'description'];
+export const DEFAULT_APPLIED_KEYS: Readonly<Record<string, readonly string[]>> = {
+    item: ['status', 'labels', 'capacity'],
+    swimlane: ['owner', 'status', 'utilization-warn-at', 'utilization-over-at'],
+    parallel: ['owner', 'status'],
+    group: ['owner', 'status'],
+    milestone: ['owner', 'status'],
+    anchor: ['owner', 'status'],
+    footnote: ['owner'],
+    label: [],
+    roadmap: [],
+};
+
+/**
+ * Properties every entity declaration may carry (`specs/dsl.md` § Universal
+ * Properties). `description` is not one: it is a sub-directive (`description
+ * "text"` indented under the entity), and nothing reads a `description:`
+ * property, so it draws `NL.W0700` with a hint to the directive form.
+ */
+export const UNIVERSAL_ENTITY_PROPS: readonly string[] = ['labels', 'link', 'style'];
 
 /**
  * Properties each entity declaration's `properties: EntityProperty[]` bag
@@ -233,8 +250,21 @@ export const UNIVERSAL_ENTITY_PROPS: readonly string[] = ['labels', 'link', 'sty
  * diagnostic.
  */
 export const ENTITY_KNOWN_PROPS: Readonly<Record<string, readonly string[]>> = {
-    RoadmapDeclaration: ['author', 'start', 'length', 'scale', 'calendar', 'logo', 'logo-size'],
-    AnchorDeclaration: ['date'],
+    // `owner:` and `status:` on the roadmap, a team, a wave, an anchor, a
+    // milestone or a footnote are not drawn but are exported (XLSX, and MS
+    // Project where it writes the entity); see `specs/dsl.md`.
+    RoadmapDeclaration: [
+        'author',
+        'start',
+        'length',
+        'scale',
+        'calendar',
+        'logo',
+        'logo-size',
+        'owner',
+        'status',
+    ],
+    AnchorDeclaration: ['date', 'owner', 'status'],
     SwimlaneDeclaration: [
         'owner',
         'capacity',
@@ -261,16 +291,16 @@ export const ENTITY_KNOWN_PROPS: Readonly<Record<string, readonly string[]>> = {
     // `checkNoComputedProperties`, so we don't list them here.
     ParallelBlock: ['owner', 'after', 'before', 'status'],
     GroupBlock: ['owner', 'after', 'before', 'status'],
-    MilestoneDeclaration: ['date', 'after'],
-    FootnoteDeclaration: ['on'],
+    MilestoneDeclaration: ['date', 'after', 'owner', 'status'],
+    FootnoteDeclaration: ['on', 'owner'],
     PersonDeclaration: [],
-    TeamDeclaration: [],
+    TeamDeclaration: ['owner'],
     LabelDeclaration: [],
     SizeDeclaration: ['effort'],
     StatusDeclaration: [],
     // The other keys a wave takes are universal; the keys it may not take
     // are NL.E1105 (`isWaveBannedProperty`), owned by the wave rules.
-    WaveDeclaration: ['after'],
+    WaveDeclaration: ['after', 'owner', 'status'],
 };
 
 /**
