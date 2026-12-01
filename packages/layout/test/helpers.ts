@@ -99,3 +99,9 @@ wave b "B"
 swimlane s "S"
   item y "Y" duration:2w wave:b
 `;
+
+/** `WEEKEND_BOUNDARY` where the second wave's only member has zero duration. */
+export const WEEKEND_BOUNDARY_ZERO_DURATION = WEEKEND_BOUNDARY.replace(
+    'duration:2w wave:b',
+    'duration:0d wave:b',
+);

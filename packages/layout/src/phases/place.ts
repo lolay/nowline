@@ -332,9 +332,10 @@ export function waveSeed(
     };
     return {
         S: spans.map((w) => (w ? scale.forward(before(w.start)) : null)),
-        // An empty wave's end is its start point, so it needs the same move.
+        // An empty wave's end is its start point, so it needs the same move; a
+        // non-empty zero-duration wave keeps C's end, which A also snaps to.
         E: spans.map((w) =>
-            w ? scale.forward(w.end.getTime() === w.start.getTime() ? before(w.end) : w.end) : null,
+            w ? scale.forward(w.memberCount === 0 ? before(w.end) : w.end) : null,
         ),
     };
 }

@@ -16,7 +16,7 @@ import { layoutRoadmap } from '../src/layout.js';
 import { setScheduleWarmStart } from '../src/start-rules.js';
 import type { PositionedRoadmap } from '../src/types.js';
 import { generateRoadmap, mulberry32 } from './generated-roadmaps.js';
-import { parseAndResolve, WEEKEND_BOUNDARY } from './helpers.js';
+import { parseAndResolve, WEEKEND_BOUNDARY, WEEKEND_BOUNDARY_ZERO_DURATION } from './helpers.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../..');
@@ -94,6 +94,13 @@ describe('warm start from the day schedule (scheduler-unification F4)', () => {
         const { cold, warm } = layBoth(file, resolved, TODAY);
         expect(placement(warm)).toBe(placement(cold));
         expect(cold.waveSolve?.passes).toBeGreaterThan(1);
+        expect(warm.waveSolve?.passes).toBeLessThan(cold.waveSolve?.passes ?? 0);
+    });
+
+    it('keeps the passes saved for a non-empty zero-duration wave after a Friday close', async () => {
+        const { file, resolved } = await parseAndResolve(WEEKEND_BOUNDARY_ZERO_DURATION);
+        const { cold, warm } = layBoth(file, resolved, TODAY);
+        expect(placement(warm)).toBe(placement(cold));
         expect(warm.waveSolve?.passes).toBeLessThan(cold.waveSolve?.passes ?? 0);
     });
 
