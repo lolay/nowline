@@ -186,6 +186,28 @@ swimlane s "Lane" owner:sam link:https://linear.app/acme/project/p
         expect(lane.link?.y).toBe(lane.box.y + 14);
     });
 
+    it('places the tile past a monospace title', async () => {
+        const model = await lay(`nowline v1
+
+config
+
+style code
+  font: mono
+
+roadmap r "Lanes" start:2026-01-05
+
+swimlane s "ill" style:code link:https://example.com/lane
+  item a "A" duration:2w
+`);
+        const tab = model.swimlanes[0].tab;
+        expect(model.swimlanes[0].style.font).toBe('mono');
+        // Three narrow letters: 0.28 em each by the sans classes, 0.6 em
+        // each in a monospace font, at 12 px.
+        expect(tab?.linkX).toBeGreaterThanOrEqual(
+            (tab?.titleX ?? 0) + 3 * 0.6 * 12 + FRAME_TAB_INNER_GAP_PX,
+        );
+    });
+
     it('leaves the tab as it was without a link', async () => {
         const model = await lay(`nowline v1
 

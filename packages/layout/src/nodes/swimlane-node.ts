@@ -181,6 +181,7 @@ export class SwimlaneNode {
                   badgeWidthPx,
                   footnoteIndicatorWidthPx,
                   Boolean(linkTarget),
+                  style.font,
               )
             : null;
         // The tile sits in the tab as it sits in an item bar: inset from the

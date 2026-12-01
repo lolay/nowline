@@ -190,11 +190,19 @@ export function frameTabGeometry(
     capacityBadgeWidth: number = 0,
     footnoteIndicatorWidth: number = 0,
     hasLink: boolean = false,
+    /**
+     * The lane's resolved `font`. A link tile follows the title by the
+     * font-aware estimate, so it never lands on a `mono` or `serif` title;
+     * an unlinked tab keeps the sans-class estimate it always had.
+     */
+    titleFont: string = 'sans',
 ): FrameTabGeometry {
     const tabX = boxX + FRAME_TAB_OFFSET_FROM_BOX_PX;
     const titleX = tabX + FRAME_TAB_LEFT_INSET_PX;
 
-    const titleTextWidth = estimateFrameTabTitleWidth(title);
+    const titleTextWidth = hasLink
+        ? estimateSemiboldTextWidth(title, FRAME_TAB_TITLE_FONT_SIZE_PX, titleFont)
+        : estimateFrameTabTitleWidth(title);
     let cursorX = titleX + titleTextWidth;
 
     let linkX = 0;
