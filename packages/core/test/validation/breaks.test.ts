@@ -558,6 +558,56 @@ describe('BK7 NL.E1205: references a break cannot take', () => {
         expect(ds).toEqual([]);
     });
 
+    it('swimlane: after:<swimlane> and before:<swimlane>, with the repro that was a false loop', async () => {
+        const ds = await run(
+            'swimlane s',
+            '  item a duration:4w',
+            '    break after:t duration:1w',
+            '    break after:1w before:t',
+            'swimlane t after:a',
+            '  item b duration:1w',
+        );
+        // No circular-dependency error: nothing schedules against a lane.
+        expect(at(ds)).toEqual([`NL.E1205@${FIRST + 2}`, `NL.E1205@${FIRST + 3}`]);
+        expect(ds[0].message).toBe(
+            'after:t on a break of "a" refers to swimlane "t". A swimlane is not a schedule target: nothing starts or finishes against it, so a break cannot read when it happens. Use an item, group, parallel, milestone, anchor, date or wave.',
+        );
+        expect(ds[1].message).toContain('before:t on a break of "a" refers to swimlane "t"');
+    });
+
+    it("swimlane: the item's own lane is a swimlane, not an enclosing container", async () => {
+        const ds = await run('swimlane s', '  item a duration:4w', '    break after:1w before:s');
+        expect(codes(ds)).toEqual(['NL.E1205']);
+        expect(ds[0].message).toContain('refers to swimlane "s"');
+    });
+
+    it('swimlane inside a list is reported, the anchor beside it is not', async () => {
+        const ds = await run(
+            'swimlane s',
+            '  item a duration:4w',
+            '    break after:[legal, t] duration:1w',
+            'swimlane t',
+            '  item b duration:1w',
+        );
+        expect(at(ds)).toEqual([`NL.E1205@${FIRST + 2}`]);
+        expect(ds[0].message).toContain('after:t on a break of "a" refers to swimlane "t"');
+    });
+
+    it("swimlane has no waves needed, and an item's own after:<swimlane> stays silent", async () => {
+        const src = [
+            'nowline v1',
+            '',
+            'roadmap r "R" start:2026-01-05 scale:1w',
+            '',
+            'swimlane s',
+            '  item a duration:4w',
+            'swimlane t',
+            '  item b duration:1w after:s',
+            '',
+        ].join('\n');
+        expect(await check(src)).toEqual([]);
+    });
+
     it('enclosing: before:<group> that contains the item', async () => {
         const ds = await run(
             'swimlane s',

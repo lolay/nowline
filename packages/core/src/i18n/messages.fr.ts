@@ -578,7 +578,9 @@ export const messages: MessageBundle = {
     'NL.E1205': (a: E1205Args) =>
         a.reason === 'floating-milestone'
             ? `${a.key}:${a.ref} sur un break de ${q(a.name)} référence le jalon ${q(a.ref)}, qui n'a pas de date. Les jalons sans date sont placés après tout le travail, un break ne peut donc pas lire quand il a lieu. Utilisez un jalon daté, une ancre, une date ou une vague.`
-            : `before:${a.ref} sur un break de ${q(a.name)} référence ${q(a.ref)}, qui contient ${q(a.name)}. Il commence au plus tard avec ${q(a.name)}, la pause se terminerait donc avant d'avoir commencé. Utilisez une date, une ancre, un jalon, une vague ou du travail extérieur à ${q(a.ref)}.`,
+            : a.reason === 'swimlane'
+              ? `${a.key}:${a.ref} sur un break de ${q(a.name)} référence la swimlane ${q(a.ref)}. Une swimlane n'est pas une cible de planification\u00A0: rien ne commence ni ne se termine par rapport à elle, un break ne peut donc pas lire quand cela a lieu. Utilisez un item, un group, un parallel, un jalon, une ancre, une date ou une vague.`
+              : `before:${a.ref} sur un break de ${q(a.name)} référence ${q(a.ref)}, qui contient ${q(a.name)}. Il commence au plus tard avec ${q(a.name)}, la pause se terminerait donc avant d'avoir commencé. Utilisez une date, une ancre, un jalon, une vague ou du travail extérieur à ${q(a.ref)}.`,
 
     // Avertissements de mise en page
     'NL.W1002': (a: W1002Args) =>

@@ -154,6 +154,11 @@ describe('NL.E1205', () => {
             'before:m on a break of "a" refers to milestone "m", which has no date. Floating milestones are placed after all work, so a break cannot read when it happens. Use a dated milestone, an anchor, a date or a wave.',
         );
     });
+    it('swimlane', () => {
+        expect(en('NL.E1205', { reason: 'swimlane', key: 'after', ref: 's', name: 'a' })).toBe(
+            'after:s on a break of "a" refers to swimlane "s". A swimlane is not a schedule target: nothing starts or finishes against it, so a break cannot read when it happens. Use an item, group, parallel, milestone, anchor, date or wave.',
+        );
+    });
     it('enclosing', () => {
         expect(en('NL.E1205', { reason: 'enclosing', ref: 'g', name: 'a' })).toBe(
             'before:g on a break of "a" refers to "g", which contains "a". It starts no later than "a", so the pause would end before it began. Use a date, an anchor, a milestone, a wave or work outside "g".',
@@ -205,6 +210,7 @@ describe('French bundle', () => {
             'NL.E1205',
             fr('NL.E1205', { reason: 'floating-milestone', key: 'after', ref: 'm', name: 'a' }),
         ],
+        ['NL.E1205', fr('NL.E1205', { reason: 'swimlane', key: 'before', ref: 's', name: 'a' })],
         ['NL.E1205', fr('NL.E1205', { reason: 'enclosing', ref: 'g', name: 'a' })],
     ];
 

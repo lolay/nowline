@@ -55,6 +55,17 @@ describe('hasScheduleLoop through a break', () => {
         expect(findCycles(buildDependencyGraph(lanes))).toEqual([]);
     });
 
+    it('a reference to a swimlane adds no edge, so it closes no loop (BK7 reports it)', async () => {
+        // x -> t would close x -> t -> x through the lane's `after:x`; nothing schedules against a lane.
+        for (const key of ['after:t duration:1w', 'after:1w before:t']) {
+            const lanes = await lanesOf(
+                `swimlane s\n  item x duration:4w\n    break ${key}\nswimlane t after:x\n  item z duration:1w`,
+            );
+            expect(hasScheduleLoop(lanes)).toBe(false);
+            expect(findCycles(buildDependencyGraph(lanes))).toEqual([]);
+        }
+    });
+
     it('before:<enclosing> is not a loop (BK7 reports it)', async () => {
         const lanes = await lanesOf(
             'swimlane s\n  group g\n    item a duration:1w\n      break after:1w before:g\n    item b duration:1w',

@@ -329,7 +329,7 @@ Any other key is `NL.E1201` (`size:` has no effort on a pause, `wave:` is replac
 | `before:1w` | Stop when 1w of work is left, counted from the end of the item's work. |
 | `before:20%` | The same, with that share of the total. |
 
-**References.** The usual forms of "Dependencies and Anchoring": the id of an item, group, parallel, milestone, anchor or wave, an inline ISO date, or a list (the latest for `after:`, the earliest for `before:`). `after:x` stops the work when x finishes (for a date or an anchor, on that date; for a wave, when it closes). `before:x` resumes it when x starts (for a date or an anchor, on that date; for a wave, when it opens). A reference may name work declared later, as on an item. The two differences from an item: a reference to a floating milestone is an error (`NL.E1205`), since an ignored term would leave the break with one value; and `before:` is an edge of the schedule like `after:`, so a loop through it, lane order included, is the circular-dependency error of rule 25.
+**References.** The usual forms of "Dependencies and Anchoring": the id of an item, group, parallel, milestone, anchor or wave, an inline ISO date, or a list (the latest for `after:`, the earliest for `before:`). `after:x` stops the work when x finishes (for a date or an anchor, on that date; for a wave, when it closes). `before:x` resumes it when x starts (for a date or an anchor, on that date; for a wave, when it opens). A reference may name work declared later, as on an item. The two differences from an item: a reference to a floating milestone or to a swimlane id, which an item's reference ignores, is an error (`NL.E1205`), since an ignored term would leave the break with one value; and `before:` is an edge of the schedule like `after:`, so a loop through it, lane order included, is the circular-dependency error of rule 25.
 
 **Valid pairs.**
 
@@ -1558,7 +1558,7 @@ These rules apply to files that use `break`. BK1 is a parse error; BK2 to BK7 ru
 | BK4 | No `after:<offset>` + `before:<offset>` (`two-splits`), no `before:<offset>` + `after:<ref>` (`two-stops`). | error | `NL.E1202` |
 | BK5 | An offset or `duration:` is positive, a percent is in (0%, 100%], and an offset is not one element of a list, and `duration:` is a single value, not a list (variants `zero`, `percent`, `list`, `duration-list`). | error | `NL.E1203` |
 | BK6 | Wave order: a named wave is later than the current wave; `after:<wave>` only on an unwaved item; no named wave when the wave is inherited (variants `not-later`, `after-wave`, `container-wave`). | error | `NL.E1204` |
-| BK7 | References resolve (`NL.E0302`), do not name a floating milestone (`floating-milestone`), and a `before:` does not name a group or parallel that encloses the item (`enclosing`). A reference to later-declared work is fine. | error | `NL.E1205` |
+| BK7 | References resolve (`NL.E0302`), do not name a floating milestone (`floating-milestone`) or a swimlane (`swimlane`: nothing schedules against a lane), and a `before:` does not name a group or parallel that encloses the item (`enclosing`). A reference to later-declared work is fine. | error | `NL.E1205` |
 | BK8 | A break's references are edges of the item in rule 25, so a loop through them (a self reference, `after:<enclosing>`, a lane-order loop through `before:`) is reported. | error | rule 25 message |
 | BK9 | A barrier that does not settle with breaks present. | warning | `NL.W1002` |
 
