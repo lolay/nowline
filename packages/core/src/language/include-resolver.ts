@@ -62,6 +62,7 @@ import { checkMergedColors } from './include-colors.js';
 import { checkIncludedReferences, checkIncludedStatuses } from './include-references.js';
 import { checkMergedSwimlanes } from './include-swimlanes.js';
 import { checkMergedSymbols } from './include-symbols.js';
+import { checkIncludedValues } from './include-values.js';
 import {
     checkWaveAgreement,
     hasParseErrors,
@@ -171,7 +172,9 @@ export interface ResolveDiagnostic {
      * file's unresolved reference (NL.E0302), undeclared status (NL.E0303,
      * also on a default line merged into the root) or size (NL.E0304) or footnote on an entity the
      * chart can't mark (NL.E0506) or with more footnotes than it shows
-     * (NL.W0707), and a root whose merged result
+     * (NL.W0707), an included file's property value errors (specs/dsl.md
+     * Include rule 17 lists the codes: among them NL.E0400 to NL.E0408,
+     * NL.E0410, NL.E0411, NL.E0414, NL.E0415 and NL.E0800 to NL.E0802), and a root whose merged result
      * has no swimlane (NL.E0004). Absent on the shadow
      * warnings, an included file's syntax error, and WV8.
      */
@@ -180,10 +183,12 @@ export interface ResolveDiagnostic {
     args?: unknown[];
     /**
      * `'wave'` on every diagnostic of the wave checks (specs/waves.md §6.1),
-     * coded or not (WV8 reuses an uncoded message). Absent on every other
-     * resolver diagnostic. See `isRoutedResolveDiagnostic`.
+     * coded or not (WV8 reuses an uncoded message); `'value'` on every
+     * property value error of an included file (Include rule 17), coded or
+     * not (the capacity and utilization messages carry no code). Absent on
+     * every other resolver diagnostic. See `isRoutedResolveDiagnostic`.
      */
-    rule?: 'wave';
+    rule?: 'wave' | 'value';
     /**
      * The lexer or parser error of an included file that failed to parse
      * (specs/dsl.md, Include rule 13), as `collectDocumentDiagnostics`
@@ -200,12 +205,12 @@ export type IncludedSyntaxError = Extract<RawDiagnostic, { origin: 'lexer' | 'pa
 /**
  * True for a resolver diagnostic that consumers report like a validator
  * diagnostic (file, line, localized, exit 1): a coded one (every include
- * error, the wave rules, NL.E0302, NL.E0303, NL.E0304, NL.E0506, NL.W0707 and NL.E0004), one from the wave checks, or an
- * included file's syntax error. What is left is the uncoded shadow warnings
+ * error, the wave rules, NL.E0302, NL.E0303, NL.E0304, NL.E0506, NL.W0707 and NL.E0004), one from the wave checks or the value
+ * checks, or an included file's syntax error. What is left is the uncoded shadow warnings
  * (specs/waves.md §6.1).
  */
 export function isRoutedResolveDiagnostic(d: ResolveDiagnostic): boolean {
-    return d.code !== undefined || d.rule === 'wave' || d.syntax !== undefined;
+    return d.code !== undefined || d.rule !== undefined || d.syntax !== undefined;
 }
 
 export interface ResolveResult {
@@ -355,6 +360,7 @@ export async function resolveIncludes(
     // source order, as that file's own validation reports them.
     ctx.diagnostics.push(
         ...inSourceOrder([
+            ...checkIncludedValues(absPath, ctx.edges),
             ...checkIncludedReferences(absPath, ctx.edges),
             ...checkIncludedStatuses(file, absPath, config, content, ctx.edges, ctx.files, (abs) =>
                 relative(ctx.displayBase, abs),

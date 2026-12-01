@@ -228,14 +228,17 @@ export function placeChart(
                         measured.naturalChartRightX,
                     );
                 }
-                return waves.pass;
+                return { memberEnd: waves.pass.memberEnd, endRead: waves.endRead };
             },
             WAVE_EDGE_TOLERANCE_PX,
             seed,
         );
         // From here on the barrier is frozen: later placements floor
-        // with the solved S/E and accumulate nothing.
+        // with the solved S/E and accumulate nothing. The last pass ran
+        // with the solved S, but only with the solved E_k it read, so the
+        // edge maps it left behind get the solved E for the milestones.
         freezeWaves(waves, solved);
+        seedWaveEdges(waves, ctx.entityLeftEdges, ctx.entityRightEdges);
         waveSolve = { passes: solved.passes, capped: solved.capped };
         pass = last as ReturnType<typeof runSwimlaneLoop>;
     } else {

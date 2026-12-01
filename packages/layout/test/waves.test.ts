@@ -102,7 +102,8 @@ function finish(file: NowlineFile, resolved: ResolveResult): Laid {
 /**
  * The barrier solve of a cold start: no warm start from the day schedule
  * (specs/scheduler-unification.md §5, F4), so the §8.2 algorithm's own pass
- * count, which the spec's worked examples quote.
+ * count, less the confirming pass of an `E_k` no pass read (specs/waves.md
+ * §8.3, item 6).
  */
 function coldSolve(laid: Laid): PositionedRoadmap['waveSolve'] {
     setScheduleWarmStart(false);
@@ -252,7 +253,7 @@ function expectBarriers(laid: Laid): void {
 }
 
 describe('layoutRoadmap — wave barriers (§11 worked examples, engine A)', () => {
-    it('Example 1: three lanes, three waves (4 passes cold, 2 warm)', async () => {
+    it('Example 1: three lanes, three waves (3 passes cold, 2 warm)', async () => {
         const laid = await lay(EXAMPLE_1);
         expectTable(laid, {
             'web-research': [0, 2],
@@ -266,7 +267,7 @@ describe('layoutRoadmap — wave barriers (§11 worked examples, engine A)', () 
             'data-launch': [7, 9],
         });
         expect(laid.model.waveSolve).toEqual({ passes: 2, capped: false });
-        expect(coldSolve(laid)).toEqual({ passes: 4, capped: false });
+        expect(coldSolve(laid)).toEqual({ passes: 3, capped: false });
         expectBarriers(laid);
     });
 
@@ -471,7 +472,7 @@ swimlane api
             b2: [4, 11],
         });
         expect(laid.model.waveSolve).toEqual({ passes: 1, capped: false });
-        expect(coldSolve(laid)).toEqual({ passes: 2, capped: false });
+        expect(coldSolve(laid)).toEqual({ passes: 1, capped: false });
         expect(weeksAt(laid, milestone(laid, 'exec-done').center.x)).toBe(10);
         expectBarriers(laid);
     });
@@ -542,7 +543,7 @@ swimlane api
         expectBarriers(laid);
     });
 
-    it('Example 19: an isolated region holds the barrier (3 passes cold, 1 warm)', async () => {
+    it('Example 19: an isolated region holds the barrier (2 passes cold, 1 warm)', async () => {
         const laid = await layIncludes(EXAMPLE_19, 'portfolio.nowline');
         expectTable(laid, {
             'pf-api': [0, 2],
@@ -551,7 +552,7 @@ swimlane api
             'ios-push': [4, 5],
         });
         expect(laid.model.waveSolve).toEqual({ passes: 1, capped: false });
-        expect(coldSolve(laid)).toEqual({ passes: 3, capped: false });
+        expect(coldSolve(laid)).toEqual({ passes: 2, capped: false });
         // The region items are members too.
         const regionItems = laneItems(laid.model.includes[0].nestedSwimlanes);
         expect(regionItems.map((it) => [it.id, it.waveRole])).toEqual([
@@ -742,7 +743,7 @@ swimlane a
 `);
         expectTable(plain, { a1: [0, 2], a2: [2, 3] });
         expect(plain.model.waveSolve).toEqual({ passes: 1, capped: false });
-        expect(coldSolve(plain)).toEqual({ passes: 2, capped: false });
+        expect(coldSolve(plain)).toEqual({ passes: 1, capped: false });
 
         const floored = await lay(`nowline v1
 

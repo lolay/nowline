@@ -33,7 +33,7 @@ import type {
     ResolvedStyle,
     SlackCorridor,
 } from '../types.js';
-import { isOnWaveBoundary, WAVE_EDGE_TOLERANCE_PX } from '../wave-layout.js';
+import { isOnWaveBoundary, WAVE_EDGE_TOLERANCE_PX, waveEndX } from '../wave-layout.js';
 import { MARKER_DIAMOND_RADIUS_PX, markerFootnoteRun } from './marker-geometry.js';
 
 /**
@@ -86,7 +86,7 @@ export function collectMilestonePredecessors(
         // Items attach off their FINAL box (see `item-port-geometry.ts`),
         // so a bar that a row growth moved down still sources its arrow.
         const item = ctx.placedItems.get(ref);
-        const endX = ctx.entityRightEdges.get(ref);
+        const endX = waveEndX(ref, ctx);
         if (endX === undefined) continue;
         const y = item ? itemSlackAttachY(item, ctx.bandScale.bandwidth()) : undefined;
         // A wave reads its seeded end `E_k` (logical, not inset), so a

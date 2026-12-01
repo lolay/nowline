@@ -125,6 +125,26 @@ describeBuilt('include policy (requires `pnpm build`)', () => {
         });
     });
 
+    it('reports an invalid property value in an included file as exit 1, at its line', async () => {
+        // NL.E0400 (a property value check): the child is never validated itself.
+        const child = [
+            'roadmap c "C" start:2026-01-05',
+            '',
+            'swimlane cs',
+            '  item b duration:wat',
+            '',
+        ].join('\n');
+        await withTree({ 'child.nowline': child }, async ({ root, cwd }) => {
+            const r = await run(
+                [...DRY_JSON, '--include-root', root],
+                `include "./child.nowline" roadmap:ignore\n\n${ROADMAP}`,
+                cwd,
+            );
+            expect(r.exitCode).toBe(1);
+            expect(r.diagnostics.map(brief)).toEqual([['child.nowline', 4, 19, 'NL.E0400']]);
+        });
+    });
+
     describe('--no-includes', () => {
         it('reports every include as NL.E0209 and reads nothing', async () => {
             await withTree({}, async ({ cwd }) => {

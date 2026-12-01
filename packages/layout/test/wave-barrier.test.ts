@@ -102,6 +102,59 @@ describe('solveWaveBarriers', () => {
         expect(warm.passes).toBeLessThan(cold.passes);
     });
 
+    it('a seeded E_k an ulp low settles in one pass when the pass did not read it', () => {
+        // The shape of lolay/nowline#305's fixture in px: engine C's projected
+        // E_2 is an ulp under engine A's summed end, and no reference reads it.
+        const { runPass: inner, calls } = lanePass(2, [
+            [
+                [1, 120],
+                [2, 40],
+            ],
+        ]);
+        const runPass = (S: readonly number[], E: readonly number[]): WavePassResult => ({
+            ...inner(S, E),
+            endRead: [false, false],
+        });
+        const seed = { S: [null, 120], E: [120, 160 - 2 ** -45] };
+        const r = solveWaveBarriers(2, 0, [null, null], runPass, 0, seed);
+        expect(r).toEqual({ S: [0, 120], E: [120, 160], passes: 1, capped: false });
+        expect(calls).toHaveLength(1);
+    });
+
+    it('a seeded E_k the pass read needs a pass to confirm it', () => {
+        const { runPass: inner, calls } = lanePass(2, [
+            [
+                [1, 120],
+                [2, 40],
+            ],
+        ]);
+        const runPass = (S: readonly number[], E: readonly number[]): WavePassResult => ({
+            ...inner(S, E),
+            endRead: [false, true],
+        });
+        const seed = { S: [null, 120], E: [120, 160 - 2 ** -45] };
+        const r = solveWaveBarriers(2, 0, [null, null], runPass, 0, seed);
+        expect(r).toEqual({ S: [0, 120], E: [120, 160], passes: 2, capped: false });
+        expect(calls[1]).toEqual({ S: [0, 120], E: [120, 160] });
+    });
+
+    it('an unread E_k never excuses a changed S_k', () => {
+        // E_1 feeds S_2, so a low E_1 shows up in S and still costs a pass.
+        const { runPass: inner } = lanePass(2, [
+            [
+                [1, 120],
+                [2, 40],
+            ],
+        ]);
+        const runPass = (S: readonly number[], E: readonly number[]): WavePassResult => ({
+            ...inner(S, E),
+            endRead: [false, false],
+        });
+        const seed = { S: [null, 100], E: [100, 140] };
+        const r = solveWaveBarriers(2, 0, [null, null], runPass, 0, seed);
+        expect(r).toEqual({ S: [0, 120], E: [120, 160], passes: 2, capped: false });
+    });
+
     it('a seed past the fixpoint never confirms itself on valid input', () => {
         // S_1 is never seeded, and each later edge is recomputed from the
         // pass's member ends, so a seed that is too late is corrected.
