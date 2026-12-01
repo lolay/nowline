@@ -112,6 +112,10 @@ export const SAMPLES: SampleSpec[] = [
     { name: 'waves', sourceFile: 'waves.nowline', theme: 'light' },
     { name: 'waves-dark', sourceFile: 'waves.nowline', theme: 'dark' },
     { name: 'waves-grayscale', sourceFile: 'waves.nowline', theme: 'grayscale' },
+    // Breaks (specs/break.md m3.s4): the example in the light theme and the stress fixture.
+    // The only deliberate additions for the feature; no existing snapshot moves.
+    { name: 'breaks', sourceFile: 'breaks.nowline', theme: 'light' },
+    { name: 'break-stress', sourceFile: 'break-stress.nowline', dir: 'tests', theme: 'light' },
     { name: 'waves-coarse', sourceFile: 'waves-coarse.nowline', dir: 'tests', theme: 'light' },
     { name: 'waves-isolate', sourceFile: 'waves-isolate.nowline', dir: 'tests', theme: 'light' },
     // m2p phase 4: a business calendar drawn with `non-working:show` (shaded

@@ -76,6 +76,12 @@ repeated title can't redirect an `after`. The trailing
 `%%` comment line lists Nowline features that don't have a Mermaid
 equivalent and have been dropped.
 
+An item with a `break` that opens a gap is one task per stretch (a Gantt
+task has no gap): ids `{id}-1` to `{id}-N`, titled `{title} (k/N)`. Later
+parts start on their engine C date. `after` tokens and the lane chain read
+the last part. Each pause is counted once as `break-fixed` in the `%%`
+comment.
+
 ## Lossy export policy
 
 Mermaid `gantt` is intentionally a much simpler model than Nowline. The

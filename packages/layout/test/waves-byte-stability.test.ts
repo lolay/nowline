@@ -59,7 +59,7 @@ function waveKeyPaths(root: unknown): string[] {
 
 // The wave examples are the only ones that declare waves. Named, not
 // matched, so a new example can never drop out of this check by accident.
-const WAVE_EXAMPLES = new Set(['waves.nowline', 'waves-program.nowline']);
+const WAVE_EXAMPLES = new Set(['waves.nowline', 'waves-program.nowline', 'breaks.nowline']);
 
 const exampleFiles = readdirSync(EXAMPLES_DIR)
     .filter((f) => f.endsWith('.nowline'))

@@ -1037,6 +1037,11 @@ or
 See
 .Sx ITEM PROPERTIES
 below.
+An item may pause its work with nested
+.Sy break
+lines; see
+.Sx break
+under ITEM PROPERTIES.
 .Bd -literal -offset indent
 swimlane platform
   item auth-refactor "Auth refactor" size:l status:done
@@ -1694,6 +1699,176 @@ declarations require
 .Sy on: .
 Omitting a required property is a validation error that names the
 entity by id or title.
+.Ss break \(em pause in one item's work
+.Bd -literal -offset indent
+item id ["title"] size:... | duration:... [wave:...]
+  [description "..."]
+  break after:... before:... duration:...
+.Ed
+.Pp
+A
+.Sy break
+is a line indented under an
+.Sy item ,
+after the optional
+.Sy description .
+It pauses that item's work for a stretch of time.
+The item keeps its total
+.Sy size:
+or
+.Sy duration: ;
+a break adds elapsed time, never work.
+An item may have any number of breaks, in document order.
+A break has no id and no title and cannot be referenced; it is not a
+roadmap-section keyword.
+Anywhere else, or before the
+.Sy description ,
+it is a parse error.
+.Pp
+A break takes exactly two of
+.Sy after: ,
+.Sy before: ,
+and
+.Sy duration: ,
+each at most once.
+Any two fix the third:
+.Sy after:
+is when the pause starts,
+.Sy before:
+is when it ends, and
+.Sy duration:
+is how long it lasts.
+.Bl -tag -width "duration:"
+.It Sy after:
+When the work stops.
+Either one offset or references.
+.It Sy before:
+When the work resumes.
+Either one offset or references.
+.It Sy duration:
+How long the pause lasts, in working time under the roadmap calendar,
+like an item duration.
+.El
+.Pp
+An offset is a duration literal
+.Pq Sy 2w
+or a percent
+.Pq Sy 50% .
+It counts the item's own work, as bar time, never the pause:
+.Sy after:2w
+stops after 2w of work counted from the item's start or from the
+previous break's resume;
+.Sy after:50%
+does the same with that share of the item's total work;
+.Sy before:1w
+stops when 1w of work is left, and
+.Sy before:20%
+when that share is left.
+References are an item, group, parallel, milestone, anchor, wave, or
+ISO date, or a bracketed list of them, and mean what they mean
+elsewhere:
+.Sy after:x
+starts the pause when x finishes (for a wave, when it closes);
+.Sy before:x
+ends it when x starts (for a wave, when it opens).
+A list takes the latest end for
+.Sy after:
+and the earliest start for
+.Sy before: .
+A reference may name work declared later.
+.Pp
+.Sy before:
+is hard on a break.
+Everywhere else
+.Sy before:
+is soft: nothing moves and a miss is painted.
+On a break it sets the resume date.
+.Pp
+Valid pairs:
+.Sy after:<offset> + duration: ;
+.Sy after:<offset> + before:<ref> ;
+.Sy before:<offset> + duration: ;
+.Sy after:<ref> + duration: ;
+.Sy after:<ref> + before:<ref> ;
+.Sy duration: + before:<ref> .
+.Pp
+The keys
+.Sy size: ,
+.Sy wave: ,
+and every other key are errors on a break
+.Pq Sy NL.E1201 :
+the work, status, owner, labels and style stay on the item.
+To resume in a later wave, use
+.Sy before:<wave> .
+.Pp
+Waves.
+On an item with a wave,
+.Sy before:<wave>
+ends the pause when that wave opens and moves the work after the break
+into that wave, so one item can belong to several waves, one per
+stretch; the named wave must be later than the current one.
+On an item without a wave
+.Pq background work ,
+.Sy before:<wave>
+only times the resume, and the item stays background on both sides.
+.Pp
+Drawing.
+The bar draws as one row of stretches of equal height joined by a
+dotted connector along the bottom edge across each gap.
+A side that faces a gap is square, the outer ends keep the theme
+radius, and the caption is painted once.
+The next item in the lane starts after the item's last stretch;
+nothing else in the lane runs inside a gap.
+A break that opens no gap
+.Pq the stop is at or past the end of the work, or the resume is at or before the stop
+collapses and draws nothing; the item is then a plain bar.
+.Bd -literal -offset indent
+// 2w in Foundations, nothing in Build, 2w in Launch, 2w in Harden.
+item search "Search rebuild" duration:6w wave:foundations
+  break after:2w before:launch
+  break after:2w before:harden
+
+// 2w of work, 3w off, then the rest.
+item migrate "Data migration" duration:4w
+  break after:2w duration:3w
+
+// Half of the work done, 1w off.
+item reports "Reporting" size:l
+  break after:50% duration:1w
+.Ed
+.Pp
+Exports.
+XLSX adds a last sheet
+.Sy Breaks ,
+only when a break exists, with the columns
+.Sy Item ID , Item title , Order , Pause start , Resume ,
+.Sy Pause (working days) , After , Before , Duration (as written) ,
+and
+.Sy Collapsed .
+On the Items sheet,
+.Sy Start
+is the first stretch's start,
+.Sy End
+the last stretch's end, and the
+.Sy Wave
+column lists the distinct waves the item's scheduled work is in, joined
+by
+.Qq "; " .
+A pause starts on the first working day the item does not work.
+MS Project and Mermaid have no gap in a task, so an item with a gap
+is exported as one task per stretch: in MS Project
+.Qq "{title} (part k of N)"
+with the pause as a link lag, in Mermaid the ids
+.Sy {id}-1
+to
+.Sy {id}-N
+titled
+.Qq "{title} (k/N)"
+with an engine-dated start for each later stretch (and for the first
+one, when a pause over the item's start delays it).
+The pause is fixed in both, so it no longer follows a wave or an
+anchor; the drop summary counts these as
+.Sy break-fixed .
 .Sh CAPACITY
 .Sy capacity:
 is an optional annotation that models per-timestep throughput.
@@ -2787,6 +2962,49 @@ names it), and
 (an item whose
 .Sy after:
 date falls on a non-working day starts on the next working day).
+.Ss Breaks
+These rules apply to files that use
+.Sy break .
+Each has a stable diagnostic code.
+.Bl -tag -width "NL.E1200" -offset indent -compact
+.It Sy NL.E1200
+A break does not have exactly two of
+.Sy after: , before: , duration: ,
+or repeats one of them.
+.It Sy NL.E1201
+A key that is not allowed on a break:
+.Sy size: , wave: ,
+or any other key.
+.It Sy NL.E1202
+.Sy after:<offset>
+with
+.Sy before:<offset> ,
+or
+.Sy before:<offset>
+with
+.Sy after:<ref> .
+.It Sy NL.E1203
+A zero or invalid value: a pause or offset must be longer than zero,
+a percent must be above
+.Sy 0%
+and at most
+.Sy 100% ,
+an offset cannot be one element of a list, and
+.Sy duration:
+is one value, not a list.
+.It Sy NL.E1204
+Wave order: a named wave must be later than the current one,
+.Sy after:<wave>
+is allowed only on an item without a wave, and a break cannot name a
+wave when the wave is inherited from a group or parallel.
+.It Sy NL.E1205
+A reference to a floating milestone, or a
+.Sy before:
+that names a group or parallel enclosing the item.
+.El
+.Pp
+A loop through a break's references is the existing
+circular-dependency error.
 .Ss Parallel and group
 .Bl -bullet -offset indent -compact
 .It

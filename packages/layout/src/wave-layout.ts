@@ -138,8 +138,13 @@ export function seedWaveEdges(
  * (specs/waves.md §5.1 start rule). `x` unchanged without waves and for
  * background work with no lead wave.
  */
-export function waveFloorX(node: WaveNode, x: number, ctx: LayoutContext): number {
-    return ctx.waves ? ctx.waves.pass.apply(node, x) : x;
+export function waveFloorX(
+    node: WaveNode,
+    x: number,
+    ctx: LayoutContext,
+    ew: number | undefined = ctx.waves?.plan.waveOf.get(node),
+): number {
+    return ctx.waves ? ctx.waves.pass.apply(node, ew, x) : x;
 }
 
 /** Record a placed item's logical end (members only; never while frozen). */
@@ -147,8 +152,9 @@ export function accumulateWaveMember(
     node: ItemDeclaration,
     logicalEnd: number,
     ctx: LayoutContext,
+    ew: number | undefined = ctx.waves?.plan.memberWave(node),
 ): void {
-    if (ctx.waves && !ctx.waves.frozen) ctx.waves.pass.accumulate(node, logicalEnd);
+    if (ctx.waves && !ctx.waves.frozen) ctx.waves.pass.accumulate(node, ew, logicalEnd);
 }
 
 /** `PositionedItem.waveRole`, or undefined when the roadmap draws no waves. */

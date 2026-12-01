@@ -284,3 +284,35 @@ describe('m12 — pure helpers: collectLoadContributors recursion', () => {
         expect(contributors.map((c) => c.load)).toEqual([2, 3]);
     });
 });
+
+describe('an item with breaks (specs/break.md §4.3)', () => {
+    it('carries its load only inside its stretches', async () => {
+        // `a` (capacity 1) works Jan 5-12, pauses 2w and works Jan 26-Feb 9
+        // (3w of work in all); `b` (capacity 1) works Jan 5-Feb 9 beside it.
+        const lane = await firstLane(
+            `nowline v1\n\nroadmap r start:2026-01-05 scale:1w calendar:full\n\nswimlane s capacity:2\n  parallel\n    item a duration:3w capacity:1\n      break after:1w duration:2w\n    item b duration:5w capacity:1\n`,
+        );
+        const a = lane.children.flatMap((c) => (c.kind === 'parallel' ? c.children : []))[0];
+        if (a.kind !== 'item' || !a.stretches) throw new Error('expected a with stretches');
+        const [first, second] = a.stretches;
+        const gapMid = (first.x + first.width + second.x) / 2;
+        const segs = lane.utilization!.segments;
+        const at = (x: number) => segs.find((s) => s.startX <= x && x < s.endX)!;
+        expect(at(gapMid).load).toBe(1);
+        expect(at(first.x + first.width / 2).load).toBe(2);
+        expect(at(second.x + second.width / 2).load).toBe(2);
+        // The pause reads green (1 of 2); the stretches sit at the over-at line.
+        expect(at(gapMid).classification).toBe('green');
+        expect(at(second.x + 1).classification).toBe('red');
+    });
+
+    it('lists one contributor per stretch', async () => {
+        const lane = await firstLane(
+            `nowline v1\n\nroadmap r start:2026-01-05 scale:1w calendar:full\n\nswimlane s capacity:1\n  item a duration:3w capacity:1\n    break after:1w duration:2w\n`,
+        );
+        expect(collectLoadContributors(lane.children)).toHaveLength(2);
+        // Nothing carries load across the pause, so the underline has a hole at zero load.
+        const loads = lane.utilization!.segments.map((s) => s.load);
+        expect(loads).toEqual([1, 0, 1]);
+    });
+});

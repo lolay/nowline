@@ -7,6 +7,14 @@
 // and `after:` only targets earlier work (or earlier waves) whose bound a
 // member's own wave can absorb. Each node tracks WV10's lower bound `lb`
 // (start >= E_lb), so a member of wave k is only placed where lb <= k - 1.
+//
+// About a third of the items also carry one or two breaks (specs/break.md §11).
+// They are drawn from a second generator seeded by the index, so the roadmap
+// without them is the one it always was, and none names a wave: the item
+// stays in its own wave through every pause, which keeps the order rules
+// above true. A break that opens no gap (an offset past the work, a resume
+// date already passed) collapses, so a roadmap mixes real gaps and collapsed
+// breaks.
 
 export function mulberry32(seed: number): () => number {
     let a = seed >>> 0;
@@ -29,6 +37,10 @@ export function generateRoadmap(rand: () => number, index: number): Generated {
     const int = (lo: number, hi: number): number => lo + Math.floor(rand() * (hi - lo + 1));
     const chance = (p: number): boolean => rand() < p;
     const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
+
+    const brand = mulberry32(index * 7919 + 17);
+    const bint = (lo: number, hi: number): number => lo + Math.floor(brand() * (hi - lo + 1));
+    const bpick = <T>(xs: readonly T[]): T => xs[Math.floor(brand() * xs.length)];
 
     const n = int(1, 4);
     const durations = ['1d', '3d', '1w', '2w', '3w', '4w'];
@@ -68,6 +80,23 @@ export function generateRoadmap(rand: () => number, index: number): Generated {
         return { refs, lb };
     };
 
+    // Zero to two breaks under the item just written, none naming a wave.
+    const genBreaks = (indent: string): void => {
+        if (brand() >= 0.35) return;
+        const count = brand() < 0.2 ? 2 : 1;
+        for (let b = 0; b < count; b++) {
+            const kind = brand();
+            const stop = bpick(['1d', '2d', '1w', '10w']);
+            const pause = bpick(['1d', '3d', '1w', '2w']);
+            if (kind < 0.55) lines.push(`${indent}break after:${stop} duration:${pause}`);
+            else if (kind < 0.8) lines.push(`${indent}break before:${stop} duration:${pause}`);
+            else if (b === 0) {
+                const date = bpick(['2026-01-26', '2026-02-23', '2026-03-30']);
+                lines.push(`${indent}break after:${stop} before:${date}`);
+            } else lines.push(`${indent}break after:${bint(1, 2)}d duration:${pause}`);
+        }
+    };
+
     // One item; `inherited` is the container's wave (0: none). Returns lbE.
     const genItem = (indent: string, bound: number, inherited: number): number => {
         const id = `i${nextId++}`;
@@ -80,6 +109,7 @@ export function generateRoadmap(rand: () => number, index: number): Generated {
         if (refs.length === 1) parts.push(`after:${refs[0]}`);
         if (refs.length > 1) parts.push(`after:[${refs.join(', ')}]`);
         lines.push(parts.join(' '));
+        genBreaks(`${indent}  `);
         const lbS = Math.max(bound, k > 0 ? k - 1 : 0, lb);
         waves.set(id, k);
         placed.push({ id, lb: lbS });

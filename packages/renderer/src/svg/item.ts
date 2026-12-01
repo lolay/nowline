@@ -36,7 +36,7 @@ import { type FootnoteInks, footnoteRunMarkup, metaTextMarkup } from './authored
 import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import { BUILTIN_ICON_SVG, CAPACITY_ICON_SVG } from './icons.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
-import { fontAttrs, rectFrame } from './primitives.js';
+import { fontAttrs, rectFrame, stretchFrame } from './primitives.js';
 import type { FontFamilies, RenderOptions } from './render.js';
 import { shadowFilterUrl } from './shadow.js';
 import { hatchOverlay } from './waves.js';
@@ -284,12 +284,60 @@ function renderItemTooltip(i: PositionedItem): string {
     const tooltipLines: string[] = [];
     if (i.titleTruncated) tooltipLines.push(i.title);
     if (i.waveTooltip !== undefined) tooltipLines.push(i.waveTooltip);
+    // One line per gap of an item with breaks (specs/break.md §7).
+    if (i.pauseTooltips) tooltipLines.push(...i.pauseTooltips);
     if (tooltipLines.length > 0) return `<title>${escText(tooltipLines.join('\n'))}</title>`;
     return '';
 }
 
+/**
+ * The bar of an item with a real gap, one per stretch (specs/break.md §7):
+ * the item's height, fill, border, shadow and hatch on each, the outer ends
+ * rounded and each side that faces a gap square; then the dotted connector
+ * along the bottom edge across each gap, in the border's colour and width.
+ */
+function renderStretchedBar(
+    i: PositionedItem,
+    stretches: Array<{ x: number; width: number }>,
+    idPrefix: string,
+): string {
+    const parts: string[] = [];
+    const shadow = shadowFilterUrl(idPrefix, i.style.shadow);
+    const hatched = i.waveRole === 'background' && i.waveHatch;
+    const last = stretches.length - 1;
+    const bottom = i.box.y + i.box.height;
+    stretches.forEach((s, k) => {
+        const ends = { left: k === 0, right: k === last };
+        parts.push(
+            stretchFrame(s.x, i.box.y, s.width, i.box.height, i.style, ends, {
+                filter: shadow ?? null,
+            }),
+        );
+        if (hatched && i.waveHatch) {
+            const box = { x: s.x, y: i.box.y, width: s.width, height: i.box.height };
+            parts.push(hatchOverlay(box, i.style, i.waveHatch, idPrefix, ends));
+        }
+    });
+    for (let k = 0; k < last; k += 1) {
+        parts.push(
+            tag('line', {
+                x1: num(stretches[k].x + stretches[k].width),
+                y1: num(bottom),
+                x2: num(stretches[k + 1].x),
+                y2: num(bottom),
+                stroke: i.style.fg,
+                'stroke-width': 1,
+                'stroke-dasharray': '1 3',
+                'data-layer': 'break-connector',
+            }),
+        );
+    }
+    return parts.join('');
+}
+
 /** The bar rect, plus background work's hatch overlay when the item is one. */
 function renderItemBar(i: PositionedItem, idPrefix: string): string {
+    if (i.stretches) return renderStretchedBar(i, i.stretches, idPrefix);
     const parts: string[] = [];
     const shadow = shadowFilterUrl(idPrefix, i.style.shadow);
     parts.push(
@@ -312,6 +360,35 @@ function renderItemBar(i: PositionedItem, idPrefix: string): string {
  * milestone slack-arrow attach Y stay in sync if it's ever bumped.
  */
 function renderItemProgress(i: PositionedItem): string {
+    if (i.stretches && i.progressFraction > 0) {
+        // Progress is a share of the item's WORK. The fill runs through the
+        // stretches in order, each by the share of its own work it covers, so
+        // a stretch's painted width (a spanned weekend under `non-working:show`,
+        // the 1 px minimum) never changes how far the fill reaches. A finished
+        // item fills every stretch (specs/break.md §7).
+        const y = i.box.y + i.box.height - PROGRESS_STRIP_HEIGHT_PX;
+        const totalWork = i.stretches.reduce((sum, s) => sum + s.work, 0);
+        const done = i.progressFraction >= 1;
+        let left = done ? totalWork : Math.max(0, totalWork * i.progressFraction);
+        const strips: string[] = [];
+        for (const s of i.stretches) {
+            if (!done && left <= 0) break;
+            // A stretch with no work (zero-work item) fills whole only when done.
+            const share = done || s.work <= 0 ? 1 : Math.min(1, left / s.work);
+            left -= s.work;
+            strips.push(
+                tag('rect', {
+                    x: num(s.x),
+                    y: num(y),
+                    width: num(s.width * share),
+                    height: PROGRESS_STRIP_HEIGHT_PX,
+                    fill: i.style.fg,
+                    opacity: 0.55,
+                }),
+            );
+        }
+        return strips.join('');
+    }
     if (i.progressFraction > 0) {
         const pw = Math.max(0, Math.min(i.box.width, i.box.width * i.progressFraction));
         return tag('rect', {
@@ -326,6 +403,19 @@ function renderItemProgress(i: PositionedItem): string {
     return '';
 }
 
+/**
+ * The bar the in-bar caption and decorations sit in: the item's box, or the
+ * first stretch of an item with a gap (specs/break.md §6).
+ */
+function captionBar(i: PositionedItem): { x: number; width: number } {
+    return i.stretches ? i.stretches[0] : i.box;
+}
+
+function captionBarRightX(i: PositionedItem): number {
+    const bar = captionBar(i);
+    return bar.x + bar.width;
+}
+
 function renderItemStatusDot(i: PositionedItem, fonts: FontFamilies): string {
     // Status-dot color — layout resolves it from the bar bg's relative
     // luminance and the item's status (`statusDotColor`, layout's
@@ -338,7 +428,7 @@ function renderItemStatusDot(i: PositionedItem, fonts: FontFamilies): string {
     const dotCx =
         i.dotSpills && i.dotSpillCx !== null
             ? i.dotSpillCx
-            : i.box.x + i.box.width - ITEM_STATUS_DOT_INSET_RIGHT_PX;
+            : captionBarRightX(i) - ITEM_STATUS_DOT_INSET_RIGHT_PX;
     const dotCy = i.box.y + ITEM_STATUS_DOT_INSET_TOP_PX;
     // A status's `icon:` takes the dot's place, centred on it, in its colour.
     if (i.statusIcon) {
@@ -379,7 +469,10 @@ function itemCaptionX(i: PositionedItem, options: RenderOptions): number {
     let captionX: number;
 
     if (i.textSpills) {
-        captionX = i.box.x + i.box.width + ITEM_CAPTION_SPILL_GAP_PX;
+        // A caption spilled into the first gap hangs from the first stretch,
+        // every other spill from the bar's right edge (specs/break.md §6).
+        const barRight = i.captionPlacement === 'gap' ? captionBarRightX(i) : i.box.x + i.box.width;
+        captionX = barRight + ITEM_CAPTION_SPILL_GAP_PX;
         if (i.iconSpills) {
             captionX += ITEM_LINK_ICON_TILE_SIZE_PX + ITEM_DECORATION_SPILL_GAP_PX;
         }
@@ -398,7 +491,7 @@ function itemCaptionX(i: PositionedItem, options: RenderOptions): number {
         // not `noLinks` hides it, so the glyph's clearance keys off the
         // `link:` itself rather than off the tile being drawn.
         const insetX = afterPin
-            ? itemCaptionInsetX(hasLink, { barWidth: i.box.width })
+            ? itemCaptionInsetX(hasLink, { barWidth: captionBar(i).width })
             : itemCaptionInsetX(!options.noLinks && hasLink && !i.iconSpills);
         captionX = i.box.x + insetX;
     }
@@ -574,7 +667,7 @@ function renderItemFootnoteIndicators(
             x: num(
                 spilled
                     ? (i.footnoteSpillStartX ?? 0)
-                    : i.box.x + i.box.width - ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX,
+                    : captionBarRightX(i) - ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX,
             ),
             y: num(footnoteY),
             'font-family': fonts.sans,

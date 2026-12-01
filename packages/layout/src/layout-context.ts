@@ -17,7 +17,9 @@ import {
 } from '@nowline/core';
 import type { AxisColumns } from './axis-columns.js';
 import type { BandScale } from './band-scale.js';
+import { type BreakRefLookup, breakRefLookup } from './break-inputs.js';
 import { type resolveCalendar, resolveSizes } from './calendar.js';
+import { DEFAULT_LOCALE, localeStrings } from './i18n.js';
 import type { FootnoteIndex } from './nodes/footnote-node.js';
 import type { RoadmapSchedule, ScheduledSpan } from './schedule.js';
 import {
@@ -116,6 +118,11 @@ export interface LayoutContext {
      * them against the sizes (specs/scheduler-unification.md §3.4).
      */
     schedule: RoadmapSchedule;
+    /**
+     * The locale's `Paused {start} to {end}` line template, for the hover
+     * tooltip of an item with breaks (specs/break.md §7).
+     */
+    breakPaused: string;
     styleCtx: StyleContext;
     sizes: Map<string, ResolvedSize>;
     labels: Map<string, LabelDeclaration>;
@@ -154,6 +161,12 @@ export interface LayoutContext {
      * maps hold only what is placed (`aheadEdgeX`).
      */
     aheadSpans: ReadonlyMap<string, ScheduledSpan>;
+    /**
+     * Resolves a break's anchor, milestone and wave references to their
+     * declarations, so engine A marks the same breaks errored (BK7) as
+     * engine C (`breakStatusOf`).
+     */
+    breakRefs: BreakRefLookup;
     /**
      * Midpoint per MARKER (anchor or milestone), on the marker row.
      * Dependency arrows from a marker start on its cut line at this `x`.
@@ -306,7 +319,15 @@ export interface ContextSource {
     config: Pick<ResolvedConfig, 'styles' | 'defaults' | 'symbols' | 'colors'>;
     content: Pick<
         ResolvedContent,
-        'sizes' | 'labels' | 'teams' | 'persons' | 'statuses' | 'anchors' | 'milestones'
+        | 'sizes'
+        | 'labels'
+        | 'teams'
+        | 'persons'
+        | 'statuses'
+        | 'anchors'
+        | 'milestones'
+        | 'swimlanes'
+        | 'waves'
     >;
 }
 
@@ -332,6 +353,7 @@ export function createLayoutContext(
         axisColumns?: AxisColumns;
         bandScale: BandScale;
         waves?: WaveLayoutState;
+        breakPaused?: string;
     },
     chart: Pick<LayoutContext, 'chartTopY' | 'chartBottomY' | 'swimlaneBottomY'>,
     init: {
@@ -350,6 +372,7 @@ export function createLayoutContext(
     return {
         cal: shared.cal,
         schedule: shared.schedule,
+        breakPaused: shared.breakPaused ?? localeStrings(DEFAULT_LOCALE).breakPaused,
         styleCtx,
         // Each file declares its own sizes, resolved under the host's
         // calendar so a region's sized items render at the host's
@@ -370,6 +393,7 @@ export function createLayoutContext(
         entityLeftEdges: new Map(),
         entityRightEdges: new Map(),
         aheadSpans: shared.schedule.spansByContent.get(source.content) ?? new Map(),
+        breakRefs: breakRefLookup(source.content, shared.schedule.plan),
         entityMidpoints: new Map(),
         markerIds: new Set([...source.content.anchors.keys(), ...source.content.milestones.keys()]),
         placedItems: new Map(),

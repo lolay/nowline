@@ -98,3 +98,34 @@ describe('VS Code snippets: working calendar declarations', () => {
         }
     });
 });
+
+describe('VS Code snippets: break', () => {
+    // Placeholders become their defaults, as accepting every tab stop would.
+    function expand(name: string): string {
+        const snippets = JSON.parse(readFileSync(SNIPPETS, 'utf-8')) as Record<
+            string,
+            { prefix: string; body: string[] }
+        >;
+        const entry = Object.values(snippets).find((s) => s.prefix === name);
+        expect(entry, name).toBeDefined();
+        return entry!.body
+            .join('\n')
+            .replace(/\$\{\d+:([^}]*)\}/g, '$1')
+            .replace(/\$0/g, '')
+            .replace(/\t/g, '  ');
+    }
+
+    const head =
+        'nowline v1\n\nroadmap demo "Demo" start:2026-01-05 scale:1w\n\nwave wave-id "W"\n\n';
+
+    it('`break` expands to a valid break line under an item', async () => {
+        const source = `${head}swimlane s\n  item a duration:6w\n    ${expand('break')}\n`;
+        expect(await validationErrors(source)).toEqual([]);
+    });
+
+    it('`item-break` expands to an item with a valid break', async () => {
+        const source = `${head}swimlane s\n  ${expand('item-break').replace(/\n/g, '\n  ')}\n`;
+        expect(source).toContain('break after:2w before:wave-id');
+        expect(await validationErrors(source)).toEqual([]);
+    });
+});

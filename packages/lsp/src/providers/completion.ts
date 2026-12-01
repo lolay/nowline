@@ -1,11 +1,17 @@
-import type { MaybePromise } from 'langium';
+import type { LangiumDocument, MaybePromise } from 'langium';
 import {
     type CompletionAcceptor,
     type CompletionContext,
     DefaultCompletionProvider,
     type NextFeature,
 } from 'langium/lsp';
-import { type CompletionItem, CompletionItemKind } from '../lsp-protocol.js';
+import {
+    type CancellationToken,
+    type CompletionItem,
+    CompletionItemKind,
+    type CompletionList,
+    type CompletionParams,
+} from '../lsp-protocol.js';
 import type { NowlineLspServices } from '../nowline-lsp-module.js';
 import {
     BUILTIN_CAPACITY_ICONS,
@@ -88,6 +94,69 @@ export class NowlineCompletionProvider extends DefaultCompletionProvider {
         super(services);
     }
 
+    /**
+     * A `break` line takes `after:`, `before:` and `duration:` and nothing else
+     * (specs/break.md §3.2), but the keys are not grammar keywords, so Langium
+     * offers none of them and, in a value position, offers line-start keywords
+     * a value cannot take. On a break line this keeps the id and wave
+     * completions of the value position, drops the keywords, and offers the
+     * break keys not yet on the line. A blank line under a break offers
+     * another `break`.
+     */
+    override async getCompletion(
+        document: LangiumDocument,
+        params: CompletionParams,
+        cancelToken?: CancellationToken,
+    ): Promise<CompletionList | undefined> {
+        const list = await super.getCompletion(document, params, cancelToken);
+        const text = document.textDocument.getText();
+        const offset = document.textDocument.offsetAt(params.position);
+        const lineStart = text.lastIndexOf('\n', offset - 1) + 1;
+        const before = text.slice(lineStart, offset);
+
+        if (BREAK_LINE.test(before)) {
+            const valued = inValuePosition(before);
+            // Outside a value only the break keys are valid, so the ids Langium's
+            // value detection offers after `after:2w ` go too.
+            const items = valued
+                ? (list?.items ?? []).filter((i) => i.kind !== CompletionItemKind.Keyword)
+                : [];
+            if (!valued) {
+                const lineEnd = text.indexOf('\n', offset);
+                const line = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
+                const present = new Set(
+                    [...line.matchAll(/(?<![\w-])(after|before|duration):/g)].map((m) => m[1]),
+                );
+                for (const key of BREAK_KEYS) {
+                    if (present.has(key)) continue;
+                    items.push({
+                        label: key,
+                        kind: CompletionItemKind.Property,
+                        detail: BREAK_KEY_DETAIL[key],
+                        insertText: `${key}:`,
+                    });
+                }
+            }
+            return { isIncomplete: list?.isIncomplete ?? false, items };
+        }
+
+        // Blank line under a break line: Langium offers nothing there, but
+        // another `break` (never a `description`) is valid.
+        if (/^[ \t]*$/.test(before) && followsBreakLine(text, lineStart, before.length)) {
+            const items = (list?.items ?? []).filter((i) => i.label !== 'description');
+            if (!items.some((i) => i.label === 'break')) {
+                items.push({
+                    label: 'break',
+                    kind: CompletionItemKind.Keyword,
+                    detail: 'pause the item between two points',
+                    insertText: 'break',
+                });
+            }
+            return { isIncomplete: list?.isIncomplete ?? false, items };
+        }
+        return list;
+    }
+
     protected override completionFor(
         context: CompletionContext,
         next: NextFeature,
@@ -153,6 +222,47 @@ export class NowlineCompletionProvider extends DefaultCompletionProvider {
             }
         }
     }
+}
+
+/** The keys a `break` line takes, in the order the printer writes them. */
+const BREAK_KEYS = ['after', 'before', 'duration'] as const;
+
+const BREAK_KEY_DETAIL: Record<(typeof BREAK_KEYS)[number], string> = {
+    after: 'when the pause starts: an offset or a reference',
+    before: 'when the pause ends: an offset or a reference',
+    duration: 'how long the pause lasts',
+};
+
+/** The text of a line up to the cursor starts a `break` line and has left the keyword. */
+const BREAK_LINE = /^[ \t]*break[ \t]/;
+
+/** True when the cursor is inside a property value (right after `key:`, `[` or `,`). */
+function inValuePosition(beforeCursor: string): boolean {
+    const word = /[A-Za-z0-9_%.-]*$/.exec(beforeCursor)?.[0].length ?? 0;
+    const head = beforeCursor.slice(0, beforeCursor.length - word).trimEnd();
+    if (head.endsWith(':') || head.endsWith('[') || head.endsWith(',')) {
+        // `after:2w ` ends a value; only a colon, bracket or comma with no space
+        // before the word, or a list in progress, is still a value.
+        return (
+            beforeCursor.length - word === head.length || head.endsWith(',') || head.endsWith('[')
+        );
+    }
+    return false;
+}
+
+/** True when the closest non-blank line above is a `break` line at the cursor's indent. */
+function followsBreakLine(text: string, lineStart: number, indent: number): boolean {
+    let end = lineStart - 1;
+    while (end >= 0) {
+        const start = text.lastIndexOf('\n', end - 1) + 1;
+        const line = text.slice(start, end);
+        if (line.trim() !== '') {
+            const lead = /^[ \t]*/.exec(line)?.[0].length ?? 0;
+            return lead === indent && /^[ \t]*break(?:[ \t]|$)/.test(line);
+        }
+        end = start - 1;
+    }
+    return false;
 }
 
 export interface PropertyValueContext {

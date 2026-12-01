@@ -115,10 +115,13 @@ function violations(
         if (!c) continue;
         compared++;
         const cx = t.scale.forward(c.start);
-        if (t.measure.startX < cx - TOLERANCE_PX) {
+        // An item with breaks starts where its first stretch does: a window
+        // that covers its lane start delays it (specs/break.md §4.2).
+        const ax = t.measure.itemStartX;
+        if (ax < cx - TOLERANCE_PX) {
             out.push({
                 item: item.id ?? item.title,
-                a: t.measure.startX,
+                a: ax,
                 c: cx,
                 cDate: c.start.toISOString().slice(0, 10),
             });

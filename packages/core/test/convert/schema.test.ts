@@ -41,4 +41,40 @@ describe('serializeToJson', () => {
         const bare = JSON.stringify(serializeToJson(doc, SOURCE, { includePositions: false }));
         expect(bare).not.toContain('$position');
     });
+
+    // specs/break.md §8: Langium initializes every array, so without the omit rule each
+    // item would gain `"breaks": []` and every existing file's JSON would change.
+    it('omits an empty breaks array so a file with no break is unchanged', async () => {
+        const doc = await build('memory:///schema-no-breaks.nowline');
+        const json = JSON.stringify(serializeToJson(doc, SOURCE));
+        expect(json).not.toContain('"breaks"');
+        expect(json).toContain('"properties"');
+    });
+
+    it('emits breaks, with their properties, when an item has them', async () => {
+        const source = `${SOURCE}    description "Why"
+    break after:2w duration:1w
+`;
+        const { shared } = getServices();
+        const doc = shared.workspace.LangiumDocumentFactory.fromString<NowlineFile>(
+            source,
+            URI.parse('memory:///schema-breaks.nowline'),
+        );
+        await shared.workspace.DocumentBuilder.build([doc], { validation: false });
+        const out = serializeToJson(doc, source, { includePositions: false });
+        const lane = (
+            out.ast.roadmapEntries as Array<{ content: Array<Record<string, unknown>> }>
+        )[0];
+        const item = lane.content[0] as {
+            description: unknown;
+            breaks: Array<{ $type: string; properties: Array<{ key: string; value: string }> }>;
+        };
+        expect(item.description).toBeDefined();
+        expect(item.breaks).toHaveLength(1);
+        expect(item.breaks[0].$type).toBe('BreakDeclaration');
+        expect(item.breaks[0].properties.map((p) => [p.key, p.value])).toEqual([
+            ['after', '2w'],
+            ['duration', '1w'],
+        ]);
+    });
 });

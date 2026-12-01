@@ -231,3 +231,70 @@ swimlane backend "Backend"
         expect(labels).toContain('done');
     });
 });
+
+describe('NowlineCompletionProvider: break', () => {
+    const head = `nowline v1
+
+roadmap demo "Demo" start:2026-01-05 scale:1w
+
+anchor kickoff date:2026-01-05
+
+wave build "Build"
+wave launch "Launch"
+
+swimlane backend "Backend"
+`;
+
+    async function labelsAt(source: string): Promise<string[]> {
+        const doc = await parseDocument(source);
+        const lines = source.split('\n');
+        const list = await services().Nowline.lsp.CompletionProvider!.getCompletion(doc, {
+            textDocument: { uri: doc.uri.toString() },
+            position: { line: lines.length - 1, character: lines[lines.length - 1].length },
+        });
+        return list!.items.map((i) => i.label);
+    }
+
+    it('offers `break` as a child line of an item, with or without a description', async () => {
+        expect(await labelsAt(`${head}  item api duration:4w\n    `)).toContain('break');
+        expect(
+            await labelsAt(`${head}  item api duration:4w\n    description "Why"\n    `),
+        ).toEqual(['break']);
+    });
+
+    it('offers another `break`, never a `description`, under a break line', async () => {
+        const labels = await labelsAt(
+            `${head}  item api duration:4w\n    break after:2w duration:1w\n    `,
+        );
+        expect(labels).toContain('break');
+        expect(labels).not.toContain('description');
+    });
+
+    it('offers after, before and duration as keys on a break line and nothing else', async () => {
+        const labels = await labelsAt(`${head}  item api duration:4w\n    break `);
+        expect(labels).toEqual(['after', 'before', 'duration']);
+    });
+
+    it('does not offer a key the break line already has', async () => {
+        const labels = await labelsAt(`${head}  item api duration:4w\n    break after:2w `);
+        expect(labels).toEqual(['before', 'duration']);
+    });
+
+    it('offers ids and waves, and no keywords, inside a break value', async () => {
+        for (const key of ['after', 'before']) {
+            const labels = await labelsAt(`${head}  item api duration:4w\n    break ${key}:`);
+            expect(labels, key).toEqual(
+                expect.arrayContaining(['kickoff', 'api', 'build', 'launch']),
+            );
+            expect(labels, key).not.toContain('backend');
+            expect(labels, key).not.toContain('break');
+            expect(labels, key).not.toContain('person');
+        }
+    });
+
+    it('offers no break keys on an item line', async () => {
+        const labels = await labelsAt(`${head}  item api duration:4w `);
+        expect(labels).not.toContain('duration');
+        expect(labels).not.toContain('after');
+    });
+});

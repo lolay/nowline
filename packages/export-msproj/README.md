@@ -107,6 +107,13 @@ milestones, anchors and wave-end tasks, and on person and team resources.
 `owner:` on a swimlane, group, item, milestone, anchor or wave becomes an
 `<Assignment>`.
 
+An item with a `break` that opens a gap is one task per stretch at the
+item's outline level, named `{title} (part k of N)`, each with its
+stretch's duration. Part k+1 follows part k with the pause as a fixed
+`<LinkLag>`; links to the item name the last part, and the item's own
+predecessors go on the first. Owner, link and description are written on
+every part. Each pause is counted once as `break-fixed`.
+
 When any drops occur, the exporter emits a single stderr summary line
 (via the CLI; the library function returns the XML and lets the caller
 decide). Per Resolution 9, `--strict` does *not* escalate; lossy export

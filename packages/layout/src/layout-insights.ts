@@ -90,7 +90,10 @@ function collectContainerOverruns(
 function collectItemInsights(item: PositionedItem, locale: string, out: LayoutInsight[]): void {
     const name = itemLabel(item);
 
-    if (item.textSpills) {
+    // A caption spilled into the first gap of an item with breaks fits where
+    // it is: only a spill right of the last stretch is the insight
+    // (specs/break.md §6).
+    if (item.textSpills && item.captionPlacement !== 'gap') {
         out.push(makeInsight(locale, 'NL.I1000', 'info', { name }, name));
     }
     if (item.chipsOutside) {
@@ -102,7 +105,7 @@ function collectItemInsights(item: PositionedItem, locale: string, out: LayoutIn
     // avoids flagging "decorations spilled" on items that have no link or
     // footnote and nothing actually spilled.
     const tooNarrow =
-        item.box.width < MIN_BAR_WIDTH_FOR_DOT_PX ||
+        (item.stretches?.[0].width ?? item.box.width) < MIN_BAR_WIDTH_FOR_DOT_PX ||
         item.dotSpills ||
         item.iconSpills ||
         item.footnoteSpills;

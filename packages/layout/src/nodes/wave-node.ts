@@ -588,16 +588,21 @@ function crossingsOver(
 ): PositionedWaveCrossing[] {
     const out: PositionedWaveCrossing[] = [];
     for (const item of items) {
-        const left = item.box.x;
-        const right = item.box.x + item.box.width;
-        for (const b of boundaries) {
-            if (left < b.x && b.x < right) {
-                out.push({
-                    x: b.x,
-                    topY: item.box.y,
-                    bottomY: item.box.y + item.box.height,
-                    stroke: b.stroke,
-                });
+        // A mark belongs to the stretch it crosses: none is drawn across a
+        // gap, where the bar is not (specs/break.md §7).
+        const bars = item.stretches ?? [item.box];
+        for (const bar of bars) {
+            const left = bar.x;
+            const right = bar.x + bar.width;
+            for (const b of boundaries) {
+                if (left < b.x && b.x < right) {
+                    out.push({
+                        x: b.x,
+                        topY: item.box.y,
+                        bottomY: item.box.y + item.box.height,
+                        stroke: b.stroke,
+                    });
+                }
             }
         }
     }

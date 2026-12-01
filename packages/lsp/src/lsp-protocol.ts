@@ -12,6 +12,7 @@
  */
 export type {
     CancellationToken,
+    CompletionParams,
     DefinitionParams,
     DocumentSymbolParams,
     HoverParams,
@@ -23,6 +24,7 @@ export type {
 
 export type {
     CompletionItem,
+    CompletionList,
     DocumentSymbol,
     Hover,
     Position,

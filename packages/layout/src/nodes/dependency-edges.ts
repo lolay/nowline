@@ -26,7 +26,7 @@ import type {
     PositionedSwimlane,
     PositionedTrackChild,
 } from '../types.js';
-import { trackChildPaintedRightX } from './content-extent.js';
+import { trackChildPaintedRightX, trackChildSpillRightX } from './content-extent.js';
 import { syntheticItemKey } from './sequence-item.js';
 
 // Every item under the lanes, keyed by id. Title-only items register under a
@@ -63,6 +63,37 @@ function collectRouting(
         if (child.kind === 'item') {
             // The bar with whatever it spills right of itself (caption,
             // decorations, chips), so a horizontal leg stays out of the text.
+            if (child.stretches) {
+                // Each stretch is its own obstacle, so a vertical leg may
+                // cross a gap (specs/break.md §6, decision 11); a caption
+                // spilled into the gap or past the last stretch blocks
+                // the way a spilled caption does.
+                const bars = child.stretches;
+                for (const bar of bars) {
+                    obstacles.blocks.push({
+                        x: bar.x,
+                        y: box.y,
+                        width: bar.width,
+                        height: box.height,
+                    });
+                    obstacles.edges.push(
+                        { x: bar.x, top: box.y, bottom: box.y + box.height },
+                        { x: bar.x + bar.width, top: box.y, bottom: box.y + box.height },
+                    );
+                }
+                const anchor = child.captionPlacement === 'gap' ? bars[0] : bars[bars.length - 1];
+                const anchorRight = anchor.x + anchor.width;
+                const spillRight = trackChildSpillRightX(child);
+                if (spillRight > anchorRight) {
+                    obstacles.blocks.push({
+                        x: anchorRight,
+                        y: box.y,
+                        width: spillRight - anchorRight,
+                        height: box.height,
+                    });
+                }
+                return;
+            }
             obstacles.blocks.push({ ...box, width: trackChildPaintedRightX(child) - box.x });
             obstacles.edges.push(
                 { x: box.x, top: box.y, bottom: box.y + box.height },
@@ -127,7 +158,7 @@ export function buildDependencies(
             const predItem = ctx.placedItems.get(pred);
             const predContainer = predItem ? undefined : containers.get(pred);
             let source: ArrowEnd | undefined;
-            if (predItem) source = itemArrowEnd(predItem, bandwidth);
+            if (predItem) source = itemArrowEnd(predItem, bandwidth, 'source');
             else if (predContainer) source = containerArrowEnd(predContainer);
             if (source) {
                 slots.push({ fromId: pred, toId: id, source, target });

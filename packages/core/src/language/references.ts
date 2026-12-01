@@ -1,4 +1,4 @@
-// Unresolved `after:`, `before:` and `on:` references (specs/dsl.md, Reference
+// Unresolved `after:`, `before:` and `on:` references (a break's after: and before: included) (specs/dsl.md, Reference
 // rule 1, NL.E0302), footnote `on:` targets the chart can't mark (rule 13a,
 // NL.E0506), and entities with more footnotes than the chart shows (rule
 // 13b, NL.W0707). Shared by the validator, for the file it validates, and the
@@ -18,7 +18,8 @@ import {
     type NowlineFile,
 } from '../generated/ast.js';
 import { ISO_DATE_RE, propKey } from '../util/props.js';
-import { firstDeclarations, referenceableIds, visitProperties } from './ast-walk.js';
+import { declarations, firstDeclarations, referenceableIds, visitProperties } from './ast-walk.js';
+import { isBreakOffset } from './break-values.js';
 import { entityTypeLabel } from './validator-utils.js';
 import { isWaveBannedProperty } from './waves.js';
 
@@ -58,6 +59,22 @@ export function unresolvedReferences(file: NowlineFile): UnresolvedReference[] {
                 if (!declaredIds.has(v)) out.push({ prop, key, value: v });
             }
         });
+    }
+    // A break's after: and before: name the same ids (specs/break.md §4.5); an
+    // offset (`2w`, `50%`) is not an id, and one inside a list is NL.E1203's.
+    for (const node of declarations(file)) {
+        if (!isItemDeclaration(node)) continue;
+        for (const brk of node.breaks) {
+            for (const prop of brk.properties) {
+                const key = propKey(prop);
+                if (key !== 'after' && key !== 'before') continue;
+                const vals = prop.value ? [prop.value] : prop.values;
+                for (const v of vals) {
+                    if (!v || ISO_DATE_RE.test(v) || isBreakOffset(v)) continue;
+                    if (!declaredIds.has(v)) out.push({ prop, key, value: v });
+                }
+            }
+        }
     }
     return out;
 }

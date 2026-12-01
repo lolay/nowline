@@ -174,6 +174,59 @@ describe('printNowlineFile: roadmap description', () => {
     });
 });
 
+describe('printNowlineFile: item breaks', () => {
+    const head = 'roadmap r "R"\nswimlane s "S"\n';
+
+    it('prints the description, then each break one level deeper', async () => {
+        const out = await canonical(
+            `${head}  item a "A" duration:6w\n    description "Why"\n    break after:2w duration:1w\n    break after:1w before:launch\n`,
+        );
+        expect(out).toContain(
+            '  item a "A" duration:6w\n    description "Why"\n    break after:2w duration:1w\n    break after:1w before:launch\n',
+        );
+    });
+
+    it('prints a break with no description right under the item', async () => {
+        const out = await canonical(
+            `${head}  item a duration:4w\n    break after:2w duration:1w\n`,
+        );
+        expect(out).toContain('  item a duration:4w\n    break after:2w duration:1w\n');
+    });
+
+    it('prints a break keys in the order after, before, duration', async () => {
+        const out = await canonical(
+            `${head}  item a duration:4w\n    break duration:2w before:2026-01-26\n    break before:20% duration:1w\n    break before:x after:y\n`,
+        );
+        const lines = out.split('\n').filter((l) => l.trim().startsWith('break'));
+        expect(lines.map((l) => l.trim())).toEqual([
+            'break before:2026-01-26 duration:2w',
+            'break before:20% duration:1w',
+            'break after:y before:x',
+        ]);
+    });
+
+    it('keeps the item itself in the global key order', async () => {
+        const out = await canonical(
+            `${head}  item a owner:x duration:4w\n    break duration:1w after:2w\n`,
+        );
+        expect(out).toContain('  item a duration:4w owner:x\n    break after:2w duration:1w\n');
+    });
+
+    it('prints an item with no break unchanged, and the next item as a sibling', async () => {
+        const out = await canonical(
+            `${head}  item a duration:4w\n    break after:2w duration:1w\n  item b duration:1w\n`,
+        );
+        expect(out).toContain('    break after:2w duration:1w\n  item b duration:1w\n');
+    });
+
+    it('is idempotent', async () => {
+        const once = await canonical(
+            `${head}  item a duration:6w\n    description "Why"\n    break duration:1w after:2w\n`,
+        );
+        expect(await canonical(once)).toBe(once);
+    });
+});
+
 // specs/dsl.md § Defaults, "Unsetting a key": the printer writes an unset key
 // back as written.
 describe('printNowlineFile: unset keys', () => {
