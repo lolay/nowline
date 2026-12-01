@@ -111,6 +111,20 @@ describeBuilt('include policy (requires `pnpm build`)', () => {
         });
     });
 
+    it('reports an undeclared size in an included file as exit 1, at its line', async () => {
+        // NL.E0304 (Validation Rule 15): the child is never validated itself.
+        const child = ['roadmap c "C"', '', 'swimlane cs', '  item b size:nope', ''].join('\n');
+        await withTree({ 'child.nowline': child }, async ({ root, cwd }) => {
+            const r = await run(
+                [...DRY_JSON, '--include-root', root],
+                `include "./child.nowline"\n\n${ROADMAP}`,
+                cwd,
+            );
+            expect(r.exitCode).toBe(1);
+            expect(r.diagnostics.map(brief)).toEqual([['child.nowline', 4, 15, 'NL.E0304']]);
+        });
+    });
+
     describe('--no-includes', () => {
         it('reports every include as NL.E0209 and reads nothing', async () => {
             await withTree({}, async ({ cwd }) => {

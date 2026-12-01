@@ -8,7 +8,6 @@ import {
     isGroupBlock,
     isItemDeclaration,
     isParallelBlock,
-    isSizeDeclaration,
     isTeamDeclaration,
     isWaveDeclaration,
 } from '../../generated/ast.js';
@@ -28,14 +27,15 @@ import {
     undrawableFootnoteTargets,
     unresolvedReferences,
 } from '../references.js';
+import { type SizeProblem, sizeProblems } from '../size-references.js';
 import { type StatusProblem, statusProblems } from '../status-references.js';
 import { entityTypeLabel, lineOf } from '../validator-utils.js';
-import { isWaveBannedProperty } from '../waves.js';
 import { acceptTr, resolveLocalStart } from './support.js';
 
 // --- Rule 15: size:/status: references resolve to earlier declarations ---
-// The status half is `statusProblems` (../status-references.ts), shared with
-// the include resolver, which reports it for included files (NL.E0303).
+// The checks are `statusProblems` (../status-references.ts) and `sizeProblems`
+// (../size-references.ts), shared with the include resolver, which reports
+// them for included files (NL.E0303, NL.E0304).
 export function checkForwardReferences(file: NowlineFile, accept: ValidationAcceptor): void {
     // Entry problems are reported as the walk below meets their property, so
     // size and status errors stay in source order; the roadmap and default
@@ -47,36 +47,19 @@ export function checkForwardReferences(file: NowlineFile, accept: ValidationAcce
         if (problem.kind === 'section') reportStatus(problem);
         else statusAt.set(problem.prop, [...(statusAt.get(problem.prop) ?? []), problem]);
     }
+    const sizeAt = new Map<EntityProperty, SizeProblem>(
+        sizeProblems(file).map((problem) => [problem.prop, problem]),
+    );
 
-    // Declarations in source order across the file.
-    const sizeOrder = new Map<string, number>();
-    for (let i = 0; i < file.roadmapEntries.length; i++) {
-        const entry = file.roadmapEntries[i];
-        if (isSizeDeclaration(entry) && entry.name && !sizeOrder.has(entry.name)) {
-            sizeOrder.set(entry.name, i);
-        }
-    }
-
-    for (let i = 0; i < file.roadmapEntries.length; i++) {
-        const entry = file.roadmapEntries[i];
+    for (const entry of file.roadmapEntries) {
         visitProperties(entry, (prop) => {
             for (const problem of statusAt.get(prop) ?? []) reportStatus(problem);
-            if (isWaveBannedProperty(prop)) return;
-            if (propKey(prop) !== 'size' || !prop.value) return;
-            const val = prop.value;
-            const declIdx = sizeOrder.get(val);
-            if (declIdx === undefined) {
-                accept(
-                    'error',
-                    `Size "${val}" is not declared. Add "size ${val} effort:<literal>" earlier in the roadmap section.`,
-                    { node: prop, property: 'value' },
-                );
-            } else if (declIdx >= i) {
-                accept(
-                    'error',
-                    `Size "${val}" is referenced before its declaration. Move "size ${val}" above this entity.`,
-                    { node: prop, property: 'value' },
-                );
+            const size = sizeAt.get(prop);
+            if (size) {
+                acceptTr(accept, 'error', { node: prop, property: 'value' }, 'NL.E0304', {
+                    value: size.value,
+                    kind: size.kind,
+                });
             }
         });
     }
