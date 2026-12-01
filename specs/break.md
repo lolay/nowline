@@ -82,7 +82,7 @@ Exactly two of `after:`, `before:` and `duration:` must be present. All three is
 
 - **Offset.** A duration literal (`2w`) or a percent (`50%`). An offset cannot appear inside a list.
 - **Reference.** The usual forms of [`dsl.md` § Dependencies and Anchoring](./dsl.md#dependencies-and-anchoring): the id of an item, group, parallel, milestone, anchor or wave (not a swimlane, §5 BK7), an inline ISO date, or a list of those. The list meaning is the existing one: the latest for `after:`, the earliest for `before:`.
-- **Declaration order does not matter.** As on an item, a reference may name work declared later (a later swimlane, or a later track of the same `parallel`): lane order is presentation. A reference that closes a loop is the existing circular-dependency error (§4.1, §5). The references an item ignores and a break rejects are a floating milestone and a swimlane id (§5, BK7).
+- **Declaration order does not matter.** As on an item, a reference may name work declared later (an item, group or parallel in a later swimlane, or a later track of the same `parallel`; never the swimlane's own id): lane order is presentation. A reference that closes a loop is the existing circular-dependency error (§4.1, §5). The references an item ignores and a break rejects are a floating milestone and a swimlane id (§5, BK7).
 
 References mean what they mean everywhere, applied to the pause.
 
