@@ -493,8 +493,19 @@ export const messages = {
         `Label chips on item "${a.name}" did not fit inside the bar; they rendered in a spill column to the right.`,
     'NL.I1002': (a: { name: string }) =>
         `Item "${a.name}" is too narrow to show its marker at this scale; decorations spilled beside the bar.`,
-    'NL.I1003': (a: { name: string; anchor?: string; kind?: 'group' | 'parallel' }) => {
-        const noun = a.kind === 'group' ? 'Group' : a.kind === 'parallel' ? 'Parallel' : 'Item';
+    'NL.I1003': (a: {
+        name: string;
+        anchor?: string;
+        kind?: 'group' | 'parallel' | 'swimlane';
+    }) => {
+        const noun =
+            a.kind === 'group'
+                ? 'Group'
+                : a.kind === 'parallel'
+                  ? 'Parallel'
+                  : a.kind === 'swimlane'
+                    ? 'Swimlane'
+                    : 'Item';
         return a.anchor
             ? `${noun} "${a.name}" extends past its "before:" anchor "${a.anchor}".`
             : `${noun} "${a.name}" extends past its "before:" anchor.`;
