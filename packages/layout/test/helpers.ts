@@ -83,3 +83,19 @@ export const WEEKEND_BOUNDARY_EMPTY_WAVE = WEEKEND_BOUNDARY.replace(
     'wave b "B"\n',
     'wave b "B"\nwave c "C"\n',
 ).replace('wave:b', 'wave:a');
+
+/** An empty first wave on a roadmap that starts on a Saturday, business calendar, `show`. */
+export const NON_WORKING_START_EMPTY_FIRST_WAVE = `nowline v1
+
+config
+
+default roadmap non-working:show
+
+roadmap wk "wk" start:2026-01-03 scale:1w calendar:business
+
+wave a "A"
+wave b "B"
+
+swimlane s "S"
+  item y "Y" duration:2w wave:b
+`;

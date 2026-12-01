@@ -32,7 +32,12 @@ import type {
     PositionedTrackChild,
 } from '../src/types.js';
 import { generateRoadmap, mulberry32 } from './generated-roadmaps.js';
-import { parseAndResolve, WEEKEND_BOUNDARY, WEEKEND_BOUNDARY_EMPTY_WAVE } from './helpers.js';
+import {
+    NON_WORKING_START_EMPTY_FIRST_WAVE,
+    parseAndResolve,
+    WEEKEND_BOUNDARY,
+    WEEKEND_BOUNDARY_EMPTY_WAVE,
+} from './helpers.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../..');
@@ -187,6 +192,13 @@ describe("engine C's start is a lower bound of engine A's (scheduler-unification
         const { file, resolved } = await parseAndResolve(WEEKEND_BOUNDARY_EMPTY_WAVE);
         const { out } = violations(file, resolved, TODAY);
         expect(out).toEqual([]);
+    });
+
+    it('holds when the roadmap starts on a non-working day and the first wave is empty', async () => {
+        const { file, resolved } = await parseAndResolve(NON_WORKING_START_EMPTY_FIRST_WAVE);
+        const { compared, out } = violations(file, resolved, TODAY);
+        expect(out).toEqual([]);
+        expect(compared).toBeGreaterThan(0);
     });
 
     it('holds on the 60 generated roadmaps with waves', async () => {

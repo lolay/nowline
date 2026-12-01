@@ -323,10 +323,12 @@ export function waveSeed(
 ): WaveBarrierSeed {
     const spans = ids.map((id) => schedule.waves?.get(id));
     // The exclusive end of the working day before `date`, where A chains a
-    // wave edge to the previous wave's end; `date` itself before the first day.
+    // wave edge to the previous wave's end; the timeline origin when no
+    // working day precedes it (a roadmap that starts on a non-working day
+    // leaves A's first chained edge on the origin, not on the first working day).
     const before = (date: Date): Date => {
         const day = calendar.workingIndexOf(startDate, date);
-        return day > 0 ? spanEndDate(calendar, startDate, day - 1, day) : date;
+        return day > 0 ? spanEndDate(calendar, startDate, day - 1, day) : startDate;
     };
     return {
         S: spans.map((w) => (w ? scale.forward(before(w.start)) : null)),
