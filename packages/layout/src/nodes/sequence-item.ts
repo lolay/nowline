@@ -5,7 +5,7 @@
 // then register it in the context's entity maps.
 
 import type { ItemDeclaration } from '@nowline/core';
-import { propValue, propValues } from '../dsl-utils.js';
+import { formatIsoDate, propValue, propValues } from '../dsl-utils.js';
 import { computeItemInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
     ITEM_CAPTION_INSET_X_PX,
@@ -129,6 +129,15 @@ export function sequenceItem(
     const placed = itemNode.place({ x: logicalLeft, y: cursor.y }, placeCtx);
     const itemBox = placed.box;
     const bandwidth = ctx.bandScale.bandwidth();
+    // An item with a real gap lays its caption out ONCE, against the first
+    // stretch (specs/break.md §6): `capBox` is the bar every in-bar
+    // decoration, the footnote run and the chips sit in, `spillBarRightX` where
+    // the spill column hangs from (the first stretch, else the last one).
+    const stretches = placed.stretches;
+    const capBox: BoundingBox = stretches
+        ? { x: stretches[0].x, y: itemBox.y, width: stretches[0].width, height: itemBox.height }
+        : itemBox;
+    const spillBarRightX = measure.spillBarRightX ?? itemBox.x + itemBox.width;
 
     // Narrow-bar decoration spill — when a bar is too narrow to host
     // the dot, link icon, or footnote with its full inset, those
@@ -143,14 +152,14 @@ export function sequenceItem(
     // title visually adjacent — otherwise a spilled icon would
     // float at `bar.right + 6` while the title stayed inside the
     // bar, breaking the icon→title affordance.
-    const dotSpills = itemBox.width < MIN_BAR_WIDTH_FOR_DOT_PX;
+    const dotSpills = capBox.width < MIN_BAR_WIDTH_FOR_DOT_PX;
     // Measured on the same box width as the other two.
     const iconSpills = caption.iconSpills;
     // The footnote run: in the bar's top row when it fits, else in the
     // spill column (`itemFootnoteRun`).
     const footnoteRun = itemFootnoteRun({
         numbers: footnoteIndicators,
-        barWidth: itemBox.width,
+        barWidth: capBox.width,
         hasLinkIcon,
         hasAfterGlyph: pickInlineDate(afterRaw) !== undefined,
         hasBeforeGlyph: pickInlineDate(beforeRaw) !== undefined,
@@ -226,7 +235,7 @@ export function sequenceItem(
         (chipsOutside && textSpills) || (!chipsOutside && chipSamples.length > 0);
     const chipRow0Y = stackBelowCaption ? Math.max(baseChipY, captionStackChipY) : baseChipY;
     const chipStartX = chipsOutside
-        ? itemBox.x + itemBox.width + ITEM_CAPTION_SPILL_GAP_PX
+        ? spillBarRightX + ITEM_CAPTION_SPILL_GAP_PX
         : itemBox.x + ITEM_CAPTION_INSET_X_PX;
 
     let chipsRightX = chipStartX;
@@ -295,7 +304,7 @@ export function sequenceItem(
         captionSpillWidth = Math.max(titleW, metaW);
     }
     const spill = layoutSpillCluster({
-        barRightX: itemBox.x + itemBox.width,
+        barRightX: spillBarRightX,
         iconSpills,
         captionWidth: captionSpillWidth,
         footnoteWidth: footnoteRun?.spills ? footnoteRun.width : 0,
@@ -351,7 +360,7 @@ export function sequenceItem(
     cursor.height = Math.max(cursor.height, ctx.bandScale.step() + barExtra);
 
     const inlineDatePins = computeItemInlineDatePins({
-        box: itemBox,
+        box: capBox,
         afterDate: pickInlineDate(afterRaw),
         beforeDate: pickInlineDate(beforeRaw),
         hasLinkIcon,
@@ -369,6 +378,13 @@ export function sequenceItem(
             ? { titleLines: captionLines }
             : {}),
         box: itemBox,
+        ...(stretches
+            ? {
+                  stretches,
+                  captionPlacement: measure.captionPlacement,
+                  pauseTooltips: pauseTooltips(node, ctx),
+              }
+            : {}),
         dateSpan: { startX: logicalLeft, endX: logicalRight },
         status,
         statusDotColor: statusDotColor(status, style.bg, ctx.styleCtx.theme),
@@ -436,4 +452,22 @@ export function sequenceItem(
 export function syntheticItemKey(node: ItemDeclaration): string {
     const start = node.$cstNode?.range.start;
     return `#item@${start ? start.line + 1 : 0}:${start ? start.character + 1 : 0}`;
+}
+
+/**
+ * One `Paused <ISO start> to <ISO end>` line per gap of an item with breaks,
+ * from engine C's stretches: a pause runs from a stretch's (exclusive) end to
+ * the next stretch's start (specs/break.md §7).
+ */
+function pauseTooltips(node: ItemDeclaration, ctx: LayoutContext): string[] {
+    const stretches = ctx.schedule.byNode.get(node)?.stretches ?? [];
+    const lines: string[] = [];
+    for (let k = 0; k + 1 < stretches.length; k += 1) {
+        lines.push(
+            ctx.breakPaused
+                .replace('{start}', formatIsoDate(stretches[k].end))
+                .replace('{end}', formatIsoDate(stretches[k + 1].start)),
+        );
+    }
+    return lines;
 }

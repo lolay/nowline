@@ -138,11 +138,15 @@ export interface ItemNodeGeometry {
     caption: ItemCaptionMeasure;
     /** Growth over the band height (a wrapped title, a chip column); 0 for none. */
     barExtra: number;
+    /** The bars of an item with a real gap (`stretchBoxes`), when it has one. */
+    stretches?: Array<{ x: number; width: number }>;
 }
 
 export interface PlacedItemGeometry {
     id: string;
     box: BoundingBox;
+    /** The item's stretches in x (`ItemNodeGeometry.stretches`). */
+    stretches?: Array<{ x: number; width: number }>;
     /**
      * X for the title/meta text. Equal to `box.x + TEXT_INSET_PX`
      * when text fits inside the bar; otherwise positioned just past
@@ -189,6 +193,28 @@ export function itemBarInsetPx(logicalWidth: number): number {
  */
 export function itemVisualWidth(logicalWidth: number): number {
     return Math.max(MIN_ITEM_WIDTH, logicalWidth - 2 * itemBarInsetPx(logicalWidth));
+}
+
+/**
+ * The bars of an item with a real gap (specs/break.md §6). `stretches` are
+ * the logical runs in px, `boxX` and `boxWidth` the item's hull box (the
+ * logical extent less a seam at each OUTER end). A side facing a gap has no
+ * seam: it sits exactly on the stop or resume date, so the connector spans
+ * exactly the pause. Each bar is at least `MIN_ITEM_WIDTH` wide.
+ */
+export function stretchBoxes(
+    stretches: ReadonlyArray<{ start: number; end: number }>,
+    boxX: number,
+    boxWidth: number,
+): Array<{ x: number; width: number }> {
+    const boxRight = boxX + boxWidth;
+    const last = stretches.length - 1;
+    return stretches.map((s, k) => {
+        const left = k === 0 ? boxX : s.start;
+        const right = k === last ? boxRight : s.end;
+        const width = Math.max(MIN_ITEM_WIDTH, right - left);
+        return { x: k === last ? Math.min(left, boxRight - width) : left, width };
+    });
 }
 
 export interface ItemCaptionFit {
@@ -441,6 +467,7 @@ export class ItemNode implements Renderable<PlacedItemGeometry> {
         return {
             id: this.geometry.id,
             box,
+            ...(this.geometry.stretches ? { stretches: this.geometry.stretches } : {}),
             textX,
             textSpills,
             titleLines,

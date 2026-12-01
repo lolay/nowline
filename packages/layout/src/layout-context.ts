@@ -18,6 +18,7 @@ import type { AxisColumns } from './axis-columns.js';
 import type { BandScale } from './band-scale.js';
 import { type BreakRefLookup, breakRefLookup } from './break-inputs.js';
 import { type resolveCalendar, resolveSizes } from './calendar.js';
+import { DEFAULT_LOCALE, localeStrings } from './i18n.js';
 import type { FootnoteIndex } from './nodes/footnote-node.js';
 import type { RoadmapSchedule, ScheduledSpan } from './schedule.js';
 import type { StyleContext } from './style-resolution.js';
@@ -111,6 +112,11 @@ export interface LayoutContext {
      * them against the sizes (specs/scheduler-unification.md §3.4).
      */
     schedule: RoadmapSchedule;
+    /**
+     * The locale's `Paused {start} to {end}` line template, for the hover
+     * tooltip of an item with breaks (specs/break.md §7).
+     */
+    breakPaused: string;
     styleCtx: StyleContext;
     sizes: Map<string, ResolvedSize>;
     labels: Map<string, LabelDeclaration>;
@@ -294,6 +300,7 @@ export function createLayoutContext(
         axisColumns?: AxisColumns;
         bandScale: BandScale;
         waves?: WaveLayoutState;
+        breakPaused?: string;
     },
     chart: Pick<LayoutContext, 'chartTopY' | 'chartBottomY' | 'swimlaneBottomY'>,
     init: {
@@ -304,6 +311,7 @@ export function createLayoutContext(
     return {
         cal: shared.cal,
         schedule: shared.schedule,
+        breakPaused: shared.breakPaused ?? localeStrings(DEFAULT_LOCALE).breakPaused,
         styleCtx: {
             theme: shared.theme,
             styles: source.config.styles,

@@ -191,6 +191,10 @@ function firstTrackOffsetY(block: PositionedTrackChild): number {
  * visible gutter past the spilled cluster instead of butting against it.
  */
 function itemSpillReservation(item: PositionedItem): number | null {
+    // A caption cluster in the first gap of an item with breaks lies inside
+    // the item's hull, which the packer already holds (specs/break.md §6): it
+    // reserves nothing past the last stretch.
+    if (item.captionPlacement === 'gap') return null;
     const spills =
         item.textSpills ||
         item.chipsOutside ||

@@ -31,6 +31,7 @@ import {
     ITEM_CAPTION_INSET_X_PX,
     ITEM_CAPTION_META_BASELINE_OFFSET_PX,
     ITEM_CAPTION_META_FONT_SIZE_PX,
+    ITEM_CAPTION_SPILL_GAP_PX,
     ITEM_CAPTION_TITLE_FONT_SIZE_PX,
     type ItemFootnoteRun,
     itemCaptionLastBaselineOffset,
@@ -67,6 +68,7 @@ import {
     itemVisualWidth,
     measureItemCaption,
     resolveCaptionTitleLines,
+    stretchBoxes,
 } from './item-node.js';
 
 /** A label chip measured at its natural width, before it is placed. */
@@ -96,11 +98,24 @@ export interface ItemMeasure extends ItemNodeGeometry {
      * one bar from the first start to the last end (`naturalWidth`).
      */
     breaks?: ResolvedBreaks;
+    /**
+     * Where the caption cluster goes, only for an item with a real gap
+     * (`stretches`): inside the first stretch, spilled into the first gap, or
+     * spilled right of the last stretch (specs/break.md §6).
+     */
+    captionPlacement?: 'inside' | 'gap' | 'last';
+    /**
+     * The x the spill column hangs from, only with `stretches`: the first
+     * stretch's right edge for `inside` and `gap`, the last one's for `last`.
+     */
+    spillBarRightX?: number;
+    /** The width of the bar the caption was laid out against: the first stretch's, else `visualWidth`. */
+    captionBarWidth: number;
     durationDays: number;
     /** Logical width: the item's span in time, first start to last end. */
     naturalWidth: number;
     /**
-     * The bar box width: the logical extent `(startX + naturalWidth) -
+     * The bar box width (the hull, for an item with stretches): the logical extent `(startX + naturalWidth) -
      * startX` less the insets, as `ItemNode` has always computed it. The
      * caption fit, the narrow-bar spills and the chip pack read it.
      */
@@ -549,6 +564,32 @@ function capCaptionAtAxisEnd(
     return { lines: out, truncated };
 }
 
+/** Width of a spilled caption column: the widest title line or the whole meta line. */
+function captionColumnWidth(lines: readonly string[], meta: ResolvedItemMeta): number {
+    const titleW = Math.max(
+        0,
+        ...lines.map((line) => estimateTextWidth(line, ITEM_CAPTION_TITLE_FONT_SIZE_PX)),
+    );
+    const metaW =
+        (meta.metaText ? estimateTextWidth(meta.metaText, ITEM_CAPTION_META_FONT_SIZE_PX) : 0) +
+        meta.capacityTrailingWidth;
+    return Math.max(titleW, metaW);
+}
+
+/** The widest packed chip row, chips and the gaps between them. */
+function widestChipRow(rows: ReadonlyArray<ReadonlyArray<{ width: number }>>): number {
+    let widest = 0;
+    for (const row of rows) {
+        let width = 0;
+        for (let i = 0; i < row.length; i += 1) {
+            if (i > 0) width += LABEL_CHIP_GAP_BETWEEN_PX;
+            width += row[i].width;
+        }
+        widest = Math.max(widest, width);
+    }
+    return widest;
+}
+
 /** Pixel float noise the caption cap ignores. */
 const CAPTION_CAP_TOLERANCE_PX = 1e-6;
 
@@ -584,6 +625,14 @@ export function measureItem(
     const itemStartX = breaks ? breaks.start : startX;
     const naturalWidth = breaks ? breaks.end - breaks.start : itemSpanPx(ctx, startX, durationDays);
     const visualWidth = itemVisualWidth(naturalWidth);
+    // An item with a real gap draws one bar per stretch and lays its caption
+    // out ONCE, against the first (specs/break.md §6): every fit below reads
+    // that bar's width, `visualWidth` stays the hull `ItemNode` boxes.
+    const stretches =
+        breaks && breaks.stretches.length > 1
+            ? stretchBoxes(breaks.stretches, itemStartX + itemBarInsetPx(naturalWidth), visualWidth)
+            : undefined;
+    const captionBarWidth = stretches ? stretches[0].width : visualWidth;
 
     const link = parseLinkIcon(propValue(props, 'link'));
     const hasLinkIcon = link.icon !== 'none';
@@ -599,7 +648,7 @@ export function measureItem(
     // caption-inset-bounded inner width whether or not a link icon is
     // rendered. The link-icon column's horizontal cost is borne by the
     // caption (title/meta) inset instead, see `measureItemCaption`.
-    const naturalVisualWidth = itemVisualWidth(naturalWidth);
+    const naturalVisualWidth = stretches ? captionBarWidth : itemVisualWidth(naturalWidth);
     const labelIds = propValues(props, 'labels');
     const chipSamples: ChipSample[] = [];
     for (const labelId of labelIds) {
@@ -636,7 +685,7 @@ export function measureItem(
     const footnoteIndicators = footnoteNumbersOn(node.name, ctx);
     const captionFit = measureItemCaption({
         title,
-        visualWidth,
+        visualWidth: captionBarWidth,
         metaText: meta.metaText,
         metaTrailingWidth: meta.capacityTrailingWidth,
         hasLinkIcon,
@@ -650,7 +699,7 @@ export function measureItem(
 
     // A bar too narrow for the link icon spills it, and the caption with
     // it, so the icon and the title stay adjacent; see `sequenceItem`.
-    const iconSpills = hasLinkIcon && visualWidth < MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX;
+    const iconSpills = hasLinkIcon && captionBarWidth < MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX;
     const textSpills = captionFit.fit.textSpills || iconSpills;
     // The lines the title paints on. A title that word-wrapped INSIDE the
     // bar paints on two lines; if a narrow-bar icon spill forces the caption
@@ -660,29 +709,77 @@ export function measureItem(
     // A spilled caption that would run past the axis end is truncated to
     // end within the overhang budget past it (specs/rendering.md § "Caption
     // cap at the chart's end").
-    const capped = capCaptionAtAxisEnd(
-        resolveCaptionTitleLines(title, captionFit.fit, iconSpills),
-        {
-            textSpills,
-            iconSpills,
-            barRightX: itemStartX + itemBarInsetPx(naturalWidth) + visualWidth,
-            visualWidth,
-            footnoteRun: itemFootnoteRun({
-                numbers: footnoteIndicators,
-                barWidth: visualWidth,
-                hasLinkIcon,
-                hasAfterGlyph: pickInlineDate(afterRaw) !== undefined,
-                hasBeforeGlyph: pickInlineDate(beforeRaw) !== undefined,
-            }),
-            meta,
-        },
-        ctx,
-    );
-    const lines = capped.lines;
-
+    const footnoteRun = itemFootnoteRun({
+        numbers: footnoteIndicators,
+        barWidth: captionBarWidth,
+        hasLinkIcon,
+        hasAfterGlyph: pickInlineDate(afterRaw) !== undefined,
+        hasBeforeGlyph: pickInlineDate(beforeRaw) !== undefined,
+    });
+    const titleLines = resolveCaptionTitleLines(title, captionFit.fit, iconSpills);
     // A chip set that does not fit inside the bar moves to the spill column
     // and packs into rows capped at the bar's visual width.
-    const chipPack = chipsOutside ? packSpillChips(chipSamples, visualWidth) : null;
+    const chipPack = chipsOutside ? packSpillChips(chipSamples, captionBarWidth) : null;
+
+    // With stretches, the caption cluster has three places (specs/break.md
+    // §6): inside the first stretch when nothing spills, else right of the
+    // first stretch, into the first gap, when the cluster ends before the
+    // second stretch's left edge, else right of the last stretch as a
+    // normal spill.
+    let captionPlacement: ItemMeasure['captionPlacement'];
+    let spillBarRightX: number | undefined;
+    if (stretches) {
+        const firstRight = stretches[0].x + stretches[0].width;
+        const dotSpills = captionBarWidth < MIN_BAR_WIDTH_FOR_DOT_PX;
+        const anySpill =
+            textSpills || chipsOutside || dotSpills || iconSpills || !!footnoteRun?.spills;
+        if (!anySpill) {
+            captionPlacement = 'inside';
+            spillBarRightX = firstRight;
+        } else {
+            const cluster = layoutSpillCluster({
+                barRightX: firstRight,
+                iconSpills,
+                captionWidth: textSpills ? captionColumnWidth(titleLines, meta) : null,
+                footnoteWidth: footnoteRun?.spills ? footnoteRun.width : 0,
+                dotSpills,
+            });
+            const chipsRight =
+                chipPack && chipsOutside
+                    ? firstRight + ITEM_CAPTION_SPILL_GAP_PX + widestChipRow(chipPack.rows)
+                    : 0;
+            const clusterRight = Math.max(cluster.rightX, chipsRight);
+            if (clusterRight <= stretches[1].x) {
+                captionPlacement = 'gap';
+                spillBarRightX = firstRight;
+            } else {
+                captionPlacement = 'last';
+                const lastBox = stretches[stretches.length - 1];
+                spillBarRightX = lastBox.x + lastBox.width;
+            }
+        }
+    }
+    // The caption cap at the chart's end applies where the spill column
+    // really is: a normal item's, or the last stretch's. A cluster in the
+    // first gap is inside the axis by construction.
+    const capped =
+        captionPlacement === 'gap' || captionPlacement === 'inside'
+            ? { lines: titleLines, truncated: false }
+            : capCaptionAtAxisEnd(
+                  titleLines,
+                  {
+                      textSpills,
+                      iconSpills,
+                      barRightX:
+                          spillBarRightX ?? itemStartX + itemBarInsetPx(naturalWidth) + visualWidth,
+                      visualWidth: captionBarWidth,
+                      footnoteRun,
+                      meta,
+                  },
+                  ctx,
+              );
+    const lines = capped.lines;
+
     const chipRowCount = chipPack ? chipPack.rows.length : chipSamples.length > 0 ? 1 : 0;
     // Capacity suffix renders on the same line as metaText. Treat the meta
     // line as present whenever EITHER metaText OR a capacity suffix will
@@ -707,6 +804,8 @@ export function measureItem(
         startX,
         itemStartX,
         ...(breaks ? { breaks } : {}),
+        ...(stretches ? { stretches, captionPlacement, spillBarRightX } : {}),
+        captionBarWidth,
         durationDays,
         naturalWidth,
         visualWidth,

@@ -1,16 +1,17 @@
-// specs/break.md §12 m2.s3: the scheduler (both engines) knows breaks, the
-// renderer does not yet (m3). This pins the interim behaviour: the item still
-// paints as ONE bar from its first stretch's start to its last stretch's end,
-// the next child of its lane follows that end, and the schedule exporters (which
-// m4 teaches stretches) do not throw. The "renders exactly as without" claim of
-// m1 is deliberately false now, so the m3 change that draws the stretches is a
-// visible one.
+// specs/break.md §6, §7 (m3): an item with a real gap is drawn as one bar per
+// stretch on engine C's dates, joined by a dotted connector, in the SVG and in
+// the PNG resvg rasterizes from it; the next child of its lane follows the
+// item's end, and the schedule exporters (which m4 teaches stretches) do not
+// throw.
 
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { createNowlineServices, type NowlineFile, resolveIncludes } from '@nowline/core';
 import { exportDocument, type HostEnv, type RenderInputs } from '@nowline/export';
 import { layoutRoadmap, type PositionedItem, scheduleRoadmap } from '@nowline/layout';
 import { renderSvg } from '@nowline/renderer';
+import { initWasm, Resvg } from '@resvg/resvg-wasm';
 import { URI } from 'langium';
 import { describe, expect, it } from 'vitest';
 
@@ -103,13 +104,13 @@ function itemsOf(
     return out;
 }
 
-describe('items with breaks, until the renderer draws stretches (m3)', () => {
+describe('items with breaks', () => {
     it('the fixture really has breaks', () => {
         expect(WITH_BREAKS).not.toBe(WITHOUT_BREAKS);
         expect(WITH_BREAKS.match(/break /g)?.length).toBe(4);
     });
 
-    it('paints one bar from the first stretch start to the last stretch end', async () => {
+    it('positions one bar per stretch on the dates of the schedule', async () => {
         const { file, resolved, model } = await layoutOf(WITH_BREAKS, 'bar');
         const schedule = scheduleRoadmap(file, resolved, { today: FIXED_TODAY });
         const warehouse = schedule.items.get('warehouse');
@@ -120,14 +121,19 @@ describe('items with breaks, until the renderer draws stretches (m3)', () => {
             originX +
             schedule.calendar.working.workingIndexOf(schedule.startDate, date) * pixelsPerDay;
         const bar = itemsOf(model).get('warehouse')!;
-        expect(bar.dateSpan.startX).toBeCloseTo(xOf(warehouse!.stretches![0].start), 6);
-        expect(bar.dateSpan.endX).toBeCloseTo(xOf(warehouse!.stretches![1].end), 6);
-        expect(bar.box.width).toBeGreaterThan(0);
+        const [first, second] = warehouse!.stretches!;
+        expect(bar.dateSpan.startX).toBeCloseTo(xOf(first.start), 6);
+        expect(bar.dateSpan.endX).toBeCloseTo(xOf(second.end), 6);
+        // The box is the hull; the stretches are the bars inside it.
+        expect(bar.stretches).toHaveLength(2);
         expect(bar.box.x + bar.box.width).toBeLessThanOrEqual(bar.dateSpan.endX);
-        // And it is much wider than the same item with no break: it spans the pause.
+        expect(bar.stretches![0].x + bar.stretches![0].width).toBeCloseTo(xOf(first.end), 3);
+        expect(bar.stretches![1].x).toBeCloseTo(xOf(second.start), 3);
+        // And the hull spans the pause, so it is much wider than the same item with no break.
         const plain = itemsOf((await layoutOf(WITHOUT_BREAKS, 'bar-plain')).model).get(
             'warehouse',
         )!;
+        expect(plain.stretches).toBeUndefined();
         expect(bar.box.width).toBeGreaterThan(plain.box.width);
     });
 
@@ -138,6 +144,8 @@ describe('items with breaks, until the renderer draws stretches (m3)', () => {
         const dashboards = items.get('dashboards')!;
         expect(dashboards.dateSpan.startX).toBeGreaterThanOrEqual(warehouse.dateSpan.endX - 1e-6);
         expect(dashboards.box.x).toBeGreaterThan(warehouse.box.x + warehouse.box.width - 1);
+        // The caption sits in the first gap, so the next child keeps the row.
+        expect(dashboards.box.y).toBe(warehouse.box.y);
     });
 
     it('lays the waved item out in the wave its last piece holds open', async () => {
@@ -151,12 +159,53 @@ describe('items with breaks, until the renderer draws stretches (m3)', () => {
         expect(foundations!.endX).toBeLessThanOrEqual(launch!.startX + 1e-6);
     });
 
-    it('renders the SVG with the item as one bar', async () => {
+    it('renders one bar per stretch and a connector across each gap', async () => {
         const { model } = await layoutOf(WITH_BREAKS, 'render');
         const svg = await renderSvg(model);
         expect(svg).toContain('Warehouse');
-        // No stretch, connector or seam is drawn yet (m3).
-        expect(svg).not.toContain('break-connector');
+        // warehouse (2 stretches, 1 gap), search (3 stretches, 2 gaps), a (2, 1).
+        expect(svg.match(/data-layer="break-connector"/g)).toHaveLength(4);
+        const warehouse = /<g data-id="warehouse" data-layer="item">(.*?)<\/g>/s.exec(svg)![1];
+        expect(warehouse.match(/<path [^>]*stroke=/g)).toHaveLength(2);
+        expect(warehouse).toContain('Paused 2026-01-17 to 2026-02-23');
+    });
+
+    it('rasterizes the stretches and the dotted connector to PNG', async () => {
+        const { model } = await layoutOf(WITH_BREAKS, 'png');
+        const svg = await renderSvg(model);
+        const wasmPath = createRequire(import.meta.url).resolve('@resvg/resvg-wasm/index_bg.wasm');
+        await initWasm(readFileSync(wasmPath));
+        const raster = (source: string) => {
+            const image = new Resvg(source, { fitTo: { mode: 'original' } }).render();
+            return { pixels: image.pixels, width: image.width };
+        };
+        const withLine = raster(svg);
+        // The same drawing with the connector lines removed.
+        const withoutLine = raster(
+            svg.replace(/<line [^>]*data-layer="break-connector"[^>]*\/>/g, ''),
+        );
+        expect(withLine.width).toBe(withoutLine.width);
+
+        const bar = itemsOf(model).get('warehouse')!;
+        const [first, second] = bar.stretches!;
+        const y = Math.round(bar.box.y + bar.box.height);
+        const pixel = (img: typeof withLine, x: number, row: number): string => {
+            const at = (row * img.width + Math.round(x)) * 4;
+            return [...img.pixels.slice(at, at + 4)].join(',');
+        };
+        // The connector paints pixels in the gap, on the bottom edge's rows.
+        let differing = 0;
+        for (let x = first.x + first.width + 2; x < second.x - 2; x += 1) {
+            for (const row of [y - 1, y]) {
+                if (pixel(withLine, x, row) !== pixel(withoutLine, x, row)) differing += 1;
+            }
+        }
+        expect(differing).toBeGreaterThan((second.x - first.x - first.width) / 8);
+        // A stretch is painted (its fill differs from the open gap beside it), square on the gap side.
+        const mid = bar.box.y + bar.box.height / 2;
+        expect(pixel(withLine, second.x + second.width / 2, Math.round(mid))).not.toBe(
+            pixel(withLine, first.x + first.width + 20, Math.round(mid)),
+        );
     });
 
     for (const format of ['svg', 'xlsx', 'msproj', 'mermaid'] as const) {
