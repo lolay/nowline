@@ -41,6 +41,13 @@ export interface WaveLayoutState {
     /** `S_k` / `E_k` in px (0-based) that the current pass floors with and seeds. */
     S: readonly number[];
     E: readonly number[];
+    /**
+     * Which `E_k` the current pass read (0-based), through `waveEndX`'s
+     * lookups and `isOnWaveBoundary`: the driver needs a confirming pass for
+     * a changed `E_k` only when a pass read it (`WavePassResult.endRead`).
+     * Every read of `E` while the barrier solves must mark it here.
+     */
+    endRead: boolean[];
     /** The current pass: floors from `S`, plus the member-end accumulator. */
     pass: WavePass;
     /**
@@ -85,6 +92,7 @@ export function createWaveLayoutState(
         floors: waveFloorDates(plan).map((d) => (d ? scale.forward(d) : null)),
         S,
         E: S,
+        endRead: S.map(() => false),
         pass: new WavePass(plan, S),
         frozen: false,
         backgroundTooltip,
@@ -100,13 +108,16 @@ export function beginWavePass(
 ): void {
     state.S = S;
     state.E = E;
+    state.endRead = S.map(() => false);
     state.pass = new WavePass(state.plan, S);
 }
 
 /**
  * Freeze the state on the driver's result. The last pass the driver ran
- * used exactly `result.S` / `result.E` (on convergence and when capped),
- * so `state.pass` already floors with the solved starts.
+ * used exactly `result.S` (on convergence and when capped), so
+ * `state.pass` already floors with the solved starts. It used `result.E`
+ * only where it read it (`endRead`): the caller re-seeds the edge maps
+ * that pass left (`seedWaveEdges`).
  */
 export function freezeWaves(state: WaveLayoutState, result: WaveBarrierResult): void {
     state.S = result.S;
@@ -131,6 +142,20 @@ export function seedWaveEdges(
         left.set(id, state.S[i]);
         right.set(id, state.E[i]);
     });
+}
+
+/**
+ * The end edge of an entity reference: `entityRightEdges.get(ref)`, which
+ * for a wave id is its seeded `E_k`. Every lookup of an end edge goes
+ * through here, so a pass records the `E_k` it read (`endRead`).
+ */
+export function waveEndX(ref: string, ctx: LayoutContext): number | undefined {
+    const state = ctx.waves;
+    if (state && !state.frozen) {
+        const k = state.plan.index.get(ref);
+        if (k !== undefined) state.endRead[k - 1] = true;
+    }
+    return ctx.entityRightEdges.get(ref);
 }
 
 /**
@@ -165,6 +190,7 @@ export function waveRoleOf(node: ItemDeclaration, ctx: LayoutContext): Positione
 
 /** True when `x` sits on a wave boundary: any `S_k` or `E_k` except the origin. */
 export function isOnWaveBoundary(state: WaveLayoutState, x: number): boolean {
+    if (!state.frozen) state.endRead.fill(true);
     for (const b of [...state.S, ...state.E]) {
         if (Math.abs(b - state.origin) < WAVE_EDGE_TOLERANCE_PX) continue;
         if (Math.abs(x - b) < WAVE_EDGE_TOLERANCE_PX) return true;
