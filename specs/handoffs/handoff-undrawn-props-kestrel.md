@@ -3,8 +3,8 @@
 Branch: `claude/beautiful-clarke-cehnm4` (harness-assigned). Base: `main` at `58bd13c`
 (after lolay/nowline#288 `NL.W0706` and lolay/nowline#285).
 
-Status: Step 1 (inventory) done. **Waiting on the Owner** to pick scope and code
-shape before Step 2. Nothing implemented yet.
+Status: Step 1 (inventory) done; Owner answered the first dialog (below). **Waiting on
+the Owner** to approve the PR split and PR 1 scope. Nothing implemented yet.
 
 ## How the facts were gathered
 
@@ -70,7 +70,39 @@ Entity-specific keys in `ENTITY_KNOWN_PROPS` not listed above are drawn or used
 milestone `date`/`after`, footnote `on`, size `effort`, wave `after`, swimlane
 `capacity`/`utilization-*`, all item keys).
 
-## Pending question (verbatim to the Owner)
+## Owner's answers (first dialog, 2026-12-01)
+
+- Code shape: **generalize `NL.W0706`** (unreleased) instead of a new code.
+- Principle: "When something is Meta, if there is a way to export the value that isn't
+  forced or silly then do so. If not, warn." Style is never Meta: apply each style key
+  the entity can show (e.g. a size's text colour), warn on keys it can't (a size's bg).
+- link: roadmap Display + Meta; person, team Meta; item Display + Meta.
+- description: Meta on every entity (roadmap, person, team, label, size, status, wave,
+  anchor, milestone, footnote, swimlane, parallel, group, item).
+- style: Display on person, team, size, status, anchor, milestone, footnote.
+- owner: roadmap Meta + Display; person stays W0700; team Meta; wave Meta; anchor,
+  milestone Meta; footnote Meta; parallel, group Display + Meta.
+- status: roadmap Meta; wave Meta; anchor, milestone Meta.
+- Marker/footnote style and default lines: "see the previous question".
+
+## Proposed split (awaiting approval)
+
+Runner pushes only to this branch, so PRs 2-4 become cards for new sessions.
+
+1. This branch, no visual change: new keys (owner on roadmap/team/wave/anchor/
+   milestone/footnote; status on roadmap/wave/anchor/milestone; `description` directive
+   on roadmap, a grammar change), XLSX export of every Meta cell, generalized
+   `NL.W0706` wherever no sensible export exists.
+2. Display (visual, gated): roadmap link and owner in the header; owner on group and
+   parallel headers.
+3. Display (visual, gated): style on person, team, size, status, anchor, milestone,
+   footnote, plus a warning for style keys an entity can't apply.
+4. Default lines (likely visual, gated): apply bulk state per `dsl.md:1024`
+   (`default item status:/labels:/capacity:`), warn on inert keys via `NL.W0706`.
+Unnumbered cards: `description:` property form to `NL.W0700` with a directive hint;
+inert `after:`/`before:` ids on swimlanes and `before:<id>` on groups/parallels.
+
+## First question (asked and answered above)
 
 Scope and code shape; see the session's question dialog. Proposed: one generic
 `NL.W0707` (key, entity, isDefault) for Meta/Inert/Data-not-drawn cells; decide
