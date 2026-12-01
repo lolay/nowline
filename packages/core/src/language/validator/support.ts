@@ -3,24 +3,12 @@
 // nowline-validator.ts as-is.
 
 import type { AstNode, Properties, ValidationAcceptor } from 'langium';
-import type { NowlineFile } from '../../generated/ast.js';
-import { isRealIsoDate, propKey } from '../../util/props.js';
 import { acceptTr, type DiagnosticInfo } from '../accept-tr.js';
 import type { BreakFinding } from '../breaks.js';
-import type { StartState } from '../inline-date-pins.js';
 import type { WaveFinding } from '../waves.js';
 
-export type { StartState } from '../inline-date-pins.js';
-
-export function resolveLocalStart(file: NowlineFile | undefined): StartState {
-    const prop = file?.roadmapDecl?.properties.find((p) => propKey(p) === 'start');
-    if (!prop) return { kind: 'missing' };
-    const raw = prop.value;
-    if (!raw || !isRealIsoDate(raw)) return { kind: 'invalid' };
-    return { kind: 'valid', iso: raw, date: new Date(raw) };
-}
-
 export { acceptTr, type DiagnosticInfo } from '../accept-tr.js';
+export { resolveLocalStart, type StartState } from '../inline-date-pins.js';
 
 // Translate a wave-rule finding (`waves.ts`) into a diagnostic. Coded
 // findings go through `acceptTr`; the one uncoded rule (WV8) keeps its

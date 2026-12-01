@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:689cfc7a4a07cbf9d9075635f773be1fbb21148c5be084eb86ee046e69d53e3c
+.\" translated-from: nowline.5 sha256:b14864d8825a3dc0854dea79b070a58036d2cc892741be2a3739dd9f39432447
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -3033,6 +3033,23 @@ chaque fichier inclus est vérifié d'après ses propres couleurs et celles de
 ses propres inclusions
 .Sy config:merge ,
 jamais celles du fichier qui l'inclut.
+.Pp
+Une date en ligne sur
+.Sy after:
+ou
+.Sy before:
+est jugée d'après le
+.Sy start:
+sous lequel le fichier est rendu
+.Pq Sy NL.E0412 , Sy NL.E0413\ :
+celui de sa propre ligne
+.Sy roadmap ,
+sinon celui de son parent.
+Un enfant
+.Sy roadmap:ignore ,
+dont le contenu est écarté, n'est jugé que d'après un
+.Sy start:
+qui lui est propre.
 Un fichier qui n'a pas pu être analysé est ignoré.
 .It
 Avec

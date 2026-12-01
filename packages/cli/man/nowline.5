@@ -2884,6 +2884,23 @@ each included file is checked against its own colors and those of its
 own
 .Sy config:merge
 includes, never those of the file that includes it.
+.Pp
+An inline date on
+.Sy after:
+or
+.Sy before:
+is judged against the
+.Sy start:
+the file renders under
+.Pq Sy NL.E0412 , Sy NL.E0413 :
+the one on its own
+.Sy roadmap
+line, else its parent's.
+A
+.Sy roadmap:ignore
+child, whose content is dropped, is judged only by a
+.Sy start:
+of its own.
 A file that failed to parse is skipped.
 .It
 On

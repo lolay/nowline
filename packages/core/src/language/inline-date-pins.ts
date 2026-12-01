@@ -5,7 +5,7 @@
 // no validator code.
 
 import type { AstNode, ValidationAcceptor } from 'langium';
-import type { EntityProperty, NowlineFile } from '../generated/ast.js';
+import type { EntityProperty, NowlineFile, RoadmapDeclaration } from '../generated/ast.js';
 import {
     isBreakDeclaration,
     isGroupBlock,
@@ -26,12 +26,37 @@ export type StartState =
     | { kind: 'missing' };
 
 /**
- * The start an included file's pins are checked against: none, so rules 27
- * and 28 (NL.E0412, NL.E0413) stay silent. A child with no `roadmap` takes
- * its start from its parent, so judging its dates against its own absent
- * `start:` would report a file that renders correctly.
+ * A start that is not judged: rules 27 and 28 (NL.E0412, NL.E0413) stay
+ * silent. The include resolver passes it for a child whose `start:` disagrees
+ * with its parent's, which is NL.E0207's to report (Include rule 11).
  */
 export const UNJUDGED_START: StartState = { kind: 'invalid' };
+
+/**
+ * The roadmap `start:` as written. An impossible day (`2026-02-30`) reads as
+ * absent, as it does in layout; the validator reports it as NL.E0405. (`new
+ * Date` would roll it over to March 2, so a parent and child could disagree
+ * on a day neither names.)
+ */
+export function readStartProp(decl: RoadmapDeclaration | undefined): string | undefined {
+    const prop = decl?.properties.find((p) => propKey(p) === 'start');
+    if (!prop?.value || !isRealIsoDate(prop.value)) return undefined;
+    return prop.value;
+}
+
+/** True when the file's `roadmap` line carries a `start:` key, valid or not. */
+export function declaresStart(file: NowlineFile): boolean {
+    return file.roadmapDecl?.properties.some((p) => propKey(p) === 'start') ?? false;
+}
+
+/** The start a file's own `roadmap` line gives it, as the validator reads it. */
+export function resolveLocalStart(file: NowlineFile | undefined): StartState {
+    const prop = file?.roadmapDecl?.properties.find((p) => propKey(p) === 'start');
+    if (!prop) return { kind: 'missing' };
+    const raw = prop.value;
+    if (!raw || !isRealIsoDate(raw)) return { kind: 'invalid' };
+    return { kind: 'valid', iso: raw, date: new Date(raw) };
+}
 
 // --- Rules 24a/24b/27/28 (inline-date pins on after:/before:) ---
 // An inline ISO date literal in `after:` or `before:` pins the entity
