@@ -1,0 +1,3 @@
+```release-note:fixed
+A color name that resolves to no `color` declaration (`NL.E0801`), or to one declared later in the file (`NL.E0819`), in an included file's `style` or `default` is now an error, reported at the included file's line, in every `config:` and `roadmap:` mode. Before, only the root file's color names were checked, so `nowline parent.nowline` was silent where `nowline child.nowline` reported `bg: nope`. Each included file is checked against its own colors and those of its own `config:merge` includes, never the colors of the file that includes it. A file that already carried one now exits 1 when it is included. An inline `after:`/`before:` date against the roadmap `start:` is still checked only in the root file.
+```

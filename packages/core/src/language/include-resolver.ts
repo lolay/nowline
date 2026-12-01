@@ -58,7 +58,7 @@ import {
 } from '../util/posix-path.js';
 import { isRealIsoDate } from '../util/props.js';
 import { checkIncludedBreaks } from './include-breaks.js';
-import { checkMergedColors } from './include-colors.js';
+import { checkIncludedColors, checkMergedColors } from './include-colors.js';
 import { checkIncludedReferences, checkIncludedStatuses } from './include-references.js';
 import { checkMergedSwimlanes } from './include-swimlanes.js';
 import { checkMergedSymbols } from './include-symbols.js';
@@ -361,6 +361,7 @@ export async function resolveIncludes(
     ctx.diagnostics.push(
         ...inSourceOrder([
             ...checkIncludedValues(absPath, ctx.edges),
+            ...checkIncludedColors(absPath, ctx.edges, ctx.processed, ctx.incompleteConfig),
             ...checkIncludedReferences(absPath, ctx.edges),
             ...checkIncludedStatuses(file, absPath, config, content, ctx.edges, ctx.files, (abs) =>
                 relative(ctx.displayBase, abs),
