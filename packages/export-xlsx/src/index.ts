@@ -34,6 +34,7 @@ import type {
     MilestoneDeclaration,
     NowlineFile,
     ParallelBlock,
+    ParallelContent,
     PersonDeclaration,
     SizeDeclaration,
     StatusDeclaration,
@@ -383,47 +384,19 @@ function collectFromSwimlane(
 ): void {
     const breadcrumbStr = breadcrumb.filter((s) => s.length > 0).join('.');
     for (const child of lane.content) {
-        addSwimlaneChild(child, breadcrumbStr, group, parallel, rows, schedule, defaults);
+        addContentRow(child, breadcrumbStr, group, parallel, rows, schedule, defaults);
     }
 }
 
-function addSwimlaneChild(
-    child: SwimlaneContent,
-    swimlane: string,
-    group: string,
-    parallel: string,
-    rows: ItemRow[],
-    schedule: RoadmapSchedule,
-    defaults: DefaultLines,
-): void {
-    if (child.$type === 'ItemDeclaration') {
-        rows.push(itemRow(child, swimlane, group, parallel, schedule, defaults));
-        return;
-    }
-    if (child.$type === 'GroupBlock') {
-        const g = child.name ?? displayLabel(child);
-        for (const grandchild of (child as GroupBlock).content as GroupContent[]) {
-            addGroupChild(grandchild, swimlane, g, parallel, rows, schedule, defaults);
-        }
-        return;
-    }
-    if (child.$type === 'ParallelBlock') {
-        const p = child.name ?? displayLabel(child);
-        for (const grandchild of (child as ParallelBlock).content) {
-            if (grandchild.$type === 'ItemDeclaration') {
-                rows.push(itemRow(grandchild, swimlane, group, p, schedule, defaults));
-            } else if (grandchild.$type === 'GroupBlock') {
-                const g = grandchild.name ?? displayLabel(grandchild);
-                for (const inner of (grandchild as GroupBlock).content as GroupContent[]) {
-                    addGroupChild(inner, swimlane, g, p, rows, schedule, defaults);
-                }
-            }
-        }
-    }
-}
-
-function addGroupChild(
-    child: GroupContent,
+/**
+ * Emit one Items row per item under `child`, however deep. Groups and
+ * parallels nest in any order (`GroupContent` allows both, `ParallelContent`
+ * allows groups), so this recurses instead of unrolling a fixed depth.
+ * A nested group extends the dotted Group path; a parallel replaces the
+ * Parallel column and keeps the enclosing group.
+ */
+function addContentRow(
+    child: SwimlaneContent | GroupContent | ParallelContent,
     swimlane: string,
     group: string,
     parallel: string,
@@ -436,15 +409,13 @@ function addGroupChild(
     } else if (child.$type === 'GroupBlock') {
         const sub = child.name ?? displayLabel(child);
         const nested = group ? `${group}.${sub}` : sub;
-        for (const grandchild of (child as GroupBlock).content as GroupContent[]) {
-            addGroupChild(grandchild, swimlane, nested, parallel, rows, schedule, defaults);
+        for (const grandchild of child.content) {
+            addContentRow(grandchild, swimlane, nested, parallel, rows, schedule, defaults);
         }
     } else if (child.$type === 'ParallelBlock') {
         const p = child.name ?? displayLabel(child);
-        for (const grandchild of (child as ParallelBlock).content) {
-            if (grandchild.$type === 'ItemDeclaration') {
-                rows.push(itemRow(grandchild, swimlane, group, p, schedule, defaults));
-            }
+        for (const grandchild of child.content) {
+            addContentRow(grandchild, swimlane, group, p, rows, schedule, defaults);
         }
     }
 }
