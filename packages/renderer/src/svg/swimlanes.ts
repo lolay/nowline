@@ -196,7 +196,12 @@ function renderContainer(
             parts.push(
                 textTag(
                     {
-                        x: num(ownerX + glyphSize + CONTAINER_HEADER_OWNER_GLYPH_GAP_PX),
+                        // `icon:none` drops the glyph, and the name takes its slot.
+                        x: num(
+                            c.ownerIcon?.kind === 'none'
+                                ? ownerX
+                                : ownerX + glyphSize + CONTAINER_HEADER_OWNER_GLYPH_GAP_PX,
+                        ),
                         y: num(baselineY),
                         ...fontAttrs(c.style, fonts, CONTAINER_HEADER_TITLE_FONT_SIZE_PX),
                         // Always regular, as layout reserves it, whatever

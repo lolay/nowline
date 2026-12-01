@@ -165,7 +165,8 @@ export function renderHeader(
         authorParts.push(
             textTag(
                 {
-                    x: num(textX + ownerIndent),
+                    // `icon:none` drops the glyph, and the name takes its slot.
+                    x: num(h.ownerIcon?.kind === 'none' ? textX : textX + ownerIndent),
                     y: num(y),
                     'font-family': fonts[h.style.font],
                     'font-size': HEADER_AUTHOR_FONT_SIZE_PX,

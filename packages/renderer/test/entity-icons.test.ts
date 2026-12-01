@@ -150,3 +150,30 @@ swimlane s style:tint
         expect(none).toBe(plain);
     });
 });
+
+describe('an owner with icon:none', () => {
+    it('draws no glyph in a group header and puts the name in its slot', async () => {
+        const source = `nowline v1
+
+config
+
+style bare
+  icon: none
+
+roadmap r start:2026-01-05 length:8w
+
+person sam "Sam" style:bare
+
+swimlane s
+  group g "G" owner:sam
+    item b duration:1w
+`;
+        const svg = await renderSvg(await parseToModel(source));
+        const plain = await renderSvg(await parseToModel(source.replace(' style:bare', '')));
+        expect(plain).toContain(BUILTIN_ICON_SVG.person.body);
+        expect(svg).not.toContain(BUILTIN_ICON_SVG.person.body);
+        const nameX = (out: string): number =>
+            Number(/<text[^>]*x="([\d.]+)"[^>]*>Sam<\/text>/.exec(out)?.[1]);
+        expect(nameX(svg)).toBeLessThan(nameX(plain));
+    });
+});
