@@ -17,6 +17,7 @@ import { messages as frFRMessages } from './messages.fr-FR.js';
 export type * from './break-message-types.js';
 export type { MessageCode } from './codes.js';
 export type * from './include-message-types.js';
+export type * from './style-message-types.js';
 export type * from './wave-message-types.js';
 
 // `messages.en.ts` re-exported with its inferred type so other locales

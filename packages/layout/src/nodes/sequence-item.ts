@@ -5,6 +5,7 @@
 // then register it in the context's entity maps.
 
 import type { ItemDeclaration } from '@nowline/core';
+import { withDefaultProps } from '@nowline/core/internal';
 import { formatIsoDate, propValue, propValues } from '../dsl-utils.js';
 import { computeItemInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
@@ -30,11 +31,17 @@ import {
 import { statusDotColor } from '../status-dot.js';
 import { estimateTextWidth } from '../text-measure.js';
 import { PROGRESS_STRIP_HEIGHT_PX } from '../themes/shared.js';
-import type { BoundingBox, PositionedItem, PositionedLabelChip } from '../types.js';
+import type {
+    BoundingBox,
+    PositionedItem,
+    PositionedLabelChip,
+    ResolvedStyle,
+    StatusKind,
+} from '../types.js';
 import { waveHatchKind } from '../wave-hatch.js';
 import { accumulateWaveMember, waveFloorX, waveRoleOf } from '../wave-layout.js';
 import { itemSpanPx } from '../working-span.js';
-import { buildLabelChip, type ItemMeasure, measureItem } from './item-measure.js';
+import { buildLabelChip, type ItemMeasure, itemStatusStyle, measureItem } from './item-measure.js';
 import { ItemNode, traceItemNode } from './item-node.js';
 
 /**
@@ -81,7 +88,14 @@ export function sequenceItem(
         );
     }
     const { naturalWidth, style, status, progress, footnoteIndicators, caption } = measure;
-    const { metaText, ownerDisplay, capacity, capacityTrailingWidth } = measure.meta;
+    const {
+        metaText,
+        ownerDisplay,
+        capacity,
+        capacityTrailingWidth,
+        metaRuns,
+        metaStyleExtraWidth,
+    } = measure.meta;
     const linkInfo = measure.link;
     const hasLinkIcon = linkInfo.icon !== 'none';
     const chipSamples = measure.chips.samples;
@@ -308,7 +322,10 @@ export function sequenceItem(
         // line (text + capacity suffix). `capacityTrailingWidth` is 0 when
         // no capacity suffix is rendered, so this stays a no-op for items
         // without `capacity:`.
-        const metaW = (metaText ? estimateTextWidth(metaText, 11) : 0) + capacityTrailingWidth;
+        const metaW =
+            (metaText ? estimateTextWidth(metaText, 11) : 0) +
+            capacityTrailingWidth +
+            metaStyleExtraWidth;
         captionSpillWidth = Math.max(titleW, metaW);
     }
     const spill = layoutSpillCluster({
@@ -395,7 +412,7 @@ export function sequenceItem(
             : {}),
         dateSpan: { startX: logicalLeft, endX: logicalRight },
         status,
-        statusDotColor: statusDotColor(status, style.bg, ctx.styleCtx.theme),
+        statusDotColor: itemStatusDotColor(node.properties, status, style, ctx),
         progressFraction: progress,
         footnoteIndicators,
         ...(footnoteRun ? { footnoteText: footnoteRun.text } : {}),
@@ -410,6 +427,7 @@ export function sequenceItem(
         owner,
         description,
         metaText,
+        ...(metaRuns ? { metaRuns } : {}),
         textSpills,
         dotSpills,
         iconSpills,
@@ -457,6 +475,24 @@ export function sequenceItem(
  * reference it). Distinct items always start at distinct positions, so the
  * handle is unique within a file.
  */
+/**
+ * The status dot's colour: a styled status's `fg` where it also set the
+ * bar's border (the item's own chain left `fg` at the theme's), else the
+ * theme's dot for the bar's fill (`statusDotColor`), so the dot never
+ * disagrees with an item that styles its own border.
+ */
+function itemStatusDotColor(
+    props: ItemDeclaration['properties'],
+    status: StatusKind,
+    style: ResolvedStyle,
+    ctx: LayoutContext,
+): string {
+    // As `measureItem` reads it: a `default item status:` counts.
+    const fg = itemStatusStyle(withDefaultProps('item', props, ctx.styleCtx.defaults), ctx)?.fg;
+    if (fg !== undefined && style.fg === fg) return fg;
+    return statusDotColor(status, style.bg, ctx.styleCtx.theme);
+}
+
 export function syntheticItemKey(node: ItemDeclaration): string {
     const start = node.$cstNode?.range.start;
     return `#item@${start ? start.line + 1 : 0}:${start ? start.character + 1 : 0}`;

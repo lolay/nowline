@@ -26,6 +26,7 @@ import {
     PROGRESS_STRIP_HEIGHT_PX,
     TEXT_SIZE_PX,
 } from '@nowline/layout';
+import { type FootnoteInks, footnoteRunMarkup, metaTextMarkup } from './authored.js';
 import { BUILTIN_ICON_SVG, CAPACITY_ICON_SVG } from './icons.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
 import { fontAttrs, rectFrame, stretchFrame } from './primitives.js';
@@ -146,6 +147,8 @@ export function renderCapacitySuffix(
  */
 function renderItemMetaLine(opts: {
     metaText: string | undefined;
+    /** `metaText`'s inner markup: escaped, with a styled run per `<tspan>`. */
+    metaMarkup: string;
     capacity: PositionedCapacity | null;
     x: number;
     baselineY: number;
@@ -153,7 +156,7 @@ function renderItemMetaLine(opts: {
     fontFamily: string;
     color: string;
 }): string {
-    const { metaText, capacity, x, baselineY, fontSize, fontFamily, color } = opts;
+    const { metaText, metaMarkup, capacity, x, baselineY, fontSize, fontFamily, color } = opts;
     if (!metaText && !capacity) return '';
     const baseAttrs = {
         'font-family': fontFamily,
@@ -161,7 +164,7 @@ function renderItemMetaLine(opts: {
         fill: color,
     } as const;
     if (!capacity) {
-        return textTag({ x: num(x), y: num(baselineY), ...baseAttrs }, metaText!);
+        return tag('text', { x: num(x), y: num(baselineY), ...baseAttrs }, metaMarkup);
     }
     if (!metaText) {
         return renderCapacitySuffix(capacity, x, baselineY, fontSize, fontFamily, color);
@@ -172,17 +175,12 @@ function renderItemMetaLine(opts: {
         ` font-size="${fontSize}" fill="${escAttr(color)}">`;
     const { text: numberStr, icon } = capacity;
     if (!icon) {
-        return (
-            openText +
-            escText(metaText) +
-            `<tspan dx="${sepDx}">${escText(numberStr)}</tspan>` +
-            '</text>'
-        );
+        return `${openText}${metaMarkup}<tspan dx="${sepDx}">${escText(numberStr)}</tspan></text>`;
     }
     if (icon.kind === 'builtin' && icon.name === 'multiplier') {
         return (
             openText +
-            escText(metaText) +
+            metaMarkup +
             `<tspan dx="${sepDx}">${escText(numberStr)}\u00D7</tspan>` +
             '</text>'
         );
@@ -191,7 +189,7 @@ function renderItemMetaLine(opts: {
         const glyphDx = num(fontSize * 0.1);
         return (
             openText +
-            escText(metaText) +
+            metaMarkup +
             `<tspan dx="${sepDx}">${escText(numberStr)}</tspan>` +
             `<tspan dx="${glyphDx}">${escText(icon.text)}</tspan>` +
             '</text>'
@@ -211,7 +209,7 @@ function renderItemMetaLine(opts: {
     const iconY = baselineY - fontSize * 0.85;
     const textPart =
         openText +
-        escText(metaText) +
+        metaMarkup +
         '</text>' +
         textTag({ x: num(numberX), y: num(baselineY), ...baseAttrs }, numberStr);
     const iconPart = `<svg x="${num(iconX)}" y="${num(iconY)}" width="${num(iconSize)}" height="${num(iconSize)}" viewBox="${def.viewBox}" style="color:${escAttr(color)}" aria-hidden="true">${def.body}</svg>`;
@@ -528,6 +526,7 @@ function renderItemCaption(
         parts.push(
             renderItemMetaLine({
                 metaText: i.metaText,
+                metaMarkup: i.metaText ? metaTextMarkup(i.metaText, i.metaRuns, fonts) : '',
                 capacity: i.capacity,
                 x: captionX,
                 baselineY: i.box.y + itemCaptionMetaBaselineOffset(titleLines.length),
@@ -545,6 +544,7 @@ function renderItemFootnoteIndicators(
     i: PositionedItem,
     palette: Theme,
     fonts: FontFamilies,
+    inks: FootnoteInks,
 ): string {
     // One run of text (`"4,12"`, or `"1,2,+"` past three), as layout chose
     // it (`itemFootnoteRun`). Two render modes:
@@ -563,7 +563,8 @@ function renderItemFootnoteIndicators(
     if (!text) return '';
     const footnoteY = i.box.y + ITEM_FOOTNOTE_INDICATOR_BASELINE_OFFSET_PX;
     const spilled = i.footnoteSpills && i.footnoteSpillStartX !== null;
-    return textTag(
+    return tag(
+        'text',
         {
             x: num(
                 spilled
@@ -577,7 +578,7 @@ function renderItemFootnoteIndicators(
             fill: spilled ? palette.entities.item.text : i.style.text,
             'text-anchor': spilled ? null : 'end',
         },
-        text,
+        footnoteRunMarkup(text, inks),
     );
 }
 
@@ -685,6 +686,7 @@ export function renderItem(
     idPrefix: string,
     palette: Theme,
     fonts: FontFamilies,
+    inks: FootnoteInks,
 ): string {
     const parts: string[] = [];
     parts.push(renderItemTooltip(i));
@@ -697,7 +699,7 @@ export function renderItem(
     // glyph reads against the bar fill the same way the meta text does.
     parts.push(renderInlineDatePins(i.inlineDatePins, i.style.fg));
     parts.push(renderItemCaption(i, itemCaptionX(i, options), palette, fonts));
-    parts.push(renderItemFootnoteIndicators(i, palette, fonts));
+    parts.push(renderItemFootnoteIndicators(i, palette, fonts, inks));
     parts.push(renderItemLinkIcon(i, options, palette));
     parts.push(renderItemOverflowTail(i, palette, fonts));
     parts.push(renderItemLabelChips(i, fonts));

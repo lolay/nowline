@@ -30,6 +30,7 @@ import {
     WAVE_STYLED_STRIP_MIX_OPACITY,
     WAVE_STYLED_TINT_OPACITY,
 } from '@nowline/layout';
+import { type FootnoteInks, footnoteRunMarkup } from './authored.js';
 import { renderInlineDatePins } from './item.js';
 import { endsPath, intersectBox } from './primitives.js';
 import type { FontFamilies } from './render.js';
@@ -329,6 +330,7 @@ export function renderWaveLabels(
     model: PositionedRoadmap,
     palette: Theme,
     fonts: FontFamilies,
+    inks: FootnoteInks,
 ): string {
     const t = model.timeline;
     const strip = t.waveStrip;
@@ -401,7 +403,8 @@ export function renderWaveLabels(
         if (superscripts) {
             // Right-aligned in the cell, like an item's run.
             parts.push(
-                textTag(
+                tag(
+                    'text',
                     {
                         x: num(superscripts.rightX),
                         y: num(strip.y + WAVE_SUPERSCRIPT_BASELINE_OFFSET_PX),
@@ -411,7 +414,7 @@ export function renderWaveLabels(
                         fill: w.style.text,
                         'text-anchor': 'end',
                     },
-                    superscripts.text,
+                    footnoteRunMarkup(superscripts.text, inks),
                 ),
             );
         }

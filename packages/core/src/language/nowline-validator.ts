@@ -59,6 +59,7 @@ export function registerValidationChecks(services: NowlineServices): void {
             validator.checkDuplicateSizeIds,
             validator.checkCalendarBlockConsistency,
             validator.checkHiddenTimelineStrip,
+            validator.checkStyleReferencesDrawn,
             validator.checkPersonDeclarations,
             validator.checkDuplicateSymbolIds,
             validator.checkSymbolReferences,
@@ -380,6 +381,10 @@ export class NowlineValidator {
 
     checkHiddenTimelineStrip(file: NowlineFile, accept: ValidationAcceptor): void {
         style.checkHiddenTimelineStrip(file, accept);
+    }
+
+    checkStyleReferencesDrawn(file: NowlineFile, accept: ValidationAcceptor): void {
+        style.checkStyleReferencesDrawn(file, accept);
     }
 
     checkCalendarBlockConsistency(file: NowlineFile, accept: ValidationAcceptor): void {

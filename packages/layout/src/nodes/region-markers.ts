@@ -18,7 +18,11 @@ import {
     markerRowPlacements,
     packMarkerRow,
 } from './marker-band.js';
-import { MARKER_ROW_PITCH_PX, markerFootnoteReservePx } from './marker-geometry.js';
+import {
+    MARKER_ROW_PITCH_PX,
+    markerFootnoteReservePx,
+    markerLabelBold,
+} from './marker-geometry.js';
 import { buildMilestones, type MilestonePlacement, positionMilestones } from './milestone-node.js';
 
 /**
@@ -115,8 +119,12 @@ export function regionMarkerCanvasRightX(
     chartRightX: number,
 ): number {
     const entries: MarkerEntity[] = [
-        ...(region.anchors ?? []).map((a) => positionedEntry(a, false)),
-        ...(region.milestones ?? []).map((m) => positionedEntry(m, true)),
+        ...(region.anchors ?? []).map((a) =>
+            positionedEntry(a, markerLabelBold(false, a.authored)),
+        ),
+        ...(region.milestones ?? []).map((m) =>
+            positionedEntry(m, markerLabelBold(true, m.authored)),
+        ),
     ];
     if (entries.length === 0) return chartRightX;
     const rightX = markerLabelsRightX(
@@ -147,14 +155,20 @@ function regionMarkerEntries(
     milestones: readonly MilestonePlacement[],
     ctx: LayoutContext,
 ): MarkerEntity[] {
-    const entries: MarkerEntity[] = datePinnedMarkerEntries(anchors, new Map(), ctx.scale, ctx);
+    const entries: MarkerEntity[] = datePinnedMarkerEntries(
+        anchors,
+        new Map(),
+        ctx.scale,
+        ctx,
+        ctx.styleCtx,
+    );
     const milestoneEntry = (m: MilestonePlacement): MarkerEntity => ({
         id: m.id,
         centerX: m.slipX ?? m.x,
         radius: m.radius,
         title: m.title,
         fontSize: 10,
-        bold: true,
+        bold: markerLabelBold(true, m.authored),
         ...(m.footnoteRun ? { footnoteWidth: markerFootnoteReservePx(m.footnoteRun) } : {}),
         ...(m.slipX !== undefined ? { slipFromX: m.x } : {}),
     });
@@ -191,7 +205,13 @@ export function seedRegionDatedEdges(
     content: Pick<IsolatedRegion['content'], 'anchors' | 'milestones'>,
     ctx: LayoutContext,
 ): void {
-    for (const e of datePinnedMarkerEntries(content.anchors, content.milestones, ctx.scale, ctx)) {
+    for (const e of datePinnedMarkerEntries(
+        content.anchors,
+        content.milestones,
+        ctx.scale,
+        ctx,
+        ctx.styleCtx,
+    )) {
         ctx.entityLeftEdges.set(e.id, e.centerX);
         ctx.entityRightEdges.set(e.id, e.centerX);
     }

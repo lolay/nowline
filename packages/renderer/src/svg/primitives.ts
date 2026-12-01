@@ -14,7 +14,7 @@ import { num, tag } from './xml.js';
 //
 // `WEIGHT_NUM` lives here only because no DSL `weight` table exists in
 // shared yet. If/when it does, hoist this alongside `FONT_STACK`.
-const WEIGHT_NUM: Record<string, number> = {
+export const WEIGHT_NUM: Record<string, number> = {
     thin: 100,
     light: 300,
     normal: 400,
