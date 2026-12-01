@@ -290,7 +290,7 @@ export interface VocabularyStyles {
     statuses: ReadonlyMap<string, AuthoredStyle>;
 }
 
-function vocabularyStyles(
+export function vocabularyStyles(
     content: Pick<ResolvedContent, 'sizes' | 'persons' | 'statuses'>,
     teams: ReadonlyMap<string, TeamDeclaration>,
     styleCtx: StyleContext,

@@ -3,8 +3,12 @@
 // footnotes.
 
 import type { PositionedFootnoteArea, Theme } from '@nowline/layout';
-import { FOOTNOTE_HEADER_BASELINE_OFFSET_PX, FOOTNOTE_PANEL_PADDING_PX } from '@nowline/layout';
-import { authoredTextAttrs } from './authored.js';
+import {
+    FOOTNOTE_HEADER_BASELINE_OFFSET_PX,
+    FOOTNOTE_OWNER_GLYPH_PX,
+    FOOTNOTE_PANEL_PADDING_PX,
+} from '@nowline/layout';
+import { authoredTextAttrs, ownerGlyphMarkup } from './authored.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
 import type { FontFamilies, RenderOptions } from './render.js';
 import { num, tag, textTag } from './xml.js';
@@ -109,6 +113,41 @@ export function renderFootnotes(
                   )
                 : titleParts.join(''),
         );
+        // The owner follows the title and its tile, before the description:
+        // a glyph, then the name in the entry's description ink, in the
+        // entry's `font`, with the owner's own style over both.
+        if (e.owner) {
+            const { owner } = e;
+            const ownerInk = owner.style?.text ?? e.authored?.text ?? descColor;
+            if (owner.glyph) {
+                parts.push(
+                    ownerGlyphMarkup({
+                        x: owner.glyph.x,
+                        baselineY: owner.glyph.y,
+                        size: FOOTNOTE_OWNER_GLYPH_PX,
+                        ink: ownerInk,
+                        kind: owner.kind,
+                        icon: owner.icon,
+                        fonts,
+                    }),
+                );
+            }
+            for (const line of owner.lines) {
+                parts.push(
+                    textTag(
+                        {
+                            x: num(line.x),
+                            y: num(line.y),
+                            'font-family': e.authored?.font ? fonts[e.authored.font] : fonts.sans,
+                            'font-size': 11,
+                            fill: ownerInk,
+                            ...authoredTextAttrs(owner.style, fonts),
+                        },
+                        line.text,
+                    ),
+                );
+            }
+        }
         for (const line of e.descriptionLines ?? []) {
             parts.push(
                 textTag(

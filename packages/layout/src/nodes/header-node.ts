@@ -17,16 +17,15 @@ import {
     HEADER_CARD_PADDING_X,
     HEADER_LOGO_GAP_PX,
     HEADER_LOGO_PAD_Y_PX,
-    HEADER_OWNER_GLYPH_GAP_PX,
-    HEADER_OWNER_GLYPH_PX,
     HEADER_TITLE_FONT_SIZE_PX,
     HEADER_TITLE_LINE_HEIGHT_PX,
     HEADER_TITLE_TO_AUTHOR_GAP_PX,
+    headerOwnerIndent,
 } from '../header-card-geometry.js';
 import type { LogoDimensions, ScaledLogo } from '../header-logo.js';
 import { ITEM_LINK_ICON_TILE_SIZE_PX } from '../item-bar-geometry.js';
 import { TITLE_LINK_TILE_GAP_PX, wrapBeforeTile } from '../link-target.js';
-import type { OwnerDisplay } from '../owner-display.js';
+import { estimateOwnerNameWidth, type OwnerDisplay } from '../owner-display.js';
 import { estimateTextWidth, wrapText } from '../text-measure.js';
 import {
     HEADER_ABOVE_HEIGHT_PX,
@@ -34,6 +33,7 @@ import {
     HEADER_BESIDE_MIN_WIDTH_PX,
 } from '../themes/shared.js';
 import type {
+    AuthoredStyle,
     BoundingBox,
     HeaderPosition,
     LinkTarget,
@@ -116,7 +116,15 @@ export class HeaderNode {
         // padding, clamped to MIN..MAX with word-wrap once the title
         // exceeds MAX. Above mode keeps the fixed-strip geometry (full
         // canvas width, fixed height) but still reads the wrapped lines.
-        const sized = sizeBesideHeader(title, author, owner?.text, Boolean(link), style.font, logo);
+        const sized = sizeBesideHeader(
+            title,
+            author,
+            owner?.text,
+            owner?.style,
+            Boolean(link),
+            style.font,
+            logo,
+        );
         // Above-mode strip: fixed height, bumped when the logo plus its
         // clearance is taller (`logo-size:xl`), and when an owner line or
         // a link (whose tile wraps the title shorter) makes the text
@@ -203,7 +211,13 @@ export class HeaderNode {
             titleLines: measured.titleLines,
             authorLines: measured.authorLines,
             ownerLines: measured.ownerLines,
-            ...(owner && measured.ownerLines.length > 0 ? { ownerKind: owner.kind } : {}),
+            ...(owner && measured.ownerLines.length > 0
+                ? {
+                      ownerKind: owner.kind,
+                      ...(owner.style ? { ownerStyle: owner.style } : {}),
+                      ...(owner.icon ? { ownerIcon: owner.icon } : {}),
+                  }
+                : {}),
             ...(link && measured.linkOffsetX !== undefined
                 ? { link: { ...link, offsetX: measured.linkOffsetX } }
                 : {}),
@@ -232,6 +246,7 @@ function sizeBesideHeader(
     title: string,
     author: string | undefined,
     owner: string | undefined,
+    ownerStyle: AuthoredStyle | undefined,
     hasLink: boolean,
     font: string,
     logo?: LogoDimensions,
@@ -249,12 +264,17 @@ function sizeBesideHeader(
           )
         : wrapText(title, maxContentWidth, HEADER_TITLE_FONT_SIZE_PX);
     const authorLines = wrapText(author ?? '', maxContentWidth, HEADER_AUTHOR_FONT_SIZE_PX);
-    // Owner lines start past the glyph; wrapped ones keep that indent.
-    const ownerIndent = HEADER_OWNER_GLYPH_PX + HEADER_OWNER_GLYPH_GAP_PX;
+    // Owner lines start past the glyph; wrapped ones keep that indent. A
+    // bold or mono owner name is measured as wide as it draws.
+    const ownerIndent = headerOwnerIndent(ownerStyle);
+    const ownerWidth = (line: string): number =>
+        estimateOwnerNameWidth(line, HEADER_AUTHOR_FONT_SIZE_PX, ownerStyle);
     const ownerLines = wrapText(
         owner ?? '',
         maxContentWidth - ownerIndent,
         HEADER_AUTHOR_FONT_SIZE_PX,
+        undefined,
+        ownerWidth,
     );
 
     let widest = 0;
@@ -262,11 +282,7 @@ function sizeBesideHeader(
         widest = Math.max(widest, estimateTextWidth(line, HEADER_TITLE_FONT_SIZE_PX));
     for (const line of authorLines)
         widest = Math.max(widest, estimateTextWidth(line, HEADER_AUTHOR_FONT_SIZE_PX));
-    for (const line of ownerLines)
-        widest = Math.max(
-            widest,
-            ownerIndent + estimateTextWidth(line, HEADER_AUTHOR_FONT_SIZE_PX),
-        );
+    for (const line of ownerLines) widest = Math.max(widest, ownerIndent + ownerWidth(line));
     let linkOffsetX: number | undefined;
     if (hasLink) {
         const last = titleLines[titleLines.length - 1] ?? '';
