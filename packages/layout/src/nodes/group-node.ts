@@ -54,18 +54,17 @@ export class GroupNode {
             resolvePinnedOrSequentialStart(node.properties, cursor.x, ctx),
             ctx,
         );
-        // In a roadmap with waves, a group with no title, no `style:` and
-        // no `labels:` that carries `wave:` only assigns membership: it
-        // draws nothing, which would otherwise sit exactly on the wave
-        // boundary its box opens at, and reserves nothing
-        // (specs/waves.md §9.7). An id alone does not make it titled
-        // (Example 4's `api-track`).
+        // In a roadmap with waves, a group with no title and no `style:`
+        // that carries `wave:` only assigns membership: it draws nothing,
+        // which would otherwise sit exactly on the wave boundary its box
+        // opens at, and reserves nothing (specs/waves.md §9.7). An id alone
+        // does not make it titled (Example 4's `api-track`), and `labels:`
+        // does not count: a group draws no label chips (NL.W0706).
         const waveOnly =
             ctx.waves !== undefined &&
             node.title === undefined &&
             propValue(node.properties, 'wave') !== undefined &&
-            propValue(node.properties, 'style') === undefined &&
-            propValues(node.properties, 'labels').length === 0;
+            propValue(node.properties, 'style') === undefined;
         const title = waveOnly ? undefined : (node.title ?? node.name);
 
         // Group children chain in time inside the group, so they

@@ -144,7 +144,7 @@ A bake or cool-down `gap:` remains possible future work (§12), because it is st
 | Frame tab label (top-left) | Strip cell label (header row) | **Adapt.** A column header belongs on top. |
 | `owner:`, `capacity:`, `status:` | none | **Reject.** A wave crosses teams by definition, and cross-team capacity is resource leveling (a non-goal). A status on a wave reads as gate approval. |
 | `style:`, `default swimlane` | `style:` only | **Adopt `style:`. No `default wave`.** |
-| `labels:`, `link:`, `description` | same | **Adopt.** Carried in the AST and exports; not painted. |
+| `labels:`, `link:`, `description` | same | **Adopt.** Carried in the AST and JSON; not painted. `labels:` warns `NL.W0706`, as on every entity but an item. |
 | Footnote `on:lane` indicator | `on:wave` indicator in the strip cell | **Adopt.** |
 | Lane `after:` / `before:` (specified, not implemented) | Wave `after:`, constants only | **Adapt.** The floor can be an anchor, a dated milestone or one ISO date, so it never depends on the schedule. Wave `before:` is rejected; a dated milestone `after:<wave>` expresses a wave deadline. |
 | Include merge: parent wins, with a warning | Every participating file must agree; a mismatch is an error | **Adapt, stricter.** Modelled on include rule 11 (`start:`). |
@@ -167,7 +167,7 @@ Scenario: lane `platform` does `auth` and `api` in Discover, then `sdk` in Build
 **The B idiom.**
 
 - `group wave:x` wraps a run of a lane's work.
-- In a roadmap with waves, a group with no title, no `style:` and no `labels:` that carries `wave:` draws nothing (§9.7). It only assigns membership.
+- In a roadmap with waves, a group with no title and no `style:` that carries `wave:` draws nothing (§9.7). It only assigns membership.
 - Prefer per-item `wave:` for one to three items, and `group wave:x` for longer runs.
 
 ## 4. Syntax
@@ -211,7 +211,7 @@ Mechanical edits that come with it:
 | title (positional) | optional | The strip label. Falls back to the id. |
 | `after:` | optional; one value or a list | **Start floor `A_k`.** The wave cannot open before the latest of its elements. Each element must be an anchor id, the id of a milestone that has `date:`, or an ISO date (at most one date). Any other kind of entity is NL.E1106. Inline dates follow NL.E0410, NL.E0412 and NL.E0413. |
 | `style:` | optional (universal) | Wave colours (§9.4). |
-| `labels:`, `link:`, `description` | optional (universal) | Carried in the AST, JSON and XLSX, and shown in LSP hover. Not painted. |
+| `labels:`, `link:`, `description` | optional (universal) | Not painted. All three are carried in the AST and JSON; LSP hover shows `labels:` and `description`, and the XLSX Waves sheet writes `description` only. `labels:` draws the warning `NL.W0706`. |
 | `footnote:` | error (existing rule 13a) | Waves host footnotes through `on:`. |
 | `before:`, `date:`, `start:`, `length:`, `duration:`, `size:`, `capacity:`, `remaining:`, `wave:` | **error** (NL.E1105) | A wave's span comes from its items. A wave deadline is a dated milestone `after:<wave>` (Example 11). NL.E1105 is the only diagnostic for these keys. |
 | any other key | warning (existing NL.W0700) | Ignored. |
@@ -1044,7 +1044,7 @@ One line of 10 px `wave.labelText` at the chart origin: a hatch swatch with `Bac
 
 ### 9.7 Groups that carry `wave:`
 
-- In a roadmap with waves, a group with no title, no `style:` and no `labels:` that carries `wave:` draws no bracket and no label. It exists only to assign membership. An id alone is not a title: `group api-track wave:w1` draws nothing either (Example 4).
+- In a roadmap with waves, a group with no title and no `style:` that carries `wave:` draws no bracket and no label. It exists only to assign membership. An id alone is not a title: `group api-track wave:w1` draws nothing either (Example 4). `labels:` does not keep the group drawn, since only items draw label chips (`NL.W0706`): `group wave:w1 labels:x` draws nothing too.
 - Without this rule, the default themes' `bracket: solid` would paint a slate `[` exactly over the boundary at `S_k`, because `group wave:k` opens there.
 - A titled group with `wave:` keeps its bracket.
 - The rule is gated on `wave:` being present.

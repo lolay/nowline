@@ -959,7 +959,7 @@ Inside a swimlane (outside a parallel block), the group is
 sequential with respect to its siblings.
 .Bd -literal -offset indent
 swimlane platform
-  group api-work "API Work" labels:enterprise
+  group api-work "API Work"
     item api-v2 "API v2" size:m
     item api-docs "API docs" size:s
   item deploy "Deploy" size:s
@@ -979,13 +979,13 @@ A
 is drawn the same way, its tracks stacked in its body.
 In a roadmap with waves, a
 .Sy group
-with no title, no
-.Sy style: ,
-and no
-.Sy labels:
+with no title and no
+.Sy style:
 that carries
 .Sy wave:
 draws nothing; it only assigns membership.
+.Sy labels:
+does not keep it drawn: a group draws no label chips.
 .Ss anchor \(em named date on the timeline
 .Bd -literal -offset indent
 anchor kickoff date:2026-01-06
@@ -1162,7 +1162,17 @@ its strip label, and
 .Sy border
 sets the boundary dash.
 .It Sy labels: , link: , description
-Carried in the model, JSON and XLSX export, and LSP hover; not painted.
+Not painted.
+Carried in the model and JSON export; LSP hover shows
+.Sy labels:
+and
+.Sy description ,
+and the XLSX Waves sheet writes
+.Sy description
+only.
+.Sy labels:
+draws the warning
+.Sy NL.W0706 .
 .El
 .Pp
 Keys not allowed on a
@@ -1307,8 +1317,11 @@ Tags for filtering and display.
 .Sy labels:enterprise
 or
 .Sy labels:[enterprise, security] .
-On an item, each label renders as an atomic chiclet inside the
-bar.
+Drawn on items only: each label renders as an atomic chiclet
+inside the bar.
+On every other entity the labels are kept as metadata (model and JSON
+export; LSP hover also shows a wave's) but draw nothing, with the warning
+.Sy NL.W0706 .
 .It Sy link:
 Bare URL (no quotes).
 One link per entity.
@@ -2073,6 +2086,18 @@ line they are ignored with the warning
 .Sy style
 blocks are not checked.
 .It
+.Sy labels:
+draws chips only on an
+.Sy item .
+On any other entity, and on any
+.Sy default
+line other than
+.Sy default item ,
+it draws nothing and is the warning
+.Sy NL.W0706 ;
+the file still validates and the labels stay in the model and JSON
+export as metadata.
+.It
 When the roadmap's style sets
 .Sy header-height:none
 together with
@@ -2087,7 +2112,7 @@ then its own
 .Sy style: ,
 a later key winning; labels on the
 .Sy roadmap
-line style only their chips.
+line draw nothing.
 Only styles declared in the same file are read; a
 .Sy style:
 from an include leaves the check silent.
@@ -2422,6 +2447,14 @@ is banned on every
 line: an error when the roadmap has waves, the warning
 .Sy NL.W0702
 when it has none.
+.It
+.Sy labels:
+on any
+.Sy default
+line other than
+.Sy default item
+draws nothing and is the warning
+.Sy NL.W0706 .
 .El
 .Ss Symbols
 .Bl -bullet -offset indent -compact
@@ -2584,7 +2617,7 @@ swimlane platform owner:platform capacity:5
     status:done owner:sam labels:enterprise capacity:3 \e
     link:https://github.com/acme/auth/issues/123
   parallel after:auth-refactor
-    group audit-track "Audit Track" labels:security
+    group audit-track "Audit Track"
       item audit-log "Audit log v2" size:xl before:code-freeze \e
         remaining:30% labels:[enterprise, security] capacity:2
         description "Comprehensive audit trail for admin actions"

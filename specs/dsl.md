@@ -114,7 +114,7 @@ swimlane platform owner:platform capacity:5
     status:done owner:sam labels:enterprise capacity:3 \
     link:https://github.com/acme/auth/issues/123
   parallel after:auth-refactor
-    group audit-track "Audit Track" labels:security
+    group audit-track "Audit Track"
       item audit-log "Audit log v2" size:xl before:code-freeze \
         remaining:30% labels:[enterprise, security] capacity:2 \
         link:https://notion.so/acme/audit-log-spec
@@ -237,7 +237,7 @@ swimlane platform
 
 ```nowline
 swimlane platform
-  group api-work "API Work" labels:enterprise
+  group api-work "API Work"
     item api-v2 "API v2" size:m
     item api-docs "API docs" size:s
   item deploy "Deploy" size:s
@@ -245,7 +245,7 @@ swimlane platform
 
 - Items inside a group execute sequentially (same as swimlane behavior). The renderer uses the same row-pack engine swimlanes use, so an item whose desired start collides with a sibling's logical right edge, an upstream caption's spill reservation, or a slack-arrow corridor bumps to a new inner row inside the group's content area, never above the previous child. The group's body grows vertically to encompass every populated row.
 - Inside a swimlane (outside a parallel block), the group is sequential with respect to its siblings — `deploy` starts after `api-docs` finishes.
-- **Drawing** — a group is drawn above and around its items, never beside them: a header (its title over a bracket spanning exactly its dates) over a body shaded with its `bg`, padded above and below. `style:` changes only the colours; `bracket:` styles the header bracket (`solid` by default, `none` hides it). See `specs/rendering.md` "Parallel and Group Rendering". **Exception:** in a roadmap with waves, a group with no title (an id alone is not one), no `style:`, and no `labels:` that carries `wave:` draws nothing at all; it only assigns membership (see "Wave Declaration").
+- **Drawing** — a group is drawn above and around its items, never beside them: a header (its title over a bracket spanning exactly its dates) over a body shaded with its `bg`, padded above and below. `style:` changes only the colours; `bracket:` styles the header bracket (`solid` by default, `none` hides it). See `specs/rendering.md` "Parallel and Group Rendering". **Exception:** in a roadmap with waves, a group with no title (an id alone is not one) and no `style:` that carries `wave:` draws nothing at all; it only assigns membership (see "Wave Declaration"). `labels:` does not keep it drawn: a group paints no label chips (Validation Rule 16b).
 
 #### `parallel` with `group` — parallel sequential tracks
 
@@ -316,7 +316,7 @@ These properties and directives are valid on every entity type: items, swimlanes
 
 | Property / Directive | Type          | Description                                                                                          |
 | -------------------- | ------------- | ---------------------------------------------------------------------------------------------------- |
-| `labels`             | list          | Tags for filtering and display. `labels:[enterprise, security]`. On an item, each label renders as an atomic chiclet inside the bar; chips that don't fit on a single row wrap to additional rows and the bar grows downward. See `specs/rendering.md` "Labels" for the wrapping contract. |
+| `labels`             | list          | Tags. `labels:[enterprise, security]`. Drawn on items only: each label renders as an atomic chiclet inside the bar; chips that don't fit on a single row wrap to additional rows and the bar grows downward. See `specs/rendering.md` "Labels" for the wrapping contract. On every other entity the labels are kept as metadata (AST and JSON; LSP hover also shows a wave's) but paint nothing, and draw the warning `NL.W0706` (Validation Rule 16b). |
 | `link`               | URL           | Single URL to external content.                                                                      |
 | `style`              | identifier    | Single reference to a named style declared in config. `style:enterprise`. This is the only visual property allowed on an entity. |
 | `description`        | sub-directive | Indented under the entity. Longer explanatory text. `description "Details here"`                     |
@@ -593,7 +593,7 @@ A `wave` line accepts:
 | title (positional) | optional | The strip label. Falls back to the id. |
 | `after:` | optional; one value or a list | **Start floor.** The wave cannot open before the latest of its elements. Each element must be an anchor id, the id of a milestone that has `date:`, or an ISO date (at most one date). Any other kind of entity is `NL.E1106`. Inline dates follow Validation Rules 24b, 27 and 28. |
 | `style:` | optional (universal) | Wave colours: `bg` opts the wave into a column tint, `fg` colours its boundary line, `text` its strip label, `border` sets the boundary dash (`solid`, `dashed`, `dotted`). See [`specs/rendering.md`](./rendering.md) "Waves". |
-| `labels:`, `link:`, `description` | optional (universal) | Carried in the AST, JSON and XLSX, and shown in LSP hover. Not painted. |
+| `labels:`, `link:`, `description` | optional (universal) | Not painted. All three are carried in the AST and JSON; LSP hover shows `labels:` and `description`, and the XLSX Waves sheet writes `description` only. `labels:` draws the warning `NL.W0706` (Validation Rule 16b). |
 | `footnote:` | error | Waves host footnotes through `on:`. |
 | `before:`, `date:`, `start:`, `length:`, `duration:`, `size:`, `capacity:`, `remaining:`, `wave:` | **error** (`NL.E1105`) | A wave's span comes from its items. To give a wave a deadline, add a dated milestone `after:<wave>`; it turns red when the wave runs late. |
 | any other key | warning (`NL.W0700`) | Ignored. |
@@ -604,7 +604,7 @@ A `wave` line accepts:
 - `wave:` is allowed on `item`, `group`, and `parallel` only. On a `swimlane` it is an error (a lane spans every wave; wrap its items in `group wave:<id>` instead), and so it is on `milestone` (use `after:<wave>` to mark the end of a wave) and every other entity (`NL.E1104`).
 - A descendant may repeat its container's `wave:` value. A **different** value is an error (`NL.E1102`), so a descendant cannot opt out of its container's wave.
 - A `group` or `parallel` with no `wave:` may hold children in different waves. That is how a group spans waves and how parallel tracks sit in different waves.
-- `group wave:<id>` is the idiom for a run of a lane's work. When it has no title, no `style:`, and no `labels:`, it draws nothing; it only assigns membership. Prefer per-item `wave:` for one to three items.
+- `group wave:<id>` is the idiom for a run of a lane's work. When it has no title and no `style:`, it draws nothing; it only assigns membership. `labels:` does not count, since a group draws no label chips. Prefer per-item `wave:` for one to three items.
 
 **Background work.** An item whose effective wave is empty is *background work* (on-call, KTLO, ongoing support). It produces no diagnostic. A barrier never holds it back and its own end never extends a wave, but it still follows lane order and its own `after:`, so it can delay a later member of its own lane. The renderer draws it hatched.
 
@@ -1021,7 +1021,7 @@ default group padding:xs spacing:xs
 
 **`wave` is banned on every `default <entity>` line**, for the same reason as `after:` (sequencing creates invisible dependencies). The check depends on the roadmap: when it has waves, `default <entity> wave:…` is an error with the Validation Rule 23 message; when it has none, it is the warning `NL.W0702`, because v1 files may already carry the key. There is no `default wave`.
 
-Allowed on every `default <entity>`: presentation properties (`style:` and raw style properties — see next paragraph), bulk-state (`status:`, `labels:`), plus any non-banned entity-specific property.
+Allowed on every `default <entity>`: presentation properties (`style:` and raw style properties — see next paragraph), bulk-state (`status:`, `labels:`), plus any non-banned entity-specific property. Only items draw label chips, so `labels:` on any `default` line other than `default item` paints nothing and draws the warning `NL.W0706` (Validation Rule 16b).
 
 `capacity` is allowed on `default item` (e.g. `default item capacity:1`). It is **not** allowed on `default swimlane` because each lane's budget is intentionally explicit at its declaration site. `utilization-warn-at:`, `utilization-over-at:`, and `capacity-icon:` (the capacity-adjacent properties), in contrast, are allowed on `default swimlane` and `default item` per the usual presentation-property rule.
 
@@ -1300,6 +1300,7 @@ The parser enforces these rules and produces clear error messages with file posi
 15. A `size:`, `status:`, or `wave:` property reference must resolve to a declaration that appears **earlier in the file** (or in an earlier include, per `config:`/`roadmap:` mode). Forward references are a validation error. The error message should point to both the reference site and suggest the declaration location. For `wave:`, "earlier" means earlier in the roadmap section of the same file than the top-level entry that contains the reference (includes never contribute waves; see Include Rule 12), and the error is `NL.E1101` (WV6).
 16. `labels` values are identifiers (rule 5). Undeclared labels are valid (no config entry required).
 16a. A `link:` value, on any entity, is an absolute `http://` or `https://` URL, or a quoted `mailto:` URL (`NL.E0414`). Quoted or bare, the scheme is what counts: `link:"javascript:alert(1)"`, `link:"./spec.md"` and `link:spec` are errors. The rendered link is a live `<a href>` in the embed, the preview and the HTML export, so the layout and the renderer also drop a non-web link when a caller skips validation.
+16b. `labels:` draws chips only on an `item`. On any other entity (`roadmap`, `swimlane`, `parallel`, `group`, `milestone`, `anchor`, `footnote`, `wave`, `label`, `size`, `status`, `person`, `team`) and on any `default <entity>` line other than `default item`, it paints nothing and draws the warning `NL.W0706` on the `labels` key. The file still validates and renders, and the labels stay in the AST and JSON as metadata.
 17. `remaining` values are either a percentage (`0%`–`100%`) or a single-eng effort literal (`\d+(\.\d+)?[dwmqy]`, e.g. `1w`, `0.5d`). Both forms normalize to a percent of the item's total effort during layout: `percent = remaining_literal ÷ total_effort`, where `total_effort = size.effort` for sized items, or `duration_literal × item_capacity` for duration-literal'd items (`item_capacity` defaults to `1`). When the literal exceeds total effort (computed percent `> 100%`), the layout step emits a soft warning and clamps the painted bar to 100% remaining; rendering is never blocked.
 
 **Capacity**
@@ -1340,7 +1341,7 @@ Non-rules (intentionally not validated):
 
 18. `style:` references on entities and labels must resolve to a style declared in the applicable `config` scope.
 19. Style property values must be valid for their type: color properties (`bg`, `fg`, `text`) must be named colors (including aliases `grey` for `gray` and `violet` for `purple`), hex values, `none`, or the id of a `color` declaration (rule 17r); `border` must be `solid`, `dashed`, or `dotted`; `shadow` must be `none`, `subtle`, `soft`, or `hard`; `font` must be `sans`, `serif`, or `mono`; `weight` must be `thin`, `light`, `normal`, or `bold`; `italic` must be `true` or `false`; `text-size`, `padding`, `spacing`, `header-height` must be `none`, `xs`, `sm`, `md`, `lg`, or `xl`; `corner-radius` must be `none`, `xs`, `sm`, `md`, `lg`, `xl`, or `full`; `bracket` must be `none`, `solid`, or `dashed`; `header-position` must be `beside` or `above`; `capacity-icon` must be `none`, `multiplier`, `person`, `people`, `points`, `time`, a custom `symbol` id, or a double-quoted Unicode literal; `timeline-position` must be `top`, `bottom`, or `both`; `minor-grid` must be `true` or `false`; `non-working` must be `hide` or `show` (any other value is `NL.E0800`, one error per value). An invalid color is `NL.E0801` and a value outside an enumerated key's list is `NL.E0802`, in a `style` block or on a `default` line; a key in a `style` block that is not a style property is `NL.E0803`.
-20. Raw style properties (`bg`, `fg`, `text`, `border`, `icon`, `shadow`, `font`, `weight`, `italic`, `text-size`, `padding`, `spacing`, `header-height`, `corner-radius`, `bracket`, `header-position`, `capacity-icon`, `timeline-position`, `minor-grid`, `non-working`) may only appear in `style` blocks and `default <entity>` lines (both in config). Using them on any roadmap-section entity is an error (`NL.E0804`), including `non-working` on the `roadmap` line itself: write `default roadmap non-working:show` in config. The roadmap-only keys (`header-height`, `header-position`, `timeline-position`, `minor-grid`, `non-working`) are ignored on another entity's `default` line, which draws the warning `NL.W0703` (`default item minor-grid:true`); the file still validates. `default roadmap` takes them without a warning, and `style` blocks are not checked, since one block can be referenced by the roadmap and by other entities. When the roadmap's resolved style (its `default roadmap` line, then its own `style:`, a later key winning; labels on the `roadmap` line style only their chips) sets `header-height:none` together with `timeline-position:bottom` or `both`, no date strip is drawn at all, which draws the warning `NL.W0704` on the `timeline-position` value. The check reads only styles the file declares: a roadmap `style:` from an include could reset either key, so it stays silent then.
+20. Raw style properties (`bg`, `fg`, `text`, `border`, `icon`, `shadow`, `font`, `weight`, `italic`, `text-size`, `padding`, `spacing`, `header-height`, `corner-radius`, `bracket`, `header-position`, `capacity-icon`, `timeline-position`, `minor-grid`, `non-working`) may only appear in `style` blocks and `default <entity>` lines (both in config). Using them on any roadmap-section entity is an error (`NL.E0804`), including `non-working` on the `roadmap` line itself: write `default roadmap non-working:show` in config. The roadmap-only keys (`header-height`, `header-position`, `timeline-position`, `minor-grid`, `non-working`) are ignored on another entity's `default` line, which draws the warning `NL.W0703` (`default item minor-grid:true`); the file still validates. `default roadmap` takes them without a warning, and `style` blocks are not checked, since one block can be referenced by the roadmap and by other entities. When the roadmap's resolved style (its `default roadmap` line, then its own `style:`, a later key winning; labels on the `roadmap` line draw nothing, per rule 16b) sets `header-height:none` together with `timeline-position:bottom` or `both`, no date strip is drawn at all, which draws the warning `NL.W0704` on the `timeline-position` value. The check reads only styles the file declares: a roadmap `style:` from an include could reset either key, so it stays silent then.
 
 **Defaults**
 

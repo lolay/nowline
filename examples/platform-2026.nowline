@@ -42,7 +42,7 @@ status handoff "Handoff"
 swimlane platform "Platform" owner:platform-team
   item auth-refactor "Auth refactor" size:lg after:kickoff status:done owner:sam labels:enterprise link:https://github.com/acme/auth/issues/123
   parallel after:auth-refactor
-    group audit-track "Audit Track" style:audit-track-style labels:security
+    group audit-track "Audit Track" style:audit-track-style
       item audit-log "Audit log v2" size:lg before:code-freeze status:in-progress remaining:30% labels:[enterprise, security] link:https://wiki.acme.com/audit
       item audit-ui "Audit UI" size:med
     item sso "SSO plugins" size:med labels:[enterprise, low-confidence]
