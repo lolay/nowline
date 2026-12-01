@@ -197,3 +197,36 @@ swimlane a "A"
         expect(startMismatches(xml, inputs.ast, schedule)).toEqual([]);
     });
 });
+
+// `default item` (specs/dsl.md § Defaults) meets breaks: the capacity the
+// default supplies sizes the work the parts split, and a default `labels:` is
+// one dropped feature per item, not one per part.
+describe('exportMsProjXml — default item on an item with breaks', () => {
+    const SOURCE = `nowline v1
+
+config
+
+default item status:done labels:[x] capacity:2
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+label x "X"
+size l effort:8w
+
+swimlane a "A"
+  item work "Work" size:l
+    break after:2w duration:1w
+  item next "Next" duration:1w
+`;
+
+    it('splits the capacity-divided work, and counts the default labels once', async () => {
+        const { tasks, task, lossy, inputs, xml, schedule } = await exportSource(SOURCE);
+        // 8w of effort at `capacity:2` is 4w of work: 2w, then 2w (full calendar).
+        expect(task('Work (part 1 of 2)').workingDays).toBe(14);
+        expect(task('Work (part 2 of 2)').workingDays).toBe(14);
+        expect(tasks.filter((t) => t.name.startsWith('Work ')).length).toBe(2);
+        expect(startMismatches(xml, inputs.ast, schedule)).toEqual([]);
+        expect(lossy.join('\n')).toContain('labels (2)');
+        expect(lossy.join('\n')).toContain('break-fixed (1)');
+    });
+});

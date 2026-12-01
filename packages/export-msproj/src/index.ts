@@ -38,7 +38,7 @@ import type {
 } from '@nowline/core';
 import { breaksOf, isAllowedLink } from '@nowline/core';
 import { ISO_DATE_RE } from '@nowline/core/internal';
-import type { ExportInputs, PropertyHost } from '@nowline/export-core';
+import type { DefaultLines, ExportInputs, PropertyHost } from '@nowline/export-core';
 import {
     descriptionText,
     displayLabel,
@@ -46,6 +46,7 @@ import {
     getProps,
     hasProp,
     roadmapTitle,
+    withDefaults,
 } from '@nowline/export-core';
 import {
     calendarExceptions,
@@ -151,6 +152,11 @@ interface WalkCtx {
     uid: number;
     id: number;
     parallelEnds: Map<string, number[]>;
+    /**
+     * The `default <entity>` lines: a lane, group, milestone or anchor
+     * without its own `owner:` takes its default's (specs/dsl.md § Defaults).
+     */
+    defaults: DefaultLines;
 }
 
 const PROJECT_XMLNS = 'http://schemas.microsoft.com/project';
@@ -193,7 +199,12 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
     const resources = collectResources(ast, drops);
 
     // Tasks (walk roadmap entries in source order)
-    const { tasks, parallelEnds } = collectTasks(ast, drops, schedule);
+    const { tasks, parallelEnds } = collectTasks(
+        ast,
+        drops,
+        schedule,
+        inputs.resolved.config.defaults,
+    );
 
     // Predecessor lookup uses Nowline ids → task UIDs.
     const idToUid = new Map<string, number>();
@@ -272,9 +283,10 @@ function collectTasks(
     ast: NowlineFile,
     drops: DropCounts,
     schedule: RoadmapSchedule,
+    defaults: DefaultLines,
 ): { tasks: TaskRow[]; parallelEnds: Map<string, number[]> } {
     const tasks: TaskRow[] = [];
-    const ctx: WalkCtx = { uid: 1, id: 1, parallelEnds: new Map() };
+    const ctx: WalkCtx = { uid: 1, id: 1, parallelEnds: new Map(), defaults };
 
     for (const entry of ast.roadmapEntries) {
         if (entry.$type === 'SwimlaneDeclaration') {
@@ -291,7 +303,7 @@ function collectTasks(
                 predecessors: [],
                 chainUids: [],
                 nowlineId: lane.name,
-                ownerRefs: getProps(lane, 'owner') as string[],
+                ownerRefs: ownerRefsOf('swimlane', lane, ctx),
                 ...linkAndNotes(lane, drops),
             });
             // A lane's first node links to nothing: it starts on the project start.
@@ -312,7 +324,7 @@ function collectTasks(
                 predecessors: getProps(m, 'after') as string[],
                 chainUids: [],
                 nowlineId: m.name,
-                ownerRefs: getProps(m, 'owner') as string[],
+                ownerRefs: ownerRefsOf('milestone', m, ctx),
                 startsAt: getProp(m, 'date'),
                 ...linkAndNotes(m, drops),
             });
@@ -330,7 +342,7 @@ function collectTasks(
                 predecessors: [],
                 chainUids: [],
                 nowlineId: a.name,
-                ownerRefs: getProps(a, 'owner') as string[],
+                ownerRefs: ownerRefsOf('anchor', a, ctx),
                 startsAt: getProp(a, 'date'),
                 ...linkAndNotes(a, drops),
             });
@@ -417,7 +429,7 @@ function emitGroup(
         predecessors: [...(getProps(group, 'after') as string[]), ...inheritedAfter],
         chainUids: entry,
         nowlineId: group.name,
-        ownerRefs: getProps(group, 'owner') as string[],
+        ownerRefs: ownerRefsOf('group', group, ctx),
         ...linkAndNotes(group, drops),
     });
     walkSequence(group.content, [], outline + 1, ctx, drops, tasks, schedule);
@@ -432,6 +444,11 @@ function emitGroup(
  * `after:<parallel>` link to every track's task and MS Project starts the
  * successor at the latest of them. Returns those track ends.
  */
+/** The entity's `owner:` list, or its default line's when it sets none. */
+function ownerRefsOf(keyword: string, host: PropertyHost, ctx: WalkCtx): string[] {
+    return [...getProps(withDefaults(keyword, host, ctx.defaults), 'owner')];
+}
+
 function walkParallel(
     parallel: ParallelBlock,
     entry: number[],
@@ -445,7 +462,7 @@ function walkParallel(
     // A parallel has no task to carry its description, link or owner.
     if (descriptionText(parallel) !== undefined) drops.description += 1;
     if (hasProp(parallel, 'link')) drops.link += 1;
-    if (hasProp(parallel, 'owner')) drops.owner += 1;
+    if (hasProp(withDefaults('parallel', parallel, ctx.defaults), 'owner')) drops.owner += 1;
     const ends: number[] = [];
     for (const track of parallel.content) {
         if (track.$type === 'ItemDeclaration' || track.$type === 'GroupBlock') {
@@ -466,7 +483,8 @@ function emitTaskRow(
     tasks: TaskRow[],
     schedule: RoadmapSchedule,
 ): number {
-    countDrops(item, drops);
+    // `default item` may supply `labels:`, counted as a drop (specs/dsl.md § Defaults).
+    countDrops(item, withDefaults('item', item, ctx.defaults), drops);
     const scheduled = schedule.byNode.get(item);
     const stretches = scheduled?.stretches;
     // Link and notes are read once so a dropped link counts once; every part
@@ -490,7 +508,7 @@ function emitTaskRow(
             predecessors: [...(getProps(item, 'after') as string[]), ...inheritedAfter],
             chainUids: entry,
             nowlineId: item.name,
-            ownerRefs: getProps(item, 'owner') as string[],
+            ownerRefs: ownerRefsOf('item', item, ctx),
             node: item,
             ...linkNotes,
         });
@@ -558,7 +576,7 @@ function emitParts(
                 k === 1 ? [...(getProps(item, 'after') as string[]), ...inheritedAfter] : [],
             chainUids: k === 1 ? entry : [],
             nowlineId: k === spans.length ? item.name : undefined,
-            ownerRefs: getProps(item, 'owner') as string[],
+            ownerRefs: ownerRefsOf('item', item, ctx),
             node: item,
             part: {
                 k,
@@ -626,8 +644,10 @@ function waveSplitParts(
     }));
 }
 
-function countDrops(item: ItemDeclaration, drops: DropCounts): void {
-    if (getProps(item, 'labels').length > 0) drops.labels += 1;
+// `applied` is the item with its `default item` keys (`withDefaults`), so
+// a default `labels:` counts as a drop too.
+function countDrops(item: ItemDeclaration, applied: PropertyHost, drops: DropCounts): void {
+    if (getProps(applied, 'labels').length > 0) drops.labels += 1;
     if (hasProp(item, 'style')) drops.style += 1;
     if (hasProp(item, 'remaining')) drops.progress += 1;
     if (getProps(item, 'before').length > 0) drops.before += 1;

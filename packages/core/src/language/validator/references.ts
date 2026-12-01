@@ -6,6 +6,7 @@ import type { AstNode, ValidationAcceptor } from 'langium';
 import type { EntityProperty, NowlineFile } from '../../generated/ast.js';
 import {
     isBreakDeclaration,
+    isDefaultDeclaration,
     isGroupBlock,
     isItemDeclaration,
     isParallelBlock,
@@ -50,9 +51,17 @@ export function checkForwardReferences(file: NowlineFile, accept: ValidationAcce
         }
     }
 
-    // The roadmap line comes before every declaration, so its `status:` may
-    // name a status declared anywhere in the roadmap section.
-    for (const prop of file.roadmapDecl?.properties ?? []) {
+    // The roadmap line and the `default` lines come before every
+    // declaration, so their `status:` may name a status declared anywhere in
+    // the roadmap section. A file without a roadmap section is a shared
+    // config: the files that include it declare its statuses, so its
+    // default lines go unchecked here.
+    const defaultProps = file.roadmapDecl
+        ? file.configEntries.flatMap((entry) =>
+              isDefaultDeclaration(entry) ? entry.properties : [],
+          )
+        : [];
+    for (const prop of [...(file.roadmapDecl?.properties ?? []), ...defaultProps]) {
         if (propKey(prop) !== 'status') continue;
         for (const val of statusValues(prop)) {
             if (BUILTIN_STATUS_SET.has(val) || statusOrder.has(val)) continue;

@@ -30,6 +30,29 @@ describe('exportMermaid — basic shape', () => {
         expect(md).toMatch(/Implement :active, implement/);
     });
 
+    // specs/dsl.md § Defaults: `default item status:` reaches the task of an
+    // item that sets none, and a default `labels:` counts as a drop.
+    it('takes status and labels from default item', async () => {
+        const inputs = await buildExportInputs(`nowline v1
+
+config
+
+default item status:done labels:[x]
+
+roadmap r "R" start:2026-01-05
+
+label x "X"
+
+swimlane build "Build"
+  item design "Design" duration:1w
+  item ship "Ship" duration:1w status:in-progress
+`);
+        const md = exportMermaid(inputs);
+        expect(md).toMatch(/Design :done, design/);
+        expect(md).toMatch(/Ship :active, ship/);
+        expect(md).toMatch(/labels \(2\)/);
+    });
+
     it('preserves after-dependencies', async () => {
         const inputs = await buildExportInputs(SIMPLE_FIXTURE);
         const md = exportMermaid(inputs);

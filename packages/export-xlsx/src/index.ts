@@ -44,13 +44,14 @@ import type {
     WavePlan,
 } from '@nowline/core';
 import { breaksOf } from '@nowline/core';
-import type { ExportInputs } from '@nowline/export-core';
+import type { DefaultLines, ExportInputs, PropertyHost } from '@nowline/export-core';
 import {
     descriptionText,
     displayLabel,
     getProp,
     getProps,
     roadmapTitle,
+    withDefaults,
 } from '@nowline/export-core';
 import { type ResolvedCalendar, type RoadmapSchedule, scheduleRoadmap } from '@nowline/layout';
 import ExcelJS from 'exceljs';
@@ -85,18 +86,21 @@ export async function exportXlsx(
     // Undefined when the roadmap declares no waves: the Wave column and the
     // Waves sheet are then omitted (specs/waves.md §10).
     const wavePlan = schedule.plan;
+    // The `default <entity>` lines apply to the rows of the entities that
+    // don't set the key themselves (specs/dsl.md § Defaults).
+    const defaults = inputs.resolved.config.defaults;
 
     buildRoadmapSheet(wb, inputs, schedule.calendar, generated);
-    const itemNodes = buildItemsSheet(wb, inputs.ast, schedule, wavePlan);
+    const itemNodes = buildItemsSheet(wb, inputs.ast, schedule, wavePlan, defaults);
 
     const hasMilestones = inputs.ast.roadmapEntries.some((e) => e.$type === 'MilestoneDeclaration');
     if (hasMilestones) {
-        buildMilestonesSheet(wb, inputs.ast, schedule);
+        buildMilestonesSheet(wb, inputs.ast, schedule, defaults);
     }
 
     const hasAnchors = inputs.ast.roadmapEntries.some((e) => e.$type === 'AnchorDeclaration');
     if (hasAnchors) {
-        buildAnchorsSheet(wb, inputs.ast, schedule);
+        buildAnchorsSheet(wb, inputs.ast, schedule, defaults);
     }
 
     const hasPeopleOrTeams = inputs.ast.roadmapEntries.some(
@@ -116,14 +120,14 @@ export async function exportXlsx(
         (e): e is SwimlaneDeclaration => e.$type === 'SwimlaneDeclaration',
     );
     if (lanes.length > 0) {
-        buildContainersSheet(wb, lanes);
+        buildContainersSheet(wb, lanes, defaults);
     }
 
     const footnotes = inputs.ast.roadmapEntries.filter(
         (e): e is FootnoteDeclaration => e.$type === 'FootnoteDeclaration',
     );
     if (footnotes.length > 0) {
-        buildFootnotesSheet(wb, footnotes);
+        buildFootnotesSheet(wb, footnotes, defaults);
     }
 
     const vocabulary = inputs.ast.roadmapEntries.filter(
@@ -302,6 +306,7 @@ function buildItemsSheet(
     ast: NowlineFile,
     schedule: RoadmapSchedule,
     plan: WavePlan | undefined,
+    defaults: DefaultLines,
 ): ItemDeclaration[] {
     const sheet = wb.addWorksheet('Items', {
         views: [{ state: 'frozen', xSplit: 0, ySplit: 1 }],
@@ -325,6 +330,7 @@ function buildItemsSheet(
                 '',
                 '',
                 schedule,
+                defaults,
             );
         }
     }
@@ -372,10 +378,11 @@ function collectFromSwimlane(
     group: string,
     parallel: string,
     schedule: RoadmapSchedule,
+    defaults: DefaultLines,
 ): void {
     const breadcrumbStr = breadcrumb.filter((s) => s.length > 0).join('.');
     for (const child of lane.content) {
-        addSwimlaneChild(child, breadcrumbStr, group, parallel, rows, schedule);
+        addSwimlaneChild(child, breadcrumbStr, group, parallel, rows, schedule, defaults);
     }
 }
 
@@ -386,15 +393,16 @@ function addSwimlaneChild(
     parallel: string,
     rows: ItemRow[],
     schedule: RoadmapSchedule,
+    defaults: DefaultLines,
 ): void {
     if (child.$type === 'ItemDeclaration') {
-        rows.push(itemRow(child, swimlane, group, parallel, schedule));
+        rows.push(itemRow(child, swimlane, group, parallel, schedule, defaults));
         return;
     }
     if (child.$type === 'GroupBlock') {
         const g = child.name ?? displayLabel(child);
         for (const grandchild of (child as GroupBlock).content as GroupContent[]) {
-            addGroupChild(grandchild, swimlane, g, parallel, rows, schedule);
+            addGroupChild(grandchild, swimlane, g, parallel, rows, schedule, defaults);
         }
         return;
     }
@@ -402,11 +410,11 @@ function addSwimlaneChild(
         const p = child.name ?? displayLabel(child);
         for (const grandchild of (child as ParallelBlock).content) {
             if (grandchild.$type === 'ItemDeclaration') {
-                rows.push(itemRow(grandchild, swimlane, group, p, schedule));
+                rows.push(itemRow(grandchild, swimlane, group, p, schedule, defaults));
             } else if (grandchild.$type === 'GroupBlock') {
                 const g = grandchild.name ?? displayLabel(grandchild);
                 for (const inner of (grandchild as GroupBlock).content as GroupContent[]) {
-                    addGroupChild(inner, swimlane, g, p, rows, schedule);
+                    addGroupChild(inner, swimlane, g, p, rows, schedule, defaults);
                 }
             }
         }
@@ -420,20 +428,21 @@ function addGroupChild(
     parallel: string,
     rows: ItemRow[],
     schedule: RoadmapSchedule,
+    defaults: DefaultLines,
 ): void {
     if (child.$type === 'ItemDeclaration') {
-        rows.push(itemRow(child, swimlane, group, parallel, schedule));
+        rows.push(itemRow(child, swimlane, group, parallel, schedule, defaults));
     } else if (child.$type === 'GroupBlock') {
         const sub = child.name ?? displayLabel(child);
         const nested = group ? `${group}.${sub}` : sub;
         for (const grandchild of (child as GroupBlock).content as GroupContent[]) {
-            addGroupChild(grandchild, swimlane, nested, parallel, rows, schedule);
+            addGroupChild(grandchild, swimlane, nested, parallel, rows, schedule, defaults);
         }
     } else if (child.$type === 'ParallelBlock') {
         const p = child.name ?? displayLabel(child);
         for (const grandchild of (child as ParallelBlock).content) {
             if (grandchild.$type === 'ItemDeclaration') {
-                rows.push(itemRow(grandchild, swimlane, group, p, schedule));
+                rows.push(itemRow(grandchild, swimlane, group, p, schedule, defaults));
             }
         }
     }
@@ -445,12 +454,14 @@ function itemRow(
     group: string,
     parallel: string,
     schedule: RoadmapSchedule,
+    defaults: DefaultLines,
 ): ItemRow {
     const durationLiteral = getProp(item, 'duration') ?? getProp(item, 'size');
     // byNode covers anonymous items; fall back to the id map (same object, just
     // belt-and-suspenders) for named items in case the node reference differs.
     const scheduled =
         schedule.byNode.get(item) ?? (item.name ? schedule.items.get(item.name) : undefined);
+    const applied = withDefaults('item', item, defaults);
     return {
         node: item,
         id: item.name ?? '',
@@ -462,12 +473,12 @@ function itemRow(
         durationText: durationLiteralToText(durationLiteral),
         start: scheduled?.start,
         end: scheduled?.end,
-        status: getProp(item, 'status') ?? '',
+        status: getProp(applied, 'status') ?? '',
         remaining: getProp(item, 'remaining') ?? '',
         owner: getProp(item, 'owner') ?? '',
         after: getProps(item, 'after').join('; '),
         before: getProps(item, 'before').join('; '),
-        labels: getProps(item, 'labels').join('; '),
+        labels: getProps(applied, 'labels').join('; '),
         link: getProp(item, 'link') ?? '',
         description: item.description?.text ?? '',
     };
@@ -495,6 +506,7 @@ function buildMilestonesSheet(
     wb: ExcelJS.Workbook,
     ast: NowlineFile,
     schedule: RoadmapSchedule,
+    defaults: DefaultLines,
 ): void {
     const sheet = wb.addWorksheet('Milestones', {
         views: [{ state: 'frozen', xSplit: 0, ySplit: 1 }],
@@ -522,7 +534,7 @@ function buildMilestonesSheet(
                 title: m.title ?? '',
                 date: explicitDate ? new Date(explicitDate) : (computedDate ?? ''),
                 after: getProps(m, 'after').join('; '),
-                ...metadataCells(m),
+                ...metadataCells(m, withDefaults('milestone', m, defaults)),
             });
         }
     }
@@ -535,6 +547,7 @@ function buildAnchorsSheet(
     wb: ExcelJS.Workbook,
     ast: NowlineFile,
     schedule: RoadmapSchedule,
+    defaults: DefaultLines,
 ): void {
     const sheet = wb.addWorksheet('Anchors', {
         views: [{ state: 'frozen', xSplit: 0, ySplit: 1 }],
@@ -556,7 +569,7 @@ function buildAnchorsSheet(
                 id: a.name ?? '',
                 title: a.title ?? '',
                 date: explicitDate ? new Date(explicitDate) : (computedDate ?? ''),
-                ...metadataCells(a),
+                ...metadataCells(a, withDefaults('anchor', a, defaults)),
             });
         }
     }
@@ -672,10 +685,12 @@ const METADATA_COLUMNS: Partial<ExcelJS.Column>[] = [
 
 type MetadataHost = Parameters<typeof getProp>[0] & Parameters<typeof descriptionText>[0];
 
-function metadataCells(host: MetadataHost): Record<string, string> {
+// `applied` is `host` with its default line's keys (`withDefaults`): owner
+// and status can come from it, link and description cannot.
+function metadataCells(host: MetadataHost, applied: PropertyHost = host): Record<string, string> {
     return {
-        owner: getProp(host, 'owner') ?? '',
-        status: getProp(host, 'status') ?? '',
+        owner: getProp(applied, 'owner') ?? '',
+        status: getProp(applied, 'status') ?? '',
         link: getProp(host, 'link') ?? '',
         description: descriptionText(host) ?? '',
     };
@@ -689,7 +704,11 @@ function metadataCells(host: MetadataHost): Record<string, string> {
  * falls back to the enclosing container's title); the Items sheet writes a
  * nested group as a dotted path, so the two don't always join directly.
  */
-function buildContainersSheet(wb: ExcelJS.Workbook, lanes: readonly SwimlaneDeclaration[]): void {
+function buildContainersSheet(
+    wb: ExcelJS.Workbook,
+    lanes: readonly SwimlaneDeclaration[],
+    defaults: DefaultLines,
+): void {
     const sheet = wb.addWorksheet('Swimlanes and Groups', {
         views: [{ state: 'frozen', xSplit: 0, ySplit: 1 }],
     });
@@ -710,7 +729,7 @@ function buildContainersSheet(wb: ExcelJS.Workbook, lanes: readonly SwimlaneDecl
             title: node.title ?? '',
             kind,
             parent,
-            ...metadataCells(node),
+            ...metadataCells(node, withDefaults(kind, node, defaults)),
         });
         const label = node.name ?? node.title ?? '';
         for (const child of node.content) {
@@ -728,6 +747,7 @@ function buildContainersSheet(wb: ExcelJS.Workbook, lanes: readonly SwimlaneDecl
 function buildFootnotesSheet(
     wb: ExcelJS.Workbook,
     footnotes: readonly FootnoteDeclaration[],
+    defaults: DefaultLines,
 ): void {
     const sheet = wb.addWorksheet('Footnotes', {
         views: [{ state: 'frozen', xSplit: 0, ySplit: 1 }],
@@ -749,7 +769,7 @@ function buildFootnotesSheet(
             id: f.name ?? '',
             title: f.title ?? '',
             on: getProps(f, 'on').join('; '),
-            owner: getProp(f, 'owner') ?? '',
+            owner: getProp(withDefaults('footnote', f, defaults), 'owner') ?? '',
             link: getProp(f, 'link') ?? '',
             description: descriptionText(f) ?? '',
         });

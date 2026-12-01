@@ -212,3 +212,47 @@ describe('exportXlsx — the Breaks sheet', () => {
         );
     });
 });
+
+// `default item` (specs/dsl.md § Defaults) meets breaks: the Items row of a
+// split item reads the default's status, labels and capacity.
+describe('exportXlsx — default item on an item with breaks', () => {
+    const DEFAULTED = `nowline v1
+
+config
+
+default item status:at-risk labels:[x] capacity:2
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+label x "X"
+size l effort:8w
+
+swimlane a "A"
+  item work "Work" size:l
+    break after:50% duration:1w
+  item own "Own" duration:4w status:done labels:[]
+    break after:1w duration:1w
+`;
+
+    it('lists the default status, labels and capacity-divided duration on the Items row', async () => {
+        const wb = await workbook(DEFAULTED);
+        const items = rows(wb.getWorksheet('Items')!);
+        const work = items.find((r) => r.ID === 'work')!;
+        const own = items.find((r) => r.ID === 'own')!;
+        expect(work.Status).toBe('at-risk');
+        expect(work.Labels).toBe('x');
+        // 8w of effort at the default capacity of 2 is 4w of work.
+        expect(work.Duration).toBe(28);
+        expect(own.Status).toBe('done');
+        expect(own.Labels).toBe('');
+    });
+
+    it('resolves the break offsets against the capacity-divided work', async () => {
+        const wb = await workbook(DEFAULTED);
+        const work = rows(wb.getWorksheet('Breaks')!).find((r) => r['Item ID'] === 'work')!;
+        // 50% of 4w stops after 2w: the pause runs 01-19 to 01-26.
+        expect(iso(work['Pause start'])).toBe('2026-01-19');
+        expect(iso(work.Resume)).toBe('2026-01-26');
+        expect(work.Collapsed).toBe('no');
+    });
+});

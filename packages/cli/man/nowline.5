@@ -492,6 +492,9 @@ Banned, by entity type:
 .Sy date , link , description .
 .It Sy default footnote
 .Sy on , link , description .
+.It Sy default swimlane , parallel , group
+.Sy after , before
+\(em sequencing creates invisible dependencies.
 .It Sy every default line
 .Sy wave
 \(em sequencing creates invisible dependencies, and there is no
@@ -524,15 +527,71 @@ on
 .Sy default swimlane
 \(em each lane's budget is intentionally explicit at its declaration
 site.
-.Sy utilization-warn-at: ,
-.Sy utilization-over-at: ,
+.Sy utilization-warn-at:
 and
+.Sy utilization-over-at:
+are allowed on
+.Sy default swimlane ;
 .Sy capacity-icon:
-are allowed on both
-.Sy default swimlane
+is a style key, allowed on any
+.Sy default
+line.
+.Pp
+Beyond presentation, a default line applies the keys the entity draws
+or exports to every entity of its type that does not set the key
+itself.
+The entity's own value wins the whole key: an item's
+.Sy labels:[web]
+replaces a default
+.Sy labels:[platform] ,
 and
-.Sy default item
-per the usual presentation-property rule.
+.Sy labels:[]
+opts an item out.
+.Bl -tag -width "default milestone, anchor"
+.It Sy default item
+.Sy status: , labels: , capacity: .
+.It Sy default swimlane
+.Sy owner: , status: , utilization-warn-at: , utilization-over-at: .
+.It Sy default parallel , group
+.Sy owner: , status: .
+.It Sy default milestone , anchor
+.Sy owner: , status: .
+.It Sy default footnote
+.Sy owner: .
+.It Sy default label , roadmap
+Presentation only.
+.El
+.Pp
+Any other key the entity accepts is kept as metadata on the default
+line and draws the warning
+.Sy NL.W0706 :
+.Sy link:
+on
+.Sy default swimlane ,
+.Sy parallel ,
+.Sy group
+and
+.Sy roadmap ,
+.Sy labels:
+on every default but
+.Sy default item ,
+and every non-presentation key on
+.Sy default roadmap
+(set
+.Sy author: ,
+.Sy start:
+and the rest on the
+.Sy roadmap
+line).
+A key the entity does not accept is the warning
+.Sy NL.W0700 ,
+as on the entity's own line.
+A
+.Sy status:
+on a default line may name a status declared anywhere in the roadmap
+section, as the
+.Sy roadmap
+line's may.
 .Ss scale \(em axis display
 .Sy scale
 configures the timeline axis.
@@ -2340,14 +2399,16 @@ blocks are not checked.
 marks a key an entity accepts but neither draws nor exports; the file
 still validates and the value stays in the model and JSON export as
 metadata.
-Today it covers
+On entity lines it covers
 .Sy labels: ,
 which draws chips only on an
 .Sy item ,
-on any other entity and on any
+on any other entity.
+On a
 .Sy default
-line other than
-.Sy default item .
+line it covers every key the entity accepts that the default does not
+apply
+.Pq see Sx CONFIG SECTION .
 .It
 When the roadmap's style sets
 .Sy header-height:none
@@ -2745,7 +2806,11 @@ on any
 line other than
 .Sy default item
 draws nothing and is the warning
-.Sy NL.W0706 .
+.Sy NL.W0706 ,
+as is any other key the entity accepts that the default does not
+apply.
+A key the entity does not accept is the warning
+.Sy NL.W0700 .
 .El
 .Ss Symbols
 .Bl -bullet -offset indent -compact

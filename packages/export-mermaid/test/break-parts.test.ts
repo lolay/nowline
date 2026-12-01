@@ -254,3 +254,47 @@ ${breakLine}  item y "Y" duration:1w
         });
     }
 });
+
+// `default item` (specs/dsl.md § Defaults) meets breaks: the status and the
+// capacity the default supplies reach every part of a split item.
+describe('exportMermaid — default item on an item with breaks', () => {
+    const SOURCE = `nowline v1
+
+config
+
+default item status:done labels:[x] capacity:2
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+label x "X"
+size l effort:8w
+
+swimlane a "A"
+  item work "Work" size:l
+    break after:2w duration:1w
+  item own "Own" duration:2w status:in-progress labels:[]
+    break after:1w duration:1w
+`;
+
+    it('gives every part the default status, and counts the default labels once per item', async () => {
+        const { md } = await exportSource(SOURCE);
+        expect(md).toContain('Work (1/2) :done, work-1,');
+        expect(md).toContain('Work (2/2) :done, work-2,');
+        expect(md).toContain('Own (1/2) :active, own-1,');
+        expect(md).toContain('Own (2/2) :active, own-2,');
+        // `labels:` once for `work`; `own` opts out with `labels:[]`.
+        expect(md).toMatch(/labels \(1\)/);
+    });
+
+    it('splits the 8w of effort at the default capacity: 4w of work, stops after 2w', async () => {
+        const { md, inputs, schedule } = await exportSource(SOURCE);
+        expect(md).toContain('Work (1/2) :done, work-1, 2026-01-05, 14d');
+        expect(md).toContain('Work (2/2) :done, work-2, 2026-01-26, 14d');
+        expect(
+            taskLines(md)
+                .filter((t) => t.id.startsWith('work-'))
+                .map((t) => t.days),
+        ).toEqual([14, 14]);
+        expectEngineCDates(md, inputs.ast, schedule);
+    });
+});

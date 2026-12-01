@@ -314,6 +314,63 @@ milestone m "M" date:2026-02-02 owner:web
         }
     });
 
+    // specs/dsl.md § Defaults: a default line's `owner:` assigns the lanes,
+    // groups, milestones and anchors that set none; a parallel's has no task
+    // and a default item `labels:` has no field, so both count as drops.
+    it('assigns and counts the owners and labels that default lines supply', async () => {
+        const src = `nowline v1
+
+config
+
+default item labels:[x]
+default swimlane owner:web
+default group owner:sam
+default parallel owner:sam
+default milestone owner:web
+default anchor owner:sam
+
+roadmap r "R" start:2026-01-05
+
+person sam "Sam"
+team web "Web"
+label x "X"
+anchor kick "Kickoff" date:2026-01-05
+
+swimlane lane "Lane"
+  item a "A" duration:1w
+  group g "G"
+    item b "B" duration:1w
+  parallel p "P"
+    item c "C" duration:1w
+    item d "D" duration:1w
+swimlane own "Own" owner:sam
+  item e "E" duration:1w labels:[]
+
+milestone m "M" after:a
+`;
+        const sink = vi.fn();
+        const xml = exportMsProjXml(await buildExportInputs(src), { onLossy: sink });
+        const sam = uidOf(resource(xml, 'Sam'));
+        const web = uidOf(resource(xml, 'Web'));
+        const assignments = [
+            ...xml.matchAll(/<TaskUID>(\d+)<\/TaskUID>\s*<ResourceUID>(\d+)<\/ResourceUID>/g),
+        ].map((m) => `${m[1]}:${m[2]}`);
+        expect(assignments.sort()).toEqual(
+            [
+                ['Lane', web],
+                ['G', sam],
+                ['Own', sam],
+                ['M', web],
+                ['Kickoff', sam],
+            ]
+                .map(([name, owner]) => `${uidOf(task(xml, name))}:${owner}`)
+                .sort(),
+        );
+        expect(sink).toHaveBeenCalledWith(
+            'nowline: msproj export dropped 2 feature kinds: labels (4), owner (1)',
+        );
+    });
+
     it('drops a parallel link and owner and a non-web link, and counts them', async () => {
         const src = `nowline v1
 
