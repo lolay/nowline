@@ -1,6 +1,6 @@
 # Swimlane as an `after:` / `before:` target
 
-Status: s1 in progress (visual preview). Branch `claude/modest-babbage-1obstw` (name assigned by the harness).
+Status: s1 done (preview built, waiting at the gate for Owner approval). Branch `claude/modest-babbage-1obstw` (name assigned by the harness).
 
 ## Context
 
@@ -35,6 +35,8 @@ Modifies:
 - `packages/core/test/validation/breaks.test.ts`
 - `packages/core/test/i18n/break-messages.test.ts`
 - `packages/core/test/include/include-breaks.test.ts` (guess)
+- `scripts/lib/render-manifest.mjs` (a new `tests/` fixture needs a manifest entry, like `swimlane-after`)
+- `packages/layout/test/finalize-coverage.json` (the register may shift when the fixture is added; found at s1)
 - `packages/layout/src/schedule.ts`
 - `packages/layout/src/break-inputs.ts` (guess)
 - `packages/layout/src/nodes/swimlane-node.ts`
@@ -51,7 +53,7 @@ Modifies:
 
 ## m1 - Swimlane references
 
-#### s1 - [exec] Build the visual preview
+#### ✅ s1 - [exec] Build the visual preview
 
 Per AGENTS.md "Visual changes": draft `tests/swimlane-references.nowline` (an item `after:<lane>`, an item `before:<lane>` that overruns, a floating `milestone after:<lane>`, a lane `after:<other lane>`). Render it on the base commit (`node packages/cli/dist/index.js tests/swimlane-references.nowline -o .scratch/swimlane-refs-before.svg`) and pair it with an "after" (hand-edited SVG or a throwaway hack, reverted). Show both with the fixture excerpt and one or two sentences on what moves.
 
@@ -85,7 +87,7 @@ Remove the lane exclusion from the MS Project predecessor lookup so `after:<lane
 
 #### s8 - [fast] Fixture and changelog
 
-Commit `tests/swimlane-references.nowline` from s1 as final. Add `.changelog/claude-modest-babbage-1obstw.txt` with a `release-note:changed` block: a swimlane id in `after:`/`before:` now schedules (was silently ignored), and a break may name a lane.
+Finalize `tests/swimlane-references.nowline` (committed as a preview at s1): add its `render-manifest.mjs` entry and update `finalize-coverage.json` if the register shifts. Add `.changelog/claude-modest-babbage-1obstw.txt` with a `release-note:changed` block: a swimlane id in `after:`/`before:` now schedules (was silently ignored), and a break may name a lane.
 
 ## Verification
 
