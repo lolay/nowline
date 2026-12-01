@@ -1,6 +1,6 @@
 # Swimlane as an `after:` / `before:` target
 
-Status: s1 to s4 done. Next: s5 (breaks). Branch `claude/modest-babbage-1obstw` (name assigned by the harness).
+Status: s1 to s5 done. Next: s6 (exporters). Branch `claude/modest-babbage-1obstw` (name assigned by the harness).
 
 ## Context
 
@@ -73,7 +73,7 @@ In `schedule.ts` `walkScope`, register each named lane's start (first work start
 
 In `nodes/swimlane-node.ts`, set `ctx.entityLeftEdges` / `entityRightEdges` for a named lane from its first work's left and last work's right, matching how `group-node.ts` does it. Make sure `edge-routing.ts` draws no arrow to a lane target. `engine-divergence-register.test.ts` stays green with no new divergence; update `finalize-coverage.json` once layout is final (it already fails on the s1 fixture: two steps gain one sample); extend `lane-references.test.ts` to assert pixel positions agree with engine C and that no arrow is emitted.
 
-#### s5 - [exec] Breaks: lift NL.E1205 `swimlane`
+#### ✅ s5 - [exec] Breaks: lift NL.E1205 `swimlane`
 
 Drop the `swimlane` reason from BK7 in `breaks.ts` and its message type and en/fr strings; let a break's `after:<lane>` stop at the lane end and `before:<lane>` resume at the lane start in both engines (`break-inputs.ts` ref lookup). Rewrite `break-swimlane.test.ts` from "collapses with an error" to "honoured in both engines"; update `breaks.test.ts`, `break-messages.test.ts`, `break-dependency-graph.test.ts`, `include-breaks.test.ts`.
 

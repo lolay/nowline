@@ -544,9 +544,7 @@ export const messages = {
     'NL.E1205': (a: E1205Args) =>
         a.reason === 'floating-milestone'
             ? `${a.key}:${a.ref} on a break of "${a.name}" refers to milestone "${a.ref}", which has no date. Floating milestones are placed after all work, so a break cannot read when it happens. Use a dated milestone, an anchor, a date or a wave.`
-            : a.reason === 'swimlane'
-              ? `${a.key}:${a.ref} on a break of "${a.name}" refers to swimlane "${a.ref}". A swimlane is not a schedule target: nothing starts or finishes against it, so a break cannot read when it happens. Use an item, group, parallel, milestone, anchor, date or wave.`
-              : `before:${a.ref} on a break of "${a.name}" refers to "${a.ref}", which contains "${a.name}". It starts no later than "${a.name}", so the pause would end before it began. Use a date, an anchor, a milestone, a wave or work outside "${a.ref}".`,
+            : `before:${a.ref} on a break of "${a.name}" refers to "${a.ref}", which contains "${a.name}". It starts no later than "${a.name}", so the pause would end before it began. Use a date, an anchor, a milestone, a wave or work outside "${a.ref}".`,
 
     // Layout warnings
     'NL.W1000': (a: { date: string; start: string; end: string }) =>
