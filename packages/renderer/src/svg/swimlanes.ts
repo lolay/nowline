@@ -3,6 +3,7 @@
 // containers that wrap a lane's items.
 
 import type {
+    BoundingBox,
     PositionedGroup,
     PositionedParallel,
     PositionedSwimlane,
@@ -118,10 +119,16 @@ function renderContainer(
                 }),
             );
             // Past the cap the bracket turns the tail's stroke colour, solid.
+            // A container late from its start (the cap at or before its left
+            // edge) turns red whole, its left end tick included.
             if (c.overrun) {
+                const lateFromStart = c.overrun.x <= x0;
+                const lateStart = lateFromStart
+                    ? `M${num(x0)} ${num(bodyY)} V${num(lineY)}`
+                    : `M${num(c.overrun.x)} ${num(lineY)}`;
                 parts.push(
                     tag('path', {
-                        d: `M${num(c.overrun.x)} ${num(lineY)} H${num(x1)} V${num(bodyY)}`,
+                        d: `${lateStart} H${num(x1)} V${num(bodyY)}`,
                         fill: 'none',
                         stroke: palette.item.overflowTailStroke,
                         'stroke-width': 1.2,
@@ -297,8 +304,27 @@ export function renderSwimlaneBg(s: PositionedSwimlane, palette: Theme): string 
             fill: tint,
             stroke: borderColor,
             'stroke-width': 1,
-        }),
+        }) + renderOverrunTint(s.overflowBox, palette),
     );
+}
+
+/**
+ * A lane's `before:` overrun: the item tail's fill and stroke over the late
+ * part of its band, painted before the grid and the children so it sits
+ * behind them, as a group's or parallel's overrun fills its body
+ * (specs/rendering.md "Before Constraints"). Empty when there is no overrun.
+ */
+export function renderOverrunTint(box: BoundingBox | undefined, palette: Theme): string {
+    if (!box) return '';
+    return tag('rect', {
+        x: num(box.x),
+        y: num(box.y),
+        width: num(box.width),
+        height: num(box.height),
+        fill: palette.item.overflowTailFill,
+        stroke: palette.item.overflowTailStroke,
+        'stroke-width': 1,
+    });
 }
 
 export function renderSwimlane(

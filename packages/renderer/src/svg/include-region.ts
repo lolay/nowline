@@ -23,7 +23,7 @@ import {
     renderMilestoneCutLine,
 } from './markers.js';
 import type { FontFamilies, RenderOptions } from './render.js';
-import { renderSwimlane } from './swimlanes.js';
+import { renderOverrunTint, renderSwimlane } from './swimlanes.js';
 import { renderNonWorkingBands } from './timeline.js';
 import { renderWaveBoundaries, renderWaveCrossings, renderWaveTints } from './waves.js';
 import { num, tag, textTag } from './xml.js';
@@ -167,6 +167,12 @@ export function renderIncludeRegion(
         : '';
     const waveOver = model?.waves ? renderWaveCrossings(r.waveCrossings) : '';
 
+    // A region lane has no band of its own (the region fill is its
+    // background), so its `before:` overrun is painted here, under its
+    // children, as `renderSwimlaneBg` paints a host lane's.
+    const laneOverruns = r.nestedSwimlanes
+        .map((s) => renderOverrunTint(s.overflowBox, palette))
+        .join('');
     // Nested swimlanes (laid out by buildIncludeRegions against the parent's timeline).
     const nested = r.nestedSwimlanes
         .map((s) => renderSwimlane(s, options, idPrefix, palette, fonts, inks))
@@ -189,6 +195,7 @@ export function renderIncludeRegion(
         region +
             bandsUnder +
             waveUnder +
+            laneOverruns +
             edges +
             nested +
             waveOver +

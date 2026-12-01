@@ -483,9 +483,11 @@ export interface PositionedItem {
     linkHref?: string;
     hasOverflow: boolean; // true when before: forced the item past its natural end
     overflowBox?: BoundingBox; // the offending tail, flagged red
-    // The id of the `before:` anchor/milestone the item overran. Used by the
-    // renderer to caption the overflow tail ("past <id>").
+    // The id of the `before:` cap the item overran (`NL.I1003`).
     overflowAnchorId?: string;
+    // The tail's `past <id>` label: its centre x and text. Omitted when the
+    // part of the tail clear of an in-bar caption is too narrow for it.
+    overflowLabel?: { x: number; text: string };
     owner?: string; // owner id (person/team) for annotation
     description?: string;
     // Pre-formatted secondary line shown under the title inside the item bar
@@ -820,6 +822,16 @@ export interface PositionedSwimlane {
      * `swimlane.utilizationOk` / `…Warn` / `…Over` tokens.
      */
     utilization: PositionedLaneUtilization | null;
+    /**
+     * The overrun of this swimlane's `before:` cap: from the cap (or from its first work
+     * when it starts past the cap) to its duration end, over the full band height.
+     * The renderer tints it behind the children with the item tail's
+     * colours (specs/rendering.md "Before Constraints"). Omitted when the
+     * swimlane has no cap or ends by it.
+     */
+    overflowBox?: BoundingBox;
+    /** The `before:` element that set the overrun's cap (`NL.I1003`). */
+    overflowAnchorId?: string;
 }
 
 /**
