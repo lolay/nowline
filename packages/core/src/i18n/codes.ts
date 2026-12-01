@@ -55,7 +55,8 @@ export type MessageCode =
     | 'NL.E0300' // duplicate-identifier
     | 'NL.E0301' // id-or-title-required
     | 'NL.E0302' // unresolved-reference
-    | 'NL.E0303' // none-id-reserved
+    | 'NL.E0303' // undeclared-status
+    | 'NL.E0304' // none-id-reserved
 
     // Property values (NL.E0400–E0499)
     | 'NL.E0400' // invalid-duration
@@ -184,6 +185,7 @@ export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.E0301',
     'NL.E0302',
     'NL.E0303',
+    'NL.E0304',
     'NL.E0400',
     'NL.E0401',
     'NL.E0402',

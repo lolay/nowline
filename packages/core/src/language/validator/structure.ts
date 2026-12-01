@@ -126,7 +126,7 @@ export function checkEntityIdOrTitle(
 }
 
 // --- Rule 2: Unique identifiers ---
-// Also NL.E0303: `none` is not an id, because `owner:none`, `status:none` and
+// Also NL.E0304: `none` is not an id, because `owner:none`, `status:none` and
 // `labels:none` unset the key (specs/dsl.md § Defaults, Unsetting a key).
 export function checkUniqueIdentifiers(file: NowlineFile, accept: ValidationAcceptor): void {
     const seen = new Map<string, AstNode>();
@@ -134,7 +134,7 @@ export function checkUniqueIdentifiers(file: NowlineFile, accept: ValidationAcce
     const register = (name: string | undefined, node: AstNode) => {
         if (!name) return;
         if (name === UNSET_VALUE) {
-            acceptTr(accept, 'error', { node, property: 'name' }, 'NL.E0303', { name });
+            acceptTr(accept, 'error', { node, property: 'name' }, 'NL.E0304', { name });
         }
         const existing = seen.get(name);
         if (existing) {

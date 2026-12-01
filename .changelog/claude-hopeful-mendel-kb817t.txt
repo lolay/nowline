@@ -3,7 +3,7 @@
 ```
 
 ```release-note:changed
-`none` is reserved: declaring it as an id (`person none`, `status none`, `label none`) is the new error `NL.E0303`. Before, `owner:none` named an owner called "none".
+`none` is reserved: declaring it as an id (`person none`, `status none`, `label none`) is the new error `NL.E0304`. Before, `owner:none` named an owner called "none".
 ```
 
 ```release-note:fixed

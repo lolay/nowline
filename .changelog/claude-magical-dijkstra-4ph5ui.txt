@@ -1,0 +1,7 @@
+```release-note:fixed
+An undeclared `status:` in an included file is now an error, reported at the included file's line. Before, an included roadmap's `item b status:bogus` passed `nowline main.nowline --dry-run --strict` without a diagnostic. A `default` line merged from a `config:merge` include (a shared config, say) must name a built-in status or one the including root file declares, since it applies to the root's items.
+```
+
+```release-note:changed
+The status errors of Validation Rule 15 (a status that is not a built-in and has no declaration, or is used before its declaration) now carry the code `NL.E0303` in JSON diagnostics and are localized. The English wording is unchanged.
+```
