@@ -21,6 +21,7 @@ import {
 import {
     MARKER_ROW_PITCH_PX,
     markerFootnoteReservePx,
+    markerIconEntry,
     markerLabelBold,
 } from './marker-geometry.js';
 import { buildMilestones, type MilestonePlacement, positionMilestones } from './milestone-node.js';
@@ -169,6 +170,7 @@ function regionMarkerEntries(
         title: m.title,
         fontSize: 10,
         bold: markerLabelBold(true, m.authored),
+        ...markerIconEntry(m.authored),
         ...(m.footnoteRun ? { footnoteWidth: markerFootnoteReservePx(m.footnoteRun) } : {}),
         ...(m.slipX !== undefined ? { slipFromX: m.x } : {}),
     });
@@ -187,6 +189,7 @@ function positionedEntry(m: PositionedAnchor | PositionedMilestone, bold: boolea
         title: m.title,
         fontSize: 10,
         bold,
+        ...markerIconEntry(m.authored),
         ...(m.footnoteRun ? { footnoteWidth: markerFootnoteReservePx(m.footnoteRun) } : {}),
         // The label is forced right of the slipped diamond, as in the pack
         // (`regionMarkerEntries`) and f3's host entries.

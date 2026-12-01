@@ -179,22 +179,24 @@ export const ROADMAP_ONLY_STYLE_KEYS: readonly string[] = [
 
 /**
  * The style keys each of these entities draws, and where (specs/dsl.md
- * "Styles on vocabulary and markers"): a person's or team's owner name, a
- * size's token in the item meta line, a status's bar tint, border colour,
- * dot and caption colour, an anchor's or milestone's diamond, label and cut
- * line, a footnote's panel entry and superscript numbers. Every other style
- * key set on one of them, through its `style:` or on its `default` line,
- * draws nothing and warns (NL.W0703). Entities missing here are checked for
- * the roadmap-only keys alone.
+ * "Styles on vocabulary and markers"): a person's or team's owner name and
+ * its icon, a size's token and its icon in the item meta line, a status's
+ * bar tint, border colour, dot (or the icon in its place) and caption
+ * colour, an anchor's or milestone's diamond, label, label icon and cut
+ * line, a footnote's panel entry, its icon and superscript numbers. Every
+ * other style key set on one of them, through its `style:` or on its
+ * `default` line, draws nothing and warns (NL.W0703). Entities missing
+ * here are checked for the roadmap-only keys alone; every entity that
+ * takes `style:` draws `icon` (specs/rendering.md "Entity icons").
  */
 export const ENTITY_DRAWN_STYLE_KEYS: Readonly<Record<string, readonly string[]>> = {
     person: ['text', 'font', 'weight', 'italic', 'icon'],
     team: ['text', 'font', 'weight', 'italic', 'icon'],
-    size: ['text', 'font', 'weight', 'italic'],
-    status: ['bg', 'fg', 'text'],
-    anchor: ['bg', 'fg', 'text', 'border', 'shadow', 'font', 'weight', 'italic'],
-    milestone: ['bg', 'fg', 'text', 'border', 'shadow', 'font', 'weight', 'italic'],
-    footnote: ['fg', 'text', 'font', 'weight', 'italic'],
+    size: ['text', 'font', 'weight', 'italic', 'icon'],
+    status: ['bg', 'fg', 'text', 'icon'],
+    anchor: ['bg', 'fg', 'text', 'border', 'icon', 'shadow', 'font', 'weight', 'italic'],
+    milestone: ['bg', 'fg', 'text', 'border', 'icon', 'shadow', 'font', 'weight', 'italic'],
+    footnote: ['fg', 'text', 'icon', 'font', 'weight', 'italic'],
 };
 
 /**

@@ -159,6 +159,12 @@ export interface PositionedHeader {
     // shares the card: `x` clears the logo, `y` centers the text block
     // when the logo made the card taller than the text needs.
     textInset?: Point;
+    /**
+     * The roadmap's `icon:`, ahead of the title's first line, which starts
+     * `HEADER_TITLE_ICON_PX` and `ENTITY_ICON_GAP_PX` further right; a first
+     * line of `''` is the icon alone. Omitted without one.
+     */
+    icon?: EntityIcon;
     style: ResolvedStyle;
     // Attribution mark (Nowline wordmark + link) lives in the top-right.
     attributionBox: BoundingBox;
@@ -392,16 +398,34 @@ export interface InlineDatePin {
     spilled: boolean;
 }
 
-/** An owner's `icon:`, which replaces its person or people glyph (`PositionedSwimlane.ownerIcon`). */
-export type OwnerIcon =
-    | { kind: 'svg'; name: string }
-    | { kind: 'text'; text: string }
-    | { kind: 'none' };
+/**
+ * What an entity's `icon:` draws (`resolveEntityIcon`): a library icon by
+ * name, drawn as SVG in `currentColor`, or text (a `symbol`'s `unicode:`,
+ * an inline literal, `×` for `multiplier`).
+ */
+export type EntityIcon = { kind: 'svg'; name: string } | { kind: 'text'; text: string };
+
+/**
+ * An owner's `icon:`, which replaces its person or people glyph
+ * (`PositionedSwimlane.ownerIcon`): the icon, or `none` to drop the glyph.
+ */
+export type OwnerIcon = EntityIcon | { kind: 'none' };
 
 /** One run of an item's meta line; `style` is set on a styled token only. */
 export interface MetaRun {
+    /** The run's text; empty for a token that shows only its icon. */
     text: string;
     style?: AuthoredStyle;
+    /** The token's `icon:` (a size's, person's or team's), drawn before its text. */
+    icon?: EntityIcon;
+    /** Where the icon starts, px from the meta line's x; set exactly when `icon` is. */
+    iconX?: number;
+    /**
+     * Where the run's text starts, px from the meta line's x, when it has to
+     * clear an icon before it (the token's own, or the icon-only token just
+     * before it); omitted when the text flows on from the run before.
+     */
+    x?: number;
 }
 
 export interface PositionedItem {
@@ -572,6 +596,14 @@ export interface PositionedItem {
      *  doesn't land underneath. */
     decorationsRightX: number;
     /**
+     * The item's `icon:`, at the head of the title's first line (in-bar or
+     * spilled), like an emoji and a space; omitted without one. A first
+     * line that is `''` holds the icon alone, the title on line 2.
+     */
+    icon?: EntityIcon;
+    /** The status's `icon:`, drawn in the status dot's place and colour; omitted without one. */
+    statusIcon?: EntityIcon;
+    /**
      * Capacity suffix data when the item declares `capacity:N`. Null when
      * the item has no capacity, the value is non-positive, or the resolved
      * `capacity-icon` is `none` and no number should render either way.
@@ -684,6 +716,11 @@ export interface PositionedLabelChip {
     style: ResolvedStyle;
     // Chip box is laid out inside the item bar; coordinates are absolute.
     box: BoundingBox;
+    /** The label's `icon:`, ahead of its text in the chip; omitted without one. */
+    icon?: EntityIcon;
+    /** Where the icon starts, px from `box.x`; set exactly when `icon` is. The
+     *  text follows one `LABEL_CHIP_ICON_GAP_PX` past it. */
+    iconDx?: number;
 }
 
 /**
@@ -745,6 +782,8 @@ export interface PositionedGroup {
     ownerStyle?: AuthoredStyle;
     /** What the owner's `icon:` draws for the glyph, as `PositionedSwimlane.ownerIcon`. */
     ownerIcon?: OwnerIcon;
+    /** The group's own `icon:`, ahead of its title in the header; omitted without one. */
+    icon?: EntityIcon;
     style: ResolvedStyle;
     /**
      * True for an untitled group with no `style:` that carries `wave:`,
@@ -779,6 +818,8 @@ export interface PositionedParallel {
     ownerStyle?: AuthoredStyle;
     /** What the owner's `icon:` draws, as `PositionedGroup.ownerIcon`. */
     ownerIcon?: OwnerIcon;
+    /** The parallel's own `icon:`, as `PositionedGroup.icon`. */
+    icon?: EntityIcon;
     style: ResolvedStyle;
     /** The `before:` overrun, as `PositionedGroup.overrun`. */
     overrun?: ContainerOverrun;
@@ -818,6 +859,11 @@ export interface PositionedSwimlane {
      * glyph stays.
      */
     ownerIcon?: OwnerIcon;
+    /**
+     * The lane's own `icon:`, ahead of its title in the frame tab
+     * (`tab.iconX`); omitted without one, or without a tab.
+     */
+    icon?: EntityIcon;
     /**
      * The lane's `link:` as the item's link tile, in the frame tab right of
      * the title (`tab.linkX`). Omitted without an allowed `link:`; the
@@ -956,6 +1002,11 @@ export interface PositionedAnchor {
      */
     authored?: AuthoredStyle;
     /**
+     * Its `icon:`, between the diamond and the label (mirrored when the
+     * label flips left); `labelBox` includes it. Omitted without one.
+     */
+    icon?: EntityIcon;
+    /**
      * The anchor's `date:` (YYYY-MM-DD) when it falls on a non-working day
      * the axis hides; the renderer surfaces it as a `<title>`. Omitted on a
      * working day and under a calendar with no non-working days.
@@ -1000,6 +1051,11 @@ export interface PositionedMilestone {
      * date stays the theme's: it marks the slip, not the milestone.
      */
     authored?: AuthoredStyle;
+    /**
+     * Its `icon:`, between the diamond and the label (mirrored when the
+     * label flips left); `labelBox` includes it. Omitted without one.
+     */
+    icon?: EntityIcon;
     /**
      * True when the diamond sits on a wave boundary (within 0.5 px of any
      * `S_k` or `E_k` other than the origin; specs/waves.md §9.2). The
@@ -1137,6 +1193,12 @@ export interface PositionedFootnoteEntry {
      * Omitted when none is set.
      */
     authored?: AuthoredStyle;
+    /**
+     * The footnote's `icon:`, ahead of its title's first row, which starts
+     * past it (`titleLines[0].x`); a first row of `''` is the icon alone.
+     * Omitted without one.
+     */
+    icon?: EntityIcon;
 }
 
 /** One row of footnote text, at its baseline. */
@@ -1257,7 +1319,18 @@ export interface PositionedWaveStrip {
      * and `halo` the backing box in the cell's fill. Omitted when there is
      * no label or no cell.
      */
-    labelDraw?: { x: number; halo: BoundingBox };
+    labelDraw?: {
+        x: number;
+        halo: BoundingBox;
+        /**
+         * The wave's `icon:`, ahead of the label: the two centre as one run
+         * and the halo spans both. Omitted without one, and when no label
+         * fits beside it (the icon is then dropped).
+         */
+        icon?: EntityIcon;
+        /** Left x of `icon`; set exactly when it is. */
+        iconX?: number;
+    };
     /**
      * The calendar glyph for a declared date floor (`wave launch after:2026-11-02`),
      * at the cell's left, vertically centred in the strip, whether or not the

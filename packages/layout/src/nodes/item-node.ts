@@ -20,6 +20,12 @@
 //      inner width: in-bar, wrapped.
 //   3. Otherwise: spill to the right of the bar as a single line.
 //
+// An `icon:` is part of the title's first line, like an emoji and a space
+// (`titleLeadPx`): it narrows line 1 only. When the title does not fit
+// line 1 beside it, the icon stands alone on line 1 and the whole title
+// takes line 2 if it fits there; only then does the title word-wrap with
+// the icon leading line 1.
+//
 // The caption's left edge (`itemCaptionInsetX`) clears the link tile and
 // the `after:` inline-date glyph in the bar's upper-left. The inset
 // applies to EVERY caption line, so the left edge stays straight.
@@ -116,6 +122,11 @@ export interface ItemCaptionInput {
      * reserve for the bar width, because the dot is always present.
      */
     titleFirstLineRightReservePx?: number;
+    /**
+     * Width (px) the item's `icon:` takes at the head of the title's first
+     * line, gap included (`entityIconLeadPx`); 0 or omitted without one.
+     */
+    titleLeadPx?: number;
 }
 
 /** The caption's left indent inside the bar and its fit decision. */
@@ -176,6 +187,20 @@ export interface PlacedItemGeometry {
 export function estimateItemMetaWidth(metaText: string | undefined, trailingWidth: number): number {
     const metaTextWidth = metaText ? estimateTextWidth(metaText, META_FONT_SIZE_PX) : 0;
     return metaTextWidth + trailingWidth;
+}
+
+/**
+ * Estimated width (px) of an item's title block: its widest line, the
+ * first line counting the `icon:` that leads it (`titleLeadPx`, 0 without
+ * one). An icon on a blank first line (`['', title]`) is that line.
+ */
+export function estimateItemTitleWidth(lines: readonly string[], titleLeadPx = 0): number {
+    let width = 0;
+    lines.forEach((line, n) => {
+        const lineWidth = estimateTextWidth(line, TITLE_FONT_SIZE_PX) + (n === 0 ? titleLeadPx : 0);
+        width = Math.max(width, lineWidth);
+    });
+    return width;
 }
 
 /**
@@ -339,6 +364,11 @@ export function titleBreakLines(title: string): string[] | undefined {
  * A title with an explicit line break (see `titleBreakLines`) skips all
  * of the above: its lines are authoritative and are returned as
  * `titleLines` whether the caption stays in-bar or spills.
+ *
+ * `titleLeadPx` (default 0) is the item's `icon:` at the head of line 1,
+ * gap included. It narrows line 1 alone. A title that does not fit line 1
+ * beside it first tries line 2 whole, the icon alone on line 1
+ * (`['', title]`), and only then a word wrap with the icon leading line 1.
  */
 export function fitItemCaption(
     rawTitle: string,
@@ -346,6 +376,7 @@ export function fitItemCaption(
     metaWidth: number,
     firstLineWidth: number = innerWidth,
     firstLineHardWidth: number = firstLineWidth,
+    titleLeadPx = 0,
 ): ItemCaptionFit {
     let title = rawTitle;
     const broken = titleBreakLines(rawTitle);
@@ -359,7 +390,7 @@ export function fitItemCaption(
                 metaWidth <= innerWidth &&
                 broken.every(
                     (line, n) =>
-                        estimateTextWidth(line, TITLE_FONT_SIZE_PX) <=
+                        estimateTextWidth(line, TITLE_FONT_SIZE_PX) + (n === 0 ? titleLeadPx : 0) <=
                         (n === 0 ? firstLineHardWidth : innerWidth),
                 );
             return { textSpills: !fits, titleLines: broken };
@@ -368,17 +399,30 @@ export function fitItemCaption(
         // free of its stray break.
         title = broken[0] ?? '';
     }
+    const titleWidth = title.length > 0 ? estimateTextWidth(title, TITLE_FONT_SIZE_PX) : 0;
     const titleOverflows =
-        title.length > 0 && estimateTextWidth(title, TITLE_FONT_SIZE_PX) > firstLineWidth;
+        (title.length > 0 || titleLeadPx > 0) && titleWidth + titleLeadPx > firstLineWidth;
     const metaOverflows = metaWidth > innerWidth;
     if (!titleOverflows && !metaOverflows) {
         return { textSpills: false, titleLines: [title] };
+    }
+    if (titleOverflows && !metaOverflows && titleLeadPx > 0 && title.length > 0) {
+        // The icon alone on line 1 and the whole title on line 2, when the
+        // title fits there: preferred to splitting the title.
+        if (titleLeadPx <= firstLineHardWidth && titleWidth <= innerWidth) {
+            return { textSpills: false, titleLines: ['', title] };
+        }
     }
     if (titleOverflows && !metaOverflows) {
         // Line 1 first keeps the dot's clearance; only when that spills does
         // it try the hard limit.
         for (const line1Width of [firstLineWidth, firstLineHardWidth]) {
-            const lines = wrapText(title, innerWidth, TITLE_FONT_SIZE_PX, line1Width);
+            const lines = wrapText(
+                title,
+                innerWidth,
+                TITLE_FONT_SIZE_PX,
+                Math.max(0, line1Width - titleLeadPx),
+            );
             // `lines.length >= 2` keeps single-line behavior byte-identical: a
             // title that only "overflows" because of repeated whitespace in
             // the raw string (the estimate counts every space) normalizes to
@@ -388,7 +432,7 @@ export function fitItemCaption(
                 lines.length <= ITEM_CAPTION_TITLE_MAX_LINES &&
                 lines.every(
                     (line, n) =>
-                        estimateTextWidth(line, TITLE_FONT_SIZE_PX) <=
+                        estimateTextWidth(line, TITLE_FONT_SIZE_PX) + (n === 0 ? titleLeadPx : 0) <=
                         (n === 0 ? line1Width : innerWidth),
                 )
             ) {
@@ -460,7 +504,14 @@ export function measureItemCaption(input: ItemCaptionInput): ItemCaptionMeasure 
     );
     return {
         leftInset,
-        fit: fitItemCaption(input.title, innerWidth, metaWidth, firstLineWidth, firstLineHardWidth),
+        fit: fitItemCaption(
+            input.title,
+            innerWidth,
+            metaWidth,
+            firstLineWidth,
+            firstLineHardWidth,
+            input.titleLeadPx ?? 0,
+        ),
     };
 }
 

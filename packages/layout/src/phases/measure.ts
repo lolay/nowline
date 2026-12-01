@@ -13,6 +13,7 @@ import type { NowlineFile, ResolveResult } from '@nowline/core';
 import { withDefaultProps } from '@nowline/core/internal';
 import { cappedPixelsPerDay } from '../canvas-width.js';
 import { propValue } from '../dsl-utils.js';
+import { resolveEntityIcon } from '../entity-icon.js';
 import { resolveHeaderLogo } from '../header-logo.js';
 import type { LayoutOptions } from '../layout.js';
 import { vocabularyStyles, withNestedTeams } from '../layout-context.js';
@@ -150,6 +151,7 @@ export function measureRoadmap(
         ...(owner ? { owner } : {}),
         ...(link ? { link } : {}),
         style: headerStyle,
+        icon: resolveEntityIcon(headerStyle.icon, resolved.config.symbols),
         logo: resolveHeaderLogo(file, options.logo),
     });
     const measuredHeader = headerNode.measure();

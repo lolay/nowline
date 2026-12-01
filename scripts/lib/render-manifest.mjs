@@ -178,6 +178,7 @@ export const TESTS = [
     { slug: 'marker-predecessor-arrows', theme: 'light', now: NOW },
     { slug: 'milestone-overrun', theme: 'light', now: NOW },
     { slug: 'style-on-vocab', theme: 'light', now: NOW },
+    { slug: 'style-icons', theme: 'light', now: NOW },
     { slug: 'forward-references', theme: 'light', now: NOW },
     { slug: 'swimlane-after', theme: 'light', now: NOW },
     { slug: 'before-overruns', theme: 'light', now: NOW },

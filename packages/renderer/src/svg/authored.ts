@@ -73,20 +73,28 @@ export function ownerGlyphMarkup(opts: {
 
 /**
  * The inner markup of an item's meta text: the escaped text, or one
- * `<tspan>` per styled run when layout cut it into runs.
+ * `<tspan>` per styled run when layout cut it into runs. A run that has to
+ * clear a token's icon (`MetaRun.x`) starts at `x` plus that offset; the
+ * icons themselves are drawn beside the `<text>`.
  */
 export function metaTextMarkup(
     metaText: string,
     runs: readonly MetaRun[] | undefined,
     fonts: FontFamilies,
+    x = 0,
 ): string {
     if (!runs) return escText(metaText);
     return runs
-        .map((run) =>
-            run.style
-                ? tag('tspan', authoredTextAttrs(run.style, fonts), escText(run.text))
-                : escText(run.text),
-        )
+        .map((run) => {
+            if (run.text === '') return '';
+            const attrs: Record<string, string | number> = run.style
+                ? authoredTextAttrs(run.style, fonts)
+                : {};
+            if (run.x !== undefined) attrs.x = num(x + run.x);
+            return run.style || run.x !== undefined
+                ? tag('tspan', attrs, escText(run.text))
+                : escText(run.text);
+        })
         .join('');
 }
 

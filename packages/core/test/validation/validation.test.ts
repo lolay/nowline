@@ -2225,7 +2225,7 @@ describe('NL.W0703: style keys a vocabulary or marker entity does not draw', () 
         ['milestone', 'padding:lg'],
         ['footnote', 'bg:red'],
         ['footnote', 'shadow:soft'],
-        ['anchor', 'icon:shield'],
+        ['anchor', 'padding:sm'],
     ])('warns on default %s %s', async (entity, prop) => {
         const key = prop.split(':')[0];
         const r = await parse(`config\ndefault ${entity} ${prop}\nroadmap r\n${lane}`);
@@ -2238,13 +2238,13 @@ describe('NL.W0703: style keys a vocabulary or marker entity does not draw', () 
     it.each([
         [
             'anchor',
-            'bg:red fg:blue text:navy border:dashed shadow:soft font:mono weight:bold italic:true',
+            'bg:red fg:blue text:navy border:dashed icon:shield shadow:soft font:mono weight:bold italic:true',
         ],
         [
             'milestone',
-            'bg:red fg:blue text:navy border:dotted shadow:hard font:serif weight:thin italic:true',
+            'bg:red fg:blue text:navy border:dotted icon:lock shadow:hard font:serif weight:thin italic:true',
         ],
-        ['footnote', 'fg:purple text:navy font:mono weight:bold italic:true'],
+        ['footnote', 'fg:purple text:navy icon:warning font:mono weight:bold italic:true'],
     ])('stays clean on default %s with the keys it draws', async (entity, props) => {
         const r = await parse(`config\ndefault ${entity} ${props}\nroadmap r\n${lane}`);
         expect(errorMessages(r.diagnostics)).toEqual([]);
@@ -2318,6 +2318,24 @@ describe('NL.W0703: style keys a vocabulary or marker entity does not draw', () 
         );
         expect(errorMessages(r.diagnostics)).toEqual([]);
         expect(warningMessages(r.diagnostics)).toEqual([]);
+    });
+
+    // Every entity that takes `style:` draws `icon` (specs/rendering.md
+    // "Entity icons"), so it warns on none of them.
+    it.each([
+        'person sam "Sam" style:flag',
+        'team core style:flag',
+        'size med effort:1w style:flag',
+        'status hold style:flag',
+        'anchor k date:2026-01-05 style:flag',
+        'milestone m date:2026-01-12 style:flag',
+        'footnote "N" on:x style:flag',
+    ])('stays clean on icon in the style: of %s', async (line) => {
+        const r = await parse(
+            `config\nstyle flag\n  icon: warning\nroadmap r start:2026-01-05\n${line}\n${lane}`,
+        );
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(w0703(r)).toEqual([]);
     });
 
     it('stays clean on a status style of bg, fg and text', async () => {

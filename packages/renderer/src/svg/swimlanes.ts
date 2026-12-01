@@ -14,18 +14,21 @@ import {
     CONTAINER_BODY_FILL_OPACITY,
     CONTAINER_BRACKET_LINE_OFFSET_PX,
     CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX,
+    CONTAINER_HEADER_ICON_PX,
     CONTAINER_HEADER_OWNER_GLYPH_PX,
     CONTAINER_HEADER_TITLE_BASELINE_PX,
     CONTAINER_HEADER_TITLE_FONT_SIZE_PX,
     CONTAINER_MAX_FILLED_DEPTH,
     CONTAINER_NESTED_BODY_FILL_OPACITY,
     CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX,
+    containerHeaderIconX,
     containerHeaderOwnerTextX,
     containerHeaderOwnerX,
     containerHeaderTitleX,
     FRAME_TAB_HEIGHT_PX,
     FRAME_TAB_LABEL_BASELINE_OFFSET_PX,
     FRAME_TAB_OWNER_GLYPH_PX,
+    FRAME_TAB_TITLE_ICON_PX,
     footnoteRunText,
 } from '@nowline/layout';
 import {
@@ -34,6 +37,7 @@ import {
     footnoteRunMarkup,
     ownerGlyphMarkup,
 } from './authored.js';
+import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import { hasAfterPin, renderCapacitySuffix, renderInlineDatePins, renderItem } from './item.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
 import { fontAttrs } from './primitives.js';
@@ -140,13 +144,33 @@ function renderContainer(
                 );
             }
         }
+        // The container's own `icon:` takes the label's slot, the title one
+        // icon and gap further on, both in the header's ink.
+        const hasIcon = c.icon !== undefined;
+        if (c.icon && c.headerHeight > 0) {
+            parts.push(
+                entityIconMarkup(
+                    c.icon,
+                    containerHeaderIconX(c.box.x, hasAfterPin(c.inlineDatePins)),
+                    iconTopForBaseline(
+                        c.box.y + CONTAINER_HEADER_TITLE_BASELINE_PX,
+                        CONTAINER_HEADER_ICON_PX,
+                    ),
+                    CONTAINER_HEADER_ICON_PX,
+                    ink,
+                    fonts[c.style.font],
+                ),
+            );
+        }
         if (c.title && c.headerHeight > 0) {
             parts.push(
                 textTag(
                     {
                         // Past the `after:` glyph when there is one; layout
                         // clamps the `before:` glyph past this text.
-                        x: num(containerHeaderTitleX(c.box.x, hasAfterPin(c.inlineDatePins))),
+                        x: num(
+                            containerHeaderTitleX(c.box.x, hasAfterPin(c.inlineDatePins), hasIcon),
+                        ),
                         y: num(c.box.y + CONTAINER_HEADER_TITLE_BASELINE_PX),
                         ...fontAttrs(c.style, fonts, CONTAINER_HEADER_TITLE_FONT_SIZE_PX),
                         'font-weight': 600,
@@ -158,40 +182,43 @@ function renderContainer(
         }
         // The owner follows the title in the header's ink, a person or
         // people glyph first, as in a swimlane's frame tab.
-        if (c.owner && c.headerHeight > 0) {
+        if (c.owner !== undefined && c.headerHeight > 0) {
             const hasAfter = hasAfterPin(c.inlineDatePins);
-            const ownerX = containerHeaderOwnerX(c.box.x, hasAfter, c.title, c.style.font);
+            const ownerX = containerHeaderOwnerX(c.box.x, hasAfter, c.title, c.style.font, hasIcon);
             const baselineY = c.box.y + CONTAINER_HEADER_TITLE_BASELINE_PX;
             // The owner's own `text` colours the name and its glyph in place
             // of the header's ink; its `font`, `weight` and `italic` set the
             // name, which is regular and in the container's font otherwise.
-            const ownerInk = c.ownerStyle?.text ?? ink;
+            // An icon that outlives `text:none` takes the header's ink.
+            const glyphInk = iconInk(c.ownerStyle?.text, ink);
             parts.push(
                 ownerGlyphMarkup({
                     x: ownerX,
                     baselineY,
                     size: CONTAINER_HEADER_OWNER_GLYPH_PX,
-                    ink: ownerInk,
+                    ink: glyphInk,
                     kind: c.ownerKind,
                     icon: c.ownerIcon,
                     fonts,
                 }),
             );
-            parts.push(
-                textTag(
-                    {
-                        x: num(containerHeaderOwnerTextX(ownerX, c.ownerStyle)),
-                        y: num(baselineY),
-                        ...fontAttrs(c.style, fonts, CONTAINER_HEADER_TITLE_FONT_SIZE_PX),
-                        // Regular, as layout reserves it, whatever `weight:`
-                        // the container's title takes.
-                        'font-weight': 400,
-                        fill: ink,
-                        ...authoredTextAttrs(c.ownerStyle, fonts),
-                    },
-                    c.owner,
-                ),
-            );
+            // A name `text:none` hides leaves its icon alone.
+            if (c.owner !== '')
+                parts.push(
+                    textTag(
+                        {
+                            x: num(containerHeaderOwnerTextX(ownerX, c.ownerStyle)),
+                            y: num(baselineY),
+                            ...fontAttrs(c.style, fonts, CONTAINER_HEADER_TITLE_FONT_SIZE_PX),
+                            // Regular, as layout reserves it, whatever `weight:`
+                            // the container's title takes.
+                            'font-weight': 400,
+                            fill: ink,
+                            ...authoredTextAttrs(c.ownerStyle, fonts),
+                        },
+                        c.owner,
+                    ),
+                );
         }
         if (c.overrun?.caption) {
             const { text, rightX, baselineY } = c.overrun.caption;
@@ -381,6 +408,19 @@ export function renderSwimlane(
                 'stroke-width': 1,
             }),
         );
+        // The lane's own `icon:` leads its title, in the title's colour.
+        if (s.icon && tab.iconX !== undefined) {
+            parts.push(
+                entityIconMarkup(
+                    s.icon,
+                    tab.iconX,
+                    iconTopForBaseline(labelY, FRAME_TAB_TITLE_ICON_PX),
+                    FRAME_TAB_TITLE_ICON_PX,
+                    tabText,
+                    fonts[s.style.font],
+                ),
+            );
+        }
         const titleText = textTag(
             {
                 x: num(tab.titleX),
@@ -402,36 +442,38 @@ export function renderSwimlane(
                   )
                 : titleText,
         );
-        if (s.owner) {
+        if (s.owner !== undefined) {
             // A person or people glyph leads the owner name, lifted onto
             // the text's x-height like the capacity badge's glyph. The
             // owner's own style colours both and sets the name's font; its
-            // `icon:` replaces the glyph.
-            const ownerInk = s.ownerStyle?.text ?? ownerText;
+            // `icon:` replaces the glyph, and outlives a `text:none` that
+            // hides the name (`owner` is then `''`), in the theme's colour.
             parts.push(
                 ownerGlyphMarkup({
                     x: tab.ownerX,
                     baselineY: labelY,
                     size: FRAME_TAB_OWNER_GLYPH_PX,
-                    ink: ownerInk,
+                    ink: iconInk(s.ownerStyle?.text, ownerText),
                     kind: s.ownerKind,
                     icon: s.ownerIcon,
                     fonts,
                 }),
             );
-            parts.push(
-                textTag(
-                    {
-                        x: num(tab.ownerTextX),
-                        y: num(labelY),
-                        'font-family': fonts[s.style.font],
-                        'font-size': 10,
-                        fill: ownerText,
-                        ...authoredTextAttrs(s.ownerStyle, fonts),
-                    },
-                    s.owner,
-                ),
-            );
+            if (s.owner !== '') {
+                parts.push(
+                    textTag(
+                        {
+                            x: num(tab.ownerTextX),
+                            y: num(labelY),
+                            'font-family': fonts[s.style.font],
+                            'font-size': 10,
+                            fill: ownerText,
+                            ...authoredTextAttrs(s.ownerStyle, fonts),
+                        },
+                        s.owner,
+                    ),
+                );
+            }
         }
         if (s.capacity) {
             // Re-uses the same `renderCapacitySuffix` helper that paints

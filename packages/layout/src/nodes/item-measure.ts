@@ -10,7 +10,12 @@
 // measure an item to size its row and hand the same measure to
 // `sequenceItem`, which places it.
 
-import type { EntityProperty, ItemDeclaration, LabelDeclaration } from '@nowline/core';
+import type {
+    EntityProperty,
+    ItemDeclaration,
+    LabelDeclaration,
+    SymbolDeclaration,
+} from '@nowline/core';
 import { isAllowedLink } from '@nowline/core';
 import { withDefaultProps } from '@nowline/core/internal';
 import { resolveItemBreaksX } from '../break-layout.js';
@@ -25,6 +30,7 @@ import {
     resolveCapacityIcon,
 } from '../capacity.js';
 import { propValue, propValues } from '../dsl-utils.js';
+import { entityIconLeadPx, resolveEntityIcon } from '../entity-icon.js';
 import { pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
     type ChipRowSample,
@@ -34,7 +40,9 @@ import {
     ITEM_CAPTION_META_FONT_SIZE_PX,
     ITEM_CAPTION_SPILL_GAP_PX,
     ITEM_CAPTION_TITLE_FONT_SIZE_PX,
+    ITEM_META_ICON_SIZE_PX,
     ITEM_SPILL_GUTTER_PX,
+    ITEM_TITLE_ICON_SIZE_PX,
     type ItemFootnoteRun,
     itemCaptionLastBaselineOffset,
     itemFootnoteRun,
@@ -42,6 +50,8 @@ import {
     LABEL_CHIP_GAP_ABOVE_PROGRESS_STRIP_PX,
     LABEL_CHIP_GAP_BETWEEN_PX,
     LABEL_CHIP_HEIGHT_PX,
+    LABEL_CHIP_ICON_GAP_PX,
+    LABEL_CHIP_ICON_PX,
     LABEL_CHIP_ROW_STEP_PX,
     layoutSpillCluster,
     MIN_BAR_WIDTH_FOR_DOT_PX,
@@ -56,6 +66,7 @@ import type { Theme } from '../themes/index.js';
 import { PADDING_PX, PROGRESS_STRIP_HEIGHT_PX } from '../themes/shared.js';
 import type {
     AuthoredStyle,
+    EntityIcon,
     LinkIconKind,
     MetaRun,
     PositionedCapacity,
@@ -66,6 +77,7 @@ import type {
 } from '../types.js';
 import { itemSpanPx } from '../working-span.js';
 import {
+    estimateItemTitleWidth,
     type ItemCaptionMeasure,
     type ItemNodeGeometry,
     itemBarInsetPx,
@@ -96,6 +108,14 @@ export interface ResolvedItemMeta {
      * it, the capacity icon's x included.
      */
     metaStyleExtraWidth: number;
+}
+
+/** A leading token of the meta line: the driver token or the owner. */
+interface MetaToken {
+    /** The token's text; empty for a token hidden by `text:none` that keeps its icon. */
+    text: string | undefined;
+    style: AuthoredStyle | undefined;
+    icon: EntityIcon | undefined;
 }
 
 /**
@@ -183,9 +203,15 @@ export interface ItemMeasure extends ItemNodeGeometry {
         rowCount: number;
     };
     footnoteIndicators: number[];
+    /** The status's `icon:`, drawn in the status dot's place; omitted without one. */
+    statusIcon?: EntityIcon;
     caption: ItemCaptionMeasure & {
         /** The title as declared (`title ?? name ?? ''`). */
         title: string;
+        /** The item's `icon:`, at the head of the title's first line; omitted without one. */
+        icon?: EntityIcon;
+        /** Width the icon takes on line 1, gap included; 0 without one. */
+        titleLeadPx: number;
         /** A narrow bar pushes the link icon, and with it the caption, out of the bar. */
         iconSpills: boolean;
         /**
@@ -275,6 +301,7 @@ export function buildLabelChip(
     ctx: StyleContext,
     x: number,
     y: number,
+    symbols: ReadonlyMap<string, SymbolDeclaration>,
     maxWidth?: number,
 ): PositionedLabelChip {
     const style = resolveLabelChipStyle(label, ctx);
@@ -284,13 +311,23 @@ export function buildLabelChip(
     const text = label.title ?? label.name ?? '';
     const padKey = style.padding === 'none' ? 'xs' : style.padding;
     const pad = PADDING_PX[padKey as keyof typeof PADDING_PX];
-    let width = Math.max(20, Math.round(text.length * 5.5 + pad * 2));
+    // The label's `icon:` leads its text inside the chip, which widens by it.
+    const icon = resolveEntityIcon(style.icon, symbols);
+    const textWidth = text.length * 5.5;
+    const lead = icon ? LABEL_CHIP_ICON_PX + (text ? LABEL_CHIP_ICON_GAP_PX : 0) : 0;
+    let width = Math.max(20, Math.round(textWidth + lead + pad * 2));
     if (maxWidth !== undefined) width = Math.min(width, maxWidth);
-    return {
+    const chip: PositionedLabelChip = {
         text,
         style,
         box: { x, y, width, height: LABEL_CHIP_HEIGHT_PX },
     };
+    if (icon) {
+        // Icon and text are centred together, as the text alone is.
+        chip.icon = icon;
+        chip.iconDx = (width - textWidth - lead) / 2;
+    }
+    return chip;
 }
 
 /**
@@ -361,28 +398,41 @@ export function resolveItemMeta(
         !durationDrives && sizeResolved
             ? ctx.vocabularyStyles.sizes.get(sizeResolved.name)
             : undefined;
-    if (sizeStyle?.text === 'none') driverToken = undefined;
+    // A size's `icon:` leads its token, where the token shows (the size
+    // drives); it outlives `text:none`, which then leaves the icon alone.
+    const sizeIcon =
+        !durationDrives && sizeResolved
+            ? resolveEntityIcon(sizeStyle?.icon, ctx.symbols)
+            : undefined;
+    if (sizeStyle?.text === 'none') driverToken = sizeIcon ? '' : undefined;
     const ownerRaw = propValue(props, 'owner');
     const ownerStyle =
         ownerRaw === undefined
             ? undefined
             : (ctx.vocabularyStyles.teams.get(ownerRaw) ??
               (ctx.teams.has(ownerRaw) ? undefined : ctx.vocabularyStyles.persons.get(ownerRaw)));
+    const ownerIcon =
+        ownerRaw === undefined ? undefined : resolveEntityIcon(ownerStyle?.icon, ctx.symbols);
     const ownerDisplay =
         ownerStyle?.text === 'none' ? undefined : resolveActorDisplay(ownerRaw, ctx);
-    const metaHead = (): string => [driverToken, ownerDisplay].filter(Boolean).join(' ');
+    const tokens: MetaToken[] = [
+        { text: driverToken, style: sizeStyle, icon: sizeIcon },
+        { text: ownerDisplay ?? (ownerIcon ? '' : undefined), style: ownerStyle, icon: ownerIcon },
+    ];
+    // The tokens that show: their text, or an icon alone.
+    const shown = tokens.filter((t) => Boolean(t.text) || (t.text !== undefined && t.icon));
+    const head = shown.map((t) => t.text ?? '').join(' ');
     let metaText: string | undefined;
     if (status === 'in-progress' && remainingLiteral) {
-        const head = metaHead();
-        metaText = head
-            ? `${head} — ${remainingLiteral} remaining`
-            : `${remainingLiteral} remaining`;
+        metaText =
+            shown.length > 0
+                ? `${head} — ${remainingLiteral} remaining`
+                : `${remainingLiteral} remaining`;
     } else if (status === 'in-progress' && progress > 0 && progress < 1) {
         const pct = Math.round((1 - progress) * 100);
-        const head = metaHead();
-        metaText = head ? `${head} — ${pct}% remaining` : `${pct}% remaining`;
-    } else if (ownerDisplay || driverToken) {
-        metaText = metaHead() || undefined;
+        metaText = shown.length > 0 ? `${head} — ${pct}% remaining` : `${pct}% remaining`;
+    } else if (shown.length > 0) {
+        metaText = head;
     }
 
     // Capacity suffix — appended after metaText at render time. Layout's
@@ -422,15 +472,12 @@ export function resolveItemMeta(
             iconDxTerms !== undefined
                 ? META_FONT_SIZE_PX_LOCAL * META_SUFFIX_DX_EM
                 : estimateTextWidth(' ', META_FONT_SIZE_PX_LOCAL);
-        const separatorWidth = metaText ? separatorPx : 0;
+        const separatorWidth = metaText !== undefined ? separatorPx : 0;
         capacityTrailingWidth =
             separatorWidth +
             estimateCapacitySuffixWidth(capacityText, capacityIcon, META_FONT_SIZE_PX_LOCAL);
     }
-    const metaRuns = styledMetaRuns(metaText, [
-        { text: driverToken, style: sizeStyle },
-        { text: ownerDisplay, style: ownerStyle },
-    ]);
+    const metaRuns = styledMetaRuns(metaText, tokens);
     const metaStyleExtraWidth = metaRunsExtraWidth(metaRuns);
     // A built-in capacity icon sits past the meta text's estimate, so it
     // moves past a wider styled token too.
@@ -456,11 +503,12 @@ export function resolveItemMeta(
  */
 function styledMetaRuns(
     metaText: string | undefined,
-    tokens: ReadonlyArray<{ text: string | undefined; style: AuthoredStyle | undefined }>,
+    tokens: readonly MetaToken[],
 ): MetaRun[] | undefined {
     if (metaText === undefined) return undefined;
-    const present = tokens.filter((t): t is { text: string; style: AuthoredStyle | undefined } =>
-        Boolean(t.text),
+    const present = tokens.filter(
+        (t): t is MetaToken & { text: string } =>
+            Boolean(t.text) || (t.text !== undefined && t.icon !== undefined),
     );
     if (!present.some((t) => t.style !== undefined)) return undefined;
     const runs: MetaRun[] = [];
@@ -470,7 +518,10 @@ function styledMetaRuns(
             runs.push({ text: ' ' });
             rest = rest.slice(1);
         }
-        runs.push(t.style ? { text: t.text, style: t.style } : { text: t.text });
+        const run: MetaRun = { text: t.text };
+        if (t.style) run.style = t.style;
+        if (t.icon) run.icon = t.icon;
+        runs.push(run);
         rest = rest.slice(t.text.length);
     });
     if (rest) runs.push({ text: rest });
@@ -481,7 +532,52 @@ function styledMetaRuns(
         if (last && !last.style && !run.style) last.text += run.text;
         else merged.push({ ...run });
     }
+    placeMetaIcons(merged);
     return merged;
+}
+
+/**
+ * The px an icon takes ahead of its token's text: the icon and a gap, or
+ * the icon alone for a token that is only its icon (the separator space
+ * after it is the gap).
+ */
+function metaIconLeadPx(run: MetaRun): number {
+    if (!run.icon) return 0;
+    return run.text === ''
+        ? ITEM_META_ICON_SIZE_PX
+        : entityIconLeadPx(run.icon, ITEM_META_ICON_SIZE_PX);
+}
+
+/** A run's estimated width, a bold or mono token's surcharge included. */
+function metaRunTextWidth(run: MetaRun): number {
+    const width = estimateTextWidth(run.text, ITEM_CAPTION_META_FONT_SIZE_PX);
+    return run.style?.weight === 'bold' || run.style?.font === 'mono'
+        ? width * META_TOKEN_WIDE_FACTOR
+        : width;
+}
+
+/**
+ * Place each token icon on the meta line (`MetaRun.iconX`) and the text
+ * that has to clear it (`MetaRun.x`), from the line's estimated widths.
+ * The icon is a sibling `<svg>`, so its x can only come from the estimate;
+ * the text after it starts from the same estimate, so the two agree.
+ */
+function placeMetaIcons(runs: MetaRun[]): void {
+    if (!runs.some((run) => run.icon)) return;
+    let x = 0;
+    let clearIcon = false;
+    for (const run of runs) {
+        if (run.icon) {
+            run.iconX = x;
+            x += metaIconLeadPx(run);
+            if (run.text !== '') run.x = x;
+            clearIcon = run.text === '';
+        } else if (clearIcon) {
+            run.x = x;
+            clearIcon = false;
+        }
+        x += metaRunTextWidth(run);
+    }
 }
 
 function metaRunsExtraWidth(runs: readonly MetaRun[] | undefined): number {
@@ -492,6 +588,7 @@ function metaRunsExtraWidth(runs: readonly MetaRun[] | undefined): number {
                 estimateTextWidth(run.text, ITEM_CAPTION_META_FONT_SIZE_PX) *
                 (META_TOKEN_WIDE_FACTOR - 1);
         }
+        extra += metaIconLeadPx(run);
     }
     return extra;
 }
@@ -634,6 +731,8 @@ interface CaptionCapInput {
     /** The caption spills right of the bar (a forced icon spill included). */
     textSpills: boolean;
     iconSpills: boolean;
+    /** The item's `icon:` ahead of line 1, gap included; 0 without one. */
+    titleLeadPx: number;
     /** The bar's visual right edge, where the spill column starts. */
     barRightX: number;
     visualWidth: number;
@@ -659,10 +758,7 @@ function capCaptionAtAxisEnd(
 ): { lines: string[]; truncated: boolean } {
     const columns = ctx.axisColumns;
     if (!input.textSpills || !columns) return { lines, truncated: false };
-    const titleWidth = Math.max(
-        0,
-        ...lines.map((line) => estimateTextWidth(line, ITEM_CAPTION_TITLE_FONT_SIZE_PX)),
-    );
+    const titleWidth = estimateItemTitleWidth(lines, input.titleLeadPx);
     const { metaText, capacityTrailingWidth, metaStyleExtraWidth } = input.meta;
     const metaWidth =
         (metaText ? estimateTextWidth(metaText, ITEM_CAPTION_META_FONT_SIZE_PX) : 0) +
@@ -684,8 +780,10 @@ function capCaptionAtAxisEnd(
     const trailing = spill.rightX - (spill.captionX + captionWidth);
     const room = capX - spill.captionX - trailing;
     let truncated = false;
-    const out = lines.map((line) => {
-        const fitted = ellipsizeToWidth(line, room, ITEM_CAPTION_TITLE_FONT_SIZE_PX);
+    const out = lines.map((line, n) => {
+        // Line 1 shares its room with the icon that leads it.
+        const lineRoom = n === 0 ? room - input.titleLeadPx : room;
+        const fitted = ellipsizeToWidth(line, lineRoom, ITEM_CAPTION_TITLE_FONT_SIZE_PX);
         if (fitted !== line) truncated = true;
         return fitted;
     });
@@ -693,11 +791,13 @@ function capCaptionAtAxisEnd(
 }
 
 /** Width of a spilled caption column: the widest title line or the whole meta line. */
-function captionColumnWidth(lines: readonly string[], meta: ResolvedItemMeta): number {
-    const titleW = Math.max(
-        0,
-        ...lines.map((line) => estimateTextWidth(line, ITEM_CAPTION_TITLE_FONT_SIZE_PX)),
-    );
+function captionColumnWidth(
+    lines: readonly string[],
+    meta: ResolvedItemMeta,
+    titleLeadPx: number,
+): number {
+    // Line 1 counts the item's `icon:` ahead of it.
+    const titleW = estimateItemTitleWidth(lines, titleLeadPx);
     const metaW =
         (meta.metaText ? estimateTextWidth(meta.metaText, ITEM_CAPTION_META_FONT_SIZE_PX) : 0) +
         meta.capacityTrailingWidth;
@@ -793,7 +893,7 @@ export function measureItem(
     for (const labelId of labelIds) {
         const label = ctx.labels.get(labelId);
         if (!label) continue;
-        const sample = buildLabelChip(label, ctx.styleCtx, 0, 0);
+        const sample = buildLabelChip(label, ctx.styleCtx, 0, 0, ctx.symbols);
         chipSamples.push({ id: label, width: sample.box.width });
     }
     let chipRowWidth = 0;
@@ -811,12 +911,13 @@ export function measureItem(
     // `bg:` / `fg:` keep their override. Per m2d handoff Resolution 3: layout
     // owns this so the renderer stays palette-dumb. The tokens live in the
     // theme (`statusTint`, `status`); the style is copied, never mutated.
-    const style = applyStatusTheme(
-        resolvedStyle,
-        status,
-        ctx.styleCtx.theme,
-        itemStatusStyle(props, ctx),
-    );
+    const statusStyle = itemStatusStyle(props, ctx);
+    const style = applyStatusTheme(resolvedStyle, status, ctx.styleCtx.theme, statusStyle);
+    // A status's `icon:` takes the status dot's place; the item's own leads
+    // its title (specs/rendering.md "Entity icons").
+    const statusIcon = resolveEntityIcon(statusStyle?.icon, ctx.symbols);
+    const icon = resolveEntityIcon(resolvedStyle.icon, ctx.symbols);
+    const titleLeadPx = entityIconLeadPx(icon, ITEM_TITLE_ICON_SIZE_PX);
 
     // The secondary line shown inside the item bar, plus the capacity
     // suffix that renders after it.
@@ -834,6 +935,7 @@ export function measureItem(
         metaTrailingWidth: meta.capacityTrailingWidth + meta.metaStyleExtraWidth,
         hasLinkIcon,
         hasAfterGlyph: pickInlineDate(afterRaw) !== undefined,
+        titleLeadPx,
         titleFirstLineRightReservePx: resolveTitleFirstLineReserve(
             naturalVisualWidth,
             footnoteIndicators,
@@ -884,7 +986,7 @@ export function measureItem(
             const cluster = layoutSpillCluster({
                 barRightX: firstRight,
                 iconSpills,
-                captionWidth: textSpills ? captionColumnWidth(titleLines, meta) : null,
+                captionWidth: textSpills ? captionColumnWidth(titleLines, meta, titleLeadPx) : null,
                 footnoteWidth: footnoteRun?.spills ? footnoteRun.width : 0,
                 dotSpills,
             });
@@ -916,6 +1018,7 @@ export function measureItem(
                   {
                       textSpills,
                       iconSpills,
+                      titleLeadPx,
                       barRightX:
                           spillBarRightX ?? itemStartX + itemBarInsetPx(naturalWidth) + visualWidth,
                       visualWidth: captionBarWidth,
@@ -969,9 +1072,12 @@ export function measureItem(
             rowCount: chipRowCount,
         },
         footnoteIndicators,
+        ...(statusIcon ? { statusIcon } : {}),
         caption: {
             ...captionFit,
             title,
+            ...(icon ? { icon } : {}),
+            titleLeadPx,
             iconSpills,
             lines,
             truncated: capped.truncated,

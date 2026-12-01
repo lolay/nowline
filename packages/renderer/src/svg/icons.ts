@@ -91,8 +91,9 @@ export const CAPACITY_ICON_SVG: Record<string, CapacityIconSvg> = {
 // --- Renderer-internal built-in icons ---
 //
 // Glyphs from the curated library that the renderer reaches for outside the
-// `capacity-icon:` path. Currently just `calendar`, used by the inline-date
-// pin painter (`after:DATE` / `before:DATE` on items, parallels, and groups
+// `capacity-icon:` path: the entity-decoration set `icon:` draws (`shield`,
+// `warning`, `lock`; specs/rendering.md "Entity icons") and `calendar`, used
+// by the inline-date pin painter (`after:DATE` / `before:DATE` on items, parallels, and groups
 // — see specs/rendering.md "Inline-date glyph"). The validator reserves
 // `calendar` as a built-in name so authors can't shadow it via a `symbol`
 // declaration (rule 17i).
@@ -115,11 +116,35 @@ const RENDERER_BUILTIN_ICON_SVG: Record<string, CapacityIconSvg> = {
             '<line x1="3" x2="21" y1="10" y2="10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
         ascii: 'd',
     },
+    // Lucide `shield` — a shield outline.
+    shield: {
+        viewBox: '0 0 24 24',
+        body: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+        ascii: 'S',
+    },
+    // Lucide `triangle-alert` — a warning triangle with an exclamation mark.
+    warning: {
+        viewBox: '0 0 24 24',
+        body:
+            '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+            '<path d="M12 9v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+            '<path d="M12 17h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+        ascii: '!',
+    },
+    // Lucide `lock` — a padlock (body and shackle).
+    lock: {
+        viewBox: '0 0 24 24',
+        body:
+            '<rect x="3" y="11" width="18" height="11" rx="2" ry="2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+            '<path d="M7 11V7a5 5 0 0 1 10 0v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+        ascii: 'L',
+    },
 };
 
 /**
  * Union of every built-in glyph the renderer can paint by name: the
- * `capacity-icon:` set plus renderer-internal glyphs (currently `calendar`).
+ * `capacity-icon:` set plus the entity-decoration and renderer-internal
+ * glyphs (`shield`, `warning`, `lock`, `calendar`).
  * Use this when you need any built-in by name; use `CAPACITY_ICON_SVG` when
  * you specifically want the `capacity-icon:` subset.
  */

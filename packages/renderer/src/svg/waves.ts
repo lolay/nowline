@@ -19,6 +19,7 @@ import type {
 } from '@nowline/layout';
 import {
     CORNER_RADIUS_PX,
+    ENTITY_ICON_GAP_PX,
     WAVE_BOUNDARY_WIDTH_PX,
     WAVE_CELL_INSET_PX,
     WAVE_CROSS_DASH,
@@ -26,11 +27,13 @@ import {
     WAVE_HATCH_STROKE_PX,
     WAVE_HATCH_TILE_PX,
     WAVE_STRIP_FOOTNOTE_FONT_SIZE_PX,
+    WAVE_STRIP_ICON_PX,
     WAVE_STRIP_LABEL_FONT_SIZE_PX,
     WAVE_STYLED_STRIP_MIX_OPACITY,
     WAVE_STYLED_TINT_OPACITY,
 } from '@nowline/layout';
 import { type FootnoteInks, footnoteRunMarkup } from './authored.js';
+import { entityIconMarkup } from './entity-icon.js';
 import { renderInlineDatePins } from './item.js';
 import { endsPath, intersectBox } from './primitives.js';
 import type { FontFamilies } from './render.js';
@@ -385,16 +388,35 @@ export function renderWaveLabels(
         if (w.strip.label !== undefined && labelDraw) {
             // Centred on the visible span, but never under the superscripts.
             parts.push(waveCellFill(w, labelDraw.halo));
+            // The wave's `icon:` leads the label, vertically centred in the strip.
+            if (labelDraw.icon && labelDraw.iconX !== undefined) {
+                parts.push(
+                    entityIconMarkup(
+                        labelDraw.icon,
+                        labelDraw.iconX,
+                        strip.y + (strip.height - WAVE_STRIP_ICON_PX) / 2,
+                        WAVE_STRIP_ICON_PX,
+                        w.style.text,
+                        fonts.sans,
+                    ),
+                );
+            }
             parts.push(
                 textTag(
                     {
-                        x: num(labelDraw.x),
+                        // Beside an icon the label starts one gap past it, so
+                        // the real text hugs it whatever its estimated width.
+                        x: num(
+                            labelDraw.icon && labelDraw.iconX !== undefined
+                                ? labelDraw.iconX + WAVE_STRIP_ICON_PX + ENTITY_ICON_GAP_PX
+                                : labelDraw.x,
+                        ),
                         y: num(baselineY),
                         'font-family': fonts.sans,
                         'font-size': WAVE_STRIP_LABEL_FONT_SIZE_PX,
                         'font-weight': 600,
                         fill: w.style.text,
-                        'text-anchor': 'middle',
+                        'text-anchor': labelDraw.icon ? 'start' : 'middle',
                     },
                     w.strip.label,
                 ),
