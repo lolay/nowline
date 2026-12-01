@@ -2,8 +2,9 @@
 // Include rule 17; Validation Rules 27 and 28, NL.E0412 and NL.E0413). A file
 // that declares a `start:` on its own `roadmap` is judged by it; any other
 // takes its start from its parent, as it does when rendered. A `roadmap:ignore`
-// child is judged by its own `start:` only, since rule 11 exempts it and its
-// content is dropped.
+// child is exempt from rule 11 and its content is dropped, so a `start:` of its
+// own, when it declares one, judges it in place of its parent's; with none it
+// takes its parent's.
 
 import * as path from 'node:path';
 import { URI } from 'langium';
