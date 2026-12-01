@@ -111,7 +111,7 @@ describe('inline dates against the start, in included files', () => {
         const alone = await parse(child);
         const codes = alone.diagnostics
             .map((d) => (d.data as { code?: string })?.code)
-            .filter((c) => c === 'NL.E0413');
+            .filter((c) => c === 'NL.E0412' || c === 'NL.E0413');
         for (const opts of ['', ' roadmap:isolate']) {
             const r = await resolveAt({
                 'host.nowline': host([`"./child.nowline"${opts}`], '2026-09-07'),
@@ -137,6 +137,19 @@ describe('inline dates against the start, in included files', () => {
             'child.nowline': roadmapped('2026-06-01', '2026-01-05'),
         });
         expect(r.diagnostics.map((d) => d.code)).toEqual(['NL.E0207']);
+        expect(startDates(r)).toEqual([]);
+    });
+
+    it('does not judge what a child that failed to parse includes', async () => {
+        // The syntax error is the child's to report, and NL.E0207 is skipped for
+        // it (rule 13): its partial `start:` must not judge the leaf.
+        const r = await resolveAt({
+            'host.nowline': host(['"./mid.nowline"'], '2026-01-05'),
+            'mid.nowline':
+                'nowline v1\n\ninclude "./leaf.nowline"\n\nroadmap m "M" start:2026-09-07\n\nswimlane s "S"\n  item x "X" duration:1w ???\n',
+            'leaf.nowline': dated('2026-03-02'),
+        });
+        expect(r.diagnostics.some((d) => d.syntax !== undefined)).toBe(true);
         expect(startDates(r)).toEqual([]);
     });
 

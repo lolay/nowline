@@ -35,11 +35,14 @@ import {
  * does when rendered. In `merge` and `isolate` the two cannot differ, since a
  * child that declares a `roadmap` must agree with its parent's `start:`
  * (rule 11); where they do, NL.E0207 is the error and the dates go
- * unjudged. A `roadmap:ignore` child is exempt from rule 11 and its content is
+ * unjudged, as do those of a child that failed to parse and of what it
+ * includes. A `roadmap:ignore` child is exempt from rule 11 and its content is
  * dropped, so its own `start:` is the only one that can judge it.
  */
 function childStart(parent: NowlineFile, edge: WaveIncludeEdge, inherited: StartState): StartState {
     const child = edge.childFile;
+    // A partial AST could hold a `start:` the parser mangled or lost (rule 13).
+    if (hasParseErrors(child)) return UNJUDGED_START;
     if (
         edge.mode !== 'ignore' &&
         child.roadmapDecl &&
@@ -127,7 +130,7 @@ export function checkIncludedValues(
     };
 
     walk(rootAbs, rootFile, resolveLocalStart(rootFile), true);
-    // The queue grows as ignored files are walked, which no longer defer.
+    // Below an ignored file nothing renders, so the walk no longer defers.
     for (const { parent, edge, start } of ignored) {
         if (seen.has(edge.childAbs)) continue;
         seen.add(edge.childAbs);
