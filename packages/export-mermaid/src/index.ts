@@ -173,6 +173,8 @@ interface EmitCtx {
      * what `after:` and the lane chain read. An item with no gap has no entry.
      */
     lastParts: ReadonlyMap<string, string>;
+    /** The part ids of each item split by a break, in order; see `assignTaskIds`. */
+    parts: PartIds;
     /** The `default <entity>` lines; `default item status:` reaches a task. */
     defaults: DefaultLines;
 }
@@ -182,6 +184,9 @@ type TaskEntity = AnchorDeclaration | ItemDeclaration | MilestoneDeclaration;
 
 /** Each task entity's Mermaid id; see `assignTaskIds`. */
 type TaskIds = ReadonlyMap<TaskEntity, string>;
+
+/** The ids of an item's parts, by item; an item with no gap has no entry. */
+type PartIds = ReadonlyMap<TaskEntity, readonly string[]>;
 
 export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}): string {
     const ast = inputs.ast;
@@ -224,15 +229,15 @@ export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}
     const items = laneItems(swimlanes);
     const partCount = (entity: TaskEntity): number =>
         entity.$type === 'ItemDeclaration' ? partsOf(schedule, entity) : 1;
-    const ids = assignTaskIds(
+    const { ids, parts } = assignTaskIds(
         [...anchors, ...items, ...milestones],
         schedule.plan?.waves.map((w) => w.name as string) ?? [],
         partCount,
     );
     const lastParts = new Map<string, string>();
     for (const item of items) {
-        const parts = partCount(item);
-        if (item.name && parts > 1) lastParts.set(item.name, partId(taskIdOf(item, ids), parts));
+        const own = parts.get(item);
+        if (item.name && own) lastParts.set(item.name, own[own.length - 1]);
     }
     if (anchors.length > 0) {
         out.push('    section Anchors');
@@ -255,6 +260,7 @@ export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}
         waves,
         containers: namedContainers(swimlanes),
         ids,
+        parts,
         lastParts,
         defaults: inputs.resolved.config.defaults,
     };
@@ -478,14 +484,14 @@ function emitItem(
     drops.breakFixed += stretches.length - 1;
     const name = escapeTaskName(displayLabel(item));
     stretches.forEach((stretch, k) => {
-        const partTaskId = partId(id, k + 1);
+        const partTaskId = partIdsOf(item, ctx.parts)[k];
         const startToken = k === 0 ? start : formatIsoDate(stretch.start);
         const meta = [status, partTaskId, startToken, daysToMermaid(stretch.days) ?? '1d']
             .filter((s) => s !== '')
             .join(', ');
         out.push(`    ${name} (${k + 1}/${stretches.length}) :${meta}`);
     });
-    chain.prevIds = [partId(id, stretches.length)];
+    chain.prevIds = [partIdsOf(item, ctx.parts)[stretches.length - 1]];
 }
 
 /** The number of tasks an item exports as: its stretches, or 1 without a gap. */
@@ -493,9 +499,11 @@ function partsOf(schedule: RoadmapSchedule, item: ItemDeclaration): number {
     return schedule.byNode.get(item)?.stretches?.length ?? 1;
 }
 
-/** The id of part `k` (1-based) of an item split by a break. */
-function partId(id: string, k: number): string {
-    return `${id}-${k}`;
+/** The ids of an item's parts, as `assignTaskIds` allocated them. */
+function partIdsOf(item: ItemDeclaration, parts: PartIds): readonly string[] {
+    const ids = parts.get(item);
+    if (!ids) throw new Error(`no part ids for ${displayLabel(item)}`);
+    return ids;
 }
 
 function emitMilestone(
@@ -554,23 +562,36 @@ function union(a: readonly string[], b: readonly string[]): string[] {
  * explicit id or a wave id wherever that is declared (as core keys title-only
  * declarations, specs/dsl.md § Identifiers). Mermaid shares one id space
  * across anchors, waves, items and milestones, so one map covers them all.
+ *
+ * An item split by a break also needs one id per part. Explicit ids stay as
+ * written, so it is the parts that move: `{id}-1` to `{id}-N` when all are
+ * free, else `{id}-part1` to `{id}-partN`, else a longer `{id}-part_` base,
+ * until none collides with an explicit id, a wave id, or another allocation
+ * (specs/break.md decision 49). All of an item's parts share one base.
  */
 function assignTaskIds(
     entities: readonly TaskEntity[],
     waveIds: readonly string[],
     partCount: (entity: TaskEntity) => number = () => 1,
-): TaskIds {
+): { ids: TaskIds; parts: PartIds } {
     const taken = new Set<string>(waveIds);
-    // An item split by a break also takes `{id}-1` to `{id}-N`, its parts' ids.
-    const reserveParts = (entity: TaskEntity, id: string): void => {
-        const parts = partCount(entity);
-        if (parts > 1) for (let k = 1; k <= parts; k++) taken.add(partId(id, k));
+    for (const entity of entities) if (entity.name) taken.add(entity.name);
+
+    const parts = new Map<TaskEntity, string[]>();
+    const allocateParts = (entity: TaskEntity, id: string): void => {
+        const count = partCount(entity);
+        if (count <= 1) return;
+        for (let n = 0; ; n++) {
+            const base = n === 0 ? `${id}-` : `${id}-part${'_'.repeat(n - 1)}`;
+            const ids = Array.from({ length: count }, (_, k) => `${base}${k + 1}`);
+            if (ids.some((p) => taken.has(p))) continue;
+            for (const p of ids) taken.add(p);
+            parts.set(entity, ids);
+            return;
+        }
     };
-    for (const entity of entities) {
-        if (!entity.name) continue;
-        taken.add(entity.name);
-        reserveParts(entity, entity.name);
-    }
+    for (const entity of entities) if (entity.name) allocateParts(entity, entity.name);
+
     const ids = new Map<TaskEntity, string>();
     for (const entity of entities) {
         if (entity.name) {
@@ -581,10 +602,10 @@ function assignTaskIds(
         let id = base;
         for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
         taken.add(id);
-        reserveParts(entity, id);
+        allocateParts(entity, id);
         ids.set(entity, id);
     }
-    return ids;
+    return { ids, parts };
 }
 
 /** Every item under `lanes`, in emission order. */
@@ -632,16 +653,15 @@ function expandAfter(after: readonly string[], ctx: EmitCtx): string[] {
 }
 
 /** The task ids that end a track node: an item, a group's last child, or every parallel track. */
-function endTaskIds(node: TrackNode, ctx: Pick<EmitCtx, 'ids' | 'schedule'>): string[] {
+function endTaskIds(node: TrackNode, ctx: Pick<EmitCtx, 'ids' | 'parts'>): string[] {
     if (isGroupBlock(node)) {
         const last = trackChildren(node).at(-1);
         return last ? endTaskIds(last, ctx) : [];
     }
     if (isParallelBlock(node)) return trackChildren(node).flatMap((n) => endTaskIds(n, ctx));
     // An item split by a break ends with its last part.
-    const id = taskIdOf(node, ctx.ids);
-    const parts = partsOf(ctx.schedule, node);
-    return [parts > 1 ? partId(id, parts) : id];
+    const own = ctx.parts.get(node);
+    return [own ? own[own.length - 1] : taskIdOf(node, ctx.ids)];
 }
 
 /**

@@ -374,3 +374,60 @@ swimlane b "B"
         );
     });
 });
+
+// Part ids are generated; explicit ids stay as written (specs/break.md decision 49).
+describe('exportMermaid — part ids that collide with explicit ids', () => {
+    const HEAD = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+`;
+    const SPLIT = `  item plan "Plan" duration:4w
+    break after:2w duration:2w
+`;
+    const OTHER = '  item plan-1 "Other" duration:1w\n';
+    const NEXT = '  item next "Next" duration:1w after:plan-1\n';
+    const ids = (md: string): string[] => taskLines(md).map((t) => t.id);
+
+    async function check(body: string) {
+        const { md } = await exportSource(`${HEAD}${body}`);
+        expect(new Set(ids(md)).size).toBe(ids(md).length);
+        return { md };
+    }
+
+    it('moves the parts, not the explicit id, when declared first', async () => {
+        const { md } = await check(`swimlane a "A"\n${SPLIT}${OTHER}${NEXT}`);
+        expect(md).toContain('Plan (1/2) :plan-part1,');
+        expect(md).toContain('Plan (2/2) :plan-part2,');
+        expect(md).toContain('Other :');
+        expect(md).toMatch(/Other :(?:[^\n]*, )?plan-1,/);
+        expect(md).toMatch(/Next :[^\n]*after plan-1\b/);
+    });
+
+    it('moves the parts when the explicit id is declared first', async () => {
+        const { md } = await check(`swimlane a "A"\n${OTHER}${SPLIT}${NEXT}`);
+        expect(md).toContain('Plan (1/2) :plan-part1,');
+        expect(md).toMatch(/Other :(?:[^\n]*, )?plan-1,/);
+    });
+
+    it('resolves after:plan to the last allocated part', async () => {
+        const { md } = await check(
+            `swimlane a "A"\n${SPLIT}${OTHER}  item z "Z" duration:1w after:plan\n`,
+        );
+        expect(md).toMatch(/Z :[^\n]*after plan-part2\b/);
+    });
+
+    it('avoids a wave id and a milestone id', async () => {
+        const { md } = await check(
+            `wave plan-1 "W"\nwave plan-part1 "W2"\nswimlane a "A"\n  item plan "Plan" duration:4w wave:plan-1\n    break after:2w duration:2w\nmilestone plan-part2 "M" after:plan\n`,
+        );
+        expect(md).toMatch(/Plan \(1\/2\) :[^\n]*plan-part_1,/);
+        expect(ids(md).filter((i) => i === 'plan-part_1')).toHaveLength(1);
+    });
+
+    it('keeps {id}-k when nothing collides', async () => {
+        const { md } = await check(`swimlane a "A"\n${SPLIT}`);
+        expect(md).toContain('Plan (1/2) :plan-1,');
+        expect(md).toContain('Plan (2/2) :plan-2,');
+    });
+});
