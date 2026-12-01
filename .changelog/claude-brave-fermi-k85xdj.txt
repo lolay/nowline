@@ -1,0 +1,7 @@
+```release-note:added
+New warning `NL.W0706`: `labels:` on anything but an item (a group, parallel, swimlane, milestone, anchor, footnote, wave, label, size, status, person, team or the `roadmap` line) draws nothing, since only item bars show label chips. The same goes for `labels:` on any `default` line other than `default item`. The file still validates and renders, and the labels stay in the AST and JSON as metadata. ([#279](https://github.com/lolay/nowline/issues/279))
+```
+
+```release-note:changed
+In a roadmap with waves, an untitled `group` with `wave:` and no `style:` now draws nothing even when it has `labels:`. Labels no longer count toward keeping a wave-only group drawn, because a group never draws label chips. ([#279](https://github.com/lolay/nowline/issues/279))
+```

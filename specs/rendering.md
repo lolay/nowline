@@ -47,7 +47,7 @@ This document describes the public **output contract**. The internal layout-engi
   - `PositionedRoadmap.waveBoundaries` (vertical boundary lines), `waveCrossings` (dashed marks over background bars), `waveLegend` (box and entries), and `waveSolve` (`{ passes, capped }`, the barrier solver's result, which drives `NL.W1002`).
   - `PositionedTimelineScale.waveStrip` — `{ y, height, placeholder? }` for the strip row.
   - `PositionedItem.waveRole` (`'member'` or `'background'`, set on every item) and `waveTooltip` (the localized `Background (no wave)` hover line, on background items only). `wavePinOverride` (a `date:`/`start:` pin a barrier moved) is removed with item pins ([`dsl.md` § Pinning is not supported](./dsl.md#pinning-is-not-supported)).
-  - `PositionedGroup.waveOnly` (an untitled, unstyled group with `wave:` and no `labels:`; it draws nothing and reserves no header or padding).
+  - `PositionedGroup.waveOnly` (an untitled, unstyled group with `wave:`; it draws nothing and reserves no header or padding).
   - `PositionedMilestone.onWaveBoundary` (suppresses the cut line) and `overrunByWave` (the wave that overruns a dated milestone).
   - `PositionedIncludeRegion.waveCrossings` — crossings re-emitted inside an isolated region.
 - **Non-working days** (`calendar:business`, whose weekend is hidden or shaded depending on the display; every field below is omitted when it does not apply, so `calendar:full` and `calendar:custom` models carry none of them; see [`working-calendar.md` § 7.5](./working-calendar.md)):
@@ -578,7 +578,7 @@ Labels render as **chiclets** — small, pill-shaped badges (`corner-radius:full
 
 - **Shape**: pill shape via `corner-radius:full` (system default for labels). Users can override to any `corner-radius` value.
 - **Colors**: background and text color from the label's resolved style (`bg`, `text`). The chip resolves as a `label` entity through the same chain as any other entity: the theme's label default, the `default label` line, then the label's own `style:`. If no style, use a neutral default (light gray bg, dark text).
-- **Chip only**: the label's style stops at its chip. The host bar keeps its own resolved style, so a red `blocked` chip on an item leaves the bar at its status tint or theme default. Only item bars draw chips: `labels:` on a group, parallel, swimlane, milestone or the roadmap draws nothing and leaves that entity's style alone. With several labels, each chip takes its own label's style; no label's style reaches another chip or the host.
+- **Chip only**: the label's style stops at its chip. The host bar keeps its own resolved style, so a red `blocked` chip on an item leaves the bar at its status tint or theme default. Only item bars draw chips: `labels:` on any other entity (a group, parallel, swimlane, milestone, anchor, footnote, wave, person, team, or the roadmap) draws nothing and leaves that entity's style alone. The validator warns on it (`NL.W0706`), and the labels stay in the AST and JSON as metadata. A wave-only group stays undrawn even with `labels:` (`specs/waves.md` §9.7). With several labels, each chip takes its own label's style; no label's style reaches another chip or the host.
 - **Text**: the label's `title`, falling back to its id verbatim when there is no title (the same rule as the size chip), in a smaller text size than the entity title (auto-derived, similar to description text rules).
 - **Multiple labels**: render left-to-right in declaration order, with a small horizontal gap between chiclets, **left-aligned** to the bar's caption inset.
 - **Natural width, never truncated**: every chiclet renders at its natural text-fit width. Chips never shrink, never clip, never get capped to fit inside the bar.
@@ -621,7 +621,7 @@ A group sequences its children in its body with the same row-pack engine as a sw
 
 #### Wave-only groups
 
-In a roadmap with waves, a group with no title (an id alone is not one), no `style:`, and no `labels:` that carries `wave:` only assigns membership (`PositionedGroup.waveOnly`): it draws nothing, neither header nor body, and reserves no header or padding, so its children flow as if they sat in the lane. `group wave:k` opens exactly on a wave boundary, and chrome on every boundary would read as noise. A titled group with `wave:` keeps its header and body. The rule is gated on `wave:` being present.
+In a roadmap with waves, a group with no title (an id alone is not one) and no `style:` that carries `wave:` only assigns membership (`PositionedGroup.waveOnly`): it draws nothing, neither header nor body, and reserves no header or padding, so its children flow as if they sat in the lane. `labels:` does not keep it drawn, since a group draws no label chips (`NL.W0706`). `group wave:k` opens exactly on a wave boundary, and chrome on every boundary would read as noise. A titled group with `wave:` keeps its header and body. The rule is gated on `wave:` being present.
 
 ### Footnotes
 

@@ -359,6 +359,27 @@ export function checkUnknownEntityProperties(
     }
 }
 
+// `labels:` paints a chip only on an item bar; on any other entity it is
+// carried in the AST, JSON and LSP hover but draws nothing, so it warns
+// (NL.W0706) without failing the file. Items are not registered for it.
+export function checkUndrawnLabels(
+    node: {
+        $type: string;
+        properties: EntityProperty[];
+        name?: string;
+        title?: string;
+    },
+    accept: ValidationAcceptor,
+): void {
+    for (const prop of node.properties) {
+        if (propKey(prop) !== 'labels') continue;
+        acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0706', {
+            entity: describeNode(node),
+            isDefault: false,
+        });
+    }
+}
+
 // --- Rule 18: Style property enum values ---
 // Value forms accepted by `icon:` and `capacity-icon:` (built-in identifier,
 // symbol name, or inline string literal) plus forward-reference resolution are

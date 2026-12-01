@@ -359,6 +359,8 @@ export const messages = {
         `"timeline-position:${a.position}" draws no dates: "header-height:none" removes every timeline date strip. Set header-height to xs, sm, md, lg or xl to show them.`,
     'NL.W0705': (a: { daysPerWeek: number; working: number }) =>
         `days-per-week is ${a.daysPerWeek}, but the week leaves ${a.working} working days.`,
+    'NL.W0706': (a: { entity: string; isDefault: boolean }) =>
+        `"labels" on ${a.isDefault ? `"default ${a.entity}"` : a.entity} is not drawn: only items show label chips. The labels are kept as metadata.`,
 
     // Waves
     'NL.E1100': (a: E1100Args) =>

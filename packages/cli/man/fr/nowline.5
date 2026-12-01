@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:3436367f96aca308cfafd8667e70baba86375dcd8327cfc2b09239e992515219
+.\" translated-from: nowline.5 sha256:a46d94f19fa35d621777ec68157ee69f67d44557057f861ad058bff206e548c7
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -1020,7 +1020,7 @@ regroupe des éléments en une piste séquentielle nommée.
 groupe est séquentiel par rapport à ses frères.
 .Bd -literal -offset indent
 swimlane platform
-  group api-work "API Work" labels:enterprise
+  group api-work "API Work"
     item api-v2 "API v2" size:m
     item api-docs "API docs" size:s
   item deploy "Deploy" size:s
@@ -1040,13 +1040,14 @@ Un
 est dessiné de la même façon, ses pistes empilées dans son corps.
 Dans une roadmap avec vagues, un
 .Sy group
-sans titre, sans
+sans titre et sans
 .Sy style:
-et sans
-.Sy labels:
 qui porte
 .Sy wave:
 ne dessine rien\ ; il ne fait qu'attribuer l'appartenance.
+.Sy labels:
+ne le rend pas visible\ : un group ne dessine aucune chiclette
+d'étiquette.
 .Ss anchor \(em date nommée sur la chronologie
 .Bd -literal -offset indent
 anchor kickoff date:2026-01-06
@@ -1238,8 +1239,16 @@ son étiquette de bande et
 .Sy border
 fixe le tracé de la frontière.
 .It Sy labels: , link: , description
-Conservées dans le modèle, l'export JSON et XLSX et l'infobulle
-LSP\ ; non dessinées.
+Non dessinées.
+Conservées dans le modèle et l'export JSON\ ; l'infobulle LSP affiche
+.Sy labels:
+et
+.Sy description ,
+et la feuille Waves de l'export XLSX n'écrit que
+.Sy description .
+.Sy labels:
+déclenche l'avertissement
+.Sy NL.W0706 .
 .El
 .Pp
 Clés non autorisées sur une
@@ -1386,8 +1395,13 @@ Liste.
 .Sy labels:enterprise
 ou
 .Sy labels:[enterprise, security] .
-Sur un élément, chaque étiquette est rendue comme une chiclette
-atomique à l'intérieur de la barre.
+Dessinées sur les éléments seulement\ : chaque étiquette est rendue
+comme une chiclette atomique à l'intérieur de la barre.
+Sur toute autre entité, les étiquettes sont conservées comme
+métadonnées (modèle et export JSON\ ; l'infobulle LSP montre aussi
+celles d'une vague) mais ne dessinent
+rien, avec l'avertissement
+.Sy NL.W0706 .
 .It Sy link:
 URL nue (sans guillemets).
 Un seul lien par entité.
@@ -2190,6 +2204,18 @@ Les blocs
 .Sy style
 ne sont pas vérifiés.
 .It
+.Sy labels:
+ne dessine de chiclettes que sur un
+.Sy item .
+Sur toute autre entité, et sur toute ligne
+.Sy default
+autre que
+.Sy default item ,
+il ne dessine rien et déclenche l'avertissement
+.Sy NL.W0706 \ ;
+le fichier reste valide et les étiquettes restent dans le modèle et
+l'export JSON comme métadonnées.
+.It
 Lorsque le style de la roadmap définit
 .Sy header-height:none
 avec
@@ -2204,7 +2230,7 @@ puis de son propre
 .Sy style: ,
 la dernière clé l'emportant\ ; les labels de la ligne
 .Sy roadmap
-ne stylent que leurs chiclettes.
+ne dessinent rien.
 Seuls les styles déclarés dans le même fichier sont lus\ ; un
 .Sy style:
 venant d'un include laisse la vérification silencieuse.
@@ -2550,6 +2576,14 @@ est interdite sur toute ligne
 erreur lorsque la roadmap a des vagues, avertissement
 .Sy NL.W0702
 lorsqu'elle n'en a pas.
+.It
+.Sy labels:
+sur une ligne
+.Sy default
+autre que
+.Sy default item
+ne dessine rien et déclenche l'avertissement
+.Sy NL.W0706 .
 .El
 .Ss Symboles
 .Bl -bullet -offset indent -compact
@@ -2713,7 +2747,7 @@ swimlane platform owner:platform capacity:5
     status:done owner:sam labels:enterprise capacity:3 \e
     link:https://github.com/acme/auth/issues/123
   parallel after:auth-refactor
-    group audit-track "Audit Track" labels:security
+    group audit-track "Audit Track"
       item audit-log "Audit log v2" size:xl before:code-freeze \e
         remaining:30% labels:[enterprise, security] capacity:2
         description "Comprehensive audit trail for admin actions"
