@@ -1,0 +1,256 @@
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { ItemDeclaration, NowlineFile } from '@nowline/core';
+import { type RoadmapSchedule, scheduleRoadmap } from '@nowline/layout';
+import { describe, expect, it } from 'vitest';
+import { exportMermaid } from '../src/index.js';
+import { buildExportInputs, SIMPLE_FIXTURE } from './helpers.js';
+
+// An item with a gap becomes one Gantt task per stretch (specs/break.md §8).
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const TODAY = new Date(Date.UTC(2026, 1, 9));
+
+async function exportSource(source: string, sourcePath?: string) {
+    const inputs = await buildExportInputs(source, { today: TODAY, sourcePath });
+    const schedule = scheduleRoadmap(inputs.ast, inputs.resolved, { today: TODAY });
+    return { inputs, schedule, md: exportMermaid(inputs) };
+}
+
+/** The gantt task lines of `md`, `Title :status, id, start, duration` split into fields. */
+function taskLines(md: string): Array<{ title: string; id: string; start: string; days: number }> {
+    const out: Array<{ title: string; id: string; start: string; days: number }> = [];
+    for (const line of md.split('\n')) {
+        const m = /^ {4}(.+?) :(.*)$/.exec(line);
+        if (!m || line.startsWith('    section') || line.startsWith('    title')) continue;
+        const fields = m[2].split(',').map((f) => f.trim());
+        if (fields[0] === 'milestone') continue;
+        const [id, start, duration] = fields.slice(-3);
+        out.push({ title: m[1], id, start, days: Number.parseFloat(duration) });
+    }
+    return out;
+}
+
+/** Every item in lane order, as the export writes them. */
+function itemsInOrder(ast: NowlineFile): ItemDeclaration[] {
+    const out: ItemDeclaration[] = [];
+    const walk = (nodes: readonly { $type: string }[]): void => {
+        for (const node of nodes) {
+            if (node.$type === 'ItemDeclaration') out.push(node as ItemDeclaration);
+            else if (node.$type === 'GroupBlock' || node.$type === 'ParallelBlock') {
+                walk((node as unknown as { content: { $type: string }[] }).content);
+            }
+        }
+    };
+    for (const entry of ast.roadmapEntries) {
+        if (entry.$type === 'SwimlaneDeclaration') walk(entry.content);
+    }
+    return out;
+}
+
+/**
+ * Mermaid's own scheduling, enough of it to check an export: a task starts
+ * on its `YYYY-MM-DD` or at the latest end of the tasks it is `after`, and
+ * lasts its days in working days. Returns each task's start and end as
+ * working-day indices from the project start, by id.
+ */
+function mermaidDays(md: string, schedule: RoadmapSchedule): Map<string, [number, number]> {
+    const { working } = schedule.calendar;
+    const dayOf = (iso: string): number =>
+        working.workingIndexOf(schedule.startDate, new Date(`${iso}T00:00:00Z`));
+    const spans = new Map<string, [number, number]>();
+    const lines: Array<{ id: string; start: string; days: number }> = [];
+    for (const line of md.split('\n')) {
+        const m = /^ {4}(.+?) :(.*)$/.exec(line);
+        if (!m || /^ {4}(section|title)/.test(line)) continue;
+        const fields = m[2].split(',').map((f) => f.trim());
+        const [id, start, duration] = fields.slice(-3);
+        lines.push({ id, start, days: Number.parseFloat(duration) });
+    }
+    // Tasks may name later ids in `after`, so settle in passes.
+    for (let pass = 0; pass < lines.length + 1; pass++) {
+        for (const { id, start, days } of lines) {
+            let from: number;
+            if (start.startsWith('after ')) {
+                const ends = start
+                    .slice(6)
+                    .split(' ')
+                    .map((dep) => spans.get(dep)?.[1] ?? 0);
+                from = Math.max(...ends);
+            } else {
+                from = dayOf(start);
+            }
+            spans.set(id, [from, from + days]);
+        }
+    }
+    return spans;
+}
+
+const iso = (d: Date): string => d.toISOString().slice(0, 10);
+
+/** Every part of every item, and each item's successor, starts where engine C starts it. */
+function expectEngineCDates(md: string, ast: NowlineFile, schedule: RoadmapSchedule): void {
+    const { working } = schedule.calendar;
+    const spans = mermaidDays(md, schedule);
+    const dateOf = (index: number): string =>
+        iso(working.dateAtWorkingIndex(schedule.startDate, index));
+    const tasks = taskLines(md);
+    // The non-milestone task lines after the Waves and Anchors sections are the items'.
+    let cursor = 0;
+    for (const item of itemsInOrder(ast)) {
+        const scheduled = schedule.byNode.get(item)!;
+        const parts = scheduled.stretches ?? [{ start: scheduled.start, days: scheduled.days }];
+        parts.forEach((part, k) => {
+            const task = tasks[cursor + k];
+            expect(task, `${item.name} part ${k + 1}`).toBeDefined();
+            expect(dateOf(spans.get(task.id)![0]), `${item.name} part ${k + 1} start`).toBe(
+                iso(part.start),
+            );
+        });
+        cursor += parts.length;
+    }
+    expect(cursor).toBe(tasks.length);
+}
+
+describe('exportMermaid — items with breaks', () => {
+    it('writes one task per stretch, titled (k/N), with ids {id}-1 to {id}-N', async () => {
+        const { md } = await exportSource(
+            readFileSync(path.join(REPO, 'tests/break-anchors.nowline'), 'utf8'),
+        );
+        expect(md).toContain('Warehouse migration (1/3) :active, warehouse-1, 2026-01-05, 14d');
+        expect(md).toContain('Warehouse migration (2/3) :active, warehouse-2, 2026-02-23, 14d');
+        expect(md).toContain('Warehouse migration (3/3) :active, warehouse-3, 2026-04-13, 7d');
+        expect(md).not.toMatch(/, warehouse,/);
+    });
+
+    it('starts the first part as the item would, and later parts on engine C dates', async () => {
+        const source = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+swimlane a "A"
+  item gate "Gate" duration:1w
+  item work "Work" duration:4w after:gate
+    break after:1w duration:2w
+`;
+        const { md } = await exportSource(source);
+        expect(md).toContain('Work (1/2) :work-1, after gate, 7d');
+        expect(md).toContain('Work (2/2) :work-2, 2026-02-02, 21d');
+    });
+
+    it('resolves the item id to its last part for after and the lane chain', async () => {
+        const source = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+swimlane a "A"
+  item split "Split" duration:4w
+    break after:1w duration:1w
+  item next "Next" duration:1w
+swimlane b "B"
+  item other "Other" duration:1w after:split
+  group g "G"
+    item inside "Inside" duration:1w
+  item tail "Tail" duration:1w after:g
+`;
+        const { md } = await exportSource(source);
+        expect(md).toContain('Next :next, after split-2, ');
+        expect(md).toContain('Other :other, after split-2, ');
+        expect(md).not.toMatch(/after split[ ,]/);
+    });
+
+    it('chains a group and a parallel after an item with a gap through its last part', async () => {
+        const source = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+swimlane a "A"
+  group g "G"
+    item one "One" duration:2w
+      break after:1w duration:1w
+  item tail "Tail" duration:1w after:g
+swimlane b "B"
+  parallel p "P"
+    item p1 "P1" duration:2w
+      break after:1w duration:1w
+    item p2 "P2" duration:1w
+  item join "Join" duration:1w
+`;
+        const { md } = await exportSource(source);
+        expect(md).toContain('Tail :tail, after one-2, ');
+        expect(md).toContain('Join :join, after p1-2 p2, ');
+    });
+
+    it('counts each pause once as break-fixed, absent when zero', async () => {
+        const anchors = await exportSource(
+            readFileSync(path.join(REPO, 'tests/break-anchors.nowline'), 'utf8'),
+        );
+        // Warehouse has two pauses.
+        expect(anchors.md).toContain('break-fixed (2)');
+        const plain = await exportSource(SIMPLE_FIXTURE);
+        expect(plain.md).not.toContain('break-fixed');
+    });
+
+    it('carries the status on every part and drops owner and description once per item', async () => {
+        const source = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+person sam "Sam"
+
+swimlane a "A"
+  item x "X" duration:4w status:done owner:sam
+    description "Notes"
+    break after:1w duration:1w
+    break after:1w duration:1w
+`;
+        const { md } = await exportSource(source);
+        expect(md.match(/:done, x-\d/g)).toHaveLength(3);
+        expect(md).toContain('%% owner (1), description (1), break-fixed (2)');
+    });
+
+    it('keeps part ids clear of other items', async () => {
+        const source = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+swimlane a "A"
+  item "Plan"  duration:4w
+    break after:1w duration:1w
+  item "Plan 1" duration:1w
+  item "Plan" duration:1w
+`;
+        const { md } = await exportSource(source);
+        const ids = taskLines(md).map((t) => t.id);
+        expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    it('exports a file without a gap exactly as before', async () => {
+        const plain = await exportSource(SIMPLE_FIXTURE);
+        expect(plain.md).not.toMatch(/\(\d\/\d\)/);
+        // A break that stops at the end of the work collapses: one plain task,
+        // the same output as the item with no break at all.
+        const source = (breakLine: string) => `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+swimlane a "A"
+  item x "X" duration:2w
+${breakLine}  item y "Y" duration:1w
+`;
+        const collapsed = await exportSource(source('    break after:2w duration:1w\n'));
+        const none = await exportSource(source(''));
+        expect(collapsed.md).toBe(none.md);
+        expect(collapsed.md).toContain('X :x, 2026-01-05, 14d');
+        expect(collapsed.md).not.toContain('break-fixed');
+    });
+
+    for (const rel of ['examples/breaks.nowline', 'tests/break-anchors.nowline']) {
+        it(`${rel}: every part, and what follows, lands on engine C's dates`, async () => {
+            const file = path.join(REPO, rel);
+            const { inputs, schedule, md } = await exportSource(readFileSync(file, 'utf8'), file);
+            expectEngineCDates(md, inputs.ast, schedule);
+        });
+    }
+});

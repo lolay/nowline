@@ -16,6 +16,8 @@ export interface ParsedTask {
     /** The `<Start>` date (YYYY-MM-DD), when the export writes one. */
     start?: string;
     preds: number[];
+    /** Each link's lag in working days, by predecessor UID; absent for no lag. */
+    lags: Map<number, number>;
 }
 
 export function parseTasks(xml: string): ParsedTask[] {
@@ -30,6 +32,18 @@ export function parseTasks(xml: string): ParsedTask[] {
         start: /<Start>(\d{4}-\d{2}-\d{2})T/.exec(body)?.[1],
         preds: [...body.matchAll(/<PredecessorUID>(\d+)<\/PredecessorUID>/g)].map((m) =>
             Number(m[1]),
+        ),
+        lags: new Map(
+            [...body.matchAll(/<PredecessorLink>([\s\S]*?)<\/PredecessorLink>/g)].flatMap(
+                ([, link]) => {
+                    const uid = /<PredecessorUID>(\d+)<\/PredecessorUID>/.exec(link)?.[1];
+                    const lag = /<LinkLag>(\d+)<\/LinkLag>/.exec(link)?.[1];
+                    // Tenths of a minute, in 8-hour working days.
+                    return uid && lag
+                        ? [[Number(uid), Number(lag) / 4800] as [number, number]]
+                        : [];
+                },
+            ),
         ),
     }));
 }
@@ -69,7 +83,11 @@ export function msProjectStarts(
         const day =
             t.milestone && t.start !== undefined
                 ? dayOf(t.start)
-                : Math.max(0, up ? start(up) : 0, ...t.preds.map((uid) => finish(byUid.get(uid)!)));
+                : Math.max(
+                      0,
+                      up ? start(up) : 0,
+                      ...t.preds.map((uid) => finish(byUid.get(uid)!) + (t.lags.get(uid) ?? 0)),
+                  );
         starts.set(t.uid, day);
         return day;
     };
@@ -106,7 +124,8 @@ export interface StartMismatch {
 
 /**
  * Runs MS Project's forward pass over an export and returns every item task
- * whose start is not engine C's, as dates.
+ * whose start is not engine C's, as dates. An item split by a break is one
+ * task per stretch, and each part is checked against its stretch's start.
  */
 export function startMismatches(
     xml: string,
@@ -119,18 +138,30 @@ export function startMismatches(
         working.workingIndexOf(schedule.startDate, new Date(`${iso}T00:00:00Z`)),
     );
     const itemTasks = tasks.filter((t) => !t.summary && !t.milestone);
-    const items = itemsInTaskOrder(ast);
-    if (itemTasks.length !== items.length) {
-        throw new Error(`${itemTasks.length} item tasks for ${items.length} items`);
-    }
+    // Each item is one task, or `(part k of N)` tasks: one per stretch, or two
+    // or more where a gapless item crosses a wave boundary (only the first
+    // part of those is an engine C date).
     const out: StartMismatch[] = [];
-    itemTasks.forEach((t, i) => {
-        const msProject = working
-            .dateAtWorkingIndex(schedule.startDate, starts.get(t.uid)!)
-            .toISOString()
-            .slice(0, 10);
-        const engineC = schedule.byNode.get(items[i])!.start.toISOString().slice(0, 10);
-        if (msProject !== engineC) out.push({ task: t.name, msProject, engineC });
-    });
+    let cursor = 0;
+    for (const item of itemsInTaskOrder(ast)) {
+        const scheduled = schedule.byNode.get(item)!;
+        const count = Number(/\(part 1 of (\d+)\)$/.exec(itemTasks[cursor]?.name ?? '')?.[1] ?? 1);
+        const expected = scheduled.stretches?.map((s) => s.start) ?? [scheduled.start];
+        for (let k = 0; k < count; k++) {
+            const t = itemTasks[cursor + k];
+            if (!t) throw new Error(`no task for part ${k + 1} of ${item.name ?? item.title}`);
+            if (k >= expected.length) continue;
+            const msProject = working
+                .dateAtWorkingIndex(schedule.startDate, starts.get(t.uid)!)
+                .toISOString()
+                .slice(0, 10);
+            const engineC = expected[k].toISOString().slice(0, 10);
+            if (msProject !== engineC) out.push({ task: t.name, msProject, engineC });
+        }
+        cursor += count;
+    }
+    if (cursor !== itemTasks.length) {
+        throw new Error(`${itemTasks.length} item tasks for ${cursor} item parts`);
+    }
     return out;
 }

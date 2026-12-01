@@ -11,6 +11,9 @@
 //   - Lossy export policy: `--strict` does not escalate.
 //   - Waves (specs/waves.md §10): one wave-end milestone task per wave,
 //     appended after every other task so existing UIDs never renumber.
+//   - Breaks (specs/break.md §8): an item with a gap is one task per stretch
+//     at the item's outline level, `{title} (part k of N)`, each with its
+//     stretch's duration; part k+1 links to part k with the pause as lag.
 //   - Lane sequencing: each node links finish-to-start to the node before
 //     it in its lane or group, so MS Project's forward pass starts every
 //     task on engine C's day (specs/rendering.md § MS Project XML Export).
@@ -33,7 +36,7 @@ import type {
     TeamDeclaration,
     WavePlan,
 } from '@nowline/core';
-import { isAllowedLink } from '@nowline/core';
+import { breaksOf, isAllowedLink } from '@nowline/core';
 import { ISO_DATE_RE } from '@nowline/core/internal';
 import type { ExportInputs, PropertyHost } from '@nowline/export-core';
 import {
@@ -44,7 +47,12 @@ import {
     hasProp,
     roadmapTitle,
 } from '@nowline/export-core';
-import { calendarExceptions, type RoadmapSchedule, scheduleRoadmap } from '@nowline/layout';
+import {
+    calendarExceptions,
+    type RoadmapSchedule,
+    type ScheduledItem,
+    scheduleRoadmap,
+} from '@nowline/layout';
 
 import { buildCalendarsBlock, STANDARD_RESOURCE_CALENDAR_UID } from './calendar.js';
 import { minutesToMsProjDuration, workingDaysToMinutes } from './duration.js';
@@ -81,6 +89,11 @@ interface DropCounts {
     waveNoId: number;
     /** Inline-date wave floors: MS Project links tasks, not dates. */
     waveFloor: number;
+    /**
+     * Pauses of an item split by `break`: the link between two parts carries a
+     * fixed lag, so a pause that followed a wave or an anchor no longer does.
+     */
+    breakFixed: number;
 }
 
 interface TaskRow {
@@ -105,6 +118,19 @@ interface TaskRow {
     chainUids: number[];
     /** Links by UID, added after `chainUids`, skipping UIDs already linked. */
     extraPredecessorUids?: number[];
+    /** Set on each task of an item split by a break (specs/break.md §8). */
+    part?: TaskPart;
+}
+
+/** One stretch of an item with a gap, exported as a task of its own. */
+interface TaskPart {
+    /** 1-based, of `count`. */
+    k: number;
+    count: number;
+    /** The wave id of the stretch's first piece, when waved. */
+    wave?: string;
+    /** The previous part and the pause since it, in working days (undefined on the first part). */
+    after?: { uid: number; lagDays: number };
 }
 
 interface ResourceRow {
@@ -143,6 +169,7 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
         owner: 0,
         waveNoId: 0,
         waveFloor: 0,
+        breakFixed: 0,
     };
 
     const projectName = escapeXml(
@@ -440,23 +467,163 @@ function emitTaskRow(
     schedule: RoadmapSchedule,
 ): number {
     countDrops(item, drops);
-    const uid = ctx.uid++;
-    tasks.push({
-        uid,
-        id: ctx.id++,
-        name: displayLabel(item),
-        outlineLevel: outline,
-        isSummary: false,
-        isMilestone: false,
-        durationMinutes: workingDaysToMinutes(schedule.byNode.get(item)?.days),
-        predecessors: [...(getProps(item, 'after') as string[]), ...inheritedAfter],
-        chainUids: entry,
-        nowlineId: item.name,
-        ownerRefs: getProps(item, 'owner') as string[],
-        node: item,
-        ...linkAndNotes(item, drops),
+    const scheduled = schedule.byNode.get(item);
+    const stretches = scheduled?.stretches;
+    // Link and notes are read once so a dropped link counts once; every part
+    // carries them, as every part carries the owner.
+    const linkNotes = linkAndNotes(item, drops);
+    const crossing = stretches ? undefined : waveSplitParts(item, scheduled, schedule);
+    if (crossing) {
+        emitParts(item, crossing, entry, inheritedAfter, outline, ctx, tasks, schedule, linkNotes);
+        return tasks[tasks.length - 1].uid;
+    }
+    if (!stretches) {
+        const uid = ctx.uid++;
+        tasks.push({
+            uid,
+            id: ctx.id++,
+            name: displayLabel(item),
+            outlineLevel: outline,
+            isSummary: false,
+            isMilestone: false,
+            durationMinutes: workingDaysToMinutes(scheduled?.days),
+            predecessors: [...(getProps(item, 'after') as string[]), ...inheritedAfter],
+            chainUids: entry,
+            nowlineId: item.name,
+            ownerRefs: getProps(item, 'owner') as string[],
+            node: item,
+            ...linkNotes,
+        });
+        return uid;
+    }
+
+    // MSPDI has no split task, so each stretch is a task at the item's outline
+    // level (specs/break.md §8). The item's own predecessors and the lane link
+    // go on the first part; part k+1 follows part k with the pause as lag; the
+    // item's id, so every link to the item, names the last part.
+    drops.breakFixed += stretches.length - 1;
+    emitParts(
+        item,
+        stretches.map((s) => ({ start: s.start, days: s.days, wave: s.wave })),
+        entry,
+        inheritedAfter,
+        outline,
+        ctx,
+        tasks,
+        schedule,
+        linkNotes,
+    );
+    return tasks[tasks.length - 1].uid;
+}
+
+/** A run of an item's work exported as a task: its first day, days of work and wave id. */
+interface PartSpan {
+    start: Date;
+    days: number;
+    wave?: string;
+}
+
+/**
+ * One task per part, in order: the first carries the lane link and the item's
+ * `after:`, each later one follows the one before with the pause as lag, and
+ * the last carries the item's id.
+ */
+function emitParts(
+    item: ItemDeclaration,
+    spans: readonly PartSpan[],
+    entry: number[],
+    inheritedAfter: string[],
+    outline: number,
+    ctx: WalkCtx,
+    tasks: TaskRow[],
+    schedule: RoadmapSchedule,
+    linkNotes: { link?: string; notes?: string },
+): void {
+    const { working } = schedule.calendar;
+    const dayOf = (date: Date): number => working.workingIndexOf(schedule.startDate, date);
+    let previous: { uid: number; start: number; days: number } | undefined;
+    spans.forEach((span, i) => {
+        const uid = ctx.uid++;
+        const k = i + 1;
+        const start = dayOf(span.start);
+        tasks.push({
+            uid,
+            id: ctx.id++,
+            name: `${displayLabel(item)} (part ${k} of ${spans.length})`,
+            outlineLevel: outline,
+            isSummary: false,
+            isMilestone: false,
+            durationMinutes: workingDaysToMinutes(span.days),
+            predecessors:
+                k === 1 ? [...(getProps(item, 'after') as string[]), ...inheritedAfter] : [],
+            chainUids: k === 1 ? entry : [],
+            nowlineId: k === spans.length ? item.name : undefined,
+            ownerRefs: getProps(item, 'owner') as string[],
+            node: item,
+            part: {
+                k,
+                count: spans.length,
+                ...(span.wave !== undefined ? { wave: span.wave } : {}),
+                ...(previous
+                    ? {
+                          after: {
+                              uid: previous.uid,
+                              lagDays: start - (previous.start + previous.days),
+                          },
+                      }
+                    : {}),
+            },
+            ...linkNotes,
+        });
+        previous = { uid, start, days: span.days };
     });
-    return uid;
+}
+
+/**
+ * The parts of an item with no gap that still crosses a wave boundary: a
+ * collapsed break can move the work after it into a later wave, so one
+ * stretch runs through two waves (specs/break.md §4.2, Example 2). One task
+ * would hold the earlier wave's end task, and so every later wave, until the
+ * whole item finished. Split at the start of each wave it enters, with no
+ * lag. Undefined for any other item.
+ */
+function waveSplitParts(
+    item: ItemDeclaration,
+    scheduled: ScheduledItem | undefined,
+    schedule: RoadmapSchedule,
+): PartSpan[] | undefined {
+    const plan = schedule.plan;
+    if (!plan || !scheduled || breaksOf(item).length === 0) return undefined;
+    const { working } = schedule.calendar;
+    const dayOf = (date: Date): number => working.workingIndexOf(schedule.startDate, date);
+    const first = dayOf(scheduled.start);
+    const last = dayOf(scheduled.end);
+    const entered = [
+        ...new Set(plan.pieceWaves(item).filter((w): w is number => w !== undefined)),
+    ].sort((a, b) => a - b);
+    const cuts: Array<{ at: number; wave: string }> = [];
+    for (const k of entered) {
+        const id = plan.waves[k - 1]?.name;
+        const wave = id === undefined ? undefined : schedule.waves?.get(id);
+        if (!id || !wave) continue;
+        const at = dayOf(wave.start);
+        if (at > first && at < last) cuts.push({ at, wave: id });
+    }
+    if (cuts.length === 0) return undefined;
+    const firstWave = plan.pieceWaves(item)[0];
+    const bounds = [first, ...cuts.map((c) => c.at), last];
+    const waves = [
+        firstWave === undefined ? undefined : plan.waves[firstWave - 1]?.name,
+        ...cuts.map((c) => c.wave),
+    ];
+    return waves.map((wave, i) => ({
+        start: working.dateAtWorkingIndex(schedule.startDate, bounds[i]),
+        days:
+            i === waves.length - 1
+                ? scheduled.days - (bounds[i] - first)
+                : bounds[i + 1] - bounds[i],
+        ...(wave !== undefined ? { wave: wave as string } : {}),
+    }));
 }
 
 function countDrops(item: ItemDeclaration, drops: DropCounts): void {
@@ -528,6 +695,11 @@ function emitTask(
             linked.add(end);
         }
     }
+    // Part k+1 of a split item follows part k, the pause as a fixed lag.
+    if (t.part?.after) {
+        emitPredecessorLink(t.part.after.uid, lines, t.part.after.lagDays);
+        linked.add(t.part.after.uid);
+    }
     for (const uid of [...t.chainUids, ...(t.extraPredecessorUids ?? [])]) {
         if (linked.has(uid)) continue;
         emitPredecessorLink(uid, lines);
@@ -536,10 +708,18 @@ function emitTask(
     lines.push('    </Task>');
 }
 
-function emitPredecessorLink(uid: number, lines: string[]): void {
+/** MSPDI writes a link's lag in tenths of a minute, with a format code (7: days). */
+const LAG_TENTHS_PER_WORKING_DAY = 8 * 60 * 10;
+const LAG_FORMAT_DAYS = 7;
+
+function emitPredecessorLink(uid: number, lines: string[], lagDays = 0): void {
     lines.push('      <PredecessorLink>');
     lines.push(`        ${tag('PredecessorUID', uid)}`);
     lines.push('        <Type>1</Type>'); // FS
+    if (lagDays > 0) {
+        lines.push(`        ${tag('LinkLag', Math.round(lagDays * LAG_TENTHS_PER_WORKING_DAY))}`);
+        lines.push(`        ${tag('LagFormat', LAG_FORMAT_DAYS)}`);
+    }
     lines.push('      </PredecessorLink>');
 }
 
@@ -595,13 +775,20 @@ function addWaveTasks(
 
     const memberUids: number[][] = plan.waves.map(() => []);
     for (const t of tasks) {
-        const k = t.node ? plan.memberWave(t.node) : undefined;
+        // A part of a split item is a member of its stretch's wave; each part
+        // is held by that wave's barrier and holds its end.
+        const k = t.part
+            ? waveIndexOf(plan, t.part.wave)
+            : t.node
+              ? plan.memberWave(t.node)
+              : undefined;
         if (k === undefined) continue;
         const extra = [...floorUids[k - 1]];
         if (k >= 2) extra.unshift(endUids[k - 2]);
         if (extra.length > 0) t.extraPredecessorUids = extra;
-        if (t.nowlineId) memberUids[k - 1].push(t.uid);
-        else drops.waveNoId += 1;
+        // Only the last part carries the item's id, but every part is a member.
+        if (t.node?.name) memberUids[k - 1].push(t.uid);
+        else if (!t.part || t.part.k === 1) drops.waveNoId += 1;
     }
 
     plan.waves.forEach((wave, i) => {
@@ -623,6 +810,13 @@ function addWaveTasks(
         });
         if (wave.name && !idToUid.has(wave.name)) idToUid.set(wave.name, endUids[i]);
     });
+}
+
+/** The 1-based index of the wave with this id, or undefined. */
+function waveIndexOf(plan: WavePlan, id: string | undefined): number | undefined {
+    if (id === undefined) return undefined;
+    const i = plan.waves.findIndex((w) => w.name === id);
+    return i < 0 ? undefined : i + 1;
 }
 
 // ---------- Resources ----------
@@ -727,6 +921,7 @@ function formatDrops(drops: DropCounts): string | null {
         'owner',
         'waveNoId',
         'waveFloor',
+        'breakFixed',
     ];
     const parts = order.filter((k) => drops[k] > 0).map((k) => `${formatDropKey(k)} (${drops[k]})`);
     if (parts.length === 0) return null;
@@ -736,6 +931,7 @@ function formatDrops(drops: DropCounts): string | null {
 function formatDropKey(key: keyof DropCounts): string {
     if (key === 'waveNoId') return 'wave-member-no-id';
     if (key === 'waveFloor') return 'wave-floor';
+    if (key === 'breakFixed') return 'break-fixed';
     return key;
 }
 

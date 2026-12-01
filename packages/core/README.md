@@ -40,6 +40,10 @@ resolved.content.isolatedRegions;
 resolved.diagnostics;          // Array<ResolveDiagnostic>
 ```
 
+### Item breaks
+
+An `item` with `break` lines carries them in the AST as `ItemDeclaration.breaks` (`BreakDeclaration[]`), and in the JSON as a `breaks` array that is omitted when empty, so a file without breaks serializes exactly as before. In the schedule (`scheduleRoadmap` from `@nowline/layout`), `ScheduledItem.start`, `end` and `days` stay the first start, last end and total work; an item with a real gap also carries `stretches` (`start`, `end`, `days`, `wave?` for each run of work) and `breakWindows` (one entry per break: the pause's `start`, `end` and `days`, or `undefined` for a break that collapses). `breaksOf` and `breakStatus` are exported from `@nowline/core`.
+
 ### Parse from in-memory text
 
 For embedding in editors or one-shot validation against a string:

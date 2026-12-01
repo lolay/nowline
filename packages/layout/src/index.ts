@@ -160,6 +160,7 @@ export {
 } from './resolve-today.js';
 export type {
     RoadmapSchedule,
+    ScheduledBreakWindow,
     ScheduledItem,
     ScheduledStretch,
     ScheduledWave,

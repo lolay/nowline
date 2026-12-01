@@ -204,6 +204,7 @@ swimlane platform
 | `roadmap` | The top-level roadmap declaration. At most one per file. |
 | `swimlane` | A horizontal lane of work. |
 | `item` | A unit of work inside a swimlane. |
+| `break` | A line under an item that pauses its work for a stretch (`break after:2w before:launch`). Takes two of `after:`, `before:` and `duration:`; the item draws as stretches joined by a dotted line. |
 | `parallel` | A block whose children run concurrently. |
 | `group` | A logical grouping of items, rendered together. |
 | `anchor` | A named date on the timeline. |
@@ -223,6 +224,7 @@ item auth "Auth refactor"
   status: in-progress       // builtin or custom from config
   owner: sam                // id reference (person or team)
   wave: build               // barrier the item belongs to (a declared wave)
+  // `break after:2w duration:1w` on an indented line pauses the work for 1w after 2w
   after: kickoff            // dependency (single)
   after: [kickoff, approvals] // dependency (list)
   remaining: 30%             // percentage

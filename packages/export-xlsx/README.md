@@ -41,6 +41,7 @@ const xlsx = await exportXlsx(inputs, {
 | **Swimlanes and Groups** | id, title, kind, parent, owner, status, link, description       | One row per swimlane, group and parallel. |
 | **Footnotes**      | number, id, title, on, owner, link, description                       | One row per footnote. |
 | **Labels, Sizes and Statuses** | id, title, kind, effort, link, description                | One row per declaration. |
+| **Breaks**         | item id, item title, order, pause start, resume, pause (working days), after, before, duration (as written), collapsed | Last sheet, only when an item has a `break`. One row per break; a break that opens no gap is `yes` with the dates blank. On **Items**, an item with breaks has `Start` of its first stretch, `End` of its last, `Duration` its total work, and its `Wave` lists the distinct waves of its pieces, `; `-joined. |
 
 The Roadmap sheet also ends with Owner, Status, Link and Description rows.
 Sheets are omitted when the roadmap declares nothing for them, and new

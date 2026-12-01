@@ -90,6 +90,19 @@ export interface BreakStretch {
     wave: number | undefined;
 }
 
+/**
+ * The gap one break opens between two runs of work: the pause the exporters
+ * report per break (the XLSX `Breaks` sheet).
+ */
+export interface BreakWindow {
+    /** The start of the last piece before the pause (where the work ran up to `stop`). */
+    from: number;
+    /** Where the work stopped. */
+    stop: number;
+    /** Where the work resumed. */
+    resume: number;
+}
+
 export interface ResolvedBreaks {
     /** Always at least one piece; a collapsed break that moves wave leaves two. */
     pieces: BreakPiece[];
@@ -99,6 +112,12 @@ export interface ResolvedBreaks {
     start: number;
     /** The last piece's end. */
     end: number;
+    /**
+     * One entry per break, in document order: the gap it opens after work and
+     * before work, or undefined when it collapses (or a window that only
+     * delays the item's start). Read by the exporters; the engines ignore it.
+     */
+    windows: Array<BreakWindow | undefined>;
 }
 
 /**
@@ -126,7 +145,8 @@ export function resolveBreaks(input: ResolveBreaksInput, axis: BreakAxis): Resol
         remaining -= work;
     };
 
-    for (const brk of input.breaks) {
+    const windows: Array<BreakWindow | undefined> = input.breaks.map(() => undefined);
+    for (const [index, brk] of input.breaks.entries()) {
         if (remaining <= 0) break;
         if (brk.errored) continue;
 
@@ -178,7 +198,11 @@ export function resolveBreaks(input: ResolveBreaksInput, axis: BreakAxis): Resol
             t = stop;
         }
         // A resume at or before the stop opens no gap: the break is collapsed.
-        if (gt(resume, t)) t = resume;
+        if (gt(resume, t)) {
+            const prior = pieces[pieces.length - 1];
+            if (prior) windows[index] = { from: prior.start, stop: t, resume };
+            t = resume;
+        }
         wave = next;
     }
     emit(axis.advance(t, Math.max(remaining, 0)));
@@ -198,5 +222,6 @@ export function resolveBreaks(input: ResolveBreaksInput, axis: BreakAxis): Resol
         stretches,
         start: pieces[0].start,
         end: pieces[pieces.length - 1].end,
+        windows,
     };
 }

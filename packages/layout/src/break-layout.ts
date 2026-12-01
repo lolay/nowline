@@ -73,5 +73,6 @@ export function resolveItemBreaksX(
         stretches: resolved.stretches.map((s) => ({ ...s, start: snap(s.start) })),
         start: snap(resolved.start),
         end: resolved.end,
+        windows: resolved.windows,
     };
 }

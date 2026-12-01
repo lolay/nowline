@@ -43,6 +43,7 @@ import type {
     WaveDeclaration,
     WavePlan,
 } from '@nowline/core';
+import { breaksOf } from '@nowline/core';
 import type { ExportInputs } from '@nowline/export-core';
 import {
     descriptionText,
@@ -86,7 +87,7 @@ export async function exportXlsx(
     const wavePlan = schedule.plan;
 
     buildRoadmapSheet(wb, inputs, schedule.calendar, generated);
-    buildItemsSheet(wb, inputs.ast, schedule, wavePlan);
+    const itemNodes = buildItemsSheet(wb, inputs.ast, schedule, wavePlan);
 
     const hasMilestones = inputs.ast.roadmapEntries.some((e) => e.$type === 'MilestoneDeclaration');
     if (hasMilestones) {
@@ -133,6 +134,12 @@ export async function exportXlsx(
     );
     if (vocabulary.length > 0) {
         buildVocabularySheet(wb, vocabulary);
+    }
+
+    // Last of all, so every other sheet keeps its index; only with a break.
+    const broken = itemNodes.filter((item) => breaksOf(item).length > 0);
+    if (broken.length > 0) {
+        buildBreaksSheet(wb, broken, schedule);
     }
 
     const buf = (await wb.xlsx.writeBuffer()) as ArrayBuffer | Buffer;
@@ -295,7 +302,7 @@ function buildItemsSheet(
     ast: NowlineFile,
     schedule: RoadmapSchedule,
     plan: WavePlan | undefined,
-): void {
+): ItemDeclaration[] {
     const sheet = wb.addWorksheet('Items', {
         views: [{ state: 'frozen', xSplit: 0, ySplit: 1 }],
     });
@@ -346,6 +353,7 @@ function buildItemsSheet(
         from: { row: 1, column: 1 },
         to: { row: Math.max(rows.length + 1, 1), column: headers.length },
     };
+    return rows.map((r) => r.node);
 }
 
 /**
@@ -465,8 +473,18 @@ function itemRow(
     };
 }
 
-/** The item's effective wave id (specs/waves.md §4.4); blank for background work. */
+/**
+ * The item's wave id (specs/waves.md §4.4); blank for background work. An item
+ * with breaks lists the distinct waves of its pieces, in order, `; `-joined
+ * (specs/break.md §8).
+ */
 function waveIdOf(item: ItemDeclaration, plan: WavePlan): string {
+    if (breaksOf(item).length > 0) {
+        const ids = plan
+            .pieceWaves(item)
+            .flatMap((k) => (k === undefined ? [] : [plan.waves[k - 1]?.name ?? '']));
+        return [...new Set(ids)].join('; ');
+    }
     const k = plan.memberWave(item);
     return k === undefined ? '' : (plan.waves[k - 1]?.name ?? '');
 }
@@ -769,6 +787,60 @@ function buildVocabularySheet(
             effort: getProp(e, 'effort') ?? '',
             link: getProp(e, 'link') ?? '',
             description: descriptionText(e) ?? '',
+        });
+    }
+    sheet.getRow(1).font = { bold: true };
+}
+
+// ---------- Sheet: Breaks ----------
+
+/**
+ * One row per `break`, in item order and then break order (specs/break.md §8).
+ * A break that opens a gap carries its pause (the day the work stops, the day
+ * it resumes, and the working days between); one that collapses, or fails
+ * validation, is `yes` with the dates blank.
+ */
+function buildBreaksSheet(
+    wb: ExcelJS.Workbook,
+    items: readonly ItemDeclaration[],
+    schedule: RoadmapSchedule,
+): void {
+    const sheet = wb.addWorksheet('Breaks', {
+        views: [{ state: 'frozen', xSplit: 0, ySplit: 1 }],
+    });
+    sheet.columns = [
+        { header: 'Item ID', key: 'itemId', width: 18 },
+        { header: 'Item title', key: 'itemTitle', width: 28 },
+        { header: 'Order', key: 'order', width: 8 },
+        { header: 'Pause start', key: 'pauseStart', width: 14 },
+        { header: 'Resume', key: 'resume', width: 14 },
+        { header: 'Pause (working days)', key: 'pause', width: 20 },
+        { header: 'After', key: 'after', width: 24 },
+        { header: 'Before', key: 'before', width: 24 },
+        { header: 'Duration (as written)', key: 'duration', width: 20 },
+        { header: 'Collapsed', key: 'collapsed', width: 10 },
+    ];
+    sheet.getColumn('pauseStart').numFmt = 'yyyy-mm-dd';
+    sheet.getColumn('resume').numFmt = 'yyyy-mm-dd';
+
+    for (const item of items) {
+        const scheduled =
+            schedule.byNode.get(item) ?? (item.name ? schedule.items.get(item.name) : undefined);
+        breaksOf(item).forEach((brk, i) => {
+            // An item with no gap has no windows: every break collapsed.
+            const window = scheduled?.breakWindows?.[i];
+            sheet.addRow({
+                itemId: item.name ?? '',
+                itemTitle: item.title ?? '',
+                order: i + 1,
+                pauseStart: window?.start ?? '',
+                resume: window?.end ?? '',
+                pause: window?.days ?? '',
+                after: getProps(brk, 'after').join('; '),
+                before: getProps(brk, 'before').join('; '),
+                duration: getProp(brk, 'duration') ?? '',
+                collapsed: window ? 'no' : 'yes',
+            });
         });
     }
     sheet.getRow(1).font = { bold: true };

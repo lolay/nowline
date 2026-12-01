@@ -89,6 +89,22 @@ export interface ScheduledItem {
      * Items without a gap carry no key.
      */
     stretches?: ScheduledStretch[];
+    /**
+     * The pause each break opens, one entry per break in document order,
+     * undefined for a break that collapses; present only with `stretches`
+     * (specs/break.md decision 39). Read by the XLSX `Breaks` sheet.
+     */
+    breakWindows?: Array<ScheduledBreakWindow | undefined>;
+}
+
+/** The pause one break opens (UTC midnight; `start` is the day work stops, `end` the day it resumes). */
+export interface ScheduledBreakWindow {
+    /** The exclusive end of the work before the pause, as a stretch's `end`. */
+    start: Date;
+    /** The first day of the work after it. */
+    end: Date;
+    /** The pause, in working days. */
+    days: number;
 }
 
 /** One run of an item's work between breaks (UTC midnight; `end` exclusive). */
@@ -375,6 +391,7 @@ export function scheduleRoadmap(
                 if (wave) start = wave.apply(node, ew, start);
                 let end = start + dur;
                 let stretches: ScheduledStretch[] | undefined;
+                let breakWindows: Array<ScheduledBreakWindow | undefined> | undefined;
                 if (breaksOf(node).length === 0) {
                     wave?.accumulate(node, wave.plan.memberWave(node), end);
                 } else {
@@ -407,13 +424,22 @@ export function scheduleRoadmap(
                                 ? { wave: wave.plan.waves[s.wave - 1].name as string }
                                 : {}),
                         }));
+                        breakWindows = resolved.windows.map((w) =>
+                            w
+                                ? {
+                                      start: endAt(w.from, w.stop),
+                                      end: pointAt(w.resume),
+                                      days: w.resume - w.stop,
+                                  }
+                                : undefined,
+                        );
                     }
                 }
                 const scheduled: ScheduledItem = {
                     start: pointAt(start),
                     end: endAt(start, end),
                     days: dur,
-                    ...(stretches ? { stretches } : {}),
+                    ...(stretches ? { stretches, breakWindows } : {}),
                 };
                 if (scope.inByNode) itemByNode.set(node, scheduled);
                 workStart.set(node, start);

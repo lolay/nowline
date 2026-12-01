@@ -53,6 +53,12 @@
 // This mirrors Nowline's default "each item starts after the preceding item in
 // its lane" semantics (specs/rendering.md § Item Bars).
 //
+// An item with a break that opens a gap (specs/break.md §8) is one task per
+// stretch, `{id}-1` to `{id}-N`, titled `{title} (k/N)`: a Gantt task has no
+// gap. The first part starts as the item would; later parts start on engine
+// C's date and last their stretch's days. The item's id, for `after` tokens and
+// lane chaining, is its last part. Each pause counts once as `break-fixed`.
+//
 // Task ids are unique per export (`assignTaskIds`): Mermaid keeps the last
 // task per id, so two title-only `Design` items must not both be `design`.
 
@@ -101,6 +107,11 @@ interface DropCounts {
     waveFloor: number;
     /** Days a `working` exception opens inside a closed week; Mermaid has no `includes`. */
     workingDay: number;
+    /**
+     * Pauses of an item split by `break`: each later part is fixed to engine
+     * C's date, so a pause that followed a wave or an anchor no longer does.
+     */
+    breakFixed: number;
 }
 
 function emptyCounts(): DropCounts {
@@ -117,6 +128,7 @@ function emptyCounts(): DropCounts {
         style: 0,
         waveFloor: 0,
         workingDay: 0,
+        breakFixed: 0,
     };
 }
 
@@ -149,6 +161,11 @@ interface EmitCtx {
     containers: ReadonlyMap<string, GroupBlock | ParallelBlock>;
     /** Every task's Mermaid id, unique within the export. */
     ids: TaskIds;
+    /**
+     * The id of the last part of each item split by a break, by explicit id:
+     * what `after:` and the lane chain read. An item with no gap has no entry.
+     */
+    lastParts: ReadonlyMap<string, string>;
 }
 
 /** A declaration emitted as a Mermaid task (a wave end milestone aside). */
@@ -195,10 +212,19 @@ export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}
     const milestones = ast.roadmapEntries.filter(
         (e): e is MilestoneDeclaration => e.$type === 'MilestoneDeclaration',
     );
+    const items = laneItems(swimlanes);
+    const partCount = (entity: TaskEntity): number =>
+        entity.$type === 'ItemDeclaration' ? partsOf(schedule, entity) : 1;
     const ids = assignTaskIds(
-        [...anchors, ...laneItems(swimlanes), ...milestones],
+        [...anchors, ...items, ...milestones],
         schedule.plan?.waves.map((w) => w.name as string) ?? [],
+        partCount,
     );
+    const lastParts = new Map<string, string>();
+    for (const item of items) {
+        const parts = partCount(item);
+        if (item.name && parts > 1) lastParts.set(item.name, partId(taskIdOf(item, ids), parts));
+    }
     if (anchors.length > 0) {
         out.push('    section Anchors');
         for (const anchor of anchors) {
@@ -220,6 +246,7 @@ export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}
         waves,
         containers: namedContainers(swimlanes),
         ids,
+        lastParts,
     };
     for (const lane of swimlanes) {
         emitSwimlane(lane, [lane.name ?? slugify(displayLabel(lane))], drops, out, ctx);
@@ -378,7 +405,7 @@ function emitParallel(
     }
     // After the block, the lane continues after every track's end: Mermaid's
     // `after a b` starts at the latest of them, where engine C ends a parallel.
-    chain.prevIds = endTaskIds(parallel, ctx.ids);
+    chain.prevIds = endTaskIds(parallel, ctx);
 }
 
 /**
@@ -408,13 +435,44 @@ function emitItem(
     const id = taskIdOf(item, ctx.ids);
     const status = mapStatus(getProp(item, 'status'));
     const after = expandAfter(getProps(item, 'after'), ctx);
-    const duration = daysToMermaid(ctx.schedule.byNode.get(item)?.days) ?? '1d';
+    const scheduled = ctx.schedule.byNode.get(item);
     const start = startTokenFor(after, chain, ctx.startDate, previousWaveOf(item, ctx.waves));
+    const stretches = scheduled?.stretches;
 
-    const meta = [status, id, start, duration].filter((s) => s !== '').join(', ');
-    out.push(`    ${escapeTaskName(displayLabel(item))} :${meta}`);
-    // Advance the lane cursor so the next sequential item chains after this one.
-    chain.prevIds = [id];
+    if (!stretches) {
+        const duration = daysToMermaid(scheduled?.days) ?? '1d';
+        const meta = [status, id, start, duration].filter((s) => s !== '').join(', ');
+        out.push(`    ${escapeTaskName(displayLabel(item))} :${meta}`);
+        // Advance the lane cursor so the next sequential item chains after this one.
+        chain.prevIds = [id];
+        return;
+    }
+
+    // A Gantt task has no gap, so each stretch is a task of its own (specs/
+    // break.md §8). The first starts as the item would; each later one on
+    // engine C's date, since Mermaid cannot follow the wave or anchor that
+    // ended the pause. The item's id, for `after` and the lane, is the last part.
+    drops.breakFixed += stretches.length - 1;
+    const name = escapeTaskName(displayLabel(item));
+    stretches.forEach((stretch, k) => {
+        const partTaskId = partId(id, k + 1);
+        const startToken = k === 0 ? start : formatIsoDate(stretch.start);
+        const meta = [status, partTaskId, startToken, daysToMermaid(stretch.days) ?? '1d']
+            .filter((s) => s !== '')
+            .join(', ');
+        out.push(`    ${name} (${k + 1}/${stretches.length}) :${meta}`);
+    });
+    chain.prevIds = [partId(id, stretches.length)];
+}
+
+/** The number of tasks an item exports as: its stretches, or 1 without a gap. */
+function partsOf(schedule: RoadmapSchedule, item: ItemDeclaration): number {
+    return schedule.byNode.get(item)?.stretches?.length ?? 1;
+}
+
+/** The id of part `k` (1-based) of an item split by a break. */
+function partId(id: string, k: number): string {
+    return `${id}-${k}`;
 }
 
 function emitMilestone(
@@ -474,9 +532,22 @@ function union(a: readonly string[], b: readonly string[]): string[] {
  * declarations, specs/dsl.md § Identifiers). Mermaid shares one id space
  * across anchors, waves, items and milestones, so one map covers them all.
  */
-function assignTaskIds(entities: readonly TaskEntity[], waveIds: readonly string[]): TaskIds {
+function assignTaskIds(
+    entities: readonly TaskEntity[],
+    waveIds: readonly string[],
+    partCount: (entity: TaskEntity) => number = () => 1,
+): TaskIds {
     const taken = new Set<string>(waveIds);
-    for (const entity of entities) if (entity.name) taken.add(entity.name);
+    // An item split by a break also takes `{id}-1` to `{id}-N`, its parts' ids.
+    const reserveParts = (entity: TaskEntity, id: string): void => {
+        const parts = partCount(entity);
+        if (parts > 1) for (let k = 1; k <= parts; k++) taken.add(partId(id, k));
+    };
+    for (const entity of entities) {
+        if (!entity.name) continue;
+        taken.add(entity.name);
+        reserveParts(entity, entity.name);
+    }
     const ids = new Map<TaskEntity, string>();
     for (const entity of entities) {
         if (entity.name) {
@@ -487,6 +558,7 @@ function assignTaskIds(entities: readonly TaskEntity[], waveIds: readonly string
         let id = base;
         for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
         taken.add(id);
+        reserveParts(entity, id);
         ids.set(entity, id);
     }
     return ids;
@@ -529,7 +601,7 @@ function expandAfter(after: readonly string[], ctx: EmitCtx): string[] {
     const out: string[] = [];
     for (const ref of after) {
         const container = ctx.containers.get(ref);
-        for (const id of container ? endTaskIds(container, ctx.ids) : [ref]) {
+        for (const id of container ? endTaskIds(container, ctx) : [ctx.lastParts.get(ref) ?? ref]) {
             if (!out.includes(id)) out.push(id);
         }
     }
@@ -537,13 +609,16 @@ function expandAfter(after: readonly string[], ctx: EmitCtx): string[] {
 }
 
 /** The task ids that end a track node: an item, a group's last child, or every parallel track. */
-function endTaskIds(node: TrackNode, ids: TaskIds): string[] {
+function endTaskIds(node: TrackNode, ctx: Pick<EmitCtx, 'ids' | 'schedule'>): string[] {
     if (isGroupBlock(node)) {
         const last = trackChildren(node).at(-1);
-        return last ? endTaskIds(last, ids) : [];
+        return last ? endTaskIds(last, ctx) : [];
     }
-    if (isParallelBlock(node)) return trackChildren(node).flatMap((n) => endTaskIds(n, ids));
-    return [taskIdOf(node, ids)];
+    if (isParallelBlock(node)) return trackChildren(node).flatMap((n) => endTaskIds(n, ctx));
+    // An item split by a break ends with its last part.
+    const id = taskIdOf(node, ctx.ids);
+    const parts = partsOf(ctx.schedule, node);
+    return [parts > 1 ? partId(id, parts) : id];
 }
 
 /** The previous wave's id for a member of wave k >= 2; undefined otherwise. */
@@ -670,6 +745,7 @@ function formatDrops(drops: DropCounts): string | null {
         'style',
         'waveFloor',
         'workingDay',
+        'breakFixed',
     ];
     const parts = order
         .filter((key) => drops[key] > 0)
@@ -685,5 +761,6 @@ function formatDropKey(key: keyof DropCounts): string {
     if (key === 'nestedSwimlanes') return 'nested-swimlanes';
     if (key === 'waveFloor') return 'wave-floor';
     if (key === 'workingDay') return 'working-day';
+    if (key === 'breakFixed') return 'break-fixed';
     return key;
 }

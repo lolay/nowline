@@ -12,7 +12,7 @@ Fenced code block: ````nowline`
 
 ## Design Rules
 
-1. **~20 keywords (currently 25).** If the keyword count grows beyond ~20, the language is too complex. The `symbol` declaration was added to support custom-named symbols for `icon:` and `capacity-icon:`, the `wave` declaration to support barriers that span swimlanes (see [`specs/waves.md`](./waves.md) § 4.8 for its justification), and the `non-working` and `working` declarations to take days out of the schedule and put them back, so weekends, holidays and closures are data rather than code (see [`specs/working-calendar.md`](./working-calendar.md) § 4.1 and the handoff's decision 1 for the justification: they are one mechanism with one name, and no existing keyword can carry a dated or recurring list of days), and the `color` declaration to give an author's own colors a value per theme (a style key holds one value, so a per-theme color needs a declaration of its own, and `color` mirrors `symbol` rather than adding syntax inside a value); further additions should stay rare.
+1. **~20 keywords (currently 26).** If the keyword count grows beyond ~20, the language is too complex. The `symbol` declaration was added to support custom-named symbols for `icon:` and `capacity-icon:`, the `wave` declaration to support barriers that span swimlanes (see [`specs/waves.md`](./waves.md) § 4.8 for its justification), and the `non-working` and `working` declarations to take days out of the schedule and put them back, so weekends, holidays and closures are data rather than code (see [`specs/working-calendar.md`](./working-calendar.md) § 4.1 and the handoff's decision 1 for the justification: they are one mechanism with one name, and no existing keyword can carry a dated or recurring list of days), and the `color` declaration to give an author's own colors a value per theme (a style key holds one value, so a per-theme color needs a declaration of its own, and `color` mirrors `symbol` rather than adding syntax inside a value), and the `break` line to pause one item's work for a stretch (it has no id and no title, but real semantics: a window with a shape, a place in the schedule and a seam in the drawing; `item` cannot nest, `after:` only delays, and a property cannot hold records of two keys each, see [`specs/break.md`](./break.md) § 3.5 and § 10); further additions should stay rare.
 2. **Indentation-significant.** Two-space or one-tab indent defines nesting. Spaces and tabs must not be mixed within a file — the parser rejects mixed indentation with a clear error identifying the first offending line. No braces, brackets, or explicit block delimiters.
 3. **Strings are double-quoted.** `"Auth refactor"`, not `Auth refactor` or `'Auth refactor'`.
 4. **Properties are key:value pairs** on the same line as the entity. All key-value pairs use `:` as the single separator — the DSL does not use `=`. Values containing spaces must be double-quoted.
@@ -185,7 +185,8 @@ footnote capacity-risk "Team capacity risk" on:[mobile, platform]
 | `status`    | Custom status value                | `[id] ["title"]`. Extends the built-in set (`planned`, `in-progress` (alias `active`), `done` (alias `completed`), `at-risk`, `blocked`). Universal properties (`description`, `link:`) also allowed. Must be declared before any entity referencing `status:NAME`. |
 | `wave`      | Barrier that spans every swimlane  | `id ["title"]` (the id is required). Optional `after:` start floor (anchor, dated milestone, or one ISO date), `owner:id`, `status:<status>`, plus universal properties. Declaration order is time order: no item in wave k+1 starts before every item in wave k ends. Work joins a wave with `wave:<id>` on `item`, `group`, or `parallel`. Must be declared before any entry referencing `wave:NAME`. See "Wave Declaration" below. |
 | `milestone` | Achievement marker                 | `[id] ["title"]`. At least one of `date:` or `after:` is required. `after:` accepts a single id or a list of item/milestone/anchor/wave ids. Optional `owner:id`, `status:<status>`. |
-| `item`      | Work item inside a swimlane        | `[id] ["title"]`. Indented under a swimlane.                                             |
+| `item`      | Work item inside a swimlane        | `[id] ["title"]`. Indented under a swimlane. May hold an indented `description` and `break` lines. |
+| `break`     | Pause in one item's work           | No id, no title. A line nested under an `item`, after its optional `description`. Exactly two of `after:`, `before:` and `duration:`. See "Item breaks" below. |
 | `parallel`  | Parallel execution block           | `[id] ["title"]`. Children run in parallel. Implicit join on dedent.                     |
 | `group`     | Sequential item bundle             | `[id] ["title"]`. Children run sequentially. Works inside swimlanes and parallel blocks. |
 | `footnote`  | Attachable annotation              | `[id] ["title"] on:id` or `on:[id1, id2]`. Attaches to one or more entities. Optional `owner:id`. |
@@ -296,6 +297,59 @@ Both `parallel` and `group` support universal properties (`labels`, `style`, `li
 - `item` is valid inside: swimlane, parallel, group.
 - Bare items inside a parallel block are each their own parallel track (single-item groups, effectively).
 
+### Item breaks
+
+A `break` is a line nested under an `item` that pauses the item's work for a stretch of time. The item keeps its total `size:` or `duration:`; the break adds elapsed time, never work. The bar draws as several stretches on one row, joined by a dotted line. Nowline never levels resources ([`principles.md`](./principles.md)), so the tool does not choose where the pauses go: the author states them. The design and its decisions are in [`specs/break.md`](./break.md).
+
+```nowline
+item search "Search rebuild" duration:6w wave:foundations status:in-progress
+  description "Two weeks now, two in Launch, two in Harden."
+  break after:2w before:launch
+  break after:2w before:harden
+```
+
+**Syntax.** `break` has no id and no title (`break "Pause"` is a parse error), cannot be referenced and cannot take a `default`. It sits in the item's block, after the optional `description`; anywhere else, or before the `description`, it is a parse error. An item may hold any number of breaks, in document order. `break` is a reserved word, but a bare-word use (`item break`, `after:break`, `labels:[break]`) still parses.
+
+**Two of three.** A pause has a start, an end and a length; any two fix the third. A break takes exactly two of these keys, each at most once:
+
+| Key | Meaning |
+| --- | --- |
+| `after:` | When the pause starts (work stops): an offset, a reference, or a list of references. |
+| `before:` | When the pause ends (work resumes): the same value forms. **Hard on a break**: it sets the resume date. This is the one place `before:` moves anything; everywhere else it is soft. |
+| `duration:` | How long the pause lasts, in working time under the roadmap calendar, like an item duration. |
+
+Any other key is `NL.E1201` (`size:` has no effort on a pause, `wave:` is replaced by `before:<wave>`; `status:`, `owner:`, `labels:`, `remaining:`, `capacity:`, `style:`, `link:` and `description` stay on the item).
+
+**Offsets.** `after:` and `before:` take either an offset into the item's own work (a duration literal such as `2w`, or a percent such as `50%`) or references. An offset counts bar time (the unit of `duration:`, which differs from effort only when `capacity:` is not 1) and never appears inside a list.
+
+| Offset | Meaning |
+| --- | --- |
+| `after:2w` | Stop after 2w of this item's work, counted from the item's start or from the previous break's resume (relative, never cumulative). |
+| `after:50%` | The same, with that share of the item's **total** work. |
+| `before:1w` | Stop when 1w of work is left, counted from the end of the item's work. |
+| `before:20%` | The same, with that share of the total. |
+
+**References.** The usual forms of "Dependencies and Anchoring": the id of an item, group, parallel, milestone, anchor or wave, an inline ISO date, or a list (the latest for `after:`, the earliest for `before:`). `after:x` stops the work when x finishes (for a date or an anchor, on that date; for a wave, when it closes). `before:x` resumes it when x starts (for a date or an anchor, on that date; for a wave, when it opens). A reference may name work declared later, as on an item. The two differences from an item: a reference to a floating milestone is an error (`NL.E1205`), since an ignored term would leave the break with one value; and `before:` is an edge of the schedule like `after:`, so a loop through it, lane order included, is the circular-dependency error of rule 25.
+
+**Valid pairs.**
+
+| Pair | Reading |
+| --- | --- |
+| `after:<offset>` + `duration:` | Stop after that much work, pause for that long. |
+| `after:<offset>` + `before:<ref>` | Stop after that much work, resume at the reference. |
+| `before:<offset>` + `duration:` | Stop when that much work is left, pause for that long. |
+| `after:<ref>` + `duration:` | Stop when the reference finishes, pause for that long. |
+| `after:<ref>` + `before:<ref>` | Stop when the first reference finishes, resume when the second starts. |
+| `duration:` + `before:<ref>` | Resume at the reference, having paused for that long. |
+
+`after:<offset>` + `before:<offset>` (two split points) and `before:<offset>` + `after:<ref>` (two stop points) are `NL.E1202`. "Stop with 1w left and resume at a reference" has no spelling, and "resume when item x finishes" is not expressible (`before:x` means before x starts).
+
+**Waves.** On a waved item, a break whose `before:` names a later wave moves the work after it into that wave: the work is held at the wave's start and keeps the wave open until it finishes, so one item can be a member of several waves, one per stretch (see [`waves.md`](./waves.md)). The named wave must be later than the wave current at that point, `after:<wave>` is allowed only on an unwaved item, and a break may not name a wave when the item's wave is inherited from a group or parallel (all `NL.E1204`). On an unwaved item `before:<wave>` only times the resume: the item stays background work on both sides.
+
+**Collapse.** A break that opens no gap between two stretches of work draws nothing and raises no diagnostic when the cause depends on the schedule: the stop is at or past the end of the work, the resume is at or before the stop, or one side of the window has no work. A window that covers the item's start just delays the start. A collapsed break still moves wave membership, so an item can cross a wave boundary as one plain bar.
+
+**Lane order.** The item stays one block in its lane. The next child follows the item's end (the end of the last stretch), `after:<item>` elsewhere waits for that end, and nothing else in the same lane runs inside a gap. Item-level `status:`, `owner:`, `remaining:`, `capacity:` and `labels:` do not vary by stretch; progress fills the stretches in order of work, and lane utilization reads zero load in a gap. Exports are described in [`rendering.md`](./rendering.md): XLSX adds a `Breaks` sheet, and MS Project and Mermaid write one task per stretch.
+
 ### Required Properties
 
 Some entity types require specific keyed properties. Omitting a required property is a validation error; the error names the entity by id or title and the missing property.
@@ -339,7 +393,7 @@ These properties are specific to items. `status`, `owner`, `after`, and `before`
 | `duration`  | duration literal      | Raw duration literal only (`duration:2w`, `duration:3m`, `duration:0.5d`). No alias names; `size:` is the alias mechanism. When set alongside `size:`, this wins for bar width and meta-line driver (size chip omitted). Items only — not valid on parallel or group. |
 | `remaining` | percentage or literal | Work remaining. Two equivalent forms — author picks whichever reads naturally: percent (`remaining:30%`) or single-eng effort literal (`remaining:1w`, `remaining:0.5d`). When a literal is given, the system computes `remaining_literal ÷ total_effort` to derive the percent (capacity divides the literal: `total_effort = size.effort` for sized items, or `duration × item_capacity` for duration-literal'd items). Both forms render identically — a percent of the bar. `status:done` takes priority. Items only — not valid on parallel or group. |
 | `capacity`  | number                | Concurrent capacity consumed by this item while it runs. Positive integer (`capacity:2`), decimal (`capacity:0.5`), or percent literal (`capacity:50%`) which parses to a decimal. Items only — not valid on parallel or group. See "Capacity" below. |
-| `wave`      | wave ref              | The single wave this item belongs to (`wave:build`). Must name a `wave` declared earlier in the roadmap section (Validation Rule 15). Inherited from the nearest enclosing `group` or `parallel` that carries `wave:`; never from a swimlane. An item with no effective wave is background work. See "Wave Declaration" below. |
+| `wave`      | wave ref              | The wave this item starts in (`wave:build`), and, with breaks, one wave per stretch. Must name a `wave` declared earlier in the roadmap section (Validation Rule 15). Inherited from the nearest enclosing `group` or `parallel` that carries `wave:`; never from a swimlane. An item with no effective wave is background work. An item with `break` lines is one member per stretch: a break's `before:<wave>` moves the work after it into that wave (see "Item breaks" above). See "Wave Declaration" below. |
 
 #### Pinning is not supported
 
@@ -1204,6 +1258,8 @@ An item, group, or parallel with `after:` in a swimlane or group starts once bot
 
 **Lane order is presentation.** A reference may name work declared anywhere in the roadmap: in a later swimlane, or in a later track of the same `parallel`. Layout honours it exactly as it honours a reference to earlier work, so moving a swimlane up or down never changes a date. The same holds for a `before:`, which caps at the target's scheduled start: on an item, its end is compared with the cap; on a group, its last child's end; on a parallel, its latest track's end. An `after:` that closes a loop is a circular dependency (rule 25), including a loop that runs through lane order: `item a after:b` where `b` comes later in the same lane, an `after:` naming the group or parallel that encloses the entity, or a chain such as `a1 after:q`, `q after:a2` where `a2` follows `a1` in its lane. Layout ignores the forward references of the lanes such a loop runs through (the main lanes, or one isolated region's); a loop that passes through a floating milestone needs no fallback, since layout ignores references to a floating milestone anyway. A `before:` is soft, so a loop closed only by `before:` and lane order (`item a`, then `item b before:a`) is not an error: the deadline cannot be met, and layout paints the overrun. A reference to a floating milestone (one with no `date:`) is still ignored: floating milestones are placed after all work.
 
+A `break`'s `after:` and `before:` take the same references with the meanings in "Item breaks": `after:x` stops the work when x finishes and `before:x` resumes it when x starts. Here `before:` is **hard** (it sets the resume date), the one place a `before:` moves anything. A break's references draw no arrow and no inline-date glyph; the dotted connector says it.
+
 Wave references draw no dependency arrow. A wave's own `after:` accepts only constants (an anchor, a dated milestone, or one ISO date); see "Wave Declaration".
 
 Circular dependencies across the full graph (including every element of list-form references, lane and group order, and containment) are a validation error. Inline date literals are not graph nodes and do not participate in cycle detection, and neither are a wave's own `after:` edges (their targets are constants).
@@ -1432,3 +1488,21 @@ WV10 reports one diagnostic per root cause, in one of five forms: `sequence` (a 
 **No duplicate diagnostics.** `wave` never draws the generic unknown-property warning `NL.W0700`; a wave's `before:` gets only `NL.E1105` (never `NL.E0411`); an element of a wave's `after:` that resolves to nothing gets only the "does not resolve" error (`NL.E0302`), and one that resolves to the wrong kind gets only `NL.E1106`. An invalid `wave:` value makes the item background work for the later rules, and a container's wave wins over a conflicting descendant's.
 
 **Layout insights (WV16–WV18).** Three more codes come from layout, not validation: `NL.W1002` (the barrier solver hit its pass cap; unreachable for valid input), `NL.I1006` (one or more waves have no members), and `NL.I1007` (a wave overruns a dated milestone whose `after:` names it). See [`specs/rendering.md`](./rendering.md) "Waves". `NL.W1001` (a barrier moved an item's `date:`/`start:` pin, WV15) is retired with item pins (see "Pinning is not supported"). Outside the wave rules, layout also reports `NL.I1008` (info) when the date in an item's `after:` falls on a non-working day under `calendar:business` and sets its start: the item starts on the next working day instead (see [`working-calendar.md` §6](./working-calendar.md)).
+
+### Break rules
+
+These rules apply to files that use `break`. BK1 is a parse error; BK2 to BK7 run per file (and, through `resolveIncludes`, on every participating included file); BK8 is part of rule 25; BK9 is a layout-time warning. The full messages are in [`specs/break.md`](./break.md) § 5.
+
+| # | Rule | Severity | Code |
+| --- | --- | --- | --- |
+| BK1 | `break` appears only in an item's block, after the optional `description`, with no id and no title. | error | parse error |
+| BK2 | Exactly two of `after:`, `before:`, `duration:`, each at most once (variants `too-few`, `too-many`, `repeated`). | error | `NL.E1200` |
+| BK3 | A break takes no other key (variants `size`, `wave`, `other`). A break with such a key does not also report `too-few`. | error | `NL.E1201` |
+| BK4 | No `after:<offset>` + `before:<offset>` (`two-splits`), no `before:<offset>` + `after:<ref>` (`two-stops`). | error | `NL.E1202` |
+| BK5 | An offset or `duration:` is positive, a percent is in (0%, 100%], and an offset is not one element of a list (variants `zero`, `percent`, `list`). | error | `NL.E1203` |
+| BK6 | Wave order: a named wave is later than the current wave; `after:<wave>` only on an unwaved item; no named wave when the wave is inherited (variants `not-later`, `after-wave`, `container-wave`). | error | `NL.E1204` |
+| BK7 | References resolve (`NL.E0302`), do not name a floating milestone (`floating-milestone`), and a `before:` does not name a group or parallel that encloses the item (`enclosing`). A reference to later-declared work is fine. | error | `NL.E1205` |
+| BK8 | A break's references are edges of the item in rule 25, so a loop through them (a self reference, `after:<enclosing>`, a lane-order loop through `before:`) is reported. | error | rule 25 message |
+| BK9 | A barrier that does not settle with breaks present. | warning | `NL.W1002` |
+
+A break with an error resolves as collapsed for layout and moves no wave. A break that fails BK2 skips BK4 to BK6; a list with an offset (BK5 `list`) skips BK4 and BK6. `break` never draws the generic unknown-property warning `NL.W0700`, and a break's inline dates follow rules 24b, 27 and 28 (`NL.E0410`, `NL.E0412`, `NL.E0413`).

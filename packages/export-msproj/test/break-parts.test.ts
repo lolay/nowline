@@ -1,0 +1,199 @@
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { scheduleRoadmap } from '@nowline/layout';
+import { describe, expect, it } from 'vitest';
+import { exportMsProjXml } from '../src/index.js';
+import { itemsInTaskOrder, msProjectStarts, parseTasks, startMismatches } from './forward-pass.js';
+import { buildExportInputs } from './helpers.js';
+
+// An item with a gap is one task per stretch, linked finish-to-start with the
+// pause as lag (specs/break.md §8).
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const TODAY = new Date(Date.UTC(2026, 1, 9));
+
+async function exportSource(source: string, sourcePath?: string) {
+    const inputs = await buildExportInputs(source, { today: TODAY, sourcePath });
+    const lossy: string[] = [];
+    const xml = exportMsProjXml(inputs, { onLossy: (m) => lossy.push(m) });
+    const schedule = scheduleRoadmap(inputs.ast, inputs.resolved, { today: inputs.today });
+    const tasks = parseTasks(xml);
+    const task = (name: string) => {
+        const found = tasks.find((t) => t.name === name);
+        if (!found) throw new Error(`no task ${name}`);
+        return found;
+    };
+    return { inputs, xml, schedule, tasks, task, lossy };
+}
+
+const SPLIT = `nowline v1
+
+roadmap split "Split" start:2026-01-05 scale:1w calendar:full
+
+person sam "Sam"
+
+swimlane a "A"
+  item gate "Gate" duration:1w
+  group g "G"
+    item work "Work" duration:6w owner:sam link:"https://example.com/work" after:gate
+      description "Search work"
+      break after:1w duration:2w
+      break after:2w duration:1w
+  item next "Next" duration:1w
+swimlane b "B"
+  item other "Other" duration:1w after:work
+`;
+
+describe('exportMsProjXml — items with breaks', () => {
+    it('writes one task per stretch, named (part k of N), at the item outline level', async () => {
+        const { tasks, task } = await exportSource(SPLIT);
+        const parts = tasks.filter((t) => t.name.startsWith('Work '));
+        expect(parts.map((t) => t.name)).toEqual([
+            'Work (part 1 of 3)',
+            'Work (part 2 of 3)',
+            'Work (part 3 of 3)',
+        ]);
+        for (const p of parts) expect(p.outlineLevel).toBe(task('Gate').outlineLevel + 1);
+        expect(tasks.some((t) => t.name === 'Work')).toBe(false);
+        // 1w, 2w, then the last 3w of the 6w of work (full calendar: 7 days a week).
+        expect(parts.map((t) => t.workingDays)).toEqual([7, 14, 21]);
+    });
+
+    it('links part k+1 to part k with the pause as lag, and nothing else', async () => {
+        const { xml, task } = await exportSource(SPLIT);
+        const p1 = task('Work (part 1 of 3)');
+        const p2 = task('Work (part 2 of 3)');
+        const p3 = task('Work (part 3 of 3)');
+        expect(p2.preds).toEqual([p1.uid]);
+        expect(p3.preds).toEqual([p2.uid]);
+        // 2w and 1w pauses, in 8-hour days: tenths of a minute, format 7 (days).
+        expect(p2.lags.get(p1.uid)).toBe(14);
+        expect(p3.lags.get(p2.uid)).toBe(7);
+        expect(xml).toContain('<LinkLag>67200</LinkLag>');
+        expect(xml).toContain('<LagFormat>7</LagFormat>');
+    });
+
+    it("puts the item's own predecessors on the first part and links to the item to the last", async () => {
+        const { task } = await exportSource(SPLIT);
+        expect(task('Work (part 1 of 3)').preds).toEqual([task('Gate').uid]);
+        // A link to the item, by `after:` or by the lane, reads the last part.
+        expect(task('Other').preds).toEqual([task('Work (part 3 of 3)').uid]);
+        // Next follows the group, whose summary task finishes with its last part.
+        expect(task('Next').preds).toEqual([task('G').uid]);
+    });
+
+    it('carries owner, link and description on every part', async () => {
+        const { xml, tasks } = await exportSource(SPLIT);
+        const parts = tasks.filter((t) => t.name.startsWith('Work '));
+        const body = (uid: number) =>
+            xml.split('<Task>').find((chunk) => chunk.includes(`<UID>${uid}</UID>`))!;
+        for (const p of parts) {
+            expect(body(p.uid)).toContain('<HyperlinkAddress>https://example.com/work');
+            expect(body(p.uid)).toContain('<Notes>Search work</Notes>');
+        }
+        const assignments = [...xml.matchAll(/<TaskUID>(\d+)<\/TaskUID>/g)].map((m) =>
+            Number(m[1]),
+        );
+        expect(assignments.sort()).toEqual(parts.map((p) => p.uid).sort());
+    });
+
+    it('counts each pause once as break-fixed, absent when zero', async () => {
+        const { lossy } = await exportSource(SPLIT);
+        expect(lossy.join('\n')).toContain('break-fixed (2)');
+        const plain = await exportSource(SPLIT.replace(/ {6}break .*\n/g, ''));
+        expect(plain.lossy.join('\n')).not.toContain('break-fixed');
+    });
+
+    it('exports an item whose breaks all collapse exactly as an item without them', async () => {
+        const source = (breakLine: string) => `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+swimlane a "A"
+  item x "X" duration:2w
+${breakLine}  item y "Y" duration:1w
+`;
+        const collapsed = await exportSource(source('    break after:2w duration:1w\n'));
+        const none = await exportSource(source(''));
+        expect(collapsed.xml).toBe(none.xml);
+        expect(collapsed.tasks.some((t) => t.name.includes('(part'))).toBe(false);
+    });
+
+    it('holds each part of a waved item by its own wave, and each wave end by its parts', async () => {
+        const source = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+wave one "One"
+wave two "Two"
+wave three "Three"
+
+swimlane a "A"
+  item base "Base" duration:2w wave:one
+  item split "Split" duration:4w wave:one
+    break after:2w before:two
+    break after:1w before:three
+  item last "Last" duration:1w wave:three
+`;
+        const { tasks, task } = await exportSource(source);
+        const one = task('One (wave end)');
+        const two = task('Two (wave end)');
+        const p1 = task('Split (part 1 of 3)');
+        const p2 = task('Split (part 2 of 3)');
+        const p3 = task('Split (part 3 of 3)');
+        expect(p1.preds).toContain(task('Base').uid);
+        expect(p2.preds).toEqual(expect.arrayContaining([p1.uid, one.uid]));
+        expect(p3.preds).toEqual(expect.arrayContaining([p2.uid, two.uid]));
+        expect(one.preds).toEqual(expect.arrayContaining([task('Base').uid, p1.uid]));
+        expect(one.preds).not.toContain(p2.uid);
+        expect(two.preds).toContain(p2.uid);
+        expect(two.preds).not.toContain(p3.uid);
+        expect(tasks.at(-1)!.name).toBe('Three (wave end)');
+    });
+
+    for (const rel of ['examples/breaks.nowline', 'tests/break-anchors.nowline']) {
+        it(`${rel}: every part, and what follows, starts where engine C starts it`, async () => {
+            const file = path.join(REPO, rel);
+            const { xml, inputs, schedule, tasks } = await exportSource(
+                readFileSync(file, 'utf8'),
+                file,
+            );
+            expect(tasks.some((t) => /\(part \d+ of \d+\)/.test(t.name))).toBe(true);
+            expect(startMismatches(xml, inputs.ast, schedule)).toEqual([]);
+            // Each item with a gap ends, in MS Project, where engine C ends it.
+            const { working } = schedule.calendar;
+            const starts = msProjectStarts(tasks, (iso) =>
+                working.workingIndexOf(schedule.startDate, new Date(`${iso}T00:00:00Z`)),
+            );
+            let checked = 0;
+            for (const item of itemsInTaskOrder(inputs.ast)) {
+                const scheduled = schedule.byNode.get(item)!;
+                if (!scheduled.stretches) continue;
+                const count = scheduled.stretches.length;
+                const lastPart = tasks.find(
+                    (t) => t.name === `${item.title} (part ${count} of ${count})`,
+                );
+                expect(lastPart).toBeDefined();
+                const end = starts.get(lastPart!.uid)! + lastPart!.workingDays;
+                expect(working.workingIndexOf(schedule.startDate, scheduled.end)).toBe(end);
+                checked++;
+            }
+            expect(checked).toBeGreaterThan(0);
+        });
+    }
+
+    it('splits a gapless item at the wave it crosses, so later waves open on engine C dates', async () => {
+        // specs/break.md Example 2: the first 5w are the last work in Foundations.
+        const file = path.join(REPO, 'examples/breaks.nowline');
+        const { tasks, task, xml, inputs, schedule } = await exportSource(
+            readFileSync(file, 'utf8'),
+            file,
+        );
+        expect(task('Wallet integration (part 1 of 2)').workingDays).toBe(35);
+        expect(task('Wallet integration (part 2 of 2)').workingDays).toBe(28);
+        expect(tasks.some((t) => t.name === 'Wallet integration')).toBe(false);
+        expect(task('Wallet integration (part 2 of 2)').lags.size).toBe(0);
+        expect(startMismatches(xml, inputs.ast, schedule)).toEqual([]);
+    });
+});
