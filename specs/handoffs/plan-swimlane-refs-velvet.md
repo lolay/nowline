@@ -1,6 +1,6 @@
 # Swimlane as an `after:` / `before:` target
 
-Status: s1, s2 done. Next: s3 (engine C). Branch `claude/modest-babbage-1obstw` (name assigned by the harness).
+Status: s1 to s3 done. Next: s4 (engine A). Branch `claude/modest-babbage-1obstw` (name assigned by the harness).
 
 ## Context
 
@@ -65,7 +65,7 @@ Stop until the Owner agrees with the before/after.
 
 In `dependency-graph.ts`, give a swimlane a start and an end node like a group (`ends` edges from each child, `span` edge), remove the item-reference `isSwimlaneDeclaration(target) → continue` skip (the break-reference skip stays until s5, so a break naming a lane is still only NL.E1205), and route `after:<lane>` to the lane end, `before:<lane>` to the lane start. Keep `hasScheduleLoop` and the wave rules' use of the graph working. Tests: `after:<own lane>` is a rule-25 cycle naming the implicit link; a cross-lane loop through a lane reference is a cycle; a `before:`-only loop is not.
 
-#### s3 - [exec] Engine C: register lane spans
+#### ✅ s3 - [exec] Engine C: register lane spans
 
 In `schedule.ts` `walkScope`, register each named lane's start (first work start) and end (last work end) in the scope's start/end maps after `walkLane`, so `endOfRef`/`startOfRef` resolve lane ids, forward references settle through `settleForwardRefs`, and `recordSpans` hands the spans to engine A. Milestones `after:<lane>` read the end. Tests in `lane-references.test.ts`: item/group/parallel/milestone/lane referencing a later and an earlier lane, empty lane, `before:<lane>` overrun reported (`NL.I1003`), and in a roadmap with waves, a trailing wave-less item extends the lane's end.
 

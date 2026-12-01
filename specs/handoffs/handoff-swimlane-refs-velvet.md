@@ -8,9 +8,10 @@ Branch: `claude/modest-babbage-1obstw` (name assigned by the harness). Plan: [`p
 - "After" mockup (lane refs swapped for equivalent item refs; `web` uses the lane's own `after:` so no arrow): `Ship`/`Verify` start at week 5, the milestone sits on the lane's end, `Rollout` gets a red tail from week 2.
 
 - s2: `dependency-graph.ts` gives a swimlane start/end nodes (`ends`/`span` edges like a group); item `after:<lane>`/`before:<lane>` now add edges. Core tests rewritten and extended (1384 pass). The break-reference skip stays until s5.
+- s3: `schedule.ts` `walkSwimlane` registers each named lane's start (first work) and end (last work) like a group; 8 engine C tests in `packages/layout/test/lane-references.test.ts` (item/group/parallel/milestone/lane, forward ref, trailing parallel, empty lane, wave-less background). Pixel-layout assertions and the `before:` overrun test arrive with s4.
 
 ## Pending
-- s3 onward. `make test` is red in layout until the register is updated: `finalize-coverage.json` fails on the s1 fixture (planned for s4).
+- s4 onward. `make test` is red in layout until the register is updated: `finalize-coverage.json` fails on the s1 fixture (planned for s4).
 - Found at s1: a new `tests/` fixture also needs `scripts/lib/render-manifest.mjs` and may shift `packages/layout/test/finalize-coverage.json`.
 
 ## Decisions
