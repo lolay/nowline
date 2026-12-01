@@ -256,7 +256,7 @@ describe('waves: declaration rules (set S)', () => {
 
     it('WV3: universal keys are accepted and other unknown keys stay NL.W0700', async () => {
         const ds = await check(
-            `${HEAD}label l\nwave w1 "W1" labels:[l] link:"https://example.com" owner:sam\n\nswimlane s\n  item a duration:1w wave:w1\n`,
+            `${HEAD}label l\nwave w1 "W1" labels:[l] link:"https://example.com" effort:1w\n\nswimlane s\n  item a duration:1w wave:w1\n`,
         );
         // `labels:` is accepted but paints nothing on a wave (NL.W0706).
         expect(codes(ds).sort()).toEqual(['NL.W0700', 'NL.W0706']);

@@ -49,6 +49,19 @@ export function checkForwardReferences(file: NowlineFile, accept: ValidationAcce
         }
     }
 
+    // The roadmap line comes before every declaration, so its `status:` may
+    // name a status declared anywhere in the roadmap section.
+    for (const prop of file.roadmapDecl?.properties ?? []) {
+        if (propKey(prop) !== 'status' || !prop.value) continue;
+        const val = prop.value;
+        if (BUILTIN_STATUS_SET.has(val) || statusOrder.has(val)) continue;
+        accept(
+            'error',
+            `Status "${val}" is not a built-in and has no declaration. Add "status ${val}" to the roadmap section.`,
+            { node: prop, property: 'value' },
+        );
+    }
+
     for (let i = 0; i < file.roadmapEntries.length; i++) {
         const entry = file.roadmapEntries[i];
         visitProperties(entry, (prop) => {

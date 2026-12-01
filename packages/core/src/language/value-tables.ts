@@ -233,8 +233,21 @@ export const UNIVERSAL_ENTITY_PROPS: readonly string[] = ['labels', 'link', 'sty
  * diagnostic.
  */
 export const ENTITY_KNOWN_PROPS: Readonly<Record<string, readonly string[]>> = {
-    RoadmapDeclaration: ['author', 'start', 'length', 'scale', 'calendar', 'logo', 'logo-size'],
-    AnchorDeclaration: ['date'],
+    // `owner:` and `status:` on the roadmap, a team, a wave, an anchor, a
+    // milestone or a footnote are not drawn but are exported (XLSX, and MS
+    // Project where it writes the entity); see `specs/dsl.md`.
+    RoadmapDeclaration: [
+        'author',
+        'start',
+        'length',
+        'scale',
+        'calendar',
+        'logo',
+        'logo-size',
+        'owner',
+        'status',
+    ],
+    AnchorDeclaration: ['date', 'owner', 'status'],
     SwimlaneDeclaration: [
         'owner',
         'capacity',
@@ -261,16 +274,16 @@ export const ENTITY_KNOWN_PROPS: Readonly<Record<string, readonly string[]>> = {
     // `checkNoComputedProperties`, so we don't list them here.
     ParallelBlock: ['owner', 'after', 'before', 'status'],
     GroupBlock: ['owner', 'after', 'before', 'status'],
-    MilestoneDeclaration: ['date', 'after'],
-    FootnoteDeclaration: ['on'],
+    MilestoneDeclaration: ['date', 'after', 'owner', 'status'],
+    FootnoteDeclaration: ['on', 'owner'],
     PersonDeclaration: [],
-    TeamDeclaration: [],
+    TeamDeclaration: ['owner'],
     LabelDeclaration: [],
     SizeDeclaration: ['effort'],
     StatusDeclaration: [],
     // The other keys a wave takes are universal; the keys it may not take
     // are NL.E1105 (`isWaveBannedProperty`), owned by the wave rules.
-    WaveDeclaration: ['after'],
+    WaveDeclaration: ['after', 'owner', 'status'],
 };
 
 /**

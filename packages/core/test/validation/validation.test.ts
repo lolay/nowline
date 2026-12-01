@@ -2232,10 +2232,10 @@ describe('NL.W0704: header-height:none hides the timeline-position strip', () =>
     });
 });
 
-// Rule 16b: only item bars draw label chips. `labels:` anywhere else is kept
-// as metadata but paints nothing, so it warns (NL.W0706) on the `labels` key
-// and the file still validates.
-describe('NL.W0706: labels: that draw nothing', () => {
+// Rule 16b: a key the entity accepts but neither draws nor exports is kept as
+// metadata and warns (NL.W0706) on the key; the file still validates. Today
+// that is `labels:` anywhere but an item: only item bars draw label chips.
+describe('NL.W0706: metadata-only properties', () => {
     const NBSP = ' ';
 
     type Outcome = Awaited<ReturnType<typeof parse>>;
@@ -2296,12 +2296,12 @@ describe('NL.W0706: labels: that draw nothing', () => {
         const r = await parse(file({ [entity]: ' labels:x' }));
         expect(errorMessages(r.diagnostics)).toEqual([]);
         expect(warningMessages(r.diagnostics)).toEqual([
-            `"labels" on ${described} is not drawn: only items show label chips. The labels are kept as metadata.`,
+            `"labels" on ${described} is not drawn or exported: only items show label chips. It is kept as metadata.`,
         ]);
         const [diag] = w0706(r);
         expect(diag.data).toEqual({
             code: 'NL.W0706',
-            args: [{ entity: described, isDefault: false }],
+            args: [{ key: 'labels', entity: described, isDefault: false }],
         });
     });
 
@@ -2334,11 +2334,11 @@ describe('NL.W0706: labels: that draw nothing', () => {
         const r = await parse(file({}, `default ${entity} labels:x`));
         expect(errorMessages(r.diagnostics)).toEqual([]);
         expect(warningMessages(r.diagnostics)).toEqual([
-            `"labels" on "default ${entity}" is not drawn: only items show label chips. The labels are kept as metadata.`,
+            `"labels" on "default ${entity}" is not drawn or exported: only items show label chips. It is kept as metadata.`,
         ]);
         expect(w0706(r)[0].data).toEqual({
             code: 'NL.W0706',
-            args: [{ entity, isDefault: true }],
+            args: [{ key: 'labels', entity, isDefault: true }],
         });
     });
 
@@ -2352,13 +2352,17 @@ describe('NL.W0706: labels: that draw nothing', () => {
         const r = await parse(file({ group: ' labels:x' }));
         const { code, args } = w0706(r)[0].data as {
             code: 'NL.W0706';
-            args: [{ entity: string; isDefault: boolean }];
+            args: [{ key: string; entity: string; isDefault: boolean }];
         };
         expect(tr('fr', code, ...args)).toBe(
-            `«${NBSP}labels${NBSP}» sur group "g" n'est pas dessiné${NBSP}: seuls les éléments affichent des chips d'étiquette. Les étiquettes sont conservées comme métadonnées.`,
+            `«${NBSP}labels${NBSP}» sur group "g" n'est ni dessiné ni exporté${NBSP}: seuls les éléments affichent des chips d'étiquette. La valeur est conservée comme métadonnée.`,
         );
-        expect(tr('fr', code, { entity: 'swimlane', isDefault: true })).toContain(
+        expect(tr('fr', code, { key: 'labels', entity: 'swimlane', isDefault: true })).toContain(
             `sur «${NBSP}default swimlane${NBSP}»`,
+        );
+        // Another key drops the label-chip clause.
+        expect(tr('en', code, { key: 'owner', entity: 'group "g"', isDefault: false })).toBe(
+            '"owner" on group "g" is not drawn or exported. It is kept as metadata.',
         );
     });
 });
@@ -2492,5 +2496,70 @@ describe('NL.E0414: link must be an http(s) or mailto: URL', () => {
         ['a quoted mailto: URL', 'link:"mailto:ops@acme.example"'],
     ])('accepts %s', async (_name, prop): Promise<void> => {
         expect(await codes(`${HEAD}swimlane s\n  item x duration:1w ${prop}\n`)).toEqual([]);
+    });
+});
+
+// `owner:` and `status:` are exported (XLSX, MS Project) on the roadmap line,
+// a team, a wave, an anchor, a milestone and a footnote (owner only), so they
+// are known keys there: no NL.W0700, no NL.W0706.
+describe('owner: and status: on entities that export them', () => {
+    const base = (lines: Record<string, string>): string =>
+        [
+            'nowline v1',
+            `roadmap r "R" start:2026-01-05${lines.roadmap ?? ''}`,
+            'person sam "Sam"',
+            `team web "Web"${lines.team ?? ''}`,
+            `anchor kickoff date:2026-01-12${lines.anchor ?? ''}`,
+            'status review "Review"',
+            `wave w1 "One"${lines.wave ?? ''}`,
+            'swimlane lane',
+            '  item a duration:1w wave:w1',
+            `milestone m "M" date:2026-02-02${lines.milestone ?? ''}`,
+            `footnote f "F" on:a${lines.footnote ?? ''}`,
+        ].join('\n');
+
+    it.each([
+        ['roadmap', ' owner:sam status:at-risk'],
+        ['roadmap', ' status:review'],
+        ['team', ' owner:sam'],
+        ['wave', ' owner:web status:in-progress'],
+        ['anchor', ' owner:sam status:done'],
+        ['milestone', ' owner:web status:review'],
+        ['footnote', ' owner:sam'],
+    ])('accepts them on a %s (%s)', async (entity, props) => {
+        const r = await parse(base({ [entity]: props }));
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it.each([
+        ['team', ' status:done', 'status', 'team "web"'],
+        ['footnote', ' status:done', 'status', 'footnote "f"'],
+    ])('still warns NL.W0700 on a %s%s', async (entity, props, key, described) => {
+        const r = await parse(base({ [entity]: props }));
+        expect(warningMessages(r.diagnostics)).toEqual([
+            `Unknown property "${key}" on ${described}. The renderer ignores it.`,
+        ]);
+    });
+
+    it('lets the roadmap name a status declared below it', async () => {
+        const r = await parse(base({ roadmap: ' status:review' }));
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it('rejects an undeclared custom status on the roadmap line', async () => {
+        const r = await parse(base({ roadmap: ' status:paused' }));
+        expect(errorMessages(r.diagnostics)).toEqual([
+            'Status "paused" is not a built-in and has no declaration. Add "status paused" to the roadmap section.',
+        ]);
+    });
+
+    it('keeps rule 15 for an anchor naming a later status', async () => {
+        const r = await parse(
+            base({ anchor: ' status:later' }).replace('status review "Review"', 'status review "Review"\nstatus later'),
+        );
+        expect(errorMessages(r.diagnostics)).toEqual([
+            'Status "later" is referenced before its declaration. Move "status later" above this entity.',
+        ]);
     });
 });
