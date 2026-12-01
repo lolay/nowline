@@ -365,8 +365,8 @@ export const messages = {
         `"timeline-position:${a.position}" draws no dates: "header-height:none" removes every timeline date strip. Set header-height to xs, sm, md, lg or xl to show them.`,
     'NL.W0705': (a: { daysPerWeek: number; working: number }) =>
         `days-per-week is ${a.daysPerWeek}, but the week leaves ${a.working} working days.`,
-    'NL.W0706': (a: { entity: string; isDefault: boolean }) =>
-        `"labels" on ${a.isDefault ? `"default ${a.entity}"` : a.entity} is not drawn: only items show label chips. The labels are kept as metadata.`,
+    'NL.W0706': (a: { key: string; entity: string; isDefault: boolean }) =>
+        `"${a.key}" on ${a.isDefault ? `"default ${a.entity}"` : a.entity} is not drawn or exported${a.key === 'labels' ? ': only items show label chips' : ''}. It is kept as metadata.`,
     'NL.W0707': (a: { value: string; count: number; max: number }) =>
         `"${a.value}" has ${a.count} footnotes, but the chart shows at most ${a.max} numbers on one entity: it draws the first two and "+", and only the footnote panel lists the rest. Merge some of them.`,
 
@@ -454,10 +454,12 @@ export const messages = {
         `Label chips on item "${a.name}" did not fit inside the bar; they rendered in a spill column to the right.`,
     'NL.I1002': (a: { name: string }) =>
         `Item "${a.name}" is too narrow to show its marker at this scale; decorations spilled beside the bar.`,
-    'NL.I1003': (a: { name: string; anchor?: string }) =>
-        a.anchor
-            ? `Item "${a.name}" extends past its "before:" anchor "${a.anchor}".`
-            : `Item "${a.name}" extends past its "before:" anchor.`,
+    'NL.I1003': (a: { name: string; anchor?: string; kind?: 'group' | 'parallel' }) => {
+        const noun = a.kind === 'group' ? 'Group' : a.kind === 'parallel' ? 'Parallel' : 'Item';
+        return a.anchor
+            ? `${noun} "${a.name}" extends past its "before:" anchor "${a.anchor}".`
+            : `${noun} "${a.name}" extends past its "before:" anchor.`;
+    },
     'NL.I1004': (a: { lane: string; rows: number }) =>
         `Swimlane "${a.lane}" packed into ${a.rows} rows to avoid overlap.`,
     'NL.I1005': (a: { lane: string }) =>

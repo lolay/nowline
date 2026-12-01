@@ -20,8 +20,14 @@ import {
     INLINE_DATE_GLYPH_INSET_RIGHT_PX,
     INLINE_DATE_GLYPH_TILE_SIZE_PX,
 } from './item-bar-geometry.js';
+import { estimateTextWidth } from './text-measure.js';
 import { TEXT_SIZE_PX } from './themes/shared.js';
-import type { BoundingBox, ContainerHeaderFootnotes, PositionedTrackChild } from './types.js';
+import type {
+    BoundingBox,
+    ContainerHeaderFootnotes,
+    ContainerOverrun,
+    PositionedTrackChild,
+} from './types.js';
 
 /** Height (px) of a container's header band: title row, then the bracket. */
 export const CONTAINER_HEADER_BAND_PX = 18;
@@ -43,6 +49,14 @@ export const CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX = 8;
 /** Baseline of a header's footnote superscripts, measured down from the
  *  header's top: 2 px above the title's, so they read as superscripts. */
 export const CONTAINER_HEADER_FOOTNOTE_BASELINE_PX = 8;
+
+/** Font size (px) of a container's `past <cap>` overrun caption: the item
+ *  tail's caption size. */
+export const CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX = 9;
+
+/** How much wider the bold overrun caption runs than `estimateTextWidth`'s
+ *  regular-weight estimate, so its fit check never lets it reach the title. */
+const OVERRUN_CAPTION_BOLD_WIDTH_FACTOR = 1.15;
 
 /** Padding (px) between a container's body edge and its content, above and
  *  below only. */
@@ -210,4 +224,63 @@ export function containerHeaderRightX(block: PositionedTrackChild): number {
         );
     }
     return right;
+}
+
+/**
+ * A container's `before:` overrun, or undefined when its end (`endX`, in
+ * time) does not pass the cap. The caption sits in the header's title row,
+ * right-aligned one gap short of the right cluster (`[before glyph] [¹,²]`,
+ * `containerHeaderRightSlots`) or of the container's end, and is omitted
+ * when it would reach the title (or the `after:` glyph) or there is no
+ * header to hold it.
+ */
+export function containerOverrun(opts: {
+    box: BoundingBox;
+    headerHeight: number;
+    endX: number;
+    /** False for a container with no children: it holds no work to overrun. */
+    hasChildren: boolean;
+    cap: { x: number; ref: string } | undefined;
+    title: string | undefined;
+    hasAfterGlyph: boolean;
+    hasBeforeGlyph: boolean;
+    footnoteNumbers: readonly number[];
+}): ContainerOverrun | undefined {
+    const { box, headerHeight, endX, cap, title, hasAfterGlyph, hasBeforeGlyph } = opts;
+    if (cap === undefined || !opts.hasChildren || endX <= cap.x) return undefined;
+    const overrun: ContainerOverrun = { x: Math.max(cap.x, box.x), anchorId: cap.ref };
+    if (headerHeight === 0) return overrun;
+
+    const text = `past ${cap.ref}`;
+    const gap = INLINE_DATE_GLYPH_GAP_PX;
+    const footnoteWidth = containerHeaderFootnoteWidth(opts.footnoteNumbers);
+    const slots = containerHeaderRightSlots({
+        box,
+        title,
+        hasAfterGlyph,
+        hasBeforeGlyph,
+        footnoteWidth,
+    });
+    const clusterLeftX =
+        slots.beforeGlyphX ??
+        (slots.footnoteRightX !== undefined ? slots.footnoteRightX - footnoteWidth : undefined);
+    const rightX =
+        clusterLeftX !== undefined
+            ? clusterLeftX - gap
+            : box.x + box.width - INLINE_DATE_GLYPH_INSET_RIGHT_PX;
+    let leftClearX = title
+        ? containerHeaderTitleX(box.x, hasAfterGlyph) + containerHeaderTitleWidth(title) + gap
+        : box.x;
+    if (hasAfterGlyph)
+        leftClearX = Math.max(leftClearX, box.x + INLINE_DATE_GLYPH_TILE_SIZE_PX + gap);
+    const textWidth =
+        estimateTextWidth(text, CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX) *
+        OVERRUN_CAPTION_BOLD_WIDTH_FACTOR;
+    if (rightX - textWidth < leftClearX) {
+        return overrun;
+    }
+    return {
+        ...overrun,
+        caption: { text, rightX, baselineY: box.y + CONTAINER_HEADER_TITLE_BASELINE_PX },
+    };
 }

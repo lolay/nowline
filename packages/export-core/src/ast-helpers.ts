@@ -45,3 +45,19 @@ export function roadmapTitle(decl: RoadmapDeclaration | undefined): string {
     if (!decl) return 'Roadmap';
     return decl.title?.trim() || decl.name?.trim() || 'Roadmap';
 }
+
+/**
+ * The text of an entity's `description "..."` directive, or undefined. Most
+ * entities hold it in `description`; a team, swimlane, group or parallel
+ * holds it as a `DescriptionDirective` among its `content` children.
+ */
+export function descriptionText(host: {
+    description?: { text: string };
+    content?: ReadonlyArray<{ $type: string }>;
+}): string | undefined {
+    if (host.description) return host.description.text;
+    const directive = host.content?.find((c) => c.$type === 'DescriptionDirective') as
+        | { text: string }
+        | undefined;
+    return directive?.text;
+}

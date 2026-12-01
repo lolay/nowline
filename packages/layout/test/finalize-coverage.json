@@ -199,7 +199,7 @@
             ]
         },
         "anchors": {
-            "count": 30,
+            "count": 31,
             "samples": [
                 "examples/continuation.nowline",
                 "examples/dependencies.nowline",
@@ -217,6 +217,7 @@
                 "examples/showcase.nowline",
                 "examples/teams.nowline",
                 "examples/working-calendar.nowline",
+                "tests/container-before-caps.nowline",
                 "tests/footnote-runs.nowline",
                 "tests/grammar-properties.nowline",
                 "tests/header-height-none.nowline",
@@ -254,7 +255,7 @@
             ]
         },
         "nowline": {
-            "count": 61,
+            "count": 62,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -282,6 +283,7 @@
                 "examples/waves.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
+                "tests/container-before-caps.nowline",
                 "tests/container-footnotes.nowline",
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
@@ -343,7 +345,7 @@
             ]
         },
         "header": {
-            "count": 67,
+            "count": 68,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -372,6 +374,7 @@
                 "examples/working-calendar.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
+                "tests/container-before-caps.nowline",
                 "tests/container-footnotes.nowline",
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
@@ -415,7 +418,7 @@
             ]
         },
         "attribution": {
-            "count": 68,
+            "count": 69,
             "samples": [
                 "examples/capacity.nowline",
                 "examples/continuation.nowline",
@@ -444,6 +447,7 @@
                 "examples/working-calendar.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
+                "tests/container-before-caps.nowline",
                 "tests/container-footnotes.nowline",
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",

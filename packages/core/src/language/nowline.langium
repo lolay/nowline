@@ -92,7 +92,8 @@ DefaultEntityType returns string:
 
 RoadmapDeclaration:
     'roadmap' (name=EntityName)? (title=STRING)?
-    (properties+=EntityProperty)*;
+    (properties+=EntityProperty)*
+    (INDENT description=DescriptionDirective DEDENT)?;
 
 RoadmapEntry:
     PersonDeclaration | TeamDeclaration | AnchorDeclaration |

@@ -6,7 +6,7 @@
 // non-working day (specs/working-calendar.md §6).
 
 import type { EntityProperty, GroupBlock, ItemDeclaration, ParallelBlock } from '@nowline/core';
-import { formatIsoDate } from './dsl-utils.js';
+import { formatIsoDate, parseIsoDate } from './dsl-utils.js';
 import type { LayoutContext } from './layout-context.js';
 import { startTermsOf } from './start-terms.js';
 import type { PositionedItem } from './types.js';
@@ -94,6 +94,31 @@ export function aheadEdgeX(
 ): number | undefined {
     const span = ctx.aheadSpans.get(ref);
     return span ? ctx.scale.forward(span[edge]) : undefined;
+}
+
+/**
+ * The earliest `before:` cap among `refs`, with the ref that set it. Each
+ * ref is an inline ISO date (its x through the time scale) or an entity id:
+ * placed work, an anchor or a milestone through `ctx.entityLeftEdges`, work
+ * not placed yet through `aheadEdgeX` (its scheduled start). A ref that
+ * resolves to nothing (a floating milestone, an unknown id, a date outside
+ * the window) caps nothing. Items, groups and parallels share it: each
+ * overruns when its duration end passes `x`.
+ */
+export function earliestBeforeCap(
+    refs: readonly string[],
+    ctx: LayoutContext,
+): { x: number; ref: string } | undefined {
+    let earliest: { x: number; ref: string } | undefined;
+    for (const ref of refs) {
+        const inlineDate = parseIsoDate(ref);
+        const capX = inlineDate
+            ? (ctx.scale.forwardWithinDomain(inlineDate) ?? undefined)
+            : (ctx.entityLeftEdges.get(ref) ?? aheadEdgeX(ref, 'start', ctx));
+        if (capX === undefined) continue;
+        if (earliest === undefined || capX < earliest.x) earliest = { x: capX, ref };
+    }
+    return earliest;
 }
 
 /**

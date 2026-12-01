@@ -18,6 +18,8 @@ export const SCHEMA_VOCABULARY = {
         'calendar',
         'logo',
         'logo-size',
+        'owner',
+        'status',
     ],
     // Roadmap-section keywords — the declarable entity types.
     entityTypes: [

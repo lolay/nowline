@@ -1,0 +1,3 @@
+```release-note:added
+A `before:` on a `group` or `parallel` now applies as a cap: when the container's end (a group's last child end, a parallel's latest track end) passes the earliest date or entity it names, the chart paints the overrun in red on the container's body and header, and layout reports `NL.I1003` for the container. Previously a container's `before:` drew only its inline date glyph.
+```

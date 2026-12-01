@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:d932d4824d746420f5daf9295d836a9e08dc5315e2b32adb36730cc5b89b5e22
+.\" translated-from: nowline.5 sha256:4cc72e8f5aa7746f5a9f6f295b94704db3f8820be47148f5552bd5ab902d971d
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -929,7 +929,19 @@ d'en-tête\ ;
 .Sy xl
 agrandit aussi la bande de 72\ px de
 .Sy header-position:above .
+.It Sy owner:
+Identifiant de personne ou d'équipe.
+Non dessiné\ ; exporté dans la feuille Roadmap de l'export XLSX.
+.It Sy status:
+Un statut prédéfini ou déclaré n'importe où dans la section roadmap.
+Non dessiné\ ; exporté dans la feuille Roadmap de l'export XLSX.
 .El
+.Pp
+La ligne
+.Sy roadmap
+accepte aussi une sous-directive
+.Sy description
+indentée, exportée dans la feuille Roadmap de l'export XLSX.
 .Pp
 Treize mots-clés de la section roadmap\ :
 .Sy swimlane , item , parallel , group ,
@@ -1056,6 +1068,11 @@ anchor code-freeze "Code Freeze" date:2026-05-01
 .Pp
 .Sy date:
 est obligatoire.
+.Sy owner:
+et
+.Sy status:
+sont facultatifs\ : non dessinés, exportés dans la feuille Anchors de
+l'export XLSX (et le responsable comme affectation MS Project).
 Les ancres sont référencées par
 .Sy after:
 et
@@ -1238,16 +1255,23 @@ colore sa ligne de frontière,
 son étiquette de bande et
 .Sy border
 fixe le tracé de la frontière.
+.It Sy owner: , status:
+Non dessinés.
+Exportés dans la feuille Waves de l'export XLSX\ ; MS Project affecte
+le responsable à la tâche de fin de vague.
 .It Sy labels: , link: , description
 Non dessinées.
 Conservées dans le modèle et l'export JSON\ ; l'infobulle LSP affiche
 .Sy labels:
 et
-.Sy description ,
-et la feuille Waves de l'export XLSX n'écrit que
+.Sy description .
+La feuille Waves de l'export XLSX et la tâche de fin de vague MS Project
+portent
+.Sy link:
+et
 .Sy description .
 .Sy labels:
-déclenche l'avertissement
+n'est exporté nulle part et déclenche l'avertissement
 .Sy NL.W0706 .
 .El
 .Pp
@@ -1311,6 +1335,11 @@ Avec les deux,
 est une cible visée, pas un plafond strict\ ; le glissement (les
 dépendances ne convergeant pas vers la date cible) est un sujet de
 production, pas une erreur de validation.
+.Sy owner:
+et
+.Sy status:
+sont facultatifs\ : non dessinés, exportés dans la feuille Milestones
+de l'export XLSX (et le responsable comme affectation MS Project).
 .Ss footnote \(em annotation rattachable
 .Bd -literal -offset indent
 footnote "Vendor dependency" on:audit-log
@@ -1340,6 +1369,12 @@ Au-delà de trois, la suite affiche les deux premiers numéros et un
 signe plus, par exemple
 .Sy 1,2,+ ,
 et le validateur émet un avertissement.
+.Sy owner:
+est facultatif\ : non dessiné, exporté dans la feuille Footnotes de
+l'export XLSX.
+La
+.Sy description
+est dessinée dans le panneau des notes, après le titre.
 .Ss person et team \(em vocabulaire organisationnel
 .Bd -literal -offset indent
 person sam "Sam Chen" link:https://github.com/samchen
@@ -1394,7 +1429,14 @@ que
 prennent en charge
 .Sy link:
 et la sous-directive
-.Sy description .
+.Sy description ,
+exportés dans la feuille People and Teams de l'export XLSX et dans la
+ressource MS Project.
+Un
+.Sy team
+accepte aussi
+.Sy owner: ,
+exporté dans la même feuille.
 .Sh PROPRIÉTÉS UNIVERSELLES
 Ces propriétés sont valides sur tous les types d'entités\ :
 éléments, couloirs, blocs parallèles, groupes, jalons, ancres,
@@ -1417,6 +1459,9 @@ rien, avec l'avertissement
 .It Sy link:
 URL nue (sans guillemets).
 Un seul lien par entité.
+Dessiné sur un élément.
+Sur toute entité, il est exporté\ : le classeur XLSX, et le lien
+hypertexte MS Project des tâches et ressources qu'il écrit.
 .It Sy style:
 Identifiant.
 Référence unique vers un style nommé déclaré dans
@@ -1425,9 +1470,14 @@ C'est la seule propriété visuelle autorisée sur une entité de la
 section roadmap.
 .It Sy description
 Sous-directive.
-Indentée sous l'entité.
+Indentée sous l'entité, ligne
+.Sy roadmap
+comprise.
 Texte explicatif plus long\ :
 .Sy description "Détails ici" .
+Dessinée sur une note de bas de page.
+Sur toute entité, elle est exportée\ : le classeur XLSX, et les notes
+MS Project des tâches et ressources qu'il écrit.
 .El
 .Pp
 .Sy Séparation contenu / production .
@@ -1454,6 +1504,15 @@ qui vivent toutes deux dans
 et
 .Sy before
 sont aussi valides sur les couloirs, blocs parallèles et groupes.
+.Sy owner
+et
+.Sy status
+sont aussi valides sur la ligne
+.Sy roadmap ,
+les vagues, les ancres et les jalons, et
+.Sy owner
+sur les équipes et les notes de bas de page\ : ils y sont exportés mais
+pas dessinés.
 .Sy wave
 est aussi valide sur les blocs parallèles et les groupes, mais pas
 sur les couloirs.
@@ -2090,6 +2149,12 @@ doit résoudre vers une déclaration apparaissant
 (ou dans une inclusion antérieure\ ; les inclusions ne fournissent
 jamais de vagues).
 Les références anticipées sont une erreur.
+La ligne
+.Sy roadmap
+précède toutes les déclarations\ ; son
+.Sy status:
+peut donc nommer un statut déclaré n'importe où dans la section
+roadmap.
 .It
 Pas de dépendances cycliques dans les chaînes
 .Sy after / before ,
@@ -2228,17 +2293,18 @@ Les blocs
 .Sy style
 ne sont pas vérifiés.
 .It
-.Sy labels:
-ne dessine de chiclettes que sur un
-.Sy item .
-Sur toute autre entité, et sur toute ligne
+.Sy NL.W0706
+signale une clé qu'une entité accepte sans la dessiner ni l'exporter\ ;
+le fichier reste valide et la valeur reste dans le modèle et l'export
+JSON comme métadonnée.
+Il couvre aujourd'hui
+.Sy labels: ,
+qui ne dessine de chiclettes que sur un
+.Sy item ,
+sur toute autre entité et sur toute ligne
 .Sy default
 autre que
-.Sy default item ,
-il ne dessine rien et déclenche l'avertissement
-.Sy NL.W0706 \ ;
-le fichier reste valide et les étiquettes restent dans le modèle et
-l'export JSON comme métadonnées.
+.Sy default item .
 .It
 Lorsque le style de la roadmap définit
 .Sy header-height:none

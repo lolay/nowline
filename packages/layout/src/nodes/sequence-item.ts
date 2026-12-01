@@ -5,7 +5,7 @@
 // then register it in the context's entity maps.
 
 import type { ItemDeclaration } from '@nowline/core';
-import { parseIsoDate, propValue, propValues } from '../dsl-utils.js';
+import { propValue, propValues } from '../dsl-utils.js';
 import { computeItemInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
     ITEM_CAPTION_INSET_X_PX,
@@ -22,7 +22,11 @@ import {
     MIN_BAR_WIDTH_FOR_DOT_PX,
 } from '../item-bar-geometry.js';
 import type { LayoutContext, TrackCursor } from '../layout-context.js';
-import { aheadEdgeX, nonWorkingPinOf, resolvePinnedOrSequentialStart } from '../start-rules.js';
+import {
+    earliestBeforeCap,
+    nonWorkingPinOf,
+    resolvePinnedOrSequentialStart,
+} from '../start-rules.js';
 import { statusDotColor } from '../status-dot.js';
 import { estimateTextWidth } from '../text-measure.js';
 import { PROGRESS_STRIP_HEIGHT_PX } from '../themes/shared.js';
@@ -102,30 +106,16 @@ export function sequenceItem(
     let hasOverflow = false;
     let overflowBox: BoundingBox | undefined;
     let overflowAnchorId: string | undefined;
-    if (beforeRaw.length > 0) {
-        let earliestCapX: number | undefined;
-        let earliestCapRef: string | undefined;
-        for (const ref of beforeRaw) {
-            const inlineDate = parseIsoDate(ref);
-            const capX = inlineDate
-                ? (ctx.scale.forwardWithinDomain(inlineDate) ?? undefined)
-                : (ctx.entityLeftEdges.get(ref) ?? aheadEdgeX(ref, 'start', ctx));
-            if (capX === undefined) continue;
-            if (earliestCapX === undefined || capX < earliestCapX) {
-                earliestCapX = capX;
-                earliestCapRef = ref;
-            }
-        }
-        if (earliestCapX !== undefined && durationEndX > earliestCapX) {
-            hasOverflow = true;
-            overflowBox = {
-                x: earliestCapX,
-                y: cursor.y,
-                width: logicalRight - earliestCapX,
-                height: ctx.bandScale.bandwidth(),
-            };
-            overflowAnchorId = earliestCapRef;
-        }
+    const cap = earliestBeforeCap(beforeRaw, ctx);
+    if (cap !== undefined && durationEndX > cap.x) {
+        hasOverflow = true;
+        overflowBox = {
+            x: cap.x,
+            y: cursor.y,
+            width: logicalRight - cap.x,
+            height: ctx.bandScale.bandwidth(),
+        };
+        overflowAnchorId = cap.ref;
     }
 
     // The bar box (grown by `measure.barExtra`) and the caption's x, inset

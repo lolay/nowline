@@ -28,12 +28,19 @@ describe('exportXlsx — output shape', () => {
         expect(head.equals(XLSX_MAGIC)).toBe(true);
     });
 
-    it('contains all five sheets in the documented order for a full fixture', async () => {
+    it('contains every sheet in the documented order for a full fixture', async () => {
         const inputs = await buildExportInputs(FIXTURE, { today: PINNED_DATE });
         const xlsx = await exportXlsx(inputs);
         const wb = await readBack(xlsx);
         const names = wb.worksheets.map((s) => s.name);
-        expect(names).toEqual(['Roadmap', 'Items', 'Milestones', 'Anchors', 'People and Teams']);
+        expect(names).toEqual([
+            'Roadmap',
+            'Items',
+            'Milestones',
+            'Anchors',
+            'People and Teams',
+            'Swimlanes and Groups',
+        ]);
     });
 
     it('omits Milestones sheet when roadmap has no milestones', async () => {
@@ -548,6 +555,7 @@ milestone exec-done "Execute complete" date:2026-03-16 after:execute
             'Items',
             'Milestones',
             'Waves',
+            'Swimlanes and Groups',
         ]);
         const sheet = wb.getWorksheet('Waves')!;
         expect(headersOf(sheet)).toEqual([
@@ -560,6 +568,9 @@ milestone exec-done "Execute complete" date:2026-03-16 after:execute
             'Held by',
             'After',
             'Description',
+            'Owner',
+            'Status',
+            'Link',
         ]);
         const rows = rowsOf(sheet);
         expect(rows.map((r) => [r.ID, r.Title, r.Order, r.Items])).toEqual([
@@ -597,6 +608,7 @@ milestone exec-done "Execute complete" date:2026-03-16 after:execute
             'Milestones',
             'Anchors',
             'Waves',
+            'Swimlanes and Groups',
         ]);
         const rows = rowsOf(wb.getWorksheet('Waves')!);
         expect(rows).toHaveLength(2);
@@ -657,7 +669,223 @@ swimlane web "Web"
             'Milestones',
             'Anchors',
             'People and Teams',
+            'Swimlanes and Groups',
         ]);
         expect(headersOf(wb.getWorksheet('Items')!)).toEqual(OLD_ITEM_HEADERS);
+    });
+});
+
+// Owner, status, link and description on entities that don't draw them are
+// exported here instead (specs/rendering.md § XLSX Export).
+describe('exportXlsx — metadata', () => {
+    const SOURCE = [
+        'nowline v1',
+        '',
+        'roadmap r "R" start:2026-01-05 owner:sam status:at-risk link:https://example.com/r',
+        '  description "Why"',
+        '',
+        'person sam "Sam" link:https://example.com/sam',
+        '  description "Lead"',
+        'team web "Web" owner:sam',
+        '  description "Frontend"',
+        '  person sam',
+        'anchor kick "Kickoff" date:2026-01-12 owner:sam status:done link:https://example.com/k',
+        '  description "Go"',
+        'label sec "Security" link:https://example.com/sec',
+        '  description "Security work"',
+        'size med "Medium" effort:1w',
+        'status review "In review"',
+        '  description "Waiting on review"',
+        'wave w1 "One" owner:web status:in-progress link:https://example.com/w1',
+        '',
+        'swimlane lane "Lane" owner:web status:at-risk link:https://example.com/lane',
+        '  description "The lane"',
+        '  item a "A" size:med wave:w1',
+        '  group g "G" owner:sam status:done',
+        '    description "The group"',
+        '    item b "B" duration:1w',
+        '    parallel p "P" link:https://example.com/p',
+        '      item c "C" duration:1w',
+        '      item d "D" duration:1w',
+        'milestone m "M" date:2026-02-02 owner:web status:review',
+        '  description "Ship"',
+        'footnote f "F" on:a owner:sam link:https://example.com/f',
+        '  description "Note body"',
+        '',
+    ].join('\n');
+
+    const headersOf = (sheet: ExcelJS.Worksheet): string[] =>
+        (sheet.getRow(1).values as unknown as string[]).filter(Boolean);
+
+    const rowsOf = (sheet: ExcelJS.Worksheet): Array<Record<string, unknown>> => {
+        const headers = headersOf(sheet);
+        const rows: Array<Record<string, unknown>> = [];
+        sheet.eachRow((row, n) => {
+            if (n === 1) return;
+            const rec: Record<string, unknown> = {};
+            headers.forEach((h, i) => {
+                rec[h] = row.getCell(i + 1).value ?? '';
+            });
+            rows.push(rec);
+        });
+        return rows;
+    };
+
+    const pick = (row: Record<string, unknown>, keys: string[]) =>
+        Object.fromEntries(keys.map((k) => [k, row[k]]));
+
+    const read = async (src: string) =>
+        readBack(await exportXlsx(await buildExportInputs(src, { today: PINNED_DATE })));
+
+    it('adds the new sheets after Waves, so earlier sheets keep their index', async () => {
+        const wb = await read(SOURCE);
+        expect(wb.worksheets.map((s) => s.name)).toEqual([
+            'Roadmap',
+            'Items',
+            'Milestones',
+            'Anchors',
+            'People and Teams',
+            'Waves',
+            'Swimlanes and Groups',
+            'Footnotes',
+            'Labels, Sizes and Statuses',
+        ]);
+    });
+
+    it('appends Owner, Status, Link and Description rows to the Roadmap sheet', async () => {
+        const sheet = (await read(SOURCE)).getWorksheet('Roadmap')!;
+        const rows = [7, 8, 9, 10].map((r) => [
+            sheet.getCell(`A${r}`).value,
+            sheet.getCell(`B${r}`).value,
+        ]);
+        expect(rows).toEqual([
+            ['Owner', 'sam'],
+            ['Status', 'at-risk'],
+            ['Link', 'https://example.com/r'],
+            ['Description', 'Why'],
+        ]);
+    });
+
+    it('appends the metadata columns to Milestones, Anchors, People and Teams, and Waves', async () => {
+        const wb = await read(SOURCE);
+        const meta = ['Owner', 'Status', 'Link', 'Description'];
+        expect(rowsOf(wb.getWorksheet('Milestones')!).map((r) => pick(r, ['ID', ...meta]))).toEqual(
+            [{ ID: 'm', Owner: 'web', Status: 'review', Link: '', Description: 'Ship' }],
+        );
+        expect(rowsOf(wb.getWorksheet('Anchors')!).map((r) => pick(r, ['ID', ...meta]))).toEqual([
+            {
+                ID: 'kick',
+                Owner: 'sam',
+                Status: 'done',
+                Link: 'https://example.com/k',
+                Description: 'Go',
+            },
+        ]);
+        expect(
+            rowsOf(wb.getWorksheet('People and Teams')!).map((r) =>
+                pick(r, ['ID', 'Link', 'Owner', 'Description']),
+            ),
+        ).toEqual([
+            { ID: 'sam', Link: 'https://example.com/sam', Owner: '', Description: 'Lead' },
+            { ID: 'web', Link: '', Owner: 'sam', Description: 'Frontend' },
+        ]);
+        expect(headersOf(wb.getWorksheet('Waves')!).slice(-4)).toEqual([
+            'Description',
+            'Owner',
+            'Status',
+            'Link',
+        ]);
+        expect(
+            rowsOf(wb.getWorksheet('Waves')!).map((r) =>
+                pick(r, ['ID', 'Owner', 'Status', 'Link']),
+            ),
+        ).toEqual([
+            { ID: 'w1', Owner: 'web', Status: 'in-progress', Link: 'https://example.com/w1' },
+        ]);
+    });
+
+    it('lists every swimlane, group and parallel with its parent', async () => {
+        const sheet = (await read(SOURCE)).getWorksheet('Swimlanes and Groups')!;
+        expect(rowsOf(sheet)).toEqual([
+            {
+                ID: 'lane',
+                Title: 'Lane',
+                Kind: 'swimlane',
+                Parent: '',
+                Owner: 'web',
+                Status: 'at-risk',
+                Link: 'https://example.com/lane',
+                Description: 'The lane',
+            },
+            {
+                ID: 'g',
+                Title: 'G',
+                Kind: 'group',
+                Parent: 'lane',
+                Owner: 'sam',
+                Status: 'done',
+                Link: '',
+                Description: 'The group',
+            },
+            {
+                ID: 'p',
+                Title: 'P',
+                Kind: 'parallel',
+                Parent: 'g',
+                Owner: '',
+                Status: '',
+                Link: 'https://example.com/p',
+                Description: '',
+            },
+        ]);
+    });
+
+    it('lists footnotes with their number, targets and text', async () => {
+        const sheet = (await read(SOURCE)).getWorksheet('Footnotes')!;
+        expect(rowsOf(sheet)).toEqual([
+            {
+                Number: 1,
+                ID: 'f',
+                Title: 'F',
+                On: 'a',
+                Owner: 'sam',
+                Link: 'https://example.com/f',
+                Description: 'Note body',
+            },
+        ]);
+    });
+
+    it('lists labels, sizes and statuses', async () => {
+        const sheet = (await read(SOURCE)).getWorksheet('Labels, Sizes and Statuses')!;
+        expect(rowsOf(sheet)).toEqual([
+            {
+                ID: 'sec',
+                Title: 'Security',
+                Kind: 'label',
+                Effort: '',
+                Link: 'https://example.com/sec',
+                Description: 'Security work',
+            },
+            { ID: 'med', Title: 'Medium', Kind: 'size', Effort: '1w', Link: '', Description: '' },
+            {
+                ID: 'review',
+                Title: 'In review',
+                Kind: 'status',
+                Effort: '',
+                Link: '',
+                Description: 'Waiting on review',
+            },
+        ]);
+    });
+
+    it('omits the footnote and vocabulary sheets when nothing declares them', async () => {
+        const wb = await read(
+            'nowline v1\n\nroadmap r "R" start:2026-01-05\n\nswimlane s\n  item a duration:1w\n',
+        );
+        expect(wb.worksheets.map((s) => s.name)).toEqual([
+            'Roadmap',
+            'Items',
+            'Swimlanes and Groups',
+        ]);
     });
 });

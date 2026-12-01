@@ -25,6 +25,7 @@ export {
     CONTAINER_HEADER_TITLE_FONT_SIZE_PX,
     CONTAINER_MAX_FILLED_DEPTH,
     CONTAINER_NESTED_BODY_FILL_OPACITY,
+    CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX,
     containerHeaderRightSlots,
     containerHeaderTitleX,
 } from './container-header-geometry.js';

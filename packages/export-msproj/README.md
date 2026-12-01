@@ -93,11 +93,19 @@ not the roadmap's `start:`.
 
 The following Nowline features are dropped from the export:
 
-- `label`, `style`, custom `status` definitions
-- `footnote` annotations
-- `description` directives (the bridge to `<Notes>` is reserved for a
-  future milestone)
+- `label`, `size` and custom `status` declarations, their `link:` and
+  `description` included, and `style`
+- `footnote` annotations, with their `link:`, `owner:` and `description`
+- The `description`, `link:` and `owner:` of the `roadmap` line and of a
+  parallel (neither has a task), and a `link:` that isn't a web or
+  `mailto:` link
 - Half-days (a `non-working` declaration covers whole days only)
+
+`link:` is written as `<Hyperlink>` and `<HyperlinkAddress>`, and the
+`description` directive as `<Notes>`, on items, swimlanes, groups,
+milestones, anchors and wave-end tasks, and on person and team resources.
+`owner:` on a swimlane, group, item, milestone, anchor or wave becomes an
+`<Assignment>`.
 
 When any drops occur, the exporter emits a single stderr summary line
 (via the CLI; the library function returns the XML and lets the caller

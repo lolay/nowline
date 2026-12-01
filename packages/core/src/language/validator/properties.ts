@@ -12,7 +12,7 @@ import {
 import { isAllowedLink } from '../../util/allowed-link.js';
 import { isRealIsoDate, propKey } from '../../util/props.js';
 import { isColorReference } from '../include-colors.js';
-import { describeNode, suggestKey } from '../validator-utils.js';
+import { describeNode, entityTypeLabel, suggestKey } from '../validator-utils.js';
 import { isWaveBannedProperty } from '../waves.js';
 import { acceptTr, isIdentifier } from './support.js';
 import {
@@ -21,6 +21,7 @@ import {
     DURATION_RE,
     ENTITY_KNOWN_PROPS,
     HEX_COLOR_RE,
+    isMetadataOnlyKey,
     NON_WORKING_VALUES,
     PERCENTAGE_RE,
     POSITIVE_DECIMAL_FRACTION_RE,
@@ -371,10 +372,10 @@ export function checkUnknownEntityProperties(
     }
 }
 
-// `labels:` paints a chip only on an item bar; on any other entity it is
-// carried in the AST, JSON and LSP hover but draws nothing, so it warns
-// (NL.W0706) without failing the file. Items are not registered for it.
-export function checkUndrawnLabels(
+// A key the entity accepts but neither draws nor exports (`labels:` anywhere
+// but an item) stays in the AST and JSON as metadata, so it warns (NL.W0706)
+// without failing the file.
+export function checkMetadataOnlyProperties(
     node: {
         $type: string;
         properties: EntityProperty[];
@@ -383,9 +384,12 @@ export function checkUndrawnLabels(
     },
     accept: ValidationAcceptor,
 ): void {
+    const keyword = entityTypeLabel(node);
     for (const prop of node.properties) {
-        if (propKey(prop) !== 'labels') continue;
+        const key = propKey(prop);
+        if (!isMetadataOnlyKey(keyword, key)) continue;
         acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0706', {
+            key,
             entity: describeNode(node),
             isDefault: false,
         });

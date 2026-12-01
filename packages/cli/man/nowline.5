@@ -866,7 +866,19 @@ A logo taller than the title and author grows the header card;
 .Sy xl
 also grows the 72 px band of
 .Sy header-position:above .
+.It Sy owner:
+Person or team identifier.
+Not drawn; exported to the XLSX Roadmap sheet.
+.It Sy status:
+A built-in status or one declared anywhere in the roadmap section.
+Not drawn; exported to the XLSX Roadmap sheet.
 .El
+.Pp
+The
+.Sy roadmap
+line also takes an indented
+.Sy description
+sub-directive, exported to the XLSX Roadmap sheet.
 .Pp
 Thirteen roadmap-section keywords:
 .Sy swimlane , item , parallel , group ,
@@ -994,6 +1006,11 @@ anchor code-freeze "Code Freeze" date:2026-05-01
 .Pp
 .Sy date:
 is required.
+.Sy owner:
+and
+.Sy status:
+are optional: not drawn, exported to the XLSX Anchors sheet (and the
+owner as an MS Project assignment).
 Anchors are referenced by
 .Sy after:
 and
@@ -1161,17 +1178,22 @@ colours its boundary line,
 its strip label, and
 .Sy border
 sets the boundary dash.
+.It Sy owner: , status:
+Not painted.
+Exported to the XLSX Waves sheet; MS Project assigns the owner to the
+wave-end task.
 .It Sy labels: , link: , description
 Not painted.
 Carried in the model and JSON export; LSP hover shows
 .Sy labels:
 and
-.Sy description ,
-and the XLSX Waves sheet writes
-.Sy description
-only.
+.Sy description .
+The XLSX Waves sheet and the MS Project wave-end task carry
+.Sy link:
+and
+.Sy description .
 .Sy labels:
-draws the warning
+is exported nowhere and draws the warning
 .Sy NL.W0706 .
 .El
 .Pp
@@ -1235,6 +1257,11 @@ With both, the
 is an intended target, not a hard cap; slippage (dependencies not
 converging by the target date) is a rendering concern, not a
 validation error.
+.Sy owner:
+and
+.Sy status:
+are optional: not drawn, exported to the XLSX Milestones sheet (and the
+owner as an MS Project assignment).
 .Ss footnote \(em attachable annotation
 .Bd -literal -offset indent
 footnote "Vendor dependency" on:audit-log
@@ -1260,6 +1287,11 @@ Several footnotes on one entity show as one ascending run, such as
 Past three, the run shows the first two and a plus sign, such as
 .Sy 1,2,+ ,
 and the validator warns.
+.Sy owner:
+is optional: not drawn, exported to the XLSX Footnotes sheet.
+The
+.Sy description
+is drawn in the footnote panel after the title.
 .Ss person and team \(em organisational vocabulary
 .Bd -literal -offset indent
 person sam "Sam Chen" link:https://github.com/samchen
@@ -1313,7 +1345,13 @@ support
 .Sy link:
 and the
 .Sy description
-sub-directive.
+sub-directive, exported to the XLSX People and Teams sheet and to the
+MS Project resource.
+A
+.Sy team
+also takes
+.Sy owner: ,
+exported to the same sheet.
 .Sh UNIVERSAL PROPERTIES
 These properties are valid on every entity type: items, swimlanes,
 parallel blocks, groups, milestones, anchors, waves, persons, teams,
@@ -1333,6 +1371,9 @@ export; LSP hover also shows a wave's) but draw nothing, with the warning
 .It Sy link:
 Bare URL (no quotes).
 One link per entity.
+Drawn on an item.
+On every entity it is exported: the XLSX workbook, and MS Project's
+hyperlink on the tasks and resources it writes.
 .It Sy style:
 Identifier.
 Single reference to a named style declared in
@@ -1341,9 +1382,14 @@ This is the only visual property allowed on a roadmap-section
 entity.
 .It Sy description
 Sub-directive.
-Indented under the entity.
+Indented under the entity, the
+.Sy roadmap
+line included.
 Longer explanatory text:
 .Sy description "Details here" .
+Drawn on a footnote.
+On every entity it is exported: the XLSX workbook, and MS Project's
+notes on the tasks and resources it writes.
 .El
 .Pp
 .Sy Content vs. rendering separation .
@@ -1370,6 +1416,14 @@ lines \(em both of which live in
 and
 .Sy before
 are also valid on swimlanes, parallel blocks, and groups.
+.Sy owner
+and
+.Sy status
+are also valid on the
+.Sy roadmap
+line, waves, anchors and milestones, and
+.Sy owner
+on teams and footnotes, where they are exported but not drawn.
 .Sy wave
 is also valid on parallel blocks and groups, but not on swimlanes.
 The rest are item-only.
@@ -1972,6 +2026,11 @@ reference must resolve to a declaration that appears
 .Em earlier in the file
 (or in an earlier include; waves are never contributed by includes).
 Forward references are an error.
+The
+.Sy roadmap
+line comes before every declaration, so its
+.Sy status:
+may name a status declared anywhere in the roadmap section.
 .It
 No circular dependencies in
 .Sy after / before
@@ -2105,17 +2164,18 @@ line they are ignored with the warning
 .Sy style
 blocks are not checked.
 .It
-.Sy labels:
-draws chips only on an
-.Sy item .
-On any other entity, and on any
+.Sy NL.W0706
+marks a key an entity accepts but neither draws nor exports; the file
+still validates and the value stays in the model and JSON export as
+metadata.
+Today it covers
+.Sy labels: ,
+which draws chips only on an
+.Sy item ,
+on any other entity and on any
 .Sy default
 line other than
-.Sy default item ,
-it draws nothing and is the warning
-.Sy NL.W0706 ;
-the file still validates and the labels stay in the model and JSON
-export as metadata.
+.Sy default item .
 .It
 When the roadmap's style sets
 .Sy header-height:none
