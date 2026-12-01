@@ -14,6 +14,7 @@
 import type { PositionedRoadmap } from '@nowline/layout';
 import { FONT_STACK } from '@nowline/layout';
 import type { LoadedLogo } from '../logo.js';
+import { footnoteInks } from './authored.js';
 import { renderEdge } from './edges.js';
 import { renderFootnotes } from './footnotes.js';
 import { embedLogo, renderAttributionMark, renderHeader } from './header.js';
@@ -129,6 +130,9 @@ export async function renderSvg(
         }),
     );
 
+    // Each footnote number whose footnote sets `fg`, for every superscript.
+    const inks = footnoteInks(model);
+
     // Timeline header strip (panels + date labels). Chart-body grid
     // lines used to live here too, but they were occluded by the
     // swimlane background rects emitted later — so the major dotted
@@ -160,7 +164,7 @@ export async function renderSvg(
     // the bars, then the strip labels, diamonds and gap labels on top of
     // them (specs/waves.md §9.9).
     parts.push(renderWaveBoundaries(model.waveBoundaries));
-    parts.push(renderWaveLabels(model, palette, fonts));
+    parts.push(renderWaveLabels(model, palette, fonts, inks));
 
     // Dependency arrows go BEFORE swimlane / item content: their legs
     // pass behind the bars they cross (specs/true-width-layout.md §3.4).
@@ -169,12 +173,12 @@ export async function renderSvg(
 
     // Swimlane content (frame tabs + items) on top of the grid lines.
     for (const s of model.swimlanes)
-        parts.push(renderSwimlane(s, options, idPrefix, palette, fonts));
+        parts.push(renderSwimlane(s, options, idPrefix, palette, fonts, inks));
 
     // Include regions (drawn after own swimlanes so the dashed border + tab
     // overlay the chart, with their own nested swimlanes inside).
     for (const r of model.includes)
-        parts.push(renderIncludeRegion(r, options, idPrefix, palette, fonts, model));
+        parts.push(renderIncludeRegion(r, options, idPrefix, palette, fonts, inks, model));
 
     // Wave crossings over the main lanes' background bars.
     parts.push(renderWaveCrossings(model.waveCrossings));
@@ -189,8 +193,10 @@ export async function renderSvg(
     parts.push(renderNonWorkingLabels(model.timeline, palette, fonts));
 
     // Marker-row diamonds + labels.
-    for (const a of model.anchors) parts.push(renderAnchor(a, palette, fonts));
-    for (const m of model.milestones) parts.push(renderMilestone(m, palette, fonts));
+    for (const a of model.anchors) parts.push(renderAnchor(a, idPrefix, palette, fonts, inks));
+    for (const m of model.milestones) {
+        parts.push(renderMilestone(m, idPrefix, palette, fonts, inks));
+    }
 
     // Now-line
     parts.push(renderNowline(model.nowline, palette, fonts));

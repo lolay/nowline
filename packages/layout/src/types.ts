@@ -375,6 +375,12 @@ export interface InlineDatePin {
     spilled: boolean;
 }
 
+/** A lane tab owner's `icon:` (`PositionedSwimlane.ownerIcon`). */
+export type LaneOwnerIcon =
+    | { kind: 'svg'; name: string }
+    | { kind: 'text'; text: string }
+    | { kind: 'none' };
+
 /** One run of an item's meta line; `style` is set on a styled token only. */
 export interface MetaRun {
     text: string;
@@ -721,6 +727,14 @@ export interface PositionedSwimlane {
      * set the name, and `icon` replaces the glyph. Omitted when unstyled.
      */
     ownerStyle?: AuthoredStyle;
+    /**
+     * What the owner's `icon:` draws in place of the person / people glyph:
+     * a library icon by name, a text glyph (a symbol's `unicode:`, an inline
+     * literal, `×` for `multiplier`), or nothing (`none`). Omitted when the
+     * owner sets no icon, or one the library has no drawing for, and the
+     * glyph stays.
+     */
+    ownerIcon?: LaneOwnerIcon;
     // Footnote indicator numbers attached to this swimlane (via `on:` in the
     // footnote declaration). Rendered in the upper-right of the frame tab.
     footnoteIndicators: number[];

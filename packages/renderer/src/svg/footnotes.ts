@@ -4,6 +4,7 @@
 
 import type { PositionedFootnoteArea, Theme } from '@nowline/layout';
 import { FOOTNOTE_HEADER_BASELINE_OFFSET_PX, FOOTNOTE_PANEL_PADDING_PX } from '@nowline/layout';
+import { authoredTextAttrs } from './authored.js';
 import type { FontFamilies } from './render.js';
 import { num, tag, textTag } from './xml.js';
 
@@ -76,7 +77,7 @@ export function renderFootnotes(
                     'font-family': fonts.sans,
                     'font-size': 10,
                     'font-weight': 700,
-                    fill: numberColor,
+                    fill: e.authored?.fg ?? numberColor,
                 },
                 String(e.number),
             ),
@@ -91,6 +92,7 @@ export function renderFootnotes(
                         'font-size': 11,
                         'font-weight': 600,
                         fill: titleColor,
+                        ...authoredTextAttrs(e.authored, fonts),
                     },
                     line.text,
                 ),
@@ -104,7 +106,8 @@ export function renderFootnotes(
                         y: num(line.y),
                         'font-family': fonts.sans,
                         'font-size': 11,
-                        fill: descColor,
+                        fill: e.authored?.text ?? descColor,
+                        ...(e.authored?.font ? { 'font-family': fonts[e.authored.font] } : {}),
                     },
                     line.text,
                 ),

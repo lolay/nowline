@@ -395,8 +395,11 @@ export function resolveItemMeta(
         { text: ownerDisplay, style: ownerStyle },
     ]);
     const metaStyleExtraWidth = metaRunsExtraWidth(metaRuns);
+    // A built-in capacity icon sits past the meta text's estimate, so it
+    // moves past a wider styled token too.
     if (capacity?.iconDxTerms !== undefined && metaStyleExtraWidth > 0) {
-        capacity.iconDxTerms = [...capacity.iconDxTerms.slice(0, 1), metaStyleExtraWidth, ...capacity.iconDxTerms.slice(1)];
+        const [metaWidth, ...rest] = capacity.iconDxTerms;
+        capacity.iconDxTerms = [metaWidth + metaStyleExtraWidth, ...rest];
     }
     return {
         metaText,

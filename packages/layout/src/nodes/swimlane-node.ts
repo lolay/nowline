@@ -34,6 +34,7 @@ import { resolveStyle } from '../style-resolution.js';
 import type {
     AuthoredStyle,
     BoundingBox,
+    LaneOwnerIcon,
     PositionedCapacity,
     PositionedSwimlane,
 } from '../types.js';
@@ -93,6 +94,30 @@ export interface SwimlaneOrigin {
 const TAB_TOP_Y = 10; // matches renderer: tabY = box.y + 10
 const TAB_BOTTOM_Y = 38; // tab (height 22) plus 6 px breathing room
 const TAB_GUTTER_PX = 8;
+
+// Library icons with a drawing; `shield`, `warning` and `lock` have none yet.
+const LANE_OWNER_SVG_ICONS: ReadonlySet<string> = new Set([
+    'person',
+    'people',
+    'points',
+    'time',
+    'calendar',
+]);
+
+/** The owner icon a lane tab draws for `icon` (`PositionedSwimlane.ownerIcon`). */
+function laneOwnerIconEntry(
+    icon: string | undefined,
+    ctx: LayoutContext,
+): { ownerIcon?: LaneOwnerIcon } {
+    if (icon === undefined) return {};
+    if (icon === 'none') return { ownerIcon: { kind: 'none' } };
+    if (LANE_OWNER_SVG_ICONS.has(icon)) return { ownerIcon: { kind: 'svg', name: icon } };
+    if (icon === 'shield' || icon === 'warning' || icon === 'lock') return {};
+    const resolved = resolveCapacityIcon(icon, ctx.symbols);
+    if (resolved === null) return { ownerIcon: { kind: 'none' } };
+    if (resolved.kind === 'builtin') return { ownerIcon: { kind: 'text', text: '\u00D7' } };
+    return { ownerIcon: { kind: 'text', text: resolved.text } };
+}
 
 /**
  * The lane's owner as the frame tab shows it: the person's or team's
@@ -284,6 +309,7 @@ export class SwimlaneNode {
                 owner: owner?.text,
                 ownerKind: owner?.kind,
                 ...(owner?.style ? { ownerStyle: owner.style } : {}),
+                ...laneOwnerIconEntry(owner?.style?.icon, ctx),
                 footnoteIndicators,
                 capacity,
                 tab,
