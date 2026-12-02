@@ -1,18 +1,21 @@
 // How the CLI turns flags and `.nowlinerc` keys into render options. The five
 // shared options (theme, width, now, page size, non-working display) come from
-// `@nowline/config`'s schema; the CLI-only keys are registered here as option
-// specs over the same two layers, so adding an rc key is one entry in
-// `CLI_OPTION_SPECS` rather than a hand-written merge in each command
+// `@nowline/config`'s schema, and so do the export-only keys the VS Code
+// extension reads too (`EXPORT_OPTION_SPECS`); the CLI-only keys are registered
+// here as option specs over the same two layers, so adding an rc key is one
+// entry in `CLI_OPTION_SPECS` rather than a hand-written merge in each command
 // (specs/surface-options.md §3.1).
 
 import * as path from 'node:path';
 import {
     ASSET_ROOT_SPEC,
+    EXPORT_OPTION_SPECS,
     type NowlineRc,
     type OptionError,
     type OptionLayer,
     type OptionParse,
     type OptionSpec,
+    type PdfOrientation,
     rcLayer,
     resolveOptions,
     resolveSurfaceOptions,
@@ -20,48 +23,17 @@ import {
     type SurfaceOptions,
 } from '@nowline/config';
 import { isRealIsoDate } from '@nowline/core/internal';
-import { lengthToPoints, parseLength } from '@nowline/export-core';
 import { type NormalizedZone, normalizeZone, TimezoneError } from '@nowline/layout';
 import { CliError, ExitCode } from '../io/exit-codes.js';
 import type { ParsedArgs } from './args.js';
 
-// ---- CLI-only option specs --------------------------------------------------
+// ---- CLI option specs -------------------------------------------------------
 
-export type PdfOrientation = 'portrait' | 'landscape' | 'auto';
-
-const ORIENTATIONS: readonly PdfOrientation[] = ['portrait', 'landscape', 'auto'];
+export type { PdfOrientation };
 
 /** An rc key the CLI reads as a string; any other type is ignored, as it always was. */
 function lenientString(raw: unknown): OptionParse<string> {
     return { ok: true, value: typeof raw === 'string' ? raw : undefined };
-}
-
-/** An rc or flag switch: only a literal `true` turns it on. */
-function lenientSwitch(raw: unknown): OptionParse<boolean> {
-    return { ok: true, value: raw === true ? true : undefined };
-}
-
-function parseOrientation(raw: unknown): OptionParse<PdfOrientation> {
-    if (raw === '') return { ok: true, value: undefined };
-    const lower = typeof raw === 'string' ? raw.toLowerCase() : undefined;
-    const found = ORIENTATIONS.find((orientation) => orientation === lower);
-    if (found) return { ok: true, value: found };
-    return { ok: false, detail: 'must be an orientation', expected: ORIENTATIONS };
-}
-
-function parseMargin(raw: unknown): OptionParse<number> {
-    if (raw === '') return { ok: true, value: undefined };
-    // A bare number is points; YAML and JSON hand the rc one over as a number.
-    if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) {
-        return { ok: true, value: raw };
-    }
-    const text = String(raw);
-    if (/^\d+(?:\.\d+)?$/.test(text)) return { ok: true, value: Number(text) };
-    try {
-        return { ok: true, value: lengthToPoints(parseLength(text)) };
-    } catch (err) {
-        return { ok: false, detail: err instanceof Error ? err.message : String(err) };
-    }
 }
 
 // `--start` is the MS Project start date: a real calendar day, flag only. It is
@@ -73,16 +45,10 @@ function parseStart(raw: unknown): OptionParse<string> {
     return { ok: false, detail: 'must be YYYY-MM-DD, a real calendar date' };
 }
 
-/** Every option the CLI resolves over its flag and rc layers: the shared five, then its own. */
+/** Every option the CLI resolves over its flag and rc layers: the shared five, the export-only ones, then its own. */
 export const CLI_OPTION_SPECS = Object.freeze({
     ...SURFACE_OPTION_SPECS,
-    orientation: { rcKey: 'pdfOrientation', parse: parseOrientation } as OptionSpec<PdfOrientation>,
-    margin: { rcKey: 'pdfMargin', parse: parseMargin } as OptionSpec<number>,
-    defaultFormat: { rcKey: 'defaultFormat', parse: lenientString } as OptionSpec<string>,
-    fontSans: { rcKey: 'fontSans', parse: lenientString } as OptionSpec<string>,
-    fontMono: { rcKey: 'fontMono', parse: lenientString } as OptionSpec<string>,
-    headless: { rcKey: 'headlessFonts', parse: lenientSwitch } as OptionSpec<boolean>,
-    useSystemFonts: { rcKey: 'useSystemFonts', parse: lenientSwitch } as OptionSpec<boolean>,
+    ...EXPORT_OPTION_SPECS,
     locale: { rcKey: 'locale', parse: lenientString } as OptionSpec<string>,
     assetRoot: ASSET_ROOT_SPEC as OptionSpec<string>,
     start: { parse: parseStart } as OptionSpec<string>,
