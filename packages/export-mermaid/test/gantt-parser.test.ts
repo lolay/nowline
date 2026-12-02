@@ -99,13 +99,15 @@ describe('exportMermaid: the export under Mermaid gantt parser', () => {
             'Config %%{init: {"theme": "dark"}}%% note',
             'a %% b',
             'Callback plan',
+            'accDescription of work',
+            'href "x" link',
         ];
         const body = `swimlane s "S"\n${names
-            .map((n, i) => `  item i${i} "${n.replace(/"/g, "'")}" duration:1w`)
+            .map((n, i) => `  item i${i} "${n.replace(/"/g, '\\"')}" duration:1w`)
             .join('\n')}\n`;
         const parsed = await parseGantt(await exportChart(body));
 
-        expect(parsed.tasks.map((t) => t.task)).toEqual(names.map((n) => n.replace(/"/g, "'")));
+        expect(parsed.tasks.map((t) => t.task)).toEqual(names);
         expect(parsed.tasks.map((t) => t.id)).toEqual(names.map((_n, i) => `i${i}`));
         expect(new Set(parsed.tasks.map((t) => t.section))).toEqual(new Set(['s']));
     });

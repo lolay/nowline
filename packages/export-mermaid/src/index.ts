@@ -909,7 +909,7 @@ function escapeTaskName(s: string): string {
 
 /** A name start the gantt lexer would take for a statement, a date or a comment. */
 const GANTT_STATEMENT_START =
-    /^(?:.?%|\d{4}-\d{2}-\d{2}|(?:section|title|includes|excludes|call|click|todaymarker|axisformat|dateformat|tickinterval|weekday|weekend|inclusiveenddates|topaxis|accdescr|acctitle|gantt)(?![a-z0-9_]))/i;
+    /^(?:.?%|\d{4}-\d{2}-\d{2}|href\s+"|(?:section|title|includes|excludes|call|click|todaymarker|axisformat|dateformat|tickinterval|weekday|weekend|inclusiveenddates|topaxis|accdescr|accdescription|acctitle|gantt)(?![a-z0-9_]))/i;
 
 function formatDrops(drops: DropCounts): string | null {
     const order: (keyof DropCounts)[] = [
