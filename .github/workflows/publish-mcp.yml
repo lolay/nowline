@@ -76,6 +76,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: refs/tags/v${{ steps.meta.outputs.version }}
+          # Nothing here pushes with git (`gh` takes GH_TOKEN from env), so
+          # the workflow token needn't sit in .git/config beside
+          # MCP_PRIVATE_KEY and the downloaded mcp-publisher.
+          persist-credentials: false
 
       - name: Verify checkout matches requested version
         env:
