@@ -69,7 +69,6 @@ import {
     includePolicyFor,
     isWithin,
     NOWLINE_EXTENSIONS,
-    OUTPUT_EXTENSIONS,
     realPathAllowingMissing,
 } from './path-guard.js';
 import { registerPrompts } from './prompts.js';
@@ -875,6 +874,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     ? await buildReviewContentBlocks(
                           blocked.doc,
                           source,
+                          format,
                           bytes,
                           inputs,
                           host,
@@ -892,11 +892,9 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             if (args.output) {
                 try {
                     assertOutputMatchesFormat(args.output, format);
-                    const out = await guardPath(
-                        args.output,
-                        await workspaceRoots(),
-                        OUTPUT_EXTENSIONS,
-                    );
+                    const out = await guardPath(args.output, await workspaceRoots(), [
+                        formatExtension(format),
+                    ]);
                     const outAbs = out.abs;
                     await fs.mkdir(path.dirname(out.real), { recursive: true });
                     await fs.writeFile(out.real, bytes);
@@ -1152,7 +1150,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             if (doWrite) {
                 try {
                     assertOutputMatchesFormat(outTarget, format);
-                    const out = await guardPath(outTarget, roots, OUTPUT_EXTENSIONS);
+                    const out = await guardPath(outTarget, roots, [formatExtension(format)]);
                     await fs.mkdir(path.dirname(out.real), { recursive: true });
                     await fs.writeFile(out.real, bytes);
                     writtenPath = out.abs;
@@ -1646,6 +1644,7 @@ function buildExportInlineContentBlocks(
 async function buildReviewContentBlocks(
     doc: Awaited<ReturnType<typeof buildDocument>>,
     source: string,
+    format: ExportFormat,
     artifactBytes: Uint8Array,
     inputs: RenderInputs,
     host: HostEnv,
@@ -1664,7 +1663,7 @@ async function buildReviewContentBlocks(
     const artifactWidth = inputs.width ?? DEFAULT_RENDER_WIDTH;
     let inspectionBytes: Uint8Array;
 
-    if (artifactInContent && artifactWidth <= REVIEW_MAX_WIDTH) {
+    if (format === 'png' && artifactWidth <= REVIEW_MAX_WIDTH) {
         inspectionBytes = artifactBytes;
     } else {
         const reviewInputs: RenderInputs = {

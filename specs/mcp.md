@@ -80,7 +80,7 @@ Client roots change where paths resolve, not how `export` delivers binary format
 **What the roots guard.** Every path is checked twice: as written (resolved against the primary root) and again with every symlink resolved, so a link inside a root cannot reach a file outside every root. A path that fails either check is `NL.MCP.OUT_OF_ROOT`. For a path that does not exist yet (`create`, an `output`), the deepest existing ancestor is resolved, and a dangling link resolves to where it points, so a write cannot land outside a root either. On top of that:
 
 - `read`, `create`, `update`, `delete`, and the `path` input of `validate`, `render`, `export`, `share` and `convert` (`to: "json"`) accept only `.nowline` files; `convert` with `to: "nowline"` reads only `.json`. Both the requested path and the file a link points at must have the extension. Anything else is `NL.MCP.INPUT`.
-- A `render` or `export` `output` (and the default `delivery: "file"` name) must end in the extension of the format being written, compared case-insensitively: `svg` `.svg`, `png` `.png`, `pdf` `.pdf`, `html` `.html`, `mermaid` `.md`, `msproj` `.xml`, `xlsx` `.xlsx` (`NL.MCP.INPUT` otherwise, naming the expected extension). So `render` cannot overwrite a `README.md` with SVG, and a `.md`, `.html` or `.xml` file in the root is only ever replaced by the format that owns the extension.
+- A `render` or `export` `output` (and the default `delivery: "file"` name) must end in the extension of the format being written, compared case-insensitively: `svg` `.svg`, `png` `.png`, `pdf` `.pdf`, `html` `.html`, `mermaid` `.md`, `msproj` `.xml`, `xlsx` `.xlsx` (`NL.MCP.INPUT` otherwise, naming the expected extension). So `render` cannot overwrite a `README.md` with SVG, and a `.md`, `.html` or `.xml` file in the root is only ever replaced by the format that owns the extension. The default name is `<roadmap id><ext>` in the first root and replaces an existing file of that name (a roadmap named `README` exported as mermaid replaces `README.md`). The real path behind a link is held to the same extension, so a link `x.svg` to `README.md` is refused.
 - Includes are confined to the root the roadmap lies in, as the CLI's `--include-root` confines them ([`dsl.md`](./dsl.md) Include rules 14 and 15): an absolute include, or one that leaves the root before or after symlinks are resolved, is `NL.E0208` and is not read. Inline `source` sits in the primary root.
 - A `logo:` asset must stay in the roadmap's own directory, symlinks resolved; one that leaves it is reported as a missing logo.
 
@@ -118,7 +118,7 @@ Every tool also sets a human-readable `annotations.title` (Title Case, base-verb
 
 ¹ `create` is marked `destructiveHint` because it silently overwrites an existing file at the same path (same posture as the CLI). Whole-document writes are idempotent (same args → same end state), so `idempotentHint` is also true.
 
-² `render` and `export` write a file when given an `output` (or `delivery: "file"`), replacing one that exists, so they are not read-only; the output extension must match the format (see [Path roots](#open-core-boundary)).
+² `render` and `export` write a file when given an `output` (or `delivery: "file"`), replacing one that exists, so they are not read-only; the output extension must match the format (see [Path roots](#path-roots)).
 
 ### Structured output
 

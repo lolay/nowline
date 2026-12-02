@@ -209,6 +209,25 @@ describe('render and export write only the extension of their format', () => {
         expect(readFileSync(path.join(root, 'notes.html'), 'utf-8')).toBe('<p>notes</p>');
     });
 
+    it.skipIf(!FILE_SYMLINKS)('refuses an output that is a link to another extension', async () => {
+        writeFileSync(path.join(root, 'LINKED.md'), 'keep me\n');
+        symlinkSync(path.join(root, 'LINKED.md'), path.join(root, 'linked.svg'));
+        const rendered = await call('render', {
+            source: roadmap('Out'),
+            format: 'svg',
+            output: 'linked.svg',
+            preview: false,
+        });
+        expect(errorCode(rendered)).toBe('NL.MCP.INPUT');
+        const exported = await call('export', {
+            source: roadmap('Out'),
+            format: 'svg',
+            output: 'linked.svg',
+        });
+        expect(errorCode(exported)).toBe('NL.MCP.INPUT');
+        expect(readFileSync(path.join(root, 'LINKED.md'), 'utf-8')).toBe('keep me\n');
+    });
+
     it('export mermaid to x.md is allowed', async () => {
         const result = await call('export', {
             source: roadmap('Out'),
