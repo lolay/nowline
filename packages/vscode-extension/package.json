@@ -210,12 +210,12 @@
                 "nowline.export.fonts.sans": {
                     "type": "string",
                     "default": "",
-                    "description": "Sans font for PNG/PDF export: a TTF/OTF path or alias (sf, helvetica, dejavu, …). Empty uses the bundled DejaVu pair. Left empty, Export defers to the `NOWLINE_FONT_SANS` environment variable, then the `fontSans` key of `.nowlinerc`. Turn on `nowline.export.fonts.headless` to ignore both."
+                    "description": "Sans font for PNG/PDF export: a TTF/OTF path or alias (sf, helvetica, dejavu, …). Empty uses the bundled DejaVu pair (or an installed system font, if `useSystemFonts: true` is set in `.nowlinerc`). Left empty, Export defers to the `NOWLINE_FONT_SANS` environment variable, then the `fontSans` key of `.nowlinerc`. Turn on `nowline.export.fonts.headless` to ignore both."
                 },
                 "nowline.export.fonts.mono": {
                     "type": "string",
                     "default": "",
-                    "description": "Mono font for PNG/PDF export. Empty uses the bundled DejaVu Sans Mono. Left empty, Export defers to the `NOWLINE_FONT_MONO` environment variable, then the `fontMono` key of `.nowlinerc`. Turn on `nowline.export.fonts.headless` to ignore both."
+                    "description": "Mono font for PNG/PDF export. Empty uses the bundled DejaVu Sans Mono (or an installed system font, if `useSystemFonts: true` is set in `.nowlinerc`). Left empty, Export defers to the `NOWLINE_FONT_MONO` environment variable, then the `fontMono` key of `.nowlinerc`. Turn on `nowline.export.fonts.headless` to ignore both."
                 },
                 "nowline.export.fonts.headless": {
                     "type": "boolean",
