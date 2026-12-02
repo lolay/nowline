@@ -176,6 +176,7 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Verified: `item z 1w after:m2`, `milestone m1 after:m2`, `milestone m2 after:x` (x 2w): chart and XLSX put z and m1 on Jan 5; Mermaid's `after m2` and MS Project's predecessor on M2 put them on Jan 19. No diagnostic without waves.
 - Recommendation: options: (a) the export scheduler exposes which `after:` terms it resolved, exporters write only those and count the rest as lossy, and WV12 warns outside waves too; (b) schedule milestones in dependency order, interleaved with lanes. Recommend (a) now, (b) only if authors need it.
 - Status: open
+- Resolution: r3 fix review: narrowed by lolay/nowline#290 (7acbce9), which makes the chart honour forward `after:` to later lanes; a reference to a floating milestone is still dropped by layout but linked by Mermaid and MS Project, and WV12 still warns only with waves. The non-schedulable-id half is r3.f4.
 
 ## contracts
 
@@ -319,6 +320,7 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Verified: `logo:"../out/secret.png"` is refused, but `logo:"logo.png"` symlinked to the same outside file was embedded as a data URI with exit 0. Only files the logo loader accepts can leak, so the weight is the duplication and the missing tests.
 - Recommendation: one Node `readAssetUnder(root)` that resolves real paths, in a Node-only subpath, used by every surface through `hostAssetResolver`; tests refusing `../x`, an absolute path, a sibling with the root as prefix and a symlink out, and accepting `sub/x`.
 - Status: open
+- Resolution: r3 fix review: narrowed by lolay/nowline#253 (e1b2ef6), which moved the MCP copy to `realpath`; the CLI (`render.ts:364`, `:616`) and VS Code (`in-process.ts:59`, `render-pipeline.ts:144`) copies are still lexical, and no test asserts a refusal.
 
 ## tests
 
@@ -389,6 +391,7 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Verified: floating Node 26 in CI is documented policy (`CONTRIBUTING.md:39`); only the composite action's comment contradicts it. On Node 22.0 to 22.17 the effect is cosmetic. Re-rated to low.
 - Recommendation: decide whether the gate should run the pin; raise the floor to `>=22.18` now or at the Node 22 EOL bump; replace version literals in the docs with pointers or assert them in `scripts/test/toolchain-floors.test.mjs`.
 - Status: open
+- Resolution: r3 fix review: narrowed by lolay/nowline#267 (ce594a5), which dropped the pnpm version from `architecture.md`; `CONTRIBUTING.md:40,69` now say `pnpm@12.11.2` against `package.json`'s `pnpm@12.15.0` (r3 folded its drift finding here), and `ci.yml:172-174` still floats `'26'` and `'22'`.
 
 ### r1.f33 - Published packages declare runtime dependencies they never import
 
