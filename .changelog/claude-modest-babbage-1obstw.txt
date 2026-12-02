@@ -1,0 +1,3 @@
+```release-note:changed
+A swimlane id in `after:` or `before:` now schedules, on an item, group, parallel, milestone or another swimlane. Before, it validated and was silently ignored. `after:<lane>` waits for the end of everything in the lane, wave-less background work included; `before:<lane>` caps at the start of the lane's first work and, like every `before:`, only paints a miss (`NL.I1003`). A floating `milestone after:<lane>` sits on the lane's end. No arrow is drawn for a lane reference. The MS Project export links `after:<lane>` to the lane's summary task. An item naming its own lane in `after:` is a circular dependency, and `item x after:a before:s` where `a` is inside lane `s` is now the same error a group draws for it, because the `before:` closes a loop.
+```

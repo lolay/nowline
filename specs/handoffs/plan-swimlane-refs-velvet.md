@@ -1,6 +1,6 @@
 # Swimlane as an `after:` / `before:` target
 
-Status: s1 to s7 done. `make test` green. Next: s8 (manifest entry, changelog), then merge main, `make pre-commit`. Branch `claude/modest-babbage-1obstw` (name assigned by the harness).
+Status: s1 to s8 done, main merged, `make pre-commit` green. Next: before/after report, remove handoff files, open draft PR. Branch `claude/modest-babbage-1obstw` (name assigned by the harness).
 
 ## Context
 
@@ -85,7 +85,7 @@ Remove the lane exclusion from the MS Project predecessor lookup so `after:<lane
 
 `specs/dsl.md`: Dependencies and Anchoring (lane target semantics, the background-work hazard, no arrow), Item Properties `after`/`before` rows, rule 24's target list, rule 25 (lane as start/end), BK7 row, break References paragraph. `specs/break.md` BK7. `specs/rendering.md`: lane references draw no arrow. Man pages `nowline.5` en and fr in step (see the `steward` skill on translated man pages).
 
-#### s8 - [fast] Fixture and changelog
+#### ✅ s8 - [fast] Fixture and changelog
 
 Finalize `tests/swimlane-references.nowline` (committed as a preview at s1): add its `render-manifest.mjs` entry and update `finalize-coverage.json` if the register shifts. Add `.changelog/claude-modest-babbage-1obstw.txt` with a `release-note:changed` block: a swimlane id in `after:`/`before:` now schedules (was silently ignored), and a break may name a lane.
 
