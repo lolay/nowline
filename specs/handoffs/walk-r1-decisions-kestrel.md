@@ -2,7 +2,7 @@
 
 Source: lolay/nowline#259, register specs/reviews/2026-11-04-r1-full-findings.md at 874ad9a (Status and Resolution lines as left by the r3 fix review, lolay/nowline#316)
 Order: the issue's decision order
-Status: 1 of 6 recorded; next r1.f13
+Status: 2 of 6 recorded; next r1.f14
 
 Every item was re-read against the code at 874ad9a before the walk; all six still hold. Decisions that touch diagnostics are framed against `specs/dsl.md` § Diagnostic severity (S1 to S4).
 
@@ -12,7 +12,7 @@ Outcome: decided: exit 2 (InputError) when the default output resolves to the in
 
 ## r1.f13 The `scale` block's `label:` and `name:` are specified and used in examples, but layout ignores them
 Kind: decision
-Outcome: pending
+Outcome: decided: remove `label` and `name` from the `scale` block in `dsl.md`, `examples/` and `tests/`; the validator warns `NL.W0700` when either appears (S2). No render changes
 
 ## r1.f14 Mermaid and MS Project exports honour `after:` references the chart ignores
 Kind: decision
