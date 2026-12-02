@@ -2164,8 +2164,8 @@ describe('raw style and symbol codes', () => {
             name: 'unknown symbol property',
             src: `config\nsymbol budget unicode:"💰" color:red\n${body}`,
             code: 'NL.E0809',
-            en: 'Unknown symbol property "color". Allowed: unicode, ascii, link, description.',
-            fr: `Propriété de symbole inconnue ${q('color')}. Valeurs admises${NBSP}: unicode, ascii, link, description.`,
+            en: 'Unknown symbol property "color". Allowed: unicode, ascii, link.',
+            fr: `Propriété de symbole inconnue ${q('color')}. Valeurs admises${NBSP}: unicode, ascii, link.`,
         },
         {
             name: 'duplicate symbol id',

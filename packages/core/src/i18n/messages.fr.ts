@@ -371,7 +371,7 @@ export const messages: MessageBundle = {
     'NL.E0808': (a: { name: string; length: number }) =>
         `La propriété «\u00A0ascii:\u00A0» du symbole «\u00A0${a.name}\u00A0» doit compter de 1 à 3 caractères ASCII (reçu\u00A0: ${a.length} caractère${a.length > 1 ? 's' : ''}).`,
     'NL.E0809': (a: { key: string }) =>
-        `Propriété de symbole inconnue «\u00A0${a.key}\u00A0». Valeurs admises\u00A0: unicode, ascii, link, description.`,
+        `Propriété de symbole inconnue «\u00A0${a.key}\u00A0». Valeurs admises\u00A0: unicode, ascii, link.`,
     'NL.E0810': (a: { name: string; location: string }) =>
         `Identifiant de symbole en double «\u00A0${a.name}\u00A0». Première déclaration à ${a.location}.`,
     'NL.E0811': (a: { key: string; value: string; builtins: string }) =>
@@ -387,7 +387,7 @@ export const messages: MessageBundle = {
     'NL.E0816': (a: { name: string; key: string; value: string }) =>
         `Couleur «\u00A0${a.name}\u00A0», ${a.key}: «\u00A0${a.value}\u00A0» n'est pas une couleur. Utilisez une valeur hexadécimale, une couleur nommée ou «\u00A0none\u00A0».`,
     'NL.E0817': (a: { key: string }) =>
-        `Propriété de couleur inconnue «\u00A0${a.key}\u00A0». Valeurs admises\u00A0: light, dark, grayscale (ou greyscale), link, description.`,
+        `Propriété de couleur inconnue «\u00A0${a.key}\u00A0». Valeurs admises\u00A0: light, dark, grayscale (ou greyscale), link.`,
     'NL.E0818': (a: { name: string; location: string }) =>
         `Identifiant de couleur en double «\u00A0${a.name}\u00A0». Première déclaration à ${a.location}.`,
     'NL.E0819': (a: { key: string; value: string }) =>

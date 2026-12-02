@@ -1322,7 +1322,7 @@ A `break`'s `after:` and `before:` take the same references with the meanings in
 
 Wave references draw no dependency arrow. A wave's own `after:` accepts only constants (an anchor, a dated milestone, or one ISO date); see "Wave Declaration".
 
-Circular dependencies across the full graph (including every element of list-form references, lane and group order, and containment) are a validation error. Inline date literals are not graph nodes and do not participate in cycle detection, and neither are a wave's own `after:` edges (their targets are constants).
+Circular dependencies across the full graph (including every element of list-form references, lane and group order, and containment) are a validation error, but only the loops that remain once `before:` edges are removed (a break's `before:` stays hard); a loop that needs a `before:` to close is an overrun (rule 25). Inline date literals are not graph nodes and do not participate in cycle detection, and neither are a wave's own `after:` edges (their targets are constants).
 
 #### Inline date pins
 
