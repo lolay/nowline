@@ -2,7 +2,7 @@
 
 Source: lolay/nowline#259, register specs/reviews/2026-11-04-r1-full-findings.md at 874ad9a (Status and Resolution lines as left by the r3 fix review, lolay/nowline#316)
 Order: the issue's decision order
-Status: 4 of 6 recorded; next r1.f22
+Status: 5 of 6 recorded; next r1.f23
 
 Every item was re-read against the code at 874ad9a before the walk; all six still hold. Decisions that touch diagnostics are framed against `specs/dsl.md` § Diagnostic severity (S1 to S4).
 
@@ -26,7 +26,7 @@ Note: `pageSize` already moved to `SURFACE_OPTION_SPECS` since r1; rides with r1
 
 ## r1.f22 The font-resolution contract is stale and partly undocumented
 Kind: decision
-Outcome: pending
+Outcome: decided: precedence flag, then env, then rc (rc leaves the flag layer); an explicit headless (`--headless`, `NOWLINE_HEADLESS`, MCP's `headless: true`) beats env and rc, the CI-without-TTY heuristic does not; document the env vars, the CI rule and `--use-system-fonts` in `cli.md`, both `nowline.1` pages and the VS Code `fonts.*` descriptions, and fix the stale default text
 
 ## r1.f23 The export kernel isn't browser-safe for five of its eight formats
 Kind: decision
