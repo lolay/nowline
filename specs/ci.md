@@ -19,6 +19,7 @@ This document explains what CI runs, on which platforms and events, and why. The
 | Build & test, `ubuntu-latest` Node 26: `make ci` | yes | yes | yes |
 | Build & test, `ubuntu-latest` Node 22: `make ci-platform` | yes | yes | yes |
 | Build & test, macOS and Windows Node 26: `make ci-platform` | no | yes | yes |
+| Dependency audit (`make audit`), a step of the canonical cell | yes | yes | yes |
 | Bundle size, export determinism, MCP harness | yes | yes | yes |
 | Release build smoke (`build.yml`) | Linux cells (`platforms: linux`) | all ten cells | all ten cells |
 | `CI gate` | yes | yes | yes |
@@ -31,7 +32,15 @@ On `pull_request` and `merge_group`, a docs-only change skips every job in that 
 
 `make ci` is lint, build, typecheck and test, and equals `make pre-commit`, so a local gate run matches the canonical cell exactly. `make ci-platform` is `build-fast` plus the Vitest suites, with no lint, typecheck or render.
 
+`make audit` (`pnpm audit --prod --audit-level high`) is its own step in the canonical cell, after the gate, not part of `make ci`: it needs the registry, and `make pre-commit` has to stay runnable offline. It fails the cell on any high or critical advisory in the production tree, so a newly published advisory turns every PR red until the lockfile moves or the advisory is listed under `audit:` in `pnpm-workspace.yaml` with its reason and the date to drop it. Advisories in `devDependencies` are not gated.
+
 `release.yml` calls `build.yml` with the default `platforms: all`, so a release always builds every cell.
+
+## Action and tool pinning
+
+Third-party actions in the hand-written workflows (`softprops/action-gh-release`, `oven-sh/setup-bun`, `korthout/backport-action`) are pinned to a full commit SHA with the release it resolves to in a trailing comment (`@<sha> # v3.0.5`). A mutable tag lets whoever controls the action repository change what runs next to `contents: write` or a registry token. Renovate keeps the digests current in a manually reviewed group (`.github/renovate-shared.json`, no automerge). GitHub's own `actions/*` and the repo's `lolay/*` actions stay on version tags. The generated gh-aw `.lock.yml` files pin their own actions and are left to `gh aw compile`.
+
+The release path runs no unpinned tool next to a secret. `vsce` and `ovsx` come from `packages/vscode-extension`'s devDependencies, and the `vscode` publish cell installs the frozen lockfile before `VSCE_PAT` and `OVSX_PAT` reach any step. `make pack-mcpb` runs the `@anthropic-ai/mcpb` pinned in the root `package.json`. Renovate moves `vsce`, `ovsx` and `mcpb` in their own non-automerged group, so a new version reaches a release only through a reviewed PR; `ovsx` reads `OVSX_PAT` from its environment, never from the command line. `publish-mcp.yml` installs `mcp-publisher` with `make install-mcp-publisher`, a pinned release checked against a SHA-256 in the Makefile. The `github-release` cell checks out `lolay/homebrew-tap` with `persist-credentials: false`, so `HOMEBREW_TAP_TOKEN` never lands in `.git/config` where `softprops/action-gh-release` could read it; only the final push step receives it, through its own env.
 
 ## Why lint, typecheck and render run on Linux only
 

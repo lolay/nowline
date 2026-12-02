@@ -29,8 +29,8 @@ SHELL := bash
         gallery gallery-collect gallery-publish gallery-serve gallery-e2e \
         lint-workflows lint-man bundle-size gh-runs-list gh-runs-watch gh-runs-status \
         determinism determinism-browser determinism-update mcp-app-e2e mcp-inspector-smoke mcp-claude-e2e \
-        compile smoke smoke-action deb pack vsix pack-mcpb bump snapshot-version release-changelog release-commit release-notes \
-        changelog-check changelog-preview \
+        compile smoke smoke-action deb pack vsix pack-mcpb install-mcp-publisher bump snapshot-version release-changelog release-commit release-notes \
+        changelog-check changelog-preview audit \
         publish-npm publish-vscode publish-mcp-registry
 
 # Overridable inputs for the package / guarded targets. The release and
@@ -38,6 +38,15 @@ SHELL := bash
 #   VSIX                  the .vsix to publish (CI passes the downloaded artifact path)
 VSIX ?= packages/vscode-extension/dist/nowline-vscode.vsix
 NPM_DIST_TAG ?= latest
+
+# mcp-publisher, the MCP registry's publish CLI, is installed by
+# `make install-mcp-publisher` from a pinned release and checked against the
+# SHA-256 below (the linux/amd64 tarball; the release's own checksums file
+# agrees). To bump: set the version, then copy the new hash from the release's
+# registry_<version>_checksums.txt. Renovate does not touch either.
+MCP_PUBLISHER_VERSION ?= 1.8.9
+MCP_PUBLISHER_SHA256 ?= 4d527ca8f1ced0394c962dc925c2a4a4addef441cbefd62501c875e9481823a8
+MCP_PUBLISHER_DIR ?= $(HOME)/.local/bin
 
 # Local review gallery (make gallery). GALLERY_DIR holds the raw build history
 # (data/), the latest collected build (raw/) and the generated site (site/).
@@ -127,6 +136,12 @@ pre-commit: ci ## Run the local gate before committing or pushing (alias of ci)
 ci-platform: build-fast ## Slim CI gate for the OS/Node cells: build-fast + Vitest (no lint, typecheck, or render)
 	pnpm -r test
 	$(SCRIPT_TESTS)
+
+# Needs the registry, so it stays out of `ci` (and `pre-commit`, which must
+# work offline): CI runs it as its own step in the canonical Linux cell.
+# Advisories accepted with a reason live under `audit:` in pnpm-workspace.yaml.
+audit: ## Fail on a high or critical advisory in the production dependency tree (needs network)
+	pnpm audit --prod --audit-level high
 
 gallery: build ## Add this tree's renders to the local review gallery (.gallery/site): compare each example and test against its baseline build
 	@$(MAKE) --no-print-directory gallery-collect
@@ -298,11 +313,23 @@ pack-mcpb: ## [pkg] Pack the @nowline/mcp Claude Desktop bundle into dist-mcpb/n
 	node packages/mcp/scripts/bundle-server.mjs; \
 	node packages/mcp/scripts/verify-mcpb-staging.mjs; \
 	cd "$(CURDIR)/dist-mcpb/staging" && node dist/index.js --version >/dev/null && \
-	npx --yes @anthropic-ai/mcpb@latest pack . ../nowline.mcpb; \
+	"$(CURDIR)/node_modules/.bin/mcpb" pack . ../nowline.mcpb; \
 	test -s "$(CURDIR)/dist-mcpb/nowline.mcpb"; \
 	test "$$(stat -f%z "$(CURDIR)/dist-mcpb/nowline.mcpb" 2>/dev/null || stat -c%s "$(CURDIR)/dist-mcpb/nowline.mcpb")" -le 31457280; \
 	rm -rf "$(CURDIR)/dist-mcpb/staging"; \
 	ls -la "$(CURDIR)/dist-mcpb/nowline.mcpb"
+
+install-mcp-publisher: ## [pkg] Install the pinned mcp-publisher (linux/amd64) into MCP_PUBLISHER_DIR, SHA-256 checked
+	@set -euo pipefail; \
+	test "$$(uname -s)-$$(uname -m)" = "Linux-x86_64" || { echo "install-mcp-publisher is pinned for linux/amd64; install mcp-publisher $(MCP_PUBLISHER_VERSION) yourself on this platform" >&2; exit 1; }; \
+	tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	curl -fsSL --retry 3 -o "$$tmp/mcp-publisher.tar.gz" "https://github.com/modelcontextprotocol/registry/releases/download/v$(MCP_PUBLISHER_VERSION)/mcp-publisher_linux_amd64.tar.gz"; \
+	echo "$(MCP_PUBLISHER_SHA256)  $$tmp/mcp-publisher.tar.gz" | sha256sum --check --status || { echo "mcp-publisher $(MCP_PUBLISHER_VERSION) does not match MCP_PUBLISHER_SHA256" >&2; exit 1; }; \
+	tar -xzf "$$tmp/mcp-publisher.tar.gz" -C "$$tmp" mcp-publisher; \
+	mkdir -p "$(MCP_PUBLISHER_DIR)"; \
+	install -m 0755 "$$tmp/mcp-publisher" "$(MCP_PUBLISHER_DIR)/mcp-publisher"; \
+	"$(MCP_PUBLISHER_DIR)/mcp-publisher" --help >/dev/null; \
+	echo "installed mcp-publisher $(MCP_PUBLISHER_VERSION) to $(MCP_PUBLISHER_DIR)"
 
 bump: ## [pkg] Bump every package version (LEVEL=patch|minor|major); prints the new version
 	@node .github/scripts/bump-version.mjs $(LEVEL)
@@ -346,8 +373,8 @@ publish-npm: ## [danger] Publish the @nowline/* tarballs in dist-pack/ to npmjs.
 
 publish-vscode: ## [danger] Publish the VS Code extension to the VS Code Marketplace + Open VSX
 	$(call confirm,CONFIRM_PUBLISH,Publishes nowline-vscode to the VS Code Marketplace and Open VSX)
-	npx --yes @vscode/vsce publish --packagePath $(VSIX)
-	npx --yes ovsx publish $(VSIX) -p "$$OVSX_PAT"
+	pnpm --filter vscode-nowline exec vsce publish --packagePath "$(abspath $(VSIX))"
+	pnpm --filter vscode-nowline exec ovsx publish "$(abspath $(VSIX))"
 
 publish-mcp-registry: ## [danger] Publish io.nowline/nowline to the public MCP registry (needs MCP_PRIVATE_KEY)
 	$(call confirm,CONFIRM_PUBLISH,Publishes io.nowline/nowline to the MCP registry)

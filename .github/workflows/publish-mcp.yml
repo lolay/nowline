@@ -76,6 +76,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: refs/tags/v${{ steps.meta.outputs.version }}
+          # Nothing here pushes with git (`gh` takes GH_TOKEN from env), so
+          # the workflow token needn't sit in .git/config beside
+          # MCP_PRIVATE_KEY and the downloaded mcp-publisher.
+          persist-credentials: false
 
       - name: Verify checkout matches requested version
         env:
@@ -150,21 +154,14 @@ jobs:
 
       - uses: ./.github/actions/setup-node-pnpm
 
+      # The release and SHA-256 are pinned in the Makefile, not whatever
+      # `brew install` resolves next to MCP_PRIVATE_KEY. The binary lands in
+      # ~/.local/bin; GITHUB_PATH puts it ahead of anything on the runner.
       - name: Install mcp-publisher
         run: |
           set -euo pipefail
-          if command -v mcp-publisher >/dev/null 2>&1; then
-            mcp-publisher --help >/dev/null
-            exit 0
-          fi
-          # On Linux runners Homebrew is installed at /home/linuxbrew but is
-          # not on PATH by default. Initialize it and persist to GITHUB_PATH
-          # so subsequent steps (publish-mcp-registry) can find the binary.
-          if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
-            eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-            echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
-          fi
-          brew install mcp-publisher
+          make install-mcp-publisher
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Publish to MCP registry
         env:
