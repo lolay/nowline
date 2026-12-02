@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:ad6d55e600eafcb97f3275211a6e35ac6edb1928c4c94ce7fcb243463be7c7b2
+.\" translated-from: nowline.1 sha256:194c689fb73549df2c9721ce96a6ce00d0767b84db3a0c29a5a7ce17a0bd0b99
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -256,7 +256,18 @@ Utilisez
 pour la sortie standard (convention Unix du tiret).
 Par défaut\ :
 .Pa <cwd>/<base-entrée>.<format> .
-Les fichiers existants sont écrasés sans confirmation.
+Les fichiers existants sont écrasés sans confirmation, sauf si la sortie par
+défaut est le fichier d'entrée lui-même (même chemin réel\ ; un lien symbolique
+ou
+.Pa ./x.nowline
+compte) : la commande se termine alors avec le code 2 sans rien écrire.
+Passez
+.Fl o Ar -
+ou
+.Fl o Ar chemin
+pour choisir la destination\ ; un
+.Fl o
+explicite qui désigne le fichier d'entrée reste honoré.
 .It Fl -input-format Ar fmt
 Force le format d'entrée\ :
 .Sy nowline | json .

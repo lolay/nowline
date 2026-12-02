@@ -1,3 +1,4 @@
+import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { autoAddExtension, canonicalExtension, type OutputFormat } from './formats.js';
 
@@ -95,4 +96,28 @@ export function resolveRenderOutputPath(args: {
         }),
         isStdout: false,
     };
+}
+
+/**
+ * True when `outputPath` and `inputPath` are the same file on disk: the same
+ * real path (so `./x.nowline` and a symlink to it count), or the same device
+ * and inode (a hard link, or a case-insensitive filesystem where the two
+ * spellings do not share a real path). A missing output cannot collide.
+ */
+export async function isSameFile(inputPath: string, outputPath: string): Promise<boolean> {
+    try {
+        const [inReal, outReal] = await Promise.all([
+            fs.realpath(inputPath),
+            fs.realpath(outputPath),
+        ]);
+        if (inReal === outReal) return true;
+        const [inStat, outStat] = await Promise.all([
+            fs.stat(inReal, { bigint: true }),
+            fs.stat(outReal, { bigint: true }),
+        ]);
+        return inStat.ino !== 0n && inStat.dev === outStat.dev && inStat.ino === outStat.ino;
+    } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') return false;
+        throw err;
+    }
 }

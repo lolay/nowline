@@ -377,6 +377,8 @@ All default-named outputs land in **cwd**, never next to the input.
 
 Existing files are silently overwritten — matches POSIX redirection (`> file`), mmdc, d2, prettier, tsc.
 
+The exception is a default render output that resolves to the input file's real path (a symlink, `./x.nowline` and a hard link all count). `nowline x.nowline -f nowline` from the file's own directory would rewrite the input and drop its comments, and `x.json -f json` would do the same to the JSON, so both exit 2 (`ExitCode.InputError`) before anything is written: `nowline: the default output x.nowline is the input file x.nowline; refusing to overwrite it. Pass -o - for stdout or -o <path> to choose where to write.` The check covers every format, not just `-f nowline`. An explicit `-o` naming the input is the user's choice and still writes; stdin has no input file, so `roadmap.<format>` is unaffected; `--dry-run` writes nothing and is not refused.
+
 ### Stdout
 
 - `-o -` is the only way to write to stdout (Unix dash convention; matches mmdc, d2, pandoc, ffmpeg).

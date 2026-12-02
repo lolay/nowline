@@ -22,7 +22,7 @@ import {
 } from '../cli/formats.js';
 import { resolveIncludeSetup } from '../cli/include-policy.js';
 import { type PdfOrientation, resolveCliOptions } from '../cli/options.js';
-import { resolveRenderOutputPath } from '../cli/output-path.js';
+import { isSameFile, resolveRenderOutputPath } from '../cli/output-path.js';
 import { parseNowlineJson } from '../convert/parse-json.js';
 import { printNowlineFile } from '../convert/printer.js';
 import { serializeToJson } from '../convert/schema.js';
@@ -96,6 +96,21 @@ export async function renderHandler(options: RenderHandlerOptions): Promise<void
     const inputFormat = resolveInputFormat(args.positional, args.inputFormat);
 
     const input = await readInput(args.positional, { cwd });
+    // Only the default output can collide by accident: `-o` naming the input
+    // is the user's explicit choice, and `--dry-run` writes nothing.
+    if (
+        args.output === undefined &&
+        !args.dryRun &&
+        !input.isStdin &&
+        (await isSameFile(input.path, resolvedOutput.path))
+    ) {
+        throw new CliError(
+            ExitCode.InputError,
+            `nowline: the default output ${path.basename(resolvedOutput.path)} is the input file ` +
+                `${args.positional}; refusing to overwrite it. Pass -o - for stdout or -o <path> ` +
+                'to choose where to write.',
+        );
+    }
     const includes = await resolveIncludeSetup(args, input.isStdin ? undefined : input.path, cwd);
 
     const resolved = resolveLocaleOverride({

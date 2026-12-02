@@ -1,9 +1,12 @@
+import { promises as fs } from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     defaultInitOutputPath,
     defaultRenderOutputPath,
     initNameHasIncompatibleExtension,
+    isSameFile,
     resolveRenderOutputPath,
 } from '../../src/cli/output-path.js';
 
@@ -118,5 +121,36 @@ describe('resolveRenderOutputPath', () => {
         });
         expect(r.path).toBe(path.join('/work', 'foo.svg'));
         expect(r.isStdout).toBe(false);
+    });
+});
+
+describe('isSameFile', () => {
+    it('is true for the same path, a relative spelling, a symlink and a hard link', async () => {
+        const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-same-'));
+        try {
+            const a = path.join(dir, 'a.nowline');
+            await fs.writeFile(a, 'x');
+            await fs.symlink(a, path.join(dir, 'sym.nowline'));
+            await fs.link(a, path.join(dir, 'hard.nowline'));
+            expect(await isSameFile(a, a)).toBe(true);
+            expect(await isSameFile(a, path.join(dir, '.', 'a.nowline'))).toBe(true);
+            expect(await isSameFile(a, path.join(dir, 'sym.nowline'))).toBe(true);
+            expect(await isSameFile(a, path.join(dir, 'hard.nowline'))).toBe(true);
+        } finally {
+            await fs.rm(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('is false for a different file and for a missing output', async () => {
+        const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-same-'));
+        try {
+            const a = path.join(dir, 'a.nowline');
+            await fs.writeFile(a, 'x');
+            await fs.writeFile(path.join(dir, 'b.nowline'), 'x');
+            expect(await isSameFile(a, path.join(dir, 'b.nowline'))).toBe(false);
+            expect(await isSameFile(a, path.join(dir, 'missing.nowline'))).toBe(false);
+        } finally {
+            await fs.rm(dir, { recursive: true, force: true });
+        }
     });
 });

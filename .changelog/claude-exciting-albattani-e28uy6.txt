@@ -1,0 +1,3 @@
+```release-note:changed
+`nowline x.nowline -f nowline` and `nowline x.json -f json` run from the input's own directory now exit 2 without writing, instead of overwriting the input (the `.nowline` printer drops comments). The refusal applies to every format whenever the default output `<cwd>/<input-base>.<format>` resolves to the input's real path, a symlink or `./x.nowline` included, and the message points at `-o -` and `-o <path>`. An explicit `-o` naming the input still writes, and stdin and `--dry-run` are unaffected.
+```
