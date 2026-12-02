@@ -78,7 +78,10 @@ function cliRender(source: string, cwd: string, theme?: string): string {
     }
 }
 
-describeBuilt('markdown mode against the built CLI', () => {
+// Each test spawns the built CLI several times: on a loaded 5-core runner a
+// test takes up to ~10 s, past vitest's 5 s default. 30 s matches the cli and
+// mcp suites' testTimeout.
+describeBuilt('markdown mode against the built CLI', { timeout: 30_000 }, () => {
     let shimDir: string;
     let workdir: string;
     let docs: string;
