@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
-import { BUNDLED_MONO_PATH } from '@nowline/export-core';
+import { BUNDLED_MONO_PATH } from '@nowline/export-core/fonts/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMcpServer } from '../src/server.js';
 

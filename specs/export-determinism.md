@@ -116,6 +116,14 @@ Deviating on any row forfeits the byte-identity guarantee for that export.
 | Free / Pro web apps | Browser | Import `@nowline/export`; browser `HostEnv` fetches `resvg.wasm` + bundled fonts. Canonical export uses `@resvg/resvg-wasm`, not `<canvas>`. Owned by [`lolay/nowline-app/specs/export-determinism.md`](https://github.com/lolay/nowline-app/blob/main/specs/export-determinism.md). |
 | Nowline Pro MCP / REST API | Go (`nowline-api`) | Cannot import the JS kernel (Go-only, single sanctioned subprocess). Achieves byte-identity structurally by shelling out to the **same pinned `nowline` CLI binary** that uses the kernel. Owned by [`lolay/nowline-api/specs/mcp.md`](https://github.com/lolay/nowline-api/blob/main/specs/mcp.md). |
 
+Seven of the eight formats run in the browser: `json`, `svg`, `html`, `mermaid`,
+`msproj`, `xlsx` and `png`. `pdf` is Node-only by decision (PDFKit, `node:stream`
+and the Node font resolver), so a web app that needs a PDF has to get it from a
+Node surface. The Node-only pieces of `@nowline/export-core` (the font resolver,
+`resolveFonts`) sit behind the `@nowline/export-core/fonts/node` subpath, so
+the shared main entry and the browser-safe exporters never import a Node
+builtin.
+
 The cloud surface is the one deliberate exception to "import the kernel": its
 hard architectural rule is Go-everywhere with `nowline` as the only
 subprocess, so it inherits byte-identity from the pinned CLI version rather
@@ -177,8 +185,12 @@ A cross-surface golden-file gate, not a hope. The fixture set
 - **(a)** the compiled `bun compile` CLI binary — what users actually run;
 - **(b)** the kernel in Node — the canonical bytes;
 - **(c)** the kernel in a headless browser (Vitest browser mode +
-  Playwright/Chromium) — the same `@resvg/resvg-wasm` raster path behind both
-  "Export… → PNG" and "Copy as PNG", so one browser PNG hash covers both.
+  Playwright/Chromium) for every format but `pdf` (`BROWSER_FORMATS`) — the
+  same `@resvg/resvg-wasm` raster path behind both "Export… → PNG" and "Copy as
+  PNG", so one browser PNG hash covers both. A separate check bundles each
+  browser-capable exporter with esbuild `--platform=browser`
+  (`packages/integration-tests/test/browser-bundle.test.ts`), so a Node builtin
+  on an exporter's import graph fails before a consumer's bundler finds it.
 
 For every fixture × format the gate computes a SHA-256 and asserts:
 

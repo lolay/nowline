@@ -17,7 +17,8 @@ import {
     type HostEnv,
     type RenderInputs,
 } from '@nowline/export';
-import { type ResolvedFontPair, resolveFonts } from '@nowline/export-core';
+import type { ResolvedFontPair } from '@nowline/export-core';
+import { resolveFonts } from '@nowline/export-core/fonts/node';
 import {
     CLI_TRACKING,
     type DeterminismManifest,

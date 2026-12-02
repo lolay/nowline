@@ -19,6 +19,10 @@
             "types": "./dist/fonts/index.d.ts",
             "import": "./dist/fonts/index.js"
         },
+        "./fonts/node": {
+            "types": "./dist/fonts/node.d.ts",
+            "import": "./dist/fonts/node.js"
+        },
         "./units": {
             "types": "./dist/units.d.ts",
             "import": "./dist/units.js"

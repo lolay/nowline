@@ -42,12 +42,8 @@ import { existsSync as defaultExistsSync, promises as fs } from 'node:fs';
 import * as path from 'node:path';
 
 import type { FontRole, FontSource, ResolvedFont } from '../types.js';
-import {
-    BUNDLED_MONO_FAMILY,
-    BUNDLED_SANS_FAMILY,
-    loadBundledMono,
-    loadBundledSans,
-} from './bundled.js';
+import { loadBundledMono, loadBundledSans } from './bundled.js';
+import { BUNDLED_MONO_FAMILY, BUNDLED_SANS_FAMILY } from './families.js';
 import { aliasCandidate, isAlias, type PlatformProbe, probeListFor } from './probe-list.js';
 import { isVariableFontBytes } from './sfns.js';
 

@@ -1,6 +1,6 @@
 import { existsSync, promises as fs } from 'node:fs';
 import * as path from 'node:path';
-import { BUNDLED_SANS_PATH } from '@nowline/export-core';
+import { BUNDLED_SANS_PATH } from '@nowline/export-core/fonts/node';
 import { describe, expect, it } from 'vitest';
 import { packageRoot, runCliBuilt, withTempDir } from '../helpers.js';
 
