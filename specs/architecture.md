@@ -77,7 +77,8 @@ graph TD
   layout --> core
   renderer --> layout & core
   browser --> renderer
-  exportcore["export-core"] -.->|types| layout & core
+  exportcore["export-core"] --> core
+  exportcore -.->|types| layout
   formats["export-html, -pdf,<br/>-mermaid, -msproj, -xlsx"] --> exportcore
   png["export-png"] -.->|dynamic| exportcore
   export --> renderer
