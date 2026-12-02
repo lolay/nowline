@@ -12,6 +12,7 @@
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import type { IncludePolicy } from '@nowline/core';
+import { isWithin } from '@nowline/export/node';
 import { InputRequiredError, PathOutsideRootError } from './diagnostics.js';
 import { isInsideRoots, type WorkspaceRoots } from './workspace-roots.js';
 
@@ -65,11 +66,9 @@ export async function realPathAllowingMissing(p: string, hops = 0): Promise<stri
     return path.join(await realPathAllowingMissing(parent, hops), path.basename(p));
 }
 
-/** Whether `p` is `root` or inside it. */
-export function isWithin(root: string, p: string): boolean {
-    const prefix = root.endsWith(path.sep) ? root : root + path.sep;
-    return p === root || p.startsWith(prefix);
-}
+// One containment check for the roots guard and the asset guard, so the two
+// cannot disagree about what is inside a root.
+export { isWithin };
 
 function hasExtension(p: string, extensions: readonly string[]): boolean {
     const lower = p.toLowerCase();

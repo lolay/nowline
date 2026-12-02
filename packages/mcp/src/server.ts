@@ -30,6 +30,7 @@ import {
     IncludeResolveError,
     type RenderInputs,
 } from '@nowline/export';
+import { readAssetUnder } from '@nowline/export/node';
 import { resolveFonts } from '@nowline/export-core/fonts/node';
 import { NON_WORKING_DISPLAYS, THEME_NAMES } from '@nowline/layout';
 import { buildShareLink } from '@nowline/share-link';
@@ -234,13 +235,7 @@ function createNodeHostEnv(target: GuardedPath): HostEnv {
             return fs.readFile(real, 'utf-8');
         },
         async readAsset(ref: string): Promise<Uint8Array> {
-            const abs = path.resolve(assetRoot, ref);
-            const real = isWithin(assetRoot, abs) ? await fs.realpath(abs) : abs;
-            if (!isWithin(assetRoot, real)) {
-                throw new Error(`Asset ${ref} escapes asset-root ${assetRoot}`);
-            }
-            const bytes = await fs.readFile(real);
-            return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+            return readAssetUnder(assetRoot, ref);
         },
         async loadWasm(): Promise<ArrayBuffer> {
             const { createRequire } = await import('node:module');

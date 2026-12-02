@@ -10,9 +10,9 @@ import {
     type StageResult,
     stageForExport,
 } from '@nowline/export';
+import { readAssetUnder } from '@nowline/export/node';
 import type { PdfPageSize } from '@nowline/export-core';
 import type { NonWorkingDisplay, ThemeName } from '@nowline/layout';
-import type { AssetResolver } from '@nowline/renderer';
 import type { ParsedArgs } from '../cli/args.js';
 import {
     FormatResolutionError,
@@ -358,19 +358,11 @@ function includeDisplayPath(absPath: string, args: ProduceArgs): string {
 // ---- Node HostEnv -----------------------------------------------------------
 
 function createNodeHostEnv(assetRoot: string): HostEnv {
-    const root = path.resolve(assetRoot);
     return {
         readSource: async (absPath: string): Promise<string> => {
             return await fs.readFile(absPath, 'utf-8');
         },
-        readAsset: async (ref: string): Promise<Uint8Array> => {
-            const absPath = path.resolve(root, ref);
-            if (!absPath.startsWith(root + path.sep) && absPath !== root) {
-                throw new Error(`Asset ${ref} escapes asset-root ${assetRoot}`);
-            }
-            const bytes = await fs.readFile(absPath);
-            return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-        },
+        readAsset: (ref: string): Promise<Uint8Array> => readAssetUnder(assetRoot, ref),
         loadWasm: async (): Promise<ArrayBuffer> => {
             // Two code paths:
             //
@@ -611,28 +603,4 @@ export function errorsOnlyWhenQuiet<T extends { severity: string }>(
     log: Log,
 ): T[] {
     return log.quiet ? diagnostics.filter((d) => d.severity === 'error') : diagnostics;
-}
-
-// ---- Asset resolver (still used by serve.ts) --------------------------------
-
-export function createAssetResolver(assetRoot: string): AssetResolver {
-    const root = path.resolve(assetRoot);
-    return async (ref: string) => {
-        const absPath = path.resolve(root, ref);
-        if (!absPath.startsWith(root + path.sep) && absPath !== root) {
-            throw new Error(`Asset ${ref} escapes asset-root ${assetRoot}`);
-        }
-        const bytes = await fs.readFile(absPath);
-        const mime = guessMime(absPath);
-        return { bytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), mime };
-    };
-}
-
-function guessMime(p: string): string {
-    const ext = path.extname(p).toLowerCase();
-    if (ext === '.svg') return 'image/svg+xml';
-    if (ext === '.png') return 'image/png';
-    if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
-    if (ext === '.webp') return 'image/webp';
-    return 'application/octet-stream';
 }

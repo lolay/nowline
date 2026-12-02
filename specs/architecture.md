@@ -37,7 +37,7 @@ nowline/
     renderer/                    # @nowline/renderer — SVG renderer (positioned model → SVG)
     export-core/                 # @nowline/export-core — Shared types, unit converter, PDF page-size parser, font resolver
     export-png/                  # @nowline/export-png — PNG via @resvg/resvg-wasm (pure WASM, byte-reproducible across hosts)
-    export/                      # @nowline/export — shared export kernel: parse→resolve→layout→renderSvg→format adapter; one code path for every surface (see export-determinism.md)
+    export/                      # @nowline/export — shared export kernel: parse→resolve→layout→renderSvg→format adapter; one code path for every surface (see export-determinism.md). The `./node` subpath is the Node-only asset reader (`readAssetUnder`, `createAssetResolver`); the main entry stays browser-safe
     export-pdf/                  # @nowline/export-pdf — Vector PDF via PDFKit + svg-to-pdfkit
     export-html/                 # @nowline/export-html — Self-contained HTML page with inline pan/zoom
     export-mermaid/              # @nowline/export-mermaid — Markdown + Mermaid `gantt` block
@@ -168,7 +168,7 @@ To keep `@nowline/renderer` browser-safe (no `fs`, no `path`, no `process`), the
 
 | Environment | Resolver implementation |
 |-------------|-------------------------|
-| `@nowline/cli` | Node resolver rooted at the input file's directory. Rejects paths that escape the root (no `..` traversal beyond the project root), rejects absolute paths outside an explicit `--asset-root`, and rejects on missing files so the caller can emit its warning. |
+| Node hosts (`@nowline/cli` including `--serve`, `@nowline/mcp`, the VS Code preview and export) | `readAssetUnder(root, ref)` from `@nowline/export/node`, the one Node reader every host shares. The root is the input file's directory, or `--asset-root`. It resolves the real paths of the root and of the file and rejects a file outside the root: a `..` out of it, an absolute path elsewhere, a sibling directory that merely shares the root's name as a prefix, or a symlink that points out (a symlink that stays inside is fine). It rejects on missing files too, so the caller can emit its warning. |
 | Browser embed (m4) | Resolver that looks up assets in an author-supplied map (inline `data:` URIs or pre-bundled bytes). No network fetches — the embed script never hits disk or remote servers for DSL-referenced assets. |
 
 Downstream consumers (e.g. a hosted editor or an MCP server) plug in their own resolvers against the same contract without adding new environment coupling to `@nowline/renderer`.
