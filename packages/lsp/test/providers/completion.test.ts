@@ -3,7 +3,7 @@ import { BUILTIN_STATUSES } from '../../src/references/ast-utils.js';
 import { parseDocument, services, validationErrors } from '../helpers.js';
 
 describe('NowlineCompletionProvider', () => {
-    it('proposes sequencing-eligible ids inside `after:` and excludes swimlanes', async () => {
+    it('proposes sequencing-eligible ids inside `after:`, swimlanes other than its own, and no persons', async () => {
         const source = `nowline v1
 
 roadmap demo "Demo" start:2026-01-05 scale:1w
@@ -11,6 +11,9 @@ roadmap demo "Demo" start:2026-01-05 scale:1w
 anchor kickoff date:2026-01-05
 
 person sam "Sam Chen"
+
+swimlane platform "Platform"
+  item base "Base" duration:1w
 
 swimlane backend "Backend"
   item api "API" duration:2w after:`;
@@ -28,8 +31,9 @@ swimlane backend "Backend"
         // anchors and items are sequencing-eligible
         expect(labels).toContain('kickoff');
         expect(labels).toContain('api');
-        // swimlanes and persons are NOT sequencing-eligible — kept out by the
-        // per-key entity-kind filter so the suggestion list stays focused.
+        // another swimlane is a schedule target (r3.f12); the item's own lane is
+        // not (naming it is a circular dependency), and persons never are.
+        expect(labels).toContain('platform');
         expect(labels).not.toContain('backend');
         expect(labels).not.toContain('sam');
     });

@@ -263,9 +263,27 @@ export function evaluateWaveOrder(
         }
         return i;
     };
+    // A named swimlane is a schedule target (specs/dsl.md): its start is its
+    // first work's, its end follows its last, like a group with no wave. The
+    // lane's flow is sequential, so the last top-level child's end bounds all
+    // of the lane's work.
+    interface LaneSlot {
+        lane: number;
+        children: number[];
+        last: number;
+        reg: number;
+    }
+    const laneById = new Map<string, LaneSlot>();
     lanes.forEach((lane, l) => {
         let last = -1;
-        for (const child of trackChildren(lane)) last = visit(child, l, -1, last);
+        const children: number[] = [];
+        for (const child of trackChildren(lane)) {
+            last = visit(child, l, -1, last);
+            children.push(last);
+        }
+        if (lane.name && children.length > 0) {
+            laneById.set(lane.name, { lane: l, children, last, reg: tick++ });
+        }
     });
 
     // resolve(r, v): the last node with id r that layout registered before
@@ -301,7 +319,14 @@ export function evaluateWaveOrder(
             if (key !== 'after' && key !== 'before') continue;
             for (const ref of refValues(prop)) {
                 if (ISO_DATE_RE.test(ref)) continue;
-                const target = resolve(ref, v);
+                let target = resolve(ref, v);
+                // A lane id: the lane's last work stands for its end. Work
+                // inside the lane that names its own lane is a loop (rule 25).
+                const laneRef = target === undefined ? laneById.get(ref) : undefined;
+                if (laneRef !== undefined) {
+                    if (laneRef.lane === slot.lane) continue;
+                    target = laneRef.last;
+                }
                 const j = target === undefined ? waveIds.get(ref) : undefined;
                 if (key === 'after') {
                     // A forward target that closes a loop is rule 25's error,
@@ -362,9 +387,21 @@ export function evaluateWaveOrder(
             if (propKey(prop) !== 'before') continue;
             for (const ref of refValues(prop)) {
                 if (ISO_DATE_RE.test(ref)) continue;
+                const laneRef = laneById.get(ref);
                 const target = resolve(ref, v);
-                if (target !== undefined) {
-                    const theirs = minW[target];
+                if (
+                    target !== undefined ||
+                    (laneRef !== undefined && laneRef.lane !== slots[v].lane)
+                ) {
+                    // A lane's start wave is its earliest first-level work's.
+                    let theirs: number | undefined;
+                    if (target !== undefined) theirs = minW[target];
+                    else {
+                        for (const c of (laneRef as LaneSlot).children) {
+                            const lo = minW[c];
+                            if (lo !== undefined) theirs = Math.min(theirs ?? lo, lo);
+                        }
+                    }
                     if (theirs === undefined || own <= theirs) continue;
                     findings.push({
                         severity: 'warning',

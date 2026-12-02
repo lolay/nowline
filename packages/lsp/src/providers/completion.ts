@@ -44,8 +44,8 @@ import {
  * (`StyleDeclaration` → `style`, `ItemDeclaration` → `item`, …).
  */
 const REF_KEY_TO_KINDS: Record<string, ReadonlySet<string>> = {
-    after: new Set(['item', 'milestone', 'anchor', 'parallel', 'group', 'wave']),
-    before: new Set(['item', 'milestone', 'anchor', 'parallel', 'group', 'wave']),
+    after: new Set(['item', 'milestone', 'anchor', 'parallel', 'group', 'swimlane', 'wave']),
+    before: new Set(['item', 'milestone', 'anchor', 'parallel', 'group', 'swimlane', 'wave']),
     on: new Set(['item', 'swimlane', 'parallel', 'group', 'anchor', 'milestone', 'wave']),
     owner: new Set(['person', 'team']),
     style: new Set(['style']),
@@ -215,13 +215,41 @@ export class NowlineCompletionProvider extends DefaultCompletionProvider {
 
         if (REFERENCE_PROP_KEYS.has(hint.key)) {
             const allowed = REF_KEY_TO_KINDS[hint.key];
-            for (const ent of collectNamedEntities(file)) {
+            const entities = collectNamedEntities(file);
+            // Work inside a swimlane that names that lane waits on itself (a
+            // circular dependency), so the lane around the cursor is not offered.
+            const ownLane =
+                hint.key === 'after' || hint.key === 'before'
+                    ? enclosingLane(context, entities)
+                    : undefined;
+            for (const ent of entities) {
                 if (!ent.name) continue;
                 if (allowed && !allowed.has(entityKind(ent))) continue;
+                if (ent === ownLane) continue;
                 acceptor(context, buildEntityItem(ent));
             }
         }
     }
+}
+
+/**
+ * The swimlane whose block holds the cursor: on an indented line, the last
+ * swimlane that starts before it. A top-level line (a milestone) is in none.
+ */
+function enclosingLane(
+    context: CompletionContext,
+    entities: readonly NamedEntity[],
+): NamedEntity | undefined {
+    const text = context.textDocument.getText();
+    const lineStart = text.lastIndexOf('\n', context.offset - 1) + 1;
+    if (!/^[ \t]/.test(text.slice(lineStart, context.offset))) return undefined;
+    let found: NamedEntity | undefined;
+    for (const ent of entities) {
+        if (entityKind(ent) !== 'swimlane') continue;
+        const at = ent.$cstNode?.offset;
+        if (at !== undefined && at < lineStart) found = ent;
+    }
+    return found;
 }
 
 /** The keys a `break` line takes, in the order the printer writes them. */

@@ -9,7 +9,8 @@
 //   - BK4 NL.E1202  no pair of two offsets, no `before:<offset>` with `after:<ref>`
 //   - BK5 NL.E1203  value limits; no offset inside a list; `duration:` is one value
 //   - BK6 NL.E1204  wave order
-//   - BK7 NL.E1205  floating milestone, `before:<enclosing>` (a swimlane id is a valid reference)
+//   - BK7 NL.E1205  floating milestone, an id that is no schedule target, `before:<enclosing>`
+//                   (a swimlane id is a valid reference)
 // BK1 is the grammar. BK8 lives in `dependency-graph.ts` (a break's references
 // are edges of its item) and reports through the circular-dependency check. An
 // unresolved reference is NL.E0302 (`unresolvedReferences`) and an inline date
@@ -50,7 +51,8 @@ import {
     isBreakKey,
     isBreakOffset,
 } from './break-values.js';
-import { displayName } from './validator-utils.js';
+import { isScheduleTarget } from './schedule-target.js';
+import { displayName, entityTypeLabel } from './validator-utils.js';
 import { assignWaves, fileRefLookup, ownWaves, waveIndexMap } from './waves.js';
 import { isFloatingMilestone } from './waves-order.js';
 
@@ -509,6 +511,23 @@ function checkReferences(
                     severity: 'error',
                     code: 'NL.E1205',
                     args: { reason: 'floating-milestone', key, ref: value, name },
+                    node: prop,
+                    ...locate(index),
+                });
+            } else if (!isScheduleTarget(target)) {
+                // A person, team, label, size, status, footnote or the
+                // roadmap: nothing schedules against it, so the break would
+                // keep one of its two values and read nothing.
+                findings.push({
+                    severity: 'error',
+                    code: 'NL.E1205',
+                    args: {
+                        reason: 'not-schedulable',
+                        key,
+                        ref: value,
+                        name,
+                        type: entityTypeLabel(target),
+                    },
                     node: prop,
                     ...locate(index),
                 });

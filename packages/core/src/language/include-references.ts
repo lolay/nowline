@@ -16,6 +16,7 @@ import { hasParseErrors, nodeLocation, type WaveIncludeEdge } from './include-wa
 import {
     crowdedFootnoteTargets,
     FOOTNOTE_NUMBERS_SHOWN_MAX,
+    nonTargetReferences,
     undrawableFootnoteTargets,
     unresolvedReferences,
 } from './references.js';
@@ -23,7 +24,7 @@ import { sizeProblems } from './size-references.js';
 import { mergedDefaultStatusProblems, statusProblems } from './status-references.js';
 
 /**
- * NL.E0302, NL.E0304, NL.E0506 and NL.W0707 for every file reachable from the root through `merge` and
+ * NL.E0302, NL.W0709, NL.E0304, NL.E0506 and NL.W0707 for every file reachable from the root through `merge` and
  * `isolate` edges, each file once, at the reference's property in that file.
  * A `roadmap:ignore` child's content is dropped, so it is not checked
  * (unless another edge reaches it). A child that failed to parse is skipped:
@@ -49,6 +50,23 @@ export function checkIncludedReferences(
                         // The validator reports NL.E0302 on the whole property.
                         ...nodeLocation(prop),
                         code: 'NL.E0302',
+                        args,
+                    });
+                }
+                // NL.W0709 (rule 24c): an after:/before: on a name nothing
+                // schedules against, as the child's own validation would say.
+                for (const { prop, key, value, owner, type } of nonTargetReferences(
+                    edge.childFile,
+                )) {
+                    const args: [{ key: string; value: string; owner: string; type: string }] = [
+                        { key, value, owner, type },
+                    ];
+                    out.push({
+                        severity: 'warning',
+                        message: tr('en-US', 'NL.W0709', ...args),
+                        sourcePath: edge.childAbs,
+                        ...nodeLocation(prop),
+                        code: 'NL.W0709',
                         args,
                     });
                 }

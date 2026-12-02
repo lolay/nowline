@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:df79b6118bf79ec2804805934ab5adfb930f7af9a59bf0a97f895a9d1f969de9
+.\" translated-from: nowline.5 sha256:021059a31eaf5590d30d103c4ae0f766d4056bd6335c7128e5e07cab259ff816
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -2503,6 +2503,13 @@ tout ce que le couloir contient, travail sans vague compris.
 Une référence à un couloir ne trace aucune flèche.
 .El
 .Pp
+Un identifiant déclaré contre lequel rien n'est planifié (une personne,
+une équipe, une étiquette, une taille, un statut, une note de bas de
+page ou la roadmap) se résout, mais la référence n'a aucun effet et les
+exports l'omettent\ : un élément, group, parallel, couloir ou jalon
+qui en nomme un déclenche l'avertissement
+.Sy NL.W0709 .
+.Pp
 Une référence peut nommer un travail déclaré plus loin\ : dans un
 couloir suivant, ou dans une piste suivante du même bloc parallèle.
 La mise en page la respecte comme une référence à un travail
@@ -3193,7 +3200,9 @@ n'est permis que sur un élément sans vague, et une pause ne peut pas
 nommer de vague quand la vague est héritée d'un group ou d'un
 parallel.
 .It Sy NL.E1205
-Une référence à un jalon flottant, ou un
+Une référence à un jalon flottant, à un identifiant que rien ne
+planifie (une personne, une équipe, une étiquette, une taille, un
+statut, une note de bas de page ou la roadmap), ou un
 .Sy before:
 qui désigne un couloir, un group ou un parallel contenant l'élément.
 .El

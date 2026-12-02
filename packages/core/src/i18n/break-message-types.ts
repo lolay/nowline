@@ -40,4 +40,11 @@ export type E1204Args =
 
 export type E1205Args =
     | { reason: 'floating-milestone'; key: 'after' | 'before'; ref: string; name: string }
+    | {
+          reason: 'not-schedulable';
+          key: 'after' | 'before';
+          ref: string;
+          name: string;
+          type: string;
+      }
     | { reason: 'enclosing'; ref: string; name: string };

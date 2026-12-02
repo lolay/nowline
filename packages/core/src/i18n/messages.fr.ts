@@ -460,6 +460,8 @@ export const messages: MessageBundle = {
         `«\u00A0${a.value}\u00A0» a ${a.count} notes de bas de page, mais le graphique affiche au plus ${a.max} numéros sur une entité\u00A0: il dessine les deux premiers et «\u00A0+\u00A0», et seul le panneau des notes liste les autres. Regroupez-en certaines.`,
     'NL.W0708': (a: { key: string; entityType: string }) =>
         `«\u00A0${a.key}:none\u00A0» sur «\u00A0default ${a.entityType}\u00A0» ne fait rien\u00A0: une entité sans ${a.key}: n'en a déjà aucun. Retirez-le.`,
+    'NL.W0709': (a: { key: string; value: string; owner: string; type: string }) =>
+        `${a.key}:${a.value} sur ${a.owner} désigne ${a.type} «\u00A0${a.value}\u00A0», contre lequel rien n'est planifié\u00A0: le ${a.key}: n'a donc aucun effet et les exports l'omettent. Désignez un item, group, parallel, swimlane, milestone, anchor ou wave, ou une date.`,
 
     // Vagues
     'NL.E1100': (a: E1100Args) =>
@@ -578,7 +580,9 @@ export const messages: MessageBundle = {
     'NL.E1205': (a: E1205Args) =>
         a.reason === 'floating-milestone'
             ? `${a.key}:${a.ref} sur un break de ${q(a.name)} référence le jalon ${q(a.ref)}, qui n'a pas de date. Les jalons sans date sont placés après tout le travail, un break ne peut donc pas lire quand il a lieu. Utilisez un jalon daté, une ancre, une date ou une vague.`
-            : `before:${a.ref} sur un break de ${q(a.name)} référence ${q(a.ref)}, qui contient ${q(a.name)}. Il commence au plus tard avec ${q(a.name)}, la pause se terminerait donc avant d'avoir commencé. Utilisez une date, une ancre, un jalon, une vague ou du travail extérieur à ${q(a.ref)}.`,
+            : a.reason === 'not-schedulable'
+              ? `${a.key}:${a.ref} sur un break de ${q(a.name)} désigne ${a.type} ${q(a.ref)}, contre lequel rien n'est planifié\u00A0: le break ne peut donc pas lire quand il a lieu. Utilisez un item, group, parallel, swimlane, milestone, anchor ou wave, ou une date.`
+              : `before:${a.ref} sur un break de ${q(a.name)} référence ${q(a.ref)}, qui contient ${q(a.name)}. Il commence au plus tard avec ${q(a.name)}, la pause se terminerait donc avant d'avoir commencé. Utilisez une date, une ancre, un jalon, une vague ou du travail extérieur à ${q(a.ref)}.`,
 
     // Avertissements de mise en page
     'NL.W1002': (a: W1002Args) =>

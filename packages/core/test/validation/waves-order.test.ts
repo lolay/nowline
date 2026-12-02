@@ -672,6 +672,50 @@ describe('waves order: WV11 NL.W1100', () => {
     });
 });
 
+describe('waves order: swimlane references', () => {
+    it('after:<lane> feeds WV10 like after:<item> (r3.f2)', async () => {
+        const lane = await check(
+            src(
+                'swimlane platform',
+                '  item p duration:2w wave:w2',
+                'swimlane other',
+                '  item x duration:1w wave:w1 after:platform',
+            ),
+        );
+        const item = await check(
+            src(
+                'swimlane platform',
+                '  item p duration:2w wave:w2',
+                'swimlane other',
+                '  item x duration:1w wave:w1 after:p',
+            ),
+        );
+        expect(lane.map((d) => [d.line, d.code])).toEqual([[11, 'NL.E1103']]);
+        expect(lane.map((d) => d.code)).toEqual(item.map((d) => d.code));
+        expect(lane[0].message).toContain('after:platform');
+    });
+
+    it('before:<lane> feeds WV11 (r3.f2)', async () => {
+        const ds = await check(
+            src(
+                'swimlane s',
+                '  item a duration:1w wave:w2 before:t',
+                'swimlane t',
+                '  item b duration:1w wave:w1',
+            ),
+        );
+        expect(ds.map((d) => [d.line, d.code])).toEqual([[9, 'NL.W1100']]);
+        expect(ds[0].message).toContain('before:t on "a"');
+    });
+
+    it('a reference to its own lane stays silent', async () => {
+        const ds = await check(
+            src('swimlane s', '  item a duration:1w wave:w2', '  item b duration:1w after:s'),
+        );
+        expect(ds.filter((d) => /^NL\.(E1103|W1100)$/.test(d.code ?? ''))).toEqual([]);
+    });
+});
+
 describe('waves order: forward references', () => {
     it('an after: on work in a later swimlane feeds the lower bounds', async () => {
         const ds = await check(

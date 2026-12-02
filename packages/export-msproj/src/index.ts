@@ -37,7 +37,7 @@ import type {
     WavePlan,
 } from '@nowline/core';
 import { breaksOf, isAllowedLink } from '@nowline/core';
-import { ISO_DATE_RE } from '@nowline/core/internal';
+import { firstDeclarations, ISO_DATE_RE, isScheduleTarget } from '@nowline/core/internal';
 import type { DefaultLines, ExportInputs, PropertyHost } from '@nowline/export-core';
 import {
     descriptionText,
@@ -90,6 +90,8 @@ interface DropCounts {
      * fixed lag, so a pause that followed a wave or an anchor no longer does.
      */
     breakFixed: number;
+    /** An `after:` naming a declared id nothing schedules against: no task to link to. */
+    afterNonTarget: number;
 }
 
 interface TaskRow {
@@ -182,6 +184,7 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
         waveNoId: 0,
         waveFloor: 0,
         breakFixed: 0,
+        afterNonTarget: 0,
     };
 
     const projectName = escapeXml(
@@ -250,7 +253,15 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
 
     // Tasks block
     lines.push('  <Tasks>');
+    // A person, team, label, size, status, footnote or the roadmap in an
+    // `after:` is a declared id with no task: the link is left out, and counted.
+    const declared = firstDeclarations(ast);
     for (const t of tasks) {
+        for (const pred of t.predecessors) {
+            if (idToUid.has(pred) || parallelEnds.has(pred)) continue;
+            const target = declared.get(pred);
+            if (target && !isScheduleTarget(target)) drops.afterNonTarget += 1;
+        }
         emitTask(t, idToUid, parallelEnds, lines);
     }
     lines.push('  </Tasks>');
@@ -976,6 +987,7 @@ function formatDrops(drops: DropCounts): string | null {
         'waveNoId',
         'waveFloor',
         'breakFixed',
+        'afterNonTarget',
     ];
     const parts = order.filter((k) => drops[k] > 0).map((k) => `${formatDropKey(k)} (${drops[k]})`);
     if (parts.length === 0) return null;
@@ -986,6 +998,7 @@ function formatDropKey(key: keyof DropCounts): string {
     if (key === 'waveNoId') return 'wave-member-no-id';
     if (key === 'waveFloor') return 'wave-floor';
     if (key === 'breakFixed') return 'break-fixed';
+    if (key === 'afterNonTarget') return 'after-non-target';
     return key;
 }
 
