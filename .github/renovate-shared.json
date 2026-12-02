@@ -92,6 +92,14 @@
             "description": "These run in the release, backport and build workflows next to registry tokens or contents: write, so each is pinned to a commit SHA with its release in a trailing comment (specs/ci.md § Action and tool pinning). Renovate bumps the digest and the comment together. Never automerged: the broad minor/patch rule would otherwise merge a new third-party release into a release workflow with no human reading it. First-party actions/* and lolay/* stay on tags."
         },
         {
+            "matchManagers": ["npm"],
+            "matchPackageNames": ["@vscode/vsce", "ovsx", "@anthropic-ai/mcpb"],
+            "groupName": "release publish tools",
+            "groupSlug": "release-publish-tools",
+            "automerge": false,
+            "description": "vsce and ovsx run beside VSCE_PAT and OVSX_PAT in the release cell, and mcpb packs the shipped .mcpb. A reviewed PR, not the minor/patch group's automerge, is the only way a new version of any of them reaches the next release (specs/ci.md § Action and tool pinning)."
+        },
+        {
             "matchPackageNames": ["@nowline/**", "lolay/nowline"],
             "groupName": "nowline engine",
             "groupSlug": "nowline-engine",

@@ -134,7 +134,7 @@ running it by hand hits the friction. Excluded from `make ci`.
 | Target | Guard | Description |
 |--------|-------|-------------|
 | `publish-npm` | `CONFIRM_PUBLISH` | Publish the `@nowline/*` tarballs in `dist-pack/` to npmjs.com |
-| `publish-vscode` | `CONFIRM_PUBLISH` | Publish the extension to the VS Code Marketplace + Open VSX (`VSIX=` path). Runs `vsce` and `ovsx` through `pnpm exec` from `packages/vscode-extension`'s devDependencies, so it needs a prior `make init` (the release cell runs one before the tokens are set) |
+| `publish-vscode` | `CONFIRM_PUBLISH` | Publish the extension to the VS Code Marketplace + Open VSX (`VSIX=` path). Runs `vsce` and `ovsx` through `pnpm exec` from `packages/vscode-extension`'s devDependencies, so it needs a prior `make init` (the release cell runs one before the tokens are set). `ovsx` reads `OVSX_PAT` from the environment, so the token never appears in a process listing |
 
 Example: `make publish-npm` prints
 

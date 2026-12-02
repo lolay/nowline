@@ -374,7 +374,7 @@ publish-npm: ## [danger] Publish the @nowline/* tarballs in dist-pack/ to npmjs.
 publish-vscode: ## [danger] Publish the VS Code extension to the VS Code Marketplace + Open VSX
 	$(call confirm,CONFIRM_PUBLISH,Publishes nowline-vscode to the VS Code Marketplace and Open VSX)
 	pnpm --filter vscode-nowline exec vsce publish --packagePath "$(abspath $(VSIX))"
-	pnpm --filter vscode-nowline exec ovsx publish "$(abspath $(VSIX))" -p "$$OVSX_PAT"
+	pnpm --filter vscode-nowline exec ovsx publish "$(abspath $(VSIX))"
 
 publish-mcp-registry: ## [danger] Publish io.nowline/nowline to the public MCP registry (needs MCP_PRIVATE_KEY)
 	$(call confirm,CONFIRM_PUBLISH,Publishes io.nowline/nowline to the MCP registry)

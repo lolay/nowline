@@ -155,6 +155,10 @@ jobs:
       - name: Checkout source
         if: matrix.kind == 'npm' || matrix.kind == 'vscode'
         uses: actions/checkout@v7
+        with:
+          # Neither cell pushes with git, and the vscode cell now runs a
+          # lockfile install and registry tools in this tree.
+          persist-credentials: false
 
       - name: Setup Node.js
         if: matrix.kind == 'npm'
