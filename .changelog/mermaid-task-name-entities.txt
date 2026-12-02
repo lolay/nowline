@@ -1,0 +1,3 @@
+```release-note:fixed
+Mermaid export keeps `:` and `,` in a task name, written as entity codes (`#58;`, `#44;`), where it dropped them. A `%%` inside a name (`#37;#37;`) is no longer read as the start of a Mermaid directive.
+```
