@@ -81,7 +81,7 @@ Exactly two of `after:`, `before:` and `duration:` must be present. All three is
 `after:` and `before:` each take one of two shapes.
 
 - **Offset.** A duration literal (`2w`) or a percent (`50%`). An offset cannot appear inside a list.
-- **Reference.** The usual forms of [`dsl.md` § Dependencies and Anchoring](./dsl.md#dependencies-and-anchoring): the id of an item, group, parallel, milestone, anchor or wave (not a swimlane, §5 BK7), an inline ISO date, or a list of those. The list meaning is the existing one: the latest for `after:`, the earliest for `before:`.
+- **Reference.** The usual forms of [`dsl.md` § Dependencies and Anchoring](./dsl.md#dependencies-and-anchoring): the id of an item, group, parallel, milestone, anchor, wave or swimlane, an inline ISO date, or a list of those. The list meaning is the existing one: the latest for `after:`, the earliest for `before:`.
 - **Declaration order does not matter.** As on an item, a reference may name work declared later (an item, group or parallel in a later swimlane, or a later track of the same `parallel`; the item's own lane is the exception: `after:<own lane>` is a loop and `before:<own lane>` is `NL.E1205 enclosing`, as for a group): lane order is presentation. A reference that closes a loop is the existing circular-dependency error (§4.1, §5). The one reference an item ignores and a break rejects is a floating milestone (§5, BK7); a swimlane id is a reference on both, read as a group's (decision 52).
 
 References mean what they mean everywhere, applied to the pause.
@@ -239,7 +239,7 @@ Rules BK1 to BK8 run per file (and, through `resolveIncludes`, on every particip
 | BK5 | Values: an offset or `duration:` is positive; a percent is in `(0%, 100%]`; an offset is not inside a list. Malformed literals keep the existing duration-pattern error (`NL.E0400`). `duration:` is one value: a list is an error. Variants `zero`, `percent`, `list`, `duration-list`. | error | **NL.E1203** |
 | BK6 | Wave order (§4.4): a named wave is later than the current wave; `after:<wave>` only on an unwaved item; no named wave when the wave is inherited. Variants `not-later`, `after-wave`, `container-wave`. | error | **NL.E1204** |
 | BK7 | References resolve (`NL.E0302`), do not name a floating milestone (`floating-milestone`), and a `before:` does not name a swimlane, group or parallel that encloses the item (`enclosing`). A reference to later-declared work is fine (§4.1). Runs in every roadmap, with the existing `isFloatingMilestone` lookup of `waves-order.ts`. | error | **NL.E1205** |
-| BK8 | A break's references are edges of the item in the rule 25 graph (`dependency-graph.ts`, §4.5), so a loop through them is reported. A swimlane reference adds no edge (BK7 reports it), as an item's reference to one adds none. A reference to the item itself (either key) and an `after:` naming an enclosing group or parallel are loops, so they need no variant of their own. | error | existing |
+| BK8 | A break's references are edges of the item in the rule 25 graph (`dependency-graph.ts`, §4.5), so a loop through them is reported. A swimlane reference is an edge to the lane's end (`after:`) or start (`before:`), as a group's is (decision 52). A reference to the item itself (either key) and an `after:` naming an enclosing group or parallel are loops, so they need no variant of their own. | error | existing |
 | BK9 | A barrier that does not settle with breaks present. | warning | existing `NL.W1002` |
 
 **Cascade control and no duplicates.**
