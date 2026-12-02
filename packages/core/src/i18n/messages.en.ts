@@ -190,7 +190,7 @@ export const messages = {
         `Unknown directive property "${a.key}". Allowed: ${a.allowed}.`,
     'NL.E0103': (a: { key: string }) => `Duplicate directive property "${a.key}".`,
     'NL.E0104': (a: { value: string }) =>
-        `Invalid locale "${a.value}". Use a BCP-47 tag like "en-US", "fr", or "fr-CA".`,
+        `Invalid locale "${a.value}". Use a BCP-47 tag like "en-US", "fr", or "fr-CA". The locale is ignored.`,
 
     // Include
     'NL.E0200': (a: { value: string }) =>
@@ -226,7 +226,8 @@ export const messages = {
     },
     'NL.E0204': (a: { path: string; chain: string }) =>
         `Circular include: "${a.path}" is already being included (${a.chain}).`,
-    'NL.E0205': (a: { path: string }) => `Duplicate include "${a.path}". Include each file once.`,
+    'NL.E0205': (a: { path: string }) =>
+        `Duplicate include "${a.path}". Include each file once. The repeat is ignored.`,
     'NL.E0206': (a: { path: string }) =>
         `Cannot isolate "${a.path}": it has no roadmap declaration.`,
     'NL.E0207': (a: E0207Args) => {
@@ -294,7 +295,8 @@ export const messages = {
         `Invalid scale "${a.value}". Use a raw duration literal like 1w, 2w, 1q (no name lookup).`,
     'NL.E0407': (a: { value: string }) =>
         `Invalid calendar "${a.value}". Must be business, full, or custom.`,
-    'NL.E0408': (a: { key: string }) => `Property "${a.key}" requires at least one value.`,
+    'NL.E0408': (a: { key: string }) =>
+        `Property "${a.key}" has an empty list, which sets nothing. It is ignored.`,
     'NL.E0410': (a: { key: string }) =>
         `"${a.key}:" accepts at most one inline date per direction; collapse the multiple dates to a single binding date or use a declared anchor.`,
     'NL.E0411': (a: { key: string; type: string }) =>
@@ -302,7 +304,7 @@ export const messages = {
     'NL.E0412': (a: { key: string; date: string }) =>
         `Inline date "${a.date}" in "${a.key}:" requires the roadmap to declare "start:". Add start:YYYY-MM-DD to the roadmap.`,
     'NL.E0413': (a: { key: string; date: string; start: string }) =>
-        `Inline date "${a.date}" in "${a.key}:" is before roadmap start ${a.start}.`,
+        `Inline date "${a.date}" in "${a.key}:" is before roadmap start ${a.start}. The date is ignored.`,
     'NL.E0414': (a: { value: string }) =>
         `Invalid link "${a.value}". Use an absolute http:// or https:// URL, or a quoted "mailto:" URL.`,
     'NL.E0415': (a: { key: string }) =>
@@ -431,6 +433,11 @@ export const messages = {
         `"${a.key}:none" on "default ${a.entityType}" sets nothing: an entity without ${a.key}: already has none. Remove it.`,
     'NL.W0709': (a: { key: string; value: string; owner: string; type: string }) =>
         `${a.key}:${a.value} on ${a.owner} names ${a.type} "${a.value}", which nothing schedules against, so the ${a.key}: has no effect and the exports leave it out. Name an item, group, parallel, swimlane, milestone, anchor or wave, or a date.`,
+
+    'NL.W0710': (a: { value: string; type: string }) =>
+        `Footnote "on:" names ${a.type} "${a.value}", which has no place on the chart for the footnote number, so the footnote is not attached to it. The footnote's other targets stand.`,
+    'NL.W0711': (a: { key: 'after' | 'before'; ref: string; name: string; type: string }) =>
+        `${a.key}:${a.ref} on a break of "${a.name}" names ${a.type} "${a.ref}", which nothing schedules against, so that term has no effect and the break reads its other terms.`,
 
     // Waves
     'NL.E1100': (a: E1100Args) =>

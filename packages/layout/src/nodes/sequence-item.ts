@@ -6,8 +6,12 @@
 
 import type { ItemDeclaration } from '@nowline/core';
 import { withDefaultProps } from '@nowline/core/internal';
-import { formatIsoDate, propValues } from '../dsl-utils.js';
-import { computeItemInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
+import { formatIsoDate } from '../dsl-utils.js';
+import {
+    computeItemInlineDatePins,
+    inlineDateTerms,
+    pickInlineDate,
+} from '../inline-date-pin-geometry.js';
 import {
     ITEM_CAPTION_INSET_X_PX,
     ITEM_CAPTION_META_BASELINE_OFFSET_PX,
@@ -59,8 +63,8 @@ export function sequenceItem(
     measured?: ItemMeasure,
 ): PositionedItem {
     const props = node.properties;
-    const afterRaw = propValues(props, 'after');
-    const beforeRaw = propValues(props, 'before');
+    const afterRaw = inlineDateTerms(props, 'after', ctx);
+    const beforeRaw = inlineDateTerms(props, 'before', ctx);
 
     // Resolve start x with the swimlane child rule: the latest of the
     // after-chain and the cursor position. A lane or group child's cursor

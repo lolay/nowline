@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:021059a31eaf5590d30d103c4ae0f766d4056bd6335c7128e5e07cab259ff816
+.\" translated-from: nowline.5 sha256:18f2d929837bc2e9dcae5574cf0b91741356a96e4383de36445d283911211e02
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -1366,7 +1366,8 @@ Chaque élément doit être un identifiant d'ancre, l'identifiant d'un
 jalon qui possède
 .Sy date: ,
 ou une date ISO (au plus une date)\ ; tout autre type d'entité est
-.Sy NL.E1106 .
+.Sy NL.E1106 ,
+un avertissement, et cet élément est ignoré.
 Un écart entre la fin d'une vague et la borne de la suivante est
 permis.
 .It Sy style:
@@ -1405,7 +1406,8 @@ Clés non autorisées sur une
 .Sy wave\ :
 .Sy before: , date: , start: , length: , duration: , size: ,
 .Sy capacity: , remaining: , wave:
-.Pq Sy NL.E1105 .
+.Pq Sy NL.E1105 ,
+un avertissement\ : la clé est ignorée.
 L'étendue d'une vague provient de ses éléments.
 Pour donner une échéance à une vague, ajoutez un jalon daté
 .Sy after:<vague>\ ;
@@ -1900,9 +1902,9 @@ Paires valides\ :
 Les clés
 .Sy size: ,
 .Sy wave:
-et toute autre clé sont des erreurs sur une pause
+et toute autre clé sont des avertissements sur une pause
 .Pq Sy NL.E1201 \ :
-le travail, le statut, le responsable, les étiquettes et le style
+la clé est ignorée, donc le travail, le statut, le responsable, les étiquettes et le style
 restent sur l'élément.
 Pour reprendre dans une vague ultérieure, utilisez
 .Sy before:<vague> .
@@ -2736,12 +2738,14 @@ prend l'une de ces valeurs
 Une clé d'un bloc
 .Sy style
 qui n'est pas une propriété de style est
-.Sy NL.E0803 .
+.Sy NL.E0803 ,
+un avertissement\ : la clé est ignorée.
 .It
 Une propriété de style brute
 .Pq Sy bg: , Sy icon: , Sy capacity-icon: , No ...
 sur une entité de la section roadmap est
-.Sy NL.E0804 ;
+.Sy NL.E0804 ,
+un avertissement, et est ignorée\ ;
 déclarez un
 .Sy style
 nommé dans
@@ -2890,6 +2894,7 @@ Ses seules clés sont
 et
 .Sy every:
 .Pq Sy NL.E0901 ,
+un avertissement pour toute autre clé, qui est ignorée,
 et
 .Sy start:
 et
@@ -2911,7 +2916,8 @@ Les valeurs de
 sont des noms de jours de semaine
 .Pq Sy NL.E0904
 et chacune apparaît au plus une fois
-.Pq Sy NL.E0905 .
+.Pq Sy NL.E0905 ,
+un avertissement\ : une répétition est ignorée.
 .It
 La semaine sans fin garde au moins un jour ouvré
 .Pq Sy NL.E0906 .
@@ -3062,6 +3068,13 @@ sous lequel le fichier est rendu
 celui de sa propre ligne
 .Sy roadmap ,
 sinon celui de son parent.
+Une date antérieure à ce début est
+.Sy NL.E0413 ,
+un avertissement, et est ignorée\ ; un
+.Sy start:
+manquant est
+.Sy NL.E0412 ,
+une erreur.
 Un enfant
 .Sy roadmap:ignore ,
 dont le contenu est écarté, garde un
@@ -3111,20 +3124,22 @@ qui désigne la propre vague de l'élément, une vague
 ultérieure ou du travail d'une vague ultérieure
 (directement ou par une chaîne d'autres travaux).
 .It Sy NL.E1104
+Un avertissement.
 .Sy wave:
 sur un couloir, un jalon ou toute entité autre qu'item, group ou
-parallel.
+parallel est ignoré.
 .It Sy NL.E1105
-Une clé non autorisée sur une vague
+Un avertissement\ : une clé non autorisée sur une vague
 .Po
 .Sy before: , date: , start: , length: , duration: , size: ,
 .Sy capacity: , remaining: , wave:
 .Pc .
 .It Sy NL.E1106
+Un avertissement.
 Le
 .Sy after:
 d'une vague désigne autre chose qu'une ancre, un jalon daté ou une
-date ISO unique.
+date ISO unique\ ; cet élément est ignoré.
 .It Sy NL.W1100
 Un
 .Sy before:
@@ -3172,9 +3187,10 @@ Une pause n'a pas exactement deux des propriétés
 .Sy after: , before: , duration: ,
 ou répète l'une d'elles.
 .It Sy NL.E1201
+Un avertissement.
 Une clé non autorisée sur une pause\ :
 .Sy size: , wave:
-ou toute autre clé.
+ou toute autre clé\ ; elle est ignorée.
 .It Sy NL.E1202
 .Sy after:<décalage>
 avec
@@ -3202,9 +3218,17 @@ parallel.
 .It Sy NL.E1205
 Une référence à un jalon flottant, à un identifiant que rien ne
 planifie (une personne, une équipe, une étiquette, une taille, un
-statut, une note de bas de page ou la roadmap), ou un
+statut, une note de bas de page ou la roadmap) quand c'est le seul
+terme de sa liste, ou un
 .Sy before:
 qui désigne un couloir, un group ou un parallel contenant l'élément.
+.It Sy NL.W0711
+La liste
+.Sy after:
+ou
+.Sy before:
+d'une pause désigne un identifiant que rien ne planifie mais garde un
+autre terme\ : l'identifiant est ignoré.
 .El
 .Pp
 Une boucle passant par les références d'une pause est l'erreur de
@@ -3295,7 +3319,8 @@ n'accepte que
 et
 .Sy description ;
 toute autre propriété est
-.Sy NL.E0809 .
+.Sy NL.E0809 ,
+un avertissement, et est ignorée.
 .It
 Un identifiant de
 .Sy symbol
@@ -3347,7 +3372,8 @@ n'accepte que
 et
 .Sy description \ ;
 toute autre propriété est
-.Sy NL.E0817 .
+.Sy NL.E0817 ,
+un avertissement, et est ignorée.
 .It
 Un identifiant de
 .Sy color

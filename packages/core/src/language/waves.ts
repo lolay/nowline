@@ -416,7 +416,7 @@ export function checkWaveDeclaration(wave: WaveDeclaration, lookup: WaveRefLooku
         const key = propKey(prop);
         if (WAVE_BANNED_KEYS.has(key)) {
             findings.push({
-                severity: 'error',
+                severity: 'warning',
                 code: 'NL.E1105',
                 args:
                     key === 'before' ? { reason: 'before', name } : { reason: 'other', key, name },
@@ -436,7 +436,7 @@ export function checkWaveDeclaration(wave: WaveDeclaration, lookup: WaveRefLooku
             if (isMilestoneDeclaration(target)) {
                 if (dateProp(target) !== undefined) continue;
                 findings.push({
-                    severity: 'error',
+                    severity: 'warning',
                     code: 'NL.E1106',
                     args: { name, ref, kind: 'floating-milestone' },
                     node: prop,
@@ -444,7 +444,7 @@ export function checkWaveDeclaration(wave: WaveDeclaration, lookup: WaveRefLooku
                 continue;
             }
             findings.push({
-                severity: 'error',
+                severity: 'warning',
                 code: 'NL.E1106',
                 args: { name, ref, kind: waveKindOf(target) },
                 node: prop,
@@ -666,7 +666,7 @@ export function evaluateWaveProperties(file: NowlineFile): WaveFinding[] {
         if (isDefaultDeclaration(node)) {
             for (const prop of props) {
                 findings.push({
-                    severity: 'error',
+                    severity: 'warning',
                     message: defaultBannedMessage('wave', node.entityType),
                     node: prop,
                 });
@@ -685,7 +685,7 @@ export function evaluateWaveProperties(file: NowlineFile): WaveFinding[] {
         if (isSwimlaneDeclaration(node) || isMilestoneDeclaration(node)) {
             for (const prop of props) {
                 findings.push({
-                    severity: 'error',
+                    severity: 'warning',
                     code: 'NL.E1104',
                     args: {
                         reason: isSwimlaneDeclaration(node) ? 'swimlane' : 'milestone',
@@ -700,7 +700,7 @@ export function evaluateWaveProperties(file: NowlineFile): WaveFinding[] {
         if (!isItemDeclaration(node) && !isGroupBlock(node) && !isParallelBlock(node)) {
             for (const prop of props) {
                 findings.push({
-                    severity: 'error',
+                    severity: 'warning',
                     code: 'NL.E1104',
                     args: { reason: 'other', type: waveKindOf(node), name },
                     node: prop,

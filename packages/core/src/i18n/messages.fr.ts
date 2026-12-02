@@ -208,7 +208,7 @@ export const messages: MessageBundle = {
         `Propriété de directive inconnue «\u00A0${a.key}\u00A0». Valeurs admises\u00A0: ${a.allowed}.`,
     'NL.E0103': (a: { key: string }) => `Propriété de directive «\u00A0${a.key}\u00A0» en double.`,
     'NL.E0104': (a: { value: string }) =>
-        `Locale invalide «\u00A0${a.value}\u00A0». Utilisez une étiquette BCP-47 telle que «\u00A0en-US\u00A0», «\u00A0fr\u00A0» ou «\u00A0fr-CA\u00A0».`,
+        `Locale invalide «\u00A0${a.value}\u00A0». Utilisez une étiquette BCP-47 telle que «\u00A0en-US\u00A0», «\u00A0fr\u00A0» ou «\u00A0fr-CA\u00A0». Elle est ignorée.`,
 
     // Include
     'NL.E0200': (a: { value: string }) =>
@@ -245,7 +245,7 @@ export const messages: MessageBundle = {
     'NL.E0204': (a: { path: string; chain: string }) =>
         `Include circulaire\u00A0: ${q(a.path)} est déjà en cours d'inclusion (${a.chain}).`,
     'NL.E0205': (a: { path: string }) =>
-        `Include ${q(a.path)} en double. Incluez chaque fichier une seule fois.`,
+        `Include ${q(a.path)} en double. Incluez chaque fichier une seule fois. La répétition est ignorée.`,
     'NL.E0206': (a: { path: string }) =>
         `Impossible d'isoler ${q(a.path)}\u00A0: il ne déclare aucune roadmap.`,
     'NL.E0207': (a: E0207Args) => {
@@ -316,7 +316,7 @@ export const messages: MessageBundle = {
     'NL.E0407': (a: { value: string }) =>
         `Calendrier invalide «\u00A0${a.value}\u00A0». Doit être business, full ou custom.`,
     'NL.E0408': (a: { key: string }) =>
-        `La propriété «\u00A0${a.key}\u00A0» exige au moins une valeur.`,
+        `La propriété «\u00A0${a.key}\u00A0» a une liste vide, qui ne définit rien. Elle est ignorée.`,
     'NL.E0410': (a: { key: string }) =>
         `«\u00A0${a.key}:\u00A0» n'accepte qu'une seule date inline par direction\u00A0; regroupez les dates en une seule date contraignante ou utilisez une ancre déclarée.`,
     'NL.E0411': (a: { key: string; type: string }) =>
@@ -324,7 +324,7 @@ export const messages: MessageBundle = {
     'NL.E0412': (a: { key: string; date: string }) =>
         `La date inline «\u00A0${a.date}\u00A0» dans «\u00A0${a.key}:\u00A0» exige que la roadmap déclare «\u00A0start:\u00A0». Ajoutez start:AAAA-MM-JJ à la roadmap.`,
     'NL.E0413': (a: { key: string; date: string; start: string }) =>
-        `La date inline «\u00A0${a.date}\u00A0» dans «\u00A0${a.key}:\u00A0» précède le début de la roadmap (${a.start}).`,
+        `La date inline «\u00A0${a.date}\u00A0» dans «\u00A0${a.key}:\u00A0» précède le début de la roadmap (${a.start}). La date est ignorée.`,
     'NL.E0414': (a: { value: string }) =>
         `Lien invalide «\u00A0${a.value}\u00A0». Utilisez une URL absolue en http:// ou https://, ou une URL «\u00A0mailto:\u00A0» entre guillemets.`,
     'NL.E0415': (a: { key: string }) =>
@@ -462,6 +462,10 @@ export const messages: MessageBundle = {
         `«\u00A0${a.key}:none\u00A0» sur «\u00A0default ${a.entityType}\u00A0» ne fait rien\u00A0: une entité sans ${a.key}: n'en a déjà aucun. Retirez-le.`,
     'NL.W0709': (a: { key: string; value: string; owner: string; type: string }) =>
         `${a.key}:${a.value} sur ${a.owner} désigne ${a.type} «\u00A0${a.value}\u00A0», contre lequel rien n'est planifié\u00A0: le ${a.key}: n'a donc aucun effet et les exports l'omettent. Désignez un item, group, parallel, swimlane, milestone, anchor ou wave, ou une date.`,
+    'NL.W0710': (a: { value: string; type: string }) =>
+        `Le «\u00A0on:\u00A0» de la note de bas de page désigne ${a.type} «\u00A0${a.value}\u00A0», qui n'a aucune place sur le graphique pour le numéro de la note\u00A0: la note n'y est pas rattachée. Ses autres cibles restent valables.`,
+    'NL.W0711': (a: { key: 'after' | 'before'; ref: string; name: string; type: string }) =>
+        `${a.key}:${a.ref} sur une pause de «\u00A0${a.name}\u00A0» désigne ${a.type} «\u00A0${a.ref}\u00A0», contre lequel rien n'est planifié\u00A0: ce terme est sans effet et la pause lit ses autres termes.`,
 
     // Vagues
     'NL.E1100': (a: E1100Args) =>

@@ -122,14 +122,14 @@ swimlane a "A"
     });
 
     it('takes no default on the break line itself', async () => {
-        // `status:` is an error on a break whatever the default says; the break
-        // is skipped, so the item keeps one stretch.
+        // `status:` is ignored on a break (NL.E1201, a warning) whatever the
+        // default says: the break stands with its two pause keys.
         const s = await scheduleOf(`${HEADER}
 swimlane a "A"
   item plain "Plain" duration:4w
     break after:1w duration:1w status:done
 `);
-        expect(s.items.get('plain')?.stretches).toBeUndefined();
+        expect(s.items.get('plain')?.stretches).toHaveLength(2);
         expect(s.items.get('plain')?.days).toBe(28);
     });
 });

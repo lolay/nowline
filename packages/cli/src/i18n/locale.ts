@@ -1,5 +1,5 @@
 import type { NowlineFile } from '@nowline/core';
-import { findProp } from '@nowline/core/internal';
+import { findProp, usableLocale } from '@nowline/core/internal';
 
 // Resolve the operator-locale override from CLI flag, environment, and
 // `.nowlinerc`. See `specs/localization.md` for the two-chain model.
@@ -101,7 +101,7 @@ export function describeContentLocaleSource(
  * absent, malformed, or omits the property.
  */
 export function readDirectiveLocale(file: NowlineFile | undefined): string | undefined {
-    return findProp(file?.directive?.properties ?? [], 'locale')?.value || undefined;
+    return usableLocale(findProp(file?.directive?.properties ?? [], 'locale')?.value) || undefined;
 }
 
 /**

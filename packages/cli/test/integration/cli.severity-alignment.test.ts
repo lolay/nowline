@@ -1,0 +1,182 @@
+// Diagnostic severity alignment (specs/dsl.md § Diagnostic severity): each mistake below is a
+// warning, and the output is exactly that of the file without the offending term.
+import { existsSync, promises as fs } from 'node:fs';
+import * as path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { packageRoot, runCliBuilt, withTempDir } from '../helpers.js';
+
+const distEntry = path.join(packageRoot, 'dist', 'index.js');
+const describeBuilt = existsSync(distEntry) ? describe : describe.skip;
+
+const NO_LOCALE_ENV = { LC_ALL: '', LC_MESSAGES: '', LANG: '' };
+
+// [what, file with the mistake, the same file without the offending term]
+const CASES: Array<[string, string, string]> = [
+    [
+        'NL.E1106',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nanchor kick date:2026-01-05\nwave w1 "W1"\nwave w2 "W2" after:[kick, a]\nswimlane s\n  item a "A" duration:1w wave:w1\n  item b "B" duration:1w wave:w2\n',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nanchor kick date:2026-01-05\nwave w1 "W1"\nwave w2 "W2" after:[kick]\nswimlane s\n  item a "A" duration:1w wave:w1\n  item b "B" duration:1w wave:w2\n',
+    ],
+    [
+        'NL.E0905',
+        'nowline v1\nconfig\nnon-working long every:[sat, sat]\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w\n',
+        'nowline v1\nconfig\nnon-working long every:[sat]\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w\n',
+    ],
+    [
+        'NL.E0803',
+        'nowline v1\nconfig\nstyle loud\n  bg: red\n  bgg: blue\n\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w style:loud\n',
+        'nowline v1\nconfig\nstyle loud\n  bg: red\n\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w style:loud\n',
+    ],
+    [
+        'NL.E0809',
+        'nowline v1\nconfig\nsymbol coin unicode:"$" colour:red\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w icon:coin\n',
+        'nowline v1\nconfig\nsymbol coin unicode:"$"\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w icon:coin\n',
+    ],
+    [
+        'NL.E0817',
+        'nowline v1\nconfig\ncolor brand "Brand" light:#2f855a dark:#48bb78 lite:#ffffff\nstyle st\n  bg: brand\n\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w style:st\n',
+        'nowline v1\nconfig\ncolor brand "Brand" light:#2f855a dark:#48bb78\nstyle st\n  bg: brand\n\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w style:st\n',
+    ],
+    [
+        'NL.E0901',
+        'nowline v1\nconfig\nnon-working h date:2026-01-12 label:"Presidents"\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w\n',
+        'nowline v1\nconfig\nnon-working h date:2026-01-12\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w\n',
+    ],
+    [
+        'unknown calendar property',
+        'nowline v1\nconfig\ncalendar\n  days-per-week: 5\n  days-per-month: 20\n  days-per-quarter: 60\n  days-per-year: 240\n  bogus: 1\n\nroadmap r "R" start:2026-01-05 calendar:custom\nswimlane s\n  item a "A" duration:2w\n',
+        'nowline v1\nconfig\ncalendar\n  days-per-week: 5\n  days-per-month: 20\n  days-per-quarter: 60\n  days-per-year: 240\n\nroadmap r "R" start:2026-01-05 calendar:custom\nswimlane s\n  item a "A" duration:2w\n',
+    ],
+    [
+        'NL.E0804',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w bg:red\n',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w\n',
+    ],
+    [
+        'NL.E1104',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nwave w1 "W1"\nswimlane s wave:w1\n  item a "A" duration:2w wave:w1\n',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nwave w1 "W1"\nswimlane s\n  item a "A" duration:2w wave:w1\n',
+    ],
+    [
+        'NL.E1105',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nanchor x date:2026-02-02\nwave w1 "W1" before:x date:2026-03-01 length:3w capacity:4 wave:w1\nswimlane s\n  item a "A" duration:2w wave:w1\n',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nanchor x date:2026-02-02\nwave w1 "W1"\nswimlane s\n  item a "A" duration:2w wave:w1\n',
+    ],
+    [
+        'NL.E1201',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:4w\n    break after:1w duration:1w size:3w\n',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:4w\n    break after:1w duration:1w\n',
+    ],
+    [
+        'NL.E0413',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w after:2025-12-01\n',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w\n',
+    ],
+    [
+        'NL.E0104',
+        'nowline v1 locale:zzzzzz\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w\n',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w\n',
+    ],
+    [
+        'NL.E0408',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w\n  item b "B" duration:1w after:[]\n',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w\n  item b "B" duration:1w\n',
+    ],
+    [
+        'NL.W0710',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nperson sam "Sam"\nfootnote n1 "Note" on:[a, sam]\nswimlane s\n  item a "A" duration:2w\n',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nperson sam "Sam"\nfootnote n1 "Note" on:[a]\nswimlane s\n  item a "A" duration:2w\n',
+    ],
+    [
+        'footnote: on an entity',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nfootnote n1 "Note" on:a\nswimlane s\n  item a "A" duration:2w footnote:n1\n',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nfootnote n1 "Note" on:a\nswimlane s\n  item a "A" duration:2w\n',
+    ],
+    [
+        'size/duration on a group',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  group g duration:9w remaining:50%\n    item a "A" duration:2w\n    item c "C" duration:1w\n',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  group g\n    item a "A" duration:2w\n    item c "C" duration:1w\n',
+    ],
+    [
+        'duration on a parallel',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  parallel p duration:9w\n    item a "A" duration:2w\n    item c "C" duration:1w\n',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  parallel p\n    item a "A" duration:2w\n    item c "C" duration:1w\n',
+    ],
+    [
+        'banned key on a default line',
+        'nowline v1\nconfig\ndefault item duration:3w\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w\n',
+        'nowline v1\nconfig\ndefault item\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w\n',
+    ],
+    [
+        'wave: on a default line',
+        'nowline v1\nconfig\ndefault item wave:w1\nroadmap r "R" start:2026-01-05\nwave w1 "W1"\nswimlane s\n  item a "A" duration:2w\n',
+        'nowline v1\nconfig\ndefault item\nroadmap r "R" start:2026-01-05\nwave w1 "W1"\nswimlane s\n  item a "A" duration:2w\n',
+    ],
+    [
+        'NL.W0711',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nperson sam "Sam"\nswimlane s\n  item a "A" duration:2w\n  item b "B" duration:4w\n    break after:[a, sam] duration:1w\n',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nperson sam "Sam"\nswimlane s\n  item a "A" duration:2w\n  item b "B" duration:4w\n    break after:[a] duration:1w\n',
+    ],
+];
+
+async function render(source: string, files: Record<string, string> = {}) {
+    return withTempDir(async (dir) => {
+        await fs.writeFile(path.join(dir, 'in.nowline'), source);
+        for (const [name, contents] of Object.entries(files)) {
+            await fs.writeFile(path.join(dir, name), contents);
+        }
+        return runCliBuilt(['in.nowline', '-o', '-'], { cwd: dir, env: NO_LOCALE_ENV });
+    });
+}
+
+describeBuilt('warnings that drop the offending term (requires `pnpm build`)', () => {
+    it.each(CASES)(
+        '%s: exit 0, a warning, the output of the file without it',
+        async (_what, bad, good) => {
+            const withMistake = await render(bad);
+            const without = await render(good);
+            expect(without.exitCode).toBe(0);
+            expect(withMistake.exitCode).toBe(0);
+            expect(withMistake.stderr).toContain('warning:');
+            expect(withMistake.stderr).not.toContain('error:');
+            expect(withMistake.stdout).toBe(without.stdout);
+        },
+    );
+
+    it('NL.E0205: a duplicate include is a warning and the output is that of one include', async () => {
+        const inc = 'config\nstatus ok "OK"\n';
+        const head = 'nowline v1\ninclude "inc.nowline"\n';
+        const rest = 'roadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w\n';
+        const twice = await render(`${head}include "inc.nowline"\n${rest}`, {
+            'inc.nowline': `nowline v1\n${inc}`,
+        });
+        const once = await render(`${head}${rest}`, { 'inc.nowline': `nowline v1\n${inc}` });
+        expect(twice.exitCode).toBe(0);
+        expect(twice.stderr).toContain('warning:');
+        expect(twice.stdout).toBe(once.stdout);
+    });
+
+    it('the errors that remain: a lone non-schedulable break term, a footnote with nothing to attach to', async () => {
+        const lone = await render(
+            'nowline v1\nroadmap r "R" start:2026-01-05\nperson sam "Sam"\nswimlane s\n  item a "A" duration:2w\n  item b "B" duration:4w\n    break after:sam duration:1w\n',
+        );
+        expect(lone.exitCode).toBe(1);
+        const none = await render(
+            'nowline v1\nroadmap r "R" start:2026-01-05\nperson sam "Sam"\nfootnote n1 "Note" on:sam\nswimlane s\n  item a "A" duration:2w\n',
+        );
+        expect(none.exitCode).toBe(1);
+    });
+
+    it('an empty list that leaves a construct underdetermined keeps that error', async () => {
+        const size = await render(
+            'nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" size:[]\n',
+        );
+        expect(size.exitCode).toBe(1);
+        expect(size.stderr).toContain('requires a "size:" or "duration:"');
+        const on = await render(
+            'nowline v1\nroadmap r "R" start:2026-01-05\nfootnote n1 "N" on:[]\nswimlane s\n  item a "A" duration:2w\n',
+        );
+        expect(on.exitCode).toBe(1);
+        expect(on.stderr).toContain('requires an "on:"');
+    });
+});

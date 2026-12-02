@@ -132,6 +132,8 @@ export type MessageCode =
     | 'NL.W0707' // footnotes-past-shown-max
     | 'NL.W0708' // unset-on-default
     | 'NL.W0709' // schedule-reference-not-target
+    | 'NL.W0710' // footnote-target-not-drawn
+    | 'NL.W0711' // break-reference-not-schedulable
 
     // Waves (NL.E1100–E1199)
     | 'NL.E1100' // wave-needs-id
@@ -259,6 +261,8 @@ export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.W0707',
     'NL.W0708',
     'NL.W0709',
+    'NL.W0710',
+    'NL.W0711',
     'NL.E1100',
     'NL.E1101',
     'NL.E1102',

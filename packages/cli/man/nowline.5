@@ -1291,7 +1291,8 @@ The wave cannot open before the latest of its elements.
 Each element must be an anchor id, the id of a milestone that has
 .Sy date: ,
 or an ISO date (at most one date); any other kind of entity is
-.Sy NL.E1106 .
+.Sy NL.E1106 ,
+a warning, and that element is ignored.
 A gap between one wave's end and the next wave's floor is allowed.
 .It Sy style:
 Wave colours: the style's
@@ -1328,7 +1329,8 @@ Keys not allowed on a
 .Sy wave :
 .Sy before: , date: , start: , length: , duration: , size: ,
 .Sy capacity: , remaining: , wave:
-.Pq Sy NL.E1105 .
+.Pq Sy NL.E1105 ,
+a warning: the key is ignored.
 A wave's span comes from its items.
 To give a wave a deadline, add a dated milestone
 .Sy after:<wave> ;
@@ -1798,9 +1800,9 @@ Valid pairs:
 The keys
 .Sy size: ,
 .Sy wave: ,
-and every other key are errors on a break
+and every other key are warnings on a break
 .Pq Sy NL.E1201 :
-the work, status, owner, labels and style stay on the item.
+the key is ignored, so the work, status, owner, labels and style stay on the item.
 To resume in a later wave, use
 .Sy before:<wave> .
 .Pp
@@ -2596,12 +2598,14 @@ takes one of them
 A key in a
 .Sy style
 block that is not a style property is
-.Sy NL.E0803 .
+.Sy NL.E0803 ,
+a warning: the key is ignored.
 .It
 A raw style property
 .Pq Sy bg: , Sy icon: , Sy capacity-icon: , No ...
 on an entity in the roadmap section is
-.Sy NL.E0804 ;
+.Sy NL.E0804 ,
+a warning, and is ignored;
 declare a named
 .Sy style
 in
@@ -2747,6 +2751,7 @@ Its only keys are
 and
 .Sy every:
 .Pq Sy NL.E0901 ,
+a warning for any other key, which is ignored,
 and
 .Sy start:
 and
@@ -2766,7 +2771,8 @@ is not before
 values are weekday names
 .Pq Sy NL.E0904
 and each appears at most once
-.Pq Sy NL.E0905 .
+.Pq Sy NL.E0905 ,
+a warning: a repeat is ignored.
 .It
 The open-ended week keeps at least one working weekday
 .Pq Sy NL.E0906 .
@@ -2912,6 +2918,13 @@ the file renders under
 the one on its own
 .Sy roadmap
 line, else its parent's.
+A date before that start is
+.Sy NL.E0413 ,
+a warning, and is ignored; a missing
+.Sy start:
+is
+.Sy NL.E0412 ,
+an error.
 A
 .Sy roadmap:ignore
 child, whose content is dropped, keeps a
@@ -2959,20 +2972,22 @@ join, or an
 that names the item's own wave, a later wave, or work in a later wave
 (directly or through a chain of other work).
 .It Sy NL.E1104
+A warning.
 .Sy wave:
 on a swimlane, a milestone, or any entity other than item, group,
-or parallel.
+or parallel is ignored.
 .It Sy NL.E1105
-A key that is not allowed on a wave
+A warning: a key that is not allowed on a wave
 .Po
 .Sy before: , date: , start: , length: , duration: , size: ,
 .Sy capacity: , remaining: , wave:
 .Pc .
 .It Sy NL.E1106
+A warning.
 A wave's
 .Sy after:
 names something other than an anchor, a dated milestone, or one ISO
-date.
+date; that element is ignored.
 .It Sy NL.W1100
 A
 .Sy before:
@@ -3020,9 +3035,10 @@ A break does not have exactly two of
 .Sy after: , before: , duration: ,
 or repeats one of them.
 .It Sy NL.E1201
+A warning.
 A key that is not allowed on a break:
 .Sy size: , wave: ,
-or any other key.
+or any other key; it is ignored.
 .It Sy NL.E1202
 .Sy after:<offset>
 with
@@ -3047,9 +3063,17 @@ is allowed only on an item without a wave, and a break cannot name a
 wave when the wave is inherited from a group or parallel.
 .It Sy NL.E1205
 A reference to a floating milestone, to an identifier no schedule reads
-(a person, team, label, size, status, footnote or the roadmap), or a
+(a person, team, label, size, status, footnote or the roadmap) when it is
+the only term of its list, or a
 .Sy before:
 that names a swimlane, group or parallel enclosing the item.
+.It Sy NL.W0711
+A break's
+.Sy after:
+or
+.Sy before:
+list names an identifier no schedule reads but keeps another term:
+the identifier is ignored.
 .El
 .Pp
 A loop through a break's references is the existing
@@ -3139,7 +3163,8 @@ takes only
 and
 .Sy description ;
 any other property is
-.Sy NL.E0809 .
+.Sy NL.E0809 ,
+a warning, and is ignored.
 .It
 A
 .Sy symbol
@@ -3191,7 +3216,8 @@ takes only
 and
 .Sy description ;
 any other property is
-.Sy NL.E0817 .
+.Sy NL.E0817 ,
+a warning, and is ignored.
 .It
 A
 .Sy color

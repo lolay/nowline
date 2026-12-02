@@ -132,9 +132,12 @@ export function checkMilestoneAgainstStart(
     }
 }
 
+// A key written with a value, as opposed to an empty list (`on:[]`).
+const hasValue = (p: EntityProperty): boolean => p.value !== undefined || p.values.length > 0;
+
 // --- Rule 13: Footnote requires on ---
 export function checkFootnoteOn(footnote: FootnoteDeclaration, accept: ValidationAcceptor): void {
-    const hasOn = footnote.properties.some((p) => propKey(p) === 'on');
+    const hasOn = footnote.properties.some((p) => propKey(p) === 'on' && hasValue(p));
     if (!hasOn) {
         acceptTr(accept, 'error', { node: footnote }, 'NL.E0505');
     }
@@ -158,7 +161,7 @@ export function checkNoFootnoteProperty(
     for (const prop of node.properties) {
         if (propKey(prop) === 'footnote') {
             accept(
-                'error',
+                'warning',
                 `Property "footnote:" is not valid on ${describeNode(node)}. ` +
                     'Footnotes attach via "on:" on the footnote declaration — ' +
                     'declare `footnote <id> on:<target-id>` instead.',
@@ -170,8 +173,9 @@ export function checkNoFootnoteProperty(
 
 // --- Rule 10: Item requires either size: or duration: ---
 export function checkItemRequiredDuration(item: ItemDeclaration, accept: ValidationAcceptor): void {
-    const hasDuration = item.properties.some((p) => propKey(p) === 'duration');
-    const hasSize = item.properties.some((p) => propKey(p) === 'size');
+    // An empty list (`size:[]`, NL.E0408) sets nothing, so it is not a size.
+    const hasDuration = item.properties.some((p) => propKey(p) === 'duration' && hasValue(p));
+    const hasSize = item.properties.some((p) => propKey(p) === 'size' && hasValue(p));
     if (!hasDuration && !hasSize) {
         acceptTr(accept, 'error', { node: item }, 'NL.E0600', { name: displayName(item) });
     }
@@ -186,7 +190,7 @@ export function checkNoComputedProperties(
         const key = propKey(prop);
         if (key === 'size' || key === 'duration' || key === 'remaining' || key === 'capacity') {
             accept(
-                'error',
+                'warning',
                 `"${key}" is not valid on ${node.$type === 'ParallelBlock' ? 'parallel' : 'group'} (computed from children).`,
                 {
                     node: prop,

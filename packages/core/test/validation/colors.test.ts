@@ -160,7 +160,14 @@ describe('per-declaration codes', () => {
     });
 
     it('NL.E0817: a key a color does not take', async () => {
-        expect(await codesOf('color c light:#fff wave:w bg:red')).toEqual(['NL.E0817', 'NL.E0817']);
+        // A warning: the keys are ignored, so there is no error.
+        expect(await codesOf('color c light:#fff wave:w bg:red')).toEqual([]);
+        const r = await parse(`config\ncolor c light:#fff wave:w bg:red\n${BODY}`);
+        expect(
+            r.diagnostics
+                .filter((d) => d.severity === 2)
+                .map((d) => (d.data as { code: string }).code),
+        ).toEqual(['NL.E0817', 'NL.E0817']);
     });
 
     it('NL.E0818: a duplicate id in one file', async () => {

@@ -195,11 +195,9 @@ export const BARE_DURATION_SUFFIX_RE = /^[dwmqy]$/;
 // `ascii:"..."` fallback property after Langium has stripped the surrounding quotes.
 export const ASCII_FALLBACK_RE = /^[\x20-\x7E]{1,3}$/;
 
-// BCP-47 language tag, simplified to the subset Nowline cares about: a 2- or 3-letter
-// primary language subtag followed by an optional region subtag (2 letters or 3 digits).
-// Permissive enough for `fr`, `fr-CA`, `zh-CN`, `es-419` while rejecting obvious typos.
-// The runtime resolver does the actual fallback work; this regex just gates input shape.
-export const BCP47_RE = /^[a-zA-Z]{2,3}(-[a-zA-Z]{2}|-\d{3})?$/;
+// `BCP47_RE` lives in value-tables.ts, with `isLocaleTag`, so layout and the CLI
+// read the same shape the validator judges.
+export { BCP47_RE } from '../value-tables.js';
 
 // From value-tables.ts, held as a set for the membership check.
 export const INCLUDE_MODES: ReadonlySet<string> = new Set(INCLUDE_MODE_LIST);

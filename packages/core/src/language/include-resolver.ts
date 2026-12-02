@@ -441,6 +441,7 @@ async function resolveFile(
         const childAbsPath = located.absPath;
 
         if (seenIncludes.has(childAbsPath)) {
+            // A repeat of an include is dropped; the first one stands.
             fail('NL.E0205', { path: childRelPath });
             continue;
         }
@@ -556,7 +557,7 @@ function includeError<K extends MessageCode>(
     ...args: MessageArgs<K>
 ): ResolveDiagnostic {
     return {
-        severity: 'error',
+        severity: code === 'NL.E0205' ? 'warning' : 'error',
         message: tr('en-US', code, ...args),
         sourcePath,
         ...nodeLocation(inc, 'path'),

@@ -599,14 +599,13 @@ When an author needs a glyph not in the library, the `symbol` config declaration
 
 When multiple style sources apply to an entity, the renderer resolves them in this order (highest priority first):
 
-1. **Entity inline properties** — style properties set directly on the entity (e.g., `item auth-refactor bg:red`).
-2. **Entity `style:` reference** — a named style referenced on the entity (e.g., `item auth-refactor style:risky`).
-3. **Config `defaults`** — the `default <entity>` line for the entity type. Its `style:` reference applies first and the line's raw style properties apply on top of it, the same order levels 1 and 2 use on the entity, so `default item style:subtle bg:red` reads as "`subtle`, but red". Both sit below the entity's own style.
-4. **Nowline system defaults** — built-in colors and styling when nothing is specified.
+1. **Entity `style:` reference** — a named style referenced on the entity (e.g., `item auth-refactor style:risky`). A raw style key written on the entity itself (`item auth-refactor bg:red`) is no level: it is `NL.E0804`, a warning, and is ignored.
+2. **Config `defaults`** — the `default <entity>` line for the entity type. Its `style:` reference applies first and the line's raw style properties apply on top of it, so `default item style:subtle bg:red` reads as "`subtle`, but red". Both sit below the entity's own style.
+3. **Nowline system defaults** — built-in colors and styling when nothing is specified.
 
 An entity's `labels:` are not a level. A label's `style:` styles only that label's chip, never the entity it is on ([`dsl.md`](./dsl.md) § Label Declaration); see [Labels](#labels). To color every bar tagged `enterprise`, put `style:` on those items or use `default item style:`.
 
-**Isolate scoping:** When an entity originates from an included file, style resolution uses the scope determined by the include's modes: `style:` references (level 2, and a label's `style:` for its chip) and `defaults` (level 3) resolve against whichever config scope is active under `config:isolate` / `config:merge`; label entities themselves are governed by `roadmap:isolate` / `roadmap:merge`, matching their roadmap-section classification.
+**Isolate scoping:** When an entity originates from an included file, style resolution uses the scope determined by the include's modes: `style:` references (level 1, and a label's `style:` for its chip) and `defaults` (level 2) resolve against whichever config scope is active under `config:isolate` / `config:merge`; label entities themselves are governed by `roadmap:isolate` / `roadmap:merge`, matching their roadmap-section classification.
 
 ### Entity icons
 

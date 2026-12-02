@@ -1,0 +1,7 @@
+```release-note:changed
+These diagnostics are now warnings instead of errors, so a file with only that mistake validates and renders as it would without the offending term, and exits 0: `NL.E1106` (a wave's `after:` naming a non-anchor), `NL.E0905` (a weekday repeated in `every:`), `NL.E0803`, `NL.E0809`, `NL.E0817` and `NL.E0901` (an unknown key on a style, symbol, color or calendar declaration, and an unknown `calendar` or `scale` property), `NL.E0804` (a raw style key on a roadmap entity), `NL.E1104` and `NL.E1105` (`wave:` on an entity that cannot take it, a banned key on a wave), `NL.E1201` (a stray key on a break, which no longer collapses the break), `NL.E0205` (a repeated include), `NL.E0413` (an inline date before the roadmap `start:`), `NL.E0104` (an invalid `locale:`, read as no locale), `NL.E0408` (an empty list on a key that needs a value, read as unset), `footnote:` on a non-config entity, `wave:` or a banned key on a `default` line, and `size:`, `duration:`, `remaining:` or `capacity:` on a group or parallel. `NL.E0102` and `NL.E0412` stay errors. Codes keep their names.
+```
+
+```release-note:changed
+In a list of references a bad term is dropped with a warning when another good term remains, and is an error only when none remains. A footnote `on:[a, sam]` naming a person is the new warning `NL.W0710` (`NL.E0506` stays the error when no target can show the footnote number), and a break `after:[a, sam]` is the new warning `NL.W0711` (`NL.E1205` stays the error for `after:sam`).
+```

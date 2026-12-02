@@ -65,10 +65,12 @@ export type BreakFindingCode =
     | 'NL.E1202'
     | 'NL.E1203'
     | 'NL.E1204'
-    | 'NL.E1205';
+    | 'NL.E1205'
+    | 'NL.W0711';
 
 type FindingBase = {
-    severity: 'error';
+    /** `NL.E1201` alone is a warning: the stray key is ignored and the break stands. */
+    severity: 'error' | 'warning';
     /** Node whose range the diagnostic covers. */
     node: AstNode;
     /** Optional property of `node` to narrow the range (`'key'`, `'value'`, `'values'`). */
@@ -129,16 +131,14 @@ function checkShape(brk: BreakDeclaration): { findings: BreakFinding[]; pairKnow
     const byKey = new Map<BreakKey, EntityProperty[]>();
 
     // BK3: a key a break may not take.
-    let disallowed = false;
     for (const prop of brk.properties) {
         const key = propKey(prop);
         if (isBreakKey(key)) {
             byKey.set(key, [...(byKey.get(key) ?? []), prop]);
             continue;
         }
-        disallowed = true;
         findings.push({
-            severity: 'error',
+            severity: 'warning',
             code: 'NL.E1201',
             args:
                 key === 'size'
@@ -168,9 +168,9 @@ function checkShape(brk: BreakDeclaration): { findings: BreakFinding[]; pairKnow
     }
     const present = BREAK_KEYS.filter((k) => byKey.has(k));
     if (!repeated) {
-        // A break with a key it may not take reports that first: the key is often the
-        // missing one in disguise (`size:2w` for `after:2w`), so "too few" would repeat it.
-        if (present.length < 2 && !disallowed) {
+        // A key a break may not take is ignored (NL.E1201, a warning), so the
+        // count is of the pause keys left: `size:2w after:1w` has one.
+        if (present.length < 2) {
             findings.push({
                 severity: 'error',
                 code: 'NL.E1200',
@@ -439,10 +439,11 @@ export function erroredBreaks(
     for (const brk of breaksOf(item)) {
         const shape = checkShape(brk);
         if (
-            shape.findings.length > 0 ||
+            shape.findings.some((f) => f.severity === 'error') ||
             !shape.pairKnown ||
             checkPair(brk).length > 0 ||
-            (lookup !== undefined && checkReferences(item, brk, lookup).length > 0)
+            (lookup !== undefined &&
+                checkReferences(item, brk, lookup).some((f) => f.severity === 'error'))
         ) {
             out.add(brk);
         }
@@ -477,15 +478,31 @@ export function breakStatus(
     item: ItemDeclaration,
     waves: WaveContext,
     lookup?: (id: string) => AstNode | undefined,
-): { errored: Set<BreakDeclaration>; pieces: Array<number | undefined> } {
+): {
+    errored: Set<BreakDeclaration>;
+    pieces: Array<number | undefined>;
+    /** Per break, the reference ids layout drops (NL.W0711: nothing schedules against them). */
+    ignored: Map<BreakDeclaration, Set<string>>;
+} {
     const errored = erroredBreaks(item, lookup);
+    const ignored = new Map<BreakDeclaration, Set<string>>();
+    if (lookup !== undefined) {
+        for (const brk of breaksOf(item)) {
+            for (const f of checkReferences(item, brk, lookup)) {
+                if (f.code !== 'NL.W0711') continue;
+                const ids = ignored.get(brk) ?? new Set<string>();
+                ids.add(f.args.ref);
+                ignored.set(brk, ids);
+            }
+        }
+    }
     const walk = walkBreakWaves(item, errored, waves);
     // BK6 findings sit on a break's `after:` or `before:` property.
     for (const finding of walk.findings) {
         const owner = finding.node.$container;
         if (isBreakDeclaration(owner)) errored.add(owner);
     }
-    return { errored, pieces: walk.pieces };
+    return { errored, pieces: walk.pieces, ignored };
 }
 
 // --- BK7: references a break cannot take ---
@@ -502,7 +519,16 @@ function checkReferences(
     for (const prop of brk.properties) {
         const key = propKey(prop);
         if (key !== 'after' && key !== 'before') continue;
-        for (const { value, index } of elementsOf(prop)) {
+        const elements = elementsOf(prop);
+        // A term nothing schedules against is dropped with a warning when the
+        // list keeps another term, and is an error when it was the only one.
+        const unschedulable = elements.filter(({ value }) => {
+            if (!value || ISO_DATE_RE.test(value) || isBreakOffset(value)) return false;
+            const t = lookup(value);
+            return t !== undefined && !isFloatingMilestone(t) && !isScheduleTarget(t);
+        }).length;
+        const othersRemain = unschedulable < elements.length;
+        for (const { value, index } of elements) {
             if (!value || ISO_DATE_RE.test(value) || isBreakOffset(value)) continue;
             const target = lookup(value);
             if (!target) continue; // does not resolve: NL.E0302's alone
@@ -516,8 +542,19 @@ function checkReferences(
                 });
             } else if (!isScheduleTarget(target)) {
                 // A person, team, label, size, status, footnote or the
-                // roadmap: nothing schedules against it, so the break would
-                // keep one of its two values and read nothing.
+                // roadmap: nothing schedules against it. Dropped (NL.W0711)
+                // when the list keeps another term; with none left the break
+                // would read nothing from this key (NL.E1205).
+                if (othersRemain) {
+                    findings.push({
+                        severity: 'warning',
+                        code: 'NL.W0711',
+                        args: { key, ref: value, name, type: entityTypeLabel(target) },
+                        node: prop,
+                        ...locate(index),
+                    });
+                    continue;
+                }
                 findings.push({
                     severity: 'error',
                     code: 'NL.E1205',

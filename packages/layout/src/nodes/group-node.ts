@@ -17,9 +17,13 @@ import {
     containerHeaderFootnotes,
     containerOverrun,
 } from '../container-header-geometry.js';
-import { propValue, propValues } from '../dsl-utils.js';
+import { propValue } from '../dsl-utils.js';
 import { resolveEntityIcon } from '../entity-icon.js';
-import { computeContainerInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
+import {
+    computeContainerInlineDatePins,
+    inlineDateTerms,
+    pickInlineDate,
+} from '../inline-date-pin-geometry.js';
 import {
     footnoteNumbersOn,
     type LayoutContext,
@@ -98,8 +102,8 @@ export class GroupNode {
         const previousFlowKey = ctx.currentFlowKey;
         ctx.nextGroupId += 1;
         ctx.currentFlowKey = `${previousFlowKey}/group:${node.name ?? `group-${ctx.nextGroupId}`}`;
-        const afterDate = pickInlineDate(propValues(node.properties, 'after'));
-        const beforeRaw = propValues(node.properties, 'before');
+        const afterDate = pickInlineDate(inlineDateTerms(node.properties, 'after', ctx));
+        const beforeRaw = inlineDateTerms(node.properties, 'before', ctx);
         const beforeDate = pickInlineDate(beforeRaw);
         const chrome = containerChrome({
             drawn: !waveOnly,

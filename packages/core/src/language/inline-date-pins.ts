@@ -143,7 +143,7 @@ export function inlineDatePins(
                     case 'valid': {
                         const d = parseIsoDate(dateVal);
                         if (d && d < start.date) {
-                            acceptTr(accept, 'error', { node: prop }, 'NL.E0413', {
+                            acceptTr(accept, 'warning', { node: prop }, 'NL.E0413', {
                                 key,
                                 date: dateVal,
                                 start: start.iso,

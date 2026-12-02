@@ -107,7 +107,7 @@ export function checkDirectiveProperties(
         if (key === 'locale') {
             const raw = prop.value;
             if (!BCP47_RE.test(raw)) {
-                acceptTr(accept, 'error', { node: prop, property: 'value' }, 'NL.E0104', {
+                acceptTr(accept, 'warning', { node: prop, property: 'value' }, 'NL.E0104', {
                     value: raw,
                 });
             }

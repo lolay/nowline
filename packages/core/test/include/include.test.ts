@@ -142,7 +142,7 @@ describe('include resolver', () => {
         });
         expect(
             result.diagnostics.some(
-                (d) => d.severity === 'error' && /Duplicate include/i.test(d.message),
+                (d) => d.severity === 'warning' && /Duplicate include/i.test(d.message),
             ),
         ).toBe(true);
     });
@@ -1313,14 +1313,14 @@ swimlane platform "Backlog"
         // WV8 reuses rule 23's fixed English text (§6.2), so in a child it is
         // the one uncoded wave-rule resolver diagnostic; `rule: 'wave'` still
         // routes it like the coded ones.
-        it('WV8 in a child is an uncoded, wave-marked error at the child path', async () => {
+        it('WV8 in a child is an uncoded, wave-marked warning at the child path', async () => {
             const result = await resolveAt({
                 'program.nowline': `include "./c.nowline"\nroadmap r "R"\n${withWaves(['swimlane s', '  item x duration:1w wave:w1'])}`,
                 'c.nowline': `config\ndefault item wave:w1\n${withWaves(['swimlane c', '  item y duration:1w wave:w1'])}`,
             });
             expect(result.diagnostics).toEqual([
                 {
-                    severity: 'error',
+                    severity: 'warning',
                     message:
                         '"wave" cannot be set on "default item". Identity-defining, sizing, sequencing, reference, and prose properties must be explicit on each entity.',
                     sourcePath: abs('c.nowline'),
@@ -1516,17 +1516,24 @@ swimlane platform "Backlog"
             });
             const errors = result.diagnostics.filter((d) => d.severity === 'error');
             expect(errors.map((d) => [d.code, d.sourcePath, d.line])).toEqual([
-                ['NL.E0205', abs('program.nowline'), 1],
                 ['NL.E0203', abs('program.nowline'), 2],
                 ['NL.E0206', abs('program.nowline'), 3],
                 ['NL.E0204', abs('loop.nowline'), 0],
                 ['NL.E0207', abs('program.nowline'), 5],
             ]);
             for (const d of errors) expect(isRoutedResolveDiagnostic(d)).toBe(true);
-            expect(errors[3].message).toBe(
+            expect(errors[2].message).toBe(
                 'Circular include: "./program.nowline" is already being included (program.nowline → loop.nowline → program.nowline).',
             );
-            const warnings = result.diagnostics.filter((d) => d.severity === 'warning');
+            // A repeated include is a coded, routed warning (the repeat is ignored).
+            const repeat = result.diagnostics.filter((d) => d.code === 'NL.E0205');
+            expect(repeat.map((d) => [d.severity, d.sourcePath, d.line])).toEqual([
+                ['warning', abs('program.nowline'), 1],
+            ]);
+            expect(isRoutedResolveDiagnostic(repeat[0])).toBe(true);
+            const warnings = result.diagnostics.filter(
+                (d) => d.severity === 'warning' && d.code !== 'NL.E0205',
+            );
             expect(warnings.map((d) => d.message)).toEqual([
                 'Person "sam" from a.nowline is shadowed by the parent\'s definition.',
             ]);

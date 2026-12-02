@@ -119,7 +119,7 @@ Neither takes a description. `EntityName` is the waves precedent (§4.4): the ba
 - **a range:** `start:` and `end:` without `every:`, which is the same as listing every date between them;
 - **a recurrence:** `every:`, with `start:` and `end:` both optional. Without either bound it is open-ended, the weekly pattern that holds for every week of the file. With one bound it is open on the other side. With both it holds only inside the window.
 
-Anything else is `NL.E0900`: no properties, `date:` with any other key, or a lone `start:` or `end:`. `start:` and `end:` take one date each (a one-element bracket is that date; two or more is `NL.E0902`). Any key other than the four is `NL.E0901`, including `style:`, `labels:`, `link:` and `wave:`.
+Anything else is `NL.E0900`: no properties, `date:` with any other key, or a lone `start:` or `end:`. `start:` and `end:` take one date each (a one-element bracket is that date; two or more is `NL.E0902`). Any key other than the four is `NL.E0901`, a warning (the key is ignored), including `style:`, `labels:`, `link:` and `wave:`.
 
 **Precedence, by specificity (decision 18).** On any day, the most specific declaration that covers it decides, and a `working` declaration wins a tie:
 
@@ -236,9 +236,9 @@ The `non-working` and `working` declarations share one check, and the kind in a 
 
 | Rule | Severity | Check |
 |---|---|---|
-| NW1 | error | A declaration is one of the three shapes of §4.1: `date:` alone; `start:` and `end:` without `every:`; or `every:` with optional `start:` and `end:`. Anything else is **`NL.E0900`**, once on the declaration. Any key other than `date`, `start`, `end` and `every` is **`NL.E0901`** on the property. `start:` or `end:` given a list is **`NL.E0902`**. |
+| NW1 | error, except `NL.E0901` (warning) | A declaration is one of the three shapes of §4.1: `date:` alone; `start:` and `end:` without `every:`; or `every:` with optional `start:` and `end:`. Anything else is **`NL.E0900`**, once on the declaration. Any key other than `date`, `start`, `end` and `every` is **`NL.E0901`** on the property. `start:` or `end:` given a list is **`NL.E0902`**. |
 | NW2 | error | Every date is a real ISO date (**`NL.E0405`**, one error per bad element, including the elements of a `date:` list and the single element of a bracketed `start:` / `end:`), and `end:` is not before `start:` (**`NL.E0903`**; equal is fine). |
-| NW3 | error | `every:` values are weekday names (**`NL.E0904`**) without duplicates (**`NL.E0905`**), and the open-ended week keeps one weekday working (**`NL.E0906`**). See below. |
+| NW3 | error, except `NL.E0905` (warning) | `every:` values are weekday names (**`NL.E0904`**) without duplicates (**`NL.E0905`**, a repeat is ignored), and the open-ended week keeps one weekday working (**`NL.E0906`**). See below. |
 | NW4 | warning | `days-per-week` differs from the number of weekdays the open-ended week leaves working (**`NL.W0705`**). `calendar:custom` with `days-per-week: 6` and no `every:` triggers it. |
 | NW5 | error | Duplicate id within one file, per keyword (**`NL.E0907`**): `non-working x` beside `working x` is fine. Include collisions use the existing config-merge warning (§4.3). |
 | NW6 | error | `non-working:` on `default roadmap` is `hide` or `show`. Shipped as **`NL.E0800`**; it also covers a `non-working:` value inside a `style` block, one error per bad value. |

@@ -31,7 +31,7 @@ import {
 } from '../capacity.js';
 import { propValue, propValues } from '../dsl-utils.js';
 import { entityIconLeadPx, resolveEntityIcon } from '../entity-icon.js';
-import { pickInlineDate } from '../inline-date-pin-geometry.js';
+import { inlineDateTerms, pickInlineDate } from '../inline-date-pin-geometry.js';
 import {
     type ChipRowSample,
     computeTitleBarExtra,
@@ -845,8 +845,8 @@ export function measureItem(
     const sizeRef = propValue(props, 'size');
     const sizeResolved = sizeRef ? (ctx.sizes.get(sizeRef) ?? null) : null;
     const durationDays = scheduledItemDays(ctx, node);
-    const afterRaw = propValues(props, 'after');
-    const beforeRaw = propValues(props, 'before');
+    const afterRaw = inlineDateTerms(props, 'after', ctx);
+    const beforeRaw = inlineDateTerms(props, 'before', ctx);
 
     // The bar spans exactly its dates (specs/true-width-layout.md §3.1):
     // the logical width is the span, and the box `ItemNode` paints is that

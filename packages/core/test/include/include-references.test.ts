@@ -244,15 +244,15 @@ describe('NL.E0506 in included files', () => {
             'host.nowline': host(mode).replace(' after:launch', ''),
             'child.nowline': teamChild,
         });
-        const found = result.diagnostics.filter((d) => d.code === 'NL.E0506');
+        const found = result.diagnostics.filter((d) => d.code === 'NL.W0710');
         expect(found.map((d) => [path.basename(d.sourcePath), d.line, d.message])).toEqual([
-            ['child.nowline', 9, tr('en-US', 'NL.E0506', args)],
+            ['child.nowline', 9, tr('en-US', 'NL.W0710', args)],
         ]);
         expect(found[0].args).toEqual([args]);
         expect(isRoutedResolveDiagnostic(found[0])).toBe(true);
         // The validator says the same of the child checked on its own.
         const own = (await parse(teamChild)).diagnostics.find(
-            (d) => (d.data as { code?: string } | undefined)?.code === 'NL.E0506',
+            (d) => (d.data as { code?: string } | undefined)?.code === 'NL.W0710',
         );
         expect(own?.message).toBe(found[0].message);
     });
@@ -262,7 +262,7 @@ describe('NL.E0506 in included files', () => {
             'host.nowline': host('ignore').replace(' after:launch', ''),
             'child.nowline': teamChild,
         });
-        expect(result.diagnostics.some((d) => d.code === 'NL.E0506')).toBe(false);
+        expect(result.diagnostics.some((d) => d.code === 'NL.W0710')).toBe(false);
     });
 });
 

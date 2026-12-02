@@ -32,7 +32,7 @@ The copies agree today by care, not by construction. They already differ in smal
 
 ### 1.3 The style precedence chain lives twice
 
-[`rendering.md`](./rendering.md) § Style Precedence defines five levels: theme default, `default <entity>` (its `style:` then its own keys), label styles (first label wins), the entity's `style:`, inline keys. Layout implements it in `resolveStyle` (`packages/layout/src/style-resolution.ts:178-242`, label walk at `:178-196`). NL.W0704 re-implements the same chain to decide whether `header-height:none` and `timeline-position:bottom|both` end up together (`nowline-validator.ts:1455-1517`; the comment at `:1455-1460` says it "walks the roadmap's style chain the way @nowline/layout's resolveStyle does"). When #109 changed label precedence, both had to change.
+[`rendering.md`](./rendering.md) § Style Precedence defines five levels: theme default, `default <entity>` (its `style:` then its own keys), label styles (first label wins), the entity's `style:`. The entity's own raw style keys are no level (`NL.E0804`, a warning, ignored). Layout implements it in `resolveStyle` (`packages/layout/src/style-resolution.ts:178-242`, label walk at `:178-196`). NL.W0704 re-implements the same chain to decide whether `header-height:none` and `timeline-position:bottom|both` end up together (`nowline-validator.ts:1455-1517`; the comment at `:1455-1460` says it "walks the roadmap's style chain the way @nowline/layout's resolveStyle does"). When #109 changed label precedence, both had to change.
 
 ### 1.4 Calendar declarations are classified three times
 
@@ -174,10 +174,10 @@ export interface StyleSources {
     defaults: ReadonlyMap<string, DefaultDeclaration>;
 }
 
-/** One layer of rendering.md § Style Precedence levels 2-4, in application order. */
+/** One layer of rendering.md § Style Precedence levels 1-2 (the entity's `style:`, the `default` line), in application order. */
 export type StyleLayer =
     | { level: 'default-style' | 'entity-style'; id: string; decl: StyleDeclaration | undefined }
-    | { level: 'default' | 'inline'; props: readonly EntityProperty[] };
+    | { level: 'default'; props: readonly EntityProperty[] };
 
 /**
  * Levels 2-4 for an entity of `entityType` with `props`: the `default` line's

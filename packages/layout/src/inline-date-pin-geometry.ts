@@ -23,7 +23,8 @@
 //   The `before` glyph sits one gap left of the header's footnote
 //   superscripts, and neither slides onto the container's own title.
 
-import { parseIsoDate } from '@nowline/core/internal';
+import type { EntityProperty } from '@nowline/core';
+import { parseIsoDate, propValues } from '@nowline/core/internal';
 import {
     CONTAINER_BRACKET_LINE_OFFSET_PX,
     containerHeaderFootnoteWidth,
@@ -198,6 +199,23 @@ export function computeContainerInlineDatePins(
     }
 
     return pins;
+}
+
+/**
+ * The `after:` or `before:` terms of `props`, less an inline date before the
+ * roadmap start: NL.E0413 is a warning and the date is dropped, so it gets
+ * no glyph and no deadline.
+ */
+export function inlineDateTerms(
+    props: readonly EntityProperty[],
+    key: 'after' | 'before',
+    ctx: { scale: { domain: readonly [Date, Date] } },
+): string[] {
+    const start = ctx.scale.domain[0];
+    return propValues(props, key).filter((v) => {
+        const d = parseIsoDate(v);
+        return !d || d >= start;
+    });
 }
 
 /**

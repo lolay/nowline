@@ -75,6 +75,8 @@ describe('breaks in an included file', () => {
         expect(brief(result)).toEqual([
             { code: 'NL.E1204', sourcePath: abs('c.nowline'), line: 4 },
             { code: 'NL.E1200', sourcePath: abs('c.nowline'), line: 5 },
+            // `size:` is ignored (a warning), which leaves one pause key.
+            { code: 'NL.E1200', sourcePath: abs('c.nowline'), line: 6 },
             { code: 'NL.E1201', sourcePath: abs('c.nowline'), line: 6 },
             { code: 'NL.E1202', sourcePath: abs('c.nowline'), line: 7 },
             { code: 'NL.E1203', sourcePath: abs('c.nowline'), line: 8 },

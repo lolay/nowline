@@ -33,7 +33,7 @@ export function checkNoRawStyleProperties(
     for (const prop of node.properties) {
         const key = propKey(prop);
         if (STYLE_PROP_KEYS.has(key)) {
-            acceptTr(accept, 'error', { node: prop }, 'NL.E0804', {
+            acceptTr(accept, 'warning', { node: prop }, 'NL.E0804', {
                 key,
                 entity: describeNode(node),
             });

@@ -123,7 +123,7 @@ There are four reasons for this.
    - `wave w3 after:w1`, which would run w2 and w3 side by side, duplicates `after:`.
    - It would need its own cycle detection.
    - It breaks the single-row strip.
-   - So a wave's `after:` accepts only constants, never another wave (NL.E1106).
+   - So a wave's `after:` accepts only constants, never another wave (NL.E1106, a warning: the element is dropped).
 
 Rejected alternatives:
 
@@ -212,14 +212,14 @@ Mechanical edits that come with it:
 |---|---|---|
 | id (positional) | **required** (NL.E1100) | The wave's identity. It joins the single shared id namespace (structural rule 2, NL.E0300). |
 | title (positional) | optional | The strip label. Falls back to the id. |
-| `after:` | optional; one value or a list | **Start floor `A_k`.** The wave cannot open before the latest of its elements. Each element must be an anchor id, the id of a milestone that has `date:`, or an ISO date (at most one date). Any other kind of entity is NL.E1106. Inline dates follow NL.E0410, NL.E0412 and NL.E0413. |
+| `after:` | optional; one value or a list | **Start floor `A_k`.** The wave cannot open before the latest of its elements. Each element must be an anchor id, the id of a milestone that has `date:`, or an ISO date (at most one date). Any other kind of entity is NL.E1106, a warning: the element is dropped. Inline dates follow NL.E0410, NL.E0412 and NL.E0413. |
 | `style:` | optional (universal) | Wave colours (§9.4). |
 | `owner:`, `status:` | optional | Not painted. Exported: the XLSX Waves sheet's Owner and Status columns, and the owner as an MS Project assignment on the wave-end task. |
 | `labels:`, `link:`, `description` | optional (universal) | Not painted. All three are carried in the AST and JSON; LSP hover shows `labels:` and `description`. The XLSX Waves sheet writes `link:` and `description`, and MS Project writes them on the wave-end task. `labels:` is exported nowhere and draws the warning `NL.W0706`. |
-| `footnote:` | error (existing rule 13a) | Waves host footnotes through `on:`. |
-| `before:`, `date:`, `start:`, `length:`, `duration:`, `size:`, `capacity:`, `remaining:`, `wave:` | **error** (NL.E1105) | A wave's span comes from its items. A wave deadline is a dated milestone `after:<wave>` (Example 11). NL.E1105 is the only diagnostic for these keys. |
+| `footnote:` | warning (existing rule 13a), ignored | Waves host footnotes through `on:`. |
+| `before:`, `date:`, `start:`, `length:`, `duration:`, `size:`, `capacity:`, `remaining:`, `wave:` | **warning** (NL.E1105), the key is ignored | A wave's span comes from its items. A wave deadline is a dated milestone `after:<wave>` (Example 11). NL.E1105 is the only diagnostic for these keys. |
 | any other key | warning (existing NL.W0700) | Ignored. |
-| raw style properties | error (existing rule 20) | — |
+| raw style properties | warning (existing rule 20), ignored | — |
 
 ### 4.3 The `wave:` property
 
@@ -236,10 +236,10 @@ Mechanical edits that come with it:
 |---|---|---|
 | `item` | yes | Membership |
 | `group`, `parallel` | yes | Applies to every descendant, and floors the container's own start |
-| `swimlane` | **error** (NL.E1104) | A lane spans every wave. Hint: wrap the items in `group wave:<id>`. |
-| `milestone` | **error** (NL.E1104) | Hint: use `after:<wave>` to mark the end of a wave. |
-| `anchor`, `footnote`, `roadmap`, `person`, `team`, `label`, `size`, `status` | **error** (NL.E1104) | — |
-| `wave` | **error** (NL.E1105) | — |
+| `swimlane` | **warning** (NL.E1104), `wave:` is ignored | A lane spans every wave. Hint: wrap the items in `group wave:<id>`. |
+| `milestone` | **warning** (NL.E1104), `wave:` is ignored | Hint: use `after:<wave>` to mark the end of a wave. |
+| `anchor`, `footnote`, `roadmap`, `person`, `team`, `label`, `size`, `status` | **warning** (NL.E1104), `wave:` is ignored | — |
+| `wave` | **warning** (NL.E1105), the key is ignored | — |
 
 ### 4.4 Inheritance and background work
 
@@ -479,12 +479,12 @@ The layout emits L (WV15–WV18).
 |---|---|---|---|---|
 | WV1 | A wave declaration has an explicit id. | error | **NL.E1100** | S |
 | WV2 | Wave ids share the global id namespace. Within a file this is the existing `checkUniqueIdentifiers`. Across files, a participating file's explicit ids must not equal the root's wave ids. | error | NL.E0300 (existing) | S / I |
-| WV3 | A wave declaration does not take `before:`, `date:`, `start:`, `length:`, `duration:`, `size:`, `capacity:`, `remaining:` or `wave:`. | error | **NL.E1105** | S |
-| WV4 | Each resolved element of a wave's `after:` is an anchor, a dated milestone or, at most once, an ISO date. NL.E0410, NL.E0412 and NL.E0413 apply to the date. | error | **NL.E1106** | S |
-| WV5 | `wave:` appears only on `item`, `group` and `parallel`. | error | **NL.E1104** | P |
+| WV3 | A wave declaration does not take `before:`, `date:`, `start:`, `length:`, `duration:`, `size:`, `capacity:`, `remaining:` or `wave:`. The key is ignored. | warning | **NL.E1105** | S |
+| WV4 | Each resolved element of a wave's `after:` is an anchor, a dated milestone or, at most once, an ISO date. NL.E0410, NL.E0412 and NL.E0413 apply to the date. A wrong-kind element is dropped. | warning | **NL.E1106** | S |
+| WV5 | `wave:` appears only on `item`, `group` and `parallel`. `wave:` elsewhere is ignored. | warning | **NL.E1104** | P |
 | WV6 | A `wave:` value is exactly one wave declared earlier. | error | **NL.E1101** | P |
 | WV7 | A descendant's `wave:` equals its container's `wave:`. | error | **NL.E1102** | P |
-| WV8 | When the roadmap has waves, `wave` is banned on every `default <entity>` line. | error | existing rule-23 message | P |
+| WV8 | When the roadmap has waves, `wave` is banned on every `default <entity>` line. | warning | existing rule-23 message | P |
 | WV9 | When the roadmap has no waves, every `wave:` key is ignored. This replaces WV5–WV8 for the file. | warning | **NL.W0702** | P |
 | WV10 | The wave order can be realized: no member is forced to start after its own wave ends (§6.3). | error | **NL.E1103** | G |
 | WV11 | A `before:` can never be met (§6.3). | warning | **NL.W1100** | G |
@@ -507,7 +507,7 @@ The layout emits L (WV15–WV18).
 
 - `checkUnknownEntityProperties` skips `wave` on every entity, and skips WV3's keys on a wave.
 - NL.E0411 does not fire on a wave's `before:`; NL.E1105 covers it.
-- An element of a wave's `after:` that resolves to nothing gets only the "does not resolve" error (`NL.E0302`). One that resolves to the wrong kind gets only NL.E1106.
+- An element of a wave's `after:` that resolves to nothing gets only the "does not resolve" error (`NL.E0302`). One that resolves to the wrong kind gets only NL.E1106, a warning; layout ignores it in the wave's floor.
 - `default <entity> wave:[a, b]` gets only the WV8 or WV9 diagnostic.
 
 **Cascade control.**

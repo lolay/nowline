@@ -86,14 +86,17 @@ export function checkIncludedReferences(
                 }
                 // NL.E0506 (dsl.md rule 13a): a footnote on an entity the
                 // chart can't mark, as the child's own validation would say.
-                for (const { prop, value, type } of undrawableFootnoteTargets(edge.childFile)) {
+                for (const { prop, value, type, othersRemain } of undrawableFootnoteTargets(
+                    edge.childFile,
+                )) {
                     const args: [{ value: string; type: string }] = [{ value, type }];
+                    const code = othersRemain ? 'NL.W0710' : 'NL.E0506';
                     out.push({
-                        severity: 'error',
-                        message: tr('en-US', 'NL.E0506', ...args),
+                        severity: othersRemain ? 'warning' : 'error',
+                        message: tr('en-US', code, ...args),
                         sourcePath: edge.childAbs,
                         ...nodeLocation(prop),
-                        code: 'NL.E0506',
+                        code,
                         args,
                     });
                 }
