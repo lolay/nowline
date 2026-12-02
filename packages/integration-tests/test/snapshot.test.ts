@@ -26,7 +26,7 @@ describe('layout v2 sample snapshots', () => {
             if (expected === null) {
                 if (!mayWriteMissingBaseline(process.env)) {
                     throw new Error(
-                        `missing snapshot baseline for ${sample.name}; run locally to write it, then commit it`,
+                        `missing snapshot baseline for ${sample.name}; write it with UPDATE_LAYOUT_SNAPSHOTS=1 (or a local run without CI set), then commit it`,
                     );
                 }
                 await writeSnapshot(sample.name, actual);
