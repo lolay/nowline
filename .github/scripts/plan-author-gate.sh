@@ -24,7 +24,8 @@
 #
 # Output: one JSON line, {"found":false} or
 # {"found":true,"id":N,"url":"...","author":"login","permission":"..."},
-# to stdout. Always exits 0 on a decision; a failed permission lookup fails
+# to stdout and, when set, found/id/url/author lines to $GITHUB_OUTPUT.
+# Always exits 0 on a decision; a failed permission lookup fails
 # closed for that author. A failed comment listing is an error (exit 1), so the
 # run fails visibly instead of looking like "no plan".
 
@@ -38,6 +39,11 @@ emit() {
     printf '%s\n' "$1"
     if [[ -n "${PLAN_OUT:-}" ]]; then
         printf '%s\n' "$1" > "$PLAN_OUT"
+    fi
+    if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+        # Empty strings for the fields of a "found:false" answer, so a job
+        # output reference always resolves.
+        jq -r '"found=\(.found)", "id=\(.id // "")", "url=\(.url // "")", "author=\(.author // "")"' <<< "$1" >> "$GITHUB_OUTPUT"
     fi
     exit 0
 }

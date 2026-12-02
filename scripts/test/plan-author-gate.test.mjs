@@ -178,4 +178,58 @@ exit 1
         const { result } = run([], '', { FAKE_COMMENTS_FAIL: '1' });
         assert.notEqual(result.status, 0);
     });
+
+    test('writes job outputs a prompt can reference, empty when no plan is trusted', () => {
+        const outFile = join(stubDir, 'github-output');
+        const real = plan({ author: 'owner-pat', at: '2026-01-01T00:00:00Z' });
+        writeFileSync(outFile, '');
+        run([real], 'owner-pat=write', { GITHUB_OUTPUT: outFile });
+        const found = readFileSync(outFile, 'utf8');
+        assert.match(found, /^found=true$/m);
+        assert.match(found, new RegExp(`^id=${real.id}$`, 'm'));
+        assert.match(found, /^author=owner-pat$/m);
+        assert.match(found, /^url=https:\/\/github\.com\/lolay\/nowline\/issues\/9#issuecomment-/m);
+
+        writeFileSync(outFile, '');
+        run([], '', { GITHUB_OUTPUT: outFile });
+        assert.equal(readFileSync(outFile, 'utf8'), 'found=false\nid=\nurl=\nauthor=\n');
+    });
+});
+
+// The prompts read the gate's answer; a workflow that drops the job, or a
+// prompt that goes back to trusting association, reopens r3.f13.
+describe('plan gate wiring', () => {
+    for (const phase of ['deep', 'exec']) {
+        test(`agent-${phase} runs the gate before the agent and the prompt defers to it`, () => {
+            const md = readFileSync(
+                join(repoRoot, '.github', 'workflows', `agent-${phase}.md`),
+                'utf8',
+            );
+            assert.match(
+                md,
+                new RegExp(
+                    `plan_gate:\\n\\s+if: github\\.event\\.label\\.name == 'agent-${phase}'`,
+                ),
+            );
+            assert.match(md, /run: \.github\/scripts\/plan-author-gate\.sh/);
+            assert.match(md, /needs\.plan_gate\.outputs\.url/);
+
+            const lock = readFileSync(
+                join(repoRoot, '.github', 'workflows', `agent-${phase}.lock.yml`),
+                'utf8',
+            );
+            assert.match(lock, /\n {2}plan_gate:\n/);
+            assert.match(
+                lock,
+                /GH_AW_NEEDS_PLAN_GATE_OUTPUTS_ID: \$\{\{ needs\.plan_gate\.outputs\.id \}\}/,
+            );
+
+            const prompt = readFileSync(
+                join(repoRoot, '.github', 'agent-prompts', `agent-${phase}.md`),
+                'utf8',
+            );
+            assert.match(prompt, /Trusted plan lookup/);
+            assert.doesNotMatch(prompt, /Accept a plan comment only when its `author_association`/);
+        });
+    }
 });
