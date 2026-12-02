@@ -66,46 +66,58 @@ page).
 ### Font resolution
 
 `resolveFonts()` is the single entry point for picking a sans/mono pair for
-a render. The five-step precedence chain is documented in
-`specs/handoffs/m2c.md` § 10:
+a render. Each role resolves on its own; the first source that is set wins
+(the order is the contract in [`specs/cli.md` § Font resolution](../../specs/cli.md#font-resolution)):
 
 1. **Explicit flag** — `fontSans: '/path/to/Foo.ttf'` (or alias `'sf'`,
-   `'helvetica'`, `'dejavu'`).
-2. **Environment** — `NOWLINE_FONT_SANS`, `NOWLINE_FONT_MONO`.
-3. **Headless** — `headless: true` skips the platform probe and uses the
-   bundled DejaVu pair. Also automatically selected when running inside a
-   container with no fontconfig.
-4. **Platform probe** — macOS: SF Pro → Helvetica → Geneva. Windows:
-   Segoe UI → Arial → Tahoma. Linux: DejaVu Sans (Debian, Fedora, Arch
-   paths) → Liberation Sans → bundled DejaVu fallback.
-5. **Bundled** — DejaVu Sans + DejaVu Sans Mono ship with this package.
-   Always succeeds; ensures the resolver is total.
+   `'helvetica'`, `'dejavu'`). The VS Code `nowline.export.fonts.*` settings
+   arrive here too.
+2. **Explicit headless** — `headless: true` (`--headless`, an MCP render, the
+   rc `headlessFonts`) or `NOWLINE_HEADLESS=1`: the bundled DejaVu pair,
+   ignoring steps 3 and 4. This is why a server with `NOWLINE_FONT_SANS` set
+   still renders canonical exports on bundled fonts.
+3. **Environment** — `NOWLINE_FONT_SANS`, `NOWLINE_FONT_MONO`.
+4. **rc** — `rcFontSans` / `rcFontMono`, the `fontSans` / `fontMono` keys of
+   `.nowlinerc`. Pass the flag as `fontSans` and the rc value here, not one
+   merged value, or the environment cannot sit between them.
+5. **Default** — the bundled DejaVu pair on every OS. `CI=true` (or `1`) with
+   stdout not a terminal selects it too (`source: 'headless'`), but only
+   when steps 3 and 4 named nothing, so a CI job that sets a font keeps it.
+   `disableAutoHeadless` turns the CI rule off.
+6. **Platform probe** — opt-in with `useSystemFonts: true`. macOS: SF Pro →
+   Helvetica → Geneva. Windows: Segoe UI → Arial → Tahoma. Linux: DejaVu Sans
+   (Debian, Fedora, Arch paths) → Liberation Sans. The first *static* font
+   wins; variable fonts are skipped. If none is found the bundled pair is
+   used and `sansFellBackToBundled` is set.
 
 ```ts
 import { resolveFonts } from '@nowline/export-core';
 
 const result = await resolveFonts({
-    fontSans: undefined,         // null/undefined = use precedence chain
+    fontSans: undefined,         // undefined = use the precedence chain
     fontMono: undefined,
+    rcFontSans: '/fonts/Foo.ttf', // from .nowlinerc; below NOWLINE_FONT_SANS
     headless: false,
+    useSystemFonts: false,
 });
 
-result.sans;   // { source: 'probe', name: 'SF Pro', bytes: Uint8Array(...) }
-result.mono;   // { source: 'probe', name: 'SF Mono', bytes: Uint8Array(...) }
-result.sansFellBackToBundled;  // boolean — true if step 5 fired
+result.sans;   // { source: 'rc', name: 'Foo', bytes: Uint8Array(...) }
+result.mono;   // { source: 'bundled', name: 'DejaVu Sans Mono', bytes: ... }
+result.sansFellBackToBundled;  // true only after an opted-in probe found nothing
 result.monoFellBackToBundled;
 ```
 
-Variable fonts (e.g., SF Pro on macOS Ventura+) are detected by inspecting
-the OpenType `fvar` table and instanced at `wght: 400` to produce
-deterministic, single-instance bytes — `fontkit` is *not* a runtime
-dependency.
+A font named by the flag, the environment or the rc that turns out to be a
+variable font (an OpenType `fvar` table) cannot be rasterized, and there is
+no runtime instancer. The resolver substitutes the bundled DejaVu and sets
+`sansVariableFontSubstituted` / `monoVariableFontSubstituted`; the CLI warns,
+or fails under `--strict`.
 
 ### Bundled font assets
 
 DejaVu Sans (`assets/fonts/DejaVuSans.ttf`) and DejaVu Sans Mono
 (`assets/fonts/DejaVuSansMono.ttf`) ship with this package. They're used as
-the always-available fallback in step 5 of the resolver.
+the always-available default and fallback of the resolver.
 
 The DejaVu license (Bitstream Vera + public-domain additions) is
 `assets/fonts/LICENSE-DejaVu.txt`. It is MIT-compatible; redistribution is

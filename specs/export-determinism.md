@@ -231,7 +231,7 @@ path.
   `--font-mono`) to render with installed system fonts. This is an explicit
   opt-in that forfeits the byte-identity guarantee, because system font files
   differ across machines. The default — bundled DejaVu — is the canonical,
-  reproducible path. System fonts are never probed unless the user opts in.
+  reproducible path. System fonts are never probed unless the user opts in. A font named by `NOWLINE_FONT_SANS` / `NOWLINE_FONT_MONO` or the rc forfeits it the same way, except where headless is explicit (`--headless`, `NOWLINE_HEADLESS`, MCP): that always renders the bundled pair, whatever the environment holds ([`cli.md` § Font resolution](./cli.md#font-resolution)).
 - **Browser `<canvas>` quick-grab.** The Free/Pro preview toolbar's "Save PNG"
   may continue to offer a fast `<canvas>` rasterization as a *non-canonical*
   convenience, clearly distinct from canonical export. It is never the

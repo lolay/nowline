@@ -137,12 +137,15 @@ Format-specific options
                          length suffixes (in, mm, cm) are accepted.
                          Default: 36pt (½ inch).
   --font-sans <ref>      Sans font for PNG/PDF: TTF/OTF path, or alias
-                         (sf, helvetica, dejavu, etc.). Default: platform
-                         probe → bundled DejaVu fallback.
-  --font-mono <ref>      Mono font for PNG/PDF. Default: same as --font-sans
-                         resolution chain.
-  --headless             Skip platform font probe; force bundled DejaVu pair.
-                         Byte-stable across machines.
+                         (sf, helvetica, dejavu, etc.). Default: the bundled
+                         DejaVu pair. See "Font resolution" below.
+  --font-mono <ref>      Mono font for PNG/PDF. Same resolution as --font-sans.
+  --use-system-fonts     Opt in to the platform font probe: the first static
+                         installed font wins (variable fonts skipped), bundled
+                         DejaVu if none. Output then varies by machine.
+  --headless             Force the bundled DejaVu pair, ignoring system fonts,
+                         NOWLINE_FONT_* and the rc font keys. Byte-stable
+                         across machines.
   --start <date>         MS Project: project start date (YYYY-MM-DD).
                          Default: the roadmap's start:, else --now
                          (today). A value that isn't a real calendar date
@@ -485,7 +488,7 @@ Each recognized key is the default for one flag, resolved flag > `.nowlinerc` > 
 | `pdfPageSize` | `--page-size` | Validated for every output format, like `pdfOrientation` and `pdfMargin`. |
 | `pdfOrientation` | `--orientation` | |
 | `pdfMargin` | `--margin` | A bare number (YAML/JSON number or string) is points. |
-| `fontSans` / `fontMono` | `--font-sans` / `--font-mono` | |
+| `fontSans` / `fontMono` | `--font-sans` / `--font-mono` | Rank below `NOWLINE_FONT_SANS` / `NOWLINE_FONT_MONO` (see [Font resolution](#font-resolution)), not just below the flag. |
 | `headlessFonts` | `--headless` | Boolean; either source turns it on. |
 | `useSystemFonts` | `--use-system-fonts` | Boolean; either source turns it on. |
 | `assetRoot` | `--asset-root` | A directory path. A relative value resolves against the directory of the `.nowlinerc` that holds it (a relative flag resolves against the working directory), so a checked-in `assetRoot: assets` means the same directory wherever `nowline` is run from. Must be a string: any other type is a usage error. Also read by `--serve` and the VS Code preview. |
@@ -493,7 +496,19 @@ Each recognized key is the default for one flag, resolved flag > `.nowlinerc` > 
 
 An invalid rc value is a usage error (exit 2) that names the key, for example `nowline: invalid .nowlinerc theme "sepia". Expected light, dark, or grayscale.`, rather than a flag the user never passed. A valid flag still wins over an invalid key. Unknown keys are ignored. A `.nowlinerc` that cannot be parsed (malformed YAML or JSON, or a top level that is not a mapping) is the same usage error, `nowline: invalid .nowlinerc: <reason>`, with the file path in the reason; no `.nowlinerc` at all is not an error.
 
-The one environment input is locale (see below): Nowline honors `LC_ALL` / `LC_MESSAGES` / `LANG` because every Unix tool author's `man` page reader, terminal, and OS already does. Other environment variables are not supported in m2 — keep it simple.
+The environment inputs are locale (see below) and the font variables in [Font resolution](#font-resolution). Nowline honors `LC_ALL` / `LC_MESSAGES` / `LANG` because every Unix tool author's `man` page reader, terminal, and OS already does. Other environment variables are not supported in m2: keep it simple.
+
+### Font resolution
+
+PNG and PDF export pick a sans and a mono font, each role on its own. The first source that is set wins:
+
+1. `--font-sans` / `--font-mono` (the VS Code `nowline.export.fonts.*` settings rank here too).
+2. An explicit headless request: `--headless`, `NOWLINE_HEADLESS=1` (or `true`), the rc `headlessFonts`, or MCP's `headless: true`. It forces the bundled DejaVu pair and ignores steps 3 and 4, so a canonical export is byte-stable whatever the operator's environment holds ([`export-determinism.md`](./export-determinism.md)).
+3. `NOWLINE_FONT_SANS` / `NOWLINE_FONT_MONO`: a TTF/OTF path or alias, as for the flag.
+4. The rc `fontSans` / `fontMono`.
+5. With `--use-system-fonts` (or the rc `useSystemFonts`), the platform probe: the first static installed font, variable fonts skipped. Otherwise, and when the probe finds nothing, the bundled DejaVu pair.
+
+So the order is flag, then environment, then rc, with an explicit headless request outranking the environment and the rc, but not a font flag. `CI=true` (or `1`) with stdout not a terminal is a weaker signal: it skips the platform probe, as headless does, but it never overrides a font that `NOWLINE_FONT_*` or the rc names, so a CI job that sets `NOWLINE_FONT_SANS` on purpose keeps it. A variable font named at steps 1, 3 or 4 cannot be rasterized and is replaced by the bundled pair with a warning (an error under `--strict`). The same order applies to the VS Code export, in process or through the CLI, and to MCP, which always asks for headless.
 
 ## Localization
 

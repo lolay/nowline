@@ -10,16 +10,28 @@
 //
 // Resolution order (run independently for sans / mono — first hit wins):
 //   1. Explicit flag    — `--font-sans <path|alias>` / `--font-mono <path|alias>`
-//   2. Environment      — NOWLINE_FONT_SANS / NOWLINE_FONT_MONO
-//   3. Headless / default — `--headless`, NOWLINE_HEADLESS=1, auto in CI
-//                          without a TTY, OR the plain default (no
-//                          `useSystemFonts`): bundled DejaVu pair, no probe.
-//   4. Platform probe   — opt-in via `useSystemFonts`; first existing STATIC
+//                          (the VS Code `nowline.export.fonts.*` settings
+//                          arrive here too)
+//   2. Explicit headless — `--headless`, `headlessFonts: true` in the rc,
+//                          NOWLINE_HEADLESS=1, or an MCP `headless: true`:
+//                          bundled DejaVu pair, ignoring env and rc fonts so
+//                          canonical exports are byte-stable on every surface
+//                          (specs/export-determinism.md).
+//   3. Environment      — NOWLINE_FONT_SANS / NOWLINE_FONT_MONO
+//   4. rc               — `fontSans` / `fontMono` from `.nowlinerc`
+//   5. Auto headless / default — CI without a TTY (never beats steps 3 and 4,
+//                          so a CI job that sets a font on purpose keeps it),
+//                          OR the plain default (no `useSystemFonts`):
+//                          bundled DejaVu pair, no probe.
+//   6. Platform probe   — opt-in via `useSystemFonts`; first existing STATIC
 //                          entry from `probe-list.ts` (variable fonts skipped).
-//   5. Bundled fallback — DejaVuSans.ttf / DejaVuSansMono.ttf (after an
+//   7. Bundled fallback — DejaVuSans.ttf / DejaVuSansMono.ttf (after an
 //                          opted-in probe found nothing usable).
 //
-// Variable-font guard: an explicitly requested font (flag/env/alias) that
+// Precedence is flag, then env, then rc (specs/handoffs/m2c.md § 10); an
+// explicit headless request outranks env and rc, the CI heuristic does not.
+//
+// Variable-font guard: an explicitly requested font (flag/env/rc/alias) that
 // turns out to be a variable font is substituted with the bundled DejaVu and
 // flagged (`*VariableFontSubstituted`), because raster export cannot render a
 // VF and there is no runtime instancer. On the opt-in probe path, variable
@@ -39,26 +51,34 @@ import { aliasCandidate, isAlias, type PlatformProbe, probeListFor } from './pro
 import { isVariableFontBytes } from './sfns.js';
 
 export interface ResolveOptions {
-    /** Path or alias for the sans role. Wins over env / probe / bundled. */
+    /** Path or alias for the sans role. Wins over everything, headless included. */
     fontSans?: string;
     /** Path or alias for the mono role. */
     fontMono?: string;
     /**
-     * Opt in to the platform font probe (step 4). Off by default: the
+     * `fontSans` from a `.nowlinerc`: the lowest explicit choice, below the
+     * flag and `NOWLINE_FONT_SANS`. Pass the flag as `fontSans` and the rc
+     * value here, not one merged value, so the order stays flag, env, rc.
+     */
+    rcFontSans?: string;
+    /** `fontMono` from a `.nowlinerc`; see `rcFontSans`. */
+    rcFontMono?: string;
+    /**
+     * Opt in to the platform font probe (step 6). Off by default: the
      * resolver is bundled-first, so the default (no flag/env) is the bundled
      * DejaVu pair on every OS. With this set the probe runs and the first
      * STATIC system font wins (variable fonts are skipped), bundled if none.
      */
     useSystemFonts?: boolean;
     /**
-     * Skip the probe; go straight to the bundled DejaVu pair. Implied by
-     * `NOWLINE_HEADLESS=1` and by `CI=true` without a TTY (unless
-     * `disableAutoHeadless` is set). Largely redundant now that bundled is the
-     * default, but retained so an explicit `--headless` still forces bundled
-     * even alongside `useSystemFonts`.
+     * An explicit headless request: the bundled DejaVu pair, whatever
+     * `NOWLINE_FONT_*` or the rc say (only a flag font still wins). Also
+     * implied by `NOWLINE_HEADLESS=1`. `CI=true` without a TTY is a weaker
+     * signal (see `disableAutoHeadless`): it skips the system probe but never
+     * overrides a font that env or the rc set.
      */
     headless?: boolean;
-    /** Disable the CI-no-TTY auto-headless heuristic. Defaults to false. */
+    /** Disable the CI-no-TTY heuristic (it only skips the system probe). Defaults to false. */
     disableAutoHeadless?: boolean;
     // Test seams — defaults wire to real `node:fs` / `node:process`.
     platform?: NodeJS.Platform;
@@ -96,12 +116,15 @@ export async function resolveFonts(options: ResolveOptions = {}): Promise<Resolv
     const probe = probeListFor(platform, env);
 
     const headlessRequested = isHeadlessRequested(options, env);
+    const autoHeadless = !headlessRequested && isAutoHeadless(options, env);
     const useSystemFonts = options.useSystemFonts ?? false;
     const sans = await resolveRole({
         role: 'sans',
         flag: options.fontSans,
         envValue: env.NOWLINE_FONT_SANS,
+        rcValue: options.rcFontSans,
         headless: headlessRequested,
+        autoHeadless,
         useSystemFonts,
         probe,
         fileExists,
@@ -111,7 +134,9 @@ export async function resolveFonts(options: ResolveOptions = {}): Promise<Resolv
         role: 'mono',
         flag: options.fontMono,
         envValue: env.NOWLINE_FONT_MONO,
+        rcValue: options.rcFontMono,
         headless: headlessRequested,
+        autoHeadless,
         useSystemFonts,
         probe,
         fileExists,
@@ -129,7 +154,11 @@ export async function resolveFonts(options: ResolveOptions = {}): Promise<Resolv
 
 function isHeadlessRequested(options: ResolveOptions, env: NodeJS.ProcessEnv): boolean {
     if (options.headless) return true;
-    if (env.NOWLINE_HEADLESS === '1' || env.NOWLINE_HEADLESS === 'true') return true;
+    return env.NOWLINE_HEADLESS === '1' || env.NOWLINE_HEADLESS === 'true';
+}
+
+/** CI without a TTY: a heuristic, so it never outranks an env or rc font. */
+function isAutoHeadless(options: ResolveOptions, env: NodeJS.ProcessEnv): boolean {
     if (options.disableAutoHeadless) return false;
     const inCI = env.CI === 'true' || env.CI === '1';
     const stdoutIsTty = options.isStdoutTty ?? Boolean(process.stdout.isTTY);
@@ -140,7 +169,11 @@ interface RoleArgs {
     role: FontRole;
     flag?: string;
     envValue?: string;
+    rcValue?: string;
+    /** Explicit: `--headless`, `NOWLINE_HEADLESS`, the rc switch, MCP. */
     headless: boolean;
+    /** The CI-without-a-TTY heuristic. */
+    autoHeadless: boolean;
     useSystemFonts: boolean;
     probe: PlatformProbe;
     fileExists: (p: string) => boolean;
@@ -160,23 +193,33 @@ async function resolveRole(args: RoleArgs): Promise<RoleResolution> {
     if (args.flag) {
         return guardExplicit(await loadFlag(args.flag, args.role, 'flag', args), args);
     }
-    // Step 2 — environment
-    if (args.envValue) {
-        return guardExplicit(await loadFlag(args.envValue, args.role, 'env', args), args);
-    }
-    // Step 3 — explicit headless: skip probe, go to bundled.
+    // Step 2 — explicit headless: bundled, ignoring env and rc fonts.
     if (args.headless) {
         const font = await loadBundled(args.role, 'headless');
         return { font, fellBack: false, variableSubstituted: false };
     }
-    // Step 3 (default) — bundled-first: with no explicit system opt-in the
+    // Step 3 — environment
+    if (args.envValue) {
+        return guardExplicit(await loadFlag(args.envValue, args.role, 'env', args), args);
+    }
+    // Step 4 — rc
+    if (args.rcValue) {
+        return guardExplicit(await loadFlag(args.rcValue, args.role, 'rc', args), args);
+    }
+    // Step 5 — the CI-without-a-TTY heuristic: skip the probe, go to bundled.
+    // It sits below env and rc, so a font set on purpose in CI is kept.
+    if (args.autoHeadless) {
+        const font = await loadBundled(args.role, 'headless');
+        return { font, fellBack: false, variableSubstituted: false };
+    }
+    // Step 5 (default) — bundled-first: with no explicit system opt-in the
     // default is the bundled DejaVu pair on every OS. This is the intended
     // path (not a fallback), so it does not set `fellBack`.
     if (!args.useSystemFonts) {
         const font = await loadBundled(args.role, 'bundled');
         return { font, fellBack: false, variableSubstituted: false };
     }
-    // Step 4 — platform probe (opt-in). Skip variable candidates so we land on
+    // Step 6 — platform probe (opt-in). Skip variable candidates so we land on
     // the next STATIC system font (resvg/raster cannot render a VF).
     for (const candidate of args.probe[args.role]) {
         if (!args.fileExists(candidate.path)) continue;
@@ -193,7 +236,7 @@ async function resolveRole(args: RoleArgs): Promise<RoleResolution> {
             variableSubstituted: false,
         };
     }
-    // Step 5 — bundled fallback after an opted-in probe found nothing usable.
+    // Step 7 — bundled fallback after an opted-in probe found nothing usable.
     const font = await loadBundled(args.role, 'bundled');
     return { font, fellBack: true, variableSubstituted: false };
 }
@@ -214,7 +257,7 @@ async function guardExplicit(font: ResolvedFont, args: RoleArgs): Promise<RoleRe
 async function loadFlag(
     raw: string,
     role: FontRole,
-    source: 'flag' | 'env',
+    source: 'flag' | 'env' | 'rc',
     args: RoleArgs,
 ): Promise<ResolvedFont> {
     if (

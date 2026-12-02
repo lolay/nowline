@@ -219,6 +219,116 @@ describe('resolveFonts — headless', () => {
     });
 });
 
+describe('resolveFonts — precedence: flag, headless, env, rc, CI heuristic', () => {
+    const flagPath = path.resolve('/abs/Flag.ttf');
+    const envPath = path.resolve('/abs/Env.ttf');
+    const rcPath = path.resolve('/abs/Rc.ttf');
+    const files = () =>
+        mockFs({ [flagPath]: NON_VF_TTF, [envPath]: NON_VF_TTF, [rcPath]: NON_VF_TTF });
+    const base = (fs: MockFs) => ({
+        fileExists: fs.fileExists,
+        readFileBytes: fs.readFileBytes,
+        platform: 'linux' as const,
+        isStdoutTty: true,
+    });
+
+    it('flag beats env and rc', async () => {
+        const result = await resolveFonts({
+            ...base(files()),
+            fontSans: flagPath,
+            rcFontSans: rcPath,
+            env: { NOWLINE_FONT_SANS: envPath },
+        });
+        expect(result.sans).toMatchObject({ source: 'flag', path: flagPath });
+    });
+
+    it('env beats rc (the rc is the lowest explicit choice)', async () => {
+        const result = await resolveFonts({
+            ...base(files()),
+            rcFontSans: rcPath,
+            rcFontMono: rcPath,
+            env: { NOWLINE_FONT_SANS: envPath },
+        });
+        expect(result.sans).toMatchObject({ source: 'env', path: envPath });
+        // No env for mono, so the rc applies; each role resolves on its own.
+        expect(result.mono).toMatchObject({ source: 'rc', path: rcPath });
+    });
+
+    it('an rc font applies when nothing above it is set', async () => {
+        const result = await resolveFonts({ ...base(files()), rcFontSans: rcPath, env: {} });
+        expect(result.sans).toMatchObject({ source: 'rc', path: rcPath });
+        expect(result.mono.source).toBe('bundled');
+    });
+
+    it('an rc font that is a variable font is substituted and flagged', async () => {
+        const fs = mockFs({ [rcPath]: VF_TTF });
+        const result = await resolveFonts({ ...base(fs), rcFontSans: rcPath, env: {} });
+        expect(result.sans.source).toBe('bundled');
+        expect(result.sansVariableFontSubstituted).toBe(true);
+    });
+
+    it('explicit headless (the MCP call) beats NOWLINE_FONT_SANS and NOWLINE_FONT_MONO', async () => {
+        const result = await resolveFonts({
+            ...base(files()),
+            headless: true,
+            env: { NOWLINE_FONT_SANS: envPath, NOWLINE_FONT_MONO: envPath },
+        });
+        expect(result.sans).toMatchObject({ source: 'headless', name: 'DejaVu Sans' });
+        expect(result.mono).toMatchObject({ source: 'headless', name: 'DejaVu Sans Mono' });
+    });
+
+    it('explicit headless beats an rc font', async () => {
+        const result = await resolveFonts({
+            ...base(files()),
+            headless: true,
+            rcFontSans: rcPath,
+            env: {},
+        });
+        expect(result.sans.source).toBe('headless');
+    });
+
+    it('NOWLINE_HEADLESS=1 beats env and rc fonts', async () => {
+        const result = await resolveFonts({
+            ...base(files()),
+            rcFontSans: rcPath,
+            env: { NOWLINE_HEADLESS: '1', NOWLINE_FONT_SANS: envPath },
+        });
+        expect(result.sans.source).toBe('headless');
+    });
+
+    it('a flag font still beats explicit headless', async () => {
+        const result = await resolveFonts({
+            ...base(files()),
+            headless: true,
+            fontSans: flagPath,
+            env: {},
+        });
+        expect(result.sans).toMatchObject({ source: 'flag', path: flagPath });
+        expect(result.mono.source).toBe('headless');
+    });
+
+    it('the CI-without-TTY heuristic does not beat NOWLINE_FONT_SANS', async () => {
+        const result = await resolveFonts({
+            ...base(files()),
+            isStdoutTty: false,
+            env: { CI: 'true', NOWLINE_FONT_SANS: envPath },
+        });
+        expect(result.sans).toMatchObject({ source: 'env', path: envPath });
+        expect(result.mono.source).toBe('headless'); // the heuristic still covers the rest
+    });
+
+    it('the CI-without-TTY heuristic does not beat an rc font', async () => {
+        const result = await resolveFonts({
+            ...base(files()),
+            isStdoutTty: false,
+            rcFontMono: rcPath,
+            env: { CI: '1' },
+        });
+        expect(result.mono).toMatchObject({ source: 'rc', path: rcPath });
+        expect(result.sans.source).toBe('headless');
+    });
+});
+
 describe('resolveFonts — macOS probe list (useSystemFonts opt-in)', () => {
     it('SFNS.ttf (variable) is skipped by the VF guard; Helvetica (static) wins', async () => {
         const fs = mockFs({

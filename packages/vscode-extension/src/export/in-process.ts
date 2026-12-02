@@ -133,6 +133,8 @@ export async function exportInProcess(
         const result = await resolveFonts({
             fontSans: exportOptions.fontSans,
             fontMono: exportOptions.fontMono,
+            rcFontSans: exportOptions.rcFontSans,
+            rcFontMono: exportOptions.rcFontMono,
             headless: exportOptions.headless,
             useSystemFonts: exportOptions.useSystemFonts,
         });

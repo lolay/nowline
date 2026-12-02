@@ -108,8 +108,12 @@ export interface ResolvedExportOptions {
     orientation?: PdfOrientation;
     /** Page margin in points. */
     marginPt?: number;
+    /** The `nowline.export.fonts.*` settings only; they rank as a flag does. */
     fontSans?: string;
     fontMono?: string;
+    /** The rc fonts, which rank below `NOWLINE_FONT_*` (see `resolveFonts`). */
+    rcFontSans?: string;
+    rcFontMono?: string;
     headless: boolean;
     useSystemFonts: boolean;
     /** The rc `defaultFormat`, as written; the format picker pre-selects it. */
@@ -137,6 +141,8 @@ const EXPORT_SPECS = {
     defaultFormat: EXPORT_OPTION_SPECS.defaultFormat,
 };
 type ExportKey = keyof typeof EXPORT_SPECS;
+
+const FONT_SPECS = { fontSans: EXPORT_SPECS.fontSans, fontMono: EXPORT_SPECS.fontMono };
 
 /** The setting each option reads; `undefined` for an rc-only key. */
 const SETTING_NAMES: Readonly<Record<ExportKey, string | undefined>> = {
@@ -196,16 +202,19 @@ function problemFor(
  * export still runs.
  */
 export function resolveExportOptions(ctx: ResolveExportContext): ResolvedExportOptions {
-    const { values, errors } = resolveOptions(EXPORT_SPECS, [
-        settingLayer(ctx.settings),
-        rcLayer(ctx.rc, EXPORT_SPECS),
-    ]);
+    const layers = [settingLayer(ctx.settings), rcLayer(ctx.rc, EXPORT_SPECS)];
+    const { values, errors } = resolveOptions(EXPORT_SPECS, layers);
+    // The fonts are not merged: the env sits between a setting and the rc.
+    const settingFonts = resolveOptions(FONT_SPECS, layers.slice(0, 1)).values;
+    const rcFonts = resolveOptions(FONT_SPECS, layers.slice(1)).values;
     return {
         pageSize: values.pageSize,
         orientation: values.orientation,
         marginPt: values.margin,
-        fontSans: values.fontSans,
-        fontMono: values.fontMono,
+        fontSans: settingFonts.fontSans,
+        fontMono: settingFonts.fontMono,
+        rcFontSans: rcFonts.fontSans,
+        rcFontMono: rcFonts.fontMono,
         headless: values.headless ?? false,
         useSystemFonts: values.useSystemFonts ?? false,
         defaultFormat: values.defaultFormat,
