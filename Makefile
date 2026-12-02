@@ -29,7 +29,7 @@ SHELL := bash
         gallery gallery-collect gallery-publish gallery-serve gallery-e2e \
         lint-workflows lint-man bundle-size gh-runs-list gh-runs-watch gh-runs-status \
         determinism determinism-browser determinism-update mcp-app-e2e mcp-inspector-smoke mcp-claude-e2e \
-        compile smoke deb pack vsix pack-mcpb bump snapshot-version release-changelog release-commit release-notes \
+        compile smoke smoke-action deb pack vsix pack-mcpb bump snapshot-version release-changelog release-commit release-notes \
         changelog-check changelog-preview \
         publish-npm publish-vscode publish-mcp-registry
 
@@ -258,6 +258,9 @@ compile: ## [pkg] Compile standalone CLI binaries (TARGET=bun-<os>-<arch>|local,
 
 smoke: ## [pkg] Smoke-test a compiled binary across every export format (MATRIX_* env or host-derived)
 	bash scripts/smoke-binary.sh
+
+smoke-action: ## [pkg] Run the bundled GitHub Action (node dist/index.cjs) in file and markdown mode against the built CLI (needs a prior build)
+	node packages/nowline-action/scripts/smoke-action.mjs
 
 deb: ## [pkg] Build a .deb wrapping the compiled binary (ARCH=amd64|arm64)
 	@set -euo pipefail; \

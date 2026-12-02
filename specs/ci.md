@@ -91,6 +91,13 @@ Renames count both the old and the new path. A compare that lists 300 files, the
 
 When a test or build step starts reading a Markdown file outside `packages/`, add that file to the exception list in the `changes` job (and to the table above).
 
+## Bundle smoke tests
+
+Two bundles are built from ESM-only dependencies into CommonJS, and a unit test of their `src/` cannot see what that build breaks, so each is run from `dist/`.
+
+- The VS Code extension: `packages/vscode-extension/scripts/smoke-extension.mjs` loads `dist/extension.cjs` with a stubbed `vscode`, activates it, then runs the registered `nowline.export` command for SVG, PNG and PDF and checks what it writes: the PNG signature, the PNG width against the SVG's (the default scale of 1), and `%PDF` with its `%%EOF` trailer. It runs inside the extension's `pnpm test`, so `make test` and every Vitest cell run it. PNG needs `dist/resvg.wasm` and PDF needs pdfkit loaded through `bundle.mjs`, so a missing copy or a pdfkit change fails here.
+- The GitHub Action: `make smoke-action` runs `node packages/nowline-action/dist/index.cjs` with `INPUT_*` set and the built CLI on `PATH` behind a `nowline` shim, in file mode and in markdown mode with a relative `include`. The `pack-action` cell of `build.yml` runs it after `pnpm -r build`. It needs `sh`, so it is not part of `make test` or the Windows cell.
+
 ## Binary smoke tests
 
 `build.yml` compiles six standalone binaries, and `scripts/smoke-binary.sh` (via `make smoke`) runs each one to render `examples/minimal.nowline` to every export format.
