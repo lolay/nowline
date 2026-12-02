@@ -1583,6 +1583,6 @@ Pick the severity of a diagnostic by what the file means once the offending term
 - `item b after:[a, sam]` with `sam` a person: `NL.W0709`, a warning. Dropping `sam` leaves `after:a`.
 - `break after:sam duration:2w`: `NL.E1205` (`not-schedulable`), an error. A break needs exactly two of `after:`, `before:`, `duration:`, and dropping `sam` leaves one.
 - A loop closed only by a `before:` is not an error: `before:` never moves anything, so it is an overrun (`NL.I1003`).
-- A reference to a floating milestone on an item: `NL.W1101`, a warning. On a break: `NL.E1205` (`floating-milestone`), an error.
+- A reference to a floating milestone on an item, in a roadmap with waves: `NL.W1101`, a warning. On a break: `NL.E1205` (`floating-milestone`), an error.
 
-Known exception: `NL.E1106` (`wave w2 after:[w1, item]`) is an error even though dropping `item` leaves a valid wave; it is kept as it is for now.
+Known exception: `NL.E1106` (`wave w2 after:[gate, item]`, `gate` an anchor) is an error even though dropping `item` leaves a valid wave; it is kept as it is for now.
