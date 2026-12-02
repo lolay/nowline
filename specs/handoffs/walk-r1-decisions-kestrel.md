@@ -2,7 +2,7 @@
 
 Source: lolay/nowline#259, register specs/reviews/2026-11-04-r1-full-findings.md at 874ad9a (Status and Resolution lines as left by the r3 fix review, lolay/nowline#316)
 Order: the issue's decision order
-Status: 5 of 6 recorded; next r1.f23
+Status: 6 of 6 recorded; next: the remediation plan
 
 Every item was re-read against the code at 874ad9a before the walk; all six still hold. Decisions that touch diagnostics are framed against `specs/dsl.md` § Diagnostic severity (S1 to S4).
 
@@ -30,4 +30,4 @@ Outcome: decided: precedence flag, then env, then rc (rc leaves the flag layer);
 
 ## r1.f23 The export kernel isn't browser-safe for five of its eight formats
 Kind: decision
-Outcome: pending
+Outcome: decided: make export-html, -mermaid, -msproj and -xlsx browser-safe (Node font resolver behind a Node-only subpath, `Buffer` and `process` guarded, the four added to `BROWSER_FORMATS`); pdf stays Node-only and the specs say so
