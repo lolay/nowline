@@ -17,6 +17,7 @@ import {
 } from './export/export-options.js';
 import type { ExportSource } from './export/export-source.js';
 import { exportInProcess, initExportRuntime } from './export/in-process.js';
+import { renderExportBytes, renderSvgForClipboard } from './export/kernel-render.js';
 import { runNewRoadmapCommand } from './export/new-roadmap.js';
 import { DisagreementTracker } from './io/disagreement-check.js';
 import { readDocumentText } from './io/document-text.js';
@@ -289,7 +290,7 @@ function readPreviewSettings(): PreviewSettings {
 
 /**
  * What an export of `sourceUri` renders. With a preview open, the text and
- * options of its last render, so Save, the copy-PNG fallback and Export… write
+ * options of its last render, so Save, Copy SVG, the copy-PNG fallback and Export… write
  * the diagram the preview drew. With none open (or before its first render),
  * the editor's text, or the file when it isn't open, through the preview's
  * own chain: settings, then `.nowlinerc`, then the editor.
@@ -365,6 +366,9 @@ function handleWebviewMessage(msg: PreviewWebviewMessage, source: NowlinePreview
         case 'save':
             void handleSave(msg.format, msg.body, source);
             return;
+        case 'copySvg':
+            void handleCopySvg(source);
+            return;
         case 'copyPngFallback':
             void handleCopyPngFallback(msg.body, source);
             return;
@@ -418,16 +422,12 @@ async function handleSave(
     void body;
     try {
         const config = await exportConfigFor(source.sourceUri);
-        const result = await exportInProcess(
+        bytes = await renderExportBytes(
             await exportSourceFor(source.sourceUri),
             format,
             config.settings,
             config.options,
         );
-        bytes =
-            typeof result.rendered === 'string'
-                ? new TextEncoder().encode(result.rendered)
-                : result.rendered;
     } catch (err) {
         const what = format === 'png' ? 'PNG rasterization' : 'SVG export';
         vscode.window.showErrorMessage(
@@ -442,6 +442,25 @@ async function handleSave(
     } catch (err) {
         vscode.window.showErrorMessage(
             `Nowline: failed to save ${ext.toUpperCase()}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+    }
+}
+
+async function handleCopySvg(source: NowlinePreview): Promise<void> {
+    // The kernel's portable SVG, as Save SVG writes it: the preview's own SVG
+    // pins a bundled font a pasted copy cannot resolve.
+    try {
+        const config = await exportConfigFor(source.sourceUri);
+        const svg = await renderSvgForClipboard(
+            await exportSourceFor(source.sourceUri),
+            config.settings,
+            config.options,
+        );
+        await vscode.env.clipboard.writeText(svg);
+        vscode.window.setStatusBarMessage('Nowline: SVG copied to clipboard', 4000);
+    } catch (err) {
+        vscode.window.showErrorMessage(
+            `Nowline: Copy SVG failed: ${err instanceof Error ? err.message : String(err)}`,
         );
     }
 }
