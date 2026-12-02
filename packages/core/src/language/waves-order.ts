@@ -4,7 +4,8 @@
 //     start after its own wave ends.
 //   - WV11 NL.W1100: a `before:` that can never be met.
 //   - WV12 NL.W1101: an `after:` or `before:` that layout ignores (a floating
-//     milestone).
+//     milestone). It needs no waves: `evaluateFloatingReferences` runs in every
+//     roadmap, the rest of the G set only where waves are declared.
 //
 // The rules run over a layout scope: an ordered list of lanes that layout
 // places together. The validator passes a file's own lanes; the include
@@ -150,8 +151,16 @@ function predRef(node: Work): string | BlockRef | undefined {
 
 // How a W1100/W1101 names the entity it is on: by id or title, or by
 // position when it is an unnamed group or parallel.
-function ownerOf(node: Work): { name: string; kind?: WaveContainerKind; line?: number } {
-    if (node.$type === 'ItemDeclaration' || nameOf(node) !== undefined) {
+function ownerOf(node: Work | SwimlaneDeclaration): {
+    name: string;
+    kind?: WaveContainerKind;
+    line?: number;
+} {
+    if (
+        node.$type === 'ItemDeclaration' ||
+        isSwimlaneDeclaration(node) ||
+        nameOf(node) !== undefined
+    ) {
         return { name: displayName(node) };
     }
     return { name: '', kind: isGroupBlock(node) ? 'group' : 'parallel', line: lineOf(node) };
@@ -186,9 +195,7 @@ export function isFloatingMilestone(node: AstNode | undefined): boolean {
  *   predecessor and wave.
  * - WV11 (NL.W1100). A `before:` whose target is work, or a wave, that the
  *   barrier makes unmeetable.
- * - WV12 (NL.W1101). An `after:` or `before:` naming a floating milestone. A
- *   reference that closes a cycle is left to the circular-dependency check,
- *   unless `options.suppressCycleRefs` is false.
+ * WV12 (NL.W1101) is `evaluateFloatingReferences`, which does not need waves.
  *
  * A reference to work placed later (a later swimlane, a later track, later in
  * the same flow) resolves like one to work placed earlier, so it feeds WV10's
@@ -309,10 +316,9 @@ export function evaluateWaveOrder(
     const findings: WaveFinding[] = [];
     const onCycle = (options.suppressCycleRefs ?? true) ? cycleTest(lanes, lookup) : () => false;
 
-    // --- References: the after: edges layout resolves, and WV12. ---
+    // --- References: the after: edges layout resolves. ---
     for (let v = 0; v < slots.length; v++) {
         const slot = slots[v];
-        const owner = ownerOf(slot.node);
         for (const prop of slot.node.properties) {
             const key = propKey(prop);
             if (key !== 'after' && key !== 'before') continue;
@@ -339,21 +345,6 @@ export function evaluateWaveOrder(
                         slot.after.push({ from: target, prop, ref });
                     else if (j !== undefined) slot.afterWaves.push({ prop, ref, j });
                 }
-                if (target !== undefined || j !== undefined) continue;
-
-                // An enclosing group or parallel: a loop, rule 25's.
-                if (byId.has(ref)) continue;
-                // WV12: a floating milestone. Anchors and dated milestones
-                // resolve; an id that names nothing is the "does not resolve"
-                // error's.
-                if (!isFloatingMilestone(lookup(ref))) continue;
-                if (onCycle(slot.node, key, ref)) continue;
-                findings.push({
-                    severity: 'warning',
-                    code: 'NL.W1101',
-                    args: { reason: 'floating-milestone', key, ref, ...owner },
-                    node: prop,
-                });
             }
         }
     }
@@ -864,6 +855,53 @@ function flowOf(
 ): SwimlaneDeclaration | GroupBlock | ParallelBlock {
     const parent = slots[i].parent;
     return parent < 0 ? lanes[slots[i].lane] : (slots[parent].node as GroupBlock | ParallelBlock);
+}
+
+/**
+ * WV12 (NL.W1101). An `after:` or `before:` on an item, group, parallel or
+ * swimlane that names a floating milestone. Layout places a milestone with no
+ * `date:` after all work, so it reads no reference to one and the term has no
+ * effect (specs/dsl.md S2); the exporters drop it too. It needs no waves.
+ *
+ * A milestone's own `after:` is not read here: layout resolves milestones in
+ * declaration order, so one naming a floating milestone declared before it is
+ * honoured. A reference that closes a cycle is left to the circular-dependency
+ * check, unless `options.suppressCycleRefs` is false.
+ */
+export function evaluateFloatingReferences(
+    scope: WaveOrderScope,
+    options: WaveOrderOptions = {},
+): WaveFinding[] {
+    const { lanes, lookup } = scope;
+    // An id that names placed work (or an enclosing container) is not the
+    // milestone, whatever else shares it: the work is what layout resolves.
+    const workIds = new Set<string>();
+    const owners: Array<Work | SwimlaneDeclaration> = [...lanes, ...trackNodes(lanes)];
+    for (const node of owners) {
+        if (node.name) workIds.add(node.name);
+    }
+    const onCycle = (options.suppressCycleRefs ?? true) ? cycleTest(lanes, lookup) : () => false;
+    const findings: WaveFinding[] = [];
+    for (const node of owners) {
+        for (const prop of node.properties) {
+            const key = propKey(prop);
+            if (key !== 'after' && key !== 'before') continue;
+            for (const ref of refValues(prop)) {
+                if (ISO_DATE_RE.test(ref) || workIds.has(ref)) continue;
+                // Anchors and dated milestones resolve; an id that names
+                // nothing is the "does not resolve" error's.
+                if (!isFloatingMilestone(lookup(ref))) continue;
+                if (onCycle(node, key, ref)) continue;
+                findings.push({
+                    severity: 'warning',
+                    code: 'NL.W1101',
+                    args: { reason: 'floating-milestone', key, ref, ...ownerOf(node) },
+                    node: prop,
+                });
+            }
+        }
+    }
+    return findings;
 }
 
 // True when the reference `key:ref` on `entity` closes a cycle rule 25

@@ -75,6 +75,7 @@ import type {
 } from '@nowline/core';
 import { isGroupBlock, isParallelBlock } from '@nowline/core';
 import {
+    floatingMilestoneIds,
     nonTargetIds,
     parseIsoDate,
     type TrackNode,
@@ -125,6 +126,8 @@ interface DropCounts {
      * C's date, so a pause that followed a wave or an anchor no longer does.
      */
     breakFixed: number;
+    /** `after:` terms naming a floating milestone, which layout reads nothing from (NL.W1101). */
+    afterFloating: number;
 }
 
 function emptyCounts(): DropCounts {
@@ -142,6 +145,7 @@ function emptyCounts(): DropCounts {
         waveFloor: 0,
         workingDay: 0,
         breakFixed: 0,
+        afterFloating: 0,
     };
 }
 
@@ -182,6 +186,12 @@ interface EmitCtx {
      * than pass them on as task ids.
      */
     nonTargets: ReadonlySet<string>;
+    /**
+     * Milestones with no `date:`. Layout places them after all work, so the
+     * `after:` of an item, group, parallel or swimlane that names one reads
+     * nothing and is dropped; a milestone's own `after:` is read.
+     */
+    floating: ReadonlySet<string>;
     /** Every task's Mermaid id, unique within the export. */
     ids: TaskIds;
     /**
@@ -289,11 +299,18 @@ export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}
             swimlanes.flatMap((lane) => (lane.name ? [[lane.name, lane] as const] : [])),
         ),
         nonTargets: nonTargetIds(ast),
+        floating: floatingMilestoneIds(ast),
         ids,
         parts,
         lastParts,
         defaults: inputs.resolved.config.defaults,
     };
+    // Each written term counts once, however the lane chain carries it.
+    for (const node of [...swimlanes, ...trackNodes(swimlanes)]) {
+        for (const ref of getProps(node, 'after')) {
+            if (ctx.floating.has(ref)) drops.afterFloating += 1;
+        }
+    }
     for (const lane of swimlanes) {
         emitSwimlane(lane, [lane.name ?? slugify(displayLabel(lane))], drops, out, ctx);
     }
@@ -559,7 +576,7 @@ function emitMilestone(
 ): void {
     const id = taskIdOf(milestone, ctx.ids);
     const date = getProp(milestone, 'date');
-    const after = expandAfter(liveAfterTerms(milestone, ctx), ctx);
+    const after = expandAfter(liveAfterTerms(milestone, ctx), ctx, new Set(), true);
     let start: string;
     if (date) {
         start = date;
@@ -724,12 +741,15 @@ function namedContainers(
  * a task with an unknown `after` id on the day it renders. Engine C ends a
  * group at its last child's end and a parallel at its latest track end;
  * Mermaid's `after a b` starts at the latest end of the tasks it names, so the
- * expansion lands on the same day.
+ * expansion lands on the same day. A floating milestone is dropped as a
+ * non-target is (layout reads no `after:` on it), except in a milestone's own
+ * `after:` (`keepFloating`), which layout resolves in declaration order.
  */
 function expandAfter(
     after: readonly string[],
     ctx: EmitCtx,
     seen: ReadonlySet<string> = new Set(),
+    keepFloating = false,
 ): string[] {
     const out: string[] = [];
     for (const ref of after) {
@@ -738,6 +758,7 @@ function expandAfter(
         const container = ctx.containers.get(ref) ?? ctx.lanes.get(ref);
         // A declared id nothing schedules against is no task: drop it.
         if (!container && ctx.nonTargets.has(ref)) continue;
+        if (!keepFloating && ctx.floating.has(ref)) continue;
         let ids = container ? endTaskIds(container, ctx) : [ctx.lastParts.get(ref) ?? ref];
         // A container with no work ends where it starts, at its own `after:` ids.
         if (container && ids.length === 0) {
@@ -920,6 +941,7 @@ function formatDrops(drops: DropCounts): string | null {
         'waveFloor',
         'workingDay',
         'breakFixed',
+        'afterFloating',
     ];
     const parts = order
         .filter((key) => drops[key] > 0)
@@ -936,5 +958,6 @@ function formatDropKey(key: keyof DropCounts): string {
     if (key === 'waveFloor') return 'wave-floor';
     if (key === 'workingDay') return 'working-day';
     if (key === 'breakFixed') return 'break-fixed';
+    if (key === 'afterFloating') return 'after-floating-milestone';
     return key;
 }

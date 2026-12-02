@@ -44,7 +44,11 @@ import {
     type WaveRefLookup,
     waveFloorDate,
 } from './waves.js';
-import { evaluateWaveOrder } from './waves-order.js';
+import {
+    evaluateFloatingReferences,
+    evaluateWaveOrder,
+    type WaveOrderScope,
+} from './waves-order.js';
 
 /** One include edge `P → C` whose child was read and parsed. */
 export interface WaveIncludeEdge {
@@ -470,16 +474,23 @@ export function runResolverWaveChecks(input: ResolverWaveInput): ResolveDiagnost
 
     // G: once per layout scope. The validator already evaluated the root's
     // own lanes, so a finding it reproduces exactly is not repeated; what
-    // remains involves another file's work.
-    if (rootWaves.length === 0) return out;
+    // remains involves another file's work. WV12 (a floating milestone)
+    // needs no waves; WV10 and WV11 run where the scope's roadmap has them.
     const key = (f: WaveFinding): string =>
         'message' in f ? f.message : `${f.code}\u0000${JSON.stringify(f.args)}`;
+    const scopeFindings = (scope: WaveOrderScope, waves: readonly WaveDeclaration[]) => {
+        const options = { suppressCycleRefs: false };
+        return [
+            ...evaluateFloatingReferences(scope, options),
+            ...evaluateWaveOrder(scope, waves, options),
+        ];
+    };
     const rootOnly = new Map<AstNode, Set<string>>();
     const rootScope = {
         lanes: rootFile.roadmapEntries.filter(isSwimlaneDeclaration),
         lookup: fileRefLookup(rootFile),
     };
-    for (const f of evaluateWaveOrder(rootScope, rootWaves, { suppressCycleRefs: false })) {
+    for (const f of scopeFindings(rootScope, rootWaves)) {
         const set = rootOnly.get(f.node) ?? new Set<string>();
         set.add(key(f));
         rootOnly.set(f.node, set);
@@ -493,13 +504,12 @@ export function runResolverWaveChecks(input: ResolverWaveInput): ResolveDiagnost
         }
     };
     report(
-        evaluateWaveOrder(
+        scopeFindings(
             {
                 lanes: [...rootContent.swimlanes.values()],
                 lookup: resolvedContentLookup(rootContent),
             },
             rootWaves,
-            { suppressCycleRefs: false },
         ),
     );
     // Each isolated region is its own scope (one level: layout does not draw
@@ -508,15 +518,13 @@ export function runResolverWaveChecks(input: ResolverWaveInput): ResolveDiagnost
         const regionRoot = region.content.roadmap ? pathOf(region.content.roadmap) : undefined;
         if (regionRoot !== undefined && failed.has(regionRoot)) continue;
         const regionWaves = [...(region.content.waves?.values() ?? [])];
-        if (regionWaves.length === 0) continue;
         report(
-            evaluateWaveOrder(
+            scopeFindings(
                 {
                     lanes: [...region.content.swimlanes.values()],
                     lookup: resolvedContentLookup(region.content),
                 },
                 regionWaves,
-                { suppressCycleRefs: false },
             ),
         );
     }

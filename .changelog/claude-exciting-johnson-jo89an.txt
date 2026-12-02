@@ -1,0 +1,3 @@
+```release-note:changed
+`NL.W1101` now warns in every roadmap, not only one with waves, when an item, group, parallel or swimlane's `after:` or `before:` names a milestone with no `date:`, which layout ignores. The Mermaid and MS Project exports drop that term instead of linking it, and count it as `after-floating-milestone` in their lossy summary.
+```
