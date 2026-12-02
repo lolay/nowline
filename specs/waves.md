@@ -469,7 +469,7 @@ The layout emits L (WV15–WV18).
 - **Export kernel.** When the only resolver errors are routed (today: whenever there is one), `@nowline/export` throws `IncludeResolveError`: the `@nowline/export: include error in …` message with the first error's text, plus every resolver diagnostic. An uncoded include error would win and keep the plain `Error`. On success, `RenderInputs.onResolveDiagnostics` receives the routed warnings before layout.
 
 - **CLI.** When the input has includes and validates cleanly, the CLI resolves them during validation, as `--serve` does, and reports the routed diagnostics with the validator's, at the same point: localized, in the same text report or `--diagnostic-format json` document, and exit 1 on an error. Reporting them there, rather than from the kernel's `IncludeResolveError`, keeps the order of everything the CLI writes after validation (the `--verbose` lines, option errors such as `--margin`) unchanged. The kernel then resolves again. Every include error is routed, so none reaches the kernel's exit-3 path.
-- **Warnings.** CLI text mode keeps today's rule: warnings print only when the run fails. JSON mode includes them.
+- **Warnings.** Both CLI formats print them, on a successful run too (`specs/cli.md`); `-q` drops them from the text report.
 
 **Where the code lives.** All wave rules are pure functions in a new `packages/core/src/language/waves.ts`. The validator and the resolver both call them.
 
