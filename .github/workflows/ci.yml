@@ -194,6 +194,13 @@ jobs:
       - name: Gate (make ${{ matrix.os == 'ubuntu-latest' && matrix.node-version == '26' && 'ci' || 'ci-platform' }} on a clean checkout)
         run: make ${{ matrix.os == 'ubuntu-latest' && matrix.node-version == '26' && 'ci' || 'ci-platform' }}
 
+      # `make audit` needs the registry, so it is its own step rather than
+      # part of `make ci` (which `make pre-commit` runs offline). Canonical
+      # cell only: the advisory set doesn't differ by OS or Node version.
+      - name: Audit production dependencies (make audit)
+        if: ${{ matrix.os == 'ubuntu-latest' && matrix.node-version == '26' }}
+        run: make audit
+
       # Review gallery snapshot (specs/ci.md § Review gallery): the canonical
       # cell's `make ci` rendered every example and test, so collect them
       # for gallery.yml to publish to review.nowline.dev. Push to main and
@@ -255,7 +262,7 @@ jobs:
 
       # Pinned to match the runtime baked into shipped binaries (build.yml).
       - name: Install Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.4.3'
 

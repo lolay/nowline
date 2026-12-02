@@ -79,6 +79,19 @@
             "description": "Floor tracks Cursor's embedded VS Code engine + 30-day grace; driven by .github/workflows/vscode-extension-engine-bump.yml (weekly, opens an issue when the floor should advance) + editor-release-monitor.yml (daily, writes cursor-release-history.json), not Renovate. Renovate would otherwise bump @types/vscode past engines.vscode and break vsce package (see v0.3.0 release-run #26337633859)."
         },
         {
+            "matchManagers": ["github-actions"],
+            "matchPackageNames": [
+                "softprops/action-gh-release",
+                "oven-sh/setup-bun",
+                "korthout/backport-action"
+            ],
+            "pinDigests": true,
+            "groupName": "pinned third-party actions",
+            "groupSlug": "pinned-third-party-actions",
+            "automerge": false,
+            "description": "These run in the release, backport and build workflows next to registry tokens or contents: write, so each is pinned to a commit SHA with its release in a trailing comment (specs/ci.md § Action and tool pinning). Renovate bumps the digest and the comment together. Never automerged: the broad minor/patch rule would otherwise merge a new third-party release into a release workflow with no human reading it. First-party actions/* and lolay/* stay on tags."
+        },
+        {
             "matchPackageNames": ["@nowline/**", "lolay/nowline"],
             "groupName": "nowline engine",
             "groupSlug": "nowline-engine",

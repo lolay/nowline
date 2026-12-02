@@ -42,10 +42,12 @@ graph LR
     init
     format
     clean
+    audit
     lint_workflows["lint-workflows"]
     lint_man["lint-man"]
     bundle_size["bundle-size"]
     bump
+    install_mcp_publisher["install-mcp-publisher"]
     release_changelog["release-changelog"]
     release_notes["release-notes"]
     changelog_check["changelog-check"]
@@ -83,6 +85,7 @@ pipeline that artifact is built in a separate CI job and handed over — see
 | `ci` | The full pre-push gate: `lint` + `build` + `typecheck` + `test`, in that order. The canonical CI cell (`ubuntu-latest`, Node 26) runs this target directly on a clean checkout |
 | `ci-platform` | Slim gate for the other build-test cells (`ubuntu-latest` Node 22, macOS, Windows): `build-fast`, then `pnpm -r test` and the script tests. No lint, typecheck, or render: those have never differed by OS or Node version, while every platform bug so far was a Windows path bug that Vitest caught. Calls `pnpm -r test` itself rather than depending on `test`, so it never re-runs the full `build` |
 | `pre-commit` | Local alias of `ci` — run before committing or pushing |
+| `audit` | Fail on a high or critical advisory in the production dependency tree (`pnpm audit --prod --audit-level high`). Needs the registry, so it is not part of `ci` or `pre-commit`, which stay offline-safe: CI runs it as its own step in the canonical Linux cell. An advisory accepted with a reason is listed under `audit:` in `pnpm-workspace.yaml`, with the reason and when to drop it beside it |
 | `gallery` | Render everything (`build`), then `gallery-collect`, then `scripts/gallery/publish.mjs` adds the snapshot to the history in `$(GALLERY_DIR)/data` and regenerates `$(GALLERY_DIR)/site`. Every build belongs to a line: `main`, `pr-<n>` in CI, or locally the current git branch. A `main` build compares against the previous `main` build; a local branch's first build compares against the newest `main` build and later ones against the branch's previous build; a PR build compares against the `main` build at the PR's base sha (else the newest retained `main` ancestor of it). So `make gallery` on `main` and then on a branch shows the branch's render drift. Retention: the newest `GALLERY_KEEP` (default 100) per `main` and local branch line, `GALLERY_KEEP_PR` (default 10) per PR line. `publish.mjs` treats the raw build as untrusted and needs exactly one trust flag: `gallery` passes `--trusted-local` (your own tree, any line; refused under GitHub Actions), while a publishing workflow passes `--pr <n>` (the build must be PR n's) or `--trusted-main` (it must be a `main` build). Open `.gallery/site/index.html`, or use `gallery-serve` |
 | `gallery-collect` | Collect only, with no `build` prerequisite: `scripts/gallery/collect.mjs` snapshots the already-rendered SVGs, their sources and the commit into `$(GALLERY_DIR)/raw`. In CI the workflow sets `GALLERY_LINE`, `GALLERY_PR_NUMBER`, `GALLERY_PR_TITLE`, `GALLERY_PR_URL`, `GALLERY_HEAD_REF`, `GALLERY_HEAD_SHA`, `GALLERY_BASE_SHA`, `GALLERY_AUTHOR` and `GALLERY_DATE`, because a PR is checked out as its merge commit; the build's sha is then the PR head |
 | `gallery-publish` | CI half of `gallery`, run by `.github/workflows/gallery.yml`: `scripts/gallery/publish.mjs` adds the build in `$(GALLERY_DIR)/raw` (downloaded from the CI run) to the history in `$(GALLERY_DIR)/data` (checked out from the `gallery-data` branch) and regenerates `$(GALLERY_DIR)/site`. `GALLERY_TRUST` is required and comes from the triggering run, never the build: `--pr <n>` or `--trusted-main`. `GALLERY_REPO` (owner/name) and `GALLERY_SHA` (the run's head sha) pin the build to the repository and commit. Every PR line not in `GALLERY_OPEN_PRS` is dropped, so an empty value drops them all except the line just published |
@@ -113,6 +116,8 @@ by any CI workflow. Requires `gh` on PATH and authentication (`gh auth login`).
 | `deb` | Build a `.deb` wrapping the compiled binary (`ARCH=amd64\|arm64`) |
 | `pack` | Pack the publishable `@nowline/*` npm tarballs into `dist-pack/` (dependency order) |
 | `vsix` | Package the VS Code / Cursor extension into a `.vsix` |
+| `pack-mcpb` | Bundle `@nowline/mcp` and pack it into `dist-mcpb/nowline.mcpb` with the `@anthropic-ai/mcpb` pinned in the root `package.json` (never `npx`, never `latest`) |
+| `install-mcp-publisher` | Install the `mcp-publisher` release pinned by `MCP_PUBLISHER_VERSION` into `MCP_PUBLISHER_DIR` (default `~/.local/bin`), refusing a tarball that doesn't match `MCP_PUBLISHER_SHA256`. Linux amd64 only: it is the CI runner's install for `publish-mcp.yml`. To bump, change the version and copy the new hash from the release's `registry_<version>_checksums.txt`; Renovate does not manage either |
 | `bump` | Bump every package version (`LEVEL=patch\|minor\|major`); prints the new version |
 | `release-changelog` | Fold every `.changelog/` fragment into a dated `## [X.Y.Z]` section of the `CHANGELOG.md` beside it, then delete the fragments (`VERSION=X.Y.Z`) |
 | `release-notes` | Print the body of the root `CHANGELOG.md`'s `[X.Y.Z]` section, the GitHub Release page's text (`VERSION=X.Y.Z`; `LINK_BASE=<url>` makes relative links absolute) |
@@ -129,7 +134,7 @@ running it by hand hits the friction. Excluded from `make ci`.
 | Target | Guard | Description |
 |--------|-------|-------------|
 | `publish-npm` | `CONFIRM_PUBLISH` | Publish the `@nowline/*` tarballs in `dist-pack/` to npmjs.com |
-| `publish-vscode` | `CONFIRM_PUBLISH` | Publish the extension to the VS Code Marketplace + Open VSX (`VSIX=` path) |
+| `publish-vscode` | `CONFIRM_PUBLISH` | Publish the extension to the VS Code Marketplace + Open VSX (`VSIX=` path). Runs `vsce` and `ovsx` through `pnpm exec` from `packages/vscode-extension`'s devDependencies, so it needs a prior `make init` (the release cell runs one before the tokens are set) |
 
 Example: `make publish-npm` prints
 
@@ -167,9 +172,10 @@ keeps per-step logs and the matrix while sourcing the command from one place.
 
 | Workflow | Trigger | What it does | make targets |
 |----------|---------|--------------|--------------|
-| [`ci.yml`](./.github/workflows/ci.yml) | push to `main`, pull requests, merge queue | Strict env doctor on the `.nvmrc` pin; lint workflows; lint man pages; the full `make ci` gate (lint + build + typecheck + test) on a clean checkout on `ubuntu-latest` Node 26, and `make ci-platform` (build-fast + Vitest) on the Node 22, macOS, and Windows cells (macOS and Windows only in the merge queue and on `main`; a PR runs the Linux cells); embed bundle-size gate; export-determinism and MCP harness gates; release-build smoke (calls `build.yml`, in parallel with the test matrix; Linux cells only on a PR); a docs-only PR or queue entry (Markdown outside `packages/` and `.github/`, except `specs/dsl.md`) skips every build and test job, while push to `main` always runs everything; the aggregate `CI gate` job, the only check the `main` ruleset requires | `doctor` (as `MODE=ci STRICT=1`, through `lolay/triage-action`), `lint-workflows`, `lint-man`, `ci`, `ci-platform`, `bundle-size`, `build-fast`, `compile`, `determinism`, `determinism-browser`, `mcp-inspector-smoke`, `mcp-app-e2e` |
+| [`ci.yml`](./.github/workflows/ci.yml) | push to `main`, pull requests, merge queue | Strict env doctor on the `.nvmrc` pin; lint workflows; lint man pages; the full `make ci` gate (lint + build + typecheck + test) on a clean checkout on `ubuntu-latest` Node 26, and `make ci-platform` (build-fast + Vitest) on the Node 22, macOS, and Windows cells (macOS and Windows only in the merge queue and on `main`; a PR runs the Linux cells); embed bundle-size gate; export-determinism and MCP harness gates; release-build smoke (calls `build.yml`, in parallel with the test matrix; Linux cells only on a PR); a docs-only PR or queue entry (Markdown outside `packages/` and `.github/`, except `specs/dsl.md`) skips every build and test job, while push to `main` always runs everything; the aggregate `CI gate` job, the only check the `main` ruleset requires | `doctor` (as `MODE=ci STRICT=1`, through `lolay/triage-action`), `lint-workflows`, `lint-man`, `ci`, `ci-platform`, `audit`, `bundle-size`, `build-fast`, `compile`, `determinism`, `determinism-browser`, `mcp-inspector-smoke`, `mcp-app-e2e` |
 | [`build.yml`](./.github/workflows/build.yml) | reusable (called by `ci.yml` smoke + `release.yml`) | 10-cell build/package matrix: compile per-OS/arch binaries and smoke each on a runner that can execute it (native `ubuntu-24.04-arm` / `windows-11-arm` for arm64, Rosetta for macOS x64), build `.deb`s, pack npm tarballs, package the `.vsix`, smoke-test and stage the action mirror | `compile`, `smoke`, `smoke-action`, `deb`, `pack`, `vsix` |
 | [`release.yml`](./.github/workflows/release.yml) | `v*` tag push, manual dispatch | Cut release (bump + tag), call `build.yml` with upload, publish to npm + Marketplace + Open VSX, GitHub release + Homebrew tap + action mirror | `bump`, `release-changelog`, `release-notes`, `publish-npm`, `publish-vscode` (guarded with `CONFIRM_PUBLISH=1`) |
+| [`publish-mcp.yml`](./.github/workflows/publish-mcp.yml) | reusable (called by `release.yml`, and by `publish-mcp-standalone.yml` for maintainer re-runs) | Attach `nowline.mcpb` to the release, install the pinned `mcp-publisher`, publish to the MCP registry, open the manual-submission tracking issue | `install-mcp-publisher`, `publish-mcp-registry` (guarded with `CONFIRM_PUBLISH=1`) |
 | [`changelog.yml`](./.github/workflows/changelog.yml) | pull requests (including label changes), merge queue | Validate `.changelog/` fragments; on a PR, require one unless it's labelled `no-changelog`, and reject new entries written straight into a `CHANGELOG.md`. The `Changelog` check is required by the `main` ruleset | `changelog-check` |
 
 Other workflows (`copilot-pr-*`, `agent-*`, `editor-release-monitor.yml`,

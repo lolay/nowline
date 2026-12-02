@@ -80,6 +80,7 @@ Tightening any of these — e.g. moving the consumer floor from `>=22` to `>=24`
 - **Renovate bumps only the `.nvmrc` pin, within its major.** Two `packageRules` keep the rest manual: Node major updates are disabled everywhere, and `engines` updates are disabled outright, because changing the consumer floor or the dev/CI major is policy work governed by this section, not a routine dependency bump. `scripts/test/toolchain-floors.test.mjs` backs this up in `make test`: it fails when any `engines.node` or `engines.pnpm` drifts from the floor in `triage.yaml`, or when `engines.vscode` is above the newest engine a tracked fork ships.
 - **The `vscode-jsonrpc` / `vscode-languageserver*` / `vscode-languageclient` family moves as one Renovate group**, with no automerge and a 30-day release age for every update type, because a protocol patch can pin the next `vscode-jsonrpc` major.
 - **`@types/vscode` is explicitly disabled in Renovate's `packageRules`** — the floor is governed by the Cursor-tracking policy below, not Renovate. Renovate would otherwise bump `@types/vscode` past `engines.vscode` and break `vsce package` (as seen in the v0.3.0 release-run failure). `editor-release-monitor.yml` + `vscode-extension-engine-bump.yml` are the source of truth for when and how this field changes.
+- **Third-party actions are pinned to a commit SHA** (version in a trailing comment) and Renovate bumps the digest in a reviewed, non-automerged group; `actions/*` and `lolay/*` stay on tags. `@anthropic-ai/mcpb` and `ovsx` are exact devDependencies and `mcp-publisher` is pinned in the Makefile, so nothing on the release path resolves `latest` next to a secret. See [`specs/ci.md` § Action and tool pinning](./specs/ci.md#action-and-tool-pinning).
 - **Cross-references:** [Node release schedule](https://nodejs.org/en/about/previous-releases) · [`.nvmrc`](./.nvmrc) · [`.github/renovate-shared.json`](./.github/renovate-shared.json).
 
 ### VS Code extension engine floor policy
@@ -185,6 +186,7 @@ Run these from the repo root. Most are simple pnpm re-runs across the workspace.
 | Lint only | `pnpm lint` (read-only) / `pnpm lint:fix` (writes safe fixes) |
 | Lint GitHub Actions workflows | `make lint-workflows` (requires `brew install actionlint shellcheck`) |
 | Lint man pages | `make lint-man` (requires mandoc; ships with macOS) |
+| Audit production dependencies for high or critical advisories (needs network; not part of `make ci`) | `make audit` |
 | Type-check (vscode-extension; other packages type-check via `pnpm -r build`) | `pnpm typecheck` |
 | Regenerate Langium AST only | `pnpm langium:generate` |
 | Compile standalone binaries | `pnpm --filter @nowline/cli compile` (requires Bun) |

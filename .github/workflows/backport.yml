@@ -36,7 +36,7 @@ jobs:
           fetch-depth: 0
 
       - name: Open backport PR
-        uses: korthout/backport-action@v4
+        uses: korthout/backport-action@42c9c2aa6519526a6fcfa05ce29e4a8b1520905b # v4.7.2
         with:
           # Without an explicit token the action falls back to
           # GITHUB_TOKEN, which can open PRs but cannot trigger

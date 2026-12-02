@@ -157,11 +157,19 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Setup Node.js
-        if: matrix.kind == 'npm' || matrix.kind == 'vscode'
+        if: matrix.kind == 'npm'
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           registry-url: 'https://registry.npmjs.org'
+
+      # The vscode cell runs `vsce` and `ovsx` from the lockfile (both are
+      # devDependencies of packages/vscode-extension), not from `npx --yes`,
+      # which would fetch whatever is latest next to VSCE_PAT and OVSX_PAT.
+      # The install runs here, before either token is in any step's env.
+      - name: Setup Node.js, pnpm and the locked dependencies
+        if: matrix.kind == 'vscode'
+        uses: ./.github/actions/setup-node-pnpm
 
       # ===== npm cell =====
 
@@ -226,6 +234,10 @@ jobs:
           repository: lolay/homebrew-tap
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           path: tap
+          # Without this the token is written into tap/.git/config and sits
+          # on disk for every later step, including the third-party release
+          # action. Only the push step below gets it, through its own env.
+          persist-credentials: false
 
       - name: Download binary artifacts
         if: matrix.kind == 'github-release'
@@ -287,7 +299,7 @@ jobs:
 
       - name: Publish GitHub Release
         if: matrix.kind == 'github-release'
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: release-assets/*
           body_path: release-notes.md
@@ -422,7 +434,21 @@ jobs:
 
           git add Formula/nowline.rb
           git commit -m "nowline ${VERSION}"
-          git push origin HEAD
+
+      # The tap checkout keeps no credentials (persist-credentials: false), so
+      # the token reaches git here, for this one command, as the same extra
+      # header actions/checkout would have stored. The header value is the
+      # token in base64, which Actions does not mask on its own.
+      - name: Push Homebrew formula
+        if: matrix.kind == 'github-release'
+        working-directory: tap
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          auth="$(printf 'x-access-token:%s' "$HOMEBREW_TAP_TOKEN" | base64 | tr -d '\n')"
+          echo "::add-mask::${auth}"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" push origin HEAD
 
       # ===== action-mirror cell =====
       #
