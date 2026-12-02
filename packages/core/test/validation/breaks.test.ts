@@ -343,6 +343,18 @@ describe('BK6 NL.E1204: wave order', () => {
         expect(at(ds)).toEqual([`NL.E1204@${FIRST + 2}`]);
     });
 
+    it('a break errored under BK2 to BK5 does not advance the current wave', async () => {
+        // The first break's `after:0w` is NL.E1203; layout treats it as errored, so
+        // the second break still starts from `foundations`, and `build` is later.
+        const ds = await run(
+            'swimlane s',
+            '  item a duration:6w wave:foundations',
+            '    break after:0w before:launch',
+            '    break after:1w before:build',
+        );
+        expect(at(ds)).toEqual([`NL.E1203@${FIRST + 2}`]);
+    });
+
     it('a before: list names its earliest declared wave', async () => {
         const ds = await run(
             'swimlane s',

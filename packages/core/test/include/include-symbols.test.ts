@@ -14,6 +14,7 @@ import {
     type ResolveResult,
     resolveIncludes,
 } from '../../src/language/include-resolver.js';
+import { builtinIconList } from '../../src/language/include-symbols.js';
 import { getServices } from '../helpers.js';
 
 const abs = (rel: string): string => path.resolve('/root', rel);
@@ -169,5 +170,82 @@ describe('symbols across includes', () => {
             'parent.nowline': parent('roadmap:ignore', 'style finance\n  icon: budget'),
         });
         expect(r.diagnostics.map((d) => d.code)).toEqual(['NL.E0203']);
+    });
+});
+
+// Rule 17k in an included file: the child's own symbol references, checked
+// against the child's own merged config by the walk colors use (Include rule 17).
+describe('symbol references in included files', () => {
+    const host = (include: string) =>
+        `nowline v1\n\ninclude "child.nowline"${include}\n\nroadmap r\n\nswimlane s\n  item x duration:1w\n`;
+    const childOf = (config: string, head = '') =>
+        `nowline v1\n\n${head}config\n\nstyle warm\n${config}\n`;
+    const symbolDiags = (r: ResolveResult) =>
+        r.diagnostics
+            .filter((d) => d.code === 'NL.E0811' || d.code === 'NL.E0812')
+            .map((d) => [path.basename(d.sourcePath), d.code, d.range?.start.line] as const);
+
+    it.each(['', ' roadmap:isolate', ' roadmap:ignore', ' config:ignore', ' config:isolate'])(
+        'reports NL.E0811 for a symbol the child never declares, in the child (include%s)',
+        async (include) => {
+            const r = await resolveAt({
+                'parent.nowline': host(include),
+                'child.nowline': childOf('  icon: nosuchsym'),
+            });
+            expect(symbolDiags(r)).toEqual([['child.nowline', 'NL.E0811', 5]]);
+            const d = r.diagnostics.find((x) => x.code === 'NL.E0811');
+            expect(d?.sourcePath).toBe(abs('child.nowline'));
+            expect(d?.message).toBe(
+                tr('en-US', 'NL.E0811', {
+                    key: 'icon',
+                    value: 'nosuchsym',
+                    builtins: builtinIconList('icon'),
+                }),
+            );
+            expect(d && isRoutedResolveDiagnostic(d)).toBe(true);
+        },
+    );
+
+    it('reports NL.E0812 for a symbol the child declares after the style that names it', async () => {
+        const r = await resolveAt({
+            'parent.nowline': host(''),
+            'child.nowline':
+                'nowline v1\n\nconfig\n\nstyle warm\n  icon: late\n\nsymbol late unicode:"*"\n',
+        });
+        expect(symbolDiags(r)).toEqual([['child.nowline', 'NL.E0812', 5]]);
+    });
+
+    it('accepts a symbol the child gets from its own config:merge include', async () => {
+        const r = await resolveAt({
+            'parent.nowline': host(''),
+            'child.nowline': childOf('  icon: budget', 'include "icons.nowline"\n'),
+            'icons.nowline': icons,
+        });
+        expect(symbolDiags(r)).toEqual([]);
+    });
+
+    it("resolves against the child's own merged config, not the parent's", async () => {
+        const r = await resolveAt({
+            'parent.nowline':
+                'nowline v1\n\ninclude "child.nowline"\n\nconfig\n\nsymbol budget unicode:"$"\n\nroadmap r\n\nswimlane s\n  item x duration:1w\n',
+            'child.nowline': childOf('  icon: budget'),
+        });
+        expect(symbolDiags(r)).toEqual([['child.nowline', 'NL.E0811', 5]]);
+    });
+
+    it("stays silent on an unknown name when the child's config:merge include failed", async () => {
+        const r = await resolveAt({
+            'parent.nowline': host(''),
+            'child.nowline': childOf('  icon: nope', 'include "gone.nowline"\n'),
+        });
+        expect(symbolDiags(r)).toEqual([]);
+    });
+
+    it('skips a child that failed to parse', async () => {
+        const r = await resolveAt({
+            'parent.nowline': host(''),
+            'child.nowline': childOf('  icon: nope\n  ???'),
+        });
+        expect(symbolDiags(r)).toEqual([]);
     });
 });

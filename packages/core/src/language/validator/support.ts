@@ -3,8 +3,10 @@
 // nowline-validator.ts as-is.
 
 import type { AstNode, Properties, ValidationAcceptor } from 'langium';
+import type { EntityProperty } from '../../generated/ast.js';
 import { acceptTr, type DiagnosticInfo } from '../accept-tr.js';
 import type { BreakFinding } from '../breaks.js';
+import { describeNode } from '../validator-utils.js';
 import type { WaveFinding } from '../waves.js';
 
 export { acceptTr, type DiagnosticInfo } from '../accept-tr.js';
@@ -49,6 +51,20 @@ export function locationOf(node: AstNode): string {
     return 'unknown location';
 }
 
-export function isIdentifier(val: string): boolean {
-    return /^[a-zA-Z_][a-zA-Z0-9_-]*$/.test(val);
+/**
+ * `description:` written as a property on a `symbol` or `color` line: the
+ * indented `description "text"` directive is the only form anything reads, so
+ * the key draws NL.W0700 with the directive hint, as on every other entity.
+ */
+export function warnDescriptionProperty(
+    node: { $type: string; name?: string; title?: string },
+    prop: EntityProperty,
+    accept: ValidationAcceptor,
+): void {
+    acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0700', {
+        key: 'description',
+        entity: describeNode(node),
+        suggested: '',
+        directive: true,
+    });
 }

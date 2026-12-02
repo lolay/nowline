@@ -426,10 +426,14 @@ is accepted for
 .Sy grayscale:
 .Pc .
 .Pp
-Optional: a title,
-.Sy description ,
-and
+Optional: a title, an indented
+.Sy description
+directive, and
 .Sy link: .
+A
+.Sy description:
+property is the warning
+.Sy NL.W0700 .
 .Pp
 A value is a hex color
 .Pq Sy #2563eb ,
@@ -2389,9 +2393,9 @@ containment) are a validation error: an
 .Sy after:
 naming a later item in the same lane, or naming the enclosing group
 or parallel, closes such a loop.
-A loop closed only by
+A loop that needs a
 .Sy before:
-is soft: layout paints the overrun.
+to close is soft: layout paints the overrun.
 .Ss Line continuation
 A trailing
 .Sq \e
@@ -2900,6 +2904,17 @@ each included file is checked against its own colors and those of its
 own
 .Sy config:merge
 includes, never those of the file that includes it.
+An
+.Sy icon:
+or
+.Sy capacity-icon:
+naming no
+.Sy symbol
+in reach is checked the same way
+.Pq Sy NL.E0811 , Sy NL.E0812 ,
+against the file's own symbols and those of its own
+.Sy config:merge
+includes.
 .Pp
 An inline date on
 .Sy after:
@@ -3135,10 +3150,15 @@ characters
 A
 .Sy symbol
 takes only
-.Sy unicode: , ascii: , link: ,
+.Sy unicode: , ascii:
 and
-.Sy description ;
-any other property is
+.Sy link:
+.Pq plus an indented Sy description No directive ;
+a
+.Sy description:
+property is
+.Sy NL.W0700
+and any other property is
 .Sy NL.E0809 .
 .It
 A
@@ -3187,10 +3207,15 @@ id or any other value is
 A
 .Sy color
 takes only
-.Sy light: , dark: , grayscale: Pq or Sy greyscale: , Sy link: ,
+.Sy light: , dark: , grayscale: Pq or Sy greyscale: ,
 and
-.Sy description ;
-any other property is
+.Sy link:
+.Pq plus an indented Sy description No directive ;
+a
+.Sy description:
+property is
+.Sy NL.W0700
+and any other property is
 .Sy NL.E0817 .
 .It
 A

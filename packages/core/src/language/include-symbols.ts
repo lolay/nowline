@@ -5,12 +5,17 @@
 // share.
 
 import type { NowlineFile } from '../generated/ast.js';
+import { isSymbolDeclaration } from '../generated/ast.js';
 import {
     type ConfigReference,
+    type ConfigReferenceProblem,
+    checkIncludedConfigReferences,
     checkMergedReferences,
+    configReferenceProblems,
     configReferences,
 } from './include-config-references.js';
 import type { ResolveDiagnostic, ResolvedConfig } from './include-resolver.js';
+import type { WaveIncludeEdge } from './include-waves.js';
 import { BUILTIN_CAPACITY_ICONS, BUILTIN_ICON_NAMES } from './value-tables.js';
 
 const IDENTIFIER_RE = /^[a-zA-Z_][a-zA-Z0-9_-]*$/;
@@ -61,4 +66,47 @@ export function checkMergedSymbols(
         code: 'NL.E0811',
         args: ({ key, value }) => [{ key, value, builtins: builtinIconList(key) }],
     });
+}
+
+/**
+ * Each `icon:` or `capacity-icon:` in the file's `style` blocks and `default`
+ * lines whose name is not declared before the entry that holds it, by the
+ * file's own `symbol` declarations alone (NL.E0812 `forward`, NL.E0811
+ * `unknown`).
+ */
+export function symbolReferenceProblems(file: NowlineFile): ConfigReferenceProblem[] {
+    return configReferenceProblems(file, symbolReferences(file), (entry) =>
+        isSymbolDeclaration(entry) ? entry.name : undefined,
+    );
+}
+
+/**
+ * NL.E0811 and NL.E0812 on each `icon:` and `capacity-icon:` of every
+ * included file that its own validation would report, in that file (Include
+ * rule 17), by the same walk and deferral as colors.
+ */
+export function checkIncludedSymbols(
+    rootAbs: string,
+    edges: ReadonlyMap<string, readonly WaveIncludeEdge[]>,
+    processed: ReadonlyMap<string, { config: ResolvedConfig }>,
+    incompleteConfig: ReadonlySet<string>,
+): ResolveDiagnostic[] {
+    return checkIncludedConfigReferences(
+        {
+            problems: symbolReferenceProblems,
+            isDeclared: (config, name) => config.symbols.has(name),
+            diagnose: ({ ref, kind }) => ({
+                code: kind === 'forward' ? 'NL.E0812' : 'NL.E0811',
+                args: [
+                    kind === 'forward'
+                        ? { key: ref.key, value: ref.value }
+                        : { key: ref.key, value: ref.value, builtins: builtinIconList(ref.key) },
+                ],
+            }),
+        },
+        rootAbs,
+        edges,
+        processed,
+        incompleteConfig,
+    );
 }
