@@ -4,28 +4,27 @@
 // An edge `from -> to` means "from cannot happen until to has happened". Work
 // on a track (item, group, parallel) has a start and an end; an item's start
 // and end are one node, a group or parallel has a start node and an end node.
-// Every other entity (milestone, anchor, swimlane, team, ...) is one node.
+// A swimlane has a start and an end node, like a group. Every other entity
+// (milestone, anchor, team, ...) is one node.
 //
 // Explicit edges:
 //   - `after:r` on v: start(v) -> end(r).
 //   - `before:r` on v: start(r) -> end(v).
 //   - `after:r` on a break of item v: start(v) -> end(r); `before:r` on a break:
 //     start(v) -> start(r). Both count as `after:` edges (a break's `before:` is hard).
-//     A swimlane is no target for either, as below.
 // Implicit edges, the order layout schedules in:
 //   - sequence: in a swimlane or a group, each child starts after the previous
 //     sibling ends. A parallel's children are concurrent tracks: no sequence.
-//   - inside: a child starts no earlier than its group or parallel starts, so
-//     it inherits the container's `after:` and sequence predecessor. A
-//     swimlane's children wait for the swimlane the same way, which carries
-//     its `after:`.
-//   - ends: a group ends with its last child; a parallel ends with every track.
+//   - inside: a child starts no earlier than its group, parallel or swimlane
+//     starts, so it inherits the container's `after:` and sequence
+//     predecessor.
+//   - ends: a group or swimlane ends with its last child; a parallel ends with
+//     every track.
 //   - span: a container ends no earlier than it starts.
 //
-// An id names its first declaration; a reference to a group or parallel waits
-// for its end. A swimlane is one node, its start: its children wait for it
-// (`inside`). Nothing schedules against a swimlane's id, so a reference to
-// one adds no edge and closes no loop. Inline date literals are not nodes.
+// An id names its first declaration; a reference to a group, parallel or
+// swimlane waits for its end, and a `before:` holds back its start. Inline
+// date literals are not nodes.
 
 import type { AstNode } from 'langium';
 import type {
@@ -52,8 +51,12 @@ export type ImplicitEdge =
           child: TrackNode;
           container: GroupBlock | ParallelBlock | SwimlaneDeclaration;
       }
-    | { kind: 'ends'; child: TrackNode; container: GroupBlock | ParallelBlock }
-    | { kind: 'span'; container: GroupBlock | ParallelBlock };
+    | {
+          kind: 'ends';
+          child: TrackNode;
+          container: GroupBlock | ParallelBlock | SwimlaneDeclaration;
+      }
+    | { kind: 'span'; container: GroupBlock | ParallelBlock | SwimlaneDeclaration };
 
 /** One graph node: a declared entity, or an id that names nothing. */
 export type GraphNode = { entity: AstNode } | { id: string };
@@ -89,8 +92,8 @@ function refValues(prop: EntityProperty): string[] {
 }
 
 /**
- * Builds the graph over `entries`, in order. A swimlane contributes its own
- * node and its track content; every other entry is one node. Callers leave out
+ * Builds the graph over `entries`, in order. A swimlane contributes a start
+ * and an end node and its track content; every other entry is one node. Callers leave out
  * what is not a schedule edge (wave declarations, teams nested in teams).
  */
 export function buildDependencyGraph(entries: Iterable<AstNode>): DependencyGraph {
@@ -174,15 +177,22 @@ export function buildDependencyGraph(entries: Iterable<AstNode>): DependencyGrap
     };
 
     for (const entry of entries) {
-        const lane = single(entry);
-        if (isSwimlaneDeclaration(entry)) {
-            const children = trackChildren(entry);
-            for (const child of children) {
-                visitTrack(child);
-                addEdge(startNode(child), lane, { kind: 'inside', child, container: entry });
-            }
-            sequence(entry, children);
+        if (!isSwimlaneDeclaration(entry)) {
+            single(entry);
+            continue;
         }
+        const s = addNode({ entity: entry });
+        const e = addNode({ entity: entry });
+        register(entry, s, e);
+        addEdge(e, s, { kind: 'span', container: entry });
+        const children = trackChildren(entry);
+        for (const child of children) {
+            visitTrack(child);
+            addEdge(startNode(child), s, { kind: 'inside', child, container: entry });
+        }
+        sequence(entry, children);
+        const last = children[children.length - 1];
+        if (last) addEdge(e, endNode(last), { kind: 'ends', child: last, container: entry });
     }
 
     const declared = (id: string): AstNode | undefined => ids.get(id);
@@ -200,10 +210,6 @@ export function buildDependencyGraph(entries: Iterable<AstNode>): DependencyGrap
             if (key !== 'after' && key !== 'before') continue;
             for (const ref of refValues(prop)) {
                 const target = declared(ref);
-                // No engine schedules against a swimlane's id, so a reference
-                // to one is no edge: the lane's node carries only its own
-                // `after:` and its children's `inside` edges.
-                if (target && isSwimlaneDeclaration(target)) continue;
                 if (key === 'after') {
                     const from = startNode(owner);
                     const to = target ? endNode(target) : idNode(ref);
@@ -227,9 +233,6 @@ export function buildDependencyGraph(entries: Iterable<AstNode>): DependencyGrap
                     for (const ref of refValues(prop)) {
                         if (isBreakOffset(ref)) continue;
                         const target = declared(ref);
-                        // A swimlane is no schedule target (NL.E1205 `swimlane`), as for
-                        // an item's own reference above: no edge, so no loop.
-                        if (target && isSwimlaneDeclaration(target)) continue;
                         const from = startNode(owner);
                         const to =
                             key === 'after'

@@ -9,7 +9,7 @@
 //   - BK4 NL.E1202  no pair of two offsets, no `before:<offset>` with `after:<ref>`
 //   - BK5 NL.E1203  value limits; no offset inside a list; `duration:` is one value
 //   - BK6 NL.E1204  wave order
-//   - BK7 NL.E1205  floating milestone, swimlane, `before:<enclosing>`
+//   - BK7 NL.E1205  floating milestone, `before:<enclosing>` (a swimlane id is a valid reference)
 // BK1 is the grammar. BK8 lives in `dependency-graph.ts` (a break's references
 // are edges of its item) and reports through the circular-dependency check. An
 // unresolved reference is NL.E0302 (`unresolvedReferences`) and an inline date
@@ -509,17 +509,6 @@ function checkReferences(
                     severity: 'error',
                     code: 'NL.E1205',
                     args: { reason: 'floating-milestone', key, ref: value, name },
-                    node: prop,
-                    ...locate(index),
-                });
-            } else if (isSwimlaneDeclaration(target)) {
-                // Nothing schedules against a lane's id (an item's reference to one
-                // is ignored), so an ignored term would leave the break with one value.
-                // Checked before `enclosing`: the item's own lane is a swimlane first.
-                findings.push({
-                    severity: 'error',
-                    code: 'NL.E1205',
-                    args: { reason: 'swimlane', key, ref: value, name },
                     node: prop,
                     ...locate(index),
                 });

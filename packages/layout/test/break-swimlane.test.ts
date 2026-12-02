@@ -1,7 +1,7 @@
-// A swimlane id in a break's `after:` or `before:` is NL.E1205 `swimlane`
-// (specs/break.md BK7, decision 51). Nothing schedules against a lane, so the
-// break is errored on the layout path and collapses in both engines, and the
-// lane's own `after:` is no circular dependency through it.
+// A swimlane id in a break's `after:` or `before:` is a schedule reference like a
+// group's (specs/break.md BK7): `after:<lane>` stops the work when the lane's last
+// work ends, `before:<lane>` resumes it when the lane's first work starts. Both
+// engines honour it; naming the lane the item sits in is an error.
 
 import { type ItemDeclaration, isItemDeclaration } from '@nowline/core';
 import { trackNodes } from '@nowline/core/internal';
@@ -10,10 +10,11 @@ import { breakRefLookup, breakStatusOf } from '../src/break-inputs.js';
 import {
     layoutRoadmap,
     type PositionedItem,
+    type PositionedRoadmap,
     type PositionedTrackChild,
     scheduleRoadmap,
 } from '../src/index.js';
-import { AFTER_SWIMLANE, BEFORE_SWIMLANE } from './break-roadmaps.js';
+import { AFTER_SWIMLANE, BEFORE_SWIMLANE, FULL_HEADER } from './break-roadmaps.js';
 import { parseAndResolve, parseAndResolveFiles } from './helpers.js';
 
 const TODAY = new Date(Date.UTC(2026, 0, 5));
@@ -27,38 +28,67 @@ function placed(children: PositionedTrackChild[], out = new Map<string, Position
     return out;
 }
 
-const CASES: Array<[string, string]> = [
-    ['after:<swimlane>', AFTER_SWIMLANE],
-    ['before:<swimlane>', BEFORE_SWIMLANE],
+function dayOf(date: Date | undefined): number {
+    if (!date) throw new Error('no date');
+    return (date.getTime() - TODAY.getTime()) / 86_400_000;
+}
+
+function dayAt(model: PositionedRoadmap, x: number): number {
+    const { originX, pixelsPerDay } = model.timeline;
+    return Math.round(((x - originX) / pixelsPerDay) * 100) / 100;
+}
+
+// Work stretches as [start day, end day] in both engines, and the item's end.
+const CASES: Array<[string, string, Array<[number, number]>, number]> = [
+    [
+        'after:<swimlane>',
+        AFTER_SWIMLANE,
+        [
+            [0, 21],
+            [28, 35],
+        ],
+        35,
+    ],
+    [
+        'before:<swimlane>',
+        BEFORE_SWIMLANE,
+        [
+            [0, 7],
+            [14, 35],
+        ],
+        35,
+    ],
 ];
 
-describe('a swimlane id in a break collapses it in both engines', () => {
-    it.each(CASES)('%s: errored, collapsed in C and A, one plain bar', async (_name, source) => {
+describe('a swimlane id in a break is honoured in both engines', () => {
+    it.each(CASES)('%s', async (_name, source, stretches, end) => {
         const { file, resolved } = await parseAndResolve(source);
         const errors = (file.$document?.diagnostics ?? []).filter((d) => d.severity === 1);
-        expect(errors.map((d) => d.data)).toEqual([expect.objectContaining({ code: 'NL.E1205' })]);
-        expect(errors[0].message).toContain('refers to swimlane "t"');
+        expect(errors).toEqual([]);
 
         const item = [...trackNodes(resolved.content.swimlanes.values())].find(
             (n): n is ItemDeclaration => isItemDeclaration(n) && n.name === 'x',
         ) as ItemDeclaration;
         const status = breakStatusOf(item, undefined, breakRefLookup(resolved.content, undefined));
-        expect(status.errored.size).toBe(1);
+        expect(status.errored.size).toBe(0);
 
         const s = scheduleRoadmap(file, resolved, { today: TODAY });
-        expect(s.items.get('x')?.stretches).toBeUndefined();
-        expect(s.items.get('x')?.breakWindows).toBeUndefined();
-        expect(s.items.get('x')?.days).toBe(28);
+        const scheduled = s.items.get('x');
+        expect(scheduled?.stretches?.map((st) => [dayOf(st.start), dayOf(st.end)])).toEqual(
+            stretches,
+        );
+        expect(dayOf(scheduled?.end)).toBe(end);
 
-        const model = await layoutRoadmap(file, resolved, { theme: 'light', today: TODAY });
+        const model = layoutRoadmap(file, resolved, { theme: 'light', today: TODAY });
         const x = placed(model.swimlanes.flatMap((l) => l.children)).get('x')!;
-        expect(x.stretches).toBeUndefined();
-    });
-
-    it('the lane after:x is not reported as a loop', async () => {
-        const { file } = await parseAndResolve(AFTER_SWIMLANE);
-        const messages = (file.$document?.diagnostics ?? []).map((d) => d.message);
-        expect(messages.some((m) => m.startsWith('Circular dependency'))).toBe(false);
+        // A drawn stretch is inset from its dates by a fraction of a day, so round.
+        expect(
+            x.stretches?.map((st) => [
+                Math.round(dayAt(model, st.x)),
+                Math.round(dayAt(model, st.x + st.width)),
+            ]),
+        ).toEqual(stretches);
+        expect(dayAt(model, x.dateSpan.endX)).toBe(end);
     });
 
     it('inside an isolated region, resolves the region’s own lane', async () => {
@@ -79,8 +109,33 @@ swimlane main "Main"
             (n): n is ItemDeclaration => isItemDeclaration(n) && n.name === 'x',
         ) as ItemDeclaration;
         const status = breakStatusOf(item, undefined, breakRefLookup(region.content, undefined));
-        expect(status.errored.size).toBe(1);
+        expect(status.errored.size).toBe(0);
         const s = scheduleRoadmap(file, resolved, { today: TODAY });
-        expect(s.byNode.get(item)?.stretches).toBeUndefined();
+        expect(s.byNode.get(item)?.stretches).toHaveLength(2);
+    });
+});
+
+describe('a break naming the lane the item sits in is an error', () => {
+    const SELF = `${FULL_HEADER}
+swimlane s "S"
+  item x "X" duration:4w
+    break after:1w before:s
+`;
+
+    it('before:<own lane> is NL.E1205 enclosing, and the break collapses', async () => {
+        const { file, resolved } = await parseAndResolve(SELF);
+        const errors = (file.$document?.diagnostics ?? []).filter((d) => d.severity === 1);
+        expect(errors.map((d) => d.data)).toEqual([expect.objectContaining({ code: 'NL.E1205' })]);
+        expect(errors[0].message).toContain('which contains "x"');
+        const s = scheduleRoadmap(file, resolved, { today: TODAY });
+        expect(s.items.get('x')?.stretches).toBeUndefined();
+    });
+
+    it('after:<own lane> is a circular dependency', async () => {
+        const { file } = await parseAndResolve(
+            `${FULL_HEADER}\nswimlane s "S"\n  item x "X" duration:4w\n    break after:s duration:1w\n`,
+        );
+        const messages = (file.$document?.diagnostics ?? []).map((d) => d.message);
+        expect(messages.some((m) => m.startsWith('Circular dependency'))).toBe(true);
     });
 });

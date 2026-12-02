@@ -282,23 +282,29 @@ swimlane a "A"
 `;
 
 /**
- * A swimlane id in a break's `after:`: NL.E1205 `swimlane`, so the break
- * collapses in both engines. The lane's own `after:x` is no loop through it.
+ * A swimlane id in a break's `after:`: the work stops when the lane's last work
+ * ends (day 21), pauses a week, and resumes on day 28. The lane is declared
+ * after the item, so the reference is a forward one.
  */
 export const AFTER_SWIMLANE = `${FULL_HEADER}
 swimlane s "S"
   item x "X" duration:4w
     break after:t duration:1w
-swimlane t "T" after:x
-  item z "Z" duration:1w
+swimlane t "T"
+  item z "Z" duration:3w
 `;
 
-/** The same in `before:`, with the lane unrelated to the item's. */
+/**
+ * A swimlane id in a break's `before:`: the work stops after a week and
+ * resumes when the lane's first work starts (day 14, after `base`).
+ */
 export const BEFORE_SWIMLANE = `${FULL_HEADER}
+swimlane u "U"
+  item base duration:2w
 swimlane s "S"
   item x "X" duration:4w
     break after:1w before:t
-swimlane t "T"
+swimlane t "T" after:base
   item z "Z" duration:1w
 `;
 

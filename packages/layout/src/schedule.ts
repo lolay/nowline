@@ -531,7 +531,16 @@ export function scheduleRoadmap(
             return prevEnd;
         };
 
-        return { walkLane, resolveAfterDay, missed: (): boolean => missed };
+        // A named lane is a reference target like a group: `after:` it waits for
+        // the end of its last work (wave-less work included), `before:` it caps
+        // at the start of its first (an empty lane's own start).
+        const walkSwimlane = (lane: SwimlaneDeclaration, laneStart: number): number => {
+            const laneEnd = walkLane(lane, laneStart);
+            register(lane.name, earliest(trackChildren(lane), laneStart), laneEnd);
+            return laneEnd;
+        };
+
+        return { walkSwimlane, resolveAfterDay, missed: (): boolean => missed };
     };
 
     // A milestone is a point: its `date:`, else its latest predecessor end.
@@ -563,7 +572,7 @@ export function scheduleRoadmap(
             const { after } = startTermsOf(lane.properties);
             const laneStart =
                 after.length > 0 ? Math.max(0, ...after.map(walker.resolveAfterDay)) : 0;
-            walker.walkLane(lane, laneStart);
+            walker.walkSwimlane(lane, laneStart);
         }
         return { ends, starts, seeded: seeds.ids, missed: walker.missed() };
     };

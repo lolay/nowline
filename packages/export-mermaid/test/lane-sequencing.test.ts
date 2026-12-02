@@ -37,20 +37,56 @@ describe('exportMermaid — swimlane after: and container before:', () => {
 });
 
 describe('exportMermaid — a reference to a swimlane id', () => {
-    it('links to nothing, as in the chart', async () => {
+    const FIXTURE_LANE = `nowline v1
+
+roadmap r "Lanes" start:2026-01-05
+
+swimlane platform "Platform"
+  item design "Design" duration:1w
+  item p "P" duration:2w
+
+swimlane docs "Docs" after:platform
+  item d "D" duration:1w after:platform
+
+swimlane trailing "Trailing"
+  item t1 "T1" duration:1w
+  parallel tracks
+    item t2 "T2" duration:1w
+    item t3 "T3" duration:3w
+
+milestone done "Done" after:platform
+milestone tail "Tail" after:trailing
+`;
+
+    it("starts the work after the lane's last task, not at the roadmap start", async () => {
+        const md = exportMermaid(await buildExportInputs(FIXTURE_LANE));
+        expect(md).toContain('D :d, after p, 5d');
+    });
+
+    it("sets a floating milestone on the lane's end", async () => {
+        const md = exportMermaid(await buildExportInputs(FIXTURE_LANE));
+        expect(md).toContain('after p, 0d');
+    });
+
+    it("keeps an empty lane's own after: for work that waits on the lane", async () => {
         const md = exportMermaid(
             await buildExportInputs(`nowline v1
 
 roadmap r "Lanes" start:2026-01-05
 
-swimlane platform "Platform"
-  item p "P" duration:2w
+milestone beta "Beta" date:2026-02-02
 
-swimlane docs "Docs" after:platform
-  item d "D" duration:1w after:platform
+swimlane gate "Gate" after:beta
+
+swimlane web "Web"
+  item ship "Ship" duration:1w after:gate
 `),
         );
-        expect(md).not.toMatch(/after platform/);
-        expect(md).toContain('D :d, 2026-01-05, 5d');
+        expect(md).toContain('Ship :ship, after beta, 5d');
+    });
+
+    it("waits for every track when the lane's last child is a parallel", async () => {
+        const md = exportMermaid(await buildExportInputs(FIXTURE_LANE));
+        expect(md).toMatch(/Tail :milestone, tail, after t2 t3, 0d/);
     });
 });
