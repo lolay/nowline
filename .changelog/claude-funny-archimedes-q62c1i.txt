@@ -1,0 +1,3 @@
+```release-note:fixed
+PNG export now defaults to scale 1, the size `--help`, `nowline(1)` and the VS Code `nowline.export.png.scale` setting document, instead of 2: `nowline -f png` with no `--scale` writes a PNG at the SVG's pixel width, and the VS Code external-CLI export no longer renders at twice the size its setting says. Pass `--scale 2` for the old size. The MCP `render` and `export` tools keep their default of 2.
+```

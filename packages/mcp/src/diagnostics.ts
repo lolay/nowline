@@ -236,6 +236,13 @@ export const REVIEW_MAX_WIDTH = 1024;
 
 export const DEFAULT_RENDER_WIDTH = 1280;
 
+/**
+ * `render` and `export` hand a model a PNG at twice the SVG's pixel size
+ * unless `scale` says otherwise. The kernel's own default is 1
+ * (`DEFAULT_PNG_SCALE`), so this surface passes its 2 explicitly.
+ */
+export const MCP_PNG_SCALE = 2;
+
 export const DSL_SYNTAX_POINTER =
     'Source is `.nowline` DSL (not JSON/YAML); call the `reference`/`examples` tools for full syntax.';
 

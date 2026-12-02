@@ -80,7 +80,7 @@
                 "nowline.ignoreRcFile": {
                     "type": "boolean",
                     "default": false,
-                    "description": "When true, skip the .nowlinerc baseline lookup. The preview and Export… command then resolve options purely from VS Code settings + DSL directives + built-in defaults."
+                    "description": "When true, skip the .nowlinerc baseline lookup. The preview and Export… command then resolve options purely from VS Code settings + DSL directives + built-in defaults. An external CLI set in `nowline.export.cliPath` reads `.nowlinerc` itself, so it still applies to the keys the extension does not pass."
                 },
                 "nowline.preview.refreshOn": {
                     "type": "string",
@@ -190,7 +190,7 @@
                 "nowline.export.pdf.pageSize": {
                     "type": "string",
                     "default": "letter",
-                    "description": "PDF page size: a preset (letter, legal, tabloid, ledger, a1..a5, b3..b5), 'content' for auto-fit, or WxHunit for custom (e.g. 8.5x11in)."
+                    "description": "PDF page size: a preset (letter, legal, tabloid, ledger, a1..a5, b3..b5), 'content' for auto-fit, or WxHunit for custom (e.g. 8.5x11in). Only a value you set counts: left at its default, Export defers to the `pdfPageSize` key of `.nowlinerc`, then letter."
                 },
                 "nowline.export.pdf.orientation": {
                     "type": "string",
@@ -200,33 +200,33 @@
                         "landscape"
                     ],
                     "default": "auto",
-                    "description": "PDF page orientation."
+                    "description": "PDF page orientation. Only a value you set counts: left at its default, Export defers to the `pdfOrientation` key of `.nowlinerc`, then auto."
                 },
                 "nowline.export.pdf.margin": {
                     "type": "string",
                     "default": "36pt",
-                    "description": "PDF page margin. Bare numbers are points; length suffixes (in, mm, cm) are accepted (e.g. 36pt, 0.5in, 12mm)."
+                    "description": "PDF page margin. Bare numbers are points; length suffixes (in, mm, cm) are accepted (e.g. 36pt, 0.5in, 12mm). Only a value you set counts: left at its default, Export defers to the `pdfMargin` key of `.nowlinerc`, then 36pt."
                 },
                 "nowline.export.fonts.sans": {
                     "type": "string",
                     "default": "",
-                    "description": "Sans font for PNG/PDF export: a TTF/OTF path or alias (sf, helvetica, dejavu, …). Empty uses the platform font probe then the bundled DejaVu pair."
+                    "description": "Sans font for PNG/PDF export: a TTF/OTF path or alias (sf, helvetica, dejavu, …). Empty uses the platform font probe then the bundled DejaVu pair. Left empty, Export defers to the `fontSans` key of `.nowlinerc`."
                 },
                 "nowline.export.fonts.mono": {
                     "type": "string",
                     "default": "",
-                    "description": "Mono font for PNG/PDF export. Empty falls back to the same resolution chain as the sans font."
+                    "description": "Mono font for PNG/PDF export. Empty falls back to the same resolution chain as the sans font. Left empty, Export defers to the `fontMono` key of `.nowlinerc`."
                 },
                 "nowline.export.fonts.headless": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Skip the platform font probe and force the bundled DejaVu pair. Yields byte-stable PNG/PDF output across machines."
+                    "description": "Skip the platform font probe and force the bundled DejaVu pair. Yields byte-stable PNG/PDF output across machines. Left off, Export defers to the `headlessFonts` key of `.nowlinerc`."
                 },
                 "nowline.export.png.scale": {
                     "type": "number",
                     "default": 1,
                     "minimum": 0.1,
-                    "description": "Raster scale factor for PNG export. This is the right knob for PNG resolution/DPI — it scales pixels without changing layout."
+                    "description": "Raster scale factor for PNG export (1 is the SVG's own pixel size, as `nowline -f png` with no `--scale`). This is the right knob for PNG resolution/DPI — it scales pixels without changing layout."
                 },
                 "nowline.export.width": {
                     "type": "number",

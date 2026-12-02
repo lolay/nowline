@@ -4,7 +4,7 @@
 // kernel emits the portable FONT_STACK, so the output is what `nowline -f svg`
 // writes. Both paths go through here so they cannot drift apart.
 
-import type { ExportSettings } from './cli-runner.js';
+import type { ExportSettings, ResolvedExportOptions } from './export-options.js';
 import type { ExportSource } from './export-source.js';
 import { exportInProcess } from './in-process.js';
 
@@ -13,8 +13,9 @@ export async function renderExportBytes(
     source: ExportSource,
     format: 'svg' | 'png',
     settings: ExportSettings,
+    exportOptions: ResolvedExportOptions,
 ): Promise<Uint8Array> {
-    const { rendered } = await exportInProcess(source, format, settings);
+    const { rendered } = await exportInProcess(source, format, settings, exportOptions);
     return typeof rendered === 'string' ? new TextEncoder().encode(rendered) : rendered;
 }
 
@@ -22,6 +23,9 @@ export async function renderExportBytes(
 export async function renderSvgForClipboard(
     source: ExportSource,
     settings: ExportSettings,
+    exportOptions: ResolvedExportOptions,
 ): Promise<string> {
-    return new TextDecoder().decode(await renderExportBytes(source, 'svg', settings));
+    return new TextDecoder().decode(
+        await renderExportBytes(source, 'svg', settings, exportOptions),
+    );
 }

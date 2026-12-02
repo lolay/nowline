@@ -8,7 +8,7 @@ import * as path from 'node:path';
 import { BUNDLED_SANS_FAMILY } from '@nowline/export-core';
 import { FONT_STACK } from '@nowline/layout';
 import { describe, expect, it } from 'vitest';
-import type { ExportSettings } from '../src/export/cli-runner.js';
+import { type ExportSettings, resolveExportOptions } from '../src/export/export-options.js';
 import { renderExportBytes, renderSvgForClipboard } from '../src/export/kernel-render.js';
 import { resolvePreviewOptions } from '../src/preview/option-resolver.js';
 import type { PreviewSettings } from '../src/preview/preview-panel.js';
@@ -30,18 +30,9 @@ const SETTINGS: PreviewSettings = {
     assetRoot: '',
 };
 
-const EXPORT_SETTINGS: ExportSettings = {
-    cliPath: 'nowline',
-    pdfPageSize: 'letter',
-    pdfOrientation: 'auto',
-    pdfMargin: '36pt',
-    fontSans: '',
-    fontMono: '',
-    headlessFonts: false,
-    pngScale: 1,
-    msprojStart: '',
-    width: 0,
-};
+// Nothing set: every export option is the kernel's default.
+const EXPORT_SETTINGS: ExportSettings = { cliPath: 'nowline', width: 0 };
+const EXPORT_OPTIONS = resolveExportOptions({ settings: EXPORT_SETTINGS, rc: {} });
 
 const TEXT = `nowline v1
 
@@ -77,7 +68,7 @@ describe('Copy SVG', () => {
         // What the shell held, and what it used to copy.
         expect(preview.svg).toContain(BUNDLED_SANS_FAMILY);
 
-        const copied = await renderSvgForClipboard(source, EXPORT_SETTINGS);
+        const copied = await renderSvgForClipboard(source, EXPORT_SETTINGS, EXPORT_OPTIONS);
         // The attribute value is XML-escaped, so the stack's quotes appear as &quot;.
         expect(copied).toContain(`font-family="${FONT_STACK.sans.replaceAll('"', '&quot;')}"`);
         expect(copied).not.toContain(BUNDLED_SANS_FAMILY);
@@ -85,8 +76,8 @@ describe('Copy SVG', () => {
     });
 
     it('equals the bytes Save SVG writes', async () => {
-        const copied = await renderSvgForClipboard(source, EXPORT_SETTINGS);
-        const saved = await renderExportBytes(source, 'svg', EXPORT_SETTINGS);
+        const copied = await renderSvgForClipboard(source, EXPORT_SETTINGS, EXPORT_OPTIONS);
+        const saved = await renderExportBytes(source, 'svg', EXPORT_SETTINGS, EXPORT_OPTIONS);
         expect(new TextEncoder().encode(copied)).toEqual(saved);
     });
 });

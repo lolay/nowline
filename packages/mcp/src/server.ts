@@ -47,6 +47,7 @@ import {
     includeDiagnosticsResponse,
     LAYOUT_INSIGHT_HINT,
     layoutInsightsFromStage,
+    MCP_PNG_SCALE,
     type McpInsight,
     REVIEW_MAX_WIDTH,
     routedResolveDiagnosticsToMcp,
@@ -818,7 +819,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 theme: options.theme,
                 width: options.width,
                 nonWorking: options.nonWorking,
-                pngScale: args.scale,
+                pngScale: args.scale ?? MCP_PNG_SCALE,
             };
             const host = createNodeHostEnv(target);
             // Explicit true/false wins; undefined follows the host's capabilities.
@@ -1005,7 +1006,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 timezone: timezoneSchema,
                 theme: themeSchema,
                 nonWorking: nonWorkingSchema,
-                scale: z.number().optional().describe('PNG scale factor.'),
+                scale: z
+                    .number()
+                    .optional()
+                    .describe('PNG pixel-density multiplier. Defaults to 2.'),
                 pageSize: z
                     .string()
                     .optional()
@@ -1068,7 +1072,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 locale: 'en-US',
                 theme: options.theme,
                 nonWorking: options.nonWorking,
-                pngScale: args.scale,
+                pngScale: args.scale ?? MCP_PNG_SCALE,
                 pageSize: options.pageSize,
                 orientation: args.orientation,
                 marginPt: args.marginPt,
