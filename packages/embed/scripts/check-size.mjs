@@ -24,7 +24,7 @@
 // review (lolay/nowline#306, specs/handoffs/embed-bundle-size-review.md)
 // found ~16 KB the embed carried but never ran, cut it with three
 // build-time plugins in bundle.mjs (byte-identical output), and brought
-// the IIFE to ~194.3 KB. The budget is back at 200 KB. The next overage
+// the IIFE to ~195.5 KB. The budget is back at 200 KB. The next overage
 // is not another bump: work the "next levers" list in the review first;
 // a hand-rolled `.nowline` parser is the last resort.
 //
