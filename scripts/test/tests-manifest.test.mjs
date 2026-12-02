@@ -46,7 +46,7 @@ test('every tests/*.nowline fixture is rendered, an include child, or explicitly
     const listed = new Set(TESTS.map(slugOf));
     const children = includeChildren();
     const missing = fixtureSlugs().filter(
-        (slug) => !listed.has(slug) && !children.has(slug) && !(slug in UNLISTED),
+        (slug) => !listed.has(slug) && !children.has(slug) && !Object.hasOwn(UNLISTED, slug),
     );
     assert.deepEqual(
         missing,
