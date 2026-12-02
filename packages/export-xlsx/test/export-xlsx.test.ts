@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { isItemDeclaration } from '@nowline/core';
 import { scheduleRoadmap } from '@nowline/layout';
 import ExcelJS from 'exceljs';
+import { AstUtils } from 'langium';
 import { describe, expect, it } from 'vitest';
 import { exportXlsx } from '../src/index.js';
 import { buildExportInputs, FIXTURE, PINNED_DATE } from './helpers.js';
@@ -284,6 +286,95 @@ swimlane "The Lane"
         expect(linting?.group).toBe('cleanup');
         const alpha = groupRows.find((r) => r.title === 'Alpha');
         expect(alpha?.parallel).toBe('sprint');
+    });
+
+    // lolay/nowline#289: a group inside a parallel inside a group dropped its
+    // items because the walk only unrolled two levels.
+    describe('nested group and parallel (lolay/nowline#289)', () => {
+        const ISSUE_SOURCE = `nowline v1
+
+roadmap demo "Demo" start:2026-01-05 scale:1m
+
+swimlane work "Work"
+  parallel
+    group outer "Outer"
+      parallel
+        group inner-a "Inner A"
+          item a1 "A1" duration:1w
+          item a2 "A2" duration:1w
+        group inner-b "Inner B"
+          item b1 "B1" duration:1w
+    item c "Sibling item" duration:2w
+  group g2 "Group"
+    parallel
+      group g3 "Group in parallel in group"
+        item d "D" duration:1w
+`;
+        const DEEPER_SOURCE = `nowline v1
+
+roadmap demo "Demo" start:2026-01-05 scale:1m
+
+swimlane work "Work"
+  group l1 "L1"
+    parallel p1 "P1"
+      group l2 "L2"
+        parallel p2 "P2"
+          group l3 "L3"
+            item deep "Deep" duration:1w
+          item mid "Mid" duration:1w
+    item top "Top" duration:1w
+`;
+
+        async function itemRows(source: string) {
+            const inputs = await buildExportInputs(source, { today: PINNED_DATE });
+            const wb = await readBack(await exportXlsx(inputs));
+            const sheet = wb.getWorksheet('Items')!;
+            const col: Record<string, number> = {};
+            sheet.getRow(1).eachCell((cell, c) => {
+                col[String(cell.value)] = c;
+            });
+            const rows: { id: unknown; group: unknown; parallel: unknown }[] = [];
+            sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+                if (rowNumber === 1) return;
+                rows.push({
+                    id: row.getCell(col.ID).value,
+                    group: row.getCell(col.Group).value,
+                    parallel: row.getCell(col.Parallel).value,
+                });
+            });
+            return { inputs, rows };
+        }
+
+        function astItemCount(inputs: Awaited<ReturnType<typeof buildExportInputs>>): number {
+            return AstUtils.streamAllContents(inputs.ast).filter(isItemDeclaration).count();
+        }
+
+        it('exports every item from the reported file, in source order', async () => {
+            const { rows } = await itemRows(ISSUE_SOURCE);
+            expect(rows.map((r) => r.id)).toEqual(['a1', 'a2', 'b1', 'c', 'd']);
+            const byId = new Map(rows.map((r) => [r.id, r]));
+            // The parallels in the file are anonymous, so each row shows the
+            // innermost one's display label.
+            expect(byId.get('a1')).toMatchObject({ group: 'outer.inner-a', parallel: '<unnamed>' });
+            expect(byId.get('b1')).toMatchObject({ group: 'outer.inner-b', parallel: '<unnamed>' });
+            expect(byId.get('d')).toMatchObject({ group: 'g2.g3', parallel: '<unnamed>' });
+            expect(byId.get('c')).toMatchObject({ group: '', parallel: '<unnamed>' });
+        });
+
+        it('has one Items row per AST item at any nesting depth', async () => {
+            for (const source of [ISSUE_SOURCE, DEEPER_SOURCE]) {
+                const { inputs, rows } = await itemRows(source);
+                expect(rows).toHaveLength(astItemCount(inputs));
+            }
+        });
+
+        it('keeps the enclosing group and parallel through alternating nesting', async () => {
+            const { rows } = await itemRows(DEEPER_SOURCE);
+            const byId = new Map(rows.map((r) => [r.id, r]));
+            expect(byId.get('deep')).toMatchObject({ group: 'l1.l2.l3', parallel: 'p2' });
+            expect(byId.get('mid')).toMatchObject({ group: 'l1.l2', parallel: 'p2' });
+            expect(byId.get('top')).toMatchObject({ group: 'l1', parallel: '' });
+        });
     });
 
     it('Labels are joined with "; "', async () => {

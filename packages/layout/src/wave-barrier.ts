@@ -20,6 +20,12 @@ export type WaveNode = ItemDeclaration | GroupBlock | ParallelBlock;
 export interface WavePassResult {
     /** Latest member end per wave (0-based); `-Infinity` when the wave has no member. */
     memberEnd: readonly number[];
+    /**
+     * Which `E_k` the pass read (0-based); absent: every one. A pass that
+     * never read `E_k` placed the same whatever `E_k` was, so the driver does
+     * not need a further pass to confirm a new `E_k` it did not read.
+     */
+    endRead?: readonly boolean[];
 }
 
 export interface WaveBarrierResult {
@@ -45,10 +51,13 @@ export interface WaveBarrierSeed {
  * or the timeline's origin x).
  *
  * `runPass` must be pure in `(S, E)`: the caller resets its entity maps every
- * pass. On convergence the last `runPass` call ran with the returned `S`/`E`,
- * so the caller can keep that pass's placements. When the cap is hit, the
- * driver calls `runPass` once more with the returned `S`/`E` for the same
- * reason; that extra call is not counted in `passes`.
+ * pass. On convergence the last `runPass` call ran with the returned `S`, and
+ * with the returned `E` at every `E_k` it read (`WavePassResult.endRead`),
+ * so the caller can keep that pass's placements; an `E_k` it did not read
+ * may differ, and a caller that reports `endRead` must re-seed any copy of
+ * `E` it kept from that pass. When the cap is hit, the driver calls
+ * `runPass` once more with the returned `S`/`E` for the same reason; that
+ * extra call is not counted in `passes`.
  *
  * `tolerance` is how far a floor must pass the prior edge (`E_{k-1}`, or
  * the origin for `S_1`) to set `S_k`; a floor within it is a tie and the
@@ -67,6 +76,12 @@ export interface WaveBarrierSeed {
  * (`S_1` is fixed, and each `E_k` then follows from `S_1..S_k` and
  * `E_1..E_{k-1}`), so a pass can only confirm the right one. `S_1` is never
  * seeded: the driver keeps the first pass's `S_1` to the end.
+ *
+ * Convergence compares `S` exactly, and `E` exactly only where the pass
+ * read it. A seed is a projection (`forward` of a date) while the pass's
+ * own ends are sums of widths, so a seeded `E_k` can sit an ulp under the
+ * fixpoint's; when nothing read it, the pass is already the fixpoint's and
+ * a second pass would only confirm it (specs/waves.md §8.3).
  */
 export function solveWaveBarriers(
     n: number,
@@ -84,15 +99,15 @@ export function solveWaveBarriers(
     }
     let E = S.map((s, i) => Math.max(s, seed?.E[i] ?? -Infinity));
     for (let pass = 1; pass <= n + 1; pass++) {
-        const m = runPass(S, E).memberEnd;
+        const { memberEnd: m, endRead } = runPass(S, E);
         const S2: number[] = [];
         const E2: number[] = [];
         for (let i = 0; i < n; i++) {
             S2.push(i === 0 ? S[0] : floorPast(E2[i - 1], A[i], tolerance));
             E2.push(Math.max(S2[i], m[i] ?? -Infinity));
         }
-        if (sameArray(S, S2) && sameArray(E, E2)) {
-            return { S, E, passes: pass, capped: false };
+        if (sameArray(S, S2) && sameArray(E, E2, endRead)) {
+            return { S, E: E2, passes: pass, capped: false };
         }
         S = S2;
         E = E2;
@@ -106,8 +121,14 @@ function floorPast(prior: number, floor: number, tolerance: number): number {
     return floor - prior > tolerance ? floor : prior;
 }
 
-function sameArray(a: readonly number[], b: readonly number[]): boolean {
+/** `a` equals `b` at every index, or only where `compared` is true when given. */
+function sameArray(
+    a: readonly number[],
+    b: readonly number[],
+    compared?: readonly boolean[],
+): boolean {
     for (let i = 0; i < a.length; i++) {
+        if (compared && !compared[i]) continue;
         if (a[i] !== b[i]) return false;
     }
     return true;

@@ -5,7 +5,7 @@ import type { ValidationAcceptor } from 'langium';
 import type { ColorDeclaration, NowlineFile } from '../../generated/ast.js';
 import { isColorDeclaration } from '../../generated/ast.js';
 import { propKey } from '../../util/props.js';
-import { colorReferences } from '../include-colors.js';
+import { colorReferenceProblems } from '../include-colors.js';
 import { configRuleNeedsIncludes } from '../include-config-references.js';
 import { displayName } from '../validator-utils.js';
 import {
@@ -79,26 +79,18 @@ export function checkDuplicateColorIds(file: NowlineFile, accept: ValidationAcce
 // left to resolveIncludes (include-colors.ts), which sees the merged colors;
 // a later declaration in this file is still a forward reference.
 export function checkColorReferences(file: NowlineFile, accept: ValidationAcceptor): void {
-    const declaredAt = new Map<string, number>();
-    file.configEntries.forEach((entry, i) => {
-        if (isColorDeclaration(entry) && entry.name && !declaredAt.has(entry.name)) {
-            declaredAt.set(entry.name, i);
-        }
-    });
     const deferUnknown = configRuleNeedsIncludes(file);
-    for (const { prop, key, value, entryIndex } of colorReferences(file)) {
-        const at = declaredAt.get(value);
-        if (at === undefined) {
-            if (!deferUnknown) {
-                acceptTr(accept, 'error', { node: prop, property: 'value' }, 'NL.E0801', {
-                    value,
-                    key,
-                });
-            }
-        } else if (at > entryIndex) {
+    for (const { ref, kind } of colorReferenceProblems(file)) {
+        const { prop, key, value } = ref;
+        if (kind === 'forward') {
             acceptTr(accept, 'error', { node: prop, property: 'value' }, 'NL.E0819', {
                 key,
                 value,
+            });
+        } else if (!deferUnknown) {
+            acceptTr(accept, 'error', { node: prop, property: 'value' }, 'NL.E0801', {
+                value,
+                key,
             });
         }
     }

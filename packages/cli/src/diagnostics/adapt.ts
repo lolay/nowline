@@ -92,7 +92,7 @@ function mapSeverity(severity: number | undefined): DiagnosticSeverity {
 
 /**
  * Adapt a routed include-resolver diagnostic (a wave rule or an included
- * file's NL.E0302, NL.E0303 or NL.E0304). With a `range`, the column and span are the validator's
+ * file's NL.E0302, NL.E0303, NL.E0304 or property value error). With a `range`, the column and span are the validator's
  * for the same finding. Without one, the diagnostic carries only a 0-based
  * line: `contents` is the text of the file it points into, when known, and
  * the span covers the line's text, so the code frame still underlines the

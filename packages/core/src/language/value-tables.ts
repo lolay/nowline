@@ -352,3 +352,19 @@ export const ENTITY_KNOWN_PROPS: Readonly<Record<string, readonly string[]>> = {
 export const DIRECTIVE_FIELDS: readonly string[] = ['locale'];
 
 export { WEEKDAYS } from './calendar-declarations.js';
+
+// Matches duration literals including decimals, e.g. `2w`, `0.5d`, `1.5m`.
+export const DURATION_RE = /^\d+(?:\.\d+)?[dwmqy]$/;
+export const PERCENTAGE_RE = /^\d+%$/;
+export const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
+// Capacity numeric forms — the grammar already separates DECIMAL/INTEGER/PERCENTAGE
+// terminals, but the validator needs to enforce the spec's "positive number" rule
+// and to differentiate where percent is allowed (item) vs. banned (swimlane).
+export const POSITIVE_NUMBER_RE = /^\d+(\.\d+)?$/;
+export const POSITIVE_PERCENT_RE = /^\d+(\.\d+)?%$/;
+// Disambiguated forms used by `utilization-warn-at:` / `utilization-over-at:`.
+// A decimal-fraction MUST include the dot so its meaning is unambiguous; a
+// bare integer matches the integer regex and is rejected by the validator
+// with a hint to switch to either the percent or decimal-fraction form.
+export const POSITIVE_DECIMAL_FRACTION_RE = /^\d+\.\d+$/;
+export const POSITIVE_INTEGER_RE = /^\d+$/;

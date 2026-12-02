@@ -1,0 +1,3 @@
+```release-note:fixed
+The XLSX export no longer drops items nested deeper than two levels of `group` and `parallel`. An item in a `group` inside a `parallel` inside another `group` (or in a `group` that is itself in a `parallel` in a `group`) was missing from the Items sheet; every item now gets a row, with its full dotted Group path. ([#289](https://github.com/lolay/nowline/issues/289))
+```

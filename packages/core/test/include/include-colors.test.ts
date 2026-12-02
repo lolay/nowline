@@ -13,7 +13,7 @@ import {
     type ResolveResult,
     resolveIncludes,
 } from '../../src/language/include-resolver.js';
-import { getServices } from '../helpers.js';
+import { getServices, parse } from '../helpers.js';
 
 const abs = (rel: string): string => path.resolve('/root', rel);
 
@@ -118,5 +118,113 @@ describe('colors across includes', () => {
             'parent.nowline': parent('roadmap:ignore', 'style chip\n  bg: brand'),
         });
         expect(r.diagnostics.map((d) => d.code)).toEqual(['NL.E0203']);
+    });
+});
+
+// Rule 17r in an included file: the child's own color references, checked
+// against the child's own merged config (Include rule 17).
+describe('color references in included files', () => {
+    const host = (include: string) =>
+        `nowline v1\n\ninclude "child.nowline"${include}\n\nroadmap r\n\nswimlane s\n  item x duration:1w\n`;
+    const childOf = (config: string, head = '') =>
+        `nowline v1\n\n${head}config\n\nstyle chip\n${config}\n`;
+    const colorDiags = (r: ResolveResult) =>
+        r.diagnostics
+            .filter((d) => d.code === 'NL.E0801' || d.code === 'NL.E0819')
+            .map((d) => [path.basename(d.sourcePath), d.code, d.range?.start.line] as const);
+
+    it.each(['', ' roadmap:isolate', ' roadmap:ignore', ' config:ignore', ' config:isolate'])(
+        'reports NL.E0801 for a color the child never declares, in the child (include%s)',
+        async (include) => {
+            const r = await resolveAt({
+                'parent.nowline': host(include),
+                'child.nowline': childOf('  bg: nope'),
+            });
+            expect(colorDiags(r)).toEqual([['child.nowline', 'NL.E0801', 5]]);
+            const d = r.diagnostics.find((x) => x.code === 'NL.E0801');
+            expect(d?.sourcePath).toBe(abs('child.nowline'));
+            expect(d?.range).toEqual({
+                start: { line: 5, character: 6 },
+                end: { line: 5, character: 10 },
+            });
+            expect(d?.message).toBe(tr('en-US', 'NL.E0801', { value: 'nope', key: 'bg' }));
+            expect(d && isRoutedResolveDiagnostic(d)).toBe(true);
+        },
+    );
+
+    it('reports NL.E0819 for a color the child declares after the style that names it', async () => {
+        const r = await resolveAt({
+            'parent.nowline': host(''),
+            'child.nowline': `nowline v1\n\nconfig\n\nstyle chip\n  bg: late\n\ncolor late light:#2f855a\n`,
+        });
+        expect(colorDiags(r)).toEqual([['child.nowline', 'NL.E0819', 5]]);
+    });
+
+    it('checks the child as the child alone does', async () => {
+        const child = childOf('  bg: nope\n  fg: ink');
+        const alone = await parse(child);
+        const codes = alone.diagnostics.map((d) => (d.data as { code?: string })?.code);
+        const r = await resolveAt({ 'parent.nowline': host(''), 'child.nowline': child });
+        expect(colorDiags(r).map(([, code]) => code)).toEqual(codes);
+    });
+
+    it("resolves against the child's own merged config, not the parent's", async () => {
+        const r = await resolveAt({
+            'parent.nowline': `nowline v1\n\ninclude "child.nowline"\n\nconfig\n\ncolor brand light:#2f855a\n\nroadmap r\n\nswimlane s\n  item x duration:1w\n`,
+            'child.nowline': childOf('  bg: brand'),
+        });
+        expect(colorDiags(r)).toEqual([['child.nowline', 'NL.E0801', 5]]);
+    });
+
+    it('accepts a color the child gets from its own config:merge include', async () => {
+        const r = await resolveAt({
+            'parent.nowline': host(''),
+            'child.nowline': childOf('  bg: brand', 'include "brand.nowline"\n'),
+            'brand.nowline': palette,
+        });
+        expect(colorDiags(r)).toEqual([]);
+    });
+
+    it('reports a color the child merges nothing for, beside a whole merged config', async () => {
+        const r = await resolveAt({
+            'parent.nowline': host(''),
+            'child.nowline': childOf('  bg: nope', 'include "brand.nowline"\n'),
+            'brand.nowline': palette,
+        });
+        expect(colorDiags(r)).toEqual([['child.nowline', 'NL.E0801', 6]]);
+    });
+
+    it("stays silent on an unknown name when the child's config:merge include failed", async () => {
+        const r = await resolveAt({
+            'parent.nowline': host(''),
+            'child.nowline': childOf('  bg: nope', 'include "gone.nowline"\n'),
+        });
+        expect(colorDiags(r)).toEqual([]);
+    });
+
+    it('still reports a forward reference when that include failed', async () => {
+        const r = await resolveAt({
+            'parent.nowline': host(''),
+            'child.nowline': `nowline v1\n\ninclude "gone.nowline"\n\nconfig\n\nstyle chip\n  bg: late\n\ncolor late light:#2f855a\n`,
+        });
+        expect(colorDiags(r)).toEqual([['child.nowline', 'NL.E0819', 7]]);
+    });
+
+    it('reaches a grandchild, and reports a file reached twice once', async () => {
+        const r = await resolveAt({
+            'parent.nowline': `nowline v1\n\ninclude "child.nowline" roadmap:ignore\ninclude "other.nowline" roadmap:ignore\n\nroadmap r\n\nswimlane s\n  item x duration:1w\n`,
+            'child.nowline': `nowline v1\n\ninclude "leaf.nowline" roadmap:ignore\n`,
+            'other.nowline': `nowline v1\n\ninclude "leaf.nowline" roadmap:ignore\n`,
+            'leaf.nowline': childOf('  bg: nope'),
+        });
+        expect(colorDiags(r)).toEqual([['leaf.nowline', 'NL.E0801', 5]]);
+    });
+
+    it('skips a child that failed to parse', async () => {
+        const r = await resolveAt({
+            'parent.nowline': host(''),
+            'child.nowline': childOf('  bg: nope\n  ???'),
+        });
+        expect(colorDiags(r)).toEqual([]);
     });
 });

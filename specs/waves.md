@@ -712,15 +712,15 @@ One driver, independent of units, serves both schedulers:
 - engine C, `scheduleRoadmap` (days). The date window reads its content day from C's result (`RoadmapSchedule.extent`), so there is no third day-space walk.
 
 ```
-solveWaveBarriers(n, origin, A[1..n], runPass):     // runPass(S, E) -> memberEnd[1..n] (−∞ if no member)
+solveWaveBarriers(n, origin, A[1..n], runPass):     // runPass(S, E) -> memberEnd[1..n] (−∞ if no member), endRead[1..n]
   S[1] = max(origin, A[1]); for k in 2..n: S[k] = max(S[k-1], A[k])
   E[k] = S[k] for all k                             // a valid lower bound
   for pass in 1..n+1:
-    m = runPass(S, E)                               // pure in (S, E): entity maps reset each pass
+    m, read = runPass(S, E)                         // pure in (S, E): entity maps reset each pass
     E'[1] = max(S[1], m[1])
     for k in 2..n: S'[k] = max(E'[k-1], A[k]); E'[k] = max(S'[k], m[k])
     S'[1] = S[1]
-    if (S', E') == (S, E): return { S, E, passes: pass }
+    if S' == S and E'[k] == E[k] for every k in read: return { S, E', passes: pass }
     (S, E) = (S', E')
   return { S, E, passes: n+1, capped: true }        // emits NL.W1002; unreachable for valid input
 ```
@@ -739,11 +739,14 @@ It never goes through `forwardWithinDomain`, the seeded edge maps or `resolveAft
 3. **At most n + 1 passes.** This is an upper bound, not an exact count. By the end of pass p, at least `E_1..E_p` are exact (floors can make later waves exact sooner), so the driver stops after at most n + 1 passes: entities that read `E_n` (`after:w_n`) are exact in pass n + 1 at the latest, and a pass that changes nothing confirms the result.
 4. **Least fixpoint.** Iteration starts from a valid lower bound and stops at the first fixpoint. By Kleene, the result is the least fixpoint: the earliest schedule that satisfies every constraint.
 5. **Invalid input.** Input that breaks the rules (for example, an LSP preview of a file with NL.E1103) hits the cap. The result is deterministic, and layout emits NL.W1002.
-6. **Cost.** `O((n+1)·(N + R))` for N main nodes and R region nodes. Example 1 converges in 4 passes, Example 19 in 3 and Example 16 in 2. These counts follow from running the §8.2 algorithm on each example from the cold start above, not from the bound in item 3.
+6. **Cost.** `O((n+1)·(N + R))` for N main nodes and R region nodes. Run from the cold start above and comparing all of `E`, the §8.2 algorithm converges in 4 passes on Example 1, 3 on Example 19 and 2 on Example 16; these counts follow from the algorithm, not from the bound in item 3. Engine A's cold counts are lower, since it skips a pass that only confirms an `E_k` nothing read (item 7).
+7. **Unread ends.** A pass reads `E_k` only through the end edge of a reference to wave k (`after:w_k` on an item, a break or a milestone) and through a milestone's boundary check. `runPass` reports which `E_k` it read (`endRead`); one it did not read cannot have moved anything, so the pass is already the fixpoint's whatever that `E_k` was, and the driver returns the new `E'_k` without a pass to confirm it. `S` is always compared in full: every member reads its wave's `S_k`. Engine A reports `endRead` (`waveEndX` notes each lookup; a test fails any end-edge lookup that bypasses it) and re-seeds the wave edges after the solve, so later reads get the solved `E`. Engine C does not, so it compares all of `E`. Most samples never reference their last wave, so engine A's cold solve skips the pass that only confirmed `E_n`: Example 1 takes 3 passes, Example 19 2, and Example 16 still 2.
 
-**Warm start (engine A).** Engine C runs first, so engine A starts from its result ([`scheduler-unification.md`](./scheduler-unification.md) §5, F4): the driver's first pass starts each `S_k` (k > 1) and `E_k` at no less than C's, projected (`seed` of `solveWaveBarriers`). F4 also floored every item start by C's (`scheduleFloorX`); m4.15 removed that floor, since every bar now spans C's dates ([`true-width-layout.md`](./true-width-layout.md) §6).
+**Warm start (engine A).** Engine C runs first, so engine A starts from its result ([`scheduler-unification.md`](./scheduler-unification.md) §5, F4): the driver's first pass starts each `S_k` (k > 1) and `E_k` at no less than C's, projected (`seed` of `solveWaveBarriers`; `waveSeed` in `phases/place.ts`). `S_k` is projected from the exclusive end of the working day before C's point: under `non-working:show`, a wave that follows one closing on a Friday starts, in A, where the previous wave ends (the Saturday), while C's `S_k` is the Monday after the weekend, so the point itself would sit above A's start and cost a pass. Under `hide` the two project to the same x. F4 also floored every item start by C's (`scheduleFloorX`); m4.15 removed that floor, since every bar now spans C's dates ([`true-width-layout.md`](./true-width-layout.md) §6).
 
-C is a lower bound of A on every item and wave edge (`schedule-lower-bound.test.ts`), so the seed never moves a settled bar, and for valid input the fixpoint is unique (item 2 makes each `E_k` a function of the `S` and `E` before it), so a pass can only confirm the right one. The positioned model is identical to a cold start's; only `waveSolve.passes` drops: Example 1 takes 2 passes, Examples 16 and 19 one each, and every wave sample and generated roadmap at least one fewer than cold, or one (`schedule-warm-start.test.ts`).
+C is a lower bound of A on every item. Its wave edges are not always one: under `non-working:show`, C's `S_k` is a working-day point that can sit above A's chained edge, so the seed is the adjusted `waveSeed` above, a lower bound of A's wave edges (`schedule-lower-bound.test.ts` checks the items against C and the wave edges against the seed). The seed never moves a settled bar, and for valid input the fixpoint is unique (item 2 makes each `E_k` a function of the `S` and `E` before it), so a pass can only confirm the right one. The positioned model is identical to a cold start's; only `waveSolve.passes` drops: Example 1 takes 2 passes, Examples 16 and 19 one each, every wave sample whose cold solve takes more than one pass takes fewer, and no generated roadmap takes more (`schedule-warm-start.test.ts`).
+
+The seed is a projection (`scale.forward` of C's date), while A's own ends are sums of item widths, so a seeded edge can sit an ulp under A's. Two waves of one item each in sequence show it: C's `E_2` projects to `302.79999999999995` px and A's member end is `302.8`. The first warm pass places every bar where the fixpoint does, but before item 7 the exact compare of `E` cost a second pass to confirm it, so warm took 2 passes like cold. Nothing reads that `E_2`, so the first pass now settles. An ulp-low `S_k` seed still costs a confirming pass, since members read their wave's `S_k`; no wave sample or generated roadmap shows one today.
 
 ### 8.4 Engine A hook points (pixels)
 

@@ -18,9 +18,11 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildWavePlan, type NowlineFile, type ResolveResult } from '@nowline/core';
 import { afterEach, describe, expect, it } from 'vitest';
+import { resolveWorkingCalendar } from '../src/calendar-resolver.js';
 import { layoutRoadmap } from '../src/layout.js';
 import type { ItemMeasure } from '../src/nodes/item-measure.js';
 import { setItemNodeTrace } from '../src/nodes/item-node.js';
+import { waveSeed } from '../src/phases/place.js';
 import { scheduleRoadmap } from '../src/schedule.js';
 import type { TimeScale } from '../src/time-scale.js';
 import type {
@@ -30,7 +32,12 @@ import type {
     PositionedTrackChild,
 } from '../src/types.js';
 import { generateRoadmap, mulberry32 } from './generated-roadmaps.js';
-import { parseAndResolve } from './helpers.js';
+import {
+    NON_WORKING_START_EMPTY_FIRST_WAVE,
+    parseAndResolve,
+    WEEKEND_BOUNDARY,
+    WEEKEND_BOUNDARY_EMPTY_WAVE,
+} from './helpers.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../..');
@@ -127,19 +134,29 @@ function violations(
             });
         }
     }
-    // The wave spans the barrier driver is seeded with: C's `S_k` and
-    // `E_k` (the exclusive end projects to the duration end).
+    // The wave spans the barrier driver is seeded with (`waveSeed`: C's `E_k`,
+    // and C's `S_k` moved back to the exclusive end of the working day before
+    // it, which is where A chains `S_k` to `E_{k-1}` under `show`).
     const scale = [...traced.values()][0]?.scale;
-    for (const wave of model.waves ?? []) {
+    const waves = model.waves ?? [];
+    const seed = scale
+        ? waveSeed(
+              waves.map((w) => w.id),
+              schedule,
+              scale,
+              resolveWorkingCalendar(file, resolved).working,
+              model.timeline.startDate,
+          )
+        : undefined;
+    waves.forEach((wave, i) => {
         const c = schedule.waves?.get(wave.id);
-        if (!c || !scale) continue;
+        if (!c || !seed) return;
         compared++;
-        for (const [edge, a, date] of [
-            ['S', wave.startX, c.start],
-            ['E', wave.endX, c.end],
+        for (const [edge, a, cx, date] of [
+            ['S', wave.startX, seed.S[i], c.start],
+            ['E', wave.endX, seed.E[i], c.end],
         ] as const) {
-            const cx = scale.forward(date);
-            if (a < cx - TOLERANCE_PX) {
+            if (cx !== null && a < cx - TOLERANCE_PX) {
                 out.push({
                     item: `wave:${wave.id}.${edge}`,
                     a,
@@ -148,7 +165,7 @@ function violations(
                 });
             }
         }
-    }
+    });
     return { compared, out };
 }
 
@@ -159,6 +176,26 @@ describe("engine C's start is a lower bound of engine A's (scheduler-unification
         const abs = path.join(REPO, rel);
         const source = await readFile(abs, 'utf8');
         const { file, resolved } = await parseAndResolve(source, abs, (p) => readFile(p, 'utf8'));
+        const { compared, out } = violations(file, resolved, TODAY);
+        expect(out).toEqual([]);
+        expect(compared).toBeGreaterThan(0);
+    });
+
+    it('holds for a wave that starts on the weekend after a Friday close under show', async () => {
+        const { file, resolved } = await parseAndResolve(WEEKEND_BOUNDARY);
+        const { compared, out } = violations(file, resolved, TODAY);
+        expect(out).toEqual([]);
+        expect(compared).toBeGreaterThan(0);
+    });
+
+    it('holds for an empty wave after a Friday close under show', async () => {
+        const { file, resolved } = await parseAndResolve(WEEKEND_BOUNDARY_EMPTY_WAVE);
+        const { out } = violations(file, resolved, TODAY);
+        expect(out).toEqual([]);
+    });
+
+    it('holds when the roadmap starts on a non-working day and the first wave is empty', async () => {
+        const { file, resolved } = await parseAndResolve(NON_WORKING_START_EMPTY_FIRST_WAVE);
         const { compared, out } = violations(file, resolved, TODAY);
         expect(out).toEqual([]);
         expect(compared).toBeGreaterThan(0);
