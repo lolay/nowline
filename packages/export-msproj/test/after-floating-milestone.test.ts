@@ -76,7 +76,7 @@ describe('exportMsProjXml: after: a floating milestone (r1.f14)', () => {
     it("keeps a milestone's own `after:` on a floating milestone", async () => {
         const { uid, preds, summary } = await run(NO_WAVES);
         expect(preds('M2')).toEqual([uid('Floating')]);
-        expect(summary).not.toContain('after-floating-milestone (5)');
+        expect(summary).toContain('after-floating-milestone (4)');
     });
 
     it('a dated milestone is still linked and nothing is counted', async () => {

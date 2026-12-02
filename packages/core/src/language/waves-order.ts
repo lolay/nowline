@@ -182,7 +182,7 @@ export function isFloatingMilestone(node: AstNode | undefined): boolean {
 }
 
 /**
- * The G rules (WV10-WV12) over one layout scope. `waves` is the roadmap's
+ * The G rules WV10 and WV11 over one layout scope. `waves` is the roadmap's
  * wave list in declaration order (`ownWaves`); with no waves there are no
  * findings.
  *
