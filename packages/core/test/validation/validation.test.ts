@@ -785,27 +785,6 @@ swimlane s
             expect(cycles(r.diagnostics)).toEqual([]);
         });
 
-        it('an explicit before: cycle is reported even where lane order gives shorter loops', async () => {
-            // a0 → b6 → a1 → b3 → a0 is all before:; each of its edges also
-            // closes a shorter loop through lane order, which is soft.
-            const r = await parse(
-                lines(
-                    'swimlane s',
-                    '  item a0 duration:1w before:b3',
-                    '  item a1 duration:1w before:b6',
-                    '  item a2 duration:1w before:a0',
-                    'swimlane t',
-                    '  item b3 duration:1w before:a1',
-                    '  item b4 duration:1w',
-                    '  item b5 duration:1w',
-                    '  item b6 duration:1w before:a0',
-                ),
-            );
-            const found = cycles(r.diagnostics);
-            expect(found).toHaveLength(1);
-            expect(found[0]).not.toContain('(');
-        });
-
         it('a loop that needs a before: to close is soft even where it also holds an after:', async () => {
             // a1 → q → a2 → a1 needs a2's `before:q`; the `after:q` alone closes nothing.
             const r = await parse(
@@ -820,13 +799,37 @@ swimlane s
             expect(cycles(r.diagnostics)).toEqual([]);
         });
 
-        it('an explicit before: cycle stays an error', async () => {
+        it('an explicit before: cycle is soft: no error, layout paints the overrun', async () => {
             const r = await parse(
                 lines(
                     'swimlane s',
                     '  item a duration:1w before:b',
                     'swimlane t',
                     '  item b duration:1w before:a',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([]);
+        });
+
+        it('an item that names another in both after: and before: is soft', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  item a duration:1w after:b before:b',
+                    'swimlane t',
+                    '  item b duration:1w',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([]);
+        });
+
+        it('a loop of after: references is an error even where before: references surround it', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  item a duration:1w after:b before:b',
+                    'swimlane t',
+                    '  item b duration:1w after:a',
                 ),
             );
             expect(cycles(r.diagnostics)).toEqual(['Circular dependency detected: a → b → a.']);

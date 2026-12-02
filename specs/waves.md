@@ -567,7 +567,7 @@ violation: an item x with ew(x) = k and lbS(x) ≥ k    // forced to start at or
 - **When r is a wave `w_j`:** warn when `maxW(x) ≥ j`.
 - **Skipped:** background subtrees. A forward target is checked like a placed one. Misses driven by dates are never known statically; they stay the layout-time NL.I1003.
 
-**WV12 (warning).** Reported once per ignored reference, and only in roadmaps with waves. One variant: `floating-milestone`. The `forward-lane`, `forward-flow` and `ancestor` variants are retired: layout honours forward references, and an `after:` that closes a loop (through lane order, or to an enclosing group or parallel) is the "Circular dependency detected" error of rule 25; a loop closed only by `before:` is soft.
+**WV12 (warning).** Reported once per ignored reference, and only in roadmaps with waves. One variant: `floating-milestone`. The `forward-lane`, `forward-flow` and `ancestor` variants are retired: layout honours forward references, and an `after:` that closes a loop (through lane order, or to an enclosing group or parallel) is the "Circular dependency detected" error of rule 25; a loop that needs a `before:` to close is soft.
 
 ### 6.4 Messages (en-US)
 

@@ -239,6 +239,19 @@ swimlane t "T"
         expect(x.overflowAnchorId).toBe('s');
     });
 
+    it('lays out two items that name each other in before:, painting an overrun', async () => {
+        const { model } = await weeksOf(`${HEADER}
+swimlane s "S"
+  item a "A" duration:1w before:b
+
+swimlane t "T"
+  item b "B" duration:1w before:a
+`);
+        const items: PositionedItem[] = [];
+        for (const lane of model.swimlanes) collectItems(lane.children, items);
+        expect(items.some((i) => i.hasOverflow)).toBe(true);
+    });
+
     it('honours a forward reference in a roadmap with waves', async () => {
         const { chart, schedule } = await weeksOf(`${HEADER}
 wave w1 "W1"

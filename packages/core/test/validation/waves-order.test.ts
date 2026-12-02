@@ -876,25 +876,21 @@ describe('waves order: WV12 NL.W1101', () => {
         ]);
     });
 
-    it('a floating-milestone reference whose loop needs a before: is warned, not left to the cycle check', async () => {
-        // m waits for a, c follows b, b waits for m: the loop b → m → c → b needs
-        // c's `before:m`, which never moves a date, so rule 25 reports nothing and
-        // both references are ignored by layout.
+    it('an explicit loop that needs a before: gets W1101 and no rule 25 error', async () => {
+        // c after:m before:m, m after:z: the loop c -> m -> c needs the before:, so
+        // rule 25 reports nothing and layout ignores both floating-milestone refs.
         const ds = await check(
             src(
                 'swimlane s',
-                '  item b duration:1w wave:w2 after:m',
-                '  item c duration:1w wave:w2 before:m',
+                '  item c duration:1w wave:w1 after:m before:m',
                 'swimlane t',
-                '  item a duration:1w wave:w1',
+                '  item z duration:1w wave:w1',
                 '',
-                'milestone m "M" after:a',
+                'milestone m "M" after:z',
             ),
         );
-        expect(ds.map((d) => [d.line, d.code])).toEqual([
-            [9, 'NL.W1101'],
-            [10, 'NL.W1101'],
-        ]);
+        expect(ds.map((d) => d.code)).toEqual(['NL.W1101', 'NL.W1101']);
+        expect(ds.some((d) => /Circular/.test(d.message))).toBe(false);
     });
 
     it('a floating-milestone reference that closes an explicit cycle is left to the cycle check', async () => {

@@ -288,8 +288,8 @@ export function evaluateWaveOrder(
     // resolve(r, v): the last node with id r that layout registered before
     // it reads v's references, else a forward reference: the node's last
     // registration (layout honours references to work it places later). A
-    // group or parallel that encloses v is not resolved: waiting for it is a
-    // loop, which rule 25 reports.
+    // group or parallel that encloses v is not resolved: waiting for it is an
+    // `after:` loop, which rule 25 reports.
     const encloses = (a: number, v: number): boolean => {
         for (let p = slots[v].parent; p >= 0; p = slots[p].parent) {
             if (p === a) return true;
