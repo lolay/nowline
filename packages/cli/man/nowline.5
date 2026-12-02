@@ -656,25 +656,20 @@ on the
 declaration; this block configures display:
 .Bd -literal -offset indent
 scale
-  name: sprints
   label-every: 2
-  label: "Sprint {n}"
 .Ed
 .Bl -tag -width "label-every"
-.It Sy name
-Display label for the scale unit (e.g.
-.Qq sprint ) .
-Defaults to an auto-generated name based on the roadmap's
-.Sy scale:
-duration.
 .It Sy label-every
 Show an axis label every Nth column.
 Defaults to the renderer's choice.
-.It Sy label
-Axis label format.
-.Sq {n}
-is the column index.
 .El
+.Pp
+Any other key in the block, such as
+.Sy name
+or
+.Sy label ,
+is ignored with the warning
+.Sy NL.W0700 .
 .Pp
 The
 .Sy scale
@@ -3042,8 +3037,8 @@ An
 .Sy after:
 or
 .Sy before:
-that layout ignores in a roadmap with waves: a reference to a
-floating milestone.
+on an item, group, parallel or swimlane that layout ignores, with or
+without waves: a reference to a floating milestone.
 .It Sy NL.W0702
 .Sy wave:
 (including on a

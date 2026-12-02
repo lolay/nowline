@@ -27,7 +27,7 @@ describe('exportMermaid: ids that are gantt tag words', () => {
         const out = await lines(`swimlane s "S"
   item a "A" duration:1w
   item b "B" duration:1w after:done
-milestone done "M" after:a
+milestone done "M" date:2026-02-02
 `);
         expect(out.some((l) => /^ {4}M :milestone, done-2, /.test(l))).toBe(true);
         expect(out.some((l) => /^ {4}B :b, after done-2 a, /.test(l))).toBe(true);

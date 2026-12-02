@@ -37,7 +37,12 @@ import type {
     WavePlan,
 } from '@nowline/core';
 import { breaksOf, isAllowedLink } from '@nowline/core';
-import { declarations, ISO_DATE_RE, nonTargetIds } from '@nowline/core/internal';
+import {
+    declarations,
+    floatingMilestoneIds,
+    ISO_DATE_RE,
+    nonTargetIds,
+} from '@nowline/core/internal';
 import type { DefaultLines, ExportInputs, PropertyHost } from '@nowline/export-core';
 import {
     descriptionText,
@@ -92,6 +97,8 @@ interface DropCounts {
     breakFixed: number;
     /** An `after:` naming a declared id nothing schedules against: no task to link to. */
     afterNonTarget: number;
+    /** `after:` terms naming a floating milestone, which layout reads nothing from (NL.W1101). */
+    afterFloating: number;
 }
 
 interface TaskRow {
@@ -185,6 +192,7 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
         waveFloor: 0,
         breakFixed: 0,
         afterNonTarget: 0,
+        afterFloating: 0,
     };
 
     const projectName = escapeXml(
@@ -256,7 +264,12 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
     // A person, team, label, size, status, footnote or the roadmap in an
     // `after:` is a declared id with no task: the link is left out. Each
     // written element is counted once, however many tracks inherit it.
+    // A floating milestone is dropped the same way from an item, group,
+    // parallel or swimlane: layout places it after all work and reads nothing
+    // from such an `after:`. A milestone's own `after:` is read (layout
+    // resolves milestones in declaration order) and keeps its link.
     const nonTargets = nonTargetIds(ast);
+    const floating = floatingMilestoneIds(ast);
     for (const node of declarations(ast)) {
         if (
             node.$type !== 'ItemDeclaration' &&
@@ -269,10 +282,12 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
         }
         for (const ref of getProps(node as PropertyHost, 'after')) {
             if (nonTargets.has(ref)) drops.afterNonTarget += 1;
+            if (node.$type !== 'MilestoneDeclaration' && floating.has(ref))
+                drops.afterFloating += 1;
         }
     }
     for (const t of tasks) {
-        emitTask(t, idToUid, parallelEnds, lines);
+        emitTask(t, idToUid, parallelEnds, lines, floating);
     }
     lines.push('  </Tasks>');
 
@@ -746,6 +761,7 @@ function emitTask(
     idToUid: Map<string, number>,
     parallelEnds: Map<string, number[]>,
     lines: string[],
+    floating: ReadonlySet<string>,
 ): void {
     lines.push('    <Task>');
     lines.push(`      ${tag('UID', t.uid)}`);
@@ -771,6 +787,8 @@ function emitTask(
     emitLinkAndNotes(t, lines);
     const linked = new Set<number>();
     for (const pred of t.predecessors) {
+        // A milestone's own `after:` is the one place layout reads a floating one.
+        if (!t.isMilestone && floating.has(pred)) continue;
         const uid = idToUid.get(pred);
         // A parallel has no task of its own: link to each track's end.
         for (const end of uid !== undefined ? [uid] : (parallelEnds.get(pred) ?? [])) {
@@ -1009,6 +1027,7 @@ function formatDrops(drops: DropCounts): string | null {
         'waveFloor',
         'breakFixed',
         'afterNonTarget',
+        'afterFloating',
     ];
     const parts = order.filter((k) => drops[k] > 0).map((k) => `${formatDropKey(k)} (${drops[k]})`);
     if (parts.length === 0) return null;
@@ -1020,6 +1039,7 @@ function formatDropKey(key: keyof DropCounts): string {
     if (key === 'waveFloor') return 'wave-floor';
     if (key === 'breakFixed') return 'break-fixed';
     if (key === 'afterNonTarget') return 'after-non-target';
+    if (key === 'afterFloating') return 'after-floating-milestone';
     return key;
 }
 

@@ -917,15 +917,16 @@ describe('waves order: WV12 NL.W1101', () => {
         expect(ds).toEqual([]);
     });
 
-    it('a roadmap without waves gets no order diagnostics', async () => {
-        // With waves, after:m would be NL.W1101 and after:c would feed WV10.
+    it('a roadmap without waves gets no wave-order diagnostics, only the floating-milestone warning', async () => {
+        // With waves, after:c would feed WV10. after:m is NL.W1101 with or
+        // without waves (r1.f14): layout ignores a floating milestone either way.
         const ds = await check(
             'nowline v1\n\nroadmap r "R" start:2026-01-05 scale:1w\n\n' +
                 'swimlane s\n  item a duration:1w after:c\n  item b duration:1w after:m\n' +
                 'swimlane t\n  item c duration:1w\n\n' +
                 'milestone m "M" after:c\n',
         );
-        expect(ds).toEqual([]);
+        expect(ds.map((d) => [d.line, d.code])).toEqual([[7, 'NL.W1101']]);
     });
 });
 

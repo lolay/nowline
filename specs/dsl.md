@@ -868,14 +868,12 @@ The optional `config` section marker must appear before `roadmap`. Config keywor
 config
 
 scale
-  name: sprints
   label-every: 2
-  label: "Sprint {n}"
 ```
 
-- `name` — display label for the scale unit (e.g. "sprint"). Defaults to an auto-generated name based on the roadmap's `scale:` duration.
 - `label-every` — show an axis label every Nth column. Defaults to the renderer's choice.
-- `label` — axis label format. `{n}` is the column index.
+
+`label-every` is the block's only key. Any other key, `name:` and `label:` (an axis label format with `{n}`) included, draws the unknown-property warning `NL.W0700` and is ignored: layout never read them, and they were removed from this specification rather than implemented.
 
 The `scale` config block is optional. A file can declare `scale:2w` on its `roadmap` with no `scale` block and the renderer picks all display defaults.
 
@@ -1316,7 +1314,7 @@ A swimlane's own `after:` works like a group's: the lane's first child starts no
 
 A `before:` never moves anything. An item that ends past its cap is drawn with a red tail over its late part. A group or parallel that ends past its cap is drawn with the same colour over its body from the cap (or from its start, if it starts later) to its end, behind its children, with its header bracket red past the cap and a `past <cap>` caption when it fits; a swimlane gets the same colour over its full height. A child turns red only through its own `before:`; it does not inherit its container's. Layout reports `NL.I1003` for each in the main lanes (not inside an isolated include region, as for items).
 
-**Lane order is presentation.** A reference may name work declared anywhere in the roadmap: in a later swimlane, or in a later track of the same `parallel`. Layout honours it exactly as it honours a reference to earlier work, so moving a swimlane up or down never changes a date. The same holds for a `before:`, which caps at the target's scheduled start: on an item, its end is compared with the cap; on a group, its last child's end; on a parallel, its latest track's end; on a swimlane, its last work's end. An `after:` loop that stays a loop without any `before:` is a circular dependency (rule 25), including a loop that runs through lane order: `item a after:b` where `b` comes later in the same lane, an `after:` naming the group or parallel that encloses the entity, a swimlane's `after:` naming work inside that swimlane, an item's `after:` naming its own swimlane, or a chain such as `a1 after:q`, `q after:a2` where `a2` follows `a1` in its lane. Layout ignores the forward references of the lanes such a loop runs through (the main lanes, or one isolated region's); a loop that passes through a floating milestone needs no fallback, since layout ignores references to a floating milestone anyway. A `before:` is soft, so a loop that needs a `before:` to close (`item a`, then `item b before:a`; two items naming each other in `before:`; or a `before:` on the lane or group that holds the work its own item waits for) is not an error: the deadline cannot be met, and layout paints the overrun. A reference to a floating milestone (one with no `date:`) is still ignored: floating milestones are placed after all work.
+**Lane order is presentation.** A reference may name work declared anywhere in the roadmap: in a later swimlane, or in a later track of the same `parallel`. Layout honours it exactly as it honours a reference to earlier work, so moving a swimlane up or down never changes a date. The same holds for a `before:`, which caps at the target's scheduled start: on an item, its end is compared with the cap; on a group, its last child's end; on a parallel, its latest track's end; on a swimlane, its last work's end. An `after:` loop that stays a loop without any `before:` is a circular dependency (rule 25), including a loop that runs through lane order: `item a after:b` where `b` comes later in the same lane, an `after:` naming the group or parallel that encloses the entity, a swimlane's `after:` naming work inside that swimlane, an item's `after:` naming its own swimlane, or a chain such as `a1 after:q`, `q after:a2` where `a2` follows `a1` in its lane. Layout ignores the forward references of the lanes such a loop runs through (the main lanes, or one isolated region's); a loop that passes through a floating milestone needs no fallback, since layout ignores references to a floating milestone anyway. A `before:` is soft, so a loop that needs a `before:` to close (`item a`, then `item b before:a`; two items naming each other in `before:`; or a `before:` on the lane or group that holds the work its own item waits for) is not an error: the deadline cannot be met, and layout paints the overrun. A reference to a floating milestone (one with no `date:`) from an item, group, parallel or swimlane is still ignored: floating milestones are placed after all work. `NL.W1101` says so in every roadmap (WV12) and the exports leave the term out.
 
 A `break`'s `after:` and `before:` take the same references with the meanings in "Item breaks": `after:x` stops the work when x finishes and `before:x` resumes it when x starts. Here `before:` is **hard** (it sets the resume date), the one place a `before:` moves anything. A break's references draw no arrow and no inline-date glyph; the dotted connector says it.
 
@@ -1527,7 +1525,7 @@ Every include error is coded and reported on the path of the `include` line that
 
 ### Wave rules
 
-These rules apply to files that use `wave` or `wave:`. A roadmap *has waves* when its file declares at least one wave with a valid id. Every wave rule has a stable diagnostic code; messages are listed in [`specs/waves.md`](./waves.md) § 6.4. WV1–WV9 run per file (and, through `resolveIncludes`, on every participating included file, which is parsed without validation); WV10–WV12 run over a *layout scope* (the merged main lanes, and each isolated region), so they see `after:` edges that cross merged files (each such edge is also `NL.E0302` in the file that holds it, Reference rule 1); WV13–WV14 run on include edges. The WV numbers match [`specs/waves.md`](./waves.md) § 6.2, which also defines the layout insights WV16–WV18 (WV15 is retired).
+These rules apply to files that use `wave` or `wave:`, except WV12, which runs in every roadmap. A roadmap *has waves* when its file declares at least one wave with a valid id. Every wave rule has a stable diagnostic code; messages are listed in [`specs/waves.md`](./waves.md) § 6.4. WV1–WV9 run per file (and, through `resolveIncludes`, on every participating included file, which is parsed without validation); WV10–WV12 run over a *layout scope* (the merged main lanes, and each isolated region), so they see `after:` edges that cross merged files (each such edge is also `NL.E0302` in the file that holds it, Reference rule 1); WV13–WV14 run on include edges. The WV numbers match [`specs/waves.md`](./waves.md) § 6.2, which also defines the layout insights WV16–WV18 (WV15 is retired).
 
 | # | Rule | Severity | Code |
 | --- | --- | --- | --- |
@@ -1542,7 +1540,7 @@ These rules apply to files that use `wave` or `wave:`. A roadmap *has waves* whe
 | WV9 | When the roadmap has no waves, every `wave:` key is ignored. This replaces WV5–WV8 for the file. | warning | `NL.W0702` |
 | WV10 | The wave order can be realized: no member is forced to start at or after the end of its own wave. In every lane or group flow, assigned waves must not decrease, a block's successor must not be in an earlier wave than any of its tracks, and no `after:` may name the item's own wave, a later wave, or work in a later wave, directly or through a chain of other work. | error | `NL.E1103` |
 | WV11 | A `before:` that the wave structure guarantees can never be met (for example, work in wave 2 with `before:` an item in wave 1). Misses that depend on durations or dates stay the layout-time `NL.I1003`. | warning | `NL.W1100` |
-| WV12 | In a roadmap with waves, an `after:` or `before:` that layout ignores: a reference to a floating milestone. A forward reference is honoured (see "Dependencies and Anchoring"), and a reference that closes a loop is left to rule 25. | warning | `NL.W1101` |
+| WV12 | In every roadmap, with waves or without, an `after:` or `before:` on an item, group, parallel or swimlane that layout ignores: a reference to a floating milestone. A forward reference is honoured (see "Dependencies and Anchoring"), a reference that closes a loop is left to rule 25, and a milestone's own `after:` is not checked (layout resolves milestones in declaration order, so it reads a floating milestone declared before it). The term is dropped from the exports too (Mermaid, MS Project; each counts it as lossy). | warning | `NL.W1101` |
 | WV13 | Include wave agreement (Include Rule 12). | error | `NL.E0202` |
 | WV14 | An included wave's presentation (title, `style:`, `labels:`, `link:`, `description`) differs from the parent's. | warning | `NL.W0701` |
 
@@ -1587,7 +1585,7 @@ Pick the severity of a diagnostic by what the file means once the offending term
 - `footnote n on:[a, sam]`: `NL.W0710`, a warning. `footnote n on:sam`: `NL.E0506`, an error, because the footnote has nowhere to attach.
 - `wave w2 after:[gate, item]`, `gate` an anchor: `NL.E1106`, a warning. `item` is dropped and the wave waits for `gate`.
 - A loop closed only by a `before:` is not an error: `before:` never moves anything, so it is an overrun (`NL.I1003`).
-- A reference to a floating milestone on an item, in a roadmap with waves: `NL.W1101`, a warning. On a break: `NL.E1205` (`floating-milestone`), an error.
+- A reference to a floating milestone on an item, group, parallel or swimlane, in any roadmap: `NL.W1101`, a warning. Dropping it leaves the schedule as written, and the Mermaid and MS Project exports leave it out. On a break: `NL.E1205` (`floating-milestone`), an error.
 
 **Codes keep their names.** A code's letter is not its severity: a code never changes once shipped, so a rule that moved from error to warning keeps its `NL.E` number (`NL.E1106`, `NL.E0803`, ...). The severity is the one in the codes table and in this specification.
 

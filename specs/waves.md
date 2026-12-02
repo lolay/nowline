@@ -421,7 +421,7 @@ end(x) ≤ E_k ≤ S_{k+1} ≤ E_{k+1} ≤ … ≤ S_j ≤ start(y)
 | `after:` an item or container placed **earlier** | The max, as today. A target in the same wave in an earlier lane is fine, and it lengthens that wave for every lane (Example 6). A target in a later wave is NL.E1103. A target in an earlier wave is redundant. |
 | `after:` / `before:` an item placed **later** (forward reference) | Honoured, as in a roadmap without waves ([`dsl.md`](./dsl.md) "Dependencies and Anchoring"): lane order is presentation, so it never changes where a lane's columns fall (Example 7). An `after:` that closes a loop through lane order is a circular dependency (rule 25), and layout then ignores it; a loop closed only by `before:` is soft and paints the overrun. |
 | `after:` an anchor, a dated milestone or an inline date | Combined with the floor by max; whichever is later wins, silently (Example 9). |
-| `after:` / `before:` a floating milestone | Ignored by layout, as today: floating milestones are placed after every lane. In a roadmap with waves this draws NL.W1101. Prefer `after:<wave>`. |
+| `after:` / `before:` a floating milestone | Ignored by layout, as today: floating milestones are placed after every lane. This draws NL.W1101, with or without waves. Prefer `after:<wave>`. |
 | `after:<wave>` | `start ≥ E_k`. Use it for background work and milestones. On a member of a later wave it is redundant. On an entity whose wave is k or earlier it is NL.E1103 (Examples 8 and 14). |
 | `before:` an item, an anchor or a date | Soft; it never moves the start. A miss caused by the barrier shows the existing red overflow plus NL.I1003 (Example 10). A miss the structure guarantees also gets NL.W1100 (Example 14). |
 | Floating milestone `after:<wave>` | When a wave reference is the binding term, the diamond sits **on** the boundary at `E_k`, as it sits on an item predecessor's duration end. Wave references draw no slack arrows (Example 8). |
@@ -488,7 +488,7 @@ The layout emits L (WV15–WV18).
 | WV9 | When the roadmap has no waves, every `wave:` key is ignored. This replaces WV5–WV8 for the file. | warning | **NL.W0702** | P |
 | WV10 | The wave order can be realized: no member is forced to start after its own wave ends (§6.3). | error | **NL.E1103** | G |
 | WV11 | A `before:` can never be met (§6.3). | warning | **NL.W1100** | G |
-| WV12 | In a roadmap with waves, an `after:` or `before:` that layout ignores: a reference to a floating milestone. | warning | **NL.W1101** | G |
+| WV12 | In every roadmap, an `after:` or `before:` on an item, group, parallel or swimlane that layout ignores: a reference to a floating milestone. | warning | **NL.W1101** | G |
 | WV13 | Include wave agreement (§7.2). | error | **NL.E0202** | I |
 | WV14 | An included wave's presentation differs from the parent's. | warning | **NL.W0701** | I |
 | WV15 | *Retired with item pins* ([`dsl.md` § Pinning is not supported](./dsl.md#pinning-is-not-supported)): a barrier moved an item pin. | — | ~~NL.W1001~~ | L |
@@ -567,7 +567,7 @@ violation: an item x with ew(x) = k and lbS(x) ≥ k    // forced to start at or
 - **When r is a wave `w_j`:** warn when `maxW(x) ≥ j`.
 - **Skipped:** background subtrees. A forward target is checked like a placed one. Misses driven by dates are never known statically; they stay the layout-time NL.I1003.
 
-**WV12 (warning).** Reported once per ignored reference, and only in roadmaps with waves. One variant: `floating-milestone`. The `forward-lane`, `forward-flow` and `ancestor` variants are retired: layout honours forward references, and an `after:` that closes a loop (through lane order, or to an enclosing group or parallel) is the "Circular dependency detected" error of rule 25; a loop that needs a `before:` to close is soft.
+**WV12 (warning).** Reported once per ignored reference, in every roadmap (it needs no waves: layout ignores a floating milestone either way), on an item, group, parallel or swimlane; a milestone's own `after:` is not checked, because layout resolves milestones in declaration order and reads a floating one declared before it. One variant: `floating-milestone`. The `forward-lane`, `forward-flow` and `ancestor` variants are retired: layout honours forward references, and an `after:` that closes a loop (through lane order, or to an enclosing group or parallel) is the "Circular dependency detected" error of rule 25; a loop that needs a `before:` to close is soft.
 
 ### 6.4 Messages (en-US)
 
@@ -2093,7 +2093,7 @@ swimlane a wave:alpha
 | A wave `owner:` | Done as exported metadata (not drawn): `owner:` and `status:` on a wave go to the XLSX Waves sheet, and the owner to an MS Project assignment. |
 | Fix the remaining engine A divergences ((g) is fixed) | Separate PR, with a deliberate snapshot bump. |
 | MS Project implicit lane-sequence links, for all roadmaps | Done after m4.15, with a deliberate msproj golden bump ([`scheduler-unification.md`](./scheduler-unification.md) § Known open gaps). |
-| Honour forward `after:` references | Done, for every roadmap, with or without waves ([`dsl.md`](./dsl.md) "Dependencies and Anchoring"), so adding the first wave line changes nothing about them. NL.W1101 keeps only its floating-milestone variant. |
+| Honour forward `after:` references | Done, for every roadmap, with or without waves ([`dsl.md`](./dsl.md) "Dependencies and Anchoring"), so adding the first wave line changes nothing about them. NL.W1101 keeps only its floating-milestone variant, which no longer needs waves. |
 
 ## 13. Open questions (decided)
 

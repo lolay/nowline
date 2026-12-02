@@ -157,7 +157,6 @@ swimlane s
         const r = await parse(
             `config
 scale
-  name: weeks
   label-every: 2
 roadmap r
 swimlane s

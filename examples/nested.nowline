@@ -9,9 +9,7 @@ include "./nested/data.nowline" roadmap:isolate
 config
 
 scale
-  name: weeks
   label-every: 4
-  label: "W{n}"
 
 style tech-debt-style
   bg: gray

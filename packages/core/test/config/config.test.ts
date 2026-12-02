@@ -15,9 +15,7 @@ describe('config section', () => {
         const r = await parse(
             `config
 scale
-  name: weeks
   label-every: 2
-  label: "W{n}"
 roadmap r
 swimlane s
   item x duration:1w
@@ -26,8 +24,7 @@ swimlane s
         );
         expect(r.parserErrors).toEqual([]);
         const scale = r.ast.configEntries.find(isScaleBlock);
-        expect(scale?.properties.map((p) => p.key)).toEqual(['name', 'label-every', 'label']);
-        expect(scale?.properties.find((p) => p.key === 'name')?.value).toBe('weeks');
+        expect(scale?.properties.map((p) => p.key)).toEqual(['label-every']);
         expect(scale?.properties.find((p) => p.key === 'label-every')?.value).toBe('2');
     });
 
@@ -153,7 +150,7 @@ swimlane s
         const r = await parse(
             `config
 scale
-  name: weeks
+  label-every: 2
 style ent
   bg: blue
 `,

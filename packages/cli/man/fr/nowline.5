@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:ad4c4225c0b34feba37cf733615354995594a2d320c0cda0c3e6fa146c6cec24
+.\" translated-from: nowline.5 sha256:77a1471fe46b5d78ec23e4912db4f2a9f0c653060c5c0686966d0989280a9673
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -706,25 +706,20 @@ sur la déclaration
 ce bloc configure l'affichage\ :
 .Bd -literal -offset indent
 scale
-  name: sprints
   label-every: 2
-  label: "Sprint {n}"
 .Ed
 .Bl -tag -width "label-every"
-.It Sy name
-Étiquette d'affichage de l'unité d'échelle (p.\ ex.
-.Qq sprint ) .
-Vaut par défaut un nom auto-généré à partir de la durée
-.Sy scale:
-de la roadmap.
 .It Sy label-every
 Affiche une étiquette d'axe toutes les N colonnes.
 Valeur par défaut\ : choix du moteur de production.
-.It Sy label
-Format d'étiquette d'axe.
-.Sq {n}
-est l'indice de colonne.
 .El
+.Pp
+Toute autre clé du bloc, comme
+.Sy name
+ou
+.Sy label ,
+est ignorée avec l'avertissement
+.Sy NL.W0700 .
 .Pp
 Le bloc de configuration
 .Sy scale
@@ -3194,8 +3189,8 @@ Un
 .Sy after:
 ou
 .Sy before:
-que la mise en page ignore dans une roadmap avec vagues\ : une
-référence à un jalon flottant.
+sur un élément, un groupe, un bloc parallèle ou un couloir que la mise en
+page ignore, avec ou sans vagues\ : une référence à un jalon flottant.
 .It Sy NL.W0702
 .Sy wave:
 (y compris sur une ligne
