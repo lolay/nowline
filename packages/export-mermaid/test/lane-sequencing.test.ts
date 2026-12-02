@@ -37,20 +37,39 @@ describe('exportMermaid — swimlane after: and container before:', () => {
 });
 
 describe('exportMermaid — a reference to a swimlane id', () => {
-    it('links to nothing, as in the chart', async () => {
-        const md = exportMermaid(
-            await buildExportInputs(`nowline v1
+    const FIXTURE_LANE = `nowline v1
 
 roadmap r "Lanes" start:2026-01-05
 
 swimlane platform "Platform"
+  item design "Design" duration:1w
   item p "P" duration:2w
 
 swimlane docs "Docs" after:platform
   item d "D" duration:1w after:platform
-`),
-        );
-        expect(md).not.toMatch(/after platform/);
-        expect(md).toContain('D :d, 2026-01-05, 5d');
+
+swimlane trailing "Trailing"
+  item t1 "T1" duration:1w
+  parallel tracks
+    item t2 "T2" duration:1w
+    item t3 "T3" duration:3w
+
+milestone done "Done" after:platform
+milestone tail "Tail" after:trailing
+`;
+
+    it("starts the work after the lane's last task, not at the roadmap start", async () => {
+        const md = exportMermaid(await buildExportInputs(FIXTURE_LANE));
+        expect(md).toContain('D :d, after p, 5d');
+    });
+
+    it("sets a floating milestone on the lane's end", async () => {
+        const md = exportMermaid(await buildExportInputs(FIXTURE_LANE));
+        expect(md).toContain('after p, 0d');
+    });
+
+    it("waits for every track when the lane's last child is a parallel", async () => {
+        const md = exportMermaid(await buildExportInputs(FIXTURE_LANE));
+        expect(md).toMatch(/Tail :milestone, tail, after t2 t3, 0d/);
     });
 });
