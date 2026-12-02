@@ -13,7 +13,12 @@ import {
     isWorkingDeclaration,
 } from '../generated/ast.js';
 import type { ResolveDiagnostic } from './include-resolver.js';
-import { hasParseErrors, nodeLocation, type WaveIncludeEdge } from './include-waves.js';
+import {
+    forEachIncludedFile,
+    hasParseErrors,
+    nodeLocation,
+    type WaveIncludeEdge,
+} from './include-waves.js';
 import {
     declaresStart,
     inlineDatePins,
@@ -79,9 +84,6 @@ export function checkIncludedValues(
     edges: ReadonlyMap<string, readonly WaveIncludeEdge[]>,
 ): ResolveDiagnostic[] {
     const out: ResolveDiagnostic[] = [];
-    const seen = new Set<string>([rootAbs]);
-    const ignored: Array<{ parent: NowlineFile; edge: WaveIncludeEdge; start: StartState }> = [];
-
     const check = (edge: WaveIncludeEdge, start: StartState): void => {
         if (hasParseErrors(edge.childFile)) return;
         const accept: ValidationAcceptor = (severity, message, info) => {
@@ -123,33 +125,20 @@ export function checkIncludedValues(
         inlineDatePins(edge.childFile, accept, start);
     };
 
-    const walk = (
-        abs: string,
-        file: NowlineFile,
-        start: StartState,
-        deferIgnored: boolean,
-    ): void => {
-        for (const edge of edges.get(abs) ?? []) {
-            if (seen.has(edge.childAbs)) continue;
-            if (deferIgnored && edge.mode === 'ignore') {
-                ignored.push({ parent: file, edge, start });
-                continue;
-            }
-            seen.add(edge.childAbs);
-            const own = childStart(file, edge, start);
+    // Files that render are walked first, so one reached through both a
+    // merged and an ignored include is judged by the start it renders under.
+    forEachIncludedFile(
+        rootAbs,
+        edges,
+        {
+            edgeFilter: 'ignored-last',
+            rootState: { file: rootFile, start: resolveLocalStart(rootFile) },
+        },
+        (edge, parent) => {
+            const own = childStart(parent.file, edge, parent.start);
             check(edge, own);
-            walk(edge.childAbs, edge.childFile, own, deferIgnored);
-        }
-    };
-
-    walk(rootAbs, rootFile, resolveLocalStart(rootFile), true);
-    // Below an ignored file nothing renders, so the walk no longer defers.
-    for (const { parent, edge, start } of ignored) {
-        if (seen.has(edge.childAbs)) continue;
-        seen.add(edge.childAbs);
-        const own = childStart(parent, edge, start);
-        check(edge, own);
-        walk(edge.childAbs, edge.childFile, own, false);
-    }
+            return { file: edge.childFile, start: own };
+        },
+    );
     return out;
 }
