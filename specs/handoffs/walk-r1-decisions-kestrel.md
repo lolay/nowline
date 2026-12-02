@@ -2,7 +2,7 @@
 
 Source: lolay/nowline#259, register specs/reviews/2026-11-04-r1-full-findings.md at 874ad9a (Status and Resolution lines as left by the r3 fix review, lolay/nowline#316)
 Order: the issue's decision order
-Status: 2 of 6 recorded; next r1.f14
+Status: 3 of 6 recorded; next r1.f21
 
 Every item was re-read against the code at 874ad9a before the walk; all six still hold. Decisions that touch diagnostics are framed against `specs/dsl.md` § Diagnostic severity (S1 to S4).
 
@@ -16,7 +16,8 @@ Outcome: decided: remove `label` and `name` from the `scale` block in `dsl.md`, 
 
 ## r1.f14 Mermaid and MS Project exports honour `after:` references the chart ignores
 Kind: decision
-Outcome: pending
+Outcome: decided: apply S2: `NL.W1101` fires in every roadmap, not only with waves (WV12 widened), and Mermaid and MS Project drop floating-milestone terms through r3.f4's schedule-target filter, counted as lossy
+Note: reproduced at 874ad9a without waves: exit 0, no diagnostic, Mermaid writes `after fl w`
 
 ## r1.f21 VS Code Export ignores the export-only `.nowlinerc` keys `ide.md` says it reads
 Kind: decision
