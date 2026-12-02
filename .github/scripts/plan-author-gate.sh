@@ -49,11 +49,12 @@ emit() {
 }
 
 # One compact object per plan comment, newest first. A plan opens with
-# `## Plan`, after the optional `agent-verdict:` first line agent-plan.md emits.
+# a `## Plan` heading (not `## Planning`), after the optional `agent-verdict:`
+# first line agent-plan.md emits.
 candidates=$(
     gh api --paginate "repos/$REPO/issues/$ISSUE_NUMBER/comments?per_page=100" \
         | jq -c '.[]
-            | select(.body | test("^\\s*(agent-verdict:[^\\n]*\\r?\\n\\s*)?## Plan"))
+            | select(.body | test("^\\s*(agent-verdict:[^\\n]*\\r?\\n\\s*)?## Plan\\s*(\\r?\\n|$)"))
             | {id, url: .html_url, author: .user.login, type: .user.type,
                association: .author_association, created_at}' \
         | jq -sc 'sort_by(.created_at, .id) | reverse | .[]'
@@ -80,6 +81,11 @@ while IFS= read -r comment; do
         case "$permission" in
             admin | write) ;;
             *)
+                if [[ -z "$permission" ]]; then
+                    # Visible on the run summary: a token that can't read
+                    # permissions would otherwise look like "no plan".
+                    echo "::warning::Could not read collaborator permission for '$author'; ignoring their plan comment (fails closed)." >&2
+                fi
                 echo "Skipping plan by '$author' ($association): permission '${permission:-<lookup failed>}' is below write." >&2
                 continue
                 ;;

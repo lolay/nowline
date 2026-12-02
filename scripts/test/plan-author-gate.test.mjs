@@ -174,6 +174,25 @@ exit 1
         assert.equal(answer.id, withVerdict.id);
     });
 
+    test('does not take a trusted comment that merely starts with the words ## Plan', () => {
+        const real = plan({ author: 'owner-pat', at: '2026-01-01T00:00:00Z' });
+        const musing = plan({
+            author: 'owner-pat',
+            at: '2026-01-02T00:00:00Z',
+            body: '## Plan to revisit after v1.2\n\nnot a plan',
+        });
+        const { answer } = run([real, musing], 'owner-pat=admin');
+        assert.equal(answer.id, real.id);
+    });
+
+    test('warns on the run summary when the permission lookup fails', () => {
+        const { result } = run([plan({ author: 'owner-pat', at: '2026-01-01T00:00:00Z' })]);
+        assert.match(
+            result.stderr,
+            /::warning::Could not read collaborator permission for 'owner-pat'/,
+        );
+    });
+
     test('fails the run when the comment listing fails, instead of reporting no plan', () => {
         const { result } = run([], '', { FAKE_COMMENTS_FAIL: '1' });
         assert.notEqual(result.status, 0);
