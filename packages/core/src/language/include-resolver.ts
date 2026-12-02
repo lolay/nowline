@@ -343,7 +343,7 @@ export async function resolveIncludes(
         }),
     );
     // BK2 to BK7 on each included file's breaks (the validator never sees a child).
-    ctx.diagnostics.push(...checkIncludedBreaks(absPath, ctx.edges, ctx.failedWaves));
+    ctx.diagnostics.push(...checkIncludedBreaks(file, absPath, ctx.edges, ctx.failedWaves));
     // References never cross a file boundary; report each included file's
     // unresolved ones in that file (an included file is never validated).
     // Rule 15's status references, in each included file and on the default
@@ -442,6 +442,7 @@ async function resolveFile(
         const childAbsPath = located.absPath;
 
         if (seenIncludes.has(childAbsPath)) {
+            // A repeat of an include is dropped; the first one stands.
             fail('NL.E0205', { path: childRelPath });
             continue;
         }
@@ -557,7 +558,7 @@ function includeError<K extends MessageCode>(
     ...args: MessageArgs<K>
 ): ResolveDiagnostic {
     return {
-        severity: 'error',
+        severity: code === 'NL.E0205' ? 'warning' : 'error',
         message: tr('en-US', code, ...args),
         sourcePath,
         ...nodeLocation(inc, 'path'),

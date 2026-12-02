@@ -25,7 +25,7 @@
 // validator never runs the entity-property checks (NL.W0700 and friends) on a
 // break's keys: BK3 owns them.
 
-import type { AstNode } from 'langium';
+import { type AstNode, AstUtils } from 'langium';
 import type {
     BreakDeclaration,
     EntityProperty,
@@ -41,7 +41,7 @@ import {
 } from '../generated/ast.js';
 import type { BreakContainerKind } from '../i18n/break-message-types.js';
 import type { MessageArgs } from '../i18n/index.js';
-import { ISO_DATE_RE, propKey } from '../util/props.js';
+import { hasValue, ISO_DATE_RE, parseIsoDate, propKey } from '../util/props.js';
 import { trackNodes } from './ast-walk.js';
 import {
     BREAK_DURATION_RE,
@@ -51,6 +51,7 @@ import {
     isBreakKey,
     isBreakOffset,
 } from './break-values.js';
+import { resolveLocalStart, type StartState } from './inline-date-pins.js';
 import { isScheduleTarget } from './schedule-target.js';
 import { displayName, entityTypeLabel } from './validator-utils.js';
 import { assignWaves, fileRefLookup, ownWaves, waveIndexMap } from './waves.js';
@@ -65,10 +66,12 @@ export type BreakFindingCode =
     | 'NL.E1202'
     | 'NL.E1203'
     | 'NL.E1204'
-    | 'NL.E1205';
+    | 'NL.E1205'
+    | 'NL.W0711';
 
 type FindingBase = {
-    severity: 'error';
+    /** `NL.E1201` alone is a warning: the stray key is ignored and the break stands. */
+    severity: 'error' | 'warning';
     /** Node whose range the diagnostic covers. */
     node: AstNode;
     /** Optional property of `node` to narrow the range (`'key'`, `'value'`, `'values'`). */
@@ -101,6 +104,38 @@ function elementsOf(prop: EntityProperty): Element[] {
     return prop.values.map((value, index) => ({ value, index }));
 }
 
+/**
+ * The terms of an `after:`/`before:` list that survive: every term but an
+ * inline date before the roadmap start, which is dropped (NL.E0413). With no
+ * valid start nothing is dropped. One helper, so the shape check, the
+ * reference check and layout agree on what the break reads.
+ */
+function survivingElements(prop: EntityProperty, start: StartState): Element[] {
+    const all = elementsOf(prop);
+    if (start.kind !== 'valid') return all;
+    return all.filter(({ value }) => {
+        const date = parseIsoDate(value);
+        return !date || date >= start.date;
+    });
+}
+
+/**
+ * The `after:` or `before:` property a break reads, or undefined when it reads
+ * nothing from that key: absent, an empty list (NL.E0408), or only inline dates
+ * before the roadmap start (NL.E0413), which are dropped. `start` is the
+ * roadmap start the file is judged against (an included file with no
+ * `roadmap` line inherits its parent's); it defaults to the file's own.
+ */
+function readProp(
+    brk: BreakDeclaration,
+    key: 'after' | 'before',
+    start: StartState = resolveLocalStart(AstUtils.findRootNode(brk) as NowlineFile),
+): EntityProperty | undefined {
+    const prop = brk.properties.find((p) => propKey(p) === key);
+    if (!prop || !hasValue(prop)) return undefined;
+    return survivingElements(prop, start).length > 0 ? prop : undefined;
+}
+
 function locate(index: number | undefined): Pick<FindingBase, 'property' | 'index'> {
     if (index === undefined) return { property: 'value' };
     return { property: 'values', index };
@@ -124,21 +159,22 @@ function valueText(prop: EntityProperty): string {
 
 // --- BK2, BK3, BK5: the break on its own ---
 
-function checkShape(brk: BreakDeclaration): { findings: BreakFinding[]; pairKnown: boolean } {
+function checkShape(
+    brk: BreakDeclaration,
+    start?: StartState,
+): { findings: BreakFinding[]; pairKnown: boolean } {
     const findings: BreakFinding[] = [];
     const byKey = new Map<BreakKey, EntityProperty[]>();
 
     // BK3: a key a break may not take.
-    let disallowed = false;
     for (const prop of brk.properties) {
         const key = propKey(prop);
         if (isBreakKey(key)) {
             byKey.set(key, [...(byKey.get(key) ?? []), prop]);
             continue;
         }
-        disallowed = true;
         findings.push({
-            severity: 'error',
+            severity: 'warning',
             code: 'NL.E1201',
             args:
                 key === 'size'
@@ -166,18 +202,23 @@ function checkShape(brk: BreakDeclaration): { findings: BreakFinding[]; pairKnow
             });
         }
     }
-    const present = BREAK_KEYS.filter((k) => byKey.has(k));
+    // A key with nothing left to read (an empty list, or only dropped dates) is not written.
+    const written = (k: BreakKey): boolean =>
+        k === 'duration'
+            ? (byKey.get(k) ?? []).some(hasValue)
+            : (byKey.get(k) ?? []).length > 0 && readProp(brk, k, start) !== undefined;
+    const present = BREAK_KEYS.filter(written);
     if (!repeated) {
-        // A break with a key it may not take reports that first: the key is often the
-        // missing one in disguise (`size:2w` for `after:2w`), so "too few" would repeat it.
-        if (present.length < 2 && !disallowed) {
+        // A key a break may not take is ignored (NL.E1201, a warning), so the
+        // count is of the pause keys left: `size:2w after:1w` has one.
+        if (present.length < 2) {
             findings.push({
                 severity: 'error',
                 code: 'NL.E1200',
                 args: {
                     reason: 'too-few',
                     count: present.length,
-                    missing: BREAK_KEYS.filter((k) => !byKey.has(k)),
+                    missing: BREAK_KEYS.filter((k) => !written(k)),
                 },
                 node: brk,
             });
@@ -198,6 +239,8 @@ function checkShape(brk: BreakDeclaration): { findings: BreakFinding[]; pairKnow
     let badDuration = false;
     for (const key of BREAK_KEYS) {
         for (const prop of byKey.get(key) ?? []) {
+            // An empty list sets nothing (NL.E0408): there is no value to limit.
+            if (!hasValue(prop)) continue;
             if (key === 'duration') {
                 const v = prop.value;
                 if (v === undefined) {
@@ -278,9 +321,9 @@ function checkShape(brk: BreakDeclaration): { findings: BreakFinding[]; pairKnow
 
 // --- BK4: invalid pairs ---
 
-function checkPair(brk: BreakDeclaration): BreakFinding[] {
-    const after = brk.properties.find((p) => propKey(p) === 'after');
-    const before = brk.properties.find((p) => propKey(p) === 'before');
+function checkPair(brk: BreakDeclaration, start?: StartState): BreakFinding[] {
+    const after = readProp(brk, 'after', start);
+    const before = readProp(brk, 'before', start);
     if (!after || !before) return [];
     const a = shapeOf(after);
     const b = shapeOf(before);
@@ -434,15 +477,17 @@ function checkWaves(
 export function erroredBreaks(
     item: ItemDeclaration,
     lookup?: (id: string) => AstNode | undefined,
+    start?: StartState,
 ): Set<BreakDeclaration> {
     const out = new Set<BreakDeclaration>();
     for (const brk of breaksOf(item)) {
-        const shape = checkShape(brk);
+        const shape = checkShape(brk, start);
         if (
-            shape.findings.length > 0 ||
+            shape.findings.some((f) => f.severity === 'error') ||
             !shape.pairKnown ||
-            checkPair(brk).length > 0 ||
-            (lookup !== undefined && checkReferences(item, brk, lookup).length > 0)
+            checkPair(brk, start).length > 0 ||
+            (lookup !== undefined &&
+                checkReferences(item, brk, lookup, start).some((f) => f.severity === 'error'))
         ) {
             out.add(brk);
         }
@@ -477,15 +522,31 @@ export function breakStatus(
     item: ItemDeclaration,
     waves: WaveContext,
     lookup?: (id: string) => AstNode | undefined,
-): { errored: Set<BreakDeclaration>; pieces: Array<number | undefined> } {
+): {
+    errored: Set<BreakDeclaration>;
+    pieces: Array<number | undefined>;
+    /** Per break, the reference ids layout drops (NL.W0711: nothing schedules against them). */
+    ignored: Map<BreakDeclaration, Set<string>>;
+} {
     const errored = erroredBreaks(item, lookup);
+    const ignored = new Map<BreakDeclaration, Set<string>>();
+    if (lookup !== undefined) {
+        for (const brk of breaksOf(item)) {
+            for (const f of checkReferences(item, brk, lookup)) {
+                if (f.code !== 'NL.W0711') continue;
+                const ids = ignored.get(brk) ?? new Set<string>();
+                ids.add(f.args.ref);
+                ignored.set(brk, ids);
+            }
+        }
+    }
     const walk = walkBreakWaves(item, errored, waves);
     // BK6 findings sit on a break's `after:` or `before:` property.
     for (const finding of walk.findings) {
         const owner = finding.node.$container;
         if (isBreakDeclaration(owner)) errored.add(owner);
     }
-    return { errored, pieces: walk.pieces };
+    return { errored, pieces: walk.pieces, ignored };
 }
 
 // --- BK7: references a break cannot take ---
@@ -494,6 +555,7 @@ function checkReferences(
     item: ItemDeclaration,
     brk: BreakDeclaration,
     lookup: (id: string) => AstNode | undefined,
+    start?: StartState,
 ): BreakFinding[] {
     const findings: BreakFinding[] = [];
     const name = displayName(item);
@@ -502,7 +564,20 @@ function checkReferences(
     for (const prop of brk.properties) {
         const key = propKey(prop);
         if (key !== 'after' && key !== 'before') continue;
-        for (const { value, index } of elementsOf(prop)) {
+        // A date dropped before the start is not a term the break reads.
+        const elements = survivingElements(
+            prop,
+            start ?? resolveLocalStart(AstUtils.findRootNode(brk) as NowlineFile),
+        );
+        // A term nothing schedules against is dropped with a warning when the
+        // list keeps another term, and is an error when it was the only one.
+        const unschedulable = elements.filter(({ value }) => {
+            if (!value || ISO_DATE_RE.test(value) || isBreakOffset(value)) return false;
+            const t = lookup(value);
+            return t !== undefined && !isFloatingMilestone(t) && !isScheduleTarget(t);
+        }).length;
+        const othersRemain = unschedulable < elements.length;
+        for (const { value, index } of elements) {
             if (!value || ISO_DATE_RE.test(value) || isBreakOffset(value)) continue;
             const target = lookup(value);
             if (!target) continue; // does not resolve: NL.E0302's alone
@@ -516,8 +591,19 @@ function checkReferences(
                 });
             } else if (!isScheduleTarget(target)) {
                 // A person, team, label, size, status, footnote or the
-                // roadmap: nothing schedules against it, so the break would
-                // keep one of its two values and read nothing.
+                // roadmap: nothing schedules against it. Dropped (NL.W0711)
+                // when the list keeps another term; with none left the break
+                // would read nothing from this key (NL.E1205).
+                if (othersRemain) {
+                    findings.push({
+                        severity: 'warning',
+                        code: 'NL.W0711',
+                        args: { key, ref: value, name, type: entityTypeLabel(target) },
+                        node: prop,
+                        ...locate(index),
+                    });
+                    continue;
+                }
                 findings.push({
                     severity: 'error',
                     code: 'NL.E1205',
@@ -552,7 +638,10 @@ function checkReferences(
  * Reference and wave lookups resolve against this file alone, as
  * `after:`/`before:` do everywhere (NL.E0302 never crosses a file).
  */
-export function evaluateBreaks(file: NowlineFile): BreakFinding[] {
+export function evaluateBreaks(
+    file: NowlineFile,
+    start: StartState = resolveLocalStart(file),
+): BreakFinding[] {
     const lanes = file.roadmapEntries.filter(isSwimlaneDeclaration);
     const items = [...trackNodes(lanes)].filter(
         (n): n is ItemDeclaration => isItemDeclaration(n) && breaksOf(n).length > 0,
@@ -570,14 +659,14 @@ export function evaluateBreaks(file: NowlineFile): BreakFinding[] {
     const findings: BreakFinding[] = [];
     for (const item of items) {
         for (const brk of breaksOf(item)) {
-            const shape = checkShape(brk);
+            const shape = checkShape(brk, start);
             findings.push(...shape.findings);
-            if (shape.pairKnown) findings.push(...checkPair(brk));
-            findings.push(...checkReferences(item, brk, lookup));
+            if (shape.pairKnown) findings.push(...checkPair(brk, start));
+            findings.push(...checkReferences(item, brk, lookup, start));
         }
         // The walk skips the breaks layout treats as errored (`breakStatus`),
         // so the validator's wave never advances on a break layout ignores.
-        findings.push(...checkWaves(item, erroredBreaks(item, lookup), waves));
+        findings.push(...checkWaves(item, erroredBreaks(item, lookup, start), waves));
     }
     // Document order, so the wave rules (run per item) do not trail the per-break ones.
     const offset = (f: BreakFinding): number => f.node.$cstNode?.offset ?? 0;

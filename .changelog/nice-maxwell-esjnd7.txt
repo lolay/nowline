@@ -11,7 +11,7 @@ Footnote numbers draw as one comma-joined run in ascending order (`4,12`) on eve
 ```
 
 ```release-note:changed
-A footnote whose `on:` names a person, team, label, size, status, footnote or the roadmap is now an error (`NL.E0506`), in an included file too. None of these has a place on the chart for the footnote's number, so the note used to sit in the panel unreferenced. Attach it to an item, swimlane, group, parallel, anchor, milestone or wave instead.
+A footnote whose `on:` names a person, team, label, size, status, footnote or the roadmap has no place on the chart for the footnote's number, so the note used to sit in the panel unreferenced. When the footnote has another target that shows its number, the term is dropped with the warning `NL.W0710`; when none does, it is an error (`NL.E0506`), in an included file too. Attach it to an item, swimlane, group, parallel, anchor, milestone or wave instead.
 ```
 
 ```release-note:added

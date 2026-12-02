@@ -315,10 +315,14 @@ describe('includePolicy: rooted', () => {
             'a.nowline': 'person p "P"\n',
             'alias.nowline': '',
         };
-        const { errors } = await resolveWith(files, {
+        const { result, errors } = await resolveWith(files, {
             policy: rooted(files, { 'alias.nowline': 'a.nowline' }),
         });
-        expect(errors.map((d) => d.code)).toEqual(['NL.E0205']);
+        // A duplicate include is a warning: the repeat is ignored.
+        expect(errors).toEqual([]);
+        expect(result.diagnostics.map((d) => [d.severity, d.code])).toEqual([
+            ['warning', 'NL.E0205'],
+        ]);
     });
 
     it('reports a missing file inside the root as NL.E0203', async () => {

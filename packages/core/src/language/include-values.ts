@@ -27,6 +27,7 @@ import {
     checkPropertyValues,
     checkStylePropertyEnum,
 } from './property-values.js';
+import { checkNoRawStyleProperties, RAW_STYLE_CHECKED_TYPES } from './raw-style.js';
 
 /**
  * The start an included file's inline dates are judged against (NL.E0412,
@@ -40,7 +41,11 @@ import {
  * dropped, so a `start:` of its own, when it declares one, judges it in place of its
  * parent's; with none it takes its parent's, as any other child does.
  */
-function childStart(parent: NowlineFile, edge: WaveIncludeEdge, inherited: StartState): StartState {
+export function childStart(
+    parent: NowlineFile,
+    edge: WaveIncludeEdge,
+    inherited: StartState,
+): StartState {
     const child = edge.childFile;
     // A partial AST could hold a `start:` the parser mangled or lost (rule 13).
     if (hasParseErrors(child)) return UNJUDGED_START;
@@ -99,6 +104,13 @@ export function checkIncludedValues(
             });
         };
         for (const node of AstUtils.streamAllContents(edge.childFile)) {
+            if (RAW_STYLE_CHECKED_TYPES.has(node.$type)) {
+                // A raw style key is ignored; say so in the file it is in (NL.E0804).
+                checkNoRawStyleProperties(
+                    node as unknown as Parameters<typeof checkNoRawStyleProperties>[0],
+                    accept,
+                );
+            }
             if (isEntityProperty(node)) checkPropertyValues(node, accept);
             else if (isStyleProperty(node)) {
                 checkStylePropertyEnum(node, accept, { unknownKeys: false });

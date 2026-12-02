@@ -21,6 +21,23 @@ export function findProp<P extends { key: string }>(
     return props.find((prop) => propKey(prop) === key);
 }
 
+/**
+ * True when the key was written with a value. An empty list (`date:[]`, NL.E0408)
+ * sets nothing, so it counts as not written in every presence check.
+ */
+export function hasValue(prop: EntityProperty): boolean {
+    return prop.value !== undefined || prop.values.length > 0;
+}
+
+/** The first property with `key`, or undefined when it is absent or an empty list. */
+export function findWrittenProp<P extends EntityProperty>(
+    props: readonly P[],
+    key: string,
+): P | undefined {
+    const prop = findProp(props, key);
+    return prop && hasValue(prop) ? prop : undefined;
+}
+
 /** The scalar value of the first property with `key`; undefined for a bracket list. */
 export function propValue(props: readonly EntityProperty[], key: string): string | undefined {
     return findProp(props, key)?.value;

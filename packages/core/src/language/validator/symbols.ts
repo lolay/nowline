@@ -53,7 +53,7 @@ export function checkSymbolDeclaration(decl: SymbolDeclaration, accept: Validati
         if (key === 'description') {
             warnDescriptionProperty(decl, prop, accept);
         } else if (key !== 'unicode' && key !== 'ascii' && key !== 'link') {
-            acceptTr(accept, 'error', { node: prop, property: 'key' }, 'NL.E0809', { key });
+            acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.E0809', { key });
         }
     }
 }

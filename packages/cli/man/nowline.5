@@ -238,7 +238,9 @@ Config is merged before roadmap content at each level.
 .Pp
 Diamond includes (A includes B and C, both include D) are valid;
 D is processed once on first encounter.
-Duplicate includes of the same file in a single file are an error.
+A duplicate include of the same file in a single file is the warning
+.Sy NL.E0205 :
+the repeat is ignored.
 Circular includes are an error.
 .Pp
 Includes are resolved relative to the including file's directory.
@@ -503,8 +505,8 @@ Banned, by entity type:
 .Sy wave
 \(em sequencing creates invisible dependencies, and there is no
 .Sy default wave .
-In a roadmap with waves it is an error; in a roadmap without waves
-it is ignored with the warning
+In a roadmap with waves it is a warning (the key is ignored); in a
+roadmap without waves it is ignored with the warning
 .Sy NL.W0702 .
 .El
 .Pp
@@ -1295,7 +1297,8 @@ The wave cannot open before the latest of its elements.
 Each element must be an anchor id, the id of a milestone that has
 .Sy date: ,
 or an ISO date (at most one date); any other kind of entity is
-.Sy NL.E1106 .
+.Sy NL.E1106 ,
+a warning, and that element is ignored.
 A gap between one wave's end and the next wave's floor is allowed.
 .It Sy style:
 Wave colours: the style's
@@ -1332,7 +1335,8 @@ Keys not allowed on a
 .Sy wave :
 .Sy before: , date: , start: , length: , duration: , size: ,
 .Sy capacity: , remaining: , wave:
-.Pq Sy NL.E1105 .
+.Pq Sy NL.E1105 ,
+a warning: the key is ignored.
 A wave's span comes from its items.
 To give a wave a deadline, add a dated milestone
 .Sy after:<wave> ;
@@ -1407,7 +1411,19 @@ is required and references one or more identifiers of entities
 the chart can mark with the footnote's number (item, swimlane,
 group, parallel, anchor, milestone, wave).
 Naming any other declared id (a person, team, label, size,
-status, footnote or the roadmap) is an error.
+status, footnote or the roadmap) is the warning
+.Sy NL.W0710
+when
+.Sy on:
+keeps another element, and that id is ignored; as the only element it
+leaves the footnote nothing to attach to
+.Pq Sy NL.E0506 ,
+an error.
+An empty list
+.Pq Sy on:[]
+is the warning
+.Sy NL.E0408 ,
+and the key counts as not written.
 Use bracket notation for multiples:
 .Sy on:[id1, id2] .
 Footnotes are numbered sequentially by document order; a
@@ -1802,9 +1818,9 @@ Valid pairs:
 The keys
 .Sy size: ,
 .Sy wave: ,
-and every other key are errors on a break
+and every other key are warnings on a break
 .Pq Sy NL.E1201 :
-the work, status, owner, labels and style stay on the item.
+the key is ignored, so the work, status, owner, labels and style stay on the item.
 To resume in a later wave, use
 .Sy before:<wave> .
 .Pp
@@ -2382,6 +2398,17 @@ label, size, status, footnote or the roadmap) resolves, but the
 reference has no effect and the exports leave it out: an item, group,
 parallel, swimlane or milestone that names one draws the warning
 .Sy NL.W0709 .
+A footnote's
+.Sy on:
+naming one draws
+.Sy NL.W0710 ,
+and a break's
+.Sy after:
+or
+.Sy before:
+draws
+.Sy NL.W0711 ;
+each drops that term while another remains, and is an error when none does.
 .Pp
 A reference may name work declared later: in a later swimlane, or in
 a later track of the same parallel.
@@ -2600,12 +2627,14 @@ takes one of them
 A key in a
 .Sy style
 block that is not a style property is
-.Sy NL.E0803 .
+.Sy NL.E0803 ,
+a warning: the key is ignored.
 .It
 A raw style property
 .Pq Sy bg: , Sy icon: , Sy capacity-icon: , No ...
 on an entity in the roadmap section is
-.Sy NL.E0804 ;
+.Sy NL.E0804 ,
+a warning, and is ignored;
 declare a named
 .Sy style
 in
@@ -2751,6 +2780,7 @@ Its only keys are
 and
 .Sy every:
 .Pq Sy NL.E0901 ,
+a warning for any other key, which is ignored,
 and
 .Sy start:
 and
@@ -2770,7 +2800,8 @@ is not before
 values are weekday names
 .Pq Sy NL.E0904
 and each appears at most once
-.Pq Sy NL.E0905 .
+.Pq Sy NL.E0905 ,
+a warning: a repeat is ignored.
 .It
 The open-ended week keeps at least one working weekday
 .Pq Sy NL.E0906 .
@@ -2844,7 +2875,9 @@ directive if present).
 .It
 Duplicate
 .Sy include
-of the same file in a single file is an error.
+of the same file in a single file is the warning
+.Sy NL.E0205 :
+the repeat is ignored.
 .It
 .Sy config:
 must be
@@ -2896,6 +2929,9 @@ root file, in any include mode: an invalid duration, date, link or style
 value is the same error the file gives on its own
 .Pq for example Sy NL.E0400 ,
 reported in the included file at the property's line.
+An error fails the run; a warning in an included file
+.Pq for example Sy NL.E0804
+is reported there too and does not.
 So is a color name that no
 .Sy color
 declaration settles
@@ -2927,6 +2963,13 @@ the file renders under
 the one on its own
 .Sy roadmap
 line, else its parent's.
+A date before that start is
+.Sy NL.E0413 ,
+a warning, and is ignored; a missing
+.Sy start:
+is
+.Sy NL.E0412 ,
+an error.
 A
 .Sy roadmap:ignore
 child, whose content is dropped, keeps a
@@ -2974,20 +3017,22 @@ join, or an
 that names the item's own wave, a later wave, or work in a later wave
 (directly or through a chain of other work).
 .It Sy NL.E1104
+A warning.
 .Sy wave:
 on a swimlane, a milestone, or any entity other than item, group,
-or parallel.
+or parallel is ignored.
 .It Sy NL.E1105
-A key that is not allowed on a wave
+A warning: a key that is not allowed on a wave
 .Po
 .Sy before: , date: , start: , length: , duration: , size: ,
 .Sy capacity: , remaining: , wave:
 .Pc .
 .It Sy NL.E1106
+A warning.
 A wave's
 .Sy after:
 names something other than an anchor, a dated milestone, or one ISO
-date.
+date; that element is ignored.
 .It Sy NL.W1100
 A
 .Sy before:
@@ -3035,9 +3080,10 @@ A break does not have exactly two of
 .Sy after: , before: , duration: ,
 or repeats one of them.
 .It Sy NL.E1201
+A warning.
 A key that is not allowed on a break:
 .Sy size: , wave: ,
-or any other key.
+or any other key; it is ignored.
 .It Sy NL.E1202
 .Sy after:<offset>
 with
@@ -3062,9 +3108,17 @@ is allowed only on an item without a wave, and a break cannot name a
 wave when the wave is inherited from a group or parallel.
 .It Sy NL.E1205
 A reference to a floating milestone, to an identifier no schedule reads
-(a person, team, label, size, status, footnote or the roadmap), or a
+(a person, team, label, size, status, footnote or the roadmap) when it is
+the only term of its list, or a
 .Sy before:
 that names a swimlane, group or parallel enclosing the item.
+.It Sy NL.W0711
+A break's
+.Sy after:
+or
+.Sy before:
+list names an identifier no schedule reads but keeps another term:
+the identifier is ignored.
 .El
 .Pp
 A loop through a break's references is the existing
@@ -3084,7 +3138,7 @@ are not valid on
 .Sy parallel
 or
 .Sy group
-(computed from children).
+(computed from children); each is a warning and is ignored.
 .It
 .Sy parallel
 is valid inside swimlane or group.
@@ -3110,12 +3164,13 @@ A
 .Sy default <entity>
 that sets a banned property
 .Pq see Sx CONFIG SECTION
-is an error.
+is a warning, and the property is ignored.
 .It
 .Sy wave
 is banned on every
 .Sy default <entity>
-line: an error when the roadmap has waves, the warning
+line: a warning (the key is ignored) when the roadmap has waves, the
+warning
 .Sy NL.W0702
 when it has none.
 .It
@@ -3159,7 +3214,8 @@ a
 property is
 .Sy NL.W0700
 and any other property is
-.Sy NL.E0809 .
+.Sy NL.E0809 ,
+a warning, and is ignored.
 .It
 A
 .Sy symbol
@@ -3216,7 +3272,8 @@ a
 property is
 .Sy NL.W0700
 and any other property is
-.Sy NL.E0817 .
+.Sy NL.E0817 ,
+a warning, and is ignored.
 .It
 A
 .Sy color

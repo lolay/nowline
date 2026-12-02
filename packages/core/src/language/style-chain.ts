@@ -31,7 +31,7 @@ export type StyleLayer =
           id: string;
           decl: StyleDeclaration | undefined;
       }
-    | { level: 'default' | 'inline'; props: readonly EntityProperty[] };
+    | { level: 'default'; props: readonly EntityProperty[] };
 
 /**
  * Levels 2-4 for an entity of `entityType` with `props`: the `default` line's
@@ -60,8 +60,8 @@ export function styleLayers(
     const entityStyle = styleLayer('entity-style', props, sources);
     if (entityStyle) layers.push(entityStyle);
 
-    // Level 4: the entity's own keys.
-    layers.push({ level: 'inline', props });
+    // No level 4: a raw style key on an entity is NL.E0804, a warning, and is
+    // ignored, so only a declared style or a `default` line styles it.
     return layers;
 }
 

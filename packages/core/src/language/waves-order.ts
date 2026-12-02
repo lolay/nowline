@@ -34,7 +34,7 @@ import type {
     FlowRef,
     WaveContainerKind,
 } from '../i18n/wave-message-types.js';
-import { ISO_DATE_RE, propKey } from '../util/props.js';
+import { findWrittenProp, ISO_DATE_RE, propKey } from '../util/props.js';
 import { singleLine } from '../util/single-line.js';
 import { trackChildren, trackNodes } from './ast-walk.js';
 import { pieceWavesOf } from './breaks.js';
@@ -169,7 +169,7 @@ function refValues(prop: EntityProperty): string[] {
 
 /** True for a milestone with no `date:`: layout places it after all work. */
 export function isFloatingMilestone(node: AstNode | undefined): boolean {
-    return isMilestoneDeclaration(node) && !node.properties.some((p) => propKey(p) === 'date');
+    return isMilestoneDeclaration(node) && !findWrittenProp(node.properties, 'date');
 }
 
 /**

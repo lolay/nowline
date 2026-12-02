@@ -117,11 +117,13 @@ describe('NL.E1205 not-schedulable: a break naming a non-target (r3.f3)', () => 
         );
     });
 
-    it('before: reports too, and a list element is pointed at', async () => {
+    it('before: reports too; a list element is a warning, pointed at', async () => {
         const ds = await check(
             `${HEAD}swimlane s\n  item a duration:4w\n    break after:1w before:sam\n  item b duration:4w\n    break after:[go, ops] duration:1w\n`,
         );
-        expect(ds.filter((d) => d.code === 'NL.E1205').map((d) => d.line)).toEqual([14, 16]);
+        // A sole non-target term is the error; one among others is dropped with NL.W0711.
+        expect(ds.filter((d) => d.code === 'NL.E1205').map((d) => d.line)).toEqual([14]);
+        expect(ds.filter((d) => d.code === 'NL.W0711').map((d) => d.line)).toEqual([16]);
     });
 
     it('a swimlane, anchor and item stay valid', async () => {

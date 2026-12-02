@@ -25,7 +25,7 @@ import {
 import { type SizeProblem, sizeProblems } from '../size-references.js';
 import { type StatusProblem, statusProblems } from '../status-references.js';
 import { entityTypeLabel, lineOf } from '../validator-utils.js';
-import { acceptTr, resolveLocalStart } from './support.js';
+import { acceptTr, type DiagnosticInfo, resolveLocalStart } from './support.js';
 
 // --- Rule 15: size:/status: references resolve to earlier declarations ---
 // The checks are `statusProblems` (../status-references.ts) and `sizeProblems`
@@ -92,16 +92,15 @@ export function checkScheduleTargets(file: NowlineFile, accept: ValidationAccept
 // The check itself is `undrawableFootnoteTargets` (../references.ts), shared
 // with the include resolver, which reports it for included files.
 export function checkFootnoteTargets(file: NowlineFile, accept: ValidationAcceptor): void {
-    for (const { prop, value, index, type } of undrawableFootnoteTargets(file)) {
-        acceptTr(
-            accept,
-            'error',
+    for (const { prop, value, index, type, othersRemain } of undrawableFootnoteTargets(file)) {
+        const where: DiagnosticInfo =
             index === undefined
                 ? { node: prop, property: 'value' }
-                : { node: prop, property: 'values', index },
-            'NL.E0506',
-            { value, type },
-        );
+                : { node: prop, property: 'values', index };
+        // A bad target among good ones is dropped (NL.W0710); with none left the
+        // footnote has nowhere to attach (NL.E0506).
+        if (othersRemain) acceptTr(accept, 'warning', where, 'NL.W0710', { value, type });
+        else acceptTr(accept, 'error', where, 'NL.E0506', { value, type });
     }
     // Rule 13b (NL.W0707): more footnotes on one entity than the chart shows.
     for (const { prop, value, index, count } of crowdedFootnoteTargets(file)) {

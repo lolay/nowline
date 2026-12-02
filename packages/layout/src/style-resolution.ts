@@ -219,13 +219,12 @@ function applyProperties(
     }
 }
 
-// Four-level precedence chain from specs/rendering.md § Style Precedence:
+// Precedence chain from specs/rendering.md § Style Precedence:
 // 1. system default (theme's EntityStyle for this type)
-// 2-4. core's `styleLayers`: the config `default <entity>` line (its `style:`
-//    ref, then its raw properties), the entity's own `style:` ref, then its
-//    inline properties (banned by the validator for roadmap entities; still
-//    supported for declared styles / defaults). A style this file does not
-//    declare changes nothing. Labels add nothing: a label's style is its
+// 2-3. core's `styleLayers`: the config `default <entity>` line (its `style:`
+//    ref, then its raw properties), then the entity's own `style:` ref. The
+//    entity's own raw style keys are no layer: NL.E0804 warns and they are
+//    ignored. A style this file does not declare changes nothing. Labels add nothing: a label's style is its
 //    chip's (`resolveLabelChipStyle`), never the host's (specs/dsl.md).
 export function resolveStyle(
     entityType: EntityTypeKey,
@@ -237,7 +236,6 @@ export function resolveStyle(
     for (const layer of styleLayers(entityType, props, ctx)) {
         switch (layer.level) {
             case 'default':
-            case 'inline':
                 applyProperties(out, layer.props, ctx);
                 break;
             default:
@@ -266,7 +264,6 @@ export function resolveAuthoredStyle(
     for (const layer of styleLayers(entityType, props, ctx)) {
         switch (layer.level) {
             case 'default':
-            case 'inline':
                 applyProperties(out, layer.props, ctx, set);
                 break;
             default:

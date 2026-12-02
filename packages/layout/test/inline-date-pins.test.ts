@@ -168,6 +168,9 @@ swimlane s "S"
 
     it('an untitled group keeps its header for the bracket; bracket:none drops it unless pinned', async () => {
         const src = (props: string) => `nowline v1
+config
+style plain
+  bracket: none
 roadmap r "R" start:2026-01-05 length:14w
 swimlane s "S"
   group ${props}
@@ -180,8 +183,8 @@ swimlane s "S"
             )!;
         };
         const bracketed = await groupOf('');
-        const bare = await groupOf('bracket:none');
-        const pinned = await groupOf('bracket:none after:2026-01-05');
+        const bare = await groupOf('style:plain');
+        const pinned = await groupOf('style:plain after:2026-01-05');
         expect(bracketed.headerHeight).toBe(18);
         expect(bare.headerHeight).toBe(0);
         expect(pinned.headerHeight).toBe(18);

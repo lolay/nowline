@@ -81,11 +81,11 @@ describe('validation rules', () => {
         }
     });
 
-    it('Directive locale: malformed tag is an error', async () => {
+    it('Directive locale: malformed tag is a warning', async () => {
         const r = await parse(
             `nowline v1 locale:englishUS\nroadmap r\nswimlane s\n  item x duration:1w\n`,
         );
-        expect(hasError(errorMessages(r.diagnostics), /Invalid locale.*BCP-47/i)).toBe(true);
+        expect(hasError(warningMessages(r.diagnostics), /Invalid locale.*BCP-47/i)).toBe(true);
     });
 
     it('Directive locale: unknown directive property is an error', async () => {
@@ -209,18 +209,18 @@ swimlane s
         expect(hasError(errorMessages(r.diagnostics), /Footnote.*on/i)).toBe(true);
     });
 
-    it('Rule 16a: footnote: as a property on an item is an error', async () => {
+    it('Rule 16a: footnote: as a property on an item is a warning', async () => {
         const r = await parse(
             `roadmap r\nswimlane s\n  item x duration:1w footnote:vendor-dep\nfootnote vendor-dep "Vendor dep" on:x\n`,
         );
-        expect(hasError(errorMessages(r.diagnostics), /"footnote:" is not valid/i)).toBe(true);
+        expect(hasError(warningMessages(r.diagnostics), /"footnote:" is not valid/i)).toBe(true);
     });
 
-    it('Rule 16a: footnote: as a property on a swimlane is an error', async () => {
+    it('Rule 16a: footnote: as a property on a swimlane is a warning', async () => {
         const r = await parse(
             `roadmap r\nswimlane s footnote:capacity-risk\n  item x duration:1w\nfootnote capacity-risk "Capacity risk" on:x\n`,
         );
-        expect(hasError(errorMessages(r.diagnostics), /"footnote:" is not valid/i)).toBe(true);
+        expect(hasError(warningMessages(r.diagnostics), /"footnote:" is not valid/i)).toBe(true);
     });
 
     it('Rule 16a: footnote ... on:item-id is accepted (spec-mandated direction)', async () => {
@@ -392,12 +392,12 @@ swimlane s
         expect(errorMessages(r.diagnostics)).toEqual([]);
     });
 
-    it('Rule 20: raw header-position on roadmap declaration is an error', async () => {
+    it('Rule 20: raw header-position on roadmap declaration is a warning', async () => {
         const r = await parse(
             `roadmap r header-position:above\nswimlane s\n  item x duration:1w\n`,
         );
         expect(
-            hasError(errorMessages(r.diagnostics), /Raw style property "header-position"/i),
+            hasError(warningMessages(r.diagnostics), /Raw style property "header-position"/i),
         ).toBe(true);
     });
 
@@ -471,30 +471,30 @@ swimlane s
         }
     });
 
-    it('Rule 20: raw timeline-position on roadmap declaration is an error', async () => {
+    it('Rule 20: raw timeline-position on roadmap declaration is a warning', async () => {
         const r = await parse(
             `roadmap r timeline-position:both\nswimlane s\n  item x duration:1w\n`,
         );
         expect(
-            hasError(errorMessages(r.diagnostics), /Raw style property "timeline-position"/i),
+            hasError(warningMessages(r.diagnostics), /Raw style property "timeline-position"/i),
         ).toBe(true);
     });
 
-    it('Rule 20: raw style property on item is an error', async () => {
+    it('Rule 20: raw style property on item is a warning', async () => {
         const r = await parse(`roadmap r\nswimlane s\n  item x duration:1w bg:red\n`);
-        expect(hasError(errorMessages(r.diagnostics), /Raw style property "bg"/i)).toBe(true);
+        expect(hasError(warningMessages(r.diagnostics), /Raw style property "bg"/i)).toBe(true);
     });
 
-    it('Rule 20: raw style property on label is an error', async () => {
+    it('Rule 20: raw style property on label is a warning', async () => {
         const r = await parse(
             `roadmap r\nlabel urgent "Urgent" bg:red\nswimlane s\n  item x duration:1w\n`,
         );
-        expect(hasError(errorMessages(r.diagnostics), /Raw style property "bg"/i)).toBe(true);
+        expect(hasError(warningMessages(r.diagnostics), /Raw style property "bg"/i)).toBe(true);
     });
 
-    it('Rule 20: raw style property on swimlane is an error', async () => {
+    it('Rule 20: raw style property on swimlane is a warning', async () => {
         const r = await parse(`roadmap r\nswimlane s bg:red\n  item x duration:1w\n`);
-        expect(hasError(errorMessages(r.diagnostics), /Raw style property "bg"/i)).toBe(true);
+        expect(hasError(warningMessages(r.diagnostics), /Raw style property "bg"/i)).toBe(true);
     });
 
     it('Rule 20: style:id reference on label is accepted', async () => {
@@ -518,12 +518,12 @@ swimlane s
         expect(hasError(errorMessages(r.diagnostics), /Duplicate "default item"/i)).toBe(true);
     });
 
-    it('Rule 23: banned property on default item is an error', async () => {
+    it('Rule 23: banned property on default item is a warning', async () => {
         const r = await parse(
             `config\ndefault item duration:1w\nroadmap r\nswimlane s\n  item x duration:1w\n`,
         );
         expect(
-            hasError(errorMessages(r.diagnostics), /"duration" cannot be set on "default item"/i),
+            hasError(warningMessages(r.diagnostics), /"duration" cannot be set on "default item"/i),
         ).toBe(true);
     });
 
@@ -997,22 +997,22 @@ swimlane s
         expect(hasError(errorMessages(r.diagnostics), /at least 1 child|Group/i)).toBe(true);
     });
 
-    it('Parallel/group rule: duration on parallel is an error', async () => {
+    it('Parallel/group rule: duration on parallel is a warning', async () => {
         const r = await parse(
             `roadmap r\nswimlane s\n  parallel p duration:1w\n    item a duration:1w\n    item b duration:1w\n`,
         );
         expect(
-            hasError(errorMessages(r.diagnostics), /duration.*parallel|not valid on parallel/i),
+            hasError(warningMessages(r.diagnostics), /duration.*parallel|not valid on parallel/i),
         ).toBe(true);
     });
 
-    it('Parallel/group rule: remaining on group is an error', async () => {
+    it('Parallel/group rule: remaining on group is a warning', async () => {
         const r = await parse(
             `roadmap r\nswimlane s\n  group g "G" remaining:30%\n    item a duration:1w\n`,
         );
-        expect(hasError(errorMessages(r.diagnostics), /remaining.*group|not valid on group/i)).toBe(
-            true,
-        );
+        expect(
+            hasError(warningMessages(r.diagnostics), /remaining.*group|not valid on group/i),
+        ).toBe(true);
     });
 
     // --- R1: roadmap start: format ---
@@ -1193,32 +1193,32 @@ swimlane s
 
     // --- Raw-style ban: confirm every roadmap entity type is covered ---
 
-    it('Rule 20: raw style property on anchor is an error', async () => {
+    it('Rule 20: raw style property on anchor is a warning', async () => {
         const r = await parse(
             `roadmap r start:2026-01-01\nanchor kickoff date:2026-01-06 bg:red\nswimlane s\n  item x duration:1w\n`,
         );
-        expect(hasError(errorMessages(r.diagnostics), /Raw style property "bg"/i)).toBe(true);
+        expect(hasError(warningMessages(r.diagnostics), /Raw style property "bg"/i)).toBe(true);
     });
 
-    it('Rule 20: raw style property on milestone is an error', async () => {
+    it('Rule 20: raw style property on milestone is a warning', async () => {
         const r = await parse(
             `roadmap r\nswimlane s\n  item a duration:1w\nmilestone ga "GA" after:a bg:red\n`,
         );
-        expect(hasError(errorMessages(r.diagnostics), /Raw style property "bg"/i)).toBe(true);
+        expect(hasError(warningMessages(r.diagnostics), /Raw style property "bg"/i)).toBe(true);
     });
 
-    it('Rule 20: raw style property on footnote is an error', async () => {
+    it('Rule 20: raw style property on footnote is a warning', async () => {
         const r = await parse(
             `roadmap r\nswimlane s\n  item a duration:1w\nfootnote f "F" on:a bg:red\n`,
         );
-        expect(hasError(errorMessages(r.diagnostics), /Raw style property "bg"/i)).toBe(true);
+        expect(hasError(warningMessages(r.diagnostics), /Raw style property "bg"/i)).toBe(true);
     });
 
-    it('Rule 20: raw style property on group is an error', async () => {
+    it('Rule 20: raw style property on group is a warning', async () => {
         const r = await parse(
             `roadmap r\nswimlane s\n  group g "G" bg:red\n    item a duration:1w\n    item b duration:1w\n`,
         );
-        expect(hasError(errorMessages(r.diagnostics), /Raw style property "bg"/i)).toBe(true);
+        expect(hasError(warningMessages(r.diagnostics), /Raw style property "bg"/i)).toBe(true);
     });
 
     // --- Calendar modes / custom block ---
@@ -1257,7 +1257,7 @@ swimlane s
             `config\nscale\n  pixels-per-unit: 200\nroadmap r\nswimlane s\n  item x duration:1w\n`,
         );
         expect(
-            hasError(errorMessages(r.diagnostics), /Unknown scale property "pixels-per-unit"/),
+            hasError(warningMessages(r.diagnostics), /Unknown scale property "pixels-per-unit"/),
         ).toBe(true);
     });
 
@@ -1265,7 +1265,9 @@ swimlane s
         const r = await parse(
             `config\nscale\n  unit: days\nroadmap r\nswimlane s\n  item x duration:1w\n`,
         );
-        expect(hasError(errorMessages(r.diagnostics), /Unknown scale property "unit"/)).toBe(true);
+        expect(hasError(warningMessages(r.diagnostics), /Unknown scale property "unit"/)).toBe(
+            true,
+        );
     });
 
     // --- Milestone: date: OR after: required ---
@@ -1338,20 +1340,22 @@ swimlane s
         expect(hasError(errorMessages(r.diagnostics), /Item capacity.*positive/i)).toBe(true);
     });
 
-    it('Rule 17c: capacity on parallel is an error', async () => {
+    it('Rule 17c: capacity on parallel is a warning', async () => {
         const r = await parse(
             `roadmap r\nswimlane s\n  parallel "P" capacity:3\n    item a duration:1w\n    item b duration:1w\n`,
         );
-        expect(hasError(errorMessages(r.diagnostics), /capacity.*not valid on parallel/i)).toBe(
+        expect(hasError(warningMessages(r.diagnostics), /capacity.*not valid on parallel/i)).toBe(
             true,
         );
     });
 
-    it('Rule 17c: capacity on group is an error', async () => {
+    it('Rule 17c: capacity on group is a warning', async () => {
         const r = await parse(
             `roadmap r\nswimlane s\n  group g "G" capacity:3\n    item a duration:1w\n    item b duration:1w\n`,
         );
-        expect(hasError(errorMessages(r.diagnostics), /capacity.*not valid on group/i)).toBe(true);
+        expect(hasError(warningMessages(r.diagnostics), /capacity.*not valid on group/i)).toBe(
+            true,
+        );
     });
 
     it('Rule 17d (removal): overcapacity:show|hide is rejected with a migration hint', async () => {
@@ -1470,7 +1474,7 @@ swimlane s
         const r = await parse(
             `config\ndefault swimlane capacity:5\nroadmap r\nswimlane s\n  item x duration:1w\n`,
         );
-        expect(hasError(errorMessages(r.diagnostics), /capacity.*default swimlane/i)).toBe(true);
+        expect(hasError(warningMessages(r.diagnostics), /capacity.*default swimlane/i)).toBe(true);
     });
 
     it('default item capacity is allowed', async () => {
@@ -1501,11 +1505,11 @@ swimlane s
         expect(errorMessages(r.diagnostics)).toEqual([]);
     });
 
-    it('Rule 17e: capacity-icon as inline property on roadmap entity is an error (rule 20)', async () => {
+    it('Rule 17e: capacity-icon as inline property on roadmap entity is a warning (rule 20)', async () => {
         const r = await parse(`roadmap r\nswimlane s capacity-icon:person\n  item x duration:1w\n`);
-        expect(hasError(errorMessages(r.diagnostics), /Raw style property "capacity-icon"/i)).toBe(
-            true,
-        );
+        expect(
+            hasError(warningMessages(r.diagnostics), /Raw style property "capacity-icon"/i),
+        ).toBe(true);
     });
 
     // --- Symbol declaration (rules 17f–17k) ---
@@ -1784,7 +1788,7 @@ swimlane s
         expect(errorMessages(r.diagnostics)).toEqual([]);
     });
 
-    it('NL.W0700: description: on a default line is an error on every entity type', async () => {
+    it('NL.W0700: description: on a default line is a warning on every entity type', async () => {
         const r = await parse(
             `${[
                 `config`,
@@ -1799,7 +1803,7 @@ swimlane s
             ].join('\n')}\n`,
         );
         expect(
-            errorMessages(r.diagnostics).filter((m) => /"description" cannot be set on/.test(m)),
+            warningMessages(r.diagnostics).filter((m) => /"description" cannot be set on/.test(m)),
         ).toHaveLength(5);
     });
 
@@ -1886,9 +1890,9 @@ swimlane s
         expect(warnings).toEqual([]);
     });
 
-    it('NL.W0700: raw style key on an entity stays an error and does NOT emit a duplicate warning', async () => {
+    it('NL.W0700: raw style key on an entity is a warning and does NOT emit a duplicate warning', async () => {
         const r = await parse(`roadmap r\nswimlane s\n  item a duration:1w bg:#ff0000\n`);
-        expect(hasError(errorMessages(r.diagnostics), /Raw style property "bg"/)).toBe(true);
+        expect(hasError(warningMessages(r.diagnostics), /Raw style property "bg"/)).toBe(true);
         const warnings = warningMessages(r.diagnostics).filter((m) =>
             /Unknown property "bg"/.test(m),
         );
@@ -1977,11 +1981,12 @@ describe('non-working style key', () => {
         }
     });
 
-    it('rejects the key raw on the roadmap line with only the Rule 20 error', async () => {
+    it('warns on the key raw on the roadmap line with only the Rule 20 warning', async () => {
         const r = await parse(`roadmap r non-working:show\nswimlane s\n  item x duration:1w\n`);
-        const errors = errorMessages(r.diagnostics);
-        expect(errors).toHaveLength(1);
-        expect(errors[0]).toMatch(/Raw style property "non-working"/i);
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        const warnings = warningMessages(r.diagnostics);
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toMatch(/Raw style property "non-working"/i);
         expect(e0800(r)).toEqual([]);
     });
 
@@ -2016,7 +2021,7 @@ describe('style value codes', () => {
 
     const coded = (r: Outcome) =>
         r.diagnostics
-            .filter((d) => d.severity === 1)
+            .filter((d) => d.severity === 1 || d.severity === 2)
             .map((d) => ({ message: d.message, data: d.data as Coded | undefined }));
 
     const cases: Array<{
@@ -2086,7 +2091,7 @@ describe('style value codes', () => {
     // words (here "duration"). The stable code now wins.
     it('resolves to the stable code, not the message heuristic', async () => {
         const r = await parse(`config\nstyle s1\n  duration: long\n${body}`);
-        const [diag] = r.diagnostics.filter((d) => d.severity === 1);
+        const [diag] = r.diagnostics.filter((d) => d.severity === 2);
         expect(diag.message).toBe('Unknown style property "duration".');
         expect(resolveDiagnosticCode(diag)).toBe('NL.E0803');
     });
@@ -2108,7 +2113,7 @@ describe('raw style and symbol codes', () => {
 
     const coded = (r: Outcome) =>
         r.diagnostics
-            .filter((d) => d.severity === 1)
+            .filter((d) => d.severity === 1 || d.severity === 2)
             .map((d) => ({ message: d.message, data: d.data as Coded | undefined }));
 
     const cases: Array<{
@@ -2203,9 +2208,11 @@ describe('raw style and symbol codes', () => {
             const errors = coded(r);
             expect(errors.map((e) => e.message)).toEqual([c.en]);
             expect(errors[0].data?.code).toBe(c.code);
-            expect(resolveDiagnosticCode(r.diagnostics.filter((d) => d.severity === 1)[0])).toBe(
-                c.code,
-            );
+            expect(
+                resolveDiagnosticCode(
+                    r.diagnostics.filter((d) => d.severity === 1 || d.severity === 2)[0],
+                ),
+            ).toBe(c.code);
         });
 
         it(`${c.name} renders ${c.code} in French from its data`, async () => {
@@ -2759,10 +2766,10 @@ describe('NL.W0706: metadata-only properties', () => {
         ['group', 'before'],
     ])('bans default %s %s:', async (entity, key) => {
         const r = await parse(file({}, `default ${entity} ${key}:a`));
-        expect(errorMessages(r.diagnostics)).toEqual([
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([
             `"${key}" cannot be set on "default ${entity}". Identity-defining, sizing, sequencing, reference, and prose properties must be explicit on each entity.`,
         ]);
-        expect(warningMessages(r.diagnostics)).toEqual([]);
     });
 
     it("leaves a shared config's default status: to the files that include it", async () => {

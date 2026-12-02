@@ -370,3 +370,18 @@ export const POSITIVE_PERCENT_RE = /^\d+(\.\d+)?%$/;
 // with a hint to switch to either the percent or decimal-fraction form.
 export const POSITIVE_DECIMAL_FRACTION_RE = /^\d+\.\d+$/;
 export const POSITIVE_INTEGER_RE = /^\d+$/;
+
+// BCP-47 language tag, simplified to the subset Nowline cares about: a 2- or 3-letter
+// primary language subtag followed by an optional region subtag (2 letters or 3 digits).
+// Permissive enough for `fr`, `fr-CA`, `zh-CN`, `es-419` while rejecting obvious typos.
+// The runtime resolver does the actual fallback work; this regex just gates input shape.
+export const BCP47_RE = /^[a-zA-Z]{2,3}(-[a-zA-Z]{2}|-\d{3})?$/;
+
+/**
+ * The `locale:` a file declares, when it is a usable tag. An invalid one is
+ * NL.E0104, a warning: the file is read as if it had no `locale:`, so the
+ * operator's locale and then `en-US` apply.
+ */
+export function usableLocale(raw: string | undefined): string | undefined {
+    return raw !== undefined && BCP47_RE.test(raw) ? raw : undefined;
+}

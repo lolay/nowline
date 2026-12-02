@@ -23,6 +23,8 @@ export interface BreakRefs {
     start(ref: string): number | undefined;
     /** An inline ISO date as a position. */
     date(date: Date): number;
+    /** True for a date before the roadmap start: NL.E0413 drops it, so the break never reads it. */
+    beforeStart(date: Date): boolean;
 }
 
 /** An item's breaks as the validator and the wave plan see them. */
@@ -31,6 +33,8 @@ export interface ItemBreakStatus {
     errored: ReadonlySet<BreakDeclaration>;
     /** One entry per break plus one: the wave of each piece (undefined: background). */
     pieces: ReadonlyArray<number | undefined>;
+    /** Per break, the reference ids it drops (nothing schedules against them: NL.W0711). */
+    ignored?: ReadonlyMap<BreakDeclaration, ReadonlySet<string>>;
 }
 
 /** Resolves an id to the declaration it names (anchors, milestones, waves, lanes, track nodes). */
@@ -45,13 +49,30 @@ export type BreakRefLookup = (id: string) => AstNode | undefined;
  * declarations, not the host's.
  */
 export function breakRefLookup(
-    content: Pick<ResolvedContent, 'anchors' | 'milestones' | 'waves' | 'swimlanes'>,
+    content: Pick<ResolvedContent, 'anchors' | 'milestones' | 'waves' | 'swimlanes'> &
+        Partial<
+            Pick<
+                ResolvedContent,
+                'roadmap' | 'persons' | 'teams' | 'labels' | 'sizes' | 'statuses' | 'footnotes'
+            >
+        >,
     plan: WavePlan | undefined,
 ): BreakRefLookup {
     const base = resolvedContentLookup(content);
     return (id) => {
         const known = base(id);
         if (known) return known;
+        // Declared, but nothing schedules against it: the validator's NL.W0711 or
+        // NL.E1205 `not-schedulable`, which it reads from the file's own lookup.
+        const vocabulary =
+            (content.roadmap?.name === id ? content.roadmap : undefined) ??
+            content.persons?.get(id) ??
+            content.teams?.get(id) ??
+            content.labels?.get(id) ??
+            content.sizes?.get(id) ??
+            content.statuses?.get(id) ??
+            content.footnotes?.get(id);
+        if (vocabulary) return vocabulary;
         const k = plan?.index.get(id);
         return k === undefined ? undefined : plan?.waves[k - 1];
     };
@@ -136,7 +157,9 @@ export function resolveBreakInputs(item: ItemDeclaration, args: BreakInputArgs):
             // A reference list: the latest end (`after:`), the earliest start (`before:`).
             let at: number | undefined;
             for (const raw of values) {
+                if (status.ignored?.get(brk)?.has(raw)) continue;
                 const date = parseIsoDate(raw);
+                if (date && refs.beforeStart(date)) continue;
                 const pos = date
                     ? refs.date(date)
                     : key === 'after'

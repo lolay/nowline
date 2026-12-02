@@ -99,17 +99,21 @@ describe('export kernel: include diagnostics', () => {
         ]);
     });
 
-    it('carries the uncoded wave-rule error (WV8) on IncludeResolveError', async () => {
-        const err = await thrown(
-            exportSvg({
+    it('reports the uncoded wave-rule warning (WV8) without failing the export', async () => {
+        let seen: ResolveDiagnostic[] = [];
+        await exportSvg(
+            {
                 'program.nowline': `include "./c.nowline"\nroadmap r "R"\n${WAVES}${lane('a', 'w1')}`,
                 'c.nowline': `config\ndefault item wave:w1\n${WAVES}${lane('c', 'w1')}`,
-            }),
+            },
+            (d) => {
+                seen = d;
+            },
         );
-        expect(err).toBeInstanceOf(IncludeResolveError);
-        const [d] = (err as IncludeResolveError).diagnostics;
-        expect([d.code, d.rule, d.sourcePath, d.line]).toEqual([
+        const [d] = seen;
+        expect([d.code, d.severity, d.rule, d.sourcePath, d.line]).toEqual([
             undefined,
+            'warning',
             'wave',
             at('c.nowline'),
             1,

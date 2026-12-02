@@ -35,7 +35,6 @@ function describeLayers(layers: StyleLayer[]): string[] {
     return layers.map((layer) => {
         switch (layer.level) {
             case 'default':
-            case 'inline':
                 return `${layer.level}(${layer.props.map((p) => p.key).join(' ')})`;
             default:
                 return `${layer.level} ${layer.id}${layer.decl ? '' : ' (undeclared)'}`;
@@ -76,12 +75,7 @@ label l1 style:b
 swimlane s
   item x labels:[l1] style:c bg:yellow duration:1w
 `);
-        expect(layers).toEqual([
-            'default-style a',
-            'default(style shadow)',
-            'entity-style c',
-            'inline(labels style bg duration)',
-        ]);
+        expect(layers).toEqual(['default-style a', 'default(style shadow)', 'entity-style c']);
     });
 
     it.each(['[l1, l2]', 'l1', '[ghost]'])(
@@ -96,7 +90,7 @@ label l2 style:missing
 swimlane s
   item x labels:${labels} duration:1w
 `);
-            expect(layers).toEqual(['inline(labels duration)']);
+            expect(layers).toEqual([]);
         },
     );
 
@@ -113,7 +107,6 @@ swimlane s
             'default-style missing-default (undeclared)',
             'default(style)',
             'entity-style missing-entity (undeclared)',
-            'inline(style duration)',
         ]);
     });
 
@@ -128,19 +121,15 @@ swimlane s
   item x duration:1w
 `);
         const layers = styleLayers('roadmap', ast.roadmapDecl?.properties ?? [], sourcesOf(ast));
-        expect(describeLayers(layers)).toEqual([
-            'default-style b',
-            'default(style header-height)',
-            'inline(timeline-position)',
-        ]);
+        expect(describeLayers(layers)).toEqual(['default-style b', 'default(style header-height)']);
     });
 
-    it('is only the inline layer for an entity with no default or style', async (): Promise<void> => {
+    it('has no layer for an entity with no default or style, whatever raw keys it writes', async (): Promise<void> => {
         const layers = await itemLayers(`roadmap r
 
 swimlane s
   item x duration:1w
 `);
-        expect(layers).toEqual(['inline(duration)']);
+        expect(layers).toEqual([]);
     });
 });

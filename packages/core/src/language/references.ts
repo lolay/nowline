@@ -141,6 +141,12 @@ export interface UndrawableFootnoteTarget {
     index: number | undefined;
     /** The named entity's kind, as diagnostics print it (`team`, `roadmap`). */
     type: string;
+    /**
+     * True when another `on:` element of the same footnote names an entity the
+     * chart marks: this one is dropped (NL.W0710). False when none does, so the
+     * footnote has nowhere to attach (NL.E0506).
+     */
+    othersRemain: boolean;
 }
 
 /**
@@ -163,21 +169,25 @@ function hostsFootnoteNumber(node: AstNode): boolean {
 /**
  * Every footnote `on:` element in `file` that names a declared id the chart
  * can't mark (a person, team, label, size, status, footnote or the roadmap):
- * NL.E0506. An id that names nothing is NL.E0302's (`unresolvedReferences`).
+ * NL.W0710 when the footnote has another target the chart marks, NL.E0506 when
+ * it has none. An id that names nothing is NL.E0302's (`unresolvedReferences`).
  */
 export function undrawableFootnoteTargets(file: NowlineFile): UndrawableFootnoteTarget[] {
     const byId = firstDeclarations(file);
     const out: UndrawableFootnoteTarget[] = [];
     for (const entry of file.roadmapEntries) {
         if (!isFootnoteDeclaration(entry)) continue;
+        const found: Omit<UndrawableFootnoteTarget, 'othersRemain'>[] = [];
+        let drawn = false;
         for (const prop of entry.properties) {
             if (propKey(prop) !== 'on') continue;
             const single = prop.value !== undefined;
             const vals = single ? [prop.value as string] : prop.values;
             vals.forEach((value, i) => {
                 const target = value ? byId.get(value) : undefined;
+                if (target && hostsFootnoteNumber(target)) drawn = true;
                 if (!target || hostsFootnoteNumber(target)) return;
-                out.push({
+                found.push({
                     prop,
                     value,
                     index: single ? undefined : i,
@@ -185,6 +195,7 @@ export function undrawableFootnoteTargets(file: NowlineFile): UndrawableFootnote
                 });
             });
         }
+        for (const f of found) out.push({ ...f, othersRemain: drawn });
     }
     return out;
 }
