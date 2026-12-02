@@ -19,6 +19,8 @@ import { fileURLToPath } from 'node:url';
 
 import { MONO_BASE64, SANS_BASE64 } from '../generated/bundled-fonts.js';
 
+export { BUNDLED_MONO_FAMILY, BUNDLED_SANS_FAMILY } from './families.js';
+
 // Resolve the on-disk assets/fonts directory from this module's location.
 // `import.meta.url` is rewritten to `undefined` when this module is bundled
 // into a CommonJS context — esbuild collapses `import.meta` to `{}` for the VS
@@ -46,15 +48,6 @@ const ASSETS_DIR = bundledFontsDir();
 // --compile binary these paths are phantom (the assets are not on disk).
 export const BUNDLED_SANS_PATH = path.join(ASSETS_DIR, 'DejaVuSans.ttf');
 export const BUNDLED_MONO_PATH = path.join(ASSETS_DIR, 'DejaVuSansMono.ttf');
-
-/**
- * Family names stamped on the bundled DejaVu faces. The resolver's
- * `ResolvedFont.name`, the renderer's pinned `font-family`, the resvg family
- * hints, and the live-preview `@font-face` must all use these exact strings
- * so preview and raster export name the same face (the WYSIWYG contract).
- */
-export const BUNDLED_SANS_FAMILY = 'DejaVu Sans';
-export const BUNDLED_MONO_FAMILY = 'DejaVu Sans Mono';
 
 let cachedSans: Uint8Array | undefined;
 let cachedMono: Uint8Array | undefined;

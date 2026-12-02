@@ -1,3 +1,10 @@
+// Browser-safe entry: nothing reachable from here imports a Node builtin or
+// reads `Buffer`/`process`, so every exporter that imports this package bundles
+// with esbuild `--platform=browser`. The Node font resolver (`resolveFonts`,
+// the bundled-font loaders and paths, the platform probe list) is the
+// Node-only subpath `@nowline/export-core/fonts/node`; browser callers use
+// `loadBundledFontsForBrowser()` below.
+
 export {
     type DefaultLines,
     descriptionText,
@@ -10,31 +17,7 @@ export {
     withDefaults,
 } from './ast-helpers.js';
 export { _clearBrowserFontsCache, loadBundledFontsForBrowser } from './fonts/browser.js';
-export {
-    BUNDLED_MONO_FAMILY,
-    BUNDLED_MONO_PATH,
-    BUNDLED_SANS_FAMILY,
-    BUNDLED_SANS_PATH,
-    clearBundledCache,
-    loadBundledMono,
-    loadBundledSans,
-} from './fonts/bundled.js';
-export {
-    ALIASES,
-    aliasCandidate,
-    type FontCandidate,
-    isAlias,
-    type PlatformProbe,
-    probeListFor,
-} from './fonts/probe-list.js';
-
-export {
-    FontResolveError,
-    type ResolveOptions,
-    type ResolveResult,
-    resolveFonts,
-} from './fonts/resolve.js';
-
+export { BUNDLED_MONO_FAMILY, BUNDLED_SANS_FAMILY } from './fonts/families.js';
 export { isVariableFontBytes } from './fonts/sfns.js';
 export {
     type ContentScale,
