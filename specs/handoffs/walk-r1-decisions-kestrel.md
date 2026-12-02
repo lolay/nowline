@@ -1,0 +1,31 @@
+# Walk: r1 full review, open decisions
+
+Source: lolay/nowline#259, register specs/reviews/2026-11-04-r1-full-findings.md at 874ad9a (Status and Resolution lines as left by the r3 fix review, lolay/nowline#316)
+Order: the issue's decision order
+Status: 0 of 6 recorded; next r1.f12
+
+Every item was re-read against the code at 874ad9a before the walk; all six still hold. Decisions that touch diagnostics are framed against `specs/dsl.md` § Diagnostic severity (S1 to S4).
+
+## r1.f12 `nowline x.nowline -f nowline` overwrites its input in place and drops the comments
+Kind: decision
+Outcome: pending
+
+## r1.f13 The `scale` block's `label:` and `name:` are specified and used in examples, but layout ignores them
+Kind: decision
+Outcome: pending
+
+## r1.f14 Mermaid and MS Project exports honour `after:` references the chart ignores
+Kind: decision
+Outcome: pending
+
+## r1.f21 VS Code Export ignores the export-only `.nowlinerc` keys `ide.md` says it reads
+Kind: decision
+Outcome: pending
+
+## r1.f22 The font-resolution contract is stale and partly undocumented
+Kind: decision
+Outcome: pending
+
+## r1.f23 The export kernel isn't browser-safe for five of its eight formats
+Kind: decision
+Outcome: pending
