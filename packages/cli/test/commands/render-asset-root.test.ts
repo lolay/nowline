@@ -123,3 +123,72 @@ describe('render: rc assetRoot', () => {
         );
     });
 });
+
+describe('render: the asset root confines assets', () => {
+    const SVG =
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10"><rect width="40" height="10" fill="#c00"/></svg>';
+    const withLogo = (logo: string) =>
+        SAMPLE.replace('roadmap r "R"', `roadmap r "R" logo:"${logo}"`);
+
+    /** Render `logo` from `<dir>/project/` (secret.svg and a sibling `project-evil/` sit beside it). */
+    async function renderWithLogo(
+        logo: string,
+        setup: (project: string, dir: string) => Promise<void> = async () => {},
+    ): Promise<string> {
+        let svg = '';
+        await withTempDir(async (rawDir) => {
+            const dir = await fs.realpath(rawDir);
+            const project = path.join(dir, 'project');
+            await fs.mkdir(project);
+            await fs.mkdir(path.join(dir, 'project-evil'));
+            await fs.writeFile(path.join(dir, 'secret.svg'), SVG);
+            await fs.writeFile(path.join(dir, 'project-evil', 'logo.svg'), SVG);
+            await fs.writeFile(path.join(project, 'logo.svg'), SVG);
+            await fs.writeFile(path.join(project, 'plan.nowline'), withLogo(logo));
+            await setup(project, dir);
+            const out = path.join(dir, 'out.svg');
+            const args = parseArgv([path.join('project', 'plan.nowline'), '-o', out]);
+            await renderHandler({ args, cwd: dir });
+            svg = await fs.readFile(out, 'utf-8');
+        });
+        return svg;
+    }
+
+    const LOGO = 'data-layer="logo"';
+
+    it('embeds a logo under the root', async () => {
+        expect(await renderWithLogo('logo.svg')).toContain(LOGO);
+    });
+
+    it('embeds a symlink that stays inside the root', async () => {
+        const svg = await renderWithLogo('alias.svg', async (project) => {
+            await fs.symlink(path.join(project, 'logo.svg'), path.join(project, 'alias.svg'));
+        });
+        expect(svg).toContain(LOGO);
+    });
+
+    it('refuses ../ out of the root', async () => {
+        expect(await renderWithLogo('../secret.svg')).not.toContain(LOGO);
+    });
+
+    it('refuses an absolute path outside the root', async () => {
+        const svg = await renderWithLogo('placeholder.svg', async (project, dir) => {
+            await fs.writeFile(
+                path.join(project, 'plan.nowline'),
+                withLogo(path.join(dir, 'secret.svg')),
+            );
+        });
+        expect(svg).not.toContain(LOGO);
+    });
+
+    it('refuses a sibling directory that has the root as a name prefix', async () => {
+        expect(await renderWithLogo('../project-evil/logo.svg')).not.toContain(LOGO);
+    });
+
+    it('refuses a symlink that points outside the root', async () => {
+        const svg = await renderWithLogo('link.svg', async (project, dir) => {
+            await fs.symlink(path.join(dir, 'secret.svg'), path.join(project, 'link.svg'));
+        });
+        expect(svg).not.toContain(LOGO);
+    });
+});

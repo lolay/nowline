@@ -36,6 +36,7 @@ import {
     stageRoadmap,
 } from '@nowline/renderer';
 import type { LangiumDocument } from 'langium';
+import { guessMime } from './mime.js';
 
 export type { PdfOrientation, ResolvedFontPair } from '@nowline/export-core';
 export type { NonWorkingDisplay, ThemeName } from '@nowline/layout';
@@ -48,6 +49,7 @@ export {
     TimezoneError,
 } from '@nowline/layout';
 export type { StagedRoadmap, StageResult } from '@nowline/renderer';
+export { guessMime } from './mime.js';
 
 /**
  * Thrown when include resolution reports a routed error (a coded include
@@ -204,17 +206,6 @@ function serializeDocumentToJson(
         uri: `file://${sourcePath}`,
     });
     return JSON.stringify(doc, null, 2);
-}
-
-// ---- MIME inference ----------------------------------------------------------
-
-function guessMime(ref: string): string {
-    const ext = ref.slice(ref.lastIndexOf('.')).toLowerCase();
-    if (ext === '.svg') return 'image/svg+xml';
-    if (ext === '.png') return 'image/png';
-    if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
-    if (ext === '.webp') return 'image/webp';
-    return 'application/octet-stream';
 }
 
 function hostAssetResolver(host: HostEnv): AssetResolver {

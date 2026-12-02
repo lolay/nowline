@@ -5,8 +5,8 @@
 //  - A `node:fs`-backed `readFile` callback so cross-file `include`
 //    directives resolve from the user's workspace.
 //  - An `AssetResolver` that loads image bytes from disk relative to a
-//    configurable `assetRoot` (default: source-file directory), with a
-//    path-escape check that matches the CLI's behaviour.
+//    configurable `assetRoot` (default: source-file directory), via the
+//    shared `@nowline/export/node` guard that refuses anything outside it.
 //
 // The shim returns the same `RenderOutcome` discriminated union the
 // preview shell expects so swapping the implementation underneath the
@@ -19,10 +19,11 @@ import {
     type DiagnosticRow,
     type RenderResult,
 } from '@nowline/browser';
+import { createAssetResolver } from '@nowline/export/node';
 import { BUNDLED_MONO_FAMILY, BUNDLED_SANS_FAMILY } from '@nowline/export-core';
 import type { NonWorkingDisplay, ThemeName } from '@nowline/layout';
 import { classifyRenderResult } from '@nowline/preview-shell';
-import type { AssetResolver, FontFamilies } from '@nowline/renderer';
+import type { FontFamilies } from '@nowline/renderer';
 
 export type { DiagnosticRow };
 
@@ -128,35 +129,4 @@ export async function renderDocument(inputs: RenderInputs): Promise<RenderOutcom
     // classifyRenderResult encodes the shared convention: a successful
     // render shows the diagram, not a diagnostics overlay.
     return classifyRenderResult(result);
-}
-
-/**
- * Asset-resolver factory copied from `packages/cli/src/commands/render.ts`'s
- * `createAssetResolver`. Embeds raster icons referenced by the DSL as base64
- * data URLs in the rendered SVG; reads bytes from disk relative to the
- * source file's directory and refuses paths that escape it.
- */
-function createAssetResolver(assetRoot: string): AssetResolver {
-    const root = path.resolve(assetRoot);
-    return async (ref: string) => {
-        const absPath = path.resolve(root, ref);
-        if (!absPath.startsWith(root + path.sep) && absPath !== root) {
-            throw new Error(`Asset ${ref} escapes asset-root ${assetRoot}`);
-        }
-        const bytes = await fs.readFile(absPath);
-        const mime = guessMime(absPath);
-        return {
-            bytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength),
-            mime,
-        };
-    };
-}
-
-function guessMime(p: string): string {
-    const ext = path.extname(p).toLowerCase();
-    if (ext === '.svg') return 'image/svg+xml';
-    if (ext === '.png') return 'image/png';
-    if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
-    if (ext === '.webp') return 'image/webp';
-    return 'application/octet-stream';
 }

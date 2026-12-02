@@ -22,6 +22,7 @@ import {
     type ExportFormat as KernelFormat,
     type RenderInputs,
 } from '@nowline/export';
+import { readAssetUnder } from '@nowline/export/node';
 import { resolveFonts } from '@nowline/export-core';
 import { resolveExportWidth } from '../preview/option-resolver.js';
 import type { ExportSettings, ResolvedExportOptions } from './export-options.js';
@@ -54,12 +55,7 @@ function createExtensionHostEnv(sourcePath: string, assetRootOverride?: string):
             return fs.readFile(filePath, 'utf-8');
         },
         async readAsset(ref: string): Promise<Uint8Array> {
-            const absPath = path.resolve(assetRoot, ref);
-            if (!absPath.startsWith(assetRoot + path.sep) && absPath !== assetRoot) {
-                throw new Error(`Asset ${ref} escapes asset-root ${assetRoot}`);
-            }
-            const bytes = await fs.readFile(absPath);
-            return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+            return readAssetUnder(assetRoot, ref);
         },
         async loadWasm(): Promise<ArrayBuffer> {
             if (!extensionDistPath) {
