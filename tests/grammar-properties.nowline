@@ -28,9 +28,7 @@ calendar
   days-per-year: 260
 
 scale
-  name: sprints
   label-every: 2
-  label: "Sprint {n}"
 
 symbol budget "Budget" unicode:"💰" ascii:"$"
 

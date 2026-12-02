@@ -868,14 +868,12 @@ The optional `config` section marker must appear before `roadmap`. Config keywor
 config
 
 scale
-  name: sprints
   label-every: 2
-  label: "Sprint {n}"
 ```
 
-- `name` — display label for the scale unit (e.g. "sprint"). Defaults to an auto-generated name based on the roadmap's `scale:` duration.
 - `label-every` — show an axis label every Nth column. Defaults to the renderer's choice.
-- `label` — axis label format. `{n}` is the column index.
+
+`label-every` is the block's only key. Any other key, `name:` and `label:` (an axis label format with `{n}`) included, draws the unknown-property warning `NL.W0700` and is ignored: layout never read them, and they were removed from this specification rather than implemented.
 
 The `scale` config block is optional. A file can declare `scale:2w` on its `roadmap` with no `scale` block and the renderer picks all display defaults.
 

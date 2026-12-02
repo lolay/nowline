@@ -82,6 +82,11 @@ describe('TextMate: hyphenated words are not split at the hyphen', () => {
         expect(hits(includeMode, 'include "x" config:merge')).toEqual(['config']);
     });
 
+    it('colours no `name:` or `label:` key: the scale block takes neither (NL.W0700)', () => {
+        expect(hits(propertyKey, '  name: sprints')).toEqual([]);
+        expect(hits(propertyKey, '  label: "Sprint {n}"')).toEqual([]);
+    });
+
     it('does not colour an enum value inside a hyphenated word', () => {
         expect(hits(enumValue, 'style s weight:x-light')).toEqual([]);
         expect(hits(enumValue, 'item a size:xl-plus')).toEqual([]);

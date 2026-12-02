@@ -27,7 +27,7 @@ describe('validation rules', () => {
 
     it('Rule 4: config after roadmap is rejected', async () => {
         const r = await parse(
-            `roadmap r\nswimlane s\n  item x duration:1w\nconfig\nscale\n  name: weeks\n`,
+            `roadmap r\nswimlane s\n  item x duration:1w\nconfig\nscale\n  label-every: 2\n`,
         );
         expect(r.parserErrors.length + errorMessages(r.diagnostics).length).toBeGreaterThan(0);
     });
@@ -1257,7 +1257,7 @@ swimlane s
             `config\nscale\n  pixels-per-unit: 200\nroadmap r\nswimlane s\n  item x duration:1w\n`,
         );
         expect(
-            hasError(warningMessages(r.diagnostics), /Unknown scale property "pixels-per-unit"/),
+            hasError(warningMessages(r.diagnostics), /Unknown property "pixels-per-unit" on scale/),
         ).toBe(true);
     });
 
@@ -1265,7 +1265,7 @@ swimlane s
         const r = await parse(
             `config\nscale\n  unit: days\nroadmap r\nswimlane s\n  item x duration:1w\n`,
         );
-        expect(hasError(warningMessages(r.diagnostics), /Unknown scale property "unit"/)).toBe(
+        expect(hasError(warningMessages(r.diagnostics), /Unknown property "unit" on scale/)).toBe(
             true,
         );
     });

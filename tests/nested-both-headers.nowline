@@ -9,9 +9,7 @@ nowline v1
 config
 
 scale
-  name: weeks
   label-every: 4
-  label: "W{n}"
 
 default item shadow:subtle
 default swimlane padding:sm spacing:none

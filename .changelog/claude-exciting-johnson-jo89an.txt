@@ -1,3 +1,11 @@
 ```release-note:changed
 `NL.W1101` now warns in every roadmap, not only one with waves, when an item, group, parallel or swimlane's `after:` or `before:` names a milestone with no `date:`, which layout ignores. The Mermaid and MS Project exports drop that term instead of linking it, and count it as `after-floating-milestone` in their lossy summary.
 ```
+
+```release-note:removed
+The `scale` config block's `name:` and `label:` (`"Sprint {n}"`) are gone from the language reference, the README, the man page and the bundled examples: no render path ever read them, so axis labels were always plain dates.
+```
+
+```release-note:changed
+A `name:` or `label:` in a `scale` block now draws the unknown-property warning `NL.W0700` (as does any other key the block does not take, which used to draw an uncoded "Unknown scale property" warning). Renders do not change.
+```

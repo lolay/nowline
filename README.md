@@ -186,7 +186,7 @@ include "brand.nowline" config:isolate
 
 config                            // 3. config section (optional)
 scale
-  name: weeks
+  label-every: 2
 style enterprise
   bg: blue
   fg: navy
