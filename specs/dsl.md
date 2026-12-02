@@ -1576,7 +1576,7 @@ Pick the severity of a diagnostic by what the file means once the offending term
 
 - **S1. Error.** The file has no single meaning, or the output would be wrong: a syntax error, an id that resolves to nothing, a contradiction nothing can schedule (a loop that holds without `before:` edges), or a construct left underdetermined once the offending term is ignored. Errors fail the run (exit 1).
 - **S2. Warning.** If the term is dropped or ignored in processing and the result is the same as if it weren't written, it's a warning. The chart is well defined, but something written has no effect or is probably a mistake: an ignored key or reference term. The term is dropped everywhere (the chart and every exporter) and the rest means exactly what it says.
-- **S3. Info.** A true fact about the plan, such as an overrun (`NL.I1003`).
+- **S3. Info.** A true fact about the plan, such as an overrun (`NL.I1003`). Info comes only from layout insights, which read the scheduled plan; a validator diagnostic is always an error or a warning (the CLI's diagnostic model has no info level).
 
 **S4. The test.** Drop the offending term. If the output is the same as for a file that never had it, it is a warning. If the meaning changes, or becomes ambiguous, contradictory or underdetermined, it is an error.
 
