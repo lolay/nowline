@@ -207,9 +207,7 @@ describeBuilt('markdown mode against the built CLI', () => {
         expect(await fs.readFile(path.join(workdir, lightImage), 'utf-8')).toBe(
             cliRender(SINGLE_BLOCK, light, 'light'),
         );
-        expect(await fs.readFile(path.join(dark, 'a.md'), 'utf-8')).toContain(
-            `(../${darkImage})`,
-        );
+        expect(await fs.readFile(path.join(dark, 'a.md'), 'utf-8')).toContain(`(../${darkImage})`);
         expect(await fs.readFile(path.join(light, 'b.md'), 'utf-8')).toContain(
             `(../${lightImage})`,
         );

@@ -160,9 +160,7 @@ describe('runMarkdownMode', () => {
             });
 
             expect(result).toMatchObject({ rendered: 0, failed: 2, changedFiles: [] });
-            expect(await fs.readFile(path.join(outside, 'far.md'), 'utf-8')).toBe(
-                MARKDOWN_FIXTURE,
-            );
+            expect(await fs.readFile(path.join(outside, 'far.md'), 'utf-8')).toBe(MARKDOWN_FIXTURE);
         } finally {
             await fs.rm(outside, { recursive: true, force: true });
         }
