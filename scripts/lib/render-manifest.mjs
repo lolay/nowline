@@ -209,6 +209,10 @@ export const TESTS = [
     { slug: 'non-working-recurrence', theme: 'light', now: '2026-07-15' },
     { slug: 'logo-beside', theme: 'light', now: NOW },
     { slug: 'logo-above-xl', theme: 'light', now: NOW },
+    { slug: 'container-before-caps', theme: 'light', now: NOW },
+    { slug: 'entity-links', theme: 'light', now: NOW },
+    { slug: 'entity-owners', theme: 'light', now: NOW },
+    { slug: 'entity-owner-styles', theme: 'light', now: NOW },
     // One source in every theme: a `color` resolves to its value per theme.
     { slug: 'custom-colors', theme: 'light', now: NOW },
     { slug: 'custom-colors-dark', source: 'tests/custom-colors.nowline', theme: 'dark', now: NOW },

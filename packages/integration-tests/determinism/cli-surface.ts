@@ -4,7 +4,7 @@
 // and hashes its output for a (fixture, format), using the same canonical
 // inputs as the kernel-in-Node leg. The binary is built by `make compile
 // TARGET=local`; when it is absent (a normal PR cell that didn't compile), the
-// caller skips this leg — the dedicated `determinism` CI job always compiles
+// caller skips this leg (outside CI; see `binaryRequired`) — the dedicated `determinism` CI job always compiles
 // first so the leg is never skipped there.
 
 import { spawn } from 'node:child_process';
@@ -40,6 +40,15 @@ function localBinarySuffix(): string | undefined {
         'win32/arm64': 'windows-arm64.exe',
     };
     return map[key];
+}
+
+/**
+ * True where the binary leg must run rather than skip: in CI, or when
+ * `REQUIRE_CLI_BINARY=1`. A missing or unmapped binary there is a failure, not
+ * a skip, so a drifted platform-suffix map cannot turn the gate green (r1.f30).
+ */
+export function binaryRequired(env: Record<string, string | undefined>): boolean {
+    return Boolean(env.CI) || env.REQUIRE_CLI_BINARY === '1';
 }
 
 /** Absolute path to the local compiled binary, or undefined if not present. */

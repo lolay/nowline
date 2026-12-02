@@ -13,7 +13,8 @@
 //      and Node's zlib emit different PDFKit FlateDecode bytes). Those assert
 //      against the pinned `cli` value so the known divergence stays honest and
 //      any *new* drift turns the gate red. The binary is built by `make compile
-//      TARGET=local`; when absent (no binary on this machine) this leg skips.
+//      TARGET=local`; when absent this leg skips locally, and fails in CI
+//      (`CI` set) or with REQUIRE_CLI_BINARY=1.
 //
 // This file is excluded from the default `pnpm -r test` gate (see
 // vitest.config.ts) and runs via `make determinism` in a single canonical
@@ -25,7 +26,7 @@
 // (UPDATE_DETERMINISM_GOLDENS=1).
 
 import { beforeAll, describe, expect, it } from 'vitest';
-import { cliBinaryPath, hashCli } from '../determinism/cli-surface.js';
+import { binaryRequired, cliBinaryPath, hashCli } from '../determinism/cli-surface.js';
 import {
     detectIcu,
     emptyManifest,
@@ -149,6 +150,14 @@ describe('ICU-divergence classification is current', () => {
             });
         }
     }
+});
+
+describe('compiled CLI binary is present where required', () => {
+    it('exists in CI or with REQUIRE_CLI_BINARY=1', () => {
+        if (binaryRequired(process.env)) {
+            expect(binary, 'no compiled CLI binary; run `make compile TARGET=local`').toBeDefined();
+        }
+    });
 });
 
 describe.skipIf(!binary)('compiled CLI binary vs the kernel', () => {
