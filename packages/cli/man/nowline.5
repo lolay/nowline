@@ -238,7 +238,9 @@ Config is merged before roadmap content at each level.
 .Pp
 Diamond includes (A includes B and C, both include D) are valid;
 D is processed once on first encounter.
-Duplicate includes of the same file in a single file are an error.
+A duplicate include of the same file in a single file is the warning
+.Sy NL.E0205 :
+the repeat is ignored.
 Circular includes are an error.
 .Pp
 Includes are resolved relative to the including file's directory.
@@ -499,8 +501,8 @@ Banned, by entity type:
 .Sy wave
 \(em sequencing creates invisible dependencies, and there is no
 .Sy default wave .
-In a roadmap with waves it is an error; in a roadmap without waves
-it is ignored with the warning
+In a roadmap with waves it is a warning (the key is ignored); in a
+roadmap without waves it is ignored with the warning
 .Sy NL.W0702 .
 .El
 .Pp
@@ -1405,7 +1407,19 @@ is required and references one or more identifiers of entities
 the chart can mark with the footnote's number (item, swimlane,
 group, parallel, anchor, milestone, wave).
 Naming any other declared id (a person, team, label, size,
-status, footnote or the roadmap) is an error.
+status, footnote or the roadmap) is the warning
+.Sy NL.W0710
+when
+.Sy on:
+keeps another element, and that id is ignored; as the only element it
+leaves the footnote nothing to attach to
+.Pq Sy NL.E0506 ,
+an error.
+An empty list
+.Pq Sy on:[]
+is the warning
+.Sy NL.E0408 ,
+and the key counts as not written.
 Use bracket notation for multiples:
 .Sy on:[id1, id2] .
 Footnotes are numbered sequentially by document order; a
@@ -2380,6 +2394,17 @@ label, size, status, footnote or the roadmap) resolves, but the
 reference has no effect and the exports leave it out: an item, group,
 parallel, swimlane or milestone that names one draws the warning
 .Sy NL.W0709 .
+A footnote's
+.Sy on:
+naming one draws
+.Sy NL.W0710 ,
+and a break's
+.Sy after:
+or
+.Sy before:
+draws
+.Sy NL.W0711 ;
+each drops that term while another remains, and is an error when none does.
 .Pp
 A reference may name work declared later: in a later swimlane, or in
 a later track of the same parallel.
@@ -2846,7 +2871,9 @@ directive if present).
 .It
 Duplicate
 .Sy include
-of the same file in a single file is an error.
+of the same file in a single file is the warning
+.Sy NL.E0205 :
+the repeat is ignored.
 .It
 .Sy config:
 must be
@@ -3093,7 +3120,7 @@ are not valid on
 .Sy parallel
 or
 .Sy group
-(computed from children).
+(computed from children); each is a warning and is ignored.
 .It
 .Sy parallel
 is valid inside swimlane or group.
@@ -3119,12 +3146,13 @@ A
 .Sy default <entity>
 that sets a banned property
 .Pq see Sx CONFIG SECTION
-is an error.
+is a warning, and the property is ignored.
 .It
 .Sy wave
 is banned on every
 .Sy default <entity>
-line: an error when the roadmap has waves, the warning
+line: a warning (the key is ignored) when the roadmap has waves, the
+warning
 .Sy NL.W0702
 when it has none.
 .It

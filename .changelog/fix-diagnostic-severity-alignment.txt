@@ -5,3 +5,7 @@ These diagnostics are now warnings instead of errors, so a file with only that m
 ```release-note:changed
 In a list of references a bad term is dropped with a warning when another good term remains, and is an error only when none remains. A footnote `on:[a, sam]` naming a person is the new warning `NL.W0710` (`NL.E0506` stays the error when no target can show the footnote number), and a break `after:[a, sam]` is the new warning `NL.W0711` (`NL.E1205` stays the error for `after:sam`).
 ```
+
+```release-note:changed
+An empty list now counts as not written everywhere a key's presence is judged: `anchor k date:[]` is still `NL.E0500`, `roadmap r start:[]` with an inline date is still `NL.E0412`, a `non-working` declaration left with no shape is still `NL.E0900`, and a break left with one term (an empty list, or only an inline date before the start) is `NL.E1200`. A break's inline date before the roadmap start is dropped in layout, and `NL.W0711` now covers the roadmap id. The Mermaid export drops an inline date before the roadmap start. A raw style key on an entity in an included file is reported as the warning `NL.E0804` and ignored.
+```

@@ -12,7 +12,7 @@ import type {
     NonWorkingDeclaration,
     WorkingDeclaration,
 } from '../generated/ast.js';
-import { isRealIsoDate, propKey } from '../util/props.js';
+import { hasValue, isRealIsoDate, propKey } from '../util/props.js';
 
 /** The weekday names `every:` takes, Sunday first (the order of `Date#getUTCDay`). */
 export const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
@@ -74,7 +74,12 @@ export function classifyCalendarDeclaration(
     const own = new Map<CalendarDeclarationKey, EntityProperty>();
     for (const prop of decl.properties) {
         const key = propKey(prop);
-        if (CALENDAR_DECLARATION_KEYS.has(key) && !own.has(key as CalendarDeclarationKey)) {
+        // An empty list sets nothing: the key reads as not written (NL.E0408).
+        if (
+            CALENDAR_DECLARATION_KEYS.has(key) &&
+            hasValue(prop) &&
+            !own.has(key as CalendarDeclarationKey)
+        ) {
             own.set(key as CalendarDeclarationKey, prop);
         }
     }

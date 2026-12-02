@@ -968,7 +968,8 @@ describe('inline dates and references on a break', () => {
             '  item a duration:4w',
             '    break after:1w before:2025-12-01',
         );
-        expect(at(ds)).toEqual([`NL.E0413@${FIRST + 2}`]);
+        // The dropped date leaves the break one term (`after:1w`), so NL.E1200 too.
+        expect(at(ds)).toEqual([`NL.E1200@${FIRST + 2}`, `NL.E0413@${FIRST + 2}`]);
     });
 
     it('NL.E0412: a date needs the roadmap start:', async () => {

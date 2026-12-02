@@ -463,6 +463,15 @@ function joinContainerAfter(
     chain.prevIds = union(chain.prevIds, expandAfter(refs, ctx));
 }
 
+/** An entity's `after:` terms, less an inline date before the roadmap start (NL.E0413 drops it). */
+function liveAfterTerms(host: PropertyHost, ctx: EmitCtx): string[] {
+    const start = parseIsoDate(ctx.startDate);
+    return getProps(host, 'after').filter((raw) => {
+        const date = parseIsoDate(raw);
+        return !date || !start || date >= start;
+    });
+}
+
 function emitItem(
     item: ItemDeclaration,
     drops: DropCounts,
@@ -475,7 +484,7 @@ function emitItem(
     countDrops(item, applied, drops);
     const id = taskIdOf(item, ctx.ids);
     const status = mapStatus(getProp(applied, 'status'));
-    const after = expandAfter(getProps(item, 'after'), ctx);
+    const after = expandAfter(liveAfterTerms(item, ctx), ctx);
     const scheduled = ctx.schedule.byNode.get(item);
     const natural = startTokenFor(
         after,
@@ -537,7 +546,7 @@ function emitMilestone(
 ): void {
     const id = taskIdOf(milestone, ctx.ids);
     const date = getProp(milestone, 'date');
-    const after = expandAfter(getProps(milestone, 'after'), ctx);
+    const after = expandAfter(liveAfterTerms(milestone, ctx), ctx);
     let start: string;
     if (date) {
         start = date;

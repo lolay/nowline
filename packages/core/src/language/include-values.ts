@@ -27,6 +27,7 @@ import {
     checkPropertyValues,
     checkStylePropertyEnum,
 } from './property-values.js';
+import { checkNoRawStyleProperties, RAW_STYLE_CHECKED_TYPES } from './raw-style.js';
 
 /**
  * The start an included file's inline dates are judged against (NL.E0412,
@@ -99,7 +100,13 @@ export function checkIncludedValues(
             });
         };
         for (const node of AstUtils.streamAllContents(edge.childFile)) {
-            if (isEntityProperty(node)) checkPropertyValues(node, accept);
+            if (RAW_STYLE_CHECKED_TYPES.has(node.$type)) {
+                // A raw style key is ignored; say so in the file it is in (NL.E0804).
+                checkNoRawStyleProperties(
+                    node as unknown as Parameters<typeof checkNoRawStyleProperties>[0],
+                    accept,
+                );
+            } else if (isEntityProperty(node)) checkPropertyValues(node, accept);
             else if (isStyleProperty(node)) {
                 checkStylePropertyEnum(node, accept, { unknownKeys: false });
             } else if (isNonWorkingDeclaration(node) || isWorkingDeclaration(node)) {

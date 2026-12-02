@@ -14,7 +14,13 @@ import {
     isTeamDeclaration,
     isWaveDeclaration,
 } from '../generated/ast.js';
-import { ISO_DATE_RE, isRealIsoDate, parseIsoDate, propKey } from '../util/props.js';
+import {
+    findWrittenProp,
+    ISO_DATE_RE,
+    isRealIsoDate,
+    parseIsoDate,
+    propKey,
+} from '../util/props.js';
 import { acceptTr } from './accept-tr.js';
 import { declarations } from './ast-walk.js';
 import { entityTypeLabel } from './validator-utils.js';
@@ -39,19 +45,19 @@ export const UNJUDGED_START: StartState = { kind: 'invalid' };
  * on a day neither names.)
  */
 export function readStartProp(decl: RoadmapDeclaration | undefined): string | undefined {
-    const prop = decl?.properties.find((p) => propKey(p) === 'start');
+    const prop = findWrittenProp(decl?.properties ?? [], 'start');
     if (!prop?.value || !isRealIsoDate(prop.value)) return undefined;
     return prop.value;
 }
 
 /** True when the file's `roadmap` line carries a `start:` key, valid or not. */
 export function declaresStart(file: NowlineFile): boolean {
-    return file.roadmapDecl?.properties.some((p) => propKey(p) === 'start') ?? false;
+    return findWrittenProp(file.roadmapDecl?.properties ?? [], 'start') !== undefined;
 }
 
 /** The start a file's own `roadmap` line gives it, as the validator reads it. */
 export function resolveLocalStart(file: NowlineFile | undefined): StartState {
-    const prop = file?.roadmapDecl?.properties.find((p) => propKey(p) === 'start');
+    const prop = findWrittenProp(file?.roadmapDecl?.properties ?? [], 'start');
     if (!prop) return { kind: 'missing' };
     const raw = prop.value;
     if (!raw || !isRealIsoDate(raw)) return { kind: 'invalid' };

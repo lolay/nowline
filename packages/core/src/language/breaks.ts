@@ -25,7 +25,7 @@
 // validator never runs the entity-property checks (NL.W0700 and friends) on a
 // break's keys: BK3 owns them.
 
-import type { AstNode } from 'langium';
+import { type AstNode, AstUtils } from 'langium';
 import type {
     BreakDeclaration,
     EntityProperty,
@@ -41,7 +41,7 @@ import {
 } from '../generated/ast.js';
 import type { BreakContainerKind } from '../i18n/break-message-types.js';
 import type { MessageArgs } from '../i18n/index.js';
-import { ISO_DATE_RE, propKey } from '../util/props.js';
+import { hasValue, ISO_DATE_RE, parseIsoDate, propKey } from '../util/props.js';
 import { trackNodes } from './ast-walk.js';
 import {
     BREAK_DURATION_RE,
@@ -51,6 +51,7 @@ import {
     isBreakKey,
     isBreakOffset,
 } from './break-values.js';
+import { resolveLocalStart } from './inline-date-pins.js';
 import { isScheduleTarget } from './schedule-target.js';
 import { displayName, entityTypeLabel } from './validator-utils.js';
 import { assignWaves, fileRefLookup, ownWaves, waveIndexMap } from './waves.js';
@@ -101,6 +102,24 @@ interface Element {
 function elementsOf(prop: EntityProperty): Element[] {
     if (prop.value !== undefined) return [{ value: prop.value, index: undefined }];
     return prop.values.map((value, index) => ({ value, index }));
+}
+
+/**
+ * The `after:` or `before:` property a break reads, or undefined when it reads
+ * nothing from that key: absent, an empty list (NL.E0408), or only inline dates
+ * before the roadmap start (NL.E0413), which are dropped.
+ */
+function readProp(brk: BreakDeclaration, key: 'after' | 'before'): EntityProperty | undefined {
+    const prop = brk.properties.find((p) => propKey(p) === key);
+    if (!prop || !hasValue(prop)) return undefined;
+    const root = AstUtils.findRootNode(brk) as NowlineFile;
+    const start = resolveLocalStart(root);
+    if (start.kind !== 'valid') return prop;
+    const survives = elementsOf(prop).some(({ value }) => {
+        const date = parseIsoDate(value);
+        return !date || date >= start.date;
+    });
+    return survives ? prop : undefined;
 }
 
 function locate(index: number | undefined): Pick<FindingBase, 'property' | 'index'> {
@@ -166,7 +185,12 @@ function checkShape(brk: BreakDeclaration): { findings: BreakFinding[]; pairKnow
             });
         }
     }
-    const present = BREAK_KEYS.filter((k) => byKey.has(k));
+    // A key with nothing left to read (an empty list, or only dropped dates) is not written.
+    const written = (k: BreakKey): boolean =>
+        k === 'duration'
+            ? (byKey.get(k) ?? []).some(hasValue)
+            : (byKey.get(k) ?? []).length > 0 && readProp(brk, k) !== undefined;
+    const present = BREAK_KEYS.filter(written);
     if (!repeated) {
         // A key a break may not take is ignored (NL.E1201, a warning), so the
         // count is of the pause keys left: `size:2w after:1w` has one.
@@ -177,7 +201,7 @@ function checkShape(brk: BreakDeclaration): { findings: BreakFinding[]; pairKnow
                 args: {
                     reason: 'too-few',
                     count: present.length,
-                    missing: BREAK_KEYS.filter((k) => !byKey.has(k)),
+                    missing: BREAK_KEYS.filter((k) => !written(k)),
                 },
                 node: brk,
             });
@@ -198,6 +222,8 @@ function checkShape(brk: BreakDeclaration): { findings: BreakFinding[]; pairKnow
     let badDuration = false;
     for (const key of BREAK_KEYS) {
         for (const prop of byKey.get(key) ?? []) {
+            // An empty list sets nothing (NL.E0408): there is no value to limit.
+            if (!hasValue(prop)) continue;
             if (key === 'duration') {
                 const v = prop.value;
                 if (v === undefined) {
@@ -279,8 +305,8 @@ function checkShape(brk: BreakDeclaration): { findings: BreakFinding[]; pairKnow
 // --- BK4: invalid pairs ---
 
 function checkPair(brk: BreakDeclaration): BreakFinding[] {
-    const after = brk.properties.find((p) => propKey(p) === 'after');
-    const before = brk.properties.find((p) => propKey(p) === 'before');
+    const after = readProp(brk, 'after');
+    const before = readProp(brk, 'before');
     if (!after || !before) return [];
     const a = shapeOf(after);
     const b = shapeOf(before);

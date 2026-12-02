@@ -435,7 +435,12 @@ export function scheduleRoadmap(
                         work: dur,
                         cal,
                         status: breakStatusOf(node, wave?.plan, scope.refLookup),
-                        refs: { end: endOfRef, start: startOfRef, date: dayOf },
+                        refs: {
+                            end: endOfRef,
+                            start: startOfRef,
+                            date: dayOf,
+                            beforeStart: (date) => date < startDate,
+                        },
                         waveStart: (k) => wave?.S[k - 1],
                     });
                     const resolved = resolveBreaks(

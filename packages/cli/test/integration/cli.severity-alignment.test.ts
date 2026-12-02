@@ -119,13 +119,16 @@ const CASES: Array<[string, string, string]> = [
     ],
 ];
 
-async function render(source: string, files: Record<string, string> = {}) {
+async function render(source: string, files: Record<string, string> = {}, format: string[] = []) {
     return withTempDir(async (dir) => {
         await fs.writeFile(path.join(dir, 'in.nowline'), source);
         for (const [name, contents] of Object.entries(files)) {
             await fs.writeFile(path.join(dir, name), contents);
         }
-        return runCliBuilt(['in.nowline', '-o', '-'], { cwd: dir, env: NO_LOCALE_ENV });
+        return runCliBuilt(['in.nowline', '-o', '-', ...format], {
+            cwd: dir,
+            env: NO_LOCALE_ENV,
+        });
     });
 }
 
@@ -178,5 +181,110 @@ describeBuilt('warnings that drop the offending term (requires `pnpm build`)', (
         );
         expect(on.exitCode).toBe(1);
         expect(on.stderr).toContain('requires an "on:"');
+    });
+});
+
+const HEAD = 'nowline v1\nroadmap r "R" start:2026-01-05\n';
+const LANE = 'swimlane s\n  item a "A" duration:2w\n';
+
+describeBuilt('an empty list counts as not written in every presence check (NL.E0408)', () => {
+    it.each([
+        ['anchor date:[]', `${HEAD}anchor k date:[]\n${LANE}`, 'requires a "date:"'],
+        [
+            'roadmap start:[] with an inline date (NL.E0412)',
+            'nowline v1\nroadmap r "R" start:[]\nswimlane s\n  item a "A" duration:2w after:2026-02-02\n',
+            'requires the roadmap to declare',
+        ],
+        ['milestone date:[] and no after:', `${HEAD}milestone m date:[]\n${LANE}`, 'requires'],
+        [
+            'non-working start:[] end:',
+            `nowline v1\nconfig\nnon-working h start:[] end:2026-01-20\n${HEAD.slice(10)}${LANE}`,
+            'a non-working declaration takes',
+        ],
+        [
+            'non-working date:[] alone',
+            `nowline v1\nconfig\nnon-working h date:[]\n${HEAD.slice(10)}${LANE}`,
+            'a non-working declaration takes',
+        ],
+        [
+            'non-working every:[] alone',
+            `nowline v1\nconfig\nnon-working h every:[]\n${HEAD.slice(10)}${LANE}`,
+            'a non-working declaration takes',
+        ],
+    ])('%s still errors', async (_what, source, needle) => {
+        const out = await render(source);
+        expect(out.exitCode).toBe(1);
+        expect(out.stderr).toContain('error:');
+        expect(out.stderr.toLowerCase()).toContain(needle.toLowerCase());
+    });
+});
+
+describeBuilt('a dropped inline date in a break (NL.E0413)', () => {
+    const swim = (brk: string) =>
+        `${HEAD}swimlane s\n  item a "A" duration:2w\n  item b "B" duration:4w\n    ${brk}\n`;
+
+    it('a break left with one term is NL.E1200, as for any break with too few', async () => {
+        const out = await render(swim('break after:2025-12-01 duration:1w'));
+        expect(out.exitCode).toBe(1);
+        expect(out.stderr).toContain('error:');
+        expect(out.stderr).toContain('2025-12-01');
+    });
+
+    it('a date dropped from a list leaves the break as if it were not written', async () => {
+        const bad = await render(swim('break after:[a, 2025-12-01] duration:1w'));
+        const good = await render(swim('break after:[a] duration:1w'));
+        expect(bad.exitCode).toBe(0);
+        expect(bad.stderr).toContain('warning:');
+        expect(bad.stdout).toBe(good.stdout);
+    });
+
+    it('a dropped before: date leaves the break as if it were not written', async () => {
+        const bad = await render(swim('break after:1w duration:1w before:2025-12-01'));
+        const good = await render(swim('break after:1w duration:1w'));
+        expect(bad.exitCode).toBe(0);
+        expect(bad.stdout).toBe(good.stdout);
+    });
+});
+
+describeBuilt('NL.W0711 on the roadmap id', () => {
+    it('a break naming the roadmap id drops that term instead of collapsing', async () => {
+        const lane = 'swimlane s\n  item a "A" duration:2w\n  item b "B" duration:4w\n    ';
+        const bad = await render(`${HEAD}${lane}break after:[a, r] duration:1w\n`);
+        const good = await render(`${HEAD}${lane}break after:[a] duration:1w\n`);
+        expect(bad.exitCode).toBe(0);
+        expect(bad.stderr).toContain('warning:');
+        expect(bad.stdout).toBe(good.stdout);
+    });
+});
+
+describeBuilt('a dropped inline date in the Mermaid export (NL.E0413)', () => {
+    it('item a after:<date before the start> exports as if the term were not written', async () => {
+        const bad = await render(
+            `${HEAD}swimlane s\n  item a "A" duration:2w after:2025-12-01\n`,
+            {},
+            ['-f', 'mermaid'],
+        );
+        const good = await render(`${HEAD}swimlane s\n  item a "A" duration:2w\n`, {}, [
+            '-f',
+            'mermaid',
+        ]);
+        expect(bad.exitCode).toBe(0);
+        expect(bad.stdout).not.toContain('2025-12-01');
+        expect(bad.stdout).toBe(good.stdout);
+    });
+});
+
+describeBuilt('NL.E0804 in an included file', () => {
+    it('a raw style key is ignored and reported as a warning in the included file', async () => {
+        const child = (item: string) =>
+            `nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  ${item}\n`;
+        const root = 'nowline v1\ninclude "child.nowline"\nroadmap r "R" start:2026-01-05\n';
+        const bad = await render(root, { 'child.nowline': child('item a "A" duration:2w bg:red') });
+        const good = await render(root, { 'child.nowline': child('item a "A" duration:2w') });
+        expect(bad.exitCode).toBe(0);
+        expect(bad.stderr).toContain('child.nowline');
+        expect(bad.stderr).toContain('warning:');
+        expect(bad.stderr).toContain('"bg"');
+        expect(bad.stdout).toBe(good.stdout);
     });
 });

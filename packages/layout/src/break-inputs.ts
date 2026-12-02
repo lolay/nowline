@@ -23,6 +23,8 @@ export interface BreakRefs {
     start(ref: string): number | undefined;
     /** An inline ISO date as a position. */
     date(date: Date): number;
+    /** True for a date before the roadmap start: NL.E0413 drops it, so the break never reads it. */
+    beforeStart(date: Date): boolean;
 }
 
 /** An item's breaks as the validator and the wave plan see them. */
@@ -51,7 +53,7 @@ export function breakRefLookup(
         Partial<
             Pick<
                 ResolvedContent,
-                'persons' | 'teams' | 'labels' | 'sizes' | 'statuses' | 'footnotes'
+                'roadmap' | 'persons' | 'teams' | 'labels' | 'sizes' | 'statuses' | 'footnotes'
             >
         >,
     plan: WavePlan | undefined,
@@ -63,6 +65,7 @@ export function breakRefLookup(
         // Declared, but nothing schedules against it: the validator's NL.W0711 or
         // NL.E1205 `not-schedulable`, which it reads from the file's own lookup.
         const vocabulary =
+            (content.roadmap?.name === id ? content.roadmap : undefined) ??
             content.persons?.get(id) ??
             content.teams?.get(id) ??
             content.labels?.get(id) ??
@@ -156,6 +159,7 @@ export function resolveBreakInputs(item: ItemDeclaration, args: BreakInputArgs):
             for (const raw of values) {
                 if (status.ignored?.get(brk)?.has(raw)) continue;
                 const date = parseIsoDate(raw);
+                if (date && refs.beforeStart(date)) continue;
                 const pos = date
                     ? refs.date(date)
                     : key === 'after'

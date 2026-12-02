@@ -7,6 +7,7 @@ import type { EntityProperty, RoadmapDeclaration } from '../../generated/ast.js'
 import { propKey } from '../../util/props.js';
 
 export { checkPropertyValues, checkStylePropertyEnum } from '../property-values.js';
+export { checkNoRawStyleProperties } from '../raw-style.js';
 
 import { isUnsetProp } from '../default-props.js';
 import { describeNode, entityTypeLabel, suggestKey } from '../validator-utils.js';
@@ -19,27 +20,6 @@ import {
     suggestConcept,
     UNIVERSAL_ENTITY_PROPS,
 } from './tables.js';
-
-// --- Rule 20: Raw style properties banned on roadmap-section entities ---
-export function checkNoRawStyleProperties(
-    node: {
-        $type: string;
-        properties: EntityProperty[];
-        name?: string;
-        title?: string;
-    },
-    accept: ValidationAcceptor,
-): void {
-    for (const prop of node.properties) {
-        const key = propKey(prop);
-        if (STYLE_PROP_KEYS.has(key)) {
-            acceptTr(accept, 'warning', { node: prop }, 'NL.E0804', {
-                key,
-                entity: describeNode(node),
-            });
-        }
-    }
-}
 
 // Warn on property keys the runtime never reads. Severity is `warning` so a
 // file that happened to render with a bogus key (e.g. `roadmap r now:2026-01-25`)

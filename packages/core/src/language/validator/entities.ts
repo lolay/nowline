@@ -24,7 +24,7 @@ import {
     isPersonDeclaration,
     isSizeDeclaration,
 } from '../../generated/ast.js';
-import { isRealIsoDate, propKey } from '../../util/props.js';
+import { findWrittenProp, hasValue, isRealIsoDate, propKey } from '../../util/props.js';
 import { declarations } from '../ast-walk.js';
 import { describeNode, displayName } from '../validator-utils.js';
 import { BUILTIN_STATUSES } from '../value-tables.js';
@@ -43,7 +43,7 @@ export function checkAnchorRequiredDate(
     anchor: AnchorDeclaration,
     accept: ValidationAcceptor,
 ): void {
-    const dateProp = anchor.properties.find((p) => propKey(p) === 'date');
+    const dateProp = findWrittenProp(anchor.properties, 'date');
     if (!dateProp) {
         acceptTr(accept, 'error', { node: anchor }, 'NL.E0500', { name: displayName(anchor) });
     }
@@ -86,8 +86,8 @@ export function checkMilestoneRequirement(
     milestone: MilestoneDeclaration,
     accept: ValidationAcceptor,
 ): void {
-    const hasDate = milestone.properties.some((p) => propKey(p) === 'date');
-    const hasAfter = milestone.properties.some((p) => propKey(p) === 'after');
+    const hasDate = findWrittenProp(milestone.properties, 'date') !== undefined;
+    const hasAfter = findWrittenProp(milestone.properties, 'after') !== undefined;
     if (!hasDate && !hasAfter) {
         acceptTr(accept, 'error', { node: milestone }, 'NL.E0503', {
             name: displayName(milestone),
@@ -131,9 +131,6 @@ export function checkMilestoneAgainstStart(
             return;
     }
 }
-
-// A key written with a value, as opposed to an empty list (`on:[]`).
-const hasValue = (p: EntityProperty): boolean => p.value !== undefined || p.values.length > 0;
 
 // --- Rule 13: Footnote requires on ---
 export function checkFootnoteOn(footnote: FootnoteDeclaration, accept: ValidationAcceptor): void {

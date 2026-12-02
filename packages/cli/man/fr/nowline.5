@@ -280,8 +280,10 @@ niveau.
 Les inclusions en losange (A inclut B et C, qui incluent tous deux
 D) sont valides\ ; D est traité une seule fois lors de la première
 rencontre.
-Les doublons d'inclusion du même fichier dans un même fichier sont
-une erreur.
+Un doublon d'inclusion du même fichier dans un même fichier est
+l'avertissement
+.Sy NL.E0205\ :
+la répétition est ignorée.
 Les inclusions cycliques sont une erreur.
 .Pp
 Les inclusions sont résolues relativement au répertoire du fichier
@@ -552,8 +554,8 @@ Interdites, par type d'entité\ :
 \(em le séquencement crée des dépendances invisibles, et il n'existe
 pas de
 .Sy default wave .
-C'est une erreur dans une roadmap avec vagues\ ; dans une roadmap
-sans vagues, la clé est ignorée avec l'avertissement
+C'est un avertissement dans une roadmap avec vagues (la clé est
+ignorée)\ ; dans une roadmap sans vagues, la clé est ignorée avec l'avertissement
 .Sy NL.W0702 .
 .El
 .Pp
@@ -1484,7 +1486,19 @@ la note (élément, couloir, groupe, bloc parallèle, ancre, jalon,
 vague).
 Nommer tout autre identifiant déclaré (une personne, une équipe,
 une étiquette, une taille, un statut, une note de bas de page ou
-la roadmap) est une erreur.
+la roadmap) est l'avertissement
+.Sy NL.W0710
+lorsque
+.Sy on:
+garde un autre élément, et cet identifiant est ignoré\ ; s'il est le seul
+élément, la note n'a plus rien à laquelle s'attacher
+.Pq Sy NL.E0506 ,
+une erreur.
+Une liste vide
+.Pq Sy on:[]
+est l'avertissement
+.Sy NL.E0408 ,
+et la clé compte comme non écrite.
 Pour plusieurs cibles, utilisez la notation entre crochets\ :
 .Sy on:[id1, id2] .
 Les notes de bas de page sont numérotées séquentiellement par
@@ -2511,6 +2525,18 @@ page ou la roadmap) se résout, mais la référence n'a aucun effet et les
 exports l'omettent\ : un élément, group, parallel, couloir ou jalon
 qui en nomme un déclenche l'avertissement
 .Sy NL.W0709 .
+Le
+.Sy on:
+d'une note de bas de page qui en nomme un déclenche
+.Sy NL.W0710 ,
+et le
+.Sy after:
+ou
+.Sy before:
+d'une pause déclenche
+.Sy NL.W0711\ ;
+chacun écarte ce terme tant qu'un autre reste, et c'est une erreur
+lorsqu'il n'en reste aucun.
 .Pp
 Une référence peut nommer un travail déclaré plus loin\ : dans un
 couloir suivant, ou dans une piste suivante du même bloc parallèle.
@@ -2998,7 +3024,9 @@ et
 si présente).
 .It
 Un doublon d'inclusion du même fichier dans un même fichier est
-une erreur.
+l'avertissement
+.Sy NL.E0205\ :
+la répétition est ignorée.
 .It
 .Sy config:
 doit être
@@ -3248,7 +3276,7 @@ ne sont pas valides sur
 .Sy parallel
 ni
 .Sy group
-(calculées à partir des enfants).
+(calculées à partir des enfants)\ ; chacune est un avertissement et est ignorée.
 .It
 .Sy parallel
 est valide à l'intérieur d'un swimlane ou d'un group.
@@ -3275,12 +3303,13 @@ Une déclaration
 .Sy default <entité>
 qui définit une propriété interdite
 .Pq voir Sx SECTION CONFIG
-est une erreur.
+est un avertissement, et la propriété est ignorée.
 .It
 .Sy wave
 est interdite sur toute ligne
 .Sy default <entité>\ :
-erreur lorsque la roadmap a des vagues, avertissement
+avertissement (la clé est ignorée) lorsque la roadmap a des vagues,
+avertissement
 .Sy NL.W0702
 lorsqu'elle n'en a pas.
 .It
