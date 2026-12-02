@@ -31,7 +31,7 @@ import {
     type RenderInputs,
 } from '@nowline/export';
 import { readAssetUnder } from '@nowline/export/node';
-import { resolveFonts } from '@nowline/export-core';
+import { resolveFonts } from '@nowline/export-core/fonts/node';
 import { NON_WORKING_DISPLAYS, THEME_NAMES } from '@nowline/layout';
 import { buildShareLink } from '@nowline/share-link';
 import { z } from 'zod';

@@ -394,7 +394,7 @@ function createNodeHostEnv(assetRoot: string): HostEnv {
 async function resolveNodeFonts(
     args: ProduceArgs,
 ): Promise<import('@nowline/export-core').ResolvedFontPair> {
-    const { resolveFonts } = await import('@nowline/export-core');
+    const { resolveFonts } = await import('@nowline/export-core/fonts/node');
     const result = await resolveFonts({
         fontSans: args.fontSans,
         fontMono: args.fontMono,

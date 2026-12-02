@@ -23,7 +23,7 @@ import {
     type RenderInputs,
 } from '@nowline/export';
 import { readAssetUnder } from '@nowline/export/node';
-import { resolveFonts } from '@nowline/export-core';
+import { resolveFonts } from '@nowline/export-core/fonts/node';
 import { resolveExportWidth } from '../preview/option-resolver.js';
 import type { ExportSettings, ResolvedExportOptions } from './export-options.js';
 import type { ExportSource } from './export-source.js';
