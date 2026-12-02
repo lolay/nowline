@@ -93,6 +93,7 @@ export async function startMcpServer(opts: StartMcpServerOptions = {}): Promise<
             resolve();
         });
         httpServer.listen(port, '127.0.0.1', () => {
+            httpServer.off('error', reject);
             process.on('SIGINT', stop);
             process.on('SIGTERM', stop);
             onListening(`http://127.0.0.1:${port}`);

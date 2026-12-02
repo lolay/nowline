@@ -242,8 +242,21 @@ export async function serveHandler(options: ServeHandlerOptions): Promise<void> 
         res.end('not found');
     });
 
-    await new Promise<void>((resolve) => {
-        server.listen(port, host, () => resolve());
+    await new Promise<void>((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(port, host, () => {
+            server.off('error', reject);
+            resolve();
+        });
+    }).catch((err: unknown) => {
+        watcher.close();
+        const code = (err as NodeJS.ErrnoException | undefined)?.code;
+        if (typeof code !== 'string') throw err;
+        const reason = err instanceof Error ? err.message : String(err);
+        throw new CliError(
+            ExitCode.OutputError,
+            `nowline: cannot listen on ${host}:${port}: ${reason}`,
+        );
     });
     process.stdout.write(`nowline serve: http://${host}:${port}\n`);
 
