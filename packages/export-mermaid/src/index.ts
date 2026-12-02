@@ -651,12 +651,23 @@ function namedContainers(
  * Mermaid's `after a b` starts at the latest end of the tasks it names, so the
  * expansion lands on the same day.
  */
-function expandAfter(after: readonly string[], ctx: EmitCtx): string[] {
+function expandAfter(
+    after: readonly string[],
+    ctx: EmitCtx,
+    seen: ReadonlySet<string> = new Set(),
+): string[] {
     const out: string[] = [];
     for (const ref of after) {
+        if (seen.has(ref)) continue; // a loop is rule 25's error; do not chase it
         // A swimlane ends where its last child does, as a group does.
         const container = ctx.containers.get(ref) ?? ctx.lanes.get(ref);
-        for (const id of container ? endTaskIds(container, ctx) : [ctx.lastParts.get(ref) ?? ref]) {
+        let ids = container ? endTaskIds(container, ctx) : [ctx.lastParts.get(ref) ?? ref];
+        // A container with no work ends where it starts, at its own `after:` ids.
+        if (container && ids.length === 0) {
+            const own = getProps(container, 'after').filter((raw) => !parseIsoDate(raw));
+            ids = expandAfter(own, ctx, new Set([...seen, ref]));
+        }
+        for (const id of ids) {
             if (!out.includes(id)) out.push(id);
         }
     }

@@ -68,6 +68,23 @@ milestone tail "Tail" after:trailing
         expect(md).toContain('after p, 0d');
     });
 
+    it("keeps an empty lane's own after: for work that waits on the lane", async () => {
+        const md = exportMermaid(
+            await buildExportInputs(`nowline v1
+
+roadmap r "Lanes" start:2026-01-05
+
+milestone beta "Beta" date:2026-02-02
+
+swimlane gate "Gate" after:beta
+
+swimlane web "Web"
+  item ship "Ship" duration:1w after:gate
+`),
+        );
+        expect(md).toContain('Ship :ship, after beta, 5d');
+    });
+
     it("waits for every track when the lane's last child is a parallel", async () => {
         const md = exportMermaid(await buildExportInputs(FIXTURE_LANE));
         expect(md).toMatch(/Tail :milestone, tail, after t2 t3, 0d/);
