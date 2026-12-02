@@ -43,7 +43,6 @@
     },
     "dependencies": {
         "@babel/code-frame": "^8.0.6",
-        "@clack/prompts": "^1.8.1",
         "@modelcontextprotocol/server": "^2.3.1",
         "@nowline/config": "workspace:*",
         "@nowline/core": "workspace:*",
@@ -59,9 +58,6 @@
         "@nowline/mcp": "workspace:*",
         "@nowline/renderer": "workspace:*",
         "chalk": "^6.0.1",
-        "citty": "^0.2.2",
-        "consola": "^3.4.2",
-        "js-yaml": "^5.5.0",
         "jsonc-parser": "^3.3.1",
         "langium": "~4.4.0"
     },

@@ -372,7 +372,6 @@ nowline --init --template product # use the product template
 Supporting libraries:
 
 - [`@babel/code-frame`](https://babeljs.io/docs/babel-code-frame) — biome/oxc-style source excerpts with caret/tilde underlines for `--dry-run` text output.
-- [`js-yaml`](https://github.com/nodeca/js-yaml) — `.nowlinerc` YAML parsing (JSON also supported).
 
 ## Distribution
 
