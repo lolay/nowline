@@ -1595,7 +1595,7 @@ Identifier or bracketed list.
 The entity starts after the referenced entity finishes.
 .Sy after:[a, b]
 starts after the latest finisher.
-Accepts item, milestone, anchor, parallel, group, or wave ids.
+Accepts item, milestone, anchor, parallel, group, swimlane, or wave ids.
 On a swimlane, the lane's first child starts no earlier.
 It only ever delays.
 .It Sy before:
@@ -2330,7 +2330,7 @@ and
 .Sy before:
 each accept a single identifier or a bracketed list.
 References may target items, milestones, anchors, parallel
-blocks, groups, or waves.
+blocks, groups, swimlanes, or waves.
 .Bl -bullet -offset indent -compact
 .It
 .Sy after:id
@@ -2361,6 +2361,13 @@ of the wave.
 of the wave.
 .Sy on:wave
 \(em attaches a footnote to the wave.
+.It
+.Sy after:swimlane
+\(em starts no earlier than the end of the lane's last work:
+everything in the lane, wave-less background work included.
+.Sy before:swimlane
+\(em should finish before the start of the lane's first work.
+A swimlane reference draws no arrow.
 .El
 .Pp
 A reference may name work declared later: in a later swimlane, or in
@@ -2998,10 +3005,9 @@ Wave order: a named wave must be later than the current one,
 is allowed only on an item without a wave, and a break cannot name a
 wave when the wave is inherited from a group or parallel.
 .It Sy NL.E1205
-A reference to a floating milestone, a reference to a swimlane
-(nothing schedules against a lane), or a
+A reference to a floating milestone, or a
 .Sy before:
-that names a group or parallel enclosing the item.
+that names a swimlane, group or parallel enclosing the item.
 .El
 .Pp
 A loop through a break's references is the existing

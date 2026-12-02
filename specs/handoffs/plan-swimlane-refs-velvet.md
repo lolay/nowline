@@ -1,6 +1,6 @@
 # Swimlane as an `after:` / `before:` target
 
-Status: s1 to s6 done. `make test` green. Next: s7 (specs and man pages). Branch `claude/modest-babbage-1obstw` (name assigned by the harness).
+Status: s1 to s7 done. `make test` green. Next: s8 (manifest entry, changelog), then merge main, `make pre-commit`. Branch `claude/modest-babbage-1obstw` (name assigned by the harness).
 
 ## Context
 
@@ -81,7 +81,7 @@ Drop the `swimlane` reason from BK7 in `breaks.ts` and its message type and en/f
 
 Remove the lane exclusion from the MS Project predecessor lookup so `after:<lane>` links to the lane's summary task; add a test. Confirm XLSX and Mermaid exports need no change (they read schedule dates).
 
-#### s7 - [exec] Specs and man pages
+#### ✅ s7 - [exec] Specs and man pages
 
 `specs/dsl.md`: Dependencies and Anchoring (lane target semantics, the background-work hazard, no arrow), Item Properties `after`/`before` rows, rule 24's target list, rule 25 (lane as start/end), BK7 row, break References paragraph. `specs/break.md` BK7. `specs/rendering.md`: lane references draw no arrow. Man pages `nowline.5` en and fr in step (see the `steward` skill on translated man pages).
 

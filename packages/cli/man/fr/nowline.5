@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:ac686c8154e69a3ad04acb6f7d24213eb2463d837a86325bcabee427f3df940d
+.\" translated-from: nowline.5 sha256:27ce77ca678f5dbe9ff3ddcd2aece5151dec2427c611383d863abea1ce1d6b6a
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -1683,8 +1683,8 @@ Identifiant ou liste entre crochets.
 L'entité démarre après la fin de l'entité référencée.
 .Sy after:[a, b]
 démarre après le dernier des terminaux.
-Accepte des identifiants d'élément, jalon, ancre, parallel, group
-ou vague.
+Accepte des identifiants d'élément, jalon, ancre, parallel, group,
+couloir ou vague.
 Sur un couloir, le premier enfant du couloir ne démarre pas plus tôt.
 Il ne fait que retarder.
 .It Sy before:
@@ -2459,7 +2459,7 @@ et
 .Sy before:
 acceptent chacune un seul identifiant ou une liste entre crochets.
 Les références peuvent viser des éléments, jalons, ancres, blocs
-parallèles, groupes ou vagues.
+parallèles, groupes, couloirs ou vagues.
 .Bl -bullet -offset indent -compact
 .It
 .Sy after:id
@@ -2491,6 +2491,13 @@ de la vague.
 de la vague.
 .Sy on:vague
 \(em rattache une note de bas de page à la vague.
+.It
+.Sy after:couloir
+\(em démarre au plus tôt à la fin du dernier travail du couloir :
+tout ce que le couloir contient, travail sans vague compris.
+.Sy before:couloir
+\(em doit se terminer avant le début du premier travail du couloir.
+Une référence à un couloir ne trace aucune flèche.
 .El
 .Pp
 Une référence peut nommer un travail déclaré plus loin\ : dans un
@@ -3151,10 +3158,9 @@ n'est permis que sur un élément sans vague, et une pause ne peut pas
 nommer de vague quand la vague est héritée d'un group ou d'un
 parallel.
 .It Sy NL.E1205
-Une référence à un jalon flottant, une référence à une swimlane
-(rien ne se planifie par rapport à une ligne), ou un
+Une référence à un jalon flottant, ou un
 .Sy before:
-qui désigne un group ou un parallel contenant l'élément.
+qui désigne un couloir, un group ou un parallel contenant l'élément.
 .El
 .Pp
 Une boucle passant par les références d'une pause est l'erreur de
