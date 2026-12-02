@@ -200,7 +200,7 @@ swimlane build "Build"
 });
 
 describe('exportMermaid — escaping', () => {
-    it('strips colons / commas from task names', async () => {
+    it('writes colons / commas in task names as entity codes', async () => {
         const fixture = `nowline v1
 
 roadmap r "R"
@@ -210,12 +210,13 @@ swimlane lane "Lane"
 `;
         const inputs = await buildExportInputs(fixture);
         const md = exportMermaid(inputs);
-        // Mermaid task syntax splits on `:` — the rendered task name must not
-        // carry a literal colon before the first `:` separator.
+        // Mermaid task syntax splits on `:`, so the name carries no literal
+        // colon before the first `:` separator; Mermaid decodes `#58;` and
+        // `#44;` back to `:` and `,` when it draws the task.
         const taskLine = md.split('\n').find((l) => l.includes(':bad,'));
         expect(taskLine).toBeDefined();
         // The name opens with the keyword `Title`, so its first character is an entity.
-        expect(taskLine!.split(' :bad,')[0]).toBe('    #84;itle  with  problematic chars');
+        expect(taskLine!.split(' :bad,')[0]).toBe('    #84;itle#58; with#44; problematic chars');
     });
 
     it('collapses an explicit line break in a task name to a space (line-oriented format)', async () => {

@@ -906,15 +906,21 @@ function escapeMermaidText(s: string): string {
 }
 
 function escapeTaskName(s: string): string {
-    // Mermaid splits the task line on `:` and `,` — strip them from the name.
-    const name = s
-        .replace(/[\r\n]+/g, ' ')
-        .replace(/[:,]+/g, ' ')
-        .trim();
-    // The lexer has a `#` comment rule, so a `#` anywhere drops the rest of the
-    // line: write each as Mermaid's entity code (`#35;`), which it decodes after
-    // parsing. Done first so the leading-character escape below can't collide.
-    const text = name.replace(/#/g, '#35;');
+    const name = s.replace(/[\r\n]+/g, ' ').trim();
+    // Mermaid decodes `#NN;` entity codes after parsing, so a character the
+    // lexer would act on is written as one instead of being dropped. `#` goes
+    // first so the `#` of the entities below is never escaped itself:
+    //  - `#` opens the lexer's comment rule and drops the rest of the line.
+    //  - `:` ends the task text and starts the `id, start, duration` data.
+    //  - `,` separates the fields of that data. The task text rule would keep
+    //    it, but dropping it changed the name, so it is an entity too.
+    //  - `%%` opens a directive (`%%{`) anywhere on the line, which Mermaid
+    //    strips before lexing, or a comment at the start.
+    const text = name
+        .replace(/#/g, '#35;')
+        .replace(/:/g, '#58;')
+        .replace(/,/g, '#44;')
+        .replace(/%{2,}/g, (run) => '#37;'.repeat(run.length));
     // gantt.jison is case-insensitive and tries its section, title, includes,
     // excludes, call, click, date and `%` comment rules before task text, so a
     // name that opens like one is read as that statement. A leading entity for
@@ -924,7 +930,7 @@ function escapeTaskName(s: string): string {
 
 /** A name start the gantt lexer would take for a statement, a date or a comment. */
 const GANTT_STATEMENT_START =
-    /^(?:.?%|\d{4}-\d{2}-\d{2}|(?:section|title|includes|excludes|call|click|todaymarker|axisformat|dateformat|tickinterval|weekday|weekend|inclusiveenddates|topaxis|accdescr|acctitle|gantt)(?![a-z0-9_]))/i;
+    /^(?:.?%|\d{4}-\d{2}-\d{2}|href\s+"|(?:section|title|includes|excludes|call|click|todaymarker|axisformat|dateformat|tickinterval|weekday|weekend|inclusiveenddates|topaxis|accdescr|accdescription|acctitle|gantt)(?![a-z0-9_]))/i;
 
 function formatDrops(drops: DropCounts): string | null {
     const order: (keyof DropCounts)[] = [
