@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:b8d61eb60c8485a01af07d01cf7b1908f37ccbaef5ce141dce9ab3c349893c37
+.\" translated-from: nowline.5 sha256:c49d197f3e188499e16dd8bdf78fdad7420d3df81e7f62696d3d273c35b11ef4
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -476,10 +476,14 @@ est accepté pour
 .Sy grayscale:
 .Pc .
 .Pp
-Facultatif\ : un titre,
+Facultatif\ : un titre, une directive
 .Sy description
-et
+indentée, et
 .Sy link: .
+Une propriété
+.Sy description:
+est l'avertissement
+.Sy NL.W0700 .
 .Pp
 Une valeur est une couleur hexadécimale
 .Pq Sy #2563eb ,
@@ -3050,6 +3054,16 @@ chaque fichier inclus est vérifié d'après ses propres couleurs et celles de
 ses propres inclusions
 .Sy config:merge ,
 jamais celles du fichier qui l'inclut.
+Un
+.Sy icon:
+ou un
+.Sy capacity-icon:
+qui ne nomme aucun
+.Sy symbol
+à portée est vérifié de la même façon
+.Pq Sy NL.E0811 , Sy NL.E0812 ,
+d'après les symboles du fichier et ceux de ses propres inclusions
+.Sy config:merge .
 .Pp
 Une date en ligne sur
 .Sy after:

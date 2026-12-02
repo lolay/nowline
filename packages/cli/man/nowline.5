@@ -426,10 +426,14 @@ is accepted for
 .Sy grayscale:
 .Pc .
 .Pp
-Optional: a title,
-.Sy description ,
-and
+Optional: a title, an indented
+.Sy description
+directive, and
 .Sy link: .
+A
+.Sy description:
+property is the warning
+.Sy NL.W0700 .
 .Pp
 A value is a hex color
 .Pq Sy #2563eb ,
@@ -2900,6 +2904,17 @@ each included file is checked against its own colors and those of its
 own
 .Sy config:merge
 includes, never those of the file that includes it.
+An
+.Sy icon:
+or
+.Sy capacity-icon:
+naming no
+.Sy symbol
+in reach is checked the same way
+.Pq Sy NL.E0811 , Sy NL.E0812 ,
+against the file's own symbols and those of its own
+.Sy config:merge
+includes.
 .Pp
 An inline date on
 .Sy after:
