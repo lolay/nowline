@@ -76,8 +76,10 @@ repeated title can't redirect an `after`. An id that is a Mermaid gantt tag
 word (`active`, `done`, `crit`, `milestone`, `vert`; the match is case-sensitive, so `Done` stays) would be read
 as a tag, so that task gets a free alias (`done-2`) and `after` follows it.
 A task name that opens like a gantt statement, date or comment (`Section`,
-`Title`, `Call`, a leading date, `%`) has its first character written as a
-numeric entity (`#83;`), and every `#` in a name is written `#35;`, so it stays a task. The trailing
+`Title`, `Call`, `accDescription`, `href "`, a leading date, `%`) has its first
+character written as a numeric entity (`#83;`). Inside a name, every `#`, `:`
+and `,` is written as an entity (`#35;`, `#58;`, `#44;`), as is each `%` of a
+`%%` run (`#37;`), so a name keeps its characters and stays one task. The trailing
 `%%` comment line lists Nowline features that don't have a Mermaid
 equivalent and have been dropped.
 

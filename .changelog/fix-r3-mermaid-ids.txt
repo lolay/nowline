@@ -3,5 +3,5 @@ Mermaid export no longer writes a task id that is a gantt tag word (`done`, `act
 ```
 
 ```release-note:fixed
-Mermaid export protects task names that start like a gantt statement, date or comment (`Section 508 audit`, `Title IX training`, `Call center migration`, `5% canary`, a leading date, any `#`) so they stay tasks.
+Mermaid export protects task names that start like a gantt statement, date or comment (`Section 508 audit`, `Title IX training`, `Call center migration`, `accDescription of work`, `href "x" link`, `5% canary`, a leading date, any `#`) so they stay tasks.
 ```
