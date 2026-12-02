@@ -6,7 +6,7 @@ import {
     clearBundledCache,
     FontResolveError,
     resolveFonts,
-} from '../../src/fonts/index.js';
+} from '../../src/fonts/node.js';
 
 afterEach(() => clearBundledCache());
 

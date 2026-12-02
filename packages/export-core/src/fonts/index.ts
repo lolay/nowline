@@ -1,19 +1,7 @@
+// Browser-safe font entry (`@nowline/export-core/fonts`): no Node builtins.
+// The Node resolver, the bundled-font loaders and the platform probe list are
+// `@nowline/export-core/fonts/node`.
+
 export { _clearBrowserFontsCache, loadBundledFontsForBrowser } from './browser.js';
-export {
-    BUNDLED_MONO_PATH,
-    BUNDLED_SANS_PATH,
-    clearBundledCache,
-    loadBundledMono,
-    loadBundledSans,
-} from './bundled.js';
-export {
-    ALIASES,
-    aliasCandidate,
-    type FontCandidate,
-    isAlias,
-    type PlatformProbe,
-    probeListFor,
-} from './probe-list.js';
-export type { ResolveOptions, ResolveResult } from './resolve.js';
-export { FontResolveError, resolveFonts } from './resolve.js';
+export { BUNDLED_MONO_FAMILY, BUNDLED_SANS_FAMILY } from './families.js';
 export { isVariableFontBytes } from './sfns.js';
