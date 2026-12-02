@@ -175,7 +175,7 @@ function coded<K extends MessageCode>(
  */
 export type IncludeEdgeFilter = 'any' | 'rendered' | 'participating' | 'ignored-last';
 
-export interface IncludedFileWalkOptions<S> {
+export interface IncludedFileWalkOptions {
     edgeFilter: IncludeEdgeFilter;
     /**
      * Do not call `visit` for a child that failed to parse (a partial AST
@@ -183,8 +183,6 @@ export interface IncludedFileWalkOptions<S> {
      * and its children inherit the state its parent passed down.
      */
     skipUnparsed?: boolean;
-    /** What `visit` receives as `inherited` for an edge out of the root. */
-    rootState?: S;
 }
 
 /**
@@ -194,14 +192,27 @@ export interface IncludedFileWalkOptions<S> {
  * the others. A cycle ends where it comes back to a file already reached.
  *
  * `visit` may return a state for what lies below that file (a start date a
- * child is judged against, say); with no return, the children inherit the
- * state `visit` was given.
+ * child is judged against, say), which needs `rootState` for the files the
+ * root includes. Returning nothing, or `undefined`, passes on the state
+ * `visit` was given, so a state cannot be reset to `undefined` below a file.
  */
-export function forEachIncludedFile<S = undefined>(
+export function forEachIncludedFile(
     rootAbs: string,
     edges: ReadonlyMap<string, readonly WaveIncludeEdge[]>,
-    options: IncludedFileWalkOptions<S>,
+    options: IncludedFileWalkOptions,
+    visit: (edge: WaveIncludeEdge) => void,
+): void;
+export function forEachIncludedFile<S>(
+    rootAbs: string,
+    edges: ReadonlyMap<string, readonly WaveIncludeEdge[]>,
+    options: IncludedFileWalkOptions & { rootState: S },
     visit: (edge: WaveIncludeEdge, inherited: S) => S | undefined,
+): void;
+export function forEachIncludedFile<S>(
+    rootAbs: string,
+    edges: ReadonlyMap<string, readonly WaveIncludeEdge[]>,
+    options: IncludedFileWalkOptions & { rootState?: S },
+    visit: (edge: WaveIncludeEdge, inherited: S) => unknown,
 ): void {
     const { edgeFilter, skipUnparsed = false } = options;
     const seen = new Set<string>([rootAbs]);
@@ -212,7 +223,7 @@ export function forEachIncludedFile<S = undefined>(
         const state =
             skipUnparsed && hasParseErrors(edge.childFile)
                 ? inherited
-                : (visit(edge, inherited) ?? inherited);
+                : ((visit(edge, inherited) as S | undefined) ?? inherited);
         walk(edge.childAbs, state, deferIgnored);
     };
     const walk = (abs: string, inherited: S, deferIgnored: boolean): void => {
