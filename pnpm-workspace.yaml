@@ -17,3 +17,9 @@ allowBuilds:
 # CI installs the packageManager pin directly (.github/actions/setup-node-pnpm),
 # so it is unaffected. Remove once fixed.
 pmOnFail: ignore
+
+# Renovate waits 14 days before proposing a version (renovate-shared.json),
+# but its lockFileMaintenance PRs re-resolve transitive versions without that
+# wait. Hold pnpm itself to the same 14 days (in minutes) so a weekly lockfile
+# refresh can't pick up a version published hours earlier.
+minimumReleaseAge: 20160

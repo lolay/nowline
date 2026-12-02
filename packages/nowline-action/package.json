@@ -45,9 +45,7 @@
         "@actions/exec": "^3.0.0",
         "fast-glob": "^3.3.3",
         "remark-parse": "^11.0.0",
-        "remark-stringify": "^11.0.0",
-        "unified": "^11.0.5",
-        "unist-util-visit": "^5.1.0"
+        "unified": "^11.0.5"
     },
     "devDependencies": {
         "@nowline/cli": "workspace:*",
