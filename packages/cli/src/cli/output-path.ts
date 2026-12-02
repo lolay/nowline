@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
+import { CliError, ExitCode } from '../io/exit-codes.js';
 import { autoAddExtension, canonicalExtension, type OutputFormat } from './formats.js';
 
 export interface DefaultOutputInputs {
@@ -102,7 +103,7 @@ export function resolveRenderOutputPath(args: {
  * True when `outputPath` and `inputPath` are the same file on disk: the same
  * real path (so `./x.nowline` and a symlink to it count), or the same device
  * and inode (a hard link, or a case-insensitive filesystem where the two
- * spellings do not share a real path). A missing or unresolvable output cannot collide.
+ * spellings do not share a real path). A missing output cannot collide; any other failure to resolve it throws a `CliError` (`OutputError`) rather than passing the check.
  */
 export async function isSameFile(inputPath: string, outputPath: string): Promise<boolean> {
     try {
@@ -116,9 +117,14 @@ export async function isSameFile(inputPath: string, outputPath: string): Promise
             fs.stat(outReal, { bigint: true }),
         ]);
         return inStat.ino !== 0n && inStat.dev === outStat.dev && inStat.ino === outStat.ino;
-    } catch {
-        // A missing or unresolvable output cannot be the input (which was just
-        // read); let the write step report whatever is really wrong with it.
-        return false;
+    } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') return false;
+        // Fail closed: if the output's identity can't be checked, don't let the
+        // guard pass silently. OutputError matches what the write would report.
+        const message = err instanceof Error ? err.message : String(err);
+        throw new CliError(
+            ExitCode.OutputError,
+            `nowline: cannot check whether ${outputPath} is the input file: ${message}`,
+        );
     }
 }

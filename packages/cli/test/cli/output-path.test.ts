@@ -9,6 +9,7 @@ import {
     isSameFile,
     resolveRenderOutputPath,
 } from '../../src/cli/output-path.js';
+import { CliError, ExitCode } from '../../src/io/exit-codes.js';
 
 describe('default render output path (always cwd)', () => {
     it('uses input basename + canonical extension in cwd', () => {
@@ -164,4 +165,21 @@ describe('isSameFile', () => {
             await fs.rm(dir, { recursive: true, force: true });
         }
     });
+
+    // POSIX reports ENOTDIR for a path under a regular file; Windows says ENOENT.
+    it.skipIf(process.platform === 'win32')(
+        'fails closed with an OutputError when the output cannot be resolved',
+        async () => {
+            const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-same-'));
+            try {
+                const a = path.join(dir, 'a.nowline');
+                await fs.writeFile(a, 'x');
+                const err = await isSameFile(a, path.join(a, 'child.nowline')).catch((e) => e);
+                expect(err).toBeInstanceOf(CliError);
+                expect((err as CliError).exitCode).toBe(ExitCode.OutputError);
+            } finally {
+                await fs.rm(dir, { recursive: true, force: true });
+            }
+        },
+    );
 });
