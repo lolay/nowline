@@ -139,16 +139,18 @@ if (lspLeaks.length > 0) {
 // What the #306 trims keep out of the IIFE. These modules stay metafile
 // inputs (Langium's barrel imports them), so the check is on the bytes
 // each contributes to the output. Finding one means a plugin in
-// bundle.mjs stopped matching (a Langium or core layout change).
+// bundle.mjs stopped matching (a Langium or core layout change). The
+// last column is the most a module may contribute: nothing, except each
+// emptied French bundle, which minifies to its `{}` stub (~10 bytes).
 const TRIM_LEAK_PATTERNS = [
-    [/vscode-languageserver-types\//, 'stub-documentation-provider'],
-    [/langium\/lib\/documentation\/jsdoc\.js$/, 'stub-documentation-provider'],
-    [/i18n\/messages\.fr(-[A-Z]{2})?\.js$/, 'english-only-diagnostics'],
+    [/vscode-languageserver-types\//, 'stub-documentation-provider', 0],
+    [/langium\/lib\/documentation\/jsdoc\.js$/, 'stub-documentation-provider', 0],
+    [/i18n\/messages\.fr(-[A-Z]{2})?\.js$/, 'english-only-diagnostics', 16],
 ];
 const iifeInputs =
     meta.outputs[Object.keys(meta.outputs).find((k) => k.endsWith('nowline.min.js'))]?.inputs ?? {};
 const trimLeaks = Object.entries(iifeInputs).flatMap(([path, info]) =>
-    TRIM_LEAK_PATTERNS.filter(([re]) => re.test(path) && info.bytesInOutput > 64).map(
+    TRIM_LEAK_PATTERNS.filter(([re, , limit]) => re.test(path) && info.bytesInOutput > limit).map(
         ([, plugin]) => `${path} (${plugin})`,
     ),
 );

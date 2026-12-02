@@ -1,5 +1,11 @@
 // Parity between the built embed bundle and its source.
 //
+// Compares what a page can see: the rendered SVG, `EmbedRenderError`
+// messages and `parse().errors`. Warnings are not on the embed's surface
+// (render keeps only the SVG, parse only errors), so French text in a
+// warning would change nothing a page shows; if the embed ever exposes
+// warnings, add them here.
+//
 // `scripts/bundle.mjs` trims what the embed carries but never runs
 // (lolay/nowline#306): Langium's documentation provider is stubbed to
 // throw, the French diagnostic bundles are emptied, and the grammar JSON
@@ -22,7 +28,7 @@ import * as source from '../src/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const bundlePath = resolve(here, '../dist/nowline.esm.js');
-const examplesDir = resolve(here, '../../../examples');
+const repoRoot = resolve(here, '../../..');
 
 type EmbedApi = Pick<typeof source, 'render' | 'parse' | '__resetForTests'>;
 
@@ -37,10 +43,15 @@ const BROKEN_SOURCES: Record<string, string> = {
         'nowline v1\n\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a duration:1w after:missing\n',
 };
 
-const exampleSources = readdirSync(examplesDir)
-    .filter((name) => name.endsWith('.nowline'))
+// Every `.nowline` under examples/ and tests/, nested ones included.
+const exampleSources = ['examples', 'tests']
+    .flatMap((dir) =>
+        readdirSync(join(repoRoot, dir), { recursive: true, encoding: 'utf-8' })
+            .filter((name) => name.endsWith('.nowline'))
+            .map((name) => join(dir, name)),
+    )
     .sort()
-    .map((name) => [name, readFileSync(join(examplesDir, name), 'utf-8')] as const);
+    .map((name) => [name, readFileSync(join(repoRoot, name), 'utf-8')] as const);
 
 const LOCALES = [undefined, 'fr-CA'] as const;
 
@@ -69,7 +80,7 @@ describe.skipIf(!existsSync(bundlePath))('built embed bundle matches its source'
     });
 
     it('finds the example roadmaps', () => {
-        expect(exampleSources.length).toBeGreaterThan(10);
+        expect(exampleSources.length).toBeGreaterThan(50);
     });
 
     for (const locale of LOCALES) {
@@ -82,12 +93,12 @@ describe.skipIf(!existsSync(bundlePath))('built embed bundle matches its source'
             });
         }
 
-        it(`renders every example identically (${locale ?? 'default locale'})`, async () => {
+        it(`renders every example and test fixture identically (${locale ?? 'default locale'})`, async () => {
             const built = await loadBundle();
             for (const [name, text] of exampleSources) {
                 const expected = await outcome(source, text, locale);
                 expect(await outcome(built, text, locale), name).toBe(expected);
             }
-        }, 120_000);
+        }, 300_000);
     }
 });
