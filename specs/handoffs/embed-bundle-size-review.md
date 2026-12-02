@@ -1,0 +1,64 @@
+# Embed bundle size review (lolay/nowline#306)
+
+Evaluation of whether `@nowline/embed`'s IIFE (`dist/nowline.min.js`) can get back under 200 KB gzipped without losing functionality. Measured at `2d842b5` on 2026-12-02.
+
+## Answer
+
+Yes. Three build-time changes in `packages/embed/scripts/bundle.mjs`, none touching runtime code, take the IIFE from **210.37 KB to 194.29 KB gzipped** (-16.08 KB), leaving 5.7 KB under a 200 KB budget. Rendered SVG and error text are byte-identical before and after across every `.nowline` file under `examples/` and `tests/` (84 files, rendered and parsed in `en-US` and `fr-CA`, plus a deliberately broken source: 340 of 340 comparisons identical).
+
+The structural options the issue names (pre-bundled grammar, hand-rolled parser) aren't needed to get under the line, and one of them is already in place.
+
+## Where the bytes go
+
+`make bundle-size` attribution, raw bytes in the minified IIFE (745 KB raw, 210.4 KB gzipped):
+
+| Bucket | Raw | Share |
+|---|---:|---:|
+| `@nowline/core` | 226 KB | 30% |
+| `@nowline/layout` | 144 KB | 19% |
+| Langium runtime | 120 KB | 16% |
+| chevrotain | 91 KB | 12% |
+| `@nowline/renderer` | 54 KB | 7% |
+| `vscode-language-*` | 46 KB | 6% |
+| lodash-es (via chevrotain-allstar) | 19 KB | 3% |
+
+Largest single files: the serialized grammar (`core/dist/generated/grammar.js`, 72 KB), French diagnostics (`messages.fr.js`, 29 KB), English diagnostics (`messages.en.js`, 23 KB), and `vscode-languageserver-types` (21 KB).
+
+## What each candidate saves
+
+Each measured on its own against the baseline, gzipped:
+
+| Change | Saves | Loses anything in the embed? |
+|---|---:|---|
+| Stub Langium's `JSDocDocumentationProvider` | 8.02 KB | No. Only LSP hover and completion call it. It's the sole importer of `vscode-languageserver-types`, whose namespace-IIFE ESM esbuild can't tree-shake, so the whole 21 KB file rides along for `Position.create` and `Range.create`. |
+| Empty the `fr`, `fr-CA`, `fr-FR` message bundles | 6.49 KB | No. Every validator and include diagnostic is formatted with `tr('en-US', ...)` (`accept-tr.ts`, `include-*.ts`); the browser pipeline calls `fromResolveDiagnostic` without a locale. The only `tr(locale, ...)` the embed reaches is layout insights, which are warnings and info, and the embed's `renderSource` returns the SVG and drops them. |
+| Compact the serialized grammar JSON | 1.06 KB | No. langium-cli writes it pretty-printed (2-space) in a template literal that minifiers can't touch. Same JSON, no whitespace. |
+| Stub Langium's completion parser | 0.31 KB | No, but not worth a stub. |
+| **First three together** | **16.08 KB** | **194.29 KB** |
+
+A narrower alternative to the documentation stub, shimming `vscode-languageserver-types` down to `Position.create` and `Range.create` (the same pattern as the existing `narrow-lsp-protocol` plugin), keeps the JSDoc provider working and saves 5.81 KB instead of 8.02 KB: 196.85 KB total, 3.2 KB of headroom. That's about one feature PR, so the full stub is the recommendation.
+
+## Recommendation
+
+Add three plugins to `bundle.mjs`, in the style of `stubNodeReadFile` and `narrowLspProtocol`:
+
+1. `stub-documentation-provider`: replace `langium/lib/documentation/documentation-provider.js` with a class whose `getDocumentation` throws. Throwing rather than returning `undefined` means a future core path that starts using documentation fails a test instead of silently rendering without it.
+2. `en-only-diagnostics`: replace `core/dist/i18n/messages.fr*.js` with `export const messages = {};`. `tr`'s fallback walk then lands on `en-US`, which is what the embed already shows.
+3. `compact-grammar`: re-serialize the JSON in `core/dist/generated/grammar.js` without whitespace. Fail the build if the `loadGrammarFromJson(\`...\`)` shape isn't found, so a langium-cli upgrade that changes the output format surfaces at once.
+
+Then set `PROD_BUDGET` back to 200 KB, update the rationale comment in `check-size.mjs`, extend its leak checks to assert the three stubs held (no `vscode-languageserver-types` input in the metafile, no `messages.fr` input), and record the decision in `specs/embed.md` (the embed's diagnostics are en-US only, as they already are in practice). Add a parity test, or extend `make determinism-browser`, so a later change that makes French text reachable in the embed fails rather than quietly rendering English.
+
+Not recommended:
+
+- **Langium `mode: production`** in `langium-config.json` gets the same 1 KB of grammar whitespace, but it also turns on chevrotain's `skipValidations` for every consumer (CLI, LSP, tests), dropping the grammar sanity checks the test suite currently runs. The embed-only plugin gets the bytes without that.
+- **Loading locale strings per locale** is moot: the embed never formats French, and English has to ship.
+- **Pre-bundled grammar**: this is what `grammar.js` already is. Langium 4 loads a serialized grammar; it has no serialized-parser format beyond that, and the only fat left in it was whitespace.
+- **A hand-rolled parser for the embed** would remove Langium, chevrotain, `vscode-*` and lodash-es (about 300 KB raw, roughly 80 KB gzipped), but the validator is written against Langium's AST and `ValidationRegistry`, so the embed would either lose validation diagnostics or carry a second validator. Two parsers to keep in lock-step with `nowline.langium` is a standing cost every grammar PR pays. Revisit only if feature growth eats the 5.7 KB again and the cheaper levers below are spent.
+
+## Next levers, if growth eats the headroom
+
+Unmeasured beyond a first look: other Langium default-module services the embed may never call (the hydrator and JSON serializer, the latter pulling `vscode-uri`), and English text for diagnostic codes only the CLI or LSP can produce (the whole `en` bundle prices at 5.4 KB gzipped). Each needs the same reachability proof as above before it's stubbed. The hand-rolled parser stays last.
+
+## How it was measured
+
+A throwaway harness built the embed IIFE exactly as `bundle.mjs` does (same esbuild options and the two production plugins), with extra `onLoad` stubs per variant, and gzipped the output (level 6, as `check-size.mjs` does). The parity check built baseline and slim ESM bundles the same way, imported both in Node, and compared `render(source, { today: '2026-06-01' })` and `parse(source).errors` for every fixture with and without `locale: 'fr-CA'`.
