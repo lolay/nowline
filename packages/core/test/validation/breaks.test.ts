@@ -80,10 +80,11 @@ describe('BK2 NL.E1200: exactly two of after:, before:, duration:', () => {
 describe('BK3 NL.E1201: no other key', () => {
     it('size', async () => {
         const ds = await run('swimlane s', '  item a duration:4w', '    break size:2w duration:1w');
-        // Only NL.E1201: the value `2w` is not an id (no NL.E0401), and a break
-        // with a key it may not take does not also report "too few" (spec §9, Example 6).
-        expect(at(ds)).toEqual([`NL.E1201@${FIRST + 2}`]);
-        expect(ds[0].message).toBe(
+        // `size:` is ignored (NL.E1201, a warning), which leaves one pause key: "too few"
+        // reports beside it. The value `2w` is not an id (no NL.E0401).
+        expect(at(ds)).toEqual([`NL.E1200@${FIRST + 2}`, `NL.E1201@${FIRST + 2}`]);
+        expect(ds.find((d) => d.code === 'NL.E1201')?.severity).toBe('warning');
+        expect(ds.find((d) => d.code === 'NL.E1201')?.message).toBe(
             '"size:" is not allowed on a break: a pause has no effort. Keep the work on the item and give the pause a length with duration:.',
         );
     });
@@ -124,9 +125,9 @@ describe('BK3 NL.E1201: no other key', () => {
         expect(at(ds)).toEqual([`NL.E1201@${FIRST + 2}`]);
     });
 
-    it('a disallowed key stands in for the missing one: no "too few" beside it', async () => {
+    it('a disallowed key is ignored, so it does not make up the pair: "too few" beside it', async () => {
         const ds = await run('swimlane s', '  item a duration:4w', '    break size:2w after:1w');
-        expect(codes(ds)).toEqual(['NL.E1201']);
+        expect(codes(ds)).toEqual(['NL.E1200', 'NL.E1201']);
     });
 
     it('a disallowed key does not hide "too many"', async () => {
@@ -956,6 +957,7 @@ swimlane s
             'NL.E1204@14',
             'NL.E1202@15',
             'NL.E1200@16',
+            'NL.E1200@17',
             'NL.E1201@17',
             'NL.E1205@18',
         ]);
@@ -978,7 +980,8 @@ describe('inline dates and references on a break', () => {
             '  item a duration:4w',
             '    break after:1w before:2025-12-01',
         );
-        expect(at(ds)).toEqual([`NL.E0413@${FIRST + 2}`]);
+        // The dropped date leaves the break one term (`after:1w`), so NL.E1200 too.
+        expect(at(ds)).toEqual([`NL.E1200@${FIRST + 2}`, `NL.E0413@${FIRST + 2}`]);
     });
 
     it('NL.E0412: a date needs the roadmap start:', async () => {

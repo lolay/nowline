@@ -77,7 +77,7 @@ export function checkCalendarBlock(block: CalendarBlock, accept: ValidationAccep
         const key = propKey(prop);
         if (!CALENDAR_FIELDS.has(key)) {
             accept(
-                'error',
+                'warning',
                 `Unknown calendar property "${key}". Allowed: ${[...CALENDAR_FIELDS].join(', ')}.`,
                 { node: prop, property: 'key' },
             );
@@ -107,7 +107,7 @@ export function checkScaleBlock(block: ScaleBlock, accept: ValidationAcceptor): 
         const key = propKey(prop);
         if (!SCALE_FIELDS.has(key)) {
             accept(
-                'error',
+                'warning',
                 `Unknown scale property "${key}". Allowed: ${[...SCALE_FIELDS].join(', ')}.`,
                 { node: prop, property: 'key' },
             );
@@ -145,7 +145,7 @@ export function checkCalendarDeclaration(
 
     for (const prop of decl.properties) {
         if (!CALENDAR_DECLARATION_KEYS.has(propKey(prop))) {
-            acceptTr(accept, 'error', { node: prop, property: 'key' }, 'NL.E0901', {
+            acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.E0901', {
                 kind,
                 key: propKey(prop),
             });
@@ -188,7 +188,7 @@ export function checkCalendarDeclaration(
             if (!isWeekday(value)) {
                 acceptTr(accept, 'error', info, 'NL.E0904', { value });
             } else if (seen.has(value)) {
-                acceptTr(accept, 'error', info, 'NL.E0905', { value });
+                acceptTr(accept, 'warning', info, 'NL.E0905', { value });
             }
             seen.add(value);
         });

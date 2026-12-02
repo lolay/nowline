@@ -11,7 +11,7 @@
 
 import type { StyleProperty } from '@nowline/core';
 import { propKey } from '@nowline/core/internal';
-import { propValue } from '../dsl-utils.js';
+import { formatIsoDate, propValue } from '../dsl-utils.js';
 import { entityIconLeadPx, resolveEntityIcon } from '../entity-icon.js';
 import { type FootnoteRun, footnoteRun as footnoteRunFor } from '../footnote-run.js';
 import type { LocaleStrings } from '../i18n.js';
@@ -143,8 +143,12 @@ export function buildWaves(
         // A declared date floor (`after:2026-11-02`) puts a calendar glyph at
         // the cell's left, whether or not the floor opened a gap (§9.1); the
         // label clears it like it clears the superscripts.
+        // A date before the roadmap start is dropped (NL.E0413), so it gets no glyph.
         const floorDate = pickInlineDate(
-            state.plan.floors[i]?.ref !== undefined ? [state.plan.floors[i].ref as string] : [],
+            state.plan.floors[i]?.ref !== undefined &&
+                (state.plan.floors[i]?.date ?? '') >= formatIsoDate(ctx.scale.domain[0])
+                ? [state.plan.floors[i].ref as string]
+                : [],
         );
         const glyphFits =
             floorDate !== undefined &&

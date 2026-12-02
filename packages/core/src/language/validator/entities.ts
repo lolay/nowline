@@ -24,7 +24,7 @@ import {
     isPersonDeclaration,
     isSizeDeclaration,
 } from '../../generated/ast.js';
-import { isRealIsoDate, propKey } from '../../util/props.js';
+import { findWrittenProp, hasValue, isRealIsoDate, propKey } from '../../util/props.js';
 import { declarations } from '../ast-walk.js';
 import { describeNode, displayName } from '../validator-utils.js';
 import { BUILTIN_STATUSES } from '../value-tables.js';
@@ -43,7 +43,7 @@ export function checkAnchorRequiredDate(
     anchor: AnchorDeclaration,
     accept: ValidationAcceptor,
 ): void {
-    const dateProp = anchor.properties.find((p) => propKey(p) === 'date');
+    const dateProp = findWrittenProp(anchor.properties, 'date');
     if (!dateProp) {
         acceptTr(accept, 'error', { node: anchor }, 'NL.E0500', { name: displayName(anchor) });
     }
@@ -86,8 +86,8 @@ export function checkMilestoneRequirement(
     milestone: MilestoneDeclaration,
     accept: ValidationAcceptor,
 ): void {
-    const hasDate = milestone.properties.some((p) => propKey(p) === 'date');
-    const hasAfter = milestone.properties.some((p) => propKey(p) === 'after');
+    const hasDate = findWrittenProp(milestone.properties, 'date') !== undefined;
+    const hasAfter = findWrittenProp(milestone.properties, 'after') !== undefined;
     if (!hasDate && !hasAfter) {
         acceptTr(accept, 'error', { node: milestone }, 'NL.E0503', {
             name: displayName(milestone),
@@ -134,7 +134,7 @@ export function checkMilestoneAgainstStart(
 
 // --- Rule 13: Footnote requires on ---
 export function checkFootnoteOn(footnote: FootnoteDeclaration, accept: ValidationAcceptor): void {
-    const hasOn = footnote.properties.some((p) => propKey(p) === 'on');
+    const hasOn = footnote.properties.some((p) => propKey(p) === 'on' && hasValue(p));
     if (!hasOn) {
         acceptTr(accept, 'error', { node: footnote }, 'NL.E0505');
     }
@@ -158,7 +158,7 @@ export function checkNoFootnoteProperty(
     for (const prop of node.properties) {
         if (propKey(prop) === 'footnote') {
             accept(
-                'error',
+                'warning',
                 `Property "footnote:" is not valid on ${describeNode(node)}. ` +
                     'Footnotes attach via "on:" on the footnote declaration — ' +
                     'declare `footnote <id> on:<target-id>` instead.',
@@ -170,8 +170,9 @@ export function checkNoFootnoteProperty(
 
 // --- Rule 10: Item requires either size: or duration: ---
 export function checkItemRequiredDuration(item: ItemDeclaration, accept: ValidationAcceptor): void {
-    const hasDuration = item.properties.some((p) => propKey(p) === 'duration');
-    const hasSize = item.properties.some((p) => propKey(p) === 'size');
+    // An empty list (`size:[]`, NL.E0408) sets nothing, so it is not a size.
+    const hasDuration = item.properties.some((p) => propKey(p) === 'duration' && hasValue(p));
+    const hasSize = item.properties.some((p) => propKey(p) === 'size' && hasValue(p));
     if (!hasDuration && !hasSize) {
         acceptTr(accept, 'error', { node: item }, 'NL.E0600', { name: displayName(item) });
     }
@@ -186,7 +187,7 @@ export function checkNoComputedProperties(
         const key = propKey(prop);
         if (key === 'size' || key === 'duration' || key === 'remaining' || key === 'capacity') {
             accept(
-                'error',
+                'warning',
                 `"${key}" is not valid on ${node.$type === 'ParallelBlock' ? 'parallel' : 'group'} (computed from children).`,
                 {
                     node: prop,

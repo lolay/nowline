@@ -51,7 +51,7 @@ export function checkColorDeclaration(decl: ColorDeclaration, accept: Validation
         } else if (key === 'description') {
             warnDescriptionProperty(decl, prop, accept);
         } else if (!DECLARATION_KEYS.has(key)) {
-            acceptTr(accept, 'error', { node: prop, property: 'key' }, 'NL.E0817', { key });
+            acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.E0817', { key });
         }
     }
     if (themed === 0) {

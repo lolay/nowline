@@ -73,7 +73,7 @@ describe('waves: worked examples (specs/waves.md §11)', () => {
         expect(errors(await check(EXAMPLE_7))).toEqual([]);
     });
 
-    it('Example 20 reports exactly the declaration and assignment errors', async () => {
+    it('Example 20 reports exactly the declaration and assignment diagnostics', async () => {
         const ds = await check(EXAMPLE_20);
         expect(ds).toEqual([
             {
@@ -85,21 +85,21 @@ describe('waves: worked examples (specs/waves.md §11)', () => {
             },
             {
                 line: 8,
-                severity: 'error',
+                severity: 'warning',
                 code: 'NL.E1105',
                 message:
                     '"before:" is not allowed on wave "w2". A wave\'s end comes from its items; to give a wave a deadline, add a dated milestone: milestone w2-due date:<YYYY-MM-DD> after:w2.',
             },
             {
                 line: 9,
-                severity: 'error',
+                severity: 'warning',
                 code: 'NL.E1106',
                 message:
                     'Wave "w3" has after:a1, but "a1" is an item. A wave\'s after: accepts only anchors, dated milestones, or one ISO date; to make a wave wait for work, put that work in an earlier wave.',
             },
             {
                 line: 11,
-                severity: 'error',
+                severity: 'warning',
                 code: 'NL.E1104',
                 message:
                     '"wave:" is not allowed on swimlane "a": a swimlane spans every wave. Put wave: on its items, or wrap them in "group wave:w1".',
@@ -134,7 +134,7 @@ describe('waves: worked examples (specs/waves.md §11)', () => {
             },
             {
                 line: 21,
-                severity: 'error',
+                severity: 'warning',
                 code: 'NL.E1104',
                 message:
                     '"wave:" is not allowed on milestone "m". To place a milestone at the end of a wave, use after:w1.',
@@ -222,7 +222,7 @@ describe('waves: declaration rules (set S)', () => {
             expect(ds).toEqual([
                 {
                     line: 5,
-                    severity: 'error',
+                    severity: 'warning',
                     code: 'NL.E1105',
                     message:
                         '"before:" is not allowed on wave "w2". A wave\'s end comes from its items; to give a wave a deadline, add a dated milestone: milestone w2-due date:<YYYY-MM-DD> after:w2.',
@@ -456,7 +456,7 @@ describe('waves: property rules (set P)', () => {
         expect(ds.map((d) => [d.line, d.code])).toEqual([[8, 'NL.E1101']]);
     });
 
-    it('WV8: wave on a default line is the rule-23 error when the roadmap has waves', async () => {
+    it('WV8: wave on a default line is the rule-23 warning when the roadmap has waves', async () => {
         const ds = await check(
             `nowline v1\n\nconfig\n\ndefault item wave:w1\ndefault group wave:[w1, w2]\n\n` +
                 `roadmap r "R" start:2026-01-05\n\nwave w1\nwave w2\n\nswimlane s\n  item a duration:1w\n`,
@@ -464,13 +464,13 @@ describe('waves: property rules (set P)', () => {
         expect(ds).toEqual([
             {
                 line: 5,
-                severity: 'error',
+                severity: 'warning',
                 message:
                     '"wave" cannot be set on "default item". Identity-defining, sizing, sequencing, reference, and prose properties must be explicit on each entity.',
             },
             {
                 line: 6,
-                severity: 'error',
+                severity: 'warning',
                 message:
                     '"wave" cannot be set on "default group". Identity-defining, sizing, sequencing, reference, and prose properties must be explicit on each entity.',
             },

@@ -1,7 +1,7 @@
 // Status tints are theme tokens (specs/layout-phases.md section 3.9): layout
 // reads `theme.statusTint[status]` for an item bar whose resolved `bg` is the
 // theme's item default, and `theme.status[status]` for a default `fg`. An
-// explicit `bg:` / `fg:` on the item wins.
+// explicit `bg:` / `fg:` of the item's `style:` wins (a raw key on the item is NL.E0804 and ignored).
 
 import { describe, expect, it } from 'vitest';
 import { layoutRoadmap, type PositionedItem, type PositionedTrackChild } from '../src/index.js';
@@ -29,8 +29,10 @@ async function layoutItem(
     theme: (typeof THEME_NAMES)[number],
     status: string,
     extraProps = '',
+    styleBody = '',
 ): Promise<PositionedItem> {
-    const src = `nowline v1\n\nroadmap r "R" start:2026-01-05\n\nswimlane s\n  item x duration:1w status:${status}${extraProps}\n`;
+    const config = styleBody ? `config\n\nstyle own\n${styleBody}\n\n` : '';
+    const src = `nowline v1\n\n${config}roadmap r "R" start:2026-01-05\n\nswimlane s\n  item x duration:1w status:${status}${extraProps}\n`;
     const { file, resolved } = await parseAndResolve(src);
     const model = layoutRoadmap(file, resolved, { theme });
     const item = model.swimlanes[0].children.find(isPositionedItem);
@@ -51,14 +53,14 @@ describe.each(THEME_NAMES)('status tint tokens (%s theme)', (themeName) => {
         },
     );
 
-    it('an explicit bg: wins over the tint', async () => {
-        const item = await layoutItem(themeName, 'done', ' bg:#123456');
+    it('an explicit style bg: wins over the tint', async () => {
+        const item = await layoutItem(themeName, 'done', ' style:own', '  bg: #123456');
         expect(item.style.bg).toBe('#123456');
         expect(item.style.fg).toBe(theme.status.done);
     });
 
-    it('an explicit fg: wins over the status color', async () => {
-        const item = await layoutItem(themeName, 'done', ' fg:#654321');
+    it('an explicit style fg: wins over the status color', async () => {
+        const item = await layoutItem(themeName, 'done', ' style:own', '  fg: #654321');
         expect(item.style.fg).toBe('#654321');
         expect(item.style.bg).toBe(theme.statusTint.done);
     });

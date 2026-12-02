@@ -13,7 +13,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { tr } from '../../src/i18n/index.js';
-import { errorMessages, parse } from '../helpers.js';
+import { errorMessages, parse, warningMessages } from '../helpers.js';
 
 function hasError(diags: ReturnType<typeof errorMessages>, pattern: RegExp): boolean {
     return diags.some((m) => pattern.test(m));
@@ -121,13 +121,14 @@ describe('inline-date pins (after:DATE / before:DATE)', () => {
             ).toBe(true);
         });
 
-        it('NL.E0413: inline date before roadmap start: is an error', async () => {
+        it('NL.E0413: inline date before roadmap start: is a warning', async () => {
             const r = await parse(
                 `roadmap r start:2026-02-01\n` +
                     `swimlane s\n` +
                     `  item x duration:1w after:2026-01-15\n`,
             );
-            expect(hasError(errorMessages(r.diagnostics), /is before roadmap start/i)).toBe(true);
+            expect(errorMessages(r.diagnostics)).toEqual([]);
+            expect(hasError(warningMessages(r.diagnostics), /is before roadmap start/i)).toBe(true);
         });
     });
 

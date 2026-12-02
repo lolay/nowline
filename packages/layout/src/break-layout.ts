@@ -57,6 +57,7 @@ export function resolveItemBreaksX(
             end: (ref) => waveEndX(ref, ctx) ?? aheadEdgeX(ref, 'end', ctx),
             start: (ref) => ctx.entityLeftEdges.get(ref) ?? aheadEdgeX(ref, 'start', ctx),
             date: (date) => ctx.scale.forward(date),
+            beforeStart: (date) => date < ctx.scale.domain[0],
         },
         waveStart: (k) => ctx.waves?.pass.S[k - 1],
     });

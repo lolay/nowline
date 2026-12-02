@@ -13,9 +13,13 @@ import {
     containerHeaderFootnotes,
     containerOverrun,
 } from '../container-header-geometry.js';
-import { propValue, propValues } from '../dsl-utils.js';
+import { propValue } from '../dsl-utils.js';
 import { resolveEntityIcon } from '../entity-icon.js';
-import { computeContainerInlineDatePins, pickInlineDate } from '../inline-date-pin-geometry.js';
+import {
+    computeContainerInlineDatePins,
+    inlineDateTerms,
+    pickInlineDate,
+} from '../inline-date-pin-geometry.js';
 import {
     footnoteNumbersOn,
     type LayoutContext,
@@ -52,8 +56,8 @@ export class ParallelNode {
         // (specs/waves.md §5.1); each track is floored again by its own
         // wave where it is placed. A no-op without waves.
         const startX = waveFloorX(node, cursor.x, ctx);
-        const afterDate = pickInlineDate(propValues(node.properties, 'after'));
-        const beforeRaw = propValues(node.properties, 'before');
+        const afterDate = pickInlineDate(inlineDateTerms(node.properties, 'after', ctx));
+        const beforeRaw = inlineDateTerms(node.properties, 'before', ctx);
         const beforeDate = pickInlineDate(beforeRaw);
         const title = node.title ?? node.name;
         const footnotes = footnoteNumbersOn(node.name, ctx);

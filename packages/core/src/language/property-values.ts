@@ -70,7 +70,7 @@ export function checkPropertyValues(prop: EntityProperty, accept: ValidationAcce
     // An empty list parses so `labels:[]` can unset `labels:`; on any key
     // `[]` doesn't unset it needs an element (NL.E0408).
     if (val === undefined && vals.length === 0 && !UNSETTABLE_KEYS.includes(key)) {
-        acceptTr(accept, 'error', { node: prop }, 'NL.E0408', { key });
+        acceptTr(accept, 'warning', { node: prop }, 'NL.E0408', { key });
         return;
     }
 
@@ -363,7 +363,7 @@ export function checkStylePropertyEnum(
             });
         }
     } else if (unknownKeys && !STYLE_PROP_KEYS.has(key)) {
-        acceptTr(accept, 'error', { node: prop, property: 'key' }, 'NL.E0803', { key });
+        acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.E0803', { key });
     }
 }
 

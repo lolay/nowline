@@ -74,7 +74,7 @@ export function checkDefaultDeclaration(
         for (const prop of decl.properties) {
             const key = propKey(prop);
             if (banned.has(key)) {
-                accept('error', defaultBannedMessage(key, decl.entityType), { node: prop });
+                accept('warning', defaultBannedMessage(key, decl.entityType), { node: prop });
             }
         }
     }
@@ -271,10 +271,6 @@ export function checkHiddenTimelineStrip(file: NowlineFile, accept: ValidationAc
     };
     for (const layer of styleLayers('roadmap', roadmap.properties, { styles, defaults })) {
         switch (layer.level) {
-            // The roadmap line's own keys are raw style keys, an error of their
-            // own; this check never read them.
-            case 'inline':
-                break;
             case 'default':
                 apply(layer.props);
                 break;

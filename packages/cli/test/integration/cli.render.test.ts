@@ -651,7 +651,7 @@ describeBuilt('render: include diagnostics', () => {
         });
     });
 
-    it('WV8 in a child is a validation error (exit 1, not 3)', async () => {
+    it('WV8 in a child is a warning (exit 0), at the child file', async () => {
         await withTempDir(async (dir) => {
             await writeFiles(dir, {
                 'parent.nowline': parent('include "./child.nowline"'),
@@ -664,9 +664,9 @@ describeBuilt('render: include diagnostics', () => {
                 cwd: dir,
                 env: NO_LOCALE_ENV,
             });
-            expect(r.exitCode).toBe(1);
+            expect(r.exitCode).toBe(0);
             expect(r.stderr).toContain(
-                'child.nowline:2:14 error: "wave" cannot be set on "default item".',
+                'child.nowline:2:14 warning: "wave" cannot be set on "default item".',
             );
         });
     });
