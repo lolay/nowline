@@ -1,5 +1,7 @@
 # Embed bundle size review (lolay/nowline#306)
 
+Status: implemented as recommended on the same branch (`bundle.mjs` plugins, 200 KB budget, `check-size.mjs` trim checks, `test/bundle-parity.test.ts`, `specs/embed.md`). The built IIFE measures 194.75 KB gzipped (the harness numbers below omit the banner and source-map comment).
+
 Evaluation of whether `@nowline/embed`'s IIFE (`dist/nowline.min.js`) can get back under 200 KB gzipped without losing functionality. Measured at `2d842b5` on 2026-12-02.
 
 ## Answer

@@ -1,0 +1,3 @@
+```release-note:changed
+The browser embed bundle (`nowline.min.js`) is about 16 KB smaller gzipped, down to about 195 KB, with identical rendering. It no longer carries French diagnostic text it never showed: the embed's error messages are English, as they already were.
+```
