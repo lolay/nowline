@@ -27,6 +27,7 @@ import type { LayoutContext, TrackCursor } from '../layout-context.js';
 import {
     earliestBeforeCap,
     nonWorkingPinOf,
+    passesCap,
     resolvePinnedOrSequentialStart,
 } from '../start-rules.js';
 import { statusDotColor } from '../status-dot.js';
@@ -121,7 +122,7 @@ export function sequenceItem(
     let overflowBox: BoundingBox | undefined;
     let overflowAnchorId: string | undefined;
     const cap = earliestBeforeCap(beforeRaw, ctx);
-    if (cap !== undefined && durationEndX > cap.x) {
+    if (cap !== undefined && passesCap(durationEndX, cap.x)) {
         hasOverflow = true;
         // The tail covers only the late part of this item, never leftward
         // over the work ahead of it: from the cap, or from the item's start

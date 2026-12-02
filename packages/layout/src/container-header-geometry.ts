@@ -23,6 +23,7 @@ import {
     INLINE_DATE_GLYPH_TILE_SIZE_PX,
 } from './item-bar-geometry.js';
 import { estimateOwnerNameWidth, ownerGlyphSlot } from './owner-display.js';
+import { passesCap } from './start-rules.js';
 import { estimateTextWidth } from './text-measure.js';
 import { TEXT_SIZE_PX } from './themes/shared.js';
 import type {
@@ -421,7 +422,7 @@ export function containerOverrun(opts: {
         hasBeforeGlyph,
     } = opts;
     const hasIcon = Boolean(opts.hasIcon);
-    if (cap === undefined || !opts.hasChildren || endX <= cap.x) return undefined;
+    if (cap === undefined || !opts.hasChildren || !passesCap(endX, cap.x)) return undefined;
     const overrun: ContainerOverrun = { x: Math.max(cap.x, box.x), anchorId: cap.ref };
     if (headerHeight === 0) return overrun;
 

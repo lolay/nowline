@@ -134,6 +134,18 @@ export function earliestBeforeCap(
 }
 
 /**
+ * True when work whose duration ends at `endX` runs past a `before:` cap at
+ * `capX`: by more than the edge tolerance, as the barrier solver and the
+ * break resolver compare. Pixel edges are float sums (a placed cap) or one
+ * product (a forward cap, `aheadEdgeX`), so work that ends exactly on its
+ * cap must not overrun by rounding noise in one lane order only. Items,
+ * groups, parallels and swimlanes share it.
+ */
+export function passesCap(endX: number, capX: number): boolean {
+    return endX - capX > WAVE_EDGE_TOLERANCE_PX;
+}
+
+/**
  * A swimlane's `before:` overrun: its work runs from `startX` to `endX` (its
  * duration end), and the overrun box runs from the earliest cap
  * (`earliestBeforeCap`), or from `startX` when the work starts past it, to
@@ -148,7 +160,7 @@ export function laneOverrun(
 ): { box: BoundingBox; ref: string } | undefined {
     if (span.endX <= span.startX) return undefined;
     const cap = earliestBeforeCap(propValues(props, 'before'), ctx);
-    if (cap === undefined || span.endX <= cap.x) return undefined;
+    if (cap === undefined || !passesCap(span.endX, cap.x)) return undefined;
     const x = Math.max(cap.x, span.startX);
     return {
         box: { x, y: span.y, width: span.endX - x, height: span.height },

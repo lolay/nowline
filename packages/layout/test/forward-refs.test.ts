@@ -262,6 +262,23 @@ size med effort:1w
                 expect(forward.overflow).toBe(backward.overflow);
                 expect(forward.overflow).toBe(backward.starts.deploy);
             });
+
+            it(`does not overrun a cap it ends exactly on, in either lane order (${nonWorking})`, async () => {
+                // w3 and deploy's start are both 15/7 working days in: a
+                // forward cap is one product, a backward one a sum of spans,
+                // so they differ in the last bit and need the edge tolerance.
+                const web =
+                    'swimlane web "Web"\n  item w1 "W1" size:med capacity:7\n  item w2 "W2" size:med capacity:7\n  item w3 "W3" size:med capacity:7 before:deploy';
+                const platform =
+                    'swimlane platform "P"\n  item b1 "B1" size:med capacity:7\n  item b2 "B2" size:med capacity:7\n  item b3 "B3" size:med capacity:7\n  item deploy "D" duration:1w';
+                for (const order of [
+                    [web, platform],
+                    [platform, web],
+                ]) {
+                    const { overflow } = await xOf(order, nonWorking);
+                    expect(overflow).toBeUndefined();
+                }
+            });
         }
     });
 
