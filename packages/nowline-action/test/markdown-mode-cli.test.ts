@@ -17,6 +17,7 @@ vi.mock('../src/cli.js', async (importOriginal) => ({
     ensureCli: vi.fn(async () => '0.0.0-test'),
 }));
 
+import { runFileMode } from '../src/file-mode.js';
 import { runMarkdownMode } from '../src/markdown-mode.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -171,5 +172,25 @@ describeBuilt('markdown mode against the built CLI', () => {
         await run(INCLUDE_BLOCK);
 
         expect((await fs.readdir(docs)).sort()).toEqual(['partner.nowline', 'roadmap.md']);
+    });
+
+    it("applies the repo's .nowlinerc theme in file mode too when the theme input is unset", async () => {
+        await fs.writeFile(path.join(workdir, '.nowlinerc'), 'theme: dark\n', 'utf-8');
+        await fs.writeFile(path.join(workdir, 'roadmap.nowline'), SINGLE_BLOCK, 'utf-8');
+
+        const result = await runFileMode({
+            mode: 'file',
+            input: 'roadmap.nowline',
+            output: 'roadmap.svg',
+            files: '**/*.md',
+            outputDir: '.nowline/',
+            format: 'svg',
+            now: '-',
+            extraArgs: [],
+        });
+
+        expect(result.failed).toBe(0);
+        const svg = await fs.readFile(path.join(workdir, 'roadmap.svg'), 'utf-8');
+        expect(svg).toBe(cliRender(SINGLE_BLOCK, workdir, 'dark'));
     });
 });

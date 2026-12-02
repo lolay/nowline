@@ -62,6 +62,19 @@ describe('runFileMode: non-working', () => {
     });
 });
 
+describe('runFileMode: theme', () => {
+    it('passes an unset theme through, so the CLI applies the .nowlinerc theme', async () => {
+        await runFileMode({ ...BASE, theme: undefined });
+        expect(calls).toHaveLength(1);
+        expect(calls[0].theme).toBeUndefined();
+    });
+
+    it('passes an explicit theme through', async () => {
+        await runFileMode({ ...BASE, theme: 'dark' });
+        expect(calls[0].theme).toBe('dark');
+    });
+});
+
 describe('runFileMode: changed-files', () => {
     it('lists the output when it did not exist before', async () => {
         const result = await runFileMode(BASE);
