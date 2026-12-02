@@ -62,7 +62,7 @@ swimlane build "Build"
     it('emits milestones with explicit dates', async () => {
         const inputs = await buildExportInputs(SIMPLE_FIXTURE);
         const md = exportMermaid(inputs);
-        expect(md).toContain('Done :milestone, done, 2026-03-15, 0d');
+        expect(md).toContain('Done :milestone, done-2, 2026-03-15, 0d');
     });
 
     it('is deterministic for the same input', async () => {
@@ -212,7 +212,7 @@ swimlane lane "Lane"
         const md = exportMermaid(inputs);
         // Mermaid task syntax splits on `:` — the rendered task name must not
         // carry a literal colon before the first `:` separator.
-        const taskLine = md.split('\n').find((l) => l.includes('Title'));
+        const taskLine = md.split('\n').find((l) => l.includes('itle'));
         expect(taskLine).toBeDefined();
         const headPart = taskLine!.split(':', 1)[0];
         expect(headPart).not.toContain(',');

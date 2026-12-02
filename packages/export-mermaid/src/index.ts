@@ -237,9 +237,13 @@ export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}
         partCount,
     );
     const lastParts = new Map<string, string>();
-    for (const item of items) {
-        const own = parts.get(item);
-        if (item.name && own) lastParts.set(item.name, own[own.length - 1]);
+    // By explicit id, the task id a reference resolves to: the last part of a
+    // split item, or the alias of an id that is a gantt tag word.
+    for (const entity of [...anchors, ...items, ...milestones]) {
+        if (!entity.name) continue;
+        const own = parts.get(entity);
+        const id = own ? own[own.length - 1] : taskIdOf(entity, ids);
+        if (id !== entity.name) lastParts.set(entity.name, id);
     }
     if (anchors.length > 0) {
         out.push('    section Anchors');
@@ -579,13 +583,35 @@ function union(a: readonly string[], b: readonly string[]): string[] {
  * until none collides with an explicit id, a wave id, or another allocation
  * (specs/break.md decision 49). All of an item's parts share one base.
  */
+/** Words Mermaid's gantt lexer reads as task tags, so never as a task id. */
+const GANTT_TAG_WORDS: ReadonlySet<string> = new Set([
+    'active',
+    'done',
+    'crit',
+    'milestone',
+    'vert',
+]);
+
 function assignTaskIds(
     entities: readonly TaskEntity[],
     waveIds: readonly string[],
     partCount: (entity: TaskEntity) => number = () => 1,
 ): { ids: TaskIds; parts: PartIds } {
-    const taken = new Set<string>(waveIds);
+    const taken = new Set<string>([...waveIds, ...GANTT_TAG_WORDS]);
     for (const entity of entities) if (entity.name) taken.add(entity.name);
+
+    // An explicit id that is a gantt tag word (any case) would be read as a
+    // tag, not an id: give it a free alias, used everywhere the id is written.
+    const explicitId = new Map<TaskEntity, string>();
+    for (const entity of entities) {
+        if (!entity.name) continue;
+        let id = entity.name;
+        if (GANTT_TAG_WORDS.has(id.toLowerCase())) {
+            for (let n = 2; taken.has(id) || id === entity.name; n++) id = `${entity.name}-${n}`;
+            taken.add(id);
+        }
+        explicitId.set(entity, id);
+    }
 
     const parts = new Map<TaskEntity, string[]>();
     const allocateParts = (entity: TaskEntity, id: string): void => {
@@ -600,12 +626,14 @@ function assignTaskIds(
             return;
         }
     };
-    for (const entity of entities) if (entity.name) allocateParts(entity, entity.name);
+    for (const entity of entities) {
+        if (entity.name) allocateParts(entity, explicitId.get(entity) as string);
+    }
 
     const ids = new Map<TaskEntity, string>();
     for (const entity of entities) {
         if (entity.name) {
-            ids.set(entity, entity.name);
+            ids.set(entity, explicitId.get(entity) as string);
             continue;
         }
         const base = slugify(displayLabel(entity));
@@ -809,8 +837,20 @@ function escapeMermaidText(s: string): string {
 
 function escapeTaskName(s: string): string {
     // Mermaid splits the task line on `:` and `,` — strip them from the name.
-    return s.replace(/[\r\n]+/g, ' ').replace(/[:,]+/g, ' ');
+    const name = s
+        .replace(/[\r\n]+/g, ' ')
+        .replace(/[:,]+/g, ' ')
+        .trim();
+    // gantt.jison is case-insensitive and tries its section, title, includes,
+    // excludes, call, click, date and `%` comment rules before task text, so a
+    // name that opens like one is read as that statement. A leading numeric
+    // entity for the first character defeats every rule and renders the same.
+    return GANTT_STATEMENT_START.test(name) ? `&#${name.charCodeAt(0)};${name.slice(1)}` : name;
 }
+
+/** A name start the gantt lexer would take for a statement, a date or a comment. */
+const GANTT_STATEMENT_START =
+    /^(?:.?%|\d{4}-\d{2}-\d{2}|(?:section|title|includes|excludes|call|click|todaymarker|axisformat|dateformat|tickinterval|weekday|weekend|inclusiveenddates|topaxis|accdescr|acctitle|gantt)(?![a-z0-9_]))/i;
 
 function formatDrops(drops: DropCounts): string | null {
     const order: (keyof DropCounts)[] = [
