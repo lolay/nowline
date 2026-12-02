@@ -1,15 +1,3 @@
-```release-note:fixed
-`after:<swimlane>` and `before:<swimlane>` now count in the wave-order checks: an item that waits on a lane whose work runs past its wave reports `NL.E1103`, and a `before:<swimlane>` that its wave makes unmeetable reports `NL.W1100`. They were silently skipped.
-```
-
-```release-note:fixed
-A break's `after:` or `before:` that names a person, team, label, size, status, footnote or the roadmap is now `NL.E1205` (`not-schedulable`) instead of silently doing nothing.
-```
-
 ```release-note:added
 `NL.W0709` warns when an item, group, parallel, swimlane or milestone's `after:` or `before:` names a declared id that nothing schedules against (a person, team, label, size, status, footnote or the roadmap). The Mermaid export no longer writes such an id as a task id, and the MS Project summary counts it as `after-non-target`.
-```
-
-```release-note:fixed
-Editor completion for `after:` and `before:` now offers swimlanes, except the one the item sits in.
 ```
