@@ -2,7 +2,7 @@
 
 Source: lolay/nowline#259, register specs/reviews/2026-11-04-r1-full-findings.md at 874ad9a (Status and Resolution lines as left by the r3 fix review, lolay/nowline#316)
 Order: the issue's decision order
-Status: 3 of 6 recorded; next r1.f21
+Status: 4 of 6 recorded; next r1.f22
 
 Every item was re-read against the code at 874ad9a before the walk; all six still hold. Decisions that touch diagnostics are framed against `specs/dsl.md` § Diagnostic severity (S1 to S4).
 
@@ -21,7 +21,8 @@ Note: reproduced at 874ad9a without waves: exit 0, no diagnostic, Mermaid writes
 
 ## r1.f21 VS Code Export ignores the export-only `.nowlinerc` keys `ide.md` says it reads
 Kind: decision
-Outcome: pending
+Outcome: decided: implement: move the remaining export option specs into `@nowline/config`, resolve the extension's export settings over the rc layer (settings read through `inspect`, untouched defaults unset), report bad rc values like the preview's width row, and `buildCliArgs` passes only explicit settings
+Note: `pageSize` already moved to `SURFACE_OPTION_SPECS` since r1; rides with r1.f17 and r1.f29's `buildCliArgs` tests
 
 ## r1.f22 The font-resolution contract is stale and partly undocumented
 Kind: decision
