@@ -191,3 +191,12 @@ export async function writeSnapshot(name: string, svg: string): Promise<void> {
 export function isUpdateMode(): boolean {
     return process.env.UPDATE_LAYOUT_SNAPSHOTS === '1';
 }
+
+/**
+ * A missing baseline is written (and the test passes) only on a local run. In
+ * CI a sample without its `.svg`, or a deleted baseline, must fail: a gate that
+ * writes its own baseline compares nothing (r1.f30).
+ */
+export function mayWriteMissingBaseline(env: Record<string, string | undefined>): boolean {
+    return !env.CI;
+}

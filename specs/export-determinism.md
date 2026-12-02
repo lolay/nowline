@@ -202,6 +202,12 @@ unit-test matrix on purpose: it needs a compiled binary (Bun) and a browser
 (Playwright), and the binary-format goldens (pdf/png) are pinned per toolchain
 version in one canonical environment rather than per OS.
 
+The binary leg skips only on a local run with no compiled binary. With `CI` set,
+or `REQUIRE_CLI_BINARY=1`, a missing binary (or a host with no platform-suffix
+mapping) fails the gate instead of skipping it. Likewise the layout sample
+snapshots write a missing baseline only locally; with `CI` set a missing
+baseline fails.
+
 **Source-path normalization.** The JSON serializer echoes the absolute source
 path into its bytes (`file.uri`). That path is an *input*, not engine output,
 and is machine-specific (`/Users/you/…` vs `/home/runner/…`), so for `json`
