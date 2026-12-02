@@ -220,7 +220,9 @@ Things that bite:
       resolve against that directory. `<markdown-dir>` is that directory
       relative to the repo root (empty at the root), so identical blocks
       in directories with different includes or rc get separate images.
-      A markdown file outside the repo root fails.
+      Paths are resolved through symlinks first: a markdown file whose
+      real path is outside the repo root fails, and a file matched
+      twice through a symlinked directory renders once.
     - Inserts (or refreshes) an HTML-comment-fenced image reference
       below the block. Idempotent across runs — the same input
       produces the same output and the same markdown.

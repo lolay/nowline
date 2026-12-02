@@ -166,6 +166,66 @@ describe('runMarkdownMode', () => {
         }
     });
 
+    // Symlinks need Developer Mode or admin on Windows runners.
+    it.skipIf(process.platform === 'win32')(
+        'fails a markdown symlink that points outside the repository root',
+        async () => {
+            const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-action-outside-'));
+            try {
+                await fs.writeFile(path.join(outside, 'far.md'), MARKDOWN_FIXTURE, 'utf-8');
+                await fs.symlink(path.join(outside, 'far.md'), path.join(workdir, 'link.md'));
+
+                const result = await runMarkdownMode({
+                    mode: 'markdown',
+                    files: 'link.md',
+                    outputDir: '.nowline/',
+                    format: 'svg',
+                    theme: 'light',
+                    extraArgs: [],
+                });
+
+                expect(result).toMatchObject({ rendered: 0, failed: 2, changedFiles: [] });
+                expect(await fs.readFile(path.join(outside, 'far.md'), 'utf-8')).toBe(
+                    MARKDOWN_FIXTURE,
+                );
+            } finally {
+                await fs.rm(outside, { recursive: true, force: true });
+            }
+        },
+    );
+
+    it.skipIf(process.platform === 'win32')(
+        'renders a file reached through a symlinked directory once, under its real directory',
+        async () => {
+            await fs.mkdir(path.join(workdir, 'docs', 'v2'), { recursive: true });
+            await fs.rename(
+                path.join(workdir, 'roadmap.md'),
+                path.join(workdir, 'docs', 'v2', 'roadmap.md'),
+            );
+            await fs.symlink('v2', path.join(workdir, 'docs', 'latest'), 'dir');
+            const inputs = {
+                mode: 'markdown',
+                files: '**/*.md',
+                outputDir: '.nowline/',
+                format: 'svg',
+                theme: 'light',
+                extraArgs: [],
+            } as const;
+
+            const first = await runMarkdownMode(inputs);
+
+            expect(first).toMatchObject({ rendered: 2, failed: 0 });
+            expect(first.changedFiles.sort()).toEqual(
+                expect.arrayContaining(['docs/v2/roadmap.md']),
+            );
+            for (const f of first.changedFiles.filter((f) => f.endsWith('.svg'))) {
+                expect(f).toMatch(/^\.nowline\/docs\/v2\/nowline-[0-9a-f]{12}\.svg$/);
+            }
+            const second = await runMarkdownMode(inputs);
+            expect(second).toMatchObject({ rendered: 2, failed: 0, changedFiles: [] });
+        },
+    );
+
     it('is idempotent on a second run with no source changes', async () => {
         await runMarkdownMode({
             mode: 'markdown',

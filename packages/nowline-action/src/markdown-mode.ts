@@ -15,7 +15,9 @@ const DEFAULT_GLOB_IGNORE = ['**/node_modules/**', '**/.git/**'];
 export async function runMarkdownMode(inputs: ActionInputs): Promise<RunResult> {
     await ensureCli(inputs.cliVersion);
 
-    const repoRoot = process.cwd();
+    // Real paths throughout: the outside-root check and the mirrored image
+    // directory must see where a symlinked markdown file actually lives.
+    const repoRoot = await fs.realpath(process.cwd());
     const outputDir = path.resolve(repoRoot, inputs.outputDir);
     await fs.mkdir(outputDir, { recursive: true });
 
@@ -34,8 +36,14 @@ export async function runMarkdownMode(inputs: ActionInputs): Promise<RunResult> 
     let rendered = 0;
     let failed = 0;
     const changedFiles: string[] = [];
+    // A symlinked directory makes the glob match one file under two paths;
+    // rendering it twice would rewrite its image links back and forth.
+    const seen = new Set<string>();
 
-    for (const mdPath of markdownFiles) {
+    for (const matchedPath of markdownFiles) {
+        const mdPath = await fs.realpath(matchedPath);
+        if (seen.has(mdPath)) continue;
+        seen.add(mdPath);
         const fileResult = await processMarkdownFile({
             mdPath,
             repoRoot,
