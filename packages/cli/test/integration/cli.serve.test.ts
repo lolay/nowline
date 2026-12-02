@@ -4,7 +4,7 @@ import * as http from 'node:http';
 import * as path from 'node:path';
 import { tr } from '@nowline/core';
 import { describe, expect, it } from 'vitest';
-import { packageRoot, withTempDir } from '../helpers.js';
+import { packageRoot, runCliBuilt, withTempDir } from '../helpers.js';
 
 const distEntry = path.join(packageRoot, 'dist', 'index.js');
 const hasBuild = existsSync(distEntry);
@@ -376,10 +376,30 @@ describeBuilt('--serve integration (requires `pnpm build`)', () => {
     });
 
     it('--serve -o - is a usage error', async () => {
-        const { runCliBuilt } = await import('../helpers.js');
         const r = await runCliBuilt(['--serve', 'foo.nowline', '-o', '-']);
         expect(r.exitCode).toBe(2);
         expect(r.stderr).toMatch(/stdout|-o -/i);
+    });
+
+    it('exits 3 with a one-line message when the port is busy', async () => {
+        await withTempDir(async (dir) => {
+            const source = path.join(dir, 'r.nowline');
+            await fs.writeFile(
+                source,
+                'nowline v1\n\nroadmap r1 "One"\n\nswimlane a "A"\n  item x duration:1w\n',
+            );
+            const holder = http.createServer();
+            await new Promise<void>((resolve) => holder.listen(0, '127.0.0.1', () => resolve()));
+            const port = (holder.address() as { port: number }).port;
+            try {
+                const result = await runCliBuilt(['--serve', source, '--port', String(port)]);
+                expect(result.exitCode).toBe(3);
+                expect(result.stderr).toContain(`nowline: cannot listen on 127.0.0.1:${port}`);
+                expect(result.stderr).not.toMatch(/\n\s+at /);
+            } finally {
+                await new Promise<void>((resolve) => holder.close(() => resolve()));
+            }
+        });
     });
 });
 
