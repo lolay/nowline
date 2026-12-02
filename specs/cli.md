@@ -193,7 +193,7 @@ nowline                                          # no args → prints help, exit
 
 ### `--serve`
 
-Start a local dev server that watches a `.nowline` file and live-reloads the rendered output in the browser. Primarily for editors without a native preview panel (Neovim, Emacs, Sublime, etc.).
+Start a local dev server that watches a `.nowline` file and live-reloads the rendered output in the browser. Primarily for editors without a native preview panel (Neovim, Emacs, Sublime, etc.). It re-renders on every change and reads assets through the same asset-root guard as render, which resolves symlinks but checks before it reads: don't serve a directory that untrusted users can write to (see [`architecture.md`](./architecture.md#local-asset-resolution) on asset resolution).
 
 ```bash
 nowline roadmap.nowline --serve
