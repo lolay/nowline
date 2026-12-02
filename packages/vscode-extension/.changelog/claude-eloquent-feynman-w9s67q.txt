@@ -1,0 +1,3 @@
+```release-note:changed
+The `nowline.export.fonts.sans` and `.mono` descriptions no longer say an empty value uses the platform font probe: it uses `NOWLINE_FONT_SANS` / `NOWLINE_FONT_MONO` if set, then the `.nowlinerc` `fontSans` / `fontMono`, then the bundled DejaVu pair. `nowline.export.fonts.headless` now says it also ignores those variables and the rc fonts, and Export applies them in that order.
+```

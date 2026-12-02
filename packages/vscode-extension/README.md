@@ -145,9 +145,9 @@ Locale uses two chains, mirroring the CLI:
 | `nowline.export.pdf.pageSize` | `letter` | `--page-size` | Preset (`letter`, `a4`, `tabloid`, …), `content`, or `WxHunit`. Left at the default, `.nowlinerc` `pdfPageSize` applies. |
 | `nowline.export.pdf.orientation` | `auto` | `--orientation` | `auto` / `portrait` / `landscape`. Left at the default, `.nowlinerc` `pdfOrientation` applies. |
 | `nowline.export.pdf.margin` | `36pt` | `--margin` | PDF page margin (e.g. `36pt`, `0.5in`, `12mm`). Left at the default, `.nowlinerc` `pdfMargin` applies. |
-| `nowline.export.fonts.sans` | `""` | `--font-sans` | Sans font for PDF/PNG (path or alias). Empty falls through to `.nowlinerc` `fontSans`. |
-| `nowline.export.fonts.mono` | `""` | `--font-mono` | Mono font for PDF/PNG. Empty falls through to `.nowlinerc` `fontMono`. |
-| `nowline.export.fonts.headless` | `false` | `--headless` | Force the bundled DejaVu fonts for byte-stable output. Off falls through to `.nowlinerc` `headlessFonts`. |
+| `nowline.export.fonts.sans` | `""` | `--font-sans` | Sans font for PDF/PNG (path or alias). Empty falls through to `NOWLINE_FONT_SANS`, then `.nowlinerc` `fontSans`, then the bundled DejaVu. |
+| `nowline.export.fonts.mono` | `""` | `--font-mono` | Mono font for PDF/PNG. Empty falls through to `NOWLINE_FONT_MONO`, then `.nowlinerc` `fontMono`, then the bundled DejaVu. |
+| `nowline.export.fonts.headless` | `false` | `--headless` | Force the bundled DejaVu fonts for byte-stable output, ignoring `NOWLINE_FONT_*` and the rc fonts. Off falls through to `.nowlinerc` `headlessFonts`. |
 | `nowline.export.png.scale` | `1` | `--scale` | Raster scale factor for PNG export; 1 is the SVG's own pixel size. |
 | `nowline.export.msproj.start` | `""` | `--start` | MS Project export start date. Empty uses the roadmap's `start:`, else today. |
 

@@ -96,6 +96,8 @@ describe('resolveExportOptions', () => {
             marginPt: undefined,
             fontSans: undefined,
             fontMono: undefined,
+            rcFontSans: undefined,
+            rcFontMono: undefined,
             headless: false,
             useSystemFonts: false,
             defaultFormat: undefined,
@@ -120,8 +122,10 @@ describe('resolveExportOptions', () => {
         expect(options.pageSize).toEqual({ kind: 'preset', name: 'a4' });
         expect(options.orientation).toBe('landscape');
         expect(options.marginPt).toBe(36);
-        expect(options.fontSans).toBe('/fonts/sans.ttf');
-        expect(options.fontMono).toBe('/fonts/mono.ttf');
+        // The rc fonts stay apart from the settings, so NOWLINE_FONT_* ranks between.
+        expect(options.fontSans).toBeUndefined();
+        expect(options.rcFontSans).toBe('/fonts/sans.ttf');
+        expect(options.rcFontMono).toBe('/fonts/mono.ttf');
         expect(options.headless).toBe(true);
         expect(options.useSystemFonts).toBe(true);
         expect(options.defaultFormat).toBe('pdf');
@@ -135,6 +139,7 @@ describe('resolveExportOptions', () => {
         });
         expect(options.pageSize).toEqual({ kind: 'preset', name: 'legal' });
         expect(options.fontSans).toBe('/set.ttf');
+        expect(options.rcFontSans).toBe('/rc.ttf');
         expect(options.orientation).toBe('portrait');
         expect(options.headless).toBe(true);
     });
@@ -146,7 +151,8 @@ describe('resolveExportOptions', () => {
         });
         expect(options.pageSize).toEqual({ kind: 'preset', name: 'a4' });
         expect(options.marginPt).toBe(20);
-        expect(options.fontSans).toBe('/rc.ttf');
+        expect(options.fontSans).toBeUndefined();
+        expect(options.rcFontSans).toBe('/rc.ttf');
     });
 
     it('ignores the rc when the caller passes none (nowline.ignoreRcFile)', () => {

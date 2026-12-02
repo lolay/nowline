@@ -124,12 +124,16 @@ FONT OPTIONS (png, pdf)
       --font-sans <ref>   Override the sans font: a .ttf/.otf/.ttc path or a
                           known alias. A variable font is not rasterizable and
                           is replaced by bundled DejaVu (error under --strict).
-      --font-mono <ref>   Override the mono font (path or alias; same rules).
+                          Order: this flag, NOWLINE_FONT_SANS, rc fontSans.
+      --font-mono <ref>   Override the mono font (path or alias; same rules,
+                          NOWLINE_FONT_MONO, rc fontMono).
       --use-system-fonts  Opt in to the platform font probe; the first static
                           installed font wins (variable fonts skipped), bundled
                           if none. Output then varies by machine.
-      --headless          Force the bundled DejaVu pair, ignoring system fonts
-                          and --use-system-fonts. Implied in CI without a TTY.
+      --headless          Force the bundled DejaVu pair, ignoring system fonts,
+                          --use-system-fonts, NOWLINE_FONT_* and the rc fonts.
+                          Also NOWLINE_HEADLESS=1. CI without a TTY only skips
+                          the system probe; a font set by env or rc is kept.
 
 SERVE OPTIONS
   -p, --port <n>          Port (default: 4318).

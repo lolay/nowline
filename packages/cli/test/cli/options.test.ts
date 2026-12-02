@@ -53,8 +53,9 @@ describe('resolveCliOptions', () => {
         });
         expect(options).toMatchObject({
             defaultFormat: 'png',
-            fontSans: 'Inter',
-            fontMono: undefined,
+            fontSans: undefined,
+            rcFontSans: 'Inter',
+            rcFontMono: undefined,
             headless: true,
             useSystemFonts: false,
             rcLocale: 'fr',
@@ -65,7 +66,17 @@ describe('resolveCliOptions', () => {
 
     it('lets a flag override a CLI-only rc key', () => {
         const options = resolve(['--font-sans', 'Lato', '--headless'], { fontSans: 'Inter' });
-        expect(options).toMatchObject({ fontSans: 'Lato', headless: true });
+        expect(options).toMatchObject({ fontSans: 'Lato', rcFontSans: 'Inter', headless: true });
+    });
+
+    it('keeps the rc fonts out of the flag fonts, so the env can rank between them', () => {
+        const options = resolve(['--font-mono', 'Fira'], { fontSans: 'Inter', fontMono: 'Hack' });
+        expect(options).toMatchObject({
+            fontSans: undefined,
+            fontMono: 'Fira',
+            rcFontSans: 'Inter',
+            rcFontMono: 'Hack',
+        });
     });
 
     it('anchors the default now-line in the --timezone zone', () => {

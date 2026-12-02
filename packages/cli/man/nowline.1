@@ -449,13 +449,52 @@ Default:
 .It Fl -font-sans Ar ref
 Sans font for PNG/PDF: TTF/OTF path, or alias
 .Pq Sy sf , helvetica , dejavu , ... .
-Default: platform probe \(-> bundled DejaVu fallback.
+Default: the bundled DejaVu pair on every OS.
+Per role, the first of these that is set wins:
+this flag,
+.Ev NOWLINE_FONT_SANS ,
+the
+.Sy fontSans
+key of
+.Pa .nowlinerc ,
+then the bundled pair.
+An explicit headless request
+.Pq Fl -headless ,
+.Ev NOWLINE_HEADLESS
+or
+.Sy headlessFonts )
+outranks the environment variable and the rc key, but not this flag.
 .It Fl -font-mono Ar ref
 Monospace font for PNG/PDF; same resolution chain as
-.Fl -font-sans .
+.Fl -font-sans ,
+with
+.Ev NOWLINE_FONT_MONO
+and the
+.Sy fontMono
+rc key.
+.It Fl -use-system-fonts
+Opt in to the platform font probe: the first static installed font wins
+(variable fonts are skipped), the bundled pair if none.
+Output then varies by machine.
+Only fonts that no flag, environment variable or rc key names are probed.
 .It Fl -headless
-Skip the platform font probe and force the bundled DejaVu pair.
+Force the bundled DejaVu pair, ignoring system fonts,
+.Fl -use-system-fonts ,
+.Ev NOWLINE_FONT_SANS ,
+.Ev NOWLINE_FONT_MONO
+and the rc font keys.
+A
+.Fl -font-sans
+or
+.Fl -font-mono
+flag still applies to its role.
 Output is byte-stable across machines.
+CI without a TTY
+.Pq Ev CI Ns = Ns Sy true
+only skips the system-font probe: it never overrides a font that
+.Ev NOWLINE_FONT_SANS ,
+.Ev NOWLINE_FONT_MONO
+or the rc names.
 .It Fl -start Ar date
 MS Project: project start date
 .Pq Pa YYYY-MM-DD .
@@ -544,6 +583,36 @@ and
 .Xr ssh 1 .
 .Sh ENVIRONMENT
 .Bl -tag -width Ev
+.It Ev NOWLINE_FONT_SANS , NOWLINE_FONT_MONO
+Sans and monospace font for PNG/PDF: a TTF/OTF path or alias.
+Rank below
+.Fl -font-sans
+and
+.Fl -font-mono ,
+above the
+.Sy fontSans
+and
+.Sy fontMono
+rc keys.
+.Fl -headless
+and
+.Ev NOWLINE_HEADLESS
+outrank them.
+.It Ev NOWLINE_HEADLESS
+.Sy 1
+or
+.Sy true
+forces the bundled DejaVu pair, like
+.Fl -headless .
+.It Ev CI
+.Sy true
+or
+.Sy 1
+without a TTY on stdout skips the system-font probe.
+It does not override
+.Ev NOWLINE_FONT_SANS ,
+.Ev NOWLINE_FONT_MONO
+or the rc font keys.
 .It Ev LC_ALL , LC_MESSAGES , LANG
 Operator locale fallback when
 .Fl -locale

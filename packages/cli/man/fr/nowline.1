@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:f4adbb5e4b8b5fc5eab3081fce70ca14fdfcf9b2a6ce9310c685aab61b608738
+.\" translated-from: nowline.1 sha256:ad6d55e600eafcb97f3275211a6e35ac6edb1928c4c94ce7fcb243463be7c7b2
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -471,14 +471,57 @@ Par défaut\ :
 .It Fl -font-sans Ar réf
 Police sans-serif pour PNG/PDF\ : chemin TTF/OTF, ou alias
 .Pq Sy sf , helvetica , dejavu , ... .
-Par défaut\ : sondage de la plateforme \(-> repli sur DejaVu intégré.
+Par défaut\ : la paire DejaVu intégrée, sur tous les systèmes.
+Pour chaque rôle, la première source définie l'emporte\ :
+cette option,
+.Ev NOWLINE_FONT_SANS ,
+la clé
+.Sy fontSans
+de
+.Pa .nowlinerc ,
+puis la paire intégrée.
+Une demande explicite de mode sans interface
+.Pq Fl -headless ,
+.Ev NOWLINE_HEADLESS
+ou
+.Sy headlessFonts )
+l'emporte sur la variable d'environnement et sur la clé du fichier rc,
+mais pas sur cette option.
 .It Fl -font-mono Ar réf
 Police monospace pour PNG/PDF\ ; même chaîne de résolution que
-.Fl -font-sans .
+.Fl -font-sans ,
+avec
+.Ev NOWLINE_FONT_MONO
+et la clé rc
+.Sy fontMono .
+.It Fl -use-system-fonts
+Active le sondage des polices de la plateforme\ : la première police
+statique installée l'emporte (les polices variables sont ignorées), sinon la
+paire intégrée.
+La sortie varie alors d'une machine à l'autre.
+Seules les polices qu'aucune option, variable d'environnement ou clé rc ne
+nomme sont sondées.
 .It Fl -headless
-Saute le sondage de polices de la plateforme et force la paire DejaVu
-intégrée.
+Force la paire DejaVu intégrée, sans tenir compte des polices du système, de
+.Fl -use-system-fonts ,
+de
+.Ev NOWLINE_FONT_SANS ,
+de
+.Ev NOWLINE_FONT_MONO
+ni des clés rc de police.
+Une option
+.Fl -font-sans
+ou
+.Fl -font-mono
+s'applique toujours à son rôle.
 La sortie est stable octet par octet entre machines.
+L'intégration continue sans terminal
+.Pq Ev CI Ns = Ns Sy true
+saute seulement le sondage des polices du système\ : elle ne remplace jamais
+une police que
+.Ev NOWLINE_FONT_SANS ,
+.Ev NOWLINE_FONT_MONO
+ou le fichier rc nomment.
 .It Fl -start Ar date
 MS Project\ : date de début du projet
 .Pq Pa AAAA-MM-JJ .
@@ -570,6 +613,35 @@ et
 .Xr ssh 1 .
 .Sh ENVIRONNEMENT
 .Bl -tag -width Ev
+.It Ev NOWLINE_FONT_SANS , NOWLINE_FONT_MONO
+Police sans-serif et police monospace pour PNG/PDF\ : chemin TTF/OTF ou alias.
+Elles passent après
+.Fl -font-sans
+et
+.Fl -font-mono ,
+et avant les clés rc
+.Sy fontSans
+et
+.Sy fontMono .
+.Fl -headless
+et
+.Ev NOWLINE_HEADLESS
+l'emportent sur elles.
+.It Ev NOWLINE_HEADLESS
+.Sy 1
+ou
+.Sy true
+force la paire DejaVu intégrée, comme
+.Fl -headless .
+.It Ev CI
+.Sy true
+ou
+.Sy 1
+sans terminal sur la sortie standard saute le sondage des polices du système.
+Cette variable ne remplace pas
+.Ev NOWLINE_FONT_SANS ,
+.Ev NOWLINE_FONT_MONO
+ni les clés rc de police.
 .It Ev LC_ALL , LC_MESSAGES , LANG
 Locale de repli pour l'opérateur lorsque
 .Fl -locale

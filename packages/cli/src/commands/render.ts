@@ -131,6 +131,8 @@ export async function renderHandler(options: RenderHandlerOptions): Promise<void
         assertExportSettingsValid: () => cliOptions.assertExportSettingsValid(),
         fontSans: cliOptions.fontSans,
         fontMono: cliOptions.fontMono,
+        rcFontSans: cliOptions.rcFontSans,
+        rcFontMono: cliOptions.rcFontMono,
         headless: cliOptions.headless,
         useSystemFonts: cliOptions.useSystemFonts,
         scale: args.scale,
@@ -223,6 +225,9 @@ interface ProduceArgs {
     assertExportSettingsValid: () => void;
     fontSans?: string;
     fontMono?: string;
+    /** The rc fonts, ranked below `NOWLINE_FONT_*` (see `resolveFonts`). */
+    rcFontSans?: string;
+    rcFontMono?: string;
     headless: boolean;
     /** Opt in to system-font probing for raster/PDF export (bundled-first by default). */
     useSystemFonts: boolean;
@@ -401,6 +406,8 @@ async function resolveNodeFonts(
     const result = await resolveFonts({
         fontSans: args.fontSans,
         fontMono: args.fontMono,
+        rcFontSans: args.rcFontSans,
+        rcFontMono: args.rcFontMono,
         headless: args.headless,
         useSystemFonts: args.useSystemFonts,
     });

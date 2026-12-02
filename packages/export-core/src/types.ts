@@ -70,7 +70,7 @@ export type PdfOrientation = 'portrait' | 'landscape' | 'auto';
 // Font resolver -------------------------------------------------------------
 
 /** Where the resolver landed when it stopped. */
-export type FontSource = 'flag' | 'env' | 'headless' | 'probe' | 'bundled';
+export type FontSource = 'flag' | 'env' | 'rc' | 'headless' | 'probe' | 'bundled';
 
 export type FontRole = 'sans' | 'mono';
 

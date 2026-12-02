@@ -74,6 +74,11 @@ const FLAG_NAMES: Readonly<Partial<Record<CliOptionKey, string>>> = {
     start: '--start',
 };
 
+const FONT_SPECS = {
+    fontSans: CLI_OPTION_SPECS.fontSans,
+    fontMono: CLI_OPTION_SPECS.fontMono,
+};
+
 // ---- Resolution -------------------------------------------------------------
 
 export interface CliOptions {
@@ -84,8 +89,15 @@ export interface CliOptions {
     margin?: number;
     /** The rc `defaultFormat`; the `--format` flag is resolved by `resolveFormat`. */
     defaultFormat?: string;
+    /** `--font-sans` / `--font-mono` only; the rc fonts are `rcFontSans` / `rcFontMono`. */
     fontSans?: string;
     fontMono?: string;
+    /**
+     * The rc `fontSans` / `fontMono`, kept apart from the flags so the resolver
+     * can rank them flag, then `NOWLINE_FONT_*`, then rc (`resolveFonts`).
+     */
+    rcFontSans?: string;
+    rcFontMono?: string;
     headless: boolean;
     useSystemFonts: boolean;
     /**
@@ -133,6 +145,9 @@ export function resolveCliOptions(
         { zone: zone.zone, clock },
     );
     const { values, errors: cliErrors } = resolveOptions(CLI_OPTION_SPECS, layers);
+    // The fonts are not merged: the env sits between the flag and the rc.
+    const flagFonts = resolveOptions(FONT_SPECS, layers.slice(0, 1)).values;
+    const rcFonts = resolveOptions(FONT_SPECS, layers.slice(1)).values;
     const failures = new Map<string, OptionError<CliOptionKey>>(
         [...surfaceErrors, ...cliErrors].map((error) => [error.key, error]),
     );
@@ -146,8 +161,10 @@ export function resolveCliOptions(
         orientation: values.orientation,
         margin: values.margin,
         defaultFormat: values.defaultFormat,
-        fontSans: values.fontSans,
-        fontMono: values.fontMono,
+        fontSans: flagFonts.fontSans,
+        fontMono: flagFonts.fontMono,
+        rcFontSans: rcFonts.fontSans,
+        rcFontMono: rcFonts.fontMono,
         headless: values.headless ?? false,
         useSystemFonts: values.useSystemFonts ?? false,
         assetRoot: absoluteAssetRoot(values.assetRoot, args.assetRoot !== undefined, rcPath, cwd),
