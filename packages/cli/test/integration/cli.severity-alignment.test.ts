@@ -288,3 +288,38 @@ describeBuilt('NL.E0804 in an included file', () => {
         expect(bad.stdout).toBe(good.stdout);
     });
 });
+
+describeBuilt('review follow-ups: included values, surviving break terms, inherited start', () => {
+    const root = 'nowline v1\ninclude "child.nowline"\nroadmap r "R" start:2026-01-05\n';
+
+    it('an included roadmap declaration still gets the per-property value checks (NL.E0400)', async () => {
+        const child =
+            'nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a duration:wat\n';
+        const alone = await render(child);
+        const included = await render(root, { 'child.nowline': child });
+        expect(alone.stderr).toContain('Invalid duration "wat"');
+        expect(included.exitCode).toBe(1);
+        expect(included.stderr).toContain('child.nowline');
+        expect(included.stderr).toContain('Invalid duration "wat"');
+    });
+
+    it('a list whose only other term is a dropped date has no surviving term (NL.E1205)', async () => {
+        const out = await render(
+            `${HEAD}person sam "Sam"\nswimlane s\n  item a "A" duration:2w\n  item b "B" duration:4w\n    break after:[sam, 2025-12-01] duration:1w\n`,
+        );
+        expect(out.exitCode).toBe(1);
+        expect(out.stderr).toContain('error: after:sam');
+        expect(out.stderr).toContain('which nothing schedules against');
+    });
+
+    it('an included file with no roadmap line judges its breaks against the parent start', async () => {
+        const out = await render(root, {
+            'child.nowline':
+                'nowline v1\nswimlane s\n  item a "A" duration:2w\n    break after:2025-12-01 duration:1w\n',
+        });
+        expect(out.exitCode).toBe(1);
+        expect(out.stderr).toContain('child.nowline');
+        expect(out.stderr).toContain('is before roadmap start 2026-01-05');
+        expect(out.stderr).toContain('error: A break needs exactly two');
+    });
+});

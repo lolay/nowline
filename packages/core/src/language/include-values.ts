@@ -41,7 +41,11 @@ import { checkNoRawStyleProperties, RAW_STYLE_CHECKED_TYPES } from './raw-style.
  * dropped, so a `start:` of its own, when it declares one, judges it in place of its
  * parent's; with none it takes its parent's, as any other child does.
  */
-function childStart(parent: NowlineFile, edge: WaveIncludeEdge, inherited: StartState): StartState {
+export function childStart(
+    parent: NowlineFile,
+    edge: WaveIncludeEdge,
+    inherited: StartState,
+): StartState {
     const child = edge.childFile;
     // A partial AST could hold a `start:` the parser mangled or lost (rule 13).
     if (hasParseErrors(child)) return UNJUDGED_START;
@@ -106,7 +110,8 @@ export function checkIncludedValues(
                     node as unknown as Parameters<typeof checkNoRawStyleProperties>[0],
                     accept,
                 );
-            } else if (isEntityProperty(node)) checkPropertyValues(node, accept);
+            }
+            if (isEntityProperty(node)) checkPropertyValues(node, accept);
             else if (isStyleProperty(node)) {
                 checkStylePropertyEnum(node, accept, { unknownKeys: false });
             } else if (isNonWorkingDeclaration(node) || isWorkingDeclaration(node)) {

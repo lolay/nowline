@@ -2929,6 +2929,9 @@ root file, in any include mode: an invalid duration, date, link or style
 value is the same error the file gives on its own
 .Pq for example Sy NL.E0400 ,
 reported in the included file at the property's line.
+An error fails the run; a warning in an included file
+.Pq for example Sy NL.E0804
+is reported there too and does not.
 So is a color name that no
 .Sy color
 declaration settles

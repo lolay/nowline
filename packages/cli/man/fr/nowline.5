@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:ab71ef8607864b313ad5944122bb104fc3516ab6336661b1bf7f63a88dffa5fd
+.\" translated-from: nowline.5 sha256:ad4c4225c0b34feba37cf733615354995594a2d320c0cda0c3e6fa146c6cec24
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -3080,6 +3080,9 @@ le fichier racine, quel que soit le mode d'inclusion\ : une durée, une date, un
 invalide donne la même erreur que le fichier seul
 .Pq par exemple Sy NL.E0400 ,
 signalée dans le fichier inclus à la ligne de la propriété.
+Une erreur fait échouer l'exécution\ ; un avertissement dans un fichier inclus
+.Pq par exemple Sy NL.E0804
+y est signalé aussi, sans la faire échouer.
 Il en va de même d'un nom de couleur qu'aucune déclaration
 .Sy color
 ne résout
