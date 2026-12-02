@@ -3,9 +3,7 @@ nowline v1
 config
 
 scale
-  name: weeks
   label-every: 2
-  label: "W{n}"
 
 calendar
   days-per-week: 5

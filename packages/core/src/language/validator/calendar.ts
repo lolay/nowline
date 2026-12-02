@@ -24,7 +24,7 @@ import {
     replacesPresetWeekend,
 } from '../calendar-declarations.js';
 import { calendarDateValues } from '../property-values.js';
-import { entityTypeLabel } from '../validator-utils.js';
+import { entityTypeLabel, suggestKey } from '../validator-utils.js';
 import type { DiagnosticInfo } from './support.js';
 import { acceptTr } from './support.js';
 import { CALENDAR_FIELDS, INTEGER_RE, SCALE_FIELDS } from './tables.js';
@@ -106,11 +106,13 @@ export function checkScaleBlock(block: ScaleBlock, accept: ValidationAcceptor): 
     for (const prop of block.properties) {
         const key = propKey(prop);
         if (!SCALE_FIELDS.has(key)) {
-            accept(
-                'warning',
-                `Unknown scale property "${key}". Allowed: ${[...SCALE_FIELDS].join(', ')}.`,
-                { node: prop, property: 'key' },
-            );
+            // `name:` and `label:` were documented once but never read, so they
+            // draw the same warning as any other key the block does not take.
+            acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0700', {
+                key,
+                entity: entityTypeLabel(block),
+                suggested: suggestKey(key, [...SCALE_FIELDS]) ?? '',
+            });
             continue;
         }
         if (seen.has(key)) {

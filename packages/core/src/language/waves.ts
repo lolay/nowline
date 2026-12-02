@@ -10,7 +10,8 @@
 //     rule-23 message for `wave` on a default line), WV9 NL.W0702
 //     (`evaluateWaveProperties`).
 // WV2 is the validator's existing `checkUniqueIdentifiers` (NL.E0300). The G
-// rules (WV10-WV12) live in `waves-order.ts`, which builds on `assignWaves`.
+// rules (WV10 and WV11) live in `waves-order.ts`, which builds on `assignWaves`;
+// so does WV12, which needs no waves.
 
 import type { AstNode } from 'langium';
 import type {

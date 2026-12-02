@@ -18,6 +18,7 @@ import {
     isSwimlaneDeclaration,
     isWaveDeclaration,
 } from '../generated/ast.js';
+import { findWrittenProp } from '../util/props.js';
 import { declarations } from './ast-walk.js';
 
 /**
@@ -52,4 +53,29 @@ export function nonTargetIds(file: NowlineFile): Set<string> {
     }
     for (const id of targets) others.delete(id);
     return others;
+}
+
+/**
+ * The ids of the milestones declared in `file` with no `date:`. Layout places
+ * such a milestone after all work, so an `after:` or `before:` on an item,
+ * group, parallel or swimlane that names one is read by nothing (NL.W1101) and
+ * the exporters leave it out. A milestone's own `after:` is the exception:
+ * layout resolves milestones in declaration order, so it reads one declared
+ * before it. An id counts only when no other schedule target shares it (a
+ * repeated id is NL.E0300's, and the other target is the one a schedule reads).
+ */
+export function floatingMilestoneIds(file: NowlineFile): Set<string> {
+    const floating = new Set<string>();
+    const others = new Set<string>();
+    for (const node of declarations(file, { roadmap: true })) {
+        const name = (node as { name?: string }).name;
+        if (!name) continue;
+        if (isMilestoneDeclaration(node) && !findWrittenProp(node.properties, 'date')) {
+            floating.add(name);
+        } else if (isScheduleTarget(node)) {
+            others.add(name);
+        }
+    }
+    for (const id of others) floating.delete(id);
+    return floating;
 }

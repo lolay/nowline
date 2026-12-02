@@ -82,6 +82,7 @@ export {
     waveIndexMap,
 } from './language/waves.js';
 export {
+    evaluateFloatingReferences,
     evaluateWaveOrder,
     type WaveOrderOptions,
     type WaveOrderScope,

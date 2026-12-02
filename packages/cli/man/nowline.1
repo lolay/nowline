@@ -239,7 +239,17 @@ Use
 for standard output (Unix dash convention).
 Default:
 .Pa <cwd>/<input-base>.<format> .
-Existing files are silently overwritten.
+Existing files are silently overwritten, except that a default output which is
+the input file itself (the same real path, so a symlink, a hard link or
+.Pa ./x.nowline
+counts) exits 2 without writing.
+Pass
+.Fl o Ar -
+or
+.Fl o Ar path
+to choose the destination; an explicit
+.Fl o
+naming the input is still honoured.
 .It Fl -input-format Ar fmt
 Force input format:
 .Sy nowline | json .

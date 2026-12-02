@@ -27,7 +27,7 @@ describe('exportMermaid: ids that are gantt tag words', () => {
         const out = await lines(`swimlane s "S"
   item a "A" duration:1w
   item b "B" duration:1w after:done
-milestone done "M" after:a
+milestone done "M" date:2026-02-02
 `);
         expect(out.some((l) => /^ {4}M :milestone, done-2, /.test(l))).toBe(true);
         expect(out.some((l) => /^ {4}B :b, after done-2 a, /.test(l))).toBe(true);
@@ -95,6 +95,8 @@ describe('exportMermaid: task names vs the gantt lexer', () => {
   item h "Sectional work" duration:1w
   item i "Fix #123 regression" duration:1w
   item j "#1 priority" duration:1w
+  item k "Plan: ship, then watch" duration:1w
+  item l "Config %%{init} note" duration:1w
 `)
         ).join('\n');
         expect(out).toContain('#83;ection 508 audit :a,');
@@ -106,6 +108,8 @@ describe('exportMermaid: task names vs the gantt lexer', () => {
         expect(out).toContain('Sectional work :h,');
         expect(out).toContain('Fix #35;123 regression :i,');
         expect(out).toContain('#35;1 priority :j,');
+        expect(out).toContain('Plan#58; ship#44; then watch :k,');
+        expect(out).toContain('Config #37;#37;{init} note :l,');
         expect(out).not.toMatch(/#(?!\d+;)/);
         expect(out).not.toMatch(/^ {4}(Section|Title|Call) /m);
     });

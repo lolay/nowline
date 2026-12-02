@@ -3,9 +3,7 @@ nowline v1
 config
 
 scale
-  name: weeks
   label-every: 4
-  label: "W{n}"
 
 style tech-debt-style
   bg: gray

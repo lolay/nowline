@@ -2,6 +2,7 @@ import { type FSWatcher, promises as fs, watch as fsWatch } from 'node:fs';
 import * as http from 'node:http';
 import * as path from 'node:path';
 import { isRoutedResolveDiagnostic } from '@nowline/core';
+import { createAssetResolver } from '@nowline/export/node';
 import type { ThemeName } from '@nowline/layout';
 import { renderSvg, stageRoadmap } from '@nowline/renderer';
 import type { ParsedArgs } from '../cli/args.js';
@@ -21,7 +22,7 @@ import {
 } from '../i18n/locale.js';
 import { CliError, ExitCode } from '../io/exit-codes.js';
 import { createLog, type Log } from '../io/log.js';
-import { createAssetResolver, errorsOnlyWhenQuiet, loadConfigFor } from './render.js';
+import { errorsOnlyWhenQuiet, loadConfigFor } from './render.js';
 
 export interface ServeHandlerOptions {
     args: ParsedArgs;

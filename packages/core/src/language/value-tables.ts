@@ -217,7 +217,7 @@ export const CALENDAR_FIELDS: readonly string[] = [
 ];
 
 /** Keys of a `scale` block. */
-export const SCALE_FIELDS: readonly string[] = ['name', 'label-every', 'label'];
+export const SCALE_FIELDS: readonly string[] = ['label-every'];
 
 /** Entity types a `default <entity>` line may name. */
 export const DEFAULT_ENTITY_TYPES: readonly string[] = [

@@ -37,7 +37,7 @@ import * as style from './validator/style.js';
 import { acceptBreakFinding, acceptWaveFinding } from './validator/support.js';
 import * as symbols from './validator/symbols.js';
 import { checkWaveDeclarations, evaluateWaveProperties, fileRefLookup, ownWaves } from './waves.js';
-import { evaluateWaveOrder } from './waves-order.js';
+import { evaluateFloatingReferences, evaluateWaveOrder } from './waves-order.js';
 
 export function registerValidationChecks(services: NowlineServices): void {
     const registry = services.validation.ValidationRegistry;
@@ -344,17 +344,20 @@ export class NowlineValidator {
     }
 
     // --- Waves (specs/waves.md §6.2): set S (WV1/WV3/WV4, wave declarations),
-    // set P (WV5-WV9, `wave:` properties) and, when the roadmap has waves,
-    // set G (WV10-WV12) over the file's own lanes in order ---
+    // set P (WV5-WV9, `wave:` properties), WV12 in every roadmap and, when the
+    // roadmap has waves, the rest of set G (WV10, WV11) over the file's own
+    // lanes in order ---
     checkWaves(file: NowlineFile, accept: ValidationAcceptor): void {
         for (const finding of checkWaveDeclarations(file)) acceptWaveFinding(accept, finding);
         for (const finding of evaluateWaveProperties(file)) acceptWaveFinding(accept, finding);
-        const waves = ownWaves(file);
-        if (waves.length === 0) return;
         const scope = {
             lanes: file.roadmapEntries.filter(isSwimlaneDeclaration),
             lookup: fileRefLookup(file),
         };
+        // WV12 needs no waves: layout ignores a floating milestone either way.
+        for (const finding of evaluateFloatingReferences(scope)) acceptWaveFinding(accept, finding);
+        const waves = ownWaves(file);
+        if (waves.length === 0) return;
         for (const finding of evaluateWaveOrder(scope, waves)) acceptWaveFinding(accept, finding);
     }
 
