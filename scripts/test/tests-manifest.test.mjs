@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -11,18 +11,30 @@ import { TESTS } from '../lib/render-manifest.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-// Deliberately not in TESTS. Every entry needs a reason.
+// Deliberately not in TESTS, with a reason. Include children are not listed
+// here: they are derived from the fixtures' own `include` lines below, so
+// dropping an include line makes its child fail this test.
 const UNLISTED = {
-    // Include children: named by another fixture's `include`, rendered as part
-    // of that composite fixture rather than standalone.
-    'grammar-properties-include': 'include child of grammar-properties',
-    'marker-predecessor-partner': 'include child of marker-predecessor-arrows',
-    'partner-multi': 'include child of isolate-include-multi',
-    'waves-isolate-team': 'include child of waves-isolate',
     // Highlighting fixture for the TextMate grammar, opened in an editor, not
-    // a render fixture.
+    // a render fixture (so its include child is not rendered either).
     'grammar-properties': 'TextMate grammar fixture, not a render fixture',
 };
+
+const fixtureSlugs = () =>
+    readdirSync(join(repoRoot, 'tests'))
+        .filter((f) => f.endsWith('.nowline'))
+        .map((f) => f.slice(0, -'.nowline'.length));
+
+/** Slugs another tests/ fixture names in an `include "./<slug>.nowline"` line. */
+function includeChildren() {
+    const children = new Set();
+    for (const slug of fixtureSlugs()) {
+        const text = readFileSync(join(repoRoot, 'tests', `${slug}.nowline`), 'utf8');
+        for (const m of text.matchAll(/^\s*include\s+"\.\/([^"/]+)\.nowline"/gm))
+            children.add(m[1]);
+    }
+    return children;
+}
 
 function slugOf(entry) {
     return entry.source
@@ -30,12 +42,12 @@ function slugOf(entry) {
         : entry.slug;
 }
 
-test('every tests/*.nowline fixture is rendered or explicitly unlisted', () => {
+test('every tests/*.nowline fixture is rendered, an include child, or explicitly unlisted', () => {
     const listed = new Set(TESTS.map(slugOf));
-    const missing = readdirSync(join(repoRoot, 'tests'))
-        .filter((f) => f.endsWith('.nowline'))
-        .map((f) => f.slice(0, -'.nowline'.length))
-        .filter((slug) => !listed.has(slug) && !(slug in UNLISTED));
+    const children = includeChildren();
+    const missing = fixtureSlugs().filter(
+        (slug) => !listed.has(slug) && !children.has(slug) && !(slug in UNLISTED),
+    );
     assert.deepEqual(
         missing,
         [],
@@ -45,11 +57,7 @@ test('every tests/*.nowline fixture is rendered or explicitly unlisted', () => {
 
 test('UNLISTED names only fixtures that exist and are not also in TESTS', () => {
     const listed = new Set(TESTS.map(slugOf));
-    const present = new Set(
-        readdirSync(join(repoRoot, 'tests'))
-            .filter((f) => f.endsWith('.nowline'))
-            .map((f) => f.slice(0, -'.nowline'.length)),
-    );
+    const present = new Set(fixtureSlugs());
     for (const slug of Object.keys(UNLISTED)) {
         assert.ok(present.has(slug), `UNLISTED ${slug} has no tests/${slug}.nowline`);
         assert.ok(!listed.has(slug), `UNLISTED ${slug} is in TESTS; remove it from UNLISTED`);
