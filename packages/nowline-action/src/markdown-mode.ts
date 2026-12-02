@@ -1,5 +1,4 @@
 import * as fs from 'node:fs/promises';
-import * as os from 'node:os';
 import * as path from 'node:path';
 
 import * as core from '@actions/core';
@@ -103,7 +102,12 @@ async function processMarkdownFile(args: ProcessMarkdownFileArgs): Promise<FileR
 
     for (const block of blocks) {
         const outPath = path.join(outputDir, `nowline-${block.slug}.${options.format}`);
-        const outcome = await renderBlock({ block, outPath, options });
+        const outcome = await renderBlock({
+            block,
+            outPath,
+            baseDir: path.dirname(mdPath),
+            options,
+        });
         if (outcome !== 'failed') {
             rendered += 1;
             if (outcome === 'changed') {
@@ -136,20 +140,25 @@ type RenderOutcome = 'changed' | 'unchanged' | 'failed';
 interface RenderBlockArgs {
     block: ScannedBlock;
     outPath: string;
+    /** The markdown file's directory: the block renders as if it sat there. */
+    baseDir: string;
     options: RenderOptions;
 }
 
+/**
+ * Pipe the block to the CLI on stdin, run from the markdown file's directory.
+ * For a stdin input the CLI takes that working directory as the base for
+ * `.nowlinerc`, relative `include`s and `logo:` paths, so a block resolves
+ * them exactly as a `.nowline` file beside the markdown would. Nothing is
+ * written next to the markdown file.
+ */
 async function renderBlock(args: RenderBlockArgs): Promise<RenderOutcome> {
-    const tmpFile = path.join(
-        os.tmpdir(),
-        `nowline-action-${args.block.slug}-${process.pid}.nowline`,
-    );
-
     try {
-        await fs.writeFile(tmpFile, args.block.source, 'utf-8');
         const changed = await renderIfChanged({
             ...args.options,
-            input: tmpFile,
+            input: '-',
+            stdin: args.block.source,
+            cwd: args.baseDir,
             output: args.outPath,
         });
         return changed ? 'changed' : 'unchanged';
@@ -157,8 +166,6 @@ async function renderBlock(args: RenderBlockArgs): Promise<RenderOutcome> {
         const message = err instanceof Error ? err.message : String(err);
         core.error(`failed to render block ${args.block.slug}: ${message}`);
         return 'failed';
-    } finally {
-        await fs.unlink(tmpFile).catch(() => undefined);
     }
 }
 

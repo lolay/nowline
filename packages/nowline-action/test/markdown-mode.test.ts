@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const renderCalls = vi.hoisted(() => [] as Array<{ nonWorking?: 'hide' | 'show' }>);
 const nowCalls = vi.hoisted(() => [] as Array<{ now?: string; extraArgs?: readonly string[] }>);
+const baseCalls = vi.hoisted(
+    () => [] as Array<{ input: string; stdin?: string; cwd?: string; theme?: string }>,
+);
 
 vi.mock('../src/cli.js', () => ({
     ensureCli: vi.fn(async () => '0.0.0-test'),
@@ -14,15 +17,23 @@ vi.mock('../src/cli.js', () => ({
             input: string;
             output: string;
             format: 'svg' | 'png';
-            theme: Theme;
+            stdin?: string;
+            cwd?: string;
+            theme?: Theme;
             nonWorking?: 'hide' | 'show';
             now?: string;
             extraArgs?: readonly string[];
         }) => {
             renderCalls.push({ nonWorking: args.nonWorking });
+            baseCalls.push({
+                input: args.input,
+                stdin: args.stdin,
+                cwd: args.cwd,
+                theme: args.theme,
+            });
             nowCalls.push({ now: args.now, extraArgs: args.extraArgs });
             await fs.mkdir(path.dirname(args.output), { recursive: true });
-            const source = await fs.readFile(args.input, 'utf-8');
+            const source = args.stdin ?? (await fs.readFile(args.input, 'utf-8'));
             await fs.writeFile(
                 args.output,
                 `<!-- mock ${args.format}/${args.theme} -->\n${source}`,
@@ -57,6 +68,7 @@ describe('runMarkdownMode', () => {
 
     beforeEach(async () => {
         renderCalls.length = 0;
+        baseCalls.length = 0;
         originalCwd = process.cwd();
         workdir = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-action-test-'));
         process.chdir(workdir);
@@ -215,5 +227,39 @@ describe('runMarkdownMode', () => {
             { now: '-', extraArgs: ['--width', '1200'] },
             { now: '-', extraArgs: ['--width', '1200'] },
         ]);
+    });
+
+    it('renders each block from stdin with the markdown file directory as the working directory', async () => {
+        const docs = path.join(workdir, 'docs', 'deep');
+        await fs.mkdir(docs, { recursive: true });
+        await fs.rename(path.join(workdir, 'roadmap.md'), path.join(docs, 'roadmap.md'));
+
+        await runMarkdownMode({
+            mode: 'markdown',
+            files: '**/*.md',
+            outputDir: '.nowline/',
+            format: 'svg',
+            extraArgs: [],
+        });
+
+        const realDocs = await fs.realpath(docs);
+        expect(baseCalls).toEqual([
+            { input: '-', stdin: 'a -> b', cwd: realDocs, theme: undefined },
+            { input: '-', stdin: 'c -> d', cwd: realDocs, theme: undefined },
+        ]);
+        // Nothing is left in the markdown file's directory but the markdown.
+        expect(await fs.readdir(docs)).toEqual(['roadmap.md']);
+    });
+
+    it('passes an explicit theme through to every block render', async () => {
+        await runMarkdownMode({
+            mode: 'markdown',
+            files: '**/*.md',
+            outputDir: '.nowline/',
+            format: 'svg',
+            theme: 'dark',
+            extraArgs: [],
+        });
+        expect(baseCalls.map((c) => c.theme)).toEqual(['dark', 'dark']);
     });
 });

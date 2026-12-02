@@ -177,9 +177,9 @@ Things that bite:
 | `files`        | Glob pattern for markdown files to scan (markdown mode)                                    | `**/*.md`          |
 | `output-dir`   | Directory where markdown-mode rendered images are written, relative to the repo root       | `.nowline/`        |
 | `format`       | `svg` or `png`                                                                             | `svg`              |
-| `theme`        | `light`, `dark`, or `grayscale` (`greyscale` alias)                                        | `light`            |
+| `theme`        | `light`, `dark`, or `grayscale` (`greyscale` alias). Empty follows the repo's `.nowlinerc` theme, then the CLI's own default, `light`; a value overrides the rc. | (empty)            |
 | `now`          | `-` hides the now-line; a date pins it (`YYYY-MM-DD` or an ISO 8601 instant). Empty draws today, so the image changes daily. | (empty)            |
-| `args`         | Extra arguments appended to every `nowline` call, for options without an input here (e.g. `--width 1600`). Whitespace-split, quotes group; appended last, so they override (but leave `-o` alone: the action renders to a temp file and compares it with `output`). | (empty)            |
+| `args`         | Extra arguments appended to every `nowline` call, for options without an input here (e.g. `--width 1600`). Whitespace-split, quotes group; appended last, so they override (but leave `-o` alone: the action renders to a temp file and compares it with `output`). In markdown mode a relative path resolves against the markdown file's directory. | (empty)            |
 | `non-working`  | `hide` or `show`: how a business calendar's non-working days appear. Empty follows the roadmap's own `default roadmap non-working:` key, then `hide`. | (empty)            |
 | `cli-version`  | Version of `@nowline/cli` to install on the runner. Defaults to the action version.        | (action version)   |
 
@@ -198,18 +198,23 @@ Things that bite:
    `$RUNNER_TEMP` and adds it to PATH (skipped when the requested version
    is already on PATH). It never installs globally, so it needs no
    `actions/setup-node` step and works with the runner image's own Node.
-2. Shells out to `nowline <input> -o <output> -f <format> -t <theme>`
-   for each render, adding `--non-working <value>` and `--now <value>`
-   only when those inputs are set (older CLIs reject unknown flags, so a
-   workflow that does not use the input keeps working against them),
-   then whatever `args` holds.
+2. Shells out to `nowline <input> -o <output> -f <format>` for each
+   render, adding `-t <theme>`, `--non-working <value>` and
+   `--now <value>` only when those inputs are set (an unset `theme` must
+   not override the `.nowlinerc` theme, and older CLIs reject unknown
+   flags, so a workflow that does not use the input keeps working
+   against them), then whatever `args` holds.
 3. (Markdown mode) parses each markdown file with
    [`remark`](https://github.com/remarkjs/remark), finds ` ```nowline `
    fenced code blocks, and for each block:
     - Computes a stable slug from the block's source (12-char
       SHA-256, so identical content always produces the same
       output filename).
-    - Renders the block via the CLI to `<output-dir>/nowline-<slug>.svg`.
+    - Renders the block via the CLI to `<output-dir>/nowline-<slug>.svg`,
+      piped on stdin with the markdown file's directory as the working
+      directory. The block behaves as a `.nowline` file beside the
+      markdown: the repo's `.nowlinerc` applies, and relative `include`
+      and `logo:` paths resolve against that directory.
     - Inserts (or refreshes) an HTML-comment-fenced image reference
       below the block. Idempotent across runs — the same input
       produces the same output and the same markdown.
