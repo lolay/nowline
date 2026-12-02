@@ -1,0 +1,3 @@
+```release-note:fixed
+Copy SVG in the preview copies the same SVG as Save SVG and `nowline -f svg`, with the portable font stack, instead of the preview's own SVG, which names a font a pasted copy cannot load and so no longer fit its laid-out text.
+```

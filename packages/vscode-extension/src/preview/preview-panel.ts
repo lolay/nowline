@@ -71,6 +71,7 @@ export type PreviewWebviewMessage =
     | { type: 'goto'; file: string; line: number; column: number }
     | { type: 'openProblems' }
     | { type: 'save'; format: 'svg' | 'png'; body: string | Uint8Array }
+    | { type: 'copySvg' }
     | { type: 'copyPngFallback'; body: Uint8Array }
     | { type: 'fatal'; message: string }
     | { type: 'viewOptions'; overrides: ViewOptionsPayload };

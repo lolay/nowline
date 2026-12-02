@@ -3,7 +3,7 @@
 // transport (`acquireVsCodeApi().postMessage` + `window.message`
 // events). The host's existing postMessage protocol (init / svg /
 // diagnostics / configChange / fatal in; goto / openProblems / save /
-// copy / fatal / viewOptions out) is preserved verbatim so
+// copySvg / copyPngFallback / fatal / viewOptions out) is preserved verbatim so
 // `extension.ts` and `preview-panel.ts` keep working unchanged.
 
 // Webview entry runs in the browser-like webview process, not Node.
@@ -103,9 +103,13 @@ function bootstrap(): void {
                     onSave: (req) => {
                         vscode.postMessage({ type: 'save', format: req.format, body: req.body });
                     },
+                    onCopySvg: () => {
+                        // The host re-renders through the export kernel and writes
+                        // `vscode.env.clipboard`; the preview's own SVG pins a font.
+                        vscode.postMessage({ type: 'copySvg' });
+                    },
                     onCopy: (req) => {
-                        // `copy-svg` is handled in-shell via navigator.clipboard; PNG
-                        // copies that need a host fallback flow through
+                        // PNG copies that need a host fallback flow through
                         // `onCopyPngFallback`. This callback isn't expected to fire
                         // in the current shell, but is wired for completeness in
                         // case future actions want host-side copy support.
