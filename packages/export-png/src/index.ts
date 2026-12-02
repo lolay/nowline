@@ -16,8 +16,15 @@
 
 import type { ExportInputs, ResolvedFontPair } from '@nowline/export-core';
 
+/**
+ * The one PNG default for every surface (CLI, VS Code, kernel callers):
+ * 1 is the SVG's own pixel size, as `specs/cli.md` documents. A surface that
+ * wants more (MCP's `render` / `export` default to 2) passes it explicitly.
+ */
+export const DEFAULT_PNG_SCALE = 1;
+
 export interface PngOptions {
-    /** Pixel-density multiplier. 1 (native), 1.5, 2, or 3 typical. Default 2. */
+    /** Pixel-density multiplier. 1 (native), 1.5, 2, or 3 typical. Default `DEFAULT_PNG_SCALE` (1). */
     scale?: number;
     /**
      * Background color (CSS color or `transparent`). Defaults to the
@@ -114,7 +121,7 @@ export async function exportPng(
     svg: string,
     options: PngOptions = {},
 ): Promise<Uint8Array> {
-    const scale = options.scale ?? 2;
+    const scale = options.scale ?? DEFAULT_PNG_SCALE;
     if (!Number.isFinite(scale) || scale <= 0) {
         throw new Error(`exportPng: invalid scale ${scale}; expected a positive number`);
     }

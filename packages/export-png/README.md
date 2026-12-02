@@ -36,7 +36,7 @@ const png = await exportPng({ ast, resolved, model, sourcePath, today }, svg, {
 
 | Option         | Default     | Notes |
 |----------------|-------------|-------|
-| `scale`        | `2`         | Pixel-density multiplier. Scales the root `<svg width/height>` before rasterization. Common values: `1`, `1.5`, `2`, `3`. |
+| `scale`        | `1`         | Pixel-density multiplier. Scales the root `<svg width/height>` before rasterization. Common values: `1`, `1.5`, `2`, `3`. |
 | `background`   | model       | Override the background color (CSS color or `transparent`). |
 | `fonts`        | `resolveFonts()` | Pre-resolved sans/mono pair. If omitted, the exporter calls `@nowline/export-core`'s resolver itself. |
 | `resvgOptions` | (none)      | Escape hatch for resvg-js options. Use sparingly. |

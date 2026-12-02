@@ -142,7 +142,7 @@ export interface RenderInputs {
     orientation?: import('@nowline/export-core').PdfOrientation;
     /** PDF margin in points. */
     marginPt?: number;
-    /** PNG pixel-density multiplier (default 2). */
+    /** PNG pixel-density multiplier (default 1, `DEFAULT_PNG_SCALE` in `@nowline/export-png`). */
     pngScale?: number;
     /** MS Project start-date override (YYYY-MM-DD). */
     msprojStart?: string;
@@ -519,7 +519,7 @@ export async function exportStaged(
         // names exactly the embedded font (matches the live preview).
         const svg = await rasterSvg(inputs.fonts);
         const bytes = await pngMod.exportPng(exportInputs, svg, {
-            scale: inputs.pngScale ?? 2,
+            scale: inputs.pngScale ?? pngMod.DEFAULT_PNG_SCALE,
             fonts: inputs.fonts,
         });
         return bytes;

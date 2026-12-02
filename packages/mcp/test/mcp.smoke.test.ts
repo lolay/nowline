@@ -723,6 +723,30 @@ describe('@nowline/mcp — render review and insights', () => {
         expect(png.readUInt32BE(16)).toBeLessThanOrEqual(1024);
     });
 
+    it('render format:png defaults to 2x and honours an explicit scale (kernel default is 1)', async () => {
+        const widthFor = async (scale?: number): Promise<number> => {
+            const result = await client.callTool({
+                name: 'render',
+                arguments: {
+                    source: MINIMAL,
+                    format: 'png',
+                    now: '2026-01-15',
+                    ...(scale === undefined ? {} : { scale }),
+                },
+            });
+            expect(result.isError).toBeFalsy();
+            const image = result.content.find((c) => c.type === 'image') as
+                | { type: 'image'; data: string }
+                | undefined;
+            expect(image).toBeDefined();
+            return Buffer.from(image?.data ?? '', 'base64').readUInt32BE(16);
+        };
+        const unset = await widthFor();
+        const one = await widthFor(1);
+        expect(unset).toBe(one * 2);
+        expect(await widthFor(2)).toBe(unset);
+    });
+
     it('validate on valid source can return insights and hint for spill-prone source', async () => {
         const longTitle = [
             'nowline v1',
