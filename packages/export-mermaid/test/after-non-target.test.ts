@@ -38,4 +38,23 @@ describe('exportMermaid: after: a declared id that is not a schedule target', ()
         expect(line('M')).toContain('2026-03-02');
         expect(line('M')).not.toContain('after');
     });
+
+    it('keeps a real task whose id a person also declares', async () => {
+        const md = exportMermaid(
+            await buildExportInputs(
+                `nowline v1
+
+roadmap plan "Plan" start:2026-03-02
+
+person sam "Sam"
+
+swimlane s "S"
+  item sam "Sam work" duration:1w
+swimlane t "T"
+  item b "B" duration:1w after:sam
+`,
+            ),
+        );
+        expect(md.split('\n').find((l) => l.includes('B :'))).toContain('after sam');
+    });
 });

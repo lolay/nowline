@@ -33,4 +33,27 @@ describe('exportMsProjXml: after: a declared id that is not a schedule target', 
         expect(tasks.find((t) => t.name === 'C')!.preds).toEqual([uid('B')]);
         expect(messages.join('\n')).toContain('after-non-target (3)');
     });
+
+    it('counts each written after: element once, however many tracks inherit it', async () => {
+        const messages: string[] = [];
+        exportMsProjXml(
+            await buildExportInputs(`nowline v1
+
+roadmap plan "Plan" start:2026-03-02
+
+person sam "Sam"
+
+swimlane s after:sam
+  group g after:sam
+    item g1 duration:1w
+  parallel p after:sam
+    item p1 duration:1w
+    item p2 duration:1w
+swimlane s2
+  item e duration:1w after:[sam, s]
+`),
+            { onLossy: (m: string) => messages.push(m) },
+        );
+        expect(messages.join('\n')).toContain('after-non-target (4)');
+    });
 });

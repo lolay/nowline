@@ -131,3 +131,12 @@ describe('NL.E1205 not-schedulable: a break naming a non-target (r3.f3)', () => 
         expect(ds.filter((d) => d.code === 'NL.E1205')).toEqual([]);
     });
 });
+
+describe('an id declared as both a non-target and a target', () => {
+    it('draws no NL.W0709: the schedule target wins', async () => {
+        const ds = await check(
+            `${HEAD}swimlane s\n  item sam duration:1w\n  item b duration:1w after:sam\n`,
+        );
+        expect(ds.filter((d) => d.code === 'NL.W0709')).toEqual([]);
+    });
+});

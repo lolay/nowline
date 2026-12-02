@@ -465,8 +465,8 @@ export const messages = {
                 return `Item "${a.name}" (wave "${a.wave}") comes after ${flowText(a.block)} in ${flowText(a.flow)}, and that block cannot end before its track "${a.track}" (wave "${a.trackWave}") does. Move "${a.name}" above the block or into a track of its own, or change one of their waves.`;
             case 'after-item':
                 return a.container
-                    ? `${containerSubject(a.container)} has after:${a.refId}, but "${a.ref}" is in later wave "${a.refWave}". Wave "${a.refWave}" cannot start until wave "${a.wave}" ends, so "${a.name}" (wave "${a.wave}") inside it could never start: move "${a.name}" to wave "${a.refWave}" or later, or remove the after:.`
-                    : `Item "${a.name}" (wave "${a.wave}") has after:${a.refId}, but "${a.ref}" is in later wave "${a.refWave}". Wave "${a.refWave}" cannot start until wave "${a.wave}" ends, so "${a.name}" could never start: move it to wave "${a.refWave}" or later, or remove the after:.`;
+                    ? `${containerSubject(a.container)} has after:${a.refId}, but ${a.refLastWork === undefined ? `"${a.ref}" is` : `swimlane "${a.ref}" ends with "${a.refLastWork}", which is`} in later wave "${a.refWave}". Wave "${a.refWave}" cannot start until wave "${a.wave}" ends, so "${a.name}" (wave "${a.wave}") inside it could never start: move "${a.name}" to wave "${a.refWave}" or later, or remove the after:.`
+                    : `Item "${a.name}" (wave "${a.wave}") has after:${a.refId}, but ${a.refLastWork === undefined ? `"${a.ref}" is` : `swimlane "${a.ref}" ends with "${a.refLastWork}", which is`} in later wave "${a.refWave}". Wave "${a.refWave}" cannot start until wave "${a.wave}" ends, so "${a.name}" could never start: move it to wave "${a.refWave}" or later, or remove the after:.`;
             case 'after-wave':
                 return a.container
                     ? `${containerSubject(a.container)} (wave "${a.wave}") has after:${a.refId}, but work cannot wait for the end of its own wave or a later one. Use an earlier wave, or move the ${a.container.kind} to a later wave.`

@@ -112,7 +112,7 @@ type ContainerRef = { kind: WaveContainerKind; name: string; line?: number };
 // A violation's root cause, in the §6.3 preference order.
 type Cause =
     | { variant: 'after-wave'; owner: number; prop: EntityProperty; ref: string }
-    | { variant: 'after-item'; owner: number; prop: EntityProperty; ref: string }
+    | { variant: 'after-item'; owner: number; from: number; prop: EntityProperty; ref: string }
     | { variant: 'sequence'; owner: number; pred: number; ref: string | BlockRef }
     | { variant: 'join'; owner: number; block: number; track: string };
 
@@ -271,7 +271,6 @@ export function evaluateWaveOrder(
         lane: number;
         children: number[];
         last: number;
-        reg: number;
     }
     const laneById = new Map<string, LaneSlot>();
     lanes.forEach((lane, l) => {
@@ -282,7 +281,7 @@ export function evaluateWaveOrder(
             children.push(last);
         }
         if (lane.name && children.length > 0) {
-            laneById.set(lane.name, { lane: l, children, last, reg: tick++ });
+            laneById.set(lane.name, { lane: l, children, last });
         }
     });
 
@@ -590,6 +589,7 @@ export function evaluateWaveOrder(
                         causes.push({
                             variant: 'after-item',
                             owner: u,
+                            from: term.from,
                             prop: term.prop,
                             ref: term.ref,
                         });
@@ -715,6 +715,10 @@ export function evaluateWaveOrder(
                         refId: cause.ref,
                         ref: cause.ref,
                         refWave,
+                        // A lane is in no wave: name the last work its end follows.
+                        ...(laneById.get(cause.ref)?.last === cause.from
+                            ? { refLastWork: displayName(slots[cause.from].node) }
+                            : {}),
                         ...(container ? { container } : {}),
                     }),
                 };

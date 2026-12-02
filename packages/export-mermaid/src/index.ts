@@ -75,8 +75,7 @@ import type {
 } from '@nowline/core';
 import { isGroupBlock, isParallelBlock } from '@nowline/core';
 import {
-    firstDeclarations,
-    isScheduleTarget,
+    nonTargetIds,
     parseIsoDate,
     type TrackNode,
     trackChildren,
@@ -277,11 +276,7 @@ export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}
         lanes: new Map(
             swimlanes.flatMap((lane) => (lane.name ? [[lane.name, lane] as const] : [])),
         ),
-        nonTargets: new Set(
-            [...firstDeclarations(ast)]
-                .filter(([, node]) => !isScheduleTarget(node))
-                .map(([id]) => id),
-        ),
+        nonTargets: nonTargetIds(ast),
         ids,
         parts,
         lastParts,

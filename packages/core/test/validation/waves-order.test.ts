@@ -692,7 +692,9 @@ describe('waves order: swimlane references', () => {
         );
         expect(lane.map((d) => [d.line, d.code])).toEqual([[11, 'NL.E1103']]);
         expect(lane.map((d) => d.code)).toEqual(item.map((d) => d.code));
-        expect(lane[0].message).toContain('after:platform');
+        expect(lane[0].message).toContain(
+            'has after:platform, but swimlane "platform" ends with "p", which is in later wave "w2".',
+        );
     });
 
     it('before:<lane> feeds WV11 (r3.f2)', async () => {

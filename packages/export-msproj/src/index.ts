@@ -37,7 +37,7 @@ import type {
     WavePlan,
 } from '@nowline/core';
 import { breaksOf, isAllowedLink } from '@nowline/core';
-import { firstDeclarations, ISO_DATE_RE, isScheduleTarget } from '@nowline/core/internal';
+import { declarations, ISO_DATE_RE, nonTargetIds } from '@nowline/core/internal';
 import type { DefaultLines, ExportInputs, PropertyHost } from '@nowline/export-core';
 import {
     descriptionText,
@@ -254,14 +254,24 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
     // Tasks block
     lines.push('  <Tasks>');
     // A person, team, label, size, status, footnote or the roadmap in an
-    // `after:` is a declared id with no task: the link is left out, and counted.
-    const declared = firstDeclarations(ast);
-    for (const t of tasks) {
-        for (const pred of t.predecessors) {
-            if (idToUid.has(pred) || parallelEnds.has(pred)) continue;
-            const target = declared.get(pred);
-            if (target && !isScheduleTarget(target)) drops.afterNonTarget += 1;
+    // `after:` is a declared id with no task: the link is left out. Each
+    // written element is counted once, however many tracks inherit it.
+    const nonTargets = nonTargetIds(ast);
+    for (const node of declarations(ast)) {
+        if (
+            node.$type !== 'ItemDeclaration' &&
+            node.$type !== 'GroupBlock' &&
+            node.$type !== 'ParallelBlock' &&
+            node.$type !== 'SwimlaneDeclaration' &&
+            node.$type !== 'MilestoneDeclaration'
+        ) {
+            continue;
         }
+        for (const ref of getProps(node as PropertyHost, 'after')) {
+            if (nonTargets.has(ref)) drops.afterNonTarget += 1;
+        }
+    }
+    for (const t of tasks) {
         emitTask(t, idToUid, parallelEnds, lines);
     }
     lines.push('  </Tasks>');

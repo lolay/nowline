@@ -8,6 +8,7 @@
 // written; this predicate is only about declared nodes.
 
 import type { AstNode } from 'langium';
+import type { NowlineFile } from '../generated/ast.js';
 import {
     isAnchorDeclaration,
     isGroupBlock,
@@ -17,6 +18,7 @@ import {
     isSwimlaneDeclaration,
     isWaveDeclaration,
 } from '../generated/ast.js';
+import { declarations } from './ast-walk.js';
 
 /**
  * True when `node` is something `after:` or `before:` can schedule against:
@@ -33,4 +35,21 @@ export function isScheduleTarget(node: AstNode | undefined): boolean {
             isAnchorDeclaration(node) ||
             isWaveDeclaration(node))
     );
+}
+
+/**
+ * The ids declared in `file` that are not schedule targets: an id counts only
+ * when no schedule-target declaration shares it (a repeated id is NL.E0300's,
+ * and the target is the one a schedule reads).
+ */
+export function nonTargetIds(file: NowlineFile): Set<string> {
+    const targets = new Set<string>();
+    const others = new Set<string>();
+    for (const node of declarations(file, { roadmap: true })) {
+        const name = (node as { name?: string }).name;
+        if (!name) continue;
+        (isScheduleTarget(node) ? targets : others).add(name);
+    }
+    for (const id of targets) others.delete(id);
+    return others;
 }

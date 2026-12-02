@@ -1,4 +1,5 @@
-import type { LangiumDocument, MaybePromise } from 'langium';
+import { isSwimlaneDeclaration } from '@nowline/core';
+import { type AstNode, CstUtils, type LangiumDocument, type MaybePromise } from 'langium';
 import {
     type CompletionAcceptor,
     type CompletionContext,
@@ -219,13 +220,11 @@ export class NowlineCompletionProvider extends DefaultCompletionProvider {
             // Work inside a swimlane that names that lane waits on itself (a
             // circular dependency), so the lane around the cursor is not offered.
             const ownLane =
-                hint.key === 'after' || hint.key === 'before'
-                    ? enclosingLane(context, entities)
-                    : undefined;
+                hint.key === 'after' || hint.key === 'before' ? enclosingLane(context) : undefined;
             for (const ent of entities) {
                 if (!ent.name) continue;
                 if (allowed && !allowed.has(entityKind(ent))) continue;
-                if (ent === ownLane) continue;
+                if ((ent as AstNode) === ownLane) continue;
                 acceptor(context, buildEntityItem(ent));
             }
         }
@@ -233,23 +232,19 @@ export class NowlineCompletionProvider extends DefaultCompletionProvider {
 }
 
 /**
- * The swimlane whose block holds the cursor: on an indented line, the last
- * swimlane that starts before it. A top-level line (a milestone) is in none.
+ * The swimlane the cursor is in, from the syntax tree: the swimlane that
+ * contains the last token before the cursor, itself included (`swimlane b
+ * after:|`). A top-level line, even one continued on an indented line with
+ * `\\`, is in none.
  */
-function enclosingLane(
-    context: CompletionContext,
-    entities: readonly NamedEntity[],
-): NamedEntity | undefined {
-    const text = context.textDocument.getText();
-    const lineStart = text.lastIndexOf('\n', context.offset - 1) + 1;
-    if (!/^[ \t]/.test(text.slice(lineStart, context.offset))) return undefined;
-    let found: NamedEntity | undefined;
-    for (const ent of entities) {
-        if (entityKind(ent) !== 'swimlane') continue;
-        const at = ent.$cstNode?.offset;
-        if (at !== undefined && at < lineStart) found = ent;
+function enclosingLane(context: CompletionContext): AstNode | undefined {
+    const root = context.document.parseResult?.value.$cstNode;
+    if (!root) return undefined;
+    const leaf = CstUtils.findLeafNodeBeforeOffset(root, context.offset);
+    for (let n: AstNode | undefined = leaf?.astNode; n; n = n.$container) {
+        if (isSwimlaneDeclaration(n)) return n;
     }
-    return found;
+    return undefined;
 }
 
 /** The keys a `break` line takes, in the order the printer writes them. */

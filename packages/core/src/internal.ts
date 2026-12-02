@@ -8,7 +8,7 @@ export * from './language/calendar-declarations.js';
 export * from './language/default-props.js';
 export { hasScheduleLoop } from './language/dependency-graph.js';
 export { resolvedContentLookup } from './language/include-waves.js';
-export { isScheduleTarget } from './language/schedule-target.js';
+export { isScheduleTarget, nonTargetIds } from './language/schedule-target.js';
 export * from './language/style-chain.js';
 export * from './language/value-tables.js';
 export * from './util/langium-retention.js';

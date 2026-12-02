@@ -20,7 +20,7 @@ import {
 import { ISO_DATE_RE, propKey } from '../util/props.js';
 import { declarations, firstDeclarations, referenceableIds, visitProperties } from './ast-walk.js';
 import { isBreakOffset } from './break-values.js';
-import { isScheduleTarget } from './schedule-target.js';
+import { nonTargetIds } from './schedule-target.js';
 import { describeNode, entityTypeLabel } from './validator-utils.js';
 import { isWaveBannedProperty } from './waves.js';
 
@@ -100,6 +100,7 @@ export interface NonTargetReference {
  */
 export function nonTargetReferences(file: NowlineFile): NonTargetReference[] {
     const byId = firstDeclarations(file);
+    const nonTargets = nonTargetIds(file);
     const out: NonTargetReference[] = [];
     for (const entry of file.roadmapEntries) {
         visitProperties(entry, (prop, owner) => {
@@ -118,7 +119,7 @@ export function nonTargetReferences(file: NowlineFile): NonTargetReference[] {
             for (const v of vals) {
                 if (!v || ISO_DATE_RE.test(v)) continue;
                 const target = byId.get(v);
-                if (!target || isScheduleTarget(target)) continue;
+                if (!target || !nonTargets.has(v)) continue;
                 out.push({
                     prop,
                     key,

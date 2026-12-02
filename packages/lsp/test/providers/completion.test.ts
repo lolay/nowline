@@ -38,6 +38,28 @@ swimlane backend "Backend"
         expect(labels).not.toContain('sam');
     });
 
+    it('offers the lane to a milestone continued on an indented line, and not a lane to itself', async () => {
+        const labelsAt = async (source: string): Promise<string[]> => {
+            const doc = await parseDocument(source);
+            const provider = services().Nowline.lsp.CompletionProvider!;
+            const lines = source.split('\n');
+            const list = await provider.getCompletion(doc, {
+                textDocument: { uri: doc.uri.toString() },
+                position: { line: lines.length - 1, character: lines[lines.length - 1].length },
+            });
+            return list!.items.map((i) => i.label);
+        };
+        const head = 'nowline v1\n\nroadmap demo "Demo" start:2026-01-05 scale:1w\n\n';
+        const cont = await labelsAt(
+            `${head}swimlane a\n  item a1 duration:1w\nmilestone m "M" \\\n  after:`,
+        );
+        expect(cont).toContain('a');
+        expect(cont).toContain('a1');
+        const own = await labelsAt(`${head}swimlane a\n  item a1 duration:1w\nswimlane b after:`);
+        expect(own).toContain('a');
+        expect(own).not.toContain('b');
+    });
+
     it('proposes exactly the ids a footnote can mark inside `on:`', async () => {
         // Validation rule 13a (NL.E0506): item, swimlane, group, parallel,
         // anchor, milestone and wave draw the number; nothing else does.
