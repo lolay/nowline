@@ -1,7 +1,8 @@
 // Bundled-first font resolver shared by PDF and PNG.
 //
-// Spec: specs/handoffs/m2c.md § 10 "Font strategy — bundled first, system
-// fonts opt-in".
+// Spec: specs/cli.md § Font resolution (the order below). The original
+// design, "bundled first, system fonts opt-in", is specs/handoffs/m2c.md § 10;
+// that handoff predates the env/rc/headless order and is kept as history.
 //
 // The resolver defaults to the bundled static DejaVu pair on every OS so that
 // preview and raster export look identical everywhere and we never hand
@@ -28,7 +29,7 @@
 //   7. Bundled fallback — DejaVuSans.ttf / DejaVuSansMono.ttf (after an
 //                          opted-in probe found nothing usable).
 //
-// Precedence is flag, then env, then rc (specs/handoffs/m2c.md § 10); an
+// Precedence is flag, then env, then rc (specs/cli.md § Font resolution); an
 // explicit headless request outranks env and rc, the CI heuristic does not.
 //
 // Variable-font guard: an explicitly requested font (flag/env/rc/alias) that
