@@ -135,6 +135,49 @@ swimlane a "A"
     });
 });
 
+describe('a pause that holds no working day under non-working:show', () => {
+    // mocks ends Friday 01-09 and review starts Monday 01-12: the break stops
+    // build at Friday's end and resumes it on Monday, a pause of no working
+    // day. Engine C collapses it (specs/break.md §4.2), and so must the chart
+    // when it draws the weekend (r3.f8).
+    const PAUSE = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:business
+
+swimlane a "A"
+  item mocks "Mocks" duration:1w
+  item review "Review" duration:1w
+
+swimlane b "B"
+  item build "Build" duration:3w
+    break after:mocks before:review
+`;
+    const PLAIN = PAUSE.replace('\n    break after:mocks before:review', '');
+
+    async function buildIn(source: string, nonWorking: 'hide' | 'show') {
+        const { file, resolved } = await parseAndResolve(source);
+        const model = layoutRoadmap(file, resolved, { theme: 'light', today: TODAY, nonWorking });
+        return itemsOf(model).get('build')!;
+    }
+
+    for (const nonWorking of ['hide', 'show'] as const) {
+        it(`draws one bar, as a plain item (${nonWorking})`, async () => {
+            const withBreak = await buildIn(PAUSE, nonWorking);
+            const plain = await buildIn(PLAIN, nonWorking);
+            expect(withBreak.stretches).toBeUndefined();
+            expect(withBreak.pauseTooltips).toBeUndefined();
+            expect(withBreak.box).toEqual(plain.box);
+        });
+    }
+
+    it('matches engine C, which opens no gap', async () => {
+        const { schedule } = await laidOut(PAUSE);
+        const build = schedule.items.get('build')!;
+        expect(build.stretches).toBeUndefined();
+        expect(build.breakWindows).toBeUndefined();
+    });
+});
+
 describe('caption cluster', () => {
     it('wraps a title inside the first stretch when it fits there', async () => {
         const item = itemsOf((await laidOut(FILE_W)).model).get('search')!;
