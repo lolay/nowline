@@ -28,6 +28,17 @@ export async function mcpHandler({ args }: { args: ParsedArgs }): Promise<void> 
         if (err instanceof InvalidPortError) {
             throw new CliError(ExitCode.InputError, `nowline: ${err.message}`);
         }
+        // A listener failure (EADDRINUSE, EACCES, ...) carries a `code`; a bind
+        // failure is an output-side failure, so it exits 3 rather than the
+        // validation code an unhandled error would give.
+        const code = (err as NodeJS.ErrnoException | undefined)?.code;
+        if (args.port !== undefined && typeof code === 'string') {
+            const reason = err instanceof Error ? err.message : String(err);
+            throw new CliError(
+                ExitCode.OutputError,
+                `nowline: cannot listen on 127.0.0.1:${args.port}: ${reason}`,
+            );
+        }
         throw err;
     }
 }

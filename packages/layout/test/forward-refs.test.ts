@@ -205,6 +205,83 @@ swimlane refs "Refs"
         expect(await capOf(['s', 'r', 'q'])).toBe(await capOf(['q', 'r', 's']));
     });
 
+    // Engine C's working-day offsets are fractional: effort 1w at capacity 2
+    // is 2.5 working days. A forward reference must land on the same
+    // fractional x a backward one does, not on the floored day (r3.f5).
+    describe('to work with a fractional duration', () => {
+        const FRACTIONAL = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w
+
+size med effort:1w
+`;
+        const xOf = async (
+            lanes: string[],
+            nonWorking: 'hide' | 'show',
+        ): Promise<{ starts: Record<string, number>; overflow?: number }> => {
+            // Each named item's logical start, and the overrun's left edge, in px from the origin.
+            const { file, resolved } = await parseAndResolve(
+                `${FRACTIONAL}\n${lanes.join('\n\n')}\n`,
+            );
+            const model = layoutRoadmap(file, resolved, {
+                theme: 'light',
+                today: TODAY,
+                nonWorking,
+            });
+            const items: PositionedItem[] = [];
+            for (const lane of model.swimlanes) collectItems(lane.children, items);
+            const px = (x: number): number =>
+                Math.round((x - model.timeline.originX) * 1000) / 1000;
+            const starts: Record<string, number> = {};
+            let overflow: number | undefined;
+            for (const it of items) {
+                if (it.id) starts[it.id] = px(it.box.x - ITEM_SEAM_PX);
+                if (it.overflowBox) overflow = px(it.overflowBox.x);
+            }
+            return { starts, ...(overflow !== undefined ? { overflow } : {}) };
+        };
+
+        for (const nonWorking of ['hide', 'show'] as const) {
+            it(`starts an after: at the same x in both lane orders (${nonWorking})`, async () => {
+                const web = 'swimlane web "Web"\n  item ship "Ship" duration:1w after:build';
+                const platform =
+                    'swimlane platform "Platform"\n  item build "Build" size:med capacity:2';
+                const forward = await xOf([web, platform], nonWorking);
+                const backward = await xOf([platform, web], nonWorking);
+                expect(forward.starts.ship).toBe(backward.starts.ship);
+                expect(forward.starts.ship).toBeGreaterThan(forward.starts.build);
+            });
+
+            it(`caps a before: at the same x in both lane orders (${nonWorking})`, async () => {
+                const web = 'swimlane web "Web"\n  item w "W" duration:1w before:deploy';
+                const platform =
+                    'swimlane platform "Platform"\n  item build "Build" size:med capacity:2\n  item deploy "Deploy" duration:1w';
+                const forward = await xOf([web, platform], nonWorking);
+                const backward = await xOf([platform, web], nonWorking);
+                expect(forward.overflow).toBeDefined();
+                expect(forward.overflow).toBe(backward.overflow);
+                expect(forward.overflow).toBe(backward.starts.deploy);
+            });
+
+            it(`does not overrun a cap it ends exactly on, in either lane order (${nonWorking})`, async () => {
+                // w3 and deploy's start are both 15/7 working days in: a
+                // forward cap is one product, a backward one a sum of spans,
+                // so they differ in the last bit and need the edge tolerance.
+                const web =
+                    'swimlane web "Web"\n  item w1 "W1" size:med capacity:7\n  item w2 "W2" size:med capacity:7\n  item w3 "W3" size:med capacity:7 before:deploy';
+                const platform =
+                    'swimlane platform "P"\n  item b1 "B1" size:med capacity:7\n  item b2 "B2" size:med capacity:7\n  item b3 "B3" size:med capacity:7\n  item deploy "D" duration:1w';
+                for (const order of [
+                    [web, platform],
+                    [platform, web],
+                ]) {
+                    const { overflow } = await xOf(order, nonWorking);
+                    expect(overflow).toBeUndefined();
+                }
+            });
+        }
+    });
+
     it('paints the overrun of a before: on the enclosing parallel', async () => {
         // A before: that closes a loop is soft (not a validation error): the
         // item cannot finish before its own parallel starts, so it overruns.
@@ -220,6 +297,36 @@ swimlane s "Subject"
         const a = items.find((i) => i.id === 'a')!;
         expect(a.hasOverflow).toBe(true);
         expect(a.overflowAnchorId).toBe('pp');
+    });
+
+    it('lays out a before: on a lane whose work the item waits for, painting the overrun', async () => {
+        // `x` waits for `a`, inside lane `s`, and must end before `s` starts:
+        // the loop needs the `before:` to close, so it is an overrun, not an error.
+        const { model } = await weeksOf(`${HEADER}
+swimlane s "S"
+  item a "A" duration:1w
+
+swimlane t "T"
+  item x "X" duration:1w after:a before:s
+`);
+        const items: PositionedItem[] = [];
+        for (const lane of model.swimlanes) collectItems(lane.children, items);
+        const x = items.find((i) => i.id === 'x')!;
+        expect(x.hasOverflow).toBe(true);
+        expect(x.overflowAnchorId).toBe('s');
+    });
+
+    it('lays out two items that name each other in before:, painting an overrun', async () => {
+        const { model } = await weeksOf(`${HEADER}
+swimlane s "S"
+  item a "A" duration:1w before:b
+
+swimlane t "T"
+  item b "B" duration:1w before:a
+`);
+        const items: PositionedItem[] = [];
+        for (const lane of model.swimlanes) collectItems(lane.children, items);
+        expect(items.some((i) => i.hasOverflow)).toBe(true);
     });
 
     it('honours a forward reference in a roadmap with waves', async () => {

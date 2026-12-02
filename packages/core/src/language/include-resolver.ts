@@ -60,7 +60,7 @@ import { checkIncludedBreaks } from './include-breaks.js';
 import { checkIncludedColors, checkMergedColors } from './include-colors.js';
 import { checkIncludedReferences, checkIncludedStatuses } from './include-references.js';
 import { checkMergedSwimlanes } from './include-swimlanes.js';
-import { checkMergedSymbols } from './include-symbols.js';
+import { checkIncludedSymbols, checkMergedSymbols } from './include-symbols.js';
 import { checkIncludedValues } from './include-values.js';
 import {
     checkWaveAgreement,
@@ -354,6 +354,7 @@ export async function resolveIncludes(
         ...inSourceOrder([
             ...checkIncludedValues(file, absPath, ctx.edges),
             ...checkIncludedColors(absPath, ctx.edges, ctx.processed, ctx.incompleteConfig),
+            ...checkIncludedSymbols(absPath, ctx.edges, ctx.processed, ctx.incompleteConfig),
             ...checkIncludedReferences(absPath, ctx.edges),
             ...checkIncludedStatuses(file, absPath, config, content, ctx.edges, ctx.files, (abs) =>
                 relative(ctx.displayBase, abs),

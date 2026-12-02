@@ -6,7 +6,6 @@ import {
     BUILTIN_ICON_NAMES,
     BUILTIN_STATUSES,
     CALENDAR_FIELDS as CALENDAR_FIELD_LIST,
-    CALENDAR_MODES as CALENDAR_MODE_LIST,
     COLOR_NAMES as COLOR_NAME_LIST,
     DEFAULT_APPLIED_KEYS as DEFAULT_APPLIED_KEY_LISTS,
     DEFAULT_ENTITY_TYPES as DEFAULT_ENTITY_TYPE_LIST,
@@ -14,10 +13,8 @@ import {
     ENTITY_DRAWN_STYLE_KEYS as ENTITY_DRAWN_STYLE_KEY_LISTS,
     ENTITY_KNOWN_PROPS as ENTITY_KNOWN_PROP_LISTS,
     INCLUDE_MODES as INCLUDE_MODE_LIST,
-    NON_WORKING_DISPLAYS,
     ROADMAP_ONLY_STYLE_KEYS as ROADMAP_ONLY_STYLE_KEY_LIST,
     SCALE_FIELDS as SCALE_FIELD_LIST,
-    STYLE_PROP_ENUMS as STYLE_PROP_ENUM_LISTS,
     STYLE_PROP_KEYS as STYLE_PROP_KEY_LIST,
     UNIVERSAL_ENTITY_PROPS as UNIVERSAL_ENTITY_PROP_LIST,
 } from '../value-tables.js';
@@ -45,11 +42,6 @@ export const BUILTIN_ICON_NAME_SET: ReadonlySet<string> = new Set(BUILTIN_ICON_N
 // Key vocabularies come from value-tables.ts too, held here as sets.
 export const STYLE_PROP_KEYS: ReadonlySet<string> = new Set(STYLE_PROP_KEY_LIST);
 
-// `non-working:` values (specs/working-calendar.md §4.2). Kept out of
-// `STYLE_PROP_ENUMS` on purpose: the key reports its own coded NL.E0800,
-// and the generic enum check would add a second error (NL.E0802).
-export const NON_WORKING_VALUES: ReadonlySet<string> = new Set(NON_WORKING_DISPLAYS);
-
 export const ROADMAP_ONLY_STYLE_KEYS: ReadonlySet<string> = new Set(ROADMAP_ONLY_STYLE_KEY_LIST);
 
 export const ENTITY_DRAWN_STYLE_KEYS: Readonly<Record<string, ReadonlySet<string>>> =
@@ -57,15 +49,9 @@ export const ENTITY_DRAWN_STYLE_KEYS: Readonly<Record<string, ReadonlySet<string
         Object.entries(ENTITY_DRAWN_STYLE_KEY_LISTS).map(([type, keys]) => [type, new Set(keys)]),
     );
 
-// Style enums, colour names and calendar modes come from value-tables.ts,
-// held here as sets for the membership checks.
-export const STYLE_PROP_ENUMS: Record<string, ReadonlySet<string>> = Object.fromEntries(
-    Object.entries(STYLE_PROP_ENUM_LISTS).map(([key, values]) => [key, new Set(values)]),
-);
-
+// Colour names come from value-tables.ts, held here as a set for the
+// membership checks.
 export const COLOR_NAMES: ReadonlySet<string> = new Set(COLOR_NAME_LIST);
-
-export const CALENDAR_MODES: ReadonlySet<string> = new Set(CALENDAR_MODE_LIST);
 
 export const CALENDAR_FIELDS: ReadonlySet<string> = new Set(CALENDAR_FIELD_LIST);
 

@@ -11,6 +11,7 @@ import type { LayoutContext } from './layout-context.js';
 import { startTermsOf } from './start-terms.js';
 import type { BoundingBox, PositionedItem } from './types.js';
 import { dateAtX, WAVE_EDGE_TOLERANCE_PX, waveEndX, waveFloorX } from './wave-layout.js';
+import { itemSpanPx } from './working-span.js';
 
 // Resolve the desired startX for a swimlane child: the latest of the
 // sequential default (`seqDefault`, the lane's rightmost time cursor across
@@ -86,6 +87,14 @@ export function resolvePinnedOrSequentialStart(
  * cap, its end for an `after:`. Undefined when the id names no such work
  * in this scope. Engine C settled the forward references, so the x is
  * where the work will be placed.
+ *
+ * The span's working-day offsets keep their fractions and are projected as
+ * engine A projects its own edges, so a forward reference lands where a
+ * backward one would and lane order never moves it (specs/dsl.md "Lane
+ * order is presentation"): an end is the duration end of `endDay` days of
+ * work placed at the origin (`itemSpanPx`, as `sequenceItem`'s
+ * `durationEndX`), and a start is that x for `startDay`, snapped as a
+ * placed start is (`scale.startX`, the identity except under `show`).
  */
 export function aheadEdgeX(
     ref: string,
@@ -93,7 +102,10 @@ export function aheadEdgeX(
     ctx: LayoutContext,
 ): number | undefined {
     const span = ctx.aheadSpans.get(ref);
-    return span ? ctx.scale.forward(span[edge]) : undefined;
+    if (!span) return undefined;
+    const origin = ctx.scale.startX(ctx.scale.originX);
+    if (edge === 'end') return origin + itemSpanPx(ctx, origin, span.endDay);
+    return ctx.scale.startX(origin + itemSpanPx(ctx, origin, span.startDay));
 }
 
 /**
@@ -122,6 +134,18 @@ export function earliestBeforeCap(
 }
 
 /**
+ * True when work whose duration ends at `endX` runs past a `before:` cap at
+ * `capX`: by more than the edge tolerance, as the barrier solver and the
+ * break resolver compare. Pixel edges are float sums (a placed cap) or one
+ * product (a forward cap, `aheadEdgeX`), so work that ends exactly on its
+ * cap must not overrun by rounding noise in one lane order only. Items,
+ * groups, parallels and swimlanes share it.
+ */
+export function passesCap(endX: number, capX: number): boolean {
+    return endX - capX > WAVE_EDGE_TOLERANCE_PX;
+}
+
+/**
  * A swimlane's `before:` overrun: its work runs from `startX` to `endX` (its
  * duration end), and the overrun box runs from the earliest cap
  * (`earliestBeforeCap`), or from `startX` when the work starts past it, to
@@ -136,7 +160,7 @@ export function laneOverrun(
 ): { box: BoundingBox; ref: string } | undefined {
     if (span.endX <= span.startX) return undefined;
     const cap = earliestBeforeCap(propValues(props, 'before'), ctx);
-    if (cap === undefined || span.endX <= cap.x) return undefined;
+    if (cap === undefined || !passesCap(span.endX, cap.x)) return undefined;
     const x = Math.max(cap.x, span.startX);
     return {
         box: { x, y: span.y, width: span.endX - x, height: span.height },

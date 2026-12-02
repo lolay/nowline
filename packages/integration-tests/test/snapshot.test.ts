@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
     isUpdateMode,
     layoutSample,
+    mayWriteMissingBaseline,
     readSnapshot,
     renderSampleSvg,
     SAMPLES,
@@ -23,6 +24,11 @@ describe('layout v2 sample snapshots', () => {
             }
             const expected = await readSnapshot(sample.name);
             if (expected === null) {
+                if (!mayWriteMissingBaseline(process.env)) {
+                    throw new Error(
+                        `missing snapshot baseline for ${sample.name}; write it with UPDATE_LAYOUT_SNAPSHOTS=1 (or a local run without CI set), then commit it`,
+                    );
+                }
                 await writeSnapshot(sample.name, actual);
                 return;
             }

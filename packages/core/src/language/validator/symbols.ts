@@ -7,10 +7,10 @@ import type { NowlineFile, SymbolDeclaration } from '../../generated/ast.js';
 import { isSymbolDeclaration } from '../../generated/ast.js';
 import { propKey } from '../../util/props.js';
 import { configRuleNeedsIncludes } from '../include-config-references.js';
-import { builtinIconList, symbolReferences } from '../include-symbols.js';
+import { builtinIconList, symbolReferenceProblems } from '../include-symbols.js';
 import { displayName } from '../validator-utils.js';
 import { BUILTIN_ICON_NAMES } from '../value-tables.js';
-import { acceptTr, locationOf } from './support.js';
+import { acceptTr, locationOf, warnDescriptionProperty } from './support.js';
 import { ASCII_FALLBACK_RE, BUILTIN_ICON_NAME_SET } from './tables.js';
 
 // --- Rules 17f / 17g / 17h / 17i: per-declaration symbol checks ---
@@ -50,7 +50,9 @@ export function checkSymbolDeclaration(decl: SymbolDeclaration, accept: Validati
 
     for (const prop of decl.properties) {
         const key = propKey(prop);
-        if (key !== 'unicode' && key !== 'ascii' && key !== 'link' && key !== 'description') {
+        if (key === 'description') {
+            warnDescriptionProperty(decl, prop, accept);
+        } else if (key !== 'unicode' && key !== 'ascii' && key !== 'link') {
             acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.E0809', { key });
         }
     }
@@ -81,27 +83,19 @@ export function checkDuplicateSymbolIds(file: NowlineFile, accept: ValidationAcc
 // the merged symbols; a later declaration in this file is still a forward
 // reference.
 export function checkSymbolReferences(file: NowlineFile, accept: ValidationAcceptor): void {
-    const declaredAt = new Map<string, number>();
-    file.configEntries.forEach((entry, i) => {
-        if (isSymbolDeclaration(entry) && entry.name && !declaredAt.has(entry.name)) {
-            declaredAt.set(entry.name, i);
-        }
-    });
     const deferUnknown = configRuleNeedsIncludes(file);
-    for (const { prop, key, value, entryIndex } of symbolReferences(file)) {
-        const at = declaredAt.get(value);
-        if (at === undefined) {
-            if (!deferUnknown) {
-                acceptTr(accept, 'error', { node: prop, property: 'value' }, 'NL.E0811', {
-                    key,
-                    value,
-                    builtins: builtinIconList(key),
-                });
-            }
-        } else if (at > entryIndex) {
+    for (const { ref, kind } of symbolReferenceProblems(file)) {
+        const { prop, key, value } = ref;
+        if (kind === 'forward') {
             acceptTr(accept, 'error', { node: prop, property: 'value' }, 'NL.E0812', {
                 key,
                 value,
+            });
+        } else if (!deferUnknown) {
+            acceptTr(accept, 'error', { node: prop, property: 'value' }, 'NL.E0811', {
+                key,
+                value,
+                builtins: builtinIconList(key),
             });
         }
     }

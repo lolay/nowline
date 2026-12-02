@@ -42,6 +42,7 @@
 
 import type {
     DefaultDeclaration,
+    EntityProperty,
     GroupBlock,
     ItemDeclaration,
     MilestoneDeclaration,
@@ -144,10 +145,15 @@ export interface ScheduledStretch {
     wave?: string;
 }
 
-/** A named entity's scheduled span (UTC midnight; `end` exclusive). */
+/**
+ * A named entity's scheduled span, in working days from the roadmap start
+ * (`endDay` exclusive). The offsets keep their fractions (effort `1w` at
+ * `capacity:2` is 2.5 days), so engine A projects them the way it projects
+ * its own edges (`aheadEdgeX`), not through a whole-day date.
+ */
 export interface ScheduledSpan {
-    start: Date;
-    end: Date;
+    startDay: number;
+    endDay: number;
 }
 
 /**
@@ -174,7 +180,8 @@ export interface RoadmapSchedule {
     /** Named anchors: their declared or computed date. */
     anchors: Map<string, Date>;
     /**
-     * The span of every named item, group and parallel, per layout scope:
+     * The span of every named item, group, parallel and swimlane, in
+     * working days with their fractions, per layout scope:
      * keyed by the scope's `ResolvedContent` (the root's, and each isolated
      * region's that layout draws). Engine A reads it to resolve an `after:`
      * or `before:` naming work it has not placed yet (a forward reference).
@@ -377,6 +384,9 @@ export function scheduleRoadmap(
             if ('date' in term) return dayOf(term.date);
             return endOfRef(term.ref) ?? 0;
         };
+        // The start rule for an entity with `properties`, no earlier than `floor`.
+        const startAfter = (properties: EntityProperty[], floor: number): number =>
+            latestAfter(floor, startTermsOf(properties).after, resolveAfterDay);
 
         // Walk a sequential lane or group, returning the end-day of the last
         // child. Core's `trackChildren` says what a child is; the recursion
@@ -416,9 +426,7 @@ export function scheduleRoadmap(
                     scope.sizes,
                     cal,
                 );
-                const { after } = startTermsOf(node.properties);
-                let start =
-                    after.length > 0 ? Math.max(prevEnd, ...after.map(resolveAfterDay)) : prevEnd;
+                let start = startAfter(node.properties, prevEnd);
                 // The barrier floor is one more term in the max.
                 const ew = wave?.plan.waveOf.get(node);
                 if (wave) start = wave.apply(node, ew, start);
@@ -504,9 +512,7 @@ export function scheduleRoadmap(
                 return end;
             }
             if (isParallelBlock(node)) {
-                const { after } = startTermsOf(node.properties);
-                let containerStart =
-                    after.length > 0 ? Math.max(prevEnd, ...after.map(resolveAfterDay)) : prevEnd;
+                let containerStart = startAfter(node.properties, prevEnd);
                 if (wave)
                     containerStart = wave.apply(node, wave.plan.waveOf.get(node), containerStart);
                 let parallelEnd = containerStart;
@@ -521,9 +527,7 @@ export function scheduleRoadmap(
                 return parallelEnd;
             }
             if (isGroupBlock(node)) {
-                const { after } = startTermsOf(node.properties);
-                let containerStart =
-                    after.length > 0 ? Math.max(prevEnd, ...after.map(resolveAfterDay)) : prevEnd;
+                let containerStart = startAfter(node.properties, prevEnd);
                 if (wave)
                     containerStart = wave.apply(node, wave.plan.waveOf.get(node), containerStart);
                 // `after:` a group waits for its last child's end.
@@ -545,7 +549,7 @@ export function scheduleRoadmap(
             return laneEnd;
         };
 
-        return { walkSwimlane, resolveAfterDay, missed: (): boolean => missed };
+        return { walkSwimlane, startAfter, resolveAfterDay, missed: (): boolean => missed };
     };
 
     // A milestone is a point: its `date:`, else its latest predecessor end.
@@ -557,7 +561,7 @@ export function scheduleRoadmap(
         const d = parseIsoDate(propValue(ms.properties, 'date'));
         if (d) return dayOf(d);
         const { after } = startTermsOf(ms.properties);
-        return after.length > 0 ? Math.max(0, ...after.map(resolveAfterDay)) : undefined;
+        return after.length > 0 ? latestAfter(0, after, resolveAfterDay) : undefined;
     };
 
     // One scope's walk: fresh id maps (seeded with `seeds`, the wave ends and
@@ -574,10 +578,7 @@ export function scheduleRoadmap(
         const walker = makeWalker({ ...scope, itemEnd: ends, itemStart: starts }, wave, reach);
         for (const lane of lanes) {
             // A lane's `after:` delays its first child, as a group's does.
-            const { after } = startTermsOf(lane.properties);
-            const laneStart =
-                after.length > 0 ? Math.max(0, ...after.map(walker.resolveAfterDay)) : 0;
-            walker.walkSwimlane(lane, laneStart);
+            walker.walkSwimlane(lane, walker.startAfter(lane.properties, 0));
         }
         return { ends, starts, seeded: seeds.ids, missed: walker.missed() };
     };
@@ -603,7 +604,7 @@ export function scheduleRoadmap(
         const spans = new Map<string, ScheduledSpan>();
         for (const [id, start] of run.starts) {
             if (run.seeded.has(id)) continue; // a wave edge, not named work
-            spans.set(id, { start: pointAt(start), end: endAt(start, run.ends.get(id)!) });
+            spans.set(id, { startDay: start, endDay: run.ends.get(id)! });
         }
         spansByContent.set(key, spans);
     };
@@ -875,6 +876,22 @@ export function scheduleRoadmap(
         resolved,
         extent: { contentEndDay },
     };
+}
+
+/**
+ * The start rule (specs/dsl.md § Item Properties): the latest of `floor` (the
+ * sequential default, or 0) and the day every `after:` term resolves to.
+ * Work has no fixed start pin, so `after:` only ever delays. Every term is
+ * resolved, so a forward reference among them always marks the walk missed.
+ */
+function latestAfter(
+    floor: number,
+    after: readonly AfterTerm[],
+    resolve: (term: AfterTerm) => number,
+): number {
+    let start = floor;
+    for (const term of after) start = Math.max(start, resolve(term));
+    return start;
 }
 
 /** One scope's walk: named work's end and start days. */

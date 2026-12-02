@@ -14,7 +14,7 @@ import {
     COLOR_THEME_KEY_ALIASES,
     COLOR_THEME_KEYS,
 } from '../value-tables.js';
-import { acceptTr, locationOf } from './support.js';
+import { acceptTr, locationOf, warnDescriptionProperty } from './support.js';
 import { COLOR_NAMES, HEX_COLOR_RE } from './tables.js';
 
 const THEME_KEYS: ReadonlySet<string> = new Set([
@@ -48,6 +48,8 @@ export function checkColorDeclaration(decl: ColorDeclaration, accept: Validation
                     value,
                 });
             }
+        } else if (key === 'description') {
+            warnDescriptionProperty(decl, prop, accept);
         } else if (!DECLARATION_KEYS.has(key)) {
             acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.E0817', { key });
         }

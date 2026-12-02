@@ -49,11 +49,8 @@
     },
     "dependencies": {
         "@nowline/browser": "workspace:*",
-        "@nowline/core": "workspace:*",
         "@nowline/layout": "workspace:*",
-        "@nowline/renderer": "workspace:*",
-        "@nowline/share-link": "workspace:*",
-        "langium": "~4.4.0"
+        "@nowline/share-link": "workspace:*"
     },
     "devDependencies": {
         "@types/node": "^26.6.5",

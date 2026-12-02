@@ -43,8 +43,8 @@ import {
 } from './value-tables.js';
 import { isWaveBannedProperty } from './waves.js';
 
-// The vocabularies come from value-tables.ts, held as sets for membership
-// (validator/tables.ts builds the same sets for the validator's other checks).
+// The vocabularies come from value-tables.ts, held as sets for the membership
+// checks below.
 const STYLE_PROP_KEYS: ReadonlySet<string> = new Set(STYLE_PROP_KEY_LIST);
 const NON_WORKING_VALUES: ReadonlySet<string> = new Set(NON_WORKING_DISPLAYS);
 const COLOR_NAMES: ReadonlySet<string> = new Set(COLOR_NAME_LIST);

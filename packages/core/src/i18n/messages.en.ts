@@ -347,7 +347,7 @@ export const messages = {
     'NL.E0808': (a: { name: string; length: number }) =>
         `Symbol "${a.name}" ascii: must be 1-3 ASCII characters (got ${a.length} character${a.length === 1 ? '' : 's'}).`,
     'NL.E0809': (a: { key: string }) =>
-        `Unknown symbol property "${a.key}". Allowed: unicode, ascii, link, description.`,
+        `Unknown symbol property "${a.key}". Allowed: unicode, ascii, link.`,
     'NL.E0810': (a: { name: string; location: string }) =>
         `Duplicate symbol id "${a.name}". First declared at ${a.location}.`,
     'NL.E0811': (a: { key: string; value: string; builtins: string }) =>
@@ -363,7 +363,7 @@ export const messages = {
     'NL.E0816': (a: { name: string; key: string; value: string }) =>
         `Color "${a.name}" ${a.key}: "${a.value}" is not a color. Use a hex value, a named color, or "none".`,
     'NL.E0817': (a: { key: string }) =>
-        `Unknown color property "${a.key}". Allowed: light, dark, grayscale (or greyscale), link, description.`,
+        `Unknown color property "${a.key}". Allowed: light, dark, grayscale (or greyscale), link.`,
     'NL.E0818': (a: { name: string; location: string }) =>
         `Duplicate color id "${a.name}". First declared at ${a.location}.`,
     'NL.E0819': (a: { key: string; value: string }) =>

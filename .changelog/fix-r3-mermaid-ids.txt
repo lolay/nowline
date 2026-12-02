@@ -1,0 +1,7 @@
+```release-note:fixed
+Mermaid export no longer writes a task id that is a gantt tag word (`done`, `active`, `crit`, `milestone`, `vert`), which Mermaid read as a tag and broke `after` chains; such ids get an alias like `done-2`.
+```
+
+```release-note:fixed
+Mermaid export protects task names that start like a gantt statement, date or comment (`Section 508 audit`, `Title IX training`, `Call center migration`, `5% canary`, a leading date, any `#`) so they stay tasks.
+```

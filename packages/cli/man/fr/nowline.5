@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:18f2d929837bc2e9dcae5574cf0b91741356a96e4383de36445d283911211e02
+.\" translated-from: nowline.5 sha256:ab71ef8607864b313ad5944122bb104fc3516ab6336661b1bf7f63a88dffa5fd
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -478,10 +478,14 @@ est accepté pour
 .Sy grayscale:
 .Pc .
 .Pp
-Facultatif\ : un titre,
+Facultatif\ : un titre, une directive
 .Sy description
-et
+indentée, et
 .Sy link: .
+Une propriété
+.Sy description:
+est l'avertissement
+.Sy NL.W0700 .
 .Pp
 Une valeur est une couleur hexadécimale
 .Pq Sy #2563eb ,
@@ -2549,9 +2553,9 @@ validation\ : un
 .Sy after:
 qui nomme un élément plus loin dans le même couloir, ou le groupe ou
 bloc parallèle englobant, ferme une telle boucle.
-Une boucle fermée seulement par
+Une boucle qui a besoin d'un
 .Sy before:
-reste souple\ : la mise en page peint le dépassement.
+pour se fermer reste souple\ : la mise en page peint le dépassement.
 .Ss Continuation de ligne
 Une barre oblique inverse
 .Sq \e
@@ -3084,6 +3088,16 @@ chaque fichier inclus est vérifié d'après ses propres couleurs et celles de
 ses propres inclusions
 .Sy config:merge ,
 jamais celles du fichier qui l'inclut.
+Un
+.Sy icon:
+ou un
+.Sy capacity-icon:
+qui ne nomme aucun
+.Sy symbol
+à portée est vérifié de la même façon
+.Pq Sy NL.E0811 , Sy NL.E0812 ,
+d'après les symboles du fichier et ceux de ses propres inclusions
+.Sy config:merge .
 .Pp
 Une date en ligne sur
 .Sy after:
@@ -3344,10 +3358,15 @@ si présente, doit être une chaîne entre guillemets de longueur
 Un
 .Sy symbol
 n'accepte que
-.Sy unicode: , ascii: , link:
+.Sy unicode: , ascii:
 et
-.Sy description ;
-toute autre propriété est
+.Sy link:
+.Pq plus une directive Sy description No indentée \ ;
+une propriété
+.Sy description:
+est
+.Sy NL.W0700
+et toute autre propriété est
 .Sy NL.E0809 ,
 un avertissement, et est ignorée.
 .It
@@ -3397,10 +3416,15 @@ ou toute autre valeur est
 Une
 .Sy color
 n'accepte que
-.Sy light: , dark: , grayscale: Pq ou Sy greyscale: , Sy link:
+.Sy light: , dark: , grayscale: Pq ou Sy greyscale:
 et
-.Sy description \ ;
-toute autre propriété est
+.Sy link:
+.Pq plus une directive Sy description No indentée \ ;
+une propriété
+.Sy description:
+est
+.Sy NL.W0700
+et toute autre propriété est
 .Sy NL.E0817 ,
 un avertissement, et est ignorée.
 .It

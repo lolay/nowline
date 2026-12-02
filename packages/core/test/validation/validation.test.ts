@@ -647,9 +647,9 @@ swimlane s
             expect(cycles(r.diagnostics)).toEqual([]);
         });
 
-        it('a before: on a lane whose work the item also waits for is an error, as for a group', async () => {
+        it('a before: on a lane whose work the item also waits for is soft: no error, layout paints the overrun', async () => {
             // `x` ends after `a`, and `a` is inside `s`, so `s` cannot start after `x`
-            // ends. A group in place of the lane draws the same error.
+            // ends: the loop needs the `before:` to close.
             const r = await parse(
                 lines(
                     'swimlane s',
@@ -658,9 +658,32 @@ swimlane s
                     '  item x duration:1w after:a before:s',
                 ),
             );
-            expect(cycles(r.diagnostics)).toEqual([
-                'Circular dependency detected: x → a → s → x (a is inside swimlane "s").',
-            ]);
+            expect(cycles(r.diagnostics)).toEqual([]);
+        });
+
+        it('a lane before: holding work that waits on a later lane is soft: no error', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane design before:build',
+                    '  item polish duration:1w after:api',
+                    'swimlane build',
+                    '  item api duration:1w',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([]);
+        });
+
+        it('a group before: holding work that waits on a later item is soft: no error', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  group g before:api',
+                    '    item polish duration:1w after:api',
+                    'swimlane t',
+                    '  item api duration:1w',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([]);
         });
 
         it('a loop through a later lane that waits on its after: is an error', async () => {
@@ -762,28 +785,8 @@ swimlane s
             expect(cycles(r.diagnostics)).toEqual([]);
         });
 
-        it('an explicit before: cycle is reported even where lane order gives shorter loops', async () => {
-            // a0 → b6 → a1 → b3 → a0 is all before:; each of its edges also
-            // closes a shorter loop through lane order, which is soft.
-            const r = await parse(
-                lines(
-                    'swimlane s',
-                    '  item a0 duration:1w before:b3',
-                    '  item a1 duration:1w before:b6',
-                    '  item a2 duration:1w before:a0',
-                    'swimlane t',
-                    '  item b3 duration:1w before:a1',
-                    '  item b4 duration:1w',
-                    '  item b5 duration:1w',
-                    '  item b6 duration:1w before:a0',
-                ),
-            );
-            const found = cycles(r.diagnostics);
-            expect(found).toHaveLength(1);
-            expect(found[0]).not.toContain('(');
-        });
-
-        it('a loop through lane order that holds an after: is an error, before: or not', async () => {
+        it('a loop that needs a before: to close is soft even where it also holds an after:', async () => {
+            // a1 → q → a2 → a1 needs a2's `before:q`; the `after:q` alone closes nothing.
             const r = await parse(
                 lines(
                     'swimlane x',
@@ -793,16 +796,40 @@ swimlane s
                     '  item q duration:1w',
                 ),
             );
-            expect(cycles(r.diagnostics)).toHaveLength(1);
+            expect(cycles(r.diagnostics)).toEqual([]);
         });
 
-        it('an explicit before: cycle stays an error', async () => {
+        it('an explicit before: cycle is soft: no error, layout paints the overrun', async () => {
             const r = await parse(
                 lines(
                     'swimlane s',
                     '  item a duration:1w before:b',
                     'swimlane t',
                     '  item b duration:1w before:a',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([]);
+        });
+
+        it('an item that names another in both after: and before: is soft', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  item a duration:1w after:b before:b',
+                    'swimlane t',
+                    '  item b duration:1w',
+                ),
+            );
+            expect(cycles(r.diagnostics)).toEqual([]);
+        });
+
+        it('a loop of after: references is an error even where before: references surround it', async () => {
+            const r = await parse(
+                lines(
+                    'swimlane s',
+                    '  item a duration:1w after:b before:b',
+                    'swimlane t',
+                    '  item b duration:1w after:a',
                 ),
             );
             expect(cycles(r.diagnostics)).toEqual(['Circular dependency detected: a → b → a.']);
@@ -1724,6 +1751,25 @@ swimlane s
         expect(errorMessages(r.diagnostics)).toEqual([]);
     });
 
+    it('NL.W0700: description: as a property warns on a symbol and a color line too', async () => {
+        const r = await parse(
+            `${[
+                `config`,
+                `symbol rocket unicode:"R" description:"x"`,
+                `color brand light:#123456 description:"y"`,
+                `roadmap r`,
+                `swimlane s`,
+                `  item a duration:1w`,
+            ].join('\n')}\n`,
+        );
+        const warnings = warningMessages(r.diagnostics).filter((m) => /Unknown property/.test(m));
+        expect(warnings).toEqual([
+            'Unknown property "description" on symbol "rocket". The renderer ignores it. "description" is a directive: indent it under the declaration as description "text".',
+            'Unknown property "description" on color "brand". The renderer ignores it. "description" is a directive: indent it under the declaration as description "text".',
+        ]);
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+    });
+
     it('NL.W0700: the description directive form draws no warning', async () => {
         const r = await parse(
             `${[
@@ -2123,8 +2169,8 @@ describe('raw style and symbol codes', () => {
             name: 'unknown symbol property',
             src: `config\nsymbol budget unicode:"💰" color:red\n${body}`,
             code: 'NL.E0809',
-            en: 'Unknown symbol property "color". Allowed: unicode, ascii, link, description.',
-            fr: `Propriété de symbole inconnue ${q('color')}. Valeurs admises${NBSP}: unicode, ascii, link, description.`,
+            en: 'Unknown symbol property "color". Allowed: unicode, ascii, link.',
+            fr: `Propriété de symbole inconnue ${q('color')}. Valeurs admises${NBSP}: unicode, ascii, link.`,
         },
         {
             name: 'duplicate symbol id',
