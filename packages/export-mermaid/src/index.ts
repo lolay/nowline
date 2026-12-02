@@ -74,7 +74,13 @@ import type {
     WavePlan,
 } from '@nowline/core';
 import { isGroupBlock, isParallelBlock } from '@nowline/core';
-import { parseIsoDate, type TrackNode, trackChildren, trackNodes } from '@nowline/core/internal';
+import {
+    nonTargetIds,
+    parseIsoDate,
+    type TrackNode,
+    trackChildren,
+    trackNodes,
+} from '@nowline/core/internal';
 import type { DefaultLines, ExportInputs, PropertyHost } from '@nowline/export-core';
 import {
     displayLabel,
@@ -168,6 +174,12 @@ interface EmitCtx {
     containers: ReadonlyMap<string, GroupBlock | ParallelBlock>;
     /** Each named swimlane, which `after:` expands to its end tasks like a group's. */
     lanes: ReadonlyMap<string, SwimlaneDeclaration>;
+    /**
+     * Declared ids no schedule reads (a person, team, label, size, status,
+     * footnote or the roadmap): `after:` drops them, as layout does, rather
+     * than pass them on as task ids.
+     */
+    nonTargets: ReadonlySet<string>;
     /** Every task's Mermaid id, unique within the export. */
     ids: TaskIds;
     /**
@@ -264,6 +276,7 @@ export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}
         lanes: new Map(
             swimlanes.flatMap((lane) => (lane.name ? [[lane.name, lane] as const] : [])),
         ),
+        nonTargets: nonTargetIds(ast),
         ids,
         parts,
         lastParts,
@@ -661,6 +674,8 @@ function expandAfter(
         if (seen.has(ref)) continue; // a loop is rule 25's error; do not chase it
         // A swimlane ends where its last child does, as a group does.
         const container = ctx.containers.get(ref) ?? ctx.lanes.get(ref);
+        // A declared id nothing schedules against is no task: drop it.
+        if (!container && ctx.nonTargets.has(ref)) continue;
         let ids = container ? endTaskIds(container, ctx) : [ctx.lastParts.get(ref) ?? ref];
         // A container with no work ends where it starts, at its own `after:` ids.
         if (container && ids.length === 0) {

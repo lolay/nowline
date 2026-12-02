@@ -37,7 +37,7 @@ import type {
     WavePlan,
 } from '@nowline/core';
 import { breaksOf, isAllowedLink } from '@nowline/core';
-import { ISO_DATE_RE } from '@nowline/core/internal';
+import { declarations, ISO_DATE_RE, nonTargetIds } from '@nowline/core/internal';
 import type { DefaultLines, ExportInputs, PropertyHost } from '@nowline/export-core';
 import {
     descriptionText,
@@ -90,6 +90,8 @@ interface DropCounts {
      * fixed lag, so a pause that followed a wave or an anchor no longer does.
      */
     breakFixed: number;
+    /** An `after:` naming a declared id nothing schedules against: no task to link to. */
+    afterNonTarget: number;
 }
 
 interface TaskRow {
@@ -182,6 +184,7 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
         waveNoId: 0,
         waveFloor: 0,
         breakFixed: 0,
+        afterNonTarget: 0,
     };
 
     const projectName = escapeXml(
@@ -250,6 +253,24 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
 
     // Tasks block
     lines.push('  <Tasks>');
+    // A person, team, label, size, status, footnote or the roadmap in an
+    // `after:` is a declared id with no task: the link is left out. Each
+    // written element is counted once, however many tracks inherit it.
+    const nonTargets = nonTargetIds(ast);
+    for (const node of declarations(ast)) {
+        if (
+            node.$type !== 'ItemDeclaration' &&
+            node.$type !== 'GroupBlock' &&
+            node.$type !== 'ParallelBlock' &&
+            node.$type !== 'SwimlaneDeclaration' &&
+            node.$type !== 'MilestoneDeclaration'
+        ) {
+            continue;
+        }
+        for (const ref of getProps(node as PropertyHost, 'after')) {
+            if (nonTargets.has(ref)) drops.afterNonTarget += 1;
+        }
+    }
     for (const t of tasks) {
         emitTask(t, idToUid, parallelEnds, lines);
     }
@@ -976,6 +997,7 @@ function formatDrops(drops: DropCounts): string | null {
         'waveNoId',
         'waveFloor',
         'breakFixed',
+        'afterNonTarget',
     ];
     const parts = order.filter((k) => drops[k] > 0).map((k) => `${formatDropKey(k)} (${drops[k]})`);
     if (parts.length === 0) return null;
@@ -986,6 +1008,7 @@ function formatDropKey(key: keyof DropCounts): string {
     if (key === 'waveNoId') return 'wave-member-no-id';
     if (key === 'waveFloor') return 'wave-floor';
     if (key === 'breakFixed') return 'break-fixed';
+    if (key === 'afterNonTarget') return 'after-non-target';
     return key;
 }
 

@@ -1,0 +1,3 @@
+```release-note:added
+`NL.W0709` warns when an item, group, parallel, swimlane or milestone's `after:` or `before:` names a declared id that nothing schedules against (a person, team, label, size, status, footnote or the roadmap). The Mermaid export no longer writes such an id as a task id, and the MS Project summary counts it as `after-non-target`.
+```

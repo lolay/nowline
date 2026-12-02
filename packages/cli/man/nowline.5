@@ -2373,6 +2373,12 @@ everything in the lane, wave-less background work included.
 A swimlane reference draws no arrow.
 .El
 .Pp
+A declared identifier that nothing schedules against (a person, team,
+label, size, status, footnote or the roadmap) resolves, but the
+reference has no effect and the exports leave it out: an item, group,
+parallel, swimlane or milestone that names one draws the warning
+.Sy NL.W0709 .
+.Pp
 A reference may name work declared later: in a later swimlane, or in
 a later track of the same parallel.
 Layout honours it as it honours a reference to earlier work, so
@@ -3040,7 +3046,8 @@ Wave order: a named wave must be later than the current one,
 is allowed only on an item without a wave, and a break cannot name a
 wave when the wave is inherited from a group or parallel.
 .It Sy NL.E1205
-A reference to a floating milestone, or a
+A reference to a floating milestone, to an identifier no schedule reads
+(a person, team, label, size, status, footnote or the roadmap), or a
 .Sy before:
 that names a swimlane, group or parallel enclosing the item.
 .El
