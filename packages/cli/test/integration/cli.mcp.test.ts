@@ -304,4 +304,19 @@ describeBuilt('CLI --mcp flag (requires `pnpm build`)', () => {
         expect(result.exitCode).toBe(2);
         expect(result.stderr).toMatch(/--port must be a number between 1 and 65535 \(got abc\)/);
     });
+
+    it('--mcp --port on a busy port exits 3 with a one-line message, no stack', async () => {
+        const holder = createServer();
+        await new Promise<void>((resolve) => holder.listen(0, '127.0.0.1', () => resolve()));
+        const port = (holder.address() as AddressInfo).port;
+        try {
+            const result = await runCliBuilt(['--mcp', '--port', String(port)]);
+            expect(result.exitCode).toBe(3);
+            expect(result.stderr).toContain(`nowline: cannot listen on 127.0.0.1:${port}`);
+            expect(result.stderr).toContain('EADDRINUSE');
+            expect(result.stderr).not.toMatch(/\n\s+at /);
+        } finally {
+            await new Promise<void>((resolve) => holder.close(() => resolve()));
+        }
+    });
 });

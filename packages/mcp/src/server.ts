@@ -177,6 +177,34 @@ function readOnlyTool(title: string) {
     };
 }
 
+/** The one extension each export format is written with (`render` and `export`). */
+const FORMAT_EXT: Record<string, string> = {
+    svg: '.svg',
+    pdf: '.pdf',
+    xlsx: '.xlsx',
+    png: '.png',
+    html: '.html',
+    mermaid: '.md',
+    msproj: '.xml',
+};
+
+function formatExtension(format: string): string {
+    return FORMAT_EXT[format] ?? `.${format}`;
+}
+
+/**
+ * Refuse an `output` whose extension is not the one the format is written
+ * with, so a tool cannot overwrite a `README.md` with SVG or PNG bytes.
+ */
+function assertOutputMatchesFormat(output: string, format: string): void {
+    const expected = formatExtension(format);
+    if (!output.toLowerCase().endsWith(expected)) {
+        throw new InputRequiredError(
+            `Output ${output} must end in ${expected} for format ${format}; this tool does not write other files.`,
+        );
+    }
+}
+
 function mutatingTool(title: string, opts: { destructiveHint: boolean; idempotentHint?: boolean }) {
     return {
         title,
@@ -750,7 +778,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     ),
             }),
             outputSchema: RenderOutputSchema,
-            annotations: readOnlyTool('Render Roadmap'),
+            annotations: mutatingTool('Render Roadmap', {
+                destructiveHint: true,
+                idempotentHint: true,
+            }),
             _meta: {
                 ui: { resourceUri: PREVIEW_UI_URI },
                 'openai/outputTemplate': PREVIEW_UI_URI,
@@ -844,11 +875,13 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     ? await buildReviewContentBlocks(
                           blocked.doc,
                           source,
-                          format,
                           bytes,
                           inputs,
                           host,
                           includePolicyFor(target),
+                          // The bare-PNG branch below is the only one that
+                          // returns the artifact itself as an image block.
+                          !appActive && !args.output && format === 'png',
                       )
                     : [];
 
@@ -858,6 +891,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
             if (args.output) {
                 try {
+                    assertOutputMatchesFormat(args.output, format);
                     const out = await guardPath(
                         args.output,
                         await workspaceRoots(),
@@ -1002,7 +1036,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     ),
             }),
             outputSchema: ExportOutputSchema,
-            annotations: readOnlyTool('Export Roadmap'),
+            annotations: mutatingTool('Export Roadmap', {
+                destructiveHint: true,
+                idempotentHint: true,
+            }),
         },
         async (args) => {
             // Only the filesystem touchpoints (reading the input, writing the
@@ -1070,16 +1107,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             const isBinary = BINARY_FORMATS.has(format);
 
             // Default filename: <roadmap-id>.<ext>, used when no output path is given.
-            const FORMAT_EXT: Record<string, string> = {
-                svg: '.svg',
-                pdf: '.pdf',
-                xlsx: '.xlsx',
-                png: '.png',
-                html: '.html',
-                mermaid: '.md',
-                msproj: '.xml',
-            };
-            const ext = FORMAT_EXT[format] ?? `.${format}`;
+            const ext = formatExtension(format);
             const roadmapId =
                 (blocked.doc.parseResult.value as NowlineFile).roadmapDecl?.name ?? 'roadmap';
             const defaultFilename = `${roadmapId}${ext}`;
@@ -1123,6 +1151,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             let writtenPath: string | undefined;
             if (doWrite) {
                 try {
+                    assertOutputMatchesFormat(outTarget, format);
                     const out = await guardPath(outTarget, roots, OUTPUT_EXTENSIONS);
                     await fs.mkdir(path.dirname(out.real), { recursive: true });
                     await fs.writeFile(out.real, bytes);
@@ -1263,17 +1292,29 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                         theme: 'light',
                     };
                     const doc = await buildDocument(source);
-                    const staged = acceptStagedRoadmap(
-                        await stageMcpRoadmap(
-                            doc,
-                            source,
+                    let jsonBytes: Uint8Array;
+                    try {
+                        const staged = acceptStagedRoadmap(
+                            await stageMcpRoadmap(
+                                doc,
+                                source,
+                                jsonInputs,
+                                host,
+                                includePolicyFor(target),
+                            ),
                             jsonInputs,
-                            host,
-                            includePolicyFor(target),
-                        ),
-                        jsonInputs,
-                    );
-                    const jsonBytes = await exportStaged(staged, 'json', jsonInputs, host);
+                        );
+                        jsonBytes = await exportStaged(staged, 'json', jsonInputs, host);
+                    } catch (err) {
+                        // A refused include (NL.E0208 and the other include
+                        // errors) is reported as diagnostics, as export does.
+                        if (!(err instanceof IncludeResolveError)) throw err;
+                        return includeDiagnosticsResponse(
+                            doc,
+                            target.abs,
+                            routedResolveDiagnosticsToMcp(err.diagnostics),
+                        );
+                    }
                     const result = new TextDecoder('utf-8').decode(jsonBytes);
                     const structured = { to: 'json' as const, result };
                     return {
@@ -1605,11 +1646,11 @@ function buildExportInlineContentBlocks(
 async function buildReviewContentBlocks(
     doc: Awaited<ReturnType<typeof buildDocument>>,
     source: string,
-    format: ExportFormat,
     artifactBytes: Uint8Array,
     inputs: RenderInputs,
     host: HostEnv,
     includePolicy: IncludePolicy,
+    artifactInContent: boolean,
 ): Promise<ContentBlock[]> {
     const blocks: ContentBlock[] = [
         {
@@ -1623,7 +1664,7 @@ async function buildReviewContentBlocks(
     const artifactWidth = inputs.width ?? DEFAULT_RENDER_WIDTH;
     let inspectionBytes: Uint8Array;
 
-    if (format === 'png' && artifactWidth <= REVIEW_MAX_WIDTH) {
+    if (artifactInContent && artifactWidth <= REVIEW_MAX_WIDTH) {
         inspectionBytes = artifactBytes;
     } else {
         const reviewInputs: RenderInputs = {
@@ -1644,7 +1685,7 @@ async function buildReviewContentBlocks(
         inspectionBytes = await exportStaged(reviewStage, 'png', reviewInputs, host);
     }
 
-    if (format !== 'png' || inspectionBytes.byteLength !== artifactBytes.byteLength) {
+    if (!artifactInContent || inspectionBytes.byteLength !== artifactBytes.byteLength) {
         blocks.push({
             type: 'image',
             data: Buffer.from(inspectionBytes).toString('base64'),

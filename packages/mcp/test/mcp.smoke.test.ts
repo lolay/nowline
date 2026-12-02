@@ -108,16 +108,7 @@ describe('@nowline/mcp — tool list and annotations', () => {
 
     it('read-only tools carry readOnlyHint + idempotentHint + title + openWorldHint', async () => {
         const { tools } = await client.listTools();
-        const readOnly = [
-            'validate',
-            'read',
-            'list',
-            'render',
-            'export',
-            'share',
-            'convert',
-            'capabilities',
-        ];
+        const readOnly = ['validate', 'read', 'list', 'share', 'convert', 'capabilities'];
         for (const name of readOnly) {
             const tool = tools.find((t) => t.name === name);
             expect(tool, `tool ${name} missing`).toBeDefined();

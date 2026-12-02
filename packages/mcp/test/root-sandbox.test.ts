@@ -14,6 +14,7 @@ import {
 } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { guardPath, realPathAllowingMissing } from '../src/path-guard.js';
@@ -180,6 +181,174 @@ describe('file tools accept only .nowline paths', () => {
     });
 });
 
+describe('render and export write only the extension of their format', () => {
+    const readme = 'README.md\n# Real readme\n';
+
+    it('render svg to README.md is refused and README.md is untouched', async () => {
+        writeFileSync(path.join(root, 'README.md'), readme);
+        const result = await call('render', {
+            source: roadmap('Out'),
+            format: 'svg',
+            output: 'README.md',
+            preview: false,
+        });
+        expect(errorCode(result)).toBe('NL.MCP.INPUT');
+        expect(allText(result)).toContain('.svg');
+        expect(readFileSync(path.join(root, 'README.md'), 'utf-8')).toBe(readme);
+    });
+
+    it('export png to notes.html is refused and notes.html is untouched', async () => {
+        writeFileSync(path.join(root, 'notes.html'), '<p>notes</p>');
+        const result = await call('export', {
+            source: roadmap('Out'),
+            format: 'png',
+            output: 'notes.html',
+        });
+        expect(errorCode(result)).toBe('NL.MCP.INPUT');
+        expect(allText(result)).toContain('.png');
+        expect(readFileSync(path.join(root, 'notes.html'), 'utf-8')).toBe('<p>notes</p>');
+    });
+
+    it('export mermaid to x.md is allowed', async () => {
+        const result = await call('export', {
+            source: roadmap('Out'),
+            format: 'mermaid',
+            output: 'x.md',
+        });
+        expect(result.isError).toBeFalsy();
+        expect(existsSync(path.join(root, 'x.md'))).toBe(true);
+    });
+
+    it('compares the extension case-insensitively', async () => {
+        const result = await call('render', {
+            source: roadmap('Out'),
+            format: 'svg',
+            output: 'UPPER.SVG',
+            preview: false,
+        });
+        expect(result.isError).toBeFalsy();
+        expect(existsSync(path.join(root, 'UPPER.SVG'))).toBe(true);
+    });
+
+    it('the default file delivery name carries the format extension', async () => {
+        const result = await call('export', {
+            source: roadmap('Out'),
+            format: 'mermaid',
+            delivery: 'file',
+        });
+        expect(result.isError).toBeFalsy();
+        expect(existsSync(path.join(root, 'r.md'))).toBe(true);
+    });
+
+    it('render and export no longer claim to be read-only', async () => {
+        const { tools } = await client.listTools();
+        for (const name of ['render', 'export']) {
+            const tool = tools.find((t) => t.name === name);
+            expect(tool?.annotations?.readOnlyHint, name).not.toBe(true);
+            expect(tool?.annotations?.destructiveHint, name).toBe(true);
+        }
+        expect(tools.find((t) => t.name === 'validate')?.annotations?.readOnlyHint).toBe(true);
+    });
+
+    it('export refuses an output under a directory link that leaves the root', async () => {
+        const result = await call('export', {
+            source: roadmap('Out'),
+            format: 'mermaid',
+            output: 'out-dir/escaped.md',
+        });
+        expect(errorCode(result)).toBe('NL.MCP.OUT_OF_ROOT');
+        expect(existsSync(path.join(outside, 'escaped.md'))).toBe(false);
+    });
+});
+
+describe('convert, list and delete stay in the root', () => {
+    it('convert to nowline reads only .json inside the root', async () => {
+        for (const p of ['.env', 'notes.txt']) {
+            const result = await call('convert', { path: p, to: 'nowline' });
+            expect(errorCode(result), p).toBe('NL.MCP.INPUT');
+            expect(allText(result), p).not.toContain('SECRET_TOKEN');
+            expect(allText(result), p).not.toContain('not a roadmap');
+        }
+    });
+
+    it('convert to nowline refuses a .json path outside the root', async () => {
+        writeFileSync(path.join(outside, 'ast.json'), '{"secret":"OUTSIDE-JSON-MARKER"}');
+        const result = await call('convert', { path: 'out-dir/ast.json', to: 'nowline' });
+        expect(errorCode(result)).toBe('NL.MCP.OUT_OF_ROOT');
+        expect(allText(result)).not.toContain('OUTSIDE-JSON-MARKER');
+    });
+
+    it('list refuses a directory outside the root', async () => {
+        const result = await call('list', { directory: 'out-dir' });
+        expect(errorCode(result)).toBe('NL.MCP.OUT_OF_ROOT');
+    });
+
+    it('delete refuses a path under a directory link out of the root', async () => {
+        const result = await call('delete', { path: 'out-dir/other.nowline' });
+        expect(errorCode(result)).toBe('NL.MCP.OUT_OF_ROOT');
+        expect(existsSync(path.join(outside, 'other.nowline'))).toBe(true);
+    });
+
+    it.skipIf(!FILE_SYMLINKS)('delete refuses a link out of the root', async () => {
+        const result = await call('delete', { path: 'outside-link.nowline' });
+        expect(errorCode(result)).toBe('NL.MCP.OUT_OF_ROOT');
+        expect(existsSync(path.join(outside, 'other.nowline'))).toBe(true);
+        expect(existsSync(path.join(root, 'outside-link.nowline'))).toBe(true);
+    });
+
+    it.skipIf(!FILE_SYMLINKS)('delete of an in-root link removes the link only', async () => {
+        writeFileSync(path.join(root, 'target.nowline'), roadmap('Target'));
+        symlinkSync(path.join(root, 'target.nowline'), path.join(root, 'inroot-link.nowline'));
+        const result = await call('delete', { path: 'inroot-link.nowline' });
+        expect(result.isError).toBeFalsy();
+        expect(existsSync(path.join(root, 'inroot-link.nowline'))).toBe(false);
+        expect(readFileSync(path.join(root, 'target.nowline'), 'utf-8')).toBe(roadmap('Target'));
+    });
+});
+
+describe('render review attaches the raster', () => {
+    const images = (r: ToolResult) =>
+        (r.content as { type: string }[]).filter((b) => b.type === 'image');
+
+    it('with output, at or under the review width, still attaches the image', async () => {
+        const result = await call('render', {
+            source: roadmap('Review'),
+            format: 'png',
+            review: true,
+            output: 'review.png',
+            width: 800,
+            preview: false,
+        });
+        expect(result.isError).toBeFalsy();
+        expect(allText(result)).toContain('Review this raster');
+        expect(images(result)).toHaveLength(1);
+        expect(existsSync(path.join(root, 'review.png'))).toBe(true);
+    });
+
+    it('on an MCP Apps preview attaches the image', async () => {
+        const result = await call('render', {
+            source: roadmap('Review'),
+            format: 'png',
+            review: true,
+            width: 800,
+            preview: true,
+        });
+        expect(result.isError).toBeFalsy();
+        expect(images(result)).toHaveLength(1);
+    });
+
+    it('inline PNG is the artifact itself, with no second copy', async () => {
+        const result = await call('render', {
+            source: roadmap('Review'),
+            format: 'png',
+            review: true,
+            width: 800,
+            preview: false,
+        });
+        expect(images(result)).toHaveLength(1);
+    });
+});
+
 describe('render and export write only export extensions', () => {
     it('render refuses an output that is not an export extension', async () => {
         const result = await call('render', {
@@ -287,6 +456,13 @@ describe('symlinks are resolved before the root check', () => {
         },
     );
 
+    it('render does not embed a logo reached through a directory link', async () => {
+        const source = roadmap('Logo').replace('scale:1w', 'scale:1w logo:"./out-dir/logo.svg"');
+        const result = await call('render', { source, preview: false });
+        expect(result.isError).toBeFalsy();
+        expect(allText(result)).not.toContain(OUTSIDE_LOGO_FILL);
+    });
+
     it.skipIf(!FILE_SYMLINKS)('render does not embed a logo linked from outside', async () => {
         const source = roadmap('Logo').replace('scale:1w', 'scale:1w logo:"./logo.svg"');
         const result = await call('render', { source, preview: false });
@@ -339,6 +515,7 @@ describe('includes are confined to the root', () => {
         expect(allText(exported)).not.toContain('OUTSIDE-LANE-MARKER');
 
         const converted = await call('convert', { path: 'escape.nowline', to: 'json' });
+        expect(diagnosticCodes(converted)).toContain('NL.E0208');
         expect(allText(converted)).not.toContain('OUTSIDE-LANE-MARKER');
     });
 });
@@ -408,5 +585,50 @@ describe('guardPath', () => {
         expect(guarded.root).toBe(await realPathAllowingMissing(root));
         expect(guarded.displayRoot).toBe(root);
         expect(guarded.real).toBe(path.join(guarded.root, 'sub', 'new.nowline'));
+    });
+});
+
+// ---- Two roots --------------------------------------------------------------
+
+describe('includes are confined per root', () => {
+    it('confines a file in root B to root B', async () => {
+        const rootA = path.join(base, 'two-a');
+        const rootB = path.join(base, 'two-b');
+        mkdirSync(path.join(rootA), { recursive: true });
+        mkdirSync(path.join(rootB, 'sub'), { recursive: true });
+        writeFileSync(path.join(rootA, 'x.nowline'), OUTSIDE_INCLUDED);
+        writeFileSync(path.join(rootB, 'sub', 'y.nowline'), INCLUDED);
+        writeFileSync(path.join(rootB, 'escape.nowline'), roadmap('Escape', '../two-a/x.nowline'));
+        writeFileSync(path.join(rootB, 'fine.nowline'), roadmap('Fine', './sub/y.nowline'));
+
+        const server = createMcpServer();
+        const twoClient = new Client(
+            { name: 'two-root-client', version: '1.0.0' },
+            { capabilities: { roots: { listChanged: true } } },
+        );
+        twoClient.setRequestHandler('roots/list', async () => ({
+            roots: [{ uri: pathToFileURL(rootA).href }, { uri: pathToFileURL(rootB).href }],
+        }));
+        const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+        await server.connect(serverTransport);
+        await twoClient.connect(clientTransport);
+        try {
+            const escaped = await twoClient.callTool({
+                name: 'validate',
+                arguments: { path: path.join(rootB, 'escape.nowline') },
+            });
+            expect(diagnosticCodes(escaped)).toContain('NL.E0208');
+            expect(allText(escaped)).not.toContain('OUTSIDE-LANE-MARKER');
+
+            const fine = await twoClient.callTool({
+                name: 'render',
+                arguments: { path: path.join(rootB, 'fine.nowline'), preview: false },
+            });
+            expect(fine.isError).toBeFalsy();
+            expect(allText(fine)).toContain('INCLUDED-LANE-MARKER');
+        } finally {
+            await clientTransport.close().catch(() => {});
+            await serverTransport.close().catch(() => {});
+        }
     });
 });
