@@ -1,0 +1,196 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Markdown mode against the built CLI (the Action shells out to `nowline` on
+// PATH; a shim stands in for the npm install). Only the install step is
+// mocked. Skipped when the CLI is not built, like the other built-CLI tests,
+// and on Windows, where the shim is a shell script.
+
+vi.mock('../src/cli.js', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../src/cli.js')>()),
+    ensureCli: vi.fn(async () => '0.0.0-test'),
+}));
+
+import { runFileMode } from '../src/file-mode.js';
+import { runMarkdownMode } from '../src/markdown-mode.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const CLI = path.resolve(HERE, '..', '..', 'cli', 'dist', 'index.js');
+const describeBuilt = existsSync(CLI) && process.platform !== 'win32' ? describe : describe.skip;
+
+const PARTNER = [
+    'nowline v1',
+    '',
+    'roadmap partner "Partner" start:2026-01-05 scale:1w',
+    '',
+    'anchor kickoff date:2026-01-05',
+    '',
+    'swimlane plugin "Plugin"',
+    '  item plugin-alpha "Plugin alpha" duration:4w after:kickoff',
+    '',
+].join('\n');
+
+const SINGLE_BLOCK = [
+    'nowline v1',
+    '',
+    'roadmap r "R" start:2026-01-05 scale:1w',
+    '',
+    'anchor kickoff date:2026-01-05',
+    '',
+    'swimlane a "A"',
+    '  item one "One" duration:2w after:kickoff',
+].join('\n');
+
+const INCLUDE_BLOCK = [
+    'nowline v1',
+    '',
+    'include "./partner.nowline" roadmap:isolate',
+    '',
+    'roadmap r "R" start:2026-01-05 scale:1w',
+    '',
+    'anchor kickoff date:2026-01-05',
+    '',
+    'swimlane a "A"',
+    '  item one "One" duration:2w after:kickoff',
+].join('\n');
+
+function fence(source: string): string {
+    return ['# Doc', '', '```nowline', source, '```', ''].join('\n');
+}
+
+/** The CLI's own render of the block, as if it sat in `cwd`: the expected bytes. */
+function cliRender(source: string, cwd: string, theme?: string): string {
+    const out = path.join(os.tmpdir(), `nowline-action-expected-${process.pid}.svg`);
+    const args = [CLI, '-', '-o', out, '-f', 'svg', '--now', '-'];
+    if (theme) args.push('-t', theme);
+    try {
+        const run = spawnSync(process.execPath, args, { cwd, input: source, encoding: 'utf-8' });
+        expect(run.status, run.stderr).toBe(0);
+        return readFileSync(out, 'utf-8');
+    } finally {
+        rmSync(out, { force: true });
+    }
+}
+
+describeBuilt('markdown mode against the built CLI', () => {
+    let shimDir: string;
+    let workdir: string;
+    let docs: string;
+    let originalCwd: string;
+    let originalPath: string | undefined;
+
+    beforeAll(async () => {
+        shimDir = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-action-shim-'));
+        const shim = path.join(shimDir, 'nowline');
+        const quote = (p: string) => `'${p.replaceAll("'", "'\\''")}'`;
+        await fs.writeFile(
+            shim,
+            `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(CLI)} "$@"\n`,
+            'utf-8',
+        );
+        await fs.chmod(shim, 0o755);
+    });
+
+    afterAll(async () => {
+        await fs.rm(shimDir, { recursive: true, force: true });
+    });
+
+    beforeEach(async () => {
+        originalCwd = process.cwd();
+        originalPath = process.env.PATH;
+        process.env.PATH = `${shimDir}${path.delimiter}${originalPath ?? ''}`;
+        workdir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-action-md-')));
+        docs = path.join(workdir, 'docs');
+        await fs.mkdir(docs);
+        process.chdir(workdir);
+    });
+
+    afterEach(async () => {
+        process.chdir(originalCwd);
+        if (originalPath === undefined) delete process.env.PATH;
+        else process.env.PATH = originalPath;
+        await fs.rm(workdir, { recursive: true, force: true });
+    });
+
+    async function run(source: string, theme?: 'light' | 'dark') {
+        await fs.writeFile(path.join(docs, 'roadmap.md'), fence(source), 'utf-8');
+        const result = await runMarkdownMode({
+            mode: 'markdown',
+            files: '**/*.md',
+            outputDir: '.nowline/',
+            format: 'svg',
+            theme,
+            now: '-',
+            extraArgs: [],
+        });
+        const [image] = result.changedFiles.filter((f) => f.endsWith('.svg'));
+        const svg = image ? await fs.readFile(path.join(workdir, image), 'utf-8') : undefined;
+        return { result, svg };
+    }
+
+    it("applies the repo's .nowlinerc theme when the theme input is unset", async () => {
+        await fs.writeFile(path.join(workdir, '.nowlinerc'), 'theme: dark\n', 'utf-8');
+        const { result, svg } = await run(SINGLE_BLOCK);
+
+        expect(result.failed).toBe(0);
+        expect(svg).toBe(cliRender(SINGLE_BLOCK, workdir, 'dark'));
+        expect(svg).not.toBe(cliRender(SINGLE_BLOCK, workdir, 'light'));
+    });
+
+    it('lets an explicit theme input override the .nowlinerc theme', async () => {
+        await fs.writeFile(path.join(workdir, '.nowlinerc'), 'theme: dark\n', 'utf-8');
+        const { result, svg } = await run(SINGLE_BLOCK, 'light');
+
+        expect(result.failed).toBe(0);
+        expect(svg).toBe(cliRender(SINGLE_BLOCK, workdir, 'light'));
+    });
+
+    it('renders with the CLI default theme when neither input nor rc sets one', async () => {
+        const { result, svg } = await run(SINGLE_BLOCK);
+
+        expect(result.failed).toBe(0);
+        expect(svg).toBe(cliRender(SINGLE_BLOCK, workdir));
+        expect(svg).toBe(cliRender(SINGLE_BLOCK, workdir, 'light'));
+    });
+
+    it("resolves a relative include against the markdown file's directory", async () => {
+        await fs.writeFile(path.join(docs, 'partner.nowline'), PARTNER, 'utf-8');
+        const { result, svg } = await run(INCLUDE_BLOCK);
+
+        expect(result).toMatchObject({ rendered: 1, failed: 0 });
+        expect(svg).toContain('Plugin alpha');
+    });
+
+    it('leaves only the markdown, its include and the image behind', async () => {
+        await fs.writeFile(path.join(docs, 'partner.nowline'), PARTNER, 'utf-8');
+        await run(INCLUDE_BLOCK);
+
+        expect((await fs.readdir(docs)).sort()).toEqual(['partner.nowline', 'roadmap.md']);
+    });
+
+    it("applies the repo's .nowlinerc theme in file mode too when the theme input is unset", async () => {
+        await fs.writeFile(path.join(workdir, '.nowlinerc'), 'theme: dark\n', 'utf-8');
+        await fs.writeFile(path.join(workdir, 'roadmap.nowline'), SINGLE_BLOCK, 'utf-8');
+
+        const result = await runFileMode({
+            mode: 'file',
+            input: 'roadmap.nowline',
+            output: 'roadmap.svg',
+            files: '**/*.md',
+            outputDir: '.nowline/',
+            format: 'svg',
+            now: '-',
+            extraArgs: [],
+        });
+
+        expect(result.failed).toBe(0);
+        const svg = await fs.readFile(path.join(workdir, 'roadmap.svg'), 'utf-8');
+        expect(svg).toBe(cliRender(SINGLE_BLOCK, workdir, 'dark'));
+    });
+});

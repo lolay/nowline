@@ -17,7 +17,8 @@ export interface ActionInputs {
     files: string;
     outputDir: string;
     format: Format;
-    theme: Theme;
+    /** Undefined when the input is empty, so `.nowlinerc` or the CLI's own `light` applies. */
+    theme?: Theme;
     /** Undefined when the input is empty, so the file's own key still applies. */
     nonWorking?: NonWorking;
     /** `-` or a date for `--now`; undefined leaves the CLI default (today). */
@@ -49,8 +50,9 @@ function readFormat(): Format {
     return raw;
 }
 
-function readTheme(): Theme {
-    const raw = core.getInput('theme') || 'light';
+function readTheme(): Theme | undefined {
+    const raw = core.getInput('theme');
+    if (raw === '') return undefined;
     // Layout's parser, bundled (tree-shaken to a few hundred bytes), so the
     // Action accepts exactly the themes the lock-step CLI renders.
     const theme = normalizeThemeName(raw);

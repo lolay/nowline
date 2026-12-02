@@ -84,10 +84,20 @@ async function isCliAtVersion(version: string): Promise<boolean> {
 export type RenderOptions = Omit<RenderArgs, 'input' | 'output'>;
 
 export interface RenderArgs {
+    /** A path, or `-` to read {@link stdin}. */
     input: string;
     output: string;
+    /** Source text piped to the CLI when `input` is `-`. */
+    stdin?: string;
+    /**
+     * The CLI's working directory. For a stdin input it is the base for
+     * `.nowlinerc`, relative `include` and `logo:` paths; undefined keeps the
+     * Action's own.
+     */
+    cwd?: string;
     format: 'svg' | 'png';
-    theme: Theme;
+    /** Undefined leaves `-t` off, so an `.nowlinerc` or file theme applies, then the CLI's own `light`. */
+    theme?: Theme;
     /** Undefined leaves `--non-working` off, so the file's own key applies. */
     nonWorking?: 'hide' | 'show';
     /** `-` or a date; undefined leaves `--now` off, so the CLI draws today. */
@@ -97,14 +107,16 @@ export interface RenderArgs {
 }
 
 /**
- * The argument list for `nowline <input> -o <output> -f <format> -t <theme>`,
- * plus `--non-working <mode>` and `--now <date>` only when set, then any
- * extra arguments. A CLI older than the display option rejects an unknown
- * flag, so an unset input must not mention it. Pure, so it is unit-testable
+ * The argument list for `nowline <input> -o <output> -f <format>`, plus
+ * `-t <theme>`, `--non-working <mode>` and `--now <date>` only when set, then
+ * any extra arguments. A CLI older than the display option rejects an unknown
+ * flag, so an unset input must not mention it, and an unset theme must not
+ * override the roadmap's own. Pure, so it is unit-testable
  * without running the CLI.
  */
 export function buildRenderArgs(args: RenderArgs): string[] {
-    const argv = [args.input, '-o', args.output, '-f', args.format, '-t', args.theme];
+    const argv = [args.input, '-o', args.output, '-f', args.format];
+    if (args.theme) argv.push('-t', args.theme);
     if (args.nonWorking) argv.push('--non-working', args.nonWorking);
     if (args.now) argv.push('--now', args.now);
     if (args.extraArgs) argv.push(...args.extraArgs);
@@ -118,5 +130,8 @@ export function buildRenderArgs(args: RenderArgs): string[] {
  * Actions log via `@actions/exec`'s default behaviour.
  */
 export async function renderOnce(args: RenderArgs): Promise<void> {
-    await exec.exec('nowline', buildRenderArgs(args));
+    await exec.exec('nowline', buildRenderArgs(args), {
+        cwd: args.cwd,
+        input: args.stdin === undefined ? undefined : Buffer.from(args.stdin, 'utf-8'),
+    });
 }

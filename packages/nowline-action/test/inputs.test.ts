@@ -65,7 +65,9 @@ describe('parseInputs', () => {
         expect(parsed.files).toBe('**/*.md');
         expect(parsed.outputDir).toBe('.nowline/');
         expect(parsed.format).toBe('svg');
-        expect(parsed.theme).toBe('light');
+        // Unset, not 'light': the Action passes -t only when it is given, so
+        // a .nowlinerc theme applies and the CLI supplies its own default.
+        expect(parsed.theme).toBeUndefined();
     });
 
     it('rejects an unknown mode', () => {

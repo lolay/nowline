@@ -328,6 +328,8 @@ The action:
 2. Renders each block to an SVG/PNG file in a configurable output directory using a content-derived 12-char SHA-256 slug (`<output-dir>/nowline-<slug>.<format>`); identical block content always produces the same filename.
 3. Inserts an HTML-comment-fenced image reference below each block, or refreshes an existing one in place. Idempotent across runs — same input means same output, no duplicated markdown.
 
+Each block renders as if it were a `.nowline` file beside its markdown file: the action pipes it to `nowline -` with the markdown file's directory as the working directory, so `.nowlinerc` is found from there (walking up to the repo's), and relative `include` and `logo:` paths resolve against that directory. Nothing is written next to the markdown file. The image name comes from the block's text alone, so identical blocks in directories with different includes or rc share one image; keep such blocks distinct.
+
 ### Action Inputs
 
 | Input | Description | Default |
@@ -338,7 +340,9 @@ The action:
 | `files` | Glob pattern for markdown files (markdown mode) | `**/*.md` |
 | `output-dir` | Directory for markdown-mode rendered images, relative to repo root | `.nowline/` |
 | `format` | `svg` or `png` | `svg` |
-| `theme` | `light`, `dark`, or `grayscale` (`greyscale` alias) | `light` |
+| `theme` | `light`, `dark`, or `grayscale` (`greyscale` alias). Empty passes no `-t`, so the repo's `.nowlinerc` theme applies, then the CLI's own default, `light`. A value overrides the rc. | (empty) |
+| `now` | `-` hides the now-line; a date pins it (`YYYY-MM-DD` or an ISO 8601 instant). Empty draws today, so the image changes daily. Use `-` or a fixed date for committed images. | (empty) |
+| `args` | Extra arguments appended to every `nowline` render call, for options with no input here (e.g. `--width 1600`). Whitespace-split, quotes group, nothing expanded; appended last, so a repeated flag overrides the action's own. In markdown mode a relative path in `args` resolves against the markdown file's directory. | (empty) |
 | `non-working` | `hide` or `show`: how a business calendar's non-working days appear. Empty follows the roadmap's own `default roadmap non-working:` key, then `hide`. Any other value fails the input check. | (empty) |
 | `cli-version` | Version of `@nowline/cli` to install on the runner | (action version) |
 
@@ -353,7 +357,7 @@ The action:
 
 ### How It Works Under the Hood
 
-The action installs the `nowline` CLI (from npm) on the runner — skipped when the requested version is already on PATH — then runs `nowline <input> -o <output> -f <format> -t <theme>` for each render, adding `--non-working <value>` only when the `non-working` input is set (an older CLI rejects unknown flags, so a workflow that does not use the input keeps working against it). No Docker image required; it runs directly on the GitHub Actions runner.
+The action installs the `nowline` CLI (from npm) on the runner — skipped when the requested version is already on PATH — then runs `nowline <input> -o <output> -f <format>` for each render, adding `-t <theme>`, `--non-working <value>` and `--now <value>` only when those inputs are set (an unset `theme` must not override the roadmap's rc theme, and an older CLI rejects unknown flags, so a workflow that does not use an input keeps working against it), then whatever `args` holds. No Docker image required; it runs directly on the GitHub Actions runner.
 
 ## Host-Side Add-In Integrations
 

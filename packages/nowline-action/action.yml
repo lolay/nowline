@@ -30,9 +30,9 @@ inputs:
         required: false
         default: 'svg'
     theme:
-        description: 'light, dark, or grayscale (greyscale is accepted as an alias)'
+        description: "light, dark, or grayscale (greyscale is accepted as an alias). Leave empty to follow the repo's .nowlinerc theme, then the CLI's own default, light. The flag is passed only when this is set, so a set value overrides the rc."
         required: false
-        default: 'light'
+        default: ''
     non-working:
         description: "hide or show: how a business calendar's non-working days appear. Leave empty to follow the roadmap's own `default roadmap non-working:` key (then hide). Needs a CLI that supports --non-working; the flag is passed only when this is set."
         required: false
