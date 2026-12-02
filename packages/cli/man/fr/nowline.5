@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:c49d197f3e188499e16dd8bdf78fdad7420d3df81e7f62696d3d273c35b11ef4
+.\" translated-from: nowline.5 sha256:334f90e9a4eb7ebfd3980cb13a3d3eed5e2c638370ee963f91fbfe4f99522950
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -3305,10 +3305,15 @@ si présente, doit être une chaîne entre guillemets de longueur
 Un
 .Sy symbol
 n'accepte que
-.Sy unicode: , ascii: , link:
+.Sy unicode: , ascii:
 et
-.Sy description ;
-toute autre propriété est
+.Sy link:
+.Pq plus une directive Sy description No indentée \ ;
+une propriété
+.Sy description:
+est
+.Sy NL.W0700
+et toute autre propriété est
 .Sy NL.E0809 .
 .It
 Un identifiant de
@@ -3357,10 +3362,15 @@ ou toute autre valeur est
 Une
 .Sy color
 n'accepte que
-.Sy light: , dark: , grayscale: Pq ou Sy greyscale: , Sy link:
+.Sy light: , dark: , grayscale: Pq ou Sy greyscale:
 et
-.Sy description \ ;
-toute autre propriété est
+.Sy link:
+.Pq plus une directive Sy description No indentée \ ;
+une propriété
+.Sy description:
+est
+.Sy NL.W0700
+et toute autre propriété est
 .Sy NL.E0817 .
 .It
 Un identifiant de
