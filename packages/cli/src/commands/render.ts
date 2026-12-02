@@ -514,10 +514,10 @@ async function parseAndValidate(
             }
         }
     }
-    // Text mode prints only when the run fails. JSON mode prints one document
-    // whenever any diagnostic exists, warnings included, so a warnings-only
-    // run still exits 0 with the document on stderr.
-    if (failed || (args.diagnosticFormat === 'json' && diagnostics.length > 0)) {
+    // Both formats print whenever any diagnostic exists, warnings included, so
+    // a warnings-only run still exits 0 with the report on stderr. Under -q,
+    // text mode keeps only errors (emitDiagnostics).
+    if (failed || diagnostics.length > 0) {
         emitDiagnostics(diagnostics, sources, args.operatorLocale, args.diagnosticFormat, args.log);
     }
     if (failed) {

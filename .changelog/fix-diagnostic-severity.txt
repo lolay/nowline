@@ -1,0 +1,3 @@
+```release-note:changed
+The CLI prints warnings in text mode even when the run succeeds, to stderr in the same format as with an error, and still exits 0. `-q` suppresses them.
+```

@@ -299,7 +299,7 @@ type Diagnostic = {
 };
 ```
 
-Exit 0 if no errors; exit 1 if any errors. Warnings never change the exit code, in either format, so a warnings-only source exits 0 (with the JSON document on stderr in `json` mode).
+Exit 0 if no errors; exit 1 if any errors. Warnings never change the exit code, in either format, so a warnings-only source exits 0 (with the report on stderr: the JSON document in `json` mode, the text frames in `text` mode; `-q` drops the text-mode warnings).
 
 ## JSON AST round-trip
 

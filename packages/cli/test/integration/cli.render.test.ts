@@ -705,7 +705,7 @@ describeBuilt('render: include diagnostics', () => {
         });
     });
 
-    it('text mode keeps warnings quiet on a successful run', async () => {
+    it('text mode prints warnings on a successful run', async () => {
         await withTempDir(async (dir) => {
             await writeFiles(dir, {
                 'parent.nowline':
@@ -717,7 +717,8 @@ describeBuilt('render: include diagnostics', () => {
                 env: NO_LOCALE_ENV,
             });
             expect(r.exitCode).toBe(0);
-            expect(r.stderr).toBe('');
+            expect(r.stderr).toContain('child.nowline');
+            expect(r.stderr).toContain('warning:');
         });
     });
 

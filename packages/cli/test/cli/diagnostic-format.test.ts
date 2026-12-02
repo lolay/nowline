@@ -133,21 +133,22 @@ describe('--diagnostic-format default', () => {
     });
 });
 
-describe('text mode is unchanged', () => {
-    it('prints nothing for a warnings-only source', async () => {
+describe('text mode prints warnings', () => {
+    it('prints a warnings-only source to stderr and exits 0', async () => {
         const r = await run(WARNING_ONLY, ['--dry-run']);
         expect(r.exitCode).toBe(ExitCode.Success);
-        expect(r.stderr).toBe('');
+        expect(r.stderr).toMatch(/r\.nowline:\d+:\d+ warning:/);
+        expect(r.stderr).not.toContain('$nowlineDiagnostics');
     });
 
-    it('prints nothing for a warnings-only source with --diagnostic-format text', async () => {
+    it('prints a warnings-only source with --diagnostic-format text', async () => {
         const r = await run(WARNING_ONLY, [
             '--dry-run',
             '--format=json',
             '--diagnostic-format=text',
         ]);
         expect(r.exitCode).toBe(ExitCode.Success);
-        expect(r.stderr).toBe('');
+        expect(r.stderr).toMatch(/r\.nowline:\d+:\d+ warning:/);
     });
 });
 

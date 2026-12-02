@@ -1569,3 +1569,20 @@ These rules apply to files that use `break`. BK1 is a parse error; BK2 to BK7 ru
 | BK9 | A barrier that does not settle with breaks present. | warning | `NL.W1002` |
 
 A break with an error resolves as collapsed for layout and moves no wave. A break that fails BK2 skips BK4 to BK6; a list with an offset (BK5 `list`) and a `duration:` that is malformed or a list (BK5 `duration-list`) skip BK4 and BK6. `break` never draws the generic unknown-property warning `NL.W0700`, and a break's inline dates follow rules 24b, 27 and 28 (`NL.E0410`, `NL.E0412`, `NL.E0413`).
+
+## Diagnostic severity
+
+Pick the severity of a diagnostic by what the file means once the offending term is dropped. Cite a rule as `S1` to `S4`.
+
+- **S1. Error.** The file has no single meaning, or the output would be wrong: a syntax error, an id that resolves to nothing, a contradiction nothing can schedule (a loop that holds without `before:` edges), or a construct left underdetermined once the offending term is ignored. Errors fail the run (exit 1).
+- **S2. Warning.** If the term is dropped or ignored in processing and the result is the same as if it weren't written, it's a warning. The chart is well defined, but something written has no effect or is probably a mistake: an ignored key or reference term. The term is dropped everywhere (the chart and every exporter) and the rest means exactly what it says.
+- **S3. Info.** A true fact about the plan, such as an overrun (`NL.I1003`). Info comes only from layout insights, which read the scheduled plan; a validator diagnostic is always an error or a warning (the CLI's diagnostic model has no info level).
+
+**S4. The test.** Drop the offending term. If the output is the same as for a file that never had it, it is a warning. If the meaning changes, or becomes ambiguous, contradictory or underdetermined, it is an error.
+
+- `item b after:[a, sam]` with `sam` a person: `NL.W0709`, a warning. Dropping `sam` leaves `after:a`.
+- `break after:sam duration:2w`: `NL.E1205` (`not-schedulable`), an error. A break needs exactly two of `after:`, `before:`, `duration:`, and dropping `sam` leaves one.
+- A loop closed only by a `before:` is not an error: `before:` never moves anything, so it is an overrun (`NL.I1003`).
+- A reference to a floating milestone on an item, in a roadmap with waves: `NL.W1101`, a warning. On a break: `NL.E1205` (`floating-milestone`), an error.
+
+Known exception: `NL.E1106` (`wave w2 after:[gate, item]`, `gate` an anchor) is an error even though dropping `item` leaves a valid wave; it is kept as it is for now.

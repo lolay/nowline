@@ -122,7 +122,7 @@ nowline roadmap.nowline -n --diagnostic-format json # machine-readable output
 nowline - -n --format=json < roadmap.nowline        # same, json is the default here
 ```
 
-`--diagnostic-format text|json` picks the stderr format; with `--dry-run --format=json` it defaults to `json`, otherwise `text`. JSON mode writes one `{ "$nowlineDiagnostics": "1", "diagnostics": [...] }` document to stderr whenever any diagnostic exists, warnings included, so a warnings-only source exits 0 with the document. Clean sources print nothing.
+`--diagnostic-format text|json` picks the stderr format; with `--dry-run --format=json` it defaults to `json`, otherwise `text`. JSON mode writes one `{ "$nowlineDiagnostics": "1", "diagnostics": [...] }` document to stderr whenever any diagnostic exists, warnings included, so a warnings-only source exits 0 with the document. Text mode prints warnings to stderr too (`-q` drops them). Clean sources print nothing.
 
 ### Convert text ↔ JSON
 

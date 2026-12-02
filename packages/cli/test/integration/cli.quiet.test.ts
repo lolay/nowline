@@ -87,6 +87,18 @@ describeBuilt('-q / --quiet (requires `pnpm build`)', () => {
         expect(quiet.stderr).toContain('in.nowline:7:3 error:');
     });
 
+    it('a warnings-only text-mode run prints the warning, exits 0, and leaves stdout alone', async () => {
+        const normal = await run(WARN_ONLY, ['-o', '-']);
+        expect(normal.exitCode).toBe(0);
+        expect(normal.stderr).toContain('in.nowline:6:22 warning:');
+        expect(normal.stdout).toContain('<svg');
+
+        const quiet = await run(WARN_ONLY, ['-o', '-', '-q']);
+        expect(quiet.exitCode).toBe(0);
+        expect(quiet.stderr).toBe('');
+        expect(quiet.stdout).toBe(normal.stdout);
+    });
+
     it('--diagnostic-format json still prints warnings under -q', async () => {
         const normal = await run(WARN_ONLY, ['-o', '-', '--diagnostic-format', 'json']);
         const quiet = await run(WARN_ONLY, ['-o', '-', '--diagnostic-format', 'json', '-q']);

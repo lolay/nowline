@@ -162,7 +162,7 @@ Standard
 
 `-V` (uppercase) is `--version`; lowercase `-v` is `--verbose`. Matches curl / ssh / wget / gpg convention.
 
-`-q` drops every stderr line that is not an error: `warning:` lines (font substitution, renderer asset warnings under `--serve`), the MS Project lossy-feature summary, the `--mcp --port` listening banner, and warning-severity diagnostics from the text report of a failing run. It never changes the exit code. Errors still print, and so does machine output: the `--diagnostic-format json` document (including `--dry-run --format=json`) prints whole, warnings included, because a script asked for it. `--serve` still prints its URL to stdout. `-q` and `-v` are command-line only; `.nowlinerc` has no logging key (a `quiet` key is ignored like any unknown key), so a project file cannot silence warnings for everyone who runs it.
+`-q` drops every stderr line that is not an error: `warning:` lines (font substitution, renderer asset warnings under `--serve`), the MS Project lossy-feature summary, the `--mcp --port` listening banner, and warning-severity diagnostics from the text report. It never changes the exit code. Errors still print, and so does machine output: the `--diagnostic-format json` document (including `--dry-run --format=json`) prints whole, warnings included, because a script asked for it. `--serve` still prints its URL to stdout. `-q` and `-v` are command-line only; `.nowlinerc` has no logging key (a `quiet` key is ignored like any unknown key), so a project file cannot silence warnings for everyone who runs it.
 
 ## Examples
 
@@ -414,7 +414,7 @@ The header is the message as the operator's locale renders it. A message with a 
 
 `--diagnostic-format text|json` selects how diagnostics are written to stderr; any other value is a usage error (exit 2). When the flag is not given, `--dry-run` combined with `--format=json` defaults to `json` (so `nowline - --dry-run --format=json` is the machine-readable invocation), and every other run defaults to `text`. An explicit `--diagnostic-format text` overrides that default.
 
-In `text` mode diagnostics print only when the run fails (at least one error); a warnings-only source prints nothing. In `json` mode the CLI writes exactly one document per run to stderr whenever at least one diagnostic exists, warnings included, and nothing for a clean source. The document is pretty-printed, schema version `1`: `{ "$nowlineDiagnostics": "1", "diagnostics": Diagnostic[] }`. The format never changes the exit code, so a warnings-only source exits 0 with the document on stderr. Diagnostic shape:
+In `text` mode diagnostics print whenever at least one exists, so a warnings-only source prints its warnings to stderr and exits 0; `-q` drops everything but errors from the text report. In `json` mode the CLI writes exactly one document per run to stderr whenever at least one diagnostic exists, warnings included, and nothing for a clean source. The document is pretty-printed, schema version `1`: `{ "$nowlineDiagnostics": "1", "diagnostics": Diagnostic[] }`. The format never changes the exit code, so a warnings-only source exits 0 with the document on stderr. Diagnostic shape:
 
 ```ts
 type Diagnostic = {
