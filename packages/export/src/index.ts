@@ -49,7 +49,6 @@ export {
     TimezoneError,
 } from '@nowline/layout';
 export type { StagedRoadmap, StageResult } from '@nowline/renderer';
-export { guessMime } from './mime.js';
 
 /**
  * Thrown when include resolution reports a routed error (a coded include

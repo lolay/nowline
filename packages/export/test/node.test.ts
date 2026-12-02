@@ -1,8 +1,26 @@
-import { promises as fs } from 'node:fs';
+import { promises as fs, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createAssetResolver, guessMime, readAssetUnder } from '../src/node.js';
+
+/**
+ * Whether this OS lets an unprivileged process create a file symlink.
+ * Windows refuses without Developer Mode; directory junctions need no privilege.
+ */
+function canSymlinkFiles(): boolean {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'nowline-symprobe-'));
+    try {
+        writeFileSync(path.join(dir, 'target'), '');
+        symlinkSync(path.join(dir, 'target'), path.join(dir, 'link'));
+        return true;
+    } catch {
+        return false;
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+}
+const FILE_SYMLINKS = canSymlinkFiles();
 
 // <tmp>/
 //   project/            the asset root
@@ -52,24 +70,24 @@ describe('readAssetUnder', () => {
         );
     });
 
-    it('refuses a symlink that points outside the root', async () => {
+    it.skipIf(!FILE_SYMLINKS)('refuses a symlink that points outside the root', async () => {
         await fs.symlink(path.join(tmp, 'secret.png'), path.join(root, 'link.png'));
         await expect(readAssetUnder(root, 'link.png')).rejects.toThrow(/escapes asset-root/);
     });
 
     it('refuses a path through a symlinked directory that points outside the root', async () => {
-        await fs.symlink(path.join(tmp, 'project-evil'), path.join(root, 'dir'));
+        await fs.symlink(path.join(tmp, 'project-evil'), path.join(root, 'dir'), 'junction');
         await expect(readAssetUnder(root, 'dir/x.png')).rejects.toThrow(/escapes asset-root/);
     });
 
-    it('accepts a symlink that stays inside the root', async () => {
+    it.skipIf(!FILE_SYMLINKS)('accepts a symlink that stays inside the root', async () => {
         await fs.symlink(path.join(root, 'sub', 'x.png'), path.join(root, 'alias.png'));
         expect(text(await readAssetUnder(root, 'alias.png'))).toBe('inside');
     });
 
     it('accepts a root that is itself a symlink', async () => {
         const viaLink = path.join(tmp, 'root-link');
-        await fs.symlink(root, viaLink);
+        await fs.symlink(root, viaLink, 'junction');
         expect(text(await readAssetUnder(viaLink, 'sub/x.png'))).toBe('inside');
     });
 
@@ -85,7 +103,7 @@ describe('createAssetResolver', () => {
         expect(asset.mime).toBe('image/png');
     });
 
-    it('refuses what readAssetUnder refuses', async () => {
+    it.skipIf(!FILE_SYMLINKS)('refuses what readAssetUnder refuses', async () => {
         await fs.symlink(path.join(tmp, 'secret.png'), path.join(root, 'link.png'));
         await expect(createAssetResolver(root)('link.png')).rejects.toThrow(/escapes asset-root/);
     });

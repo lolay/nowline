@@ -1,4 +1,5 @@
-import { promises as fs } from 'node:fs';
+import { promises as fs, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import type { HostEnv } from '@nowline/export';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -125,6 +126,23 @@ describe('render: rc assetRoot', () => {
 });
 
 describe('render: the asset root confines assets', () => {
+    /**
+     * Whether this OS lets an unprivileged process create a file symlink.
+     * Windows refuses without Developer Mode; directory junctions need no privilege.
+     */
+    function canSymlinkFiles(): boolean {
+        const dir = mkdtempSync(path.join(os.tmpdir(), 'nowline-symprobe-'));
+        try {
+            writeFileSync(path.join(dir, 'target'), '');
+            symlinkSync(path.join(dir, 'target'), path.join(dir, 'link'));
+            return true;
+        } catch {
+            return false;
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    }
+    const FILE_SYMLINKS = canSymlinkFiles();
     const SVG =
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10"><rect width="40" height="10" fill="#c00"/></svg>';
     const withLogo = (logo: string) =>
@@ -160,7 +178,7 @@ describe('render: the asset root confines assets', () => {
         expect(await renderWithLogo('logo.svg')).toContain(LOGO);
     });
 
-    it('embeds a symlink that stays inside the root', async () => {
+    it.skipIf(!FILE_SYMLINKS)('embeds a symlink that stays inside the root', async () => {
         const svg = await renderWithLogo('alias.svg', async (project) => {
             await fs.symlink(path.join(project, 'logo.svg'), path.join(project, 'alias.svg'));
         });
@@ -175,7 +193,8 @@ describe('render: the asset root confines assets', () => {
         const svg = await renderWithLogo('placeholder.svg', async (project, dir) => {
             await fs.writeFile(
                 path.join(project, 'plan.nowline'),
-                withLogo(path.join(dir, 'secret.svg')),
+                // Forward slashes: a backslash is a string escape in the DSL.
+                withLogo(path.join(dir, 'secret.svg').split(path.sep).join('/')),
             );
         });
         expect(svg).not.toContain(LOGO);
@@ -185,7 +204,7 @@ describe('render: the asset root confines assets', () => {
         expect(await renderWithLogo('../project-evil/logo.svg')).not.toContain(LOGO);
     });
 
-    it('refuses a symlink that points outside the root', async () => {
+    it.skipIf(!FILE_SYMLINKS)('refuses a symlink that points outside the root', async () => {
         const svg = await renderWithLogo('link.svg', async (project, dir) => {
             await fs.symlink(path.join(dir, 'secret.svg'), path.join(project, 'link.svg'));
         });

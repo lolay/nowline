@@ -24,7 +24,8 @@ export function isWithin(root: string, p: string): boolean {
  * outside `root` as written (`../x`, an absolute path elsewhere) is refused
  * without touching the disk. Throws `Asset <ref> escapes asset-root <root>`
  * for either; a missing file or an unreadable root surfaces the filesystem's
- * own error.
+ * own error. The check and the read are two steps, so a link swapped between
+ * them is not caught: the root must not be writable by whoever is untrusted.
  */
 export async function readAssetUnder(root: string, ref: string): Promise<Uint8Array> {
     const lexicalRoot = path.resolve(root);

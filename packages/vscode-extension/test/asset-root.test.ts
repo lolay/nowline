@@ -3,7 +3,7 @@
 // outside it is refused, through a symlink as much as through `../`. A
 // refused logo is dropped with a warning, as a missing one is.
 
-import { promises as fs } from 'node:fs';
+import { promises as fs, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -41,6 +41,24 @@ swimlane build "Build"
   item design "Design" duration:1w
 `;
 
+/**
+ * Whether this OS lets an unprivileged process create a file symlink.
+ * Windows refuses without Developer Mode; directory junctions need no privilege.
+ */
+function canSymlinkFiles(): boolean {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'nowline-symprobe-'));
+    try {
+        writeFileSync(path.join(dir, 'target'), '');
+        symlinkSync(path.join(dir, 'target'), path.join(dir, 'link'));
+        return true;
+    } catch {
+        return false;
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+}
+const FILE_SYMLINKS = canSymlinkFiles();
+
 // <dir>/project/{logo.svg (real), outside.svg -> ../secret.svg, inside.svg -> logo.svg}
 // <dir>/secret.svg
 let dir: string;
@@ -54,8 +72,10 @@ beforeAll(async () => {
     await fs.mkdir(project);
     await fs.writeFile(path.join(dir, 'secret.svg'), SVG);
     await fs.writeFile(path.join(project, 'logo.svg'), SVG);
-    await fs.symlink(path.join(dir, 'secret.svg'), path.join(project, 'outside.svg'));
-    await fs.symlink(path.join(project, 'logo.svg'), path.join(project, 'inside.svg'));
+    if (FILE_SYMLINKS) {
+        await fs.symlink(path.join(dir, 'secret.svg'), path.join(project, 'outside.svg'));
+        await fs.symlink(path.join(project, 'logo.svg'), path.join(project, 'inside.svg'));
+    }
 });
 
 afterAll(async () => {
@@ -92,7 +112,7 @@ describe.each([
         expect(await render('logo.svg')).toContain('data-layer="logo"');
     });
 
-    it('embeds a symlink that stays inside the root', async () => {
+    it.skipIf(!FILE_SYMLINKS)('embeds a symlink that stays inside the root', async () => {
         expect(await render('inside.svg')).toContain('data-layer="logo"');
     });
 
@@ -100,7 +120,7 @@ describe.each([
         expect(await render('../secret.svg')).not.toContain('data-layer="logo"');
     });
 
-    it('refuses a symlink that points outside the root', async () => {
+    it.skipIf(!FILE_SYMLINKS)('refuses a symlink that points outside the root', async () => {
         expect(await render('outside.svg')).not.toContain('data-layer="logo"');
     });
 });
