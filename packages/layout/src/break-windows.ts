@@ -15,7 +15,10 @@ export interface BreakAxis {
     /**
      * The position `amount` of work or time after `from`. `amount` may be
      * negative (the stop of a `duration:` + `before:<ref>` break lies a pause
-     * length before the reference).
+     * length before the reference). `advance(from, 0)` is where work at
+     * `from` next runs: `from` itself, except on an axis that draws
+     * non-working time (engine A under `non-working:show`), where a position
+     * in a non-working day moves to the next working day's start.
      */
     advance(from: number, amount: number): number;
     /** The amount of work between `from` and `to` (`from <= to`); 0 when equal. */
@@ -203,8 +206,12 @@ export function resolveBreaks(input: ResolveBreaksInput, axis: BreakAxis): Resol
             emit(stop);
             t = stop;
         }
-        // A resume at or before the stop opens no gap: the break is collapsed.
-        if (gt(resume, t)) {
+        // A resume no later than where work at the stop next runs opens no
+        // gap: the break is collapsed. Comparing with `advance(t, 0)` counts
+        // only working time, so a stop at Friday's end and a Monday resume
+        // hold no working day and collapse under `show` as they do on engine
+        // C's working-day axis (§4.2).
+        if (gt(resume, axis.advance(t, 0))) {
             windows[index] = { stop: t, resume, overStart: pieces.length === 0 };
             t = resume;
         }

@@ -1,5 +1,5 @@
 ```release-note:fixed
-An `after:` or `before:` naming work in a later swimlane, or in a later track of the same `parallel`, is now honoured instead of silently ignored, so swimlane order no longer changes the schedule. The chart, its dependency arrow and the XLSX, Mermaid and MS Project exports now agree on the dates.
+An `after:` or `before:` naming work in a later swimlane, or in a later track of the same `parallel`, is now honoured instead of silently ignored, so swimlane order no longer changes the schedule, including for work that lasts a fraction of a working day (a size's effort divided by `capacity:`). The chart, its dependency arrow and the XLSX, Mermaid and MS Project exports now agree on the dates.
 ```
 
 ```release-note:changed
