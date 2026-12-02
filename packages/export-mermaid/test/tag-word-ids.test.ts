@@ -42,6 +42,21 @@ milestone done "M" after:a
         expect(out.some((l) => /^ {4}C :crit-2, after active-2, /.test(l))).toBe(true);
     });
 
+    it('aliases a wave named `done` in its end milestone and the barrier', async () => {
+        const out = await lines(`wave done "Done"
+wave ship "Ship"
+
+swimlane s "S"
+  item a "A" duration:1w wave:done
+  item b "B" duration:1w wave:ship
+  item c "C" duration:1w after:done
+`);
+        expect(out.some((l) => /^ {4}Done \(wave end\) :milestone, done-2, /.test(l))).toBe(true);
+        expect(out.some((l) => /^ {4}B :b, after .*\bdone-2\b/.test(l))).toBe(true);
+        expect(out.some((l) => /^ {4}C :c, after .*\bdone-2\b/.test(l))).toBe(true);
+        expect(out.some((l) => /[:,] done[,\s]/.test(l))).toBe(false);
+    });
+
     it('is case-insensitive and avoids an explicit alias collision', async () => {
         const out = await lines(`swimlane s "S"
   item Done "A" duration:1w

@@ -154,7 +154,9 @@ interface Chain {
  */
 interface WaveCtx {
     plan: WavePlan;
-    /** `ids[k - 1]` is wave k's id, which is also its end milestone's id. */
+    /** `names[k - 1]` is wave k's declared id, as the schedule keys it. */
+    names: readonly string[];
+    /** `ids[k - 1]` is wave k's end milestone task id: its id, aliased when a tag word. */
     ids: readonly string[];
 }
 
@@ -231,11 +233,12 @@ export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}
     const items = laneItems(swimlanes);
     const partCount = (entity: TaskEntity): number =>
         entity.$type === 'ItemDeclaration' ? partsOf(schedule, entity) : 1;
-    const { ids, parts } = assignTaskIds(
-        [...anchors, ...items, ...milestones],
-        schedule.plan?.waves.map((w) => w.name as string) ?? [],
-        partCount,
+    const waveNames = schedule.plan?.waves.map((w) => w.name as string) ?? [];
+    const waveIds = waveTaskIds(
+        waveNames,
+        [...anchors, ...items, ...milestones].flatMap((e) => (e.name ? [e.name] : [])),
     );
+    const { ids, parts } = assignTaskIds([...anchors, ...items, ...milestones], waveIds, partCount);
     const lastParts = new Map<string, string>();
     // By explicit id, the task id a reference resolves to: the last part of a
     // split item, or the alias of an id that is a gantt tag word.
@@ -245,6 +248,9 @@ export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}
         const id = own ? own[own.length - 1] : taskIdOf(entity, ids);
         if (id !== entity.name) lastParts.set(entity.name, id);
     }
+    waveNames.forEach((name, i) => {
+        if (waveIds[i] !== name) lastParts.set(name, waveIds[i]!);
+    });
     if (anchors.length > 0) {
         out.push('    section Anchors');
         for (const anchor of anchors) {
@@ -257,7 +263,7 @@ export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}
     }
 
     // Waves → one end milestone per wave, dated from the day schedule.
-    const waves = emitWaves(schedule, drops, out, startDate);
+    const waves = emitWaves(schedule, drops, out, startDate, waveIds);
 
     // Swimlanes → sections; their items become tasks.
     const ctx: EmitCtx = {
@@ -313,21 +319,22 @@ function emitWaves(
     drops: DropCounts,
     out: string[],
     startDate: string,
+    ids: readonly string[],
 ): WaveCtx | undefined {
     const plan = schedule.plan;
     if (!plan) return undefined;
     const { working } = schedule.calendar;
-    const ids = plan.waves.map((w) => w.name as string);
+    const names = plan.waves.map((w) => w.name as string);
     out.push('    section Waves');
     plan.waves.forEach((w, i) => {
-        const end = schedule.waves?.get(ids[i]!)?.end;
+        const end = schedule.waves?.get(names[i]!)?.end;
         const date = end ? formatIsoDate(working.dateAtWorkingIndex(end, 0)) : startDate;
         out.push(
             `    ${escapeTaskName(displayLabel(w))} (wave end) :milestone, ${ids[i]}, ${date}, 0d`,
         );
         if (getProps(w, 'after').length > 0) drops.waveFloor += 1;
     });
-    return { plan, ids };
+    return { plan, names, ids };
 }
 
 function emitSwimlane(
@@ -568,6 +575,31 @@ function union(a: readonly string[], b: readonly string[]): string[] {
     return [...a, ...b.filter((id) => !a.includes(id))];
 }
 
+/** Words Mermaid's gantt lexer reads as task tags, so never as a task id. */
+const GANTT_TAG_WORDS: ReadonlySet<string> = new Set([
+    'active',
+    'done',
+    'crit',
+    'milestone',
+    'vert',
+]);
+
+/**
+ * Task ids for the wave end milestones: a wave's own id, or the first free
+ * `{id}-2`, `{id}-3`, ... when its id is a gantt tag word (any case), which the
+ * lexer would read as a tag. Index k - 1 is wave k's.
+ */
+function waveTaskIds(waveNames: readonly string[], entityNames: readonly string[]): string[] {
+    const taken = new Set<string>([...waveNames, ...entityNames, ...GANTT_TAG_WORDS]);
+    return waveNames.map((name) => {
+        if (!GANTT_TAG_WORDS.has(name.toLowerCase())) return name;
+        let id = name;
+        for (let n = 2; taken.has(id); n++) id = `${name}-${n}`;
+        taken.add(id);
+        return id;
+    });
+}
+
 /**
  * A Mermaid id for every task entity, unique within the export: Mermaid keeps
  * one task per id, so a repeated id sends `after` to whichever task came last.
@@ -583,15 +615,6 @@ function union(a: readonly string[], b: readonly string[]): string[] {
  * until none collides with an explicit id, a wave id, or another allocation
  * (specs/break.md decision 49). All of an item's parts share one base.
  */
-/** Words Mermaid's gantt lexer reads as task tags, so never as a task id. */
-const GANTT_TAG_WORDS: ReadonlySet<string> = new Set([
-    'active',
-    'done',
-    'crit',
-    'milestone',
-    'vert',
-]);
-
 function assignTaskIds(
     entities: readonly TaskEntity[],
     waveIds: readonly string[],
@@ -731,7 +754,7 @@ function previousWaveOf(
     if (!waves) return undefined;
     const k = scheduledWaves
         ? scheduledWaves.length > 0
-            ? waves.ids.indexOf(scheduledWaves[0]) + 1 || undefined
+            ? waves.names.indexOf(scheduledWaves[0]) + 1 || undefined
             : undefined
         : waves.plan.memberWave(item);
     return k !== undefined && k >= 2 ? waves.ids[k - 2] : undefined;
