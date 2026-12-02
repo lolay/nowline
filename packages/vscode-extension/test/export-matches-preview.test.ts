@@ -9,7 +9,11 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { loadConfig } from '@nowline/config';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ExportSettings } from '../src/export/cli-runner.js';
+import {
+    type ExportSettings,
+    type ResolvedExportOptions,
+    resolveExportOptions,
+} from '../src/export/export-options.js';
 import type { ExportSource } from '../src/export/export-source.js';
 import { _resetWasmInit, exportInProcess, initExportRuntime } from '../src/export/in-process.js';
 import { type ResolveContext, resolvePreviewOptions } from '../src/preview/option-resolver.js';
@@ -31,18 +35,8 @@ const SETTINGS: PreviewSettings = {
     assetRoot: '',
 };
 
-const EXPORT_SETTINGS: ExportSettings = {
-    cliPath: 'nowline',
-    pdfPageSize: 'letter',
-    pdfOrientation: 'auto',
-    pdfMargin: '36pt',
-    fontSans: '',
-    fontMono: '',
-    headlessFonts: false,
-    pngScale: 1,
-    msprojStart: '',
-    width: 0,
-};
+// Nothing set: every export option is the kernel's default.
+const EXPORT_SETTINGS: ExportSettings = { cliPath: 'nowline', width: 0 };
 
 const ROADMAP = `nowline v1
 
@@ -81,13 +75,17 @@ function resolve(ctx: Partial<ResolveContext> & { settings?: Partial<PreviewSett
 }
 
 async function exportAs(
-    format: 'svg' | 'png',
+    format: 'svg' | 'png' | 'pdf',
     source: Partial<ExportSource> & Pick<ExportSource, 'options'>,
+    settings: ExportSettings = EXPORT_SETTINGS,
+    rc: Parameters<typeof resolveExportOptions>[0]['rc'] = {},
 ): Promise<string | Uint8Array> {
+    const exportOptions: ResolvedExportOptions = resolveExportOptions({ settings, rc });
     const { rendered } = await exportInProcess(
         { text: ROADMAP, sourcePath: path.join(dir, 'plan.nowline'), ...source },
         format,
-        EXPORT_SETTINGS,
+        settings,
+        exportOptions,
     );
     return rendered;
 }
@@ -180,5 +178,57 @@ describe('export matches the preview: text', () => {
     it('exports an untitled document, which has no file', async () => {
         const saved = await exportAs('svg', { sourcePath: 'Untitled-1', options: resolve({}) });
         expect(saved).toContain('Plan');
+    });
+});
+
+// PNG width is the IHDR's big-endian uint32 at byte 16.
+const pngWidth = (bytes: Uint8Array): number =>
+    Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).readUInt32BE(16);
+
+describe('export matches the CLI: PNG scale', () => {
+    it('renders at the SVG size when png.scale is untouched, and scales when it is set', async () => {
+        const options = resolve({});
+        const svg = (await exportAs('svg', { options })) as string;
+        const svgWidth = Number(/<svg[^>]*\swidth="([\d.]+)"/.exec(svg)?.[1]);
+        expect(svgWidth).toBeGreaterThan(0);
+
+        const unset = (await exportAs('png', { options })) as Uint8Array;
+        expect(pngWidth(unset)).toBe(svgWidth);
+
+        const doubled = (await exportAs(
+            'png',
+            { options },
+            { ...EXPORT_SETTINGS, pngScale: 2 },
+        )) as Uint8Array;
+        expect(pngWidth(doubled)).toBe(svgWidth * 2);
+    });
+});
+
+describe('export reads the export-only .nowlinerc keys', () => {
+    it('applies an rc pdfPageSize that no setting overrides, as `--page-size` does', async () => {
+        const options = resolve({});
+        const letter = (await exportAs('pdf', { options })) as Uint8Array;
+        const fromRc = (await exportAs('pdf', { options }, EXPORT_SETTINGS, {
+            pdfPageSize: 'a4',
+        })) as Uint8Array;
+        const fromSetting = (await exportAs(
+            'pdf',
+            { options },
+            { ...EXPORT_SETTINGS, pdfPageSize: 'a4' },
+        )) as Uint8Array;
+        expect(Buffer.from(fromRc)).toEqual(Buffer.from(fromSetting));
+        expect(Buffer.from(fromRc)).not.toEqual(Buffer.from(letter));
+    });
+
+    it('lets a setting win over the rc', async () => {
+        const options = resolve({});
+        const settingWins = (await exportAs(
+            'pdf',
+            { options },
+            { ...EXPORT_SETTINGS, pdfPageSize: 'letter' },
+            { pdfPageSize: 'a4' },
+        )) as Uint8Array;
+        const letter = (await exportAs('pdf', { options })) as Uint8Array;
+        expect(Buffer.from(settingWins)).toEqual(Buffer.from(letter));
     });
 });

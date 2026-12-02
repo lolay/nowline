@@ -85,9 +85,9 @@ Locale, strict, width, and asset-root stay settings-only — they aren't things 
 
 `Nowline: Export…` (palette, editor title bar, editor right-click, tab right-click, Explorer right-click) shells out to the bundled `nowline` CLI to produce PDF, pixel-strict PNG, SVG, HTML, Markdown+Mermaid, XLSX, or MS Project XML. The flow:
 
-1. Pick the format from a quickPick.
+1. Pick the format from a quickPick (it opens on the `defaultFormat` of your `.nowlinerc`, when it has one).
 2. Choose a destination via the standard save dialog.
-3. The extension spawns `nowline <source> -f <fmt> -o <path>` with the format-specific flags from `nowline.export.*` settings, streaming stderr to the *Nowline Export* output channel.
+3. The extension spawns `nowline <source> -f <fmt> -o <path>` with the `nowline.export.*` settings you set (the CLI reads the rest from `.nowlinerc` itself), streaming stderr to the *Nowline Export* output channel.
 
 If the `nowline` binary isn't on `PATH`, set `nowline.export.cliPath` (supports `${workspaceFolder}` substitution).
 
@@ -142,13 +142,13 @@ Locale uses two chains, mirroring the CLI:
 | Setting | Default | CLI flag | Description |
 | --- | --- | --- | --- |
 | `nowline.export.cliPath` | `nowline` | — | Path to the `nowline` binary. `${workspaceFolder}` substitution supported. |
-| `nowline.export.pdf.pageSize` | `letter` | `--page-size` | Preset (`letter`, `a4`, `tabloid`, …), `content`, or `WxHunit`. |
-| `nowline.export.pdf.orientation` | `auto` | `--orientation` | `auto` / `portrait` / `landscape`. |
-| `nowline.export.pdf.margin` | `36pt` | `--margin` | PDF page margin (e.g. `36pt`, `0.5in`, `12mm`). |
-| `nowline.export.fonts.sans` | `""` | `--font-sans` | Sans font for PDF/PNG (path or alias). |
-| `nowline.export.fonts.mono` | `""` | `--font-mono` | Mono font for PDF/PNG. |
-| `nowline.export.fonts.headless` | `false` | `--headless` | Force the bundled DejaVu fonts for byte-stable output. |
-| `nowline.export.png.scale` | `1` | `--scale` | Raster scale factor for PNG export. |
+| `nowline.export.pdf.pageSize` | `letter` | `--page-size` | Preset (`letter`, `a4`, `tabloid`, …), `content`, or `WxHunit`. Left at the default, `.nowlinerc` `pdfPageSize` applies. |
+| `nowline.export.pdf.orientation` | `auto` | `--orientation` | `auto` / `portrait` / `landscape`. Left at the default, `.nowlinerc` `pdfOrientation` applies. |
+| `nowline.export.pdf.margin` | `36pt` | `--margin` | PDF page margin (e.g. `36pt`, `0.5in`, `12mm`). Left at the default, `.nowlinerc` `pdfMargin` applies. |
+| `nowline.export.fonts.sans` | `""` | `--font-sans` | Sans font for PDF/PNG (path or alias). Empty falls through to `.nowlinerc` `fontSans`. |
+| `nowline.export.fonts.mono` | `""` | `--font-mono` | Mono font for PDF/PNG. Empty falls through to `.nowlinerc` `fontMono`. |
+| `nowline.export.fonts.headless` | `false` | `--headless` | Force the bundled DejaVu fonts for byte-stable output. Off falls through to `.nowlinerc` `headlessFonts`. |
+| `nowline.export.png.scale` | `1` | `--scale` | Raster scale factor for PNG export; 1 is the SVG's own pixel size. |
 | `nowline.export.msproj.start` | `""` | `--start` | MS Project export start date. Empty uses the roadmap's `start:`, else today. |
 
 ## Bundled packages

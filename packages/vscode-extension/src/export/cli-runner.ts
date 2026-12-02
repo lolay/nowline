@@ -2,28 +2,23 @@ import { spawn } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { type ResolvedRenderOptions, resolveExportWidth } from '../preview/option-resolver.js';
+import { resolveExportWidth } from '../preview/option-resolver.js';
+import type { ExportSettings, ResolvedExportOptions } from './export-options.js';
 import type { ExportSource } from './export-source.js';
+import {
+    buildCliArgs,
+    defaultExportTarget,
+    EXPORT_TARGETS,
+    type ExportTarget,
+} from './export-targets.js';
 import { type ExportFormat, exportInProcess } from './in-process.js';
-
-/** Snapshot of `nowline.export.*` settings; resolved by extension.ts. */
-export interface ExportSettings {
-    cliPath: string;
-    pdfPageSize: string;
-    pdfOrientation: string;
-    pdfMargin: string;
-    fontSans: string;
-    fontMono: string;
-    headlessFonts: boolean;
-    pngScale: number;
-    msprojStart: string;
-    /** Canvas-width cap in px. `0` leaves it unset, so the canvas fits its content. */
-    width: number;
-}
 
 export interface RunExportArgs {
     sourceUri: vscode.Uri;
+    /** The `nowline.export.*` settings the user set; an untouched default is absent. */
     settings: ExportSettings;
+    /** The export-only options resolved over the settings and the `.nowlinerc`. */
+    options: ResolvedExportOptions;
     outputChannel: vscode.OutputChannel;
     /**
      * The text and resolved options to export: the open preview's last render,
@@ -32,78 +27,6 @@ export interface RunExportArgs {
      */
     source: ExportSource;
 }
-
-/**
- * Catalog of export targets surfaced in the QuickPick. Each one becomes a
- * `nowline -f <format>` invocation; the runner derives sensible default
- * filenames and adds the format-specific flags from settings.
- */
-type ExportTarget = {
-    format: 'pdf' | 'png' | 'svg' | 'html' | 'mermaid' | 'xlsx' | 'msproj' | 'json';
-    label: string;
-    detail: string;
-    extension: string;
-    fileFilters: { [name: string]: string[] };
-};
-
-const EXPORT_TARGETS: ExportTarget[] = [
-    {
-        format: 'pdf',
-        label: 'PDF',
-        detail: 'Print-ready (page size, margins from settings)',
-        extension: 'pdf',
-        fileFilters: { PDF: ['pdf'] },
-    },
-    {
-        format: 'png',
-        label: 'PNG',
-        detail: 'High-quality raster (in-process via resvg WASM)',
-        extension: 'png',
-        fileFilters: { PNG: ['png'] },
-    },
-    {
-        format: 'svg',
-        label: 'SVG',
-        detail: 'Scalable vector (in-process render)',
-        extension: 'svg',
-        fileFilters: { SVG: ['svg'] },
-    },
-    {
-        format: 'html',
-        label: 'HTML',
-        detail: 'Standalone document',
-        extension: 'html',
-        fileFilters: { HTML: ['html'] },
-    },
-    {
-        format: 'mermaid',
-        label: 'Mermaid (Markdown)',
-        detail: 'Gantt diagram for docs',
-        extension: 'md',
-        fileFilters: { Markdown: ['md', 'markdown'] },
-    },
-    {
-        format: 'xlsx',
-        label: 'Excel (XLSX)',
-        detail: 'Tabular dump for analysis',
-        extension: 'xlsx',
-        fileFilters: { Excel: ['xlsx'] },
-    },
-    {
-        format: 'msproj',
-        label: 'MS Project XML',
-        detail: 'Microsoft Project import',
-        extension: 'xml',
-        fileFilters: { 'MS Project XML': ['xml'] },
-    },
-    {
-        format: 'json',
-        label: 'JSON (canonical)',
-        detail: 'Round-trippable AST',
-        extension: 'json',
-        fileFilters: { JSON: ['json'] },
-    },
-];
 
 /**
  * Drives the Export… command end to end:
@@ -118,7 +41,7 @@ const EXPORT_TARGETS: ExportTarget[] = [
  * See `specs/ide.md` § Export to other formats.
  */
 export async function runExportCommand(args: RunExportArgs): Promise<void> {
-    const { sourceUri, settings, outputChannel, source } = args;
+    const { sourceUri, settings, options, outputChannel, source } = args;
 
     // Reject a bad width before any prompt, the same way on both export paths.
     try {
@@ -130,7 +53,7 @@ export async function runExportCommand(args: RunExportArgs): Promise<void> {
         return;
     }
 
-    const target = await pickExportTarget();
+    const target = await pickExportTarget(options.defaultFormat);
     if (!target) return;
 
     const sourceDir = path.dirname(sourceUri.fsPath);
@@ -175,7 +98,12 @@ export async function runExportCommand(args: RunExportArgs): Promise<void> {
         // Default path: in-process export — no CLI install required.
         outputChannel.appendLine(`Nowline: exporting ${target.format} (in-process)…`);
         try {
-            const result = await exportInProcess(source, target.format as ExportFormat, settings);
+            const result = await exportInProcess(
+                source,
+                target.format as ExportFormat,
+                settings,
+                options,
+            );
             const bytes = result.isBinary
                 ? (result.rendered as Uint8Array)
                 : new TextEncoder().encode(result.rendered as string);
@@ -205,19 +133,39 @@ export async function runExportCommand(args: RunExportArgs): Promise<void> {
     }
 }
 
-async function pickExportTarget(): Promise<ExportTarget | undefined> {
+/**
+ * The format QuickPick. An rc `defaultFormat` that names one of the targets
+ * starts with that row highlighted, so Enter takes it; the list is unchanged.
+ */
+async function pickExportTarget(
+    defaultFormat: string | undefined,
+): Promise<ExportTarget | undefined> {
     const items = EXPORT_TARGETS.map((t) => ({
         label: t.label,
         description: t.format,
         detail: t.detail,
         target: t,
     }));
-    const pick = await vscode.window.showQuickPick(items, {
-        placeHolder: 'Export Nowline as…',
-        matchOnDescription: true,
-        matchOnDetail: true,
+    const picker = vscode.window.createQuickPick<(typeof items)[number]>();
+    picker.items = items;
+    picker.placeholder = 'Export Nowline as…';
+    picker.matchOnDescription = true;
+    picker.matchOnDetail = true;
+    const preselected = defaultExportTarget(defaultFormat);
+    if (preselected) picker.activeItems = items.filter((item) => item.target === preselected);
+
+    return new Promise<ExportTarget | undefined>((resolve) => {
+        picker.onDidAccept(() => {
+            resolve(picker.selectedItems[0]?.target);
+            picker.hide();
+        });
+        // Resolving twice is a no-op, so the hide after an accept leaves the pick alone.
+        picker.onDidHide(() => {
+            resolve(undefined);
+            picker.dispose();
+        });
+        picker.show();
     });
-    return pick?.target;
 }
 
 /**
@@ -244,64 +192,6 @@ function resolveCliPath(raw: string, sourceUri: vscode.Uri): string {
     if (path.isAbsolute(replaced)) return replaced;
     if (folder) return path.resolve(folder.uri.fsPath, replaced);
     return replaced;
-}
-
-function buildCliArgs(
-    target: ExportTarget,
-    sourcePath: string,
-    destPath: string,
-    settings: ExportSettings,
-    options: ResolvedRenderOptions,
-): string[] {
-    const { theme, today, locale, showLinks, nonWorking, assetRoot } = options;
-    const args: string[] = [sourcePath, '-f', target.format, '-o', destPath];
-    args.push('--theme', theme);
-    // `null` → suppress the now-line (CLI: `--now -`)
-    // `Date` → pin to that date (CLI: `--now YYYY-MM-DD`)
-    if (today === null) {
-        args.push('--now', '-');
-    } else {
-        const y = today.getUTCFullYear();
-        const m = String(today.getUTCMonth() + 1).padStart(2, '0');
-        const d = String(today.getUTCDate()).padStart(2, '0');
-        args.push('--now', `${y}-${m}-${d}`);
-    }
-    if (locale) args.push('--locale', locale);
-    if (!showLinks) args.push('--no-links');
-    // Only when set: a CLI older than the display option rejects an unknown
-    // flag, and unset must let the file's own key apply.
-    if (nonWorking) args.push('--non-working', nonWorking);
-    // Width cap (deliberate export setting; not preview-coupled). `0`/unset
-    // omits the flag so the CLI fits the canvas to its content.
-    const width = resolveExportWidth(settings.width);
-    if (width !== undefined) args.push('--width', String(width));
-    if (assetRoot) args.push('--asset-root', assetRoot);
-
-    if (target.format === 'pdf') {
-        args.push('--page-size', settings.pdfPageSize);
-        if (settings.pdfOrientation && settings.pdfOrientation !== 'auto') {
-            args.push('--orientation', settings.pdfOrientation);
-        }
-        if (settings.pdfMargin) args.push('--margin', settings.pdfMargin);
-    }
-
-    if (target.format === 'pdf' || target.format === 'png') {
-        if (settings.fontSans) args.push('--font-sans', settings.fontSans);
-        if (settings.fontMono) args.push('--font-mono', settings.fontMono);
-        if (settings.headlessFonts) args.push('--headless');
-    }
-
-    if (target.format === 'png') {
-        if (settings.pngScale && settings.pngScale !== 1) {
-            args.push('--scale', String(settings.pngScale));
-        }
-    }
-
-    if (target.format === 'msproj' && settings.msprojStart) {
-        args.push('--start', settings.msprojStart);
-    }
-
-    return args;
 }
 
 function runCli(
