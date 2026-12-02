@@ -63,9 +63,11 @@ Then in `README.md`:
 ```
 
 The action finds every ` ```nowline ` block, renders each to
-`./.nowline/<slug>.svg`, and inserts an image reference below the
-block. Subsequent runs idempotently refresh the rendered image
-without duplicating the markdown.
+`./.nowline/<markdown-dir>/nowline-<slug>.svg` (mirroring the markdown
+file's directory; `./.nowline/nowline-<slug>.svg` for markdown at the
+repo root), and inserts an image reference below the block. Subsequent
+runs idempotently refresh the rendered image without duplicating the
+markdown.
 
 ## Open a pull request instead of committing
 
@@ -208,15 +210,19 @@ Things that bite:
    [`remark`](https://github.com/remarkjs/remark), finds ` ```nowline `
    fenced code blocks, and for each block:
     - Computes a stable slug from the block's source (12-char
-      SHA-256, so identical content always produces the same
-      output filename).
-    - Renders the block via the CLI to `<output-dir>/nowline-<slug>.svg`,
-      piped on stdin with the markdown file's directory as the working
-      directory. The block behaves as a `.nowline` file beside the
-      markdown: the repo's `.nowlinerc` applies, and relative `include`
-      and `logo:` paths resolve against that directory. The slug comes
-      from the block's text alone, so identical blocks in directories
-      with different includes or rc share one image; keep them distinct.
+      SHA-256, so identical blocks in one directory share one
+      image).
+    - Renders the block via the CLI to
+      `<output-dir>/<markdown-dir>/nowline-<slug>.svg`, piped on stdin
+      with the markdown file's directory as the working directory. The
+      block behaves as a `.nowline` file beside the markdown: the repo's
+      `.nowlinerc` applies, and relative `include` and `logo:` paths
+      resolve against that directory. `<markdown-dir>` is that directory
+      relative to the repo root (empty at the root), so identical blocks
+      in directories with different includes or rc get separate images.
+      Paths are resolved through symlinks first: a markdown file whose
+      real path is outside the repo root fails, and a file matched
+      twice through a symlinked directory renders once.
     - Inserts (or refreshes) an HTML-comment-fenced image reference
       below the block. Idempotent across runs — the same input
       produces the same output and the same markdown.

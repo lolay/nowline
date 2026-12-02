@@ -1,0 +1,3 @@
+```release-note:changed
+GitHub Action: markdown mode now writes each image under a copy of its markdown file's directory, `<output-dir>/<markdown-dir>/nowline-<slug>.<format>`, so identical blocks in directories with different `.nowlinerc` files or `include` targets no longer overwrite each other's image. Images for markdown at the repo root keep their paths. Images for markdown in subdirectories move on the first run after upgrading and their links are rewritten; the action doesn't delete the old flat files, so remove them by hand. A markdown file whose real path (after symlinks) is outside the repo root now fails instead of being rendered and edited, and a file matched twice through a symlinked directory is rendered once.
+```
