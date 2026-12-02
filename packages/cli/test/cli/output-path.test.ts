@@ -1,11 +1,15 @@
+import { promises as fs } from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     defaultInitOutputPath,
     defaultRenderOutputPath,
     initNameHasIncompatibleExtension,
+    isSameFile,
     resolveRenderOutputPath,
 } from '../../src/cli/output-path.js';
+import { CliError, ExitCode } from '../../src/io/exit-codes.js';
 
 describe('default render output path (always cwd)', () => {
     it('uses input basename + canonical extension in cwd', () => {
@@ -119,4 +123,63 @@ describe('resolveRenderOutputPath', () => {
         expect(r.path).toBe(path.join('/work', 'foo.svg'));
         expect(r.isStdout).toBe(false);
     });
+});
+
+describe('isSameFile', () => {
+    it('is true for the same path and a relative spelling', async () => {
+        const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-same-'));
+        try {
+            const a = path.join(dir, 'a.nowline');
+            await fs.writeFile(a, 'x');
+            expect(await isSameFile(a, a)).toBe(true);
+            expect(await isSameFile(a, path.join(dir, '.', 'a.nowline'))).toBe(true);
+        } finally {
+            await fs.rm(dir, { recursive: true, force: true });
+        }
+    });
+
+    // Creating a symlink needs a privilege Windows CI does not always grant.
+    it.skipIf(process.platform === 'win32')('is true for a symlink and a hard link', async () => {
+        const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-same-'));
+        try {
+            const a = path.join(dir, 'a.nowline');
+            await fs.writeFile(a, 'x');
+            await fs.symlink(a, path.join(dir, 'sym.nowline'));
+            await fs.link(a, path.join(dir, 'hard.nowline'));
+            expect(await isSameFile(a, path.join(dir, 'sym.nowline'))).toBe(true);
+            expect(await isSameFile(a, path.join(dir, 'hard.nowline'))).toBe(true);
+        } finally {
+            await fs.rm(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('is false for a different file and for a missing output', async () => {
+        const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-same-'));
+        try {
+            const a = path.join(dir, 'a.nowline');
+            await fs.writeFile(a, 'x');
+            await fs.writeFile(path.join(dir, 'b.nowline'), 'x');
+            expect(await isSameFile(a, path.join(dir, 'b.nowline'))).toBe(false);
+            expect(await isSameFile(a, path.join(dir, 'missing.nowline'))).toBe(false);
+        } finally {
+            await fs.rm(dir, { recursive: true, force: true });
+        }
+    });
+
+    // POSIX reports ENOTDIR for a path under a regular file; Windows says ENOENT.
+    it.skipIf(process.platform === 'win32')(
+        'fails closed with an OutputError when the output cannot be resolved',
+        async () => {
+            const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-same-'));
+            try {
+                const a = path.join(dir, 'a.nowline');
+                await fs.writeFile(a, 'x');
+                const err = await isSameFile(a, path.join(a, 'child.nowline')).catch((e) => e);
+                expect(err).toBeInstanceOf(CliError);
+                expect((err as CliError).exitCode).toBe(ExitCode.OutputError);
+            } finally {
+                await fs.rm(dir, { recursive: true, force: true });
+            }
+        },
+    );
 });

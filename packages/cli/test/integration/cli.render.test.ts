@@ -1225,3 +1225,124 @@ describeBuilt('roadmap logo: (requires `pnpm build`)', () => {
         });
     });
 });
+
+describeBuilt('default output that is the input (r1.f12)', () => {
+    const dsl =
+        '// leading comment\nnowline v1\n\nroadmap r1 "R"\n\nswimlane a "A"\n  item x duration:1w\n// trailing comment\n';
+
+    it('exits 2 and leaves the input untouched for -f nowline in the input directory', async () => {
+        await withTempDir(async (dir) => {
+            const input = path.join(dir, 'x.nowline');
+            await fs.writeFile(input, dsl);
+            const r = await runCliBuilt(['x.nowline', '-f', 'nowline'], { cwd: dir });
+            expect(r.exitCode).toBe(2);
+            expect(r.stderr).toContain('-o -');
+            expect(r.stderr).toContain('-o <path>');
+            expect(await fs.readFile(input, 'utf-8')).toBe(dsl);
+        });
+    });
+
+    it('catches ./x.nowline and an absolute path to the same file', async () => {
+        await withTempDir(async (dir) => {
+            const input = path.join(dir, 'x.nowline');
+            await fs.writeFile(input, dsl);
+            for (const arg of ['./x.nowline', input]) {
+                const r = await runCliBuilt([arg, '-f', 'nowline'], { cwd: dir });
+                expect(r.exitCode).toBe(2);
+            }
+            expect(await fs.readFile(input, 'utf-8')).toBe(dsl);
+        });
+    });
+
+    // Creating a symlink needs a privilege Windows CI does not always grant.
+    it.skipIf(process.platform === 'win32')(
+        'catches a symlinked input whose default output is the link target',
+        async () => {
+            await withTempDir(async (dir) => {
+                const real = path.join(dir, 'real');
+                const work = path.join(dir, 'work');
+                await fs.mkdir(real);
+                await fs.mkdir(work);
+                const target = path.join(real, 'x.nowline');
+                await fs.writeFile(target, dsl);
+                // The default output <work>/x.nowline is itself a symlink to the input.
+                await fs.symlink(target, path.join(work, 'x.nowline'));
+                const r = await runCliBuilt([target, '-f', 'nowline'], { cwd: work });
+                expect(r.exitCode).toBe(2);
+                expect(await fs.readFile(target, 'utf-8')).toBe(dsl);
+            });
+        },
+    );
+
+    it('catches a .json input rendered with -f json from its own directory', async () => {
+        await withTempDir(async (dir) => {
+            const conv = await runCliBuilt(['-', '-f', 'json', '-o', 'x.json'], {
+                stdin: dsl,
+                cwd: dir,
+            });
+            expect(conv.exitCode).toBe(0);
+            const before = await fs.readFile(path.join(dir, 'x.json'), 'utf-8');
+            const r = await runCliBuilt(['x.json', '-f', 'json'], { cwd: dir });
+            expect(r.exitCode).toBe(2);
+            expect(await fs.readFile(path.join(dir, 'x.json'), 'utf-8')).toBe(before);
+        });
+    });
+
+    it('still renders into cwd when the input is elsewhere or the format differs', async () => {
+        await withTempDir(async (dir) => {
+            await fs.writeFile(path.join(dir, 'x.nowline'), dsl);
+            const svg = await runCliBuilt(['x.nowline'], { cwd: dir });
+            expect(svg.exitCode).toBe(0);
+            expect(existsSync(path.join(dir, 'x.svg'))).toBe(true);
+            const sub = path.join(dir, 'out');
+            await fs.mkdir(sub);
+            const other = await runCliBuilt(['../x.nowline', '-f', 'nowline'], { cwd: sub });
+            expect(other.exitCode).toBe(0);
+            expect(existsSync(path.join(sub, 'x.nowline'))).toBe(true);
+        });
+    });
+
+    it('an explicit -o naming the input still writes it', async () => {
+        await withTempDir(async (dir) => {
+            const input = path.join(dir, 'x.nowline');
+            await fs.writeFile(input, dsl);
+            const r = await runCliBuilt(['x.nowline', '-f', 'nowline', '-o', 'x.nowline'], {
+                cwd: dir,
+            });
+            expect(r.exitCode).toBe(0);
+            expect(await fs.readFile(input, 'utf-8')).not.toContain('// leading comment');
+        });
+    });
+
+    it('-o - still prints to stdout for the input directory', async () => {
+        await withTempDir(async (dir) => {
+            const input = path.join(dir, 'x.nowline');
+            await fs.writeFile(input, dsl);
+            const r = await runCliBuilt(['x.nowline', '-f', 'nowline', '-o', '-'], { cwd: dir });
+            expect(r.exitCode).toBe(0);
+            expect(r.stdout).toContain('roadmap r1');
+            expect(await fs.readFile(input, 'utf-8')).toBe(dsl);
+        });
+    });
+
+    it('--dry-run writes nothing, so it is not refused', async () => {
+        await withTempDir(async (dir) => {
+            await fs.writeFile(path.join(dir, 'x.nowline'), dsl);
+            const r = await runCliBuilt(['x.nowline', '-f', 'nowline', '--dry-run'], {
+                cwd: dir,
+            });
+            expect(r.exitCode).toBe(0);
+        });
+    });
+
+    it('stdin is unaffected: it writes roadmap.<ext> even when that file exists', async () => {
+        await withTempDir(async (dir) => {
+            await fs.writeFile(path.join(dir, 'roadmap.nowline'), 'stale');
+            const r = await runCliBuilt(['-', '-f', 'nowline'], { stdin: dsl, cwd: dir });
+            expect(r.exitCode).toBe(0);
+            expect(await fs.readFile(path.join(dir, 'roadmap.nowline'), 'utf-8')).toContain(
+                'roadmap r1',
+            );
+        });
+    });
+});
