@@ -13,7 +13,12 @@ import type { MessageArgs, MessageCode } from '../i18n/index.js';
 import { tr } from '../i18n/index.js';
 import { propKey } from '../util/props.js';
 import type { ResolveDiagnostic, ResolvedConfig } from './include-resolver.js';
-import { hasParseErrors, nodeLocation, type WaveIncludeEdge } from './include-waves.js';
+import {
+    codedResolveDiagnostic,
+    forEachIncludedFile,
+    nodeLocation,
+    type WaveIncludeEdge,
+} from './include-waves.js';
 
 /** A `style` or `default` property whose value names a config item. */
 export interface ConfigReference {
@@ -164,37 +169,27 @@ export function checkIncludedConfigReferences(
     incompleteConfig: ReadonlySet<string>,
 ): ResolveDiagnostic[] {
     const out: ResolveDiagnostic[] = [];
-    const seen = new Set<string>([rootAbs]);
-    const walk = (abs: string): void => {
-        for (const edge of edges.get(abs) ?? []) {
-            if (seen.has(edge.childAbs)) continue;
-            seen.add(edge.childAbs);
-            const config = processed.get(edge.childAbs)?.config;
-            if (config && !hasParseErrors(edge.childFile)) {
-                const deferUnknown =
-                    configRuleNeedsIncludes(edge.childFile) && incompleteConfig.has(edge.childAbs);
-                for (const problem of rule.problems(edge.childFile)) {
-                    const { ref, kind } = problem;
-                    if (
-                        kind === 'unknown' &&
-                        (deferUnknown || rule.isDeclared(config, ref.value))
-                    ) {
-                        continue;
-                    }
-                    const { code, args } = rule.diagnose(problem);
-                    out.push({
-                        severity: 'error',
-                        message: tr('en-US', code as 'NL.E0801', ...(args as [never])),
-                        sourcePath: edge.childAbs,
-                        ...nodeLocation(ref.prop, 'value'),
-                        code,
-                        args: args as never,
-                    });
-                }
+    forEachIncludedFile(rootAbs, edges, { edgeFilter: 'any', skipUnparsed: true }, (edge) => {
+        const config = processed.get(edge.childAbs)?.config;
+        if (!config) return;
+        const deferUnknown =
+            configRuleNeedsIncludes(edge.childFile) && incompleteConfig.has(edge.childAbs);
+        for (const problem of rule.problems(edge.childFile)) {
+            const { ref, kind } = problem;
+            if (kind === 'unknown' && (deferUnknown || rule.isDeclared(config, ref.value))) {
+                continue;
             }
-            walk(edge.childAbs);
+            const { code, args } = rule.diagnose(problem);
+            out.push(
+                codedResolveDiagnostic(
+                    'error',
+                    edge.childAbs,
+                    nodeLocation(ref.prop, 'value'),
+                    code as 'NL.E0801',
+                    args as never,
+                ),
+            );
         }
-    };
-    walk(rootAbs);
+    });
     return out;
 }

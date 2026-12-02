@@ -9,10 +9,15 @@
 
 import { AstUtils } from 'langium';
 import type { NowlineFile } from '../generated/ast.js';
-import type { E0303Args, E0304Args } from '../i18n/index.js';
-import { tr } from '../i18n/index.js';
+import type { E0303Args } from '../i18n/index.js';
 import type { ResolveDiagnostic, ResolvedConfig, ResolvedContent } from './include-resolver.js';
-import { hasParseErrors, nodeLocation, type WaveIncludeEdge } from './include-waves.js';
+import {
+    codedResolveDiagnostic,
+    forEachIncludedFile,
+    hasParseErrors,
+    nodeLocation,
+    type WaveIncludeEdge,
+} from './include-waves.js';
 import {
     crowdedFootnoteTargets,
     FOOTNOTE_NUMBERS_SHOWN_MAX,
@@ -35,91 +40,63 @@ export function checkIncludedReferences(
     edges: ReadonlyMap<string, readonly WaveIncludeEdge[]>,
 ): ResolveDiagnostic[] {
     const out: ResolveDiagnostic[] = [];
-    const seen = new Set<string>([rootAbs]);
-    const walk = (abs: string): void => {
-        for (const edge of edges.get(abs) ?? []) {
-            if (edge.mode === 'ignore' || seen.has(edge.childAbs)) continue;
-            seen.add(edge.childAbs);
-            if (!hasParseErrors(edge.childFile)) {
-                for (const { prop, key, value } of unresolvedReferences(edge.childFile)) {
-                    const args: [{ key: string; value: string }] = [{ key, value }];
-                    out.push({
-                        severity: 'error',
-                        message: tr('en-US', 'NL.E0302', ...args),
-                        sourcePath: edge.childAbs,
-                        // The validator reports NL.E0302 on the whole property.
-                        ...nodeLocation(prop),
-                        code: 'NL.E0302',
-                        args,
-                    });
-                }
-                // NL.W0709 (rule 24c): an after:/before: on a name nothing
-                // schedules against, as the child's own validation would say.
-                for (const { prop, key, value, owner, type } of nonTargetReferences(
-                    edge.childFile,
-                )) {
-                    const args: [{ key: string; value: string; owner: string; type: string }] = [
-                        { key, value, owner, type },
-                    ];
-                    out.push({
-                        severity: 'warning',
-                        message: tr('en-US', 'NL.W0709', ...args),
-                        sourcePath: edge.childAbs,
-                        ...nodeLocation(prop),
-                        code: 'NL.W0709',
-                        args,
-                    });
-                }
-                // NL.E0304 (rule 15): a `size:` the child never declares, or
-                // declares at or after the entry, as its own validation says.
-                for (const { prop, value, kind } of sizeProblems(edge.childFile)) {
-                    const args: [E0304Args] = [{ kind, value }];
-                    out.push({
-                        severity: 'error',
-                        message: tr('en-US', 'NL.E0304', ...args),
-                        sourcePath: edge.childAbs,
-                        // The validator reports NL.E0304 on the property's value.
-                        ...nodeLocation(prop, 'value'),
-                        code: 'NL.E0304',
-                        args,
-                    });
-                }
-                // NL.E0506 (dsl.md rule 13a): a footnote on an entity the
-                // chart can't mark, as the child's own validation would say.
-                for (const { prop, value, type, othersRemain } of undrawableFootnoteTargets(
-                    edge.childFile,
-                )) {
-                    const args: [{ value: string; type: string }] = [{ value, type }];
-                    const code = othersRemain ? 'NL.W0710' : 'NL.E0506';
-                    out.push({
-                        severity: othersRemain ? 'warning' : 'error',
-                        message: tr('en-US', code, ...args),
-                        sourcePath: edge.childAbs,
-                        ...nodeLocation(prop),
-                        code,
-                        args,
-                    });
-                }
-                // NL.W0707 (rule 13b): more footnotes on one entity than
-                // the chart shows.
-                for (const { prop, value, count } of crowdedFootnoteTargets(edge.childFile)) {
-                    const args: [{ value: string; count: number; max: number }] = [
-                        { value, count, max: FOOTNOTE_NUMBERS_SHOWN_MAX },
-                    ];
-                    out.push({
-                        severity: 'warning',
-                        message: tr('en-US', 'NL.W0707', ...args),
-                        sourcePath: edge.childAbs,
-                        ...nodeLocation(prop),
-                        code: 'NL.W0707',
-                        args,
-                    });
-                }
-            }
-            walk(edge.childAbs);
+    forEachIncludedFile(rootAbs, edges, { edgeFilter: 'rendered', skipUnparsed: true }, (edge) => {
+        for (const { prop, key, value } of unresolvedReferences(edge.childFile)) {
+            out.push(
+                // The validator reports NL.E0302 on the whole property.
+                codedResolveDiagnostic('error', edge.childAbs, nodeLocation(prop), 'NL.E0302', [
+                    { key, value },
+                ]),
+            );
         }
-    };
-    walk(rootAbs);
+        // NL.W0709 (rule 24c): an after:/before: on a name nothing
+        // schedules against, as the child's own validation would say.
+        for (const { prop, key, value, owner, type } of nonTargetReferences(edge.childFile)) {
+            out.push(
+                codedResolveDiagnostic('warning', edge.childAbs, nodeLocation(prop), 'NL.W0709', [
+                    { key, value, owner, type },
+                ]),
+            );
+        }
+        // NL.E0304 (rule 15): a `size:` the child never declares, or
+        // declares at or after the entry, as its own validation says.
+        for (const { prop, value, kind } of sizeProblems(edge.childFile)) {
+            out.push(
+                // The validator reports NL.E0304 on the property's value.
+                codedResolveDiagnostic(
+                    'error',
+                    edge.childAbs,
+                    nodeLocation(prop, 'value'),
+                    'NL.E0304',
+                    [{ kind, value }],
+                ),
+            );
+        }
+        // NL.E0506 (dsl.md rule 13a): a footnote on an entity the
+        // chart can't mark, as the child's own validation would say.
+        for (const { prop, value, type, othersRemain } of undrawableFootnoteTargets(
+            edge.childFile,
+        )) {
+            out.push(
+                codedResolveDiagnostic(
+                    othersRemain ? 'warning' : 'error',
+                    edge.childAbs,
+                    nodeLocation(prop),
+                    othersRemain ? 'NL.W0710' : 'NL.E0506',
+                    [{ value, type }],
+                ),
+            );
+        }
+        // NL.W0707 (rule 13b): more footnotes on one entity than
+        // the chart shows.
+        for (const { prop, value, count } of crowdedFootnoteTargets(edge.childFile)) {
+            out.push(
+                codedResolveDiagnostic('warning', edge.childAbs, nodeLocation(prop), 'NL.W0707', [
+                    { value, count, max: FOOTNOTE_NUMBERS_SHOWN_MAX },
+                ]),
+            );
+        }
+    });
     return out;
 }
 
@@ -157,30 +134,14 @@ export function checkIncludedStatuses(
         `${sourcePath}:${at.range?.start.line}:${at.range?.start.character}`;
     const push = (sourcePath: string, at: ReturnType<typeof nodeLocation>, args: E0303Args) => {
         reported.add(key(sourcePath, at));
-        out.push({
-            severity: 'error',
-            message: tr('en-US', 'NL.E0303', args),
-            sourcePath,
-            ...at,
-            code: 'NL.E0303',
-            args: [args],
-        });
+        out.push(codedResolveDiagnostic('error', sourcePath, at, 'NL.E0303', [args]));
     };
 
-    const seen = new Set<string>([rootAbs]);
-    const walk = (abs: string): void => {
-        for (const edge of edges.get(abs) ?? []) {
-            if (edge.mode === 'ignore' || seen.has(edge.childAbs)) continue;
-            seen.add(edge.childAbs);
-            if (!hasParseErrors(edge.childFile)) {
-                for (const { prop, property, value, kind } of statusProblems(edge.childFile)) {
-                    push(edge.childAbs, nodeLocation(prop, property), { kind, value });
-                }
-            }
-            walk(edge.childAbs);
+    forEachIncludedFile(rootAbs, edges, { edgeFilter: 'rendered', skipUnparsed: true }, (edge) => {
+        for (const { prop, property, value, kind } of statusProblems(edge.childFile)) {
+            push(edge.childAbs, nodeLocation(prop, property), { kind, value });
         }
-    };
-    walk(rootAbs);
+    });
 
     const checkScope = (
         scopeFile: NowlineFile,

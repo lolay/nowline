@@ -124,13 +124,19 @@ export function nodeLocation(node: AstNode, property?: string, index?: number): 
     };
 }
 
-/** A coded resolver diagnostic: the en-US text plus `code` and `args`. */
-function coded<K extends MessageCode>(
+/**
+ * A coded resolver diagnostic: the en-US text plus `code` and `args`, at
+ * `at` in `sourcePath`. The one place that builds this record, so every
+ * "check X in included files" rule reports it the same way. `rule` is left
+ * off the record when not given.
+ */
+export function codedResolveDiagnostic<K extends MessageCode>(
     severity: 'error' | 'warning',
     sourcePath: string,
     at: ResolveLocation,
     code: K,
-    ...args: MessageArgs<K>
+    args: MessageArgs<K>,
+    rule?: ResolveDiagnostic['rule'],
 ): ResolveDiagnostic {
     return {
         severity,
@@ -139,8 +145,95 @@ function coded<K extends MessageCode>(
         ...at,
         code,
         args,
-        rule: 'wave',
+        ...(rule === undefined ? {} : { rule }),
     };
+}
+
+/** A coded diagnostic of the wave checks (`rule: 'wave'`). */
+function coded<K extends MessageCode>(
+    severity: 'error' | 'warning',
+    sourcePath: string,
+    at: ResolveLocation,
+    code: K,
+    ...args: MessageArgs<K>
+): ResolveDiagnostic {
+    return codedResolveDiagnostic(severity, sourcePath, at, code, args, 'wave');
+}
+
+/**
+ * Which include edges `forEachIncludedFile` follows:
+ *
+ * - `any`: every edge, `config:` and `roadmap:` modes alike.
+ * - `rendered`: every edge but a `roadmap:ignore` one, whose content is
+ *   dropped (the file is still reached if another edge leads to it).
+ * - `participating`: `rendered` edges whose child participates in the waves
+ *   (`participates(C)`, specs/waves.md §7.1).
+ * - `ignored-last`: every edge, but a `roadmap:ignore` edge waits until the
+ *   walk has finished everywhere else, so a file that renders is reached by
+ *   the include that renders it. What an ignored edge reaches is then walked
+ *   with no deferral, since below an ignored file nothing renders.
+ */
+export type IncludeEdgeFilter = 'any' | 'rendered' | 'participating' | 'ignored-last';
+
+export interface IncludedFileWalkOptions<S> {
+    edgeFilter: IncludeEdgeFilter;
+    /**
+     * Do not call `visit` for a child that failed to parse (a partial AST
+     * could report what the parser lost). The walk still goes on below it,
+     * and its children inherit the state its parent passed down.
+     */
+    skipUnparsed?: boolean;
+    /** What `visit` receives as `inherited` for an edge out of the root. */
+    rootState?: S;
+}
+
+/**
+ * Calls `visit` once for every file reachable from `rootAbs` through `edges`
+ * (the root itself is not visited), depth first in include order, each file
+ * once: the first edge to reach it wins, whatever `edgeFilter` says about
+ * the others. A cycle ends where it comes back to a file already reached.
+ *
+ * `visit` may return a state for what lies below that file (a start date a
+ * child is judged against, say); with no return, the children inherit the
+ * state `visit` was given.
+ */
+export function forEachIncludedFile<S = undefined>(
+    rootAbs: string,
+    edges: ReadonlyMap<string, readonly WaveIncludeEdge[]>,
+    options: IncludedFileWalkOptions<S>,
+    visit: (edge: WaveIncludeEdge, inherited: S) => S | undefined,
+): void {
+    const { edgeFilter, skipUnparsed = false } = options;
+    const seen = new Set<string>([rootAbs]);
+    const deferred: Array<{ edge: WaveIncludeEdge; inherited: S }> = [];
+
+    const enter = (edge: WaveIncludeEdge, inherited: S, deferIgnored: boolean): void => {
+        seen.add(edge.childAbs);
+        const state =
+            skipUnparsed && hasParseErrors(edge.childFile)
+                ? inherited
+                : (visit(edge, inherited) ?? inherited);
+        walk(edge.childAbs, state, deferIgnored);
+    };
+    const walk = (abs: string, inherited: S, deferIgnored: boolean): void => {
+        for (const edge of edges.get(abs) ?? []) {
+            if (edgeFilter === 'rendered' || edgeFilter === 'participating') {
+                if (edge.mode === 'ignore') continue;
+                if (edgeFilter === 'participating' && !edge.participates) continue;
+            }
+            if (seen.has(edge.childAbs)) continue;
+            if (deferIgnored && edge.mode === 'ignore') {
+                deferred.push({ edge, inherited });
+                continue;
+            }
+            enter(edge, inherited, deferIgnored);
+        }
+    };
+
+    walk(rootAbs, options.rootState as S, edgeFilter === 'ignored-last');
+    for (const { edge, inherited } of deferred) {
+        if (!seen.has(edge.childAbs)) enter(edge, inherited, false);
+    }
 }
 
 function waveIds(waves: readonly WaveDeclaration[]): string[] {
@@ -329,18 +422,11 @@ export function runResolverWaveChecks(input: ResolverWaveInput): ResolveDiagnost
     // Participating children reachable from the root through merge and
     // isolate edges, in include order (depth first, each file once).
     const children: Array<{ file: NowlineFile; abs: string }> = [];
-    const seen = new Set<string>([rootAbs]);
-    const walk = (abs: string): void => {
-        for (const edge of edges.get(abs) ?? []) {
-            if (edge.mode === 'ignore' || !edge.participates || seen.has(edge.childAbs)) continue;
-            seen.add(edge.childAbs);
-            if (!failed.has(edge.childAbs)) {
-                children.push({ file: edge.childFile, abs: edge.childAbs });
-            }
-            walk(edge.childAbs);
+    forEachIncludedFile(rootAbs, edges, { edgeFilter: 'participating' }, (edge) => {
+        if (!failed.has(edge.childAbs)) {
+            children.push({ file: edge.childFile, abs: edge.childAbs });
         }
-    };
-    walk(rootAbs);
+    });
 
     const rootWaves = ownWaves(rootFile);
     const rootWaveDecls = new Map(rootWaves.map((w) => [w.name as string, w]));
