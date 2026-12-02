@@ -1,5 +1,5 @@
 ```release-note:security
-The published MCP bundles (the `.mcpb` and `nowline --mcp`) no longer ship `zod` 4.6.5, which had a memory-exhaustion advisory (GHSA-mrhx-c7xc-m3w5); they now bundle 4.6.7.
+The published MCP bundles (the `.mcpb` and `nowline --mcp`) no longer ship `zod` 4.6.5, which had a memory-exhaustion advisory (GHSA-mrhx-c7xc-m3w5); they now bundle 4.6.7. The GitHub Action no longer bundles `undici` 6.29.0 (GHSA-2m5v-pch6-74hx); it bundles 6.29.1.
 ```
 
 ```release-note:changed

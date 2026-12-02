@@ -3,6 +3,7 @@
     "extends": ["local>lolay/nowline//.github/renovate-shared"],
     "lockFileMaintenance": {
         "enabled": true,
-        "schedule": ["before 09:00 on Friday"]
+        "schedule": ["before 09:00 on Friday"],
+        "automerge": false
     }
 }
