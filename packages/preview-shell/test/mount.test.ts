@@ -650,3 +650,42 @@ describe('mountPreview', () => {
         handle.dispose();
     });
 });
+
+describe('Copy SVG', () => {
+    function mountWithSvg(options: Parameters<typeof mountPreview>[1]) {
+        const root = mountRoot();
+        const handle = mountPreview(root, options);
+        handle.setSvg(SAMPLE_SVG);
+        const copy = root.querySelector<HTMLButtonElement>('.copy-action');
+        if (!copy) throw new Error('copy action missing');
+        return { handle, copy };
+    }
+
+    function stubClipboard(): ReturnType<typeof vi.fn> {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        Object.defineProperty(window.navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText },
+        });
+        return writeText;
+    }
+
+    it('hands the copy to the host and writes nothing itself when onCopySvg is set', async () => {
+        const writeText = stubClipboard();
+        const onCopySvg = vi.fn();
+        const { handle, copy } = mountWithSvg({ onCopySvg });
+        copy.click();
+        await Promise.resolve();
+        expect(onCopySvg).toHaveBeenCalledTimes(1);
+        expect(writeText).not.toHaveBeenCalled();
+        handle.dispose();
+    });
+
+    it('copies its own SVG through navigator.clipboard without the hook', async () => {
+        const writeText = stubClipboard();
+        const { handle, copy } = mountWithSvg({});
+        copy.click();
+        await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(SAMPLE_SVG));
+        handle.dispose();
+    });
+});

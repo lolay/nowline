@@ -126,6 +126,14 @@ export interface MountPreviewOptions {
     onSave?: (req: ExportRequest) => void;
     onCopy?: (req: ExportRequest) => void;
     /**
+     * Called when the user invokes "Copy as SVG". The host copies the
+     * canonical export (the kernel's portable SVG) to its own clipboard; the
+     * shell writes nothing. The preview's SVG pins a bundled font family, so
+     * the string the shell holds is not what `nowline -f svg` emits. When
+     * absent, the shell copies its own SVG through `navigator.clipboard`.
+     */
+    onCopySvg?: () => void;
+    /**
      * Called when the user invokes "Copy as PNG" and `ClipboardItem` is
      * available. The shell passes the returned `Promise<Blob>` directly to
      * `ClipboardItem` so async kernel rasterization (WASM) runs inside the
@@ -1052,6 +1060,10 @@ export function mountPreview(
             if (action === 'save-svg') {
                 options.onSave?.({ format: 'svg', body: state.svgString });
             } else if (action === 'copy-svg') {
+                if (options.onCopySvg) {
+                    options.onCopySvg();
+                    return;
+                }
                 try {
                     await win.navigator.clipboard.writeText(state.svgString);
                 } catch (err) {
