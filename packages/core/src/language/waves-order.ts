@@ -38,7 +38,7 @@ import { ISO_DATE_RE, propKey } from '../util/props.js';
 import { singleLine } from '../util/single-line.js';
 import { trackChildren, trackNodes } from './ast-walk.js';
 import { pieceWavesOf } from './breaks.js';
-import { buildDependencyGraph } from './dependency-graph.js';
+import { buildDependencyGraph, scheduleGraph } from './dependency-graph.js';
 import { displayName, lineOf } from './validator-utils.js';
 import { assignWaves, type WaveFinding, type WaveRefLookup } from './waves.js';
 
@@ -112,7 +112,7 @@ type ContainerRef = { kind: WaveContainerKind; name: string; line?: number };
 // A violation's root cause, in the §6.3 preference order.
 type Cause =
     | { variant: 'after-wave'; owner: number; prop: EntityProperty; ref: string }
-    | { variant: 'after-item'; owner: number; prop: EntityProperty; ref: string }
+    | { variant: 'after-item'; owner: number; from: number; prop: EntityProperty; ref: string }
     | { variant: 'sequence'; owner: number; pred: number; ref: string | BlockRef }
     | { variant: 'join'; owner: number; block: number; track: string };
 
@@ -263,16 +263,33 @@ export function evaluateWaveOrder(
         }
         return i;
     };
+    // A named swimlane is a schedule target (specs/dsl.md): its start is its
+    // first work's, its end follows its last, like a group with no wave. The
+    // lane's flow is sequential, so the last top-level child's end bounds all
+    // of the lane's work.
+    interface LaneSlot {
+        lane: number;
+        children: number[];
+        last: number;
+    }
+    const laneById = new Map<string, LaneSlot>();
     lanes.forEach((lane, l) => {
         let last = -1;
-        for (const child of trackChildren(lane)) last = visit(child, l, -1, last);
+        const children: number[] = [];
+        for (const child of trackChildren(lane)) {
+            last = visit(child, l, -1, last);
+            children.push(last);
+        }
+        if (lane.name && children.length > 0) {
+            laneById.set(lane.name, { lane: l, children, last });
+        }
     });
 
     // resolve(r, v): the last node with id r that layout registered before
     // it reads v's references, else a forward reference: the node's last
     // registration (layout honours references to work it places later). A
-    // group or parallel that encloses v is not resolved: waiting for it is a
-    // loop, which rule 25 reports.
+    // group or parallel that encloses v is not resolved: waiting for it is an
+    // `after:` loop, which rule 25 reports.
     const encloses = (a: number, v: number): boolean => {
         for (let p = slots[v].parent; p >= 0; p = slots[p].parent) {
             if (p === a) return true;
@@ -301,7 +318,14 @@ export function evaluateWaveOrder(
             if (key !== 'after' && key !== 'before') continue;
             for (const ref of refValues(prop)) {
                 if (ISO_DATE_RE.test(ref)) continue;
-                const target = resolve(ref, v);
+                let target = resolve(ref, v);
+                // A lane id: the lane's last work stands for its end. Work
+                // inside the lane that names its own lane is a loop (rule 25).
+                const laneRef = target === undefined ? laneById.get(ref) : undefined;
+                if (laneRef !== undefined) {
+                    if (laneRef.lane === slot.lane) continue;
+                    target = laneRef.last;
+                }
                 const j = target === undefined ? waveIds.get(ref) : undefined;
                 if (key === 'after') {
                     // A forward target that closes a loop is rule 25's error,
@@ -362,9 +386,21 @@ export function evaluateWaveOrder(
             if (propKey(prop) !== 'before') continue;
             for (const ref of refValues(prop)) {
                 if (ISO_DATE_RE.test(ref)) continue;
+                const laneRef = laneById.get(ref);
                 const target = resolve(ref, v);
-                if (target !== undefined) {
-                    const theirs = minW[target];
+                if (
+                    target !== undefined ||
+                    (laneRef !== undefined && laneRef.lane !== slots[v].lane)
+                ) {
+                    // A lane's start wave is its earliest first-level work's.
+                    let theirs: number | undefined;
+                    if (target !== undefined) theirs = minW[target];
+                    else {
+                        for (const c of (laneRef as LaneSlot).children) {
+                            const lo = minW[c];
+                            if (lo !== undefined) theirs = Math.min(theirs ?? lo, lo);
+                        }
+                    }
                     if (theirs === undefined || own <= theirs) continue;
                     findings.push({
                         severity: 'warning',
@@ -553,6 +589,7 @@ export function evaluateWaveOrder(
                         causes.push({
                             variant: 'after-item',
                             owner: u,
+                            from: term.from,
                             prop: term.prop,
                             ref: term.ref,
                         });
@@ -678,6 +715,10 @@ export function evaluateWaveOrder(
                         refId: cause.ref,
                         ref: cause.ref,
                         refWave,
+                        // A lane is in no wave: name the last work its end follows.
+                        ...(laneById.get(cause.ref)?.last === cause.from
+                            ? { refLastWork: displayName(slots[cause.from].node) }
+                            : {}),
                         ...(container ? { container } : {}),
                     }),
                 };
@@ -825,11 +866,11 @@ function flowOf(
     return parent < 0 ? lanes[slots[i].lane] : (slots[parent].node as GroupBlock | ParallelBlock);
 }
 
-// True when the reference `key:ref` on `entity` closes a cycle in the graph
-// `checkCircularDependencies` walks (../dependency-graph.ts): after:r on v is
-// the edge start(v) -> end(r), before:r on v is start(r) -> end(v), plus the
-// order layout schedules a lane's work in. Lanes and the milestones the scope
-// references take part, as they do there.
+// True when the reference `key:ref` on `entity` closes a cycle rule 25
+// reports (../dependency-graph.ts): after:r on v is the edge start(v) ->
+// end(r), plus the order layout schedules a lane's work in. A `before:` never
+// closes one: a loop that needs it is an overrun, not an error. Lanes and the
+// milestones the scope references take part, as they do there.
 function cycleTest(
     lanes: readonly SwimlaneDeclaration[],
     lookup: WaveRefLookup,
@@ -858,11 +899,12 @@ function cycleTest(
             collect(decl);
         }
     }
-    const graph = buildDependencyGraph([...lanes, ...milestones]);
+    const graph = scheduleGraph(buildDependencyGraph([...lanes, ...milestones]));
     return (entity, key, ref) => {
-        const own = key === 'after' ? graph.startOf(entity) : graph.endOf(entity);
-        const other = key === 'after' ? graph.endOfId(ref) : graph.startOfId(ref);
+        if (key !== 'after') return false;
+        const own = graph.startOf(entity);
+        const other = graph.endOfId(ref);
         if (own === undefined || other === undefined) return false;
-        return key === 'after' ? graph.reaches(other, own) : graph.reaches(own, other);
+        return graph.reaches(other, own);
     };
 }

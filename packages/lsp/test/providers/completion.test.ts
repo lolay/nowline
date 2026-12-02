@@ -3,7 +3,7 @@ import { BUILTIN_STATUSES } from '../../src/references/ast-utils.js';
 import { parseDocument, services, validationErrors } from '../helpers.js';
 
 describe('NowlineCompletionProvider', () => {
-    it('proposes sequencing-eligible ids inside `after:` and excludes swimlanes', async () => {
+    it('proposes sequencing-eligible ids inside `after:`, swimlanes other than its own, and no persons', async () => {
         const source = `nowline v1
 
 roadmap demo "Demo" start:2026-01-05 scale:1w
@@ -11,6 +11,9 @@ roadmap demo "Demo" start:2026-01-05 scale:1w
 anchor kickoff date:2026-01-05
 
 person sam "Sam Chen"
+
+swimlane platform "Platform"
+  item base "Base" duration:1w
 
 swimlane backend "Backend"
   item api "API" duration:2w after:`;
@@ -28,10 +31,33 @@ swimlane backend "Backend"
         // anchors and items are sequencing-eligible
         expect(labels).toContain('kickoff');
         expect(labels).toContain('api');
-        // swimlanes and persons are NOT sequencing-eligible — kept out by the
-        // per-key entity-kind filter so the suggestion list stays focused.
+        // another swimlane is a schedule target (r3.f12); the item's own lane is
+        // not (naming it is a circular dependency), and persons never are.
+        expect(labels).toContain('platform');
         expect(labels).not.toContain('backend');
         expect(labels).not.toContain('sam');
+    });
+
+    it('offers the lane to a milestone continued on an indented line, and not a lane to itself', async () => {
+        const labelsAt = async (source: string): Promise<string[]> => {
+            const doc = await parseDocument(source);
+            const provider = services().Nowline.lsp.CompletionProvider!;
+            const lines = source.split('\n');
+            const list = await provider.getCompletion(doc, {
+                textDocument: { uri: doc.uri.toString() },
+                position: { line: lines.length - 1, character: lines[lines.length - 1].length },
+            });
+            return list!.items.map((i) => i.label);
+        };
+        const head = 'nowline v1\n\nroadmap demo "Demo" start:2026-01-05 scale:1w\n\n';
+        const cont = await labelsAt(
+            `${head}swimlane a\n  item a1 duration:1w\nmilestone m "M" \\\n  after:`,
+        );
+        expect(cont).toContain('a');
+        expect(cont).toContain('a1');
+        const own = await labelsAt(`${head}swimlane a\n  item a1 duration:1w\nswimlane b after:`);
+        expect(own).toContain('a');
+        expect(own).not.toContain('b');
     });
 
     it('proposes exactly the ids a footnote can mark inside `on:`', async () => {

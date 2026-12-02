@@ -87,6 +87,7 @@ export const REFERENCE_PROP_KEYS = new Set([
  * the weekday names `every:` takes, Sunday first.
  */
 export {
+    BREAK_KEYS,
     BUILTIN_CAPACITY_ICONS,
     BUILTIN_ICON_NAMES,
     BUILTIN_STATUSES,
@@ -94,6 +95,7 @@ export {
     COLOR_NAMES,
     COLOR_THEME_KEY_ALIASES,
     COLOR_THEME_KEYS,
+    COLOR_VALUE_KEYS,
     INCLUDE_MODES,
     NON_WORKING_DISPLAYS,
     STYLE_PROP_ENUMS,

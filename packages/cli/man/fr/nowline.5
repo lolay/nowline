@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:0a110a145b1ed6bed027639c69c99db3731a9c3ba0e224fd8a2abedd32540e43
+.\" translated-from: nowline.5 sha256:334f90e9a4eb7ebfd3980cb13a3d3eed5e2c638370ee963f91fbfe4f99522950
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -476,10 +476,14 @@ est accepté pour
 .Sy grayscale:
 .Pc .
 .Pp
-Facultatif\ : un titre,
+Facultatif\ : un titre, une directive
 .Sy description
-et
+indentée, et
 .Sy link: .
+Une propriété
+.Sy description:
+est l'avertissement
+.Sy NL.W0700 .
 .Pp
 Une valeur est une couleur hexadécimale
 .Pq Sy #2563eb ,
@@ -1172,9 +1176,12 @@ son responsable.
 Dans une roadmap avec vagues, un
 .Sy group
 sans titre, sans
-.Sy style:
-et sans
+.Sy style: ,
+sans note de bas de page qui le nomme et sans
 .Sy owner:
+(un
+.Sy default group owner:
+compte)
 qui porte
 .Sy wave:
 ne dessine rien\ ; il ne fait qu'attribuer l'appartenance.
@@ -2500,6 +2507,13 @@ tout ce que le couloir contient, travail sans vague compris.
 Une référence à un couloir ne trace aucune flèche.
 .El
 .Pp
+Un identifiant déclaré contre lequel rien n'est planifié (une personne,
+une équipe, une étiquette, une taille, un statut, une note de bas de
+page ou la roadmap) se résout, mais la référence n'a aucun effet et les
+exports l'omettent\ : un élément, group, parallel, couloir ou jalon
+qui en nomme un déclenche l'avertissement
+.Sy NL.W0709 .
+.Pp
 Une référence peut nommer un travail déclaré plus loin\ : dans un
 couloir suivant, ou dans une piste suivante du même bloc parallèle.
 La mise en page la respecte comme une référence à un travail
@@ -2511,9 +2525,9 @@ validation\ : un
 .Sy after:
 qui nomme un élément plus loin dans le même couloir, ou le groupe ou
 bloc parallèle englobant, ferme une telle boucle.
-Une boucle fermée seulement par
+Une boucle qui a besoin d'un
 .Sy before:
-reste souple\ : la mise en page peint le dépassement.
+pour se fermer reste souple\ : la mise en page peint le dépassement.
 .Ss Continuation de ligne
 Une barre oblique inverse
 .Sq \e
@@ -3040,6 +3054,16 @@ chaque fichier inclus est vérifié d'après ses propres couleurs et celles de
 ses propres inclusions
 .Sy config:merge ,
 jamais celles du fichier qui l'inclut.
+Un
+.Sy icon:
+ou un
+.Sy capacity-icon:
+qui ne nomme aucun
+.Sy symbol
+à portée est vérifié de la même façon
+.Pq Sy NL.E0811 , Sy NL.E0812 ,
+d'après les symboles du fichier et ceux de ses propres inclusions
+.Sy config:merge .
 .Pp
 Une date en ligne sur
 .Sy after:
@@ -3190,7 +3214,9 @@ n'est permis que sur un élément sans vague, et une pause ne peut pas
 nommer de vague quand la vague est héritée d'un group ou d'un
 parallel.
 .It Sy NL.E1205
-Une référence à un jalon flottant, ou un
+Une référence à un jalon flottant, à un identifiant que rien ne
+planifie (une personne, une équipe, une étiquette, une taille, un
+statut, une note de bas de page ou la roadmap), ou un
 .Sy before:
 qui désigne un couloir, un group ou un parallel contenant l'élément.
 .El
@@ -3279,10 +3305,15 @@ si présente, doit être une chaîne entre guillemets de longueur
 Un
 .Sy symbol
 n'accepte que
-.Sy unicode: , ascii: , link:
+.Sy unicode: , ascii:
 et
-.Sy description ;
-toute autre propriété est
+.Sy link:
+.Pq plus une directive Sy description No indentée \ ;
+une propriété
+.Sy description:
+est
+.Sy NL.W0700
+et toute autre propriété est
 .Sy NL.E0809 .
 .It
 Un identifiant de
@@ -3331,10 +3362,15 @@ ou toute autre valeur est
 Une
 .Sy color
 n'accepte que
-.Sy light: , dark: , grayscale: Pq ou Sy greyscale: , Sy link:
+.Sy light: , dark: , grayscale: Pq ou Sy greyscale:
 et
-.Sy description \ ;
-toute autre propriété est
+.Sy link:
+.Pq plus une directive Sy description No indentée \ ;
+une propriété
+.Sy description:
+est
+.Sy NL.W0700
+et toute autre propriété est
 .Sy NL.E0817 .
 .It
 Un identifiant de

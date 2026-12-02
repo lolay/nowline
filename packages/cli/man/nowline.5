@@ -426,10 +426,14 @@ is accepted for
 .Sy grayscale:
 .Pc .
 .Pp
-Optional: a title,
-.Sy description ,
-and
+Optional: a title, an indented
+.Sy description
+directive, and
 .Sy link: .
+A
+.Sy description:
+property is the warning
+.Sy NL.W0700 .
 .Pp
 A value is a hex color
 .Pq Sy #2563eb ,
@@ -1113,8 +1117,11 @@ In a roadmap with waves, a
 .Sy group
 with no title, no
 .Sy style:
-and no
+no footnote naming it and no
 .Sy owner:
+(a
+.Sy default group owner:
+counts)
 that carries
 .Sy wave:
 draws nothing; it only assigns membership.
@@ -2370,6 +2377,12 @@ everything in the lane, wave-less background work included.
 A swimlane reference draws no arrow.
 .El
 .Pp
+A declared identifier that nothing schedules against (a person, team,
+label, size, status, footnote or the roadmap) resolves, but the
+reference has no effect and the exports leave it out: an item, group,
+parallel, swimlane or milestone that names one draws the warning
+.Sy NL.W0709 .
+.Pp
 A reference may name work declared later: in a later swimlane, or in
 a later track of the same parallel.
 Layout honours it as it honours a reference to earlier work, so
@@ -2380,9 +2393,9 @@ containment) are a validation error: an
 .Sy after:
 naming a later item in the same lane, or naming the enclosing group
 or parallel, closes such a loop.
-A loop closed only by
+A loop that needs a
 .Sy before:
-is soft: layout paints the overrun.
+to close is soft: layout paints the overrun.
 .Ss Line continuation
 A trailing
 .Sq \e
@@ -2891,6 +2904,17 @@ each included file is checked against its own colors and those of its
 own
 .Sy config:merge
 includes, never those of the file that includes it.
+An
+.Sy icon:
+or
+.Sy capacity-icon:
+naming no
+.Sy symbol
+in reach is checked the same way
+.Pq Sy NL.E0811 , Sy NL.E0812 ,
+against the file's own symbols and those of its own
+.Sy config:merge
+includes.
 .Pp
 An inline date on
 .Sy after:
@@ -3037,7 +3061,8 @@ Wave order: a named wave must be later than the current one,
 is allowed only on an item without a wave, and a break cannot name a
 wave when the wave is inherited from a group or parallel.
 .It Sy NL.E1205
-A reference to a floating milestone, or a
+A reference to a floating milestone, to an identifier no schedule reads
+(a person, team, label, size, status, footnote or the roadmap), or a
 .Sy before:
 that names a swimlane, group or parallel enclosing the item.
 .El
@@ -3125,10 +3150,15 @@ characters
 A
 .Sy symbol
 takes only
-.Sy unicode: , ascii: , link: ,
+.Sy unicode: , ascii:
 and
-.Sy description ;
-any other property is
+.Sy link:
+.Pq plus an indented Sy description No directive ;
+a
+.Sy description:
+property is
+.Sy NL.W0700
+and any other property is
 .Sy NL.E0809 .
 .It
 A
@@ -3177,10 +3207,15 @@ id or any other value is
 A
 .Sy color
 takes only
-.Sy light: , dark: , grayscale: Pq or Sy greyscale: , Sy link: ,
+.Sy light: , dark: , grayscale: Pq or Sy greyscale: ,
 and
-.Sy description ;
-any other property is
+.Sy link:
+.Pq plus an indented Sy description No directive ;
+a
+.Sy description:
+property is
+.Sy NL.W0700
+and any other property is
 .Sy NL.E0817 .
 .It
 A

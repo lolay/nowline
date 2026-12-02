@@ -1,4 +1,5 @@
-import type { LangiumDocument, MaybePromise } from 'langium';
+import { isSwimlaneDeclaration } from '@nowline/core';
+import { type AstNode, CstUtils, type LangiumDocument, type MaybePromise } from 'langium';
 import {
     type CompletionAcceptor,
     type CompletionContext,
@@ -14,6 +15,7 @@ import {
 } from '../lsp-protocol.js';
 import type { NowlineLspServices } from '../nowline-lsp-module.js';
 import {
+    BREAK_KEYS,
     BUILTIN_CAPACITY_ICONS,
     BUILTIN_ICON_NAMES,
     BUILTIN_STATUSES,
@@ -21,6 +23,7 @@ import {
     COLOR_NAMES,
     COLOR_THEME_KEY_ALIASES,
     COLOR_THEME_KEYS,
+    COLOR_VALUE_KEYS,
     collectNamedEntities,
     colorDeclarations,
     entityKind,
@@ -44,8 +47,8 @@ import {
  * (`StyleDeclaration` → `style`, `ItemDeclaration` → `item`, …).
  */
 const REF_KEY_TO_KINDS: Record<string, ReadonlySet<string>> = {
-    after: new Set(['item', 'milestone', 'anchor', 'parallel', 'group', 'wave']),
-    before: new Set(['item', 'milestone', 'anchor', 'parallel', 'group', 'wave']),
+    after: new Set(['item', 'milestone', 'anchor', 'parallel', 'group', 'swimlane', 'wave']),
+    before: new Set(['item', 'milestone', 'anchor', 'parallel', 'group', 'swimlane', 'wave']),
     on: new Set(['item', 'swimlane', 'parallel', 'group', 'anchor', 'milestone', 'wave']),
     owner: new Set(['person', 'team']),
     style: new Set(['style']),
@@ -58,7 +61,7 @@ const REF_KEY_TO_KINDS: Record<string, ReadonlySet<string>> = {
 };
 
 /** Style keys whose value is a colour (the validator's `isColorValue` keys). */
-const COLOR_KEYS: ReadonlySet<string> = new Set(['bg', 'fg', 'text']);
+const COLOR_KEYS: ReadonlySet<string> = new Set(COLOR_VALUE_KEYS);
 
 /** The per-theme keys of a `color` declaration; each takes a built-in colour or hex. */
 const COLOR_THEME_KEY_SET: ReadonlySet<string> = new Set([
@@ -215,18 +218,38 @@ export class NowlineCompletionProvider extends DefaultCompletionProvider {
 
         if (REFERENCE_PROP_KEYS.has(hint.key)) {
             const allowed = REF_KEY_TO_KINDS[hint.key];
-            for (const ent of collectNamedEntities(file)) {
+            const entities = collectNamedEntities(file);
+            // Work inside a swimlane that names that lane waits on itself (a
+            // circular dependency), so the lane around the cursor is not offered.
+            const ownLane =
+                hint.key === 'after' || hint.key === 'before' ? enclosingLane(context) : undefined;
+            for (const ent of entities) {
                 if (!ent.name) continue;
                 if (allowed && !allowed.has(entityKind(ent))) continue;
+                if ((ent as AstNode) === ownLane) continue;
                 acceptor(context, buildEntityItem(ent));
             }
         }
     }
 }
 
-/** The keys a `break` line takes, in the order the printer writes them. */
-const BREAK_KEYS = ['after', 'before', 'duration'] as const;
+/**
+ * The swimlane the cursor is in, from the syntax tree: the swimlane that
+ * contains the last token before the cursor, itself included (`swimlane b
+ * after:|`). A top-level line, even one continued on an indented line with
+ * `\\`, is in none.
+ */
+function enclosingLane(context: CompletionContext): AstNode | undefined {
+    const root = context.document.parseResult?.value.$cstNode;
+    if (!root) return undefined;
+    const leaf = CstUtils.findLeafNodeBeforeOffset(root, context.offset);
+    for (let n: AstNode | undefined = leaf?.astNode; n; n = n.$container) {
+        if (isSwimlaneDeclaration(n)) return n;
+    }
+    return undefined;
+}
 
+/** What each key of a `break` line means, offered as completion detail. */
 const BREAK_KEY_DETAIL: Record<(typeof BREAK_KEYS)[number], string> = {
     after: 'when the pause starts: an offset or a reference',
     before: 'when the pause ends: an offset or a reference',

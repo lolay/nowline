@@ -345,7 +345,7 @@ export const messages = {
     'NL.E0808': (a: { name: string; length: number }) =>
         `Symbol "${a.name}" ascii: must be 1-3 ASCII characters (got ${a.length} character${a.length === 1 ? '' : 's'}).`,
     'NL.E0809': (a: { key: string }) =>
-        `Unknown symbol property "${a.key}". Allowed: unicode, ascii, link, description.`,
+        `Unknown symbol property "${a.key}". Allowed: unicode, ascii, link.`,
     'NL.E0810': (a: { name: string; location: string }) =>
         `Duplicate symbol id "${a.name}". First declared at ${a.location}.`,
     'NL.E0811': (a: { key: string; value: string; builtins: string }) =>
@@ -361,7 +361,7 @@ export const messages = {
     'NL.E0816': (a: { name: string; key: string; value: string }) =>
         `Color "${a.name}" ${a.key}: "${a.value}" is not a color. Use a hex value, a named color, or "none".`,
     'NL.E0817': (a: { key: string }) =>
-        `Unknown color property "${a.key}". Allowed: light, dark, grayscale (or greyscale), link, description.`,
+        `Unknown color property "${a.key}". Allowed: light, dark, grayscale (or greyscale), link.`,
     'NL.E0818': (a: { name: string; location: string }) =>
         `Duplicate color id "${a.name}". First declared at ${a.location}.`,
     'NL.E0819': (a: { key: string; value: string }) =>
@@ -429,6 +429,8 @@ export const messages = {
         `"${a.value}" has ${a.count} footnotes, but the chart shows at most ${a.max} numbers on one entity: it draws the first two and "+", and only the footnote panel lists the rest. Merge some of them.`,
     'NL.W0708': (a: { key: string; entityType: string }) =>
         `"${a.key}:none" on "default ${a.entityType}" sets nothing: an entity without ${a.key}: already has none. Remove it.`,
+    'NL.W0709': (a: { key: string; value: string; owner: string; type: string }) =>
+        `${a.key}:${a.value} on ${a.owner} names ${a.type} "${a.value}", which nothing schedules against, so the ${a.key}: has no effect and the exports leave it out. Name an item, group, parallel, swimlane, milestone, anchor or wave, or a date.`,
 
     // Waves
     'NL.E1100': (a: E1100Args) =>
@@ -463,8 +465,8 @@ export const messages = {
                 return `Item "${a.name}" (wave "${a.wave}") comes after ${flowText(a.block)} in ${flowText(a.flow)}, and that block cannot end before its track "${a.track}" (wave "${a.trackWave}") does. Move "${a.name}" above the block or into a track of its own, or change one of their waves.`;
             case 'after-item':
                 return a.container
-                    ? `${containerSubject(a.container)} has after:${a.refId}, but "${a.ref}" is in later wave "${a.refWave}". Wave "${a.refWave}" cannot start until wave "${a.wave}" ends, so "${a.name}" (wave "${a.wave}") inside it could never start: move "${a.name}" to wave "${a.refWave}" or later, or remove the after:.`
-                    : `Item "${a.name}" (wave "${a.wave}") has after:${a.refId}, but "${a.ref}" is in later wave "${a.refWave}". Wave "${a.refWave}" cannot start until wave "${a.wave}" ends, so "${a.name}" could never start: move it to wave "${a.refWave}" or later, or remove the after:.`;
+                    ? `${containerSubject(a.container)} has after:${a.refId}, but ${a.refLastWork === undefined ? `"${a.ref}" is` : `swimlane "${a.ref}" ends with "${a.refLastWork}", which is`} in later wave "${a.refWave}". Wave "${a.refWave}" cannot start until wave "${a.wave}" ends, so "${a.name}" (wave "${a.wave}") inside it could never start: move "${a.name}" to wave "${a.refWave}" or later, or remove the after:.`
+                    : `Item "${a.name}" (wave "${a.wave}") has after:${a.refId}, but ${a.refLastWork === undefined ? `"${a.ref}" is` : `swimlane "${a.ref}" ends with "${a.refLastWork}", which is`} in later wave "${a.refWave}". Wave "${a.refWave}" cannot start until wave "${a.wave}" ends, so "${a.name}" could never start: move it to wave "${a.refWave}" or later, or remove the after:.`;
             case 'after-wave':
                 return a.container
                     ? `${containerSubject(a.container)} (wave "${a.wave}") has after:${a.refId}, but work cannot wait for the end of its own wave or a later one. Use an earlier wave, or move the ${a.container.kind} to a later wave.`
@@ -544,7 +546,9 @@ export const messages = {
     'NL.E1205': (a: E1205Args) =>
         a.reason === 'floating-milestone'
             ? `${a.key}:${a.ref} on a break of "${a.name}" refers to milestone "${a.ref}", which has no date. Floating milestones are placed after all work, so a break cannot read when it happens. Use a dated milestone, an anchor, a date or a wave.`
-            : `before:${a.ref} on a break of "${a.name}" refers to "${a.ref}", which contains "${a.name}". It starts no later than "${a.name}", so the pause would end before it began. Use a date, an anchor, a milestone, a wave or work outside "${a.ref}".`,
+            : a.reason === 'not-schedulable'
+              ? `${a.key}:${a.ref} on a break of "${a.name}" names ${a.type} "${a.ref}", which nothing schedules against, so the break cannot read when it happens. Use an item, group, parallel, swimlane, milestone, anchor or wave, or a date.`
+              : `before:${a.ref} on a break of "${a.name}" refers to "${a.ref}", which contains "${a.name}". It starts no later than "${a.name}", so the pause would end before it began. Use a date, an anchor, a milestone, a wave or work outside "${a.ref}".`,
 
     // Layout warnings
     'NL.W1000': (a: { date: string; start: string; end: string }) =>

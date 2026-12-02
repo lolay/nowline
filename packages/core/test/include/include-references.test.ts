@@ -301,3 +301,36 @@ describe('NL.W0707 in included files', () => {
         expect(own?.message).toBe(found[0].message);
     });
 });
+
+describe('NL.W0709 in included files', () => {
+    // The child's item waits on a person: the child is parsed without
+    // validation, so the resolver warns, in the child file.
+    const sloppyChild = [
+        'nowline v1',
+        '',
+        'roadmap child "Child" start:2026-01-05',
+        '',
+        'person sam "Sam"',
+        '',
+        'swimlane plugin "Plugin"',
+        '  item alpha "Plugin alpha" duration:3w after:sam',
+        '',
+    ].join('\n');
+    const args = { key: 'after', value: 'sam', owner: 'item "alpha"', type: 'person' };
+
+    it.each(['isolate', 'merge'])('roadmap:%s reports it in the child file', async (mode) => {
+        const result = await resolveAt({
+            'host.nowline': host(mode).replace(' after:launch', ''),
+            'child.nowline': sloppyChild,
+        });
+        const found = result.diagnostics.filter((d) => d.code === 'NL.W0709');
+        expect(
+            found.map((d) => [path.basename(d.sourcePath), d.severity, d.line, d.message]),
+        ).toEqual([['child.nowline', 'warning', 7, tr('en-US', 'NL.W0709', args)]]);
+        expect(isRoutedResolveDiagnostic(found[0])).toBe(true);
+        const own = (await parse(sloppyChild)).diagnostics.find(
+            (d) => (d.data as { code?: string } | undefined)?.code === 'NL.W0709',
+        );
+        expect(own?.message).toBe(found[0].message);
+    });
+});

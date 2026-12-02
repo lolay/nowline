@@ -18,6 +18,7 @@ import { inlineDatePins } from '../inline-date-pins.js';
 import {
     crowdedFootnoteTargets,
     FOOTNOTE_NUMBERS_SHOWN_MAX,
+    nonTargetReferences,
     undrawableFootnoteTargets,
     unresolvedReferences,
 } from '../references.js';
@@ -75,6 +76,15 @@ export function checkForwardReferences(file: NowlineFile, accept: ValidationAcce
 export function checkReferenceResolution(file: NowlineFile, accept: ValidationAcceptor): void {
     for (const { prop, key, value } of unresolvedReferences(file)) {
         acceptTr(accept, 'error', { node: prop }, 'NL.E0302', { key, value });
+    }
+}
+
+// --- Rule 24c: after:/before: names a declared id nothing schedules against ---
+// The check is `nonTargetReferences` (../references.ts), shared with the
+// include resolver, which reports it for included files.
+export function checkScheduleTargets(file: NowlineFile, accept: ValidationAcceptor): void {
+    for (const { prop, key, value, owner, type } of nonTargetReferences(file)) {
+        acceptTr(accept, 'warning', { node: prop }, 'NL.W0709', { key, value, owner, type });
     }
 }
 
