@@ -91,6 +91,8 @@ export type E1103Args =
           refId: string;
           ref: string;
           refWave: string;
+          /** Set when `ref` is a swimlane: its last work, whose wave `refWave` is. */
+          refLastWork?: string;
           container?: { kind: WaveContainerKind; name: string; line?: number };
       }
     | {

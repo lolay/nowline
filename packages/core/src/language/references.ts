@@ -20,7 +20,8 @@ import {
 import { ISO_DATE_RE, propKey } from '../util/props.js';
 import { declarations, firstDeclarations, referenceableIds, visitProperties } from './ast-walk.js';
 import { isBreakOffset } from './break-values.js';
-import { entityTypeLabel } from './validator-utils.js';
+import { nonTargetIds } from './schedule-target.js';
+import { describeNode, entityTypeLabel } from './validator-utils.js';
 import { isWaveBannedProperty } from './waves.js';
 
 /**
@@ -75,6 +76,59 @@ export function unresolvedReferences(file: NowlineFile): UnresolvedReference[] {
                 }
             }
         }
+    }
+    return out;
+}
+
+/** One `after:` or `before:` element that names a declared id nothing schedules against. */
+export interface NonTargetReference {
+    prop: EntityProperty;
+    key: 'after' | 'before';
+    value: string;
+    /** The entity that wrote the reference, as `item "a"`. */
+    owner: string;
+    /** The named entity's kind, as diagnostics print it (`person`, `roadmap`). */
+    type: string;
+}
+
+/**
+ * Every `after:` or `before:` element on an item, group, parallel, milestone
+ * or swimlane in `file` that names an id declared there which is not a
+ * schedule target (`isScheduleTarget`): a person, team, label, size, status,
+ * footnote or the roadmap (NL.W0709). Ids that name nothing are NL.E0302's,
+ * a wave's own `after:` is WV4's, and a break's references are NL.E1205's.
+ */
+export function nonTargetReferences(file: NowlineFile): NonTargetReference[] {
+    const byId = firstDeclarations(file);
+    const nonTargets = nonTargetIds(file);
+    const out: NonTargetReference[] = [];
+    for (const entry of file.roadmapEntries) {
+        visitProperties(entry, (prop, owner) => {
+            const key = propKey(prop);
+            if (key !== 'after' && key !== 'before') return;
+            if (
+                !isItemDeclaration(owner) &&
+                !isGroupBlock(owner) &&
+                !isParallelBlock(owner) &&
+                !isMilestoneDeclaration(owner) &&
+                !isSwimlaneDeclaration(owner)
+            ) {
+                return;
+            }
+            const vals = prop.value ? [prop.value] : prop.values;
+            for (const v of vals) {
+                if (!v || ISO_DATE_RE.test(v)) continue;
+                const target = byId.get(v);
+                if (!target || !nonTargets.has(v)) continue;
+                out.push({
+                    prop,
+                    key,
+                    value: v,
+                    owner: describeNode(owner as { $type: string; name?: string; title?: string }),
+                    type: entityTypeLabel(target),
+                });
+            }
+        });
     }
     return out;
 }

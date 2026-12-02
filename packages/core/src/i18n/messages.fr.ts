@@ -460,6 +460,8 @@ export const messages: MessageBundle = {
         `«\u00A0${a.value}\u00A0» a ${a.count} notes de bas de page, mais le graphique affiche au plus ${a.max} numéros sur une entité\u00A0: il dessine les deux premiers et «\u00A0+\u00A0», et seul le panneau des notes liste les autres. Regroupez-en certaines.`,
     'NL.W0708': (a: { key: string; entityType: string }) =>
         `«\u00A0${a.key}:none\u00A0» sur «\u00A0default ${a.entityType}\u00A0» ne fait rien\u00A0: une entité sans ${a.key}: n'en a déjà aucun. Retirez-le.`,
+    'NL.W0709': (a: { key: string; value: string; owner: string; type: string }) =>
+        `${a.key}:${a.value} sur ${a.owner} désigne ${a.type} «\u00A0${a.value}\u00A0», contre lequel rien n'est planifié\u00A0: le ${a.key}: n'a donc aucun effet et les exports l'omettent. Désignez un item, group, parallel, swimlane, milestone, anchor ou wave, ou une date.`,
 
     // Vagues
     'NL.E1100': (a: E1100Args) =>
@@ -494,8 +496,8 @@ export const messages: MessageBundle = {
                 return `L'élément ${q(a.name)} (vague ${q(a.wave)}) vient après ${flowText(a.block)} dans ${flowText(a.flow)}, et ce bloc ne peut pas se terminer avant sa piste ${q(a.track)} (vague ${q(a.trackWave)}). Déplacez ${q(a.name)} au-dessus du bloc ou dans une piste distincte, ou changez l'une de leurs vagues.`;
             case 'after-item': {
                 return a.container
-                    ? `${capitalize(containerText(a.container))} a after:${a.refId}, mais ${q(a.ref)} est dans la vague ultérieure ${q(a.refWave)}. La vague ${q(a.refWave)} ne peut pas démarrer avant la fin de la vague ${q(a.wave)}, donc ${q(a.name)} (vague ${q(a.wave)}) à l'intérieur ne pourrait jamais démarrer\u00A0: déplacez ${q(a.name)} dans la vague ${q(a.refWave)} ou une vague ultérieure, ou retirez le after:.`
-                    : `L'élément ${q(a.name)} (vague ${q(a.wave)}) a after:${a.refId}, mais ${q(a.ref)} est dans la vague ultérieure ${q(a.refWave)}. La vague ${q(a.refWave)} ne peut pas démarrer avant la fin de la vague ${q(a.wave)}, donc ${q(a.name)} ne pourrait jamais démarrer\u00A0: déplacez-le dans la vague ${q(a.refWave)} ou une vague ultérieure, ou retirez le after:.`;
+                    ? `${capitalize(containerText(a.container))} a after:${a.refId}, mais ${a.refLastWork === undefined ? `${q(a.ref)} est` : `le couloir ${q(a.ref)} se termine avec ${q(a.refLastWork)}, qui est`} dans la vague ultérieure ${q(a.refWave)}. La vague ${q(a.refWave)} ne peut pas démarrer avant la fin de la vague ${q(a.wave)}, donc ${q(a.name)} (vague ${q(a.wave)}) à l'intérieur ne pourrait jamais démarrer\u00A0: déplacez ${q(a.name)} dans la vague ${q(a.refWave)} ou une vague ultérieure, ou retirez le after:.`
+                    : `L'élément ${q(a.name)} (vague ${q(a.wave)}) a after:${a.refId}, mais ${a.refLastWork === undefined ? `${q(a.ref)} est` : `le couloir ${q(a.ref)} se termine avec ${q(a.refLastWork)}, qui est`} dans la vague ultérieure ${q(a.refWave)}. La vague ${q(a.refWave)} ne peut pas démarrer avant la fin de la vague ${q(a.wave)}, donc ${q(a.name)} ne pourrait jamais démarrer\u00A0: déplacez-le dans la vague ${q(a.refWave)} ou une vague ultérieure, ou retirez le after:.`;
             }
             case 'after-wave': {
                 const kind = a.container?.kind === 'parallel' ? 'bloc parallèle' : 'groupe';
@@ -578,7 +580,9 @@ export const messages: MessageBundle = {
     'NL.E1205': (a: E1205Args) =>
         a.reason === 'floating-milestone'
             ? `${a.key}:${a.ref} sur un break de ${q(a.name)} référence le jalon ${q(a.ref)}, qui n'a pas de date. Les jalons sans date sont placés après tout le travail, un break ne peut donc pas lire quand il a lieu. Utilisez un jalon daté, une ancre, une date ou une vague.`
-            : `before:${a.ref} sur un break de ${q(a.name)} référence ${q(a.ref)}, qui contient ${q(a.name)}. Il commence au plus tard avec ${q(a.name)}, la pause se terminerait donc avant d'avoir commencé. Utilisez une date, une ancre, un jalon, une vague ou du travail extérieur à ${q(a.ref)}.`,
+            : a.reason === 'not-schedulable'
+              ? `${a.key}:${a.ref} sur un break de ${q(a.name)} désigne ${a.type} ${q(a.ref)}, contre lequel rien n'est planifié\u00A0: le break ne peut donc pas lire quand il a lieu. Utilisez un item, group, parallel, swimlane, milestone, anchor ou wave, ou une date.`
+              : `before:${a.ref} sur un break de ${q(a.name)} référence ${q(a.ref)}, qui contient ${q(a.name)}. Il commence au plus tard avec ${q(a.name)}, la pause se terminerait donc avant d'avoir commencé. Utilisez une date, une ancre, un jalon, une vague ou du travail extérieur à ${q(a.ref)}.`,
 
     // Avertissements de mise en page
     'NL.W1002': (a: W1002Args) =>

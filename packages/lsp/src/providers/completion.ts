@@ -1,4 +1,5 @@
-import type { LangiumDocument, MaybePromise } from 'langium';
+import { isSwimlaneDeclaration } from '@nowline/core';
+import { type AstNode, CstUtils, type LangiumDocument, type MaybePromise } from 'langium';
 import {
     type CompletionAcceptor,
     type CompletionContext,
@@ -44,8 +45,8 @@ import {
  * (`StyleDeclaration` → `style`, `ItemDeclaration` → `item`, …).
  */
 const REF_KEY_TO_KINDS: Record<string, ReadonlySet<string>> = {
-    after: new Set(['item', 'milestone', 'anchor', 'parallel', 'group', 'wave']),
-    before: new Set(['item', 'milestone', 'anchor', 'parallel', 'group', 'wave']),
+    after: new Set(['item', 'milestone', 'anchor', 'parallel', 'group', 'swimlane', 'wave']),
+    before: new Set(['item', 'milestone', 'anchor', 'parallel', 'group', 'swimlane', 'wave']),
     on: new Set(['item', 'swimlane', 'parallel', 'group', 'anchor', 'milestone', 'wave']),
     owner: new Set(['person', 'team']),
     style: new Set(['style']),
@@ -215,13 +216,35 @@ export class NowlineCompletionProvider extends DefaultCompletionProvider {
 
         if (REFERENCE_PROP_KEYS.has(hint.key)) {
             const allowed = REF_KEY_TO_KINDS[hint.key];
-            for (const ent of collectNamedEntities(file)) {
+            const entities = collectNamedEntities(file);
+            // Work inside a swimlane that names that lane waits on itself (a
+            // circular dependency), so the lane around the cursor is not offered.
+            const ownLane =
+                hint.key === 'after' || hint.key === 'before' ? enclosingLane(context) : undefined;
+            for (const ent of entities) {
                 if (!ent.name) continue;
                 if (allowed && !allowed.has(entityKind(ent))) continue;
+                if ((ent as AstNode) === ownLane) continue;
                 acceptor(context, buildEntityItem(ent));
             }
         }
     }
+}
+
+/**
+ * The swimlane the cursor is in, from the syntax tree: the swimlane that
+ * contains the last token before the cursor, itself included (`swimlane b
+ * after:|`). A top-level line, even one continued on an indented line with
+ * `\\`, is in none.
+ */
+function enclosingLane(context: CompletionContext): AstNode | undefined {
+    const root = context.document.parseResult?.value.$cstNode;
+    if (!root) return undefined;
+    const leaf = CstUtils.findLeafNodeBeforeOffset(root, context.offset);
+    for (let n: AstNode | undefined = leaf?.astNode; n; n = n.$container) {
+        if (isSwimlaneDeclaration(n)) return n;
+    }
+    return undefined;
 }
 
 /** The keys a `break` line takes, in the order the printer writes them. */
