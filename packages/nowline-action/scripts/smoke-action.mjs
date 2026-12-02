@@ -93,7 +93,14 @@ function runAction(cwd, shimDir, inputs) {
     for (const [name, value] of Object.entries(inputs)) {
         env[`INPUT_${name.toUpperCase()}`] = value;
     }
-    const run = spawnSync(process.execPath, [bundlePath], { cwd, env, encoding: 'utf-8' });
+    // A stuck child (an install waiting on a network that is not there) fails
+    // the smoke in two minutes instead of the job's own limit.
+    const run = spawnSync(process.execPath, [bundlePath], {
+        cwd,
+        env,
+        encoding: 'utf-8',
+        timeout: 120_000,
+    });
     const outputs = {};
     // GITHUB_OUTPUT is `name<<DELIMITER\nvalue\nDELIMITER` blocks.
     const text = readFileSync(outputFile, 'utf-8');
@@ -129,7 +136,12 @@ function main() {
         writeFileSync(shim, `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(cliPath)} "$@"\n`);
         chmodSync(shim, 0o755);
 
-        const version = spawnSync(shim, ['--version'], { encoding: 'utf-8' }).stdout.trim();
+        const versionRun = spawnSync(shim, ['--version'], { encoding: 'utf-8' });
+        check(
+            versionRun.status === 0,
+            `the nowline shim failed to run: ${versionRun.error?.message ?? versionRun.stderr}`,
+        );
+        const version = versionRun.stdout.trim();
         check(
             version.includes(actionVersion),
             `the built CLI reports "${version}", not the Action's ${actionVersion}, so the Action would install it from npm`,
