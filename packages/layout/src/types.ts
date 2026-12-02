@@ -786,7 +786,8 @@ export interface PositionedGroup {
     icon?: EntityIcon;
     style: ResolvedStyle;
     /**
-     * True for an untitled group with no `style:` that carries `wave:`,
+     * True for an untitled group with no `style:`, no footnote naming it and
+     * no owner (the `default group owner:` included) that carries `wave:`,
      * in a roadmap with waves (`labels:` doesn't count, NL.W0706): it only assigns wave
      * membership, so the renderer draws nothing for it (specs/waves.md §9.7).
      * Omitted otherwise.
