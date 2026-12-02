@@ -11,9 +11,16 @@
 // "Activating extension 'nowline.vscode-nowline' failed" plus "command ... not
 // found". The server bundle is covered by smoke-server.mjs; this covers the
 // extension bundle.
+//
+// It then runs the bundled `nowline.export` command for SVG, PNG and PDF and
+// checks the bytes it writes. PNG and PDF read files that bundle.mjs copies
+// next to the bundle (dist/resvg.wasm, dist/data/*.afm); a missing copy loads
+// fine and activates fine, and only fails when a user exports. The PNG width
+// is checked against the SVG's at the default scale of 1.
 
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import Module from 'node:module';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -55,6 +62,41 @@ function makeUniversal() {
 const disposable = { dispose() {} };
 const noopEvent = () => disposable;
 
+// What the export command is driven through: the format the QuickPick accepts
+// and the path the save dialog returns. Set per export by exportThroughCommand.
+const exportPrompt = { format: undefined, dest: undefined };
+
+// A QuickPick that accepts the row for `exportPrompt.format` as soon as it shows.
+function makeQuickPick() {
+    const picker = {
+        items: [],
+        activeItems: [],
+        selectedItems: [],
+        placeholder: '',
+        matchOnDescription: false,
+        matchOnDetail: false,
+        onDidAccept(cb) {
+            picker.accept = cb;
+            return disposable;
+        },
+        onDidHide(cb) {
+            picker.hidden = cb;
+            return disposable;
+        },
+        show() {
+            picker.selectedItems = picker.items.filter(
+                (item) => item.description === exportPrompt.format,
+            );
+            picker.accept?.();
+        },
+        hide() {
+            picker.hidden?.();
+        },
+        dispose() {},
+    };
+    return picker;
+}
+
 // Concrete members must be own enumerable properties: esbuild's `__toESM`
 // interop snapshots own keys at require() time, so a bare Proxy fallback would
 // be lost for things like `vscode.EventEmitter`.
@@ -62,19 +104,30 @@ const base = {
     version: '1.105.0',
     env: { language: 'en-US' },
     window: {
-        createOutputChannel: () => ({ appendLine() {}, append() {}, show() {}, dispose() {} }),
+        // Lines go to stderr so an export failure names its cause.
+        createOutputChannel: () => ({
+            appendLine: (line) => console.error(`[nowline] ${line}`),
+            append() {},
+            show() {},
+            dispose() {},
+        }),
         showErrorMessage() {},
         showInformationMessage() {},
         onDidChangeActiveColorTheme: noopEvent,
+        activeColorTheme: { kind: 2 },
         activeTextEditor: undefined,
         visibleTextEditors: [],
         showTextDocument: async () => ({}),
         setStatusBarMessage() {},
+        createQuickPick: makeQuickPick,
+        showSaveDialog: async () => ({ fsPath: exportPrompt.dest }),
     },
     commands: {
         registered: [],
-        registerCommand(id) {
+        handlers: new Map(),
+        registerCommand(id, handler) {
             base.commands.registered.push(id);
+            base.commands.handlers.set(id, handler);
             return disposable;
         },
         executeCommand: async () => undefined,
@@ -86,12 +139,13 @@ const base = {
             onDidDelete: noopEvent,
             dispose() {},
         }),
-        getConfiguration: () => ({ get: () => undefined }),
+        // `inspect` reports no user-set value, so every setting is at its default.
+        getConfiguration: () => ({ get: () => undefined, inspect: () => undefined }),
         onDidChangeTextDocument: noopEvent,
         onDidSaveTextDocument: noopEvent,
         onDidChangeConfiguration: noopEvent,
         textDocuments: [],
-        fs: { writeFile: async () => {} },
+        fs: { writeFile: async () => {}, readFile: async (uri) => readFileSync(uri.fsPath) },
     },
     EventEmitter: class EventEmitter {
         constructor() {
@@ -102,6 +156,7 @@ const base = {
     },
     Uri: { file: (p) => ({ fsPath: p, toString: () => `file://${p}` }) },
     ViewColumn: { Active: -1, Beside: -2, One: 1 },
+    ColorThemeKind: { Light: 1, Dark: 2, HighContrast: 3, HighContrastLight: 4 },
     Range: class Range {},
     Selection: class Selection {},
     Disposable: class Disposable {
@@ -173,6 +228,73 @@ if (missing.length > 0) {
 }
 
 console.log(`activate ok — bundle loaded, ${base.commands.registered.length} commands registered`);
+
+// ---- Export through the bundled command -------------------------------------
+
+const MINIMAL = [
+    'nowline v1',
+    '',
+    'roadmap smoke "Smoke" start:2026-01-05 scale:1w',
+    '',
+    'swimlane lane "Lane"',
+    '  item one "One" duration:2w',
+].join('\n');
+
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+const workDir = mkdtempSync(join(tmpdir(), 'nowline-smoke-extension-'));
+const sourcePath = join(workDir, 'smoke.nowline');
+writeFileSync(sourcePath, MINIMAL);
+
+/** Run `nowline.export` as the editor does and return the bytes it wrote. */
+async function exportThroughCommand(format) {
+    const dest = join(workDir, `smoke.${format}`);
+    exportPrompt.format = format;
+    exportPrompt.dest = dest;
+    await base.commands.handlers.get('nowline.export')(base.Uri.file(sourcePath));
+    if (!existsSync(dest)) {
+        throw new Error(`nowline.export wrote no ${format} file (see "Export failed" above)`);
+    }
+    return readFileSync(dest);
+}
+
+function startsWith(bytes, magic) {
+    return magic.every((b, i) => bytes[i] === b);
+}
+
+try {
+    // The SVG's width attribute is the 1x size the default-scale PNG must match.
+    const svg = (await exportThroughCommand('svg')).toString('utf-8');
+    const svgWidth = Number(/<svg[^>]*\swidth="([\d.]+)"/.exec(svg)?.[1]);
+    if (!(svgWidth > 0)) throw new Error('exported SVG has no width attribute');
+
+    const png = await exportThroughCommand('png');
+    if (!startsWith(png, PNG_SIGNATURE)) throw new Error('PNG export is missing the PNG signature');
+    // IHDR width is the big-endian uint32 at byte 16.
+    const pngWidth = png.readUInt32BE(16);
+    if (pngWidth !== svgWidth) {
+        throw new Error(
+            `PNG export is ${pngWidth}px wide, expected the SVG's ${svgWidth}px (default scale 1)`,
+        );
+    }
+
+    const pdf = await exportThroughCommand('pdf');
+    if (pdf.subarray(0, 4).toString('latin1') !== '%PDF') {
+        throw new Error('PDF export is missing the %PDF header');
+    }
+    if (!pdf.subarray(-1024).toString('latin1').includes('%%EOF')) {
+        throw new Error('PDF export is truncated (no %%EOF trailer)');
+    }
+
+    console.log(`export ok — svg ${svgWidth}px, png ${pngWidth}px, pdf ${pdf.byteLength} bytes`);
+} catch (err) {
+    console.error('bundled export command failed:');
+    console.error(err?.stack ?? err);
+    rmSync(workDir, { recursive: true, force: true });
+    process.exit(1);
+}
+
+rmSync(workDir, { recursive: true, force: true });
 // The LanguageClient spawns a server child and keeps handles open; activation
 // is proven, so exit deterministically instead of hanging.
 process.exit(0);

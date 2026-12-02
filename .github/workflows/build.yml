@@ -316,6 +316,13 @@ jobs:
           test -s packages/nowline-action/README.md
           test -s packages/nowline-action/LICENSE
 
+      # Runs the bundle (CJS, built from ESM-only dependencies) the way a
+      # runner does, in file and markdown mode, against the CLI built above.
+      # The Action's unit tests import src/ with the CLI mocked.
+      - name: Smoke-test action bundle
+        if: matrix.kind == 'action-pack'
+        run: make smoke-action
+
       - name: Stage action mirror bundle
         if: matrix.kind == 'action-pack'
         run: |

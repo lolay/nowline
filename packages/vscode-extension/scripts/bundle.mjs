@@ -11,7 +11,7 @@
 // so the in-process PNG exporter can load it at runtime without bundling the
 // binary inline.
 
-import { copyFile, mkdir, readdir } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,17 +47,57 @@ const bundledFontsSrc = resolve(
 );
 const BUNDLED_FONT_FILES = ['DejaVuSans.ttf', 'DejaVuSansMono.ttf'];
 
-// PDFKit reads its standard-14 Adobe Font Metrics (`data/*.afm`) and the sRGB
-// ICC profile from `__dirname/data/` via real `fs.readFileSync`. esbuild
-// rewrites that `__dirname` to the bundle dir (`dist/`), so the files must be
-// copied to `dist/data/` or PDF export throws `ENOENT … dist/data/Helvetica.afm`
-// (PDFKit's constructor initialises a default Helvetica font before our
-// Sans/Mono faces are registered). pdfkit is a transitive dep via
+// PDFKit's `data/` directory (the sRGB ICC profile, and the standard-14 Adobe
+// Font Metrics `*.afm` before 0.20 bundled those as modules) is read from
+// `__dirname/data/` via real `fs.readFileSync`. esbuild rewrites that
+// `__dirname` to the bundle dir (`dist/`), so the files are copied to
+// `dist/data/`; before 0.20 a missing copy made PDF export throw `ENOENT …
+// dist/data/Helvetica.afm` (PDFKit's constructor initialises a default
+// Helvetica font before our Sans/Mono faces are registered). The smoke now
+// exports a PDF through the bundle. pdfkit is a transitive dep via
 // @nowline/export-pdf, so resolve it from that package's node_modules.
 const pdfkitEntry = require.resolve('pdfkit', {
     paths: [resolve(here, '..', '..', 'export-pdf')],
 });
 const pdfkitDataSrc = resolve(dirname(pdfkitEntry), 'data');
+
+// pdfkit 0.20's ESM entry (`js/pdfkit.node.mjs`, the one esbuild picks for the
+// ESM-only @nowline/export-pdf) breaks in a CJS bundle in two ways:
+//   - `import.meta.url` is `{}` once bundled, so `new URL('./data/...icc',
+//     import.meta.url)` throws `Invalid URL` the moment a PDF is built;
+//   - its standard fonts load through `createRequire(import.meta.url)` and
+//     `#standard-fonts/*` package imports, which a bundle can neither follow
+//     nor resolve from dist/.
+// Rewrite both when the entry is loaded: the data URL comes from the bundle's
+// own `__filename` (so dist/data/ is where the ICC profile is found), and the
+// font loaders become static requires esbuild inlines. The smoke
+// (smoke-extension.mjs) exports a PDF through the bundle, so a pdfkit change
+// that breaks either rewrite fails the build instead of a user's export.
+const PDFKIT_NODE_ENTRY = /pdfkit[\\/]js[\\/]pdfkit\.node\.mjs$/;
+const pdfkitForCjs = {
+    name: 'pdfkit-for-cjs',
+    setup(b) {
+        b.onLoad({ filter: PDFKIT_NODE_ENTRY }, async (args) => {
+            const source = await readFile(args.path, 'utf8');
+            const contents = source
+                .replace(
+                    /new URL\('\.\/data\/sRGB_IEC61966_2_1\.icc', import\.meta\.url\)\.href/,
+                    "require('node:url').pathToFileURL(__filename).href.replace(/[^/]*$/, 'data/sRGB_IEC61966_2_1.icc')",
+                )
+                .replace('const require$1 = createRequire(import.meta.url);', '')
+                .replace(
+                    /require\$1\('#standard-fonts\/(\w+)'\)/g,
+                    "require('./standard-fonts/$1.cjs')",
+                );
+            if (/import\.meta|#standard-fonts/.test(contents)) {
+                throw new Error(
+                    'pdfkit-for-cjs: pdfkit.node.mjs changed shape; update the rewrites in bundle.mjs',
+                );
+            }
+            return { contents, loader: 'js', resolveDir: dirname(args.path) };
+        });
+    },
+};
 
 const sharedOptions = {
     bundle: true,
@@ -75,6 +115,7 @@ const extensionConfig = {
     entryPoints: [resolve(root, 'src', 'extension.ts')],
     outfile: resolve(root, 'dist', 'extension.cjs'),
     external: ['vscode'],
+    plugins: [pdfkitForCjs],
 };
 
 const serverConfig = {
