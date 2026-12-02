@@ -73,11 +73,11 @@ written as declared. Each task's id is its
 Nowline id, or for a title-only entity a slug of its title made unique
 within the export (`design`, `design-2`, never an explicit id), so a
 repeated title can't redirect an `after`. An id that is a Mermaid gantt tag
-word (`active`, `done`, `crit`, `milestone`, `vert`, any case) would be read
+word (`active`, `done`, `crit`, `milestone`, `vert`; the match is case-sensitive, so `Done` stays) would be read
 as a tag, so that task gets a free alias (`done-2`) and `after` follows it.
 A task name that opens like a gantt statement, date or comment (`Section`,
 `Title`, `Call`, a leading date, `%`) has its first character written as a
-numeric entity so it stays a task. The trailing
+numeric entity (`#83;`), and every `#` in a name is written `#35;`, so it stays a task. The trailing
 `%%` comment line lists Nowline features that don't have a Mermaid
 equivalent and have been dropped.
 

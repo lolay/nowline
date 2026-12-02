@@ -173,8 +173,10 @@ interface EmitCtx {
     /** Every task's Mermaid id, unique within the export. */
     ids: TaskIds;
     /**
-     * The id of the last part of each item split by a break, by explicit id:
-     * what `after:` and the lane chain read. An item with no gap has no entry.
+     * The task id a reference by explicit id resolves to, where it differs from
+     * the id itself: the last part of an item split by a break, or the alias of
+     * an id that is a gantt tag word. `after:` and the lane chain read it; any
+     * other entity has no entry.
      */
     lastParts: ReadonlyMap<string, string>;
     /** The part ids of each item split by a break, in order; see `assignTaskIds`. */
@@ -575,7 +577,7 @@ function union(a: readonly string[], b: readonly string[]): string[] {
     return [...a, ...b.filter((id) => !a.includes(id))];
 }
 
-/** Words Mermaid's gantt lexer reads as task tags, so never as a task id. */
+/** Words Mermaid's gantt lexer reads as task tags (case-sensitively), so never as a task id. */
 const GANTT_TAG_WORDS: ReadonlySet<string> = new Set([
     'active',
     'done',
@@ -586,13 +588,13 @@ const GANTT_TAG_WORDS: ReadonlySet<string> = new Set([
 
 /**
  * Task ids for the wave end milestones: a wave's own id, or the first free
- * `{id}-2`, `{id}-3`, ... when its id is a gantt tag word (any case), which the
+ * `{id}-2`, `{id}-3`, ... when its id is a gantt tag word, which the
  * lexer would read as a tag. Index k - 1 is wave k's.
  */
 function waveTaskIds(waveNames: readonly string[], entityNames: readonly string[]): string[] {
     const taken = new Set<string>([...waveNames, ...entityNames, ...GANTT_TAG_WORDS]);
     return waveNames.map((name) => {
-        if (!GANTT_TAG_WORDS.has(name.toLowerCase())) return name;
+        if (!GANTT_TAG_WORDS.has(name)) return name;
         let id = name;
         for (let n = 2; taken.has(id); n++) id = `${name}-${n}`;
         taken.add(id);
@@ -623,13 +625,13 @@ function assignTaskIds(
     const taken = new Set<string>([...waveIds, ...GANTT_TAG_WORDS]);
     for (const entity of entities) if (entity.name) taken.add(entity.name);
 
-    // An explicit id that is a gantt tag word (any case) would be read as a
+    // An explicit id that is a gantt tag word would be read as a
     // tag, not an id: give it a free alias, used everywhere the id is written.
     const explicitId = new Map<TaskEntity, string>();
     for (const entity of entities) {
         if (!entity.name) continue;
         let id = entity.name;
-        if (GANTT_TAG_WORDS.has(id.toLowerCase())) {
+        if (GANTT_TAG_WORDS.has(id)) {
             for (let n = 2; taken.has(id) || id === entity.name; n++) id = `${entity.name}-${n}`;
             taken.add(id);
         }
@@ -864,11 +866,15 @@ function escapeTaskName(s: string): string {
         .replace(/[\r\n]+/g, ' ')
         .replace(/[:,]+/g, ' ')
         .trim();
+    // The lexer has a `#` comment rule, so a `#` anywhere drops the rest of the
+    // line: write each as Mermaid's entity code (`#35;`), which it decodes after
+    // parsing. Done first so the leading-character escape below can't collide.
+    const text = name.replace(/#/g, '#35;');
     // gantt.jison is case-insensitive and tries its section, title, includes,
     // excludes, call, click, date and `%` comment rules before task text, so a
-    // name that opens like one is read as that statement. A leading numeric
-    // entity for the first character defeats every rule and renders the same.
-    return GANTT_STATEMENT_START.test(name) ? `&#${name.charCodeAt(0)};${name.slice(1)}` : name;
+    // name that opens like one is read as that statement. A leading entity for
+    // the first character defeats every rule and renders the same.
+    return GANTT_STATEMENT_START.test(text) ? `#${text.charCodeAt(0)};${text.slice(1)}` : text;
 }
 
 /** A name start the gantt lexer would take for a statement, a date or a comment. */

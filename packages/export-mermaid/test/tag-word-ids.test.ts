@@ -57,13 +57,20 @@ swimlane s "S"
         expect(out.some((l) => /[:,] done[,\s]/.test(l))).toBe(false);
     });
 
-    it('is case-insensitive and avoids an explicit alias collision', async () => {
+    it('matches tag words case-sensitively: `Done` is not a tag', async () => {
         const out = await lines(`swimlane s "S"
   item Done "A" duration:1w
-  item Done-2 "B" duration:1w
 `);
-        expect(out.some((l) => /^ {4}A :Done-3, /.test(l))).toBe(true);
-        expect(out.some((l) => /^ {4}B :Done-2, /.test(l))).toBe(true);
+        expect(out.some((l) => /^ {4}A :Done, /.test(l))).toBe(true);
+    });
+
+    it('skips an explicit id when picking the alias', async () => {
+        const out = await lines(`swimlane s "S"
+  item done "A" duration:1w
+  item done-2 "B" duration:1w
+`);
+        expect(out.some((l) => /^ {4}A :done-3, /.test(l))).toBe(true);
+        expect(out.some((l) => /^ {4}B :done-2, /.test(l))).toBe(true);
     });
 
     it('slugs a title-only "Milestone" away from the tag word', async () => {
@@ -86,15 +93,20 @@ describe('exportMermaid: task names vs the gantt lexer', () => {
   item f "%% note" duration:1w
   item g "Callback plan" duration:1w
   item h "Sectional work" duration:1w
+  item i "Fix #123 regression" duration:1w
+  item j "#1 priority" duration:1w
 `)
         ).join('\n');
-        expect(out).toContain('&#83;ection 508 audit :a,');
-        expect(out).toContain('&#84;itle IX training :b,');
-        expect(out).toContain('&#67;all center migration :d,');
-        expect(out).toContain('&#50;026-01-05 kickoff :e,');
-        expect(out).toContain('&#53;% canary :c,');
+        expect(out).toContain('#83;ection 508 audit :a,');
+        expect(out).toContain('#84;itle IX training :b,');
+        expect(out).toContain('#67;all center migration :d,');
+        expect(out).toContain('#50;026-01-05 kickoff :e,');
+        expect(out).toContain('#53;% canary :c,');
         expect(out).toContain('Callback plan :g,');
         expect(out).toContain('Sectional work :h,');
+        expect(out).toContain('Fix #35;123 regression :i,');
+        expect(out).toContain('#35;1 priority :j,');
+        expect(out).not.toMatch(/#(?!\d+;)/);
         expect(out).not.toMatch(/^ {4}(Section|Title|Call) /m);
     });
 });

@@ -212,10 +212,10 @@ swimlane lane "Lane"
         const md = exportMermaid(inputs);
         // Mermaid task syntax splits on `:` — the rendered task name must not
         // carry a literal colon before the first `:` separator.
-        const taskLine = md.split('\n').find((l) => l.includes('itle'));
+        const taskLine = md.split('\n').find((l) => l.includes(':bad,'));
         expect(taskLine).toBeDefined();
-        const headPart = taskLine!.split(':', 1)[0];
-        expect(headPart).not.toContain(',');
+        // The name opens with the keyword `Title`, so its first character is an entity.
+        expect(taskLine!.split(' :bad,')[0]).toBe('    #84;itle  with  problematic chars');
     });
 
     it('collapses an explicit line break in a task name to a space (line-oriented format)', async () => {
