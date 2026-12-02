@@ -1254,21 +1254,25 @@ describeBuilt('default output that is the input (r1.f12)', () => {
         });
     });
 
-    it('catches a symlinked input whose default output is the link target', async () => {
-        await withTempDir(async (dir) => {
-            const real = path.join(dir, 'real');
-            const work = path.join(dir, 'work');
-            await fs.mkdir(real);
-            await fs.mkdir(work);
-            const target = path.join(real, 'x.nowline');
-            await fs.writeFile(target, dsl);
-            // The default output <work>/x.nowline is itself a symlink to the input.
-            await fs.symlink(target, path.join(work, 'x.nowline'));
-            const r = await runCliBuilt([target, '-f', 'nowline'], { cwd: work });
-            expect(r.exitCode).toBe(2);
-            expect(await fs.readFile(target, 'utf-8')).toBe(dsl);
-        });
-    });
+    // Creating a symlink needs a privilege Windows CI does not always grant.
+    it.skipIf(process.platform === 'win32')(
+        'catches a symlinked input whose default output is the link target',
+        async () => {
+            await withTempDir(async (dir) => {
+                const real = path.join(dir, 'real');
+                const work = path.join(dir, 'work');
+                await fs.mkdir(real);
+                await fs.mkdir(work);
+                const target = path.join(real, 'x.nowline');
+                await fs.writeFile(target, dsl);
+                // The default output <work>/x.nowline is itself a symlink to the input.
+                await fs.symlink(target, path.join(work, 'x.nowline'));
+                const r = await runCliBuilt([target, '-f', 'nowline'], { cwd: work });
+                expect(r.exitCode).toBe(2);
+                expect(await fs.readFile(target, 'utf-8')).toBe(dsl);
+            });
+        },
+    );
 
     it('catches a .json input rendered with -f json from its own directory', async () => {
         await withTempDir(async (dir) => {

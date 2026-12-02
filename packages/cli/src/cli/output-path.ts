@@ -102,7 +102,7 @@ export function resolveRenderOutputPath(args: {
  * True when `outputPath` and `inputPath` are the same file on disk: the same
  * real path (so `./x.nowline` and a symlink to it count), or the same device
  * and inode (a hard link, or a case-insensitive filesystem where the two
- * spellings do not share a real path). A missing output cannot collide.
+ * spellings do not share a real path). A missing or unresolvable output cannot collide.
  */
 export async function isSameFile(inputPath: string, outputPath: string): Promise<boolean> {
     try {
@@ -116,8 +116,9 @@ export async function isSameFile(inputPath: string, outputPath: string): Promise
             fs.stat(outReal, { bigint: true }),
         ]);
         return inStat.ino !== 0n && inStat.dev === outStat.dev && inStat.ino === outStat.ino;
-    } catch (err) {
-        if ((err as NodeJS.ErrnoException).code === 'ENOENT') return false;
-        throw err;
+    } catch {
+        // A missing or unresolvable output cannot be the input (which was just
+        // read); let the write step report whatever is really wrong with it.
+        return false;
     }
 }

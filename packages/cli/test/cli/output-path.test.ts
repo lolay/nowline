@@ -125,15 +125,26 @@ describe('resolveRenderOutputPath', () => {
 });
 
 describe('isSameFile', () => {
-    it('is true for the same path, a relative spelling, a symlink and a hard link', async () => {
+    it('is true for the same path and a relative spelling', async () => {
+        const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-same-'));
+        try {
+            const a = path.join(dir, 'a.nowline');
+            await fs.writeFile(a, 'x');
+            expect(await isSameFile(a, a)).toBe(true);
+            expect(await isSameFile(a, path.join(dir, '.', 'a.nowline'))).toBe(true);
+        } finally {
+            await fs.rm(dir, { recursive: true, force: true });
+        }
+    });
+
+    // Creating a symlink needs a privilege Windows CI does not always grant.
+    it.skipIf(process.platform === 'win32')('is true for a symlink and a hard link', async () => {
         const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-same-'));
         try {
             const a = path.join(dir, 'a.nowline');
             await fs.writeFile(a, 'x');
             await fs.symlink(a, path.join(dir, 'sym.nowline'));
             await fs.link(a, path.join(dir, 'hard.nowline'));
-            expect(await isSameFile(a, a)).toBe(true);
-            expect(await isSameFile(a, path.join(dir, '.', 'a.nowline'))).toBe(true);
             expect(await isSameFile(a, path.join(dir, 'sym.nowline'))).toBe(true);
             expect(await isSameFile(a, path.join(dir, 'hard.nowline'))).toBe(true);
         } finally {
