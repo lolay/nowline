@@ -18,10 +18,6 @@
     "rebaseWhen": "behind-base-branch",
     "rangeStrategy": "bump",
     "minimumReleaseAge": "14 days",
-    "lockFileMaintenance": {
-        "enabled": true,
-        "schedule": ["before 09:00 on Friday"]
-    },
     "packageRules": [
         {
             "matchUpdateTypes": ["minor", "patch"],

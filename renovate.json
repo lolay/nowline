@@ -1,4 +1,8 @@
 {
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-    "extends": ["local>lolay/nowline//.github/renovate-shared"]
+    "extends": ["local>lolay/nowline//.github/renovate-shared"],
+    "lockFileMaintenance": {
+        "enabled": true,
+        "schedule": ["before 09:00 on Friday"]
+    }
 }
