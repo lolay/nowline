@@ -22,9 +22,9 @@ import {
     type ExportFormat as KernelFormat,
     type RenderInputs,
 } from '@nowline/export';
-import { lengthToPoints, parseLength, resolveFonts } from '@nowline/export-core';
+import { resolveFonts } from '@nowline/export-core';
 import { resolveExportWidth } from '../preview/option-resolver.js';
-import type { ExportSettings } from './cli-runner.js';
+import type { ExportSettings, ResolvedExportOptions } from './export-options.js';
 import type { ExportSource } from './export-source.js';
 
 // ---- WASM path registration -------------------------------------------------
@@ -93,12 +93,15 @@ const TEXT_DECODER = new TextDecoder('utf-8');
  *                  resolved for it. The text is used as given, never re-read
  *                  from disk, so the export is what the preview drew.
  * @param format    Target export format.
- * @param settings  Resolved nowline.export.* VS Code settings.
+ * @param settings  The nowline.export.* settings the user set.
+ * @param exportOptions The export-only options resolved over those settings and
+ *                  the `.nowlinerc` (`resolveExportOptions`).
  */
 export async function exportInProcess(
     source: ExportSource,
     format: KernelFormat,
     settings: ExportSettings,
+    exportOptions: ResolvedExportOptions,
 ): Promise<InProcessExportResult> {
     const { sourcePath, options } = source;
     const inputs: RenderInputs = {
@@ -114,19 +117,24 @@ export async function exportInProcess(
         // fits the content, keeping byte-for-byte parity with the CLI default.
         width: resolveExportWidth(settings.width),
         // Font-requiring formats resolve lazily below.
-        pngScale: settings.pngScale > 0 ? settings.pngScale : undefined,
-        pageSize: settings.pdfPageSize || undefined,
-        orientation: parsePdfOrientation(settings.pdfOrientation),
-        marginPt: parsePdfMargin(settings.pdfMargin),
+        // Unset leaves the kernel's default (1), the CLI's with no `--scale`.
+        pngScale:
+            settings.pngScale !== undefined && settings.pngScale > 0
+                ? settings.pngScale
+                : undefined,
+        pageSize: exportOptions.pageSize,
+        orientation: exportOptions.orientation,
+        marginPt: exportOptions.marginPt,
         msprojStart: settings.msprojStart || undefined,
     };
 
     // PNG and PDF require a pre-resolved font pair passed via inputs.fonts.
     if (format === 'png' || format === 'pdf') {
         const result = await resolveFonts({
-            fontSans: settings.fontSans || undefined,
-            fontMono: settings.fontMono || undefined,
-            headless: settings.headlessFonts,
+            fontSans: exportOptions.fontSans,
+            fontMono: exportOptions.fontMono,
+            headless: exportOptions.headless,
+            useSystemFonts: exportOptions.useSystemFonts,
         });
         inputs.fonts = { sans: result.sans, mono: result.mono };
     }
@@ -139,22 +147,4 @@ export async function exportInProcess(
         rendered: isBinary ? bytes : TEXT_DECODER.decode(bytes),
         isBinary,
     };
-}
-
-// ---- Helpers ----------------------------------------------------------------
-
-function parsePdfOrientation(raw: string): 'portrait' | 'landscape' | 'auto' | undefined {
-    const lower = raw.toLowerCase();
-    if (lower === 'portrait' || lower === 'landscape' || lower === 'auto') return lower;
-    return undefined;
-}
-
-function parsePdfMargin(raw: string): number | undefined {
-    if (!raw) return undefined;
-    if (/^\d+(?:\.\d+)?$/.test(raw)) return Number(raw);
-    try {
-        return lengthToPoints(parseLength(raw));
-    } catch {
-        return undefined;
-    }
 }

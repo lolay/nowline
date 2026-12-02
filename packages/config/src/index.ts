@@ -1,4 +1,10 @@
 export {
+    EXPORT_OPTION_SPECS,
+    type ExportOptionSpecs,
+    PDF_ORIENTATIONS,
+    type PdfOrientation,
+} from './export-options.js';
+export {
     type LoadConfigOptions,
     type LoadConfigResult,
     loadConfig,

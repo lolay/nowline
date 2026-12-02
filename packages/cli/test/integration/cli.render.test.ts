@@ -81,6 +81,33 @@ describeBuilt('verbless render (requires `pnpm build`)', () => {
         });
     });
 
+    // The PNG IHDR holds the pixel size as big-endian uint32s: width at byte
+    // 16, height at byte 20. The SVG's own width attribute is the 1x size.
+    const pngWidth = (bytes: Buffer): number => bytes.readUInt32BE(16);
+
+    it('-f png with no --scale renders at the SVG size (default scale 1, r1.f17)', async () => {
+        await withTempDir(async (dir) => {
+            const source = path.join(examplesDir, 'minimal.nowline');
+            const svg = await runCliBuilt([source, '-o', '-']);
+            expect(svg.exitCode).toBe(0);
+            const svgWidth = Number(/<svg[^>]*\swidth="([\d.]+)"/.exec(svg.stdout)?.[1]);
+            expect(svgWidth).toBeGreaterThan(0);
+
+            const r = await runCliBuilt([source, '-f', 'png', '--headless'], { cwd: dir });
+            expect(r.exitCode).toBe(0);
+            const defaultPng = await fs.readFile(path.join(dir, 'minimal.png'));
+            expect(pngWidth(defaultPng)).toBe(svgWidth);
+
+            const doubled = await runCliBuilt(
+                [source, '-f', 'png', '--headless', '--scale', '2', '-o', path.join(dir, 'x2.png')],
+                { cwd: dir },
+            );
+            expect(doubled.exitCode).toBe(0);
+            const doubledPng = await fs.readFile(path.join(dir, 'x2.png'));
+            expect(pngWidth(doubledPng)).toBe(svgWidth * 2);
+        });
+    });
+
     it('--now places the now-line in the output', async () => {
         await withTempDir(async (dir) => {
             const source = path.join(dir, 'sample.nowline');

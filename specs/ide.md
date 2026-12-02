@@ -175,22 +175,24 @@ Locale uses two chains, mirroring the CLI's [`packages/cli/src/i18n/locale.ts`](
 | `nowline.preview.width` | `0` | `--width` | Maximum canvas width ([`rendering.md` § Canvas width](./rendering.md#canvas-width)). `0` = unset (fit content); preview has zoom anyway. Any other value follows the CLI's rule, an integer of at least 320; a smaller or non-integer value is reported in the preview's diagnostic table (see below) and the canvas fits its content. Ships in m3d. |
 | `nowline.preview.assetRoot` | `""` | `--asset-root` | Empty falls through to the `.nowlinerc` `assetRoot` key (a relative value resolves against that file's directory), then the source file's directory. Ships in m3d. |
 | `nowline.export.cliPath` | `nowline` | — | Path to the `nowline` binary; PATH lookup by default. `${workspaceFolder}` substitution supported. Ships in m3e. |
-| `nowline.export.pdf.pageSize` | `letter` | `--page-size` | Ships in m3e. |
-| `nowline.export.pdf.orientation` | `auto` | `--orientation` | Ships in m3e. |
-| `nowline.export.pdf.margin` | `36pt` | `--margin` | Ships in m3e. |
-| `nowline.export.fonts.sans` | `""` | `--font-sans` | Ships in m3e. |
-| `nowline.export.fonts.mono` | `""` | `--font-mono` | Ships in m3e. |
-| `nowline.export.fonts.headless` | `false` | `--headless` | Ships in m3e. |
-| `nowline.export.png.scale` | `1` | `--scale` | Ships in m3e. |
+| `nowline.export.pdf.pageSize` | `letter` | `--page-size` | Left at the default, the rc `pdfPageSize` applies (see `.nowlinerc` handling). Ships in m3e. |
+| `nowline.export.pdf.orientation` | `auto` | `--orientation` | Left at the default, the rc `pdfOrientation` applies. Ships in m3e. |
+| `nowline.export.pdf.margin` | `36pt` | `--margin` | Left at the default, the rc `pdfMargin` applies. Ships in m3e. |
+| `nowline.export.fonts.sans` | `""` | `--font-sans` | Empty falls through to the rc `fontSans`. Ships in m3e. |
+| `nowline.export.fonts.mono` | `""` | `--font-mono` | Empty falls through to the rc `fontMono`. Ships in m3e. |
+| `nowline.export.fonts.headless` | `false` | `--headless` | Off falls through to the rc `headlessFonts`. Ships in m3e. |
+| `nowline.export.png.scale` | `1` | `--scale` | The SVG's own pixel size at 1. Ships in m3e. |
 | `nowline.export.msproj.start` | `""` | `--start` | Ships in m3e. |
 
 #### `.nowlinerc` handling
 
 The extension reads `.nowlinerc` via the same `loadConfig` helper used by `@nowline/cli` — extracted to the shared `@nowline/config` package so both consumers stay byte-identical. A workspace `FileSystemWatcher('**/.nowlinerc')` invalidates the per-directory cache and re-renders any open preview whose source file resolves through the changed config.
 
-Honored keys for the preview: `theme`, `width`, `locale`, `assetRoot`. The preview reads `theme`, `width` and `assetRoot` through the shared options schema in `@nowline/config` ([`surface-options.md`](./surface-options.md)), so a value means what it means to `nowline <file>`. A `.nowlinerc` theme the schema rejects is ignored, and the preview follows the editor's color theme instead.
+Honored keys for the preview: `theme`, `width`, `locale`, `assetRoot`. Honored keys for export, on top of those: `pdfPageSize`, `pdfOrientation`, `pdfMargin`, `fontSans`, `fontMono`, `headlessFonts`, `useSystemFonts` and `defaultFormat`. The preview reads `theme`, `width` and `assetRoot` through the shared options schema in `@nowline/config` ([`surface-options.md`](./surface-options.md)), so a value means what it means to `nowline <file>`. A `.nowlinerc` theme the schema rejects is ignored, and the preview follows the editor's color theme instead.
 
-**A bad width is reported, not dropped.** A `nowline.preview.width` setting or a `.nowlinerc` `width` that is not an integer of at least 320 adds one row to the preview's diagnostic table (a warning, code `invalid-option`, "Invalid nowline.preview.width \"100\": must be an integer ≥ 320. The preview fits its content instead.") and the canvas fits its content. The row comes after the diagram is drawn, so it does not dim it; when the roadmap has errors of its own the row is listed first. A row for a bad rc value opens the `.nowlinerc` when clicked. The setting wins over the rc value, so a bad setting hides the rc width and a valid setting hides a bad rc width. `0` stays the setting's "unset" value. The export-only keys (`pdfPageSize`, `pdfOrientation`, `pdfMargin`, `fontSans`, `fontMono`, `headlessFonts`) are read by the export command only. `defaultFormat` is consulted by the export command's format picker as the pre-selected default.
+**A bad width is reported, not dropped.** A `nowline.preview.width` setting or a `.nowlinerc` `width` that is not an integer of at least 320 adds one row to the preview's diagnostic table (a warning, code `invalid-option`, "Invalid nowline.preview.width \"100\": must be an integer ≥ 320. The preview fits its content instead.") and the canvas fits its content. The row comes after the diagram is drawn, so it does not dim it; when the roadmap has errors of its own the row is listed first. A row for a bad rc value opens the `.nowlinerc` when clicked. The setting wins over the rc value, so a bad setting hides the rc width and a valid setting hides a bad rc width. `0` stays the setting's "unset" value. **Export options** (`nowline.export.pdf.pageSize`, `.pdf.orientation`, `.pdf.margin`, `.fonts.sans`, `.fonts.mono`, `.fonts.headless`) resolve over the rc the same way, for `Export…`, Save and the copy-PNG fallback. The extension reads each setting through `inspect`, so only a value the user set counts: a setting left at its default is unset, and the rc key fills it (`pdfPageSize`, `pdfOrientation`, `pdfMargin`, `fontSans`, `fontMono`, `headlessFonts`; `useSystemFonts` too, which has no setting). The order is the setting, then the rc key, then the built-in default (letter, `auto`, 36pt, bundled fonts), and `nowline.ignoreRcFile` drops the rc layer. The values go through the option specs in `@nowline/config` (`EXPORT_OPTION_SPECS` and `SURFACE_OPTION_SPECS`), the ones the CLI parses its flags and rc with, so `0.5in` or `Landscape` mean what they mean in `nowline <file>`. A value that fails its spec is reported like a bad width, but as a warning notification and a line in the *Nowline Export* output channel rather than a table row ("Invalid .nowlinerc pdfMargin \"wide\": …. Using the built-in default instead."), the notification offers to open the `.nowlinerc` for an rc value, and the export still runs with the default; a bad setting hides the rc key, as a bad width setting does. `defaultFormat` is read from the rc only (there is no setting for it) and the `Export…` format picker opens with that target highlighted; the list and the order do not change. The rc `defaultFormat` accepts the CLI's aliases (`md`, `excel`, `ms-project`); one that names no target, such as `nowline`, highlights nothing.
+
+PNG scale has no rc key. `nowline.export.png.scale` defaults to 1, the CLI's default with no `--scale`, and the kernel's; a `--scale` is passed to an external CLI whenever the setting is set, `1` included.
 
 #### Toolbar overrides
 
@@ -209,7 +211,7 @@ Locale, strict, width, and asset-root stay settings-only — they aren't things 
 
 `Nowline: Export…` (palette + editor-title menu + tab right-click; m3e) produces PDF, PNG, SVG, HTML, Markdown+Mermaid, XLSX, MS Project XML, or canonical JSON **in-process** — no `nowline` CLI install required. The flow:
 
-1. Pick format → save dialog.
+1. Pick format → save dialog. The picker opens with the rc `defaultFormat` target highlighted, when there is one.
 2. Run the full parse → layout → render → export pipeline in the extension host.
 3. Write the result bytes to the chosen path.
 4. Surface failures via `vscode.window.showErrorMessage` + the `Nowline Export` output channel.
@@ -223,6 +225,8 @@ Locale, strict, width, and asset-root stay settings-only — they aren't things 
 **Save PNG** (the preview toolbar "Save" button) and the **copy-PNG fallback temp file** both use the kernel (`@nowline/export` via `exportInProcess`) and are byte-for-byte identical to `Nowline: Export… → PNG`. The in-clipboard PNG is the only exception.
 
 **What gets exported.** Save, the copy-PNG fallback and `Nowline: Export…` write the diagram the preview drew. With a preview open for the file they use the text and resolved options of its last render: the editor's text, unsaved edits included, and the theme, now-line (with `nowline.preview.timezone`), locale, link visibility, non-working display and asset root that `resolvePreviewOptions` produced from the toolbar, settings, `.nowlinerc` and editor. The text goes to the kernel as is; the file is not re-read, so an untitled document exports too. With no preview open, `Export…` resolves the same chain once from the editor's text (or the file, when it isn't open). Canvas width is the exception: exports read `nowline.export.width`, not the preview's width. The CLI override below reads the file from disk.
+
+**CLI override and the rc.** With `nowline.export.cliPath` set, the extension passes the preview's resolved options and only the `nowline.export.*` settings the user set (an untouched default is no flag, so the rc key the CLI reads itself is not shadowed; `--scale` follows the same rule). The external CLI reads `.nowlinerc` from the source's directory on its own, so `nowline.ignoreRcFile` cannot stop it applying an rc key the extension does not pass.
 
 **CLI override escape hatch.** If `nowline.export.cliPath` is set to an explicit path (anything other than the default `'nowline'`), the command shells out to that binary instead — preserving exact CLI-identical output for environments where that matters. The existing in-webview SVG and browser-canvas-PNG toolbar buttons are unaffected.
 

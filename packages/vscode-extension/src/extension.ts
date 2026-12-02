@@ -7,7 +7,14 @@ import {
     type ServerOptions,
     TransportKind,
 } from 'vscode-languageclient/node';
-import { type ExportSettings, runExportCommand } from './export/cli-runner.js';
+import { runExportCommand } from './export/cli-runner.js';
+import {
+    type ExportOptionProblem,
+    type ExportSettings,
+    readExportSettings as inspectExportSettings,
+    type ResolvedExportOptions,
+    resolveExportOptions,
+} from './export/export-options.js';
 import type { ExportSource } from './export/export-source.js';
 import { exportInProcess, initExportRuntime } from './export/in-process.js';
 import { runNewRoadmapCommand } from './export/new-roadmap.js';
@@ -306,20 +313,45 @@ async function exportSourceFor(sourceUri: vscode.Uri): Promise<ExportSource> {
     };
 }
 
+/** The `nowline.export.*` settings the user set; an untouched default is absent (read through `inspect`). */
 function readExportSettings(): ExportSettings {
     const cfg = vscode.workspace.getConfiguration('nowline.export');
-    return {
-        cliPath: cfg.get<string>('cliPath') ?? 'nowline',
-        pdfPageSize: cfg.get<string>('pdf.pageSize') ?? 'letter',
-        pdfOrientation: cfg.get<string>('pdf.orientation') ?? 'auto',
-        pdfMargin: cfg.get<string>('pdf.margin') ?? '36pt',
-        fontSans: cfg.get<string>('fonts.sans') ?? '',
-        fontMono: cfg.get<string>('fonts.mono') ?? '',
-        headlessFonts: cfg.get<boolean>('fonts.headless') ?? false,
-        pngScale: cfg.get<number>('png.scale') ?? 1,
-        msprojStart: cfg.get<string>('msproj.start') ?? '',
-        width: cfg.get<number>('width') ?? 0,
-    };
+    return inspectExportSettings((key) => cfg.inspect(key));
+}
+
+interface ExportConfig {
+    settings: ExportSettings;
+    options: ResolvedExportOptions;
+}
+
+/**
+ * The export-only options for `sourceUri`: the settings the user set over the
+ * `.nowlinerc` found above the file (nothing when `nowline.ignoreRcFile` is on,
+ * which the rc cache honors), then the kernel's defaults. A value that fails
+ * its parser is reported and replaced by the default, the way the preview
+ * reports a bad width, and the export still runs.
+ */
+async function exportConfigFor(sourceUri: vscode.Uri): Promise<ExportConfig> {
+    const settings = readExportSettings();
+    const rc = rcCache
+        ? await rcCache.resolveFor(path.dirname(sourceUri.fsPath))
+        : { config: {}, rcPath: undefined };
+    const options = resolveExportOptions({ settings, rc: rc.config, rcPath: rc.rcPath });
+    for (const problem of options.problems) reportExportProblem(problem);
+    return { settings, options };
+}
+
+function reportExportProblem(problem: ExportOptionProblem): void {
+    exportOutputChannel?.appendLine(`Nowline: warning: ${problem.message}`);
+    const { file } = problem;
+    const open = 'Open .nowlinerc';
+    void vscode.window
+        .showWarningMessage(`Nowline: ${problem.message}`, ...(file ? [open] : []))
+        .then((choice) => {
+            if (choice === open && file) {
+                void vscode.window.showTextDocument(vscode.Uri.file(file));
+            }
+        });
 }
 
 function handleWebviewMessage(msg: PreviewWebviewMessage, source: NowlinePreview): void {
@@ -385,10 +417,12 @@ async function handleSave(
     // the portable FONT_STACK. `body` is ignored.
     void body;
     try {
+        const config = await exportConfigFor(source.sourceUri);
         const result = await exportInProcess(
             await exportSourceFor(source.sourceUri),
             format,
-            readExportSettings(),
+            config.settings,
+            config.options,
         );
         bytes =
             typeof result.rendered === 'string'
@@ -417,10 +451,12 @@ async function handleCopyPngFallback(_body: Uint8Array, source: NowlinePreview):
     // matches "Nowline: Export... → PNG" byte-for-byte (plan s7).
     let pngBytes: Uint8Array;
     try {
+        const config = await exportConfigFor(source.sourceUri);
         const result = await exportInProcess(
             await exportSourceFor(source.sourceUri),
             'png',
-            readExportSettings(),
+            config.settings,
+            config.options,
         );
         pngBytes = result.rendered as Uint8Array;
     } catch (err) {
@@ -456,9 +492,11 @@ async function handleExport(uri: vscode.Uri | undefined): Promise<void> {
         return;
     }
     if (!exportOutputChannel) return;
+    const config = await exportConfigFor(target);
     await runExportCommand({
         sourceUri: target,
-        settings: readExportSettings(),
+        settings: config.settings,
+        options: config.options,
         outputChannel: exportOutputChannel,
         source: await exportSourceFor(target),
     });
