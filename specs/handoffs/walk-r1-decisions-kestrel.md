@@ -2,13 +2,13 @@
 
 Source: lolay/nowline#259, register specs/reviews/2026-11-04-r1-full-findings.md at 874ad9a (Status and Resolution lines as left by the r3 fix review, lolay/nowline#316)
 Order: the issue's decision order
-Status: 0 of 6 recorded; next r1.f12
+Status: 1 of 6 recorded; next r1.f13
 
 Every item was re-read against the code at 874ad9a before the walk; all six still hold. Decisions that touch diagnostics are framed against `specs/dsl.md` § Diagnostic severity (S1 to S4).
 
 ## r1.f12 `nowline x.nowline -f nowline` overwrites its input in place and drops the comments
 Kind: decision
-Outcome: pending
+Outcome: decided: exit 2 (InputError) when the default output resolves to the input's real path, every format; an explicit `-o` naming the input stays allowed
 
 ## r1.f13 The `scale` block's `label:` and `name:` are specified and used in examples, but layout ignores them
 Kind: decision
