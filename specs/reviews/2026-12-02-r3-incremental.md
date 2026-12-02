@@ -14,7 +14,7 @@ The range held up: the security fixes from r1 (#252, #253, #254, #257, #303) are
 2. **r3.f4 Non-schedulable `after:`/`before:` targets.** Now: `item b after:sam` (a person) validates, is ignored, and Mermaid writes `after sam`. Recommended: a shared schedule-target predicate, a warning (not an error, so today's renders keep working), and exporters drop non-targets.
 3. **r3.f6 Loops through a soft `before:`.** Now: a loop that needs a `before:` edge is a circular-dependency error that fails the render. Recommended: report only loops that survive without `before:` edges, and edit rule 25.
 4. **r3.f11 Symbols in included files.** Now: an undeclared `icon:` in an included file goes unreported; the color twin is reported. Recommended: check symbols there too, on the color walk.
-5. **r3.f13 Agent plan gate.** Now: the newest `## Plan` from any org member, read-only ones included, is pinned. Recommended: accept only a plan carrying the `agent-verdict:` line, from a maintainer association.
+5. **r3.f13 Agent plan gate.** Now: the newest `## Plan` from any org member, read-only ones included, is pinned. Recommended: accept only a plan from the bot, or from an author with `admin` or `write` permission, the check the verdict gate already runs.
 
 ## Fix now
 

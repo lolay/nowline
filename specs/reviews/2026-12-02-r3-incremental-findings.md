@@ -153,7 +153,7 @@ Locations are at 6a3c9d2. Every behavior finding was reproduced by its reviewer 
 - Location: `.github/agent-prompts/agent-deep.md:26` at 6a3c9d2 (also `agent-exec.md:26`)
 - Evidence: #251 gave the verdict gate an `admin`/`write` permission check (`verdict-author-gate.sh:67-71`), because association "alone also admits read-only org members and collaborators". The plan gate in both prompts trusts `OWNER`, `MEMBER` or `COLLABORATOR` and takes "the most recent" trusted plan, so a read-only org member can post a `## Plan` after the bot's and have it pinned as the plan of record and handed to Copilot. The check is a prompt instruction, and the result is a Copilot PR a maintainer still reviews, so the impact is bounded.
 - Verified: read both prompts and the gate script; `lolay` is an organization with public members.
-- Recommendation: options: (a) accept only a plan comment whose first line is the `agent-verdict:` line `agent-plan.md` writes, from a maintainer association, newest first; (b) accept only plans by the login that fired the label event, or `github-actions[bot]`; (c) take the oldest trusted plan after the last label event. Recommended: (a).
+- Recommendation: options: (a) accept only a plan from `github-actions[bot]` (what `agent-plan.md` posts) or from an author whose collaborator permission is `admin` or `write`, the same check `verdict-author-gate.sh:67-71` runs (association alone isn't enough, and the `agent-verdict:` first line can be copied by anyone); (b) accept only plans by the login that fired the label event, or `github-actions[bot]`; (c) take the oldest trusted plan after the last label event. Recommended: (a).
 - Status: open
 
 ### r3.f14 - Four fixtures added in the range never render in `make build` or on the review gallery
