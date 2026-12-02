@@ -65,8 +65,9 @@ Then in `README.md`:
 The action finds every ` ```nowline ` block, renders each to
 `./.nowline/<markdown-dir>/nowline-<slug>.svg` (mirroring the markdown
 file's directory; `./.nowline/nowline-<slug>.svg` for markdown at the
-repo root), and inserts an image reference below the block. Subsequent runs idempotently refresh the rendered image
-without duplicating the markdown.
+repo root), and inserts an image reference below the block. Subsequent
+runs idempotently refresh the rendered image without duplicating the
+markdown.
 
 ## Open a pull request instead of committing
 
@@ -209,8 +210,8 @@ Things that bite:
    [`remark`](https://github.com/remarkjs/remark), finds ` ```nowline `
    fenced code blocks, and for each block:
     - Computes a stable slug from the block's source (12-char
-      SHA-256, so identical content always produces the same
-      output filename).
+      SHA-256, so identical blocks in one directory share one
+      image).
     - Renders the block via the CLI to
       `<output-dir>/<markdown-dir>/nowline-<slug>.svg`, piped on stdin
       with the markdown file's directory as the working directory. The
