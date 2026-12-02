@@ -214,7 +214,9 @@ Things that bite:
       piped on stdin with the markdown file's directory as the working
       directory. The block behaves as a `.nowline` file beside the
       markdown: the repo's `.nowlinerc` applies, and relative `include`
-      and `logo:` paths resolve against that directory.
+      and `logo:` paths resolve against that directory. The slug comes
+      from the block's text alone, so identical blocks in directories
+      with different includes or rc share one image; keep them distinct.
     - Inserts (or refreshes) an HTML-comment-fenced image reference
       below the block. Idempotent across runs — the same input
       produces the same output and the same markdown.

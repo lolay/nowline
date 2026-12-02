@@ -320,7 +320,7 @@ The action:
 2. Renders each block to an SVG/PNG file in a configurable output directory using a content-derived 12-char SHA-256 slug (`<output-dir>/nowline-<slug>.<format>`); identical block content always produces the same filename.
 3. Inserts an HTML-comment-fenced image reference below each block, or refreshes an existing one in place. Idempotent across runs — same input means same output, no duplicated markdown.
 
-Each block renders as if it were a `.nowline` file beside its markdown file: the action pipes it to `nowline -` with the markdown file's directory as the working directory, so `.nowlinerc` is found from there (walking up to the repo's), and relative `include` and `logo:` paths resolve against that directory. Nothing is written next to the markdown file.
+Each block renders as if it were a `.nowline` file beside its markdown file: the action pipes it to `nowline -` with the markdown file's directory as the working directory, so `.nowlinerc` is found from there (walking up to the repo's), and relative `include` and `logo:` paths resolve against that directory. Nothing is written next to the markdown file. The image name comes from the block's text alone, so identical blocks in directories with different includes or rc share one image; keep such blocks distinct.
 
 ### Action Inputs
 

@@ -1,3 +1,7 @@
 ```release-note:fixed
 GitHub Action: markdown mode now renders each block as if it sat beside its markdown file. The repo's `.nowlinerc` applies, and relative `include` and `logo:` paths resolve against the markdown file's directory instead of failing with `NL.E0203` under the temp directory. The `theme` input now defaults to empty and passes `-t` only when set, so an `.nowlinerc` theme is no longer overridden by `light`; with no input and no rc the CLI's own default, `light`, still applies. ([#259](https://github.com/lolay/nowline/issues/259))
 ```
+
+```release-note:changed
+GitHub Action: in markdown mode a relative path in the `args` input (for example `--asset-root assets`) now resolves against the markdown file's directory, not the repo root. ([#259](https://github.com/lolay/nowline/issues/259))
+```

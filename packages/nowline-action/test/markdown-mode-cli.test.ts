@@ -87,7 +87,12 @@ describeBuilt('markdown mode against the built CLI', () => {
     beforeAll(async () => {
         shimDir = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-action-shim-'));
         const shim = path.join(shimDir, 'nowline');
-        await fs.writeFile(shim, `#!/bin/sh\nexec "${process.execPath}" "${CLI}" "$@"\n`, 'utf-8');
+        const quote = (p: string) => `'${p.replaceAll("'", "'\\''")}'`;
+        await fs.writeFile(
+            shim,
+            `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(CLI)} "$@"\n`,
+            'utf-8',
+        );
         await fs.chmod(shim, 0o755);
     });
 
@@ -107,7 +112,8 @@ describeBuilt('markdown mode against the built CLI', () => {
 
     afterEach(async () => {
         process.chdir(originalCwd);
-        process.env.PATH = originalPath;
+        if (originalPath === undefined) delete process.env.PATH;
+        else process.env.PATH = originalPath;
         await fs.rm(workdir, { recursive: true, force: true });
     });
 
