@@ -70,7 +70,7 @@ export interface MsProjOptions {
      * Documented as not round-trippable.
      */
     startDate?: string;
-    /** Test seam: receives the lossy summary instead of stderr. */
+    /** Receives the lossy summary instead of stderr (the console where there is no `process`). */
     onLossy?: (message: string) => void;
 }
 
@@ -315,11 +315,22 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
     // Lossy summary
     const summary = formatDrops(drops);
     if (summary) {
-        const sink = options.onLossy ?? ((msg) => process.stderr.write(`${msg}\n`));
-        sink(summary);
+        (options.onLossy ?? defaultLossySink)(summary);
     }
 
     return lines.join('\n');
+}
+
+/**
+ * Where the lossy-export summary goes when the caller passes no `onLossy`:
+ * stderr under Node, the console where there is no `process` (a browser).
+ */
+function defaultLossySink(message: string): void {
+    if (typeof process !== 'undefined' && typeof process.stderr?.write === 'function') {
+        process.stderr.write(`${message}\n`);
+    } else {
+        console.warn(message);
+    }
 }
 
 // ---------- Tasks ----------

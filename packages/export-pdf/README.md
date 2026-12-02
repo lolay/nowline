@@ -15,6 +15,10 @@ to embed the renderer's SVG as a PDF page.
 pnpm add @nowline/export-pdf @nowline/export-core @nowline/renderer
 ```
 
+Node only: PDFKit and `node:stream` do not bundle for a browser, unlike the other
+exporters. The fonts fallback is the Node resolver in
+`@nowline/export-core/fonts/node`.
+
 ## Usage
 
 ```ts

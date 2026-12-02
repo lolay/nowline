@@ -49,16 +49,27 @@ export const NODE_FORMATS: readonly ExportFormat[] = [
 ] as const;
 
 /**
- * Formats checked in the headless browser. A deliberate subset:
- *   - `json`  proves the AST serialization is engine-independent (never ICU).
- *   - `svg`   surfaces any ICU date-label divergence directly in the text.
- *   - `png`   exercises the `@resvg/resvg-wasm` raster path that backs both
- *             "Export… → PNG" and "Copy as PNG", so one browser PNG hash
- *             covers both browser actions.
- * pdf/xlsx are heavyweight in-browser and add no determinism signal the svg
- * leg doesn't already give, so they stay Node-only.
+ * Formats checked in the headless browser: every format the kernel runs in a
+ * browser. Only `pdf` stays Node-only (PDFKit, `node:stream`; the specs say so).
+ *   - `json`    proves the AST serialization is engine-independent (never ICU).
+ *   - `svg`     surfaces any ICU date-label divergence directly in the text.
+ *   - `png`     exercises the `@resvg/resvg-wasm` raster path that backs both
+ *               "Export… → PNG" and "Copy as PNG", so one browser PNG hash
+ *               covers both browser actions.
+ *   - `html`, `mermaid`, `msproj`, `xlsx` run the same adapters a web app
+ *               loads, so a Node-only import or global in one of them (r1.f23)
+ *               fails here and in the esbuild bundle check
+ *               (`test/browser-bundle.test.ts`).
  */
-export const BROWSER_FORMATS: readonly ExportFormat[] = ['json', 'svg', 'png'] as const;
+export const BROWSER_FORMATS: readonly ExportFormat[] = [
+    'json',
+    'svg',
+    'html',
+    'mermaid',
+    'msproj',
+    'xlsx',
+    'png',
+] as const;
 
 export interface GateFixture {
     /** Stable key used in the manifest (`<id>:<format>`). */

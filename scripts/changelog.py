@@ -38,7 +38,10 @@ Commands:
         Writes the release section into each CHANGELOG.md and deletes the
         fragments it used. Entries still under "## [Unreleased]" (from
         before the repo adopted fragments) are folded in and the heading
-        is dropped. bump_version.py calls this when it sits beside it.
+        is dropped. Fails, writing and deleting nothing, when no CHANGELOG.md
+        has an entry to release; one with none while another has some gets an
+        empty heading and a note. bump_version.py calls this when it sits
+        beside it.
 """
 
 import datetime
@@ -196,6 +199,7 @@ def release(root, version, date):
     if not RELEASE.match(version):
         fail(f"version {version!r} must be MAJOR.MINOR.PATCH")
     writes, deletes, notes, errors = {}, [], [], []
+    rendered = []
     for changelog in targets(root):
         text = changelog.read_text()
         label = release_label(text, version)
@@ -204,6 +208,7 @@ def release(root, version, date):
             continue
         body, used, problems = render(changelog, root)
         errors += problems
+        rendered.append(bool(body))
         section = f"{label} - {date}\n" + (f"\n{body}\n" if body else "")
         if not body:
             notes.append(f"{changelog.relative_to(root)}: no fragments or Unreleased entries; the release heading is empty")
@@ -218,6 +223,12 @@ def release(root, version, date):
             before = before.rstrip("\n") + "\n\n"
         writes[changelog] = before + section + ("\n" + after if after else "")
         deletes += used
+    if not errors and not any(rendered):
+        # An empty heading would ship a release page with nothing under it and
+        # delete nothing it could have told anyone about. A changelog that is
+        # empty while a sibling has entries still gets its heading, so the
+        # files stay in lock-step with the version.
+        errors.append(f"no fragments or Unreleased entries in any CHANGELOG.md; nothing to release as {version}")
     if errors:
         for e in errors:
             print(f"error: {e}", file=sys.stderr)

@@ -7,15 +7,22 @@ import { serializeToJson } from '../../src/convert/schema.js';
 import { parseSource } from '../../src/core/parse.js';
 import { examplesDir, repoRoot } from '../helpers.js';
 
-const EXAMPLES = [
-    'minimal.nowline',
-    'teams.nowline',
-    'product.nowline',
-    'inline-date-pins.nowline',
-    'showcase.nowline',
-    'waves.nowline',
-    'breaks.nowline',
-    'working-calendar.nowline',
+// Every `.nowline` file the repo ships: `examples/` (subfolders included) and
+// the renderer fixtures in `tests/`. A new file is covered the moment it lands;
+// there is no list to forget to extend.
+async function discover(dir: string, recursive: boolean): Promise<string[]> {
+    const entries = await fs.readdir(dir, { recursive, withFileTypes: true });
+    return entries
+        .filter((e) => e.isFile() && e.name.endsWith('.nowline'))
+        .map((e) =>
+            path.relative(repoRoot, path.join(e.parentPath, e.name)).split(path.sep).join('/'),
+        )
+        .sort();
+}
+
+const FILES = [
+    ...(await discover(examplesDir, true)),
+    ...(await discover(path.join(repoRoot, 'tests'), false)),
 ];
 
 async function textToJsonString(text: string, file: string): Promise<string> {
@@ -39,36 +46,6 @@ async function textToText(text: string, file: string): Promise<string> {
     return printNowlineFile(doc.ast);
 }
 
-describe('convert — round-trip idempotency', () => {
-    for (const file of EXAMPLES) {
-        it(`${file}: text -> json -> text is stable after first canonicalization`, async () => {
-            const original = await fs.readFile(path.join(examplesDir, file), 'utf-8');
-            const canonical = await textToText(original, file);
-            const canonicalJson = JSON.parse(await textToJsonString(canonical, file));
-            const roundTripped = printNowlineFile(canonicalJson.ast);
-            expect(roundTripped).toBe(canonical);
-        });
-
-        it(`${file}: json -> text -> json is stable (after canonicalization)`, async () => {
-            const original = await fs.readFile(path.join(examplesDir, file), 'utf-8');
-            // The printer is canonical (reorders properties to a stable order and
-            // canonicalizes list formatting), so the first JSON extracted from
-            // free-form source is NOT expected to match a JSON round-tripped
-            // through the printer. We first canonicalize text -> text -> JSON,
-            // then verify that printing + re-parsing is idempotent on that
-            // canonical JSON.
-            const canonicalText = await textToText(original, file);
-            const firstJson = JSON.parse(await textToJsonString(canonicalText, file));
-            const parsed = parseNowlineJson(JSON.stringify(firstJson), file);
-            expect(parsed.ast.$type).toBe('NowlineFile');
-            const reprintedText = printNowlineFile(firstJson.ast);
-            expect(reprintedText.length).toBeGreaterThan(0);
-            const secondJson = JSON.parse(await textToJsonString(reprintedText, file));
-            expect(stripPositions(secondJson.ast)).toEqual(stripPositions(firstJson.ast));
-        });
-    }
-});
-
 function stripPositions(node: unknown): unknown {
     if (Array.isArray(node)) return node.map(stripPositions);
     if (node && typeof node === 'object') {
@@ -82,30 +59,120 @@ function stripPositions(node: unknown): unknown {
     return node;
 }
 
-// `color` declarations (specs/dsl.md § Config Section, Colors) appear in no
-// example (adding one would change its render), so the renderer fixture that
-// exercises them round-trips here, in both directions.
-describe('convert — round-trip of tests/custom-colors.nowline', () => {
-    const file = 'custom-colors.nowline';
-    const read = () => fs.readFile(path.join(repoRoot, 'tests', file), 'utf-8');
+async function astOf(text: string, file: string): Promise<unknown> {
+    return JSON.parse(await textToJsonString(text, file)).ast;
+}
 
-    it('text -> json -> text is stable after first canonicalization', async () => {
-        const canonical = await textToText(await read(), file);
-        const canonicalJson = JSON.parse(await textToJsonString(canonical, file));
-        expect(printNowlineFile(canonicalJson.ast)).toBe(canonical);
-        expect(canonical).toContain(
+// The two differences between a source file and its printed text that are not
+// information loss, and the only two the fidelity check forgives:
+//  - property order: the printer emits keys in its own canonical order;
+//  - a one-item list: `labels:[x]` prints as `labels:x`, which parses to a
+//    single value instead of a one-item list. (`[none]` keeps its brackets, so
+//    it is not folded: `none` and `[none]` mean different things.)
+function normalizeForFidelity(node: unknown): unknown {
+    if (Array.isArray(node)) return node.map(normalizeForFidelity);
+    if (!node || typeof node !== 'object') return node;
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+        out[k] = normalizeForFidelity(v);
+    }
+    if (Array.isArray(out.properties)) {
+        out.properties = (out.properties as Array<Record<string, unknown>>)
+            .map(foldOneItemList)
+            // Array.prototype.sort is stable, so repeated keys keep their order.
+            .sort((a, b) => String(a.key).localeCompare(String(b.key)));
+    }
+    return out;
+}
+
+// Mirrors UNSET_VALUE in @nowline/core's value-tables, which the package doesn't export.
+const UNSET = 'none';
+
+function foldOneItemList(prop: Record<string, unknown>): Record<string, unknown> {
+    const values = prop.values;
+    const hasValue = prop.value !== undefined && prop.value !== '';
+    if (!hasValue && Array.isArray(values) && values.length === 1 && values[0] !== UNSET) {
+        return { ...prop, value: values[0], values: [] };
+    }
+    return prop;
+}
+
+// Prints `text`, re-parses the print, and requires the same tree (positions
+// stripped, the two normalizations above applied). Comparing to the original's
+// AST, not to a canonical form derived from it, is what catches a printer that
+// drops or rewrites a property: such a printer is still idempotent.
+async function expectFaithful(text: string, file: string): Promise<void> {
+    const printed = await textToText(text, file);
+    const before = normalizeForFidelity(stripPositions(await astOf(text, file)));
+    const after = normalizeForFidelity(stripPositions(await astOf(printed, file)));
+    expect(after).toEqual(before);
+}
+
+describe('convert — round-trip of every example and fixture', () => {
+    it('finds the examples and fixtures', () => {
+        // Guards the discovery itself: an empty or half-empty glob would make the
+        // loop below pass by checking nothing.
+        expect(FILES).toContain('examples/minimal.nowline');
+        expect(FILES).toContain('examples/nested/web.nowline');
+        expect(FILES).toContain('tests/custom-colors.nowline');
+        // A floor, not today's count, so removing a fixture doesn't fail this.
+        expect(FILES.filter((f) => f.startsWith('examples/')).length).toBeGreaterThanOrEqual(20);
+        expect(FILES.filter((f) => f.startsWith('tests/')).length).toBeGreaterThanOrEqual(50);
+    });
+
+    for (const file of FILES) {
+        const read = () => fs.readFile(path.join(repoRoot, file), 'utf-8');
+
+        it(`${file}: text -> json -> text is stable after first canonicalization`, async () => {
+            const canonical = await textToText(await read(), file);
+            const canonicalJson = JSON.parse(await textToJsonString(canonical, file));
+            const roundTripped = printNowlineFile(canonicalJson.ast);
+            expect(roundTripped).toBe(canonical);
+        });
+
+        it(`${file}: json -> text -> json is stable (after canonicalization)`, async () => {
+            // The printer is canonical (reorders properties to a stable order and
+            // canonicalizes list formatting), so the first JSON extracted from
+            // free-form source is NOT expected to match a JSON round-tripped
+            // through the printer. We first canonicalize text -> text -> JSON,
+            // then verify that printing + re-parsing is idempotent on that
+            // canonical JSON.
+            const canonicalText = await textToText(await read(), file);
+            const firstJson = JSON.parse(await textToJsonString(canonicalText, file));
+            const parsed = parseNowlineJson(JSON.stringify(firstJson), file);
+            expect(parsed.ast.$type).toBe('NowlineFile');
+            const reprintedText = printNowlineFile(firstJson.ast);
+            expect(reprintedText.length).toBeGreaterThan(0);
+            const secondJson = JSON.parse(await textToJsonString(reprintedText, file));
+            expect(stripPositions(secondJson.ast)).toEqual(stripPositions(firstJson.ast));
+        });
+
+        it(`${file}: printing keeps everything the source says`, async () => {
+            await expectFaithful(await read(), file);
+        });
+    }
+});
+
+// Constructs no example uses (adding one would change its render) are pinned in
+// the renderer fixtures instead; the loop above round-trips those, and these
+// check the canonical text each one prints.
+describe('convert — canonical text of fixture-only constructs', () => {
+    const canonicalOf = async (file: string) =>
+        textToText(await fs.readFile(path.join(repoRoot, file), 'utf-8'), file);
+
+    // `color` declarations (specs/dsl.md § Config Section, Colors).
+    it('tests/custom-colors.nowline prints each color declaration on one line', async () => {
+        expect(await canonicalOf('tests/custom-colors.nowline')).toContain(
             '\ncolor brand "Customer brand" light:#2f855a dark:#48bb78 grayscale:#c8c8c8\n',
         );
     });
 
-    it('json -> text -> json is stable (after canonicalization)', async () => {
-        const firstJson = JSON.parse(
-            await textToJsonString(await textToText(await read(), file), file),
-        );
-        const secondJson = JSON.parse(
-            await textToJsonString(printNowlineFile(firstJson.ast), file),
-        );
-        expect(stripPositions(secondJson.ast)).toEqual(stripPositions(firstJson.ast));
+    // An unset key (specs/dsl.md § Defaults, "Unsetting a key").
+    it('tests/defaults-unset.nowline keeps its unset keys', async () => {
+        const canonical = await canonicalOf('tests/defaults-unset.nowline');
+        expect(canonical).toContain('labels:[]');
+        expect(canonical).toContain('swimlane spike "Spike" owner:none');
+        expect(canonical).toMatch(/item b "Unsets all three" .*capacity:none/);
     });
 });
 
@@ -150,37 +217,15 @@ describe('convert — round-trip of items with breaks', () => {
             );
             expect(stripPositions(secondJson.ast)).toEqual(stripPositions(firstJson.ast));
         });
+
+        it(`${label}: printing keeps everything the source says`, async () => {
+            await expectFaithful(source, 'breaks.nowline');
+        });
     }
 
     it('canonical text puts a break keys in the order after, before, duration', async () => {
         const canonical = await textToText(BREAK_SOURCES[1][1], 'breaks.nowline');
         expect(canonical).toContain('    break before:2026-01-26 duration:2w\n');
         expect(canonical).toContain('    break after:50% duration:1w\n');
-    });
-});
-
-// An unset key (specs/dsl.md § Defaults, "Unsetting a key") appears in no
-// example, so the renderer fixture that exercises it round-trips here.
-describe('convert — round-trip of tests/defaults-unset.nowline', () => {
-    const file = 'defaults-unset.nowline';
-    const read = () => fs.readFile(path.join(repoRoot, 'tests', file), 'utf-8');
-
-    it('text -> json -> text is stable after first canonicalization', async () => {
-        const canonical = await textToText(await read(), file);
-        const canonicalJson = JSON.parse(await textToJsonString(canonical, file));
-        expect(printNowlineFile(canonicalJson.ast)).toBe(canonical);
-        expect(canonical).toContain('labels:[]');
-        expect(canonical).toContain('swimlane spike "Spike" owner:none');
-        expect(canonical).toMatch(/item b "Unsets all three" .*capacity:none/);
-    });
-
-    it('json -> text -> json is stable (after canonicalization)', async () => {
-        const firstJson = JSON.parse(
-            await textToJsonString(await textToText(await read(), file), file),
-        );
-        const secondJson = JSON.parse(
-            await textToJsonString(printNowlineFile(firstJson.ast), file),
-        );
-        expect(stripPositions(secondJson.ast)).toEqual(stripPositions(firstJson.ast));
     });
 });

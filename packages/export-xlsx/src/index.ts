@@ -147,8 +147,11 @@ export async function exportXlsx(
         buildBreaksSheet(wb, broken, schedule);
     }
 
-    const buf = (await wb.xlsx.writeBuffer()) as ArrayBuffer | Buffer;
-    const bytes = Buffer.isBuffer(buf)
+    // Node's ExcelJS returns a Buffer, its browser build an ArrayBuffer or a
+    // Uint8Array. `ArrayBuffer.isView` covers all the view types without naming
+    // the Node-only `Buffer` global.
+    const buf = (await wb.xlsx.writeBuffer()) as ArrayBuffer | ArrayBufferView;
+    const bytes = ArrayBuffer.isView(buf)
         ? new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)
         : new Uint8Array(buf);
     return normalizeZipTimestamps(bytes, generated);
