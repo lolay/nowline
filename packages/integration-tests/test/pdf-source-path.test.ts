@@ -14,7 +14,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exportDocument, type HostEnv } from '@nowline/export';
-import { type ResolvedFontPair, resolveFonts } from '@nowline/export-core';
+import type { ResolvedFontPair } from '@nowline/export-core';
+import { resolveFonts } from '@nowline/export-core/fonts/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

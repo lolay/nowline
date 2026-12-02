@@ -281,7 +281,7 @@ See [`specs/mcp.md`](./mcp.md) and [`specs/cli-distribution.md`](./cli-distribut
 
 Entries still under a `## [Unreleased]` heading from before fragments were adopted are folded into the next release ahead of the fragments, under the same headings, and the heading is dropped. Edit them in place until then; don't move them into fragments.
 
-> **Nothing pending.** If there are no fragments and no `## [Unreleased]` entries, the release still succeeds with an empty `## [X.Y.Z] - YYYY-MM-DD` section and prints a note.
+> **Nothing pending.** If no `CHANGELOG.md` has a fragment or an `## [Unreleased]` entry, `release-changelog` fails (`nothing to release`) and the cut stops before the commit: write the entries in an ordinary PR first. A `CHANGELOG.md` with none while another has some still gets an empty `## [X.Y.Z] - YYYY-MM-DD` heading and a note, so the files stay in lock-step with the version.
 
 ## After release
 

@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:ad6d55e600eafcb97f3275211a6e35ac6edb1928c4c94ce7fcb243463be7c7b2
+.\" translated-from: nowline.1 sha256:57cc216440dee9d54f297d06f9075e54b6e36c22b164bc48af94e29da643cfde
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -481,10 +481,12 @@ de
 .Pa .nowlinerc ,
 puis la paire intégrée.
 Une demande explicite de mode sans interface
-.Pq Fl -headless ,
+.Po
+.Fl -headless ,
 .Ev NOWLINE_HEADLESS
 ou
-.Sy headlessFonts )
+.Sy headlessFonts
+.Pc
 l'emporte sur la variable d'environnement et sur la clé du fichier rc,
 mais pas sur cette option.
 .It Fl -font-mono Ar réf

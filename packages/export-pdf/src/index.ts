@@ -45,10 +45,10 @@ import {
     fitContent,
     parsePageSize,
     type ResolvedPage,
-    resolveFonts,
     resolvePage,
     validateMargin,
 } from '@nowline/export-core';
+import { resolveFonts } from '@nowline/export-core/fonts/node';
 import PDFDocument from 'pdfkit';
 
 export interface PdfOptions {

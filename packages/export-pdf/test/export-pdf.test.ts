@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { resolveFonts } from '@nowline/export-core';
+import { resolveFonts } from '@nowline/export-core/fonts/node';
 import { renderSvg } from '@nowline/renderer';
 import { describe, expect, it } from 'vitest';
 import { exportPdf } from '../src/index.js';

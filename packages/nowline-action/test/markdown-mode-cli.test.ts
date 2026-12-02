@@ -174,6 +174,49 @@ describeBuilt('markdown mode against the built CLI', () => {
         expect((await fs.readdir(docs)).sort()).toEqual(['partner.nowline', 'roadmap.md']);
     });
 
+    it('keeps identical blocks under different .nowlinerc files in separate images', async () => {
+        // Regression: the slug is the block text alone, so before images were
+        // kept per directory the second file overwrote the first's image.
+        const dark = path.join(workdir, 'dark');
+        const light = path.join(workdir, 'light');
+        await fs.mkdir(dark);
+        await fs.mkdir(light);
+        await fs.writeFile(path.join(dark, '.nowlinerc'), 'theme: dark\n', 'utf-8');
+        await fs.writeFile(path.join(dark, 'a.md'), fence(SINGLE_BLOCK), 'utf-8');
+        await fs.writeFile(path.join(light, 'b.md'), fence(SINGLE_BLOCK), 'utf-8');
+        const inputs = {
+            mode: 'markdown',
+            files: '**/*.md',
+            outputDir: '.nowline/',
+            format: 'svg',
+            now: '-',
+            extraArgs: [],
+        } as const;
+
+        const first = await runMarkdownMode(inputs);
+
+        expect(first).toMatchObject({ rendered: 2, failed: 0 });
+        const images = first.changedFiles.filter((f) => f.endsWith('.svg')).sort();
+        expect(images).toHaveLength(2);
+        const [darkImage, lightImage] = images;
+        expect(darkImage).toMatch(/^\.nowline\/dark\/nowline-[0-9a-f]{12}\.svg$/);
+        expect(lightImage).toMatch(/^\.nowline\/light\/nowline-[0-9a-f]{12}\.svg$/);
+        expect(await fs.readFile(path.join(workdir, darkImage), 'utf-8')).toBe(
+            cliRender(SINGLE_BLOCK, dark, 'dark'),
+        );
+        expect(await fs.readFile(path.join(workdir, lightImage), 'utf-8')).toBe(
+            cliRender(SINGLE_BLOCK, light, 'light'),
+        );
+        expect(await fs.readFile(path.join(dark, 'a.md'), 'utf-8')).toContain(`(../${darkImage})`);
+        expect(await fs.readFile(path.join(light, 'b.md'), 'utf-8')).toContain(
+            `(../${lightImage})`,
+        );
+
+        // A second run changes nothing: no image flip-flops between the files.
+        const second = await runMarkdownMode(inputs);
+        expect(second).toMatchObject({ rendered: 2, failed: 0, changedFiles: [] });
+    });
+
     it("applies the repo's .nowlinerc theme in file mode too when the theme input is unset", async () => {
         await fs.writeFile(path.join(workdir, '.nowlinerc'), 'theme: dark\n', 'utf-8');
         await fs.writeFile(path.join(workdir, 'roadmap.nowline'), SINGLE_BLOCK, 'utf-8');

@@ -459,10 +459,12 @@ key of
 .Pa .nowlinerc ,
 then the bundled pair.
 An explicit headless request
-.Pq Fl -headless ,
+.Po
+.Fl -headless ,
 .Ev NOWLINE_HEADLESS
 or
-.Sy headlessFonts )
+.Sy headlessFonts
+.Pc
 outranks the environment variable and the rc key, but not this flag.
 .It Fl -font-mono Ar ref
 Monospace font for PNG/PDF; same resolution chain as
