@@ -120,11 +120,11 @@ pnpm's strict linking is what's enforced: a package can import only what its `pa
 
 ### Export packages
 
-- **@nowline/export-core** — Shared types, unit converter, PDF page-size parser, 5-step font resolver, bundled DejaVu fonts. The other `export-*` packages depend on this for common plumbing.
+- **@nowline/export-core** — Shared types, unit converter, PDF page-size parser, AST helpers, the bundled DejaVu fonts (decoded for the browser by `loadBundledFontsForBrowser`) and the font resolver. The main entry is browser-safe: it imports no Node builtin and reads no `Buffer` or `process`. The Node font resolver (`resolveFonts`), the bundled-font loaders and paths and the platform probe list are the Node-only subpath `@nowline/export-core/fonts/node`, which the CLI, MCP, the VS Code extension, export-pdf and export-png's fallback import. The other `export-*` packages depend on this for common plumbing.
 - **@nowline/export-png** — PNG via [`@resvg/resvg-wasm`](https://github.com/yisibl/resvg-js) (pure WebAssembly; byte-reproducible across hosts and bundlable into a single universal artifact, unlike the native `@resvg/resvg-js` `.node` addon). See [`export-determinism.md`](./export-determinism.md) § PNG rasterizer correction.
 - **@nowline/export** — Shared export kernel. The single code path from `.nowline` source to any of the eight artifacts (parse → resolve includes → layout → `renderSvg` → format adapter), parameterized by a runtime-agnostic `HostEnv`. Every surface (CLI, MCP, extension, web apps) calls this rather than re-implementing the pipeline; this is what enforces [`export-determinism.md`](./export-determinism.md).
-- **@nowline/export-pdf** — Vector PDF via [`pdfkit`](https://github.com/foliojs/pdfkit) + `svg-to-pdfkit`.
-- **@nowline/export-html** — Self-contained HTML page with inline pan/zoom JS.
+- **@nowline/export-pdf** — Vector PDF via [`pdfkit`](https://github.com/foliojs/pdfkit) + `svg-to-pdfkit`. Node-only by decision (PDFKit, `node:stream`, the Node font resolver): it is not part of the browser surface and is not in the browser determinism leg.
+- **@nowline/export-html** — Self-contained HTML page with inline pan/zoom JS. Browser-safe, as are `export-mermaid`, `export-msproj` and `export-xlsx`: `packages/integration-tests/test/browser-bundle.test.ts` bundles each of the four with esbuild `--platform=browser`, and the browser determinism leg exports them in Chromium (as it does `export-png`).
 - **@nowline/export-mermaid** — Markdown file with a Mermaid `gantt` block, for embedding in READMEs and wikis that already render Mermaid.
 - **@nowline/export-xlsx** — Five-sheet workbook via [`exceljs`](https://github.com/exceljs/exceljs).
 - **@nowline/export-msproj** — MS Project import XML.

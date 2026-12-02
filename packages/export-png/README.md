@@ -19,7 +19,7 @@ pnpm add @nowline/export-png @nowline/export-core @nowline/renderer
 ```ts
 import { layoutRoadmap } from '@nowline/layout';
 import { renderSvg } from '@nowline/renderer';
-import { resolveFonts } from '@nowline/export-core';
+import { resolveFonts } from '@nowline/export-core/fonts/node';
 import { exportPng } from '@nowline/export-png';
 
 const svg = await renderSvg(layoutRoadmap(file, resolved, { theme }));

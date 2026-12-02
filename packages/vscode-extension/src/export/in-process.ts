@@ -22,7 +22,7 @@ import {
     type ExportFormat as KernelFormat,
     type RenderInputs,
 } from '@nowline/export';
-import { resolveFonts } from '@nowline/export-core';
+import { resolveFonts } from '@nowline/export-core/fonts/node';
 import { resolveExportWidth } from '../preview/option-resolver.js';
 import type { ExportSettings, ResolvedExportOptions } from './export-options.js';
 import type { ExportSource } from './export-source.js';

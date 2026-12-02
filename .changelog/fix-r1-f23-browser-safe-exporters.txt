@@ -1,0 +1,7 @@
+```release-note:changed
+`@nowline/export-core`: the main entry no longer exports the Node font resolver, so html, mermaid, msproj and xlsx bundle for the browser (esbuild `--platform=browser`). `resolveFonts`, `FontResolveError`, `loadBundledSans`, `loadBundledMono`, `clearBundledCache`, `BUNDLED_SANS_PATH`, `BUNDLED_MONO_PATH` and the probe-list helpers move to the Node-only subpath `@nowline/export-core/fonts/node`; `BUNDLED_SANS_FAMILY`, `BUNDLED_MONO_FAMILY` and `loadBundledFontsForBrowser` stay on the main entry. The `@nowline/export-core/fonts` subpath is now the browser-safe set too. Import the resolver from `@nowline/export-core/fonts/node`.
+```
+
+```release-note:fixed
+`@nowline/export-xlsx` and `@nowline/export-msproj` no longer need the Node `Buffer` and `process` globals, so xlsx and msproj export in a browser; without an `onLossy` callback, msproj's lossy summary goes to the console where there is no `process`.
+```

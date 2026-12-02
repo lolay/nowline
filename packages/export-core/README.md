@@ -1,8 +1,9 @@
 # @nowline/export-core
 
 Shared types, helpers, and font infrastructure used by every Nowline export
-package. Intentionally small: zero heavy dependencies, browser-safe types,
-and a single Node-only side (the platform font probe) that's lazy-loaded.
+package. Intentionally small: zero heavy dependencies and a browser-safe main
+entry. The one Node-only side, the font resolver (platform probe, bundled-font
+loaders), is the subpath `@nowline/export-core/fonts/node`.
 
 **License:** Apache 2.0
 **Part of:** [`lolay/nowline`](../../) monorepo
@@ -90,8 +91,14 @@ a render. Each role resolves on its own; the first source that is set wins
    wins; variable fonts are skipped. If none is found the bundled pair is
    used and `sansFellBackToBundled` is set.
 
+Node only: `resolveFonts()`, the bundled-font loaders (`loadBundledSans`,
+`loadBundledMono`, `BUNDLED_SANS_PATH`, `BUNDLED_MONO_PATH`) and the platform
+probe list live in `@nowline/export-core/fonts/node`. The main entry stays free
+of Node builtins so a browser bundle of an exporter works; in a browser, get the
+same bundled DejaVu pair from `loadBundledFontsForBrowser()` (main entry).
+
 ```ts
-import { resolveFonts } from '@nowline/export-core';
+import { resolveFonts } from '@nowline/export-core/fonts/node';
 
 const result = await resolveFonts({
     fontSans: undefined,         // undefined = use the precedence chain

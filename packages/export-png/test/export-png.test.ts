@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { resolveFonts } from '@nowline/export-core';
+import { resolveFonts } from '@nowline/export-core/fonts/node';
 import { renderSvg } from '@nowline/renderer';
 import { describe, expect, it } from 'vitest';
 import { exportPng } from '../src/index.js';
