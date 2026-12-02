@@ -222,6 +222,23 @@ swimlane s "Subject"
         expect(a.overflowAnchorId).toBe('pp');
     });
 
+    it('lays out a before: on a lane whose work the item waits for, painting the overrun', async () => {
+        // `x` waits for `a`, inside lane `s`, and must end before `s` starts:
+        // the loop needs the `before:` to close, so it is an overrun, not an error.
+        const { model } = await weeksOf(`${HEADER}
+swimlane s "S"
+  item a "A" duration:1w
+
+swimlane t "T"
+  item x "X" duration:1w after:a before:s
+`);
+        const items: PositionedItem[] = [];
+        for (const lane of model.swimlanes) collectItems(lane.children, items);
+        const x = items.find((i) => i.id === 'x')!;
+        expect(x.hasOverflow).toBe(true);
+        expect(x.overflowAnchorId).toBe('s');
+    });
+
     it('honours a forward reference in a roadmap with waves', async () => {
         const { chart, schedule } = await weeksOf(`${HEADER}
 wave w1 "W1"

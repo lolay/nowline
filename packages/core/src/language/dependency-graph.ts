@@ -296,10 +296,11 @@ export function buildDependencyGraph(entries: Iterable<AstNode>): DependencyGrap
  *
  * A loop of explicit edges alone is searched without the implicit edges, so
  * one is always reported. A loop that runs through an implicit edge is
- * reported only when one of its explicit edges is an `after:`. A `before:`
- * is soft: a loop closed only by `before:` and lane order (`item a`, then
- * `item b before:a`) cannot move a date, so layout paints the overrun
- * instead.
+ * reported only when it survives with the `before:` edges removed (the graph
+ * `hasScheduleLoop` walks). A `before:` is soft: a loop that needs one to
+ * close (`item a`, then `item b before:a`; or `after:` plus a `before:` on
+ * the enclosing lane or group) cannot move a date, so layout paints the
+ * overrun instead.
  */
 export function findCycles(graph: DependencyGraph): number[][] {
     const out: number[][] = [];
@@ -333,18 +334,21 @@ export function findCycles(graph: DependencyGraph): number[][] {
         }
     }
 
-    // Loops through an implicit edge, reported only through an `after:`.
-    const component = components(graph);
+    // Loops through an implicit edge, searched in the graph `hasScheduleLoop`
+    // uses (`before:` edges removed), so a loop that needs a `before:` to
+    // close is left to layout, which paints it as an overrun.
+    const afterOnly = scheduleGraph(graph);
+    const component = components(afterOnly);
     for (let u = 0; u < graph.nodes.length; u++) {
-        for (const [v, why] of graph.deps[u]) {
+        for (const [v, why] of afterOnly.deps[u]) {
             if (why !== undefined || !graph.isAfter(u, v)) continue;
             if (component[v] !== component[u]) continue;
-            const back = shortestPath(graph, component, v, u);
+            const back = shortestPath(afterOnly, component, v, u);
             if (!back) continue;
             const cycle = [u, ...back];
             let hasImplicit = false;
             for (let k = 1; k < cycle.length && !hasImplicit; k++) {
-                hasImplicit = graph.deps[cycle[k - 1]].get(cycle[k]) !== undefined;
+                hasImplicit = afterOnly.deps[cycle[k - 1]].get(cycle[k]) !== undefined;
             }
             if (hasImplicit) report(cycle);
         }
@@ -360,19 +364,7 @@ export function findCycles(graph: DependencyGraph): number[][] {
  * loop costs one walk instead of walking until a cap.
  */
 export function hasScheduleLoop(lanes: Iterable<SwimlaneDeclaration>): boolean {
-    const graph = buildDependencyGraph(lanes);
-    const afterOnly: DependencyGraph = {
-        ...graph,
-        deps: graph.deps.map(
-            (m, u) =>
-                new Map(
-                    [...m].filter(
-                        ([v, why]) =>
-                            why !== undefined || graph.isAfter(u, v) || graph.isImplicit(u, v),
-                    ),
-                ),
-        ),
-    };
+    const afterOnly = scheduleGraph(buildDependencyGraph(lanes));
     const component = components(afterOnly);
     const size = new Map<number, number>();
     for (let u = 0; u < component.length; u++) {
@@ -383,6 +375,40 @@ export function hasScheduleLoop(lanes: Iterable<SwimlaneDeclaration>): boolean {
         size.set(c, n);
     }
     return false;
+}
+
+/**
+ * The graph layout schedules by: every edge but a `before:` one, which never
+ * moves a date (a `before:` that repeats an implicit edge stays). A loop in
+ * it is one rule 25 reports; a loop only the full graph has needs a
+ * `before:` to close and is painted as an overrun.
+ */
+export function scheduleGraph(graph: DependencyGraph): DependencyGraph {
+    const deps = graph.deps.map(
+        (m, u) =>
+            new Map(
+                [...m].filter(
+                    ([v, why]) =>
+                        why !== undefined || graph.isAfter(u, v) || graph.isImplicit(u, v),
+                ),
+            ),
+    );
+    const reaches = (from: number, to: number): boolean => {
+        const seen = new Set<number>([from]);
+        const stack = [from];
+        while (stack.length > 0) {
+            const n = stack.pop() as number;
+            if (n === to) return true;
+            for (const next of deps[n].keys()) {
+                if (!seen.has(next)) {
+                    seen.add(next);
+                    stack.push(next);
+                }
+            }
+        }
+        return false;
+    };
+    return { ...graph, deps, reaches };
 }
 
 // The shortest path from `from` to `to` inside their component, both ends

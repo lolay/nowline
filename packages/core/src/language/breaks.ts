@@ -569,15 +569,15 @@ export function evaluateBreaks(file: NowlineFile): BreakFinding[] {
 
     const findings: BreakFinding[] = [];
     for (const item of items) {
-        const skip = new Set<BreakDeclaration>();
         for (const brk of breaksOf(item)) {
             const shape = checkShape(brk);
             findings.push(...shape.findings);
             if (shape.pairKnown) findings.push(...checkPair(brk));
-            else skip.add(brk);
             findings.push(...checkReferences(item, brk, lookup));
         }
-        findings.push(...checkWaves(item, skip, waves));
+        // The walk skips the breaks layout treats as errored (`breakStatus`),
+        // so the validator's wave never advances on a break layout ignores.
+        findings.push(...checkWaves(item, erroredBreaks(item, lookup), waves));
     }
     // Document order, so the wave rules (run per item) do not trail the per-break ones.
     const offset = (f: BreakFinding): number => f.node.$cstNode?.offset ?? 0;

@@ -15,6 +15,7 @@ import {
 } from '../lsp-protocol.js';
 import type { NowlineLspServices } from '../nowline-lsp-module.js';
 import {
+    BREAK_KEYS,
     BUILTIN_CAPACITY_ICONS,
     BUILTIN_ICON_NAMES,
     BUILTIN_STATUSES,
@@ -22,6 +23,7 @@ import {
     COLOR_NAMES,
     COLOR_THEME_KEY_ALIASES,
     COLOR_THEME_KEYS,
+    COLOR_VALUE_KEYS,
     collectNamedEntities,
     colorDeclarations,
     entityKind,
@@ -59,7 +61,7 @@ const REF_KEY_TO_KINDS: Record<string, ReadonlySet<string>> = {
 };
 
 /** Style keys whose value is a colour (the validator's `isColorValue` keys). */
-const COLOR_KEYS: ReadonlySet<string> = new Set(['bg', 'fg', 'text']);
+const COLOR_KEYS: ReadonlySet<string> = new Set(COLOR_VALUE_KEYS);
 
 /** The per-theme keys of a `color` declaration; each takes a built-in colour or hex. */
 const COLOR_THEME_KEY_SET: ReadonlySet<string> = new Set([
@@ -247,9 +249,7 @@ function enclosingLane(context: CompletionContext): AstNode | undefined {
     return undefined;
 }
 
-/** The keys a `break` line takes, in the order the printer writes them. */
-const BREAK_KEYS = ['after', 'before', 'duration'] as const;
-
+/** What each key of a `break` line means, offered as completion detail. */
 const BREAK_KEY_DETAIL: Record<(typeof BREAK_KEYS)[number], string> = {
     after: 'when the pause starts: an offset or a reference',
     before: 'when the pause ends: an offset or a reference',

@@ -855,7 +855,31 @@ describe('waves order: WV12 NL.W1101', () => {
     });
 
     it('a floating-milestone reference that closes a loop through lane order is left to the cycle check', async () => {
-        // m waits for c, c follows b, b waits for m: no explicit cycle.
+        // m waits for c, c follows b, b waits for m: every edge is an after: or lane order.
+        const ds = await check(
+            src(
+                'swimlane s',
+                '  item b duration:1w wave:w2 after:m',
+                '  item c duration:1w wave:w2',
+                'swimlane t',
+                '  item a duration:1w wave:w1',
+                '',
+                'milestone m "M" after:c',
+            ),
+        );
+        expect(ds.map((d) => [d.line, d.code, d.message])).toEqual([
+            [
+                3,
+                undefined,
+                'Circular dependency detected: b → m → c → b (c follows b in swimlane "s").',
+            ],
+        ]);
+    });
+
+    it('a floating-milestone reference whose loop needs a before: is warned, not left to the cycle check', async () => {
+        // m waits for a, c follows b, b waits for m: the loop b → m → c → b needs
+        // c's `before:m`, which never moves a date, so rule 25 reports nothing and
+        // both references are ignored by layout.
         const ds = await check(
             src(
                 'swimlane s',
@@ -867,12 +891,9 @@ describe('waves order: WV12 NL.W1101', () => {
                 'milestone m "M" after:a',
             ),
         );
-        expect(ds.map((d) => [d.line, d.code, d.message])).toEqual([
-            [
-                3,
-                undefined,
-                'Circular dependency detected: b → m → c → b (c follows b in swimlane "s").',
-            ],
+        expect(ds.map((d) => [d.line, d.code])).toEqual([
+            [9, 'NL.W1101'],
+            [10, 'NL.W1101'],
         ]);
     });
 

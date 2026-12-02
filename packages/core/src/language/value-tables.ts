@@ -120,12 +120,14 @@ export const COLOR_THEME_KEY_ALIASES: Readonly<Record<string, string>> = {
     greyscale: 'grayscale',
 };
 
+/** The style keys whose value is a color: a built-in name, a hex value or a declared `color`. */
+export const COLOR_VALUE_KEYS: readonly string[] = ['bg', 'fg', 'text'];
+
 /** Every key a `color` line takes (specs/dsl.md rule 17p). */
 export const COLOR_DECLARATION_KEYS: readonly string[] = [
     ...COLOR_THEME_KEYS,
     ...Object.keys(COLOR_THEME_KEY_ALIASES),
     'link',
-    'description',
 ];
 
 /** Values of `calendar:` on the `roadmap` line. */

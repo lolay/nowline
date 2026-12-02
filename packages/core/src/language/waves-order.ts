@@ -38,7 +38,7 @@ import { ISO_DATE_RE, propKey } from '../util/props.js';
 import { singleLine } from '../util/single-line.js';
 import { trackChildren, trackNodes } from './ast-walk.js';
 import { pieceWavesOf } from './breaks.js';
-import { buildDependencyGraph } from './dependency-graph.js';
+import { buildDependencyGraph, scheduleGraph } from './dependency-graph.js';
 import { displayName, lineOf } from './validator-utils.js';
 import { assignWaves, type WaveFinding, type WaveRefLookup } from './waves.js';
 
@@ -866,11 +866,11 @@ function flowOf(
     return parent < 0 ? lanes[slots[i].lane] : (slots[parent].node as GroupBlock | ParallelBlock);
 }
 
-// True when the reference `key:ref` on `entity` closes a cycle in the graph
-// `checkCircularDependencies` walks (../dependency-graph.ts): after:r on v is
-// the edge start(v) -> end(r), before:r on v is start(r) -> end(v), plus the
-// order layout schedules a lane's work in. Lanes and the milestones the scope
-// references take part, as they do there.
+// True when the reference `key:ref` on `entity` closes a cycle rule 25
+// reports (../dependency-graph.ts): after:r on v is the edge start(v) ->
+// end(r), plus the order layout schedules a lane's work in. A `before:` never
+// closes one: a loop that needs it is an overrun, not an error. Lanes and the
+// milestones the scope references take part, as they do there.
 function cycleTest(
     lanes: readonly SwimlaneDeclaration[],
     lookup: WaveRefLookup,
@@ -899,11 +899,12 @@ function cycleTest(
             collect(decl);
         }
     }
-    const graph = buildDependencyGraph([...lanes, ...milestones]);
+    const graph = scheduleGraph(buildDependencyGraph([...lanes, ...milestones]));
     return (entity, key, ref) => {
-        const own = key === 'after' ? graph.startOf(entity) : graph.endOf(entity);
-        const other = key === 'after' ? graph.endOfId(ref) : graph.startOfId(ref);
+        if (key !== 'after') return false;
+        const own = graph.startOf(entity);
+        const other = graph.endOfId(ref);
         if (own === undefined || other === undefined) return false;
-        return key === 'after' ? graph.reaches(other, own) : graph.reaches(own, other);
+        return graph.reaches(other, own);
     };
 }
