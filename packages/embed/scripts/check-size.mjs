@@ -3,7 +3,7 @@
 // Bundle-size gate for `@nowline/embed`. Runs in CI on every PR and
 // reports a failure if the gzipped IIFE exceeds the budget.
 //
-//   prod IIFE (dist/nowline.min.js)  ≤ 215 KB gzipped
+//   prod IIFE (dist/nowline.min.js)  ≤ 200 KB gzipped
 //
 // Also asserts:
 //   - no `node:*` literal survived in the IIFE (the
@@ -12,25 +12,21 @@
 //   - the LSP protocol and JSON-RPC connection layer stayed out of the
 //     IIFE (the `narrow-lsp-protocol` plugin in bundle.mjs must keep
 //     holding; without it they add ~17 KB gzipped).
+//   - the three #306 trims held: no `vscode-languageserver-types` or
+//     JSDoc parser (stub-documentation-provider, ~8 KB), no French
+//     diagnostic text (english-only-diagnostics, ~6.5 KB), and no
+//     pretty-printed grammar JSON (compact-grammar, ~1 KB).
 //
 // Budget rationale: the m4 plan started at 150 KB gzipped (vs.
-// Mermaid's ~200 KB). At first measurement the IIFE landed at ~163 KB
-// gzipped, with Langium + chevrotain + vscode-language-* contributing
-// ~100 KB gzipped — well under the 120 KB threshold the m4 handoff
-// named as the escalation trigger. Per that handoff's "next moves",
-// the cheap fix is a higher budget; we set 175 KB so we still beat
-// Mermaid by a comfortable margin while leaving headroom for
-// incremental growth. Waves (m2o) took the IIFE to ~194 KB: about
-// 6 KB of en/fr diagnostic text, the rest validator, barrier and
-// strip logic. The budget moved to 200 KB, the line the m4 plan set
-// for a serious review. `break` (the grammar, its rules, the
-// scheduling and exporter code and en/fr diagnostic text) took the
-// IIFE to ~205 KB, so the maintainer raised the budget to 210 KB in
-// that PR. The schedule-target validation (r3) took main to ~210.2 KB and
-// the maintainer raised the budget to 215 KB on 2026-12-02 rather than
-// start the review then. The next overage is the serious review: pre-bundled
-// grammars or a hand-rolled `.nowline` parser become attractive. The
-// review is lolay/nowline#306.
+// Mermaid's ~200 KB) and named 200 KB as the line for a serious review.
+// Feature growth (waves, `break`, schedule targets) took the IIFE past
+// it to ~210.4 KB under a budget raised step by step to 215 KB. The
+// review (lolay/nowline#306, specs/handoffs/embed-bundle-size-review.md)
+// found ~16 KB the embed carried but never ran, cut it with three
+// build-time plugins in bundle.mjs (byte-identical output), and brought
+// the IIFE to ~195.5 KB. The budget is back at 200 KB. The next overage
+// is not another bump: work the "next levers" list in the review first;
+// a hand-rolled `.nowline` parser is the last resort.
 //
 // The `--print-attribution` flag walks the esbuild metafile and prints
 // the top contributors so a Langium runtime regression surfaces with
@@ -44,7 +40,7 @@ import { gzipSync } from 'node:zlib';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
 
-const PROD_BUDGET = 215 * 1024;
+const PROD_BUDGET = 200 * 1024;
 
 const PROD_BUNDLE = resolve(root, 'dist/nowline.min.js');
 const META_PATH = resolve(root, 'dist/meta.json');
@@ -140,6 +136,32 @@ if (lspLeaks.length > 0) {
     process.exit(1);
 }
 
+// What the #306 trims keep out of the IIFE. These modules stay metafile
+// inputs (Langium's barrel imports them), so the check is on the bytes
+// each contributes to the output. Finding one means a plugin in
+// bundle.mjs stopped matching (a Langium or core layout change). The
+// last column is the most a module may contribute: nothing, except each
+// emptied French bundle, which minifies to its `{}` stub (~10 bytes).
+const TRIM_LEAK_PATTERNS = [
+    [/vscode-languageserver-types\//, 'stub-documentation-provider', 0],
+    [/langium\/lib\/documentation\/jsdoc\.js$/, 'stub-documentation-provider', 0],
+    [/i18n\/messages\.fr(-[A-Z]{2})?\.js$/, 'english-only-diagnostics', 16],
+];
+const iifeInputs =
+    meta.outputs[Object.keys(meta.outputs).find((k) => k.endsWith('nowline.min.js'))]?.inputs ?? {};
+const trimLeaks = Object.entries(iifeInputs).flatMap(([path, info]) =>
+    TRIM_LEAK_PATTERNS.filter(([re, , limit]) => re.test(path) && info.bytesInOutput > limit).map(
+        ([, plugin]) => `${path} (${plugin})`,
+    ),
+);
+if (/\n {2,}"\$type"/.test(text)) trimLeaks.push('pretty-printed grammar JSON (compact-grammar)');
+if (trimLeaks.length > 0) {
+    console.error(`  check-size: ${trimLeaks.length} trimmed input(s) came back into the IIFE:`);
+    for (const leak of trimLeaks) console.error(`    ${leak}`);
+    console.error('  check-size: see the #306 plugins in packages/embed/scripts/bundle.mjs.');
+    process.exit(1);
+}
+
 let ok = true;
 
 if (gz > PROD_BUDGET) {
@@ -151,7 +173,7 @@ if (gz > PROD_BUDGET) {
         '  check-size: run `pnpm --filter @nowline/embed check-size --print-attribution` to see the largest contributors.',
     );
     console.error(
-        '  check-size: review the m4 handoff before raising the budget again (pre-bundled grammars or a hand-rolled parser become attractive at this size).',
+        '  check-size: work the next levers in specs/handoffs/embed-bundle-size-review.md before raising the budget.',
     );
     ok = false;
 } else {

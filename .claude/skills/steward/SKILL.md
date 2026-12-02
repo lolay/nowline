@@ -55,7 +55,7 @@ On a PR push, CI runs only the two Linux cells. macOS and Windows run in the mer
 - **Build & test, Linux Node 26.** This is `make ci`, so it reproduces locally. If it's red in CI and green locally, suspect a stale branch, and merge `main`.
 - **Changelog.** Either the fragment is missing, the `no-changelog` label is missing, or the PR adds lines to `CHANGELOG.md`. It reruns when labels change, so adding the label is enough to retry it.
 - **Export determinism or snapshot mismatch.** This is a real byte change. Find the cause. Never run `make determinism-update` or update a snapshot to get green. Changing a golden is a deliberate product decision, and the PR body has to say so and list which goldens changed. Adding a new fixture and its new snapshot is fine; changing an existing one is not, unless the PR exists to make that change.
-- **Embed bundle size.** The budget is 210 KB gzipped. Say how much your change adds rather than raising the budget.
+- **Embed bundle size.** The budget is 200 KB gzipped (lolay/nowline#306 cut the bundle to ~195 KB). Say how much your change adds rather than raising the budget; past it, work the next levers in `specs/handoffs/embed-bundle-size-review.md` first.
 - **Kicked out of the merge queue.** This is almost always Windows, and almost always path handling: `pathToFileURL`, POSIX separators, CRLF. You can't run Windows here. Read the failing Vitest output, fix the path handling, and push. Don't rerun it hoping for a flake. Every Windows failure in this repo's history has been real ([`specs/ci.md`](../../../specs/ci.md) has the list).
 - **Lint workflows / lint man pages.** Run `make lint-workflows` and `make lint-man` locally (they need `actionlint`, `shellcheck` and `mandoc`).
 
