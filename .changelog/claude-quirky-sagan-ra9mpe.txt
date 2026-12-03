@@ -1,7 +1,0 @@
-```release-note:fixed
-`default` lines now apply the keys they were documented to carry, to every entity of that type that doesn't set the key itself: `default item` applies `status:`, `labels:` and `capacity:` (status colour, label chips, the capacity suffix, lane utilization and a sized item's duration); `default swimlane` applies `owner:` (the lane tab) and `status:`; `default parallel`, `default group`, `default milestone` and `default anchor` apply `owner:` and `status:`; `default footnote` applies `owner:`. The values reach the SVG, Mermaid, MS Project and XLSX exports like the entity's own. The entity's own value wins the whole key, so an item's `labels:` replaces the default list. Before, every one of these keys was silently ignored on a default line.
-```
-
-```release-note:changed
-Default lines are now checked like entity lines. A `status:` on a default line must be built in or declared in the roadmap section (an error otherwise). A key the entity doesn't accept is the warning `NL.W0700` (`default milestone ownr:sam`), and a key it accepts that a default doesn't apply is `NL.W0706`: `link:` on `default swimlane`, `parallel`, `group` or `roadmap`, and every non-style key on `default roadmap`. `after:` and `before:` on `default swimlane`, `default parallel` and `default group` are now errors, as on `default item`. Before, all of these passed without a diagnostic.
-```

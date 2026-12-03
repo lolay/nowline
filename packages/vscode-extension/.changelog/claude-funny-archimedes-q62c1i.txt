@@ -1,7 +1,0 @@
-```release-note:fixed
-Export… (and Save and the copy-PNG fallback) now read the export-only `.nowlinerc` keys the docs always said they did: `pdfPageSize`, `pdfOrientation`, `pdfMargin`, `fontSans`, `fontMono` and `headlessFonts` fill any `nowline.export.*` setting you have not set, unless `nowline.ignoreRcFile` is on, and the format picker opens on the rc `defaultFormat`. A setting left at its default no longer shadows the rc, and an external CLI set in `nowline.export.cliPath` is no longer handed `--page-size letter`, `--margin 36pt` or the like for settings you never touched. A bad value in the rc or a setting is reported in a warning (with an Open `.nowlinerc` action for an rc key) and the export runs with the default, the way the preview reports a bad width.
-```
-
-```release-note:fixed
-PNG export from VS Code is now the size `nowline.export.png.scale` says: the default of 1 is the SVG's own pixel width on both the in-process and the external-CLI path, which used to render at 2 when `--scale` was left off.
-```

@@ -1,3 +1,0 @@
-```release-note:added
-Highlighting, completion, hover and snippets for `break` lines under an item: `break` is highlighted, completes as a child of an item with `after:`, `before:` and `duration:`, hover states the pause in words, and the `break` and `item-break` snippets insert one.
-```

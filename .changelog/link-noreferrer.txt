@@ -1,3 +1,0 @@
-```release-note:security
-Rendered SVG links (item, roadmap, swimlane and footnote link tiles, and the "Powered by nowline" mark) now carry `rel="noopener noreferrer"`, so clicking one no longer sends the embedding page's address as the referrer.
-```

@@ -1,3 +1,0 @@
-```release-note:fixed
-Export to PDF works again. The bundled extension failed with "Invalid URL" when building a PDF, because pdfkit 0.20 resolves its data and standard fonts from `import.meta.url`, which the CommonJS bundle does not have.
-```

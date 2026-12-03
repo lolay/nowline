@@ -1,7 +1,0 @@
-```release-note:changed
-Item bars that sit side by side on a row now share one height: a shorter bar grows downward to match the tallest one on its row, including bars inside a group or parallel and the item beside it. Tops, captions and glyphs stay put; the progress strip rides the new bottom.
-```
-
-```release-note:fixed
-An item placed after a parallel whose first track is a titled group now lines up with that group's first bar, not with its header band.
-```

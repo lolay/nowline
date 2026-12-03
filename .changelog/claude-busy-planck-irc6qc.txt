@@ -1,3 +1,0 @@
-```release-note:fixed
-`icon:` and `capacity-icon:` in a style or `default` line can name a `symbol` declared in a `config:merge` include, so a shared icon file (`include "icons.nowline" roadmap:ignore`) no longer fails with `NL.E0811`. A name no merged file declares is still `NL.E0811`, at the same place, once includes are resolved; `config:ignore` and `config:isolate` includes still contribute no symbols.
-```

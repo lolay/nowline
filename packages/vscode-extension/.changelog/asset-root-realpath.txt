@@ -1,3 +1,0 @@
-```release-note:security
-The preview and Export now refuse a `logo:` that is a symbolic link to a file outside the asset root (`nowline.preview.assetRoot`, the `.nowlinerc` `assetRoot`, or the roadmap's folder). It is reported as a missing logo instead of being embedded.
-```

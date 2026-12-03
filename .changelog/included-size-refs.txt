@@ -1,7 +1,0 @@
-```release-note:fixed
-An undeclared `size:` in an included file is now an error, reported at the included file's line. Before, an included roadmap's `item b size:nope` passed `nowline main.nowline --dry-run --strict` without a diagnostic. A size must be declared earlier in the same file as the `size:` that names it, as it already was for the root file; an included file's sizes are not looked up in the including file, or the reverse.
-```
-
-```release-note:changed
-The size errors of Validation Rule 15 (a size that is not declared, or is used before its declaration) now carry the code `NL.E0304` in JSON diagnostics and are localized. The English wording is unchanged.
-```

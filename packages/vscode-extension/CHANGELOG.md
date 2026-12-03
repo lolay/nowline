@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.14.0] - 2026-12-03
+
+### Added
+
+- Highlighting and completion for `color` declarations: `color` and its `light:`, `dark:` and `grayscale:` keys are highlighted, `bg:`, `fg:` and `text:` complete the file's declared colors, the theme keys complete the built-in color names, and hovering a `color` declaration shows its value per theme.
+- Highlighting, completion, hover and snippets for `break` lines under an item: `break` is highlighted, completes as a child of an item with `after:`, `before:` and `duration:`, hover states the pause in words, and the `break` and `item-break` snippets insert one.
+
+### Changed
+
+- The `nowline.export.fonts.sans` and `.mono` descriptions no longer say an empty value uses the platform font probe: it uses `NOWLINE_FONT_SANS` / `NOWLINE_FONT_MONO` if set, then the `.nowlinerc` `fontSans` / `fontMono`, then the bundled DejaVu pair. `nowline.export.fonts.headless` now says it also ignores those variables and the rc fonts, and Export applies them in that order.
+
+### Fixed
+
+- Export… (and Save and the copy-PNG fallback) now read the export-only `.nowlinerc` keys the docs always said they did: `pdfPageSize`, `pdfOrientation`, `pdfMargin`, `fontSans`, `fontMono` and `headlessFonts` fill any `nowline.export.*` setting you have not set, unless `nowline.ignoreRcFile` is on, and the format picker opens on the rc `defaultFormat`. A setting left at its default no longer shadows the rc, and an external CLI set in `nowline.export.cliPath` is no longer handed `--page-size letter`, `--margin 36pt` or the like for settings you never touched. A bad value in the rc or a setting is reported in a warning (with an Open `.nowlinerc` action for an rc key) and the export runs with the default, the way the preview reports a bad width.
+- PNG export from VS Code is now the size `nowline.export.png.scale` says: the default of 1 is the SVG's own pixel width on both the in-process and the external-CLI path, which used to render at 2 when `--scale` was left off.
+- Copy SVG in the preview copies the same SVG as Save SVG and `nowline -f svg`, with the portable font stack, instead of the preview's own SVG, which names a font a pasted copy cannot load and so no longer fit its laid-out text.
+- Export to PDF works again. The bundled extension failed with "Invalid URL" when building a PDF, because pdfkit 0.20 resolves its data and standard fonts from `import.meta.url`, which the CommonJS bundle does not have.
+
+### Security
+
+- The preview and Export now refuse a `logo:` that is a symbolic link to a file outside the asset root (`nowline.preview.assetRoot`, the `.nowlinerc` `assetRoot`, or the roadmap's folder). It is reported as a missing logo instead of being embedded.
+
 ## [0.13.0] - 2026-11-13
 
 ### Fixed

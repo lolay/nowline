@@ -1,3 +1,0 @@
-```release-note:security
-The asset root now holds in the CLI (including `--serve`) and the VS Code preview and export, as it already did in the MCP server: a `logo:` that is a symbolic link to a file outside `--asset-root` (or the roadmap's directory) is refused and reported as a missing logo, where it was embedded in the output.
-```
