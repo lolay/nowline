@@ -91,14 +91,14 @@ m4.8 adds `@nowline/mcp` — a separate npm package (`packages/mcp/`) that ships
 
 ### Two install forms, one codebase
 
-- **MCP CLI** — harnesses reference `npx @nowline/mcp` in their MCP config (Grok Build's `.cursor/mcp.json`, VS Code settings, Claude Code). The harness spawns the server as a child process and communicates over stdin/stdout.
+- **MCP CLI** — harnesses reference `npx @nowline/mcp` in their MCP config (the Grok Build desktop app's `.cursor/mcp.json`, VS Code settings, Claude Code). The harness spawns the server as a child process and communicates over stdin/stdout.
 - **MCP Desktop** — the same `@nowline/mcp` package bundled as a `.mcpb` file, which Claude Desktop installs one-click from its Extensions directory and runs locally.
 
 Neither form requires a separate binary download. The `nowline` CLI binary's `--mcp` flag serves the same server for users who already have the CLI installed, and `nowline --mcp-install [<client>]` registers it with their harnesses; `npx @nowline/mcp` is the canonical path for hand-written harness configs.
 
 ### Distribution channels (marketplace-first)
 
-Where a harness has an official marketplace, publish there and **only** there. Skip community directories (cursor.directory). MCP servers have no public per-server marketplace record page (Cursor and VS Code surface them through in-editor, registry-backed galleries only), so official-client install deep links — "Add to Cursor" (`cursor://anysphere.cursor-deeplink/mcp/install`) and "Install in VS Code" (`vscode:mcp/install`) — are permitted on Nowline-owned surfaces (the `nowline.io/install/mcp` page) as a one-click shortcut to the same registry/`npx @nowline/mcp` config. Manual config is a fallback where neither applies.
+Where a harness has an official marketplace, publish there and **only** there. Skip community directories (cursor.directory). MCP servers have no public per-server marketplace record page (Grok Build and VS Code surface them through in-editor, registry-backed galleries only), so official-client install deep links — "Add to Cursor" (`cursor://anysphere.cursor-deeplink/mcp/install`) and "Install in VS Code" (`vscode:mcp/install`) — are permitted on Nowline-owned surfaces (the `nowline.io/install/mcp` page) as a one-click shortcut to the same registry/`npx @nowline/mcp` config. Manual config is a fallback where neither applies.
 
 | Channel | Form | How | CI |
 |---------|------|-----|-----|

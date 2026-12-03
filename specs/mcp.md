@@ -29,7 +29,7 @@ One codebase, two install wrappers — not two servers.
 
 | Form | What it is | How it installs | Transport |
 |------|------------|-----------------|-----------|
-| **MCP CLI** | `@nowline/mcp` spawned by the harness | `npx @nowline/mcp` in Grok Build's `.cursor/mcp.json`, VS Code MCP settings, Claude Code `.mcp.json`, Codex `config.toml`, Gemini CLI extension | stdio (primary) |
+| **MCP CLI** | `@nowline/mcp` spawned by the harness | `npx @nowline/mcp` in the Grok Build desktop app's `.cursor/mcp.json`, VS Code MCP settings, Claude Code `.mcp.json`, Codex `config.toml`, Gemini CLI extension | stdio (primary) |
 | **MCP Desktop** | The same package as a one-click bundle | `.mcpb` in Claude's Desktop Extensions directory | stdio (Claude Desktop spawns it locally) |
 
 Which form a harness uses depends on whether it is a terminal/IDE harness (MCP CLI) or a GUI desktop app (MCP Desktop). The server code, tool surface, and resources are identical.
