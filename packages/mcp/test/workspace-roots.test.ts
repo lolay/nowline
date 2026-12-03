@@ -13,8 +13,14 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Client } from '@modelcontextprotocol/client';
+import {
+    CLIENT_CAPABILITIES_META_KEY,
+    McpServer,
+    PROTOCOL_VERSION_META_KEY,
+    type ServerContext,
+} from '@modelcontextprotocol/server';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { rootsFromUris } from '../src/workspace-roots.js';
+import { createWorkspaceRoots, rootsFromUris } from '../src/workspace-roots.js';
 import { connectEra, type Era, requestsSent } from './support/connect.js';
 
 const MINIMAL = [
@@ -339,6 +345,48 @@ describe.each(['2025', '2026'] as const)(
         });
     },
 );
+
+// ---- Untrusted roots answers -------------------------------------------------
+
+describe('2026-07-28 roots answer the SDK does not validate', () => {
+    /** A 2026-07-28 tool-call context declaring `roots`, optionally carrying a retry's answer. */
+    function modernCtx(inputResponses?: Record<string, unknown>): ServerContext {
+        return {
+            mcpReq: {
+                envelope: {
+                    [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
+                    [CLIENT_CAPABILITIES_META_KEY]: { roots: {} },
+                },
+                inputResponses,
+            },
+        } as unknown as ServerContext;
+    }
+
+    function rootsFor() {
+        return createWorkspaceRoots(new McpServer({ name: 't', version: '0' }), undefined);
+    }
+
+    it('skips entries without a string uri and keeps the usable ones', async () => {
+        const roots = rootsFor();
+        const answer = { roots: { roots: [null, 7, { uri: 5 }, { uri: fileUri(rootA) }] } };
+        await expect(roots(modernCtx(answer))).resolves.toEqual({
+            primary: rootA,
+            allowed: [rootA],
+        });
+        // Cached: the next call doesn't ask again.
+        await expect(roots(modernCtx())).resolves.toEqual({ primary: rootA, allowed: [rootA] });
+    });
+
+    it('settles on cwd when no entry is usable, and does not ask again', async () => {
+        const roots = rootsFor();
+        const cwd = path.resolve(process.cwd());
+        await expect(roots(modernCtx({ roots: { roots: [null] } }))).resolves.toEqual({
+            primary: cwd,
+            allowed: [cwd],
+        });
+        await expect(roots(modernCtx())).resolves.toEqual({ primary: cwd, allowed: [cwd] });
+    });
+});
 
 // ---- URI conversion ---------------------------------------------------------
 

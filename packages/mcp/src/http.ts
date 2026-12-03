@@ -41,9 +41,15 @@ export type McpHttpRequestHandler = ((
  * a modern client can keep a `subscriptions/listen` stream open, and
  * `http.Server.close()` waits for it.
  */
-export function createMcpHttpHandler(createServer: () => McpServer): McpHttpRequestHandler {
-    const mcp = createMcpHandler(createServer);
-    const serve = toNodeHandler(mcp);
+export function createMcpHttpHandler(
+    createServer: () => McpServer,
+    opts: { onerror?: (error: Error) => void } = {},
+): McpHttpRequestHandler {
+    // Rejected requests (a header that doesn't match the body, an unsupported
+    // revision) and handler failures reach the client only as a status code;
+    // `onerror` is where the server side gets to see them.
+    const mcp = createMcpHandler(createServer, { onerror: opts.onerror });
+    const serve = toNodeHandler(mcp, { onerror: opts.onerror });
     const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
         const rejection = localRequestRejection(req);
         if (rejection !== undefined) {

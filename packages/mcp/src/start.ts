@@ -60,6 +60,12 @@ export function mcpServerOptions(root: string | undefined, version?: string): Mc
     };
 }
 
+/** Out-of-band server errors go to stderr: on stdio, stdout is the protocol. */
+function logError(error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`nowline-mcp: ${message}\n`);
+}
+
 /**
  * The stdio wire with a `closed` promise. `serveStdio` owns `onclose` (it
  * assigns it), so the way to learn the connection ended is to override
@@ -99,19 +105,15 @@ export async function startMcpServer(opts: StartMcpServerOptions = {}): Promise<
 
     if (port === undefined) {
         // serveStdio picks the era from the connection's first message and
-        // serves 2025 and 2026-07-28 clients alike. stdout is the protocol,
-        // so errors go to stderr.
+        // serves 2025 and 2026-07-28 clients alike.
         const wire = new ClosingStdioTransport(opts.stdio);
-        serveStdio(factory, {
-            transport: wire,
-            onerror: (error) => process.stderr.write(`nowline-mcp: ${error.message}\n`),
-        });
+        serveStdio(factory, { transport: wire, onerror: logError });
         await wire.closed;
         return;
     }
 
     // Streamable HTTP, one server per request (see http.ts).
-    const handler = createMcpHttpHandler(httpFactory);
+    const handler = createMcpHttpHandler(httpFactory, { onerror: logError });
     const httpServer = createServer(handler);
     const onListening =
         opts.onListening ??
@@ -119,14 +121,15 @@ export async function startMcpServer(opts: StartMcpServerOptions = {}): Promise<
             process.stderr.write(`nowline-mcp: Streamable HTTP listening on ${url}\n`));
 
     await new Promise<void>((resolve, reject) => {
-        // A 2026-07-28 client can hold a `subscriptions/listen` stream open
-        // indefinitely and httpServer.close() waits for open connections, so
-        // close the handler (which ends those streams) first.
+        // Stop accepting, let 2025 requests in flight finish, and drop idle
+        // keep-alive sockets. A 2026-07-28 client can hold a
+        // `subscriptions/listen` stream open indefinitely, which would keep
+        // httpServer.close() waiting, so closing the handler ends those (and
+        // aborts any 2026 exchange still running).
         const stop = () => {
-            void handler.close().finally(() => {
-                httpServer.close();
-                httpServer.closeAllConnections();
-            });
+            httpServer.close();
+            httpServer.closeIdleConnections();
+            handler.close().catch(logError);
         };
         httpServer.once('error', reject);
         httpServer.once('close', () => {

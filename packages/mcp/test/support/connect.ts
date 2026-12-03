@@ -58,23 +58,25 @@ export async function connectEra(era: Era, opts: ConnectOptions = {}): Promise<C
         },
     );
     opts.prepare?.(client);
-    await client.connect(clientTransport);
+    const close = async () => {
+        await client.close().catch(() => {});
+        await handle.close().catch(() => {});
+        await clientTransport.close().catch(() => {});
+    };
 
-    if (era === '2026') {
-        expect(client.getDiscoverResult(), 'the connection must be 2026-07-28').toBeDefined();
-    } else {
-        expect(client.getDiscoverResult(), 'the connection must be 2025').toBeUndefined();
+    try {
+        await client.connect(clientTransport);
+        if (era === '2026') {
+            expect(client.getDiscoverResult(), 'the connection must be 2026-07-28').toBeDefined();
+        } else {
+            expect(client.getDiscoverResult(), 'the connection must be 2025').toBeUndefined();
+        }
+    } catch (err) {
+        await close();
+        throw err;
     }
 
-    return {
-        client,
-        sent,
-        close: async () => {
-            await client.close().catch(() => {});
-            await handle.close().catch(() => {});
-            await clientTransport.close().catch(() => {});
-        },
-    };
+    return { client, sent, close };
 }
 
 /** The server-to-client requests (not notifications or responses) in `sent`, by method. */

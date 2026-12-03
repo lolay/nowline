@@ -55,7 +55,7 @@ for (const era of ERAS) {
     describe(`protocol ${era}`, () => {
         let tmpDir: string;
         let client: Client;
-        let connected: Connected;
+        let connected: Connected | undefined;
 
         beforeAll(async () => {
             tmpDir = mkdtempSync(path.join(os.tmpdir(), 'nowline-mcp-test-'));
@@ -68,7 +68,8 @@ for (const era of ERAS) {
         });
 
         afterAll(async () => {
-            await connected.close();
+            // Undefined when connectEra failed in beforeAll; don't mask that failure.
+            await connected?.close();
             try {
                 rmSync(tmpDir, { recursive: true, force: true });
             } catch {
@@ -1237,7 +1238,7 @@ for (const era of ERAS) {
         // ---- export delivery parameter ----------------------------------------------
 
         describe('@nowline/mcp — export delivery parameter', () => {
-            let delivery: Connected;
+            let delivery: Connected | undefined;
             let deliveryClient: Client;
             let deliveryTmpDir: string;
 
@@ -1250,7 +1251,8 @@ for (const era of ERAS) {
             });
 
             afterAll(async () => {
-                await delivery.close();
+                // Undefined when connectEra failed in beforeAll; don't mask that failure.
+                await delivery?.close();
                 try {
                     rmSync(deliveryTmpDir, { recursive: true, force: true });
                 } catch {

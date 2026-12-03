@@ -190,10 +190,10 @@ describe('startMcpServer over HTTP', () => {
             }
             expect(asked).toBe(0);
         } finally {
+            // Stop the listener and its signal handlers even when an assertion failed.
             await Promise.all(clients.map((c) => c.close().catch(() => {})));
+            process.emit('SIGTERM');
+            await done;
         }
-
-        process.emit('SIGTERM');
-        await done;
     });
 });

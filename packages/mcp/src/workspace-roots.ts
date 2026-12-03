@@ -129,10 +129,11 @@ export function createWorkspaceRoots(
         }
         // This is the retry. Whatever it carries settles the question, so a
         // client that declines or answers badly can't loop us.
+        // The answer is client data the SDK does not validate: keep only entries
+        // with a string `uri`, so a malformed one settles on cwd like any other.
         const view = inputResponse(responses, 'roots');
-        modernCache =
-            (view.kind === 'roots' ? rootsFromUris(view.roots.map((r) => r.uri)) : undefined) ??
-            fallback;
+        const uris = view.kind === 'roots' ? view.roots.flatMap(rootUri) : [];
+        modernCache = rootsFromUris(uris) ?? fallback;
         return modernCache;
     }
 
@@ -141,6 +142,13 @@ export function createWorkspaceRoots(
         legacyCache ??= fetchLegacyRoots();
         return legacyCache;
     };
+}
+
+/** The `uri` of one entry of an untrusted `roots/list` answer, or nothing when it has none. */
+function rootUri(entry: unknown): string[] {
+    if (entry === null || typeof entry !== 'object') return [];
+    const uri = (entry as { uri?: unknown }).uri;
+    return typeof uri === 'string' ? [uri] : [];
 }
 
 /** Whether the absolute path `abs` is one of the allowed roots or inside one. */
