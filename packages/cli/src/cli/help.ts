@@ -145,6 +145,8 @@ MCP OPTIONS
                           File paths are resolved and restricted to this root.
                           With --mcp-install, written into the registered
                           command.
+      --no-skills         Don't serve the roadmap Agent Skill through MCP. The
+                          Nowline plugin passes this; it has its own copy.
       --scope <s>         --mcp-install target: user (default, every
                           project) or project (config files in cwd).
       --server <s>        What --mcp-install registers: self (default, this

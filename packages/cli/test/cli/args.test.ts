@@ -218,6 +218,11 @@ describe('parseArgv — MCP install', () => {
         expect(r).toMatchObject({ dryRun: true, scope: 'project', server: 'npx', root: 'docs' });
     });
 
+    it('--no-skills is off unless given', () => {
+        expect(parseArgv(['--mcp']).noSkills).toBe(false);
+        expect(parseArgv(['--mcp', '--no-skills']).noSkills).toBe(true);
+    });
+
     it('leaves --scope and --server undefined when omitted', () => {
         const r = parseArgv(['--mcp-install']);
         expect(r.scope).toBeUndefined();

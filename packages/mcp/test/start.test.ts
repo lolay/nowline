@@ -47,6 +47,12 @@ describe('mcpServerOptions', () => {
         }
     });
 
+    it('leaves skills on unless told otherwise', () => {
+        expect(mcpServerOptions(undefined)).not.toHaveProperty('skills');
+        expect(mcpServerOptions(undefined, undefined, true)).not.toHaveProperty('skills');
+        expect(mcpServerOptions(undefined, undefined, false)).toMatchObject({ skills: false });
+    });
+
     it('reports the package version unless one is given', () => {
         expect(mcpServerOptions(undefined).version).toBe(pkgVersion);
         expect(mcpServerOptions(undefined, '9.9.9').version).toBe('9.9.9');
@@ -137,6 +143,43 @@ describe('startMcpServer over stdio', () => {
         stdin.end();
         await done;
         expect(stopped).toBe(true);
+    });
+});
+
+describe('startMcpServer skills', () => {
+    const discover = {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'server/discover',
+        params: {
+            _meta: {
+                'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+                'io.modelcontextprotocol/clientInfo': { name: 'start-test', version: '0.0.0' },
+                'io.modelcontextprotocol/clientCapabilities': {},
+            },
+        },
+    };
+
+    it.each([
+        ['by default', undefined, true],
+        ['with skills: true', true, true],
+        ['not with skills: false', false, false],
+    ])('serves the Skills extension %s', async (_name, skills, declared) => {
+        const stdin = new PassThrough();
+        const stdout = new PassThrough();
+        const replies = readMessages(stdout);
+        const done = startMcpServer({ stdio: { stdin, stdout }, skills });
+
+        stdin.write(`${JSON.stringify(discover)}\n`);
+        const reply = (await replies.next()) as {
+            result: { capabilities: { extensions?: Record<string, unknown> } };
+        };
+        expect(
+            'io.modelcontextprotocol/skills' in (reply.result.capabilities.extensions ?? {}),
+        ).toBe(declared);
+
+        stdin.end();
+        await done;
     });
 });
 

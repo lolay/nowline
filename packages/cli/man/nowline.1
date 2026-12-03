@@ -25,6 +25,7 @@
 .Nm
 .Fl -mcp
 .Op Fl -root Ar dir
+.Op Fl -no-skills
 .Nm
 .Fl -mcp-install
 .Op Ar client
@@ -541,6 +542,11 @@ when the client has none.
 With
 .Fl -mcp-install ,
 it is written into the registered command as an absolute path.
+.It Fl -no-skills
+Do not serve the
+.Sy roadmap
+Agent Skill through MCP.
+The Nowline plugin passes this, because it carries its own copy of the skill.
 .It Fl -scope Ar scope
 Where
 .Fl -mcp-install

@@ -299,6 +299,31 @@ describeBuilt('CLI --mcp flag (requires `pnpm build`)', () => {
         });
     });
 
+    // specs/agent-skill.md § Skill over MCP: the plugin passes --no-skills so a
+    // plugin user gets the skill once. Without the flag the server serves it.
+    it.each([
+        [[], true],
+        [['--no-skills'], false],
+    ])('nowline --mcp %j declares the Skills extension: %s', async (flags, declared) => {
+        const [init] = (await mcpSession(
+            ['--mcp', ...flags],
+            [
+                {
+                    jsonrpc: '2.0',
+                    id: 1,
+                    method: 'initialize',
+                    params: {
+                        protocolVersion: '2025-06-18',
+                        capabilities: {},
+                        clientInfo: { name: 'nowline-cli-test', version: '0.0.1' },
+                    },
+                },
+            ],
+        )) as [{ result?: { capabilities?: { extensions?: Record<string, unknown> } } }];
+        const extensions = init.result?.capabilities?.extensions ?? {};
+        expect('io.modelcontextprotocol/skills' in extensions).toBe(declared);
+    });
+
     it('--mcp --port with a non-numeric value exits 2', async () => {
         const result = await runCliBuilt(['--mcp', '--port', 'abc']);
         expect(result.exitCode).toBe(2);
