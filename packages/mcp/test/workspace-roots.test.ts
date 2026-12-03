@@ -2,15 +2,26 @@
 // server resolves paths against the roots a client advertises, follows
 // notifications/roots/list_changed, and falls back to process.cwd() when the
 // client has no roots.
+//
+// Every case runs through `serveStdio`, the entry nowline-mcp uses. On 2025 the
+// server pushes `roots/list`; on 2026-07-28 it may not, and asks by multi
+// round-trip instead (the tool call returns `input_required`, the client
+// answers and retries).
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import type { Client } from '@modelcontextprotocol/client';
+import {
+    CLIENT_CAPABILITIES_META_KEY,
+    McpServer,
+    PROTOCOL_VERSION_META_KEY,
+    type ServerContext,
+} from '@modelcontextprotocol/server';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { createMcpServer } from '../src/server.js';
-import { rootsFromUris } from '../src/workspace-roots.js';
+import { createWorkspaceRoots, rootsFromUris } from '../src/workspace-roots.js';
+import { connectEra, type Era, requestsSent } from './support/connect.js';
 
 const MINIMAL = [
     'nowline v1',
@@ -48,8 +59,10 @@ afterAll(() => {
 
 interface FakeClient {
     client: Client;
-    /** How many roots/list requests the server sent. */
+    /** How many times the client's roots/list handler ran. */
     listCalls: () => number;
+    /** Every message the server wrote to the wire. */
+    sent: () => readonly import('@modelcontextprotocol/client').JSONRPCMessage[];
     setRoots: (uris: string[]) => void;
     close: () => Promise<void>;
 }
@@ -60,39 +73,37 @@ afterEach(async () => {
     await Promise.all(open.splice(0).map((c) => c.close()));
 });
 
-async function connect(opts: {
-    roots?: string[];
-    advertiseRoots: boolean;
-    allowedRoot?: string;
-    failRootsList?: boolean;
-}): Promise<FakeClient> {
+async function connect(
+    era: Era,
+    opts: {
+        roots?: string[];
+        advertiseRoots: boolean;
+        allowedRoot?: string;
+        failRootsList?: boolean;
+    },
+): Promise<FakeClient> {
     let uris = opts.roots ?? [];
     let calls = 0;
-    const server = createMcpServer({ allowedRoot: opts.allowedRoot });
-    const client = new Client(
-        { name: 'roots-test-client', version: '1.0.0' },
-        { capabilities: opts.advertiseRoots ? { roots: { listChanged: true } } : {} },
-    );
-    if (opts.advertiseRoots) {
-        client.setRequestHandler('roots/list', async () => {
-            calls++;
-            if (opts.failRootsList) throw new Error('roots unavailable');
-            return { roots: uris.map((uri) => ({ uri })) };
-        });
-    }
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    await client.connect(clientTransport);
+    const { client, sent, close } = await connectEra(era, {
+        server: { allowedRoot: opts.allowedRoot },
+        capabilities: opts.advertiseRoots ? { roots: { listChanged: true } } : {},
+        prepare: (c) => {
+            if (!opts.advertiseRoots) return;
+            c.setRequestHandler('roots/list', async () => {
+                calls++;
+                if (opts.failRootsList) throw new Error('roots unavailable');
+                return { roots: uris.map((uri) => ({ uri })) };
+            });
+        },
+    });
     const fake: FakeClient = {
         client,
         listCalls: () => calls,
+        sent: () => sent,
         setRoots: (next) => {
             uris = next;
         },
-        close: async () => {
-            await clientTransport.close().catch(() => {});
-            await serverTransport.close().catch(() => {});
-        },
+        close,
     };
     open.push(fake);
     return fake;
@@ -122,9 +133,9 @@ function errorCode(result: Awaited<ReturnType<Client['callTool']>>): string {
 
 // ---- Client that advertises roots -------------------------------------------
 
-describe('client with the roots capability', () => {
+describe('2025 client with the roots capability', () => {
     it('resolves relative paths and the default list directory against the first root', async () => {
-        const { client, listCalls } = await connect({
+        const { client, listCalls } = await connect('2025', {
             advertiseRoots: true,
             roots: [fileUri(rootA), fileUri(rootB)],
         });
@@ -142,7 +153,7 @@ describe('client with the roots capability', () => {
     });
 
     it('allows paths inside any root and rejects paths outside all of them', async () => {
-        const { client } = await connect({
+        const { client } = await connect('2025', {
             advertiseRoots: true,
             roots: [fileUri(rootA), fileUri(rootB)],
         });
@@ -160,7 +171,7 @@ describe('client with the roots capability', () => {
     });
 
     it('creates files in the first root', async () => {
-        const { client } = await connect({ advertiseRoots: true, roots: [fileUri(rootA)] });
+        const { client } = await connect('2025', { advertiseRoots: true, roots: [fileUri(rootA)] });
         const result = await client.callTool({
             name: 'create',
             arguments: { path: 'created.nowline', source: MINIMAL },
@@ -173,7 +184,7 @@ describe('client with the roots capability', () => {
     });
 
     it('re-reads roots after notifications/roots/list_changed', async () => {
-        const fake = await connect({ advertiseRoots: true, roots: [fileUri(rootA)] });
+        const fake = await connect('2025', { advertiseRoots: true, roots: [fileUri(rootA)] });
         expect(await listPaths(fake.client)).toEqual([path.join(rootA, 'alpha.nowline')]);
 
         fake.setRoots([fileUri(rootB)]);
@@ -190,7 +201,7 @@ describe('client with the roots capability', () => {
     });
 
     it('falls back to cwd when the client lists no roots', async () => {
-        const { client, listCalls } = await connect({ advertiseRoots: true, roots: [] });
+        const { client, listCalls } = await connect('2025', { advertiseRoots: true, roots: [] });
         // Inside the cwd root, a missing file is NOT_FOUND, not OUT_OF_ROOT.
         const read = await readPath(client, CWD_PROBE());
         expect(errorCode(read)).toBe('NL.MCP.NOT_FOUND');
@@ -198,7 +209,7 @@ describe('client with the roots capability', () => {
     });
 
     it('falls back to cwd when roots/list fails', async () => {
-        const { client } = await connect({
+        const { client } = await connect('2025', {
             advertiseRoots: true,
             roots: [fileUri(rootA)],
             failRootsList: true,
@@ -209,7 +220,7 @@ describe('client with the roots capability', () => {
     });
 
     it('never asks the client when an explicit root is configured', async () => {
-        const { client, listCalls } = await connect({
+        const { client, listCalls } = await connect('2025', {
             advertiseRoots: true,
             roots: [fileUri(rootB)],
             allowedRoot: rootA,
@@ -223,9 +234,9 @@ describe('client with the roots capability', () => {
 
 // ---- Client without roots ---------------------------------------------------
 
-describe('client without the roots capability', () => {
+describe('2025 client without the roots capability', () => {
     it('resolves paths against process.cwd()', async () => {
-        const { client } = await connect({ advertiseRoots: false });
+        const { client } = await connect('2025', { advertiseRoots: false });
         // Inside the cwd root, a missing file is NOT_FOUND, not OUT_OF_ROOT.
         const read = await readPath(client, CWD_PROBE());
         expect(errorCode(read)).toBe('NL.MCP.NOT_FOUND');
@@ -233,6 +244,147 @@ describe('client without the roots capability', () => {
         const out = await readPath(client, path.join(rootA, 'alpha.nowline'));
         expect(out.isError).toBe(true);
         expect(errorCode(out)).toBe('NL.MCP.OUT_OF_ROOT');
+    });
+});
+
+// ---- 2026-07-28 client ------------------------------------------------------
+
+describe('2026-07-28 client', () => {
+    /** `roots/list` requests the server pushed; there must never be one. */
+    const pushed = (fake: FakeClient) => requestsSent(fake.sent(), 'roots/list');
+
+    it('is asked by multi round-trip, once, and resolves against the first root', async () => {
+        const fake = await connect('2026', {
+            advertiseRoots: true,
+            roots: [fileUri(rootA), fileUri(rootB)],
+        });
+
+        expect(await listPaths(fake.client)).toEqual([path.join(rootA, 'alpha.nowline')]);
+        const read = await readPath(fake.client, 'alpha.nowline');
+        expect(read.isError).toBeFalsy();
+        expect((read.structuredContent as { path: string }).path).toBe(
+            path.join(rootA, 'alpha.nowline'),
+        );
+        const inB = await readPath(fake.client, path.join(rootB, 'beta.nowline'));
+        expect(inB.isError).toBeFalsy();
+        const out = await readPath(fake.client, path.join(outside, 'gamma.nowline'));
+        expect(errorCode(out)).toBe('NL.MCP.OUT_OF_ROOT');
+
+        // Four path-needing calls, one answer: it is cached for the instance.
+        expect(fake.listCalls()).toBe(1);
+        expect(pushed(fake)).toHaveLength(0);
+    });
+
+    it('never asks when an explicit root is configured', async () => {
+        const fake = await connect('2026', {
+            advertiseRoots: true,
+            roots: [fileUri(rootB)],
+            allowedRoot: rootA,
+        });
+        expect(await listPaths(fake.client)).toEqual([path.join(rootA, 'alpha.nowline')]);
+        const inB = await readPath(fake.client, path.join(rootB, 'beta.nowline'));
+        expect(inB.isError).toBe(true);
+        expect(fake.listCalls()).toBe(0);
+        expect(pushed(fake)).toHaveLength(0);
+    });
+
+    it('resolves against cwd when the client does not declare roots', async () => {
+        const fake = await connect('2026', { advertiseRoots: false });
+        const read = await readPath(fake.client, CWD_PROBE());
+        expect(errorCode(read)).toBe('NL.MCP.NOT_FOUND');
+        const out = await readPath(fake.client, path.join(rootA, 'alpha.nowline'));
+        expect(errorCode(out)).toBe('NL.MCP.OUT_OF_ROOT');
+        expect(pushed(fake)).toHaveLength(0);
+    });
+
+    it('resolves against cwd when the client lists no usable root', async () => {
+        const fake = await connect('2026', {
+            advertiseRoots: true,
+            roots: ['https://example.com/repo'],
+        });
+        const read = await readPath(fake.client, CWD_PROBE());
+        expect(errorCode(read)).toBe('NL.MCP.NOT_FOUND');
+        expect(fake.listCalls()).toBe(1);
+        // Settled: a second call does not ask again.
+        await readPath(fake.client, CWD_PROBE());
+        expect(fake.listCalls()).toBe(1);
+    });
+
+    it('does not follow a roots change: the answer lasts for the connection', async () => {
+        const fake = await connect('2026', { advertiseRoots: true, roots: [fileUri(rootA)] });
+        expect(await listPaths(fake.client)).toEqual([path.join(rootA, 'alpha.nowline')]);
+        fake.setRoots([fileUri(rootB)]);
+        expect(await listPaths(fake.client)).toEqual([path.join(rootA, 'alpha.nowline')]);
+        expect(fake.listCalls()).toBe(1);
+    });
+});
+
+// ---- Calls that read no file -------------------------------------------------
+
+describe.each(['2025', '2026'] as const)(
+    '%s client, convert to nowline from inline source',
+    (era) => {
+        it('never asks for roots', async () => {
+            // The JSON AST comes from a client without roots, so producing it asks nobody.
+            const plain = await connect(era, { advertiseRoots: false });
+            const toJson = await plain.client.callTool({
+                name: 'convert',
+                arguments: { source: MINIMAL, to: 'json' },
+            });
+            expect(toJson.isError).toBeFalsy();
+            const ast = (toJson.structuredContent as { result: string }).result;
+
+            const fake = await connect(era, { advertiseRoots: true, roots: [fileUri(rootA)] });
+            const result = await fake.client.callTool({
+                name: 'convert',
+                arguments: { source: ast, to: 'nowline' },
+            });
+            expect(result.isError).toBeFalsy();
+            expect((result.structuredContent as { result: string }).result).toContain('nowline v1');
+            expect(fake.listCalls()).toBe(0);
+        });
+    },
+);
+
+// ---- Untrusted roots answers -------------------------------------------------
+
+describe('2026-07-28 roots answer the SDK does not validate', () => {
+    /** A 2026-07-28 tool-call context declaring `roots`, optionally carrying a retry's answer. */
+    function modernCtx(inputResponses?: Record<string, unknown>): ServerContext {
+        return {
+            mcpReq: {
+                envelope: {
+                    [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
+                    [CLIENT_CAPABILITIES_META_KEY]: { roots: {} },
+                },
+                inputResponses,
+            },
+        } as unknown as ServerContext;
+    }
+
+    function rootsFor() {
+        return createWorkspaceRoots(new McpServer({ name: 't', version: '0' }), undefined);
+    }
+
+    it('skips entries without a string uri and keeps the usable ones', async () => {
+        const roots = rootsFor();
+        const answer = { roots: { roots: [null, 7, { uri: 5 }, { uri: fileUri(rootA) }] } };
+        await expect(roots(modernCtx(answer))).resolves.toEqual({
+            primary: rootA,
+            allowed: [rootA],
+        });
+        // Cached: the next call doesn't ask again.
+        await expect(roots(modernCtx())).resolves.toEqual({ primary: rootA, allowed: [rootA] });
+    });
+
+    it('settles on cwd when no entry is usable, and does not ask again', async () => {
+        const roots = rootsFor();
+        const cwd = path.resolve(process.cwd());
+        await expect(roots(modernCtx({ roots: { roots: [null] } }))).resolves.toEqual({
+            primary: cwd,
+            allowed: [cwd],
+        });
+        await expect(roots(modernCtx())).resolves.toEqual({ primary: cwd, allowed: [cwd] });
     });
 });
 

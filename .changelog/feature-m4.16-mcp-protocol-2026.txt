@@ -1,0 +1,7 @@
+```release-note:added
+`@nowline/mcp` and `nowline --mcp` serve MCP protocol revision 2026-07-28 alongside 2025-11-25, over stdio and over `--port` (Streamable HTTP). A client that negotiates either revision works with no flag. On 2026-07-28 the server's name, version and icons arrive in `_meta['io.modelcontextprotocol/serverInfo']` and in `server/discover` instead of the `initialize` response, and MCP Apps hosts are still detected, so `render` still returns the lean in-chat preview to them.
+```
+
+```release-note:changed
+On a 2026-07-28 connection the server no longer sends `roots/list` itself, since that revision does not allow it. Without `--root` it asks a client that declares roots by returning `input_required` from the first tool call that needs a path, and caches the answer for the connection. It does not follow later roots changes there, because `notifications/roots/list_changed` no longer exists. `--port` never asks the client for roots on either revision (`--root`, else the working directory). 2025 connections are unchanged.
+```
