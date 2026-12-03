@@ -7,7 +7,15 @@
 // those limits. It runs against the real folder and, first, against a
 // deliberately broken one, so a lint that passes everything can't go green.
 
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    mkdirSync,
+    mkdtempSync,
+    readdirSync,
+    readFileSync,
+    rmSync,
+    symlinkSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -25,6 +33,7 @@ interface SkillFile {
     /** Path relative to the skill folder, always with `/`. */
     rel: string;
     bytes: Buffer;
+    isLink: boolean;
 }
 
 function collect(dir: string, base = dir): SkillFile[] {
@@ -37,6 +46,7 @@ function collect(dir: string, base = dir): SkillFile[] {
             files.push({
                 rel: path.relative(base, full).split(path.sep).join('/'),
                 bytes: readFileSync(full),
+                isLink: entry.isSymbolicLink(),
             });
         }
     }
@@ -55,7 +65,7 @@ function isText(bytes: Buffer): boolean {
 
 /** Top-level `key: value` pairs of the leading `---` block; single-line scalars only. */
 function parseFrontmatter(text: string): Map<string, string> | undefined {
-    const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text);
+    const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
     if (!match) return undefined;
     const fields = new Map<string, string>();
     for (const line of match[1].split(/\r?\n/)) {
@@ -105,6 +115,7 @@ function lintSkillFolder(dir: string): string[] {
     let total = 0;
     for (const file of files) {
         total += file.bytes.length;
+        if (file.isLink) problems.push(`${file.rel} is a symlink`);
         if (!isText(file.bytes)) problems.push(`${file.rel} is not UTF-8 text`);
         if (file.bytes.length > MAX_FILE_BYTES) {
             problems.push(`${file.rel} is ${file.bytes.length} bytes, over ${MAX_FILE_BYTES}`);
@@ -160,6 +171,14 @@ describe('the lint itself', () => {
         expect(lintSkillFolder(skill('heavy', files)).join('\n')).toContain('the folder is');
     });
 
+    it('fails a symlink, and accepts frontmatter that ends the file', () => {
+        const dir = skill('linked', { 'SKILL.md': '---\nname: linked\ndescription: Linked.\n---' });
+        expect(lintSkillFolder(dir)).toEqual([]);
+        writeFileSync(path.join(scratch, 'target.md'), 'text');
+        symlinkSync(path.join(scratch, 'target.md'), path.join(dir, 'link.md'));
+        expect(lintSkillFolder(dir)).toContain('link.md is a symlink');
+    });
+
     it('fails a folder with no SKILL.md or no frontmatter', () => {
         expect(lintSkillFolder(skill('empty', { 'notes.md': 'hi' }))).toContain(
             'SKILL.md is missing',
@@ -175,10 +194,12 @@ describe('plugins/nowline/skills/roadmap', () => {
         expect(lintSkillFolder(SKILL_DIR)).toEqual([]);
     });
 
-    it('ships the conversion guide that SKILL.md points at', () => {
+    it('ships the conversion guide, and every reference SKILL.md names exists', () => {
         const rels = collect(SKILL_DIR).map((f) => f.rel);
-        expect([...rels].sort()).toEqual(['SKILL.md', 'references/conversions.md'].sort());
+        expect(rels).toContain('references/conversions.md');
         const body = readFileSync(path.join(SKILL_DIR, 'SKILL.md'), 'utf8');
-        expect(body).toContain('references/conversions.md');
+        const named = body.match(/references\/[\w.-]+/g) ?? [];
+        expect(named).toContain('references/conversions.md');
+        for (const rel of named) expect(rels, rel).toContain(rel);
     });
 });

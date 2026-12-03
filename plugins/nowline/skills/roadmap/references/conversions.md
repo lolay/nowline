@@ -1,6 +1,6 @@
 # Nowline Conversion Guide
 
-This guide helps an LLM convert common gantt/timeline formats into Nowline DSL source text. No native format parsers are built into this server — the LLM mediates the conversion using these rules.
+This guide helps an LLM convert common gantt/timeline formats into Nowline DSL source text. Nowline has no native importers for these formats — the LLM mediates the conversion using these rules, then validates the result with `render`.
 
 ## General principles
 
@@ -16,7 +16,7 @@ This guide helps an LLM convert common gantt/timeline formats into Nowline DSL s
 ```
 roadmap <id> "<Title>" start:<YYYY-MM-DD> scale:<N><unit>
 
-# Declarations (top level)
+// Declarations (top level)
 person <id> "<Name>" [link:<url>]
 team <id> "<Label>"
   person <ref-id>
@@ -25,18 +25,18 @@ size <id> effort:<duration>
 status <id>
 label <id> "<Label>" [style:<style-id>]
 
-# Swimlanes (main content)
+// Swimlanes (main content)
 swimlane <id> "<Label>" [owner:<team-id>]
   item <id> "<Label>" [duration:<N><unit>] [status:<id>] [after:<id>|[<ids>]] [owner:<id>]
   parallel [after:<id>]
     group <id> "<Label>"
       item ...
 
-# Milestones (top level, after the swimlanes, never inside one)
+// Milestones (top level, after the swimlanes, never inside one)
 milestone <id> "<Label>" [date:<YYYY-MM-DD>|after:[<ids>]]
 
-# Durations: 1d, 2w, 1m, 1q, 1y (fractional allowed: 1.5w)
-# Status values: done | in-progress | at-risk | planned (or custom status declarations)
+// Durations: 1d, 2w, 1m, 1q, 1y (fractional allowed: 1.5w)
+// Status values: done | in-progress | at-risk | planned (or custom status declarations)
 ```
 
 ---
@@ -60,7 +60,7 @@ Conversion rules:
 - Each `section` → one `swimlane`.
 - Each task line `<label> :<status>, <id>, <start/after>, <duration>` → one `item`. Map Mermaid statuses: `done→done`, `active→in-progress`, `crit→at-risk`, no tag→`planned`.
 - `<duration>` in `Nd` → `<N>d`; `Nw` → `<N>w`. If only dates given, compute the duration as the day difference. A gantt with `excludes weekends` (or `excludes saturday, sunday`) counts `Nd` in working days, so it maps to the business calendar's days (`calendar:business`, the default: `10d` is `2w`); without `excludes`, `Nd` counts every calendar day, so use `calendar:full`.
-- `:milestone` → `milestone` keyword; date from the explicit date field.
+- `:milestone` → `milestone` keyword at the top level of the roadmap, after the swimlanes; date from the explicit date field. A `section` holding only milestones produces no swimlane.
 - `after <id>` dependencies → `after:<id>` on the target item.
 
 Example output for the snippet above:
@@ -70,8 +70,6 @@ roadmap my-roadmap "My Roadmap" start:2026-01-05
 swimlane engineering "Engineering"
   item t-a "Task A" duration:2w status:done
   item t-b "Task B" duration:1w status:in-progress after:t-a
-
-swimlane marketing "Marketing"
 
 milestone launch "Launch" date:2026-03-01
 ```

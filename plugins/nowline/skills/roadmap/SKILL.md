@@ -28,11 +28,11 @@ Call `capabilities` once for the themes, icons, locales and templates. Call `ref
 
 ## 4. Present
 
-`render` is the default presentation. Use `export` to make a file: leave `delivery` and `output` unset for pdf, xlsx and png so the server saves them to its folder and returns the path. Hand svg, html and mermaid text to the user as a downloadable file of that type. Call `share` only when the user asks for a link.
+`render` is the default presentation. `export` produces the artifact, and only sometimes a file. With a configured root folder, pdf, xlsx and png are saved there and the result names the path, so leave `delivery` and `output` unset. Without one they come back inline. Svg, html and mermaid always come back inline as text: hand that to the user as a downloadable file of that type. Say a file was saved only when the result returns a path. Call `share` only when the user asks for a link.
 
 ## 5. Files
 
-`list`, `read`, `create` and `update` work inside the server's folder. If a path fails with `NL.MCP.OUT_OF_ROOT`, pass the text as `source` instead, and tell the user to point the server at their project: `--root <dir>` on the server, or `nowline --mcp-install`.
+`list`, `read`, `create`, `update` and `delete` take paths inside the server's roots. When a path fails with `NL.MCP.OUT_OF_ROOT`, the tools that take `source` (`validate`, `render`, `export`, `share`, `convert`) can take the text instead. The file tools have no substitute: say the file is outside the folder the server can reach, and how to point it at the project (`--root <dir>` on the server, or `nowline --mcp-install`). Never report the operation done.
 
 ## 6. Convert
 
