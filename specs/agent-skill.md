@@ -6,7 +6,7 @@ Nowline ships one [Agent Skill](https://agentskills.io/specification), `roadmap`
 
 | Channel | Where | Harnesses | Needs |
 |---------|-------|-----------|-------|
-| **Plugin skill** | `plugins/nowline/skills/roadmap/` | Claude Code, Codex, GitHub Copilot CLI, Cursor (any harness that loads skills from the [plugin](./mcp.md#plugin-bundle)) | Nothing new; ships with the plugin |
+| **Plugin skill** | `plugins/nowline/skills/roadmap/` | Claude Code, Codex, GitHub Copilot CLI, Grok Build (any harness that loads skills from the [plugin](./mcp.md#plugin-bundle)) | Nothing new; ships with the plugin |
 | **Skill over MCP** | Served by `@nowline/mcp` through the [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview) (`io.modelcontextprotocol/skills`, SEP-2640) | Claude Code v2.1.331+ (public beta); others as they adopt the extension ([client matrix](https://modelcontextprotocol.io/extensions/client-matrix.md)) | MCP protocol revision `2026-07-28` and `@modelcontextprotocol/server` 2.4.0+ |
 
 **Milestone:** m4.16. Depends on m4.8 (`@nowline/mcp`) and m4.9 (plugin bundle). See [`specs/milestones.md`](./milestones.md) § m4.16.
@@ -136,7 +136,7 @@ Runs in one session on Sonnet high, after m1 and m2 merge.
 ## Open questions
 
 1. **Does Claude Code load server skills on a 2025 connection?** If it does, m3 can ship before m2. Check with a server that attaches the extension over `StdioServerTransport`.
-2. **Do Codex, Copilot CLI and Cursor namespace plugin skills?** If one shows the bare name `roadmap` and it collides with another plugin's skill in practice, rename to `nowline-roadmap` everywhere. m1 found that Claude Code's plugin reference namespaces every component under the plugin name, and that the Agent Plugins standard (agent-plugins.org) says only that skills live in `skills/`; neither the standard's page nor the other harnesses' docs say how they namespace, so this stays open until someone tries one.
+2. **Do Codex, Copilot CLI and Grok Build namespace plugin skills?** If one shows the bare name `roadmap` and it collides with another plugin's skill in practice, rename to `nowline-roadmap` everywhere. m1 found that Claude Code's plugin reference namespaces every component under the plugin name, and that the Agent Plugins standard (agent-plugins.org) says only that skills live in `skills/`; neither the standard's page nor the other harnesses' docs say how they namespace, so this stays open until someone tries one.
 3. **Where does each harness start a plugin's stdio server, and does it answer roots by multi round-trip?** Decided for m2 (the plugin manifests gain no `--root`: none can name the user's project in a harness-neutral way, so a fixed one would pin every user to one path): Claude Code starts it in the project directory and probes `2026-07-28` before falling back to 2025, so it needs nothing. Codex starts it in the plugin cache (0.164.0), sends an empty roots list, and is served by `nowline --mcp-install codex` as before; whether it negotiates `2026-07-28` (reported opt-in from 0.147.0) or answers roots by multi round-trip is unverified. **Still open: Copilot CLI**, whose server working directory is undocumented and not checkable without a `copilot` binary. Recorded in [`mcp.md` § Plugin bundle](./mcp.md#plugin-bundle); re-check Codex and Copilot CLI when a runner has them.
 
 ## References

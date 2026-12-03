@@ -29,12 +29,12 @@ One codebase, two install wrappers — not two servers.
 
 | Form | What it is | How it installs | Transport |
 |------|------------|-----------------|-----------|
-| **MCP CLI** | `@nowline/mcp` spawned by the harness | `npx @nowline/mcp` in Cursor `mcp.json`, VS Code MCP settings, Claude Code `.mcp.json`, Codex `config.toml`, Gemini CLI extension | stdio (primary) |
+| **MCP CLI** | `@nowline/mcp` spawned by the harness | `npx @nowline/mcp` in the Grok Build desktop app's `.cursor/mcp.json`, VS Code MCP settings, Claude Code `.mcp.json`, Codex `config.toml`, Gemini CLI extension | stdio (primary) |
 | **MCP Desktop** | The same package as a one-click bundle | `.mcpb` in Claude's Desktop Extensions directory | stdio (Claude Desktop spawns it locally) |
 
 Which form a harness uses depends on whether it is a terminal/IDE harness (MCP CLI) or a GUI desktop app (MCP Desktop). The server code, tool surface, and resources are identical.
 
-**CLI path:** `nowline --mcp` starts the same server in stdio mode using an already-installed CLI binary, and `nowline --mcp-install [<client>]` writes that registration into each harness's config (Claude Code, Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Antigravity, Muse Code, OpenCode, GitHub Copilot CLI, Windsurf, Zed, Amp, Goose), defaulting to the installed binary so a Homebrew install needs no Node. `npx @nowline/mcp` stays the canonical path for hand-written configs and the MCP registry because it decouples the server's install lifecycle from the CLI binary; `--mcp-install --server npx` registers that form instead. See [`specs/cli.md`](./cli.md) § `--mcp` and § `--mcp-install`.
+**CLI path:** `nowline --mcp` starts the same server in stdio mode using an already-installed CLI binary, and `nowline --mcp-install [<client>]` writes that registration into each harness's config (Claude Code, Claude Desktop, Grok Build (client id `cursor`), VS Code, Codex, Gemini CLI, Antigravity, Muse Code, OpenCode, GitHub Copilot CLI, Windsurf, Zed, Amp, Goose), defaulting to the installed binary so a Homebrew install needs no Node. `npx @nowline/mcp` stays the canonical path for hand-written configs and the MCP registry because it decouples the server's install lifecycle from the CLI binary; `--mcp-install --server npx` registers that form instead. See [`specs/cli.md`](./cli.md) § `--mcp` and § `--mcp-install`.
 
 ## Branding and icons
 
@@ -260,7 +260,7 @@ The OSS local server ships wherever a harness can run a **local** stdio server w
 
 | Harness | OSS install form | Config / marketplace | CI (m4.9) |
 |---------|------------------|----------------------|-----------|
-| Cursor | MCP CLI (stdio) | Cursor Marketplace → `io.nowline/nowline` (registry-sourced) or manual `mcp.json` | Registry automated |
+| Grok Build (desktop app) | MCP CLI (stdio) | Cursor Marketplace → `io.nowline/nowline` (registry-sourced) or manual `.cursor/mcp.json` | Registry automated |
 | VS Code | MCP CLI (stdio) | VS Code MCP gallery → `io.nowline/nowline` (registry-sourced) or manual MCP config | Registry automated |
 | Claude Code | MCP CLI (stdio) via plugin | `/plugin install nowline --marketplace lolay/nowline` ([plugin bundle](#plugin-bundle)), or `nowline --mcp-install claude-code`, `claude mcp add`, `.mcp.json` | Version synced at release cut |
 | Claude Desktop | MCP Desktop (`.mcpb`) | Claude Desktop Extensions directory (one-click) | `.mcpb` built in CI; directory submission manual |
@@ -272,7 +272,12 @@ The OSS local server ships wherever a harness can run a **local** stdio server w
 
 Marketplace distribution status and the release pipeline: [`specs/milestones.md`](./milestones.md) § m4.9, [`specs/releasing.md`](./releasing.md) § MCP publishing artifacts, [`ops/mcp-marketplace.md`](../ops/mcp-marketplace.md).
 
-Marketplace-first: where a harness has an official marketplace, publish there and **only** there — no community directories (`cursor.directory`). Unlike a `.vsix` Marketplace item, an MCP server has no public per-server *record* page to link to (Cursor and VS Code surface MCP servers through an in-editor, registry-backed gallery only). Official-client install deep links — `Add to Cursor` (`cursor://anysphere.cursor-deeplink/mcp/install`) and `Install in VS Code` (`vscode:mcp/install`) — **are** therefore permitted on Nowline-owned surfaces (e.g. the `nowline.io/install/mcp` page) as a one-click shortcut to the same registry/`npx @nowline/mcp` config. Manual config is the fallback where neither a marketplace listing nor a deep link applies.
+Marketplace-first: where a harness has an official marketplace, publish there and **only** there — no community directories (`cursor.directory`). Unlike a `.vsix` Marketplace item, an MCP server has no public per-server *record* page to link to (Grok Build and VS Code surface MCP servers through an in-editor, registry-backed gallery only). Official-client install deep links — `Add to Cursor` (`cursor://anysphere.cursor-deeplink/mcp/install`) and `Install in VS Code` (`vscode:mcp/install`) — **are** therefore permitted on Nowline-owned surfaces (e.g. the `nowline.io/install/mcp` page) as a one-click shortcut to the same registry/`npx @nowline/mcp` config. Manual config is the fallback where neither a marketplace listing nor a deep link applies.
+
+### Open questions
+
+1. **Which file does the Grok Build CLI read for MCP servers under `.grok`?** The desktop app reads `.cursor/mcp.json`, which `nowline --mcp-install cursor` writes. Whether the CLI reads that file too, or its own file under `.grok` at user and project scope, is not checked yet.
+2. **Should `nowline --mcp-install grok` exist?** There is no `grok` client id today, and `cursor` writes only the desktop app's `.cursor/mcp.json`. A new target is a code change, so it waits on question 1 and a decision.
 
 ### Plugin bundle
 
@@ -283,7 +288,7 @@ The plugin carries the server in two formats so one directory loads in every har
 | Files | Format | Read by |
 |-------|--------|---------|
 | `.claude-plugin/plugin.json` + `.mcp.json` | Claude Code plugin | Claude Code; Copilot CLI and Codex as a legacy fallback |
-| `plugin.json` + `mcp.json` | [Agent Plugins 1.0.0](https://agent-plugins.org) | Codex and Cursor natively; Copilot CLI prefers it when present |
+| `plugin.json` + `mcp.json` | [Agent Plugins 1.0.0](https://agent-plugins.org) | Codex and Grok Build natively; Copilot CLI prefers it when present |
 
 Both launch `npx -y @nowline/mcp@latest`, like `gemini-extension.json`, so the server tracks npm without a manifest change. The two manifests' `version` is the `@nowline/mcp` version, synced at the release cut by [`scripts/sync-mcp-metadata.mjs`](../scripts/sync-mcp-metadata.mjs); a changed `version` is what tells an installed plugin there is an update. [`packages/integration-tests/test/mcp-metadata.test.ts`](../packages/integration-tests/test/mcp-metadata.test.ts) keeps the versions in lock-step and the two formats from drifting apart.
 
