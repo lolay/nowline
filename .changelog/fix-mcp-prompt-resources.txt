@@ -1,0 +1,3 @@
+```release-note:fixed
+`@nowline/mcp` prompts `create-roadmap`, `fix-diagnostics` and `convert-to-nowline` now embed the full text of the `nowline://reference`, `nowline://examples` and `nowline://conversions` resources. They embedded each with empty text, so a client got "Using the Nowline DSL reference and examples above..." with nothing above it.
+```

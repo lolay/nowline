@@ -48,7 +48,7 @@ The one view that explains the change, taken from the base commit and from this 
 - Behavior for given input (a DSL construct, a CLI flag, an MCP tool input, a diagnostic): a table, one row per input or case.
 - A contract (AST JSON, a package's exports, a config key): a table, one row per field.
 - Control flow between packages: a Mermaid pair with the same node names.
-- A user-visible change (renderer, CLI output, error messages): before/after output. A renderer change follows AGENTS.md "Visual changes": before/after renders with the `.nowline` lines that draw them. Same-repo PRs also get a review.nowline.dev build to link.
+- A user-visible change (renderer, CLI output, error messages): before/after output. A renderer change follows AGENTS.md "Visual changes": before/after renders with the `.nowline` lines that draw them, one combined `Before`/`After` image per fixture, side by side or stacked by aspect fit, embedded here when it fits and linked through the review gallery when it would make the description excessively long. Same-repo PRs also get a review.nowline.dev build to link.
 
 Further views go in the collapsible blocks below.
 -->

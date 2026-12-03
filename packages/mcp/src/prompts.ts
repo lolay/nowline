@@ -3,6 +3,43 @@
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import {
+    CONVERSIONS_URI,
+    conversionsContents,
+    EMBED_ENTRY_SEPARATOR,
+    EXAMPLES_URI,
+    examplesContents,
+    REFERENCE_URI,
+    referenceContents,
+    TEXT_MIME_TYPE,
+    type TextResourceContent,
+} from './resource-content.js';
+
+// A prompt message embeds a resource in full: clients show the model the
+// message as-is and do not resolve the URI, so an empty `text` hands the model
+// a prompt that says "see the reference above" with nothing above it. The text
+// comes from the same functions `resources/read` uses, so the two cannot drift.
+// The full man page (not the condensed cheatsheet) goes under
+// `nowline://reference`: it is the only copy that lists the NL.E#### rules
+// fix-diagnostics asks the model to consult, and the embedded resource should be
+// what that URI actually returns.
+function embedResource(uri: string, contents: TextResourceContent[]) {
+    return {
+        role: 'user' as const,
+        content: {
+            type: 'resource' as const,
+            resource: {
+                uri,
+                mimeType: TEXT_MIME_TYPE,
+                text: contents.map((c) => c.text).join(EMBED_ENTRY_SEPARATOR),
+            },
+        },
+    };
+}
+
+const referenceMessage = () => embedResource(REFERENCE_URI, referenceContents());
+const examplesMessage = () => embedResource(EXAMPLES_URI, examplesContents());
+const conversionsMessage = () => embedResource(CONVERSIONS_URI, conversionsContents());
 
 export function registerPrompts(server: McpServer): void {
     // ---- create-roadmap ----------------------------------------------------
@@ -23,28 +60,8 @@ export function registerPrompts(server: McpServer): void {
         },
         ({ description }) => ({
             messages: [
-                {
-                    role: 'user',
-                    content: {
-                        type: 'resource',
-                        resource: {
-                            uri: 'nowline://reference',
-                            mimeType: 'text/plain',
-                            text: '',
-                        },
-                    },
-                },
-                {
-                    role: 'user',
-                    content: {
-                        type: 'resource',
-                        resource: {
-                            uri: 'nowline://examples',
-                            mimeType: 'text/plain',
-                            text: '',
-                        },
-                    },
-                },
+                referenceMessage(),
+                examplesMessage(),
                 {
                     role: 'user',
                     content: {
@@ -82,17 +99,7 @@ export function registerPrompts(server: McpServer): void {
                 : '\n\nFirst call the `validate` tool on the source to get the current diagnostics.';
             return {
                 messages: [
-                    {
-                        role: 'user',
-                        content: {
-                            type: 'resource',
-                            resource: {
-                                uri: 'nowline://reference',
-                                mimeType: 'text/plain',
-                                text: '',
-                            },
-                        },
-                    },
+                    referenceMessage(),
                     {
                         role: 'user',
                         content: {
@@ -139,28 +146,8 @@ export function registerPrompts(server: McpServer): void {
                     : 'Detect the source format automatically from the content.';
             return {
                 messages: [
-                    {
-                        role: 'user',
-                        content: {
-                            type: 'resource',
-                            resource: {
-                                uri: 'nowline://conversions',
-                                mimeType: 'text/plain',
-                                text: '',
-                            },
-                        },
-                    },
-                    {
-                        role: 'user',
-                        content: {
-                            type: 'resource',
-                            resource: {
-                                uri: 'nowline://reference',
-                                mimeType: 'text/plain',
-                                text: '',
-                            },
-                        },
-                    },
+                    conversionsMessage(),
+                    referenceMessage(),
                     {
                         role: 'user',
                         content: {
