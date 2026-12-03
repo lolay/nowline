@@ -1,5 +1,19 @@
 nowline v1
 
+// Fixture for equal bar heights per row (specs/rendering.md § Item Bars,
+// "Row bar heights"). Bars that sit side by side share one height: a
+// shorter bar grows downward to the tallest bar on its row.
+//
+// What to look for when rendering this:
+//   - A: "Billing" (one line, caption spilled right) is as tall as the
+//     wrapped "Capture Flywheel TBD 1, TBD 2" beside it, 72 px.
+//   - B: the same, with the wrapped bar inside a group: Billing lines up
+//     with the group's first bar, top and bottom.
+//   - C: "Technology Selection" sits level with the iOS "SDK" bar, not with
+//     the iOS header, and is taller than it, so the iOS row grows to 72 px
+//     and the Android track moves down 16 px. The Android bars, a separate
+//     stacked row, stay 56 px.
+
 roadmap row-equal-heights "Row equal heights" start:2026-04-06 scale:2w calendar:business
 
 swimlane same-track "A: same track"

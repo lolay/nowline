@@ -1,5 +1,5 @@
 // Row equalization — every item bar in a visual row is as tall as the
-// tallest one (specs/rendering.md § Row bar heights). A visual row is one
+// tallest one (specs/rendering.md § Item Bars, "Row bar heights"). A visual row is one
 // row of a track plus, when a group or parallel opened that row, the bars
 // of that block's first row, through any nested first child: an item that
 // joins a block's row sits level with the block's first bar

@@ -38,7 +38,8 @@ export function sequenceOne(
     ctx: LayoutContext,
     firstRowBarFloor = 0,
 ): PositionedTrackChild {
-    if (isItemDeclaration(node)) return sequenceItem(node, cursor, ctx, undefined, firstRowBarFloor);
+    if (isItemDeclaration(node))
+        return sequenceItem(node, cursor, ctx, undefined, firstRowBarFloor);
     if (isParallelBlock(node)) return sequenceParallel(node, cursor, ctx, firstRowBarFloor);
     if (isGroupBlock(node)) return sequenceGroup(node, cursor, ctx, firstRowBarFloor);
     throw new Error(
