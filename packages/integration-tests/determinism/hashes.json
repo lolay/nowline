@@ -353,9 +353,9 @@
             "icu": false
         },
         "waves:pdf": {
-            "node": "6f99faca24648cacff1d6494294aeefc40a15c693032c7d7baaccca26e77258c",
+            "node": "c07490f4d48292f393aa13f7b5f62b965ae6823ca0c2d45019c558fdf70e0502",
             "icu": true,
-            "cli": "ae5c5105ab3caf257d3fd7c46d4ce40e55ea74e8fd49abf588651c36f33904eb"
+            "cli": "87975ae7b3e279bd97722f25d6a900ec3bd7ef741fa62bc40e00dff5b89aa7af"
         },
         "waves:png": {
             "node": "d9e2fffdb09129b1b47241afe9a66f81260933b690471023f56f5d8745bf2e0a",
