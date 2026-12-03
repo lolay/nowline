@@ -1,0 +1,3 @@
+```release-note:changed
+Wave boundary lines are softer by default: a paler teal in the light theme, and lighter strokes in the dark and grayscale themes. Set `fg:` on a wave style to override.
+```

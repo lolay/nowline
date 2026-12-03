@@ -212,7 +212,7 @@ export const lightTheme: Theme = {
         stripFillAlt: '#ccfbf1',
         labelText: '#134e4a',
         labelMuted: '#0f766e',
-        boundary: '#0d9488',
+        boundary: '#5eead4',
         hatch: '#0f172a',
         hatchOnDark: '#ffffff',
     },

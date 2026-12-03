@@ -211,7 +211,7 @@ export const grayscaleTheme: Theme = {
         stripFillAlt: '#e0e0e0',
         labelText: '#212121',
         labelMuted: '#616161',
-        boundary: '#616161',
+        boundary: '#828282',
         hatch: '#000000',
         hatchOnDark: '#ffffff',
     },
