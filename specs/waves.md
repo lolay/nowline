@@ -31,7 +31,7 @@ A wave is a batch of work that spans teams. It opens for every team at the same 
 **Drawing.** Waves render as columns, the column counterpart of swimlanes:
 
 - a wave strip under the date header, with one cell per wave;
-- a strong boundary line at each barrier, running from the strip down through the chart;
+- a 2 px boundary line at each barrier, running from the strip down through the chart;
 - hatched bars for background work, with the boundary line drawn across them.
 
 **Includes.** Every roadmap included into another declares the same waves, in the same order, with the same start floors.
@@ -143,7 +143,7 @@ A bake or cool-down `gap:` remains possible future work (§12), because it is st
 | Contains items by indentation | Membership through `wave:` | **Reject containment.** An item has one parent. Reopening lanes inside waves would collide with unique ids, and with the rule that a colliding swimlane drops its items on include. |
 | Height grows with content | Width grows with content: `[S_k, E_k]` | **Adopt.** |
 | Alternating row tints | Alternating strip cells; no column tint by default | **Adapt.** Column tints over tinted rows produce a four-tone checkerboard (§9.4). `style:` with `bg` opts a wave into a tint. |
-| Band border is the separator | A 2 px boundary line at each barrier | **Adapt.** It differs from every other vertical line in weight, hue and dash (§9.6). |
+| Band border is the separator | A 2 px boundary line at each barrier | **Adapt.** It differs from every other vertical line in weight and hue, and in the grayscale theme in tone (§9.6). |
 | Frame tab label (top-left) | Strip cell label (header row) | **Adapt.** A column header belongs on top. |
 | `owner:`, `capacity:`, `status:` | `owner:` and `status:` as exported metadata; no `capacity:` | **Adapt.** A wave crosses teams by definition, and cross-team capacity is resource leveling (a non-goal), so `capacity:` is rejected. `owner:` and `status:` are kept as data, not drawn: the XLSX Waves sheet exports both and MS Project assigns the owner to the wave-end task. (Originally rejected; adopted as metadata in the undrawn-properties work, `specs/dsl.md` Validation Rule 16b.) |
 | `style:`, `default swimlane` | `style:` only | **Adopt `style:`. No `default wave`.** |
