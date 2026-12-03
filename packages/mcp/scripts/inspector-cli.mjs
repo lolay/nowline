@@ -36,6 +36,9 @@ function inspectorBin() {
  *   via --tool-args-json so booleans and numbers keep their types
  * @param {boolean} [opts.advertiseApps=false] - advertise the MCP Apps UI extension at initialize
  *   (Inspector 2.12+ leaves it off unless --advertise-apps is passed)
+ * @param {'legacy'|'auto'|'modern'} [opts.protocolEra] - protocol era the Inspector negotiates
+ *   (--protocol-era): `legacy` is the 2025 `initialize` handshake, `modern` pins 2026-07-28 and
+ *   fails if the server does not serve it. Omitted: the Inspector's default (legacy).
  * @returns {unknown} Parsed JSON from inspector stdout
  */
 export function runInspectorCli({
@@ -46,6 +49,7 @@ export function runInspectorCli({
     toolName,
     toolArgs = {},
     advertiseApps = false,
+    protocolEra,
 }) {
     const workDir = cwd ?? mkdtempSync(path.join(tmpdir(), 'nowline-mcp-inspector-'));
     const configDir = mkdtempSync(path.join(tmpdir(), 'nowline-mcp-inspector-cfg-'));
@@ -74,6 +78,9 @@ export function runInspectorCli({
     ];
     if (advertiseApps) {
         args.push('--advertise-apps');
+    }
+    if (protocolEra) {
+        args.push('--protocol-era', protocolEra);
     }
     if (toolName) {
         args.push('--tool-name', toolName);

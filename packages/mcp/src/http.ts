@@ -1,10 +1,14 @@
 // Streamable HTTP request handler shared by `npx @nowline/mcp --port` and
 // `nowline --mcp --port`.
 //
-// The HTTP transport is stateless (no session IDs), so every request gets its
-// own McpServer and transport. Sharing one pair across requests could deliver
-// one HTTP client's messages to another, and since
-// @modelcontextprotocol/server 2.3.0 the SDK throws on reuse.
+// The server is stateless (no session IDs): `createMcpHandler` asks the
+// factory for a fresh McpServer on every request, so one HTTP client's messages
+// can never reach another's. It serves both protocol eras. A 2026-07-28
+// request (it carries the per-request `_meta` envelope) goes to the SDK's
+// modern path, which also checks the `Mcp-Method` and `Mcp-Name` headers
+// against the body. Everything else is a 2025 request, served statelessly
+// (`legacy: 'stateless'`, the SDK default): no `initialize` is needed, and GET
+// and DELETE get 405.
 //
 // Binding 127.0.0.1 keeps other machines out but not a web page the user has
 // open: by DNS rebinding, a page can send requests that reach this socket with
@@ -13,8 +17,9 @@
 // localhost names and the port this server listens on before the SDK sees it.
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
+import { toNodeHandler } from '@modelcontextprotocol/node';
 import {
+    createMcpHandler,
     localhostAllowedHostnames,
     type McpServer,
     validateHostHeader,
@@ -23,10 +28,29 @@ import {
 
 const LOCALHOST_NAMES = localhostAllowedHostnames();
 
+/** The request handler plus `close`, which ends the streams a 2026-07-28 client may hold open. */
+export type McpHttpRequestHandler = ((
+    req: IncomingMessage,
+    res: ServerResponse,
+) => Promise<void>) & {
+    close: () => Promise<void>;
+};
+
+/**
+ * Builds the SDK handler once. Call `close()` before closing the Node server:
+ * a modern client can keep a `subscriptions/listen` stream open, and
+ * `http.Server.close()` waits for it.
+ */
 export function createMcpHttpHandler(
     createServer: () => McpServer,
-): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
-    return async (req, res) => {
+    opts: { onerror?: (error: Error) => void } = {},
+): McpHttpRequestHandler {
+    // Rejected requests (a header that doesn't match the body, an unsupported
+    // revision) and handler failures reach the client only as a status code;
+    // `onerror` is where the server side gets to see them.
+    const mcp = createMcpHandler(createServer, { onerror: opts.onerror });
+    const serve = toNodeHandler(mcp, { onerror: opts.onerror });
+    const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
         const rejection = localRequestRejection(req);
         if (rejection !== undefined) {
             res.writeHead(403, { 'Content-Type': 'application/json' }).end(
@@ -38,18 +62,9 @@ export function createMcpHttpHandler(
             );
             return;
         }
-
-        const server = createServer();
-        const transport = new NodeStreamableHTTPServerTransport({
-            sessionIdGenerator: undefined,
-        });
-        res.on('close', () => {
-            void transport.close();
-            void server.close();
-        });
-        await server.connect(transport);
-        await transport.handleRequest(req, res);
+        await serve(req, res);
     };
+    return Object.assign(handle, { close: () => mcp.close() });
 }
 
 /**

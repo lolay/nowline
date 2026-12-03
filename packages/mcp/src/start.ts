@@ -7,7 +7,8 @@
 // Spec: specs/mcp.md.
 
 import { createServer } from 'node:http';
-import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
+import type { Readable, Writable } from 'node:stream';
+import { StdioServerTransport, serveStdio } from '@modelcontextprotocol/server/stdio';
 import { MCP_VERSION } from './generated/version.js';
 import { createMcpHttpHandler } from './http.js';
 import { expandRootPath } from './root-path.js';
@@ -23,6 +24,8 @@ export interface StartMcpServerOptions {
     port?: string;
     /** `serverInfo.version`. Defaults to the @nowline/mcp package version. */
     version?: string;
+    /** The streams stdio serves over. Defaults to the process's own; tests pass a pair. */
+    stdio?: { stdin: Readable; stdout: Writable };
     /** Called once the HTTP listener is up. Defaults to a line on stderr. */
     onListening?: (url: string) => void;
 }
@@ -57,6 +60,34 @@ export function mcpServerOptions(root: string | undefined, version?: string): Mc
     };
 }
 
+/** Out-of-band server errors go to stderr: on stdio, stdout is the protocol. */
+function logError(error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`nowline-mcp: ${message}\n`);
+}
+
+/**
+ * The stdio wire with a `closed` promise. `serveStdio` owns `onclose` (it
+ * assigns it), so the way to learn the connection ended is to override
+ * `close()`: stdin EOF runs the transport's own handler, which calls it.
+ */
+class ClosingStdioTransport extends StdioServerTransport {
+    readonly closed: Promise<void>;
+    #resolveClosed!: () => void;
+
+    constructor(stdio?: { stdin: Readable; stdout: Writable }) {
+        super(stdio?.stdin, stdio?.stdout);
+        this.closed = new Promise<void>((resolve) => {
+            this.#resolveClosed = resolve;
+        });
+    }
+
+    override async close(): Promise<void> {
+        await super.close();
+        this.#resolveClosed();
+    }
+}
+
 /**
  * Starts the server and resolves when it stops: for stdio, when the client
  * closes stdin; for HTTP, after SIGINT or SIGTERM closes the listener.
@@ -66,26 +97,40 @@ export async function startMcpServer(opts: StartMcpServerOptions = {}): Promise<
     const port = opts.port === undefined ? undefined : parsePort(opts.port);
     const serverOptions = mcpServerOptions(opts.root, opts.version);
 
+    // One factory per transport. Nothing it builds differs by protocol era (the
+    // tool handlers read the era from each request); the two differ in one
+    // option: HTTP is stateless and never asks the client for roots.
+    const factory = () => createMcpServer(serverOptions);
+    const httpFactory = () => createMcpServer({ ...serverOptions, clientRoots: false });
+
     if (port === undefined) {
-        const transport = new StdioServerTransport();
-        const closed = new Promise<void>((resolve) => {
-            // Set before connect: the SDK wraps an existing onclose rather than replacing it.
-            transport.onclose = resolve;
-        });
-        await createMcpServer(serverOptions).connect(transport);
-        await closed;
+        // serveStdio picks the era from the connection's first message and
+        // serves 2025 and 2026-07-28 clients alike.
+        const wire = new ClosingStdioTransport(opts.stdio);
+        serveStdio(factory, { transport: wire, onerror: logError });
+        await wire.closed;
         return;
     }
 
-    // Stateless Streamable HTTP: one server per request (see http.ts).
-    const httpServer = createServer(createMcpHttpHandler(() => createMcpServer(serverOptions)));
+    // Streamable HTTP, one server per request (see http.ts).
+    const handler = createMcpHttpHandler(httpFactory, { onerror: logError });
+    const httpServer = createServer(handler);
     const onListening =
         opts.onListening ??
         ((url: string) =>
             process.stderr.write(`nowline-mcp: Streamable HTTP listening on ${url}\n`));
 
     await new Promise<void>((resolve, reject) => {
-        const stop = () => httpServer.close();
+        // Stop accepting, let 2025 requests in flight finish, and drop idle
+        // keep-alive sockets. A 2026-07-28 client can hold a
+        // `subscriptions/listen` stream open indefinitely, which would keep
+        // httpServer.close() waiting, so closing the handler ends those (and
+        // aborts any 2026 exchange still running).
+        const stop = () => {
+            httpServer.close();
+            httpServer.closeIdleConnections();
+            handler.close().catch(logError);
+        };
         httpServer.once('error', reject);
         httpServer.once('close', () => {
             process.off('SIGINT', stop);
