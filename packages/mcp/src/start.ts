@@ -7,7 +7,7 @@
 // Spec: specs/mcp.md.
 
 import { createServer } from 'node:http';
-import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
+import { StdioServerTransport, serveStdio } from '@modelcontextprotocol/server/stdio';
 import { MCP_VERSION } from './generated/version.js';
 import { createMcpHttpHandler } from './http.js';
 import { expandRootPath } from './root-path.js';
@@ -58,6 +58,28 @@ export function mcpServerOptions(root: string | undefined, version?: string): Mc
 }
 
 /**
+ * The stdio wire with a `closed` promise. `serveStdio` owns `onclose` (it
+ * assigns it), so the way to learn the connection ended is to override
+ * `close()`: stdin EOF runs the transport's own handler, which calls it.
+ */
+class ClosingStdioTransport extends StdioServerTransport {
+    readonly closed: Promise<void>;
+    #resolveClosed!: () => void;
+
+    constructor() {
+        super();
+        this.closed = new Promise<void>((resolve) => {
+            this.#resolveClosed = resolve;
+        });
+    }
+
+    override async close(): Promise<void> {
+        await super.close();
+        this.#resolveClosed();
+    }
+}
+
+/**
  * Starts the server and resolves when it stops: for stdio, when the client
  * closes stdin; for HTTP, after SIGINT or SIGTERM closes the listener.
  * Rejects with {@link InvalidPortError} before binding anything when `port` is bad.
@@ -66,26 +88,41 @@ export async function startMcpServer(opts: StartMcpServerOptions = {}): Promise<
     const port = opts.port === undefined ? undefined : parsePort(opts.port);
     const serverOptions = mcpServerOptions(opts.root, opts.version);
 
+    // One factory for both transports. Nothing it builds differs by protocol
+    // era; the tool handlers read the era from each request.
+    const factory = () => createMcpServer(serverOptions);
+
     if (port === undefined) {
-        const transport = new StdioServerTransport();
-        const closed = new Promise<void>((resolve) => {
-            // Set before connect: the SDK wraps an existing onclose rather than replacing it.
-            transport.onclose = resolve;
+        // serveStdio picks the era from the connection's first message and
+        // serves 2025 and 2026-07-28 clients alike. stdout is the protocol,
+        // so errors go to stderr.
+        const wire = new ClosingStdioTransport();
+        serveStdio(factory, {
+            transport: wire,
+            onerror: (error) => process.stderr.write(`nowline-mcp: ${error.message}\n`),
         });
-        await createMcpServer(serverOptions).connect(transport);
-        await closed;
+        await wire.closed;
         return;
     }
 
-    // Stateless Streamable HTTP: one server per request (see http.ts).
-    const httpServer = createServer(createMcpHttpHandler(() => createMcpServer(serverOptions)));
+    // Streamable HTTP, one server per request (see http.ts).
+    const handler = createMcpHttpHandler(factory);
+    const httpServer = createServer(handler);
     const onListening =
         opts.onListening ??
         ((url: string) =>
             process.stderr.write(`nowline-mcp: Streamable HTTP listening on ${url}\n`));
 
     await new Promise<void>((resolve, reject) => {
-        const stop = () => httpServer.close();
+        // A 2026-07-28 client can hold a `subscriptions/listen` stream open
+        // indefinitely and httpServer.close() waits for open connections, so
+        // close the handler (which ends those streams) first.
+        const stop = () => {
+            void handler.close().finally(() => {
+                httpServer.close();
+                httpServer.closeAllConnections();
+            });
+        };
         httpServer.once('error', reject);
         httpServer.once('close', () => {
             process.off('SIGINT', stop);
