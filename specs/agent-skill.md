@@ -59,8 +59,8 @@ At most 5 KB. Sections, in order:
 1. **Before writing.** Call `capabilities` once for the themes, icons, locales and templates; call `reference` (condensed) for syntax; call `examples` with a name when a pattern is needed. Never guess a keyword the reference doesn't list.
 2. **Write.** The handful of rules models get wrong, each one checked against `validate` when the body is written (not invented here): the `nowline v1` header, two-space indentation, `.nowline` text and never JSON as `source`.
 3. **Validate and fix.** `render` validates and draws in one call; on `ok: false`, fix by `NL.E####` code using the diagnostic's `suggestion`, then render again. Read the returned layout `insights`, which say what reflowed. Use `render` with `review: true` for a final visual check.
-4. **Present.** `render` is the default presentation. `export` makes a file; let the server save binary formats to its folder. `share` only when the user asks for a link.
-5. **Files.** `list`, `read`, `create`, `update`. When a path fails with `NL.MCP.OUT_OF_ROOT`, pass the text as `source` instead and tell the user how to point the server at their project (`--root`, or `nowline --mcp-install`).
+4. **Present.** `render` is the default presentation. `export` produces the artifact, and only sometimes a file ([`mcp.md` § Structured output](./mcp.md#structured-output)): with a configured root folder, `pdf`, `xlsx` and `png` are saved there and the result names the path; without one they come back inline, and `svg`, `html` and `mermaid` always come back inline as text to present as a downloadable artifact. Say a file was saved only when the result returns a path. `share` only when the user asks for a link.
+5. **Files.** `list`, `read`, `create`, `update` and `delete` take paths inside the server's roots. When a path fails with `NL.MCP.OUT_OF_ROOT`, the tools that take `source` (`validate`, `render`, `export`, `share`, `convert`) can take the text instead. The file tools have no substitute: say the file is outside the folder the server can reach and how to point it at the project (`--root`, or `nowline --mcp-install`); never report the operation done.
 6. **Convert.** Read `references/conversions.md` for the source format, write the `.nowline`, then run section 3.
 
 Sections 3 and 4 restate the server `instructions`. They must agree: a PR that changes one changes the other.
@@ -80,7 +80,7 @@ Sections 3 and 4 restate the server `instructions`. They must agree: a PR that c
 
 The Skills extension is declared in `server/discover`, which exists only in protocol revision `2026-07-28`. `@nowline/mcp` speaks only the 2025 protocol today: `start.ts` connects a `StdioServerTransport`, and the SDK serves `2026-07-28` only through `serveStdio(factory)` and `createMcpHandler(factory)`. Moving there is m2 below. Two things break silently on a `2026-07-28` connection, because `getClientCapabilities()` returns `undefined` when there is no `initialize`:
 
-- **Path roots** ([`mcp.md` § Path roots](./mcp.md#path-roots)). `createWorkspaceRoots` sees no `roots` capability and falls back to `process.cwd()`. Roots are deprecated in `2026-07-28` (SEP-2577) and `notifications/roots/list_changed` is gone. A tool parameter would let the model widen its own sandbox, so the replacement is configuration: on a `2026-07-28` connection the server uses `--root`, else cwd; on a 2025 connection it keeps asking the client for roots until the deprecation window closes.
+- **Path roots** ([`mcp.md` § Path roots](./mcp.md#path-roots)). `createWorkspaceRoots` sees no `roots` capability and falls back to `process.cwd()`, and `listRoots()` would throw: a `2026-07-28` server can't send the client a request. Roots are deprecated in `2026-07-28` (SEP-2577) but keep working through the deprecation window (twelve months at least): the server asks with a multi round-trip request (`inputRequired` with an embedded `roots/list`), and the client answers on its retry. `notifications/roots/list_changed` is removed (SEP-2575), so nothing tells the server the roots changed. Policy for the window: `--root` wins, as today. Otherwise, when the request's client capabilities advertise `roots`, the first tool call that needs a path asks for them by multi round-trip, and a stdio process caches the answer for its life (a stdio process serves one client). Otherwise, cwd. On 2025 connections roots work as today. The stateless HTTP transport keeps `--root`, else cwd, as it does today. When the window closes, configuration is the replacement: a tool parameter would let the model widen its own sandbox, so none is added.
 - **MCP Apps detection** (`server.ts`, `io.modelcontextprotocol/ui`). An Apps host would be treated as a plain host and sent the full inline SVG/PNG the lean result exists to avoid. The check reads the client's capabilities from the request (`ctx.mcpReq.envelope`) instead.
 
 ## Testing
@@ -94,17 +94,37 @@ The Skills extension is declared in `server/discover`, which exists only in prot
 
 ## Implementation
 
-### m1 - Plugin skill `[exec]`
+Three PRs, one per milestone. m1 and m2 are independent; m3 needs both. Each merges to `main` on its own; the release waits for all three and the m4.16 review of `main`. Steps carry their [tier](https://github.com/GaryRudolph/public/blob/main/plugins/personal/skills/personal-standards/standards/plan-execution.md#tiers); commit subjects start with the step ID (`m2.s3 ...`).
 
-Write `plugins/nowline/skills/roadmap/` (SKILL.md per [Contents](#contents)), move `conversions.md` into `references/` and point `bundle-resources.mjs` at it, add the folder lint, update `plugins/nowline/README.md`, add an `added` changelog fragment. Independent of m2 and m3; ships alone.
+### m1 - Plugin skill
 
-### m2 - Serve protocol 2026-07-28 `[deep]`
+Runs in one session on Sonnet high.
 
-Bump `@modelcontextprotocol/server` to 2.4.0+ and `@modelcontextprotocol/ext-apps` to 2.1.0+. Move stdio to `serveStdio` and HTTP to `createMcpHandler` (default `legacy: 'stateless'`, the DNS-rebinding guard still in front). Read client capabilities per request for MCP Apps detection; apply the roots policy above. Run the smoke suite against both eras. Update [`specs/mcp.md`](./mcp.md) § Path roots, § Transport, § Branding (server info moves from the `initialize` response to `_meta` on every response).
+- **s1 `[exec]` Write SKILL.md** per [Contents](#contents). Check every DSL rule the body states against `validate`; keep sections 3 and 4 consistent with the server `instructions`.
+- **s2 `[fast]` Move the conversion guide** to `references/conversions.md`; point `bundle-resources.mjs` and the `nowline://conversions` source link in [`mcp.md`](./mcp.md#resources) at it.
+- **s3 `[exec]` Folder lint** per [Testing](#testing), shown failing on a broken fixture first.
+- **s4 `[exec]` Plugin wiring and docs.** Confirm both plugin formats discover `skills/` without a manifest entry; update `plugins/nowline/README.md`; `added` changelog fragment.
 
-### m3 - Skill over MCP `[exec]`
+### m2 - Serve protocol 2026-07-28
 
-Bundle the skill folder, attach the catalog, add `--no-skills` / `skills: false`, pass the flag in both plugin manifests, add the one-source, smoke and Inspector checks, document in [`specs/mcp.md`](./mcp.md) and `packages/mcp/README.md`, add an `added` changelog fragment. Depends on m1 and m2.
+Opus high for s1; s2 to s6 go to one Sonnet high subagent with s1's note as its brief.
+
+- **s1 `[deep]` Design note: both protocol eras.** From the SDK source (`serveStdio`, `createMcpHandler`, `ctx.mcpReq.envelope`, the legacy path), decide how `createMcpServer` becomes the shared factory, how roots and MCP Apps detection read the era and capabilities per request, what `--port` does with 2025 clients, and where each harness starts a plugin's stdio server (Open questions 3).
+- **s2 `[exec]` Bump the MCP SDK** (`server` / `client` / `core` 2.4.0, `node` 2.1.2, `ext-apps` 2.1.0), fallout only.
+- **s3 `[exec]` Move both transports** to `serveStdio` and `createMcpHandler`, the DNS-rebinding guard still in front.
+- **s4 `[exec]` Per-request capabilities** for roots and MCP Apps detection, per s1.
+- **s5 `[exec]` Test both eras**, with regressions for the lean Apps result and for roots on 2026: asked once by multi round-trip, never by a pushed `roots/list`, and `--root` still winning.
+- **s6 `[exec]` Specs and changelog.** [`mcp.md`](./mcp.md) § Path roots, § Transport, § Branding, § Harness coverage.
+
+### m3 - Skill over MCP
+
+Runs in one session on Sonnet high, after m1 and m2 merge.
+
+- **s1 `[exec]` Serve the catalog**: bundle the skill folder at prebuild and attach `SkillsExtension` per [Skill over MCP](#skill-over-mcp).
+- **s2 `[exec]` `--no-skills`** on `@nowline/mcp` and `nowline --mcp` ([`cli.md`](./cli.md)), `skills: false` on `createMcpServer`.
+- **s3 `[fast]` Plugin configs pass `--no-skills`**, asserted in `mcp-metadata.test.ts`.
+- **s4 `[exec]` Skill tests** per [Testing](#testing).
+- **s5 `[exec]` Docs and changelog**: [`mcp.md`](./mcp.md) gains a Skills section; `packages/mcp/README.md`; close the Open questions answered along the way.
 
 ## Non-goals
 
@@ -117,7 +137,7 @@ Bundle the skill folder, attach the catalog, add `--no-skills` / `skills: false`
 
 1. **Does Claude Code load server skills on a 2025 connection?** If it does, m3 can ship before m2. Check with a server that attaches the extension over `StdioServerTransport`.
 2. **Do Codex, Copilot CLI and Cursor namespace plugin skills?** If one shows the bare name `roadmap` and it collides with another plugin's skill in practice, rename to `nowline-roadmap` everywhere. m1 found that Claude Code's plugin reference namespaces every component under the plugin name, and that the Agent Plugins standard (agent-plugins.org) says only that skills live in `skills/`; neither the standard's page nor the other harnesses' docs say how they namespace, so this stays open until someone tries one.
-3. **Where does each harness start a plugin's stdio server?** With roots gone on `2026-07-28`, a harness that starts the server outside the project needs `--root` in its config. Verify Claude Code, Codex and Copilot CLI before m2 lands and record the answer in [`mcp.md` § Harness coverage](./mcp.md#harness-coverage-oss-tier-only).
+3. **Where does each harness start a plugin's stdio server, and does it answer roots by multi round-trip?** A harness that starts the server outside the project and doesn't answer roots on `2026-07-28` (or, once the deprecation window closes, any harness) needs `--root` in its config. Verify Claude Code, Codex and Copilot CLI before m2 lands and record the answer in [`mcp.md` § Harness coverage](./mcp.md#harness-coverage-oss-tier-only).
 
 ## References
 
