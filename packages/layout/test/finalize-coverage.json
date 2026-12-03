@@ -396,7 +396,7 @@
             ]
         },
         "header": {
-            "count": 83,
+            "count": 84,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -462,6 +462,7 @@
                 "tests/non-working-recurrence.nowline",
                 "tests/non-working-show.nowline",
                 "tests/partner-multi.nowline",
+                "tests/row-equal-heights.nowline",
                 "tests/size-and-capacity.nowline",
                 "tests/style-icons.nowline",
                 "tests/style-on-vocab.nowline",
@@ -484,7 +485,7 @@
             ]
         },
         "attribution": {
-            "count": 84,
+            "count": 85,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -551,6 +552,7 @@
                 "tests/non-working-recurrence.nowline",
                 "tests/non-working-show.nowline",
                 "tests/partner-multi.nowline",
+                "tests/row-equal-heights.nowline",
                 "tests/size-and-capacity.nowline",
                 "tests/style-icons.nowline",
                 "tests/style-on-vocab.nowline",

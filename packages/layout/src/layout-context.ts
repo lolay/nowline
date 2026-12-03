@@ -425,5 +425,7 @@ export interface LayoutHelpers {
         child: ItemDeclaration | GroupBlock | ParallelBlock,
         cursor: TrackCursor,
         ctx: LayoutContext,
+        /** Minimum height of every bar on the child's first row (`row-equalize.ts`). */
+        firstRowBarFloor?: number,
     ) => PositionedTrackChild;
 }

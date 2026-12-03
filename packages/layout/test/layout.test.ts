@@ -910,14 +910,15 @@ ${extraItems}`;
         expect('titleLines' in api).toBe(false);
     });
 
-    it('grows the wrapped bar to 72px when it has a meta line; row-mates stay 56px', async () => {
+    it('grows the wrapped bar to 72px when it has a meta line; row-mates grow to match', async () => {
         const model = await layout(issueRoadmap());
         const all = items(model.swimlanes[0].children);
         const tech = byTitle(all, 'Technology Selection');
         expect(tech.metaText).toBe('2w');
         expect(tech.box.height).toBe(72);
-        expect(byTitle(all, 'API').box.height).toBe(56);
-        expect(byTitle(all, 'Agent MCP').box.height).toBe(56);
+        // Every bar on a row is as tall as its tallest (row-equalize.ts).
+        expect(byTitle(all, 'API').box.height).toBe(72);
+        expect(byTitle(all, 'Agent MCP').box.height).toBe(72);
     });
 
     it('makes a lane 16px taller than the one-line version, not a whole 64px row', async () => {
@@ -1744,7 +1745,9 @@ swimlane s "S"
         const a = find(model, 'a');
         const b = find(model, 'b');
         expect(a.box.height).toBe(72);
-        expect(b.box.height).toBe(56);
+        // The row-mate grows to match (row-equalize.ts); the leg still runs
+        // on the nominal midline from the top, not at either bar's mid-height.
+        expect(b.box.height).toBe(72);
         expect(b.box.y).toBe(a.box.y);
         const edge = model.edges.find((e) => e.fromId === 'a' && e.toId === 'b');
         expect(edge).toBeDefined();
@@ -1770,7 +1773,8 @@ swimlane s "S"
         const model = await layout(src);
         const a = find(model, 'a');
         const b = find(model, 'b');
-        expect(a.box.height).toBe(56);
+        // The row-mate grows to match the wrapped bar (row-equalize.ts).
+        expect(a.box.height).toBe(72);
         expect(b.box.height).toBe(72);
         const wp = model.edges.find((e) => e.fromId === 'a' && e.toId === 'b')?.waypoints ?? [];
         expect(wp).toHaveLength(2);
@@ -1794,7 +1798,8 @@ swimlane s "S"
 `;
         const model = await layout(src);
         expect(find(model, 'a').box.height).toBe(72);
-        expect(find(model, 'c').box.height).toBe(56);
+        // `c` shares `a`'s row, so it grows to match (row-equalize.ts).
+        expect(find(model, 'c').box.height).toBe(72);
         expect(model.edges.find((e) => e.fromId === 'c' && e.toId === 'd')).toBeUndefined();
         expect(model.edges.find((e) => e.fromId === 'a' && e.toId === 'b')).toBeUndefined();
     });

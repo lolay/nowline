@@ -686,12 +686,13 @@ describe('renderSvg — wrapped item titles', () => {
         expect(meta[0].y).toBe(bar.y + 54);
         expect(bar.height).toBe(72);
 
-        // The one-line neighbour on the same row keeps the classic geometry.
+        // The one-line neighbour on the same row keeps the classic caption
+        // geometry; only its bar grows down to the row's tallest.
         const plain = itemFragment(svg, 'api');
         const plainBar = barRect(plain);
         const plainText = textNodes(plain);
         expect(plainBar.y).toBe(bar.y);
-        expect(plainBar.height).toBe(56);
+        expect(plainBar.height).toBe(72);
         expect(plainText.filter((t) => t.fontSize === 13)).toHaveLength(1);
         expect(plainText.find((t) => t.fontSize === 13)?.y).toBe(plainBar.y + 20);
         expect(plainText.find((t) => t.fontSize === 11)?.y).toBe(plainBar.y + 38);
