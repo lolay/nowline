@@ -46,9 +46,11 @@ export class ParallelNode {
     /**
      * Sequence children into stacked sub-tracks, advance the parent
      * `cursor` to the parallel's end in time (the latest track end), and
-     * return a `PositionedParallel`.
+     * return a `PositionedParallel`. `firstRowBarFloor` is the least height
+     * of every bar on the first track's first row, so they match the row
+     * the parallel sits on (`row-equalize.ts`).
      */
-    place(cursor: TrackCursor, ctx: LayoutContext): PositionedParallel {
+    place(cursor: TrackCursor, ctx: LayoutContext, firstRowBarFloor = 0): PositionedParallel {
         const { node } = this;
         const { helpers } = this;
         const style = resolveStyle('parallel', node.properties, ctx.styleCtx);
@@ -106,6 +108,7 @@ export class ParallelNode {
                 child as ItemDeclaration | GroupBlock,
                 subCursor,
                 ctx,
+                childIndex === 0 ? firstRowBarFloor : 0,
             );
             children.push(positioned);
             accumulatedHeight += Math.max(ctx.bandScale.step(), subCursor.height);

@@ -49,6 +49,7 @@ import { accumulateWaveMember, waveFloorX, waveRoleOf } from '../wave-layout.js'
 import { itemSpanPx } from '../working-span.js';
 import { buildLabelChip, type ItemMeasure, itemStatusStyle, measureItem } from './item-measure.js';
 import { estimateItemTitleWidth, ItemNode, traceItemNode } from './item-node.js';
+import { withBarFloor } from './row-equalize.js';
 
 /**
  * Place `node` at `cursor` and advance the cursor: `cursor.x` to its
@@ -62,6 +63,7 @@ export function sequenceItem(
     cursor: TrackCursor,
     ctx: LayoutContext,
     measured?: ItemMeasure,
+    barFloor = 0,
 ): PositionedItem {
     const props = node.properties;
     const afterRaw = inlineDateTerms(props, 'after', ctx);
@@ -87,7 +89,14 @@ export function sequenceItem(
     // track measured the item at this same start to size its row (the
     // cursor sits at `resolveChildStart`, which an `after:` chain and the
     // wave floor both return unchanged); a parallel track measures here.
-    const measure = measured ?? measureItem(node, placedStartX, ctx);
+    // A parallel track's item is measured here, so its row's bar floor
+    // (`row-equalize.ts`) applies here too; a row track hands its measure
+    // with the floor already applied.
+    const measure = withBarFloor(
+        measured ?? measureItem(node, placedStartX, ctx),
+        barFloor,
+        ctx.bandScale.bandwidth(),
+    );
     if (measure.startX !== placedStartX) {
         throw new Error(
             `layout: item "${node.name ?? node.title ?? '(unnamed)'}" was measured at x ${measure.startX} but placed at x ${placedStartX}`,

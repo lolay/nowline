@@ -57,4 +57,20 @@ describe('item after a block aligns with its first track', () => {
         const block = children[0] as PositionedGroup;
         expect(item(children, 'c').box.y).toBe(item(block.children, 'a').box.y);
     });
+
+    it('a parallel that opens with a titled group: the next item sits level with its first bar', async () => {
+        // Its first track is a group with its own header band, so the first
+        // bar sits below both headers; the item beside the parallel must
+        // too, not level with the nested group's header.
+        const children = await lane(`  parallel p "Block"
+    group ios "iOS"
+      item a "A" duration:3w
+    group android "Android"
+      item b "B" duration:3w
+  item c "C" duration:1w`);
+        const block = children[0] as PositionedParallel;
+        const ios = block.children[0] as PositionedGroup;
+        expect(ios.headerHeight).toBeGreaterThan(0);
+        expect(item(children, 'c').box.y).toBe(item(ios.children, 'a').box.y);
+    });
 });
