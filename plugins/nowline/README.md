@@ -1,6 +1,6 @@
 # Nowline plugin
 
-Gives an AI agent the Nowline MCP server ([`@nowline/mcp`](../../packages/mcp/)): tools to create, validate, render, and export `.nowline` roadmaps, plus the DSL reference as MCP resources, and a `roadmap` skill that tells the agent how to use them. The server runs locally over stdio and needs Node 22 or later on `PATH` (the plugin starts it with `npx -y @nowline/mcp@latest`).
+Gives an AI agent the Nowline MCP server ([`@nowline/mcp`](../../packages/mcp/)): tools to create, validate, render, and export `.nowline` roadmaps, plus the DSL reference as MCP resources, and a `roadmap` skill that tells the agent how to use them. The server runs locally over stdio and needs Node 22 or later on `PATH` (the plugin starts it with `npx -y @nowline/mcp@latest --no-skills`).
 
 ## Install
 
@@ -27,7 +27,7 @@ copilot plugin install nowline@nowline
 
 ## Skill
 
-The plugin ships one [Agent Skill](https://agentskills.io/specification), `roadmap` (`nowline:roadmap`, or `/nowline:roadmap` in Claude Code). Hosts load it when a request matches its description: asking for a roadmap, timeline, release plan or Gantt chart, mentioning a `.nowline` file, or wanting a spreadsheet or Mermaid chart turned into one. It carries the workflow (read the reference, write `.nowline`, render, fix diagnostics, present, convert) and the conversion guide for Mermaid, MS Project, Excel, Google Sheets and CSV, and costs no context until it loads. It is plain text, grants no tools and runs no code. Design: [`specs/agent-skill.md`](../../specs/agent-skill.md).
+The plugin ships one [Agent Skill](https://agentskills.io/specification), `roadmap` (`nowline:roadmap`, or `/nowline:roadmap` in Claude Code). Hosts load it when a request matches its description: asking for a roadmap, timeline, release plan or Gantt chart, mentioning a `.nowline` file, or wanting a spreadsheet or Mermaid chart turned into one. It carries the workflow (read the reference, write `.nowline`, render, fix diagnostics, present, convert) and the conversion guide for Mermaid, MS Project, Excel, Google Sheets and CSV, and costs no context until it loads. It is plain text, grants no tools and runs no code. The server can serve the same skill itself, through the MCP [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview), to hosts that load skills from MCP servers; the plugin's server config passes `--no-skills` so you get it once, from the plugin. A server you register with `nowline --mcp-install` or write by hand has no plugin beside it, so it serves the skill. Design: [`specs/agent-skill.md`](../../specs/agent-skill.md).
 
 ## Layout
 

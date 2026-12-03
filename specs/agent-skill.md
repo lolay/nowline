@@ -69,7 +69,7 @@ Sections 3 and 4 restate the server `instructions`. They must agree: a PR that c
 
 `@nowline/mcp` serves the same folder:
 
-- **Bundled at build.** A prebuild step reads `plugins/nowline/skills/roadmap/**` into a generated module, so the npm package serves the skill without the repo. The server builds the catalog with `SkillsExtension.load(memorySkillFiles(files), …)` and attaches it before connecting. The SDK computes the manifest (SHA-256 digest and size per file) from the served bytes.
+- **Bundled at build.** A prebuild step reads `plugins/nowline/skills/roadmap/**` into a generated module, so the npm package serves the skill without the repo. The server builds the catalog once, at module load (`src/skills.ts`: `SkillsExtension.load(memorySkillFiles(files), …)` with `strict: true`), and `createMcpServer` attaches it to each server before connecting. The SDK computes the manifest (SHA-256 digest and size per file) from the served bytes. See [`mcp.md` § Skills](./mcp.md#skills).
 - **URIs.** `skill://roadmap/SKILL.md`, `skill://roadmap/references/conversions.md`.
 - **Cache hints.** `cacheScope: "public"`, `ttlMs: 86400000`. Content changes only with the package version.
 - **Approval.** Claude Code binds an "Allow this version" approval to the manifest, so any byte change asks again in manual modes. Edits to the skill land deliberately, not as drive-by wording tweaks.
@@ -135,7 +135,7 @@ Runs in one session on Sonnet high, after m1 and m2 merge.
 
 ## Open questions
 
-1. **Does Claude Code load server skills on a 2025 connection?** If it does, m3 can ship before m2. Check with a server that attaches the extension over `StdioServerTransport`.
+1. **Does Claude Code load server skills on a 2025 connection?** The ordering question is moot (m2 merged before m3), and Claude Code probes `2026-07-28` first, so it matters only for a host that connects over 2025. The server declares the extension on both eras (tested). Still unchecked against a real Claude Code: no `claude` binary with skills-over-MCP on the runner.
 2. **Do Codex, Copilot CLI and Cursor namespace plugin skills?** If one shows the bare name `roadmap` and it collides with another plugin's skill in practice, rename to `nowline-roadmap` everywhere. m1 found that Claude Code's plugin reference namespaces every component under the plugin name, and that the Agent Plugins standard (agent-plugins.org) says only that skills live in `skills/`; neither the standard's page nor the other harnesses' docs say how they namespace, so this stays open until someone tries one.
 3. **Where does each harness start a plugin's stdio server, and does it answer roots by multi round-trip?** Decided for m2 (the plugin manifests gain no `--root`: none can name the user's project in a harness-neutral way, so a fixed one would pin every user to one path): Claude Code starts it in the project directory and probes `2026-07-28` before falling back to 2025, so it needs nothing. Codex starts it in the plugin cache (0.164.0), sends an empty roots list, and is served by `nowline --mcp-install codex` as before; whether it negotiates `2026-07-28` (reported opt-in from 0.147.0) or answers roots by multi round-trip is unverified. **Still open: Copilot CLI**, whose server working directory is undocumented and not checkable without a `copilot` binary. Recorded in [`mcp.md` § Plugin bundle](./mcp.md#plugin-bundle); re-check Codex and Copilot CLI when a runner has them.
 
