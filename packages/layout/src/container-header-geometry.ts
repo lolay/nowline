@@ -43,7 +43,8 @@ export const CONTAINER_BRACKET_LINE_OFFSET_PX = 13;
 
 /** Length (px) of the bracket's end ticks, from its line down to the body's
  *  top: the same in a full band and a bracket-only one. */
-export const CONTAINER_BRACKET_TICK_PX = CONTAINER_HEADER_BAND_PX - CONTAINER_BRACKET_LINE_OFFSET_PX;
+export const CONTAINER_BRACKET_TICK_PX =
+    CONTAINER_HEADER_BAND_PX - CONTAINER_BRACKET_LINE_OFFSET_PX;
 
 /** Height (px) of a header band that holds only the bracket (an untitled
  *  container with nothing else in its title row): 1 px clear above the
@@ -135,8 +136,7 @@ export function containerChrome(opts: {
     hasBracket: boolean;
 }): ContainerChrome {
     if (!opts.drawn) return { header: 0, pad: 0 };
-    const hasTitleRow =
-        opts.hasTitle || Boolean(opts.hasIcon) || opts.hasPins || opts.hasFootnotes;
+    const hasTitleRow = opts.hasTitle || Boolean(opts.hasIcon) || opts.hasPins || opts.hasFootnotes;
     const header = hasTitleRow
         ? CONTAINER_HEADER_BAND_PX
         : opts.hasBracket
