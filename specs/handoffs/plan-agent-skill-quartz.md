@@ -52,6 +52,8 @@ Runner-up: `personal-plan-model-tiers` for m2 if you want to drive the one Opus-
 
 No consolidation step: in every milestone the code changes sit in one wave.
 
+Chosen: three sessions, m1 Sonnet high, m2 Opus high with a Sonnet high subagent for s2 to s6, m3 Sonnet high (2026-12-03). m1 and m2 start now, stacked on the spec PR; m3 queued as a card after both. Queue set: `agent-skill-quartz`.
+
 ## m1 - Plugin skill
 
 #### s1 - [exec] Write SKILL.md
