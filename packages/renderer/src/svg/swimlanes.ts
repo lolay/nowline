@@ -12,7 +12,6 @@ import type {
 } from '@nowline/layout';
 import {
     CONTAINER_BODY_FILL_OPACITY,
-    CONTAINER_BRACKET_LINE_OFFSET_PX,
     CONTAINER_HEADER_FOOTNOTE_FONT_SIZE_PX,
     CONTAINER_HEADER_ICON_PX,
     CONTAINER_HEADER_OWNER_GLYPH_PX,
@@ -21,6 +20,7 @@ import {
     CONTAINER_MAX_FILLED_DEPTH,
     CONTAINER_NESTED_BODY_FILL_OPACITY,
     CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX,
+    containerBracketLineY,
     containerHeaderIconX,
     containerHeaderOwnerTextX,
     containerHeaderOwnerX,
@@ -114,7 +114,7 @@ function renderContainer(
         // (white on a filled chiclet, before the header) would vanish.
         const ink = c.kind === 'group' ? c.style.fg : palette.parallel.bracketStroke;
         if (c.headerHeight > 0 && c.style.bracket !== 'none') {
-            const lineY = c.box.y + CONTAINER_BRACKET_LINE_OFFSET_PX;
+            const lineY = containerBracketLineY(c.box.y, c.headerHeight);
             const x0 = c.box.x;
             const x1 = c.box.x + c.box.width;
             parts.push(

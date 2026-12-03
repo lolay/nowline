@@ -166,7 +166,7 @@ swimlane s "S"
         );
     });
 
-    it('an untitled group keeps its header for the bracket; bracket:none drops it unless pinned', async () => {
+    it('an untitled group keeps a bracket-only header; bracket:none drops it unless pinned', async () => {
         const src = (props: string) => `nowline v1
 config
 style plain
@@ -185,7 +185,7 @@ swimlane s "S"
         const bracketed = await groupOf('');
         const bare = await groupOf('style:plain');
         const pinned = await groupOf('style:plain after:2026-01-05');
-        expect(bracketed.headerHeight).toBe(18);
+        expect(bracketed.headerHeight).toBe(6);
         expect(bare.headerHeight).toBe(0);
         expect(pinned.headerHeight).toBe(18);
         // The body pads its rows either way.
