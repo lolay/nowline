@@ -1047,9 +1047,10 @@ swimlane "Platform"
         expect(tech.box.height).toBe(72);
         expect(below.box.y).toBeGreaterThanOrEqual(tech.box.y + tech.box.height);
         expect(below.box.y).toBe(tech.box.y + 80);
-        // Header (18) and body pads (6 above, 6 below) around the two
-        // tracks, less the inter-row gap (8) below the last one.
-        expect(parallel.box.height).toBe(18 + 6 + (80 + 64 - 8) + 6);
+        // The untitled parallel's bracket-only header (6) and body pads (6
+        // above, 6 below) around the two tracks, less the inter-row gap (8)
+        // below the last one.
+        expect(parallel.box.height).toBe(6 + 6 + (80 + 64 - 8) + 6);
     });
 
     it('bumps a colliding swimlane item below a wrapped bar by the grown row pitch', async () => {

@@ -1606,6 +1606,19 @@ swimlane a
         expect(bracketOf(plain)[0]).toContain('stroke=');
     });
 
+    it('draws the bracket line 5 px above the body, with or without a title row', async () => {
+        for (const header of ['parallel', 'parallel p "Streams"']) {
+            const model = await parseToModel(
+                `nowline v1\n\nroadmap r "R" start:2026-01-05 scale:1w\n\nswimlane s "S"\n  ${header}\n    item a "A" duration:2w\n`,
+            );
+            const p = model.swimlanes[0].children.find((c) => c.kind === 'parallel');
+            if (p?.kind !== 'parallel') throw new Error('no parallel');
+            const bodyY = p.box.y + p.headerHeight;
+            const svg = await renderSvg(model);
+            expect(svg).toContain(`d="M${p.box.x} ${bodyY} V${bodyY - 5} H`);
+        }
+    });
+
     it('re-emits boundaries and crossings inside an isolated region, clipped to it', async () => {
         const model = await parseFilesToModel(
             {

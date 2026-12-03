@@ -75,7 +75,9 @@ export class ParallelNode {
             drawn: true,
             hasTitle: Boolean(title || owner),
             hasIcon: icon !== undefined,
-            hasPins: Boolean(afterDate || beforeDate),
+            // A `before:` cap without a date has no glyph, but its overrun
+            // caption needs the title row.
+            hasPins: Boolean(afterDate) || beforeRaw.length > 0,
             hasFootnotes: footnotes.length > 0,
             hasBracket: style.bracket !== 'none',
         });
