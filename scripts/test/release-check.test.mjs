@@ -95,7 +95,9 @@ case "$*" in
   *actions/secrets*)
     [ "$mode" = forbidden ] && { echo "gh: Resource not accessible (HTTP 403)" >&2; exit 1; }
     printf '%s\\n' "$secrets" ;;
-  *rules/branches*) printf '%s\\n' "$required" ;;
+  *rules/branches*)
+    [ "$mode" = norules ] && { echo "gh: Resource not accessible (HTTP 403)" >&2; exit 1; }
+    printf '%s\\n' "$required" ;;
   *check-runs*page=1*) printf '%s\\n' "$runs" ;;
   *check-runs*) echo '[]' ;;
   *) echo "fake gh: unexpected: $*" >&2; exit 2 ;;
@@ -332,6 +334,20 @@ describe('release-check', { skip }, () => {
         const result = check(makeCheckout('release/v0.1'), { FAKE_RUNS: '[]' });
         assert.equal(result.status, 0, result.stdout);
         assert.match(line(result, 'CI on HEAD'), /^SKIP.*hotfix PR/);
+    });
+
+    test('unreadable branch rules skip CI instead of guessing the scope', () => {
+        const result = check(makeCheckout(), { FAKE_GH_MODE: 'norules' });
+        assert.equal(result.status, 0, result.stdout);
+        assert.match(line(result, 'CI on HEAD'), /^SKIP.*branch rules unreadable/);
+    });
+
+    test('legacy Unreleased entries above any category count as pending', () => {
+        const checkout = makeCheckout();
+        writeFileSync(checkout.preview, '== CHANGELOG.md\n## [Unreleased]\n\n- Old entry.\n');
+        const result = check(checkout);
+        assert.match(line(result, 'changelog pending'), /^PASS.*1 pending entry/);
+        assert.match(result.stdout, /pending in CHANGELOG\.md: uncategorized 1/);
     });
 
     test('a bad level is a usage error, not a check result', () => {

@@ -196,10 +196,13 @@ function requiredContexts(branch) {
         ghJson(
             `repos/${REPO}/rules/branches/${encodeURIComponent(name)}`,
             '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | {context, app: .integration_id}]',
-        ).data ?? [];
+        );
     const own = contextsOf(branch);
+    if (own.unavailable || own.data.length > 0 || branch === 'main') {
+        return own;
+    }
     // A release/v* line branch often has no ruleset of its own: borrow main's.
-    return own.length > 0 || branch === 'main' ? own : contextsOf('main');
+    return contextsOf('main');
 }
 
 function checkRuns(sha) {
@@ -234,7 +237,17 @@ function checkCi(branch) {
         report('SKIP', 'CI on HEAD', `not verifiable here: ${result.unavailable}`);
         return;
     }
-    const required = requiredContexts(branch);
+    const rules = requiredContexts(branch);
+    if (rules.unavailable) {
+        // Without the ruleset there is no telling which runs are required.
+        report(
+            'SKIP',
+            'CI on HEAD',
+            `not verifiable here: branch rules unreadable: ${rules.unavailable}`,
+        );
+        return;
+    }
+    const required = rules.data;
     const scoped = required.length > 0;
     const problems = [];
     let counted = 0;
@@ -351,8 +364,10 @@ function summarizePreview(preview) {
             kind = heading[1].toLowerCase();
             continue;
         }
-        if (current && kind && line.startsWith('- ')) {
-            current.counts[kind] = (current.counts[kind] ?? 0) + 1;
+        if (current && line.startsWith('- ')) {
+            // Legacy "## [Unreleased]" entries from before fragments sit above any "###".
+            const key = kind ?? 'uncategorized';
+            current.counts[key] = (current.counts[key] ?? 0) + 1;
             if (line.startsWith('- **Breaking:**')) {
                 current.breaking++;
             }
