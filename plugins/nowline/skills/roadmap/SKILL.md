@@ -5,7 +5,7 @@ description: Create, edit, validate, render and export product and engineering r
 
 # Nowline roadmaps
 
-Roadmaps are `.nowline` text, a plain-text DSL. It is not JSON, YAML or Mermaid. Every `source` parameter takes `.nowline` text. Use the Nowline MCP tools; don't draw a roadmap by hand.
+Roadmaps are `.nowline` text, a plain-text DSL. It is not JSON, YAML or Mermaid. Every `source` parameter takes `.nowline` text, except `convert` with `to: "nowline"`, which takes a JSON AST. Use the Nowline MCP tools; don't draw a roadmap by hand.
 
 ## 1. Before writing
 
@@ -15,7 +15,7 @@ Call `capabilities` once for the themes, icons, locales and templates. Call `ref
 
 - Start with `nowline v1`, then `roadmap <id> "<title>" start:YYYY-MM-DD`. Indent two spaces per level, consistently.
 - Comments are `//` or `/* */`. `#` is an error.
-- Ids are unquoted words with no spaces (`api-v2`); titles are double-quoted. Ids must be unique, and `after:` and `before:` must point at ids you declared, so give an item an id before anything refers to it.
+- Ids are unquoted words with no spaces (`api-v2`); titles are double-quoted. Ids must be unique, and `after:` and `before:` must name an id declared somewhere in the roadmap (order doesn't matter), so give an item an explicit id before pointing at it.
 - Every `item` needs `duration:` (`2w`, `1.5w`, `3d`) or `size:`. Durations are not dates and not words.
 - Progress is `status:` plus `remaining:` (`status:in-progress remaining:40%`). There is no `progress:` or `color:`; unknown properties only warn, and the renderer drops them. Custom statuses need a `status` declaration first.
 - Colors and fonts go in a named `style` under `config`, referenced with `style:<id>`. Never inline `bg:` or `fg:` on an item.

@@ -40,11 +40,15 @@ function collect(dir: string, base = dir): SkillFile[] {
     const files: SkillFile[] = [];
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
+        const rel = path.relative(base, full).split(path.sep).join('/');
+        if (entry.isSymbolicLink()) {
+            // Reported, never followed: a link to a directory would throw on read.
+            files.push({ rel, bytes: Buffer.alloc(0), isLink: true });
+        } else if (entry.isDirectory()) {
             files.push(...collect(full, base));
         } else {
             files.push({
-                rel: path.relative(base, full).split(path.sep).join('/'),
+                rel,
                 bytes: readFileSync(full),
                 isLink: entry.isSymbolicLink(),
             });
@@ -127,6 +131,24 @@ function lintSkillFolder(dir: string): string[] {
     return problems;
 }
 
+/**
+ * Whether this OS lets an unprivileged process create a file symlink. Windows
+ * refuses without Developer Mode; directory junctions need no privilege.
+ */
+function canSymlinkFiles(): boolean {
+    const dir = mkdtempSync(path.join(tmpdir(), 'nowline-skill-symprobe-'));
+    try {
+        writeFileSync(path.join(dir, 'target'), '');
+        symlinkSync(path.join(dir, 'target'), path.join(dir, 'link'));
+        return true;
+    } catch {
+        return false;
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+}
+const FILE_SYMLINKS = canSymlinkFiles();
+
 describe('the lint itself', () => {
     const scratch = mkdtempSync(path.join(tmpdir(), 'nowline-skill-lint-'));
     afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -171,11 +193,26 @@ describe('the lint itself', () => {
         expect(lintSkillFolder(skill('heavy', files)).join('\n')).toContain('the folder is');
     });
 
-    it('fails a symlink, and accepts frontmatter that ends the file', () => {
-        const dir = skill('linked', { 'SKILL.md': '---\nname: linked\ndescription: Linked.\n---' });
+    it('accepts frontmatter that ends the file', () => {
+        const dir = skill('tight', { 'SKILL.md': '---\nname: tight\ndescription: Tight.\n---' });
         expect(lintSkillFolder(dir)).toEqual([]);
-        writeFileSync(path.join(scratch, 'target.md'), 'text');
-        symlinkSync(path.join(scratch, 'target.md'), path.join(dir, 'link.md'));
+    });
+
+    it('fails a link to a directory without reading through it', () => {
+        const dir = skill('dirlinked', {
+            'SKILL.md': front('name: dirlinked\ndescription: Linked.'),
+            'real/notes.md': 'text',
+        });
+        symlinkSync(path.join(dir, 'real'), path.join(dir, 'alias'), 'junction');
+        expect(lintSkillFolder(dir)).toContain('alias is a symlink');
+    });
+
+    it.skipIf(!FILE_SYMLINKS)('fails a link to a file', () => {
+        const dir = skill('filelinked', {
+            'SKILL.md': front('name: filelinked\ndescription: Linked.'),
+            'target.md': 'text',
+        });
+        symlinkSync(path.join(dir, 'target.md'), path.join(dir, 'link.md'));
         expect(lintSkillFolder(dir)).toContain('link.md is a symlink');
     });
 
