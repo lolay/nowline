@@ -41,6 +41,41 @@ const conversionsGuide = readFileSync(
     'utf-8',
 );
 
+// ---- skill:// catalog — the plugin's roadmap skill -------------------------
+
+// Every file under the skill folder, keyed by its path from the skills
+// directory (`roadmap/SKILL.md`), so the server serves the same bytes the
+// plugin ships (specs/agent-skill.md § Skill over MCP). Text only: the Agent
+// Skills limits and the folder lint in packages/integration-tests keep the
+// folder that way, and a NUL byte here means someone added a binary.
+
+const skillsDir = path.join(repoRoot, 'plugins', 'nowline', 'skills');
+
+/** @type {Record<string, string>} */
+const skillFiles = {};
+/** @param {string} dir  @param {string} prefix */
+function collectSkillFiles(dir, prefix) {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+        a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+    )) {
+        const rel = `${prefix}${entry.name}`;
+        if (entry.isDirectory()) {
+            collectSkillFiles(path.join(dir, entry.name), `${rel}/`);
+        } else if (entry.isFile()) {
+            const text = readFileSync(path.join(dir, entry.name), 'utf-8');
+            if (text.includes('\0')) {
+                throw new Error(
+                    `bundle-resources: ${rel} is not a text file (skills are text only)`,
+                );
+            }
+            skillFiles[rel] = text;
+        } else {
+            throw new Error(`bundle-resources: ${rel} is not a regular file or directory`);
+        }
+    }
+}
+collectSkillFiles(skillsDir, '');
+
 // ---- Emit ------------------------------------------------------------------
 
 const lines = [
@@ -50,6 +85,7 @@ const lines = [
     '//   packages/cli/man/nowline.5          → REFERENCE_MAN_PAGE',
     '//   examples/*.nowline                  → EXAMPLES',
     '//   plugins/nowline/skills/roadmap/references/conversions.md → CONVERSIONS_GUIDE',
+    '// (the skill folder itself is bundled separately, into skills.ts)',
     '',
     '/** Full text of the nowline.5 DSL man page. Serves as the `nowline://reference` resource. */',
     `export const REFERENCE_MAN_PAGE: string = ${JSON.stringify(manPage)};`,
@@ -71,6 +107,19 @@ writeFileSync(outPath, `${lines.join('\n')}\n`);
 console.log(
     `bundled ${examples.length} examples + man page + conversions guide → src/generated/resources.ts`,
 );
+
+writeFileSync(
+    path.join(outDir, 'skills.ts'),
+    [
+        '// GENERATED — do not edit. Re-run `pnpm --filter @nowline/mcp build` to regenerate.',
+        '// Source: plugins/nowline/skills/** (specs/agent-skill.md § Skill over MCP).',
+        '',
+        '/** Every file of the bundled skills, keyed by path from the skills directory. */',
+        `export const SKILL_FILES: Record<string, string> = ${JSON.stringify(skillFiles, null, 4)};`,
+        '',
+    ].join('\n'),
+);
+console.log(`bundled ${Object.keys(skillFiles).length} skill files → src/generated/skills.ts`);
 
 // ---- Package version -------------------------------------------------------
 // Baked in rather than read from package.json at runtime: `bun build --compile`

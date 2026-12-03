@@ -98,6 +98,7 @@ import {
     UpdateOutputSchema,
     ValidateOutputSchema,
 } from './schemas.js';
+import { skillCatalog } from './skills.js';
 import { createWorkspaceRoots, type WorkspaceRoots } from './workspace-roots.js';
 
 // ---- MCP Apps UI (in-chat live preview) -------------------------------------
@@ -314,6 +315,12 @@ export interface McpServerOptions {
     name?: string;
     /** Server version. Defaults to the @nowline/mcp package version. */
     version?: string;
+    /**
+     * Serve the bundled `roadmap` skill through the MCP Skills extension. Defaults to true.
+     * `false` leaves the extension off (`--no-skills`): the plugin passes it, so a plugin user
+     * gets the plugin's copy of the skill once, not the same skill from two channels.
+     */
+    skills?: boolean;
 }
 
 export function createMcpServer(opts: McpServerOptions = {}): McpServer {
@@ -343,6 +350,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 '(opens the free Nowline web app, where they can also export).',
         },
     );
+
+    if (opts.skills ?? true) skillCatalog.attach(server);
 
     const workspaceRoots = createWorkspaceRoots(server, opts.allowedRoot, {
         askClient: opts.clientRoots ?? true,
