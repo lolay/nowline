@@ -78,19 +78,34 @@ export function sequenceRowTrack(
     // Bars on one row grow to the row's tallest (`row-equalize.ts`). Rows
     // are known only once placed, so a track whose rows came out uneven is
     // placed again from the same context state, each child floored at the
-    // target of the row it landed on. The floor is keyed by child, not by
-    // row: a grown row moves the rows below it, and a slack corridor checks
-    // a row's y, so a child could land on another row the second time.
+    // target of the row it landed on. A grown row moves the rows below it,
+    // and a slack corridor checks a row's y, so a child can land on another
+    // row the next time: the result is checked again, with floors that only
+    // rise, until every row is even. Floors are bounded by the tallest bar,
+    // so this settles; the cap only guards that reasoning.
     const snapshot = snapshotSequencing(ctx);
-    const parentFloor = (_child: number, row: number) => (row === 0 ? firstRowBarFloor : 0);
-    const first = placeRowTrack(container, origin, ctx, helpers, parentFloor);
-    const targets = rowBarTargets(first.children, first.rowOf);
-    if (!hasUnevenRow(first.children, first.rowOf, targets)) return first.result;
-    restoreSequencing(ctx, snapshot);
-    const childFloor = (child: number, row: number) =>
-        Math.max(targets.get(first.rowOf[child]) ?? 0, parentFloor(child, row));
-    return placeRowTrack(container, origin, ctx, helpers, childFloor).result;
+    const parentFloor = (row: number) => (row === 0 ? firstRowBarFloor : 0);
+    const childFloors: number[] = [];
+    let pass = placeRowTrack(container, origin, ctx, helpers, (_child, row) => parentFloor(row));
+    for (let placed = 1; placed < MAX_TRACK_PLACEMENTS; placed++) {
+        const targets = rowBarTargets(pass.children, pass.rowOf);
+        if (!hasUnevenRow(pass.children, pass.rowOf, targets)) break;
+        pass.rowOf.forEach((row, child) => {
+            childFloors[child] = Math.max(childFloors[child] ?? 0, targets.get(row) ?? 0);
+        });
+        restoreSequencing(ctx, snapshot);
+        pass = placeRowTrack(container, origin, ctx, helpers, (child, row) =>
+            Math.max(childFloors[child] ?? 0, parentFloor(row)),
+        );
+    }
+    return pass.result;
 }
+
+/**
+ * Most placements of one track: the first, the equalized one, and two more
+ * for a child that a moved row sent to another row.
+ */
+const MAX_TRACK_PLACEMENTS = 4;
 
 /** The least bar height for the `child`-th child, landed on row `row`. */
 type BarFloor = (child: number, row: number) => number;
