@@ -2,7 +2,7 @@
 
 ## Overview
 
-The OSS tooling (`lolay/nowline` and its satellite repos) ships incrementally across milestones m1–m4.15. A four-phase layout-engine refactor (m2.5a–m2.5d), a rendering-polish pass (m2i), capacity & utilization (m2j), and a dependency-arrow attach + routing pass (m2k) sit between the sample-fidelity work (m2h) and IDE support (m3). Manual pages (m2l), French localization (m2m), inline date pins (m2n), waves (m2o), and the working calendar (m2p) close out the m2 series with distribution polish and DSL refinements. The IDE work ships before the GitHub-bound rendering paths (m3.5 GitHub Action, m4 browser embed) so authors can edit `.nowline` files in VS Code / Cursor with live preview before either surface goes wide. m3.5 (action) and m4 (embed) are independent of each other and could ship in either order; the chain numbers them m3.5 → m4. m4.7 follows m4 with a browser-tooling extraction (browser pipeline, preview shell, LSP worker, showcase example) so commercial browser surfaces can stand on a shared OSS base instead of duplicating glue. m4.8 follows m4.7 with the OSS MCP server (`@nowline/mcp`), which exposes the CLI's capabilities as a typed MCP tool surface so agent harnesses get discoverability, structured I/O, and an optional in-chat live preview. Three independent post-m4 add-ons round out the chain: m4.5 expands IDE coverage (Obsidian, Neovim, JetBrains), m4.6 expands Windows install coverage (Scoop for developers, WinGet for mainstream reach) and Authenticode-signs the Windows binary so the mainstream path clears SmartScreen, and m4.10 code-signs + notarizes the macOS binaries so direct GitHub-Release downloads clear Gatekeeper. Four internal refactors follow the v0.8.6 review ([`specs/review-since-v086.md`](./review-since-v086.md)): one scheduler (m4.11), core AST utilities (m4.12), shared surface options and one staging function (m4.13), and layout phases (m4.14). Each milestone has a clear scope and set of Apache-2.0 deliverables. Later milestones depend on earlier ones.
+The OSS tooling (`lolay/nowline` and its satellite repos) ships incrementally across milestones m1–m4.16. A four-phase layout-engine refactor (m2.5a–m2.5d), a rendering-polish pass (m2i), capacity & utilization (m2j), and a dependency-arrow attach + routing pass (m2k) sit between the sample-fidelity work (m2h) and IDE support (m3). Manual pages (m2l), French localization (m2m), inline date pins (m2n), waves (m2o), and the working calendar (m2p) close out the m2 series with distribution polish and DSL refinements. The IDE work ships before the GitHub-bound rendering paths (m3.5 GitHub Action, m4 browser embed) so authors can edit `.nowline` files in VS Code / Cursor with live preview before either surface goes wide. m3.5 (action) and m4 (embed) are independent of each other and could ship in either order; the chain numbers them m3.5 → m4. m4.7 follows m4 with a browser-tooling extraction (browser pipeline, preview shell, LSP worker, showcase example) so commercial browser surfaces can stand on a shared OSS base instead of duplicating glue. m4.8 follows m4.7 with the OSS MCP server (`@nowline/mcp`), which exposes the CLI's capabilities as a typed MCP tool surface so agent harnesses get discoverability, structured I/O, and an optional in-chat live preview. Three independent post-m4 add-ons round out the chain: m4.5 expands IDE coverage (Obsidian, Neovim, JetBrains), m4.6 expands Windows install coverage (Scoop for developers, WinGet for mainstream reach) and Authenticode-signs the Windows binary so the mainstream path clears SmartScreen, and m4.10 code-signs + notarizes the macOS binaries so direct GitHub-Release downloads clear Gatekeeper. Four internal refactors follow the v0.8.6 review ([`specs/review-since-v086.md`](./review-since-v086.md)): one scheduler (m4.11), core AST utilities (m4.12), shared surface options and one staging function (m4.13), and layout phases (m4.14). True-width layout (m4.15) draws every mark on its date, and m4.16 ships an agent skill and moves the MCP server to protocol `2026-07-28`. Each milestone has a clear scope and set of Apache-2.0 deliverables. Later milestones depend on earlier ones.
 
 Commercial milestones (hosted editor, free viewer, cloud MCP server, enterprise, FedRAMP) are tracked in a separate, private spec and are out of scope here.
 
@@ -708,6 +708,12 @@ Draw every date-bearing mark on its date. Bars span exactly their scheduled date
 
 Depends on: m4.11, m4.14. Spec: [`specs/true-width-layout.md`](./true-width-layout.md).
 
+### m4.16 — Agent skill and MCP protocol 2026-07-28
+
+Ship one Agent Skill, `roadmap` (`nowline:roadmap`), with the workflow for writing, fixing, presenting and converting `.nowline` roadmaps. It ships in the plugin (`plugins/nowline/skills/roadmap/`) and, once `@nowline/mcp` serves MCP protocol revision `2026-07-28`, over MCP through the Skills extension. Moving to `2026-07-28` also asks for client path roots by multi round-trip on new connections (roots are deprecated there) and reads MCP Apps support per request. Spec m1 (plugin skill) ships alone; m2 (protocol) and m3 (skill over MCP) follow.
+
+Depends on: m4.8, m4.9. Spec: [`specs/agent-skill.md`](./agent-skill.md).
+
 ## Dependency Chain
 
 ```
@@ -724,6 +730,8 @@ m1 → m2a → m2b → m2b.5 → m2c → m2d → m2e → m2f → m2g → m2h →
                                                                                                                                                                                            m4.14 (refactor; its m3 onward follows m4.11's m2)
                                                                                                                                                                                           ↘
                                                                                                                                                                                            m4.15 (true-width layout; follows m4.11 and m4.14)
+                                                                                                                                                                                          ↘
+                                                                                                                                                                                           m4.16 (agent skill + MCP 2026-07-28; depends on m4.8 and m4.9; sequenced after m4.15 by numbering only)
 ```
 
 m3.5 (GitHub Action) and m4 (browser embed) are independent of each other — m3.5 shells out to `@nowline/cli`, m4 ships the browser bundle. The chain orders them m3.5 → m4 by numbering only; either could ship first.
@@ -755,6 +763,6 @@ Each milestone that lands on `main` is followed by a review of `main`, not only 
 
 A plan that ships several milestones in one PR gets one review, after that PR merges. Plan workers never run it; it sits between plans.
 
-## Beyond m4.15
+## Beyond m4.16
 
 Hosted products (pro editor, free viewer, cloud MCP server, enterprise, FedRAMP) consume these OSS packages via npm but are built in separate, proprietary repos. See the commercial roadmap for that scope.

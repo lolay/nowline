@@ -180,6 +180,8 @@ Each prompt embeds its resources **in full**, as `resource` messages whose `text
 
 The point of `convert-to-nowline` is leverage: rather than maintaining brittle importers for every planning tool's export format, the server hands the model a precise mapping and a validator, and the model does the transcription. New source formats are added by extending `nowline://conversions`, not by writing code.
 
+The same workflows ship as an Agent Skill, `roadmap`, which a host loads on its own when a request matches instead of waiting for the user to pick a prompt: [`specs/agent-skill.md`](./agent-skill.md).
+
 ## Transport
 
 - **stdio (primary)** — the harness spawns `npx @nowline/mcp` (or `nowline --mcp`) and communicates over stdin/stdout. This is the default for every MCP CLI harness.
