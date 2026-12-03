@@ -77,16 +77,23 @@ export function sequenceRowTrack(
 ): RowTrackResult {
     // Bars on one row grow to the row's tallest (`row-equalize.ts`). Rows
     // are known only once placed, so a track whose rows came out uneven is
-    // placed again from the same context state with each row's floor. Row
-    // membership depends on x extents alone, which a floor never changes.
+    // placed again from the same context state, each child floored at the
+    // target of the row it landed on. The floor is keyed by child, not by
+    // row: a grown row moves the rows below it, and a slack corridor checks
+    // a row's y, so a child could land on another row the second time.
     const snapshot = snapshotSequencing(ctx);
-    const floors = new Map<number, number>([[0, firstRowBarFloor]]);
-    const first = placeRowTrack(container, origin, ctx, helpers, floors);
+    const parentFloor = (_child: number, row: number) => (row === 0 ? firstRowBarFloor : 0);
+    const first = placeRowTrack(container, origin, ctx, helpers, parentFloor);
     const targets = rowBarTargets(first.children, first.rowOf);
     if (!hasUnevenRow(first.children, first.rowOf, targets)) return first.result;
     restoreSequencing(ctx, snapshot);
-    return placeRowTrack(container, origin, ctx, helpers, targets).result;
+    const childFloor = (child: number, row: number) =>
+        Math.max(targets.get(first.rowOf[child]) ?? 0, parentFloor(child, row));
+    return placeRowTrack(container, origin, ctx, helpers, childFloor).result;
 }
+
+/** The least bar height for the `child`-th child, landed on row `row`. */
+type BarFloor = (child: number, row: number) => number;
 
 interface RowTrackPass {
     result: RowTrackResult;
@@ -95,13 +102,13 @@ interface RowTrackPass {
     rowOf: number[];
 }
 
-/** One placement of a track, every bar on row `r` at least `floors.get(r)` tall. */
+/** One placement of a track, each child's first-row bars at least `floorOf` tall. */
 function placeRowTrack(
     container: SwimlaneDeclaration | GroupBlock,
     origin: RowTrackOrigin,
     ctx: LayoutContext,
     helpers: LayoutHelpers,
-    floors: ReadonlyMap<number, number>,
+    floorOf: BarFloor,
 ): RowTrackPass {
     const step = ctx.bandScale.step();
     const bandwidth = ctx.bandScale.bandwidth();
@@ -131,7 +138,12 @@ function placeRowTrack(
             const blockStart = resolveChildStart(child, timeCursorX, ctx);
             const { rowIndex, y: blockY } = packer.placeBlock();
             const cursor = newCursor(blockStart, blockY);
-            const positioned = helpers.sequenceOne(child, cursor, ctx, floors.get(rowIndex));
+            const positioned = helpers.sequenceOne(
+                child,
+                cursor,
+                ctx,
+                floorOf(children.length, rowIndex),
+            );
             children.push(positioned);
             rowOf.push(rowIndex);
             // A block's box spans only its dates, so a caption its children
@@ -178,7 +190,7 @@ function placeRowTrack(
         });
         // The row's floor grows the bar to the row's tallest
         // (`row-equalize.ts`); only its height changes, never its extent.
-        const measure = withBarFloor(natural, floors.get(rowIndex) ?? 0, bandwidth);
+        const measure = withBarFloor(natural, floorOf(children.length, rowIndex), bandwidth);
         // Row pitch = `step()` + the bar's growth. Keeps the inter-row
         // visible gap (= step - bandwidth) intact when a title wraps or an
         // item's labels wrap and grow the bar. The placed box is

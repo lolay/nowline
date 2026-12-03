@@ -52,11 +52,9 @@ export class GroupNode {
      * `cursor` to the group's end in time (its children's duration ends,
      * never a caption spill or a header title), and return a
      * `PositionedGroup` whose box covers the header, the padded rows and
-     * the group's dates.
-     */
-    /**
-     * `firstRowBarFloor` is the least height of every bar on the group's
-     * first row, so they match the row the group sits on (`row-equalize.ts`).
+     * the group's dates. `firstRowBarFloor` is the least height of every
+     * bar on the group's first row, so they match the row the group sits on
+     * (`row-equalize.ts`).
      */
     place(cursor: TrackCursor, ctx: LayoutContext, firstRowBarFloor = 0): PositionedGroup {
         const { node } = this;

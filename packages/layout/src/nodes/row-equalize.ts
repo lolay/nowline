@@ -32,8 +32,13 @@ export function firstRowBars(child: PositionedTrackChild): PositionedItem[] {
     const bars = itemBarsUnder(child);
     if (bars.length === 0) return [];
     const top = Math.min(...bars.map((b) => b.box.y));
-    return bars.filter((b) => b.box.y === top);
+    // A bar beside a nested block is placed at `row.y + contentOffsetY`,
+    // which can miss the block's own bar top by a rounding error.
+    return bars.filter((b) => b.box.y - top < SAME_ROW_TOLERANCE_PX);
 }
+
+/** Two bar tops closer than this share a row; rows are at least 64 px apart. */
+const SAME_ROW_TOLERANCE_PX = 0.01;
 
 /**
  * How far below a block's top its first bar sits: header bands and body

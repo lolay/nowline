@@ -101,6 +101,31 @@ describe('row bar heights', () => {
         expect(ios.box.y + ios.box.height).toBeGreaterThanOrEqual(sdk.box.y + sdk.box.height);
     });
 
+    it('a parallel whose first track is an item grows that bar to a taller item beside it', async () => {
+        const { children } = await lane(`  parallel
+    item "SDK" duration:2w
+    item "Kit" duration:2w
+  item "Technology Selection" duration:2w`);
+        const tech = bar(children, 'Technology Selection');
+        const sdk = bar(children, 'SDK');
+        expect(sdk.box.y).toBe(tech.box.y);
+        expect(sdk.box.height).toBe(72);
+        expect(bar(children, 'Kit').box.height).toBe(56);
+    });
+
+    it('carries the floor through a group nested in a group', async () => {
+        const { children } = await lane(`  group outer "Outer"
+    group inner "Inner"
+      item "SDK" duration:2w
+  item "Technology Selection" duration:2w`);
+        const tech = bar(children, 'Technology Selection');
+        const sdk = bar(children, 'SDK');
+        expect(sdk.box.y).toBe(tech.box.y);
+        expect(sdk.box.height).toBe(72);
+        const outer = children[0] as PositionedGroup;
+        expect(outer.box.y + outer.box.height).toBeGreaterThanOrEqual(sdk.box.y + sdk.box.height);
+    });
+
     it('records the stretched box in the placed-item model, so arrows read the new bottom', async () => {
         const src = `nowline v1
 
