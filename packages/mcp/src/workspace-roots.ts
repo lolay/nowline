@@ -5,17 +5,35 @@
 // advertises the MCP `roots` capability for its roots, because a harness may
 // start the server somewhere other than the project (a plugin cache, the app
 // bundle). A client without roots, an empty or non-`file://` list, or a failed
-// `roots/list` falls back to `process.cwd()`.
+// `roots/list` falls back to `process.cwd()`. `askClient: false` (the
+// stateless HTTP server) skips the question on both protocol eras.
+//
+// How the client is asked depends on the era of the request:
+//
+// - 2025: the server sends `roots/list` itself, once, and caches the answer
+//   until `notifications/roots/list_changed`.
+// - 2026-07-28: roots are deprecated and a server may not send requests of its
+//   own. The tool handler returns an `input_required` result carrying a
+//   `roots/list` request; the client answers it and retries the call with the
+//   answer in `inputResponses`. The answer is cached for the life of the
+//   instance (one stdio process, one client). A retry whose answer is missing,
+//   declined or unusable resolves to cwd instead of asking again.
 //
 // Multiple roots: every root is allowed, and relative paths resolve against
-// the first. The answer is cached until the client sends
-// `notifications/roots/list_changed`.
+// the first.
 //
-// Spec: specs/mcp.md "Shared tool contract".
+// Spec: specs/mcp.md "Path roots".
 
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { McpServer } from '@modelcontextprotocol/server';
+import {
+    type InputRequiredResult,
+    inputRequired,
+    inputResponse,
+    type McpServer,
+    type ServerContext,
+} from '@modelcontextprotocol/server';
+import { isModernRequest, requestClientCapabilities } from './request-era.js';
 
 export interface WorkspaceRoots {
     /** Relative paths resolve against this root; `list` and default export output use it. */
@@ -52,26 +70,41 @@ export function rootsFromUris(uris: readonly string[]): WorkspaceRoots | undefin
     return paths.length > 0 ? { primary: paths[0], allowed: paths } : undefined;
 }
 
+export interface WorkspaceRootsOptions {
+    /** Ask the client for roots when no root is configured. Defaults to true. */
+    askClient?: boolean;
+}
+
 /**
- * Returns a function yielding the current roots for `server`. With
- * `configuredRoot` set the result is fixed; otherwise it follows the client's
- * roots as described above. Never rejects.
+ * Returns a function yielding the current roots for `server`, or, on a
+ * 2026-07-28 request that must ask the client first, the `input_required`
+ * result the tool handler returns as is. With `configuredRoot` set the result
+ * is fixed; otherwise it follows the client's roots as described above. Never
+ * rejects.
  */
 export function createWorkspaceRoots(
     server: McpServer,
     configuredRoot: string | undefined,
-): () => Promise<WorkspaceRoots> {
+    opts: WorkspaceRootsOptions = {},
+): (ctx: ServerContext) => Promise<WorkspaceRoots | InputRequiredResult> {
     if (configuredRoot !== undefined) {
         const fixed = staticRoots(configuredRoot);
         return async () => fixed;
     }
+    if (opts.askClient === false) {
+        return async () => staticRoots(process.cwd());
+    }
 
-    let cached: Promise<WorkspaceRoots> | undefined;
+    // 2025 connections only: the instance is one connection, so this is per connection.
+    let legacyCache: Promise<WorkspaceRoots> | undefined;
     server.server.setNotificationHandler('notifications/roots/list_changed', () => {
-        cached = undefined;
+        legacyCache = undefined;
     });
 
-    async function fetchRoots(): Promise<WorkspaceRoots> {
+    // 2026-07-28: filled from the first usable answer (or the fallback after a bad one).
+    let modernCache: WorkspaceRoots | undefined;
+
+    async function fetchLegacyRoots(): Promise<WorkspaceRoots> {
         const fallback = staticRoots(process.cwd());
         if (!server.server.getClientCapabilities()?.roots) return fallback;
         try {
@@ -84,9 +117,29 @@ export function createWorkspaceRoots(
         }
     }
 
-    return () => {
-        cached ??= fetchRoots();
-        return cached;
+    function modernRoots(ctx: ServerContext): WorkspaceRoots | InputRequiredResult {
+        if (modernCache) return modernCache;
+        const fallback = staticRoots(process.cwd());
+        // The request's own declaration; never the connection's.
+        if (!requestClientCapabilities(server, ctx)?.roots) return fallback;
+
+        const responses = ctx.mcpReq.inputResponses;
+        if (responses === undefined) {
+            return inputRequired({ inputRequests: { roots: inputRequired.listRoots() } });
+        }
+        // This is the retry. Whatever it carries settles the question, so a
+        // client that declines or answers badly can't loop us.
+        const view = inputResponse(responses, 'roots');
+        modernCache =
+            (view.kind === 'roots' ? rootsFromUris(view.roots.map((r) => r.uri)) : undefined) ??
+            fallback;
+        return modernCache;
+    }
+
+    return async (ctx) => {
+        if (isModernRequest(ctx)) return modernRoots(ctx);
+        legacyCache ??= fetchLegacyRoots();
+        return legacyCache;
     };
 }
 

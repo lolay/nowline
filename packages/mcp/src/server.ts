@@ -14,7 +14,7 @@ import {
     registerAppResource,
     registerAppTool,
 } from '@modelcontextprotocol/ext-apps/server';
-import { McpServer } from '@modelcontextprotocol/server';
+import { isInputRequiredResult, McpServer, type ServerContext } from '@modelcontextprotocol/server';
 import type { SurfaceOptions } from '@nowline/config';
 import {
     type IncludePolicy,
@@ -75,6 +75,7 @@ import {
 } from './path-guard.js';
 import { registerPrompts } from './prompts.js';
 import { REFERENCE_CHEATSHEET } from './reference-cheatsheet.js';
+import { requestClientCapabilities } from './request-era.js';
 import { SCHEMA_VOCABULARY } from './schema-vocab.js';
 import {
     CapabilitiesOutputSchema,
@@ -109,9 +110,10 @@ const MCP_APPS_UI_CAPABILITY = 'io.modelcontextprotocol/ui';
 /** Versioned URI doubles as a cache key — bump suffix on bundle changes. */
 export const PREVIEW_UI_URI = 'ui://nowline/preview-v1';
 
-function clientSupportsAppsUi(server: McpServer): boolean {
-    // SEP-1724 negotiated extensions: canonical id under `extensions`.
-    const caps = server.server.getClientCapabilities() as
+function clientSupportsAppsUi(server: McpServer, ctx: ServerContext): boolean {
+    // SEP-1724 negotiated extensions: canonical id under `extensions`. Read from
+    // the request, not the connection: on 2026-07-28 each request declares its own.
+    const caps = requestClientCapabilities(server, ctx) as
         | {
               experimental?: Record<string, unknown>;
               extensions?: Record<string, unknown>;
@@ -296,6 +298,12 @@ export interface McpServerOptions {
      * server uses the client's MCP roots if it advertises them, else process.cwd().
      */
     allowedRoot?: string;
+    /**
+     * Ask the client for its roots when `allowedRoot` is unset. Defaults to true.
+     * `startMcpServer` passes false for `--port`: a stateless HTTP server has no
+     * connection to keep a roots answer on, so it resolves paths against cwd.
+     */
+    clientRoots?: boolean;
     /** Whether the allowed root was explicitly configured (vs. defaulting to cwd). Controls smart export delivery for binary formats. Defaults to false. */
     rootConfigured?: boolean;
     /** Server name shown in the MCP client. Defaults to 'nowline'. */
@@ -332,7 +340,9 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    const workspaceRoots = createWorkspaceRoots(server, opts.allowedRoot);
+    const workspaceRoots = createWorkspaceRoots(server, opts.allowedRoot, {
+        askClient: opts.clientRoots ?? true,
+    });
 
     // ---- Resources ----------------------------------------------------------
 
@@ -470,13 +480,12 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             outputSchema: ValidateOutputSchema,
             annotations: readOnlyTool('Validate Roadmap'),
         },
-        async (args) => {
+        async (args, ctx) => {
+            const roots = await workspaceRoots(ctx);
+            if (isInputRequiredResult(roots)) return roots;
             try {
                 const { options } = resolveMcpOptions(args);
-                const { source, filePath, target } = await sourceAndPath(
-                    args,
-                    await workspaceRoots(),
-                );
+                const { source, filePath, target } = await sourceAndPath(args, roots);
                 const doc = await buildDocument(source);
                 const diagnostics = collectMcpDiagnostics(doc, filePath);
                 // One stage: the routed (wave-rule) include diagnostics join
@@ -535,13 +544,11 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             outputSchema: ReadOutputSchema,
             annotations: readOnlyTool('Read Roadmap'),
         },
-        async (args) => {
+        async (args, ctx) => {
+            const roots = await workspaceRoots(ctx);
+            if (isInputRequiredResult(roots)) return roots;
             try {
-                const { abs, real } = await guardPath(
-                    args.path,
-                    await workspaceRoots(),
-                    NOWLINE_EXTENSIONS,
-                );
+                const { abs, real } = await guardPath(args.path, roots, NOWLINE_EXTENSIONS);
                 const source = await fs.readFile(real, 'utf-8');
                 const structured = { path: abs, source };
                 return {
@@ -573,13 +580,11 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 idempotentHint: true,
             }),
         },
-        async (args) => {
+        async (args, ctx) => {
+            const roots = await workspaceRoots(ctx);
+            if (isInputRequiredResult(roots)) return roots;
             try {
-                const { abs, real } = await guardPath(
-                    args.path,
-                    await workspaceRoots(),
-                    NOWLINE_EXTENSIONS,
-                );
+                const { abs, real } = await guardPath(args.path, roots, NOWLINE_EXTENSIONS);
                 const blocked = await diagnosticsErrorBlock(args.source, abs);
                 if (!blocked.ok) return blocked.response;
                 await fs.mkdir(path.dirname(real), { recursive: true });
@@ -615,13 +620,11 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 idempotentHint: true,
             }),
         },
-        async (args) => {
+        async (args, ctx) => {
+            const roots = await workspaceRoots(ctx);
+            if (isInputRequiredResult(roots)) return roots;
             try {
-                const { abs, real } = await guardPath(
-                    args.path,
-                    await workspaceRoots(),
-                    NOWLINE_EXTENSIONS,
-                );
+                const { abs, real } = await guardPath(args.path, roots, NOWLINE_EXTENSIONS);
                 const blocked = await diagnosticsErrorBlock(args.source, abs);
                 if (!blocked.ok) return blocked.response;
                 await fs.writeFile(real, args.source, 'utf-8');
@@ -650,15 +653,13 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             outputSchema: DeleteOutputSchema,
             annotations: mutatingTool('Delete Roadmap', { destructiveHint: true }),
         },
-        async (args) => {
+        async (args, ctx) => {
+            const roots = await workspaceRoots(ctx);
+            if (isInputRequiredResult(roots)) return roots;
             try {
                 // The link itself is removed when `path` is a symlink; the guard
                 // still requires its target to be a `.nowline` file in a root.
-                const { abs } = await guardPath(
-                    args.path,
-                    await workspaceRoots(),
-                    NOWLINE_EXTENSIONS,
-                );
+                const { abs } = await guardPath(args.path, roots, NOWLINE_EXTENSIONS);
                 await fs.unlink(abs);
                 const structured = { path: abs };
                 return {
@@ -692,9 +693,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             outputSchema: ListOutputSchema,
             annotations: readOnlyTool('List Roadmaps'),
         },
-        async (args) => {
+        async (args, ctx) => {
+            const roots = await workspaceRoots(ctx);
+            if (isInputRequiredResult(roots)) return roots;
             try {
-                const roots = await workspaceRoots();
                 const dir = args.directory
                     ? (await guardPath(args.directory, roots)).abs
                     : roots.primary;
@@ -782,7 +784,9 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 'openai/outputTemplate': PREVIEW_UI_URI,
             },
         },
-        async (args) => {
+        async (args, ctx) => {
+            const roots = await workspaceRoots(ctx);
+            if (isInputRequiredResult(roots)) return roots;
             // Only the filesystem touchpoints (reading the input, writing the
             // output) map to structured NL.MCP.* errors; a kernel render fault
             // bubbles unchanged so it is never mislabeled as a path/IO failure.
@@ -797,7 +801,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             let filePath: string;
             let target: GuardedPath;
             try {
-                ({ source, filePath, target } = await sourceAndPath(args, await workspaceRoots()));
+                ({ source, filePath, target } = await sourceAndPath(args, roots));
             } catch (err) {
                 return handleToolError(err, args.path);
             }
@@ -818,7 +822,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             };
             const host = createNodeHostEnv(target);
             // Explicit true/false wins; undefined follows the host's capabilities.
-            const appActive = args.preview ?? clientSupportsAppsUi(server);
+            const appActive = args.preview ?? clientSupportsAppsUi(server, ctx);
             // Skip the full render when the bytes won't be used: apps host with
             // no write-to-disk path and no review attachment requested.
             const needsRender = !appActive || !!args.output || args.review === true;
@@ -888,9 +892,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             if (args.output) {
                 try {
                     assertOutputMatchesFormat(args.output, format);
-                    const out = await guardPath(args.output, await workspaceRoots(), [
-                        formatExtension(format),
-                    ]);
+                    const out = await guardPath(args.output, roots, [formatExtension(format)]);
                     const outAbs = out.abs;
                     await fs.mkdir(path.dirname(out.real), { recursive: true });
                     await fs.writeFile(out.real, bytes);
@@ -1038,7 +1040,9 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 idempotentHint: true,
             }),
         },
-        async (args) => {
+        async (args, ctx) => {
+            const roots = await workspaceRoots(ctx);
+            if (isInputRequiredResult(roots)) return roots;
             // Only the filesystem touchpoints (reading the input, writing the
             // output) map to structured NL.MCP.* errors; a kernel export fault
             // bubbles unchanged so it is never mislabeled as a path/IO failure.
@@ -1052,7 +1056,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             let filePath: string;
             let target: GuardedPath;
             try {
-                ({ source, filePath, target } = await sourceAndPath(args, await workspaceRoots()));
+                ({ source, filePath, target } = await sourceAndPath(args, roots));
             } catch (err) {
                 return handleToolError(err, args.path);
             }
@@ -1143,7 +1147,6 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             }
 
             // Write to disk if needed.
-            const roots = await workspaceRoots();
             const outTarget = args.output ?? path.join(roots.primary, defaultFilename);
             let writtenPath: string | undefined;
             if (doWrite) {
@@ -1224,11 +1227,13 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             outputSchema: ShareOutputSchema,
             annotations: readOnlyTool('Share Roadmap'),
         },
-        async (args) => {
+        async (args, ctx) => {
+            const roots = await workspaceRoots(ctx);
+            if (isInputRequiredResult(roots)) return roots;
             let source: string;
             let filePath: string;
             try {
-                ({ source, filePath } = await sourceAndPath(args, await workspaceRoots()));
+                ({ source, filePath } = await sourceAndPath(args, roots));
             } catch (err) {
                 return handleToolError(err, args.path);
             }
@@ -1274,10 +1279,12 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             outputSchema: ConvertOutputSchema,
             annotations: readOnlyTool('Convert Roadmap'),
         },
-        async (args) => {
+        async (args, ctx) => {
+            const roots = await workspaceRoots(ctx);
+            if (isInputRequiredResult(roots)) return roots;
             try {
                 if (args.to === 'json') {
-                    const { source, target } = await sourceAndPath(args, await workspaceRoots());
+                    const { source, target } = await sourceAndPath(args, roots);
                     const host = createNodeHostEnv(target);
                     // The JSON AST does not depend on today's date, so convert
                     // takes no `now`; the kernel still wants a concrete one.
@@ -1325,7 +1332,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     args.source ??
                     (args.path
                         ? await fs.readFile(
-                              (await guardPath(args.path, await workspaceRoots(), ['.json'])).real,
+                              (await guardPath(args.path, roots, ['.json'])).real,
                               'utf-8',
                           )
                         : null);

@@ -7,6 +7,7 @@
 // Spec: specs/mcp.md.
 
 import { createServer } from 'node:http';
+import type { Readable, Writable } from 'node:stream';
 import { StdioServerTransport, serveStdio } from '@modelcontextprotocol/server/stdio';
 import { MCP_VERSION } from './generated/version.js';
 import { createMcpHttpHandler } from './http.js';
@@ -23,6 +24,8 @@ export interface StartMcpServerOptions {
     port?: string;
     /** `serverInfo.version`. Defaults to the @nowline/mcp package version. */
     version?: string;
+    /** The streams stdio serves over. Defaults to the process's own; tests pass a pair. */
+    stdio?: { stdin: Readable; stdout: Writable };
     /** Called once the HTTP listener is up. Defaults to a line on stderr. */
     onListening?: (url: string) => void;
 }
@@ -66,8 +69,8 @@ class ClosingStdioTransport extends StdioServerTransport {
     readonly closed: Promise<void>;
     #resolveClosed!: () => void;
 
-    constructor() {
-        super();
+    constructor(stdio?: { stdin: Readable; stdout: Writable }) {
+        super(stdio?.stdin, stdio?.stdout);
         this.closed = new Promise<void>((resolve) => {
             this.#resolveClosed = resolve;
         });
@@ -88,15 +91,17 @@ export async function startMcpServer(opts: StartMcpServerOptions = {}): Promise<
     const port = opts.port === undefined ? undefined : parsePort(opts.port);
     const serverOptions = mcpServerOptions(opts.root, opts.version);
 
-    // One factory for both transports. Nothing it builds differs by protocol
-    // era; the tool handlers read the era from each request.
+    // One factory per transport. Nothing it builds differs by protocol era (the
+    // tool handlers read the era from each request); the two differ in one
+    // option: HTTP is stateless and never asks the client for roots.
     const factory = () => createMcpServer(serverOptions);
+    const httpFactory = () => createMcpServer({ ...serverOptions, clientRoots: false });
 
     if (port === undefined) {
         // serveStdio picks the era from the connection's first message and
         // serves 2025 and 2026-07-28 clients alike. stdout is the protocol,
         // so errors go to stderr.
-        const wire = new ClosingStdioTransport();
+        const wire = new ClosingStdioTransport(opts.stdio);
         serveStdio(factory, {
             transport: wire,
             onerror: (error) => process.stderr.write(`nowline-mcp: ${error.message}\n`),
@@ -106,7 +111,7 @@ export async function startMcpServer(opts: StartMcpServerOptions = {}): Promise<
     }
 
     // Streamable HTTP, one server per request (see http.ts).
-    const handler = createMcpHttpHandler(factory);
+    const handler = createMcpHttpHandler(httpFactory);
     const httpServer = createServer(handler);
     const onListening =
         opts.onListening ??
