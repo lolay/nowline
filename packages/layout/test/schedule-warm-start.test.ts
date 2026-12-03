@@ -162,9 +162,11 @@ describe('warm start from the day schedule (scheduler-unification F4)', () => {
         // The driver skips the confirming pass for an E_k no pass read, so a
         // read that bypasses waveEndX would let a pass read a stale E_k.
         // Outside wave-layout.ts the right-edge map may only be declared,
-        // written, copied into a fresh map or handed to seedWaveEdges.
+        // written, copied into a fresh map, refilled from such a copy (a row
+        // track placed a second time, row-equalize.ts) or handed to
+        // seedWaveEdges.
         const allowed =
-            /entityRightEdges(\.set\(|: Map<|: new Map\(| = new Map\()|new Map\(\w*\.entityRightEdges\)|seedWaveEdges\(.*entityRightEdges\)/;
+            /entityRightEdges(\.set\(|: Map<|: new Map\(| = new Map\()|new Map\(\w*\.entityRightEdges\)|refill\(ctx\.entityRightEdges, snapshot\.entityRightEdges\)|seedWaveEdges\(.*entityRightEdges\)/;
         const bypass = layoutSources().flatMap((rel) => {
             if (rel === 'wave-layout.ts') return [];
             const text = readFileSync(path.join(REPO, 'packages/layout/src', rel), 'utf8');

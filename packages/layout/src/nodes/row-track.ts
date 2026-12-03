@@ -23,6 +23,14 @@ import type { PositionedItem, PositionedTrackChild } from '../types.js';
 import { itemSpanPx } from '../working-span.js';
 import { trackChildPaintedRightX } from './content-extent.js';
 import { measureItem } from './item-measure.js';
+import {
+    firstBarOffsetY,
+    hasUnevenRow,
+    restoreSequencing,
+    rowBarTargets,
+    snapshotSequencing,
+    withBarFloor,
+} from './row-equalize.js';
 import { sequenceItem } from './sequence-item.js';
 
 /** Ids of every named item under `node`, `node` included. */
@@ -65,8 +73,61 @@ export function sequenceRowTrack(
     origin: RowTrackOrigin,
     ctx: LayoutContext,
     helpers: LayoutHelpers,
+    firstRowBarFloor = 0,
 ): RowTrackResult {
+    // Bars on one row grow to the row's tallest (`row-equalize.ts`). Rows
+    // are known only once placed, so a track whose rows came out uneven is
+    // placed again from the same context state, each child floored at the
+    // target of the row it landed on. A grown row moves the rows below it,
+    // and a slack corridor checks a row's y, so a child can land on another
+    // row the next time: the result is checked again, with floors that only
+    // rise, until every row is even. Floors are bounded by the tallest bar,
+    // so this settles; the cap only guards that reasoning.
+    const snapshot = snapshotSequencing(ctx);
+    const parentFloor = (row: number) => (row === 0 ? firstRowBarFloor : 0);
+    const childFloors: number[] = [];
+    let pass = placeRowTrack(container, origin, ctx, helpers, (_child, row) => parentFloor(row));
+    for (let placed = 1; placed < MAX_TRACK_PLACEMENTS; placed++) {
+        const targets = rowBarTargets(pass.children, pass.rowOf);
+        if (!hasUnevenRow(pass.children, pass.rowOf, targets)) break;
+        pass.rowOf.forEach((row, child) => {
+            childFloors[child] = Math.max(childFloors[child] ?? 0, targets.get(row) ?? 0);
+        });
+        restoreSequencing(ctx, snapshot);
+        pass = placeRowTrack(container, origin, ctx, helpers, (child, row) =>
+            Math.max(childFloors[child] ?? 0, parentFloor(row)),
+        );
+    }
+    return pass.result;
+}
+
+/**
+ * Most placements of one track: the first, the equalized one, and two more
+ * for a child that a moved row sent to another row.
+ */
+const MAX_TRACK_PLACEMENTS = 4;
+
+/** The least bar height for the `child`-th child, landed on row `row`. */
+type BarFloor = (child: number, row: number) => number;
+
+interface RowTrackPass {
+    result: RowTrackResult;
+    children: PositionedTrackChild[];
+    /** The row each of `children` landed on. */
+    rowOf: number[];
+}
+
+/** One placement of a track, each child's first-row bars at least `floorOf` tall. */
+function placeRowTrack(
+    container: SwimlaneDeclaration | GroupBlock,
+    origin: RowTrackOrigin,
+    ctx: LayoutContext,
+    helpers: LayoutHelpers,
+    floorOf: BarFloor,
+): RowTrackPass {
     const step = ctx.bandScale.step();
+    const bandwidth = ctx.bandScale.bandwidth();
+    const rowOf: number[] = [];
     const leftX = origin.leftX;
 
     // Topmost-fit row pack. See `RowPacker` for the full contract.
@@ -92,8 +153,14 @@ export function sequenceRowTrack(
             const blockStart = resolveChildStart(child, timeCursorX, ctx);
             const { rowIndex, y: blockY } = packer.placeBlock();
             const cursor = newCursor(blockStart, blockY);
-            const positioned = helpers.sequenceOne(child, cursor, ctx);
+            const positioned = helpers.sequenceOne(
+                child,
+                cursor,
+                ctx,
+                floorOf(children.length, rowIndex),
+            );
             children.push(positioned);
+            rowOf.push(rowIndex);
             // A block's box spans only its dates, so a caption its children
             // spill and a header title that runs past its end are outside
             // it; the row reserves them, as it does an item's spill, so the
@@ -110,7 +177,7 @@ export function sequenceRowTrack(
                 placed: positioned,
                 blockHeight,
                 blockEnd,
-                contentOffsetY: firstTrackOffsetY(positioned),
+                contentOffsetY: firstBarOffsetY(positioned),
                 spillReservation: contentRight > blockEnd ? contentRight : null,
                 paintedRight: trackChildPaintedRightX(positioned),
             });
@@ -127,24 +194,28 @@ export function sequenceRowTrack(
         // `show` the bar snaps to a working day; the cursor below keeps the
         // raw start.
         const predictedStart = ctx.scale.startX(desiredStart);
-        const measure = measureItem(item, predictedStart, ctx);
-        const desiredEnd = measure.itemStartX + measure.naturalWidth;
+        const natural = measureItem(item, predictedStart, ctx);
+        const desiredEnd = natural.itemStartX + natural.naturalWidth;
+        const { rowIndex, y: rowY } = packer.placeItem({
+            childId: item.name ?? '',
+            desiredStart: natural.itemStartX,
+            desiredEnd,
+            predictedHeight: step + natural.barExtra,
+            pendingIds,
+        });
+        // The row's floor grows the bar to the row's tallest
+        // (`row-equalize.ts`); only its height changes, never its extent.
+        const measure = withBarFloor(natural, floorOf(children.length, rowIndex), bandwidth);
         // Row pitch = `step()` + the bar's growth. Keeps the inter-row
         // visible gap (= step - bandwidth) intact when a title wraps or an
         // item's labels wrap and grow the bar. The placed box is
         // `bandwidth + barExtra` tall, so this is also the placed pitch.
         const pitch = step + measure.barExtra;
-        const { rowIndex, y: rowY } = packer.placeItem({
-            childId: item.name ?? '',
-            desiredStart: measure.itemStartX,
-            desiredEnd,
-            predictedHeight: pitch,
-            pendingIds,
-        });
 
         const cursor = newCursor(desiredStart, rowY);
         const positioned = sequenceItem(item, cursor, ctx, measure);
         children.push(positioned);
+        rowOf.push(rowIndex);
         timeStartX = Math.min(timeStartX, cursor.startX);
 
         // The painted footprint in LOGICAL space: the item's span, or the
@@ -171,17 +242,7 @@ export function sequenceRowTrack(
     }
 
     if (timeStartX === Number.POSITIVE_INFINITY) timeStartX = ctx.scale.startX(leftX);
-    return { children, timeCursorX, timeStartX, packer };
-}
-
-/**
- * How far below a block's top its first track starts: its header band plus
- * body pad, read off the first child so a block that reserves no chrome (a
- * wave-only group) reads 0.
- */
-function firstTrackOffsetY(block: PositionedTrackChild): number {
-    if (block.kind === 'item') return 0;
-    return (block.children[0]?.box.y ?? block.box.y) - block.box.y;
+    return { result: { children, timeCursorX, timeStartX, packer }, children, rowOf };
 }
 
 /**
