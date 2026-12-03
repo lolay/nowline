@@ -28,7 +28,7 @@ const REPO = 'lolay/nowline';
 const GH = process.env.RELEASE_CHECK_GH || 'gh';
 const MAKE = process.env.RELEASE_CHECK_MAKE || 'make';
 const LEVELS = ['patch', 'minor', 'major'];
-const LINE_BRANCH = /^release\/v\d+(\.\d+)?$/;
+const LINE_BRANCH = /^release\/v\d+\.\d+$/;
 // Conclusions that are not failures. Everything else on a completed run is.
 const OK_CONCLUSIONS = new Set(['success', 'skipped', 'neutral']);
 const KINDS = ['added', 'changed', 'deprecated', 'removed', 'fixed', 'security'];
@@ -195,7 +195,7 @@ function requiredContexts(branch) {
     const contextsOf = (name) =>
         ghJson(
             `repos/${REPO}/rules/branches/${encodeURIComponent(name)}`,
-            '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context]',
+            '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | {context, app: .integration_id}]',
         ).data ?? [];
     const own = contextsOf(branch);
     // A release/v* line branch often has no ruleset of its own: borrow main's.
@@ -206,8 +206,8 @@ function checkRuns(sha) {
     const runs = [];
     for (let page = 1; ; page++) {
         const result = ghJson(
-            `repos/${REPO}/commits/${sha}/check-runs?per_page=100&page=${page}`,
-            '.check_runs | map({name, status, conclusion})',
+            `repos/${REPO}/commits/${sha}/check-runs?per_page=100&filter=latest&page=${page}`,
+            '.check_runs | map({name, status, conclusion, app: .app.id})',
         );
         if (result.unavailable) {
             return result;
@@ -235,16 +235,31 @@ function checkCi(branch) {
         return;
     }
     const required = requiredContexts(branch);
-    const scoped = required && required.length > 0;
+    const scoped = required.length > 0;
     const problems = [];
     let counted = 0;
     if (scoped) {
-        for (const context of required) {
-            const matching = result.runs.filter((entry) => entry.name === context);
-            if (matching.length === 0) {
-                problems.push(`required check ${context} has no run on ${head.slice(0, 9)}`);
+        // A ruleset entry pins an app when it has an integration id; none means any app.
+        const matches = (entry, rule) =>
+            entry.name === rule.context && (!rule.app || entry.app === rule.app);
+        const missing = required.filter(
+            (rule) => !result.runs.some((entry) => matches(entry, rule)),
+        );
+        // ci.yml runs on pushes to main only, so a release/v* line tip normally has
+        // no run of its own: the hotfix PR's checks ran on the PR, not this commit.
+        if (branch !== 'main' && missing.length === required.length) {
+            report(
+                'SKIP',
+                'CI on HEAD',
+                `no required run on ${head.slice(0, 9)}; CI runs on main pushes and PRs, not on ${branch}. Check the hotfix PR's CI`,
+            );
+            return;
+        }
+        for (const rule of required) {
+            if (missing.includes(rule)) {
+                problems.push(`required check ${rule.context} has no run on ${head.slice(0, 9)}`);
             }
-            for (const entry of matching) {
+            for (const entry of result.runs.filter((entry) => matches(entry, rule))) {
                 counted++;
                 problems.push(runProblem(entry));
             }
@@ -257,7 +272,7 @@ function checkCi(branch) {
     }
     const failed = problems.filter(Boolean);
     const scope = scoped
-        ? `required (${required.join(', ')})`
+        ? `required (${required.map((rule) => rule.context).join(', ')})`
         : 'all runs (no required checks found for the branch)';
     if (failed.length > 0) {
         report('FAIL', 'CI on HEAD', `${failed.join('; ')}; scope: ${scope}`);

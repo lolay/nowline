@@ -86,8 +86,8 @@ const FAKE_GH = `#!/bin/sh
 mode="\${FAKE_GH_MODE:-ok}"
 [ "$mode" = down ] && { echo "gh: not logged in (HTTP 401)" >&2; exit 1; }
 secrets='["NPM_TOKEN","VSCE_PAT"]'
-required='["CI gate"]'
-runs='[{"name":"CI gate","status":"completed","conclusion":"success"}]'
+required='[{"context":"CI gate","app":null}]'
+runs='[{"name":"CI gate","status":"completed","conclusion":"success","app":15368}]'
 [ -n "$FAKE_SECRETS" ] && secrets="$FAKE_SECRETS"
 [ -n "$FAKE_REQUIRED" ] && required="$FAKE_REQUIRED"
 [ -n "$FAKE_RUNS" ] && runs="$FAKE_RUNS"
@@ -310,6 +310,28 @@ describe('release-check', { skip }, () => {
         const result = check(makeCheckout('feature/x'), {}, ['--level', 'patch']);
         assert.doesNotMatch(result.stdout, /^gh workflow run/m);
         assert.match(result.stdout, /not printed: feature\/x/);
+    });
+
+    test('a required check pinned to another app does not count, and release/v1 is not a line', () => {
+        const wrongApp = check(makeCheckout(), {
+            FAKE_REQUIRED: '[{"context":"CI gate","app":999}]',
+        });
+        assert.equal(wrongApp.status, 1);
+        assert.match(line(wrongApp, 'CI on HEAD'), /^FAIL.*no run/);
+
+        const pinned = check(makeCheckout(), {
+            FAKE_REQUIRED: '[{"context":"CI gate","app":15368}]',
+        });
+        assert.equal(pinned.status, 0, pinned.stdout);
+
+        const noMinor = check(makeCheckout('release/v1'));
+        assert.match(line(noMinor, 'branch'), /^FAIL/);
+    });
+
+    test('a line branch tip with no CI run skips CI instead of failing', () => {
+        const result = check(makeCheckout('release/v0.1'), { FAKE_RUNS: '[]' });
+        assert.equal(result.status, 0, result.stdout);
+        assert.match(line(result, 'CI on HEAD'), /^SKIP.*hotfix PR/);
     });
 
     test('a bad level is a usage error, not a check result', () => {
