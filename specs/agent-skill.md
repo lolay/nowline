@@ -1,0 +1,128 @@
+# Nowline agent skill
+
+## Overview
+
+Nowline ships one [Agent Skill](https://agentskills.io/specification), `roadmap`: the workflow for writing, fixing, presenting and converting `.nowline` roadmaps with the Nowline MCP tools. It reaches agents two ways from one folder in this repo:
+
+| Channel | Where | Harnesses | Needs |
+|---------|-------|-----------|-------|
+| **Plugin skill** | `plugins/nowline/skills/roadmap/` | Claude Code, Codex, GitHub Copilot CLI, Cursor (any harness that loads skills from the [plugin](./mcp.md#plugin-bundle)) | Nothing new; ships with the plugin |
+| **Skill over MCP** | Served by `@nowline/mcp` through the [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview) (`io.modelcontextprotocol/skills`, SEP-2640) | Claude Code v2.1.331+ (public beta); others as they adopt the extension ([client matrix](https://modelcontextprotocol.io/extensions/client-matrix.md)) | MCP protocol revision `2026-07-28` and `@modelcontextprotocol/server` 2.4.0+ |
+
+**Milestone:** m4.16. Depends on m4.8 (`@nowline/mcp`) and m4.9 (plugin bundle). See [`specs/milestones.md`](./milestones.md) § m4.16.
+
+**Why a skill.** The server already primes models three ways: the `instructions` string every client sees, the `reference` / `examples` / `capabilities` tools, and three MCP prompts. None of them loads on its own when a user says "turn this spreadsheet into a roadmap": `instructions` is one paragraph, tools are called only once the model already knows to, and prompts are user-invoked. A skill is loaded by the host when its description matches the task, carries the full workflow, and costs no context until then.
+
+## Name
+
+The skill is named **`roadmap`**, so harnesses that namespace show it as **`nowline:roadmap`** (`/nowline:roadmap` in Claude Code).
+
+Claude Code names a plugin skill `<plugin>:<skill>` and a skill over MCP `<server>:<skill>`, and both the plugin and the server are `nowline`, so the namespace is always `nowline`. The skill's own name only has to say what it does inside that namespace.
+
+| Candidate | Reads as | Why not |
+|-----------|----------|---------|
+| `roadmap` (chosen) | `nowline:roadmap` | |
+| `nowline` | `nowline:nowline` | Stutters; says nothing the namespace doesn't |
+| `nowline-roadmap` | `nowline:nowline-roadmap` | Redundant where namespaced. Kept as the fallback if a harness that shows bare names turns out to collide (Open questions 2) |
+| `create` / `fix` / `convert` (three skills) | `nowline:create` … | Splits one workflow across three descriptions that trigger on the same requests; the three MCP prompts already give users verb-named slash commands |
+
+The Agent Skills spec and the Skills extension both require `name` to equal the skill's directory name, so the folder is `roadmap/` and the MCP URI is `skill://roadmap/SKILL.md`.
+
+## Contents
+
+```
+plugins/nowline/skills/roadmap/
+├── SKILL.md
+└── references/
+    └── conversions.md
+```
+
+`references/conversions.md` is the conversion guide that `@nowline/mcp` serves today as `nowline://conversions`. It moves here and becomes the single source: `packages/mcp/scripts/bundle-resources.mjs` reads it from the skill folder instead of `packages/mcp/resources/`. The DSL reference is **not** copied in: the man page is 84 KB, duplicates the `reference` tool, and would drift. The skill tells the agent to call `reference` instead.
+
+Text only, no scripts, no binaries. That keeps the skill inside Claude Code's scanned-skill limits (100 KB per text file, 400 KB per skill, no archives or other binary files) and means loading it never asks the user to approve code execution.
+
+### Frontmatter
+
+```yaml
+---
+name: roadmap
+description: Create, edit, validate, render and export product and engineering roadmaps in Nowline's plain-text .nowline format, and convert Gantt charts and timelines from Mermaid, MS Project, Excel, Google Sheets or CSV into it. Use when the user asks for a roadmap, timeline, release plan or Gantt chart, mentions a .nowline file, or wants a project plan or spreadsheet turned into one.
+---
+```
+
+No `allowed-tools`: hosts must ask the user to approve a skill that grants permissions, and the skill needs none beyond the tools the user already approved.
+
+### SKILL.md body
+
+At most 5 KB. Sections, in order:
+
+1. **Before writing.** Call `capabilities` once for the themes, icons, locales and templates; call `reference` (condensed) for syntax; call `examples` with a name when a pattern is needed. Never guess a keyword the reference doesn't list.
+2. **Write.** The handful of rules models get wrong, each one checked against `validate` when the body is written (not invented here): the `nowline v1` header, two-space indentation, `.nowline` text and never JSON as `source`.
+3. **Validate and fix.** `render` validates and draws in one call; on `ok: false`, fix by `NL.E####` code using the diagnostic's `suggestion`, then render again. Read the returned layout `insights`, which say what reflowed. Use `render` with `review: true` for a final visual check.
+4. **Present.** `render` is the default presentation. `export` makes a file; let the server save binary formats to its folder. `share` only when the user asks for a link.
+5. **Files.** `list`, `read`, `create`, `update`. When a path fails with `NL.MCP.OUT_OF_ROOT`, pass the text as `source` instead and tell the user how to point the server at their project (`--root`, or `nowline --mcp-install`).
+6. **Convert.** Read `references/conversions.md` for the source format, write the `.nowline`, then run section 3.
+
+Sections 3 and 4 restate the server `instructions`. They must agree: a PR that changes one changes the other.
+
+## Skill over MCP
+
+`@nowline/mcp` serves the same folder:
+
+- **Bundled at build.** A prebuild step reads `plugins/nowline/skills/roadmap/**` into a generated module, so the npm package serves the skill without the repo. The server builds the catalog with `SkillsExtension.load(memorySkillFiles(files), …)` and attaches it before connecting. The SDK computes the manifest (SHA-256 digest and size per file) from the served bytes.
+- **URIs.** `skill://roadmap/SKILL.md`, `skill://roadmap/references/conversions.md`.
+- **Cache hints.** `cacheScope: "public"`, `ttlMs: 86400000`. Content changes only with the package version.
+- **Approval.** Claude Code binds an "Allow this version" approval to the manifest, so any byte change asks again in manual modes. Edits to the skill land deliberately, not as drive-by wording tweaks.
+- **`--no-skills`.** A new flag on `npx @nowline/mcp` and `nowline --mcp` (and `skills: false` on `createMcpServer` for embedders) leaves the extension off. The plugin's `.mcp.json` and `mcp.json` pass it, so a plugin user in Claude Code gets the plugin skill once instead of the same skill from two channels. Registrations from `nowline --mcp-install` and hand-written configs don't pass it: those users have no plugin skill. Older servers ignore unknown flags, so the plugin config is safe across versions.
+- **Claude Desktop `.mcpb`.** Serves the skill; Claude Desktop doesn't load MCP skills from Desktop extensions today. Harmless.
+
+### Protocol prerequisite
+
+The Skills extension is declared in `server/discover`, which exists only in protocol revision `2026-07-28`. `@nowline/mcp` speaks only the 2025 protocol today: `start.ts` connects a `StdioServerTransport`, and the SDK serves `2026-07-28` only through `serveStdio(factory)` and `createMcpHandler(factory)`. Moving there is m2 below. Two things break silently on a `2026-07-28` connection, because `getClientCapabilities()` returns `undefined` when there is no `initialize`:
+
+- **Path roots** ([`mcp.md` § Path roots](./mcp.md#path-roots)). `createWorkspaceRoots` sees no `roots` capability and falls back to `process.cwd()`. Roots are deprecated in `2026-07-28` (SEP-2577) and `notifications/roots/list_changed` is gone. A tool parameter would let the model widen its own sandbox, so the replacement is configuration: on a `2026-07-28` connection the server uses `--root`, else cwd; on a 2025 connection it keeps asking the client for roots until the deprecation window closes.
+- **MCP Apps detection** (`server.ts`, `io.modelcontextprotocol/ui`). An Apps host would be treated as a plain host and sent the full inline SVG/PNG the lean result exists to avoid. The check reads the client's capabilities from the request (`ctx.mcpReq.envelope`) instead.
+
+## Testing
+
+- **Folder lint** (`packages/integration-tests`): `name` equals the directory name; `description` is 1024 characters or fewer; no `allowed-tools`; every file is text, 100 KB or less, 400 KB or less in total; `SKILL.md` is 5 KB or less.
+- **One source**: the catalog the server serves has the same files, byte for byte, as `plugins/nowline/skills/roadmap/`.
+- **Smoke** (`packages/mcp/test/mcp.smoke.test.ts`): a client negotiating `2026-07-28` sees the extension in `server/discover` and can `skills/list`, `skills/get` and `resources/read` every file; with `skills: false` the extension is absent. The existing suite also runs against `2026-07-28`, not only the 2025 handshake.
+- **Plugin config**: `mcp-metadata.test.ts` asserts both plugin manifests pass `--no-skills`.
+- **Inspector**: `make mcp-inspector-smoke` adds the Inspector CLI's skill verification.
+- `make mcp-claude-e2e` can't cover skills over MCP: Claude Code doesn't load them under `claude -p`.
+
+## Implementation
+
+### m1 - Plugin skill `[exec]`
+
+Write `plugins/nowline/skills/roadmap/` (SKILL.md per [Contents](#contents)), move `conversions.md` into `references/` and point `bundle-resources.mjs` at it, add the folder lint, update `plugins/nowline/README.md`, add an `added` changelog fragment. Independent of m2 and m3; ships alone.
+
+### m2 - Serve protocol 2026-07-28 `[deep]`
+
+Bump `@modelcontextprotocol/server` to 2.4.0+ and `@modelcontextprotocol/ext-apps` to 2.1.0+. Move stdio to `serveStdio` and HTTP to `createMcpHandler` (default `legacy: 'stateless'`, the DNS-rebinding guard still in front). Read client capabilities per request for MCP Apps detection; apply the roots policy above. Run the smoke suite against both eras. Update [`specs/mcp.md`](./mcp.md) § Path roots, § Transport, § Branding (server info moves from the `initialize` response to `_meta` on every response).
+
+### m3 - Skill over MCP `[exec]`
+
+Bundle the skill folder, attach the catalog, add `--no-skills` / `skills: false`, pass the flag in both plugin manifests, add the one-source, smoke and Inspector checks, document in [`specs/mcp.md`](./mcp.md) and `packages/mcp/README.md`, add an `added` changelog fragment. Depends on m1 and m2.
+
+## Non-goals
+
+- More than one skill, until the one description demonstrably mis-triggers.
+- Scripts or executables in the skill.
+- Replacing the MCP prompts, resources or `instructions`: clients without skills still need them.
+- Serving the skill from anywhere but this repo and `@nowline/mcp` (the [OSS boundary](../AGENTS.md#oss-boundary-invariant) holds; Nowline Pro may serve its own).
+
+## Open questions
+
+1. **Does Claude Code load server skills on a 2025 connection?** If it does, m3 can ship before m2. Check with a server that attaches the extension over `StdioServerTransport`.
+2. **Do Codex, Copilot CLI and Cursor namespace plugin skills?** If one shows the bare name `roadmap` and it collides with another plugin's skill in practice, rename to `nowline-roadmap` everywhere.
+3. **Where does each harness start a plugin's stdio server?** With roots gone on `2026-07-28`, a harness that starts the server outside the project needs `--root` in its config. Verify Claude Code, Codex and Copilot CLI before m2 lands and record the answer in [`mcp.md` § Harness coverage](./mcp.md#harness-coverage-oss-tier-only).
+
+## References
+
+- [Agent Skills specification](https://agentskills.io/specification)
+- [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview) and [full spec](https://github.com/modelcontextprotocol/ext-skills/blob/main/specification/beta/skills.mdx)
+- [MCP `2026-07-28` changelog](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/changelog.mdx)
+- [TypeScript SDK: supporting `2026-07-28`](https://ts.sdk.modelcontextprotocol.io/v2/migration/support-2026-07-28.md)
+- [Claude Code: use skills from MCP servers](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers)

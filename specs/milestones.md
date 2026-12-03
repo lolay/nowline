@@ -708,6 +708,12 @@ Draw every date-bearing mark on its date. Bars span exactly their scheduled date
 
 Depends on: m4.11, m4.14. Spec: [`specs/true-width-layout.md`](./true-width-layout.md).
 
+### m4.16 — Agent skill and MCP protocol 2026-07-28
+
+Ship one Agent Skill, `roadmap` (`nowline:roadmap`), with the workflow for writing, fixing, presenting and converting `.nowline` roadmaps. It ships in the plugin (`plugins/nowline/skills/roadmap/`) and, once `@nowline/mcp` serves MCP protocol revision `2026-07-28`, over MCP through the Skills extension. Moving to `2026-07-28` also replaces client path roots with configuration on new connections and reads MCP Apps support per request. Spec m1 (plugin skill) ships alone; m2 (protocol) and m3 (skill over MCP) follow.
+
+Depends on: m4.8, m4.9. Spec: [`specs/agent-skill.md`](./agent-skill.md).
+
 ## Dependency Chain
 
 ```
@@ -724,6 +730,8 @@ m1 → m2a → m2b → m2b.5 → m2c → m2d → m2e → m2f → m2g → m2h →
                                                                                                                                                                                            m4.14 (refactor; its m3 onward follows m4.11's m2)
                                                                                                                                                                                           ↘
                                                                                                                                                                                            m4.15 (true-width layout; follows m4.11 and m4.14)
+                                                                                                                                                                                          ↘
+                                                                                                                                                                                           m4.16 (agent skill + MCP 2026-07-28; follows m4.8 and m4.9)
 ```
 
 m3.5 (GitHub Action) and m4 (browser embed) are independent of each other — m3.5 shells out to `@nowline/cli`, m4 ships the browser bundle. The chain orders them m3.5 → m4 by numbering only; either could ship first.
@@ -755,6 +763,6 @@ Each milestone that lands on `main` is followed by a review of `main`, not only 
 
 A plan that ships several milestones in one PR gets one review, after that PR merges. Plan workers never run it; it sits between plans.
 
-## Beyond m4.15
+## Beyond m4.16
 
 Hosted products (pro editor, free viewer, cloud MCP server, enterprise, FedRAMP) consume these OSS packages via npm but are built in separate, proprietary repos. See the commercial roadmap for that scope.
