@@ -122,7 +122,8 @@ export interface ContainerChrome {
  * The chrome a container reserves. A wave-only group draws nothing and
  * reserves nothing (specs/waves.md §9.7). Any other container pads its body.
  * It keeps the full header band when its title row has something in it: a
- * title, an `icon:`, an inline-date glyph or a footnote superscript. With only a visible
+ * title, an owner (callers pass it in `hasTitle`), an `icon:`, an inline-date
+ * glyph or a footnote superscript. With only a visible
  * bracket, the band holds just the bracket (`CONTAINER_BRACKET_ONLY_BAND_PX`),
  * so an untitled container keeps no empty title row above its content.
  */
