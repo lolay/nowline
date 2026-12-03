@@ -1615,7 +1615,12 @@ swimlane a
             if (p?.kind !== 'parallel') throw new Error('no parallel');
             const bodyY = p.box.y + p.headerHeight;
             const svg = await renderSvg(model);
-            expect(svg).toContain(`d="M${p.box.x} ${bodyY} V${bodyY - 5} H`);
+            const block = svg.slice(svg.indexOf('data-layer="parallel"'));
+            const d = block.match(/<path d="M([\d.]+) ([\d.]+) V([\d.]+) H/);
+            if (!d) throw new Error('no bracket path');
+            expect(Number(d[1])).toBeCloseTo(p.box.x, 1);
+            expect(Number(d[2])).toBeCloseTo(bodyY, 1);
+            expect(Number(d[3])).toBeCloseTo(bodyY - 5, 1);
         }
     });
 

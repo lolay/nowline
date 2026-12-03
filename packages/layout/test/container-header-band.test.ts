@@ -25,7 +25,7 @@ async function lay(lane: string): Promise<PositionedRoadmap> {
 
 roadmap r "R" start:2026-01-05 scale:1w
 
-anchor freeze date:2026-03-02
+anchor freeze date:2026-01-12
 
 swimlane s "S"
 ${lane}`);
@@ -63,11 +63,23 @@ describe('container header band', () => {
         expect(firstItemY(c)).toBeCloseTo(c.box.y + FULL_BAND + BODY_PAD);
     });
 
-    it('keeps the full band for an untitled container with a `before:` anchor', async () => {
-        // No glyph, but a `past freeze` caption would sit in the title row.
+    it('keeps a bracket-only band past a `before:` anchor, with no caption', async () => {
+        // Two weeks from 2026-01-05 run past the 2026-01-12 anchor. With no
+        // title row the `past freeze` caption has nowhere to sit; the red
+        // bracket and the tail fill still show the overrun.
         const c = firstContainer(
             await lay('  parallel before:freeze\n    item a "A" duration:2w\n'),
         );
+        expect(c.headerHeight).toBe(BRACKET_ONLY_BAND);
+        expect(c.overrun).toBeDefined();
+        expect(c.overrun?.caption).toBeUndefined();
+    });
+
+    it('keeps the caption in a titled container past a `before:` anchor', async () => {
+        const c = firstContainer(
+            await lay('  parallel p "Streams" before:freeze\n    item a "A" duration:10w\n'),
+        );
         expect(c.headerHeight).toBe(FULL_BAND);
+        expect(c.overrun?.caption?.text).toBe('past freeze');
     });
 });

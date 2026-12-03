@@ -1,3 +1,3 @@
 ```release-note:changed
-An untitled group or parallel whose header holds only its bracket reserves just the bracket's height (6 px) above its content instead of a full 18 px title row, so its first row sits 12 px higher in the lane.
+An untitled group or parallel whose header holds only its bracket reserves just the bracket's height (6 px) above its content instead of a full 18 px title row, so its first row sits 12 px higher in the lane. Such a container that runs past a `before:` anchor no longer prints the `past <anchor>` caption, which needs a title row; its red bracket and overrun fill still mark it.
 ```
