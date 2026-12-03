@@ -190,7 +190,8 @@ function ghJson(path, filter) {
 
 // The contexts the branch's rulesets require. The set is what "green" means:
 // a red run outside it (the review gallery publish, say) is not a release
-// blocker. Falls back to every run when the rules can't be read.
+// blocker. Returns `{ unavailable }` when the rules can't be read (the caller
+// SKIPs), and an empty list when the branch requires nothing (every run counts).
 function requiredContexts(branch) {
     const contextsOf = (name) =>
         ghJson(
