@@ -306,6 +306,12 @@ describe('release-check', { skip }, () => {
         assert.match(noLevel.stdout, /^gh run watch --repo lolay\/nowline$/m);
     });
 
+    test('it does not print a dispatch command for a branch it would not release from', () => {
+        const result = check(makeCheckout('feature/x'), {}, ['--level', 'patch']);
+        assert.doesNotMatch(result.stdout, /^gh workflow run/m);
+        assert.match(result.stdout, /not printed: feature\/x/);
+    });
+
     test('a bad level is a usage error, not a check result', () => {
         const result = check(makeCheckout(), {}, ['--level', 'huge']);
         assert.equal(result.status, 2);

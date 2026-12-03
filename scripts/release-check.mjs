@@ -50,7 +50,7 @@ function run(command, args, cwd) {
     };
 }
 
-function firstLine(text) {
+function lastLine(text) {
     return (
         text
             .split('\n')
@@ -103,11 +103,12 @@ if (top.status !== 0) {
 const root = top.out;
 const git = (...args) => run('git', args, root);
 
+const releasableBranch = (branch) => branch === 'main' || LINE_BRANCH.test(branch);
+
 // 1. Branch, tree, and HEAD against the remote.
 function checkGit() {
     const branch = git('rev-parse', '--abbrev-ref', 'HEAD').out;
-    const releasable = branch === 'main' || LINE_BRANCH.test(branch);
-    if (releasable) {
+    if (releasableBranch(branch)) {
         report('PASS', 'branch', branch);
     } else if (branch === 'HEAD') {
         report('FAIL', 'branch', 'detached HEAD; check out main or a release/v* line branch');
@@ -136,7 +137,7 @@ function checkGit() {
         report(
             'FAIL',
             'up to date',
-            `git fetch origin ${branch} failed: ${firstLine(fetch.err) || 'no output'}`,
+            `git fetch origin ${branch} failed: ${lastLine(fetch.err) || 'no output'}`,
         );
         return branch;
     }
@@ -177,8 +178,7 @@ function ghJson(path, filter) {
     }
     if (result.status !== 0) {
         return {
-            unavailable:
-                firstLine(result.err) || firstLine(result.out) || `gh exit ${result.status}`,
+            unavailable: lastLine(result.err) || lastLine(result.out) || `gh exit ${result.status}`,
         };
     }
     try {
@@ -192,11 +192,14 @@ function ghJson(path, filter) {
 // a red run outside it (the review gallery publish, say) is not a release
 // blocker. Falls back to every run when the rules can't be read.
 function requiredContexts(branch) {
-    const rules = ghJson(
-        `repos/${REPO}/rules/branches/${encodeURIComponent(branch)}`,
-        '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context]',
-    );
-    return rules.data ?? null;
+    const contextsOf = (name) =>
+        ghJson(
+            `repos/${REPO}/rules/branches/${encodeURIComponent(name)}`,
+            '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context]',
+        ).data ?? [];
+    const own = contextsOf(branch);
+    // A release/v* line branch often has no ruleset of its own: borrow main's.
+    return own.length > 0 || branch === 'main' ? own : contextsOf('main');
 }
 
 function checkRuns(sha) {
@@ -304,7 +307,11 @@ function checkSecrets() {
     }
     const missing = names.filter((name) => !present.has(name));
     if (missing.length > 0) {
-        report('FAIL', 'secrets', `missing on ${REPO}: ${missing.join(', ')}`);
+        report(
+            'FAIL',
+            'secrets',
+            `missing from ${REPO}'s repository secrets: ${missing.join(', ')} (organization and environment secrets are not listed)`,
+        );
     } else {
         report('PASS', 'secrets', `all ${names.length} present on ${REPO}`);
     }
@@ -364,7 +371,7 @@ function main() {
         report(
             'FAIL',
             'changelog pending',
-            `make changelog-preview failed: ${firstLine(preview.err) || `exit ${preview.status}`}`,
+            `make changelog-preview failed: ${lastLine(preview.err) || `exit ${preview.status}`}`,
         );
     } else if (pending === 0) {
         report(
@@ -401,7 +408,9 @@ function main() {
     console.log(preview.out || '(empty)');
 
     console.log('\n== Dispatch (printed, not run)');
-    if (level) {
+    if (level && !releasableBranch(branch)) {
+        console.log(`# not printed: ${branch} is not main or a release/v* line branch`);
+    } else if (level) {
         console.log(`gh workflow run release.yml --repo ${REPO} --ref ${branch} -f level=${level}`);
     } else {
         console.log('# pass LEVEL=patch|minor|major to print the dispatch command');
@@ -411,7 +420,7 @@ function main() {
     const failed = results.filter((status) => status === 'FAIL').length;
     const count = (status) => results.filter((entry) => entry === status).length;
     console.log(`\nrelease-check: ${count('PASS')} pass, ${failed} fail, ${count('SKIP')} skip`);
-    process.exit(failed > 0 ? 1 : 0);
+    process.exitCode = failed > 0 ? 1 : 0;
 }
 
 if (!existsSync(join(root, 'specs', 'releasing.md'))) {
