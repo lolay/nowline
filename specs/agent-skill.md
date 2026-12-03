@@ -94,17 +94,37 @@ The Skills extension is declared in `server/discover`, which exists only in prot
 
 ## Implementation
 
-### m1 - Plugin skill `[exec]`
+Three PRs, one per milestone. m1 and m2 are independent; m3 needs both. Each merges to `main` on its own; the release waits for all three and the m4.16 review of `main`. Steps carry their [tier](https://github.com/GaryRudolph/public/blob/main/plugins/personal/skills/personal-standards/standards/plan-execution.md#tiers); commit subjects start with the step ID (`m2.s3 ...`).
 
-Write `plugins/nowline/skills/roadmap/` (SKILL.md per [Contents](#contents)), move `conversions.md` into `references/` and point `bundle-resources.mjs` at it, add the folder lint, update `plugins/nowline/README.md`, add an `added` changelog fragment. Independent of m2 and m3; ships alone.
+### m1 - Plugin skill
 
-### m2 - Serve protocol 2026-07-28 `[deep]`
+Runs in one session on Sonnet high.
 
-Bump `@modelcontextprotocol/server` to 2.4.0+ and `@modelcontextprotocol/ext-apps` to 2.1.0+. Move stdio to `serveStdio` and HTTP to `createMcpHandler` (default `legacy: 'stateless'`, the DNS-rebinding guard still in front). Read client capabilities per request for MCP Apps detection; apply the roots policy above. Run the smoke suite against both eras. Update [`specs/mcp.md`](./mcp.md) § Path roots, § Transport, § Branding (server info moves from the `initialize` response to `_meta` on every response).
+- **s1 `[exec]` Write SKILL.md** per [Contents](#contents). Check every DSL rule the body states against `validate`; keep sections 3 and 4 consistent with the server `instructions`.
+- **s2 `[fast]` Move the conversion guide** to `references/conversions.md`; point `bundle-resources.mjs` and the `nowline://conversions` source link in [`mcp.md`](./mcp.md#resources) at it.
+- **s3 `[exec]` Folder lint** per [Testing](#testing), shown failing on a broken fixture first.
+- **s4 `[exec]` Plugin wiring and docs.** Confirm both plugin formats discover `skills/` without a manifest entry; update `plugins/nowline/README.md`; `added` changelog fragment.
 
-### m3 - Skill over MCP `[exec]`
+### m2 - Serve protocol 2026-07-28
 
-Bundle the skill folder, attach the catalog, add `--no-skills` / `skills: false`, pass the flag in both plugin manifests, add the one-source, smoke and Inspector checks, document in [`specs/mcp.md`](./mcp.md) and `packages/mcp/README.md`, add an `added` changelog fragment. Depends on m1 and m2.
+Opus high for s1; s2 to s6 go to one Sonnet high subagent with s1's note as its brief.
+
+- **s1 `[deep]` Design note: both protocol eras.** From the SDK source (`serveStdio`, `createMcpHandler`, `ctx.mcpReq.envelope`, the legacy path), decide how `createMcpServer` becomes the shared factory, how roots and MCP Apps detection read the era and capabilities per request, what `--port` does with 2025 clients, and where each harness starts a plugin's stdio server (Open questions 3).
+- **s2 `[exec]` Bump the MCP SDK** (`server` / `client` / `core` 2.4.0, `node` 2.1.2, `ext-apps` 2.1.0), fallout only.
+- **s3 `[exec]` Move both transports** to `serveStdio` and `createMcpHandler`, the DNS-rebinding guard still in front.
+- **s4 `[exec]` Per-request capabilities** for roots and MCP Apps detection, per s1.
+- **s5 `[exec]` Test both eras**, with regressions for the lean Apps result and for no `roots/list` on 2026.
+- **s6 `[exec]` Specs and changelog.** [`mcp.md`](./mcp.md) § Path roots, § Transport, § Branding, § Harness coverage.
+
+### m3 - Skill over MCP
+
+Runs in one session on Sonnet high, after m1 and m2 merge.
+
+- **s1 `[exec]` Serve the catalog**: bundle the skill folder at prebuild and attach `SkillsExtension` per [Skill over MCP](#skill-over-mcp).
+- **s2 `[exec]` `--no-skills`** on `@nowline/mcp` and `nowline --mcp` ([`cli.md`](./cli.md)), `skills: false` on `createMcpServer`.
+- **s3 `[fast]` Plugin configs pass `--no-skills`**, asserted in `mcp-metadata.test.ts`.
+- **s4 `[exec]` Skill tests** per [Testing](#testing).
+- **s5 `[exec]` Docs and changelog**: [`mcp.md`](./mcp.md) gains a Skills section; `packages/mcp/README.md`; close the Open questions answered along the way.
 
 ## Non-goals
 
