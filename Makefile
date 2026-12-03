@@ -217,7 +217,7 @@ gallery-e2e: ## Review gallery browser leg: drive gallery.js over a fixture site
 	if [ -z "$$NOWLINE_E2E_CHROMIUM" ]; then pnpm --filter @nowline/integration-tests exec playwright install chromium; fi
 	pnpm --filter @nowline/integration-tests exec vitest run --config vitest.review-gallery.config.ts
 
-mcp-inspector-smoke: ## MCP Inspector CLI smoke: cross-process stdio tools/list + validate + render (not in `make ci`)
+mcp-inspector-smoke: ## MCP Inspector CLI smoke: cross-process stdio tools/list + validate + render + skills/list --verify (not in `make ci`)
 	pnpm --filter @nowline/mcp build
 	node packages/mcp/scripts/inspector-smoke.mjs
 

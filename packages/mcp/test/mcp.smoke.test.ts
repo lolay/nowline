@@ -6,10 +6,11 @@
 // (the export-determinism spec: same source + inputs → same bytes from the
 // MCP render tool and the kernel).
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { Client } from '@modelcontextprotocol/client';
+import { SKILLS_EXTENSION_ID, SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import EXPECTED_TOOLS_JSON from '../scripts/expected-tools.json';
 import { NOWLINE_MCP_ICONS } from '../src/branding.js';
@@ -207,6 +208,9 @@ for (const era of ERAS) {
             it('resources declare a human-readable title', async () => {
                 const { resources } = await client.listResources();
                 for (const resource of resources) {
+                    // The Skills extension lists each skill's SKILL.md itself, and
+                    // names it by URI only.
+                    if (resource.uri.startsWith('skill://')) continue;
                     expect(typeof resource.title, `${resource.uri} title`).toBe('string');
                     expect(resource.title!.length, `${resource.uri} title`).toBeGreaterThan(0);
                 }
@@ -1147,6 +1151,62 @@ for (const era of ERAS) {
                 expect(html?.text).toContain('<!doctype html>');
                 expect(html?.text).toContain('id="nl-preview-root"');
                 expect(html?.text).toContain('<script>');
+            });
+        });
+
+        // ---- skills over MCP --------------------------------------------------------
+
+        describe('@nowline/mcp — skills extension', () => {
+            const skills = () => new SkillsClient(client);
+
+            it('declares io.modelcontextprotocol/skills where the era puts capabilities', () => {
+                // 2026-07-28 declares it in server/discover; 2025 in the initialize result.
+                const capabilities =
+                    era === '2026'
+                        ? client.getDiscoverResult()?.capabilities
+                        : client.getServerCapabilities();
+                expect(capabilities?.extensions?.[SKILLS_EXTENSION_ID]).toBeDefined();
+                expect(skills().supported).toBe(true);
+            });
+
+            it('skills/list serves the roadmap skill with a public, one-day cache hint', async () => {
+                const listing = await skills().list();
+                expect(listing.invalid).toEqual([]);
+                expect(listing.skills.map((s) => s.uri)).toEqual(['skill://roadmap/SKILL.md']);
+                expect(listing.skills[0].frontmatter.name).toBe('roadmap');
+                if (era === '2026') {
+                    expect(listing.cacheScope).toBe('public');
+                    expect(listing.ttlMs).toBe(86_400_000);
+                }
+            });
+
+            it('skills/get returns the same entry as skills/list', async () => {
+                const [listed] = (await skills().list()).skills;
+                const { skill, ttlMs, cacheScope } = await skills().get(listed.uri);
+                expect(skill).toEqual(listed);
+                if (era === '2026') {
+                    expect(cacheScope).toBe('public');
+                    expect(ttlMs).toBe(86_400_000);
+                }
+            });
+
+            it('reads every file of the skill, size and digest verified, byte for byte', async () => {
+                const [skill] = (await skills().list()).skills;
+                const expected = pluginSkillFiles();
+                expect(Object.keys(expected).length).toBeGreaterThanOrEqual(2);
+                for (const [rel, bytes] of Object.entries(expected)) {
+                    const file = await skills().read(skill, rel);
+                    expect(file.verified, rel).toBe(true);
+                    expect(Buffer.from(file.bytes).equals(bytes), rel).toBe(true);
+                }
+            });
+
+            it('resources/read serves each skill file by its skill:// URI', async () => {
+                for (const [rel, bytes] of Object.entries(pluginSkillFiles())) {
+                    const result = await client.readResource({ uri: `skill://roadmap/${rel}` });
+                    const content = result.contents[0] as { text?: string } | undefined;
+                    expect(content?.text, rel).toBe(bytes.toString('utf-8'));
+                }
             });
         });
 
@@ -2213,6 +2273,73 @@ describe('@nowline/mcp — resource content (generated)', () => {
         const { CONVERSIONS_GUIDE } = await import('../src/generated/resources.js');
         expect(typeof CONVERSIONS_GUIDE).toBe('string');
         expect(CONVERSIONS_GUIDE.length).toBeGreaterThan(50);
+    });
+});
+
+// ---- skills over MCP: opt-out, one source -----------------------------------
+
+// The skill folder the plugin ships, as { path from the skill's root: bytes }.
+function pluginSkillFiles(): Record<string, Buffer> {
+    const root = new URL('../../../plugins/nowline/skills/roadmap/', import.meta.url);
+    const files: Record<string, Buffer> = {};
+    const walk = (dir: URL, prefix: string): void => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            if (entry.isDirectory())
+                walk(new URL(`${entry.name}/`, dir), `${prefix}${entry.name}/`);
+            else files[`${prefix}${entry.name}`] = readFileSync(new URL(entry.name, dir));
+        }
+    };
+    walk(root, '');
+    return files;
+}
+
+for (const era of ERAS) {
+    describe(`@nowline/mcp — skills: false (protocol ${era})`, () => {
+        it('leaves the extension off: no capability, no skills, no skill:// files', async () => {
+            const { client, close } = await connectEra(era, { server: { skills: false } });
+            try {
+                const capabilities =
+                    era === '2026'
+                        ? client.getDiscoverResult()?.capabilities
+                        : client.getServerCapabilities();
+                expect(capabilities?.extensions?.[SKILLS_EXTENSION_ID]).toBeUndefined();
+
+                const skills = new SkillsClient(client);
+                expect(skills.supported).toBe(false);
+                expect((await skills.list()).skills).toEqual([]);
+                await expect(
+                    client.readResource({ uri: 'skill://roadmap/SKILL.md' }),
+                ).rejects.toThrow();
+            } finally {
+                await close();
+            }
+        });
+    });
+}
+
+describe('@nowline/mcp — the served skill has one source', () => {
+    it('the generated bundle holds the plugin folder, file for file and byte for byte', async () => {
+        const { SKILL_FILES } = await import('../src/generated/skills.js');
+        const expected = Object.fromEntries(
+            Object.entries(pluginSkillFiles()).map(([rel, bytes]) => [
+                `roadmap/${rel}`,
+                bytes.toString('utf-8'),
+            ]),
+        );
+        expect(SKILL_FILES).toEqual(expected);
+    });
+
+    it('the catalog serves exactly that bundle', async () => {
+        const { skillCatalog } = await import('../src/skills.js');
+        const { SKILL_FILES } = await import('../src/generated/skills.js');
+        const [entry] = skillCatalog.entries;
+        expect(skillCatalog.entries).toHaveLength(1);
+        expect(entry.uri).toBe('skill://roadmap/SKILL.md');
+        expect(entry.resources.map((r) => r.uri).sort()).toEqual(
+            Object.keys(SKILL_FILES)
+                .map((p) => `skill://${p}`)
+                .sort(),
+        );
     });
 });
 

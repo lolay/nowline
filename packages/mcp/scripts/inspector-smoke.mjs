@@ -109,8 +109,24 @@ function runEra(protocolEra) {
         throw new Error('render with preview=false did not return inline SVG text block');
     }
 
+    // The served skill passes the Inspector's SEP-2640 conformance and digest
+    // checks (--verify exits non-zero on a failure; the report is checked too).
+    const skillOut = runInspectorCli({
+        serverEntry,
+        protocolEra,
+        method: 'skills/list',
+        verify: true,
+    });
+    const reports = Array.isArray(skillOut) ? skillOut : [skillOut];
+    const [report] = reports;
+    if (reports.length !== 1 || report?.name !== 'roadmap' || report.outcome !== 'verified') {
+        throw new Error(
+            `skills/list --verify expected one verified roadmap skill: ${JSON.stringify(skillOut).slice(0, 500)}`,
+        );
+    }
+
     console.log(
-        `mcp inspector smoke ok (${protocolEra}) — tools/list, validate, render(preview payload), render(svg)`,
+        `mcp inspector smoke ok (${protocolEra}) — tools/list, validate, render(preview payload), render(svg), skills/list --verify`,
     );
 }
 
