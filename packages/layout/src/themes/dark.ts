@@ -210,7 +210,7 @@ export const darkTheme: Theme = {
         stripFillAlt: '#134e4a',
         labelText: '#99f6e4',
         labelMuted: '#5eead4',
-        boundary: '#2dd4bf',
+        boundary: '#0d9488',
         hatch: '#0f172a',
         hatchOnDark: '#ffffff',
     },

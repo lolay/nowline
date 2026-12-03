@@ -753,7 +753,7 @@ A wave is a column that spans every swimlane (see [`specs/dsl.md`](./dsl.md) "Wa
 | `theme.wave.stripFillAlt` | `#ccfbf1` | `#134e4a` | `#e0e0e0` | Strip cells with an odd visible ordinal. |
 | `theme.wave.labelText` | `#134e4a` | `#99f6e4` | `#212121` | Strip labels and legend text. |
 | `theme.wave.labelMuted` | `#0f766e` | `#5eead4` | `#616161` | Gap floor labels and the placeholder. |
-| `theme.wave.boundary` | `#0d9488` | `#2dd4bf` | `#616161` | Boundary lines, crossings, empty-wave diamonds. |
+| `theme.wave.boundary` | `#5eead4` | `#0d9488` | `#828282` | Boundary lines, crossings, empty-wave diamonds. |
 | `theme.wave.hatch` | `#0f172a` | `#0f172a` | `#000000` | Hatch stroke on light bar fills. |
 | `theme.wave.hatchOnDark` | `#ffffff` | `#ffffff` | `#ffffff` | Hatch stroke on dark bar fills. |
 
