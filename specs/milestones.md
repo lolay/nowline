@@ -731,7 +731,7 @@ m1 → m2a → m2b → m2b.5 → m2c → m2d → m2e → m2f → m2g → m2h →
                                                                                                                                                                                           ↘
                                                                                                                                                                                            m4.15 (true-width layout; follows m4.11 and m4.14)
                                                                                                                                                                                           ↘
-                                                                                                                                                                                           m4.16 (agent skill + MCP 2026-07-28; follows m4.8 and m4.9)
+                                                                                                                                                                                           m4.16 (agent skill + MCP 2026-07-28; depends on m4.8 and m4.9; sequenced after m4.15 by numbering only)
 ```
 
 m3.5 (GitHub Action) and m4 (browser embed) are independent of each other — m3.5 shells out to `@nowline/cli`, m4 ships the browser bundle. The chain orders them m3.5 → m4 by numbering only; either could ship first.
