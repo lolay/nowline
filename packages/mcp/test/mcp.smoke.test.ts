@@ -13,6 +13,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import EXPECTED_TOOLS_JSON from '../scripts/expected-tools.json';
 import { NOWLINE_MCP_ICONS } from '../src/branding.js';
+import { EMBED_ENTRY_SEPARATOR } from '../src/resource-content.js';
 import { createMcpServer, PREVIEW_UI_URI } from '../src/server.js';
 import {
     parsePreviewFromArguments,
@@ -994,7 +995,7 @@ describe('@nowline/mcp — prompts', () => {
                     const read = await client.readResource({ uri: resource.uri });
                     const expected = read.contents
                         .map((entry) => ('text' in entry ? entry.text : ''))
-                        .join('\n\n');
+                        .join(EMBED_ENTRY_SEPARATOR);
                     expect(text).toBe(expected);
                 }
             });
