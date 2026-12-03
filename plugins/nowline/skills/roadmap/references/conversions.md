@@ -60,7 +60,7 @@ Conversion rules:
 - Each `section` → one `swimlane`.
 - Each task line `<label> :<status>, <id>, <start/after>, <duration>` → one `item`. Map Mermaid statuses: `done→done`, `active→in-progress`, `crit→at-risk`, no tag→`planned`.
 - `<duration>` in `Nd` → `<N>d`; `Nw` → `<N>w`. If only dates given, compute the duration as the day difference. A gantt with `excludes weekends` (or `excludes saturday, sunday`) counts `Nd` in working days, so it maps to the business calendar's days (`calendar:business`, the default: `10d` is `2w`); without `excludes`, `Nd` counts every calendar day, so use `calendar:full`.
-- `:milestone` → `milestone` keyword at the top level of the roadmap, after the swimlanes; date from the explicit date field. A `section` holding only milestones produces no swimlane.
+- `:milestone` → `milestone` keyword at the top level of the roadmap, after the swimlanes; date from the explicit date field. A `section` holding only milestones produces no swimlane, but a roadmap needs at least one, so if no section has tasks, keep one empty swimlane (it validates).
 - `after <id>` dependencies → `after:<id>` on the target item.
 
 Example output for the snippet above:

@@ -28,7 +28,7 @@ Call `capabilities` once for the themes, icons, locales and templates. Call `ref
 
 ## 4. Present
 
-`render` is the default presentation. `export` produces the artifact, and only sometimes a file. With a configured root folder, pdf, xlsx and png are saved there and the result names the path, so leave `delivery` and `output` unset. Without one they come back inline. Svg, html and mermaid always come back inline as text: hand that to the user as a downloadable file of that type. Say a file was saved only when the result returns a path. Call `share` only when the user asks for a link.
+`render` is the default presentation. `export` produces the artifact, and only sometimes a file. With a configured root folder, pdf, xlsx and png are saved there and the result names the path, so leave `delivery` and `output` unset. Without one they come back inline. Svg, html, mermaid and msproj always come back inline as text: hand that to the user as a downloadable file of that type. Say a file was saved only when the result returns a path. Call `share` only when the user asks for a link.
 
 ## 5. Files
 
