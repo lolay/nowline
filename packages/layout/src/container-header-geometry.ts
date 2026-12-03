@@ -37,9 +37,19 @@ import type {
 /** Height (px) of a container's header band: title row, then the bracket. */
 export const CONTAINER_HEADER_BAND_PX = 18;
 
-/** The bracket's horizontal line, measured down from the header's top. Its
- *  end ticks run from here down to the body's top. */
+/** The bracket's horizontal line, measured down from the top of a full
+ *  header band. Its end ticks run from here down to the body's top. */
 export const CONTAINER_BRACKET_LINE_OFFSET_PX = 13;
+
+/** Length (px) of the bracket's end ticks, from its line down to the body's
+ *  top: the same in a full band and a bracket-only one. */
+export const CONTAINER_BRACKET_TICK_PX =
+    CONTAINER_HEADER_BAND_PX - CONTAINER_BRACKET_LINE_OFFSET_PX;
+
+/** Height (px) of a header band that holds only the bracket (an untitled
+ *  container with nothing else in its title row): 1 px clear above the
+ *  line's stroke, then the ticks. */
+export const CONTAINER_BRACKET_ONLY_BAND_PX = CONTAINER_BRACKET_TICK_PX + 1;
 
 /** Font size (px) of a header title. */
 export const CONTAINER_HEADER_TITLE_FONT_SIZE_PX = TEXT_SIZE_PX.xs;
@@ -110,9 +120,12 @@ export interface ContainerChrome {
 
 /**
  * The chrome a container reserves. A wave-only group draws nothing and
- * reserves nothing (specs/waves.md §9.7). Any other container pads its body;
- * it keeps a header band when there is a title, an `icon:`, an inline-date
- * glyph, a footnote superscript or a visible bracket to put in it.
+ * reserves nothing (specs/waves.md §9.7). Any other container pads its body.
+ * It keeps the full header band when its title row has something in it: a
+ * title, an owner (callers pass it in `hasTitle`), an `icon:`, an inline-date
+ * glyph or a footnote superscript. With only a visible
+ * bracket, the band holds just the bracket (`CONTAINER_BRACKET_ONLY_BAND_PX`),
+ * so an untitled container keeps no empty title row above its content.
  */
 export function containerChrome(opts: {
     drawn: boolean;
@@ -123,13 +136,22 @@ export function containerChrome(opts: {
     hasBracket: boolean;
 }): ContainerChrome {
     if (!opts.drawn) return { header: 0, pad: 0 };
-    const hasHeader =
-        opts.hasTitle ||
-        Boolean(opts.hasIcon) ||
-        opts.hasPins ||
-        opts.hasFootnotes ||
-        opts.hasBracket;
-    return { header: hasHeader ? CONTAINER_HEADER_BAND_PX : 0, pad: CONTAINER_BODY_PAD_PX };
+    const hasTitleRow = opts.hasTitle || Boolean(opts.hasIcon) || opts.hasPins || opts.hasFootnotes;
+    const header = hasTitleRow
+        ? CONTAINER_HEADER_BAND_PX
+        : opts.hasBracket
+          ? CONTAINER_BRACKET_ONLY_BAND_PX
+          : 0;
+    return { header, pad: CONTAINER_BODY_PAD_PX };
+}
+
+/**
+ * Y of the bracket's horizontal line: `CONTAINER_BRACKET_TICK_PX` above the
+ * body's top (`boxY + headerHeight`), so a full band and a bracket-only one
+ * draw the same bracket.
+ */
+export function containerBracketLineY(boxY: number, headerHeight: number): number {
+    return boxY + headerHeight - CONTAINER_BRACKET_TICK_PX;
 }
 
 /**
@@ -391,7 +413,9 @@ export function containerHeaderRightX(block: PositionedTrackChild): number {
  * right-aligned one gap short of the right cluster (`[before glyph] [¹,²]`,
  * `containerHeaderRightSlots`) or of the container's end, and is omitted
  * when it would reach the title (or the `after:` glyph) or there is no
- * header to hold it.
+ * header to hold it. A bracket-only header has no title row, so it holds
+ * no caption either: the red bracket and the body's tail fill show the
+ * overrun.
  */
 export function containerOverrun(opts: {
     box: BoundingBox;
@@ -424,7 +448,7 @@ export function containerOverrun(opts: {
     const hasIcon = Boolean(opts.hasIcon);
     if (cap === undefined || !opts.hasChildren || !passesCap(endX, cap.x)) return undefined;
     const overrun: ContainerOverrun = { x: Math.max(cap.x, box.x), anchorId: cap.ref };
-    if (headerHeight === 0) return overrun;
+    if (headerHeight < CONTAINER_HEADER_BAND_PX) return overrun;
 
     const text = `past ${cap.ref}`;
     const gap = INLINE_DATE_GLYPH_GAP_PX;
