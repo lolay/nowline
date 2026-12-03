@@ -1039,7 +1039,7 @@ One line of 10 px `wave.labelText` at the chart origin: a hatch swatch with `Bac
 | Element | Stroke | Light | Dark | Grayscale | Span | Layer |
 |---|---|---|---|---|---|---|
 | Grid (major) | 1 px solid | `#cbd5e1` | `#475569` | `#bdbdbd` | tick panel to chart bottom | under bars |
-| **Wave boundary** | **2 px solid** | **`#5eead4`** (pale teal) | **`#14b8a6`** | **`#828282`** | strip top to last lane | under bars |
+| **Wave boundary** | **2 px solid** | **`#5eead4`** (pale teal) | **`#0d9488`** | **`#828282`** | strip top to last lane | under bars |
 | Wave crossing | 1 px `2 2` | boundary colour | boundary colour | boundary colour | one background bar | over bars |
 | Anchor cut | 1 px `1 3` | `#64748b` | theme `anchorDiamond.cutLine` | theme | diamond to last lane | over bars |
 | Milestone cut | 2 px `6 4`, round caps | `#1e1b4b` (indigo) | `#a5b4fc` | `#2a2a2a` | diamond to last lane | over bars |
@@ -1095,7 +1095,7 @@ A new `wave` group goes into `packages/layout/src/themes/shape.ts`, with values 
 | `wave.stripFillAlt` | `#ccfbf1` | `#134e4a` | `#e0e0e0` |
 | `wave.labelText` | `#134e4a` | `#99f6e4` | `#212121` |
 | `wave.labelMuted` | `#0f766e` | `#5eead4` | `#616161` |
-| `wave.boundary` | `#5eead4` | `#14b8a6` | `#828282` |
+| `wave.boundary` | `#5eead4` | `#0d9488` | `#828282` |
 | `wave.hatch` | `#0f172a` | `#0f172a` | `#000000` |
 | `wave.hatchOnDark` | `#ffffff` | `#ffffff` | `#ffffff` |
 
