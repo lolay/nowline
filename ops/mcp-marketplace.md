@@ -12,7 +12,7 @@ Operator runbook for `@nowline/mcp` marketplace distribution: the public MCP reg
 | Build `nowline.mcpb` | `release.yml` → `build` (`pack-mcp-mcpb` cell) | `make pack-mcpb` |
 | Attach `.mcpb` to GitHub Release | `publish-mcp.yml` | After npm is live |
 | MCP registry `io.nowline/nowline` | `publish-mcp.yml` (last step) | DNS domain auth via `MCP_PRIVATE_KEY` |
-| Grok Build Marketplace + VS Code MCP gallery | — | Registry-sourced; no separate action once registry entry is live |
+| Cursor Marketplace + VS Code MCP gallery | — | Registry-sourced; no separate action once registry entry is live |
 | Agent plugin (`plugins/nowline/`) | `release.yml` → `cut-release` | The version sync in the release commit is the release; the repo is its own marketplace, so there is no publish step |
 | Gemini CLI extension gallery | — | Crawler-sourced; no separate action once `gemini-extension.json` is in the repo and the `gemini-cli-extension` GitHub topic is set (one-time, see below) |
 | Tracking issue for manual channels | `publish-mcp.yml` | Labels `maintainer-only` + `release-ops` |

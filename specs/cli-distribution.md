@@ -104,7 +104,7 @@ Where a harness has an official marketplace, publish there and **only** there. S
 |---------|------|-----|-----|
 | npm | npm package | Published in the `pack-npm` / `publish` (npm) cells | Automated |
 | Public MCP registry (`io.nowline/nowline`) | Registry entry | `publish-mcp.yml` via DNS domain auth + `mcp-publisher publish` | Automated |
-| Official Grok Build Marketplace | Registry-sourced | Reads the public MCP registry | Automated (registry-sourced) |
+| Official Cursor Marketplace | Registry-sourced | Reads the public MCP registry | Automated (registry-sourced) |
 | Official VS Code MCP gallery | Registry-sourced | Reads the public MCP registry | Automated (registry-sourced) |
 | GitHub Release | `nowline.mcpb` | Built in `pack-mcp-mcpb`; attached by `publish-mcp.yml` | Automated |
 | Claude Desktop Extensions directory | `.mcpb` | Manual submission; artifact from release | Manual (tracked issue) |
@@ -114,7 +114,7 @@ Where a harness has an official marketplace, publish there and **only** there. S
 | Codex CLI | MCP CLI (manual) | `nowline --mcp-install codex` or a `~/.codex/config.toml` entry (preferred over the plugin: Codex starts plugin servers in the plugin cache and sends no MCP roots; see [`specs/mcp.md`](./mcp.md) § Plugin bundle) | n/a (user config) |
 | Other local harnesses | MCP CLI (manual) | `nowline --mcp-install <client>` (Antigravity, Muse Code, OpenCode, GitHub Copilot CLI, Windsurf, Zed, Amp, Goose; [`specs/cli.md`](./cli.md) § `--mcp-install`) | n/a (user config) |
 
-Note: Grok Build Marketplace and VS Code MCP gallery are both fed by the public MCP registry. Updating the registry entry is the single action that surfaces the MCP server in both IDEs.
+Note: Cursor Marketplace and VS Code MCP gallery are both fed by the public MCP registry. Updating the registry entry is the single action that surfaces the MCP server in both IDEs.
 
 ### Naming and publishing-id convention (going-forward)
 
@@ -126,7 +126,7 @@ This section is the authoritative record for artifact ids. Already-published VS 
 | Public MCP registry | `io.nowline/nowline` | `io.nowline/nowline-pro` |
 | Claude Desktop Extensions | `name: nowline` in `.mcpb` manifest | n/a (Pro is remote; no `.mcpb`) |
 | Anthropic's directory (plugins and connectors) | n/a (OSS isn't submitted; repo marketplace only) | `nowline-pro` |
-| Grok Build Marketplace | `nowline` (local/stdio entry) | `nowline-pro` (remote/OAuth entry) |
+| Cursor Marketplace | `nowline` (local/stdio entry) | `nowline-pro` (remote/OAuth entry) |
 | VS Code MCP gallery | `nowline` (local/stdio entry) | `nowline-pro` (remote/OAuth entry) |
 | Gemini CLI extension | `name: nowline` | `name: nowline-pro` (separate extension, shipped from the proprietary side) |
 | Agent plugin (Claude Code, Copilot CLI, Codex, Grok Build) | `nowline` in marketplace `nowline` (`nowline@nowline`) | `nowline-pro`, never in this repo's marketplace |

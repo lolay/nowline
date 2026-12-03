@@ -145,7 +145,7 @@ When no file is written for a binary inline export, a context-aware hint in the 
 
 Text exports (`svg`/`html`/`mermaid`) are returned as typed `TextContent` (with `mimeType` set for client correctness). The server `instructions` and tool description steer Claude to present them as downloadable artifacts of the matching type (`.svg`/`.html`/`.mermaid`) rather than plain prose.
 
-For why this shape (Claude Desktop drops binary blocks; artifacts are model-created), how other MCP servers deliver files, and per-client behavior (Grok Build, VS Code, Claude Code, Goose, ChatGPT), see [`specs/mcp-export-references.md`](./mcp-export-references.md).
+For why this shape (Claude Desktop drops binary blocks; artifacts are model-created), how other MCP servers deliver files, and per-client behavior (Cursor, VS Code, Claude Code, Goose, ChatGPT), see [`specs/mcp-export-references.md`](./mcp-export-references.md).
 
 `read`, `delete`, `list`, and path/IO guard failures return `{ ok: false, error: { code, message } }` with `isError: true` and stable `NL.MCP.*` codes (e.g. `NL.MCP.NOT_FOUND`, `NL.MCP.OUT_OF_ROOT`, `NL.MCP.INPUT`) rather than raw JSON-RPC error strings — per [Anthropic Software Directory Policy](https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy) § 5.A.
 
@@ -260,7 +260,7 @@ The OSS local server ships wherever a harness can run a **local** stdio server w
 
 | Harness | OSS install form | Config / marketplace | CI (m4.9) |
 |---------|------------------|----------------------|-----------|
-| Grok Build (desktop app) | MCP CLI (stdio) | Grok Build Marketplace → `io.nowline/nowline` (registry-sourced) or manual `.cursor/mcp.json` | Registry automated |
+| Grok Build (desktop app) | MCP CLI (stdio) | Cursor Marketplace → `io.nowline/nowline` (registry-sourced) or manual `.cursor/mcp.json` | Registry automated |
 | VS Code | MCP CLI (stdio) | VS Code MCP gallery → `io.nowline/nowline` (registry-sourced) or manual MCP config | Registry automated |
 | Claude Code | MCP CLI (stdio) via plugin | `/plugin install nowline --marketplace lolay/nowline` ([plugin bundle](#plugin-bundle)), or `nowline --mcp-install claude-code`, `claude mcp add`, `.mcp.json` | Version synced at release cut |
 | Claude Desktop | MCP Desktop (`.mcpb`) | Claude Desktop Extensions directory (one-click) | `.mcpb` built in CI; directory submission manual |
