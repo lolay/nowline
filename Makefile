@@ -30,7 +30,7 @@ SHELL := bash
         lint-workflows lint-man bundle-size gh-runs-list gh-runs-watch gh-runs-status \
         determinism determinism-browser determinism-update mcp-app-e2e mcp-inspector-smoke mcp-claude-e2e \
         compile smoke smoke-action deb pack vsix pack-mcpb install-mcp-publisher bump snapshot-version release-changelog release-commit release-notes \
-        changelog-check changelog-preview audit \
+        changelog-check changelog-preview release-check audit \
         publish-npm publish-vscode publish-mcp-registry
 
 # Overridable inputs for the package / guarded targets. The release and
@@ -358,6 +358,14 @@ changelog-check: ## [pkg] Validate .changelog/ fragments (BASE=<ref> to diff a b
 
 changelog-preview: ## [pkg] Print the section each CHANGELOG would gain at the next release
 	@python3 scripts/changelog.py preview
+
+# Read-only: run on main (or a release/v* line branch) before dispatching the
+# Release workflow. Prints PASS/FAIL/SKIP per check, then facts and the
+# dispatch command as text; it dispatches nothing. LEVEL only fills in that
+# command. Logic lives in the script so Makefile.md and releasing.md share one
+# source; scripts/test/release-check.test.mjs covers it.
+release-check: ## [pkg] Pre-flight a release, read-only: branch, doctor, changelog, CI, secrets, then the notes (LEVEL=patch|minor|major fills in the dispatch command)
+	@node scripts/release-check.mjs $(if $(LEVEL),--level $(LEVEL))
 
 ##@ Danger
 

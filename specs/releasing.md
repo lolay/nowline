@@ -27,20 +27,39 @@ The `+...` suffix is informational metadata only; npm and the VS Code Marketplac
 
 ## Pre-flight
 
-Before cutting a release, on `main`:
+Before cutting a release, on `main` (or on the `release/vX.Y` line branch for a [hotfix](#hotfix-flow)), run the mechanical checks:
 
-1. **CI is green** on the latest `main` commit (Linux, macOS, Windows).
-2. **The pending changelog describes what ships.** `cut-release` folds the fragments in as written ([Changelog workflow](#changelog-workflow)), so read them first:
-   - Run `make changelog-preview` and check each entry against `main`.
+```bash
+make release-check              # LEVEL=patch|minor|major fills in the dispatch command it prints
+```
+
+[`scripts/release-check.mjs`](../scripts/release-check.mjs) is read-only: it never commits, tags, pushes, bumps or dispatches, and writes no tracked file. Each check prints `PASS`, `FAIL` or `SKIP` with a one-line reason, and the target exits non-zero on any `FAIL`:
+
+| Check | What it runs |
+|---|---|
+| Branch, tree, remote | On `main` or a `release/v*` line branch, no uncommitted or untracked files, and `HEAD` equals the remote branch after a fetch |
+| Doctor | `make doctor MODE=release` |
+| Changelog fragments | `make changelog-check REQUIRE=1` (the fragments parse), and at least one entry is pending, since `release-changelog` fails on nothing |
+| CI on `HEAD` | Every check the branch's ruleset requires (`CI gate` on `main`) has a run on `HEAD` that has finished and succeeded, via `gh api`. `skipped` and `neutral` pass; a red run the ruleset doesn't require (the review gallery publish) is not a blocker. A readable ruleset that requires nothing makes every run count; an unreadable one is a `SKIP`. On a `release/vX.Y` line branch with no ruleset of its own it uses `main`'s, and `SKIP`s when none of those checks ran on the tip (`ci.yml` runs on `main` pushes and PRs only), so check the hotfix PR's CI |
+| Required secrets | Each name in the [Required secrets](#required-secrets) table exists on `lolay/nowline`. Listing Actions secrets needs admin, so a 403 or 404 is a `SKIP` ("not verifiable here"), never a `FAIL` |
+
+`CI on HEAD` and `Required secrets` also `SKIP` when `gh` or the API is unreachable. After the checks it prints facts, no verdicts: `make changelog-preview`, the pending entries per kind for each changelog, whether any entry starts with `**Breaking:**`, the current version from `packages/core/package.json`, and the [dispatch](#1-dispatch-ui-primary) command as text (`gh workflow run release.yml --repo lolay/nowline --ref <branch> -f level=<LEVEL>`, when `LEVEL` is set) with a `gh run watch` line. It runs neither.
+
+What stays with you:
+
+1. **The pending changelog describes what ships.** `cut-release` folds the fragments in as written ([Changelog workflow](#changelog-workflow)), so read the preview `make release-check` printed:
+   - Check each entry against `main`.
    - Merge duplicates, and rewrite or drop entries a later PR superseded.
    - Drop removals of anything that never shipped in a release.
    - Prefix each breaking change `**Breaking:**`, and make each removal say what to use instead.
    - Land the edits in an ordinary PR before the dispatch. There is no release PR, and `cut-release` doesn't rewrite notes.
 
    lolay/nowline#209 is what this pass looks like when the [authoring rule](#changelog-workflow) wasn't followed.
-3. **Examples render cleanly.** `pnpm build` (which runs `pnpm samples` and `pnpm fixtures`) should produce the expected SVGs without warnings.
-4. **Smoke-test the standalone binary locally** with `pnpm --filter @nowline/cli compile:local`, then run `examples/minimal.nowline` through every export format using the platform-suffixed binary the script produces — `./packages/cli/dist-bin/nowline-<platform>-<arch>` (e.g. `nowline-macos-arm64` on Apple Silicon, `nowline-linux-x64` on Linux/amd64). CI smoke-tests all six binaries on native runners (`make smoke` runs the same checks); the local run is a last check against the exact toolchain on your machine.
-5. **Required secrets are in place.** All five secrets in the [Required secrets](#required-secrets) table below must exist on `lolay/nowline`. The first-ever release also needed the `lolay/homebrew-tap` repo seeded and the Marketplace / Open VSX namespaces created — that one-time setup is now done; subsequent releases skip it. (Forking maintainers can recreate the namespaces from each registry's "create publisher" flow; the formula seed lives at [`scripts/homebrew-tap/`](../scripts/homebrew-tap/).)
+2. **Examples render cleanly.** `pnpm build` (which runs `pnpm samples` and `pnpm fixtures`) should produce the expected SVGs without warnings.
+3. **Smoke-test the standalone binary locally** with `pnpm --filter @nowline/cli compile:local`, then run `examples/minimal.nowline` through every export format using the platform-suffixed binary the script produces — `./packages/cli/dist-bin/nowline-<platform>-<arch>` (e.g. `nowline-macos-arm64` on Apple Silicon, `nowline-linux-x64` on Linux/amd64). CI smoke-tests all six binaries on native runners (`make smoke` runs the same checks); the local run is a last check against the exact toolchain on your machine.
+4. **Choose the level and dispatch** ([Cutting the release](#cutting-the-release)).
+
+The first-ever release also needed the `lolay/homebrew-tap` repo seeded and the Marketplace / Open VSX namespaces created — that one-time setup is now done; subsequent releases skip it. (Forking maintainers can recreate the namespaces from each registry's "create publisher" flow; the formula seed lives at [`scripts/homebrew-tap/`](../scripts/homebrew-tap/).)
 
 ## Cutting the release
 
@@ -125,14 +144,14 @@ Defined in [`build.yml`](./.github/workflows/build.yml). One job, one matrix, te
 | `bin-linux-arm64` | ubuntu-24.04-arm | `nowline-linux-arm64` + `nowline_arm64.deb` artifacts |
 | `bin-windows-x64` | windows-latest | `nowline-windows-x64.exe` artifact |
 | `bin-windows-arm64` | windows-11-arm | `nowline-windows-arm64.exe` artifact |
-| `pack-npm` | ubuntu-latest | `npm-tarballs` artifact (eighteen `.tgz` files) |
+| `pack-npm` | ubuntu-latest | `npm-tarballs` artifact (twenty-one `.tgz` files) |
 | `pack-vsix` | ubuntu-latest | `nowline-vscode.vsix` artifact |
 | `pack-action` | ubuntu-latest | `action-mirror` bundle artifact |
 | `pack-mcp-mcpb` | ubuntu-latest | `nowline.mcpb` artifact (Claude Desktop Extensions bundle built from `packages/mcp/`) |
 
 Binary cells use `bun compile` and run the same per-format smoke test (SVG, PNG, PDF, HTML, Mermaid, XLSX, MS Project XML) against `examples/minimal.nowline` via `make smoke` ([`scripts/smoke-binary.sh`](../scripts/smoke-binary.sh)). Every cell runs on a runner that can execute its own binary, so all six shipped binaries are executed: the arm64 Linux and Windows cells use the native `ubuntu-24.04-arm` and `windows-11-arm` runners (free for public repos), and `bin-macos-x64` runs under Rosetta on the arm64 `macos-latest`. The script decides from the host's `uname` whether it can execute a binary; under GitHub Actions a cross-target skip fails the step unless the cell sets `SMOKE_ALLOW_CROSS_TARGET=1`. The two linux cells additionally invoke [`scripts/build-deb.sh`](../scripts/build-deb.sh) on the binary they just produced — keeping the binary→deb chain intra-cell skips an artifact upload/download round-trip.
 
-`pack-npm` runs `pnpm pack` for the eighteen publishable packages in dependency order (`@nowline/core`, `@nowline/layout`, `@nowline/renderer`, `@nowline/browser`, `@nowline/embed`, `@nowline/preview-shell`, `@nowline/lsp`, `@nowline/lsp-worker`, `@nowline/export-core`, the six per-format `@nowline/export-*` packages, `@nowline/config`, `@nowline/cli`, `@nowline/mcp`). pnpm 10 rewrites `workspace:*` to the resolved version inside each tarball, so the publish phase uses plain `npm publish <tarball>` with no workspace-protocol shenanigans.
+`pack-npm` runs `pnpm pack` for the twenty-one publishable packages in dependency order (`make pack` lists them, and `make publish-npm` the same set: `@nowline/core`, `@nowline/share-link`, `@nowline/layout`, `@nowline/renderer`, `@nowline/browser`, `@nowline/embed`, `@nowline/preview-shell`, `@nowline/preview`, `@nowline/lsp`, `@nowline/lsp-worker`, `@nowline/export-core`, the six per-format `@nowline/export-*` packages, `@nowline/export`, `@nowline/config`, `@nowline/mcp`, `@nowline/cli`). pnpm 10 rewrites `workspace:*` to the resolved version inside each tarball, so the publish phase uses plain `npm publish <tarball>` with no workspace-protocol shenanigans.
 
 > **Note on `@nowline/lsp`.** As of v0.4.0, `@nowline/lsp` is published to npm. `@nowline/lsp-worker` declares `"@nowline/lsp": "workspace:*"` in its runtime `dependencies`; pnpm rewrites that to the resolved version inside the published tarball, so `npm install @nowline/lsp-worker` needs `@nowline/lsp` resolvable on the registry. Publishing `@nowline/lsp` also fulfills the contract documented in its own README (`npx nowline-lsp` for Neovim/JetBrains/Helix/Emacs). The alternative — bundling `@nowline/lsp` into `@nowline/lsp-worker` via esbuild — was evaluated and deferred: `lsp-worker` has no bundler config today (`tsc -b` only), and introducing one would require designing externals for all four entry points plus `langium`/`vscode-languageserver`; that's a separate project, not a pre-release patch.
 
@@ -286,13 +305,15 @@ Entries still under a `## [Unreleased]` heading from before fragments were adopt
 ## After release
 
 - Verify the GitHub Release page lists all eight binaries / debs.
-- Verify each `@nowline/*` package shows the new version on npm (all 17 should return `X.Y.Z`):
+- Verify each `@nowline/*` package shows the new version on npm (all 21 should return `X.Y.Z`):
   - `npm view @nowline/core version`
+  - `npm view @nowline/share-link version`
   - `npm view @nowline/layout version`
   - `npm view @nowline/renderer version`
   - `npm view @nowline/browser version`
   - `npm view @nowline/embed version`
   - `npm view @nowline/preview-shell version`
+  - `npm view @nowline/preview version`
   - `npm view @nowline/lsp version`
   - `npm view @nowline/lsp-worker version`
   - `npm view @nowline/export-core version`
@@ -302,9 +323,10 @@ Entries still under a `## [Unreleased]` heading from before fragments were adopt
   - `npm view @nowline/export-mermaid version`
   - `npm view @nowline/export-xlsx version`
   - `npm view @nowline/export-msproj version`
+  - `npm view @nowline/export version`
   - `npm view @nowline/config version`
-  - `npm view @nowline/cli version`
   - `npm view @nowline/mcp version`
+  - `npm view @nowline/cli version`
 - Verify Homebrew works: `brew update && brew install lolay/tap/nowline && nowline --version` — should print `X.Y.Z` (no `+sha` suffix on a release build).
 - Verify the VS Code extension shows the new version on the Marketplace and Open VSX.
 

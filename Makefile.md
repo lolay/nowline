@@ -52,6 +52,7 @@ graph LR
     release_notes["release-notes"]
     changelog_check["changelog-check"]
     changelog_preview["changelog-preview"]
+    release_check["release-check"]
     gh_runs_list["gh-runs-list"]
     gh_runs_watch["gh-runs-watch"]
 ```
@@ -123,6 +124,7 @@ by any CI workflow. Requires `gh` on PATH and authentication (`gh auth login`).
 | `release-notes` | Print the body of the root `CHANGELOG.md`'s `[X.Y.Z]` section, the GitHub Release page's text (`VERSION=X.Y.Z`; `LINK_BASE=<url>` makes relative links absolute) |
 | `changelog-check` | Validate `.changelog/` fragments; `BASE=<ref>` also fails on new entries in a `CHANGELOG.md`, and `REQUIRE=1` on a branch with no fragment |
 | `changelog-preview` | Print the section each `CHANGELOG.md` would gain at the next release |
+| `release-check` | Read-only pre-flight for a release, run on `main` (or a `release/v*` line branch) before dispatching the Release workflow: branch, clean tree and `HEAD` equal to the remote, `make doctor MODE=release`, `make changelog-check REQUIRE=1` plus something pending, CI on `HEAD` (the ruleset's required checks), and the secrets in [`specs/releasing.md`](./specs/releasing.md#required-secrets). Prints `PASS`/`FAIL`/`SKIP` per check, then the changelog preview, entry counts, current version and the dispatch command as text (`LEVEL=patch\|minor\|major` fills it in). Never commits, tags, pushes or dispatches; exits non-zero on any `FAIL`. See [`specs/releasing.md` § Pre-flight](./specs/releasing.md#pre-flight) |
 
 ### Danger
 
