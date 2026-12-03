@@ -1,6 +1,6 @@
 # Design note: @nowline/mcp on both protocol eras (m4.16 m2.s1)
 
-Status: decided 2026-12-03, from the `@modelcontextprotocol/server` 2.4.0 sources (read from the package's source maps). Brief for m2.s2 to s6 in [`plan-agent-skill-quartz.md`](./plan-agent-skill-quartz.md). Promoted into [`specs/mcp.md`](../mcp.md) by s6 and removed before the PR is marked ready.
+Status: decided 2026-12-03, from the `@modelcontextprotocol/server` 2.4.0 sources (read from the package's source maps). Brief for m2.s2 to s6 in [`agent-skill.md` § Implementation](../agent-skill.md#implementation). Promoted into [`specs/mcp.md`](../mcp.md) by s6 and removed before the PR is marked ready.
 
 ## What the SDK does
 
@@ -21,16 +21,22 @@ No `era` option on `McpServerOptions`. It would be a second source of truth for 
 
 ### 2. Roots read the era per request
 
-Era test, in one helper (`src/request-era.ts` or inside `workspace-roots.ts`): a request is **modern** when `ctx.mcpReq.envelope?.[PROTOCOL_VERSION_META_KEY]` is a string; otherwise **legacy**. Not `getNegotiatedProtocolVersion()` (deprecated) and not `ctx.era` (decision 1).
+Revised 2026-12-03 after `5d6e8db` on the spec PR: roots are deprecated on 2026-07-28 but keep working through the deprecation window, so a 2026 client that advertises `roots` is still asked, by multi round-trip. Policy: [`agent-skill.md` § Protocol prerequisite](../agent-skill.md#protocol-prerequisite).
 
-`createWorkspaceRoots(server, configuredRoot)` returns `(ctx) => Promise<WorkspaceRoots>`, and every `await workspaceRoots()` in `server.ts` passes the tool handler's `ctx`:
+Era test, in one helper (`src/request-era.ts` or inside `workspace-roots.ts`): a request is **modern** when `ctx.mcpReq.envelope?.[PROTOCOL_VERSION_META_KEY]` is a string; otherwise **legacy**. Not `getNegotiatedProtocolVersion()` (deprecated) and not `ctx.era` (decision 1). The modern request's capabilities come from decision 3's `requestClientCapabilities` helper.
 
-| Request | `--root` set | No `--root` |
-|---|---|---|
-| Legacy (2025) | the root | today: `roots/list` if the client advertised `roots`, cached until `notifications/roots/list_changed`, else cwd |
-| Modern (2026-07-28) | the root | cwd. Never `roots/list`, never `getClientCapabilities()` |
+| Request | `--root` set | No `--root`, client advertises `roots` | No `--root`, no `roots` |
+|---|---|---|---|
+| Legacy (2025), stdio | the root | today: pushed `roots/list`, cached until `notifications/roots/list_changed` | cwd |
+| Modern (2026-07-28), stdio | the root | the first path-needing tool call returns `inputRequired({ inputRequests: { roots: inputRequired.listRoots() } })`; on the retry, `inputResponse(ctx.mcpReq.inputResponses, 'roots')` gives the list, which is cached for the life of the instance (one stdio process, one client) | cwd |
+| Either era, `--port` (stateless HTTP) | the root | cwd: never asked, as today | cwd |
 
-The legacy cache and its `roots/list_changed` handler stay as they are (one instance per stdio connection, so the cache is per connection as before). A modern request never reads or fills that cache. Do not register the `roots/list_changed` notification handler differently by era; if registering it breaks a modern instance, that is a finding to report, not to work around silently.
+Shape: `createWorkspaceRoots(server, configuredRoot, { askClient })` returns `(ctx) => Promise<WorkspaceRoots | InputRequiredResult>`. Every path-needing tool handler does `const roots = await workspaceRoots(ctx); if (isInputRequiredResult(roots)) return roots;` before touching a path (or an equivalent small wrapper; keep it one line per call site). All callers are `tools/call` handlers, which is one of the three methods that may return `input_required`.
+
+- Modern answer handling: a `roots` view goes through `rootsFromUris` (non-`file://` dropped) and falls back to cwd when nothing usable remains; a retry that carries `inputResponses` but no usable `roots` entry (declined, malformed, missing) resolves to cwd rather than asking again, so a client can't loop. Cache whatever was resolved. Concurrent first calls may each ask; that's acceptable.
+- Never call `server.server.listRoots()` on a modern request (it throws there anyway) and never read `getClientCapabilities()` for it.
+- The legacy path, its cache and its `roots/list_changed` handler stay exactly as they are. The modern cache is separate from the legacy cache. Don't register the notification handler differently by era; if registering it breaks a modern instance, report that as a finding.
+- **`askClient`** is a new `McpServerOptions` field, `clientRoots?: boolean` (default `true`): "Ask the client for its roots when no `allowedRoot` is set". `startMcpServer`'s HTTP factory passes `false`, so a 2026 HTTP client advertising `roots` still gets cwd. This amends decision 1: the factory still ignores `ctx.era`, but the HTTP and stdio factories differ by this one option. Document it in the option's JSDoc and `specs/mcp.md`.
 
 `staticRoots(process.cwd())` is computed at call time, as today.
 
@@ -50,7 +56,7 @@ function requestClientCapabilities(server: McpServer, ctx: ServerContext): Clien
 
 Modern: the request's own declaration only (the spec says servers must not infer capabilities from earlier requests). Legacy: the `initialize`-scoped value, as today. The rest of the check (`getUiCapability`, then the `extensions` / `experimental` buckets with `ui` / `apps` aliases) is unchanged. `render`'s explicit `preview` argument still wins.
 
-The same helper is the one place roots would read capabilities if a later change needs them; decision 2 deliberately doesn't on modern requests.
+Decision 2 reads a modern request's `roots` capability through the same helper.
 
 ### 4. `--port` serves 2025 clients statelessly
 
@@ -76,7 +82,7 @@ The SDK stamps `_meta['io.modelcontextprotocol/serverInfo']` (our `name`, `versi
 
 ### 7. Plugin configs don't gain `--root` (open question 3)
 
-The roots change only matters to a client that negotiates 2026-07-28 **and** starts the server outside the project.
+With decision 2 as revised, the roots change only matters to a client that negotiates 2026-07-28, starts the server outside the project, **and** doesn't answer roots by multi round-trip. Whether each harness answers by multi round-trip is not verifiable on this runner for Codex or Copilot CLI; record it as open.
 
 | Harness | Starts the plugin's stdio server in | Era | Verdict |
 |---|---|---|---|
@@ -96,7 +102,7 @@ The in-process seam is `serveStdio(factory, { transport: serverSide })` over `In
 Regressions, each failing on today's code path:
 
 1. An Apps-capable 2026 client (`extensions: { 'io.modelcontextprotocol/ui': {...} }` in its capabilities) gets the lean `nowline.preview` result from `render`, over `serveStdio`.
-2. A 2026 client that declares `roots` and has a `roots/list` handler never receives `roots/list`; paths resolve against `--root` when given, else cwd.
+2. Roots on 2026 (stdio): a client that declares `roots` and registers a `roots/list` handler (the client SDK auto-fulfils `input_required` through it) has it called exactly once across two path-needing tool calls, by multi round-trip; no server-to-client `roots/list` JSON-RPC request ever crosses the transport (spy on the server side's `send`); paths resolve against the client's first root. With `--root`, the handler is never called. A 2026 client without `roots` gets cwd. A 2026 HTTP client with `roots` gets cwd and is never asked.
 3. A 2025 client with roots still gets `roots/list` (today's `workspace-roots.test.ts` cases, over `serveStdio`).
 4. HTTP: a 2026 POST without `Mcp-Method` is rejected (status and error per the SDK; assert the 4xx, not a message string); a 2025 POST still works; the DNS-rebinding 403s still fire before the SDK.
 5. `startMcpServer` (stdio) resolves when stdin ends.
