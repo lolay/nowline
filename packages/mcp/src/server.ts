@@ -56,12 +56,7 @@ import {
     stageRoutedDiagnostics,
     toolDescriptionWithSyntax,
 } from './diagnostics.js';
-import {
-    CONVERSIONS_GUIDE,
-    EXAMPLES,
-    type ExampleFile,
-    REFERENCE_MAN_PAGE,
-} from './generated/resources.js';
+import { EXAMPLES, type ExampleFile, REFERENCE_MAN_PAGE } from './generated/resources.js';
 import { PREVIEW_HTML } from './generated/ui-bundle.js';
 import { MCP_VERSION } from './generated/version.js';
 import { type McpResolvedOptions, resolveMcpOptions } from './options.js';
@@ -76,6 +71,15 @@ import {
 import { registerPrompts } from './prompts.js';
 import { REFERENCE_CHEATSHEET } from './reference-cheatsheet.js';
 import { requestClientCapabilities } from './request-era.js';
+import {
+    CONVERSIONS_URI,
+    conversionsContents,
+    EXAMPLES_URI,
+    examplesContents,
+    REFERENCE_URI,
+    referenceContents,
+    TEXT_MIME_TYPE,
+} from './resource-content.js';
 import { SCHEMA_VOCABULARY } from './schema-vocab.js';
 import {
     CapabilitiesOutputSchema,
@@ -348,55 +352,37 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     server.registerResource(
         'nowline-reference',
-        'nowline://reference',
+        REFERENCE_URI,
         {
             title: 'Roadmap Reference',
             description:
                 'Full DSL reference (nowline.5 man page): syntax, directives, and examples.',
-            mimeType: 'text/plain',
+            mimeType: TEXT_MIME_TYPE,
         },
-        async () => ({
-            contents: [
-                { uri: 'nowline://reference', text: REFERENCE_MAN_PAGE, mimeType: 'text/plain' },
-            ],
-        }),
+        async () => ({ contents: referenceContents() }),
     );
 
     server.registerResource(
         'nowline-examples',
-        'nowline://examples',
+        EXAMPLES_URI,
         {
             title: 'Roadmap Examples',
             description: 'Canonical example .nowline files from the official examples/ directory.',
-            mimeType: 'text/plain',
+            mimeType: TEXT_MIME_TYPE,
         },
-        async () => ({
-            contents: EXAMPLES.map((ex) => ({
-                uri: `nowline://examples/${ex.name}`,
-                text: `# ${ex.name}\n\n${ex.content}`,
-                mimeType: 'text/plain',
-            })),
-        }),
+        async () => ({ contents: examplesContents() }),
     );
 
     server.registerResource(
         'nowline-conversions',
-        'nowline://conversions',
+        CONVERSIONS_URI,
         {
             title: 'Conversion Guide',
             description:
                 'LLM-mediated conversion guide: how to translate Mermaid gantt, MS Project, Excel, Google Sheets timeline, and generic CSV into Nowline DSL.',
-            mimeType: 'text/plain',
+            mimeType: TEXT_MIME_TYPE,
         },
-        async () => ({
-            contents: [
-                {
-                    uri: 'nowline://conversions',
-                    text: CONVERSIONS_GUIDE,
-                    mimeType: 'text/plain',
-                },
-            ],
-        }),
+        async () => ({ contents: conversionsContents() }),
     );
 
     registerAppResource(
