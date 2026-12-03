@@ -39,6 +39,8 @@ function inspectorBin() {
  * @param {'legacy'|'auto'|'modern'} [opts.protocolEra] - protocol era the Inspector negotiates
  *   (--protocol-era): `legacy` is the 2025 `initialize` handshake, `modern` pins 2026-07-28 and
  *   fails if the server does not serve it. Omitted: the Inspector's default (legacy).
+ * @param {boolean} [opts.verify=false] - with skills/list or skills/get: run the Inspector's
+ *   SEP-2640 conformance and digest checks (--verify), which exits non-zero if any skill fails
  * @returns {unknown} Parsed JSON from inspector stdout
  */
 export function runInspectorCli({
@@ -50,6 +52,7 @@ export function runInspectorCli({
     toolArgs = {},
     advertiseApps = false,
     protocolEra,
+    verify = false,
 }) {
     const workDir = cwd ?? mkdtempSync(path.join(tmpdir(), 'nowline-mcp-inspector-'));
     const configDir = mkdtempSync(path.join(tmpdir(), 'nowline-mcp-inspector-cfg-'));
@@ -81,6 +84,9 @@ export function runInspectorCli({
     }
     if (protocolEra) {
         args.push('--protocol-era', protocolEra);
+    }
+    if (verify) {
+        args.push('--verify');
     }
     if (toolName) {
         args.push('--tool-name', toolName);

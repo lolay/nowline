@@ -22,6 +22,8 @@ export interface StartMcpServerOptions {
     root?: string;
     /** `--port` as the user typed it. Absent: stdio. Present: Streamable HTTP on 127.0.0.1. */
     port?: string;
+    /** Serve the bundled skill through the Skills extension. Defaults to true; `--no-skills` passes false. */
+    skills?: boolean;
     /** `serverInfo.version`. Defaults to the @nowline/mcp package version. */
     version?: string;
     /** The streams stdio serves over. Defaults to the process's own; tests pass a pair. */
@@ -48,8 +50,12 @@ export function parsePort(raw: string): number {
     return port;
 }
 
-/** The {@link createMcpServer} options for a given `--root` and version. */
-export function mcpServerOptions(root: string | undefined, version?: string): McpServerOptions {
+/** The {@link createMcpServer} options for a given `--root`, version and `--no-skills`. */
+export function mcpServerOptions(
+    root: string | undefined,
+    version?: string,
+    skills?: boolean,
+): McpServerOptions {
     // Expand mcpb tokens (${HOME}, ~, env vars) so a literal default from the
     // .mcpb directory picker resolves to a real path.
     const allowedRoot = expandRootPath(root);
@@ -57,6 +63,7 @@ export function mcpServerOptions(root: string | undefined, version?: string): Mc
         allowedRoot,
         rootConfigured: allowedRoot !== undefined,
         version: version ?? MCP_VERSION,
+        ...(skills === false ? { skills: false } : {}),
     };
 }
 
@@ -95,7 +102,7 @@ class ClosingStdioTransport extends StdioServerTransport {
  */
 export async function startMcpServer(opts: StartMcpServerOptions = {}): Promise<void> {
     const port = opts.port === undefined ? undefined : parsePort(opts.port);
-    const serverOptions = mcpServerOptions(opts.root, opts.version);
+    const serverOptions = mcpServerOptions(opts.root, opts.version, opts.skills);
 
     // One factory per transport. Nothing it builds differs by protocol era (the
     // tool handlers read the era from each request); the two differ in one

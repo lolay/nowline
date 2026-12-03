@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:815efd13539a71b5e9ef6cdec0b8453b80b85c686867c8b88040c0e8c82c6b40
+.\" translated-from: nowline.1 sha256:8615309210ffa60bf3ab8affdc9539ca95376dc5ba1dc88c8b6892632c6d52f8
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -33,6 +33,7 @@
 .Nm
 .Fl -mcp
 .Op Fl -root Ar rép
+.Op Fl -no-skills
 .Nm
 .Fl -mcp-install
 .Op Ar client
@@ -569,6 +570,11 @@ le répertoire courant si le client n'en annonce aucune.
 Avec
 .Fl -mcp-install ,
 il est inscrit dans la commande enregistrée sous forme de chemin absolu.
+.It Fl -no-skills
+Ne sert pas l'Agent Skill
+.Sy roadmap
+par MCP.
+Le plugin Nowline passe cette option, car il embarque sa propre copie de l'Agent Skill.
 .It Fl -scope Ar portée
 Où
 .Fl -mcp-install

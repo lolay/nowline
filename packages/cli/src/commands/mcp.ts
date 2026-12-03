@@ -8,7 +8,8 @@ import { createLog } from '../io/log.js';
  *
  * Starts the Model Context Protocol server through the same `startMcpServer`
  * that `npx @nowline/mcp` calls, so `--root` (expansion and the binary-export
- * delivery default), `--port` and the reported version behave identically.
+ * delivery default), `--port`, `--no-skills` and the reported version behave
+ * identically.
  *
  * Transport selection:
  *   stdio (default)  — when --port is absent.
@@ -21,6 +22,7 @@ export async function mcpHandler({ args }: { args: ParsedArgs }): Promise<void> 
         await startMcpServer({
             root: args.root,
             port: args.port,
+            skills: args.noSkills === true ? false : undefined,
             onListening: (url) =>
                 createLog(args.logLevel).notice(`nowline: MCP Streamable HTTP listening on ${url}`),
         });

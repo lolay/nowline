@@ -276,6 +276,8 @@ The server exposes the eight shared-contract tools (`validate`, `render`, `read`
 
 `--mcp` takes `--root <dir>` with the same meaning as `npx @nowline/mcp --root`: the one allowed root, and the folder a binary `export` saves into by default. Both start through the same `startMcpServer`, so the two forms behave identically. A `--port` that isn't a whole number from 1 to 65535 exits 2.
 
+`--mcp --no-skills` leaves the MCP [Skills extension](./agent-skill.md#skill-over-mcp) off, so the server doesn't serve the `roadmap` skill (same flag as `npx @nowline/mcp --no-skills`). The Nowline plugin's MCP config passes it, because the plugin already ships the skill; `--mcp-install` doesn't write it.
+
 `--mcp` rejects `--serve`, `--init`, and `--dry-run`.
 
 ### `--mcp-install [<client>]` / `--mcp-uninstall [<client>]`

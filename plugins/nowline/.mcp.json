@@ -2,7 +2,7 @@
     "mcpServers": {
         "nowline": {
             "command": "npx",
-            "args": ["-y", "@nowline/mcp@latest"]
+            "args": ["-y", "@nowline/mcp@latest", "--no-skills"]
         }
     }
 }

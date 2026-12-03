@@ -74,6 +74,14 @@ describe('plugins/nowline manifests', () => {
         expect(claudeMcp.mcpServers.nowline.args).toContain('@nowline/mcp@latest');
     });
 
+    // The plugin ships the roadmap skill itself; the server's copy would show
+    // the same skill twice (specs/agent-skill.md § Skill over MCP). Hand-written
+    // configs and `nowline --mcp-install` registrations don't pass it.
+    it('start the server with --no-skills', () => {
+        expect(claudeMcp.mcpServers.nowline.args).toContain('--no-skills');
+        expect(agentMcp.mcpServers.nowline.args).toContain('--no-skills');
+    });
+
     it('are listed in the repo marketplace under the same name', () => {
         const marketplace = readJson(REPO_ROOT, '.claude-plugin', 'marketplace.json');
         expect(marketplace.plugins).toEqual([

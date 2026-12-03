@@ -7,7 +7,7 @@
 //   http   (--port <N>)               Streamable HTTP transport on localhost:<N>
 //
 // Usage:
-//   npx @nowline/mcp [--root <path>] [--port <N>] [--version]
+//   npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills] [--version]
 //
 // Spec: specs/mcp.md.
 
@@ -17,12 +17,14 @@ import { InvalidPortError, startMcpServer } from './start.js';
 function parseArgs(argv: string[]): {
     root?: string;
     port?: string;
+    skills: boolean;
     help: boolean;
     version: boolean;
 } {
     const args = argv.slice(2);
     let root: string | undefined;
     let port: string | undefined;
+    let skills = true;
     let help = false;
     let version = false;
     for (let i = 0; i < args.length; i++) {
@@ -30,16 +32,18 @@ function parseArgs(argv: string[]): {
             root = args[++i];
         } else if (args[i] === '--port' && i + 1 < args.length) {
             port = args[++i];
+        } else if (args[i] === '--no-skills') {
+            skills = false;
         } else if (args[i] === '-h' || args[i] === '--help') {
             help = true;
         } else if (args[i] === '--version' || args[i] === '-v') {
             version = true;
         }
     }
-    return { root, port, help, version };
+    return { root, port, skills, help, version };
 }
 
-const { root, port, help, version } = parseArgs(process.argv);
+const { root, port, skills, help, version } = parseArgs(process.argv);
 
 if (version) {
     process.stdout.write(`${MCP_VERSION}\n`);
@@ -58,6 +62,8 @@ if (help) {
             "                  client's MCP roots, else cwd.",
             '  --port <N>      Listen on localhost:<N> using Streamable HTTP transport.',
             '                  When omitted, uses stdio transport (default).',
+            '  --no-skills     Do not serve the roadmap Agent Skill through MCP. The',
+            '                  Nowline plugin passes this; it has its own copy.',
             '  --version, -v   Print version and exit.',
             '  --help, -h      Show this help.',
             '',
@@ -67,7 +73,7 @@ if (help) {
 }
 
 try {
-    await startMcpServer({ root, port });
+    await startMcpServer({ root, port, skills });
 } catch (err) {
     if (!(err instanceof InvalidPortError)) throw err;
     process.stderr.write(`nowline-mcp: ${err.message}\n`);

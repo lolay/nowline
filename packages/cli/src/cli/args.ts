@@ -107,6 +107,8 @@ export interface ParsedArgs {
 
     // MCP
     root?: string;
+    /** `--no-skills`: `--mcp` leaves the MCP Skills extension off. */
+    noSkills?: boolean;
     /** `--scope` for --mcp-install / --mcp-uninstall; validated in parseArgv. */
     scope?: McpScope;
     /** `--server` for --mcp-install; validated in parseArgv. */
@@ -162,6 +164,7 @@ export const ARGV_OPTIONS = {
 
     // MCP
     root: { type: 'string' },
+    'no-skills': { type: 'boolean' },
     scope: { type: 'string' },
     server: { type: 'string' },
 
@@ -351,6 +354,7 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
         start: stringOrUndefined(values.start),
         locale: stringOrUndefined(values.locale),
         root: stringOrUndefined(values.root),
+        noSkills: values['no-skills'] === true,
         scope,
         server,
     };
