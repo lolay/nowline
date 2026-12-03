@@ -7,6 +7,11 @@
 // lean nowline.preview payload instead of inline SVG. Both branches are
 // covered below: the default call must hand back the preview payload, and
 // `preview: false` must force SVG.
+//
+// The whole run repeats once per protocol era: `legacy` (the 2025 `initialize`
+// handshake) and `modern` (pins 2026-07-28, which fails rather than falling
+// back). On `modern` the Apps check also proves the server reads the client's
+// capabilities from each request.
 
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,8 +32,16 @@ const MINIMAL = [
 
 const EXPECTED_TOOLS = [...expectedToolsJson].sort();
 
+const ERAS = ['legacy', 'modern'];
+
 function main() {
-    const listOut = runInspectorCli({ serverEntry, method: 'tools/list' });
+    for (const protocolEra of ERAS) {
+        runEra(protocolEra);
+    }
+}
+
+function runEra(protocolEra) {
+    const listOut = runInspectorCli({ serverEntry, protocolEra, method: 'tools/list' });
     const tools = (listOut?.result?.tools ?? listOut?.tools ?? []).map((t) => t.name).sort();
     if (JSON.stringify(tools) !== JSON.stringify(EXPECTED_TOOLS)) {
         throw new Error(
@@ -38,6 +51,7 @@ function main() {
 
     const validateOut = runInspectorCli({
         serverEntry,
+        protocolEra,
         method: 'tools/call',
         toolName: 'validate',
         toolArgs: { source: MINIMAL },
@@ -52,6 +66,7 @@ function main() {
     // Apps-host path: the host-negotiated default returns the preview payload.
     const previewOut = runInspectorCli({
         serverEntry,
+        protocolEra,
         method: 'tools/call',
         toolName: 'render',
         advertiseApps: true,
@@ -75,6 +90,7 @@ function main() {
     // Explicit opt-out: inline SVG even though the client advertises apps UI.
     const renderOut = runInspectorCli({
         serverEntry,
+        protocolEra,
         method: 'tools/call',
         toolName: 'render',
         advertiseApps: true,
@@ -94,7 +110,7 @@ function main() {
     }
 
     console.log(
-        'mcp inspector smoke ok — tools/list, validate, render(preview payload), render(svg)',
+        `mcp inspector smoke ok (${protocolEra}) — tools/list, validate, render(preview payload), render(svg)`,
     );
 }
 

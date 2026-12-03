@@ -9,7 +9,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import type { Client } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import EXPECTED_TOOLS_JSON from '../scripts/expected-tools.json';
 import { NOWLINE_MCP_ICONS } from '../src/branding.js';
@@ -20,6 +20,7 @@ import {
     toNonWorkingOverride,
     toNowOverride,
 } from '../src/ui/payload.js';
+import { type Connected, connectEra, ERAS } from './support/connect.js';
 
 // ---- Fixtures ---------------------------------------------------------------
 
@@ -49,1887 +50,2012 @@ const ITEM_NO_DURATION = [
 
 // ---- Shared client/server setup ---------------------------------------------
 
-let tmpDir: string;
-let client: Client;
-let serverTransport: InMemoryTransport;
-let clientTransport: InMemoryTransport;
+for (const era of ERAS) {
+    describe(`protocol ${era}`, () => {
+        let tmpDir: string;
+        let client: Client;
+        let connected: Connected;
 
-beforeAll(async () => {
-    tmpDir = mkdtempSync(path.join(os.tmpdir(), 'nowline-mcp-test-'));
-    writeFileSync(path.join(tmpDir, 'smoke.nowline'), MINIMAL, 'utf-8');
-    mkdirSync(path.join(tmpDir, 'sub'), { recursive: true });
-    writeFileSync(path.join(tmpDir, 'sub', 'nested.nowline'), MINIMAL, 'utf-8');
+        beforeAll(async () => {
+            tmpDir = mkdtempSync(path.join(os.tmpdir(), 'nowline-mcp-test-'));
+            writeFileSync(path.join(tmpDir, 'smoke.nowline'), MINIMAL, 'utf-8');
+            mkdirSync(path.join(tmpDir, 'sub'), { recursive: true });
+            writeFileSync(path.join(tmpDir, 'sub', 'nested.nowline'), MINIMAL, 'utf-8');
 
-    const server = createMcpServer({ allowedRoot: tmpDir });
-    [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    client = new Client({ name: 'test-client', version: '1.0.0' });
-    await client.connect(clientTransport);
-});
-
-afterAll(async () => {
-    try {
-        await clientTransport.close();
-    } catch {
-        /* best-effort */
-    }
-    try {
-        await serverTransport.close();
-    } catch {
-        /* best-effort */
-    }
-    try {
-        rmSync(tmpDir, { recursive: true, force: true });
-    } catch {
-        /* best-effort */
-    }
-});
-
-// ---- Tool list + annotations ------------------------------------------------
-
-describe('@nowline/mcp — server branding', () => {
-    it('initialize response includes serverInfo.icons', async () => {
-        const serverInfo = client.getServerVersion();
-        expect(serverInfo?.icons).toBeDefined();
-        expect(serverInfo!.icons!.length).toBeGreaterThanOrEqual(1);
-        const png = serverInfo!.icons!.find((i) => i.mimeType === 'image/png');
-        expect(png?.src).toMatch(/^data:image\/png;base64,/);
-        expect(png?.sizes).toContain('128x128');
-        expect(NOWLINE_MCP_ICONS[0].src).toBe(png?.src);
-    });
-});
-
-describe('@nowline/mcp — tool list and annotations', () => {
-    it('lists the expected set of tools', async () => {
-        const { tools } = await client.listTools();
-        const names = tools.map((t) => t.name).sort();
-        expect(names).toEqual([...EXPECTED_TOOLS_JSON].sort());
-    });
-
-    it('read-only tools carry readOnlyHint + idempotentHint + title + openWorldHint', async () => {
-        const { tools } = await client.listTools();
-        const readOnly = ['validate', 'read', 'list', 'share', 'convert', 'capabilities'];
-        for (const name of readOnly) {
-            const tool = tools.find((t) => t.name === name);
-            expect(tool, `tool ${name} missing`).toBeDefined();
-            expect(tool!.annotations?.readOnlyHint, `${name} readOnlyHint`).toBe(true);
-            expect(tool!.annotations?.idempotentHint, `${name} idempotentHint`).toBe(true);
-            expect(typeof tool!.annotations?.title, `${name} title`).toBe('string');
-            expect(tool!.annotations!.title!.length, `${name} title`).toBeGreaterThan(0);
-            expect(tool!.annotations?.openWorldHint, `${name} openWorldHint`).toBe(false);
-        }
-    });
-
-    it('list-* tools carry readOnlyHint + idempotentHint + title + openWorldHint', async () => {
-        const { tools } = await client.listTools();
-        const listTools = [
-            'list-themes',
-            'list-icons',
-            'list-locales',
-            'list-formats',
-            'list-templates',
-        ];
-        for (const name of listTools) {
-            const tool = tools.find((t) => t.name === name);
-            expect(tool, `tool ${name} missing`).toBeDefined();
-            expect(tool!.annotations?.readOnlyHint, `${name} readOnlyHint`).toBe(true);
-            expect(tool!.annotations?.idempotentHint, `${name} idempotentHint`).toBe(true);
-            expect(typeof tool!.annotations?.title, `${name} title`).toBe('string');
-            expect(tool!.annotations!.title!.length, `${name} title`).toBeGreaterThan(0);
-            expect(tool!.annotations?.openWorldHint, `${name} openWorldHint`).toBe(false);
-        }
-    });
-
-    it('discovery tools carry title + openWorldHint', async () => {
-        const { tools } = await client.listTools();
-        for (const name of ['reference', 'examples', 'schema']) {
-            const tool = tools.find((t) => t.name === name);
-            expect(tool, `tool ${name} missing`).toBeDefined();
-            expect(typeof tool!.annotations?.title, `${name} title`).toBe('string');
-            expect(tool!.annotations!.title!.length, `${name} title`).toBeGreaterThan(0);
-            expect(tool!.annotations?.openWorldHint, `${name} openWorldHint`).toBe(false);
-        }
-    });
-
-    it('create carries destructiveHint + idempotentHint + title + openWorldHint', async () => {
-        const { tools } = await client.listTools();
-        const create = tools.find((t) => t.name === 'create');
-        expect(create).toBeDefined();
-        expect(create!.annotations?.destructiveHint).toBe(true);
-        expect(create!.annotations?.idempotentHint).toBe(true);
-        expect(create!.annotations?.title).toBe('Create Roadmap');
-        expect(create!.annotations?.openWorldHint).toBe(false);
-    });
-
-    it('delete carries destructiveHint + title + openWorldHint', async () => {
-        const { tools } = await client.listTools();
-        const del = tools.find((t) => t.name === 'delete');
-        expect(del).toBeDefined();
-        expect(del!.annotations?.destructiveHint).toBe(true);
-        expect(del!.annotations?.title).toBe('Delete Roadmap');
-        expect(del!.annotations?.openWorldHint).toBe(false);
-    });
-
-    it('update carries destructiveHint + idempotentHint + title + openWorldHint', async () => {
-        const { tools } = await client.listTools();
-        const update = tools.find((t) => t.name === 'update');
-        expect(update).toBeDefined();
-        expect(update!.annotations?.destructiveHint).toBe(true);
-        expect(update!.annotations?.idempotentHint).toBe(true);
-        expect(update!.annotations?.title).toBe('Update Roadmap');
-        expect(update!.annotations?.openWorldHint).toBe(false);
-    });
-
-    it('tools declare an outputSchema', async () => {
-        const { tools } = await client.listTools();
-        for (const tool of tools) {
-            expect(tool.outputSchema, `${tool.name} missing outputSchema`).toBeDefined();
-        }
-    });
-
-    it('render declares MCP Apps _meta.ui.resourceUri and openai/outputTemplate alias', async () => {
-        const { tools } = await client.listTools();
-        const render = tools.find((t) => t.name === 'render');
-        expect(render).toBeDefined();
-        const meta = render!._meta as Record<string, unknown>;
-        const ui = meta.ui as { resourceUri?: string } | undefined;
-        expect(ui?.resourceUri).toBe(PREVIEW_UI_URI);
-        expect(meta['openai/outputTemplate']).toBe(PREVIEW_UI_URI);
-    });
-
-    it('resources declare a human-readable title', async () => {
-        const { resources } = await client.listResources();
-        for (const resource of resources) {
-            expect(typeof resource.title, `${resource.uri} title`).toBe('string');
-            expect(resource.title!.length, `${resource.uri} title`).toBeGreaterThan(0);
-        }
-    });
-
-    it('prompts declare a human-readable title', async () => {
-        const { prompts } = await client.listPrompts();
-        for (const prompt of prompts) {
-            expect(typeof prompt.title, `${prompt.name} title`).toBe('string');
-            expect(prompt.title!.length, `${prompt.name} title`).toBeGreaterThan(0);
-        }
-    });
-});
-
-// ---- structured path / fs errors --------------------------------------------
-
-describe('@nowline/mcp — structured path and fs errors', () => {
-    function errorPayload(result: Awaited<ReturnType<Client['callTool']>>) {
-        const textBlock = result.content.find((c) => c.type === 'text') as
-            | { type: 'text'; text: string }
-            | undefined;
-        expect(textBlock).toBeDefined();
-        return JSON.parse(textBlock!.text) as {
-            ok: boolean;
-            error: { code: string; message: string };
-        };
-    }
-
-    it('read on a missing path returns isError with NL.MCP.NOT_FOUND', async () => {
-        const result = await client.callTool({
-            name: 'read',
-            arguments: { path: 'missing.nowline' },
+            connected = await connectEra(era, { server: { allowedRoot: tmpDir } });
+            client = connected.client;
         });
-        expect(result.isError).toBe(true);
-        const payload = errorPayload(result);
-        expect(payload.ok).toBe(false);
-        expect(payload.error.code).toBe('NL.MCP.NOT_FOUND');
-    });
 
-    it('read on a path outside the allowed root returns isError with NL.MCP.OUT_OF_ROOT', async () => {
-        const result = await client.callTool({
-            name: 'read',
-            arguments: { path: path.join('..', 'outside-root.nowline') },
+        afterAll(async () => {
+            await connected.close();
+            try {
+                rmSync(tmpDir, { recursive: true, force: true });
+            } catch {
+                /* best-effort */
+            }
         });
-        expect(result.isError).toBe(true);
-        const payload = errorPayload(result);
-        expect(payload.error.code).toBe('NL.MCP.OUT_OF_ROOT');
-    });
 
-    it('delete on a missing path returns isError with NL.MCP.NOT_FOUND', async () => {
-        const result = await client.callTool({
-            name: 'delete',
-            arguments: { path: 'missing.nowline' },
-        });
-        expect(result.isError).toBe(true);
-        const payload = errorPayload(result);
-        expect(payload.error.code).toBe('NL.MCP.NOT_FOUND');
-    });
+        // ---- Tool list + annotations ------------------------------------------------
 
-    it('delete on a path outside the allowed root returns isError with NL.MCP.OUT_OF_ROOT', async () => {
-        const result = await client.callTool({
-            name: 'delete',
-            arguments: { path: path.join('..', 'outside-root.nowline') },
-        });
-        expect(result.isError).toBe(true);
-        const payload = errorPayload(result);
-        expect(payload.error.code).toBe('NL.MCP.OUT_OF_ROOT');
-    });
-});
-
-// ---- validate ---------------------------------------------------------------
-
-describe('@nowline/mcp — validate', () => {
-    it('returns ok=true + empty diagnostics for valid source', async () => {
-        const result = await client.callTool({ name: 'validate', arguments: { source: MINIMAL } });
-        expect(result.isError).toBeFalsy();
-        const structured = result.structuredContent as { ok: boolean; diagnostics: unknown[] };
-        expect(structured.ok).toBe(true);
-        expect(structured.diagnostics).toEqual([]);
-    });
-
-    it('returns ok=false + diagnostics for invalid source', async () => {
-        const result = await client.callTool({
-            name: 'validate',
-            arguments: { source: INVALID_SOURCE },
-        });
-        const structured = result.structuredContent as { ok: boolean; diagnostics: unknown[] };
-        expect(structured.ok).toBe(false);
-        expect(structured.diagnostics.length).toBeGreaterThan(0);
-    });
-
-    it('returns NL.E0004 for swimlane-less source', async () => {
-        const result = await client.callTool({
-            name: 'validate',
-            arguments: { source: NO_SWIMLANE },
-        });
-        const structured = result.structuredContent as {
-            ok: boolean;
-            diagnostics: Array<{ code: string }>;
-        };
-        expect(structured.diagnostics.some((d) => d.code === 'NL.E0004')).toBe(true);
-    });
-
-    it('returns NL.E0600 for item without duration or size', async () => {
-        const result = await client.callTool({
-            name: 'validate',
-            arguments: { source: ITEM_NO_DURATION },
-        });
-        const structured = result.structuredContent as {
-            diagnostics: Array<{ code: string }>;
-        };
-        expect(structured.diagnostics.some((d) => d.code === 'NL.E0600')).toBe(true);
-    });
-
-    it('structuredContent matches text content', async () => {
-        const result = await client.callTool({ name: 'validate', arguments: { source: MINIMAL } });
-        const textBlock = result.content.find((c) => c.type === 'text') as
-            | { type: 'text'; text: string }
-            | undefined;
-        expect(textBlock).toBeDefined();
-        const fromText = JSON.parse(textBlock!.text) as { ok: boolean; diagnostics: unknown[] };
-        const structured = result.structuredContent as typeof fromText;
-        expect(structured.ok).toBe(fromText.ok);
-        expect(structured.diagnostics).toEqual(fromText.diagnostics);
-    });
-});
-
-// ---- render/export validation errors ----------------------------------------
-
-describe('@nowline/mcp — render/export structured errors', () => {
-    it('render returns isError with structured diagnostics on invalid source', async () => {
-        const result = await client.callTool({
-            name: 'render',
-            arguments: { source: INVALID_SOURCE, format: 'svg', now: '2025-01-15' },
-        });
-        expect(result.isError).toBe(true);
-        const textBlock = result.content.find((c) => c.type === 'text') as
-            | { type: 'text'; text: string }
-            | undefined;
-        expect(textBlock).toBeDefined();
-        const parsed = JSON.parse(textBlock!.text) as {
-            ok: boolean;
-            diagnostics: Array<{ code: string }>;
-        };
-        expect(parsed.ok).toBe(false);
-        expect(parsed.diagnostics.length).toBeGreaterThan(0);
-        expect(parsed.diagnostics[0].code).not.toBe('unknown');
-    });
-
-    it('export returns isError with structured diagnostics on invalid source', async () => {
-        const result = await client.callTool({
-            name: 'export',
-            arguments: { source: INVALID_SOURCE, format: 'html' },
-        });
-        expect(result.isError).toBe(true);
-        const textBlock = result.content.find((c) => c.type === 'text') as
-            | { type: 'text'; text: string }
-            | undefined;
-        expect(textBlock).toBeDefined();
-        const parsed = JSON.parse(textBlock!.text) as { ok: boolean; diagnostics: unknown[] };
-        expect(parsed.ok).toBe(false);
-        expect(parsed.diagnostics.length).toBeGreaterThan(0);
-    });
-
-    function errorPayload(result: Awaited<ReturnType<Client['callTool']>>) {
-        const textBlock = result.content.find((c) => c.type === 'text') as
-            | { type: 'text'; text: string }
-            | undefined;
-        expect(textBlock).toBeDefined();
-        return JSON.parse(textBlock!.text) as {
-            ok: boolean;
-            error: { code: string; message: string };
-        };
-    }
-
-    it('render with an out-of-root output returns OUT_OF_ROOT naming the output path', async () => {
-        const outside = path.join('..', 'escape.svg');
-        const result = await client.callTool({
-            name: 'render',
-            arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15', output: outside },
-        });
-        expect(result.isError).toBe(true);
-        const payload = errorPayload(result);
-        expect(payload.error.code).toBe('NL.MCP.OUT_OF_ROOT');
-        // The guard must reference the offending output path, not the input.
-        expect(payload.error.message).toContain('escape.svg');
-    });
-
-    it('export with an out-of-root output returns OUT_OF_ROOT naming the output path', async () => {
-        const outside = path.join('..', 'escape.pdf');
-        const result = await client.callTool({
-            name: 'export',
-            arguments: { source: MINIMAL, format: 'pdf', output: outside },
-        });
-        expect(result.isError).toBe(true);
-        const payload = errorPayload(result);
-        expect(payload.error.code).toBe('NL.MCP.OUT_OF_ROOT');
-        expect(payload.error.message).toContain('escape.pdf');
-    });
-});
-
-// ---- wave-rule include diagnostics (specs/waves.md §6.1) --------------------
-
-describe('@nowline/mcp — wave-rule include diagnostics', () => {
-    // The include is on line 3; the parent declares waves w1 and w2.
-    const parent = (child: string) =>
-        [
-            'nowline v1',
-            '',
-            `include "./${child}"`,
-            '',
-            'roadmap r "R" start:2026-01-05',
-            'wave w1',
-            'wave w2',
-            'swimlane a "A"',
-            '  item x duration:1w wave:w1',
-        ].join('\n');
-
-    beforeAll(() => {
-        const dir = path.join(tmpDir, 'waves');
-        mkdirSync(dir, { recursive: true });
-        writeFileSync(path.join(dir, 'parent.nowline'), parent('child.nowline'), 'utf-8');
-        writeFileSync(
-            path.join(dir, 'child.nowline'),
-            'swimlane c "C"\n  item y duration:1w\n',
-            'utf-8',
-        );
-        writeFileSync(path.join(dir, 'missing-parent.nowline'), parent('missing.nowline'), 'utf-8');
-        // Mismatched waves vs child.nowline (NL.E0202) plus a missing include.
-        writeFileSync(
-            path.join(dir, 'combo-parent.nowline'),
-            parent('child.nowline').replace(
-                'include "./child.nowline"',
-                'include "./child.nowline"\ninclude "./missing.nowline"',
-            ),
-            'utf-8',
-        );
-        writeFileSync(
-            path.join(dir, 'warn-parent.nowline'),
-            'include "./warn-child.nowline"\nroadmap r "R"\nswimlane a "A"\n  item x duration:1w\n',
-            'utf-8',
-        );
-        // Include rule 13: the unterminated string is a lexer error on line 4.
-        writeFileSync(
-            path.join(dir, 'broken-parent.nowline'),
-            'include "./broken-child.nowline"\nroadmap r "R"\nswimlane a "A"\n  item x duration:1w\n',
-            'utf-8',
-        );
-        writeFileSync(
-            path.join(dir, 'broken-child.nowline'),
-            'roadmap c "C"\nswimlane c "C"\n  item y duration:1w\nswimlane "unterminated\n',
-            'utf-8',
-        );
-        writeFileSync(
-            path.join(dir, 'warn-child.nowline'),
-            'swimlane c "C"\n  item y duration:1w wave:w1\n',
-            'utf-8',
-        );
-    });
-
-    type Diag = { file: string; line: number; severity: string; code: string };
-    const parentPath = () => path.join(tmpDir, 'waves', 'parent.nowline');
-    function diagnosticsOf(result: Awaited<ReturnType<Client['callTool']>>) {
-        const textBlock = result.content.find((c) => c.type === 'text') as
-            | { type: 'text'; text: string }
-            | undefined;
-        expect(textBlock).toBeDefined();
-        return JSON.parse(textBlock!.text) as { ok: boolean; diagnostics: Diag[] };
-    }
-    const brief = (d: Diag) => [d.code, d.severity, d.file, d.line];
-
-    it('validate reports NL.E0202 with file and line, and ok=false', async () => {
-        const result = await client.callTool({
-            name: 'validate',
-            arguments: { path: 'waves/parent.nowline' },
-        });
-        const structured = result.structuredContent as { ok: boolean; diagnostics: Diag[] };
-        expect(structured.ok).toBe(false);
-        expect(structured.diagnostics.map(brief)).toEqual([['NL.E0202', 'error', parentPath(), 3]]);
-    });
-
-    it('validate reports wave-rule warnings in a child and stays ok', async () => {
-        const result = await client.callTool({
-            name: 'validate',
-            arguments: { path: 'waves/warn-parent.nowline' },
-        });
-        const structured = result.structuredContent as { ok: boolean; diagnostics: Diag[] };
-        expect(structured.ok).toBe(true);
-        expect(structured.diagnostics.map(brief)).toEqual([
-            ['NL.W0702', 'warning', path.join(tmpDir, 'waves', 'warn-child.nowline'), 2],
-        ]);
-    });
-
-    it("validate reports an included file's syntax error in that file", async () => {
-        const result = await client.callTool({
-            name: 'validate',
-            arguments: { path: 'waves/broken-parent.nowline' },
-        });
-        const structured = result.structuredContent as { ok: boolean; diagnostics: Diag[] };
-        expect(structured.ok).toBe(false);
-        expect(structured.diagnostics.map(brief)).toEqual([
-            ['lexing-error', 'error', path.join(tmpDir, 'waves', 'broken-child.nowline'), 4],
-        ]);
-        expect((structured.diagnostics[0] as Diag & { column: number }).column).toBe(10);
-    });
-
-    const missingParentPath = () => path.join(tmpDir, 'waves', 'missing-parent.nowline');
-    const comboParentPath = () => path.join(tmpDir, 'waves', 'combo-parent.nowline');
-
-    it('validate reports a missing include as NL.E0203 on its include line', async () => {
-        const result = await client.callTool({
-            name: 'validate',
-            arguments: { path: 'waves/missing-parent.nowline' },
-        });
-        const structured = result.structuredContent as { ok: boolean; diagnostics: Diag[] };
-        expect(structured.ok).toBe(false);
-        expect(structured.diagnostics.map(brief)).toEqual([
-            ['NL.E0203', 'error', missingParentPath(), 3],
-        ]);
-    });
-
-    it('render returns structured diagnostics for NL.E0202', async () => {
-        const result = await client.callTool({
-            name: 'render',
-            arguments: { path: 'waves/parent.nowline', format: 'svg', now: '2026-01-15' },
-        });
-        expect(result.isError).toBe(true);
-        const parsed = diagnosticsOf(result);
-        expect(parsed.ok).toBe(false);
-        expect(parsed.diagnostics.map(brief)).toEqual([['NL.E0202', 'error', parentPath(), 3]]);
-    });
-
-    it('render in preview mode (no kernel run) still returns NL.E0202', async () => {
-        const result = await client.callTool({
-            name: 'render',
-            arguments: { path: 'waves/parent.nowline', now: '2026-01-15', preview: true },
-        });
-        expect(result.isError).toBe(true);
-        expect(diagnosticsOf(result).diagnostics.map(brief)).toEqual([
-            ['NL.E0202', 'error', parentPath(), 3],
-        ]);
-    });
-
-    it('export returns structured diagnostics for NL.E0202', async () => {
-        const result = await client.callTool({
-            name: 'export',
-            arguments: { path: 'waves/parent.nowline', format: 'html' },
-        });
-        expect(result.isError).toBe(true);
-        expect(diagnosticsOf(result).diagnostics.map(brief)).toEqual([
-            ['NL.E0202', 'error', parentPath(), 3],
-        ]);
-    });
-
-    it('render returns structured diagnostics for a missing include', async () => {
-        const result = await client.callTool({
-            name: 'render',
-            arguments: { path: 'waves/missing-parent.nowline', format: 'svg', now: '2026-01-15' },
-        });
-        expect(result.isError).toBe(true);
-        expect(diagnosticsOf(result).diagnostics.map(brief)).toEqual([
-            ['NL.E0203', 'error', missingParentPath(), 3],
-        ]);
-    });
-
-    // Every include error is coded, so a missing include no longer hides the
-    // wave-rule diagnostics reported alongside it (specs/waves.md §6.1).
-    it('render reports a missing include with the wave-rule errors', async () => {
-        const result = await client.callTool({
-            name: 'render',
-            arguments: { path: 'waves/combo-parent.nowline', format: 'svg', now: '2026-01-15' },
-        });
-        expect(result.isError).toBe(true);
-        expect(diagnosticsOf(result).diagnostics.map(brief)).toEqual([
-            ['NL.E0203', 'error', comboParentPath(), 4],
-            ['NL.E0202', 'error', comboParentPath(), 3],
-        ]);
-    });
-
-    it('render in preview mode reports a missing include with the wave-rule errors', async () => {
-        const preview = await client.callTool({
-            name: 'render',
-            arguments: { path: 'waves/combo-parent.nowline', now: '2026-01-15', preview: true },
-        });
-        expect(preview.isError).toBe(true);
-        expect(diagnosticsOf(preview).diagnostics.map(brief)).toEqual([
-            ['NL.E0203', 'error', comboParentPath(), 4],
-            ['NL.E0202', 'error', comboParentPath(), 3],
-        ]);
-    });
-
-    it('validate reports a missing include with the wave-rule errors', async () => {
-        const result = await client.callTool({
-            name: 'validate',
-            arguments: { path: 'waves/combo-parent.nowline' },
-        });
-        const structured = result.structuredContent as { ok: boolean; diagnostics: Diag[] };
-        expect(structured.ok).toBe(false);
-        expect(structured.diagnostics.map(brief)).toEqual([
-            ['NL.E0203', 'error', comboParentPath(), 4],
-            ['NL.E0202', 'error', comboParentPath(), 3],
-        ]);
-    });
-});
-
-// ---- discovery tools --------------------------------------------------------
-
-describe('@nowline/mcp — discovery tools', () => {
-    it('reference returns non-empty text for condensed and full', async () => {
-        for (const format of ['condensed', 'full'] as const) {
-            const result = await client.callTool({
-                name: 'reference',
-                arguments: { format },
+        describe('@nowline/mcp — server branding', () => {
+            it('initialize response includes serverInfo.icons', async () => {
+                const serverInfo = client.getServerVersion();
+                expect(serverInfo?.icons).toBeDefined();
+                expect(serverInfo!.icons!.length).toBeGreaterThanOrEqual(1);
+                const png = serverInfo!.icons!.find((i) => i.mimeType === 'image/png');
+                expect(png?.src).toMatch(/^data:image\/png;base64,/);
+                expect(png?.sizes).toContain('128x128');
+                expect(NOWLINE_MCP_ICONS[0].src).toBe(png?.src);
             });
-            expect(result.isError).toBeFalsy();
-            const structured = result.structuredContent as { format: string; text: string };
-            expect(structured.format).toBe(format);
-            expect(structured.text.length).toBeGreaterThan(50);
-        }
-    });
-
-    it('examples returns catalog without name and specific source by name', async () => {
-        const catalog = await client.callTool({ name: 'examples', arguments: {} });
-        expect(catalog.isError).toBeFalsy();
-        const cat = catalog.structuredContent as { names: string[]; source: string };
-        expect(cat.names.length).toBeGreaterThan(0);
-        expect(cat.source).toContain('nowline v1');
-
-        const named = await client.callTool({
-            name: 'examples',
-            arguments: { name: 'minimal' },
         });
-        expect(named.isError).toBeFalsy();
-        const one = named.structuredContent as { name: string; source: string };
-        expect(one.name).toBe('minimal');
-        expect(one.source).toContain('nowline v1');
-    });
 
-    it('schema returns expected key slices', async () => {
-        const result = await client.callTool({ name: 'schema', arguments: {} });
-        expect(result.isError).toBeFalsy();
-        const structured = result.structuredContent as {
-            directiveKeys: string[];
-            entityTypes: string[];
-            itemPropertyKeys: string[];
-            breakPropertyKeys: string[];
-            configKeywords: string[];
-            calendarDeclarationKeys: string[];
-        };
-        expect(structured.directiveKeys).toContain('start');
-        expect(structured.entityTypes).toContain('swimlane');
-        expect(structured.itemPropertyKeys).toContain('duration');
-        expect(structured.entityTypes).toContain('wave');
-        expect(structured.itemPropertyKeys).toContain('wave');
-        // Breaks (specs/break.md): the entity type and its three keys.
-        expect(structured.entityTypes).toContain('break');
-        expect(structured.breakPropertyKeys).toEqual(['after', 'before', 'duration']);
-        // `description` is a directive, not a property key (NL.W0700 warns on the property form).
-        expect(structured.itemPropertyKeys).not.toContain('description');
-        // Working calendar (m2p phase 5b): the declaration keywords and their keys.
-        expect(structured.configKeywords).toContain('non-working');
-        expect(structured.configKeywords).toContain('working');
-        expect(structured.calendarDeclarationKeys).toEqual(['date', 'start', 'end', 'every']);
-    });
+        describe.runIf(era === '2026')('@nowline/mcp — server info on 2026-07-28', () => {
+            it('server/discover and every response carry serverInfo in _meta, icons included', async () => {
+                const key = 'io.modelcontextprotocol/serverInfo';
+                const fromDiscover = client.getDiscoverResult()?._meta?.[key] as
+                    | { name?: string; icons?: { src: string }[] }
+                    | undefined;
+                expect(fromDiscover?.name).toBe('nowline');
+                expect(fromDiscover?.icons?.[0]?.src).toBe(NOWLINE_MCP_ICONS[0].src);
 
-    it('reference with no format teaches the working calendar declarations', async () => {
-        const result = await client.callTool({ name: 'reference', arguments: {} });
-        expect(result.isError).toBeFalsy();
-        const structured = result.structuredContent as { format: string; text: string };
-        expect(structured.text).toContain('non-working');
-        expect(structured.text).toContain('## Working calendar');
-    });
-
-    it('reference with no format teaches the break line', async () => {
-        const result = await client.callTool({ name: 'reference', arguments: {} });
-        expect(result.isError).toBeFalsy();
-        const structured = result.structuredContent as { text: string };
-        expect(structured.text).toContain('## Breaks');
-        expect(structured.text).toContain('  break after:2w before:launch');
-    });
-});
-
-// ---- render review + insights -----------------------------------------------
-
-describe('@nowline/mcp — render review and insights', () => {
-    it('render with review:true adds a review nudge on valid source', async () => {
-        const result = await client.callTool({
-            name: 'render',
-            arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15', review: true },
-        });
-        expect(result.isError).toBeFalsy();
-        const textBlock = result.content.find(
-            (c) => c.type === 'text' && 'text' in c && c.text.includes('Review this raster'),
-        );
-        expect(textBlock).toBeDefined();
-    });
-
-    it('render with review:true caps the review raster at 1024 px wide', async () => {
-        // ~38 weeks at 40 px/week is ~1520 px of timeline: wider than the cap.
-        const wide = [
-            'nowline v1',
-            '',
-            'roadmap r "R" start:2026-01-05 scale:1w',
-            '',
-            'swimlane eng "Engineering"',
-            '  item a "A" duration:12w',
-            '  item b "B" duration:12w',
-            '  item c "C" duration:14w',
-        ].join('\n');
-        const result = await client.callTool({
-            name: 'render',
-            arguments: { source: wide, format: 'svg', now: '2026-01-15', review: true },
-        });
-        expect(result.isError).toBeFalsy();
-        const image = result.content.find((c) => c.type === 'image') as
-            | { type: 'image'; data: string }
-            | undefined;
-        expect(image).toBeDefined();
-        // PNG IHDR: the pixel width is the big-endian uint32 at byte 16.
-        const png = Buffer.from(image?.data ?? '', 'base64');
-        expect(png.readUInt32BE(16)).toBeLessThanOrEqual(1024);
-    });
-
-    it('render format:png defaults to 2x and honours an explicit scale (kernel default is 1)', async () => {
-        const widthFor = async (scale?: number): Promise<number> => {
-            const result = await client.callTool({
-                name: 'render',
-                arguments: {
-                    source: MINIMAL,
-                    format: 'png',
-                    now: '2026-01-15',
-                    ...(scale === undefined ? {} : { scale }),
-                },
+                const listed = await client.listTools();
+                const fromResponse = listed._meta?.[key] as { icons?: unknown[] } | undefined;
+                expect(fromResponse?.icons?.length).toBeGreaterThanOrEqual(1);
             });
-            expect(result.isError).toBeFalsy();
-            const image = result.content.find((c) => c.type === 'image') as
-                | { type: 'image'; data: string }
-                | undefined;
-            expect(image).toBeDefined();
-            return Buffer.from(image?.data ?? '', 'base64').readUInt32BE(16);
-        };
-        const unset = await widthFor();
-        const one = await widthFor(1);
-        expect(unset).toBe(one * 2);
-        expect(await widthFor(2)).toBe(unset);
-    });
-
-    it('validate on valid source can return insights and hint for spill-prone source', async () => {
-        const longTitle = [
-            'nowline v1',
-            '',
-            'roadmap r "R" start:2026-01-05 scale:1w',
-            '',
-            'swimlane eng "Engineering"',
-            '  item x "This title is far too long to fit inside a one-week bar" duration:1w',
-        ].join('\n');
-        const result = await client.callTool({
-            name: 'validate',
-            arguments: { source: longTitle },
-        });
-        expect(result.isError).toBeFalsy();
-        const structured = result.structuredContent as {
-            ok: boolean;
-            insights?: Array<{ code: string }>;
-        };
-        expect(structured.ok).toBe(true);
-        expect(structured.insights?.some((i) => i.code === 'NL.I1000')).toBe(true);
-        const hintBlock = result.content.find(
-            (c) => c.type === 'text' && 'text' in c && c.text.includes('review:true'),
-        );
-        expect(hintBlock).toBeDefined();
-    });
-});
-
-// ---- create / update validation gating -------------------------------------
-
-describe('@nowline/mcp — create/update validation gating', () => {
-    it('create rejects invalid source with isError=true', async () => {
-        const result = await client.callTool({
-            name: 'create',
-            arguments: { path: 'bad.nowline', source: INVALID_SOURCE },
-        });
-        expect(result.isError).toBe(true);
-    });
-
-    it('create writes a valid file', async () => {
-        const result = await client.callTool({
-            name: 'create',
-            arguments: { path: 'created.nowline', source: MINIMAL },
-        });
-        expect(result.isError).toBeFalsy();
-        const structured = result.structuredContent as { ok: boolean; path: string };
-        expect(structured.ok).toBe(true);
-        expect(structured.path).toContain('created.nowline');
-    });
-
-    it('update rejects invalid source with isError=true', async () => {
-        const result = await client.callTool({
-            name: 'update',
-            arguments: { path: 'smoke.nowline', source: INVALID_SOURCE },
-        });
-        expect(result.isError).toBe(true);
-    });
-
-    it('update accepts valid source', async () => {
-        const result = await client.callTool({
-            name: 'update',
-            arguments: { path: 'smoke.nowline', source: MINIMAL },
-        });
-        expect(result.isError).toBeFalsy();
-        const structured = result.structuredContent as { ok: boolean; path: string };
-        expect(structured.ok).toBe(true);
-    });
-});
-
-// ---- convert round-trip -----------------------------------------------------
-
-describe('@nowline/mcp — convert round-trip', () => {
-    it('convert to:json returns a JSON string with AST structure', async () => {
-        const result = await client.callTool({
-            name: 'convert',
-            arguments: { source: MINIMAL, to: 'json' },
-        });
-        expect(result.isError).toBeFalsy();
-        const structured = result.structuredContent as { to: string; result: string };
-        expect(structured.to).toBe('json');
-        const parsed = JSON.parse(structured.result) as Record<string, unknown>;
-        expect(typeof parsed).toBe('object');
-    });
-
-    it('convert to:json then to:nowline round-trips without error', async () => {
-        const toJson = await client.callTool({
-            name: 'convert',
-            arguments: { source: MINIMAL, to: 'json' },
-        });
-        const jsonResult = (toJson.structuredContent as { to: string; result: string }).result;
-
-        const toNowline = await client.callTool({
-            name: 'convert',
-            arguments: { source: jsonResult, to: 'nowline' },
-        });
-        expect(toNowline.isError).toBeFalsy();
-        const structured = toNowline.structuredContent as { to: string; result: string };
-        expect(structured.to).toBe('nowline');
-        expect(structured.result).toContain('nowline v1');
-        expect(structured.result).toContain('roadmap');
-    });
-});
-
-// ---- capabilities + list-* --------------------------------------------------
-
-describe('@nowline/mcp — capabilities', () => {
-    it('returns all five capability slices', async () => {
-        const result = await client.callTool({ name: 'capabilities', arguments: {} });
-        expect(result.isError).toBeFalsy();
-        const structured = result.structuredContent as {
-            themes: string[];
-            icons: string[];
-            locales: string[];
-            formats: string[];
-            templates: string[];
-        };
-        expect(Array.isArray(structured.themes)).toBe(true);
-        expect(Array.isArray(structured.icons)).toBe(true);
-        expect(Array.isArray(structured.locales)).toBe(true);
-        expect(Array.isArray(structured.formats)).toBe(true);
-        expect(Array.isArray(structured.templates)).toBe(true);
-    });
-
-    it('themes includes light, dark, grayscale', async () => {
-        const result = await client.callTool({ name: 'capabilities', arguments: {} });
-        const structured = result.structuredContent as { themes: string[] };
-        expect(structured.themes).toContain('light');
-        expect(structured.themes).toContain('dark');
-        expect(structured.themes).toContain('grayscale');
-    });
-
-    it('formats includes all eight export formats', async () => {
-        const result = await client.callTool({ name: 'capabilities', arguments: {} });
-        const structured = result.structuredContent as { formats: string[] };
-        for (const fmt of ['svg', 'png', 'pdf', 'html', 'mermaid', 'xlsx', 'msproj', 'json']) {
-            expect(structured.formats, `format ${fmt}`).toContain(fmt);
-        }
-    });
-
-    it('list-themes matches capabilities.themes', async () => {
-        const [capResult, listResult] = await Promise.all([
-            client.callTool({ name: 'capabilities', arguments: {} }),
-            client.callTool({ name: 'list-themes', arguments: {} }),
-        ]);
-        const caps = capResult.structuredContent as { themes: string[] };
-        const list = listResult.structuredContent as { items: string[] };
-        expect(list.items).toEqual(caps.themes);
-    });
-
-    it('list-icons matches capabilities.icons', async () => {
-        const [capResult, listResult] = await Promise.all([
-            client.callTool({ name: 'capabilities', arguments: {} }),
-            client.callTool({ name: 'list-icons', arguments: {} }),
-        ]);
-        const caps = capResult.structuredContent as { icons: string[] };
-        const list = listResult.structuredContent as { items: string[] };
-        expect(list.items).toEqual(caps.icons);
-    });
-
-    it('list-locales matches capabilities.locales', async () => {
-        const [capResult, listResult] = await Promise.all([
-            client.callTool({ name: 'capabilities', arguments: {} }),
-            client.callTool({ name: 'list-locales', arguments: {} }),
-        ]);
-        const caps = capResult.structuredContent as { locales: string[] };
-        const list = listResult.structuredContent as { items: string[] };
-        expect(list.items).toEqual(caps.locales);
-    });
-
-    it('list-formats matches capabilities.formats', async () => {
-        const [capResult, listResult] = await Promise.all([
-            client.callTool({ name: 'capabilities', arguments: {} }),
-            client.callTool({ name: 'list-formats', arguments: {} }),
-        ]);
-        const caps = capResult.structuredContent as { formats: string[] };
-        const list = listResult.structuredContent as { items: string[] };
-        expect(list.items).toEqual(caps.formats);
-    });
-
-    it('list-templates matches capabilities.templates', async () => {
-        const [capResult, listResult] = await Promise.all([
-            client.callTool({ name: 'capabilities', arguments: {} }),
-            client.callTool({ name: 'list-templates', arguments: {} }),
-        ]);
-        const caps = capResult.structuredContent as { templates: string[] };
-        const list = listResult.structuredContent as { items: string[] };
-        expect(list.items).toEqual(caps.templates);
-    });
-});
-
-// ---- prompts list/get -------------------------------------------------------
-
-describe('@nowline/mcp — prompts', () => {
-    it('lists three prompts', async () => {
-        const { prompts } = await client.listPrompts();
-        const names = prompts.map((p) => p.name).sort();
-        expect(names).toEqual(['convert-to-nowline', 'create-roadmap', 'fix-diagnostics']);
-    });
-
-    it('create-roadmap prompt returns messages with resource + text', async () => {
-        const result = await client.getPrompt({
-            name: 'create-roadmap',
-            arguments: { description: 'Q3 platform migration roadmap' },
-        });
-        expect(result.messages.length).toBeGreaterThanOrEqual(2);
-        const resourceMsg = result.messages.find((m) => m.content.type === 'resource');
-        expect(resourceMsg).toBeDefined();
-    });
-
-    it('fix-diagnostics prompt includes source in user message text', async () => {
-        const result = await client.getPrompt({
-            name: 'fix-diagnostics',
-            arguments: { source: MINIMAL },
-        });
-        const textMsgs = result.messages.filter((m) => m.content.type === 'text');
-        const combined = textMsgs
-            .map((m) => (m.content as { type: 'text'; text: string }).text)
-            .join('');
-        expect(combined).toContain(MINIMAL);
-    });
-
-    it('convert-to-nowline prompt with from arg includes format hint', async () => {
-        const result = await client.getPrompt({
-            name: 'convert-to-nowline',
-            arguments: {
-                source: 'gantt\nsection A\n  Task1: 2024-01-01, 7d',
-                from: 'mermaid-gantt',
-            },
-        });
-        const textMsgs = result.messages.filter((m) => m.content.type === 'text');
-        const combined = textMsgs
-            .map((m) => (m.content as { type: 'text'; text: string }).text)
-            .join('');
-        expect(combined).toContain('mermaid-gantt');
-    });
-});
-
-// ---- resources --------------------------------------------------------------
-
-describe('@nowline/mcp — resources', () => {
-    it('lists reference, examples, conversions, and preview UI resources', async () => {
-        const { resources } = await client.listResources();
-        const uris = resources.map((r) => r.uri);
-        expect(uris).toContain('nowline://reference');
-        expect(uris).toContain('nowline://examples');
-        expect(uris).toContain('nowline://conversions');
-        expect(uris).toContain(PREVIEW_UI_URI);
-        const preview = resources.find((r) => r.uri === PREVIEW_UI_URI);
-        expect(preview?.mimeType).toBe('text/html;profile=mcp-app');
-    });
-
-    it('nowline://reference returns non-empty text content', async () => {
-        const result = await client.readResource({ uri: 'nowline://reference' });
-        expect(result.contents.length).toBeGreaterThan(0);
-        const text = result.contents.find((c) => 'text' in c);
-        expect(text).toBeDefined();
-        expect((text as { text: string }).text.length).toBeGreaterThan(100);
-    });
-
-    it('nowline://conversions returns non-empty text content', async () => {
-        const result = await client.readResource({ uri: 'nowline://conversions' });
-        expect(result.contents.length).toBeGreaterThan(0);
-        const text = result.contents.find((c) => 'text' in c);
-        expect(text).toBeDefined();
-        expect((text as { text: string }).text.length).toBeGreaterThan(50);
-    });
-
-    it('nowline://examples returns at least one entry', async () => {
-        const result = await client.readResource({ uri: 'nowline://examples' });
-        expect(result.contents.length).toBeGreaterThan(0);
-    });
-
-    it('preview UI resource returns static HTML with the bundled script', async () => {
-        const result = await client.readResource({ uri: PREVIEW_UI_URI });
-        expect(result.contents.length).toBeGreaterThan(0);
-        const html = result.contents.find((c) => 'text' in c) as { text: string } | undefined;
-        expect(html?.text).toContain('<!doctype html>');
-        expect(html?.text).toContain('id="nl-preview-root"');
-        expect(html?.text).toContain('<script>');
-    });
-});
-
-// ---- structuredContent shapes -----------------------------------------------
-
-describe('@nowline/mcp — structuredContent shapes', () => {
-    it('validate structuredContent has ok (boolean) + diagnostics (array)', async () => {
-        const result = await client.callTool({ name: 'validate', arguments: { source: MINIMAL } });
-        const sc = result.structuredContent as Record<string, unknown>;
-        expect(typeof sc.ok).toBe('boolean');
-        expect(Array.isArray(sc.diagnostics)).toBe(true);
-    });
-
-    it('read structuredContent has path (string) + source (string)', async () => {
-        const result = await client.callTool({
-            name: 'read',
-            arguments: { path: 'smoke.nowline' },
-        });
-        const sc = result.structuredContent as Record<string, unknown>;
-        expect(typeof sc.path).toBe('string');
-        expect(typeof sc.source).toBe('string');
-    });
-
-    it('list structuredContent has paths (array)', async () => {
-        const result = await client.callTool({ name: 'list', arguments: {} });
-        const sc = result.structuredContent as Record<string, unknown>;
-        expect(Array.isArray(sc.paths)).toBe(true);
-    });
-
-    it('render (svg) structuredContent has format field', async () => {
-        const result = await client.callTool({
-            name: 'render',
-            arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
-        });
-        expect(result.isError).toBeFalsy();
-        const sc = result.structuredContent as Record<string, unknown>;
-        expect(sc.format).toBe('svg');
-    });
-
-    it('share returns shareUrl pointing to free.nowline.io/open', async () => {
-        const result = await client.callTool({
-            name: 'share',
-            arguments: { source: MINIMAL },
-        });
-        expect(result.isError).toBeFalsy();
-        const sc = result.structuredContent as { shareUrl?: string };
-        expect(typeof sc.shareUrl).toBe('string');
-        expect(sc.shareUrl).toContain('free.nowline.io/open');
-    });
-
-    it('export pdf returns a resource block; export png returns an image block', async () => {
-        const pdfResult = await client.callTool({
-            name: 'export',
-            arguments: { source: MINIMAL, format: 'pdf', now: '2025-01-15' },
-        });
-        expect(pdfResult.isError).toBeFalsy();
-        const pdfResource = pdfResult.content.find((c) => c.type === 'resource');
-        expect(pdfResource).toBeDefined();
-        expect(pdfResource).toMatchObject({
-            type: 'resource',
-            resource: expect.objectContaining({ mimeType: 'application/pdf' }),
         });
 
-        const pngResult = await client.callTool({
-            name: 'export',
-            arguments: { source: MINIMAL, format: 'png', now: '2025-01-15' },
-        });
-        expect(pngResult.isError).toBeFalsy();
-        const pngImage = pngResult.content.find((c) => c.type === 'image');
-        expect(pngImage).toBeDefined();
-        expect(pngImage).toMatchObject({
-            type: 'image',
-            mimeType: 'image/png',
-        });
-    });
-
-    it('capabilities structuredContent has 5 array fields', async () => {
-        const result = await client.callTool({ name: 'capabilities', arguments: {} });
-        const sc = result.structuredContent as Record<string, unknown>;
-        for (const field of ['themes', 'icons', 'locales', 'formats', 'templates']) {
-            expect(Array.isArray(sc[field]), `${field} should be array`).toBe(true);
-        }
-    });
-});
-
-// ---- export delivery parameter ----------------------------------------------
-
-describe('@nowline/mcp — export delivery parameter', () => {
-    let deliveryClient: Client;
-    let deliveryClientTransport: InMemoryTransport;
-    let deliveryServerTransport: InMemoryTransport;
-    let deliveryTmpDir: string;
-
-    beforeAll(async () => {
-        deliveryTmpDir = mkdtempSync(path.join(os.tmpdir(), 'nowline-mcp-delivery-'));
-        const server = createMcpServer({ allowedRoot: deliveryTmpDir, rootConfigured: true });
-        [deliveryClientTransport, deliveryServerTransport] = InMemoryTransport.createLinkedPair();
-        await server.connect(deliveryServerTransport);
-        deliveryClient = new Client({ name: 'delivery-test-client', version: '1.0.0' });
-        await deliveryClient.connect(deliveryClientTransport);
-    });
-
-    afterAll(async () => {
-        try {
-            await deliveryClientTransport.close();
-        } catch {
-            /* best-effort */
-        }
-        try {
-            await deliveryServerTransport.close();
-        } catch {
-            /* best-effort */
-        }
-        try {
-            rmSync(deliveryTmpDir, { recursive: true, force: true });
-        } catch {
-            /* best-effort */
-        }
-    });
-
-    it('delivery:"inline" returns a resource block + hint for pdf; no file written', async () => {
-        const result = await deliveryClient.callTool({
-            name: 'export',
-            arguments: { source: MINIMAL, format: 'pdf', now: '2025-01-15', delivery: 'inline' },
-        });
-        expect(result.isError).toBeFalsy();
-        const resource = result.content.find((c) => c.type === 'resource');
-        expect(resource).toBeDefined();
-        expect(resource).toMatchObject({
-            type: 'resource',
-            resource: expect.objectContaining({ mimeType: 'application/pdf' }),
-        });
-        const hint = result.content.find(
-            (c) => c.type === 'text' && 'text' in c && c.text.includes('delivery'),
-        );
-        expect(hint).toBeDefined();
-    });
-
-    it('delivery:"file" writes pdf to disk; structuredContent has path+bytes; no resource block', async () => {
-        const result = await deliveryClient.callTool({
-            name: 'export',
-            arguments: { source: MINIMAL, format: 'pdf', now: '2025-01-15', delivery: 'file' },
-        });
-        expect(result.isError).toBeFalsy();
-        const resource = result.content.find((c) => c.type === 'resource');
-        expect(resource).toBeUndefined();
-        const sc = result.structuredContent as Record<string, unknown>;
-        expect(typeof sc.path).toBe('string');
-        expect(typeof sc.bytes).toBe('number');
-        expect(sc.bytes as number).toBeGreaterThan(100);
-        const saved = result.content.find(
-            (c) => c.type === 'text' && 'text' in c && c.text.includes('Saved to'),
-        );
-        expect(saved).toBeDefined();
-    });
-
-    it('delivery:"both" writes pdf to disk and attaches inline resource block', async () => {
-        const result = await deliveryClient.callTool({
-            name: 'export',
-            arguments: { source: MINIMAL, format: 'pdf', now: '2025-01-15', delivery: 'both' },
-        });
-        expect(result.isError).toBeFalsy();
-        const resource = result.content.find((c) => c.type === 'resource');
-        expect(resource).toBeDefined();
-        const saved = result.content.find(
-            (c) => c.type === 'text' && 'text' in c && c.text.includes('Saved to'),
-        );
-        expect(saved).toBeDefined();
-        const sc = result.structuredContent as Record<string, unknown>;
-        expect(typeof sc.path).toBe('string');
-    });
-
-    it('smart default with rootConfigured:true writes pdf to disk; no resource block', async () => {
-        const result = await deliveryClient.callTool({
-            name: 'export',
-            arguments: { source: MINIMAL, format: 'pdf', now: '2025-01-15' },
-        });
-        expect(result.isError).toBeFalsy();
-        const resource = result.content.find((c) => c.type === 'resource');
-        expect(resource).toBeUndefined();
-        const sc = result.structuredContent as Record<string, unknown>;
-        expect(typeof sc.path).toBe('string');
-        expect(typeof sc.bytes).toBe('number');
-    });
-
-    it('smart default with rootConfigured:false returns resource + hint for pdf (no file)', async () => {
-        // main client's server was created without rootConfigured (defaults false)
-        const result = await client.callTool({
-            name: 'export',
-            arguments: { source: MINIMAL, format: 'pdf', now: '2025-01-15' },
-        });
-        expect(result.isError).toBeFalsy();
-        const resource = result.content.find((c) => c.type === 'resource');
-        expect(resource).toBeDefined();
-        const hint = result.content.find(
-            (c) => c.type === 'text' && 'text' in c && c.text.includes('delivery'),
-        );
-        expect(hint).toBeDefined();
-    });
-
-    it('accepts svg as an export format and returns inline SVG text by default', async () => {
-        const result = await deliveryClient.callTool({
-            name: 'export',
-            arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
-        });
-        expect(result.isError).toBeFalsy();
-        const textBlock = result.content.find(
-            (c) => c.type === 'text' && 'text' in c && c.text.includes('<svg'),
-        );
-        expect(textBlock).toBeDefined();
-        const sc = result.structuredContent as Record<string, unknown>;
-        expect(sc.format).toBe('svg');
-    });
-
-    it('delivery:"file" writes an svg file with a .svg extension', async () => {
-        const result = await deliveryClient.callTool({
-            name: 'export',
-            arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15', delivery: 'file' },
-        });
-        expect(result.isError).toBeFalsy();
-        const sc = result.structuredContent as Record<string, unknown>;
-        expect(typeof sc.path).toBe('string');
-        expect(sc.path as string).toMatch(/\.svg$/);
-        expect(typeof sc.bytes).toBe('number');
-    });
-
-    it('smart default with rootConfigured:true writes png to disk; no inline image', async () => {
-        const result = await deliveryClient.callTool({
-            name: 'export',
-            arguments: { source: MINIMAL, format: 'png', now: '2025-01-15' },
-        });
-        expect(result.isError).toBeFalsy();
-        const image = result.content.find((c) => c.type === 'image');
-        expect(image).toBeUndefined();
-        const sc = result.structuredContent as Record<string, unknown>;
-        expect(typeof sc.path).toBe('string');
-        expect(sc.path as string).toMatch(/\.png$/);
-        expect(typeof sc.bytes).toBe('number');
-        expect(sc.bytes as number).toBeGreaterThan(100);
-    });
-
-    it('svg export returns inline text (mimeType set server-side; stripped by SDK transport)', async () => {
-        // The server sets mimeType:'image/svg+xml' on the TextContent block.
-        // The MCP SDK strips unknown TextContent fields during transport, so the
-        // client sees only { type:'text', text:'...' } — we assert content only.
-        const result = await deliveryClient.callTool({
-            name: 'export',
-            arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
-        });
-        expect(result.isError).toBeFalsy();
-        const textBlock = result.content.find(
-            (c) =>
-                c.type === 'text' && 'text' in c && (c as { text: string }).text.includes('<svg'),
-        );
-        expect(textBlock).toBeDefined();
-        expect(textBlock).toMatchObject({ type: 'text' });
-    });
-
-    it('html export returns inline text (mimeType set server-side; stripped by SDK transport)', async () => {
-        const result = await deliveryClient.callTool({
-            name: 'export',
-            arguments: { source: MINIMAL, format: 'html', now: '2025-01-15' },
-        });
-        expect(result.isError).toBeFalsy();
-        const textBlock = result.content.find(
-            (c) =>
-                c.type === 'text' &&
-                'text' in c &&
-                (c as { text: string }).text.toLowerCase().includes('<!doctype'),
-        );
-        expect(textBlock).toBeDefined();
-        expect(textBlock).toMatchObject({ type: 'text' });
-    });
-
-    it('delivery:"inline" pdf hint mentions omitting delivery when root is configured', async () => {
-        // root IS configured on this server — hint should steer away from inline,
-        // not tell the model to "configure an output folder"
-        const result = await deliveryClient.callTool({
-            name: 'export',
-            arguments: { source: MINIMAL, format: 'pdf', now: '2025-01-15', delivery: 'inline' },
-        });
-        expect(result.isError).toBeFalsy();
-        const hint = result.content.find(
-            (c) =>
-                c.type === 'text' &&
-                'text' in c &&
-                (c as { text: string }).text.includes('configured output folder'),
-        );
-        expect(hint).toBeDefined();
-        // Should NOT tell them to configure a folder — one is already configured
-        const badHint = result.content.find(
-            (c) =>
-                c.type === 'text' &&
-                'text' in c &&
-                (c as { text: string }).text.includes(
-                    'configure an output folder in the server settings',
-                ),
-        );
-        expect(badHint).toBeUndefined();
-    });
-
-    it('delivery:"inline" pdf hint mentions configuring a folder when no root configured', async () => {
-        // main client — rootConfigured:false
-        const result = await client.callTool({
-            name: 'export',
-            arguments: { source: MINIMAL, format: 'pdf', now: '2025-01-15', delivery: 'inline' },
-        });
-        expect(result.isError).toBeFalsy();
-        const hint = result.content.find(
-            (c) =>
-                c.type === 'text' &&
-                'text' in c &&
-                (c as { text: string }).text.includes('configure an output folder'),
-        );
-        expect(hint).toBeDefined();
-    });
-});
-
-// ---- Determinism parity (export-determinism spec) ---------------------------
-
-describe('@nowline/mcp — determinism parity', () => {
-    it('render SVG via MCP equals exportDocument directly for the same inputs', async () => {
-        const { exportDocument } = await import('@nowline/export');
-        const fixedDate = '2025-01-15';
-        const today = new Date(`${fixedDate}T00:00:00Z`);
-        const dummyPath = path.join(tmpDir, 'unnamed.nowline');
-
-        // Direct kernel call
-        const host = {
-            async readSource(p: string): Promise<string> {
-                const { readFile } = await import('node:fs/promises');
-                return readFile(p, 'utf-8');
-            },
-            async readAsset(ref: string): Promise<Uint8Array> {
-                const { readFile } = await import('node:fs/promises');
-                const bytes = await readFile(path.resolve(path.dirname(dummyPath), ref));
-                return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-            },
-            async loadWasm(): Promise<ArrayBuffer> {
-                throw new Error('loadWasm not needed for SVG');
-            },
-        };
-
-        const directBytes = await exportDocument(
-            MINIMAL,
-            'svg',
-            {
-                sourcePath: dummyPath,
-                today,
-                locale: 'en-US',
-                theme: 'light',
-            },
-            host,
-        );
-        const directSvg = new TextDecoder('utf-8').decode(directBytes);
-
-        // MCP tool call
-        const mcpResult = await client.callTool({
-            name: 'render',
-            arguments: { source: MINIMAL, format: 'svg', now: fixedDate },
-        });
-        expect(mcpResult.isError).toBeFalsy();
-        const svgBlock = mcpResult.content.find((c) => c.type === 'text') as
-            | { type: 'text'; text: string }
-            | undefined;
-        expect(svgBlock).toBeDefined();
-        expect(svgBlock!.text).toBe(directSvg);
-    });
-});
-
-// ---- Non-working display (m2p phase 4) --------------------------------------
-
-// `nonWorking` on `render` and `export` is the render-time option of the
-// non-working display. Precedence: the argument, then the file's
-// `default roadmap non-working:` key, then hide. Unset stays undefined.
-const NW_BODY = [
-    'roadmap biz "Business" start:2026-01-05 scale:1w calendar:business',
-    '',
-    'swimlane eng "Engineering"',
-    '  item w1 "W1" duration:1w',
-    '  item w2 "W2" duration:1w',
-].join('\n');
-const NW_PLAIN = `nowline v1\n\n${NW_BODY}`;
-const NW_FILE_SHOW = `nowline v1\n\nconfig\n\ndefault roadmap non-working:show\n\n${NW_BODY}`;
-const NW_LAYER = 'data-layer="non-working"';
-
-function textBlocks(result: { content: Array<{ type: string }> }): string[] {
-    return result.content
-        .filter((c): c is { type: 'text'; text: string } => c.type === 'text' && 'text' in c)
-        .map((c) => c.text);
-}
-
-function svgOf(result: { content: Array<{ type: string }> }): string {
-    const svg = textBlocks(result).find((t) => t.trimStart().startsWith('<svg'));
-    expect(svg, 'an inline svg block').toBeDefined();
-    return svg as string;
-}
-
-describe('@nowline/mcp — non-working display', () => {
-    it('render with nonWorking show adds the non-working layer', async () => {
-        const result = await client.callTool({
-            name: 'render',
-            arguments: { source: NW_PLAIN, format: 'svg', now: '2026-01-07', nonWorking: 'show' },
-        });
-        expect(result.isError).toBeFalsy();
-        expect(svgOf(result)).toContain(NW_LAYER);
-    });
-
-    it('render of a file-show source with no argument has the layer', async () => {
-        const result = await client.callTool({
-            name: 'render',
-            arguments: { source: NW_FILE_SHOW, format: 'svg', now: '2026-01-07' },
-        });
-        expect(result.isError).toBeFalsy();
-        expect(svgOf(result)).toContain(NW_LAYER);
-    });
-
-    it('render of a file-show source with nonWorking hide has no layer', async () => {
-        const result = await client.callTool({
-            name: 'render',
-            arguments: {
-                source: NW_FILE_SHOW,
-                format: 'svg',
-                now: '2026-01-07',
-                nonWorking: 'hide',
-            },
-        });
-        expect(result.isError).toBeFalsy();
-        expect(svgOf(result)).not.toContain(NW_LAYER);
-    });
-
-    it('render rejects a value other than hide or show', async () => {
-        const result = await client.callTool({
-            name: 'render',
-            arguments: { source: NW_PLAIN, format: 'svg', nonWorking: 'maybe' },
-        });
-        expect(result.isError).toBe(true);
-    });
-
-    it('render parity: the MCP svg equals exportDocument with the same nonWorking', async () => {
-        const { exportDocument } = await import('@nowline/export');
-        const { readFile } = await import('node:fs/promises');
-        const dummyPath = path.join(tmpDir, 'unnamed.nowline');
-        const host = {
-            readSource: (p: string): Promise<string> => readFile(p, 'utf-8'),
-            async readAsset(): Promise<Uint8Array> {
-                throw new Error('no assets');
-            },
-            async loadWasm(): Promise<ArrayBuffer> {
-                throw new Error('loadWasm not needed for SVG');
-            },
-        };
-        for (const nonWorking of ['show', 'hide', undefined] as const) {
-            const direct = await exportDocument(
-                NW_FILE_SHOW,
-                'svg',
-                {
-                    sourcePath: dummyPath,
-                    today: new Date('2026-01-07T00:00:00Z'),
-                    locale: 'en-US',
-                    theme: 'light',
-                    nonWorking,
-                },
-                host,
-            );
-            const viaMcp = await client.callTool({
-                name: 'render',
-                arguments: {
-                    source: NW_FILE_SHOW,
-                    format: 'svg',
-                    now: '2026-01-07',
-                    ...(nonWorking ? { nonWorking } : {}),
-                },
+        describe('@nowline/mcp — tool list and annotations', () => {
+            it('lists the expected set of tools', async () => {
+                const { tools } = await client.listTools();
+                const names = tools.map((t) => t.name).sort();
+                expect(names).toEqual([...EXPECTED_TOOLS_JSON].sort());
             });
-            expect(svgOf(viaMcp), `nonWorking ${nonWorking}`).toBe(
-                new TextDecoder('utf-8').decode(direct),
-            );
-        }
-    });
 
-    it('export svg with nonWorking show adds the layer', async () => {
-        const result = await client.callTool({
-            name: 'export',
-            arguments: { source: NW_PLAIN, format: 'svg', now: '2026-01-07', nonWorking: 'show' },
-        });
-        expect(result.isError).toBeFalsy();
-        expect(svgOf(result)).toContain(NW_LAYER);
-    });
-
-    it('export svg of a file-show source with no argument has the layer', async () => {
-        const result = await client.callTool({
-            name: 'export',
-            arguments: { source: NW_FILE_SHOW, format: 'svg', now: '2026-01-07' },
-        });
-        expect(result.isError).toBeFalsy();
-        expect(svgOf(result)).toContain(NW_LAYER);
-    });
-
-    it('export svg of a file-show source with nonWorking hide has no layer', async () => {
-        const result = await client.callTool({
-            name: 'export',
-            arguments: {
-                source: NW_FILE_SHOW,
-                format: 'svg',
-                now: '2026-01-07',
-                nonWorking: 'hide',
-            },
-        });
-        expect(result.isError).toBeFalsy();
-        expect(svgOf(result)).not.toContain(NW_LAYER);
-    });
-
-    it('the lean preview payload carries nonWorking when set, and omits it when unset', async () => {
-        const { client: uiClient, cleanup } = await connectUiClient({
-            [MCP_UI_EXTENSION]: { mimeTypes: ['text/html;profile=mcp-app'] },
-        });
-        try {
-            const payloadOf = async (args: Record<string, unknown>) => {
-                const result = await uiClient.callTool({ name: 'render', arguments: args });
-                expect(result.isError).toBeFalsy();
-                const block = textBlocks(result).find((t) =>
-                    t.includes('"kind":"nowline.preview"'),
-                );
-                expect(block, 'a lean preview block').toBeDefined();
-                return JSON.parse(block as string) as Record<string, unknown>;
-            };
-            const withShow = await payloadOf({ source: NW_PLAIN, nonWorking: 'show' });
-            expect(withShow.nonWorking).toBe('show');
-            const withHide = await payloadOf({ source: NW_FILE_SHOW, nonWorking: 'hide' });
-            expect(withHide.nonWorking).toBe('hide');
-            const unset = await payloadOf({ source: NW_FILE_SHOW });
-            expect('nonWorking' in unset).toBe(false);
-        } finally {
-            await cleanup();
-        }
-    });
-
-    it('parsePreviewFromArguments maps nonWorking and drops anything but hide or show', () => {
-        expect(
-            parsePreviewFromArguments({ source: NW_PLAIN, nonWorking: 'show' })?.nonWorking,
-        ).toBe('show');
-        expect(
-            parsePreviewFromArguments({ source: NW_PLAIN, nonWorking: 'hide' })?.nonWorking,
-        ).toBe('hide');
-        expect(parsePreviewFromArguments({ source: NW_PLAIN })?.nonWorking).toBeUndefined();
-        expect(
-            parsePreviewFromArguments({ source: NW_PLAIN, nonWorking: 'maybe' })?.nonWorking,
-        ).toBeUndefined();
-        expect(parsePreviewFromArguments({ source: NW_PLAIN, nonWorking: 1 })?.nonWorking).toBe(
-            undefined,
-        );
-    });
-
-    it('render layout insights follow the display: a 2w "Search" bar spills under hide, not show', async () => {
-        // Drawn at full width under show, the two-week bar is wider, so the
-        // title that spills under hide (NL.I1000) fits. The insights must see
-        // the same display the render uses.
-        const source = [
-            'nowline v1',
-            '',
-            'roadmap r "R" start:2026-01-05 scale:1w calendar:business',
-            '',
-            'swimlane eng "Engineering"',
-            '  item x "Search" duration:2w',
-        ].join('\n');
-        const insightsFor = async (nonWorking: 'hide' | 'show') => {
-            const result = await client.callTool({
-                name: 'render',
-                arguments: { source, format: 'svg', now: '2026-01-07', nonWorking },
+            it('read-only tools carry readOnlyHint + idempotentHint + title + openWorldHint', async () => {
+                const { tools } = await client.listTools();
+                const readOnly = ['validate', 'read', 'list', 'share', 'convert', 'capabilities'];
+                for (const name of readOnly) {
+                    const tool = tools.find((t) => t.name === name);
+                    expect(tool, `tool ${name} missing`).toBeDefined();
+                    expect(tool!.annotations?.readOnlyHint, `${name} readOnlyHint`).toBe(true);
+                    expect(tool!.annotations?.idempotentHint, `${name} idempotentHint`).toBe(true);
+                    expect(typeof tool!.annotations?.title, `${name} title`).toBe('string');
+                    expect(tool!.annotations!.title!.length, `${name} title`).toBeGreaterThan(0);
+                    expect(tool!.annotations?.openWorldHint, `${name} openWorldHint`).toBe(false);
+                }
             });
-            expect(result.isError).toBeFalsy();
-            return (
-                (result.structuredContent as { insights?: Array<{ code: string }> }).insights ?? []
-            ).map((i) => i.code);
-        };
-        expect(await insightsFor('hide')).toEqual(['NL.I1000']);
-        expect(await insightsFor('show')).toEqual([]);
-    });
 
-    it('toNonWorkingOverride maps a payload value to the shell dropdown value', () => {
-        expect(toNonWorkingOverride('show')).toBe('show');
-        expect(toNonWorkingOverride('hide')).toBe('hide');
-        expect(toNonWorkingOverride(undefined)).toBe('file');
-        expect(toNonWorkingOverride('maybe')).toBe('file');
-    });
-
-    it('parsePreviewFromContent keeps nonWorking from the lean block', () => {
-        const lean = JSON.stringify({
-            kind: 'nowline.preview',
-            source: NW_PLAIN,
-            nonWorking: 'show',
-        });
-        expect(parsePreviewFromContent([{ type: 'text', text: lean }])?.nonWorking).toBe('show');
-    });
-});
-
-// ---- Now-line (`now` on render and export) ----------------------------------
-
-// `now` follows the CLI's `--now`: a YYYY-MM-DD date, omitted for today's local
-// civil date, or `-` to suppress the now-line.
-const NOW_LAYER = 'data-layer="nowline"';
-
-function isoDaysFromToday(days: number): string {
-    const now = new Date();
-    return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + days))
-        .toISOString()
-        .slice(0, 10);
-}
-
-// A roadmap that starts two weeks ago and runs eight weeks, so today (and the
-// explicit date below) fall inside it and the now-line is drawn.
-function sourceSpanningToday(): string {
-    return [
-        'nowline v1',
-        '',
-        `roadmap r "R" start:${isoDaysFromToday(-14)} scale:1w`,
-        '',
-        'swimlane eng "Engineering"',
-        '  item x "X" duration:8w',
-    ].join('\n');
-}
-
-describe('@nowline/mcp — now-line', () => {
-    it('render and export describe omitted as today and "-" as suppress', async () => {
-        const { tools } = await client.listTools();
-        for (const name of ['render', 'export']) {
-            const tool = tools.find((t) => t.name === name);
-            const now = (tool?.inputSchema.properties as Record<string, { description?: string }>)
-                ?.now;
-            expect(now?.description, `${name} now description`).toBe(
-                "Now-line date as YYYY-MM-DD. Omit to draw it at today's date in `timezone` " +
-                    "(the server's local zone when `timezone` is omitted too); " +
-                    'pass "-" to suppress the now-line (same as the CLI\'s `--now -`).',
-            );
-        }
-    });
-
-    it('render with now omitted draws the now-line at today', async () => {
-        const source = sourceSpanningToday();
-        const omitted = await client.callTool({
-            name: 'render',
-            arguments: { source, format: 'svg' },
-        });
-        expect(omitted.isError).toBeFalsy();
-        expect(svgOf(omitted)).toContain(NOW_LAYER);
-        const explicitToday = await client.callTool({
-            name: 'render',
-            arguments: { source, format: 'svg', now: isoDaysFromToday(0) },
-        });
-        expect(svgOf(omitted)).toBe(svgOf(explicitToday));
-    });
-
-    it('render with now "-" suppresses the now-line', async () => {
-        const source = sourceSpanningToday();
-        const result = await client.callTool({
-            name: 'render',
-            arguments: { source, format: 'svg', now: '-' },
-        });
-        expect(result.isError).toBeFalsy();
-        expect(svgOf(result)).not.toContain(NOW_LAYER);
-    });
-
-    it('render with an explicit date draws the now-line', async () => {
-        const result = await client.callTool({
-            name: 'render',
-            arguments: { source: sourceSpanningToday(), format: 'svg', now: isoDaysFromToday(7) },
-        });
-        expect(result.isError).toBeFalsy();
-        expect(svgOf(result)).toContain(NOW_LAYER);
-    });
-
-    it('export with now "-" suppresses the now-line; omitted draws it', async () => {
-        const source = sourceSpanningToday();
-        const exportSvg = async (args: Record<string, unknown>) => {
-            const result = await client.callTool({
-                name: 'export',
-                arguments: { source, format: 'svg', ...args },
+            it('list-* tools carry readOnlyHint + idempotentHint + title + openWorldHint', async () => {
+                const { tools } = await client.listTools();
+                const listTools = [
+                    'list-themes',
+                    'list-icons',
+                    'list-locales',
+                    'list-formats',
+                    'list-templates',
+                ];
+                for (const name of listTools) {
+                    const tool = tools.find((t) => t.name === name);
+                    expect(tool, `tool ${name} missing`).toBeDefined();
+                    expect(tool!.annotations?.readOnlyHint, `${name} readOnlyHint`).toBe(true);
+                    expect(tool!.annotations?.idempotentHint, `${name} idempotentHint`).toBe(true);
+                    expect(typeof tool!.annotations?.title, `${name} title`).toBe('string');
+                    expect(tool!.annotations!.title!.length, `${name} title`).toBeGreaterThan(0);
+                    expect(tool!.annotations?.openWorldHint, `${name} openWorldHint`).toBe(false);
+                }
             });
-            expect(result.isError).toBeFalsy();
-            return svgOf(result);
-        };
-        expect(await exportSvg({ now: '-' })).not.toContain(NOW_LAYER);
-        expect(await exportSvg({})).toContain(NOW_LAYER);
-    });
 
-    it('render and export reject a now that is neither YYYY-MM-DD nor "-"', async () => {
-        for (const name of ['render', 'export']) {
-            for (const now of ['none', 'today', '2026-1-5']) {
+            it('discovery tools carry title + openWorldHint', async () => {
+                const { tools } = await client.listTools();
+                for (const name of ['reference', 'examples', 'schema']) {
+                    const tool = tools.find((t) => t.name === name);
+                    expect(tool, `tool ${name} missing`).toBeDefined();
+                    expect(typeof tool!.annotations?.title, `${name} title`).toBe('string');
+                    expect(tool!.annotations!.title!.length, `${name} title`).toBeGreaterThan(0);
+                    expect(tool!.annotations?.openWorldHint, `${name} openWorldHint`).toBe(false);
+                }
+            });
+
+            it('create carries destructiveHint + idempotentHint + title + openWorldHint', async () => {
+                const { tools } = await client.listTools();
+                const create = tools.find((t) => t.name === 'create');
+                expect(create).toBeDefined();
+                expect(create!.annotations?.destructiveHint).toBe(true);
+                expect(create!.annotations?.idempotentHint).toBe(true);
+                expect(create!.annotations?.title).toBe('Create Roadmap');
+                expect(create!.annotations?.openWorldHint).toBe(false);
+            });
+
+            it('delete carries destructiveHint + title + openWorldHint', async () => {
+                const { tools } = await client.listTools();
+                const del = tools.find((t) => t.name === 'delete');
+                expect(del).toBeDefined();
+                expect(del!.annotations?.destructiveHint).toBe(true);
+                expect(del!.annotations?.title).toBe('Delete Roadmap');
+                expect(del!.annotations?.openWorldHint).toBe(false);
+            });
+
+            it('update carries destructiveHint + idempotentHint + title + openWorldHint', async () => {
+                const { tools } = await client.listTools();
+                const update = tools.find((t) => t.name === 'update');
+                expect(update).toBeDefined();
+                expect(update!.annotations?.destructiveHint).toBe(true);
+                expect(update!.annotations?.idempotentHint).toBe(true);
+                expect(update!.annotations?.title).toBe('Update Roadmap');
+                expect(update!.annotations?.openWorldHint).toBe(false);
+            });
+
+            it('tools declare an outputSchema', async () => {
+                const { tools } = await client.listTools();
+                for (const tool of tools) {
+                    expect(tool.outputSchema, `${tool.name} missing outputSchema`).toBeDefined();
+                }
+            });
+
+            it('render declares MCP Apps _meta.ui.resourceUri and openai/outputTemplate alias', async () => {
+                const { tools } = await client.listTools();
+                const render = tools.find((t) => t.name === 'render');
+                expect(render).toBeDefined();
+                const meta = render!._meta as Record<string, unknown>;
+                const ui = meta.ui as { resourceUri?: string } | undefined;
+                expect(ui?.resourceUri).toBe(PREVIEW_UI_URI);
+                expect(meta['openai/outputTemplate']).toBe(PREVIEW_UI_URI);
+            });
+
+            it('resources declare a human-readable title', async () => {
+                const { resources } = await client.listResources();
+                for (const resource of resources) {
+                    expect(typeof resource.title, `${resource.uri} title`).toBe('string');
+                    expect(resource.title!.length, `${resource.uri} title`).toBeGreaterThan(0);
+                }
+            });
+
+            it('prompts declare a human-readable title', async () => {
+                const { prompts } = await client.listPrompts();
+                for (const prompt of prompts) {
+                    expect(typeof prompt.title, `${prompt.name} title`).toBe('string');
+                    expect(prompt.title!.length, `${prompt.name} title`).toBeGreaterThan(0);
+                }
+            });
+        });
+
+        // ---- structured path / fs errors --------------------------------------------
+
+        describe('@nowline/mcp — structured path and fs errors', () => {
+            function errorPayload(result: Awaited<ReturnType<Client['callTool']>>) {
+                const textBlock = result.content.find((c) => c.type === 'text') as
+                    | { type: 'text'; text: string }
+                    | undefined;
+                expect(textBlock).toBeDefined();
+                return JSON.parse(textBlock!.text) as {
+                    ok: boolean;
+                    error: { code: string; message: string };
+                };
+            }
+
+            it('read on a missing path returns isError with NL.MCP.NOT_FOUND', async () => {
                 const result = await client.callTool({
-                    name,
-                    arguments: { source: MINIMAL, format: 'svg', now },
+                    name: 'read',
+                    arguments: { path: 'missing.nowline' },
                 });
-                expect(result.isError, `${name} now=${now}`).toBe(true);
+                expect(result.isError).toBe(true);
+                const payload = errorPayload(result);
+                expect(payload.ok).toBe(false);
+                expect(payload.error.code).toBe('NL.MCP.NOT_FOUND');
+            });
+
+            it('read on a path outside the allowed root returns isError with NL.MCP.OUT_OF_ROOT', async () => {
+                const result = await client.callTool({
+                    name: 'read',
+                    arguments: { path: path.join('..', 'outside-root.nowline') },
+                });
+                expect(result.isError).toBe(true);
+                const payload = errorPayload(result);
+                expect(payload.error.code).toBe('NL.MCP.OUT_OF_ROOT');
+            });
+
+            it('delete on a missing path returns isError with NL.MCP.NOT_FOUND', async () => {
+                const result = await client.callTool({
+                    name: 'delete',
+                    arguments: { path: 'missing.nowline' },
+                });
+                expect(result.isError).toBe(true);
+                const payload = errorPayload(result);
+                expect(payload.error.code).toBe('NL.MCP.NOT_FOUND');
+            });
+
+            it('delete on a path outside the allowed root returns isError with NL.MCP.OUT_OF_ROOT', async () => {
+                const result = await client.callTool({
+                    name: 'delete',
+                    arguments: { path: path.join('..', 'outside-root.nowline') },
+                });
+                expect(result.isError).toBe(true);
+                const payload = errorPayload(result);
+                expect(payload.error.code).toBe('NL.MCP.OUT_OF_ROOT');
+            });
+        });
+
+        // ---- validate ---------------------------------------------------------------
+
+        describe('@nowline/mcp — validate', () => {
+            it('returns ok=true + empty diagnostics for valid source', async () => {
+                const result = await client.callTool({
+                    name: 'validate',
+                    arguments: { source: MINIMAL },
+                });
+                expect(result.isError).toBeFalsy();
+                const structured = result.structuredContent as {
+                    ok: boolean;
+                    diagnostics: unknown[];
+                };
+                expect(structured.ok).toBe(true);
+                expect(structured.diagnostics).toEqual([]);
+            });
+
+            it('returns ok=false + diagnostics for invalid source', async () => {
+                const result = await client.callTool({
+                    name: 'validate',
+                    arguments: { source: INVALID_SOURCE },
+                });
+                const structured = result.structuredContent as {
+                    ok: boolean;
+                    diagnostics: unknown[];
+                };
+                expect(structured.ok).toBe(false);
+                expect(structured.diagnostics.length).toBeGreaterThan(0);
+            });
+
+            it('returns NL.E0004 for swimlane-less source', async () => {
+                const result = await client.callTool({
+                    name: 'validate',
+                    arguments: { source: NO_SWIMLANE },
+                });
+                const structured = result.structuredContent as {
+                    ok: boolean;
+                    diagnostics: Array<{ code: string }>;
+                };
+                expect(structured.diagnostics.some((d) => d.code === 'NL.E0004')).toBe(true);
+            });
+
+            it('returns NL.E0600 for item without duration or size', async () => {
+                const result = await client.callTool({
+                    name: 'validate',
+                    arguments: { source: ITEM_NO_DURATION },
+                });
+                const structured = result.structuredContent as {
+                    diagnostics: Array<{ code: string }>;
+                };
+                expect(structured.diagnostics.some((d) => d.code === 'NL.E0600')).toBe(true);
+            });
+
+            it('structuredContent matches text content', async () => {
+                const result = await client.callTool({
+                    name: 'validate',
+                    arguments: { source: MINIMAL },
+                });
+                const textBlock = result.content.find((c) => c.type === 'text') as
+                    | { type: 'text'; text: string }
+                    | undefined;
+                expect(textBlock).toBeDefined();
+                const fromText = JSON.parse(textBlock!.text) as {
+                    ok: boolean;
+                    diagnostics: unknown[];
+                };
+                const structured = result.structuredContent as typeof fromText;
+                expect(structured.ok).toBe(fromText.ok);
+                expect(structured.diagnostics).toEqual(fromText.diagnostics);
+            });
+        });
+
+        // ---- render/export validation errors ----------------------------------------
+
+        describe('@nowline/mcp — render/export structured errors', () => {
+            it('render returns isError with structured diagnostics on invalid source', async () => {
+                const result = await client.callTool({
+                    name: 'render',
+                    arguments: { source: INVALID_SOURCE, format: 'svg', now: '2025-01-15' },
+                });
+                expect(result.isError).toBe(true);
+                const textBlock = result.content.find((c) => c.type === 'text') as
+                    | { type: 'text'; text: string }
+                    | undefined;
+                expect(textBlock).toBeDefined();
+                const parsed = JSON.parse(textBlock!.text) as {
+                    ok: boolean;
+                    diagnostics: Array<{ code: string }>;
+                };
+                expect(parsed.ok).toBe(false);
+                expect(parsed.diagnostics.length).toBeGreaterThan(0);
+                expect(parsed.diagnostics[0].code).not.toBe('unknown');
+            });
+
+            it('export returns isError with structured diagnostics on invalid source', async () => {
+                const result = await client.callTool({
+                    name: 'export',
+                    arguments: { source: INVALID_SOURCE, format: 'html' },
+                });
+                expect(result.isError).toBe(true);
+                const textBlock = result.content.find((c) => c.type === 'text') as
+                    | { type: 'text'; text: string }
+                    | undefined;
+                expect(textBlock).toBeDefined();
+                const parsed = JSON.parse(textBlock!.text) as {
+                    ok: boolean;
+                    diagnostics: unknown[];
+                };
+                expect(parsed.ok).toBe(false);
+                expect(parsed.diagnostics.length).toBeGreaterThan(0);
+            });
+
+            function errorPayload(result: Awaited<ReturnType<Client['callTool']>>) {
+                const textBlock = result.content.find((c) => c.type === 'text') as
+                    | { type: 'text'; text: string }
+                    | undefined;
+                expect(textBlock).toBeDefined();
+                return JSON.parse(textBlock!.text) as {
+                    ok: boolean;
+                    error: { code: string; message: string };
+                };
             }
-        }
-    });
 
-    it('the lean preview payload passes "-" through and the shell maps it to hide', async () => {
-        const { client: uiClient, cleanup } = await connectUiClient({
-            [MCP_UI_EXTENSION]: { mimeTypes: ['text/html;profile=mcp-app'] },
-        });
-        try {
-            const result = await uiClient.callTool({
-                name: 'render',
-                arguments: { source: MINIMAL, now: '-' },
+            it('render with an out-of-root output returns OUT_OF_ROOT naming the output path', async () => {
+                const outside = path.join('..', 'escape.svg');
+                const result = await client.callTool({
+                    name: 'render',
+                    arguments: {
+                        source: MINIMAL,
+                        format: 'svg',
+                        now: '2025-01-15',
+                        output: outside,
+                    },
+                });
+                expect(result.isError).toBe(true);
+                const payload = errorPayload(result);
+                expect(payload.error.code).toBe('NL.MCP.OUT_OF_ROOT');
+                // The guard must reference the offending output path, not the input.
+                expect(payload.error.message).toContain('escape.svg');
             });
-            expect(result.isError).toBeFalsy();
-            const block = textBlocks(result).find((t) => t.includes('"kind":"nowline.preview"'));
-            expect(block, 'a lean preview block').toBeDefined();
-            expect((JSON.parse(block as string) as { now?: string }).now).toBe('-');
-        } finally {
-            await cleanup();
-        }
-    });
 
-    it('toNowOverride maps a payload now to the shell now-line value', () => {
-        expect(toNowOverride('-')).toBe('hide');
-        expect(toNowOverride(undefined)).toBe('today');
-        expect(toNowOverride('')).toBe('today');
-        expect(toNowOverride('2026-01-07')).toBe('2026-01-07');
-    });
-});
+            it('export with an out-of-root output returns OUT_OF_ROOT naming the output path', async () => {
+                const outside = path.join('..', 'escape.pdf');
+                const result = await client.callTool({
+                    name: 'export',
+                    arguments: { source: MINIMAL, format: 'pdf', output: outside },
+                });
+                expect(result.isError).toBe(true);
+                const payload = errorPayload(result);
+                expect(payload.error.code).toBe('NL.MCP.OUT_OF_ROOT');
+                expect(payload.error.message).toContain('escape.pdf');
+            });
+        });
 
-// ---- MCP Apps preview (lean vs full result) ---------------------------------
+        // ---- wave-rule include diagnostics (specs/waves.md §6.1) --------------------
 
-const MCP_UI_EXTENSION = 'io.modelcontextprotocol/ui';
+        describe('@nowline/mcp — wave-rule include diagnostics', () => {
+            // The include is on line 3; the parent declares waves w1 and w2.
+            const parent = (child: string) =>
+                [
+                    'nowline v1',
+                    '',
+                    `include "./${child}"`,
+                    '',
+                    'roadmap r "R" start:2026-01-05',
+                    'wave w1',
+                    'wave w2',
+                    'swimlane a "A"',
+                    '  item x duration:1w wave:w1',
+                ].join('\n');
 
-async function connectUiClient(
-    uiCaps: Record<string, unknown>,
-): Promise<{ client: Client; cleanup: () => Promise<void> }> {
-    const server = createMcpServer({ allowedRoot: tmpDir });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    const uiClient = new Client({ name: 'ui-test-client', version: '1.0.0' });
-    uiClient.registerCapabilities({ extensions: uiCaps });
-    await uiClient.connect(clientTransport);
-    return {
-        client: uiClient,
-        cleanup: async () => {
-            try {
-                await clientTransport.close();
-            } catch {
-                /* best-effort */
+            beforeAll(() => {
+                const dir = path.join(tmpDir, 'waves');
+                mkdirSync(dir, { recursive: true });
+                writeFileSync(path.join(dir, 'parent.nowline'), parent('child.nowline'), 'utf-8');
+                writeFileSync(
+                    path.join(dir, 'child.nowline'),
+                    'swimlane c "C"\n  item y duration:1w\n',
+                    'utf-8',
+                );
+                writeFileSync(
+                    path.join(dir, 'missing-parent.nowline'),
+                    parent('missing.nowline'),
+                    'utf-8',
+                );
+                // Mismatched waves vs child.nowline (NL.E0202) plus a missing include.
+                writeFileSync(
+                    path.join(dir, 'combo-parent.nowline'),
+                    parent('child.nowline').replace(
+                        'include "./child.nowline"',
+                        'include "./child.nowline"\ninclude "./missing.nowline"',
+                    ),
+                    'utf-8',
+                );
+                writeFileSync(
+                    path.join(dir, 'warn-parent.nowline'),
+                    'include "./warn-child.nowline"\nroadmap r "R"\nswimlane a "A"\n  item x duration:1w\n',
+                    'utf-8',
+                );
+                // Include rule 13: the unterminated string is a lexer error on line 4.
+                writeFileSync(
+                    path.join(dir, 'broken-parent.nowline'),
+                    'include "./broken-child.nowline"\nroadmap r "R"\nswimlane a "A"\n  item x duration:1w\n',
+                    'utf-8',
+                );
+                writeFileSync(
+                    path.join(dir, 'broken-child.nowline'),
+                    'roadmap c "C"\nswimlane c "C"\n  item y duration:1w\nswimlane "unterminated\n',
+                    'utf-8',
+                );
+                writeFileSync(
+                    path.join(dir, 'warn-child.nowline'),
+                    'swimlane c "C"\n  item y duration:1w wave:w1\n',
+                    'utf-8',
+                );
+            });
+
+            type Diag = { file: string; line: number; severity: string; code: string };
+            const parentPath = () => path.join(tmpDir, 'waves', 'parent.nowline');
+            function diagnosticsOf(result: Awaited<ReturnType<Client['callTool']>>) {
+                const textBlock = result.content.find((c) => c.type === 'text') as
+                    | { type: 'text'; text: string }
+                    | undefined;
+                expect(textBlock).toBeDefined();
+                return JSON.parse(textBlock!.text) as { ok: boolean; diagnostics: Diag[] };
             }
-            try {
-                await serverTransport.close();
-            } catch {
-                /* best-effort */
-            }
-        },
-    };
-}
+            const brief = (d: Diag) => [d.code, d.severity, d.file, d.line];
 
-describe('@nowline/mcp — MCP Apps preview', () => {
-    it('default client (no UI capability) returns full SVG inline', async () => {
-        const result = await client.callTool({
-            name: 'render',
-            arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
-        });
-        expect(result.isError).toBeFalsy();
-        const svgBlock = result.content.find(
-            (c) => c.type === 'text' && 'text' in c && c.text.trimStart().startsWith('<svg'),
-        );
-        expect(svgBlock).toBeDefined();
-        const previewBlock = result.content.find(
-            (c) => c.type === 'text' && 'text' in c && c.text.includes('"kind":"nowline.preview"'),
-        );
-        expect(previewBlock).toBeUndefined();
-    });
-
-    it('client with extensions[io.modelcontextprotocol/ui] returns lean nowline.preview JSON', async () => {
-        const { client: uiClient, cleanup } = await connectUiClient({
-            [MCP_UI_EXTENSION]: { mimeTypes: ['text/html;profile=mcp-app'] },
-        });
-        try {
-            const result = await uiClient.callTool({
-                name: 'render',
-                arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
+            it('validate reports NL.E0202 with file and line, and ok=false', async () => {
+                const result = await client.callTool({
+                    name: 'validate',
+                    arguments: { path: 'waves/parent.nowline' },
+                });
+                const structured = result.structuredContent as { ok: boolean; diagnostics: Diag[] };
+                expect(structured.ok).toBe(false);
+                expect(structured.diagnostics.map(brief)).toEqual([
+                    ['NL.E0202', 'error', parentPath(), 3],
+                ]);
             });
-            expect(result.isError).toBeFalsy();
-            const previewBlock = result.content.find(
-                (c) =>
-                    c.type === 'text' && 'text' in c && c.text.includes('"kind":"nowline.preview"'),
-            ) as { type: 'text'; text: string } | undefined;
-            expect(previewBlock).toBeDefined();
-            const parsed = JSON.parse(previewBlock!.text) as {
-                kind: string;
-                source: string;
-            };
-            expect(parsed.kind).toBe('nowline.preview');
-            expect(parsed.source).toBe(MINIMAL);
-            const svgBlock = result.content.find(
-                (c) => c.type === 'text' && 'text' in c && c.text.trimStart().startsWith('<svg'),
-            );
-            expect(svgBlock).toBeUndefined();
-        } finally {
-            await cleanup();
+
+            it('validate reports wave-rule warnings in a child and stays ok', async () => {
+                const result = await client.callTool({
+                    name: 'validate',
+                    arguments: { path: 'waves/warn-parent.nowline' },
+                });
+                const structured = result.structuredContent as { ok: boolean; diagnostics: Diag[] };
+                expect(structured.ok).toBe(true);
+                expect(structured.diagnostics.map(brief)).toEqual([
+                    ['NL.W0702', 'warning', path.join(tmpDir, 'waves', 'warn-child.nowline'), 2],
+                ]);
+            });
+
+            it("validate reports an included file's syntax error in that file", async () => {
+                const result = await client.callTool({
+                    name: 'validate',
+                    arguments: { path: 'waves/broken-parent.nowline' },
+                });
+                const structured = result.structuredContent as { ok: boolean; diagnostics: Diag[] };
+                expect(structured.ok).toBe(false);
+                expect(structured.diagnostics.map(brief)).toEqual([
+                    [
+                        'lexing-error',
+                        'error',
+                        path.join(tmpDir, 'waves', 'broken-child.nowline'),
+                        4,
+                    ],
+                ]);
+                expect((structured.diagnostics[0] as Diag & { column: number }).column).toBe(10);
+            });
+
+            const missingParentPath = () => path.join(tmpDir, 'waves', 'missing-parent.nowline');
+            const comboParentPath = () => path.join(tmpDir, 'waves', 'combo-parent.nowline');
+
+            it('validate reports a missing include as NL.E0203 on its include line', async () => {
+                const result = await client.callTool({
+                    name: 'validate',
+                    arguments: { path: 'waves/missing-parent.nowline' },
+                });
+                const structured = result.structuredContent as { ok: boolean; diagnostics: Diag[] };
+                expect(structured.ok).toBe(false);
+                expect(structured.diagnostics.map(brief)).toEqual([
+                    ['NL.E0203', 'error', missingParentPath(), 3],
+                ]);
+            });
+
+            it('render returns structured diagnostics for NL.E0202', async () => {
+                const result = await client.callTool({
+                    name: 'render',
+                    arguments: { path: 'waves/parent.nowline', format: 'svg', now: '2026-01-15' },
+                });
+                expect(result.isError).toBe(true);
+                const parsed = diagnosticsOf(result);
+                expect(parsed.ok).toBe(false);
+                expect(parsed.diagnostics.map(brief)).toEqual([
+                    ['NL.E0202', 'error', parentPath(), 3],
+                ]);
+            });
+
+            it('render in preview mode (no kernel run) still returns NL.E0202', async () => {
+                const result = await client.callTool({
+                    name: 'render',
+                    arguments: { path: 'waves/parent.nowline', now: '2026-01-15', preview: true },
+                });
+                expect(result.isError).toBe(true);
+                expect(diagnosticsOf(result).diagnostics.map(brief)).toEqual([
+                    ['NL.E0202', 'error', parentPath(), 3],
+                ]);
+            });
+
+            it('export returns structured diagnostics for NL.E0202', async () => {
+                const result = await client.callTool({
+                    name: 'export',
+                    arguments: { path: 'waves/parent.nowline', format: 'html' },
+                });
+                expect(result.isError).toBe(true);
+                expect(diagnosticsOf(result).diagnostics.map(brief)).toEqual([
+                    ['NL.E0202', 'error', parentPath(), 3],
+                ]);
+            });
+
+            it('render returns structured diagnostics for a missing include', async () => {
+                const result = await client.callTool({
+                    name: 'render',
+                    arguments: {
+                        path: 'waves/missing-parent.nowline',
+                        format: 'svg',
+                        now: '2026-01-15',
+                    },
+                });
+                expect(result.isError).toBe(true);
+                expect(diagnosticsOf(result).diagnostics.map(brief)).toEqual([
+                    ['NL.E0203', 'error', missingParentPath(), 3],
+                ]);
+            });
+
+            // Every include error is coded, so a missing include no longer hides the
+            // wave-rule diagnostics reported alongside it (specs/waves.md §6.1).
+            it('render reports a missing include with the wave-rule errors', async () => {
+                const result = await client.callTool({
+                    name: 'render',
+                    arguments: {
+                        path: 'waves/combo-parent.nowline',
+                        format: 'svg',
+                        now: '2026-01-15',
+                    },
+                });
+                expect(result.isError).toBe(true);
+                expect(diagnosticsOf(result).diagnostics.map(brief)).toEqual([
+                    ['NL.E0203', 'error', comboParentPath(), 4],
+                    ['NL.E0202', 'error', comboParentPath(), 3],
+                ]);
+            });
+
+            it('render in preview mode reports a missing include with the wave-rule errors', async () => {
+                const preview = await client.callTool({
+                    name: 'render',
+                    arguments: {
+                        path: 'waves/combo-parent.nowline',
+                        now: '2026-01-15',
+                        preview: true,
+                    },
+                });
+                expect(preview.isError).toBe(true);
+                expect(diagnosticsOf(preview).diagnostics.map(brief)).toEqual([
+                    ['NL.E0203', 'error', comboParentPath(), 4],
+                    ['NL.E0202', 'error', comboParentPath(), 3],
+                ]);
+            });
+
+            it('validate reports a missing include with the wave-rule errors', async () => {
+                const result = await client.callTool({
+                    name: 'validate',
+                    arguments: { path: 'waves/combo-parent.nowline' },
+                });
+                const structured = result.structuredContent as { ok: boolean; diagnostics: Diag[] };
+                expect(structured.ok).toBe(false);
+                expect(structured.diagnostics.map(brief)).toEqual([
+                    ['NL.E0203', 'error', comboParentPath(), 4],
+                    ['NL.E0202', 'error', comboParentPath(), 3],
+                ]);
+            });
+        });
+
+        // ---- discovery tools --------------------------------------------------------
+
+        describe('@nowline/mcp — discovery tools', () => {
+            it('reference returns non-empty text for condensed and full', async () => {
+                for (const format of ['condensed', 'full'] as const) {
+                    const result = await client.callTool({
+                        name: 'reference',
+                        arguments: { format },
+                    });
+                    expect(result.isError).toBeFalsy();
+                    const structured = result.structuredContent as { format: string; text: string };
+                    expect(structured.format).toBe(format);
+                    expect(structured.text.length).toBeGreaterThan(50);
+                }
+            });
+
+            it('examples returns catalog without name and specific source by name', async () => {
+                const catalog = await client.callTool({ name: 'examples', arguments: {} });
+                expect(catalog.isError).toBeFalsy();
+                const cat = catalog.structuredContent as { names: string[]; source: string };
+                expect(cat.names.length).toBeGreaterThan(0);
+                expect(cat.source).toContain('nowline v1');
+
+                const named = await client.callTool({
+                    name: 'examples',
+                    arguments: { name: 'minimal' },
+                });
+                expect(named.isError).toBeFalsy();
+                const one = named.structuredContent as { name: string; source: string };
+                expect(one.name).toBe('minimal');
+                expect(one.source).toContain('nowline v1');
+            });
+
+            it('schema returns expected key slices', async () => {
+                const result = await client.callTool({ name: 'schema', arguments: {} });
+                expect(result.isError).toBeFalsy();
+                const structured = result.structuredContent as {
+                    directiveKeys: string[];
+                    entityTypes: string[];
+                    itemPropertyKeys: string[];
+                    breakPropertyKeys: string[];
+                    configKeywords: string[];
+                    calendarDeclarationKeys: string[];
+                };
+                expect(structured.directiveKeys).toContain('start');
+                expect(structured.entityTypes).toContain('swimlane');
+                expect(structured.itemPropertyKeys).toContain('duration');
+                expect(structured.entityTypes).toContain('wave');
+                expect(structured.itemPropertyKeys).toContain('wave');
+                // Breaks (specs/break.md): the entity type and its three keys.
+                expect(structured.entityTypes).toContain('break');
+                expect(structured.breakPropertyKeys).toEqual(['after', 'before', 'duration']);
+                // `description` is a directive, not a property key (NL.W0700 warns on the property form).
+                expect(structured.itemPropertyKeys).not.toContain('description');
+                // Working calendar (m2p phase 5b): the declaration keywords and their keys.
+                expect(structured.configKeywords).toContain('non-working');
+                expect(structured.configKeywords).toContain('working');
+                expect(structured.calendarDeclarationKeys).toEqual([
+                    'date',
+                    'start',
+                    'end',
+                    'every',
+                ]);
+            });
+
+            it('reference with no format teaches the working calendar declarations', async () => {
+                const result = await client.callTool({ name: 'reference', arguments: {} });
+                expect(result.isError).toBeFalsy();
+                const structured = result.structuredContent as { format: string; text: string };
+                expect(structured.text).toContain('non-working');
+                expect(structured.text).toContain('## Working calendar');
+            });
+
+            it('reference with no format teaches the break line', async () => {
+                const result = await client.callTool({ name: 'reference', arguments: {} });
+                expect(result.isError).toBeFalsy();
+                const structured = result.structuredContent as { text: string };
+                expect(structured.text).toContain('## Breaks');
+                expect(structured.text).toContain('  break after:2w before:launch');
+            });
+        });
+
+        // ---- render review + insights -----------------------------------------------
+
+        describe('@nowline/mcp — render review and insights', () => {
+            it('render with review:true adds a review nudge on valid source', async () => {
+                const result = await client.callTool({
+                    name: 'render',
+                    arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15', review: true },
+                });
+                expect(result.isError).toBeFalsy();
+                const textBlock = result.content.find(
+                    (c) =>
+                        c.type === 'text' && 'text' in c && c.text.includes('Review this raster'),
+                );
+                expect(textBlock).toBeDefined();
+            });
+
+            it('render with review:true caps the review raster at 1024 px wide', async () => {
+                // ~38 weeks at 40 px/week is ~1520 px of timeline: wider than the cap.
+                const wide = [
+                    'nowline v1',
+                    '',
+                    'roadmap r "R" start:2026-01-05 scale:1w',
+                    '',
+                    'swimlane eng "Engineering"',
+                    '  item a "A" duration:12w',
+                    '  item b "B" duration:12w',
+                    '  item c "C" duration:14w',
+                ].join('\n');
+                const result = await client.callTool({
+                    name: 'render',
+                    arguments: { source: wide, format: 'svg', now: '2026-01-15', review: true },
+                });
+                expect(result.isError).toBeFalsy();
+                const image = result.content.find((c) => c.type === 'image') as
+                    | { type: 'image'; data: string }
+                    | undefined;
+                expect(image).toBeDefined();
+                // PNG IHDR: the pixel width is the big-endian uint32 at byte 16.
+                const png = Buffer.from(image?.data ?? '', 'base64');
+                expect(png.readUInt32BE(16)).toBeLessThanOrEqual(1024);
+            });
+
+            it('render format:png defaults to 2x and honours an explicit scale (kernel default is 1)', async () => {
+                const widthFor = async (scale?: number): Promise<number> => {
+                    const result = await client.callTool({
+                        name: 'render',
+                        arguments: {
+                            source: MINIMAL,
+                            format: 'png',
+                            now: '2026-01-15',
+                            ...(scale === undefined ? {} : { scale }),
+                        },
+                    });
+                    expect(result.isError).toBeFalsy();
+                    const image = result.content.find((c) => c.type === 'image') as
+                        | { type: 'image'; data: string }
+                        | undefined;
+                    expect(image).toBeDefined();
+                    return Buffer.from(image?.data ?? '', 'base64').readUInt32BE(16);
+                };
+                const unset = await widthFor();
+                const one = await widthFor(1);
+                expect(unset).toBe(one * 2);
+                expect(await widthFor(2)).toBe(unset);
+            });
+
+            it('validate on valid source can return insights and hint for spill-prone source', async () => {
+                const longTitle = [
+                    'nowline v1',
+                    '',
+                    'roadmap r "R" start:2026-01-05 scale:1w',
+                    '',
+                    'swimlane eng "Engineering"',
+                    '  item x "This title is far too long to fit inside a one-week bar" duration:1w',
+                ].join('\n');
+                const result = await client.callTool({
+                    name: 'validate',
+                    arguments: { source: longTitle },
+                });
+                expect(result.isError).toBeFalsy();
+                const structured = result.structuredContent as {
+                    ok: boolean;
+                    insights?: Array<{ code: string }>;
+                };
+                expect(structured.ok).toBe(true);
+                expect(structured.insights?.some((i) => i.code === 'NL.I1000')).toBe(true);
+                const hintBlock = result.content.find(
+                    (c) => c.type === 'text' && 'text' in c && c.text.includes('review:true'),
+                );
+                expect(hintBlock).toBeDefined();
+            });
+        });
+
+        // ---- create / update validation gating -------------------------------------
+
+        describe('@nowline/mcp — create/update validation gating', () => {
+            it('create rejects invalid source with isError=true', async () => {
+                const result = await client.callTool({
+                    name: 'create',
+                    arguments: { path: 'bad.nowline', source: INVALID_SOURCE },
+                });
+                expect(result.isError).toBe(true);
+            });
+
+            it('create writes a valid file', async () => {
+                const result = await client.callTool({
+                    name: 'create',
+                    arguments: { path: 'created.nowline', source: MINIMAL },
+                });
+                expect(result.isError).toBeFalsy();
+                const structured = result.structuredContent as { ok: boolean; path: string };
+                expect(structured.ok).toBe(true);
+                expect(structured.path).toContain('created.nowline');
+            });
+
+            it('update rejects invalid source with isError=true', async () => {
+                const result = await client.callTool({
+                    name: 'update',
+                    arguments: { path: 'smoke.nowline', source: INVALID_SOURCE },
+                });
+                expect(result.isError).toBe(true);
+            });
+
+            it('update accepts valid source', async () => {
+                const result = await client.callTool({
+                    name: 'update',
+                    arguments: { path: 'smoke.nowline', source: MINIMAL },
+                });
+                expect(result.isError).toBeFalsy();
+                const structured = result.structuredContent as { ok: boolean; path: string };
+                expect(structured.ok).toBe(true);
+            });
+        });
+
+        // ---- convert round-trip -----------------------------------------------------
+
+        describe('@nowline/mcp — convert round-trip', () => {
+            it('convert to:json returns a JSON string with AST structure', async () => {
+                const result = await client.callTool({
+                    name: 'convert',
+                    arguments: { source: MINIMAL, to: 'json' },
+                });
+                expect(result.isError).toBeFalsy();
+                const structured = result.structuredContent as { to: string; result: string };
+                expect(structured.to).toBe('json');
+                const parsed = JSON.parse(structured.result) as Record<string, unknown>;
+                expect(typeof parsed).toBe('object');
+            });
+
+            it('convert to:json then to:nowline round-trips without error', async () => {
+                const toJson = await client.callTool({
+                    name: 'convert',
+                    arguments: { source: MINIMAL, to: 'json' },
+                });
+                const jsonResult = (toJson.structuredContent as { to: string; result: string })
+                    .result;
+
+                const toNowline = await client.callTool({
+                    name: 'convert',
+                    arguments: { source: jsonResult, to: 'nowline' },
+                });
+                expect(toNowline.isError).toBeFalsy();
+                const structured = toNowline.structuredContent as { to: string; result: string };
+                expect(structured.to).toBe('nowline');
+                expect(structured.result).toContain('nowline v1');
+                expect(structured.result).toContain('roadmap');
+            });
+        });
+
+        // ---- capabilities + list-* --------------------------------------------------
+
+        describe('@nowline/mcp — capabilities', () => {
+            it('returns all five capability slices', async () => {
+                const result = await client.callTool({ name: 'capabilities', arguments: {} });
+                expect(result.isError).toBeFalsy();
+                const structured = result.structuredContent as {
+                    themes: string[];
+                    icons: string[];
+                    locales: string[];
+                    formats: string[];
+                    templates: string[];
+                };
+                expect(Array.isArray(structured.themes)).toBe(true);
+                expect(Array.isArray(structured.icons)).toBe(true);
+                expect(Array.isArray(structured.locales)).toBe(true);
+                expect(Array.isArray(structured.formats)).toBe(true);
+                expect(Array.isArray(structured.templates)).toBe(true);
+            });
+
+            it('themes includes light, dark, grayscale', async () => {
+                const result = await client.callTool({ name: 'capabilities', arguments: {} });
+                const structured = result.structuredContent as { themes: string[] };
+                expect(structured.themes).toContain('light');
+                expect(structured.themes).toContain('dark');
+                expect(structured.themes).toContain('grayscale');
+            });
+
+            it('formats includes all eight export formats', async () => {
+                const result = await client.callTool({ name: 'capabilities', arguments: {} });
+                const structured = result.structuredContent as { formats: string[] };
+                for (const fmt of [
+                    'svg',
+                    'png',
+                    'pdf',
+                    'html',
+                    'mermaid',
+                    'xlsx',
+                    'msproj',
+                    'json',
+                ]) {
+                    expect(structured.formats, `format ${fmt}`).toContain(fmt);
+                }
+            });
+
+            it('list-themes matches capabilities.themes', async () => {
+                const [capResult, listResult] = await Promise.all([
+                    client.callTool({ name: 'capabilities', arguments: {} }),
+                    client.callTool({ name: 'list-themes', arguments: {} }),
+                ]);
+                const caps = capResult.structuredContent as { themes: string[] };
+                const list = listResult.structuredContent as { items: string[] };
+                expect(list.items).toEqual(caps.themes);
+            });
+
+            it('list-icons matches capabilities.icons', async () => {
+                const [capResult, listResult] = await Promise.all([
+                    client.callTool({ name: 'capabilities', arguments: {} }),
+                    client.callTool({ name: 'list-icons', arguments: {} }),
+                ]);
+                const caps = capResult.structuredContent as { icons: string[] };
+                const list = listResult.structuredContent as { items: string[] };
+                expect(list.items).toEqual(caps.icons);
+            });
+
+            it('list-locales matches capabilities.locales', async () => {
+                const [capResult, listResult] = await Promise.all([
+                    client.callTool({ name: 'capabilities', arguments: {} }),
+                    client.callTool({ name: 'list-locales', arguments: {} }),
+                ]);
+                const caps = capResult.structuredContent as { locales: string[] };
+                const list = listResult.structuredContent as { items: string[] };
+                expect(list.items).toEqual(caps.locales);
+            });
+
+            it('list-formats matches capabilities.formats', async () => {
+                const [capResult, listResult] = await Promise.all([
+                    client.callTool({ name: 'capabilities', arguments: {} }),
+                    client.callTool({ name: 'list-formats', arguments: {} }),
+                ]);
+                const caps = capResult.structuredContent as { formats: string[] };
+                const list = listResult.structuredContent as { items: string[] };
+                expect(list.items).toEqual(caps.formats);
+            });
+
+            it('list-templates matches capabilities.templates', async () => {
+                const [capResult, listResult] = await Promise.all([
+                    client.callTool({ name: 'capabilities', arguments: {} }),
+                    client.callTool({ name: 'list-templates', arguments: {} }),
+                ]);
+                const caps = capResult.structuredContent as { templates: string[] };
+                const list = listResult.structuredContent as { items: string[] };
+                expect(list.items).toEqual(caps.templates);
+            });
+        });
+
+        // ---- prompts list/get -------------------------------------------------------
+
+        describe('@nowline/mcp — prompts', () => {
+            it('lists three prompts', async () => {
+                const { prompts } = await client.listPrompts();
+                const names = prompts.map((p) => p.name).sort();
+                expect(names).toEqual(['convert-to-nowline', 'create-roadmap', 'fix-diagnostics']);
+            });
+
+            it('create-roadmap prompt returns messages with resource + text', async () => {
+                const result = await client.getPrompt({
+                    name: 'create-roadmap',
+                    arguments: { description: 'Q3 platform migration roadmap' },
+                });
+                expect(result.messages.length).toBeGreaterThanOrEqual(2);
+                const resourceMsg = result.messages.find((m) => m.content.type === 'resource');
+                expect(resourceMsg).toBeDefined();
+            });
+
+            it('fix-diagnostics prompt includes source in user message text', async () => {
+                const result = await client.getPrompt({
+                    name: 'fix-diagnostics',
+                    arguments: { source: MINIMAL },
+                });
+                const textMsgs = result.messages.filter((m) => m.content.type === 'text');
+                const combined = textMsgs
+                    .map((m) => (m.content as { type: 'text'; text: string }).text)
+                    .join('');
+                expect(combined).toContain(MINIMAL);
+            });
+
+            it('convert-to-nowline prompt with from arg includes format hint', async () => {
+                const result = await client.getPrompt({
+                    name: 'convert-to-nowline',
+                    arguments: {
+                        source: 'gantt\nsection A\n  Task1: 2024-01-01, 7d',
+                        from: 'mermaid-gantt',
+                    },
+                });
+                const textMsgs = result.messages.filter((m) => m.content.type === 'text');
+                const combined = textMsgs
+                    .map((m) => (m.content as { type: 'text'; text: string }).text)
+                    .join('');
+                expect(combined).toContain('mermaid-gantt');
+            });
+        });
+
+        // ---- resources --------------------------------------------------------------
+
+        describe('@nowline/mcp — resources', () => {
+            it('lists reference, examples, conversions, and preview UI resources', async () => {
+                const { resources } = await client.listResources();
+                const uris = resources.map((r) => r.uri);
+                expect(uris).toContain('nowline://reference');
+                expect(uris).toContain('nowline://examples');
+                expect(uris).toContain('nowline://conversions');
+                expect(uris).toContain(PREVIEW_UI_URI);
+                const preview = resources.find((r) => r.uri === PREVIEW_UI_URI);
+                expect(preview?.mimeType).toBe('text/html;profile=mcp-app');
+            });
+
+            it('nowline://reference returns non-empty text content', async () => {
+                const result = await client.readResource({ uri: 'nowline://reference' });
+                expect(result.contents.length).toBeGreaterThan(0);
+                const text = result.contents.find((c) => 'text' in c);
+                expect(text).toBeDefined();
+                expect((text as { text: string }).text.length).toBeGreaterThan(100);
+            });
+
+            it('nowline://conversions returns non-empty text content', async () => {
+                const result = await client.readResource({ uri: 'nowline://conversions' });
+                expect(result.contents.length).toBeGreaterThan(0);
+                const text = result.contents.find((c) => 'text' in c);
+                expect(text).toBeDefined();
+                expect((text as { text: string }).text.length).toBeGreaterThan(50);
+            });
+
+            it('nowline://examples returns at least one entry', async () => {
+                const result = await client.readResource({ uri: 'nowline://examples' });
+                expect(result.contents.length).toBeGreaterThan(0);
+            });
+
+            it('preview UI resource returns static HTML with the bundled script', async () => {
+                const result = await client.readResource({ uri: PREVIEW_UI_URI });
+                expect(result.contents.length).toBeGreaterThan(0);
+                const html = result.contents.find((c) => 'text' in c) as
+                    | { text: string }
+                    | undefined;
+                expect(html?.text).toContain('<!doctype html>');
+                expect(html?.text).toContain('id="nl-preview-root"');
+                expect(html?.text).toContain('<script>');
+            });
+        });
+
+        // ---- structuredContent shapes -----------------------------------------------
+
+        describe('@nowline/mcp — structuredContent shapes', () => {
+            it('validate structuredContent has ok (boolean) + diagnostics (array)', async () => {
+                const result = await client.callTool({
+                    name: 'validate',
+                    arguments: { source: MINIMAL },
+                });
+                const sc = result.structuredContent as Record<string, unknown>;
+                expect(typeof sc.ok).toBe('boolean');
+                expect(Array.isArray(sc.diagnostics)).toBe(true);
+            });
+
+            it('read structuredContent has path (string) + source (string)', async () => {
+                const result = await client.callTool({
+                    name: 'read',
+                    arguments: { path: 'smoke.nowline' },
+                });
+                const sc = result.structuredContent as Record<string, unknown>;
+                expect(typeof sc.path).toBe('string');
+                expect(typeof sc.source).toBe('string');
+            });
+
+            it('list structuredContent has paths (array)', async () => {
+                const result = await client.callTool({ name: 'list', arguments: {} });
+                const sc = result.structuredContent as Record<string, unknown>;
+                expect(Array.isArray(sc.paths)).toBe(true);
+            });
+
+            it('render (svg) structuredContent has format field', async () => {
+                const result = await client.callTool({
+                    name: 'render',
+                    arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
+                });
+                expect(result.isError).toBeFalsy();
+                const sc = result.structuredContent as Record<string, unknown>;
+                expect(sc.format).toBe('svg');
+            });
+
+            it('share returns shareUrl pointing to free.nowline.io/open', async () => {
+                const result = await client.callTool({
+                    name: 'share',
+                    arguments: { source: MINIMAL },
+                });
+                expect(result.isError).toBeFalsy();
+                const sc = result.structuredContent as { shareUrl?: string };
+                expect(typeof sc.shareUrl).toBe('string');
+                expect(sc.shareUrl).toContain('free.nowline.io/open');
+            });
+
+            it('export pdf returns a resource block; export png returns an image block', async () => {
+                const pdfResult = await client.callTool({
+                    name: 'export',
+                    arguments: { source: MINIMAL, format: 'pdf', now: '2025-01-15' },
+                });
+                expect(pdfResult.isError).toBeFalsy();
+                const pdfResource = pdfResult.content.find((c) => c.type === 'resource');
+                expect(pdfResource).toBeDefined();
+                expect(pdfResource).toMatchObject({
+                    type: 'resource',
+                    resource: expect.objectContaining({ mimeType: 'application/pdf' }),
+                });
+
+                const pngResult = await client.callTool({
+                    name: 'export',
+                    arguments: { source: MINIMAL, format: 'png', now: '2025-01-15' },
+                });
+                expect(pngResult.isError).toBeFalsy();
+                const pngImage = pngResult.content.find((c) => c.type === 'image');
+                expect(pngImage).toBeDefined();
+                expect(pngImage).toMatchObject({
+                    type: 'image',
+                    mimeType: 'image/png',
+                });
+            });
+
+            it('capabilities structuredContent has 5 array fields', async () => {
+                const result = await client.callTool({ name: 'capabilities', arguments: {} });
+                const sc = result.structuredContent as Record<string, unknown>;
+                for (const field of ['themes', 'icons', 'locales', 'formats', 'templates']) {
+                    expect(Array.isArray(sc[field]), `${field} should be array`).toBe(true);
+                }
+            });
+        });
+
+        // ---- export delivery parameter ----------------------------------------------
+
+        describe('@nowline/mcp — export delivery parameter', () => {
+            let delivery: Connected;
+            let deliveryClient: Client;
+            let deliveryTmpDir: string;
+
+            beforeAll(async () => {
+                deliveryTmpDir = mkdtempSync(path.join(os.tmpdir(), 'nowline-mcp-delivery-'));
+                delivery = await connectEra(era, {
+                    server: { allowedRoot: deliveryTmpDir, rootConfigured: true },
+                });
+                deliveryClient = delivery.client;
+            });
+
+            afterAll(async () => {
+                await delivery.close();
+                try {
+                    rmSync(deliveryTmpDir, { recursive: true, force: true });
+                } catch {
+                    /* best-effort */
+                }
+            });
+
+            it('delivery:"inline" returns a resource block + hint for pdf; no file written', async () => {
+                const result = await deliveryClient.callTool({
+                    name: 'export',
+                    arguments: {
+                        source: MINIMAL,
+                        format: 'pdf',
+                        now: '2025-01-15',
+                        delivery: 'inline',
+                    },
+                });
+                expect(result.isError).toBeFalsy();
+                const resource = result.content.find((c) => c.type === 'resource');
+                expect(resource).toBeDefined();
+                expect(resource).toMatchObject({
+                    type: 'resource',
+                    resource: expect.objectContaining({ mimeType: 'application/pdf' }),
+                });
+                const hint = result.content.find(
+                    (c) => c.type === 'text' && 'text' in c && c.text.includes('delivery'),
+                );
+                expect(hint).toBeDefined();
+            });
+
+            it('delivery:"file" writes pdf to disk; structuredContent has path+bytes; no resource block', async () => {
+                const result = await deliveryClient.callTool({
+                    name: 'export',
+                    arguments: {
+                        source: MINIMAL,
+                        format: 'pdf',
+                        now: '2025-01-15',
+                        delivery: 'file',
+                    },
+                });
+                expect(result.isError).toBeFalsy();
+                const resource = result.content.find((c) => c.type === 'resource');
+                expect(resource).toBeUndefined();
+                const sc = result.structuredContent as Record<string, unknown>;
+                expect(typeof sc.path).toBe('string');
+                expect(typeof sc.bytes).toBe('number');
+                expect(sc.bytes as number).toBeGreaterThan(100);
+                const saved = result.content.find(
+                    (c) => c.type === 'text' && 'text' in c && c.text.includes('Saved to'),
+                );
+                expect(saved).toBeDefined();
+            });
+
+            it('delivery:"both" writes pdf to disk and attaches inline resource block', async () => {
+                const result = await deliveryClient.callTool({
+                    name: 'export',
+                    arguments: {
+                        source: MINIMAL,
+                        format: 'pdf',
+                        now: '2025-01-15',
+                        delivery: 'both',
+                    },
+                });
+                expect(result.isError).toBeFalsy();
+                const resource = result.content.find((c) => c.type === 'resource');
+                expect(resource).toBeDefined();
+                const saved = result.content.find(
+                    (c) => c.type === 'text' && 'text' in c && c.text.includes('Saved to'),
+                );
+                expect(saved).toBeDefined();
+                const sc = result.structuredContent as Record<string, unknown>;
+                expect(typeof sc.path).toBe('string');
+            });
+
+            it('smart default with rootConfigured:true writes pdf to disk; no resource block', async () => {
+                const result = await deliveryClient.callTool({
+                    name: 'export',
+                    arguments: { source: MINIMAL, format: 'pdf', now: '2025-01-15' },
+                });
+                expect(result.isError).toBeFalsy();
+                const resource = result.content.find((c) => c.type === 'resource');
+                expect(resource).toBeUndefined();
+                const sc = result.structuredContent as Record<string, unknown>;
+                expect(typeof sc.path).toBe('string');
+                expect(typeof sc.bytes).toBe('number');
+            });
+
+            it('smart default with rootConfigured:false returns resource + hint for pdf (no file)', async () => {
+                // main client's server was created without rootConfigured (defaults false)
+                const result = await client.callTool({
+                    name: 'export',
+                    arguments: { source: MINIMAL, format: 'pdf', now: '2025-01-15' },
+                });
+                expect(result.isError).toBeFalsy();
+                const resource = result.content.find((c) => c.type === 'resource');
+                expect(resource).toBeDefined();
+                const hint = result.content.find(
+                    (c) => c.type === 'text' && 'text' in c && c.text.includes('delivery'),
+                );
+                expect(hint).toBeDefined();
+            });
+
+            it('accepts svg as an export format and returns inline SVG text by default', async () => {
+                const result = await deliveryClient.callTool({
+                    name: 'export',
+                    arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
+                });
+                expect(result.isError).toBeFalsy();
+                const textBlock = result.content.find(
+                    (c) => c.type === 'text' && 'text' in c && c.text.includes('<svg'),
+                );
+                expect(textBlock).toBeDefined();
+                const sc = result.structuredContent as Record<string, unknown>;
+                expect(sc.format).toBe('svg');
+            });
+
+            it('delivery:"file" writes an svg file with a .svg extension', async () => {
+                const result = await deliveryClient.callTool({
+                    name: 'export',
+                    arguments: {
+                        source: MINIMAL,
+                        format: 'svg',
+                        now: '2025-01-15',
+                        delivery: 'file',
+                    },
+                });
+                expect(result.isError).toBeFalsy();
+                const sc = result.structuredContent as Record<string, unknown>;
+                expect(typeof sc.path).toBe('string');
+                expect(sc.path as string).toMatch(/\.svg$/);
+                expect(typeof sc.bytes).toBe('number');
+            });
+
+            it('smart default with rootConfigured:true writes png to disk; no inline image', async () => {
+                const result = await deliveryClient.callTool({
+                    name: 'export',
+                    arguments: { source: MINIMAL, format: 'png', now: '2025-01-15' },
+                });
+                expect(result.isError).toBeFalsy();
+                const image = result.content.find((c) => c.type === 'image');
+                expect(image).toBeUndefined();
+                const sc = result.structuredContent as Record<string, unknown>;
+                expect(typeof sc.path).toBe('string');
+                expect(sc.path as string).toMatch(/\.png$/);
+                expect(typeof sc.bytes).toBe('number');
+                expect(sc.bytes as number).toBeGreaterThan(100);
+            });
+
+            it('svg export returns inline text (mimeType set server-side; stripped by SDK transport)', async () => {
+                // The server sets mimeType:'image/svg+xml' on the TextContent block.
+                // The MCP SDK strips unknown TextContent fields during transport, so the
+                // client sees only { type:'text', text:'...' } — we assert content only.
+                const result = await deliveryClient.callTool({
+                    name: 'export',
+                    arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
+                });
+                expect(result.isError).toBeFalsy();
+                const textBlock = result.content.find(
+                    (c) =>
+                        c.type === 'text' &&
+                        'text' in c &&
+                        (c as { text: string }).text.includes('<svg'),
+                );
+                expect(textBlock).toBeDefined();
+                expect(textBlock).toMatchObject({ type: 'text' });
+            });
+
+            it('html export returns inline text (mimeType set server-side; stripped by SDK transport)', async () => {
+                const result = await deliveryClient.callTool({
+                    name: 'export',
+                    arguments: { source: MINIMAL, format: 'html', now: '2025-01-15' },
+                });
+                expect(result.isError).toBeFalsy();
+                const textBlock = result.content.find(
+                    (c) =>
+                        c.type === 'text' &&
+                        'text' in c &&
+                        (c as { text: string }).text.toLowerCase().includes('<!doctype'),
+                );
+                expect(textBlock).toBeDefined();
+                expect(textBlock).toMatchObject({ type: 'text' });
+            });
+
+            it('delivery:"inline" pdf hint mentions omitting delivery when root is configured', async () => {
+                // root IS configured on this server — hint should steer away from inline,
+                // not tell the model to "configure an output folder"
+                const result = await deliveryClient.callTool({
+                    name: 'export',
+                    arguments: {
+                        source: MINIMAL,
+                        format: 'pdf',
+                        now: '2025-01-15',
+                        delivery: 'inline',
+                    },
+                });
+                expect(result.isError).toBeFalsy();
+                const hint = result.content.find(
+                    (c) =>
+                        c.type === 'text' &&
+                        'text' in c &&
+                        (c as { text: string }).text.includes('configured output folder'),
+                );
+                expect(hint).toBeDefined();
+                // Should NOT tell them to configure a folder — one is already configured
+                const badHint = result.content.find(
+                    (c) =>
+                        c.type === 'text' &&
+                        'text' in c &&
+                        (c as { text: string }).text.includes(
+                            'configure an output folder in the server settings',
+                        ),
+                );
+                expect(badHint).toBeUndefined();
+            });
+
+            it('delivery:"inline" pdf hint mentions configuring a folder when no root configured', async () => {
+                // main client — rootConfigured:false
+                const result = await client.callTool({
+                    name: 'export',
+                    arguments: {
+                        source: MINIMAL,
+                        format: 'pdf',
+                        now: '2025-01-15',
+                        delivery: 'inline',
+                    },
+                });
+                expect(result.isError).toBeFalsy();
+                const hint = result.content.find(
+                    (c) =>
+                        c.type === 'text' &&
+                        'text' in c &&
+                        (c as { text: string }).text.includes('configure an output folder'),
+                );
+                expect(hint).toBeDefined();
+            });
+        });
+
+        // ---- Determinism parity (export-determinism spec) ---------------------------
+
+        describe('@nowline/mcp — determinism parity', () => {
+            it('render SVG via MCP equals exportDocument directly for the same inputs', async () => {
+                const { exportDocument } = await import('@nowline/export');
+                const fixedDate = '2025-01-15';
+                const today = new Date(`${fixedDate}T00:00:00Z`);
+                const dummyPath = path.join(tmpDir, 'unnamed.nowline');
+
+                // Direct kernel call
+                const host = {
+                    async readSource(p: string): Promise<string> {
+                        const { readFile } = await import('node:fs/promises');
+                        return readFile(p, 'utf-8');
+                    },
+                    async readAsset(ref: string): Promise<Uint8Array> {
+                        const { readFile } = await import('node:fs/promises');
+                        const bytes = await readFile(path.resolve(path.dirname(dummyPath), ref));
+                        return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+                    },
+                    async loadWasm(): Promise<ArrayBuffer> {
+                        throw new Error('loadWasm not needed for SVG');
+                    },
+                };
+
+                const directBytes = await exportDocument(
+                    MINIMAL,
+                    'svg',
+                    {
+                        sourcePath: dummyPath,
+                        today,
+                        locale: 'en-US',
+                        theme: 'light',
+                    },
+                    host,
+                );
+                const directSvg = new TextDecoder('utf-8').decode(directBytes);
+
+                // MCP tool call
+                const mcpResult = await client.callTool({
+                    name: 'render',
+                    arguments: { source: MINIMAL, format: 'svg', now: fixedDate },
+                });
+                expect(mcpResult.isError).toBeFalsy();
+                const svgBlock = mcpResult.content.find((c) => c.type === 'text') as
+                    | { type: 'text'; text: string }
+                    | undefined;
+                expect(svgBlock).toBeDefined();
+                expect(svgBlock!.text).toBe(directSvg);
+            });
+        });
+
+        // ---- Non-working display (m2p phase 4) --------------------------------------
+
+        // `nonWorking` on `render` and `export` is the render-time option of the
+        // non-working display. Precedence: the argument, then the file's
+        // `default roadmap non-working:` key, then hide. Unset stays undefined.
+        const NW_BODY = [
+            'roadmap biz "Business" start:2026-01-05 scale:1w calendar:business',
+            '',
+            'swimlane eng "Engineering"',
+            '  item w1 "W1" duration:1w',
+            '  item w2 "W2" duration:1w',
+        ].join('\n');
+        const NW_PLAIN = `nowline v1\n\n${NW_BODY}`;
+        const NW_FILE_SHOW = `nowline v1\n\nconfig\n\ndefault roadmap non-working:show\n\n${NW_BODY}`;
+        const NW_LAYER = 'data-layer="non-working"';
+
+        function textBlocks(result: { content: Array<{ type: string }> }): string[] {
+            return result.content
+                .filter(
+                    (c): c is { type: 'text'; text: string } => c.type === 'text' && 'text' in c,
+                )
+                .map((c) => c.text);
         }
-    });
 
-    it('preview: false forces full SVG inline even with the UI capability', async () => {
-        const { client: uiClient, cleanup } = await connectUiClient({
-            [MCP_UI_EXTENSION]: { mimeTypes: ['text/html;profile=mcp-app'] },
-        });
-        try {
-            const result = await uiClient.callTool({
-                name: 'render',
-                arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15', preview: false },
-            });
-            expect(result.isError).toBeFalsy();
-            const svgBlock = result.content.find(
-                (c) => c.type === 'text' && 'text' in c && c.text.trimStart().startsWith('<svg'),
-            );
-            expect(svgBlock).toBeDefined();
-            const previewBlock = result.content.find(
-                (c) =>
-                    c.type === 'text' && 'text' in c && c.text.includes('"kind":"nowline.preview"'),
-            );
-            expect(previewBlock).toBeUndefined();
-        } finally {
-            await cleanup();
+        function svgOf(result: { content: Array<{ type: string }> }): string {
+            const svg = textBlocks(result).find((t) => t.trimStart().startsWith('<svg'));
+            expect(svg, 'an inline svg block').toBeDefined();
+            return svg as string;
         }
-    });
 
-    it('client with experimental extension entry returns lean nowline.preview JSON', async () => {
-        const server = createMcpServer({ allowedRoot: tmpDir });
-        const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-        await server.connect(serverTransport);
-        const uiClient = new Client({ name: 'ui-test-client', version: '1.0.0' });
-        uiClient.registerCapabilities({
-            experimental: { [MCP_UI_EXTENSION]: { mimeTypes: ['text/html;profile=mcp-app'] } },
-        });
-        await uiClient.connect(clientTransport);
-        try {
-            const result = await uiClient.callTool({
-                name: 'render',
-                arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
+        describe('@nowline/mcp — non-working display', () => {
+            it('render with nonWorking show adds the non-working layer', async () => {
+                const result = await client.callTool({
+                    name: 'render',
+                    arguments: {
+                        source: NW_PLAIN,
+                        format: 'svg',
+                        now: '2026-01-07',
+                        nonWorking: 'show',
+                    },
+                });
+                expect(result.isError).toBeFalsy();
+                expect(svgOf(result)).toContain(NW_LAYER);
             });
-            expect(result.isError).toBeFalsy();
-            const previewBlock = result.content.find(
-                (c) =>
-                    c.type === 'text' && 'text' in c && c.text.includes('"kind":"nowline.preview"'),
-            );
-            expect(previewBlock).toBeDefined();
-            const svgBlock = result.content.find(
-                (c) => c.type === 'text' && 'text' in c && c.text.trimStart().startsWith('<svg'),
-            );
-            expect(svgBlock).toBeUndefined();
-        } finally {
-            try {
-                await clientTransport.close();
-            } catch {
-                /* best-effort */
-            }
-            try {
-                await serverTransport.close();
-            } catch {
-                /* best-effort */
-            }
+
+            it('render of a file-show source with no argument has the layer', async () => {
+                const result = await client.callTool({
+                    name: 'render',
+                    arguments: { source: NW_FILE_SHOW, format: 'svg', now: '2026-01-07' },
+                });
+                expect(result.isError).toBeFalsy();
+                expect(svgOf(result)).toContain(NW_LAYER);
+            });
+
+            it('render of a file-show source with nonWorking hide has no layer', async () => {
+                const result = await client.callTool({
+                    name: 'render',
+                    arguments: {
+                        source: NW_FILE_SHOW,
+                        format: 'svg',
+                        now: '2026-01-07',
+                        nonWorking: 'hide',
+                    },
+                });
+                expect(result.isError).toBeFalsy();
+                expect(svgOf(result)).not.toContain(NW_LAYER);
+            });
+
+            it('render rejects a value other than hide or show', async () => {
+                const result = await client.callTool({
+                    name: 'render',
+                    arguments: { source: NW_PLAIN, format: 'svg', nonWorking: 'maybe' },
+                });
+                expect(result.isError).toBe(true);
+            });
+
+            it('render parity: the MCP svg equals exportDocument with the same nonWorking', async () => {
+                const { exportDocument } = await import('@nowline/export');
+                const { readFile } = await import('node:fs/promises');
+                const dummyPath = path.join(tmpDir, 'unnamed.nowline');
+                const host = {
+                    readSource: (p: string): Promise<string> => readFile(p, 'utf-8'),
+                    async readAsset(): Promise<Uint8Array> {
+                        throw new Error('no assets');
+                    },
+                    async loadWasm(): Promise<ArrayBuffer> {
+                        throw new Error('loadWasm not needed for SVG');
+                    },
+                };
+                for (const nonWorking of ['show', 'hide', undefined] as const) {
+                    const direct = await exportDocument(
+                        NW_FILE_SHOW,
+                        'svg',
+                        {
+                            sourcePath: dummyPath,
+                            today: new Date('2026-01-07T00:00:00Z'),
+                            locale: 'en-US',
+                            theme: 'light',
+                            nonWorking,
+                        },
+                        host,
+                    );
+                    const viaMcp = await client.callTool({
+                        name: 'render',
+                        arguments: {
+                            source: NW_FILE_SHOW,
+                            format: 'svg',
+                            now: '2026-01-07',
+                            ...(nonWorking ? { nonWorking } : {}),
+                        },
+                    });
+                    expect(svgOf(viaMcp), `nonWorking ${nonWorking}`).toBe(
+                        new TextDecoder('utf-8').decode(direct),
+                    );
+                }
+            });
+
+            it('export svg with nonWorking show adds the layer', async () => {
+                const result = await client.callTool({
+                    name: 'export',
+                    arguments: {
+                        source: NW_PLAIN,
+                        format: 'svg',
+                        now: '2026-01-07',
+                        nonWorking: 'show',
+                    },
+                });
+                expect(result.isError).toBeFalsy();
+                expect(svgOf(result)).toContain(NW_LAYER);
+            });
+
+            it('export svg of a file-show source with no argument has the layer', async () => {
+                const result = await client.callTool({
+                    name: 'export',
+                    arguments: { source: NW_FILE_SHOW, format: 'svg', now: '2026-01-07' },
+                });
+                expect(result.isError).toBeFalsy();
+                expect(svgOf(result)).toContain(NW_LAYER);
+            });
+
+            it('export svg of a file-show source with nonWorking hide has no layer', async () => {
+                const result = await client.callTool({
+                    name: 'export',
+                    arguments: {
+                        source: NW_FILE_SHOW,
+                        format: 'svg',
+                        now: '2026-01-07',
+                        nonWorking: 'hide',
+                    },
+                });
+                expect(result.isError).toBeFalsy();
+                expect(svgOf(result)).not.toContain(NW_LAYER);
+            });
+
+            it('the lean preview payload carries nonWorking when set, and omits it when unset', async () => {
+                const { client: uiClient, cleanup } = await connectUiClient({
+                    [MCP_UI_EXTENSION]: { mimeTypes: ['text/html;profile=mcp-app'] },
+                });
+                try {
+                    const payloadOf = async (args: Record<string, unknown>) => {
+                        const result = await uiClient.callTool({ name: 'render', arguments: args });
+                        expect(result.isError).toBeFalsy();
+                        const block = textBlocks(result).find((t) =>
+                            t.includes('"kind":"nowline.preview"'),
+                        );
+                        expect(block, 'a lean preview block').toBeDefined();
+                        return JSON.parse(block as string) as Record<string, unknown>;
+                    };
+                    const withShow = await payloadOf({ source: NW_PLAIN, nonWorking: 'show' });
+                    expect(withShow.nonWorking).toBe('show');
+                    const withHide = await payloadOf({ source: NW_FILE_SHOW, nonWorking: 'hide' });
+                    expect(withHide.nonWorking).toBe('hide');
+                    const unset = await payloadOf({ source: NW_FILE_SHOW });
+                    expect('nonWorking' in unset).toBe(false);
+                } finally {
+                    await cleanup();
+                }
+            });
+
+            it('parsePreviewFromArguments maps nonWorking and drops anything but hide or show', () => {
+                expect(
+                    parsePreviewFromArguments({ source: NW_PLAIN, nonWorking: 'show' })?.nonWorking,
+                ).toBe('show');
+                expect(
+                    parsePreviewFromArguments({ source: NW_PLAIN, nonWorking: 'hide' })?.nonWorking,
+                ).toBe('hide');
+                expect(parsePreviewFromArguments({ source: NW_PLAIN })?.nonWorking).toBeUndefined();
+                expect(
+                    parsePreviewFromArguments({ source: NW_PLAIN, nonWorking: 'maybe' })
+                        ?.nonWorking,
+                ).toBeUndefined();
+                expect(
+                    parsePreviewFromArguments({ source: NW_PLAIN, nonWorking: 1 })?.nonWorking,
+                ).toBe(undefined);
+            });
+
+            it('render layout insights follow the display: a 2w "Search" bar spills under hide, not show', async () => {
+                // Drawn at full width under show, the two-week bar is wider, so the
+                // title that spills under hide (NL.I1000) fits. The insights must see
+                // the same display the render uses.
+                const source = [
+                    'nowline v1',
+                    '',
+                    'roadmap r "R" start:2026-01-05 scale:1w calendar:business',
+                    '',
+                    'swimlane eng "Engineering"',
+                    '  item x "Search" duration:2w',
+                ].join('\n');
+                const insightsFor = async (nonWorking: 'hide' | 'show') => {
+                    const result = await client.callTool({
+                        name: 'render',
+                        arguments: { source, format: 'svg', now: '2026-01-07', nonWorking },
+                    });
+                    expect(result.isError).toBeFalsy();
+                    return (
+                        (result.structuredContent as { insights?: Array<{ code: string }> })
+                            .insights ?? []
+                    ).map((i) => i.code);
+                };
+                expect(await insightsFor('hide')).toEqual(['NL.I1000']);
+                expect(await insightsFor('show')).toEqual([]);
+            });
+
+            it('toNonWorkingOverride maps a payload value to the shell dropdown value', () => {
+                expect(toNonWorkingOverride('show')).toBe('show');
+                expect(toNonWorkingOverride('hide')).toBe('hide');
+                expect(toNonWorkingOverride(undefined)).toBe('file');
+                expect(toNonWorkingOverride('maybe')).toBe('file');
+            });
+
+            it('parsePreviewFromContent keeps nonWorking from the lean block', () => {
+                const lean = JSON.stringify({
+                    kind: 'nowline.preview',
+                    source: NW_PLAIN,
+                    nonWorking: 'show',
+                });
+                expect(parsePreviewFromContent([{ type: 'text', text: lean }])?.nonWorking).toBe(
+                    'show',
+                );
+            });
+        });
+
+        // ---- Now-line (`now` on render and export) ----------------------------------
+
+        // `now` follows the CLI's `--now`: a YYYY-MM-DD date, omitted for today's local
+        // civil date, or `-` to suppress the now-line.
+        const NOW_LAYER = 'data-layer="nowline"';
+
+        function isoDaysFromToday(days: number): string {
+            const now = new Date();
+            return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + days))
+                .toISOString()
+                .slice(0, 10);
         }
-    });
 
-    it('carries the date a timezone resolved to, since the preview cannot read the zone', async () => {
-        const { client: uiClient, cleanup } = await connectUiClient({
-            [MCP_UI_EXTENSION]: { mimeTypes: ['text/html;profile=mcp-app'] },
+        // A roadmap that starts two weeks ago and runs eight weeks, so today (and the
+        // explicit date below) fall inside it and the now-line is drawn.
+        function sourceSpanningToday(): string {
+            return [
+                'nowline v1',
+                '',
+                `roadmap r "R" start:${isoDaysFromToday(-14)} scale:1w`,
+                '',
+                'swimlane eng "Engineering"',
+                '  item x "X" duration:8w',
+            ].join('\n');
+        }
+
+        describe('@nowline/mcp — now-line', () => {
+            it('render and export describe omitted as today and "-" as suppress', async () => {
+                const { tools } = await client.listTools();
+                for (const name of ['render', 'export']) {
+                    const tool = tools.find((t) => t.name === name);
+                    const now = (
+                        tool?.inputSchema.properties as Record<string, { description?: string }>
+                    )?.now;
+                    expect(now?.description, `${name} now description`).toBe(
+                        "Now-line date as YYYY-MM-DD. Omit to draw it at today's date in `timezone` " +
+                            "(the server's local zone when `timezone` is omitted too); " +
+                            'pass "-" to suppress the now-line (same as the CLI\'s `--now -`).',
+                    );
+                }
+            });
+
+            it('render with now omitted draws the now-line at today', async () => {
+                const source = sourceSpanningToday();
+                const omitted = await client.callTool({
+                    name: 'render',
+                    arguments: { source, format: 'svg' },
+                });
+                expect(omitted.isError).toBeFalsy();
+                expect(svgOf(omitted)).toContain(NOW_LAYER);
+                const explicitToday = await client.callTool({
+                    name: 'render',
+                    arguments: { source, format: 'svg', now: isoDaysFromToday(0) },
+                });
+                expect(svgOf(omitted)).toBe(svgOf(explicitToday));
+            });
+
+            it('render with now "-" suppresses the now-line', async () => {
+                const source = sourceSpanningToday();
+                const result = await client.callTool({
+                    name: 'render',
+                    arguments: { source, format: 'svg', now: '-' },
+                });
+                expect(result.isError).toBeFalsy();
+                expect(svgOf(result)).not.toContain(NOW_LAYER);
+            });
+
+            it('render with an explicit date draws the now-line', async () => {
+                const result = await client.callTool({
+                    name: 'render',
+                    arguments: {
+                        source: sourceSpanningToday(),
+                        format: 'svg',
+                        now: isoDaysFromToday(7),
+                    },
+                });
+                expect(result.isError).toBeFalsy();
+                expect(svgOf(result)).toContain(NOW_LAYER);
+            });
+
+            it('export with now "-" suppresses the now-line; omitted draws it', async () => {
+                const source = sourceSpanningToday();
+                const exportSvg = async (args: Record<string, unknown>) => {
+                    const result = await client.callTool({
+                        name: 'export',
+                        arguments: { source, format: 'svg', ...args },
+                    });
+                    expect(result.isError).toBeFalsy();
+                    return svgOf(result);
+                };
+                expect(await exportSvg({ now: '-' })).not.toContain(NOW_LAYER);
+                expect(await exportSvg({})).toContain(NOW_LAYER);
+            });
+
+            it('render and export reject a now that is neither YYYY-MM-DD nor "-"', async () => {
+                for (const name of ['render', 'export']) {
+                    for (const now of ['none', 'today', '2026-1-5']) {
+                        const result = await client.callTool({
+                            name,
+                            arguments: { source: MINIMAL, format: 'svg', now },
+                        });
+                        expect(result.isError, `${name} now=${now}`).toBe(true);
+                    }
+                }
+            });
+
+            it('the lean preview payload passes "-" through and the shell maps it to hide', async () => {
+                const { client: uiClient, cleanup } = await connectUiClient({
+                    [MCP_UI_EXTENSION]: { mimeTypes: ['text/html;profile=mcp-app'] },
+                });
+                try {
+                    const result = await uiClient.callTool({
+                        name: 'render',
+                        arguments: { source: MINIMAL, now: '-' },
+                    });
+                    expect(result.isError).toBeFalsy();
+                    const block = textBlocks(result).find((t) =>
+                        t.includes('"kind":"nowline.preview"'),
+                    );
+                    expect(block, 'a lean preview block').toBeDefined();
+                    expect((JSON.parse(block as string) as { now?: string }).now).toBe('-');
+                } finally {
+                    await cleanup();
+                }
+            });
+
+            it('toNowOverride maps a payload now to the shell now-line value', () => {
+                expect(toNowOverride('-')).toBe('hide');
+                expect(toNowOverride(undefined)).toBe('today');
+                expect(toNowOverride('')).toBe('today');
+                expect(toNowOverride('2026-01-07')).toBe('2026-01-07');
+            });
         });
-        // Today in +14:00, read before and after the call so a midnight in
-        // that zone between the two can't fail the test.
-        const dateIn14 = () => new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10);
-        try {
-            const before = dateIn14();
-            const zoned = await uiClient.callTool({
-                name: 'render',
-                arguments: { source: MINIMAL, format: 'svg', timezone: '+14:00' },
+
+        // ---- MCP Apps preview (lean vs full result) ---------------------------------
+
+        const MCP_UI_EXTENSION = 'io.modelcontextprotocol/ui';
+
+        async function connectUiClient(
+            uiCaps: Record<string, unknown>,
+        ): Promise<{ client: Client; cleanup: () => Promise<void> }> {
+            const ui = await connectEra(era, {
+                server: { allowedRoot: tmpDir },
+                capabilities: { extensions: uiCaps },
             });
-            const after = dateIn14();
-            const plain = await uiClient.callTool({
-                name: 'render',
-                arguments: { source: MINIMAL, format: 'svg' },
-            });
-            const previewNow = (result: typeof zoned) => {
-                const block = result.content.find(
+            return { client: ui.client, cleanup: ui.close };
+        }
+
+        describe('@nowline/mcp — MCP Apps preview', () => {
+            it('default client (no UI capability) returns full SVG inline', async () => {
+                const result = await client.callTool({
+                    name: 'render',
+                    arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
+                });
+                expect(result.isError).toBeFalsy();
+                const svgBlock = result.content.find(
+                    (c) =>
+                        c.type === 'text' && 'text' in c && c.text.trimStart().startsWith('<svg'),
+                );
+                expect(svgBlock).toBeDefined();
+                const previewBlock = result.content.find(
                     (c) =>
                         c.type === 'text' &&
                         'text' in c &&
                         c.text.includes('"kind":"nowline.preview"'),
-                ) as { type: 'text'; text: string };
-                return (JSON.parse(block.text) as { now?: string }).now;
-            };
-            expect([before, after]).toContain(previewNow(zoned));
-            // No timezone: the preview keeps drawing today in the viewer's zone.
-            expect(previewNow(plain)).toBeUndefined();
-        } finally {
-            await cleanup();
-        }
-    });
+                );
+                expect(previewBlock).toBeUndefined();
+            });
 
-    it('parsePreviewFromArguments waits for the result when only a timezone is given', () => {
-        expect(parsePreviewFromArguments({ source: MINIMAL, timezone: '+14:00' })).toBeUndefined();
-        expect(
-            parsePreviewFromArguments({ source: MINIMAL, timezone: '+14:00', now: '2025-01-15' })
-                ?.now,
-        ).toBe('2025-01-15');
+            it('client with extensions[io.modelcontextprotocol/ui] returns lean nowline.preview JSON', async () => {
+                const { client: uiClient, cleanup } = await connectUiClient({
+                    [MCP_UI_EXTENSION]: { mimeTypes: ['text/html;profile=mcp-app'] },
+                });
+                try {
+                    const result = await uiClient.callTool({
+                        name: 'render',
+                        arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
+                    });
+                    expect(result.isError).toBeFalsy();
+                    const previewBlock = result.content.find(
+                        (c) =>
+                            c.type === 'text' &&
+                            'text' in c &&
+                            c.text.includes('"kind":"nowline.preview"'),
+                    ) as { type: 'text'; text: string } | undefined;
+                    expect(previewBlock).toBeDefined();
+                    const parsed = JSON.parse(previewBlock!.text) as {
+                        kind: string;
+                        source: string;
+                    };
+                    expect(parsed.kind).toBe('nowline.preview');
+                    expect(parsed.source).toBe(MINIMAL);
+                    const svgBlock = result.content.find(
+                        (c) =>
+                            c.type === 'text' &&
+                            'text' in c &&
+                            c.text.trimStart().startsWith('<svg'),
+                    );
+                    expect(svgBlock).toBeUndefined();
+                } finally {
+                    await cleanup();
+                }
+            });
+
+            it('preview: false forces full SVG inline even with the UI capability', async () => {
+                const { client: uiClient, cleanup } = await connectUiClient({
+                    [MCP_UI_EXTENSION]: { mimeTypes: ['text/html;profile=mcp-app'] },
+                });
+                try {
+                    const result = await uiClient.callTool({
+                        name: 'render',
+                        arguments: {
+                            source: MINIMAL,
+                            format: 'svg',
+                            now: '2025-01-15',
+                            preview: false,
+                        },
+                    });
+                    expect(result.isError).toBeFalsy();
+                    const svgBlock = result.content.find(
+                        (c) =>
+                            c.type === 'text' &&
+                            'text' in c &&
+                            c.text.trimStart().startsWith('<svg'),
+                    );
+                    expect(svgBlock).toBeDefined();
+                    const previewBlock = result.content.find(
+                        (c) =>
+                            c.type === 'text' &&
+                            'text' in c &&
+                            c.text.includes('"kind":"nowline.preview"'),
+                    );
+                    expect(previewBlock).toBeUndefined();
+                } finally {
+                    await cleanup();
+                }
+            });
+
+            it('client with experimental extension entry returns lean nowline.preview JSON', async () => {
+                const ui = await connectEra(era, {
+                    server: { allowedRoot: tmpDir },
+                    capabilities: {
+                        experimental: {
+                            [MCP_UI_EXTENSION]: { mimeTypes: ['text/html;profile=mcp-app'] },
+                        },
+                    },
+                });
+                const uiClient = ui.client;
+                try {
+                    const result = await uiClient.callTool({
+                        name: 'render',
+                        arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
+                    });
+                    expect(result.isError).toBeFalsy();
+                    const previewBlock = result.content.find(
+                        (c) =>
+                            c.type === 'text' &&
+                            'text' in c &&
+                            c.text.includes('"kind":"nowline.preview"'),
+                    );
+                    expect(previewBlock).toBeDefined();
+                    const svgBlock = result.content.find(
+                        (c) =>
+                            c.type === 'text' &&
+                            'text' in c &&
+                            c.text.trimStart().startsWith('<svg'),
+                    );
+                    expect(svgBlock).toBeUndefined();
+                } finally {
+                    await ui.close();
+                }
+            });
+
+            it('carries the date a timezone resolved to, since the preview cannot read the zone', async () => {
+                const { client: uiClient, cleanup } = await connectUiClient({
+                    [MCP_UI_EXTENSION]: { mimeTypes: ['text/html;profile=mcp-app'] },
+                });
+                // Today in +14:00, read before and after the call so a midnight in
+                // that zone between the two can't fail the test.
+                const dateIn14 = () =>
+                    new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10);
+                try {
+                    const before = dateIn14();
+                    const zoned = await uiClient.callTool({
+                        name: 'render',
+                        arguments: { source: MINIMAL, format: 'svg', timezone: '+14:00' },
+                    });
+                    const after = dateIn14();
+                    const plain = await uiClient.callTool({
+                        name: 'render',
+                        arguments: { source: MINIMAL, format: 'svg' },
+                    });
+                    const previewNow = (result: typeof zoned) => {
+                        const block = result.content.find(
+                            (c) =>
+                                c.type === 'text' &&
+                                'text' in c &&
+                                c.text.includes('"kind":"nowline.preview"'),
+                        ) as { type: 'text'; text: string };
+                        return (JSON.parse(block.text) as { now?: string }).now;
+                    };
+                    expect([before, after]).toContain(previewNow(zoned));
+                    // No timezone: the preview keeps drawing today in the viewer's zone.
+                    expect(previewNow(plain)).toBeUndefined();
+                } finally {
+                    await cleanup();
+                }
+            });
+
+            it('parsePreviewFromArguments waits for the result when only a timezone is given', () => {
+                expect(
+                    parsePreviewFromArguments({ source: MINIMAL, timezone: '+14:00' }),
+                ).toBeUndefined();
+                expect(
+                    parsePreviewFromArguments({
+                        source: MINIMAL,
+                        timezone: '+14:00',
+                        now: '2025-01-15',
+                    })?.now,
+                ).toBe('2025-01-15');
+            });
+        });
     });
-});
+}
 
 // ---- preview widget payload extraction (ontoolinput + ontoolresult) ---------
 

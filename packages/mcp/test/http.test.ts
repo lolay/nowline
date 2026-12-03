@@ -6,23 +6,27 @@
 
 import { createServer, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import * as path from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createMcpHttpHandler } from '../src/http.js';
+import { createMcpHttpHandler, type McpHttpRequestHandler } from '../src/http.js';
 import { createMcpServer } from '../src/server.js';
 
 let httpServer: Server;
+let handler: McpHttpRequestHandler;
 let url: URL;
 let port: number;
 
 beforeAll(async () => {
-    httpServer = createServer(createMcpHttpHandler(() => createMcpServer()));
+    handler = createMcpHttpHandler(() => createMcpServer({ clientRoots: false }));
+    httpServer = createServer(handler);
     await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
     ({ port } = httpServer.address() as AddressInfo);
     url = new URL(`http://127.0.0.1:${port}/`);
 });
 
 afterAll(async () => {
+    await handler.close();
     httpServer.closeAllConnections();
     await new Promise<void>((resolve) => httpServer.close(() => resolve()));
 });
@@ -66,7 +70,11 @@ interface RawResponse {
 
 // fetch() forbids setting Host, so the header checks go through node:http.
 function postToolsList(headers: Record<string, string>): Promise<RawResponse> {
-    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    return postJson({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, headers);
+}
+
+function postJson(message: unknown, headers: Record<string, string>): Promise<RawResponse> {
+    const body = JSON.stringify(message);
     return new Promise((resolve, reject) => {
         const req = request(
             {
@@ -134,4 +142,112 @@ describe('createMcpHttpHandler Host and Origin checks', () => {
         expect(res.status).toBe(403);
         expect(res.body).not.toContain('"tools"');
     });
+});
+
+// A 2026-07-28 request names its protocol version and client in the body's
+// `_meta` envelope and repeats the version and method in headers.
+const MODERN_TOOLS_LIST = {
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/list',
+    params: {
+        _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientInfo': { name: 'raw-test', version: '0.0.0' },
+            'io.modelcontextprotocol/clientCapabilities': {},
+        },
+    },
+};
+
+describe('createMcpHttpHandler on protocol 2026-07-28', () => {
+    const headers = () => ({
+        Host: `127.0.0.1:${port}`,
+        'MCP-Protocol-Version': '2026-07-28',
+        'Mcp-Method': 'tools/list',
+    });
+
+    it('serves a request that carries the standard headers', async () => {
+        const res = await postJson(MODERN_TOOLS_LIST, headers());
+        expect(res.status).toBe(200);
+        expect(res.body).toContain('"tools"');
+    });
+
+    it('rejects a request without the Mcp-Method header', async () => {
+        const { 'Mcp-Method': _omitted, ...withoutMethod } = headers();
+        const res = await postJson(MODERN_TOOLS_LIST, withoutMethod);
+        expect(res.status).toBeGreaterThanOrEqual(400);
+        expect(res.status).toBeLessThan(500);
+        expect(res.body).not.toContain('"tools"');
+    });
+
+    it('rejects a request whose Mcp-Method names another method', async () => {
+        const res = await postJson(MODERN_TOOLS_LIST, { ...headers(), 'Mcp-Method': 'tools/call' });
+        expect(res.status).toBeGreaterThanOrEqual(400);
+        expect(res.status).toBeLessThan(500);
+    });
+
+    it('still refuses a foreign Host before the SDK sees the request', async () => {
+        const res = await postJson(MODERN_TOOLS_LIST, {
+            ...headers(),
+            Host: `rebind.example:${port}`,
+        });
+        expect(res.status).toBe(403);
+        expect(res.body).not.toContain('"tools"');
+    });
+
+    it('serves a pinned 2026-07-28 client through the SDK client', async () => {
+        const client = new Client(
+            { name: 'http-test-2026', version: '0.0.0' },
+            { versionNegotiation: { mode: { pin: '2026-07-28' } } },
+        );
+        await client.connect(new StreamableHTTPClientTransport(url));
+        try {
+            expect(client.getDiscoverResult()).toBeDefined();
+            expect((await client.listTools()).tools.length).toBeGreaterThan(0);
+        } finally {
+            await client.close();
+        }
+    });
+});
+
+describe('createMcpHttpHandler roots', () => {
+    // `--port` is stateless: it never asks the client for roots, on either era.
+    // Without --root, paths resolve against cwd, where a missing file is
+    // NOT_FOUND; outside every root it would be OUT_OF_ROOT.
+    it.each([
+        ['2025', undefined],
+        ['2026', { mode: { pin: '2026-07-28' } }],
+    ] as const)(
+        'resolves against cwd for a %s client that declares roots',
+        async (_era, negotiation) => {
+            let asked = 0;
+            const client = new Client(
+                { name: 'http-roots-test', version: '0.0.0' },
+                {
+                    capabilities: { roots: {} },
+                    ...(negotiation ? { versionNegotiation: negotiation } : {}),
+                },
+            );
+            client.setRequestHandler('roots/list', async () => {
+                asked++;
+                return { roots: [{ uri: 'file:///definitely/not/here' }] };
+            });
+            await client.connect(new StreamableHTTPClientTransport(url));
+            try {
+                const result = await client.callTool({
+                    name: 'read',
+                    arguments: {
+                        path: path.join(process.cwd(), 'nowline-mcp-cwd-probe-missing.nowline'),
+                    },
+                });
+                const text = (result.content as { text: string }[])[0].text;
+                expect((JSON.parse(text) as { error: { code: string } }).error.code).toBe(
+                    'NL.MCP.NOT_FOUND',
+                );
+                expect(asked).toBe(0);
+            } finally {
+                await client.close();
+            }
+        },
+    );
 });
