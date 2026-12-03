@@ -350,6 +350,17 @@ describe('release-check', { skip }, () => {
         assert.match(result.stdout, /pending in CHANGELOG\.md: uncategorized 1/);
     });
 
+    test('star bullets count as entries and as breaking changes', () => {
+        const checkout = makeCheckout();
+        writeFileSync(
+            checkout.preview,
+            '== CHANGELOG.md\n## [Unreleased]\n\n### Changed\n\n* **Breaking:** star entry.\n',
+        );
+        const result = check(checkout);
+        assert.match(line(result, 'changelog pending'), /^PASS.*1 pending entry/);
+        assert.match(result.stdout, /entries starting with \*\*Breaking:\*\*: 1/);
+    });
+
     test('a bad level is a usage error, not a check result', () => {
         const result = check(makeCheckout(), {}, ['--level', 'huge']);
         assert.equal(result.status, 2);

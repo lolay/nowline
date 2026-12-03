@@ -346,7 +346,7 @@ function checkSecrets() {
 }
 
 // Parses `make changelog-preview` output: "== <file>" headers, "### Kind"
-// headings, and one "- " bullet per entry (continuation lines are indented).
+// headings, and one "- " (or "* ") bullet per entry (continuation lines are indented).
 function summarizePreview(preview) {
     const files = [];
     let current = null;
@@ -364,11 +364,11 @@ function summarizePreview(preview) {
             kind = heading[1].toLowerCase();
             continue;
         }
-        if (current && line.startsWith('- ')) {
+        if (current && /^[-*] /.test(line)) {
             // Legacy "## [Unreleased]" entries from before fragments sit above any "###".
             const key = kind ?? 'uncategorized';
             current.counts[key] = (current.counts[key] ?? 0) + 1;
-            if (line.startsWith('- **Breaking:**')) {
+            if (/^[-*] \*\*Breaking:\*\*/.test(line)) {
                 current.breaking++;
             }
         }
