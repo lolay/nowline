@@ -151,7 +151,7 @@ Three MCP resources prime models to emit valid `.nowline` without out-of-band do
 |-----|---------|--------|
 | `nowline://reference` | Full DSL reference (section-5 man page) | [`packages/cli/man/nowline.5`](../packages/cli/man/nowline.5) |
 | `nowline://examples` | Canonical example roadmaps | [`examples/`](../examples/) — including `showcase.nowline` from m4.7 |
-| `nowline://conversions` | Mapping guide from common Gantt / timeline formats into `.nowline` | hand-authored, co-located with the spec (see [Conversion guidance](#conversion-guidance)) |
+| `nowline://conversions` | Mapping guide from common Gantt / timeline formats into `.nowline` | hand-authored in [`plugins/nowline/skills/roadmap/references/conversions.md`](../plugins/nowline/skills/roadmap/references/conversions.md), shared with the [agent skill](./agent-skill.md#contents) (see [Conversion guidance](#conversion-guidance)) |
 
 Harnesses that support MCP resources should expose all three by default. The reference resource is the grammar/man-page vocabulary; the examples resource is concrete syntax patterns to sample from; the conversions resource is the source-format → DSL mapping that powers the [`convert-to-nowline`](#prompts) prompt.
 

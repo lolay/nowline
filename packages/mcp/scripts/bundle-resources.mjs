@@ -33,8 +33,11 @@ const examples = exampleFiles.map((f) => ({
 
 // ---- nowline://conversions — LLM-mediated conversion guide ----------------
 
+// The guide lives in the plugin's skill folder, its single source
+// (specs/agent-skill.md § Contents).
+
 const conversionsGuide = readFileSync(
-    path.join(packageRoot, 'resources', 'conversions.md'),
+    path.join(repoRoot, 'plugins', 'nowline', 'skills', 'roadmap', 'references', 'conversions.md'),
     'utf-8',
 );
 
@@ -46,7 +49,7 @@ const lines = [
     '// Sources:',
     '//   packages/cli/man/nowline.5          → REFERENCE_MAN_PAGE',
     '//   examples/*.nowline                  → EXAMPLES',
-    '//   packages/mcp/resources/conversions.md → CONVERSIONS_GUIDE',
+    '//   plugins/nowline/skills/roadmap/references/conversions.md → CONVERSIONS_GUIDE',
     '',
     '/** Full text of the nowline.5 DSL man page. Serves as the `nowline://reference` resource. */',
     `export const REFERENCE_MAN_PAGE: string = ${JSON.stringify(manPage)};`,
