@@ -20,7 +20,7 @@ Quote the inner expression with the surrounding string's delimiter instead.
 Assisted-by: Claude Code
 ```
 
-Name the harness you worked in: `Claude Code`, `Cursor`, `Codex`, `GitHub Copilot`, `Aider`, etc. Leave the model and its version out; they change from session to session, and the tool is what a reviewer needs to calibrate against. Multiple trailers are fine if more than one tool contributed.
+Name the harness you worked in: `Claude Code`, `Grok Build`, `Codex`, `GitHub Copilot`, `Aider`, etc. Leave the model and its version out; they change from session to session, and the tool is what a reviewer needs to calibrate against. Multiple trailers are fine if more than one tool contributed.
 
 Never credit an agent with `Co-authored-by:` or `Signed-off-by:`. The human who opens the PR is its author and answers for it. Commits on a PR branch may keep an agent's own identity. When GitHub squashes the PR, it appends a `Co-authored-by:` line for each branch commit author other than the PR author, and the merge queue writes that message with no chance to edit it, so a line like `Co-authored-by: Claude <noreply@anthropic.com>` can land on `main`. That line is GitHub's, and we accept it; don't add one yourself.
 

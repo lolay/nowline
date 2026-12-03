@@ -23,7 +23,7 @@ copilot plugin install nowline@nowline
 
 **Codex:** `codex plugin marketplace add lolay/nowline`, then `codex plugin add nowline@nowline`. Codex starts plugin servers in the plugin's install folder rather than your project, and doesn't send the MCP roots the server would otherwise use to find your project, so file tools won't see your roadmaps. Register the server with `nowline --mcp-install codex` instead.
 
-**Everything else** (Claude Desktop, Cursor, VS Code, Gemini CLI, Windsurf, Zed, Goose, and more): see [`specs/mcp.md` § Harness coverage](../../specs/mcp.md#harness-coverage-oss-tier-only), or run `nowline --mcp-install` with the CLI installed.
+**Everything else** (Claude Desktop, Grok Build, VS Code, Gemini CLI, Windsurf, Zed, Goose, and more): see [`specs/mcp.md` § Harness coverage](../../specs/mcp.md#harness-coverage-oss-tier-only), or run `nowline --mcp-install` with the CLI installed.
 
 ## Skill
 
@@ -34,7 +34,7 @@ The plugin ships one [Agent Skill](https://agentskills.io/specification), `roadm
 The plugin carries the same server in two manifest formats so one folder loads everywhere:
 
 - `.claude-plugin/plugin.json` and `.mcp.json`: the Claude Code plugin format.
-- `plugin.json` and `mcp.json`: the [Agent Plugins](https://agent-plugins.org) open standard, read by Codex, Cursor, and Copilot CLI.
+- `plugin.json` and `mcp.json`: the [Agent Plugins](https://agent-plugins.org) open standard, read by Codex, Grok Build, and Copilot CLI.
 
 `skills/roadmap/` holds the skill. Both formats find it in that default location, so neither manifest lists it, and `packages/integration-tests/test/agent-skill.test.ts` lints the folder (name, size and text-only limits).
 

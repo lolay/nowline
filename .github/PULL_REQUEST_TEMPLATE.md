@@ -115,8 +115,8 @@ One collapsible block per tier present, deepest first; [study] starts open. Keep
 
 <!--
 Required, and keep it the last section: the squash commit on main is this description, and Git reads trailers only from the last paragraph.
-Name the tool, not the model, one per line: Claude Code, Cursor, Codex, GitHub Copilot, Aider. Write "None" if the PR is entirely hand-written.
+Name the tool, not the model, one per line: Claude Code, Grok Build, Codex, GitHub Copilot, Aider. Write "None" if the PR is entirely hand-written.
 Each AI-assisted commit also needs the same Assisted-by: trailer. Never credit an agent with Co-authored-by. See AI_POLICY.md.
 -->
 
-Assisted-by: <e.g. Claude Code, Cursor, GitHub Copilot, or "None">
+Assisted-by: <e.g. Claude Code, Grok Build, GitHub Copilot, or "None">
