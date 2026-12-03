@@ -31,7 +31,9 @@ swimlane <id> "<Label>" [owner:<team-id>]
   parallel [after:<id>]
     group <id> "<Label>"
       item ...
-  milestone <id> "<Label>" [date:<YYYY-MM-DD>|after:[<ids>]]
+
+# Milestones (top level, after the swimlanes, never inside one)
+milestone <id> "<Label>" [date:<YYYY-MM-DD>|after:[<ids>]]
 
 # Durations: 1d, 2w, 1m, 1q, 1y (fractional allowed: 1.5w)
 # Status values: done | in-progress | at-risk | planned (or custom status declarations)
@@ -70,7 +72,8 @@ swimlane engineering "Engineering"
   item t-b "Task B" duration:1w status:in-progress after:t-a
 
 swimlane marketing "Marketing"
-  milestone launch date:2026-03-01
+
+milestone launch "Launch" date:2026-03-01
 ```
 
 ---

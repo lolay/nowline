@@ -116,7 +116,7 @@ Bundle the skill folder, attach the catalog, add `--no-skills` / `skills: false`
 ## Open questions
 
 1. **Does Claude Code load server skills on a 2025 connection?** If it does, m3 can ship before m2. Check with a server that attaches the extension over `StdioServerTransport`.
-2. **Do Codex, Copilot CLI and Cursor namespace plugin skills?** If one shows the bare name `roadmap` and it collides with another plugin's skill in practice, rename to `nowline-roadmap` everywhere.
+2. **Do Codex, Copilot CLI and Cursor namespace plugin skills?** If one shows the bare name `roadmap` and it collides with another plugin's skill in practice, rename to `nowline-roadmap` everywhere. m1 found that Claude Code's plugin reference namespaces every component under the plugin name, and that the Agent Plugins standard (agent-plugins.org) says only that skills live in `skills/`; neither the standard's page nor the other harnesses' docs say how they namespace, so this stays open until someone tries one.
 3. **Where does each harness start a plugin's stdio server?** With roots gone on `2026-07-28`, a harness that starts the server outside the project needs `--root` in its config. Verify Claude Code, Codex and Copilot CLI before m2 lands and record the answer in [`mcp.md` § Harness coverage](./mcp.md#harness-coverage-oss-tier-only).
 
 ## References
