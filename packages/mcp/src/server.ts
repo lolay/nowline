@@ -1280,10 +1280,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             annotations: readOnlyTool('Convert Roadmap'),
         },
         async (args, ctx) => {
-            const roots = await workspaceRoots(ctx);
-            if (isInputRequiredResult(roots)) return roots;
             try {
                 if (args.to === 'json') {
+                    const roots = await workspaceRoots(ctx);
+                    if (isInputRequiredResult(roots)) return roots;
                     const { source, target } = await sourceAndPath(args, roots);
                     const host = createNodeHostEnv(target);
                     // The JSON AST does not depend on today's date, so convert
@@ -1327,15 +1327,17 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     };
                 }
 
-                // to: 'nowline' — input is a JSON AST string
-                const jsonSource =
-                    args.source ??
-                    (args.path
-                        ? await fs.readFile(
-                              (await guardPath(args.path, roots, ['.json'])).real,
-                              'utf-8',
-                          )
-                        : null);
+                // to: 'nowline' — input is a JSON AST string. Inline `source`
+                // reads no file, so only a `path` asks the client for roots.
+                let jsonSource = args.source ?? null;
+                if (jsonSource === null && args.path) {
+                    const roots = await workspaceRoots(ctx);
+                    if (isInputRequiredResult(roots)) return roots;
+                    jsonSource = await fs.readFile(
+                        (await guardPath(args.path, roots, ['.json'])).real,
+                        'utf-8',
+                    );
+                }
                 if (!jsonSource) {
                     throw new InputRequiredError('At least one of `source` or `path` is required.');
                 }

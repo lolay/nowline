@@ -313,6 +313,33 @@ describe('2026-07-28 client', () => {
     });
 });
 
+// ---- Calls that read no file -------------------------------------------------
+
+describe.each(['2025', '2026'] as const)(
+    '%s client, convert to nowline from inline source',
+    (era) => {
+        it('never asks for roots', async () => {
+            // The JSON AST comes from a client without roots, so producing it asks nobody.
+            const plain = await connect(era, { advertiseRoots: false });
+            const toJson = await plain.client.callTool({
+                name: 'convert',
+                arguments: { source: MINIMAL, to: 'json' },
+            });
+            expect(toJson.isError).toBeFalsy();
+            const ast = (toJson.structuredContent as { result: string }).result;
+
+            const fake = await connect(era, { advertiseRoots: true, roots: [fileUri(rootA)] });
+            const result = await fake.client.callTool({
+                name: 'convert',
+                arguments: { source: ast, to: 'nowline' },
+            });
+            expect(result.isError).toBeFalsy();
+            expect((result.structuredContent as { result: string }).result).toContain('nowline v1');
+            expect(fake.listCalls()).toBe(0);
+        });
+    },
+);
+
 // ---- URI conversion ---------------------------------------------------------
 
 describe('rootsFromUris', () => {
