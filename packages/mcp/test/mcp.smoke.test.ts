@@ -13,6 +13,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import EXPECTED_TOOLS_JSON from '../scripts/expected-tools.json';
 import { NOWLINE_MCP_ICONS } from '../src/branding.js';
+import { EMBED_ENTRY_SEPARATOR } from '../src/resource-content.js';
 import { createMcpServer, PREVIEW_UI_URI } from '../src/server.js';
 import {
     parsePreviewFromArguments,
@@ -953,6 +954,52 @@ describe('@nowline/mcp — prompts', () => {
         expect(result.messages.length).toBeGreaterThanOrEqual(2);
         const resourceMsg = result.messages.find((m) => m.content.type === 'resource');
         expect(resourceMsg).toBeDefined();
+    });
+
+    // Regression: the prompts embedded `nowline://` resources with `text: ''`, so
+    // a client got "Using the Nowline DSL reference and examples above..." with
+    // nothing above it. Clients do not resolve the URI; the text must be in the message.
+    describe('embedded resources carry their text', () => {
+        const cases: Array<{
+            name: string;
+            arguments: Record<string, string>;
+            uris: string[];
+        }> = [
+            {
+                name: 'create-roadmap',
+                arguments: { description: 'Q3 platform migration roadmap' },
+                uris: ['nowline://reference', 'nowline://examples'],
+            },
+            {
+                name: 'fix-diagnostics',
+                arguments: { source: MINIMAL },
+                uris: ['nowline://reference'],
+            },
+            {
+                name: 'convert-to-nowline',
+                arguments: { source: 'gantt\nsection A\n  Task1: 2024-01-01, 7d' },
+                uris: ['nowline://conversions', 'nowline://reference'],
+            },
+        ];
+
+        for (const c of cases) {
+            it(`${c.name} embeds ${c.uris.join(' + ')} with the text resources/read returns`, async () => {
+                const result = await client.getPrompt({ name: c.name, arguments: c.arguments });
+                const embedded = result.messages.flatMap((m) =>
+                    m.content.type === 'resource' ? [m.content.resource] : [],
+                );
+                expect(embedded.map((r) => r.uri)).toEqual(c.uris);
+                for (const resource of embedded) {
+                    const text = 'text' in resource ? resource.text : '';
+                    expect(text.length).toBeGreaterThan(100);
+                    const read = await client.readResource({ uri: resource.uri });
+                    const expected = read.contents
+                        .map((entry) => ('text' in entry ? entry.text : ''))
+                        .join(EMBED_ENTRY_SEPARATOR);
+                    expect(text).toBe(expected);
+                }
+            });
+        }
     });
 
     it('fix-diagnostics prompt includes source in user message text', async () => {
