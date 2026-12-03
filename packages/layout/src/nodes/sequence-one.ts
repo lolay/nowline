@@ -18,22 +18,29 @@ function sequenceParallel(
     node: ParallelBlock,
     cursor: TrackCursor,
     ctx: LayoutContext,
+    firstRowBarFloor: number,
 ): PositionedParallel {
-    return new ParallelNode(node, { sequenceOne }).place(cursor, ctx);
+    return new ParallelNode(node, { sequenceOne }).place(cursor, ctx, firstRowBarFloor);
 }
 
-function sequenceGroup(node: GroupBlock, cursor: TrackCursor, ctx: LayoutContext): PositionedGroup {
-    return new GroupNode(node, { sequenceOne }).place(cursor, ctx);
+function sequenceGroup(
+    node: GroupBlock,
+    cursor: TrackCursor,
+    ctx: LayoutContext,
+    firstRowBarFloor: number,
+): PositionedGroup {
+    return new GroupNode(node, { sequenceOne }).place(cursor, ctx, firstRowBarFloor);
 }
 
 export function sequenceOne(
     node: ItemDeclaration | GroupBlock | ParallelBlock,
     cursor: TrackCursor,
     ctx: LayoutContext,
+    firstRowBarFloor = 0,
 ): PositionedTrackChild {
-    if (isItemDeclaration(node)) return sequenceItem(node, cursor, ctx);
-    if (isParallelBlock(node)) return sequenceParallel(node, cursor, ctx);
-    if (isGroupBlock(node)) return sequenceGroup(node, cursor, ctx);
+    if (isItemDeclaration(node)) return sequenceItem(node, cursor, ctx, undefined, firstRowBarFloor);
+    if (isParallelBlock(node)) return sequenceParallel(node, cursor, ctx, firstRowBarFloor);
+    if (isGroupBlock(node)) return sequenceGroup(node, cursor, ctx, firstRowBarFloor);
     throw new Error(
         `Unknown swimlane child type: ${(node as { $type?: string }).$type ?? 'unknown'}`,
     );

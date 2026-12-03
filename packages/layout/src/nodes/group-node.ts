@@ -54,7 +54,11 @@ export class GroupNode {
      * `PositionedGroup` whose box covers the header, the padded rows and
      * the group's dates.
      */
-    place(cursor: TrackCursor, ctx: LayoutContext): PositionedGroup {
+    /**
+     * `firstRowBarFloor` is the least height of every bar on the group's
+     * first row, so they match the row the group sits on (`row-equalize.ts`).
+     */
+    place(cursor: TrackCursor, ctx: LayoutContext, firstRowBarFloor = 0): PositionedGroup {
         const { node } = this;
         const { helpers } = this;
         const style = resolveStyle('group', node.properties, ctx.styleCtx);
@@ -119,6 +123,7 @@ export class GroupNode {
             { leftX: startX, firstRowY: cursor.y + chrome.header + chrome.pad },
             ctx,
             helpers,
+            firstRowBarFloor,
         );
         const { children, timeCursorX, timeStartX } = track;
 

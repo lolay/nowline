@@ -1,0 +1,22 @@
+nowline v1
+
+roadmap row-equal-heights "Row equal heights" start:2026-04-06 scale:2w calendar:business
+
+swimlane same-track "A: same track"
+  item "Capture Flywheel TBD 1, TBD 2" duration:3w status:in-progress
+  item "Billing" duration:1w status:planned
+
+swimlane after-tall-group "B: short item after group"
+  group onboarding "Onboarding"
+    item "Capture Flywheel TBD 1, TBD 2" duration:3w status:in-progress
+  item "Billing" duration:1w status:planned
+
+swimlane tall-after-parallel "C: tall item after parallel"
+  parallel
+    group ios "iOS"
+      item "SDK" duration:2w status:done
+      item "Shell" duration:2w status:planned
+    group android "Android"
+      item "SDK" duration:2w status:done
+      item "Shell" duration:2w status:planned
+  item "Technology Selection" duration:2w status:planned
