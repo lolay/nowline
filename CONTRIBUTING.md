@@ -438,7 +438,7 @@ WIP
 
 Nowline ships [`AGENTS.md`](./AGENTS.md) and welcomes AI-assisted PRs. Read [`AI_POLICY.md`](./AI_POLICY.md) before opening one — the short version:
 
-- Disclose the tool (e.g. `Claude Code`, `Cursor`, `GitHub Copilot`; not the model) with an `Assisted-by:` trailer on each AI-assisted commit *and* under the **AI assistance** section of the PR description. Write `Assisted-by: None` if the PR is entirely hand-written.
+- Disclose the tool (e.g. `Claude Code`, `Grok Build`, `GitHub Copilot`; not the model) with an `Assisted-by:` trailer on each AI-assisted commit *and* under the **AI assistance** section of the PR description. Write `Assisted-by: None` if the PR is entirely hand-written.
 - Own every line you submit. You should be able to explain the change in your own words without re-prompting the AI.
 
 ### Changelog entries
