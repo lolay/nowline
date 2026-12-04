@@ -63,11 +63,32 @@ The issue's route was to teach the `onLoad` rewrites the 0.21 spelling. That sti
 
 Trade-off: pdfkit's standard-14 fonts (Helvetica and the rest) can't load in the bundle, and pdfkit throws a clear error if anything tries. We don't use them. `export-pdf` passes `font: null`, `fontCallback` maps every family to Sans or Mono, and `@kittl/svg-to-pdfkit` never names a standard font. If that ever changes, the fix is pdfkit 0.21's `registerStdFonts()` with `pdfkit/standard-fonts/<Name>`.
 
+## Shape
+
+Creates:
+- `scripts/lib/unicode-properties-inline-trie.mjs`: one plugin shared by two bundlers in two packages; no shared bundler module exists to extend
+- `scripts/test/unicode-properties-inline-trie.test.mjs`: the regression test; `SCRIPT_TESTS` already runs `scripts/test/*.test.mjs`
+- `packages/cli/scripts/bun-compile.mjs`: `Bun.build` has to run under Bun and `compile.mjs` runs under Node. Trim candidate: run `compile.mjs` itself under Bun (the Makefile `compile` target) and call `Bun.build` there instead
+
+Modifies:
+- `packages/cli/scripts/compile.mjs`
+- `packages/cli/scripts/bun-entry.mjs`
+- `packages/vscode-extension/scripts/bundle.mjs`
+- `packages/export-pdf/package.json`
+- `pnpm-lock.yaml`
+- `.github/renovate-shared.json`
+- `specs/handoffs/plan-pdfkit-021-lantern.md` (removed before the PR is marked ready)
+
+## Execution
+
+Recommended: this session, Sonnet high (s1 to s3 and s5 [exec] are the highest tier). One repo, one PR, 5 steps in 1 prospective wave (s4 [fast] folds into the [exec] wave), no [xdeep]: direct-sized (rule 1). Expect about an hour plus a CI round.
+Runner-up: this session with subagents, Sonnet high, with s1 to a Sonnet high subagent (self-contained new file plus test). It flips only if s2 needs the asset-naming fallback and grows; at this size the brief costs about what the step does.
+
 ## m1 - Upgrade pdfkit to 0.21
 
 One PR. Highest tier `[exec]`.
 
-#### s1 - Shared resolve plugin `[exec]`
+#### s1 - [exec] Shared resolve plugin
 
 Add `scripts/lib/unicode-properties-inline-trie.mjs`, a plugin object that works in both esbuild and `Bun.build`, since both use `onResolve` with `{ filter }`:
 
@@ -96,34 +117,30 @@ export const unicodePropertiesInlineTrie = {
 
 The missing-file throw makes a `unicode-properties` 3 layout change fail the build instead of a user's export. Add `scripts/test/unicode-properties-inline-trie.test.mjs` (run by `SCRIPT_TESTS`): an esbuild CJS bundle of `unicode-properties` with the plugin loads and answers `getScript(0x41)`, and the same bundle without the plugin throws. That's the regression test the bug-fix rule asks for, and it covers both bundlers' resolution path at once.
 
-#### s2 - Compiled CLI through `Bun.build` `[exec]`
+#### s2 - [exec] Compiled CLI through `Bun.build`
 
 - Add `packages/cli/scripts/bun-compile.mjs`, run by Bun: `Bun.build({ entrypoints: ['scripts/bun-entry.mjs'], compile: { target, outfile }, plugins: [unicodePropertiesInlineTrie] })`. Exit non-zero on `!result.success` and print its logs.
 - In `compile.mjs`, spawn `bun scripts/bun-compile.mjs --target <id> --outfile <path>` instead of `bun build <entry> --compile ...`. The size ceilings and the loop stay as they are.
 - Refresh the comments in `compile.mjs` and `bun-entry.mjs`. The `resvg.wasm` embed is unchanged and still needs the static `with { type: 'file' }` import.
 - Verify: `make compile TARGET=local`, then `nowline -f pdf` on an example, `make smoke`, and `make determinism` (in CI if the runner's Node isn't 26.13).
 
-#### s3 - Extension bundle: CJS entry and trie redirect `[exec]`
+#### s3 - [exec] Extension bundle: CJS entry and trie redirect
 
 - In `packages/vscode-extension/scripts/bundle.mjs`, replace `pdfkitForCjs`'s `onLoad` rewrites with `onResolve({ filter: /^pdfkit$/ }) -> { path: pdfkitEntry }`, and add `unicodePropertiesInlineTrie` to `extensionConfig.plugins`. Delete `PDFKIT_NODE_ENTRY` and the "changed shape" guard.
 - Rewrite the comment block above it to say what's true now: the CJS entry, `__filename` for the ICC profile, and no standard fonts.
 - Verify: `make build-fast`, then the extension's test script (`smoke-extension.mjs` exports a PDF through the bundle).
 
-#### s4 - Bump and lift the hold `[fast]`
+#### s4 - [fast] Bump and lift the hold
 
 - `packages/export-pdf/package.json`: `"pdfkit": "^0.21.0"`, plus the lockfile. `@types/pdfkit` is versioned separately and stays where it is.
 - Delete the `pdfkit` rule from `.github/renovate-shared.json`.
 - Changelog: none. Output is byte-identical and no UX changes, so the PR takes the `no-changelog` label.
 - [lolay/nowline#265](https://github.com/lolay/nowline/pull/265) groups other deps too. After merge, Renovate rebases it and drops pdfkit, so leave it alone.
 
-#### s5 - Gates `[exec]`
+#### s5 - [exec] Gates
 
 - `make pre-push`, then CI. The `determinism` job (Linux, Node 26.13) has to pass without `make determinism-update`. If a `pdf` `node` hash or `cli` override moves, stop: that is an output change, and the AGENTS.md visual-change rule applies.
 - The CI build matrix compiles all six targets. The prototype covered `bun-linux-x64` only, so the first PR run is the check that `Bun.build`'s `compile.target` matches the CLI on darwin and windows.
-
-## Execution
-
-Run it in one session on Sonnet at default effort: four mechanical edits and the gates, with no design calls left. Expect about an hour plus a CI round.
 
 ## Risks and notes
 
