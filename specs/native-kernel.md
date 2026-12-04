@@ -143,10 +143,16 @@ m1 is worth doing regardless: it hardens the current byte-stable gate.
 
 ## Decisions (2026-12-04, Owner)
 
+These scope a future native implementation only. Until one ships,
+[`export-determinism.md`](./export-determinism.md) stays the contract for
+today's surfaces, byte-identity included; shipping a native build would
+amend it in the same change.
+
 - The API runs on Cloud Run with scale to zero. Fast startup is desirable,
   not required. In-process rendering is not needed.
-- Cross-surface parity means visually the same output and the same errors
-  and warnings. PDF, PNG and XLSX bytes may differ between implementations.
+- Parity between a native implementation and the TS one would mean visually
+  the same output and the same errors and warnings. PDF, PNG and XLSX bytes
+  could differ between the two implementations.
 
 Parity contract this implies for the corpus:
 
