@@ -55,10 +55,10 @@ Ceilings are **per target** rather than global, asserted in CI by [`packages/cli
 | `darwin-x64`    | ~106 MB  | 114 MB  | ~8 MB    |
 | `linux-x64`     | ~117 MB  | 125 MB  | ~8 MB    |
 | `linux-arm64`   | ~117 MB  | 125 MB  | ~8 MB    |
-| `windows-x64`   | ~140 MB (est.) | 148 MB | ~8 MB |
-| `windows-arm64` | ~135 MB (est.) | 141 MB | ~6 MB |
+| `windows-x64`   | ~122 MB  | 130 MB  | ~8 MB    |
+| `windows-arm64` | ~108 MB  | 125 MB  | ~17 MB   |
 
-Measured sizes are from CI with Bun 1.4.5; Windows binaries are only built at release, so those two rows are the earlier figures plus the growth of Bun's own Windows runtime. Bun 1.4.4 grew every target's runtime by 16 to 18 MB with the same bundle (linux-x64 went from 99.0 MB on 1.4.3 to 116.5 MB on 1.4.5, [lolay/nowline#367](https://github.com/lolay/nowline/issues/367)), and every ceiling was raised once to accept it. [lolay/nowline#363](https://github.com/lolay/nowline/issues/363) (shrinking the macOS arm64 binary) still applies, against the new baseline.
+Measured sizes are from CI with Bun 1.4.5. Bun 1.4.4 grew the macOS and Linux binaries by 16 to 18 MB with the same bundle (linux-x64 went from 99.0 MB on 1.4.3 to 116.5 MB on 1.4.5, [lolay/nowline#367](https://github.com/lolay/nowline/issues/367)), and those four ceilings were raised once to accept it. The Windows binaries did not need more room, so their ceilings are unchanged. [lolay/nowline#363](https://github.com/lolay/nowline/issues/363) (shrinking the macOS arm64 binary) still applies, against the new baseline.
 
 Headroom comfortably absorbs Bun patch versions and most minor bumps; a new exporter, native dependency, or Bun major bump should still trip the ceiling and force the explicit conversation called out below.
 
@@ -70,7 +70,7 @@ Re-read this doc and re-measure if any of the following becomes true:
 
 1. **Bun runtime drops materially** (e.g. `bun --compile --slim` lands a 20 MB runtime). Then the 5 MB exporter delta becomes a 25 MB delta and a tier potentially earns its keep.
 2. **A new exporter adds > 5 MB to the compiled binary.** The current "darwin-arm64 fits in 105 MB / linux-x64 in 125 MB" math depends on each exporter being small once tree-shaken; a heavyweight format would re-open the question.
-3. **A new distribution channel emerges with hard size limits.** Today every channel (Homebrew, .deb, GitHub Release, npm) tolerated ~70 MB without complaint when this was written; re-check it against the ~100 to ~140 MB binaries now.
+3. **A new distribution channel emerges with hard size limits.** Today every channel (Homebrew, .deb, GitHub Release, npm) tolerated ~70 MB without complaint when this was written; re-check it against the ~100 to ~125 MB binaries now.
 4. **Profile data shows users actually want a smaller download.** No one has asked yet; the current premise is "if we measured wrong, fix it; don't speculate."
 
 ## Distribution channels (current)
