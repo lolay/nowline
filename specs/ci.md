@@ -4,33 +4,43 @@ This document explains what CI runs, on which platforms and events, and why. The
 
 ## Principles
 
-- **Every platform gates `main`.** macOS, Windows, and every shipped binary are tested before a commit lands on `main`, and again on `main` itself.
-- **A PR push waits on Linux only.** macOS and Windows run in the merge queue, where they gate the merge, and not on every push. Agent PRs push several times each, so this is where the latency and concurrency savings come from.
+- **Every platform gates `main`.** macOS, Windows, and every shipped binary are tested on the PR before it merges, and again on `main` itself.
+- **A draft PR waits on Linux only.** An agent opens its PR as a draft and pushes several times while it iterates, so those pushes run only the Linux cells. Marking the PR ready, and every push after that, runs the full matrix, so macOS and Windows gate the merge without a merge queue.
 - **`main` always gets the full run.** Every push to `main` runs the whole matrix, docs-only changes included. A release is cut from a commit that was fully tested on `main`.
 - **Only work that can differ by platform runs on more than one platform.** Lint, typecheck and the SVG render run once, on Linux. The Vitest suites run on every platform.
 - **Every shipped binary runs on a runner that can execute it.** A binary that only compiled hasn't been tested.
 
 ## What runs where
 
-| Job | `pull_request` | `merge_group` | push to `main` |
-|---|---|---|---|
-| `changes` (docs-only detection) | yes | yes | yes (always reports a code change) |
-| Lint workflows, lint man pages, triage | yes | yes | yes |
-| Build & test, `ubuntu-latest` Node 26: `make ci` | yes | yes | yes |
-| Build & test, `ubuntu-latest` Node 22: `make ci-platform` | yes | yes | yes |
-| Build & test, macOS and Windows Node 26: `make ci-platform` | no | yes | yes |
-| Dependency audit (`make audit`), a step of the canonical cell | yes | yes | yes |
-| Bundle size, export determinism, MCP harness | yes | yes | yes |
-| Release build smoke (`build.yml`) | Linux cells (`platforms: linux`) | all ten cells | all ten cells |
-| `CI gate` | yes | yes | yes |
-| Review gallery collect (canonical cell) and publish (`gallery.yml`) | same-repo PRs | no | yes |
-| `Changelog` (`changelog.yml`): fragment check | yes, and on label changes | validates fragments only | no |
+| Job | draft PR | ready PR | `merge_group` | push to `main` |
+|---|---|---|---|---|
+| `changes` (docs-only detection) | yes | yes | yes | yes (always reports a code change) |
+| Lint workflows, lint man pages, triage | yes | yes | yes | yes |
+| Build & test, `ubuntu-latest` Node 26: `make ci` | yes | yes | yes | yes |
+| Build & test, `ubuntu-latest` Node 22: `make ci-platform` | yes | yes | yes | yes |
+| Build & test, macOS and Windows Node 26: `make ci-platform` | no | yes | yes | yes |
+| Dependency audit (`make audit`), a step of the canonical cell | yes | yes | yes | yes |
+| Bundle size, export determinism, MCP harness | yes | yes | yes | yes |
+| Release build smoke (`build.yml`) | Linux cells (`platforms: linux`) | all ten cells | all ten cells | all ten cells |
+| `CI gate` | yes | yes | yes | yes |
+| Review gallery collect (canonical cell) and publish (`gallery.yml`) | same-repo PRs | same-repo PRs | no | yes |
+| `Changelog` (`changelog.yml`): fragment check | yes, and on label changes | yes, and on label changes | validates fragments only | no |
 
-On `pull_request` and `merge_group`, a docs-only change skips every job in that table except `changes`, the two lint jobs, triage and `CI gate`.
+A ready PR is any PR that isn't a draft. `ci.yml` also runs on `ready_for_review`, so marking a draft ready starts the full run on the same commit; a PR opened ready runs it from the first push.
+
+On a PR and on `merge_group`, a docs-only change skips every job in that table except `changes`, the two lint jobs, triage and `CI gate`.
 
 `changelog.yml` reads the PR's labels from the API, not the event payload, and has no concurrency group. A PR opened and labelled within a second starts two runs; cancelling one left a cancelled run as the latest `Changelog` result, and the required check then blocked the merge.
 
 `make ci` is lint, build, typecheck and test, and equals `make pre-commit`, so a local gate run matches the canonical cell exactly. `make ci-platform` is `build-fast` plus the Vitest suites, with no lint, typecheck or render.
+
+Before a push, an agent runs `make pre-push`, not `make ci`: lint, `build-fast`, typecheck, and the Vitest suites of the packages the branch changed plus their dependents (`scripts/test-affected.sh`, which runs every suite when a change outside `packages/` could feed a test). CI runs the full gate on every push anyway, so running all of it locally first only doubled the wait; the checks kept are the ones that fail a push most often and cost seconds.
+
+## Concurrency
+
+A new push to a PR cancels that PR's in-flight `ci.yml` run, and its `build.yml` call with it: the group is `ci-<PR number>` with `cancel-in-progress` on `pull_request`. Marking a draft ready does the same, so the Linux-only draft run gives way to the full one.
+
+Every other run is grouped by its commit (`ci-<sha>`; `build.yml` adds the ref, so a tag push and the `main` push of the same commit don't share a group). Pushes to `main` run side by side, and none waits for or cancels another. Until December 2026 the group was `github.ref`, which is `refs/heads/main` for every push: each run waited for the one before it, and a waiting run was cancelled when the next push arrived, so some `main` commits never got a full run.
 
 `make audit` (`pnpm audit --prod --audit-level high`) is its own step in the canonical cell, after the gate, not part of `make ci`: it needs the registry, and `make pre-commit` has to stay runnable offline. It fails the cell on any high or critical advisory in the production tree, so a newly published advisory turns every PR red until the lockfile moves or the advisory is listed under `audit:` in `pnpm-workspace.yaml` with its reason and the date to drop it. Advisories in `devDependencies` are not gated.
 
@@ -60,9 +70,11 @@ So the Vitest suites stay on every cell, Windows included, and lint, typecheck a
 
 ## The merge queue
 
+The ruleset is dropping the merge queue: a ready PR's own CI now runs every platform, and merges had been bypassing the queue anyway (no `merge_group` run between December 1 and 3, 2026, while PRs merged). Until the ruleset change lands, `ci.yml` keeps its `merge_group` trigger, and a queued PR runs as below. After it lands, remove the trigger and this section.
+
 `main` merges through GitHub's merge queue (squash, `ALLGREEN`). The flow:
 
-1. A PR's own `CI gate` (Linux cells) is green.
+1. A PR's own `CI gate` is green.
 2. **Merge when ready** queues it.
 3. The queue builds the PR on top of `main` plus any entries ahead of it, and runs the full `ci.yml` on that `merge_group` commit.
 4. `CI gate` passes there too, and the commit lands.
@@ -144,7 +156,9 @@ Every OS runs Node 26, the dev and CI major pinned in `.nvmrc`. One extra Linux 
 
 The repo is public, so GitHub-hosted standard runners, including the arm runners, cost nothing. The run usage API reports 0 billable milliseconds on every OS. CI's real costs are wall-clock latency and the concurrency limits shared by every PR that agents and humans have open at once.
 
-Before this design, a PR push started 19 jobs (three macOS, three Windows) and took about 5.4 minutes, two of them spent waiting on a `needs:` edge behind the slowest OS cell. Now a code PR takes about 2.5 minutes, measured on #111, with no macOS or Windows jobs. Export determinism, at about 2m20s, is the critical path. A docs-only PR skips the build and test jobs entirely.
+Before this design, a PR push started 19 jobs (three macOS, three Windows) and took about 5.4 minutes, two of them spent waiting on a `needs:` edge behind the slowest OS cell. In December 2026, 31 PR runs took 5.0 minutes at the median (7.3 at p90), not the 2.5 measured earlier on #111: the Build & test cells had grown to about 4 minutes, nearly all of it Vitest, and the CLI integration suite, which spawns the CLI for each test, ran alone at the end for about 96 seconds. The CLI now imports each command's handler only when it runs and turns on Node's compile cache, which cut that suite by about 30%, and `scripts/render.mjs` renders `examples/` and `tests/` one per CPU (about 65s down to 14s locally). Export determinism, at about 2m20s, is the next critical path. A docs-only PR skips the build and test jobs entirely.
+
+The Vitest phase is CPU-bound, not order-bound: running the packages' suites outside dependency order (`pnpm -r --no-sort`) saved only 10%, because the CLI suite took twice as long once it shared the cores.
 
 ## How this compares to other projects
 

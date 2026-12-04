@@ -163,7 +163,7 @@ Before making a non-trivial change, skim the specs under [`specs/`](./specs) —
 
 ## Common tasks
 
-> **Use the Makefile.** Every build / test / lint / package / publish command is wrapped by a `make` target — run `make help` for the grouped list or see [`Makefile.md`](./Makefile.md). Always use the Makefile rather than calling `pnpm` / `npm` / `vsce` / `ovsx` / `firebase` / `gcloud` directly for build, test, lint, or deploy: the Makefile is the single source of truth (CI calls the same targets), and the guarded `publish-*` targets keep an accidental publish/deploy behind a `CONFIRM_*` variable. `make pre-commit` is the one command to run before committing or pushing (alias of `make ci`). The raw `pnpm` invocations below remain valid for ad-hoc use and document what each target wraps.
+> **Use the Makefile.** Every build / test / lint / package / publish command is wrapped by a `make` target — run `make help` for the grouped list or see [`Makefile.md`](./Makefile.md). Always use the Makefile rather than calling `pnpm` / `npm` / `vsce` / `ovsx` / `firebase` / `gcloud` directly for build, test, lint, or deploy: the Makefile is the single source of truth (CI calls the same targets), and the guarded `publish-*` targets keep an accidental publish/deploy behind a `CONFIRM_*` variable. `make pre-push` is the fast gate to run before pushing (lint, build, typecheck, and the tests of the packages you changed); `make pre-commit` (alias of `make ci`) runs everything CI's canonical cell runs. The raw `pnpm` invocations below remain valid for ad-hoc use and document what each target wraps.
 
 Run these from the repo root. Most are simple pnpm re-runs across the workspace.
 
@@ -463,7 +463,7 @@ The release cut folds every fragment into a new `## [X.Y.Z] - YYYY-MM-DD` sectio
 
 1. **Fork** the repo (or branch, if you have write access) and create a feature branch: `git checkout -b feat/short-description`.
 2. Make your change. Keep the diff focused — one logical change per PR.
-3. **Run `make pre-commit` locally** before committing or pushing — it chains lint + build + typecheck + test, the same gate CI's canonical cell (Linux, Node 26) runs as `make ci`. The other cells (Linux Node 22, macOS, Windows) run `make ci-platform`: build plus the Vitest suites. A PR push runs only the two Linux cells; macOS and Windows run in the merge queue and on `main`.
+3. **Run `make pre-push` locally** before pushing — lint, `build-fast`, typecheck, and the Vitest suites of the packages you changed and their dependents. CI runs the full gate on every push: `make ci` on the canonical cell (Linux, Node 26) and `make ci-platform` (build plus the Vitest suites) on the others. A draft PR runs only the two Linux cells; a ready PR adds macOS and Windows. Run `make pre-commit` (alias of `make ci`) to run the canonical cell's gate locally.
 4. **Update documentation** — package READMEs, the top-level `README.md`, inline comments, plus a `.changelog/` fragment for any user-observable change (see [Changelog entries](#changelog-entries) above).
 5. **Open a PR** against `main` with:
     - A clear summary of the change.
@@ -480,7 +480,7 @@ For changes touching the language or the published AST JSON schema, please open 
 
 ### Auto-merge policy
 
-`main` is protected by a [branch ruleset](https://github.com/lolay/nowline/settings/rules) that requires **every job in [`ci.yml`](./.github/workflows/ci.yml) to pass (through the aggregate `CI gate` check)** before a PR can merge, and every merge goes through the merge queue. Once a PR is green, **Merge when ready** queues it, and the queue runs the full matrix (macOS and Windows included) on the merge commit before it lands. A docs-only change (Markdown outside `packages/` and `.github/`, except `specs/dsl.md`) skips the build and test jobs; every push to `main` runs everything. No approving review is required: GitHub never lets a PR's author approve it, and the solo maintainer authors most PRs. The human gate is the maintainer queueing the PR. The Copilot `agent-merge.yml` auto-merge workflow is **retired**. The ruleset and merge settings are Terraform in a private lolay org repo.
+`main` is protected by a [branch ruleset](https://github.com/lolay/nowline/settings/rules) that requires **every job in [`ci.yml`](./.github/workflows/ci.yml) to pass (through the aggregate `CI gate` check)** before a PR can merge, and every merge goes through the merge queue. A draft PR's CI runs the Linux cells only; once the PR is marked ready, its CI runs the full matrix (macOS and Windows included) on every push. Once it's green, **Merge when ready** queues it, and the queue runs the full matrix again on the merge commit before it lands. A docs-only change (Markdown outside `packages/` and `.github/`, except `specs/dsl.md`) skips the build and test jobs; every push to `main` runs everything. No approving review is required: GitHub never lets a PR's author approve it, and the solo maintainer authors most PRs. The human gate is the maintainer queueing the PR. The Copilot `agent-merge.yml` auto-merge workflow is **retired**. The ruleset and merge settings are Terraform in a private lolay org repo.
 
 GitHub's native auto-merge is still available as a convenience: enable it and the PR joins the merge queue automatically once its CI is green, then lands when the queue's full-matrix run passes.
 

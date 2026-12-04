@@ -3,10 +3,13 @@ name: CI
 on:
   push:
     branches: [main]
+  # A draft PR runs the Linux cells only. Marking it ready (ready_for_review)
+  # and every push to a non-draft PR run the full matrix, macOS and Windows
+  # included, so every platform gates the merge without a merge queue.
   pull_request:
-  # GitHub merge queue. A queued PR's merge commit runs the full matrix,
-  # including the macOS and Windows cells that pull_request skips. `CI gate`
-  # is the required check on both events.
+    types: [opened, synchronize, reopened, ready_for_review]
+  # GitHub merge queue, until the ruleset drops it. A queued PR's merge commit
+  # runs the full matrix. `CI gate` is the required check on every event.
   merge_group:
     types: [checks_requested]
 
@@ -16,14 +19,14 @@ on:
 permissions:
   contents: read
 
-# Cancel prior in-flight runs for the same PR on each new push (last push
-# wins). Main-branch pushes each get their own group (refs/heads/main resolves
-# uniquely per commit via github.ref), and `cancel-in-progress` resolves to
-# `false` for non-PR events so sequential main-branch commits never cancel
-# each other — the version-bump commit's build always completes. Merge-queue
-# runs get a unique `gh-readonly-queue/...` ref each and never cancel either.
+# A new push to a PR cancels that PR's in-flight run (last push wins). Every
+# other run is grouped by its commit, so pushes to main run side by side and
+# none waits for or cancels another: the version-bump commit's build always
+# completes. (Grouping main by github.ref, as this once did, put every main
+# push in one group: each waited for the one before, and a waiting run was
+# cancelled when the next push arrived.) Merge-queue commits are unique too.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -150,11 +153,12 @@ jobs:
     # OS or Node version; every platform bug in this repo's history was a
     # Windows path bug, and Vitest caught each one. Keep Vitest on every cell.
     #
-    # Event split: pull_request runs only the two Linux cells. macOS and
-    # Windows run in the merge queue (merge_group) and on push to main, so
-    # every platform still gates main, but a PR push no longer waits on
-    # them. The base `os` list carries the split; the `include` entry adds
-    # the Node 22 floor cell on Linux in both cases.
+    # Event split: a draft PR runs only the two Linux cells, so an agent's
+    # pushes while it iterates don't wait on macOS and Windows. A non-draft
+    # PR (including the ready_for_review run), the merge queue and push to
+    # main run every OS, so every platform gates the merge. The base `os`
+    # list carries the split; the `include` entry adds the Node 22 floor
+    # cell on Linux in every case.
     #
     # The job `name:` below is a check context; keep it byte-identical.
     name: Build & test (${{ matrix.os }}, node ${{ matrix.node-version }})
@@ -168,7 +172,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        os: ${{ fromJSON(github.event.pull_request.draft && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
         node-version: ['26']
         include:
           - { os: ubuntu-latest, node-version: '22' }
@@ -337,14 +341,14 @@ jobs:
     # alongside release.yml's identical run, or (b) silently stop being
     # filtered if the bot identity changes. Keep both in sync.
     #
-    # pull_request builds only the Linux binary and pack cells; the merge
-    # queue and push to main build and smoke all ten.
+    # A draft PR builds only the Linux binary and pack cells; a non-draft PR,
+    # the merge queue and push to main build and smoke all ten.
     needs: changes
     if: ${{ needs.changes.outputs.code == 'true' && (github.event_name != 'push' || github.event.head_commit.author.email != 'nowline-release-bot@lolay.com') }}
     uses: ./.github/workflows/build.yml
     with:
       upload: false
-      platforms: ${{ github.event_name == 'pull_request' && 'linux' || 'all' }}
+      platforms: ${{ github.event.pull_request.draft && 'linux' || 'all' }}
 
   ci-gate:
     # Aggregate required check. The `main` ruleset (Terraform, in a private

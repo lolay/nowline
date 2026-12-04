@@ -22,7 +22,7 @@ Adapted from prior art: [imsanchez/agents-md-skill](https://github.com/imsanchez
 1. **Inventory** — list every doc file in scope (see "Docs in this repo" below). Note line count and obvious duplication.
 2. **Classify** — tag each section as human-only, agent-only, or shared (shared → pick one home, link from the other).
 3. **Trim** — remove content inferable from code, manifests (`package.json`, `go.mod`, `versions.tf`), or linter config. Remove stale commands, time-sensitive notes, and README content pasted into AGENTS.md.
-4. **Verify commands** — every command in docs must be copy-pasteable and match a `make <target>`. Prefer `make pre-commit` for the local gate (alias of `make ci`).
+4. **Verify commands** — every command in docs must be copy-pasteable and match a `make <target>`. Prefer `make pre-push` for the gate before a push, and `make pre-commit` (alias of `make ci`) for the full local gate.
 5. **Structure** — keep AGENTS.md lean (target under 150–200 lines). Use tables, lists, explicit Must/Recommend labels, and good-vs-bad examples. Human docs follow Diataxis: tutorials, how-to, reference, explanation — each doc has one job.
 6. **Cross-link** — replace duplication with relative links. AGENTS.md points to CONTRIBUTING.md for full workflow; CONTRIBUTING.md points to AGENTS.md for agent-specific rules.
 7. **Verify** — run the checklist below before finishing.
@@ -51,7 +51,7 @@ Prefer surgical, marker-aware edits over full rewrites. Do not clobber hand-writ
 - [ ] AGENTS.md under ~200 lines, or split into nested files with justification
 - [ ] No duplicated paragraphs between AGENTS.md and README/CONTRIBUTING/specs
 - [ ] Human docs link to specs for depth; agent docs link to CONTRIBUTING for workflow
-- [ ] `make pre-commit` referenced as the local gate where pre-push guidance appears
+- [ ] `make pre-push` referenced as the gate where pre-push guidance appears
 - [ ] Observable-behavior changes have matching spec updates called out
 ## Docs in this repo
 

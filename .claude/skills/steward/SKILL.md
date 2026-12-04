@@ -15,7 +15,7 @@ Search open PRs, and anything merged in the last day, for the same change. Three
 
 ## Local gate
 
-`make pre-commit` before every push, and again after any merge from `main`, because a clean merge can still break a test. A green run from before the merge doesn't count. If the PR touches `packages/mcp/`, follow it with `make pack-mcpb`.
+`make pre-push` before every push, and again after any merge from `main`, because a clean merge can still break a test. A green run from before the merge doesn't count.
 
 Then `make changelog-check BASE=origin/main REQUIRE=1`, unless the PR is labelled `no-changelog`.
 
@@ -50,13 +50,13 @@ The usual conflicts are in `specs/dsl.md`, `specs/rendering.md`, `specs/cli.md`,
 
 ## Red CI
 
-On a PR push, CI runs only the two Linux cells. macOS and Windows run in the merge queue. Here is where each failure usually comes from:
+On a draft PR, CI runs only the two Linux cells. Marking the PR ready, and every push after that, adds the macOS and Windows cells and the other release binaries. Here is where each failure usually comes from:
 
 - **Build & test, Linux Node 26.** This is `make ci`, so it reproduces locally. If it's red in CI and green locally, suspect a stale branch, and merge `main`.
 - **Changelog.** Either the fragment is missing, the `no-changelog` label is missing, or the PR adds lines to `CHANGELOG.md`. It reruns when labels change, so adding the label is enough to retry it.
 - **Export determinism or snapshot mismatch.** This is a real byte change. Find the cause. Never run `make determinism-update` or update a snapshot to get green. Changing a golden is a deliberate product decision, and the PR body has to say so and list which goldens changed. Adding a new fixture and its new snapshot is fine; changing an existing one is not, unless the PR exists to make that change.
 - **Embed bundle size.** The budget is 200 KB gzipped (lolay/nowline#306 cut the bundle to ~195 KB). Say how much your change adds rather than raising the budget; past it, work the next levers in `specs/handoffs/embed-bundle-size-review.md` first.
-- **Kicked out of the merge queue.** This is almost always Windows, and almost always path handling: `pathToFileURL`, POSIX separators, CRLF. You can't run Windows here. Read the failing Vitest output, fix the path handling, and push. Don't rerun it hoping for a flake. Every Windows failure in this repo's history has been real ([`specs/ci.md`](../../../specs/ci.md) has the list).
+- **macOS or Windows red on a ready PR, or kicked out of the merge queue.** This is almost always Windows, and almost always path handling: `pathToFileURL`, POSIX separators, CRLF. You can't run Windows here. Read the failing Vitest output, fix the path handling, and push. Don't rerun it hoping for a flake. Every Windows failure in this repo's history has been real ([`specs/ci.md`](../../../specs/ci.md) has the list).
 - **Lint workflows / lint man pages.** Run `make lint-workflows` and `make lint-man` locally (they need `actionlint`, `shellcheck` and `mandoc`).
 
 ## Reviews and labels
