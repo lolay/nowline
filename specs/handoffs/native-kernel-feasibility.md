@@ -141,11 +141,41 @@ Mostly agent-driven, with the corpus as the oracle and a human reviewing:
 
 m1 is worth doing regardless: it hardens the current byte-stable gate.
 
-## Open questions
+## Decisions (2026-12-04, Owner)
 
-- Does the API need in-process rendering, or would a long-lived subprocess
-  (option 3) cover its latency needs?
-- Is cross-surface byte-identity for PDF/XLSX/PNG a hard requirement, or can
-  it relax to per-surface determinism plus visual equivalence?
-- Freeze or slow layout feature work during m3? Porting a moving target is
-  where option 2 slips.
+- The API runs on Cloud Run with scale to zero. Fast startup is desirable,
+  not required. In-process rendering is not needed.
+- Cross-surface parity means visually the same output and the same errors
+  and warnings. PDF, PNG and XLSX bytes may differ between implementations.
+
+Parity contract this implies for the corpus:
+
+| Output | Check |
+|---|---|
+| Diagnostics | identical: code, severity, range, message, per locale |
+| AST JSON, printer | byte-identical |
+| Layout geometry | identical within a small epsilon (this is "visually the same") |
+| SVG, HTML, Mermaid, MS Project XML | byte-identical where cheap, else normalized compare |
+| PNG | pixel diff under a threshold |
+| PDF, XLSX | structural compare (pages, text runs, cells, styles) |
+
+## Recommendation after the decisions
+
+The relaxed contract removes the export-determinism conflict, so a parallel
+Rust build is no longer blocked by PDF/XLSX/PNG. It doesn't remove the
+double maintenance of parsing, validation and layout, which is where the
+cost is. And with startup not a hard requirement, the API alone doesn't
+justify the port.
+
+1. Now: m1, the conformance corpus with the contract above. Useful whether
+   or not we go native.
+2. Now, if the API's cold start bothers anyone: keep the Bun binary and
+   measure first. On a warm instance a long-lived `nowline` process removes
+   the ~300 ms per call; the cold start pays it once.
+3. Then: a time-boxed m2 spike (Rust parser, AST JSON and diagnostics to
+   corpus parity). It measures the real porting rate and the conformance
+   friction on the smallest piece, and decides between options 1 and 2, or
+   stopping, on evidence.
+
+Still open: freeze or slow layout feature work during m3? Porting a moving
+target is where either native option slips.
