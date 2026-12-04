@@ -44,7 +44,7 @@ nowline/
     export-xlsx/                 # @nowline/export-xlsx — Five-sheet workbook via ExcelJS
     export-msproj/               # @nowline/export-msproj — MS Project import XML
     config/                      # @nowline/config — `.nowlinerc` loader and the option schema the surfaces share (see surface-options.md)
-    cli/                         # @nowline/cli — `nowline` CLI, every export format, ~100 to ~140 MB standalone binary
+    cli/                         # @nowline/cli — `nowline` CLI, every export format, ~100 to ~125 MB standalone binary
     lsp/                         # @nowline/lsp — Language server (validation, completion, navigation)
     vscode-extension/            # VS Code / Cursor extension wrapping @nowline/lsp
     embed/                       # @nowline/embed — esbuild IIFE that renders `nowline` blocks in the browser
@@ -149,7 +149,7 @@ pnpm's strict linking is what's enforced: a package can import only what its `pa
 | Language | TypeScript | Single language across parser, renderer, CLI, embed. Langium requires TS. |
 | Parser | Langium | TypeScript-native, generates typed AST from a grammar file, provides LSP server for free. |
 | Package manager | pnpm | Strict dependency resolution prevents phantom imports. Fast installs, content-addressable store, superior workspace filtering. Pinned by the `packageManager` field in the root `package.json`, the one place the version is written. |
-| CLI binary | `bun compile` | Produces standalone binaries (~100 to ~140 MB by platform; see [`cli.md`](./cli.md) § Binary Size Budget) from TypeScript. No Node.js install required for end users. |
+| CLI binary | `bun compile` | Produces standalone binaries (~100 to ~125 MB by platform; see [`cli.md`](./cli.md) § Binary Size Budget) from TypeScript. No Node.js install required for end users. |
 | SVG rendering | Custom (TypeScript) | SVG is a text format — template-based generation is simpler than a rendering library dependency. |
 | PNG conversion | resvg-wasm | SVG → PNG rasterization via [`@resvg/resvg-wasm`](https://github.com/yisibl/resvg-js). Pure WebAssembly: one binary works in Node, Bun, and the browser, bundles into a single universal artifact, and rasterizes bit-reproducibly across hosts (native `@resvg/resvg-js` is faster but is a platform-specific `.node` addon and can vary by CPU/SIMD). Chosen so every surface shares one rasterizer per [`export-determinism.md`](./export-determinism.md). |
 | PDF generation | PDFKit | Pure JS, no native deps (~2MB). Walks the positioned model to produce true vector PDFs. Bundles cleanly with `bun compile` — no Chromium dependency. |
