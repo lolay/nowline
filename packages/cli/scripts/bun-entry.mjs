@@ -12,8 +12,10 @@
 //      read it with Bun.file() at runtime.
 //   3. Delegates immediately to dist/index.js (the normal Node entry).
 //
-// compile.mjs passes this file as the bun --compile entry instead of
-// dist/index.js directly.
+// bun-compile.mjs passes this file to `Bun.build({ compile })` as the entry
+// instead of dist/index.js directly. That script also registers the resolve
+// plugin that lets unicode-properties (pdfkit's font stack) carry its own data,
+// the other asset a compiled binary can't read from disk.
 
 // @ts-expect-error — Bun-specific import assertion; not valid Node.js/TypeScript.
 import resvgWasmPath from '../dist/resvg.wasm' with { type: 'file' };

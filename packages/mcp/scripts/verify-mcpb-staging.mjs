@@ -6,7 +6,8 @@
 //
 //   - module graph loads (langium + vscode-jsonrpc resolve from staging/node_modules)
 //   - PNG export -> @resvg/resvg-wasm index_bg.wasm read from staging/node_modules
-//   - PDF export -> pdfkit AFM font-metric data read from staging/node_modules
+//   - PDF export -> pdfkit and its on-disk data (the sRGB ICC profile) read from
+//     staging/node_modules
 //
 // A pre-flight existence check on the externalized assets gives a clear error
 // up front if `npm install` missed one, before the deeper export failure.
@@ -44,9 +45,12 @@ function assertExternalAssets() {
     }
 
     const pdfkitEntry = req.resolve('pdfkit');
-    const afmPath = path.join(path.dirname(pdfkitEntry), 'data/Helvetica.afm');
-    if (!existsSync(afmPath)) {
-        throw new Error(`missing pdfkit AFM data at ${afmPath}`);
+    // pdfkit 0.20 stopped reading its Adobe Font Metrics `*.afm` files (they are
+    // modules now) and 0.21 stopped shipping them, so check the one data file it
+    // still opens from disk: the sRGB ICC profile (PDF/A output).
+    const iccPath = path.join(path.dirname(pdfkitEntry), 'data/sRGB_IEC61966_2_1.icc');
+    if (!existsSync(iccPath)) {
+        throw new Error(`missing pdfkit ICC profile at ${iccPath}`);
     }
 }
 

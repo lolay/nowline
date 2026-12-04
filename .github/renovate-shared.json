@@ -79,11 +79,6 @@
             "description": "Floor tracks Cursor's embedded VS Code engine + 30-day grace; driven by .github/workflows/vscode-extension-engine-bump.yml (weekly, opens an issue when the floor should advance) + editor-release-monitor.yml (daily, writes cursor-release-history.json), not Renovate. Renovate would otherwise bump @types/vscode past engines.vscode and break vsce package (see v0.3.0 release-run #26337633859)."
         },
         {
-            "matchPackageNames": ["pdfkit"],
-            "allowedVersions": "<0.21.0",
-            "description": "Held below 0.21 (lolay/nowline#371). pdfkit 0.21 pulls fontkit 3 and unicode-properties 2, which reads data.trie from disk at runtime, so PDF export in the bun --compile binary fails with ENOENT on /$bunfs/root/data.trie; it also changes the entry shape the VS Code extension bundle rewrites (make build-fast fails with \"pdfkit.node.mjs changed shape\"). Remove this rule only once both are fixed: the binary can export a PDF on pdfkit 0.21, and bundle.mjs handles the 0.21 entry."
-        },
-        {
             "matchManagers": ["github-actions"],
             "matchPackageNames": [
                 "softprops/action-gh-release",

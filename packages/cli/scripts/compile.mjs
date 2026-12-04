@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Compile the CLI into standalone binaries for the six supported targets.
-// Uses `bun build --compile`. Requires bun to be installed; delegates errors
+// Uses `Bun.build({ compile })` via scripts/bun-compile.mjs. Requires bun to be installed; delegates errors
 // from bun rather than attempting a polyfill.
 //
 // One binary per platform: `nowline-<suffix>`. Bundles every `@nowline/export-*`
@@ -86,11 +86,12 @@ function main() {
         }
     }
 
-    // Use the bun-entry shim as the compile entry point so Bun's static
-    // analyzer sees the `import ... with { type: 'file' }` declaration that
-    // embeds resvg.wasm in the binary.  The shim sets __RESVG_WASM_PATH__
-    // and then delegates to dist/index.js.
-    const entry = path.join(packageRoot, 'scripts', 'bun-entry.mjs');
+    // bun-compile.mjs runs `Bun.build({ compile })` with the repo's resolve
+    // plugin (the `bun build` CLI takes none; see that file). Its entry is the
+    // bun-entry shim, whose `import ... with { type: 'file' }` embeds
+    // resvg.wasm in the binary: the shim sets __RESVG_WASM_PATH__ and then
+    // delegates to dist/index.js.
+    const compileScript = path.join(packageRoot, 'scripts', 'bun-compile.mjs');
     const distEntry = path.join(packageRoot, 'dist', 'index.js');
     if (!safeStat(distEntry)) {
         console.error(
@@ -104,7 +105,7 @@ function main() {
         const outName = `nowline-${tgt.suffix}`;
         const outPath = path.join(outDir, outName);
         console.log(`compiling ${tgt.id} -> ${path.relative(packageRoot, outPath)}`);
-        const args = ['build', entry, '--compile', '--target', tgt.id, '--outfile', outPath];
+        const args = [compileScript, `--target=${tgt.id}`, `--outfile=${outPath}`];
         const result = spawnSync('bun', args, { stdio: 'inherit', cwd: packageRoot });
         if (result.status !== 0) {
             console.error(`  FAILED ${tgt.id}`);
