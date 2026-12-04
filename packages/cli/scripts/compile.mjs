@@ -30,8 +30,11 @@ const packageRoot = path.resolve(__dirname, '..');
 //   windows-arm64=~116  windows-x64=~119
 // darwin-x64 is raised 85 -> 92 on purpose: bun 1.4.3 measured 87.2 MB there
 // (see lolay/nowline#233). A temporary ceiling, not a re-baseline of the rest.
+// darwin-arm64 is raised 80 -> 85 on purpose: bun 1.4.3 measured 80.0 MB on
+// main and 80.1 MB the next commit, so main failed this check with no change
+// of ours to blame. Temporary until lolay/nowline#363 gets it back under 80 MB.
 const ALL_TARGETS = [
-    { id: 'bun-darwin-arm64', suffix: 'macos-arm64', maxMb: 80 },
+    { id: 'bun-darwin-arm64', suffix: 'macos-arm64', maxMb: 85 },
     { id: 'bun-darwin-x64', suffix: 'macos-x64', maxMb: 92 },
     { id: 'bun-linux-x64', suffix: 'linux-x64', maxMb: 115 },
     { id: 'bun-linux-arm64', suffix: 'linux-arm64', maxMb: 115 },

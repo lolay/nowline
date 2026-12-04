@@ -51,12 +51,14 @@ Ceilings are **per target** rather than global, asserted in CI by [`packages/cli
 
 | Target          | Measured | Ceiling | Headroom |
 | --------------- | -------- | ------- | -------- |
-| `darwin-arm64`  | ~70 MB   | 80 MB   | ~10 MB   |
+| `darwin-arm64`  | ~80 MB   | 85 MB   | ~5 MB    |
 | `darwin-x64`    | ~87 MB   | 92 MB   | ~5 MB    |
 | `linux-x64`     | ~107 MB  | 115 MB  | ~8 MB    |
 | `linux-arm64`   | ~107 MB  | 115 MB  | ~8 MB    |
 | `windows-x64`   | ~122 MB  | 130 MB  | ~8 MB    |
 | `windows-arm64` | ~119 MB  | 125 MB  | ~6 MB    |
+
+The `darwin-arm64` ceiling was raised from 80 MB to 85 MB because the binary measured 80.0 to 80.1 MB with Bun 1.4.3; it is temporary until [lolay/nowline#363](https://github.com/lolay/nowline/issues/363) gets it back under 80 MB.
 
 Headroom comfortably absorbs Bun patch versions and most minor bumps; a new exporter, native dependency, or Bun major bump should still trip the ceiling and force the explicit conversation called out below.
 
