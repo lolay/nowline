@@ -79,7 +79,7 @@ describe.skipIf(!existsSync(bundlePath))('built embed bundle matches its source'
 
     afterEach(() => {
         source.__resetForTests();
-        built.__resetForTests();
+        built?.__resetForTests();
     });
 
     it('finds the example roadmaps', () => {

@@ -41,6 +41,8 @@ jobs:
   #                   its README) and the action mirror; test fixtures too.
   #   .github/**      the agent-*.md files compile to workflow lock files.
   #   specs/dsl.md    packages/layout/test/calendar.test.ts reads it.
+  #   plugins/**      integration-tests checks the agent skill's Markdown
+  #                   (agent-skill.test.ts, mcp-metadata.test.ts).
   # Add a doc to the exception list when a test or build step starts
   # reading it. Biome ignores Markdown, so lint has nothing to check.
   changes:
@@ -74,7 +76,7 @@ jobs:
           while IFS= read -r f; do
             [[ -z "$f" ]] && continue
             case "$f" in
-              packages/* | .github/* | specs/dsl.md | "<truncated>") code=true ;;
+              packages/* | .github/* | specs/dsl.md | plugins/* | "<truncated>") code=true ;;
               *.md) ;;
               *) code=true ;;
             esac

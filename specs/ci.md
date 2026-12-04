@@ -107,10 +107,11 @@ A change is docs-only when every file is `*.md`, with these exceptions, which co
 | `packages/**` | Package READMEs ship in npm tarballs, the `.vsix` (where `vsce` checks the README) and the action mirror. Test fixtures live here too. |
 | `.github/**` | The `agent-*.md` files compile to workflow lock files. |
 | `specs/dsl.md` | `packages/layout/test/calendar.test.ts` reads it. |
+| `plugins/**` | `packages/integration-tests` checks the agent skill's Markdown (`agent-skill.test.ts`, `mcp-metadata.test.ts`). |
 
 Renames count both the old and the new path. A compare that lists 300 files, the GitHub API's limit, is treated as code. Lint has nothing to check on a docs-only change, because Biome ignores Markdown.
 
-When a test or build step starts reading a Markdown file outside `packages/`, add that file to the exception list in the `changes` job (and to the table above).
+When a test or build step starts reading a Markdown file outside `packages/`, add that file to the exception list in the `changes` job (and to the table above), and to `scripts/test-affected.sh`, which `make pre-push` uses to pick suites.
 
 ## Bundle smoke tests
 

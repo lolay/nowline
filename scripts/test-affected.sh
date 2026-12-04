@@ -7,8 +7,8 @@
 # origin/main): commits, staged and unstaged edits, and untracked files.
 #
 #   packages/<pkg>/**       that package and its dependents (pnpm `...{dir}`)
-#   *.md outside packages/  nothing (docs; specs/dsl.md excepted, a test reads it)
-#     and .github/
+#   *.md outside packages/, nothing (docs; specs/dsl.md and plugins/ excepted:
+#     .github/ and plugins/   tests read them)
 #   .changelog/**, specs/** nothing (release-note fragments, specs, review images)
 #   .github/**              nothing (CI lints workflows)
 #   anything else           every suite: examples/, tests/, scripts/, grammars/,
@@ -54,10 +54,16 @@ while IFS= read -r f; do
                 filters+=(--filter "...{$dir}")
             fi
             ;;
-        specs/dsl.md) run_all "$f changed" && exit ;;
+        specs/dsl.md | plugins/*)
+            run_all "$f changed"
+            exit
+            ;;
         .github/* | .changelog/* | specs/*) ;;
         *.md) ;;
-        *) run_all "$f changed" && exit ;;
+        *)
+            run_all "$f changed"
+            exit
+            ;;
     esac
 done <<<"$changed"
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -16,11 +16,11 @@ function git(cwd, ...args) {
     execFileSync('git', args, { cwd, stdio: 'ignore' });
 }
 
-function run(changes, base = 'main') {
+function run(changes, base = 'main', pnpmExit = 0) {
     const repo = mkdtempSync(join(tmpdir(), 'test-affected-'));
     const bin = join(repo, '.bin');
     mkdirSync(bin);
-    writeFileSync(join(bin, 'pnpm'), '#!/bin/sh\necho "pnpm $*"\n');
+    writeFileSync(join(bin, 'pnpm'), `#!/bin/sh\necho "pnpm $*"\nexit ${pnpmExit}\n`);
     chmodSync(join(bin, 'pnpm'), 0o755);
     git(repo, 'init', '-q', '-b', 'main');
     writeFileSync(join(repo, '.gitignore'), '.bin/\n');
@@ -30,17 +30,18 @@ function run(changes, base = 'main') {
         mkdirSync(dirname(join(repo, path)), { recursive: true });
         writeFileSync(join(repo, path), 'x\n');
     }
-    return execFileSync('bash', [script], {
+    const r = spawnSync('bash', [script], {
         cwd: repo,
         env: { ...process.env, BASE: base, PATH: `${bin}:${process.env.PATH}` },
         encoding: 'utf-8',
     });
+    return { out: r.stdout, status: r.status };
 }
 
 // The pnpm shim is a shell script, which Windows won't run from PATH.
 describe('test-affected.sh', { skip: process.platform === 'win32' }, () => {
     test('a package change runs that package and its dependents', () => {
-        const out = run(['packages/layout/src/a.ts', 'packages/core/test/b.ts']);
+        const { out } = run(['packages/layout/src/a.ts', 'packages/core/test/b.ts']);
         assert.match(
             out,
             /pnpm -r --filter \.\.\.\{packages\/core\} --filter \.\.\.\{packages\/layout\} test/,
@@ -48,7 +49,7 @@ describe('test-affected.sh', { skip: process.platform === 'win32' }, () => {
     });
 
     test('docs, changelog fragments, specs and .github change no suite', () => {
-        const out = run([
+        const { out } = run([
             'README.md',
             '.changelog/x.txt',
             'specs/a-review/pair.png',
@@ -64,9 +65,10 @@ describe('test-affected.sh', { skip: process.platform === 'win32' }, () => {
             'pnpm-lock.yaml',
             'specs/dsl.md',
             'scripts/x.mjs',
+            'plugins/nowline/skills/roadmap/SKILL.md',
         ]) {
             assert.match(
-                run(['packages/cli/a.ts', path]),
+                run(['packages/cli/a.ts', path]).out,
                 /running every suite\npnpm -r test\n$/,
                 path,
             );
@@ -74,6 +76,15 @@ describe('test-affected.sh', { skip: process.platform === 'win32' }, () => {
     });
 
     test('with no merge base, every suite runs', () => {
-        assert.match(run(['packages/cli/a.ts'], 'no-such-ref'), /no merge base.*\npnpm -r test\n$/);
+        assert.match(
+            run(['packages/cli/a.ts'], 'no-such-ref').out,
+            /no merge base.*\npnpm -r test\n$/,
+        );
+    });
+
+    test('a failing suite fails the script, whichever branch ran it', () => {
+        assert.notEqual(run(['examples/a.nowline'], 'main', 1).status, 0);
+        assert.notEqual(run(['packages/cli/a.ts'], 'main', 1).status, 0);
+        assert.notEqual(run(['packages/cli/a.ts'], 'no-such-ref', 1).status, 0);
     });
 });

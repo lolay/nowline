@@ -136,7 +136,7 @@ pre-commit: ci ## Run the full local gate (alias of ci)
 pre-push: lint build-fast typecheck test-affected ## Fast gate before each push: lint, build-fast, typecheck, tests of changed packages + dependents
 	$(SCRIPT_TESTS)
 
-test-affected: ## Vitest suites of packages changed since origin/main (BASE=<ref>) and their dependents (needs a prior build)
+test-affected: build-fast ## Vitest suites of packages changed since origin/main (BASE=<ref>) and their dependents
 	bash scripts/test-affected.sh
 
 # Slim gate for the non-canonical CI cells (ubuntu/node 22, macOS, Windows).
