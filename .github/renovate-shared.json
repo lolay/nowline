@@ -81,7 +81,7 @@
         {
             "matchPackageNames": ["pdfkit"],
             "allowedVersions": "<0.21.0",
-            "description": "Held below 0.21 (lolay/nowline#371). pdfkit 0.21 pulls fontkit 3 and unicode-properties 2, which reads data.trie from disk at runtime, so PDF export in the bun --compile binary fails with ENOENT on /$bunfs/root/data.trie; it also changes the entry shape the VS Code extension bundle rewrites. Remove this rule once the binary can export a PDF on pdfkit 0.21."
+            "description": "Held below 0.21 (lolay/nowline#371). pdfkit 0.21 pulls fontkit 3 and unicode-properties 2, which reads data.trie from disk at runtime, so PDF export in the bun --compile binary fails with ENOENT on /$bunfs/root/data.trie; it also changes the entry shape the VS Code extension bundle rewrites (make build-fast fails with \"pdfkit.node.mjs changed shape\"). Remove this rule only once both are fixed: the binary can export a PDF on pdfkit 0.21, and bundle.mjs handles the 0.21 entry."
         },
         {
             "matchManagers": ["github-actions"],
