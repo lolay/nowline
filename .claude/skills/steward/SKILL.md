@@ -1,6 +1,6 @@
 ---
 name: steward
-description: Repo-specific rules for an agent driving a nowline PR to mergeable, covering merge conflicts with sibling PRs, red CI, the Changelog check, translated man pages, byte-identity gates and the merge queue. Use when acting on CI, review or merge-conflict events for a PR in this repo, or before opening one.
+description: Repo-specific rules for an agent driving a nowline PR to mergeable, covering merge conflicts with sibling PRs, red CI, the Changelog check, translated man pages and byte-identity gates. Use when acting on CI, review or merge-conflict events for a PR in this repo, or before opening one.
 ---
 
 # Steward
@@ -29,9 +29,7 @@ When merging `main` in, read the fragments it brings too: a sibling PR may have 
 
 ## Updating the branch
 
-Keep the branch current. On every wake (CI result, review, conflict notice, check-in), fetch `main`. If the branch is behind, merge `main` in, even if the merge is clean. Then run the local gate and push. The merge queue would catch drift anyway, but a current branch surfaces conflicts and man-page stamp breakage while the session that wrote the change is still around to fix it.
-
-Once the PR is in the merge queue, stop. Any push dequeues it, and the queue already tests it against the latest `main`. Only resume merging `main` if it's dropped from the queue.
+Keep the branch current. On every wake (CI result, review, conflict notice, check-in), fetch `main`. If the branch is behind, merge `main` in, even if the merge is clean. Then run the local gate and push. A current branch surfaces conflicts and man-page stamp breakage while the session that wrote the change is still around to fix it.
 
 Use a merge commit, never a rebase or force-push. Squash-merge flattens the history anyway.
 
@@ -56,12 +54,12 @@ On a draft PR, CI runs only the two Linux cells. Marking the PR ready, and every
 - **Changelog.** Either the fragment is missing, the `no-changelog` label is missing, or the PR adds lines to `CHANGELOG.md`. It reruns when labels change, so adding the label is enough to retry it.
 - **Export determinism or snapshot mismatch.** This is a real byte change. Find the cause. Never run `make determinism-update` or update a snapshot to get green. Changing a golden is a deliberate product decision, and the PR body has to say so and list which goldens changed. Adding a new fixture and its new snapshot is fine; changing an existing one is not, unless the PR exists to make that change.
 - **Embed bundle size.** The budget is 200 KB gzipped (lolay/nowline#306 cut the bundle to ~195 KB). Say how much your change adds rather than raising the budget; past it, work the next levers in `specs/handoffs/embed-bundle-size-review.md` first.
-- **macOS or Windows red on a ready PR, or kicked out of the merge queue.** This is almost always Windows, and almost always path handling: `pathToFileURL`, POSIX separators, CRLF. You can't run Windows here. Read the failing Vitest output, fix the path handling, and push. Don't rerun it hoping for a flake. Every Windows failure in this repo's history has been real ([`specs/ci.md`](../../../specs/ci.md) has the list).
+- **macOS or Windows red on a ready PR.** This is almost always Windows, and almost always path handling: `pathToFileURL`, POSIX separators, CRLF. You can't run Windows here. Read the failing Vitest output, fix the path handling, and push. Don't rerun it hoping for a flake. Every Windows failure in this repo's history has been real ([`specs/ci.md`](../../../specs/ci.md) has the list).
 - **Lint workflows / lint man pages.** Run `make lint-workflows` and `make lint-man` locally (they need `actionlint`, `shellcheck` and `mandoc`).
 
 ## Reviews and labels
 
-No review bot runs on maintainer PRs. `agent-review` only runs on Copilot PRs, and it only labels: `maintainer-pr-safe` or `maintainer-pr-review`. Don't add, remove or act on those labels yourself. Don't merge, queue or enable auto-merge. The maintainer clicking **Merge when ready** is the human gate.
+No review bot runs on maintainer PRs. `agent-review` only runs on Copilot PRs, and it only labels: `maintainer-pr-safe` or `maintainer-pr-review`. Don't add, remove or act on those labels yourself. Don't merge or enable auto-merge. The maintainer clicking **Merge** is the human gate.
 
 `no-changelog` is the one label an agent applies, and only when the PR has no user-visible change.
 

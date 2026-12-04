@@ -34,7 +34,7 @@ concurrency:
 jobs:
   publish:
     name: Publish review gallery
-    # Never merge_group, never forks. A failed CI run still publishes when
+    # Never forks. A failed CI run still publishes when
     # it got as far as uploading renders; the artifact check below skips
     # the rest (docs-only changes, early failures).
     if: >-

@@ -6,16 +6,11 @@
 # a released one is fine), or when the PR adds no fragment and isn't
 # labelled no-changelog. Adding or removing the label re-runs it.
 #
-# It also runs on merge_group, because a required check that never reports
-# there stalls the merge queue. In the queue it only validates: the PR run
-# already checked for a fragment, and the queue's merge commit has no labels.
 name: Changelog
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
-  merge_group:
-    types: [checks_requested]
 
 # Labels are read live (see "Check fragments"), not from the event payload, so
 # there is no concurrency group: a PR opened and labelled in the same second
@@ -37,18 +32,16 @@ jobs:
 
       - name: Check fragments
         env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
           skip=false
-          if [ "$EVENT" = pull_request ] \
-            && gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name' | grep -qx no-changelog; then
+          if gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name' | grep -qx no-changelog; then
             skip=true
           fi
-          if [ "$EVENT" = pull_request ] && [ "$skip" != true ]; then
+          if [ "$skip" != true ]; then
             make changelog-check BASE="$BASE" REQUIRE=1
           else
             make changelog-check BASE="$BASE"
