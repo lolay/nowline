@@ -31,7 +31,7 @@ const packageRoot = path.resolve(__dirname, '..');
 // Bun 1.4.4 grew the macOS and Linux binaries by 16 to 18 MB with the same
 // bundle (linux-x64 99.0 MB on 1.4.3, 116.5 MB on 1.4.5; lolay/nowline#367), so
 // those four ceilings were raised on purpose to accept it, not because our
-// bundle grew. The Windows ceilings are unchanged.
+// bundle grew. The Windows binaries still fit under 130 and 125 MB, so those two stay there.
 const ALL_TARGETS = [
     { id: 'bun-darwin-arm64', suffix: 'macos-arm64', maxMb: 105 },
     { id: 'bun-darwin-x64', suffix: 'macos-x64', maxMb: 114 },

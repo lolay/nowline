@@ -58,7 +58,7 @@ Ceilings are **per target** rather than global, asserted in CI by [`packages/cli
 | `windows-x64`   | ~122 MB  | 130 MB  | ~8 MB    |
 | `windows-arm64` | ~108 MB  | 125 MB  | ~17 MB   |
 
-Measured sizes are from CI with Bun 1.4.5. Bun 1.4.4 grew the macOS and Linux binaries by 16 to 18 MB with the same bundle (linux-x64 went from 99.0 MB on 1.4.3 to 116.5 MB on 1.4.5, [lolay/nowline#367](https://github.com/lolay/nowline/issues/367)), and those four ceilings were raised once to accept it. The Windows binaries did not need more room, so their ceilings are unchanged. [lolay/nowline#363](https://github.com/lolay/nowline/issues/363) (shrinking the macOS arm64 binary) still applies, against the new baseline.
+Measured sizes are from CI with Bun 1.4.5. Bun 1.4.4 grew the macOS and Linux binaries by 16 to 18 MB with the same bundle (linux-x64 went from 99.0 MB on 1.4.3 to 116.5 MB on 1.4.5, [lolay/nowline#367](https://github.com/lolay/nowline/issues/367)), and those four ceilings were raised once to accept it. The Windows binaries still fit under 130 and 125 MB, so those two ceilings stay where they were. [lolay/nowline#363](https://github.com/lolay/nowline/issues/363) (shrinking the macOS arm64 binary) still applies, against the new baseline.
 
 Headroom comfortably absorbs Bun patch versions and most minor bumps; a new exporter, native dependency, or Bun major bump should still trip the ceiling and force the explicit conversation called out below.
 
