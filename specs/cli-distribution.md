@@ -92,7 +92,7 @@ m4.8 adds `@nowline/mcp` — a separate npm package (`packages/mcp/`) that ships
 ### Two install forms, one codebase
 
 - **MCP CLI** — harnesses reference `npx @nowline/mcp` in their MCP config (the Grok Build desktop app's `.cursor/mcp.json`, VS Code settings, Claude Code). The harness spawns the server as a child process and communicates over stdin/stdout.
-- **MCP Desktop** — the same `@nowline/mcp` package bundled as a `.mcpb` file, which Claude Desktop installs one-click from its Extensions directory and runs locally.
+- **MCP Desktop** — the same `@nowline/mcp` package bundled as a `.mcpb` file, which Claude Desktop installs from the GitHub Release asset (double-click, or Settings > Extensions > Advanced settings > Install Extension…) and runs locally.
 
 Neither form requires a separate binary download. The `nowline` CLI binary's `--mcp` flag serves the same server for users who already have the CLI installed, and `nowline --mcp-install [<client>]` registers it with their harnesses; `npx @nowline/mcp` is the canonical path for hand-written harness configs.
 
