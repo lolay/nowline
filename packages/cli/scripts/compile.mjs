@@ -22,6 +22,8 @@ const packageRoot = path.resolve(__dirname, '..');
 // either let darwin regressions slide or fail every Linux/Windows build, so
 // each target carries its own budget = (currently measured size) + ~6–10 MB
 // headroom for future bun-runtime growth and modest exporter additions.
+// windows-arm64 is the exception at ~17 MB (108.0 MB under 125): its old
+// ceiling already fit, and tightening it is a separate call.
 // Tight by design: a breach should trigger the conversation called out in
 // `specs/cli-distribution.md` "Size budget", not be silently absorbed.
 //
