@@ -3,8 +3,7 @@
 Copy to scripts/changelog.py, next to scripts/bump_version.py.
 
 A PR that appends to CHANGELOG.md edits the same lines as every other open
-PR, so they conflict with each other and a merge queue ejects all but the
-first. Instead each change ships its entry as its own file in a .changelog/
+PR, so they conflict with each other on every merge. Instead each change ships its entry as its own file in a .changelog/
 directory beside the CHANGELOG.md it feeds, and the release step assembles
 the files into a new release section and deletes them. This is the model
 HashiCorp's go-changelog uses; this script is a stdlib-only take on it.

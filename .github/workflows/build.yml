@@ -19,7 +19,7 @@ on:
         type: boolean
         default: false
       platforms:
-        description: 'Which cells to run: all (default; release.yml, merge queue, push to main) or linux (pull_request: the Linux binary and pack cells only).'
+        description: 'Which cells to run: all (default; release.yml, a non-draft PR, push to main) or linux (pull_request: the Linux binary and pack cells only).'
         type: string
         default: all
 

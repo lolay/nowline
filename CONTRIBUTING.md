@@ -159,7 +159,7 @@ Before making a non-trivial change, skim the specs under [`specs/`](./specs) —
 - [`specs/cli.md`](./specs/cli.md), [`specs/rendering.md`](./specs/rendering.md), [`specs/ide.md`](./specs/ide.md), [`specs/embed.md`](./specs/embed.md) — surface-area specs for the rest of the toolchain.
 - [`specs/milestones.md`](./specs/milestones.md) — OSS roadmap (m1–m4.5).
 - [`specs/releasing.md`](./specs/releasing.md) — maintainer release process (tagging, npm publish order, Homebrew tap update).
-- [`specs/ci.md`](./specs/ci.md) — what CI runs on which platform and event (pull requests, merge queue, `main`), and why.
+- [`specs/ci.md`](./specs/ci.md) — what CI runs on which platform and event (pull requests, `main`), and why.
 
 ## Common tasks
 
@@ -480,17 +480,17 @@ For changes touching the language or the published AST JSON schema, please open 
 
 ### Auto-merge policy
 
-`main` is protected by a [branch ruleset](https://github.com/lolay/nowline/settings/rules) that requires **every job in [`ci.yml`](./.github/workflows/ci.yml) to pass (through the aggregate `CI gate` check)** before a PR can merge. Merges went through the merge queue, which the ruleset is dropping; until it does, a queued PR runs the full matrix again on the merge commit. A draft PR's CI runs the Linux cells only; once the PR is marked ready, its CI runs the full matrix (macOS and Windows included) on every push. The maintainer merges once it's green. A docs-only change (Markdown outside `packages/`, `.github/` and `plugins/`, except `specs/dsl.md`) skips the build and test jobs; every push to `main` runs everything. No approving review is required: GitHub never lets a PR's author approve it, and the solo maintainer authors most PRs. The human gate is the maintainer merging the PR. The Copilot `agent-merge.yml` auto-merge workflow is **retired**. The ruleset and merge settings are Terraform in a private lolay org repo.
+`main` is protected by a [branch ruleset](https://github.com/lolay/nowline/settings/rules) that requires **every job in [`ci.yml`](./.github/workflows/ci.yml) to pass (through the aggregate `CI gate` check)** before a PR can merge. A draft PR's CI runs the Linux cells only; once the PR is marked ready, its CI runs the full matrix (macOS and Windows included) on every push. The maintainer merges once it's green. A docs-only change (Markdown outside `packages/`, `.github/` and `plugins/`, except `specs/dsl.md`) skips the build and test jobs; every push to `main` runs everything. No approving review is required: GitHub never lets a PR's author approve it, and the solo maintainer authors most PRs. The human gate is the maintainer merging the PR. The Copilot `agent-merge.yml` auto-merge workflow is **retired**. The ruleset and merge settings are Terraform in a private lolay org repo.
 
-GitHub's native auto-merge is still available as a convenience: enable it and the PR joins the merge queue automatically once its CI is green, then lands when the queue's full-matrix run passes.
+GitHub's native auto-merge is still available as a convenience: enable it and the PR merges by itself once `CI gate` is green.
 
 | PR source | Auto-merge? | Why |
 | --- | --- | --- |
-| Renovate **minor/patch** | yes, through the merge queue | Bounded blast radius. `automerge: true` + the top-level `platformAutomerge: true` in [`.github/renovate-shared.json`](./.github/renovate-shared.json) enable auto-merge; the PR lands once the queue's full matrix is green, with no human click. Set `automerge: false` there to require one. |
+| Renovate **minor/patch** | yes | Bounded blast radius. `automerge: true` + the top-level `platformAutomerge: true` in [`.github/renovate-shared.json`](./.github/renovate-shared.json) enable auto-merge; the PR lands once `CI gate` is green, with no human click. Set `automerge: false` there to require one. |
 | Renovate **major** | no | Major bumps hide breaking changes; review and merge by hand. |
-| Engine-floor bump PRs | depends on the issue worker | `vscode-extension-engine-bump.yml` opens a GitHub Issue, not a PR. The generic issue-to-PR worker that executes the work decides whether to enable auto-merge on the resulting PR (which still gates on CI and the merge queue). |
-| Copilot agent PRs (from the nowline triage flow) | no | Agent review labels the PR `maintainer-pr-safe` (low-risk) or `maintainer-pr-review` (needs attention). A maintainer reviews it and clicks **Merge when ready**. |
-| Hand-authored PRs | no | Default behavior — open, review, **Merge when ready**. |
+| Engine-floor bump PRs | depends on the issue worker | `vscode-extension-engine-bump.yml` opens a GitHub Issue, not a PR. The generic issue-to-PR worker that executes the work decides whether to enable auto-merge on the resulting PR (which still gates on CI). |
+| Copilot agent PRs (from the nowline triage flow) | no | Agent review labels the PR `maintainer-pr-safe` (low-risk) or `maintainer-pr-review` (needs attention). A maintainer reviews it and clicks **Merge**. |
+| Hand-authored PRs | no | Default behavior — open, review, **Merge**. |
 
 **Bypassing auto-merge on an automated PR.** If you need to hold an auto-merge-enabled PR (e.g. to push a follow-up commit before it lands), either convert it to a draft, or disable auto-merge explicitly: `gh pr merge <PR> --disable-auto`. Re-enabling later is `gh pr merge <PR> --auto --squash`.
 

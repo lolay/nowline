@@ -1,34 +1,34 @@
 # Continuous integration
 
-This document explains what CI runs, on which platforms and events, and why. The workflows are [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), the reusable [`.github/workflows/build.yml`](../.github/workflows/build.yml), the changelog fragment check in [`.github/workflows/changelog.yml`](../.github/workflows/changelog.yml), and the review gallery publish in [`.github/workflows/gallery.yml`](../.github/workflows/gallery.yml). Every command they run is a `make` target ([`Makefile.md`](../Makefile.md)). The branch ruleset and the merge queue are Terraform in a private lolay org repo.
+This document explains what CI runs, on which platforms and events, and why. The workflows are [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), the reusable [`.github/workflows/build.yml`](../.github/workflows/build.yml), the changelog fragment check in [`.github/workflows/changelog.yml`](../.github/workflows/changelog.yml), and the review gallery publish in [`.github/workflows/gallery.yml`](../.github/workflows/gallery.yml). Every command they run is a `make` target ([`Makefile.md`](../Makefile.md)). The branch ruleset is Terraform in a private lolay org repo.
 
 ## Principles
 
 - **Every platform gates `main`.** macOS, Windows, and every shipped binary are tested on the PR before it merges, and again on `main` itself.
-- **A draft PR waits on Linux only.** An agent opens its PR as a draft and pushes several times while it iterates, so those pushes run only the Linux cells. Marking the PR ready, and every push after that, runs the full matrix, so macOS and Windows gate the merge without a merge queue.
+- **A draft PR waits on Linux only.** An agent opens its PR as a draft and pushes several times while it iterates, so those pushes run only the Linux cells. Marking the PR ready, and every push after that, runs the full matrix, so macOS and Windows gate the merge.
 - **`main` always gets the full run.** Every push to `main` runs the whole matrix, docs-only changes included. A release is cut from a commit that was fully tested on `main`.
 - **Only work that can differ by platform runs on more than one platform.** Lint, typecheck and the SVG render run once, on Linux. The Vitest suites run on every platform.
 - **Every shipped binary runs on a runner that can execute it.** A binary that only compiled hasn't been tested.
 
 ## What runs where
 
-| Job | draft PR | ready PR | `merge_group` | push to `main` |
-|---|---|---|---|---|
-| `changes` (docs-only detection) | yes | yes | yes | yes (always reports a code change) |
-| Lint workflows, lint man pages, triage | yes | yes | yes | yes |
-| Build & test, `ubuntu-latest` Node 26: `make ci` | yes | yes | yes | yes |
-| Build & test, `ubuntu-latest` Node 22: `make ci-platform` | yes | yes | yes | yes |
-| Build & test, macOS and Windows Node 26: `make ci-platform` | no | yes | yes | yes |
-| Dependency audit (`make audit`), a step of the canonical cell | yes | yes | yes | yes |
-| Bundle size, export determinism, MCP harness | yes | yes | yes | yes |
-| Release build smoke (`build.yml`) | Linux cells (`platforms: linux`) | all ten cells | all ten cells | all ten cells |
-| `CI gate` | yes | yes | yes | yes |
-| Review gallery collect (canonical cell) and publish (`gallery.yml`) | same-repo PRs | same-repo PRs | no | yes |
-| `Changelog` (`changelog.yml`): fragment check | yes, and on label changes | yes, and on label changes | validates fragments only | no |
+| Job | draft PR | ready PR | push to `main` |
+|---|---|---|---|
+| `changes` (docs-only detection) | yes | yes | yes (always reports a code change) |
+| Lint workflows, lint man pages, triage | yes | yes | yes |
+| Build & test, `ubuntu-latest` Node 26: `make ci` | yes | yes | yes |
+| Build & test, `ubuntu-latest` Node 22: `make ci-platform` | yes | yes | yes |
+| Build & test, macOS and Windows Node 26: `make ci-platform` | no | yes | yes |
+| Dependency audit (`make audit`), a step of the canonical cell | yes | yes | yes |
+| Bundle size, export determinism, MCP harness | yes | yes | yes |
+| Release build smoke (`build.yml`) | Linux cells (`platforms: linux`) | all ten cells | all ten cells |
+| `CI gate` | yes | yes | yes |
+| Review gallery collect (canonical cell) and publish (`gallery.yml`) | same-repo PRs | same-repo PRs | yes |
+| `Changelog` (`changelog.yml`): fragment check | yes, and on label changes | yes, and on label changes | no |
 
 A ready PR is any PR that isn't a draft. `ci.yml` also runs on `ready_for_review`, so marking a draft ready starts the full run on the same commit; a PR opened ready runs it from the first push.
 
-On a PR and on `merge_group`, a docs-only change skips every job in that table except `changes`, the two lint jobs, triage and `CI gate`.
+On a PR, a docs-only change skips every job in that table except `changes`, the two lint jobs, triage and `CI gate`.
 
 `changelog.yml` reads the PR's labels from the API, not the event payload, and has no concurrency group. A PR opened and labelled within a second starts two runs; cancelling one left a cancelled run as the latest `Changelog` result, and the required check then blocked the merge.
 
@@ -68,23 +68,6 @@ Every one of them is Windows, and every one is filesystem or path handling that 
 
 So the Vitest suites stay on every cell, Windows included, and lint, typecheck and render run once. Don't trim the Windows Vitest suite: it is the check that has caught every platform bug so far.
 
-## The merge queue
-
-The ruleset is dropping the merge queue: a ready PR's own CI now runs every platform, and merges had been bypassing the queue anyway (no `merge_group` run between December 1 and 3, 2026, while PRs merged). Until the ruleset change lands, `ci.yml` keeps its `merge_group` trigger, and a queued PR runs as below. After it lands, remove the trigger and this section.
-
-`main` merges through GitHub's merge queue (squash, `ALLGREEN`). The flow:
-
-1. A PR's own `CI gate` is green.
-2. **Merge when ready** queues it.
-3. The queue builds the PR on top of `main` plus any entries ahead of it, and runs the full `ci.yml` on that `merge_group` commit.
-4. `CI gate` passes there too, and the commit lands.
-
-The queue replaces the ruleset's old "branch must be up to date" requirement (`strict: true`). The queue always tests against the latest `main`, so open PRs no longer need updating and re-running after every merge.
-
-No approving review is required: GitHub never lets a PR's author approve it, so the human gate is the maintainer clicking **Merge when ready**.
-
-Bypass actors skip the queue and every check. `release.yml`'s direct version-bump push to `main` relies on that; routine merges shouldn't, because a bypassed merge reaches `main` without the macOS and Windows run.
-
 ## `CI gate`
 
 `CI gate` is the last job in `ci.yml` and the only check the `main` ruleset requires. It `needs:` every other job in the workflow, runs `if: always()`, and fails when any of them failed or was cancelled. A skipped job counts as a pass, because skips are deliberate:
@@ -96,9 +79,13 @@ If `changes` itself fails, the gate fails.
 
 Requiring only this one check means adding, renaming or reshaping a job or matrix cell never needs a ruleset edit. **A job missing from `CI gate`'s `needs:` list is not gated.** Add every new `ci.yml` job to that list. Nothing checks this automatically.
 
+No approving review is required: GitHub never lets a PR's author approve it, so the human gate is the maintainer merging the PR.
+
+Bypass actors skip every check. `release.yml`'s direct version-bump push to `main` relies on that; routine merges shouldn't, because a bypassed merge reaches `main` without the macOS and Windows run.
+
 ## The docs-only fast path
 
-The `changes` job lists the changed files with a three-dot compare: against the PR base for `pull_request`, and against the queue's base for `merge_group`. A queued group therefore counts as docs-only only if every PR in it is.
+The `changes` job lists the changed files with a three-dot compare against the PR base.
 
 A change is docs-only when every file is `*.md`, with these exceptions, which count as code:
 
@@ -141,7 +128,7 @@ The ten-cell list lives once, in the `plan` job of `build.yml`, and the `platfor
 
 Every push to `main` and every push to a same-repo PR publishes its rendered `examples/` and `tests/` to [review.nowline.dev](https://review.nowline.dev): each `.nowline` beside its SVG, compared with a baseline build, with a changes digest per build. The site, its data model and its validation are specified in [`review-gallery.md`](./review-gallery.md); `make gallery` runs the same collect and publish locally ([`Makefile.md`](../Makefile.md)).
 
-- **Collect.** The canonical Build & test cell already rendered everything in `make ci`, so it runs `make gallery-collect` and uploads the snapshot as the `gallery-raw` artifact (7-day retention), with `!cancelled()` so a red build still shows what it drew. A PR is checked out as its merge commit, so the PR's number, title, head and base come from the event in `GALLERY_*` variables, and the build's sha is the PR head. Never on `merge_group` or fork PRs.
+- **Collect.** The canonical Build & test cell already rendered everything in `make ci`, so it runs `make gallery-collect` and uploads the snapshot as the `gallery-raw` artifact (7-day retention), with `!cancelled()` so a red build still shows what it drew. A PR is checked out as its merge commit, so the PR's number, title, head and base come from the event in `GALLERY_*` variables, and the build's sha is the PR head. Never on fork PRs.
 - **Publish.** [`gallery.yml`](../.github/workflows/gallery.yml) runs on `workflow_run` when CI completes. It checks out the default branch and never runs PR code. It downloads the run's `gallery-raw`, restores the history from the orphan `gallery-data` branch, runs `make gallery-publish`, force-pushes the new history as a single orphan commit, deploys the regenerated site with `actions/deploy-pages`, and posts an informational `review/renders` commit status on the head sha linking to the build's changes page. No ruleset requires that status. A run without the artifact (docs-only, or a build that failed before rendering) publishes nothing.
 - **Trust.** Same-repo PR builds are served from the gallery's origin; only collaborators can open those, and fork PRs never get a build. The artifact is still treated as untrusted: `publish.mjs` validates every id, path and link before writing, and accepts only the build the event describes. `--pr <n>` comes from the event's PR whose head is the run's head sha (none or several: skip), `--trusted-main` only for a push to `main`, `--sha` is the run's head sha and `--repo` this repository. Diagrams are embedded as `<img>`, so script inside an SVG never runs in the page.
 - **Retention.** 100 builds on `main`, 10 pushes per open PR. A PR's line goes when the PR closes, except a `main` build that a retained PR build still compares against. The site is rebuilt from the history on every publish, so every page carries the current templates.
