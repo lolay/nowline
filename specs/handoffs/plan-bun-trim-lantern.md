@@ -2,7 +2,7 @@
 
 Tracks [lolay/nowline#367](https://github.com/lolay/nowline/issues/367). Also answers most of [lolay/nowline#363](https://github.com/lolay/nowline/issues/363).
 
-Status: investigation done, nothing implemented. m1 can start now; m2 waits for the first stable Bun that ships `--trim`.
+Status: investigation done, nothing implemented. Decision (Owner, 2026-12-04): take Bun 1.4.5 and the larger binaries now (#368, #370, #265 are the short-term fixes); #367 stays open for the long-term `--trim` fix. m1 can start now; m2 waits for the first stable Bun that ships `--trim`.
 
 ## Findings
 
@@ -46,7 +46,7 @@ MB is MiB, as `compile.mjs` reports it. `--trim --minify` puts every target belo
 
 - **`--trim-locales=en`** (another 5 MB). Any non-English render dies with "the locale data this program needs was removed by --trim": `minimal.fr`, `--locale de-DE`, `ja-JP`. A file's `locale:` directive takes any BCP-47 tag and the render uses `Intl` for tick labels, so no fixed list is safe. Out.
 - **AOT `bun compile --trim`.** 116.2 MB, bigger than `bun build --compile --trim`, because the trim is blocked: `eval`/`new Function` in `lodash-es/_freeGlobal.js` and `export-png/dist/index.js:55`, and code loaded from outside the executable at `export-png/dist/index.js:58`. It also warns that `dist/resvg.wasm` isn't embedded (it wants `--asset`), and it compiles everything to machine code, a much larger behavior change. Worth a look only after `--trim` has shipped and if we want more. Note that `bun compile` runs `package.json`'s `compile` script unless given `--no-script`.
-- **Holding Bun at 1.4.3** until `--trim` ships. #368 recorded the decision to accept 1.4.5, and `--trim` re-tightens the ceilings anyway, so this plan doesn't reopen it. It would keep one or two releases from shipping the +18 MB, if that matters to you.
+- **Holding Bun at 1.4.3** until `--trim` ships. Decided against: the Owner takes 1.4.5 and the larger binaries now, and `--trim` re-tightens the ceilings later.
 - **Leaving Bun** (Node SEA, Deno compile). Their runtimes are no smaller than a trimmed Bun, and it rewrites the WASM embedding and the cross-compile matrix.
 
 ## m1 - Give Bun its own Renovate group  [fast]
@@ -91,5 +91,4 @@ Close #367 with the before/after table from m2's CI run. Close #363 if macos-arm
 
 ## Open questions
 
-1. Hold Bun at 1.4.3 until `--trim` ships, or let #265 take 1.4.5 as decided? This plan assumes the latter.
-2. Take `--minify` in m2, or leave it to #363?
+1. Take `--minify` in m2, or leave it to #363?
