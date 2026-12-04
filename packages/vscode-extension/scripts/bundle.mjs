@@ -11,11 +11,12 @@
 // so the in-process PNG exporter can load it at runtime without bundling the
 // binary inline.
 
-import { copyFile, mkdir, readdir, readFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, context } from 'esbuild';
+import { unicodePropertiesInlineTrie } from '../../../scripts/lib/unicode-properties-inline-trie.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -61,41 +62,30 @@ const pdfkitEntry = require.resolve('pdfkit', {
 });
 const pdfkitDataSrc = resolve(dirname(pdfkitEntry), 'data');
 
-// pdfkit 0.20's ESM entry (`js/pdfkit.node.mjs`, the one esbuild picks for the
-// ESM-only @nowline/export-pdf) breaks in a CJS bundle in two ways:
-//   - `import.meta.url` is `{}` once bundled, so `new URL('./data/...icc',
-//     import.meta.url)` throws `Invalid URL` the moment a PDF is built;
-//   - its standard fonts load through `createRequire(import.meta.url)` and
-//     `#standard-fonts/*` package imports, which a bundle can neither follow
-//     nor resolve from dist/.
-// Rewrite both when the entry is loaded: the data URL comes from the bundle's
-// own `__filename` (so dist/data/ is where the ICC profile is found), and the
-// font loaders become static requires esbuild inlines. The smoke
-// (smoke-extension.mjs) exports a PDF through the bundle, so a pdfkit change
-// that breaks either rewrite fails the build instead of a user's export.
-const PDFKIT_NODE_ENTRY = /pdfkit[\\/]js[\\/]pdfkit\.node\.mjs$/;
+// pdfkit's ESM entry (`js/pdfkit.node.mjs`, the one esbuild would pick for the
+// ESM-only @nowline/export-pdf) can't run in a CJS bundle: `import.meta.url` is
+// `{}` once bundled, so its ICC-profile URL throws `Invalid URL`, and its
+// standard fonts load through `createRequire(import.meta.url)`, which a bundle
+// can't follow. Rewriting that source breaks on every pdfkit release that
+// changes the entry's shape (0.21 did). So resolve `pdfkit` to its CJS entry
+// (`js/pdfkit.js`) instead: it locates the ICC profile from `__filename`, which
+// esbuild points at the bundle, so the `dist/data/` copy above is where it is
+// found. The one cost is pdfkit's built-in standard-14 fonts (Helvetica etc.),
+// which can't load from a bundle and fail with a clear error. We never use
+// them: export-pdf passes `font: null`, maps every family to the bundled Sans
+// or Mono, and @kittl/svg-to-pdfkit names no standard font. If that changes,
+// pass the fonts to pdfkit's `registerStdFonts()` from
+// `pdfkit/standard-fonts/<Name>`.
+//
+// fontkit 3 pulls unicode-properties 2, which reads `data.trie` from disk at
+// load; unicodePropertiesInlineTrie swaps in its inlined variant (see the
+// plugin; lolay/nowline#371). The smoke (smoke-extension.mjs) exports a PDF
+// through the bundle, so a pdfkit change that breaks either fails the build
+// instead of a user's export.
 const pdfkitForCjs = {
     name: 'pdfkit-for-cjs',
     setup(b) {
-        b.onLoad({ filter: PDFKIT_NODE_ENTRY }, async (args) => {
-            const source = await readFile(args.path, 'utf8');
-            const contents = source
-                .replace(
-                    /new URL\('\.\/data\/sRGB_IEC61966_2_1\.icc', import\.meta\.url\)\.href/,
-                    "require('node:url').pathToFileURL(__filename).href.replace(/[^/]*$/, 'data/sRGB_IEC61966_2_1.icc')",
-                )
-                .replace('const require$1 = createRequire(import.meta.url);', '')
-                .replace(
-                    /require\$1\('#standard-fonts\/(\w+)'\)/g,
-                    "require('./standard-fonts/$1.cjs')",
-                );
-            if (/import\.meta|#standard-fonts/.test(contents)) {
-                throw new Error(
-                    'pdfkit-for-cjs: pdfkit.node.mjs changed shape; update the rewrites in bundle.mjs',
-                );
-            }
-            return { contents, loader: 'js', resolveDir: dirname(args.path) };
-        });
+        b.onResolve({ filter: /^pdfkit$/ }, () => ({ path: pdfkitEntry }));
     },
 };
 
@@ -115,7 +105,7 @@ const extensionConfig = {
     entryPoints: [resolve(root, 'src', 'extension.ts')],
     outfile: resolve(root, 'dist', 'extension.cjs'),
     external: ['vscode'],
-    plugins: [pdfkitForCjs],
+    plugins: [pdfkitForCjs, unicodePropertiesInlineTrie],
 };
 
 const serverConfig = {

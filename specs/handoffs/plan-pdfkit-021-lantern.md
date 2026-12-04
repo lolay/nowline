@@ -2,7 +2,7 @@
 
 Issue: [lolay/nowline#371](https://github.com/lolay/nowline/issues/371). Renovate PR: [lolay/nowline#265](https://github.com/lolay/nowline/pull/265). Hold: `.github/renovate-shared.json` (`pdfkit` `<0.21.0`, from [lolay/nowline#372](https://github.com/lolay/nowline/pull/372)).
 
-Status: proposed, nothing implemented. Prototypes only (below), all reverted.
+Status: implemented on this branch (s1 to s4 done; s5 pending CI).
 
 ## Summary
 

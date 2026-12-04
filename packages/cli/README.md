@@ -378,7 +378,7 @@ Supporting libraries:
 ## Distribution
 
 A single `nowline` binary ships per platform, bundling every
-`@nowline/export-*` package. Compiled with `bun build --compile`; the
+`@nowline/export-*` package. Compiled with `Bun.build({ compile })` (`scripts/bun-compile.mjs`); the
 CLI's format dispatch uses dynamic `import()` of each per-format package
 so the heavy exporter deps stay off cold paths and the binary stays
 straightforward to slim down later if a profile change ever justifies
