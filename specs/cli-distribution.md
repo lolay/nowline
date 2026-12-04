@@ -47,7 +47,7 @@ The win didn't justify the surface area. We collapsed.
 
 ## Size budget
 
-Ceilings are **per target** rather than global, asserted in CI by [`packages/cli/scripts/compile.mjs`](../packages/cli/scripts/compile.mjs). Bun's standalone runtime varies by ~50 MB across platforms (with Bun 1.4.5, darwin-arm64 is the smallest at ~85 MB; linux-x64 is ~102 MB; windows-x64 is ~110 MB), so a single global cap would either let darwin regressions slide or fail every Linux/Windows build.
+Ceilings are **per target** rather than global, asserted in CI by [`packages/cli/scripts/compile.mjs`](../packages/cli/scripts/compile.mjs). Bun's standalone runtime varies by ~25 MB across platforms (with Bun 1.4.5, darwin-arm64 is the smallest at ~85 MB; linux-x64 is ~102 MB; windows-x64 is ~110 MB), so a single global cap would either let darwin regressions slide or fail every Linux/Windows build.
 
 | Target          | Measured | Ceiling | Headroom |
 | --------------- | -------- | ------- | -------- |

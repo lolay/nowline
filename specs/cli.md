@@ -536,7 +536,7 @@ A single `nowline` binary per platform bundles every export format — see [`spe
 
 ## Binary Size Budget
 
-Ceilings are **per target**, asserted in CI by [`packages/cli/scripts/compile.mjs`](../packages/cli/scripts/compile.mjs). The bun standalone runtime varies by ~50 MB across platforms — with bun 1.4.5 darwin-arm64 ships ~85 MB, linux-x64 is ~102 MB, and windows-x64 is ~110 MB — so a single global ceiling would either let macOS regressions slide or fail every Linux/Windows build. Each target gets ~5–8 MB headroom over its current measurement.
+Ceilings are **per target**, asserted in CI by [`packages/cli/scripts/compile.mjs`](../packages/cli/scripts/compile.mjs). The bun standalone runtime varies by ~25 MB across platforms — with bun 1.4.5 darwin-arm64 ships ~85 MB, linux-x64 is ~102 MB, and windows-x64 is ~110 MB — so a single global ceiling would either let macOS regressions slide or fail every Linux/Windows build. Each target gets ~5–8 MB headroom over its current measurement.
 
 | Target          | Measured | Ceiling |
 | --------------- | -------- | ------- |
