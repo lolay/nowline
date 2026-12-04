@@ -79,6 +79,11 @@
             "description": "Floor tracks Cursor's embedded VS Code engine + 30-day grace; driven by .github/workflows/vscode-extension-engine-bump.yml (weekly, opens an issue when the floor should advance) + editor-release-monitor.yml (daily, writes cursor-release-history.json), not Renovate. Renovate would otherwise bump @types/vscode past engines.vscode and break vsce package (see v0.3.0 release-run #26337633859)."
         },
         {
+            "matchPackageNames": ["oven-sh/bun"],
+            "allowedVersions": "<1.4.4",
+            "description": "Held at 1.4.3 (lolay/nowline#367). Bun 1.4.4 and 1.4.5 grow the standalone runtime by about 18 MB (linux-x64 binary 99.0 MB to 116.5 MB, same bundle), which breaks every per-target size ceiling in packages/cli/scripts/compile.mjs and fails make compile on the minor/patch PR. Remove this rule when a Bun release shrinks the runtime again or the ceilings are re-baselined on purpose."
+        },
+        {
             "matchManagers": ["github-actions"],
             "matchPackageNames": [
                 "softprops/action-gh-release",
