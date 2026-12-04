@@ -9,8 +9,8 @@ The `nowline` command-line tool parses, validates, and renders `.nowline` roadma
 
 A single `nowline` binary ships every export format (SVG, PNG, PDF, HTML,
 Markdown+Mermaid, XLSX, MS Project XML) plus AST round-trip
-(`json` ↔ `nowline`). Approximate size: ~70 MB (the bun runtime is
-~60 MB of that — see
+(`json` ↔ `nowline`). Approximate size: ~100 to ~140 MB by
+platform (the bun runtime is ~85 to ~110 MB of that — see
 [`specs/cli-distribution.md`](../../specs/cli-distribution.md) for why
 we don't ship a smaller "tiny" tier).
 
@@ -387,9 +387,9 @@ re-introducing a tier (see
 
 Six platform binaries ship per release (macOS arm64/x64, Linux
 x64/arm64, Windows x64/arm64), attached to every GitHub Release. Size
-budgets are per target (Bun's standalone runtime varies by ~50 MB across
-platforms): macOS-arm64 ~70 MB, macOS-x64 ~75 MB, Linux ~107 MB, Windows
-~119–122 MB. CI asserts on disk for every target via
+budgets are per target (Bun's standalone runtime varies by ~25 MB across
+platforms): macOS-arm64 ~98 MB, macOS-x64 ~106 MB, Linux ~117 MB, Windows
+~135–140 MB (estimated; CI builds Windows only at release). CI asserts on disk for every target via
 [`packages/cli/scripts/compile.mjs`](./scripts/compile.mjs). See
 [`specs/cli-distribution.md`](../../specs/cli-distribution.md#size-budget)
 for the full ceiling table.

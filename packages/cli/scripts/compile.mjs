@@ -16,9 +16,9 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const packageRoot = path.resolve(__dirname, '..');
 
-// Per-target size ceilings (MB). Bun's standalone runtime varies by ~50 MB
-// across targets — darwin-arm64 ships ~60 MB, linux-x64 with glibc compat
-// shims is ~95 MB, and windows-x64 is ~110 MB. A single global ceiling would
+// Per-target size ceilings (MB). Bun's standalone runtime varies by ~25 MB
+// across targets — with bun 1.4.5 darwin-arm64 ships ~85 MB, linux-x64 is
+// ~102 MB, and windows-x64 is ~110 MB. A single global ceiling would
 // either let darwin regressions slide or fail every Linux/Windows build, so
 // each target carries its own budget = (currently measured size) + ~6–10 MB
 // headroom for future bun-runtime growth and modest exporter additions.
