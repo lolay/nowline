@@ -190,7 +190,8 @@ The job checks out `refs/tags/v$VERSION` rather than the caller's ref, so a stan
 1. Verify `npm view @nowline/mcp@$VERSION` resolves (waits out npm propagation lag).
 2. Attach `nowline.mcpb` to the GitHub Release (`gh release upload --clobber`).
 3. `make publish-mcp-registry` — DNS domain auth + `mcp-publisher publish` (**last** automated step).
-4. Attach `nowline-vX.Y.Z-release-notes.md` (`make release-notes` on the tag) to the GitHub Release, and open a `maintainer-only` + `release-ops` GitHub issue with the Claude Desktop + Gemini manual submission checklist and a link to that asset. A tag cut before `make release-notes` existed links its `CHANGELOG.md` instead.
+
+Nothing in a release is manual: the job opens no tracking issue.
 
 Uses `MCP_PRIVATE_KEY`. Operator runbook: [`ops/mcp-marketplace.md`](../ops/mcp-marketplace.md).
 
@@ -208,7 +209,6 @@ GitHub Actions matrix cells cannot depend on each other (no intra-matrix `needs:
 - `nowline_amd64.deb`, `nowline_arm64.deb`
 - `nowline.1` (man page; referenced as a Homebrew resource), plus any `nowline.<locale>.1` overlays.
 - `nowline.mcpb` (Claude Desktop Extensions bundle; attached by `publish-mcp.yml` after the main publish matrix is green).
-- `nowline-vX.Y.Z-release-notes.md` (the release's `CHANGELOG.md` section as Markdown, for the manual marketplace submissions; attached by `publish-mcp.yml`).
 
 ## Hotfix flow
 
@@ -247,10 +247,10 @@ All secrets live under **Settings → Secrets and variables → Actions** on `lo
 | Cursor Marketplace | Registry-sourced listing | No separate action — reads the public MCP registry. |
 | VS Code MCP gallery | Registry-sourced listing | No separate action — reads the public MCP registry. |
 | GitHub Release | `nowline.mcpb` | **Automated** — `publish-mcp.yml` attaches the artifact built by `pack-mcp-mcpb`. |
-| Claude Desktop Extensions directory | `nowline.mcpb` | **Manual** submission (no public API). CI opens a `maintainer-only` tracking issue with checklist + link to [`ops/mcp-marketplace.md`](../ops/mcp-marketplace.md). |
-| Gemini CLI Extension channel | Extension bundle + `GEMINI.md` | **Manual** submission per the Gemini CLI extension publishing process; tracked on the same release issue. |
+| Claude Desktop | `nowline.mcpb` | No submission: Anthropic's directory no longer accepts `.mcpb` listings ([MCPB docs](https://claude.com/docs/connectors/building/mcpb#distribute-your-mcpb)), so users install the release asset by hand. |
+| Gemini CLI Extension channel | `gemini-extension.json` | **Automated**: the gallery crawls repos with the `gemini-cli-extension` topic daily and picks up `gemini-extension.json`, which the release commit syncs. |
 
-Curated marketplace submissions (Claude Desktop Extensions, public MCP registry, Gemini CLI extension channel) may require a review period of hours to days for initial acceptance. Subsequent updates to the same publisher id generally receive faster approval. **Lead time:** plan for at least one sprint of buffer between tagging a release and these marketplace listings going live.
+The Gemini gallery lists a release within about a day of the crawl, and the MCP registry entry is live as soon as `publish-mcp.yml` finishes; there is no review queue to plan around.
 
 Manual config harnesses (Claude Code's `claude mcp add`, Codex CLI's `~/.codex/config.toml`) do not require a submission step — users reference `npx @nowline/mcp` directly, which resolves from npm. Neither does the agent plugin: the repo is its own marketplace (`.claude-plugin/marketplace.json`), so the release cut's version sync of `plugins/nowline/` is the whole release step for it.
 
@@ -328,7 +328,21 @@ Entries still under a `## [Unreleased]` heading from before fragments were adopt
   - `npm view @nowline/mcp version`
   - `npm view @nowline/cli version`
 - Verify Homebrew works: `brew update && brew install lolay/tap/nowline && nowline --version` — should print `X.Y.Z` (no `+sha` suffix on a release build).
-- Verify the VS Code extension shows the new version on the Marketplace and Open VSX.
+- Verify the VS Code extension, the MCP registry entry, and the Gemini gallery. All three publish on their own, so these are checks, not steps:
+
+  ```bash
+  # VS Code Marketplace
+  curl -s -X POST "https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery" \
+    -H "Content-Type: application/json" -H "Accept: application/json;api-version=3.0-preview.1" \
+    -d '{"filters":[{"criteria":[{"filterType":7,"value":"nowline.vscode-nowline"}]}],"flags":914}' \
+    | jq -r '.results[0].extensions[0].versions[0].version'
+  # Open VSX
+  curl -s https://open-vsx.org/api/nowline/vscode-nowline | jq -r .version
+  # MCP registry (feeds the Cursor Marketplace and VS Code MCP gallery)
+  curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.nowline/nowline" | jq -r '.servers[].server.version'
+  ```
+
+  Each should list `X.Y.Z`; the registry prints every published version. The Gemini gallery ([browse](https://geminicli.com/extensions/browse/)) lists the release within about a day of its daily crawl. A missing VS Code version means the `vscode` cell of the tag's `Release` run failed: re-run that cell, don't re-cut. A missing registry version: dispatch **Publish MCP (standalone)** with the version.
 
 ## Rollback
 

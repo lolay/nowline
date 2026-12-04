@@ -107,8 +107,8 @@ Where a harness has an official marketplace, publish there and **only** there. S
 | Official Cursor Marketplace | Registry-sourced | Reads the public MCP registry | Automated (registry-sourced) |
 | Official VS Code MCP gallery | Registry-sourced | Reads the public MCP registry | Automated (registry-sourced) |
 | GitHub Release | `nowline.mcpb` | Built in `pack-mcp-mcpb`; attached by `publish-mcp.yml` | Automated |
-| Claude Desktop Extensions directory | `.mcpb` | Manual submission; artifact from release | Manual (tracked issue) |
-| Gemini CLI Extension channel | Extension bundle + `GEMINI.md` | Manual submission per Gemini CLI process | Manual (tracked issue) |
+| Claude Desktop | `.mcpb` | Users install the release asset; the directory no longer accepts `.mcpb` submissions | Automated (release asset) |
+| Gemini CLI Extension channel | `gemini-extension.json` | Gallery crawls repos with the `gemini-cli-extension` topic | Automated (crawler) |
 | Repo plugin marketplace (`lolay/nowline`) | Agent plugin (`plugins/nowline/`) | Claude Code `/plugin install nowline --marketplace lolay/nowline`; Copilot CLI `copilot plugin marketplace add lolay/nowline`; Codex reads the same marketplace. See [`specs/mcp.md`](./mcp.md) § Plugin bundle | Version synced at release cut; no publish step |
 | Claude Code | MCP CLI (manual) | `nowline --mcp-install claude-code`, `claude mcp add nowline -- npx -y @nowline/mcp`, or `.mcp.json` when not using the plugin | n/a (user config) |
 | Codex CLI | MCP CLI (manual) | `nowline --mcp-install codex` or a `~/.codex/config.toml` entry (preferred over the plugin: Codex starts plugin servers in the plugin cache and sends no MCP roots; see [`specs/mcp.md`](./mcp.md) § Plugin bundle) | n/a (user config) |

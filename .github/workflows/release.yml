@@ -18,7 +18,6 @@ on:
 
 permissions:
   contents: write
-  issues: write
 
 # Workflow-level git identity for every `git commit` made by this
 # workflow (cut-release commits the version bump; the github-release

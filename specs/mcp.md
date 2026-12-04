@@ -273,8 +273,8 @@ The OSS local server ships wherever a harness can run a **local** stdio server w
 | Grok Build (desktop app) | MCP CLI (stdio) | Cursor Marketplace → `io.nowline/nowline` (registry-sourced) or manual `.cursor/mcp.json` | Registry automated |
 | VS Code | MCP CLI (stdio) | VS Code MCP gallery → `io.nowline/nowline` (registry-sourced) or manual MCP config | Registry automated |
 | Claude Code | MCP CLI (stdio) via plugin | `/plugin install nowline --marketplace lolay/nowline` ([plugin bundle](#plugin-bundle)), or `nowline --mcp-install claude-code`, `claude mcp add`, `.mcp.json` | Version synced at release cut |
-| Claude Desktop | MCP Desktop (`.mcpb`) | Claude Desktop Extensions directory (one-click) | `.mcpb` built in CI; directory submission manual |
-| Gemini CLI | MCP CLI (stdio) + extension bundle | Gemini CLI extension channel (`name: nowline`) | Manual submission |
+| Claude Desktop | MCP Desktop (`.mcpb`) | Claude Desktop Extensions directory (one-click) | `.mcpb` built in CI and attached to the release; users install it by hand (the directory takes no `.mcpb` submissions) |
+| Gemini CLI | MCP CLI (stdio) + extension bundle | Gemini CLI extension channel (`name: nowline`) | Gallery crawler; version synced at release cut |
 | GitHub Copilot CLI | MCP CLI (stdio) via plugin | `copilot plugin marketplace add lolay/nowline`, then `copilot plugin install nowline@nowline` ([plugin bundle](#plugin-bundle)), or `nowline --mcp-install copilot` | Version synced at release cut |
 | Codex CLI | MCP CLI (manual) | `nowline --mcp-install codex` or a `~/.codex/config.toml` entry. The [plugin bundle](#plugin-bundle) installs, but Codex starts plugin servers in the plugin cache, not the project, and sends no MCP roots to correct it (checked on Codex 0.164.0) | npm only |
 | Antigravity, Muse Code, OpenCode, Windsurf, Zed, Amp, Goose | MCP CLI (stdio) | `nowline --mcp-install <client>` or the harness's own config ([`specs/cli.md`](./cli.md) § `--mcp-install`) | n/a (user config) |

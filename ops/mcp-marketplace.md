@@ -15,13 +15,8 @@ Operator runbook for `@nowline/mcp` marketplace distribution: the public MCP reg
 | Cursor Marketplace + VS Code MCP gallery | — | Registry-sourced; no separate action once registry entry is live |
 | Agent plugin (`plugins/nowline/`) | `release.yml` → `cut-release` | The version sync in the release commit is the release; the repo is its own marketplace, so there is no publish step |
 | Gemini CLI extension gallery | — | Crawler-sourced; no separate action once `gemini-extension.json` is in the repo and the `gemini-cli-extension` GitHub topic is set (one-time, see below) |
-| Tracking issue for manual channels | `publish-mcp.yml` | Labels `maintainer-only` + `release-ops` |
 
-Manual-only channels (no public submission API):
-
-- Claude Desktop Extensions directory (`.mcpb` upload)
-
-Each release opens a tracking issue linking here so these steps do not silently fall behind. The issue links the release notes the submissions ask for: `nowline-vX.Y.Z-release-notes.md`, attached to the GitHub Release by the same job.
+**No release step is manual**, so a release opens no tracking issue. The post-release checks (registry, VS Code, Open VSX) are in [`specs/releasing.md` § After release](../specs/releasing.md#after-release). The Gemini gallery lists the new version within about a day ([browse](https://geminicli.com/extensions/browse/)).
 
 ## One-time: MCP registry credentials
 
@@ -69,14 +64,6 @@ On `lolay/nowline` → **Settings → Secrets and variables → Actions**:
 |--------|-------|
 | `MCP_PRIVATE_KEY` | 64-character hex private key from step 1 |
 
-Also ensure the **`release-ops`** label exists on the repo (used by `publish-mcp.yml` tracking issues alongside `maintainer-only`). Create once if missing:
-
-```bash
-gh label create release-ops -R lolay/nowline \
-  --description "Release-time maintainer checklist (MCP marketplace, etc.)" \
-  --color "C5DEF5"
-```
-
 ### 4. Verify login locally (optional)
 
 ```bash
@@ -98,16 +85,11 @@ Once DNS + `MCP_PRIVATE_KEY` exist, the **first** publish is not special — it 
 
 Standalone re-runs are safe: npm attach and registry publish are idempotent for the same version.
 
-## Claude Desktop Extensions (manual)
+## Claude Desktop
 
-No public submission API — maintainers submit each release by hand until Anthropic offers automation.
+There is nothing to submit. Anthropic's [MCPB docs](https://claude.com/docs/connectors/building/mcpb#distribute-your-mcpb) say desktop extension listings are deprecated and the directory no longer accepts `.mcpb` submissions. Users install `nowline.mcpb` from the GitHub Release (double-click, or **Settings > Extensions > Advanced settings > Install Extension…**). The only directory route is a plugin ([Submit your plugin](https://claude.com/docs/plugins/submit.md)); the OSS plugin is deliberately not submitted (see [`specs/releasing.md`](../specs/releasing.md) § Naming and publishing-id convention).
 
-1. Open the GitHub Release for the tag (e.g. `v0.6.0`).
-2. Download **`nowline.mcpb`** (attached by `publish-mcp.yml`, or built locally with `make pack-mcpb`).
-3. Submit to the [Claude Desktop Extensions directory](https://claude.com/docs/connectors/building/mcpb) per their current process.
-4. First publish may require review (hours to days); updates to the same publisher id are usually faster.
-
-Manifest id: `name: nowline` (bare — see [`specs/releasing.md`](../specs/releasing.md) § MCP publishing artifacts).
+Manifest id: `name: nowline` (bare).
 
 ## Gemini CLI extension gallery (automated after one-time setup)
 
@@ -129,7 +111,7 @@ When a non-MCP publish cell failed but the release is otherwise green:
 
 1. Go to **Actions → Publish MCP (standalone) → Run workflow**.
 2. Enter the semver version (e.g. `0.6.0`).
-3. Confirm the run: npm live check → `.mcpb` attach → registry publish → release-notes attach and tracking issue.
+3. Confirm the run: npm live check → `.mcpb` attach → registry publish.
 
 Dispatching from `main` is fine for any version: the reusable workflow checks out the `v<version>` tag, so the registry entry is stamped from that release's `packages/mcp/package.json`, not main's.
 
