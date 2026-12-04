@@ -1,8 +1,8 @@
-# Plan: shrink the compiled CLI with `bun build --compile --trim`
+# Shrinking the compiled CLI with `bun build --compile --trim`
 
-Tracks [lolay/nowline#367](https://github.com/lolay/nowline/issues/367). Also answers most of [lolay/nowline#363](https://github.com/lolay/nowline/issues/363).
+Plan for [lolay/nowline#367](https://github.com/lolay/nowline/issues/367) (Bun 1.4.4+ adds 16 to 18 MB to the compiled binaries), which stays open until m2 lands. Also answers most of [lolay/nowline#363](https://github.com/lolay/nowline/issues/363) (macOS arm64 under 80 MB).
 
-Status: investigation done, nothing implemented. Decision (Owner, 2026-12-04): take Bun 1.4.5 and the larger binaries now (#368, #370, #265 are the short-term fixes); #367 stays open for the long-term `--trim` fix. m1 can start now; m2 waits for the first stable Bun that ships `--trim`.
+Status: investigation done, nothing implemented. Decision (2026-12-04): take Bun 1.4.5 and the larger binaries now. The short-term fixes are done: [lolay/nowline#368](https://github.com/lolay/nowline/pull/368) raised the macOS and Linux ceilings, [lolay/nowline#370](https://github.com/lolay/nowline/pull/370) restored the Windows ones, and [lolay/nowline#265](https://github.com/lolay/nowline/pull/265) moved CI to Bun 1.4.5. m1 can start now; m2 waits for the first stable Bun that ships `--trim`.
 
 ## Findings
 
@@ -39,7 +39,7 @@ MB is MiB, as `compile.mjs` reports it. `--trim --minify` puts every target belo
 
 - `scripts/smoke-binary.sh`: passes for `--trim`, `--trim --minify` and `--trim-locales=en`.
 - Byte identity against the 1.4.3 binary, 5 examples (`minimal`, `minimal.fr`, `showcase`, `long`, `working-calendar`) by 7 formats, plus `--locale de-DE` and `ja-JP` SVGs: SVG, PNG, HTML, Mermaid, XLSX and MS Project are identical with and without `--minify`. 1.4.3 and 1.4.5 are identical on all of them, PDF included.
-- PDF differs on canary, and the decompressed content streams are identical. Canary's zlib emits different deflate bytes. The untrimmed canary gives the same PDF hash as the trimmed one, so it's the Bun version, not `--trim`. This is the existing caveat in [`specs/export-determinism.md` § The PDF compression caveat](../export-determinism.md): the pinned per-`pdf` overrides need refreshing in the bump PR.
+- PDF differs on canary, and the decompressed content streams are identical. Canary's zlib emits different deflate bytes. The untrimmed canary gives the same PDF hash as the trimmed one, so it's the Bun version, not `--trim`. This is the existing caveat in [`specs/export-determinism.md` § The PDF compression caveat](./export-determinism.md): the pinned per-`pdf` overrides need refreshing in the bump PR.
 - `--init`, `--mcp` (initialize handshake answers) and `--serve` (HTTP 200 on `/`) all work.
 
 ### Rejected
@@ -51,7 +51,7 @@ MB is MiB, as `compile.mjs` reports it. `--trim --minify` puts every target belo
 
 ## m1 - Give Bun its own Renovate group  [fast]
 
-Bun is tracked by the regex manager in `.github/renovate-shared.json` (`depNameTemplate: oven-sh/bun`) and today rides in the "all minor and patch updates" PR (#265). When the next Bun lands, that PR will fail `make compile` by 30 to 40 MB and hold every other dependency hostage, as #265 did. Add a `packageRules` entry matching `oven-sh/bun` with its own `groupName` and `automerge: false`, so a Bun bump is its own PR. No changelog fragment (`no-changelog`).
+Bun is tracked by the regex manager in `.github/renovate-shared.json` (`depNameTemplate: oven-sh/bun`) and rides in the "all minor and patch updates" PR, as it did in lolay/nowline#265. When the next Bun lands, that PR will fail `make compile` by 30 to 40 MB and hold every other dependency hostage, as #265 did until #368 raised the ceilings. Add a `packageRules` entry matching `oven-sh/bun` with its own `groupName` and `automerge: false`, so a Bun bump is its own PR. No changelog fragment (`no-changelog`).
 
 Can land now, independent of m2. Check whether `renovate-shared.json` is shared with other repos before editing it; if it is, put the rule in `renovate.json`.
 
@@ -87,7 +87,7 @@ Review tier `[check]`: it loosens nothing, but it changes what's inside every sh
 
 ## m3 - Close out  [fast]
 
-Close #367 with the before/after table from m2's CI run. Close #363 if macos-arm64 is under 80 MB (with `--minify` if m2 took it), else update it with the new baseline.
+Close lolay/nowline#367 with the before/after table from m2's CI run. Close lolay/nowline#363 if macos-arm64 is under 80 MB (with `--minify` if m2 took it), else update it with the new baseline.
 
 ## Open questions
 
