@@ -34,7 +34,8 @@ sync mechanism.
 
 Expected Rust native: 8 to 15 MB binary (resvg, PDF, XLSX, embedded DejaVu),
 single-digit ms startup, SVG render in tens of ms. The win is ~10x on size,
-~50x on startup, and 3x or more on PNG.
+~50x on startup, and 2.9x to 4.7x on PNG as measured. That PNG range
+skipped native font loading, so treat it as a ceiling.
 
 ## Rust over Go
 
@@ -161,7 +162,7 @@ Parity contract this implies for the corpus:
 | Diagnostics | identical: code, severity, range, message, per locale |
 | AST JSON, printer | byte-identical |
 | Layout geometry | identical within a small epsilon (this is "visually the same") |
-| SVG, HTML, Mermaid, MS Project XML | byte-identical where cheap, else normalized compare |
+| SVG, HTML, Mermaid, MS Project XML | byte-identical, no normalization |
 | PNG | pixel diff under a threshold |
 | PDF, XLSX | structural compare (pages, text runs, cells, styles) |
 
