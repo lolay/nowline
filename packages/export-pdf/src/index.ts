@@ -29,7 +29,7 @@
 //   - Fonts: registered explicitly via PDFKit `registerFont(name, bytes,
 //     family?)` so glyph subsets are byte-identical across hosts.
 //   - PDFKit's default Helvetica is never loaded (`font: null` below). PDFKit
-//     0.20 resolves its standard-font metrics through `createRequire` at
+//     0.20 and later resolve their standard-font metrics through `createRequire` at
 //     runtime, which `bun build --compile` cannot embed in the standalone
 //     binary; every glyph comes from the registered pair anyway.
 

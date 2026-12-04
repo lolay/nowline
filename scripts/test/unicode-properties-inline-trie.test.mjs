@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { unicodePropertiesInlineTrie } from '../lib/unicode-properties-inline-trie.mjs';
 
@@ -21,7 +21,8 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // pnpm's strict layout hides both packages from the repo root: esbuild is a
 // devDependency of the extension, and unicode-properties a transitive of
-// export-pdf -> pdfkit -> fontkit. Walk the same chain the bundles do.
+// export-pdf -> pdfkit -> fontkit. Walk the same chain the bundles do; if one
+// link of it moves, update the three lookups below rather than the plugin.
 const fromExtension = createRequire(join(repoRoot, 'packages', 'vscode-extension', 'package.json'));
 const { build } = fromExtension('esbuild');
 const fromExportPdf = createRequire(join(repoRoot, 'packages', 'export-pdf', 'package.json'));
@@ -30,6 +31,7 @@ const fontkitEntry = fromPdfkit.resolve('fontkit');
 const unicodePropertiesEntry = createRequire(fontkitEntry).resolve('unicode-properties');
 
 const workDir = mkdtempSync(join(tmpdir(), 'unicode-properties-inline-trie-'));
+after(() => rmSync(workDir, { recursive: true, force: true }));
 
 async function bundle(name, plugins) {
     const outfile = join(workDir, `${name}.cjs`);
