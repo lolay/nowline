@@ -2,7 +2,7 @@
 Thanks for opening a PR. A few quick reminders:
 
 - Keep diffs focused: one logical change per PR.
-- Run `make pre-commit` locally before committing or pushing.
+- Run `make pre-push` locally before pushing.
 - For changes that touch the language or the published AST JSON schema, please open an issue first to discuss the shape.
 
 See CONTRIBUTING.md for the full workflow.
@@ -73,7 +73,7 @@ Review time: ~N min
 <!--
 Each check you ran with its result, and each one that applies but didn't run, with why. For example:
 
-- `make pre-commit`: pass
+- `make pre-push`: pass
 - `packages/core/test/...`: new regression test, fails without this patch
 - Re-rendered `examples/minimal.nowline`: SVG unchanged
 - `make lint-man`: not run, no mandoc locally (CI covers it)
@@ -103,7 +103,7 @@ One collapsible block per tier present, deepest first; [study] starts open. Keep
 
 ## Checklist
 
-- [ ] I ran `make pre-commit` locally.
+- [ ] I ran `make pre-push` locally.
 - [ ] I added or updated tests where the change affects observable behavior.
 - [ ] I updated documentation (READMEs, `specs/`, inline comments) where the change affects observable behavior.
 - [ ] I added a `.changelog/` fragment for any user-observable change, or the PR is labelled `no-changelog` (see [`.changelog/README.md`](../.changelog/README.md)).
