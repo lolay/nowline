@@ -18,11 +18,13 @@ No option on 1.4.5 removes it. `bun build --help` on 1.4.5 has no trim, slim or 
 
 Bun's current docs ([Smaller executables](https://bun.com/docs/compiler/size)) describe `--trim`, which removes the `bun` command line and the Bun and Node APIs a program never calls. It is in canary (`1.4.6-canary.1+eb788fcfe`, npm `canary` tag `1.4.5-canary.20261203.1`) and not in any stable release yet.
 
-Canary also grows the untrimmed base again, by about 50 MB (the AOT compiler and more tooling): a plain `bun build --compile` of our CLI on canary is 145 to 167 MB. **The next Bun bump without `--trim` will fail every ceiling by 30 to 40 MB.** The size gate in `compile.mjs` will catch it, which is the gate doing its job, but it means the bump and `--trim` have to land in the same PR.
+Canary also grows the untrimmed base again, by about 50 MB (the AOT compiler and more tooling): a plain `bun build --compile` of our CLI on canary is 145 to 167 MB. **The next Bun bump without `--trim` will fail every ceiling by 25 to 41 MB** (macos-arm64 40.5, macos-x64 41.0, linux-x64 40.3, linux-arm64 24.6, windows-x64 36.8, windows-arm64 28.7, from the table below). The size gate in `compile.mjs` will catch it, which is the gate doing its job, but it means the bump and `--trim` have to land in the same PR.
 
 ### Measurements
 
-Same bundle (1202 modules, `main` at 7f59696), `bun build scripts/bun-entry.mjs --compile`, cross-compiled on linux-x64 with `--compile-executable-path` pointing at each target's runtime from npm. The 1.4.3 and 1.4.5 linux-x64 numbers match CI to the tenth (99.0 and 116.5), and the other 1.4.5 numbers match the CI figures in `compile.mjs`, so the method is sound.
+Same bundle (1202 modules, `main` at 7f59696), `bun build scripts/bun-entry.mjs --compile`, cross-compiled on linux-x64 with `--compile-executable-path` pointing at each target's runtime from npm. The 1.4.3 and 1.4.5 linux-x64 numbers match CI to the tenth (99.0 and 116.5), and the other 1.4.5 numbers match the CI figures in `compile.mjs`, so the method was sound for that commit.
+
+These are not the shipped build path. Production compiles through `packages/cli/scripts/bun-compile.mjs`, whose `Bun.build` call registers the `unicodePropertiesInlineTrie` plugin that the plain `bun build` CLI can't take (it landed with the pdfkit 0.21 upgrade in [lolay/nowline#373](https://github.com/lolay/nowline/pull/373), after the commit measured here). Read the table as sizes of the same bundle without that plugin: the trie data adds to every row by an amount not measured here, and the same trimmed-versus-untrimmed comparison should hold. m2 s1 re-measures every target through `bun-compile.mjs` and replaces this table.
 
 | Target | 1.4.3 | 1.4.5 | canary | canary `--trim` | canary `--trim --minify` | ceiling today |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -33,7 +35,7 @@ Same bundle (1202 modules, `main` at 7f59696), `bun build scripts/bun-entry.mjs 
 | windows-x64 | | 122.4 | 166.8 | 101.1 | 97.6 | 130 |
 | windows-arm64 | | 108.0 | 153.7 | 93.9 | 90.3 | 125 |
 
-MB is MiB, as `compile.mjs` reports it. `--trim --minify` puts every target below where it was on 1.4.3, and macos-arm64 under the 80 MB that #363 asks for.
+MB is MiB, as `compile.mjs` reports it. Only linux-x64 (99.0) and macos-arm64 (about 80, from #363) have a 1.4.3 number here. Plain `--trim` takes linux-x64 below its 1.4.3 size and leaves macos-arm64 at about it (80.2 against about 80), not under. `--trim --minify` puts both below, and macos-arm64 under the 80 MB that #363 asks for. The other four targets weren't measured on 1.4.3.
 
 ### What still works on a trimmed binary (linux-x64, canary)
 
@@ -51,7 +53,7 @@ MB is MiB, as `compile.mjs` reports it. `--trim --minify` puts every target belo
 
 ## m1 - Give Bun its own Renovate group  [fast]
 
-Bun is tracked by the regex manager in `.github/renovate-shared.json` (`depNameTemplate: oven-sh/bun`) and rides in the "all minor and patch updates" PR, as it did in lolay/nowline#265. When the next Bun lands, that PR will fail `make compile` by 30 to 40 MB and hold every other dependency hostage, as #265 did until #368 raised the ceilings. Add a `packageRules` entry matching `oven-sh/bun` with its own `groupName` and `automerge: false`, so a Bun bump is its own PR. No changelog fragment (`no-changelog`).
+Bun is tracked by the regex manager in `.github/renovate-shared.json` (`depNameTemplate: oven-sh/bun`) and rides in the "all minor and patch updates" PR, as it did in lolay/nowline#265. When the next Bun lands, that PR will fail `make compile` by 25 to 41 MB and hold every other dependency hostage, as #265 did until #368 raised the ceilings. Add a `packageRules` entry matching `oven-sh/bun` with its own `groupName` and `automerge: false`, so a Bun bump is its own PR. No changelog fragment (`no-changelog`).
 
 Can land now, independent of m2. Check whether `renovate-shared.json` is shared with other repos before editing it; if it is, put the rule in `renovate.json`.
 
@@ -61,7 +63,7 @@ Starts when a stable Bun release ships `--trim` for `bun build --compile` (check
 
 #### s1 - Bump and flag
 
-Set `bun-version` in `.github/workflows/ci.yml` and `build.yml`, and add `--trim` to the `bun build` arguments in `packages/cli/scripts/compile.mjs`.
+Set `bun-version` in `.github/workflows/ci.yml` and `build.yml`, and turn trimming on in `packages/cli/scripts/bun-compile.mjs`, not `compile.mjs`: `compile.mjs` only forwards `--target` and `--outfile`, and the build goes through `Bun.build({ compile })` so it can register the trie plugin. Canary's `bun-types` declares `compile.trim?: boolean | TrimOptions` (the equivalent of `--trim`), so the change is `trim: true` inside the `compile` object; confirm the name against the stable release's types before relying on it. Then measure every target through that script and replace the measurements table with the result.
 
 `--minify` is a separate call: it saves another 3.5 MB per target and kept every non-PDF output byte-identical here, but it renames identifiers, so check error messages and stack traces that print class or function names, or pass `--keep-names`. It's #363's question, so it can land there instead; the table says `--trim` alone already gets macos-arm64 to about 80 MB.
 
