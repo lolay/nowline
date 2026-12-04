@@ -593,7 +593,6 @@ Ship the marketplace distribution deferred from m4.8: build the Claude Desktop `
   1. Verify `npm view @nowline/mcp@$VERSION` is live
   2. Attach `nowline.mcpb` to the GitHub Release
   3. MCP registry publish via `mcp-publisher login dns` + `mcp-publisher publish` (last — registry verifies npm ownership)
-  4. Open a `maintainer-only` + `release-ops` tracking issue for manual Claude Desktop + Gemini steps
 - [`publish-mcp-standalone.yml`](../.github/workflows/publish-mcp-standalone.yml) thin caller (Option C) for maintainer re-runs via `workflow_dispatch` or `release: published`
 
 **Package metadata:**
@@ -606,7 +605,7 @@ Ship the marketplace distribution deferred from m4.8: build the Claude Desktop `
 
 **One-time manual (not provisioned by code):** Ed25519 keypair, DNS TXT record on `nowline.io`, `MCP_PRIVATE_KEY` Actions secret. Full steps: [`ops/mcp-marketplace.md`](../ops/mcp-marketplace.md).
 
-**Manual per release (auto-tracked):** Claude Desktop Extensions directory submission; Gemini CLI extension channel submission.
+**Manual per release:** none. The Claude Desktop directory no longer accepts `.mcpb` submissions (users install the release asset), and the Gemini gallery crawls the repo. Post-release checks: [`specs/releasing.md`](./releasing.md#after-release).
 
 **Registry-sourced (no action):** Cursor Marketplace, VS Code MCP gallery — both read the public MCP registry.
 

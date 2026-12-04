@@ -5,6 +5,8 @@
 **Depends on:** m4.8 (`@nowline/mcp`)  
 **Spec:** [`specs/milestones.md`](../milestones.md) § m4.9
 
+> **Superseded in part:** the tracking issue and the "manual per release" Claude Desktop and Gemini submissions below were dropped; nothing in an MCP release is manual now. See [`specs/releasing.md`](../releasing.md) § MCP publishing artifacts.
+
 ## What shipped
 
 ### Build

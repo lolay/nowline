@@ -562,7 +562,7 @@ jobs:
             --notes "$BODY" \
             --latest
 
-  # Phase 3 — MCP marketplace (registry + .mcpb attach + manual-submission issue).
+  # Phase 3 — MCP marketplace (.mcpb attach + registry publish).
   #
   # Runs only after the whole publish matrix is green so the registry never
   # advertises a version npm lacks. Registry publish is last inside

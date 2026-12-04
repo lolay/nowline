@@ -328,7 +328,7 @@ Entries still under a `## [Unreleased]` heading from before fragments were adopt
   - `npm view @nowline/mcp version`
   - `npm view @nowline/cli version`
 - Verify Homebrew works: `brew update && brew install lolay/tap/nowline && nowline --version` — should print `X.Y.Z` (no `+sha` suffix on a release build).
-- Verify the VS Code extension, the MCP registry entry, and the Gemini gallery. All three publish on their own, so these are checks, not steps:
+- Verify the VS Code extension and the MCP registry entry. Both publish on their own, so these are checks, not steps:
 
   ```bash
   # VS Code Marketplace
@@ -342,7 +342,8 @@ Entries still under a `## [Unreleased]` heading from before fragments were adopt
   curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.nowline/nowline" | jq -r '.servers[].server.version'
   ```
 
-  Each should list `X.Y.Z`; the registry prints every published version. The Gemini gallery ([browse](https://geminicli.com/extensions/browse/)) lists the release within about a day of its daily crawl. A missing VS Code version means the `vscode` cell of the tag's `Release` run failed: re-run that cell, don't re-cut. A missing registry version: dispatch **Publish MCP (standalone)** with the version.
+  Each should list `X.Y.Z`; the registry prints every published version. A missing VS Code version means the `vscode` cell of the tag's `Release` run failed: re-run that cell, don't re-cut. A missing registry version: dispatch **Publish MCP (standalone)** with the version.
+- Verify the Gemini CLI extension in the [gallery](https://geminicli.com/extensions/browse/) (a browser check; there is no command for it). It lists the release within about a day of the gallery's daily crawl. If it doesn't, confirm the `gemini-cli-extension` topic is still on the repo and `gemini-extension.json` parses.
 
 ## Rollback
 
