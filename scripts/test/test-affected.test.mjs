@@ -16,7 +16,9 @@ function git(cwd, ...args) {
     execFileSync('git', args, { cwd, stdio: 'ignore' });
 }
 
-function run(changes, base = 'main', pnpmExit = 0) {
+// `baseFiles` are committed on main; `renames` are [from, to] pairs moved with
+// `git mv` (staged, so git's rename detection sees them).
+function run(changes, base = 'main', pnpmExit = 0, { baseFiles = [], renames = [] } = {}) {
     const repo = mkdtempSync(join(tmpdir(), 'test-affected-'));
     const bin = join(repo, '.bin');
     mkdirSync(bin);
@@ -24,8 +26,16 @@ function run(changes, base = 'main', pnpmExit = 0) {
     chmodSync(join(bin, 'pnpm'), 0o755);
     git(repo, 'init', '-q', '-b', 'main');
     writeFileSync(join(repo, '.gitignore'), '.bin/\n');
+    for (const path of baseFiles) {
+        mkdirSync(dirname(join(repo, path)), { recursive: true });
+        writeFileSync(join(repo, path), 'a long enough line that git matches the moved file\n');
+    }
     git(repo, 'add', '.');
     git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'base');
+    for (const [from, to] of renames) {
+        mkdirSync(dirname(join(repo, to)), { recursive: true });
+        git(repo, 'mv', from, to);
+    }
     for (const path of changes) {
         mkdirSync(dirname(join(repo, path)), { recursive: true });
         writeFileSync(join(repo, path), 'x\n');
@@ -73,6 +83,14 @@ describe('test-affected.sh', { skip: process.platform === 'win32' }, () => {
                 path,
             );
         }
+    });
+
+    test('moving a package file out of packages/ still runs that package', () => {
+        const { out } = run([], 'main', 0, {
+            baseFiles: ['packages/layout/src/a.ts'],
+            renames: [['packages/layout/src/a.ts', 'docs/a.md']],
+        });
+        assert.match(out, /pnpm -r --filter \.\.\.\{packages\/layout\} test/);
     });
 
     test('with no merge base, every suite runs', () => {

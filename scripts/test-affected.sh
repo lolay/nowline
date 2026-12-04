@@ -36,8 +36,10 @@ if ! base=$(git merge-base HEAD "$base_ref" 2>/dev/null); then
     exit
 fi
 
+# --no-renames: with rename detection a moved file is listed under its new
+# path only, so moving packages/foo/a.ts to docs/a.md would look docs-only.
 changed=$({
-    git diff --name-only "$base"
+    git diff --name-only --no-renames "$base"
     git ls-files --others --exclude-standard
 } | sort -u)
 
