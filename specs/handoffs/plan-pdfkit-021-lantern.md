@@ -83,6 +83,7 @@ Modifies:
 
 Recommended: this session, Sonnet high (s1 to s3 and s5 [exec] are the highest tier). One repo, one PR, 5 steps in 1 prospective wave (s4 [fast] folds into the [exec] wave), no [xdeep]: direct-sized (rule 1). Expect about an hour plus a CI round.
 Runner-up: this session with subagents, Sonnet high, with s1 to a Sonnet high subagent (self-contained new file plus test). It flips only if s2 needs the asset-naming fallback and grows; at this size the brief costs about what the step does.
+Chosen: this session, Sonnet high (2026-12-04)
 
 ## m1 - Upgrade pdfkit to 0.21
 
