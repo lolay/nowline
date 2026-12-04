@@ -1,6 +1,6 @@
 # Native (Rust/Go) Nowline kernel: feasibility
 
-Status: research, 2026-12-04. Not a decision. Branch `claude/pensive-babbage-wbb853`.
+Status: research, 2026-12-04. No decision to build; if resumed, start with m1 below.
 
 ## Question
 
