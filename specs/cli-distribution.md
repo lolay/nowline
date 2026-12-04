@@ -47,18 +47,18 @@ The win didn't justify the surface area. We collapsed.
 
 ## Size budget
 
-Ceilings are **per target** rather than global, asserted in CI by [`packages/cli/scripts/compile.mjs`](../packages/cli/scripts/compile.mjs). Bun's standalone runtime varies by ~50 MB across platforms (darwin-arm64 is the smallest at ~60 MB; linux-x64 with glibc compat shims is ~95 MB; windows-x64 is ~110 MB), so a single global cap would either let darwin regressions slide or fail every Linux/Windows build.
+Ceilings are **per target** rather than global, asserted in CI by [`packages/cli/scripts/compile.mjs`](../packages/cli/scripts/compile.mjs). Bun's standalone runtime varies by ~50 MB across platforms (with Bun 1.4.5, darwin-arm64 is the smallest at ~85 MB; linux-x64 is ~102 MB; windows-x64 is ~110 MB), so a single global cap would either let darwin regressions slide or fail every Linux/Windows build.
 
 | Target          | Measured | Ceiling | Headroom |
 | --------------- | -------- | ------- | -------- |
-| `darwin-arm64`  | ~80 MB   | 85 MB   | ~5 MB    |
-| `darwin-x64`    | ~87 MB   | 92 MB   | ~5 MB    |
-| `linux-x64`     | ~107 MB  | 115 MB  | ~8 MB    |
-| `linux-arm64`   | ~107 MB  | 115 MB  | ~8 MB    |
-| `windows-x64`   | ~122 MB  | 130 MB  | ~8 MB    |
-| `windows-arm64` | ~119 MB  | 125 MB  | ~6 MB    |
+| `darwin-arm64`  | ~98 MB   | 105 MB  | ~7 MB    |
+| `darwin-x64`    | ~106 MB  | 114 MB  | ~8 MB    |
+| `linux-x64`     | ~117 MB  | 125 MB  | ~8 MB    |
+| `linux-arm64`   | ~117 MB  | 125 MB  | ~8 MB    |
+| `windows-x64`   | ~140 MB (est.) | 148 MB | ~8 MB |
+| `windows-arm64` | ~135 MB (est.) | 141 MB | ~6 MB |
 
-The `darwin-arm64` ceiling was raised from 80 MB to 85 MB because the binary measured 80.0 to 80.1 MB with Bun 1.4.3; it is temporary until [lolay/nowline#363](https://github.com/lolay/nowline/issues/363) gets it back under 80 MB.
+Measured sizes are from CI with Bun 1.4.5; Windows binaries are only built at release, so those two rows are the earlier figures plus the growth of Bun's own Windows runtime. Bun 1.4.4 grew every target's runtime by 16 to 18 MB with the same bundle (linux-x64 went from 99.0 MB on 1.4.3 to 116.5 MB on 1.4.5, [lolay/nowline#367](https://github.com/lolay/nowline/issues/367)), and every ceiling was raised once to accept it. [lolay/nowline#363](https://github.com/lolay/nowline/issues/363) (shrinking the macOS arm64 binary) still applies, against the new baseline.
 
 Headroom comfortably absorbs Bun patch versions and most minor bumps; a new exporter, native dependency, or Bun major bump should still trip the ceiling and force the explicit conversation called out below.
 

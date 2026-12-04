@@ -25,21 +25,21 @@ const packageRoot = path.resolve(__dirname, '..');
 // Tight by design: a breach should trigger the conversation called out in
 // `specs/cli-distribution.md` "Size budget", not be silently absorbed.
 //
-// Last measured (bun 1.3.14, @resvg/resvg-wasm, no native .node) on macOS-arm64:
-//   darwin-arm64=67  darwin-x64=~72  linux-arm64=~104  linux-x64=~104
-//   windows-arm64=~116  windows-x64=~119
-// darwin-x64 is raised 85 -> 92 on purpose: bun 1.4.3 measured 87.2 MB there
-// (see lolay/nowline#233). A temporary ceiling, not a re-baseline of the rest.
-// darwin-arm64 is raised 80 -> 85 on purpose: bun 1.4.3 measured 80.0 MB on
-// main and 80.1 MB the next commit, so main failed this check with no change
-// of ours to blame. Temporary until lolay/nowline#363 gets it back under 80 MB.
+// Last measured with bun 1.4.5 (CI, @resvg/resvg-wasm, no native .node):
+//   darwin-arm64=97.5  darwin-x64=106.1  linux-arm64=116.6  linux-x64=116.5
+// Windows is not built outside releases, so its numbers are estimates: each
+// ceiling moved by the growth of bun's own windows runtime from 1.4.3 to 1.4.5
+// (windows-x64 +18.1 MB, windows-arm64 +16.2 MB), keeping the earlier headroom.
+// Bun 1.4.4 grew every target's runtime by 16 to 18 MB with the same bundle
+// (linux-x64 99.0 MB on 1.4.3, 116.5 MB on 1.4.5; lolay/nowline#367), so every
+// ceiling was raised on purpose to accept it, not because our bundle grew.
 const ALL_TARGETS = [
-    { id: 'bun-darwin-arm64', suffix: 'macos-arm64', maxMb: 85 },
-    { id: 'bun-darwin-x64', suffix: 'macos-x64', maxMb: 92 },
-    { id: 'bun-linux-x64', suffix: 'linux-x64', maxMb: 115 },
-    { id: 'bun-linux-arm64', suffix: 'linux-arm64', maxMb: 115 },
-    { id: 'bun-windows-x64', suffix: 'windows-x64.exe', maxMb: 130 },
-    { id: 'bun-windows-arm64', suffix: 'windows-arm64.exe', maxMb: 125 },
+    { id: 'bun-darwin-arm64', suffix: 'macos-arm64', maxMb: 105 },
+    { id: 'bun-darwin-x64', suffix: 'macos-x64', maxMb: 114 },
+    { id: 'bun-linux-x64', suffix: 'linux-x64', maxMb: 125 },
+    { id: 'bun-linux-arm64', suffix: 'linux-arm64', maxMb: 125 },
+    { id: 'bun-windows-x64', suffix: 'windows-x64.exe', maxMb: 148 },
+    { id: 'bun-windows-arm64', suffix: 'windows-arm64.exe', maxMb: 141 },
 ];
 
 function parseArgs(argv) {
