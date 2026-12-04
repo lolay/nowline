@@ -44,7 +44,7 @@ Commercial milestones (hosted editor, free viewer, cloud MCP server, enterprise,
 | m4.6 | Windows distribution | Apache 2.0 | Scoop bucket (`lolay/scoop-bucket`, dev-friendly) and WinGet central-registry submission via `wingetcreate` (mainstream reach); Authenticode-sign the Windows `.exe` via Azure Trusted Signing so the mainstream path clears SmartScreen; new `update-scoop-bucket` + `submit-winget-pkg` + `sign-windows` steps in `release.yml`; `SCOOP_BUCKET_TOKEN` + `WINGET_PR_PAT` + Azure Trusted Signing secrets |
 | ~~m4.7~~ | ~~Browser pipeline + preview shell + LSP worker + showcase~~ | Apache 2.0 | `@nowline/browser` (single-call browser pipeline; consolidates today's embed + VS Code render-pipeline glue), `@nowline/preview-shell` (framework-agnostic viewport chrome — zoom/pan/fit/minimap/diagnostic table), `@nowline/lsp-worker` (browser-side packaging of `@nowline/lsp` as a Web Worker + CodeMirror client adapter), `examples/showcase.nowline` (canonical sample roadmap re-exported as a string asset). See [`specs/handoffs/handoff-m4.7-browser-pipeline.md`](./handoffs/handoff-m4.7-browser-pipeline.md). |
 | ~~m4.8~~ | ~~MCP server~~ | Apache 2.0 | `@nowline/mcp` — 13 tools (validate/read/create/update/delete/list/render/export/convert/capabilities/list-themes/list-icons/list-locales/list-formats/list-templates), 3 resources (`nowline://reference`, `nowline://examples`, `nowline://conversions`), 3 prompts, tool annotations + structured output, Streamable HTTP `--port`, share links on render/export, MCP Apps in-chat live preview. `@nowline/share-link` extracted as a new leaf package (canonical `fflate`-based share-link encoder; consumed by `@nowline/embed` and `@nowline/mcp`). `printNowlineFile` + `parseNowlineJson` + `TEMPLATE_NAMES` relocated from `@nowline/cli` into `@nowline/core`. See [`specs/handoffs/handoff-m4.8-mcp.md`](./handoffs/handoff-m4.8-mcp.md). |
-| m4.9 | OSS MCP marketplace distribution | Apache 2.0 | `pack-mcp-mcpb` build cell + `nowline.mcpb`; automated MCP registry publish (`io.nowline/nowline` via DNS domain auth); `publish-mcp.yml` reusable workflow + standalone re-run caller; Claude Desktop + Gemini manual submission runbook + auto-tracked maintainer issues. Depends on m4.8. See [`specs/handoffs/handoff-m4.9-mcp-marketplace.md`](./handoffs/handoff-m4.9-mcp-marketplace.md). |
+| m4.9 | OSS MCP marketplace distribution | Apache 2.0 | `pack-mcp-mcpb` build cell + `nowline.mcpb`; automated MCP registry publish (`io.nowline/nowline` via DNS domain auth); `publish-mcp.yml` reusable workflow + standalone re-run caller; registry and Gemini gallery verification in the release docs (no manual submission steps remain). Depends on m4.8. See [`specs/handoffs/handoff-m4.9-mcp-marketplace.md`](./handoffs/handoff-m4.9-mcp-marketplace.md). |
 | m4.10 | macOS notarization | Apache 2.0 | Code-sign (Developer ID Application, Hardened Runtime) + notarize (`notarytool`) + staple the macOS `bun compile` binaries in `release.yml`, clearing Gatekeeper for direct GitHub-Release / non-Homebrew downloads. Apple Developer account already held; deferred on priority, not cost. Pairs with the "tarball each binary" item in [`specs/homebrew-tap.md`](./homebrew-tap.md). |
 | ~~m4.11~~ | ~~Scheduler unification (R1)~~ | Apache 2.0 | `scheduleRoadmap` becomes the one day-level scheduler: the date window is a projection of it, the wave plan and schedule reach exporters once through `ExportInputs`, and the A=B=C agreement tests become a register plus direct tables. Migration steps byte-identical; follow-ups F1 to F8 settled the chart/export divergences (`after:` on a lane child or a group track, the minimum-width bar, caption spill and tail gutter out of the lane cursor, item `date:`/`start:` pins removed, region anchors, the status-dot threshold, the caption cap at the chart's end) and made engine C a lower bound of engine A. See [`specs/scheduler-unification.md`](./scheduler-unification.md). |
 | ~~m4.12~~ | ~~Core AST, style and calendar utilities (R3)~~ | Apache 2.0 | One content walk, one style-precedence chain, one calendar-declaration classifier and one set of property helpers in `@nowline/core` (via `@nowline/core/internal`); removes the include-resolver to validator import; splits the validator into per-feature modules; removes `effectiveWave` and `leadWave`. See [`specs/core-ast-utilities.md`](./core-ast-utilities.md). |
@@ -526,7 +526,7 @@ Spec: [`specs/architecture.md`](./architecture.md) (workspace map updates), [`sp
 
 ### ~~m4.8 — MCP server (`@nowline/mcp`)~~
 
-MCP server milestone. Ships one TypeScript package (`@nowline/mcp`, `packages/mcp/`) in two install forms — **MCP CLI** (stdio, added to a harness's MCP config as `npx @nowline/mcp`) and **MCP Desktop** (a `.mcpb` bundle for Claude Desktop's one-click Extensions directory). The same binary powers both; only the install wrapper differs.
+MCP server milestone. Ships one TypeScript package (`@nowline/mcp`, `packages/mcp/`) in two install forms — **MCP CLI** (stdio, added to a harness's MCP config as `npx @nowline/mcp`) and **MCP Desktop** (a `.mcpb` bundle Claude Desktop installs in one click). The same binary powers both; only the install wrapper differs.
 
 Why this exists: today an agent calling the CLI passes untyped arguments and parses unstructured text output. `@nowline/mcp` exposes a typed, discoverable tool surface so harnesses get IDE-quality type hints on inputs, machine-readable structured output (every tool declares an `outputSchema`), behavior hints via standard tool annotations (`readOnlyHint` / `idempotentHint` / `destructiveHint`), and an optional in-chat rendered preview instead of raw SVG text. Three resources prime models to emit valid `.nowline` unprompted, and three prompts script the common create / fix / convert workflows.
 
@@ -568,7 +568,7 @@ Why this exists: today an agent calling the CLI passes untyped arguments and par
 
 - npm `@nowline/share-link` — new leaf package; canonical `fflate`-based share-link encoder used by both `@nowline/embed` and `@nowline/mcp` (extracted from `@nowline/embed` to avoid pulling embed's DOM-coupled module graph into the MCP server)
 - npm `@nowline/mcp` — the package all harness configs reference
-- `.mcpb` — submitted to Claude's Desktop Extensions directory (one-click install; MCP Desktop form)
+- `.mcpb` — attached to each GitHub Release; users install it in Claude Desktop (MCP Desktop form)
 - Public MCP registry — `io.nowline/nowline` entry (feeds the VS Code MCP gallery + Cursor Marketplace)
 - Official Cursor Marketplace (in-app Settings → Tools & MCP)
 - Official VS Code MCP gallery (one-click; reads the public MCP registry)
@@ -584,7 +584,7 @@ Spec: [`specs/mcp.md`](./mcp.md)
 
 ### m4.9 — OSS MCP marketplace distribution
 
-Ship the marketplace distribution deferred from m4.8: build the Claude Desktop `.mcpb` bundle, automate the public MCP registry entry, and document the manual submission channels that have no API.
+Ship the marketplace distribution deferred from m4.8: build the Claude Desktop `.mcpb` bundle, automate the public MCP registry entry, and document how to verify each channel (the Claude Desktop directory takes no `.mcpb` submissions and the Gemini gallery crawls the repo, so nothing is submitted by hand).
 
 **Automated (CI):**
 
@@ -593,7 +593,6 @@ Ship the marketplace distribution deferred from m4.8: build the Claude Desktop `
   1. Verify `npm view @nowline/mcp@$VERSION` is live
   2. Attach `nowline.mcpb` to the GitHub Release
   3. MCP registry publish via `mcp-publisher login dns` + `mcp-publisher publish` (last — registry verifies npm ownership)
-  4. Open a `maintainer-only` + `release-ops` tracking issue for manual Claude Desktop + Gemini steps
 - [`publish-mcp-standalone.yml`](../.github/workflows/publish-mcp-standalone.yml) thin caller (Option C) for maintainer re-runs via `workflow_dispatch` or `release: published`
 
 **Package metadata:**
@@ -606,7 +605,7 @@ Ship the marketplace distribution deferred from m4.8: build the Claude Desktop `
 
 **One-time manual (not provisioned by code):** Ed25519 keypair, DNS TXT record on `nowline.io`, `MCP_PRIVATE_KEY` Actions secret. Full steps: [`ops/mcp-marketplace.md`](../ops/mcp-marketplace.md).
 
-**Manual per release (auto-tracked):** Claude Desktop Extensions directory submission; Gemini CLI extension channel submission.
+**Manual per release:** none. The Claude Desktop directory no longer accepts `.mcpb` submissions (users install the release asset), and the Gemini gallery crawls the repo. Post-release checks: [`specs/releasing.md`](./releasing.md#after-release).
 
 **Registry-sourced (no action):** Cursor Marketplace, VS Code MCP gallery — both read the public MCP registry.
 
