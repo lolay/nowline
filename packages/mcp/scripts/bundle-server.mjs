@@ -13,8 +13,10 @@
 //     without the wasm file on disk breaks PNG export.
 //
 //   pdfkit
-//     Reads AFM font-metric files from js/data/ at runtime. Bundling pdfkit
-//     breaks path resolution (prior ENOENT on pdfkit data files — see CHANGELOG).
+//     Locates its data (the sRGB ICC profile in js/data/, and in 0.21 the
+//     standard-font modules) relative to its own file at runtime. Bundling
+//     pdfkit breaks that path resolution (prior ENOENT on pdfkit data files —
+//     see CHANGELOG).
 //
 //   langium (+ vscode-jsonrpc, chevrotain transitives via npm install)
 //     Langium's Node entry pulls in vscode-jsonrpc, which uses dynamic require()
