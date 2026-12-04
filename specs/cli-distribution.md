@@ -43,22 +43,22 @@ The win didn't justify the surface area. We collapsed.
 
 - **Dynamic `import()` format dispatch** in [packages/cli/src/commands/render.ts](../packages/cli/src/commands/render.ts). Each format-specific exporter is loaded on demand. This costs nothing at runtime (bun bundles them all anyway), but it keeps the door open if a future profile change ever justifies re-introducing a tier — re-extracting an exporter would be a `compile.mjs` `--external` flag, not a source refactor.
 - **Per-package boundary**: every `@nowline/export-*` package keeps its own `package.json`, README, dependencies, and tests. Library consumers (a Mermaid-only embed site, an LSP that wants only PDF) still install only the package they need; they don't inherit the CLI's "ship everything" choice. The collapse is purely a CLI distribution choice, not an architectural change.
-- **The 60 MB bun-runtime ceiling is unchanged.** We can't shrink that without leaving `bun --compile`. If we ever did, the calculus that produced this single-binary decision would change.
+- **The bun runtime is still the floor.** It was ~60 MB when this was decided and is ~85 to ~110 MB by platform on Bun 1.4.5 (see Size budget). We can't shrink it without leaving `bun --compile`. If we ever did, the calculus that produced this single-binary decision would change.
 
 ## Size budget
 
-Ceilings are **per target** rather than global, asserted in CI by [`packages/cli/scripts/compile.mjs`](../packages/cli/scripts/compile.mjs). Bun's standalone runtime varies by ~50 MB across platforms (darwin-arm64 is the smallest at ~60 MB; linux-x64 with glibc compat shims is ~95 MB; windows-x64 is ~110 MB), so a single global cap would either let darwin regressions slide or fail every Linux/Windows build.
+Ceilings are **per target** rather than global, asserted in CI by [`packages/cli/scripts/compile.mjs`](../packages/cli/scripts/compile.mjs). Bun's standalone runtime varies by ~25 MB across platforms (with Bun 1.4.5, darwin-arm64 is the smallest at ~85 MB; linux-x64 is ~102 MB; windows-x64 is ~110 MB), so a single global cap would either let darwin regressions slide or fail every Linux/Windows build.
 
 | Target          | Measured | Ceiling | Headroom |
 | --------------- | -------- | ------- | -------- |
-| `darwin-arm64`  | ~80 MB   | 85 MB   | ~5 MB    |
-| `darwin-x64`    | ~87 MB   | 92 MB   | ~5 MB    |
-| `linux-x64`     | ~107 MB  | 115 MB  | ~8 MB    |
-| `linux-arm64`   | ~107 MB  | 115 MB  | ~8 MB    |
-| `windows-x64`   | ~122 MB  | 130 MB  | ~8 MB    |
-| `windows-arm64` | ~119 MB  | 125 MB  | ~6 MB    |
+| `darwin-arm64`  | ~98 MB   | 105 MB  | ~7 MB    |
+| `darwin-x64`    | ~106 MB  | 114 MB  | ~8 MB    |
+| `linux-x64`     | ~117 MB  | 125 MB  | ~8 MB    |
+| `linux-arm64`   | ~117 MB  | 125 MB  | ~8 MB    |
+| `windows-x64`   | ~140 MB (est.) | 148 MB | ~8 MB |
+| `windows-arm64` | ~135 MB (est.) | 141 MB | ~6 MB |
 
-The `darwin-arm64` ceiling was raised from 80 MB to 85 MB because the binary measured 80.0 to 80.1 MB with Bun 1.4.3; it is temporary until [lolay/nowline#363](https://github.com/lolay/nowline/issues/363) gets it back under 80 MB.
+Measured sizes are from CI with Bun 1.4.5; Windows binaries are only built at release, so those two rows are the earlier figures plus the growth of Bun's own Windows runtime. Bun 1.4.4 grew every target's runtime by 16 to 18 MB with the same bundle (linux-x64 went from 99.0 MB on 1.4.3 to 116.5 MB on 1.4.5, [lolay/nowline#367](https://github.com/lolay/nowline/issues/367)), and every ceiling was raised once to accept it. [lolay/nowline#363](https://github.com/lolay/nowline/issues/363) (shrinking the macOS arm64 binary) still applies, against the new baseline.
 
 Headroom comfortably absorbs Bun patch versions and most minor bumps; a new exporter, native dependency, or Bun major bump should still trip the ceiling and force the explicit conversation called out below.
 
@@ -69,8 +69,8 @@ If a build breaches its target's ceiling, the next conversation re-opens the tie
 Re-read this doc and re-measure if any of the following becomes true:
 
 1. **Bun runtime drops materially** (e.g. `bun --compile --slim` lands a 20 MB runtime). Then the 5 MB exporter delta becomes a 25 MB delta and a tier potentially earns its keep.
-2. **A new exporter adds > 5 MB to the compiled binary.** The current "darwin-arm64 fits in 70 MB / linux-x64 in 107 MB" math depends on each exporter being small once tree-shaken; a heavyweight format would re-open the question.
-3. **A new distribution channel emerges with hard size limits.** Today every channel (Homebrew, .deb, GitHub Release, npm) tolerates ~70 MB without complaint.
+2. **A new exporter adds > 5 MB to the compiled binary.** The current "darwin-arm64 fits in 105 MB / linux-x64 in 125 MB" math depends on each exporter being small once tree-shaken; a heavyweight format would re-open the question.
+3. **A new distribution channel emerges with hard size limits.** Today every channel (Homebrew, .deb, GitHub Release, npm) tolerated ~70 MB without complaint when this was written; re-check it against the ~100 to ~140 MB binaries now.
 4. **Profile data shows users actually want a smaller download.** No one has asked yet; the current premise is "if we measured wrong, fix it; don't speculate."
 
 ## Distribution channels (current)

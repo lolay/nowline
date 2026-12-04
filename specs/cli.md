@@ -25,7 +25,7 @@ Each of the Unix paths (Homebrew, `.deb`, npm) ships the [`packages/cli/man/nowl
 
 ### Standalone Binaries
 
-`bun compile` produces self-contained binaries (~70 to ~110 MB by platform; see [Binary Size Budget](#binary-size-budget)) with no runtime dependency. Published as GitHub Release assets for:
+`bun compile` produces self-contained binaries (~100 to ~140 MB by platform; see [Binary Size Budget](#binary-size-budget)) with no runtime dependency. Published as GitHub Release assets for:
 
 - macOS arm64 (Apple Silicon)
 - macOS x64 (Intel)
@@ -536,15 +536,17 @@ A single `nowline` binary per platform bundles every export format — see [`spe
 
 ## Binary Size Budget
 
-Ceilings are **per target**, asserted in CI by [`packages/cli/scripts/compile.mjs`](../packages/cli/scripts/compile.mjs). The bun standalone runtime varies by ~50 MB across platforms — darwin-arm64 ships ~60 MB, linux-x64 with glibc compat shims is ~95 MB, and windows-x64 is ~110 MB — so a single global ceiling would either let macOS regressions slide or fail every Linux/Windows build. Each target gets ~5–8 MB headroom over its current measurement.
+Ceilings are **per target**, asserted in CI by [`packages/cli/scripts/compile.mjs`](../packages/cli/scripts/compile.mjs). The bun standalone runtime varies by ~25 MB across platforms — with bun 1.4.5 darwin-arm64 ships ~85 MB, linux-x64 is ~102 MB, and windows-x64 is ~110 MB — so a single global ceiling would either let macOS regressions slide or fail every Linux/Windows build. Each target gets ~5–8 MB headroom over its current measurement.
 
 | Target          | Measured | Ceiling |
 | --------------- | -------- | ------- |
-| `darwin-arm64`  | ~80 MB   | 85 MB   |
-| `darwin-x64`    | ~87 MB   | 92 MB   |
-| `linux-x64`     | ~107 MB  | 115 MB  |
-| `linux-arm64`   | ~107 MB  | 115 MB  |
-| `windows-x64`   | ~122 MB  | 130 MB  |
-| `windows-arm64` | ~119 MB  | 125 MB  |
+| `darwin-arm64`  | ~98 MB   | 105 MB  |
+| `darwin-x64`    | ~106 MB  | 114 MB  |
+| `linux-x64`     | ~117 MB  | 125 MB  |
+| `linux-arm64`   | ~117 MB  | 125 MB  |
+| `windows-x64`   | ~140 MB (est.) | 148 MB |
+| `windows-arm64` | ~135 MB (est.) | 141 MB |
 
-Comparable runtimes: Deno (~40 MB), Bun standalone (~50 MB) — acceptable for a developer tool installed once. See [`specs/cli-distribution.md`](./cli-distribution.md) for the measurement breakdown that ruled out a tiered split. The npm package is much smaller since it relies on the user's own Node.js / Bun runtime.
+Measured with bun 1.4.5 in CI; the Windows rows are estimates (Windows binaries are built only at release). See [`specs/cli-distribution.md`](./cli-distribution.md) "Size budget" for why the ceilings rose.
+
+Comparable runtimes: Deno (~40 MB), Bun standalone (~85 to ~110 MB since 1.4.4) — acceptable for a developer tool installed once. See [`specs/cli-distribution.md`](./cli-distribution.md) for the measurement breakdown that ruled out a tiered split. The npm package is much smaller since it relies on the user's own Node.js / Bun runtime.
