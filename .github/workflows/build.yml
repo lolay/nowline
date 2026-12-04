@@ -24,16 +24,15 @@ on:
         default: all
 
 # Defense-in-depth concurrency. `ci.yml` has its own workflow-level
-# concurrency block (added in step 1.2 of the v0.4.0 plan); when CI
-# is canceled, the in-flight reusable call is canceled automatically.
-# Repeating the same shape here means any future direct caller (or
-# `release.yml`) inherits cancel-on-new-push for PR events while main
-# and tag pushes always complete. The expression
-# `github.event_name == 'pull_request'` resolves to `false` for non-PR
-# events, so sequential main commits and tag pushes never cancel each
-# other.
+# concurrency block; when CI is canceled, the in-flight reusable call is
+# canceled automatically. Repeating the shape here means any future direct
+# caller (or `release.yml`) gets the same behaviour: a new push to a PR
+# cancels that PR's build, and every other build is grouped by ref and
+# commit, so main pushes and tag pushes run side by side and never wait for
+# or cancel each other. A group keyed by ref alone would hold one pending
+# run per ref and cancel it when the next push arrived.
 concurrency:
-  group: build-${{ github.event.pull_request.number || github.ref }}
+  group: build-${{ github.event.pull_request.number || format('{0}@{1}', github.ref, github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Least-privilege. Build cells only need to read the repo, install

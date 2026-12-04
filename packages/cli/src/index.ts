@@ -1,66 +1,12 @@
 #!/usr/bin/env node
-import { parseArgv } from './cli/args.js';
-import { renderHelp, renderVersion } from './cli/help.js';
-import { initHandler } from './commands/init.js';
-import { mcpHandler } from './commands/mcp.js';
-import { mcpInstallHandler } from './commands/mcp-install.js';
-import { renderHandler } from './commands/render.js';
-import { serveHandler } from './commands/serve.js';
-import { CliError, ExitCode } from './io/exit-codes.js';
+// Launcher. It turns on Node's on-disk compile cache before the CLI loads,
+// so a repeat run skips recompiling its modules (the same call TypeScript's
+// tsc makes). Static imports are evaluated before a module body runs, which
+// is why the CLI itself loads through a dynamic import below this call.
+// Node 22.0 and Bun have no enableCompileCache; NODE_DISABLE_COMPILE_CACHE=1
+// turns it off.
+import nodeModule from 'node:module';
 
-async function run(): Promise<number> {
-    const argv = process.argv.slice(2);
+nodeModule.enableCompileCache?.();
 
-    let parsed: ReturnType<typeof parseArgv>;
-    try {
-        parsed = parseArgv(argv);
-    } catch (err) {
-        return handleError(err);
-    }
-
-    if (parsed.mode === 'help') {
-        process.stdout.write(renderHelp());
-        return ExitCode.Success;
-    }
-    if (parsed.mode === 'version') {
-        process.stdout.write(renderVersion());
-        return ExitCode.Success;
-    }
-
-    try {
-        if (parsed.mode === 'init') {
-            await initHandler({ args: parsed });
-        } else if (parsed.mode === 'serve') {
-            await serveHandler({ args: parsed });
-        } else if (parsed.mode === 'mcp') {
-            await mcpHandler({ args: parsed });
-        } else if (parsed.mode === 'mcp-install' || parsed.mode === 'mcp-uninstall') {
-            await mcpInstallHandler({ args: parsed });
-        } else {
-            await renderHandler({ args: parsed });
-        }
-        return ExitCode.Success;
-    } catch (err) {
-        return handleError(err);
-    }
-}
-
-function handleError(err: unknown): number {
-    if (err instanceof CliError) {
-        if (err.message) process.stderr.write(`${err.message}\n`);
-        return err.exitCode;
-    }
-    const message = err instanceof Error ? (err.stack ?? err.message) : String(err);
-    process.stderr.write(`${message}\n`);
-    return ExitCode.ValidationError;
-}
-
-run()
-    .then((code) => {
-        process.exit(code);
-    })
-    .catch((err: unknown) => {
-        const message = err instanceof Error ? (err.stack ?? err.message) : String(err);
-        process.stderr.write(`${message}\n`);
-        process.exit(ExitCode.ValidationError);
-    });
+await import('./main.js');

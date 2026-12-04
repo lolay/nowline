@@ -1,0 +1,3 @@
+```release-note:changed
+The `nowline` CLI starts faster: each command loads only its own code, so a render no longer loads the MCP server or the preview server, and `--version` and `--help` load no command at all (about 0.7s down to 0.25s). It also turns on Node's compile cache, which keeps compiled code in the OS temp directory so a repeat run skips recompiling; set `NODE_DISABLE_COMPILE_CACHE=1` to turn it off.
+```

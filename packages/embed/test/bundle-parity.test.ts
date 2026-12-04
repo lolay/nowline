@@ -23,7 +23,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import * as source from '../src/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -68,15 +68,18 @@ async function outcome(api: EmbedApi, text: string, locale: string | undefined):
 }
 
 describe.skipIf(!existsSync(bundlePath))('built embed bundle matches its source', () => {
-    let bundle: EmbedApi | undefined;
-    const loadBundle = async (): Promise<EmbedApi> => {
-        bundle ??= (await import(pathToFileURL(bundlePath).href)) as EmbedApi;
-        return bundle;
-    };
+    let built: EmbedApi;
+
+    // Importing the built bundle takes seconds on a loaded macOS runner. Done
+    // inside the first test, it counted against that test's 5s timeout and
+    // failed it; a hook gets its own, longer budget.
+    beforeAll(async () => {
+        built = (await import(pathToFileURL(bundlePath).href)) as EmbedApi;
+    }, 60_000);
 
     afterEach(() => {
         source.__resetForTests();
-        bundle?.__resetForTests();
+        built?.__resetForTests();
     });
 
     it('finds the example roadmaps', () => {
@@ -86,7 +89,6 @@ describe.skipIf(!existsSync(bundlePath))('built embed bundle matches its source'
     for (const locale of LOCALES) {
         for (const [name, text] of Object.entries(BROKEN_SOURCES)) {
             it(`reports the same errors for ${name} (${locale ?? 'default locale'})`, async () => {
-                const built = await loadBundle();
                 const expected = await outcome(source, text, locale);
                 expect(expected).toContain('Error');
                 expect(await outcome(built, text, locale)).toBe(expected);
@@ -94,7 +96,6 @@ describe.skipIf(!existsSync(bundlePath))('built embed bundle matches its source'
         }
 
         it(`renders every example and test fixture identically (${locale ?? 'default locale'})`, async () => {
-            const built = await loadBundle();
             for (const [name, text] of exampleSources) {
                 const expected = await outcome(source, text, locale);
                 expect(await outcome(built, text, locale), name).toBe(expected);

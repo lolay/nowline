@@ -25,7 +25,7 @@ SHELL := bash
 
 .DEFAULT_GOAL := help
 
-.PHONY: help init build build-fast test lint format typecheck ci ci-platform pre-commit doctor clean \
+.PHONY: help init build build-fast test lint format typecheck ci ci-platform pre-commit pre-push test-affected doctor clean \
         gallery gallery-collect gallery-publish gallery-serve gallery-e2e \
         lint-workflows lint-man bundle-size gh-runs-list gh-runs-watch gh-runs-status \
         determinism determinism-browser determinism-update mcp-app-e2e mcp-inspector-smoke mcp-claude-e2e \
@@ -122,9 +122,22 @@ test: build ## Run every package's Vitest suite and the script tests (build firs
 # first so the cheapest failure surfaces fastest. `typecheck` doesn't
 # hard-depend on `build` so a standalone run on a built tree skips the rebuild;
 # within one `make ci`, `build` still runs once even though `test` needs it too.
-ci: lint build typecheck test ## Run the full pre-push gate (what CI runs)
+ci: lint build typecheck test ## Run the full gate (what CI's canonical cell runs)
 
-pre-commit: ci ## Run the local gate before committing or pushing (alias of ci)
+pre-commit: ci ## Run the full local gate (alias of ci)
+
+# The gate an agent (or anyone) runs before each push. CI runs the full `ci`
+# and `ci-platform` on every push anyway, so this keeps only what fails a
+# push cheaply: lint (the formatting drift CI used to catch after the fact),
+# the build, typecheck, and the Vitest suites of the packages the branch
+# changed plus their dependents. It skips the examples/ + tests/ render and
+# the suites of untouched packages; scripts/test-affected.sh falls back to
+# every suite when a change outside packages/ could feed a test.
+pre-push: lint build-fast typecheck test-affected ## Fast gate before each push: lint, build-fast, typecheck, tests of changed packages + dependents
+	$(SCRIPT_TESTS)
+
+test-affected: build-fast ## Vitest suites of packages changed since origin/main (BASE=<ref>) and their dependents
+	bash scripts/test-affected.sh
 
 # Slim gate for the non-canonical CI cells (ubuntu/node 22, macOS, Windows).
 # Only the ubuntu/node 26 cell runs the full `ci`. Lint (Biome, native),
