@@ -1,0 +1,38 @@
+nowline v1
+
+// Fixture for a swimlane id as an `after:` or `before:` target. A lane
+// reference reads like a group's: `after:<lane>` waits for the end of the
+// lane's last work (wave-less background work included), `before:<lane>`
+// caps at the start of its first work, and an empty lane behaves like an
+// empty group. Neither draws an arrow. A `before:` stays soft: a miss paints
+// the usual red tail.
+//
+// See specs/dsl.md "Dependencies and Anchoring".
+
+roadmap r "Swimlane references" start:2026-01-05 length:12w
+
+// The lane the others point at: Design (2w) then Build (3w), so it ends in
+// week 5.
+swimlane platform "Platform"
+  item design "Design" duration:2w
+  item build "Build" duration:3w
+
+// An item that waits for the whole lane, not just its last item.
+swimlane web "Web"
+  item ship "Ship" duration:2w after:platform
+
+// A lane that waits for another lane (the lane's own after: reading a lane).
+swimlane qa "QA after Platform" after:platform
+  item verify "Verify" duration:2w
+
+// `mobile` starts after Design (week 2). Rollout runs 4w from week 0, so it
+// ends in week 4: past the lane's start, which paints the red tail.
+swimlane mobile "Mobile" after:design
+  item spike "Spike" duration:2w
+  item polish "Polish" duration:2w
+
+swimlane ops "Ops"
+  item rollout "Rollout" duration:4w before:mobile
+
+// A floating milestone sits on the lane's end, not after all work.
+milestone platform-done "Platform done" after:platform

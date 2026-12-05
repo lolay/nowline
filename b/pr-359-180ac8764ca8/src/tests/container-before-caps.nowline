@@ -1,0 +1,42 @@
+nowline v1
+
+// Fixture for before: on a group or parallel: the container overruns when
+// its end in time (a group's last child end, a parallel's latest track end)
+// passes the earliest cap it names (specs/dsl.md "Dependencies and
+// Anchoring", specs/rendering.md "Before Constraints").
+//
+// What to look for when rendering this:
+//   - "Discovery" (date cap, Feb 2) overruns by two weeks: red from Feb 2
+//     to its end, captioned "past 2026-02-02".
+//   - "Build" caps on "Launch prep", declared in a later lane (a forward
+//     reference): red from "Launch prep"'s start (Mar 2) to Build's end.
+//   - "Rollout" (anchor cap, Mar 30): only the EU track passes the cap, so
+//     the parallel overruns from Mar 30 to EU's end; the US track ends
+//     before it.
+//   - "Hardening" ends on Mar 16, before its cap: nothing red.
+
+roadmap caps "Container before: caps" start:2026-01-05 scale:1w calendar:full
+
+anchor freeze "Freeze" date:2026-03-30
+
+swimlane product "Product"
+  group discovery "Discovery" before:2026-02-02
+    item research "Research" duration:2w
+    item interviews "Interviews" duration:4w
+  group build "Build" before:launch-prep
+    item api "API" duration:3w
+    item ui "UI" duration:4w
+
+swimlane platform "Platform"
+  parallel rollout "Rollout" before:freeze
+    item us "US" duration:8w
+    item eu "EU" duration:14w
+
+swimlane qa "QA"
+  item plan "Test plan" duration:6w
+  group hardening "Hardening" before:2026-04-06
+    item soak "Soak" duration:4w
+
+swimlane gtm "Go-to-market"
+  item copy "Copy" duration:8w
+  item launch-prep "Launch prep" duration:2w
