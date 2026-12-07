@@ -1,0 +1,11 @@
+```release-note:added
+GitHub Releases now include a `SHA256SUMS` file for the CLI binaries and the `.deb`, and a signed build-provenance attestation for each of them. Check a download with `sha256sum -c SHA256SUMS --ignore-missing` or `gh attestation verify <file> --repo lolay/nowline`.
+```
+
+```release-note:added
+The `@nowline/*` npm packages are published with provenance, so `npm audit signatures` can verify them against this repository's release workflow.
+```
+
+```release-note:added
+`@nowline/share-link` exports `decodeText`, `parseLocationHash`, `ShareDecodeError` and `embedBundleUrl`, the receiving half of the share-link grammar and the jsDelivr URL of the `@nowline/embed` bundle.
+```

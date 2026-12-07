@@ -76,10 +76,38 @@ Re-read this doc and re-measure if any of the following becomes true:
 ## Distribution channels (current)
 
 - **GitHub Releases:** six binaries per release (`nowline-macos-arm64`, `nowline-macos-x64`, `nowline-linux-x64`, `nowline-linux-arm64`, `nowline-windows-x64.exe`, `nowline-windows-arm64.exe`), plus the `nowline.1` (CLI surface) and `nowline.5` (full DSL reference) man pages (mdoc, hand-authored — see m2l in [`specs/milestones.md`](./milestones.md)).
+- **Checksums and provenance:** a `SHA256SUMS` asset and build-provenance attestations for the binaries and `.deb`; see [Verify a download](#verify-a-download).
 - **Homebrew:** one `Formula/nowline.rb` in `lolay/tap`. Auto-updated by [`.github/workflows/release.yml`](../.github/workflows/release.yml). Installs the binary at `bin/nowline`, the section-1 man page at `share/man/man1/nowline.1` via a `resource "manpage"` block, and the section-5 man page at `share/man/man5/nowline.5` via a `resource "manpage5"` block.
 - **Debian/Ubuntu:** one `nowline_<version>_<arch>.deb` per arch. Installs the binary at `/usr/bin/nowline`, the section-1 man page at `/usr/share/man/man1/nowline.1.gz`, and the section-5 man page at `/usr/share/man/man5/nowline.5.gz` (`gzip -n -9` for byte-stable output, per Debian policy 12.3). No `Conflicts:` / `Replaces:` plumbing.
 - **npm:** `@nowline/cli` (a JS package that runs on user-installed Node 22+ or Bun). Much smaller than the standalone binary because the runtime is the user's. The `"man"` field in `package.json` lists both `nowline.1` and `nowline.5`, so `npm install -g` installs both pages on Unix.
 - **Library packages:** every `@nowline/core`, `@nowline/layout`, `@nowline/renderer`, `@nowline/export-core`, and `@nowline/export-*` continues to ship to npm independently.
+
+## Verify a download
+
+Every release from the one that introduced them carries a `SHA256SUMS` asset and a signed build-provenance attestation for each binary and `.deb`. Neither covers the man pages. Releases before that have neither.
+
+Checksums, from the folder holding the downloads (`--ignore-missing` skips the files you didn't download):
+
+```bash
+curl -LO https://github.com/lolay/nowline/releases/latest/download/SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing
+```
+
+On macOS, `shasum -a 256 -c SHA256SUMS --ignore-missing` does the same.
+
+Provenance proves the file was built by this repository's release workflow from a tagged commit, which a checksum fetched from the same release page can't (anyone who could swap the binary could swap the list):
+
+```bash
+gh attestation verify nowline-linux-x64 --repo lolay/nowline
+```
+
+For the npm packages, npm publishes a provenance statement with each version (source commit and workflow run, shown on the package's npm page). In a project that depends on them, this verifies the registry signatures and those statements:
+
+```bash
+npm audit signatures
+```
+
+The Homebrew formula embeds the same SHA-256s and Homebrew verifies them on install. Provenance covers where the files were built, not what the code does.
 
 ## Related decisions retained from m2c
 

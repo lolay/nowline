@@ -131,6 +131,21 @@ function decodeText(fragmentValue) {
 }
 ```
 
+### Reference implementation — `@nowline/share-link`
+
+[`@nowline/share-link`](../packages/share-link/README.md) owns both halves of the grammar, so a receiver imports it instead of re-implementing the decoder:
+
+| Export | Role |
+|---|---|
+| `encodeText(source)` | Source → `#text=<payload>`. |
+| `buildShareLink({ source, sourceUrl, share })` | The full "Share on Nowline" URL for a `share` option (below). |
+| `decodeText(payload)` | The inverse of `encodeText`. Takes the payload with or without the `#text=` prefix. Throws `ShareDecodeError` (`code`: `invalid-base64url`, `invalid-zlib` or `invalid-utf8`). |
+| `parseLocationHash(hash)` | Receiver precedence in one call: `{ kind: 'text', source }`, `{ kind: 'url', url }` or `{ kind: 'none' }`. The leading `#` is optional, `#text=` wins over `#url=`, and a `#url=` that isn't `https:` reads as `none`. A malformed `#text=` throws `ShareDecodeError` rather than falling through to `#url=`. |
+| `ShareDecodeError` | The typed error above. |
+| `embedBundleUrl(tagOrVersion)` | `https://cdn.jsdelivr.net/npm/@nowline/embed@<tag>/dist/nowline.min.js`, for a receiver that loads the embed bundle itself. Rejects a tag that could change the URL path. |
+
+The `none` result is where a receiver shows its showcase; `parseLocationHash` does not decide what a destination does with a `url`, only that it is an `https:` URL.
+
 ### Share destination — the `share` option
 
 `share` is an `initialize()` option that selects where the link points. The default-base constant is named **`DEFAULT_SHARE_BASE`**.
