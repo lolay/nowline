@@ -275,7 +275,7 @@ Rules BK1 to BK8 run per file (and, through `resolveIncludes`, on every particip
 
 **One item, one footprint.** The row packer sees a single item whose footprint runs from the first stretch's start to the last stretch's end (or the spill cluster's right edge, whichever is later). No packer rule changes, and "rows never move up" ([`true-width-layout.md`](./true-width-layout.md) §3.2) is untouched: this is the reason the design is a nested `break` and not a link between two items (§10).
 
-**Engine C** (`packages/layout/src/schedule.ts`) is canonical.
+**Engine C** (`packages/layout/src/schedule.ts` and `packages/layout/src/schedule/`) is canonical.
 
 - A new pure function `resolveBreaks` in `packages/layout/src/break-windows.ts` implements §4.1 over a small axis interface (`advance`, `workBetween`, the wave floor), so engine C instantiates it with working-day indices and engine A with x.
 - `walkNode` resolves an item with breaks to pieces, accumulates each piece into its wave, and returns the last piece's end for the lane cursor and the `itemEnd` map. `scope.itemStart` already exists on `main` (it holds each named item's and container's start, registered with its end), so `before:<item>` reads it; what is new is that wave ids are seeded into it with `S_k` (`walkScope` seeds only `itemEnd` today) and that the look-ahead map (`WalkScope.ahead`, ends only) also carries starts, so a forward `before:` reads the previous walk's start.
