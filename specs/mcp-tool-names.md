@@ -29,7 +29,7 @@ This repo owns the contract. `lolay/nowline-api` `specs/mcp.md` refers to this s
 
 Each OSS tool is in one of two categories:
 
-- **Same.** Works on `source` and returns a result, with no local files involved. Pro serves it under the same name, with the same arguments and the same result shapes. The OSS `inputSchema` and `outputSchema` (published by `tools/list` of the released `@nowline/mcp`) are the reference Pro conforms to.
+- **Same.** Works on `source` and returns a result, with no local files involved. Pro serves it under the same name, accepts every OSS argument with the same meaning, and returns the same result shapes. Pro may add optional arguments (such as an `id` to render a saved roadmap) but never removes or reinterprets one. The OSS `inputSchema` and `outputSchema` (published by `tools/list` of the released `@nowline/mcp`) are the reference Pro conforms to.
 - **Redefined.** Works on local files by `path`. Pro is remote and cannot see the user's disk, so it keeps the name and gives it the cloud meaning: the same operation on a cloud roadmap addressed by `id`. Pro owns those arguments.
 
 A Pro-only tool takes a name no OSS tool uses.
@@ -53,7 +53,7 @@ A Pro-only tool takes a name no OSS tool uses.
 | Remove | `delete` | `delete_roadmap` | redefined | by `id` |
 | Find | none | none | Pro only | `search_roadmaps` |
 
-`export_roadmap`'s file delivery (`output`, `delivery: "file"`) is local behavior; Pro supports the inline delivery only. That is the one argument-level exception to "same", and it is Pro's to document.
+`export_roadmap`'s and `render_roadmap`'s file delivery (`output`, `delivery: "file"`) writes to the local disk; Pro returns the bytes inline instead. That is the one exception to "accepts every OSS argument", and it is Pro's to document.
 
 Out of scope here: the server display names and registry ids (`specs/releasing.md` § MCP publishing artifacts), resources, prompts and the skill's own name.
 
