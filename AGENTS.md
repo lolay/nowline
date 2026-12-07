@@ -154,3 +154,7 @@ Never emit a label outside the safe-outputs list for your phase. A maintainer pe
 ## For more detail
 
 Everything else — full task table, hotfix flow, branching policy, dev-build version metadata, `npm link` workflow — lives in [`CONTRIBUTING.md`](./CONTRIBUTING.md). The package graph and `AssetResolver` contract live in [`specs/architecture.md`](./specs/architecture.md). When this file and `CONTRIBUTING.md` disagree, `CONTRIBUTING.md` wins; please open a PR to reconcile.
+
+## Merge deploys
+
+Merge deploys: dev
