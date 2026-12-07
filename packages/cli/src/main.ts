@@ -57,6 +57,15 @@ function handleError(err: unknown): number {
     return ExitCode.ValidationError;
 }
 
+// A reader that stops early (`| head`) closes the pipe, and the next write to
+// it fails with EPIPE. The reader has what it wanted, so carry on to a normal
+// exit rather than crash on the unhandled 'error' event.
+for (const stream of [process.stdout, process.stderr]) {
+    stream.on('error', (err: NodeJS.ErrnoException) => {
+        if (err.code !== 'EPIPE') throw err;
+    });
+}
+
 run()
     .then((code) => {
         process.exit(code);

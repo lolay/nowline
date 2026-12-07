@@ -41,8 +41,15 @@ async function run(source: string, flags: string[]): Promise<Outcome> {
     return await withTempDir(async (dir) => {
         await fs.writeFile(path.join(dir, 'r.nowline'), source);
         const chunks: string[] = [];
-        const spy = vi.spyOn(process.stderr, 'write').mockImplementation(((chunk: unknown) => {
+        // Call the write callback as a real stream does: diagnostics await it.
+        const spy = vi.spyOn(process.stderr, 'write').mockImplementation(((
+            chunk: unknown,
+            encodingOrCallback?: unknown,
+            callback?: unknown,
+        ) => {
             chunks.push(String(chunk));
+            const done = typeof encodingOrCallback === 'function' ? encodingOrCallback : callback;
+            if (typeof done === 'function') done();
             return true;
         }) as typeof process.stderr.write);
         let exitCode: number = ExitCode.Success;

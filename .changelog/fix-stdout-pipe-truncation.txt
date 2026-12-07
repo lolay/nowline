@@ -1,0 +1,3 @@
+```release-note:fixed
+`-o -` writes the whole output when stdout is a pipe. Output larger than the pipe buffer (64 KiB on Linux) was cut short with exit code 0.
+```

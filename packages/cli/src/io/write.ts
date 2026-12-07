@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { CliError, ExitCode } from './exit-codes.js';
+import { writeAndFlush } from './stdio.js';
 
 export interface WriteOutputOptions {
     /**
@@ -14,9 +15,10 @@ export interface WriteOutputOptions {
      */
     writeFile?: (absPath: string, data: string | Uint8Array) => Promise<void>;
     /**
-     * Test seam: stdout writer. Defaults to `process.stdout.write`.
+     * Test seam: stdout writer. Defaults to writing `process.stdout` and
+     * resolving once the write completes, so the process can't exit first.
      */
-    stdoutWrite?: (data: string | Uint8Array) => boolean;
+    stdoutWrite?: (data: string | Uint8Array) => void | Promise<void>;
     /**
      * Test seam: stdout-is-a-TTY override. Defaults to `process.stdout.isTTY`.
      */
@@ -42,9 +44,8 @@ export async function writeOutput(
 ): Promise<void> {
     if (outputArg === undefined || outputArg === '-') {
         guardBinaryStdout(format, options);
-        const write = options.stdoutWrite ?? ((chunk) => process.stdout.write(chunk));
-        const payload = ensureTrailingNewline(data, format);
-        write(payload);
+        const write = options.stdoutWrite ?? ((chunk) => writeAndFlush(process.stdout, chunk));
+        await write(ensureTrailingNewline(data, format));
         return;
     }
 

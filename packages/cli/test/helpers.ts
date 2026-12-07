@@ -24,6 +24,12 @@ export interface RunOptions {
     stdinFile?: string;
     cwd?: string;
     env?: NodeJS.ProcessEnv;
+    /**
+     * Leave stdout unread until the child exits or this many milliseconds pass,
+     * whichever comes first, like a reader that starts late (`| { sleep 1; wc -c; }`).
+     * The pipe fills, so a CLI that exits before stdout drains loses the rest.
+     */
+    stdoutReadDelayMs?: number;
 }
 
 /**
@@ -47,6 +53,15 @@ export function runCliBuilt(args: string[], options: RunOptions = {}): Promise<R
         child.stdout.on('data', (d: Buffer) => {
             stdoutChunks.push(d);
         });
+        if (options.stdoutReadDelayMs !== undefined) {
+            child.stdout.pause();
+            const startReading = (): void => {
+                clearTimeout(timer);
+                child.stdout.resume();
+            };
+            const timer = setTimeout(startReading, options.stdoutReadDelayMs);
+            child.on('exit', startReading);
+        }
         child.stderr.on('data', (d: Buffer) => {
             stderr += d.toString('utf-8');
         });
