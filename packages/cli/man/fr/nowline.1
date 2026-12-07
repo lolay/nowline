@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:8615309210ffa60bf3ab8affdc9539ca95376dc5ba1dc88c8b6892632c6d52f8
+.\" translated-from: nowline.1 sha256:f229a48481828440573925a31eb271716515c945908fd311c11a6de50792180a
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -222,6 +222,13 @@ Termine avec 0 en cas de succès, 1 en cas d'erreur de validation.
 Compatible avec tous les formats de sortie\ —
 .Nm Ar feuille.nowline Fl f Ar pdf Fl -dry-run
 exerce tout le pipeline PDF sans produire de fichier.
+Rien n'est écrit sur la sortie standard non plus, même avec
+.Fl o Ar - .
+Pour valider et obtenir la sortie en une seule exécution, omettez
+.Fl -dry-run
+et passez
+.Fl o Ar - ,
+qui n'écrit aucun fichier.
 .It Fl -diagnostic-format Ar fmt
 Forme des diagnostics écrits sur la sortie d'erreur standard\ :
 .Sy text

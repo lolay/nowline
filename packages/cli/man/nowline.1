@@ -206,6 +206,13 @@ Exits 0 on success, 1 on validation error.
 Works with any output format \(em
 .Nm Ar roadmap.nowline Fl f Ar pdf Fl -dry-run
 exercises the entire PDF pipeline without producing a file.
+Nothing is written to standard output either, even with
+.Fl o Ar - .
+To validate and get the output from one run, drop
+.Fl -dry-run
+and pass
+.Fl o Ar - ,
+which writes no file.
 .It Fl -diagnostic-format Ar fmt
 How diagnostics are written to standard error:
 .Sy text

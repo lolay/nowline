@@ -19,6 +19,7 @@ interface Diagnostic {
     file: string;
     line: number;
     column: number;
+    severity: string;
     code: string;
     message: string;
 }
@@ -170,6 +171,46 @@ describeBuilt('include policy (requires `pnpm build`)', () => {
                 const r = await run([...DRY_JSON, '--no-includes'], ROADMAP, cwd);
                 expect(r.exitCode).toBe(0);
                 expect(r.stderr).toBe('');
+            });
+        });
+    });
+
+    // specs/cli.md § `--dry-run`: validating and getting the AST from one run
+    // is `-o -` without `--dry-run`, and `-o -` writes no file (lolay/nowline#375).
+    describe('validate and emit the AST in one run', () => {
+        const AST_JSON = ['-', '--format=json', '-o', '-', '--diagnostic-format', 'json'];
+
+        it('prints the AST on stdout and warnings on stderr when valid, writing no file', async () => {
+            await withTree({}, async ({ cwd }) => {
+                const before = await fs.readdir(cwd);
+                const r = await run(
+                    [...AST_JSON, '--no-includes'],
+                    'roadmap r "R"\n\nswimlane s\n  item a duration:1w wave:nope\n',
+                    cwd,
+                );
+                expect(r.exitCode).toBe(0);
+                const doc = JSON.parse(r.stdout);
+                expect(doc.$nowlineSchema).toBe('1');
+                expect(doc.ast.$type).toBe('NowlineFile');
+                expect(r.diagnostics.map((d) => [d.code, d.severity])).toEqual([
+                    ['NL.W0702', 'warning'],
+                ]);
+                expect(await fs.readdir(cwd)).toEqual(before);
+            });
+        });
+
+        it('leaves stdout empty on a validation error, writing no file', async () => {
+            await withTree({}, async ({ cwd }) => {
+                const before = await fs.readdir(cwd);
+                const r = await run(
+                    [...AST_JSON, '--no-includes'],
+                    `include "./secret.nowline"\n${ROADMAP}`,
+                    cwd,
+                );
+                expect(r.exitCode).toBe(1);
+                expect(r.stdout).toBe('');
+                expect(r.diagnostics.map(brief)).toEqual([['<stdin>', 1, 9, 'NL.E0209']]);
+                expect(await fs.readdir(cwd)).toEqual(before);
             });
         });
     });
