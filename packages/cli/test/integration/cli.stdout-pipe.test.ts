@@ -43,8 +43,9 @@ describeBuilt('-o - into a pipe (requires `pnpm build`)', () => {
 
             const { exitCode, stderr } = await runEarlyClose(input);
 
-            // The stderr goes in the message so a failure names the error code.
-            expect(stderr, `child stderr (exit ${exitCode})`).not.toMatch(/EPIPE/);
+            // A closed reader is a normal exit: no message at all. The stderr
+            // goes in the failure message so a failure names the error code.
+            expect(stderr, `child stderr (exit ${exitCode})`).toBe('');
             expect(exitCode, `child stderr: ${stderr}`).toBe(0);
         });
     }, 30_000);
