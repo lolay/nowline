@@ -622,6 +622,7 @@ Extend IDE support beyond VS Code/Cursor. Depends on m3 (LSP server) and is inde
 - Obsidian plugin (edit + inline preview)
 - Neovim LSP config
 - JetBrains plugin
+- Publish the grammar for editors outside VS Code: `grammars/nowline.tmLanguage.json`, or the keyword, key and enum vocabulary it holds, in an npm package, so the JetBrains plugin (which bundles the TextMate grammar) and Neovim's TextMate plugins consume it instead of copying it. Today only the VS Code extension ships it. From the r1 estate review (r1.f13, lolay/nowline#245).
 
 Spec: [`specs/ide.md`](./ide.md)
 
@@ -712,6 +713,12 @@ Depends on: m4.11, m4.14. Spec: [`specs/true-width-layout.md`](./true-width-layo
 Ship one Agent Skill, `roadmap` (`nowline:roadmap`), with the workflow for writing, fixing, presenting and converting `.nowline` roadmaps. It ships in the plugin (`plugins/nowline/skills/roadmap/`) and, once `@nowline/mcp` serves MCP protocol revision `2026-07-28`, over MCP through the Skills extension. Moving to `2026-07-28` also asks for client path roots by multi round-trip on new connections (roots are deprecated there) and reads MCP Apps support per request. Spec m1 (plugin skill) ships alone; m2 (protocol) and m3 (skill over MCP) follow.
 
 Depends on: m4.8, m4.9. Spec: [`specs/agent-skill.md`](./agent-skill.md).
+
+### m4.17 — MCP tool names and the OSS/Pro contract
+
+Rename the `@nowline/mcp` tools to snake_case `verb_noun` names that say what they act on (`render` becomes `render_roadmap`, `list-themes` becomes `list_themes`), with the old names kept as deprecated aliases for one minor release. Write down the contract with the hosted Nowline Pro server, owned here: Pro is a superset, serving every source-only tool under the same name and the same schemas, and redefining the local-file tools for cloud roadmaps by `id`. From the r1 estate review (r1.f5, lolay/nowline#245).
+
+Depends on: m4.8, m4.16. Spec: [`specs/mcp-tool-names.md`](./mcp-tool-names.md).
 
 ## Dependency Chain
 
