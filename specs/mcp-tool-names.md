@@ -6,7 +6,7 @@
 
 **Milestone:** m4.17. Depends on m4.8 (`@nowline/mcp`) and m4.16 (the `roadmap` skill names the tools). Source: decision r1.f5 of the r1 estate review (lolay/nowline#245).
 
-**Status:** s1 done in lolay/nowline#385 (aliases shipped); s2 (remove the aliases) planned.
+**Status:** done. s1 (the rename) in lolay/nowline#385; s2 (remove the aliases #385 added) in the m4.17 s2 PR. The two ship in one release, so no release ever carries an alias.
 
 ## Why rename
 
@@ -63,27 +63,23 @@ Out of scope here: the server display names and registry ids (`specs/releasing.m
 
 Pre-1.0, so a minor release carries the change.
 
-1. **Rename, with aliases (one minor release).** Register every tool under its new name. Also register each old name as an alias: the same handler, schemas and annotations, with a description that starts `Deprecated: use <new name>. Removed in the next minor release.` and no other text, so it costs few tokens. The new names carry the full descriptions.
-2. **Remove the aliases** in the next minor release.
-
-The alias release doubles the tool count in `tools/list`. That is the cost of not breaking prompts and allowlists (`mcp__nowline__render`) on upgrade.
+The plan was two releases: rename with deprecated aliases, then remove the aliases in the next minor. The alias release was skipped because there were no users of the old names yet. #385 added the aliases and m4.17 s2 removed them before a release was cut, so the rename ships alone: each tool is registered once, under its new name, and the old names (`render`, `list-themes`, and so on) do not exist in any release. A prompt or allowlist that names one (`mcp__nowline__render`) changes to the new name (`mcp__nowline__render_roadmap`); the changelog says so.
 
 ## Changes
 
 The worker greps for every old name; this list is the known set at the time of writing, not a substitute for the grep.
 
-- `packages/mcp/src/server.ts`: the 19 tool registrations (18 `registerTool`, plus `registerAppTool` for render), the server `instructions` text, tool descriptions that mention other tools, and the alias registration. `_meta.ui.resourceUri` stays on the render tool.
+- `packages/mcp/src/server.ts`: the 19 tool registrations (18 `registerTool`, plus `registerAppTool` for render), the server `instructions` text, and tool descriptions that mention other tools. `_meta.ui.resourceUri` stays on the render tool.
 - `packages/mcp/src/prompts.ts`, `capabilities.ts`, `diagnostics.ts`, `ui/payload.ts`: tool-name references.
 - `packages/mcp/scripts/mcp-claude-e2e.mjs` (`--allowedTools mcp__nowline__validate,mcp__nowline__render`) and `verify-mcpb-staging.mjs`.
 - `packages/mcp/README.md`. (`manifest.json` lists no tools today; check it still doesn't.)
 - `plugins/nowline/skills/roadmap/` (`SKILL.md` and `references/`): about 22 tool-name mentions.
 - Specs: `specs/mcp.md` (the Shared tool contract and Additional OSS tools tables become one table that points here; the annotations table; every prose mention; its links to the retired API repo move to `api/specs/mcp.md` in `lolay/nowline-commercial`), `specs/releasing.md` (the hard rule "Tool names stay identical across OSS and Pro" becomes "The OSS/Pro tool contract is `specs/mcp-tool-names.md`"), `specs/agent-skill.md`, `specs/architecture.md`, `specs/cli.md`, `specs/rendering.md`, `specs/working-calendar.md`. Leave `specs/handoffs/` and `CHANGELOG.md` history alone.
-- `.changelog/`: one fragment with a `changed` block (the rename) and a `deprecated` block (the old names, removed next minor).
+- `.changelog/`: one fragment with a `changed` block (the rename, and that the old names are gone).
 
 ## Testing
 
-- A test asserts the exact `tools/list` name set: the 19 new names plus the 19 aliases in the alias release, and only the new names after it. It fails if a tool is added or renamed without updating it.
-- A test calls an alias and the new name with the same input and asserts identical results.
+- A test asserts the exact `tools/list` name set: the 19 new names and nothing else. It fails if a tool is added or renamed without updating it.
 - The existing suites (`mcp.smoke.test.ts` and the others under `packages/mcp/test/`) pass with the new names; update their call sites, not their assertions.
 - `make pre-push`, plus the MCP harness gate CI runs.
 
@@ -91,12 +87,12 @@ The worker greps for every old name; this list is the known set at the time of w
 
 ### s1 - Rename with aliases [exec] (done, lolay/nowline#385)
 
-The rename, aliases, tests, skill, specs and changelog above, in one PR. Review tier [study]: it changes the published tool contract.
+The rename, aliases (removed again by s2), tests, skill, specs and changelog above, in one PR. Review tier [study]: it changes the published tool contract.
 
 Done when: `tools/list` returns the new names and the aliases; the name-set and alias tests pass; no old name remains outside the alias registration, the changelog fragment, `CHANGELOG.md` history and `specs/handoffs/`; `specs/mcp.md` and `specs/releasing.md` state the contract by pointing here; `make pre-push` is green; the PR is merge-ready.
 
-### s2 - Remove the aliases [fast]
+### s2 - Remove the aliases [fast] (done, m4.17 s2 PR)
 
-In the minor release after s1 ships: delete the alias registration and its test cases, update the name-set test, and add a `removed` changelog block.
+Done without waiting for a release: the Owner decided there are no users of the old names, so there is no alias release and s1 and s2 ship together. Deleted the alias registration (`tool-names.ts` and its call in `server.ts`), the alias test cases, and the `deprecatedAliases` list in `scripts/expected-tools.json`; edited the pending changelog fragment instead of adding a `removed` block, because the aliases were never released.
 
 Done when: `tools/list` returns only the new names and `make pre-push` is green.

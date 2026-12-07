@@ -52,9 +52,8 @@ The Nowline mark appears on every MCP surface that supports icons (MCP spec `202
 
 ## Shared tool contract
 
-Tool names are snake_case `verb_noun` (`render_roadmap`, `list_themes`) and follow the OSS/Pro contract in [`specs/mcp-tool-names.md`](./mcp-tool-names.md): the name table, the naming rules, which tools Pro serves unchanged and which it redefines, and the deprecated aliases. This section holds each tool's arguments and behavior. Nowline Pro is a superset: the "same" tools return the same shapes there, and the tools that touch local files keep their name and take the cloud meaning (a roadmap addressed by `id`).
+Tool names are snake_case `verb_noun` (`render_roadmap`, `list_themes`) and follow the OSS/Pro contract in [`specs/mcp-tool-names.md`](./mcp-tool-names.md): the name table, the naming rules, and which tools Pro serves unchanged and which it redefines. This section holds each tool's arguments and behavior. Nowline Pro is a superset: the "same" tools return the same shapes there, and the tools that touch local files keep their name and take the cloud meaning (a roadmap addressed by `id`).
 
-Each tool below also answers to its old name (`render`, `validate`, `list-themes`, and so on) for one minor release. An alias runs the same handler with the same schemas, and its description is only `Deprecated: use <new name>. Removed in the next minor release.`
 
 | Tool | Args (OSS) | Returns | Notes |
 |------|------------|---------|-------|

@@ -31,7 +31,7 @@ Tool names are snake_case `verb_noun`. The names, the OSS/Pro contract and the r
 | Local files | `list_roadmaps`, `read_roadmap`, `create_roadmap`, `update_roadmap`, `delete_roadmap` |
 | Reference data | `get_capabilities`, `get_reference`, `get_examples`, `get_schema`, `list_themes`, `list_icons`, `list_locales`, `list_formats`, `list_templates` |
 
-**Renamed.** Each tool used to have a bare or kebab-case name (`render`, `list-themes`). The old names still work as deprecated aliases for one minor release and are removed in the next, so change prompts and allowlists such as `mcp__nowline__render` to `mcp__nowline__render_roadmap`. An alias shows `Deprecated: use <new name>` as its description.
+**Renamed.** Each tool used to have a bare or kebab-case name (`render`, `list-themes`). The old names are gone, with no alias release, so change prompts and allowlists such as `mcp__nowline__render` to `mcp__nowline__render_roadmap`.
 
 ## The roadmap skill
 

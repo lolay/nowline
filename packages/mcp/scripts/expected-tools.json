@@ -19,26 +19,5 @@
         "share_roadmap",
         "update_roadmap",
         "validate_roadmap"
-    ],
-    "deprecatedAliases": [
-        "capabilities",
-        "convert",
-        "create",
-        "delete",
-        "examples",
-        "export",
-        "list",
-        "list-formats",
-        "list-icons",
-        "list-locales",
-        "list-templates",
-        "list-themes",
-        "read",
-        "reference",
-        "render",
-        "schema",
-        "share",
-        "update",
-        "validate"
     ]
 }

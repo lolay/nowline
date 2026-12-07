@@ -30,7 +30,7 @@ const MINIMAL = [
     '  item foo "Foo Item" duration:1w',
 ].join('\n');
 
-const EXPECTED_TOOLS = [...expectedToolsJson.tools, ...expectedToolsJson.deprecatedAliases].sort();
+const EXPECTED_TOOLS = [...expectedToolsJson.tools].sort();
 
 const ERAS = ['legacy', 'modern'];
 
