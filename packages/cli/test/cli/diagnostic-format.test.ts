@@ -37,7 +37,7 @@ interface Outcome {
     stderr: string;
 }
 
-async function run(source: string, flags: string[]): Promise<Outcome> {
+async function run(source: string, flags: string[], stderrError?: Error): Promise<Outcome> {
     return await withTempDir(async (dir) => {
         await fs.writeFile(path.join(dir, 'r.nowline'), source);
         const chunks: string[] = [];
@@ -49,7 +49,7 @@ async function run(source: string, flags: string[]): Promise<Outcome> {
         ) => {
             chunks.push(String(chunk));
             const done = typeof encodingOrCallback === 'function' ? encodingOrCallback : callback;
-            if (typeof done === 'function') done();
+            if (typeof done === 'function') done(stderrError);
             return true;
         }) as typeof process.stderr.write);
         let exitCode: number = ExitCode.Success;
@@ -180,5 +180,26 @@ describe('--diagnostic-format validation', () => {
         expect((caught as CliError).message).toMatch(
             /invalid --diagnostic-format "xml".*text or json/,
         );
+    });
+});
+
+describe('a failed diagnostics write', () => {
+    const enospc = Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' });
+
+    it('exits OutputError for a warnings-only source', async () => {
+        const r = await run(WARNING_ONLY, ['--dry-run'], enospc);
+        expect(r.exitCode).toBe(ExitCode.OutputError);
+        expect(r.stderr).toMatch(/failed to write diagnostics: ENOSPC/);
+    });
+
+    it('keeps ValidationError when the source has errors', async () => {
+        const r = await run(WITH_ERROR, ['--dry-run'], enospc);
+        expect(r.exitCode).toBe(ExitCode.ValidationError);
+    });
+
+    it('is not an error when the reader closed the pipe', async () => {
+        const epipe = Object.assign(new Error('EPIPE'), { code: 'EPIPE' });
+        const r = await run(WARNING_ONLY, ['--dry-run'], epipe);
+        expect(r.exitCode).toBe(ExitCode.Success);
     });
 });

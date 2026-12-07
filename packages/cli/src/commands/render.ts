@@ -543,7 +543,8 @@ async function parseAndValidate(
             );
         } catch (err) {
             // A validation failure outranks a failure to print it: exit 1, not 3.
-            if (!failed) throw err;
+            // Anything else (a formatter bug) still surfaces.
+            if (!failed || !(err instanceof CliError)) throw err;
         }
     }
     if (failed) {

@@ -1,3 +1,7 @@
 ```release-note:fixed
 `-o -` writes the whole output when stdout is a pipe. Output larger than the pipe buffer (64 KiB on Linux) was cut short with exit code 0.
 ```
+
+```release-note:fixed
+A failed write to stdout (a full disk, say) prints `Could not write stdout: ...` and exits 3. It used to exit 0 from the release binary, or crash with a stack trace under Node.
+```
