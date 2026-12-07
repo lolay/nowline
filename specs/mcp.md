@@ -54,7 +54,6 @@ The Nowline mark appears on every MCP surface that supports icons (MCP spec `202
 
 Tool names are snake_case `verb_noun` (`render_roadmap`, `list_themes`) and follow the OSS/Pro contract in [`specs/mcp-tool-names.md`](./mcp-tool-names.md): the name table, the naming rules, and which tools Pro serves unchanged and which it redefines. This section holds each tool's arguments and behavior. Nowline Pro is a superset: the "same" tools return the same shapes there, and the tools that touch local files keep their name and take the cloud meaning (a roadmap addressed by `id`).
 
-
 | Tool | Args (OSS) | Returns | Notes |
 |------|------------|---------|-------|
 | `validate_roadmap` | `{ source?: string, path?: string, now?, timezone? }` | `{ ok: boolean, diagnostics: Diagnostic[], insights?: Insight[] }` | Parse + validate via `@nowline/core`. On success, returns layout `insights` (informational reflow consequences) by default; `now` and `timezone` mean what they mean on `render_roadmap`, so the insights come from the layout a render on the same day would draw. At least one of `source` or `path` required. Diagnostics carry stable `NL.E####` codes and optional `suggestion`. |

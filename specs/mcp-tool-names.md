@@ -6,7 +6,7 @@
 
 **Milestone:** m4.17. Depends on m4.8 (`@nowline/mcp`) and m4.16 (the `roadmap` skill names the tools). Source: decision r1.f5 of the r1 estate review (lolay/nowline#245).
 
-**Status:** done. s1 (the rename) in lolay/nowline#385; s2 (remove the aliases #385 added) in the m4.17 s2 PR. The two ship in one release, so no release ever carries an alias.
+**Status:** done. s1 (the rename) in lolay/nowline#385; s2 (remove the aliases #385 added) in lolay/nowline#388. The two ship in one release, so no release ever carries an alias.
 
 ## Why rename
 
@@ -89,9 +89,9 @@ The worker greps for every old name; this list is the known set at the time of w
 
 The rename, aliases (removed again by s2), tests, skill, specs and changelog above, in one PR. Review tier [study]: it changes the published tool contract.
 
-Done when: `tools/list` returns the new names and the aliases; the name-set and alias tests pass; no old name remains outside the alias registration, the changelog fragment, `CHANGELOG.md` history and `specs/handoffs/`; `specs/mcp.md` and `specs/releasing.md` state the contract by pointing here; `make pre-push` is green; the PR is merge-ready.
+Done when (as written for s1; s2 later removed the aliases, see its Done when below): `tools/list` returns the new names and the aliases; the name-set and alias tests pass; no old name remains outside the alias registration, the changelog fragment, `CHANGELOG.md` history and `specs/handoffs/`; `specs/mcp.md` and `specs/releasing.md` state the contract by pointing here; `make pre-push` is green; the PR is merge-ready.
 
-### s2 - Remove the aliases [fast] (done, m4.17 s2 PR)
+### s2 - Remove the aliases [fast] (done, lolay/nowline#388)
 
 Done without waiting for a release: the Owner decided there are no users of the old names, so there is no alias release and s1 and s2 ship together. Deleted the alias registration (`tool-names.ts` and its call in `server.ts`), the alias test cases, and the `deprecatedAliases` list in `scripts/expected-tools.json`; edited the pending changelog fragment instead of adding a `removed` block, because the aliases were never released.
 
