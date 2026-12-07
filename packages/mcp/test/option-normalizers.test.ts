@@ -59,7 +59,7 @@ function errorOf(result: ToolResult): { code: string; message: string } {
 
 function renderSvg(theme?: string): Promise<ToolResult> {
     return client.callTool({
-        name: 'render',
+        name: 'render_roadmap',
         // `preview: false` forces the inline SVG even if a host negotiates Apps.
         arguments: { source: SOURCE, format: 'svg', now: '2025-01-08', preview: false, theme },
     });
@@ -68,7 +68,7 @@ function renderSvg(theme?: string): Promise<ToolResult> {
 describe('@nowline/mcp: pageSize validation', () => {
     it('rejects an invalid pageSize on a non-PDF export with the parser detail', async () => {
         const result = await client.callTool({
-            name: 'export',
+            name: 'export_roadmap',
             arguments: { source: SOURCE, format: 'svg', pageSize: 'bogus' },
         });
         const error = errorOf(result);
@@ -79,7 +79,7 @@ describe('@nowline/mcp: pageSize validation', () => {
 
     it('rejects mixed-unit page sizes on html with the parser detail', async () => {
         const result = await client.callTool({
-            name: 'export',
+            name: 'export_roadmap',
             arguments: { source: SOURCE, format: 'html', pageSize: '8inx11cm' },
         });
         expect(errorOf(result).message).toContain('mixed units');
@@ -87,7 +87,7 @@ describe('@nowline/mcp: pageSize validation', () => {
 
     it('accepts a valid pageSize on a non-PDF export', async () => {
         const result = await client.callTool({
-            name: 'export',
+            name: 'export_roadmap',
             arguments: { source: SOURCE, format: 'svg', now: '2025-01-08', pageSize: 'A4' },
         });
         expect(result.isError).toBeFalsy();
@@ -106,7 +106,7 @@ describe('@nowline/mcp: theme normalization', () => {
 
     it('accepts the lowercase "greyscale" alias on export', async () => {
         const result = await client.callTool({
-            name: 'export',
+            name: 'export_roadmap',
             arguments: { source: SOURCE, format: 'svg', now: '2025-01-08', theme: 'greyscale' },
         });
         expect(result.isError).toBeFalsy();
@@ -121,7 +121,7 @@ describe('@nowline/mcp: theme normalization', () => {
 
     it('rejects an unknown theme on export and lists the theme names', async () => {
         const result = await client.callTool({
-            name: 'export',
+            name: 'export_roadmap',
             arguments: { source: SOURCE, format: 'svg', theme: 'neon' },
         });
         expect(errorOf(result).message).toContain('light, dark, grayscale');

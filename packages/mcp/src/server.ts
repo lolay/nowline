@@ -99,6 +99,7 @@ import {
     ValidateOutputSchema,
 } from './schemas.js';
 import { skillCatalog } from './skills.js';
+import { withDeprecatedAliases } from './tool-names.js';
 import { createWorkspaceRoots, type WorkspaceRoots } from './workspace-roots.js';
 
 // ---- MCP Apps UI (in-chat live preview) -------------------------------------
@@ -185,7 +186,7 @@ function readOnlyTool(title: string) {
     };
 }
 
-/** The one extension each export format is written with (`render` and `export`). */
+/** The one extension each export format is written with (`render_roadmap` and `export_roadmap`). */
 const FORMAT_EXT: Record<string, string> = {
     svg: '.svg',
     pdf: '.pdf',
@@ -335,18 +336,18 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             instructions:
                 'Nowline manages roadmaps written in the .nowline plain-text DSL — NOT JSON or any other ' +
                 'structured format. All `source` parameters expect `.nowline` DSL text (starts with `nowline v1`). ' +
-                'Workflow: 1. call `reference` or `examples` to learn syntax → 2. write `.nowline` → ' +
-                '3. call `render` (validates + renders; or `validate` alone) → 4. fix errors keyed on `NL.E####` ' +
+                'Workflow: 1. call `get_reference` or `get_examples` to learn syntax → 2. write `.nowline` → ' +
+                '3. call `render_roadmap` (validates + renders; or `validate_roadmap` alone) → 4. fix errors keyed on `NL.E####` ' +
                 'and re-render → 5. review returned layout `insights` (what reflowed) → 6. when uncertain, ' +
-                'call `render` with `review:true` for a final visual check. JSON in `convert` is AST conversion only. ' +
-                'Presenting output: default to `render` (in-chat preview / inline image) — the primary presentation. ' +
-                'The in-chat preview is view-only (no download/export button). Use `export` to produce a file. ' +
+                'call `render_roadmap` with `review:true` for a final visual check. JSON in `convert_roadmap` is AST conversion only. ' +
+                'Presenting output: default to `render_roadmap` (in-chat preview / inline image) — the primary presentation. ' +
+                'The in-chat preview is view-only (no download/export button). Use `export_roadmap` to produce a file. ' +
                 'Export files: binary formats (pdf, xlsx, png) are auto-saved to the configured folder — omit `delivery` ' +
                 'and omit `output` to let the server save the file; never use `delivery:"inline"` for pdf/xlsx on Claude ' +
                 'Desktop (the host cannot display inline documents, so nothing appears). For svg/html/mermaid exports, ' +
                 'present the returned text to the user as a downloadable artifact of the matching type ' +
                 '(.svg / .html / .mermaid) so they can save it. ' +
-                'Use the `share` tool only when the user explicitly wants a link they can open or share ' +
+                'Use the `share_roadmap` tool only when the user explicitly wants a link they can open or share ' +
                 '(opens the free Nowline web app, where they can also export).',
         },
     );
@@ -418,6 +419,12 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     registerPrompts(server);
 
+    // Every tool is registered under its snake_case name and, for one minor
+    // release, again under the name it replaced (specs/mcp-tool-names.md
+    // § Migration): same handler, schemas, annotations and `_meta`, with a
+    // one-line deprecation description.
+    const tools = withDeprecatedAliases(server);
+
     const nonWorkingSchema = z
         .enum(NON_WORKING_DISPLAYS)
         .optional()
@@ -455,10 +462,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 'or an IANA name ("America/Los_Angeles"). The same forms as the CLI\'s `--timezone`.',
         );
 
-    // ---- validate -----------------------------------------------------------
+    // ---- validate_roadmap ---------------------------------------------------
 
-    server.registerTool(
-        'validate',
+    tools.registerTool(
+        'validate_roadmap',
         {
             description: toolDescriptionWithSyntax(
                 'Parse and validate a .nowline roadmap. Returns ok=true with optional layout insights when valid, or ok=false with structured diagnostics.',
@@ -525,10 +532,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- read ---------------------------------------------------------------
+    // ---- read_roadmap -------------------------------------------------------
 
-    server.registerTool(
-        'read',
+    tools.registerTool(
+        'read_roadmap',
         {
             description: 'Read a local .nowline file.',
             inputSchema: z.object({
@@ -556,10 +563,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- create -------------------------------------------------------------
+    // ---- create_roadmap -----------------------------------------------------
 
-    server.registerTool(
-        'create',
+    tools.registerTool(
+        'create_roadmap',
         {
             description: toolDescriptionWithSyntax(
                 'Write a new .nowline file after validation. Overwrites if the path already exists.',
@@ -595,10 +602,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- update -------------------------------------------------------------
+    // ---- update_roadmap -----------------------------------------------------
 
-    server.registerTool(
-        'update',
+    tools.registerTool(
+        'update_roadmap',
         {
             description: toolDescriptionWithSyntax(
                 'Replace an existing .nowline file after validation.',
@@ -634,10 +641,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- delete -------------------------------------------------------------
+    // ---- delete_roadmap -----------------------------------------------------
 
-    server.registerTool(
-        'delete',
+    tools.registerTool(
+        'delete_roadmap',
         {
             description: 'Delete a local .nowline file.',
             inputSchema: z.object({
@@ -667,10 +674,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- list ---------------------------------------------------------------
+    // ---- list_roadmaps ------------------------------------------------------
 
-    server.registerTool(
-        'list',
+    tools.registerTool(
+        'list_roadmaps',
         {
             description: 'List .nowline files under a directory.',
             inputSchema: z.object({
@@ -708,16 +715,16 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- render -------------------------------------------------------------
+    // ---- render_roadmap -----------------------------------------------------
 
     registerAppTool(
-        server,
-        'render',
+        tools,
+        'render_roadmap',
         {
             description: toolDescriptionWithSyntax(
                 'Validate then render a .nowline roadmap to SVG or PNG (combined validate+render). ' +
                     'Returns structured diagnostics on error-severity input instead of a raw kernel error. ' +
-                    'On MCP Apps hosts the in-chat preview is view-only (no download/export button); use `export` for files and the `share` tool for an openable link.',
+                    'On MCP Apps hosts the in-chat preview is view-only (no download/export button); use `export_roadmap` for files and the `share_roadmap` tool for an openable link.',
             ),
             inputSchema: z.object({
                 source: z.string().optional().describe('Inline .nowline source text.'),
@@ -958,13 +965,13 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- export -------------------------------------------------------------
+    // ---- export_roadmap -----------------------------------------------------
 
     const EXPORT_FORMATS = ['svg', 'pdf', 'html', 'mermaid', 'xlsx', 'msproj', 'png'] as const;
     type NonRenderFormat = (typeof EXPORT_FORMATS)[number];
 
-    server.registerTool(
-        'export',
+    tools.registerTool(
+        'export_roadmap',
         {
             description:
                 'Export a .nowline roadmap to any of the eight canonical formats. Byte-identical to `nowline -f <format>` for the same source and inputs. ' +
@@ -1197,16 +1204,16 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- share --------------------------------------------------------------
+    // ---- share_roadmap ------------------------------------------------------
 
-    server.registerTool(
-        'share',
+    tools.registerTool(
+        'share_roadmap',
         {
             description:
                 'Generate a shareable link for a roadmap. The roadmap source is encoded into the URL fragment ' +
                 '(client-side; no upload, no account, no network call) and opens in the free Nowline web app ' +
                 '(free.nowline.io/open), where anyone with the link can view it and export to PDF/PNG/SVG. ' +
-                'Prefer `render` to show a roadmap in chat — that is the default. Use `share` only when the user ' +
+                'Prefer `render_roadmap` to show a roadmap in chat — that is the default. Use `share_roadmap` only when the user ' +
                 'explicitly asks for a link to open, send, or export elsewhere.',
             inputSchema: z.object({
                 source: z.string().optional().describe('Inline .nowline source text.'),
@@ -1248,10 +1255,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- convert ------------------------------------------------------------
+    // ---- convert_roadmap ----------------------------------------------------
 
-    server.registerTool(
-        'convert',
+    tools.registerTool(
+        'convert_roadmap',
         {
             description:
                 'Convert between .nowline source text and its JSON AST representation. `to:json` serializes a .nowline file to the JSON AST; `to:nowline` pretty-prints a JSON AST back to canonical .nowline source.',
@@ -1349,10 +1356,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- capabilities -------------------------------------------------------
+    // ---- get_capabilities ---------------------------------------------------
 
-    server.registerTool(
-        'capabilities',
+    tools.registerTool(
+        'get_capabilities',
         {
             description:
                 'Return all supported themes, icons, locales, export formats, and template names in a single response.',
@@ -1375,10 +1382,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- list-themes --------------------------------------------------------
+    // ---- list_themes --------------------------------------------------------
 
-    server.registerTool(
-        'list-themes',
+    tools.registerTool(
+        'list_themes',
         {
             description: `List supported color themes: ${THEME_NAMES.join(', ')}.`,
             inputSchema: z.object({}),
@@ -1394,10 +1401,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- list-icons ---------------------------------------------------------
+    // ---- list_icons ---------------------------------------------------------
 
-    server.registerTool(
-        'list-icons',
+    tools.registerTool(
+        'list_icons',
         {
             description:
                 'List built-in capacity-icon names usable in the `capacity-icon:` style property.',
@@ -1414,10 +1421,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- list-locales -------------------------------------------------------
+    // ---- list_locales -------------------------------------------------------
 
-    server.registerTool(
-        'list-locales',
+    tools.registerTool(
+        'list_locales',
         {
             description: 'List supported BCP-47 locale tags.',
             inputSchema: z.object({}),
@@ -1433,10 +1440,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- list-formats -------------------------------------------------------
+    // ---- list_formats -------------------------------------------------------
 
-    server.registerTool(
-        'list-formats',
+    tools.registerTool(
+        'list_formats',
         {
             description:
                 'List all supported export formats (svg, png, pdf, html, mermaid, xlsx, msproj, json).',
@@ -1453,10 +1460,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- list-templates -----------------------------------------------------
+    // ---- list_templates -----------------------------------------------------
 
-    server.registerTool(
-        'list-templates',
+    tools.registerTool(
+        'list_templates',
         {
             description: 'List built-in template names usable with `nowline --init --template`.',
             inputSchema: z.object({}),
@@ -1472,10 +1479,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- reference / examples / schema (discovery tools) --------------------
+    // ---- get_reference / get_examples / get_schema (discovery tools) --------
 
-    server.registerTool(
-        'reference',
+    tools.registerTool(
+        'get_reference',
         {
             description:
                 'Return the Nowline DSL reference (condensed cheatsheet or full man page). Callable alternative to the nowline://reference resource.',
@@ -1499,8 +1506,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    server.registerTool(
-        'examples',
+    tools.registerTool(
+        'get_examples',
         {
             description:
                 'Return canonical .nowline example sources. Callable alternative to the nowline://examples resource.',
@@ -1555,8 +1562,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    server.registerTool(
-        'schema',
+    tools.registerTool(
+        'get_schema',
         {
             description:
                 'Return the structured Nowline DSL key vocabulary (directive keys, entity types, item properties, break properties, config keywords, calendar declaration keys).',
@@ -1596,13 +1603,13 @@ type ContentBlock =
 const EXPORT_BINARY_SHARE_HINT_NO_ROOT =
     'No file was written. To save a file, pass `output: "/path/to/roadmap.pdf"` or `delivery: "file"` ' +
     '(on Claude Desktop, configure an output folder in the server settings so the server can auto-save). ' +
-    'For a shareable link the user can view and export from, call the `share` tool.';
+    'For a shareable link the user can view and export from, call the `share_roadmap` tool.';
 
 const EXPORT_BINARY_SHARE_HINT_ROOT_CONFIGURED =
     'No file was written because `delivery:"inline"` was requested. ' +
     'Claude Desktop cannot display inline pdf/xlsx documents, so nothing appeared. ' +
     'Omit `delivery` (or use `delivery:"file"`) to let the server save the file to the configured output folder — ' +
-    'then share that local path with the user. Alternatively call the `share` tool for an openable link.';
+    'then share that local path with the user. Alternatively call the `share_roadmap` tool for an openable link.';
 
 function buildExportInlineContentBlocks(
     format: ExportFormat,

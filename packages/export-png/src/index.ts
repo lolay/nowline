@@ -19,7 +19,7 @@ import type { ExportInputs, ResolvedFontPair } from '@nowline/export-core';
 /**
  * The one PNG default for every surface (CLI, VS Code, kernel callers):
  * 1 is the SVG's own pixel size, as `specs/cli.md` documents. A surface that
- * wants more (MCP's `render` / `export` default to 2) passes it explicitly.
+ * wants more (MCP's `render_roadmap` / `export_roadmap` default to 2) passes it explicitly.
  */
 export const DEFAULT_PNG_SCALE = 1;
 

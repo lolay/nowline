@@ -65,7 +65,7 @@ function main() {
                 '--mcp-config',
                 configPath,
                 '--allowedTools',
-                'mcp__nowline__validate,mcp__nowline__render',
+                'mcp__nowline__validate_roadmap,mcp__nowline__render_roadmap',
                 '--output-format',
                 'json',
                 '--max-turns',

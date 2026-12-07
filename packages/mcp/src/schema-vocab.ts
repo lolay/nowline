@@ -1,4 +1,4 @@
-// Structured key vocabulary for the MCP `schema` discovery tool.
+// Structured key vocabulary for the MCP `get_schema` discovery tool.
 //
 // This is the one place whose whole job is to give agents ACCURATE DSL
 // keys so they stop hallucinating. Every key below is a real DSL token

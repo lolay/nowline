@@ -115,7 +115,7 @@ function fileUri(p: string): string {
 
 async function listPaths(client: Client, directory?: string): Promise<string[]> {
     const result = await client.callTool({
-        name: 'list',
+        name: 'list_roadmaps',
         arguments: directory === undefined ? {} : { directory },
     });
     expect(result.isError).toBeFalsy();
@@ -123,7 +123,7 @@ async function listPaths(client: Client, directory?: string): Promise<string[]> 
 }
 
 async function readPath(client: Client, p: string) {
-    return client.callTool({ name: 'read', arguments: { path: p } });
+    return client.callTool({ name: 'read_roadmap', arguments: { path: p } });
 }
 
 function errorCode(result: Awaited<ReturnType<Client['callTool']>>): string {
@@ -173,7 +173,7 @@ describe('2025 client with the roots capability', () => {
     it('creates files in the first root', async () => {
         const { client } = await connect('2025', { advertiseRoots: true, roots: [fileUri(rootA)] });
         const result = await client.callTool({
-            name: 'create',
+            name: 'create_roadmap',
             arguments: { path: 'created.nowline', source: MINIMAL },
         });
         expect(result.isError).toBeFalsy();
@@ -328,7 +328,7 @@ describe.each(['2025', '2026'] as const)(
             // The JSON AST comes from a client without roots, so producing it asks nobody.
             const plain = await connect(era, { advertiseRoots: false });
             const toJson = await plain.client.callTool({
-                name: 'convert',
+                name: 'convert_roadmap',
                 arguments: { source: MINIMAL, to: 'json' },
             });
             expect(toJson.isError).toBeFalsy();
@@ -336,7 +336,7 @@ describe.each(['2025', '2026'] as const)(
 
             const fake = await connect(era, { advertiseRoots: true, roots: [fileUri(rootA)] });
             const result = await fake.client.callTool({
-                name: 'convert',
+                name: 'convert_roadmap',
                 arguments: { source: ast, to: 'nowline' },
             });
             expect(result.isError).toBeFalsy();

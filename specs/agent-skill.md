@@ -11,7 +11,7 @@ Nowline ships one [Agent Skill](https://agentskills.io/specification), `roadmap`
 
 **Milestone:** m4.16. Depends on m4.8 (`@nowline/mcp`) and m4.9 (plugin bundle). See [`specs/milestones.md`](./milestones.md) § m4.16.
 
-**Why a skill.** The server already primes models three ways: the `instructions` string every client sees, the `reference` / `examples` / `capabilities` tools, and three MCP prompts. None of them loads on its own when a user says "turn this spreadsheet into a roadmap": `instructions` is one paragraph, tools are called only once the model already knows to, and prompts are user-invoked. A skill is loaded by the host when its description matches the task, carries the full workflow, and costs no context until then.
+**Why a skill.** The server already primes models three ways: the `instructions` string every client sees, the `get_reference` / `get_examples` / `get_capabilities` tools, and three MCP prompts. None of them loads on its own when a user says "turn this spreadsheet into a roadmap": `instructions` is one paragraph, tools are called only once the model already knows to, and prompts are user-invoked. A skill is loaded by the host when its description matches the task, carries the full workflow, and costs no context until then.
 
 ## Name
 
@@ -37,7 +37,7 @@ plugins/nowline/skills/roadmap/
     └── conversions.md
 ```
 
-`references/conversions.md` is the conversion guide that `@nowline/mcp` serves today as `nowline://conversions`. It moves here and becomes the single source: `packages/mcp/scripts/bundle-resources.mjs` reads it from the skill folder instead of `packages/mcp/resources/`. The DSL reference is **not** copied in: the man page is 84 KB, duplicates the `reference` tool, and would drift. The skill tells the agent to call `reference` instead.
+`references/conversions.md` is the conversion guide that `@nowline/mcp` serves today as `nowline://conversions`. It moves here and becomes the single source: `packages/mcp/scripts/bundle-resources.mjs` reads it from the skill folder instead of `packages/mcp/resources/`. The DSL reference is **not** copied in: the man page is 84 KB, duplicates the `get_reference` tool, and would drift. The skill tells the agent to call `get_reference` instead.
 
 Text only, no scripts, no binaries. That keeps the skill inside Claude Code's scanned-skill limits (100 KB per text file, 400 KB per skill, no archives or other binary files) and means loading it never asks the user to approve code execution.
 
@@ -56,11 +56,11 @@ No `allowed-tools`: hosts must ask the user to approve a skill that grants permi
 
 At most 5 KB. Sections, in order:
 
-1. **Before writing.** Call `capabilities` once for the themes, icons, locales and templates; call `reference` (condensed) for syntax; call `examples` with a name when a pattern is needed. Never guess a keyword the reference doesn't list.
-2. **Write.** The handful of rules models get wrong, each one checked against `validate` when the body is written (not invented here): the `nowline v1` header, two-space indentation, `.nowline` text and never JSON as `source`.
-3. **Validate and fix.** `render` validates and draws in one call; on `ok: false`, fix by `NL.E####` code using the diagnostic's `suggestion`, then render again. Read the returned layout `insights`, which say what reflowed. Use `render` with `review: true` for a final visual check.
-4. **Present.** `render` is the default presentation. `export` produces the artifact, and only sometimes a file ([`mcp.md` § Structured output](./mcp.md#structured-output)): with a configured root folder, `pdf`, `xlsx` and `png` are saved there and the result names the path; without one they come back inline, and `svg`, `html`, `mermaid` and `msproj` come back inline as text by default, to present as a downloadable artifact; `delivery: "file"` or an `output` name writes them instead. Say a file was saved only when the result returns a path. `share` only when the user asks for a link.
-5. **Files.** `list`, `read`, `create`, `update` and `delete` take paths inside the server's roots. When a path fails with `NL.MCP.OUT_OF_ROOT`, the tools that take `source` (`validate`, `render`, `export`, `share`, `convert`) can take the text instead. The file tools have no substitute: say the file is outside the folder the server can reach and how to point it at the project (`--root`, or `nowline --mcp-install`); never report the operation done.
+1. **Before writing.** Call `get_capabilities` once for the themes, icons, locales and templates; call `get_reference` (condensed) for syntax; call `get_examples` with a name when a pattern is needed. Never guess a keyword the reference doesn't list.
+2. **Write.** The handful of rules models get wrong, each one checked against `validate_roadmap` when the body is written (not invented here): the `nowline v1` header, two-space indentation, `.nowline` text and never JSON as `source`.
+3. **Validate and fix.** `render_roadmap` validates and draws in one call; on `ok: false`, fix by `NL.E####` code using the diagnostic's `suggestion`, then render again. Read the returned layout `insights`, which say what reflowed. Use `render_roadmap` with `review: true` for a final visual check.
+4. **Present.** `render_roadmap` is the default presentation. `export_roadmap` produces the artifact, and only sometimes a file ([`mcp.md` § Structured output](./mcp.md#structured-output)): with a configured root folder, `pdf`, `xlsx` and `png` are saved there and the result names the path; without one they come back inline, and `svg`, `html`, `mermaid` and `msproj` come back inline as text by default, to present as a downloadable artifact; `delivery: "file"` or an `output` name writes them instead. Say a file was saved only when the result returns a path. `share_roadmap` only when the user asks for a link.
+5. **Files.** `list_roadmaps`, `read_roadmap`, `create_roadmap`, `update_roadmap` and `delete_roadmap` take paths inside the server's roots. When a path fails with `NL.MCP.OUT_OF_ROOT`, the tools that take `source` (`validate_roadmap`, `render_roadmap`, `export_roadmap`, `share_roadmap`, `convert_roadmap`) can take the text instead. The file tools have no substitute: say the file is outside the folder the server can reach and how to point it at the project (`--root`, or `nowline --mcp-install`); never report the operation done.
 6. **Convert.** Read `references/conversions.md` for the source format, write the `.nowline`, then run section 3.
 
 Sections 3 and 4 restate the server `instructions`. They must agree: a PR that changes one changes the other.
@@ -100,7 +100,7 @@ Three PRs, one per milestone. m1 and m2 are independent; m3 needs both. Each mer
 
 Runs in one session on Sonnet high.
 
-- **s1 `[exec]` Write SKILL.md** per [Contents](#contents). Check every DSL rule the body states against `validate`; keep sections 3 and 4 consistent with the server `instructions`.
+- **s1 `[exec]` Write SKILL.md** per [Contents](#contents). Check every DSL rule the body states against `validate_roadmap`; keep sections 3 and 4 consistent with the server `instructions`.
 - **s2 `[fast]` Move the conversion guide** to `references/conversions.md`; point `bundle-resources.mjs` and the `nowline://conversions` source link in [`mcp.md`](./mcp.md#resources) at it.
 - **s3 `[exec]` Folder lint** per [Testing](#testing), shown failing on a broken fixture first.
 - **s4 `[exec]` Plugin wiring and docs.** Confirm both plugin formats discover `skills/` without a manifest entry; update `plugins/nowline/README.md`; `added` changelog fragment.

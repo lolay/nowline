@@ -41,7 +41,7 @@ afterAll(async () => {
 
 async function renderPng(): Promise<string> {
     const result = await client.callTool({
-        name: 'render',
+        name: 'render_roadmap',
         arguments: { source: SOURCE, format: 'png', now: '2025-01-08', preview: false },
     });
     expect(result.isError).toBeFalsy();

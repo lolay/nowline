@@ -1,5 +1,5 @@
 ```release-note:added
-`@nowline/mcp` and `nowline --mcp` serve MCP protocol revision 2026-07-28 alongside 2025-11-25, over stdio and over `--port` (Streamable HTTP). A client that negotiates either revision works with no flag. On 2026-07-28 the server's name, version and icons arrive in `_meta['io.modelcontextprotocol/serverInfo']` and in `server/discover` instead of the `initialize` response, and MCP Apps hosts are still detected, so `render` still returns the lean in-chat preview to them.
+`@nowline/mcp` and `nowline --mcp` serve MCP protocol revision 2026-07-28 alongside 2025-11-25, over stdio and over `--port` (Streamable HTTP). A client that negotiates either revision works with no flag. On 2026-07-28 the server's name, version and icons arrive in `_meta['io.modelcontextprotocol/serverInfo']` and in `server/discover` instead of the `initialize` response, and MCP Apps hosts are still detected, so `render_roadmap` still returns the lean in-chat preview to them.
 ```
 
 ```release-note:changed

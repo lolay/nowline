@@ -6,7 +6,7 @@
 
 **Milestone:** m4.17. Depends on m4.8 (`@nowline/mcp`) and m4.16 (the `roadmap` skill names the tools). Source: decision r1.f5 of the r1 estate review (lolay/nowline#245).
 
-**Status:** planned.
+**Status:** s1 done in lolay/nowline#385 (aliases shipped); s2 (remove the aliases) planned.
 
 ## Why rename
 
@@ -77,7 +77,7 @@ The worker greps for every old name; this list is the known set at the time of w
 - `packages/mcp/scripts/mcp-claude-e2e.mjs` (`--allowedTools mcp__nowline__validate,mcp__nowline__render`) and `verify-mcpb-staging.mjs`.
 - `packages/mcp/README.md`. (`manifest.json` lists no tools today; check it still doesn't.)
 - `plugins/nowline/skills/roadmap/` (`SKILL.md` and `references/`): about 22 tool-name mentions.
-- Specs: `specs/mcp.md` (the Shared tool contract and Additional OSS tools tables become one table that points here; the annotations table; every prose mention; its links to `lolay/nowline-api/specs/mcp.md` move to `lolay/nowline-commercial`'s `api/specs/mcp.md`, since nowline-api is retired), `specs/releasing.md` (the hard rule "Tool names stay identical across OSS and Pro" becomes "The OSS/Pro tool contract is `specs/mcp-tool-names.md`"), `specs/agent-skill.md`, `specs/architecture.md`, `specs/cli.md`, `specs/rendering.md`, `specs/working-calendar.md`. Leave `specs/handoffs/` and `CHANGELOG.md` history alone.
+- Specs: `specs/mcp.md` (the Shared tool contract and Additional OSS tools tables become one table that points here; the annotations table; every prose mention; its links to the retired API repo move to `api/specs/mcp.md` in `lolay/nowline-commercial`), `specs/releasing.md` (the hard rule "Tool names stay identical across OSS and Pro" becomes "The OSS/Pro tool contract is `specs/mcp-tool-names.md`"), `specs/agent-skill.md`, `specs/architecture.md`, `specs/cli.md`, `specs/rendering.md`, `specs/working-calendar.md`. Leave `specs/handoffs/` and `CHANGELOG.md` history alone.
 - `.changelog/`: one fragment with a `changed` block (the rename) and a `deprecated` block (the old names, removed next minor).
 
 ## Testing
@@ -89,7 +89,7 @@ The worker greps for every old name; this list is the known set at the time of w
 
 ## Implementation
 
-### s1 - Rename with aliases [exec]
+### s1 - Rename with aliases [exec] (done, lolay/nowline#385)
 
 The rename, aliases, tests, skill, specs and changelog above, in one PR. Review tier [study]: it changes the published tool contract.
 

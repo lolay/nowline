@@ -1,6 +1,6 @@
 # Nowline Conversion Guide
 
-This guide helps an LLM convert common gantt/timeline formats into Nowline DSL source text. Nowline has no native importers for these formats — the LLM mediates the conversion using these rules, then validates the result with `render`.
+This guide helps an LLM convert common gantt/timeline formats into Nowline DSL source text. Nowline has no native importers for these formats — the LLM mediates the conversion using these rules, then validates the result with `render_roadmap`.
 
 ## General principles
 

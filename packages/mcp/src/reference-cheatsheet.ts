@@ -1,4 +1,4 @@
-// Condensed DSL reference for the MCP `reference` discovery tool (format: condensed).
+// Condensed DSL reference for the MCP `get_reference` discovery tool (format: condensed).
 
 export const REFERENCE_CHEATSHEET = `# Nowline DSL — condensed reference
 

@@ -36,7 +36,7 @@ import {
 import { isModernRequest, requestClientCapabilities } from './request-era.js';
 
 export interface WorkspaceRoots {
-    /** Relative paths resolve against this root; `list` and default export output use it. */
+    /** Relative paths resolve against this root; `list_roadmaps` and default export output use it. */
     readonly primary: string;
     /** Every root a path may land in. Always contains `primary`. */
     readonly allowed: readonly string[];

@@ -185,7 +185,7 @@ export async function diagnosticsErrorBlock(
 /**
  * Stage a validated document once for a tool call: the render, the export,
  * the insights and the routed include diagnostics all read this one result.
- * `doc` is the document `diagnosticsErrorBlock` (or `validate`) already built
+ * `doc` is the document `diagnosticsErrorBlock` (or `validate_roadmap`) already built
  * from `source`, so nothing is parsed again. `includePolicy` confines
  * includes as the CLI's `--include-root` does: an absolute include, or one
  * that leaves the root before or after symlinks are resolved, is NL.E0208
@@ -230,21 +230,21 @@ export function layoutInsightsFromStage(stage: StagedRoadmap): McpInsight[] {
 
 export const LAYOUT_INSIGHT_HINT =
     'These are layout consequences, not errors — the roadmap rendered. ' +
-    'To see the visual result, call `render` with `review:true`.';
+    'To see the visual result, call `render_roadmap` with `review:true`.';
 
 export const REVIEW_MAX_WIDTH = 1024;
 
 export const DEFAULT_RENDER_WIDTH = 1280;
 
 /**
- * `render` and `export` hand a model a PNG at twice the SVG's pixel size
+ * `render_roadmap` and `export_roadmap` hand a model a PNG at twice the SVG's pixel size
  * unless `scale` says otherwise. The kernel's own default is 1
  * (`DEFAULT_PNG_SCALE`), so this surface passes its 2 explicitly.
  */
 export const MCP_PNG_SCALE = 2;
 
 export const DSL_SYNTAX_POINTER =
-    'Source is `.nowline` DSL (not JSON/YAML); call the `reference`/`examples` tools for full syntax.';
+    'Source is `.nowline` DSL (not JSON/YAML); call the `get_reference`/`get_examples` tools for full syntax.';
 
 export const DSL_SYNTAX_EXAMPLE = `nowline v1
 

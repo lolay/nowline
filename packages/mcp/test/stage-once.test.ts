@@ -94,11 +94,11 @@ describe('@nowline/mcp: one stage per call', () => {
     const base = () => ({ path: file('no-logo.nowline'), now: '2026-01-07' });
 
     it.each([
-        ['render (svg)', 'render', { format: 'svg', preview: false }],
-        ['render (preview, nothing drawn)', 'render', { preview: true }],
-        ['export (html)', 'export', { format: 'html' }],
-        ['export (mermaid)', 'export', { format: 'mermaid', delivery: 'inline' }],
-        ['validate', 'validate', {}],
+        ['render (svg)', 'render_roadmap', { format: 'svg', preview: false }],
+        ['render (preview, nothing drawn)', 'render_roadmap', { preview: true }],
+        ['export (html)', 'export_roadmap', { format: 'html' }],
+        ['export (mermaid)', 'export_roadmap', { format: 'mermaid', delivery: 'inline' }],
+        ['validate', 'validate_roadmap', {}],
     ])('%s stages once and reuses the parsed document', async (_label, tool, extra) => {
         const result = await client.callTool({ name: tool, arguments: { ...base(), ...extra } });
         expect(result.isError).toBeFalsy();
@@ -109,7 +109,7 @@ describe('@nowline/mcp: one stage per call', () => {
 
     it('does not stage a roadmap that fails validation', async () => {
         const result = await client.callTool({
-            name: 'render',
+            name: 'render_roadmap',
             arguments: { source: 'nowline v1\n\n@@@@', format: 'svg', preview: false },
         });
         expect(result.isError).toBe(true);
@@ -118,7 +118,7 @@ describe('@nowline/mcp: one stage per call', () => {
 
     it('stages a second time only for a review at a narrower width', async () => {
         const result = await client.callTool({
-            name: 'render',
+            name: 'render_roadmap',
             arguments: { ...base(), format: 'svg', preview: false, review: true },
         });
         expect(result.isError).toBeFalsy();
@@ -136,8 +136,14 @@ describe('@nowline/mcp: insights see the drawn header', () => {
 
     it('render reports the spill a logo causes, which the same file without a logo lacks', async () => {
         const args = { ...narrow, format: 'svg', preview: false };
-        const withLogo = await callInsights('render', { ...args, path: file('with-logo.nowline') });
-        const without = await callInsights('render', { ...args, path: file('no-logo.nowline') });
+        const withLogo = await callInsights('render_roadmap', {
+            ...args,
+            path: file('with-logo.nowline'),
+        });
+        const without = await callInsights('render_roadmap', {
+            ...args,
+            path: file('no-logo.nowline'),
+        });
         expect(withLogo.filter((i) => i.code === 'NL.I1002').map((i) => i.entityId)).toStrictEqual([
             'i0',
             'i1',
@@ -151,7 +157,7 @@ describe('@nowline/mcp: insights see the drawn header', () => {
 
     it('draws the logo the stage loaded in the same render', async () => {
         const result = await client.callTool({
-            name: 'render',
+            name: 'render_roadmap',
             arguments: {
                 path: file('with-logo.nowline'),
                 ...narrow,

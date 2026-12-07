@@ -285,7 +285,7 @@ describeBuilt('CLI --mcp flag (requires `pnpm build`)', () => {
                         jsonrpc: '2.0',
                         id: 2,
                         method: 'tools/call',
-                        params: { name: 'export', arguments: { source, format: 'pdf' } },
+                        params: { name: 'export_roadmap', arguments: { source, format: 'pdf' } },
                     },
                 ],
             )) as [

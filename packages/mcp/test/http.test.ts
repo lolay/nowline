@@ -235,7 +235,7 @@ describe('createMcpHttpHandler roots', () => {
             await client.connect(new StreamableHTTPClientTransport(url));
             try {
                 const result = await client.callTool({
-                    name: 'read',
+                    name: 'read_roadmap',
                     arguments: {
                         path: path.join(process.cwd(), 'nowline-mcp-cwd-probe-missing.nowline'),
                     },

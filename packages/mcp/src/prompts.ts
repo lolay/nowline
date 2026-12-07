@@ -89,14 +89,14 @@ export function registerPrompts(server: McpServer): void {
                     .string()
                     .optional()
                     .describe(
-                        'JSON array of diagnostic objects from the validate tool. Omit to let the LLM call validate itself.',
+                        'JSON array of diagnostic objects from the validate_roadmap tool. Omit to let the LLM call validate_roadmap itself.',
                     ),
             }),
         },
         ({ source, diagnostics }) => {
             const diagSection = diagnostics
                 ? `\n\nDiagnostics (JSON):\n\`\`\`json\n${diagnostics}\n\`\`\``
-                : '\n\nFirst call the `validate` tool on the source to get the current diagnostics.';
+                : '\n\nFirst call the `validate_roadmap` tool on the source to get the current diagnostics.';
             return {
                 messages: [
                     referenceMessage(),

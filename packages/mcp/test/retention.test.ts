@@ -51,9 +51,9 @@ afterAll(async () => {
 
 describe('@nowline/mcp: Langium retention', () => {
     it.each([
-        ['validate', {}],
-        ['render', { format: 'svg', preview: false }],
-        ['export', { format: 'mermaid', delivery: 'inline' }],
+        ['validate_roadmap', {}],
+        ['render_roadmap', { format: 'svg', preview: false }],
+        ['export_roadmap', { format: 'mermaid', delivery: 'inline' }],
     ])('%s stays constant across calls', async (tool, extra) => {
         const call = async () => {
             const result = await client.callTool({
@@ -74,7 +74,7 @@ describe('@nowline/mcp: Langium retention', () => {
         const before = langiumRetention(getMcpServices().shared);
         for (let i = 0; i < 20; i++) {
             const result = await client.callTool({
-                name: 'validate',
+                name: 'validate_roadmap',
                 arguments: { source: 'nowline v1\n\n@@@@' },
             });
             expect(result.structuredContent).toBeDefined();

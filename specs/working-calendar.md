@@ -150,7 +150,7 @@ default roadmap non-working:show
 
 The setting never affects the schedule, so it can also be chosen at render time. Precedence, first hit wins:
 
-1. `--non-working hide|show` on the CLI, or the same option on every other surface: `nonWorking` in `@nowline/embed`, `@nowline/browser` and the MCP `render` / `export` tools, the `non-working` input of the GitHub Action, the preview toolbar's "Non-working days" menu and the `nowline.preview.nonWorking` setting in VS Code;
+1. `--non-working hide|show` on the CLI, or the same option on every other surface: `nonWorking` in `@nowline/embed`, `@nowline/browser` and the MCP `render_roadmap` / `export_roadmap` tools, the `non-working` input of the GitHub Action, the preview toolbar's "Non-working days" menu and the `nowline.preview.nonWorking` setting in VS Code;
 2. the file's `default roadmap non-working:`;
 3. `hide`.
 

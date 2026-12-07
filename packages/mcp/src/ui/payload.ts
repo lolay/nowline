@@ -45,7 +45,7 @@ export function parsePreviewFromContent(
 }
 
 /**
- * Build a preview payload from the LLM's raw `render` tool arguments
+ * Build a preview payload from the LLM's raw `render_roadmap` tool arguments
  * (the `ontoolinput` notification). Only viable for the inline-`source` case —
  * when the caller passed `path:` instead, the file can't be read in the iframe,
  * so we return undefined and wait for `ontoolresult` (which carries the
@@ -80,7 +80,7 @@ export function toNonWorkingOverride(nonWorking: unknown): 'file' | 'hide' | 'sh
 
 /**
  * The shell's now-line value for a payload's `now`. Omitted means today; `-`
- * (the CLI's `--now -` sentinel, also accepted by the `render` tool) hides the
+ * (the CLI's `--now -` sentinel, also accepted by the `render_roadmap` tool) hides the
  * now-line; a date passes through.
  */
 export function toNowOverride(now: unknown): string {
