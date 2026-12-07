@@ -131,8 +131,22 @@ done
 printf '%s\n' \
     '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}' \
     '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
-    '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://nowline/preview-v2"}}' |
-    "$BIN" --mcp > "$OUT.mcp.jsonl"
+    '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://nowline/preview-v2"}}' \
+    > "$OUT.mcp.in"
+# The server exits when stdin closes. Bound it anyway (macOS has no
+# `timeout`), so a server that hangs fails this step instead of the job.
+"$BIN" --mcp < "$OUT.mcp.in" > "$OUT.mcp.jsonl" &
+mcp_pid=$!
+for _ in $(seq 1 60); do
+    kill -0 "$mcp_pid" 2>/dev/null || break
+    sleep 0.5
+done
+if kill -0 "$mcp_pid" 2>/dev/null; then
+    kill "$mcp_pid"
+    echo "mcp: server still running 30 s after stdin closed" >&2
+    exit 1
+fi
+wait "$mcp_pid"
 grep -q '"id":1' "$OUT.mcp.jsonl" || { echo "mcp: no initialize response" >&2; cat "$OUT.mcp.jsonl" >&2; exit 1; }
 grep -q '<!doctype html>' "$OUT.mcp.jsonl" || { echo "mcp: preview resource missing" >&2; head -c 2000 "$OUT.mcp.jsonl" >&2; exit 1; }
 echo "smoke: ok ($BIN)"
