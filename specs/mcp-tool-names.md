@@ -1,0 +1,102 @@
+# Nowline MCP tool names and the OSS/Pro contract
+
+## Overview
+
+`@nowline/mcp` names its tools with bare verbs (`validate`, `render`, `read`, `create`) and kebab-case (`list-themes`). Every comparable diagram server names tools in snake_case `verb_noun` form that says what the tool acts on (`save_diagram`, `get_screenshot`, `create_view`). This spec renames the OSS tools to that form. It also writes down the contract between this server and the hosted Nowline Pro server, which this repo owns and the Pro side follows.
+
+**Milestone:** m4.17. Depends on m4.8 (`@nowline/mcp`) and m4.16 (the `roadmap` skill names the tools). Source: decision r1.f5 of the r1 estate review (lolay/nowline#245).
+
+**Status:** planned.
+
+## Why rename
+
+- **Bare verbs have no subject.** `read`, `list`, `create`, `update` and `delete` say nothing about what they touch. A user running both connectors gets two `create` tools, one writing a local file and one saving to the cloud, told apart only by the server prefix. `create_roadmap` and a clear description carry the meaning on their own.
+- **Peers agree on the form.** Figma (`get_design_context`, `create_new_file`), Excalidraw (`create_view`, `read_me`), draw.io (`create_diagram`, `get_drawio_reference`), Mermaid Chart (`display_mermaid`, `save_diagram`) and Miro (`board_create`, `content_search`) all use snake_case. MCP itself does not mandate a format; [SEP-986](https://modelcontextprotocol.io/community/seps/986-specify-format-for-tool-names) proposes one and lists snake_case as the common choice.
+- **The Figma model fits.** Figma's desktop server and remote server use the same names where they overlap, and the remote server is a superset. That is the relationship between Nowline and Nowline Pro.
+
+Peer tool lists, as of 2026-12: [Figma](https://developers.figma.com/docs/figma-mcp-server/tools-and-prompts), [Excalidraw](https://claude.com/connectors/excalidraw-app-demo), [draw.io](https://github.com/jgraph/drawio-mcp), [Mermaid Chart](https://claude.com/connectors/mermaid-chart), [Miro](https://developers.miro.com/docs/miro-mcp-tools).
+
+## Naming rules
+
+1. snake_case, `verb_noun`.
+2. A tool that acts on a roadmap ends in `_roadmap` (`_roadmaps` for a collection).
+3. A tool that returns reference data starts with `get_` (one payload) or `list_` (one vocabulary).
+4. No two tools in either server share a name unless they share a meaning (see the contract categories).
+
+## The contract
+
+This repo owns the contract. `lolay/nowline-api` `specs/mcp.md` refers to this section and does not restate it. Nowline Pro is a **superset** of Nowline: every tool here exists in Pro, and Pro adds cloud tools.
+
+Each OSS tool is in one of two categories:
+
+- **Same.** Works on `source` and returns a result, with no local files involved. Pro serves it under the same name, with the same arguments and the same result shapes. The OSS `inputSchema` and `outputSchema` (published by `tools/list` of the released `@nowline/mcp`) are the reference Pro conforms to.
+- **Redefined.** Works on local files by `path`. Pro is remote and cannot see the user's disk, so it keeps the name and gives it the cloud meaning: the same operation on a cloud roadmap addressed by `id`. Pro owns those arguments.
+
+A Pro-only tool takes a name no OSS tool uses.
+
+| Purpose | Today | New name | Category | Pro |
+|---|---|---|---|---|
+| Check source | `validate` | `validate_roadmap` | same | same |
+| Draw in chat | `render` | `render_roadmap` | same | same |
+| Export a file format | `export` | `export_roadmap` | same | same (Pro returns bytes; it writes no local file) |
+| Text and AST JSON | `convert` | `convert_roadmap` | same | same |
+| Option vocabulary | `capabilities` | `get_capabilities` | same | same |
+| One vocabulary each | `list-themes`, `list-icons`, `list-locales`, `list-formats`, `list-templates` | `list_themes`, `list_icons`, `list_locales`, `list_formats`, `list_templates` | same | same |
+| DSL reference | `reference` | `get_reference` | same | same |
+| Example roadmaps | `examples` | `get_examples` | same | same |
+| DSL key vocabulary | `schema` | `get_schema` | same | same |
+| Portable link | `share` | `share_roadmap` | redefined | link to a saved cloud roadmap |
+| Library | `list` | `list_roadmaps` | redefined | the caller's cloud roadmaps |
+| Open one | `read` | `read_roadmap` | redefined | by `id` |
+| Save a new one | `create` | `create_roadmap` | redefined | in the cloud; the agent asks the user before saving |
+| Save changes | `update` | `update_roadmap` | redefined | by `id` |
+| Remove | `delete` | `delete_roadmap` | redefined | by `id` |
+| Find | none | none | Pro only | `search_roadmaps` |
+
+`export_roadmap`'s file delivery (`output`, `delivery: "file"`) is local behavior; Pro supports the inline delivery only. That is the one argument-level exception to "same", and it is Pro's to document.
+
+Out of scope here: the server display names and registry ids (`specs/releasing.md` § MCP publishing artifacts), resources, prompts and the skill's own name.
+
+**When OSS adds a tool**, it is in the "same" category unless it touches local files, and Pro picks it up. A new tool takes a name under the rules above.
+
+## Migration
+
+Pre-1.0, so a minor release carries the change.
+
+1. **Rename, with aliases (one minor release).** Register every tool under its new name. Also register each old name as an alias: the same handler, schemas and annotations, with a description that starts `Deprecated: use <new name>. Removed in the next minor release.` and no other text, so it costs few tokens. The new names carry the full descriptions.
+2. **Remove the aliases** in the next minor release.
+
+The alias release doubles the tool count in `tools/list`. That is the cost of not breaking prompts and allowlists (`mcp__nowline__render`) on upgrade.
+
+## Changes
+
+The worker greps for every old name; this list is the known set at the time of writing, not a substitute for the grep.
+
+- `packages/mcp/src/server.ts`: the 19 tool registrations (18 `registerTool`, plus `registerAppTool` for render), the server `instructions` text, tool descriptions that mention other tools, and the alias registration. `_meta.ui.resourceUri` stays on the render tool.
+- `packages/mcp/src/prompts.ts`, `capabilities.ts`, `diagnostics.ts`, `ui/payload.ts`: tool-name references.
+- `packages/mcp/scripts/mcp-claude-e2e.mjs` (`--allowedTools mcp__nowline__validate,mcp__nowline__render`) and `verify-mcpb-staging.mjs`.
+- `packages/mcp/README.md`. (`manifest.json` lists no tools today; check it still doesn't.)
+- `plugins/nowline/skills/roadmap/` (`SKILL.md` and `references/`): about 22 tool-name mentions.
+- Specs: `specs/mcp.md` (the Shared tool contract and Additional OSS tools tables become one table that points here; the annotations table; every prose mention), `specs/releasing.md` (the hard rule "Tool names stay identical across OSS and Pro" becomes "The OSS/Pro tool contract is `specs/mcp-tool-names.md`"), `specs/agent-skill.md`, `specs/architecture.md`, `specs/cli.md`, `specs/rendering.md`, `specs/working-calendar.md`. Leave `specs/handoffs/` and `CHANGELOG.md` history alone.
+- `.changelog/`: one fragment with a `changed` block (the rename) and a `deprecated` block (the old names, removed next minor).
+
+## Testing
+
+- A test asserts the exact `tools/list` name set: the 19 new names plus the 19 aliases in the alias release, and only the new names after it. It fails if a tool is added or renamed without updating it.
+- A test calls an alias and the new name with the same input and asserts identical results.
+- The existing suites (`mcp.smoke.test.ts` and the others under `packages/mcp/test/`) pass with the new names; update their call sites, not their assertions.
+- `make pre-push`, plus the MCP harness gate CI runs.
+
+## Implementation
+
+### s1 - Rename with aliases [exec]
+
+The rename, aliases, tests, skill, specs and changelog above, in one PR. Review tier [study]: it changes the published tool contract.
+
+Done when: `tools/list` returns the new names and the aliases; the name-set and alias tests pass; no old name remains outside the alias registration, the changelog fragment, `CHANGELOG.md` history and `specs/handoffs/`; `specs/mcp.md` and `specs/releasing.md` state the contract by pointing here; `make pre-push` is green; the PR is merge-ready.
+
+### s2 - Remove the aliases [fast]
+
+In the minor release after s1 ships: delete the alias registration and its test cases, update the name-set test, and add a `removed` changelog block.
+
+Done when: `tools/list` returns only the new names and `make pre-push` is green.
