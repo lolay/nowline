@@ -622,6 +622,7 @@ Extend IDE support beyond VS Code/Cursor. Depends on m3 (LSP server) and is inde
 - Obsidian plugin (edit + inline preview)
 - Neovim LSP config
 - JetBrains plugin
+- Publish the grammar for editors outside VS Code: `grammars/nowline.tmLanguage.json`, or the keyword, key and enum vocabulary it holds, in an npm package, so the JetBrains plugin (which bundles the TextMate grammar) and Neovim's TextMate plugins consume it instead of copying it. Today only the VS Code extension ships it. From the r1 estate review (r1.f13, lolay/nowline#245).
 
 Spec: [`specs/ide.md`](./ide.md)
 
