@@ -181,6 +181,8 @@ A single job with one matrix of four cells. `needs: build` means every cell of t
 
 The workflow-wide grant is `contents: write`. The `publish` job adds `id-token: write` (the OIDC token npm `--provenance` and the attestation sign with) and `attestations: write` (storing the attestation). GitHub applies a job's `permissions` to every cell of its matrix, so the `vscode` and `action-mirror` cells hold them too; none of their steps requests a token. The `cut-release` and `build` jobs get neither. A reader who wants the grant on one cell only would split `github-release` and `npm` out of the matrix.
 
+Provenance needs two things of every publisher. The job needs `id-token: write`: the `canary.yml` job that runs `make publish-npm` for `@next` has it too. And each published package's `package.json` needs `repository.url` set to `https://github.com/lolay/nowline.git` with its `directory`, or npm rejects the statement; `scripts/test/npm-provenance.test.mjs` checks that for every `@nowline/*` package.
+
 Releases from before this change carry no `SHA256SUMS` and no attestation. A consumer's check is in [`specs/cli-distribution.md` § Verify a download](./cli-distribution.md#verify-a-download). Nothing here was exercised by a real release before merge: the first tag after it is the first run of the attest step and of `npm publish --provenance`, so watch that release's `publish` job.
 
 The matrix uses `fail-fast: false` so a flaky npm publish does not cancel an in-flight Marketplace publish or the github-release/tap cell.

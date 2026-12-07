@@ -3,6 +3,11 @@
     "version": "0.14.0",
     "description": "Exports a Nowline roadmap as a PNG image.",
     "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/lolay/nowline.git",
+        "directory": "packages/export-png"
+    },
     "engines": {
         "node": ">=22",
         "pnpm": ">=11"

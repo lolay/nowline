@@ -3,6 +3,11 @@
     "version": "0.14.0",
     "description": "Nowline language server — powers editor features like error checking, autocomplete, and hovers in VS Code, Cursor, and other editors.",
     "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/lolay/nowline.git",
+        "directory": "packages/lsp"
+    },
     "engines": {
         "node": ">=22",
         "pnpm": ">=11"

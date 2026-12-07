@@ -3,6 +3,11 @@
     "version": "0.14.0",
     "description": "Shared building blocks for Nowline's exporters — fonts, units, page sizes, and common types.",
     "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/lolay/nowline.git",
+        "directory": "packages/export-core"
+    },
     "engines": {
         "node": ">=22",
         "pnpm": ">=11"

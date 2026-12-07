@@ -259,13 +259,15 @@ describe('decodeText', () => {
     });
 
     it('throws an Error subclass with a name and message', () => {
+        let caught: unknown;
         try {
             decodeText('!!');
         } catch (err) {
-            expect(err).toBeInstanceOf(Error);
-            expect((err as Error).name).toBe('ShareDecodeError');
-            expect((err as Error).message).toMatch(/base64url/);
+            caught = err;
         }
+        expect(caught).toBeInstanceOf(Error);
+        expect((caught as Error).name).toBe('ShareDecodeError');
+        expect((caught as Error).message).toMatch(/base64url/);
     });
 });
 

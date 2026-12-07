@@ -3,6 +3,11 @@
     "version": "0.14.0",
     "description": "Loads Nowline project settings (the .nowlinerc file) for the CLI and editor integrations.",
     "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/lolay/nowline.git",
+        "directory": "packages/config"
+    },
     "engines": {
         "node": ">=22",
         "pnpm": ">=11"
