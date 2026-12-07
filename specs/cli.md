@@ -259,6 +259,14 @@ nowline roadmap.nowline --dry-run --diagnostic-format json
 
 Exit 0 on success, 1 on validation error. Warnings never change the exit code. Diagnostics go to stderr; see [Diagnostics](#diagnostics) for `--diagnostic-format`.
 
+`--dry-run` writes nothing to stdout, `-o -` included; diagnostics still go to stderr. A caller that wants to validate and get the AST from one run drops `--dry-run` and writes to stdout instead, which touches no file (see [Stdout](#stdout)):
+
+```bash
+nowline - --format=json -o - --diagnostic-format json --no-includes
+# exit 0: AST on stdout, JSON diagnostics (warnings) on stderr, if any
+# exit 1: stdout empty, JSON diagnostics on stderr
+```
+
 ### `--mcp [--port <n>]` (m4.8)
 
 Start a local MCP server that exposes the CLI's capabilities as a typed MCP tool surface.
@@ -383,7 +391,8 @@ The exception is a default render output that resolves to the input file's real 
 
 ### Stdout
 
-- `-o -` is the only way to write to stdout (Unix dash convention; matches mmdc, d2, pandoc, ffmpeg).
+- `-o -` is the only way to write to stdout (Unix dash convention; matches mmdc, d2, pandoc, ffmpeg). It never creates or writes a file, so a validator that embeds the CLI can use it as a side-effect-free way to get the output.
+- A run that fails validation (exit 1) writes nothing to stdout, so a caller can treat non-empty stdout as the output of a valid source.
 - Textual formats (svg, html, mermaid, json, .nowline, msproj) always work on stdout.
 - Binary formats (png, pdf, xlsx) on stdout: work if stdout is a pipe; refused with exit 2 if stdout is a TTY (`nowline: binary output (png) to terminal refused; use -o or pipe to a file`). Curl convention.
 
