@@ -477,8 +477,8 @@ Spec: [`specs/embed.md`](./embed.md) § GitHub Action
 - New `packages/embed/` package, published to npm in lock-step with the rest of the workspace.
 - esbuild script emits `dist/nowline.min.js` (IIFE), `dist/nowline.esm.js` (ESM), and source maps; CI bundle-size gate at 175 KB gzipped (first measurement landed at ~163 KB; budget headroom buys ~12 KB for incremental growth and still beats Mermaid's 200 KB by a comfortable margin).
 - happy-dom smoke covers auto-scan replacement, multi-block style isolation, manual `nowline.render`, and the once-per-page `include`-warning behaviour.
-- Distribution: branded CDN at `embed.nowline.{io,dev}` (Firebase-Hosted, two projects, per-PR ephemeral channels). GitHub `embed-dev` / `embed-prod` environments wired from [`nowline-infra`](https://github.com/lolay/nowline-infra) terraform outputs (2026-05-28). `embed.nowline.dev/nowline.min.js` live 2026-05-26; `embed.nowline.io/{X.Y.Z,X.Y,latest}/nowline.min.js` live 2026-05-28 via `release.yml` tag-driven prod deploy (`v0.4.2`). See [`specs/handoffs/handoff-m4-embed.md`](./handoffs/handoff-m4-embed.md) § "What shipped" and [`nowline-infra/ops/embed-deploy.md`](https://github.com/lolay/nowline-infra/blob/main/ops/embed-deploy.md) § Verification. **Since retired:** both hosts are gone and jsDelivr is the only CDN channel; see [`embed.md`](./embed.md) § Distribution.
-- Share-link generator (2026-05-28, `v0.4.2`): `share` and `sourceUrl` `initialize()` options append a "Share on Nowline" anchor beneath each rendered diagram, encoding the source via the OSS share-link grammar (`#text=` / `#url=`). Canonical contract in [`specs/embed.md`](./embed.md) § Share on Nowline; consumed by [`lolay/nowline-app`](https://github.com/lolay/nowline-app) m5b (Free anonymous share modes).
+- Distribution: branded CDN at `embed.nowline.{io,dev}` (Firebase-Hosted, two projects, per-PR ephemeral channels). GitHub `embed-dev` / `embed-prod` environments wired from [`infra/` in `lolay/nowline-commercial`](https://github.com/lolay/nowline-commercial/tree/main/infra) terraform outputs (2026-05-28). `embed.nowline.dev/nowline.min.js` live 2026-05-26; `embed.nowline.io/{X.Y.Z,X.Y,latest}/nowline.min.js` live 2026-05-28 via `release.yml` tag-driven prod deploy (`v0.4.2`). See [`specs/handoffs/handoff-m4-embed.md`](./handoffs/handoff-m4-embed.md) § "What shipped" and [`infra/ops/embed-deploy.md`](https://github.com/lolay/nowline-commercial/blob/main/infra/ops/embed-deploy.md) in `lolay/nowline-commercial` § Verification. **Since retired:** both hosts are gone and jsDelivr is the only CDN channel; see [`embed.md`](./embed.md) § Distribution.
+- Share-link generator (2026-05-28, `v0.4.2`): `share` and `sourceUrl` `initialize()` options append a "Share on Nowline" anchor beneath each rendered diagram, encoding the source via the OSS share-link grammar (`#text=` / `#url=`). Canonical contract in [`specs/embed.md`](./embed.md) § Share on Nowline; consumed by [`app/` in `lolay/nowline-commercial`](https://github.com/lolay/nowline-commercial/tree/main/app) m5b (Free anonymous share modes).
 
 Single-file mode: the embed warns once and skips `include` directives. Multi-file rendering remains the CLI's / m3.5 action's job.
 
@@ -530,21 +530,21 @@ MCP server milestone. Ships one TypeScript package (`@nowline/mcp`, `packages/mc
 
 Why this exists: today an agent calling the CLI passes untyped arguments and parses unstructured text output. `@nowline/mcp` exposes a typed, discoverable tool surface so harnesses get IDE-quality type hints on inputs, machine-readable structured output (every tool declares an `outputSchema`), behavior hints via standard tool annotations (`readOnlyHint` / `idempotentHint` / `destructiveHint`), and an optional in-chat rendered preview instead of raw SVG text. Three resources prime models to emit valid `.nowline` unprompted, and three prompts script the common create / fix / convert workflows.
 
-**Tool surface** (the eight shared tools share names with the Nowline Pro MCP contract — identical across local and cloud so agents graduate with zero relearning; Pro adds `search` + push/pull. `convert`, `capabilities`, and the `list-*` discovery family are OSS conveniences Pro may mirror):
+**Tool surface** (names as renamed in m4.17; the OSS/Pro contract is [`specs/mcp-tool-names.md`](./mcp-tool-names.md). Pro adds `search_roadmaps` + push/pull):
 
 | Tool | Input | Output |
 |------|-------|--------|
-| `validate` | source text or local path | structured diagnostics |
-| `render` | source / path + render options | SVG image resource + file path |
-| `read` | local path | source text |
-| `create` | local path + source | created path |
-| `update` | local path + source | updated path |
-| `delete` | local path | confirmation |
-| `list` | directory | `.nowline` file list |
-| `export` | source / path + format + options | image/document resource + file path |
-| `convert` | source / path + `to: json\|nowline` | converted text (+ structured AST) |
-| `capabilities` | — | all option vocabularies in one call (themes / icons / locales / formats / templates) |
-| `list-themes` / `list-icons` / `list-locales` / `list-formats` / `list-templates` | — | one vocabulary slice each (granular projections of `capabilities`) |
+| `validate_roadmap` | source text or local path | structured diagnostics |
+| `render_roadmap` | source / path + render options | SVG image resource + file path |
+| `read_roadmap` | local path | source text |
+| `create_roadmap` | local path + source | created path |
+| `update_roadmap` | local path + source | updated path |
+| `delete_roadmap` | local path | confirmation |
+| `list_roadmaps` | directory | `.nowline` file list |
+| `export_roadmap` | source / path + format + options | image/document resource + file path |
+| `convert_roadmap` | source / path + `to: json\|nowline` | converted text (+ structured AST) |
+| `get_capabilities` | — | all option vocabularies in one call (themes / icons / locales / formats / templates) |
+| `list_themes` / `list_icons` / `list_locales` / `list_formats` / `list_templates` | — | one vocabulary slice each (granular projections of `get_capabilities`) |
 
 **Resources:**
 
@@ -562,7 +562,7 @@ Why this exists: today an agent calling the CLI passes untyped arguments and par
 
 **CLI integration (`--mcp` mode flag):** the `nowline` binary adds `--mcp` as a mode flag alongside `--serve` and `--init` to start the MCP server in stdio mode. `npx @nowline/mcp` is the canonical harness-install path; `nowline --mcp` is the power-user equivalent that reuses the installed binary without a separate package.
 
-**Open-core boundary:** `@nowline/mcp` is purely local — no network, no auth, no cloud endpoints. At most a docs-only "upgrade to Nowline Pro" text pointer. Pro `search` + push/pull and OAuth-gated access to cloud-stored roadmaps live in the proprietary Nowline Pro MCP server (`nowline-api/services/mcp`, Go, OAuth).
+**Open-core boundary:** `@nowline/mcp` is purely local — no network, no auth, no cloud endpoints. At most a docs-only "upgrade to Nowline Pro" text pointer. Pro `search` + push/pull and OAuth-gated access to cloud-stored roadmaps live in the proprietary Nowline Pro MCP server (`api/services/mcp` in `lolay/nowline-commercial`, Go, OAuth).
 
 **Distribution (marketplace-first, from `lolay/nowline` via `release.yml`, independent of the `.vsix`):**
 
@@ -578,7 +578,7 @@ Harnesses with no marketplace (Claude Code, Codex CLI) use the MCP CLI form via 
 
 **Branding:** display name "Nowline" (local OSS, no account); publishing id `nowline` (bare, no `-oss` suffix); registry id `io.nowline/nowline`; `.mcpb` manifest `name: nowline`. The display name stays "Nowline" after the hosted server ships; that server is "Nowline Pro" (id `nowline-pro`). See [`specs/mcp.md`](./mcp.md) and [`specs/releasing.md`](./releasing.md) for the full naming/publishing-id convention.
 
-Depends on: m1 (DSL + parser + validator), m2a (CLI binary for `--mcp` flag), m2b (layout + renderer — `render` + `export` tools), m3a (LSP — optional, enables richer navigation tools via LSP-backed results), m4.7 (`@nowline/browser` + `@nowline/preview-shell` — required only for the optional MCP Apps UI variant; basic stdio operation is independent of m4.7).
+Depends on: m1 (DSL + parser + validator), m2a (CLI binary for `--mcp` flag), m2b (layout + renderer — `render_roadmap` + `export_roadmap` tools), m3a (LSP — optional, enables richer navigation tools via LSP-backed results), m4.7 (`@nowline/browser` + `@nowline/preview-shell` — required only for the optional MCP Apps UI variant; basic stdio operation is independent of m4.7).
 
 Spec: [`specs/mcp.md`](./mcp.md)
 
@@ -748,7 +748,7 @@ m2l, m2m, and m2n are positioned in the m2 series logically (CLI distribution po
 
 m4.5 and m4.6 are independent post-m4.7 add-ons — m4.5 extends IDE coverage (Obsidian, Neovim, JetBrains) and only needs m3a; m4.6 extends Windows install coverage (Scoop, WinGet) and only needs m2a + m2l. Either can ship first; the `.5 / .6` numbering reflects ordering of the proposals, not a dependency. Neither depends on m4.7 or m4.8.
 
-m4.8 (MCP server, `@nowline/mcp`) needs m1 (DSL + parser + validator) and m2b (layout + renderer, for `render` and `export` tools) as its core dependencies. m3a (LSP) is optional — richer navigation tools can use LSP-backed results. The chain places m4.8 after m4.7 because the optional MCP Apps UI variant requires `@nowline/browser` + `@nowline/preview-shell`; basic stdio operation is independent of m4.7 and could ship earlier. m4.5 and m4.6 are independent of m4.8.
+m4.8 (MCP server, `@nowline/mcp`) needs m1 (DSL + parser + validator) and m2b (layout + renderer, for `render_roadmap` and `export_roadmap` tools) as its core dependencies. m3a (LSP) is optional — richer navigation tools can use LSP-backed results. The chain places m4.8 after m4.7 because the optional MCP Apps UI variant requires `@nowline/browser` + `@nowline/preview-shell`; basic stdio operation is independent of m4.7 and could ship earlier. m4.5 and m4.6 are independent of m4.8.
 
 m4.9 (OSS MCP marketplace distribution) depends on m4.8 — it automates registry publish + `.mcpb` build/attach and documents/tracks the manual Claude Desktop + Gemini channels deferred from m4.8. m4.5 and m4.6 are independent of m4.9.
 

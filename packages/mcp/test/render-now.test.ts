@@ -41,10 +41,13 @@ afterAll(async () => {
     rmSync(tmpDir, { recursive: true, force: true });
 });
 
-function call(name: 'render' | 'export' | 'validate', extra: Record<string, unknown>) {
+function call(
+    name: 'render_roadmap' | 'export_roadmap' | 'validate_roadmap',
+    extra: Record<string, unknown>,
+) {
     const base: Record<string, unknown> = { source: SOURCE };
-    if (name === 'render') Object.assign(base, { format: 'svg', preview: false });
-    if (name === 'export') Object.assign(base, { format: 'svg' });
+    if (name === 'render_roadmap') Object.assign(base, { format: 'svg', preview: false });
+    if (name === 'export_roadmap') Object.assign(base, { format: 'svg' });
     return client.callTool({ name, arguments: { ...base, ...extra } });
 }
 
@@ -55,29 +58,29 @@ function text(result: Awaited<ReturnType<typeof call>>): string {
 describe('@nowline/mcp: default now', () => {
     it('draws the now-line at the date in the timezone argument', async () => {
         // 26 hours apart, so the two zones never share a civil date.
-        const east = await call('render', { timezone: '+14:00' });
-        const west = await call('render', { timezone: '-12:00' });
+        const east = await call('render_roadmap', { timezone: '+14:00' });
+        const west = await call('render_roadmap', { timezone: '-12:00' });
         expect(east.isError).toBeFalsy();
         expect(west.isError).toBeFalsy();
         expect(text(east)).not.toBe(text(west));
     });
 
     it('draws a different picture for each weekend date', async () => {
-        const saturday = await call('render', { now: '2026-10-17' });
-        const sunday = await call('render', { now: '2026-10-18' });
-        const monday = await call('render', { now: '2026-10-19' });
+        const saturday = await call('render_roadmap', { now: '2026-10-17' });
+        const sunday = await call('render_roadmap', { now: '2026-10-18' });
+        const monday = await call('render_roadmap', { now: '2026-10-19' });
         expect(text(saturday)).not.toBe(text(sunday));
         expect(text(sunday)).not.toBe(text(monday));
     });
 
     it('lets an explicit now win over the timezone', async () => {
-        const east = await call('render', { now: '2025-01-08', timezone: '+14:00' });
-        const west = await call('render', { now: '2025-01-08', timezone: '-12:00' });
+        const east = await call('render_roadmap', { now: '2025-01-08', timezone: '+14:00' });
+        const west = await call('render_roadmap', { now: '2025-01-08', timezone: '-12:00' });
         expect(text(east)).toBe(text(west));
     });
 
     it('rejects an unknown timezone as an input error on render, export and validate', async () => {
-        for (const name of ['render', 'export', 'validate'] as const) {
+        for (const name of ['render_roadmap', 'export_roadmap', 'validate_roadmap'] as const) {
             const result = await call(name, { timezone: 'Mars/Olympus' });
             expect(result.isError, name).toBe(true);
             const { error } = JSON.parse(text(result)) as {
@@ -89,7 +92,7 @@ describe('@nowline/mcp: default now', () => {
     });
 
     it('accepts now and timezone on validate', async () => {
-        const result = await call('validate', { now: '2025-01-08', timezone: 'UTC' });
+        const result = await call('validate_roadmap', { now: '2025-01-08', timezone: 'UTC' });
         expect(result.isError).toBeFalsy();
     });
 });

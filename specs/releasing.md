@@ -279,7 +279,7 @@ This section is the canonical record for how Nowline MCP artifacts are named and
 **Hard rules:**
 - OSS stays `@nowline/mcp` (Apache-2.0) on npm + public MCP registry (`io.nowline/nowline`) + `.mcpb` (`name: nowline`).
 - The Pro artifact and any bundle that wires it are proprietary "Nowline Pro" artifacts shipped only from the proprietary side — never from `lolay/nowline`, and never listed in this repo's plugin marketplace.
-- Tool names stay identical across OSS and Pro (`validate`, `render`, `read`, etc.); only the server display name + id differ.
+- The OSS/Pro tool contract is [`specs/mcp-tool-names.md`](./mcp-tool-names.md): the names, which tools match across the two servers, and which Pro redefines. Only the server display name + id differ.
 - Do NOT re-publish or rename the already-published `.vsix` (`nowline.vscode-nowline`) or Cursor extension to apply this convention. It is a going-forward-only change.
 
 **Operand-first descriptions on every listing (regardless of phase):**

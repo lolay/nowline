@@ -21,6 +21,18 @@ npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills]
 
 `nowline --mcp` is the same server from the `nowline` CLI, with the same flags. To register it with an agent, run `nowline --mcp-install`, or install the [Nowline plugin](../../plugins/nowline/README.md).
 
+## Tools
+
+Tool names are snake_case `verb_noun`. The names, the OSS/Pro contract and the rules behind them are in [`specs/mcp-tool-names.md`](../../specs/mcp-tool-names.md); arguments and behavior are in [`specs/mcp.md`](../../specs/mcp.md).
+
+| Group | Tools |
+|-------|-------|
+| Check, draw, export | `validate_roadmap`, `render_roadmap`, `export_roadmap`, `convert_roadmap`, `share_roadmap` |
+| Local files | `list_roadmaps`, `read_roadmap`, `create_roadmap`, `update_roadmap`, `delete_roadmap` |
+| Reference data | `get_capabilities`, `get_reference`, `get_examples`, `get_schema`, `list_themes`, `list_icons`, `list_locales`, `list_formats`, `list_templates` |
+
+**Renamed.** Each tool used to have a bare or kebab-case name (`render`, `list-themes`). The old names still work as deprecated aliases for one minor release and are removed in the next, so change prompts and allowlists such as `mcp__nowline__render` to `mcp__nowline__render_roadmap`. An alias shows `Deprecated: use <new name>` as its description.
+
 ## The roadmap skill
 
 The server serves the plugin's `roadmap` [Agent Skill](https://agentskills.io/specification) (`skill://roadmap/SKILL.md`) to hosts that load skills from MCP servers, such as Claude Code. The plugin ships the same skill itself, so its MCP config passes `--no-skills`. Details: [`specs/mcp.md` § Skills](../../specs/mcp.md#skills).

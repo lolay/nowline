@@ -5,11 +5,11 @@ description: Create, edit, validate, render and export product and engineering r
 
 # Nowline roadmaps
 
-Roadmaps are `.nowline` text, a plain-text DSL. It is not JSON, YAML or Mermaid. Every `source` parameter takes `.nowline` text, except `convert` with `to: "nowline"`, which takes a JSON AST. Use the Nowline MCP tools; don't draw a roadmap by hand.
+Roadmaps are `.nowline` text, a plain-text DSL. It is not JSON, YAML or Mermaid. Every `source` parameter takes `.nowline` text, except `convert_roadmap` with `to: "nowline"`, which takes a JSON AST. Use the Nowline MCP tools; don't draw a roadmap by hand.
 
 ## 1. Before writing
 
-Call `capabilities` once for the themes, icons, locales and templates. Call `reference` (condensed) for syntax, and `examples` with a name when you need a pattern. Never use a keyword or property the reference doesn't list.
+Call `get_capabilities` once for the themes, icons, locales and templates. Call `get_reference` (condensed) for syntax, and `get_examples` with a name when you need a pattern. Never use a keyword or property the reference doesn't list.
 
 ## 2. Write
 
@@ -24,16 +24,16 @@ Call `capabilities` once for the themes, icons, locales and templates. Call `ref
 
 ## 3. Validate and fix
 
-`render` validates and draws in one call. When it returns `ok: false`, fix each diagnostic by its `NL.E####` code, using the `suggestion` when there is one, then render again. Warnings (`NL.W####`) don't fail the render but usually mean something was ignored, so read them too. Read the returned layout `insights`: they say what reflowed. For a final visual check, call `render` with `review: true`. Use `validate` alone only when nothing needs drawing.
+`render_roadmap` validates and draws in one call. When it returns `ok: false`, fix each diagnostic by its `NL.E####` code, using the `suggestion` when there is one, then render again. Warnings (`NL.W####`) don't fail the render but usually mean something was ignored, so read them too. Read the returned layout `insights`: they say what reflowed. For a final visual check, call `render_roadmap` with `review: true`. Use `validate_roadmap` alone only when nothing needs drawing.
 
 ## 4. Present
 
-`render` is the default presentation. `export` produces the artifact, and only sometimes a file. With a configured root folder, pdf, xlsx and png are saved there and the result names the path, so leave `delivery` and `output` unset. Without one they come back inline. Svg, html, mermaid and msproj come back inline as text by default; hand that to the user as a downloadable file of that type. When the user wants a file saved on disk, pass `delivery: "file"` (or an `output` name). Say a file was saved only when the result returns a path. Call `share` only when the user asks for a link.
+`render_roadmap` is the default presentation. `export_roadmap` produces the artifact, and only sometimes a file. With a configured root folder, pdf, xlsx and png are saved there and the result names the path, so leave `delivery` and `output` unset. Without one they come back inline. Svg, html, mermaid and msproj come back inline as text by default; hand that to the user as a downloadable file of that type. When the user wants a file saved on disk, pass `delivery: "file"` (or an `output` name). Say a file was saved only when the result returns a path. Call `share_roadmap` only when the user asks for a link.
 
 ## 5. Files
 
-`list`, `read`, `create`, `update` and `delete` take paths inside the server's roots. When a path fails with `NL.MCP.OUT_OF_ROOT`, the tools that take `source` (`validate`, `render`, `export`, `share`, `convert`) can take the text instead. The file tools have no substitute: say the file is outside the folder the server can reach, and how to point it at the project (`--root <dir>` on the server, or `nowline --mcp-install`). Never report the operation done.
+`list_roadmaps`, `read_roadmap`, `create_roadmap`, `update_roadmap` and `delete_roadmap` take paths inside the server's roots. When a path fails with `NL.MCP.OUT_OF_ROOT`, the tools that take `source` (`validate_roadmap`, `render_roadmap`, `export_roadmap`, `share_roadmap`, `convert_roadmap`) can take the text instead. The file tools have no substitute: say the file is outside the folder the server can reach, and how to point it at the project (`--root <dir>` on the server, or `nowline --mcp-install`). Never report the operation done.
 
 ## 6. Convert
 
-For Mermaid, MS Project, Excel, Google Sheets or CSV, read `references/conversions.md`, write the `.nowline`, then run section 3. `convert` with JSON is AST conversion only. It does not read those formats.
+For Mermaid, MS Project, Excel, Google Sheets or CSV, read `references/conversions.md`, write the `.nowline`, then run section 3. `convert_roadmap` with JSON is AST conversion only. It does not read those formats.

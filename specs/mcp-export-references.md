@@ -18,7 +18,7 @@ Last verified: 2026-06-18.
   the inline text still appears and IDE agents can save it.
 - **Inline bytes are a last-resort fallback** (no configured root), because
   Claude Desktop silently drops binary blocks and large base64 bloats context.
-- **`share` link** covers hosts with no disk (ChatGPT / remote connectors).
+- **`share_roadmap` link** covers hosts with no disk (ChatGPT / remote connectors).
 
 ## The core constraint (Claude Desktop)
 
@@ -45,7 +45,7 @@ return clean text and nudge the model via `instructions` / tool description.
 | Cursor | yes (agentic IDE) | yes (+ download btn) | not rendered | no | partial | binary→disk; inline image fallback |
 | VS Code Copilot | yes (IDE) | yes (thumbnails) | save/download via `ui/download-file` | no | yes (host) | binary→disk; `ui/download-file` works here |
 | Goose | yes (local) | yes | — | no | no (uses MCP-UI, not MCP Apps) | binary→disk |
-| ChatGPT (Apps SDK) | **no** (remote) | widget-only | n/a | no | widget model | preview widget + `share` link |
+| ChatGPT (Apps SDK) | **no** (remote) | widget-only | n/a | no | widget model | preview widget + `share_roadmap` link |
 
 Notes:
 - Cursor can gate inline images off per-server (e.g. playwright-mcp's

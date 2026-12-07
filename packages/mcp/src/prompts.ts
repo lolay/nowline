@@ -96,7 +96,7 @@ export function registerPrompts(server: McpServer): void {
         ({ source, diagnostics }) => {
             const diagSection = diagnostics
                 ? `\n\nDiagnostics (JSON):\n\`\`\`json\n${diagnostics}\n\`\`\``
-                : '\n\nFirst call the `validate` tool on the source to get the current diagnostics.';
+                : '\n\nFirst call the `validate_roadmap` tool on the source to get the current diagnostics.';
             return {
                 messages: [
                     referenceMessage(),

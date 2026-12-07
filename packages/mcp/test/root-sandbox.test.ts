@@ -132,7 +132,7 @@ function allText(result: ToolResult): string {
         .join('\n');
 }
 
-/** Diagnostic codes from a `validate` result or a diagnostics error response. */
+/** Diagnostic codes from a `validate_roadmap` result or a diagnostics error response. */
 function diagnosticCodes(result: ToolResult): string[] {
     const structured =
         (result.structuredContent as { diagnostics?: { code: string }[] } | undefined) ??
@@ -144,38 +144,40 @@ function diagnosticCodes(result: ToolResult): string[] {
 
 describe('file tools accept only .nowline paths', () => {
     it('read refuses a non-.nowline file inside the root', async () => {
-        const result = await call('read', { path: '.env' });
+        const result = await call('read_roadmap', { path: '.env' });
         expect(errorCode(result)).toBe('NL.MCP.INPUT');
         expect(allText(result)).not.toContain('SECRET_TOKEN');
     });
 
     it('create refuses a non-.nowline target and writes nothing', async () => {
-        const result = await call('create', { path: 'new.txt', source: roadmap('New') });
+        const result = await call('create_roadmap', { path: 'new.txt', source: roadmap('New') });
         expect(errorCode(result)).toBe('NL.MCP.INPUT');
         expect(existsSync(path.join(root, 'new.txt'))).toBe(false);
     });
 
     it('update refuses a non-.nowline target and leaves it unchanged', async () => {
-        const result = await call('update', { path: 'notes.txt', source: roadmap('New') });
+        const result = await call('update_roadmap', { path: 'notes.txt', source: roadmap('New') });
         expect(errorCode(result)).toBe('NL.MCP.INPUT');
         expect(readFileSync(path.join(root, 'notes.txt'), 'utf-8')).toBe('not a roadmap\n');
     });
 
     it('delete refuses a non-.nowline target and leaves it in place', async () => {
-        const result = await call('delete', { path: 'notes.txt' });
+        const result = await call('delete_roadmap', { path: 'notes.txt' });
         expect(errorCode(result)).toBe('NL.MCP.INPUT');
         expect(existsSync(path.join(root, 'notes.txt'))).toBe(true);
     });
 
     it('a path input to render and validate must be .nowline', async () => {
-        expect(errorCode(await call('render', { path: '.env', preview: false }))).toBe(
+        expect(errorCode(await call('render_roadmap', { path: '.env', preview: false }))).toBe(
             'NL.MCP.INPUT',
         );
-        expect(errorCode(await call('validate', { path: 'notes.txt' }))).toBe('NL.MCP.INPUT');
+        expect(errorCode(await call('validate_roadmap', { path: 'notes.txt' }))).toBe(
+            'NL.MCP.INPUT',
+        );
     });
 
     it('still reads a .nowline file inside the root', async () => {
-        const result = await call('read', { path: 'ok.nowline' });
+        const result = await call('read_roadmap', { path: 'ok.nowline' });
         expect(result.isError).toBeFalsy();
         expect((result.structuredContent as { source: string }).source).toBe(roadmap('Inside'));
     });
@@ -186,7 +188,7 @@ describe('render and export write only the extension of their format', () => {
 
     it('render svg to README.md is refused and README.md is untouched', async () => {
         writeFileSync(path.join(root, 'README.md'), readme);
-        const result = await call('render', {
+        const result = await call('render_roadmap', {
             source: roadmap('Out'),
             format: 'svg',
             output: 'README.md',
@@ -199,7 +201,7 @@ describe('render and export write only the extension of their format', () => {
 
     it('export png to notes.html is refused and notes.html is untouched', async () => {
         writeFileSync(path.join(root, 'notes.html'), '<p>notes</p>');
-        const result = await call('export', {
+        const result = await call('export_roadmap', {
             source: roadmap('Out'),
             format: 'png',
             output: 'notes.html',
@@ -212,14 +214,14 @@ describe('render and export write only the extension of their format', () => {
     it.skipIf(!FILE_SYMLINKS)('refuses an output that is a link to another extension', async () => {
         writeFileSync(path.join(root, 'LINKED.md'), 'keep me\n');
         symlinkSync(path.join(root, 'LINKED.md'), path.join(root, 'linked.svg'));
-        const rendered = await call('render', {
+        const rendered = await call('render_roadmap', {
             source: roadmap('Out'),
             format: 'svg',
             output: 'linked.svg',
             preview: false,
         });
         expect(errorCode(rendered)).toBe('NL.MCP.INPUT');
-        const exported = await call('export', {
+        const exported = await call('export_roadmap', {
             source: roadmap('Out'),
             format: 'svg',
             output: 'linked.svg',
@@ -229,7 +231,7 @@ describe('render and export write only the extension of their format', () => {
     });
 
     it('export mermaid to x.md is allowed', async () => {
-        const result = await call('export', {
+        const result = await call('export_roadmap', {
             source: roadmap('Out'),
             format: 'mermaid',
             output: 'x.md',
@@ -239,7 +241,7 @@ describe('render and export write only the extension of their format', () => {
     });
 
     it('compares the extension case-insensitively', async () => {
-        const result = await call('render', {
+        const result = await call('render_roadmap', {
             source: roadmap('Out'),
             format: 'svg',
             output: 'UPPER.SVG',
@@ -250,7 +252,7 @@ describe('render and export write only the extension of their format', () => {
     });
 
     it('the default file delivery name carries the format extension', async () => {
-        const result = await call('export', {
+        const result = await call('export_roadmap', {
             source: roadmap('Out'),
             format: 'mermaid',
             delivery: 'file',
@@ -261,16 +263,18 @@ describe('render and export write only the extension of their format', () => {
 
     it('render and export no longer claim to be read-only', async () => {
         const { tools } = await client.listTools();
-        for (const name of ['render', 'export']) {
+        for (const name of ['render_roadmap', 'export_roadmap']) {
             const tool = tools.find((t) => t.name === name);
             expect(tool?.annotations?.readOnlyHint, name).not.toBe(true);
             expect(tool?.annotations?.destructiveHint, name).toBe(true);
         }
-        expect(tools.find((t) => t.name === 'validate')?.annotations?.readOnlyHint).toBe(true);
+        expect(tools.find((t) => t.name === 'validate_roadmap')?.annotations?.readOnlyHint).toBe(
+            true,
+        );
     });
 
     it('export refuses an output under a directory link that leaves the root', async () => {
-        const result = await call('export', {
+        const result = await call('export_roadmap', {
             source: roadmap('Out'),
             format: 'mermaid',
             output: 'out-dir/escaped.md',
@@ -283,7 +287,7 @@ describe('render and export write only the extension of their format', () => {
 describe('convert, list and delete stay in the root', () => {
     it('convert to nowline reads only .json inside the root', async () => {
         for (const p of ['.env', 'notes.txt']) {
-            const result = await call('convert', { path: p, to: 'nowline' });
+            const result = await call('convert_roadmap', { path: p, to: 'nowline' });
             expect(errorCode(result), p).toBe('NL.MCP.INPUT');
             expect(allText(result), p).not.toContain('SECRET_TOKEN');
             expect(allText(result), p).not.toContain('not a roadmap');
@@ -292,24 +296,24 @@ describe('convert, list and delete stay in the root', () => {
 
     it('convert to nowline refuses a .json path outside the root', async () => {
         writeFileSync(path.join(outside, 'ast.json'), '{"secret":"OUTSIDE-JSON-MARKER"}');
-        const result = await call('convert', { path: 'out-dir/ast.json', to: 'nowline' });
+        const result = await call('convert_roadmap', { path: 'out-dir/ast.json', to: 'nowline' });
         expect(errorCode(result)).toBe('NL.MCP.OUT_OF_ROOT');
         expect(allText(result)).not.toContain('OUTSIDE-JSON-MARKER');
     });
 
     it('list refuses a directory outside the root', async () => {
-        const result = await call('list', { directory: 'out-dir' });
+        const result = await call('list_roadmaps', { directory: 'out-dir' });
         expect(errorCode(result)).toBe('NL.MCP.OUT_OF_ROOT');
     });
 
     it('delete refuses a path under a directory link out of the root', async () => {
-        const result = await call('delete', { path: 'out-dir/other.nowline' });
+        const result = await call('delete_roadmap', { path: 'out-dir/other.nowline' });
         expect(errorCode(result)).toBe('NL.MCP.OUT_OF_ROOT');
         expect(existsSync(path.join(outside, 'other.nowline'))).toBe(true);
     });
 
     it.skipIf(!FILE_SYMLINKS)('delete refuses a link out of the root', async () => {
-        const result = await call('delete', { path: 'outside-link.nowline' });
+        const result = await call('delete_roadmap', { path: 'outside-link.nowline' });
         expect(errorCode(result)).toBe('NL.MCP.OUT_OF_ROOT');
         expect(existsSync(path.join(outside, 'other.nowline'))).toBe(true);
         expect(existsSync(path.join(root, 'outside-link.nowline'))).toBe(true);
@@ -318,7 +322,7 @@ describe('convert, list and delete stay in the root', () => {
     it.skipIf(!FILE_SYMLINKS)('delete of an in-root link removes the link only', async () => {
         writeFileSync(path.join(root, 'target.nowline'), roadmap('Target'));
         symlinkSync(path.join(root, 'target.nowline'), path.join(root, 'inroot-link.nowline'));
-        const result = await call('delete', { path: 'inroot-link.nowline' });
+        const result = await call('delete_roadmap', { path: 'inroot-link.nowline' });
         expect(result.isError).toBeFalsy();
         expect(existsSync(path.join(root, 'inroot-link.nowline'))).toBe(false);
         expect(readFileSync(path.join(root, 'target.nowline'), 'utf-8')).toBe(roadmap('Target'));
@@ -330,7 +334,7 @@ describe('render review attaches the raster', () => {
         (r.content as { type: string }[]).filter((b) => b.type === 'image');
 
     it('with output, at or under the review width, still attaches the image', async () => {
-        const result = await call('render', {
+        const result = await call('render_roadmap', {
             source: roadmap('Review'),
             format: 'png',
             review: true,
@@ -345,7 +349,7 @@ describe('render review attaches the raster', () => {
     });
 
     it('on an MCP Apps preview attaches the image', async () => {
-        const result = await call('render', {
+        const result = await call('render_roadmap', {
             source: roadmap('Review'),
             format: 'png',
             review: true,
@@ -357,7 +361,7 @@ describe('render review attaches the raster', () => {
     });
 
     it('inline PNG is the artifact itself, with no second copy', async () => {
-        const result = await call('render', {
+        const result = await call('render_roadmap', {
             source: roadmap('Review'),
             format: 'png',
             review: true,
@@ -370,7 +374,7 @@ describe('render review attaches the raster', () => {
 
 describe('render and export write only export extensions', () => {
     it('render refuses an output that is not an export extension', async () => {
-        const result = await call('render', {
+        const result = await call('render_roadmap', {
             source: roadmap('Out'),
             output: 'roadmap.txt',
             preview: false,
@@ -380,7 +384,7 @@ describe('render and export write only export extensions', () => {
     });
 
     it('export refuses an output that is not an export extension', async () => {
-        const result = await call('export', {
+        const result = await call('export_roadmap', {
             source: roadmap('Out'),
             format: 'mermaid',
             output: 'ok.nowline',
@@ -390,7 +394,7 @@ describe('render and export write only export extensions', () => {
     });
 
     it('render writes an .svg output inside the root', async () => {
-        const result = await call('render', {
+        const result = await call('render_roadmap', {
             source: roadmap('Out'),
             output: 'written.svg',
             preview: false,
@@ -400,7 +404,7 @@ describe('render and export write only export extensions', () => {
     });
 
     it('refuses an output under a directory link that leaves the root', async () => {
-        const result = await call('render', {
+        const result = await call('render_roadmap', {
             source: roadmap('Out'),
             output: 'out-dir/escaped.svg',
             preview: false,
@@ -414,7 +418,7 @@ describe('render and export write only export extensions', () => {
 
 describe('symlinks are resolved before the root check', () => {
     it('create refuses a path under a directory link that leaves the root', async () => {
-        const result = await call('create', {
+        const result = await call('create_roadmap', {
             path: 'out-dir/planted.nowline',
             source: roadmap('Planted'),
         });
@@ -423,7 +427,7 @@ describe('symlinks are resolved before the root check', () => {
     });
 
     it('read refuses a path under a directory link that leaves the root', async () => {
-        const result = await call('read', { path: 'out-dir/other.nowline' });
+        const result = await call('read_roadmap', { path: 'out-dir/other.nowline' });
         expect(errorCode(result)).toBe('NL.MCP.OUT_OF_ROOT');
         expect(allText(result)).not.toContain('OUTSIDE-LANE-MARKER');
     });
@@ -431,11 +435,11 @@ describe('symlinks are resolved before the root check', () => {
     it.skipIf(!FILE_SYMLINKS)(
         'read refuses a .nowline link to a file outside the root',
         async () => {
-            const result = await call('read', { path: 'link.nowline' });
+            const result = await call('read_roadmap', { path: 'link.nowline' });
             expect(errorCode(result)).toBe('NL.MCP.OUT_OF_ROOT');
             expect(allText(result)).not.toContain('SECRET_TOKEN');
 
-            const other = await call('read', { path: 'outside-link.nowline' });
+            const other = await call('read_roadmap', { path: 'outside-link.nowline' });
             expect(errorCode(other)).toBe('NL.MCP.OUT_OF_ROOT');
         },
     );
@@ -443,7 +447,7 @@ describe('symlinks are resolved before the root check', () => {
     it.skipIf(!FILE_SYMLINKS)(
         'read refuses a .nowline link to a non-.nowline file inside the root',
         async () => {
-            const result = await call('read', { path: 'env-link.nowline' });
+            const result = await call('read_roadmap', { path: 'env-link.nowline' });
             expect(errorCode(result)).toBe('NL.MCP.INPUT');
             expect(allText(result)).not.toContain('SECRET_TOKEN');
         },
@@ -452,7 +456,7 @@ describe('symlinks are resolved before the root check', () => {
     it.skipIf(!FILE_SYMLINKS)(
         'update refuses to write through a link out of the root',
         async () => {
-            const result = await call('update', {
+            const result = await call('update_roadmap', {
                 path: 'outside-link.nowline',
                 source: roadmap('Overwritten'),
             });
@@ -466,7 +470,7 @@ describe('symlinks are resolved before the root check', () => {
     it.skipIf(!FILE_SYMLINKS)(
         'create refuses to write through a dangling link out of the root',
         async () => {
-            const result = await call('create', {
+            const result = await call('create_roadmap', {
                 path: 'dangling.nowline',
                 source: roadmap('Planted'),
             });
@@ -477,14 +481,14 @@ describe('symlinks are resolved before the root check', () => {
 
     it('render does not embed a logo reached through a directory link', async () => {
         const source = roadmap('Logo').replace('scale:1w', 'scale:1w logo:"./out-dir/logo.svg"');
-        const result = await call('render', { source, preview: false });
+        const result = await call('render_roadmap', { source, preview: false });
         expect(result.isError).toBeFalsy();
         expect(allText(result)).not.toContain(OUTSIDE_LOGO_FILL);
     });
 
     it.skipIf(!FILE_SYMLINKS)('render does not embed a logo linked from outside', async () => {
         const source = roadmap('Logo').replace('scale:1w', 'scale:1w logo:"./logo.svg"');
-        const result = await call('render', { source, preview: false });
+        const result = await call('render_roadmap', { source, preview: false });
         expect(result.isError).toBeFalsy();
         expect(allText(result)).not.toContain(OUTSIDE_LOGO_FILL);
     });
@@ -495,7 +499,7 @@ describe('symlinks are resolved before the root check', () => {
 describe('includes are confined to the root', () => {
     it('reads a relative include inside the root', async () => {
         const source = roadmap('Includes', `./sub/part.nowline`);
-        const result = await call('render', { source, preview: false });
+        const result = await call('render_roadmap', { source, preview: false });
         expect(result.isError).toBeFalsy();
         expect(allText(result)).toContain('INCLUDED-LANE-MARKER');
     });
@@ -503,7 +507,7 @@ describe('includes are confined to the root', () => {
     it('refuses an absolute include (NL.E0208)', async () => {
         const abs = path.join(outside, 'other.nowline').replace(/\\/g, '/');
         const source = roadmap('Includes', `${abs}`);
-        const result = await call('render', { source, preview: false });
+        const result = await call('render_roadmap', { source, preview: false });
         expect(result.isError).toBe(true);
         expect(diagnosticCodes(result)).toContain('NL.E0208');
         expect(allText(result)).not.toContain('OUTSIDE-LANE-MARKER');
@@ -511,7 +515,7 @@ describe('includes are confined to the root', () => {
 
     it('refuses an include that leaves the root through .. (NL.E0208)', async () => {
         const source = roadmap('Includes', `../outside/other.nowline`);
-        const result = await call('render', { source, preview: false });
+        const result = await call('render_roadmap', { source, preview: false });
         expect(result.isError).toBe(true);
         expect(diagnosticCodes(result)).toContain('NL.E0208');
         expect(allText(result)).not.toContain('OUTSIDE-LANE-MARKER');
@@ -519,7 +523,7 @@ describe('includes are confined to the root', () => {
 
     it('refuses an include through a directory link out of the root (NL.E0208)', async () => {
         const source = roadmap('Includes', `./out-dir/other.nowline`);
-        const result = await call('validate', { source });
+        const result = await call('validate_roadmap', { source });
         expect(diagnosticCodes(result)).toContain('NL.E0208');
         expect(allText(result)).not.toContain('OUTSIDE-LANE-MARKER');
     });
@@ -529,11 +533,14 @@ describe('includes are confined to the root', () => {
             path.join(root, 'escape.nowline'),
             roadmap('Escape', `../outside/other.nowline`),
         );
-        const exported = await call('export', { path: 'escape.nowline', format: 'mermaid' });
+        const exported = await call('export_roadmap', {
+            path: 'escape.nowline',
+            format: 'mermaid',
+        });
         expect(diagnosticCodes(exported)).toContain('NL.E0208');
         expect(allText(exported)).not.toContain('OUTSIDE-LANE-MARKER');
 
-        const converted = await call('convert', { path: 'escape.nowline', to: 'json' });
+        const converted = await call('convert_roadmap', { path: 'escape.nowline', to: 'json' });
         expect(diagnosticCodes(converted)).toContain('NL.E0208');
         expect(allText(converted)).not.toContain('OUTSIDE-LANE-MARKER');
     });
@@ -568,7 +575,7 @@ describe('a root configured through a directory link', () => {
 
     it('names an included file by the configured spelling of the root', async () => {
         const result = await linkClient.callTool({
-            name: 'validate',
+            name: 'validate_roadmap',
             arguments: { source: roadmap('Linked', './sub/broken.nowline') },
         });
         const { diagnostics } = result.structuredContent as {
@@ -582,7 +589,7 @@ describe('a root configured through a directory link', () => {
 
     it('still refuses an include that leaves the root (NL.E0208)', async () => {
         const result = await linkClient.callTool({
-            name: 'validate',
+            name: 'validate_roadmap',
             arguments: { source: roadmap('Linked', './out-dir/other.nowline') },
         });
         expect(diagnosticCodes(result)).toContain('NL.E0208');
@@ -633,14 +640,14 @@ describe('includes are confined per root', () => {
         await twoClient.connect(clientTransport);
         try {
             const escaped = await twoClient.callTool({
-                name: 'validate',
+                name: 'validate_roadmap',
                 arguments: { path: path.join(rootB, 'escape.nowline') },
             });
             expect(diagnosticCodes(escaped)).toContain('NL.E0208');
             expect(allText(escaped)).not.toContain('OUTSIDE-LANE-MARKER');
 
             const fine = await twoClient.callTool({
-                name: 'render',
+                name: 'render_roadmap',
                 arguments: { path: path.join(rootB, 'fine.nowline'), preview: false },
             });
             expect(fine.isError).toBeFalsy();

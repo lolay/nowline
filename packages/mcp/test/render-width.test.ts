@@ -1,4 +1,4 @@
-// `render`'s width follows the one rule every surface shares: an integer of at
+// `render_roadmap`'s width follows the one rule every surface shares: an integer of at
 // least 320, or an input error (specs/surface-options.md §7, decision 4).
 
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -39,7 +39,7 @@ afterAll(async () => {
 
 function render(width: number) {
     return client.callTool({
-        name: 'render',
+        name: 'render_roadmap',
         arguments: { source: SOURCE, format: 'svg', now: '2025-01-08', preview: false, width },
     });
 }

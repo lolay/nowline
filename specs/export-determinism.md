@@ -113,8 +113,8 @@ Deviating on any row forfeits the byte-identity guarantee for that export.
 | `@nowline/cli` | Node / Bun binary | Imports `@nowline/export` directly; Node `HostEnv`. PNG goes through `@nowline/export-png` on `@resvg/resvg-wasm`, not native `@resvg/resvg-js`. |
 | `@nowline/mcp` (OSS) | Node (`npx`) | Imports `@nowline/export` directly, fully in-process — **no CLI shell-out** (see [`mcp.md`](./mcp.md)). Same runtime, same `HostEnv` as the CLI. |
 | `vscode-extension` | Node (extension host) | Imports `@nowline/export`; `in-process.ts` is its thin `HostEnv`. The preview "Save PNG" path delegates to the kernel so it matches "Export…". |
-| Free / Pro web apps | Browser | Import `@nowline/export`; browser `HostEnv` fetches `resvg.wasm` + bundled fonts. Canonical export uses `@resvg/resvg-wasm`, not `<canvas>`. Owned by [`lolay/nowline-app/specs/export-determinism.md`](https://github.com/lolay/nowline-app/blob/main/specs/export-determinism.md). |
-| Nowline Pro MCP / REST API | Go (`nowline-api`) | Cannot import the JS kernel (Go-only, single sanctioned subprocess). Achieves byte-identity structurally by shelling out to the **same pinned `nowline` CLI binary** that uses the kernel. Owned by [`lolay/nowline-api/specs/mcp.md`](https://github.com/lolay/nowline-api/blob/main/specs/mcp.md). |
+| Free / Pro web apps | Browser | Import `@nowline/export`; browser `HostEnv` fetches `resvg.wasm` + bundled fonts. Canonical export uses `@resvg/resvg-wasm`, not `<canvas>`. Owned by [`app/specs/export-determinism.md`](https://github.com/lolay/nowline-commercial/blob/main/app/specs/export-determinism.md) in `lolay/nowline-commercial`. |
+| Nowline Pro MCP / REST API | Go (`api/` in `lolay/nowline-commercial`) | Cannot import the JS kernel (Go-only, single sanctioned subprocess). Achieves byte-identity structurally by shelling out to the **same pinned `nowline` CLI binary** that uses the kernel. Owned by [`api/specs/mcp.md`](https://github.com/lolay/nowline-commercial/blob/main/api/specs/mcp.md) in `lolay/nowline-commercial`. |
 
 Seven of the eight formats run in the browser: `json`, `svg`, `html`, `mermaid`,
 `msproj`, `xlsx` and `png`. `pdf` is Node-only by decision (PDFKit, `node:stream`
@@ -274,5 +274,5 @@ and it is clearly labelled as such in [`specs/ide.md`](./ide.md).
 - Kernel placement + dependency graph: [`architecture.md`](./architecture.md)
 - OSS MCP in-process surface: [`mcp.md`](./mcp.md)
 - Font resolution chain: `packages/export-core/src/fonts/resolve.ts`
-- Web app surfaces: [`lolay/nowline-app/specs/export-determinism.md`](https://github.com/lolay/nowline-app/blob/main/specs/export-determinism.md)
-- Nowline Pro MCP / API surfaces: [`lolay/nowline-api/specs/mcp.md`](https://github.com/lolay/nowline-api/blob/main/specs/mcp.md)
+- Web app surfaces: [`app/specs/export-determinism.md`](https://github.com/lolay/nowline-commercial/blob/main/app/specs/export-determinism.md) in `lolay/nowline-commercial`
+- Nowline Pro MCP / API surfaces: [`api/specs/mcp.md`](https://github.com/lolay/nowline-commercial/blob/main/api/specs/mcp.md) in `lolay/nowline-commercial`

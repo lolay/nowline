@@ -19,19 +19,20 @@ Permitted outbound writes from `nowline`:
 - GitHub Pages deploy of the review gallery (`review.nowline.dev`, same repo; [`specs/ci.md` § Review gallery](./specs/ci.md#review-gallery))
 
 Prohibited (hard rule -- do not add exceptions without estate-level sign-off):
-- `repository_dispatch` into `nowline-api`, `nowline-app`, `nowline-site`, or
-  `nowline-infra`
-- `gh workflow run -R` targeting those repos
-- Any write token held by a `nowline` workflow scoped to those repos
+- `repository_dispatch` into `nowline-commercial` (the proprietary repo: the
+  retired `nowline-api`, `nowline-app`, `nowline-site` and `nowline-infra` are its
+  `api/`, `app/`, `site/` and `infra/` components)
+- `gh workflow run -R` targeting that repo
+- Any write token held by a `nowline` workflow scoped to that repo
 
 **Consumers pull; `nowline` does not push:**
-- `nowline-app` installs `@nowline/*` from npm; Renovate handles updates.
-- `nowline-site` pulls docs via the `external/nowline` git submodule + `sync-docs`; its build checks out the latest release tag.
+- `nowline-commercial`'s `app/` installs `@nowline/*` from npm; Renovate handles updates.
+- `nowline-commercial`'s `site/` pulls docs via the `external/nowline` git submodule + `sync-docs`; its build checks out the latest release tag.
 - A consumer-owned schedule or consumer/human-initiated `repository_dispatch`
   may trigger a deploy -- but the initiator must never be `nowline`.
 
 After the embed CDN retirement, **`nowline` has no remaining tie to
-`nowline-infra`**. See `docs/architecture.md` -> "Dependency direction" in the
+`nowline-commercial`'s `infra/`**. See `docs/architecture.md` -> "Dependency direction" in the
 workspace for the full estate-level mapping.
 
 ## First boot

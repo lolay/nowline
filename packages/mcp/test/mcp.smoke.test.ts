@@ -112,12 +112,21 @@ for (const era of ERAS) {
             it('lists the expected set of tools', async () => {
                 const { tools } = await client.listTools();
                 const names = tools.map((t) => t.name).sort();
-                expect(names).toEqual([...EXPECTED_TOOLS_JSON].sort());
+                expect(names).toEqual(
+                    [...EXPECTED_TOOLS_JSON.tools, ...EXPECTED_TOOLS_JSON.deprecatedAliases].sort(),
+                );
             });
 
             it('read-only tools carry readOnlyHint + idempotentHint + title + openWorldHint', async () => {
                 const { tools } = await client.listTools();
-                const readOnly = ['validate', 'read', 'list', 'share', 'convert', 'capabilities'];
+                const readOnly = [
+                    'validate_roadmap',
+                    'read_roadmap',
+                    'list_roadmaps',
+                    'share_roadmap',
+                    'convert_roadmap',
+                    'get_capabilities',
+                ];
                 for (const name of readOnly) {
                     const tool = tools.find((t) => t.name === name);
                     expect(tool, `tool ${name} missing`).toBeDefined();
@@ -129,14 +138,14 @@ for (const era of ERAS) {
                 }
             });
 
-            it('list-* tools carry readOnlyHint + idempotentHint + title + openWorldHint', async () => {
+            it('list_* tools carry readOnlyHint + idempotentHint + title + openWorldHint', async () => {
                 const { tools } = await client.listTools();
                 const listTools = [
-                    'list-themes',
-                    'list-icons',
-                    'list-locales',
-                    'list-formats',
-                    'list-templates',
+                    'list_themes',
+                    'list_icons',
+                    'list_locales',
+                    'list_formats',
+                    'list_templates',
                 ];
                 for (const name of listTools) {
                     const tool = tools.find((t) => t.name === name);
@@ -151,7 +160,7 @@ for (const era of ERAS) {
 
             it('discovery tools carry title + openWorldHint', async () => {
                 const { tools } = await client.listTools();
-                for (const name of ['reference', 'examples', 'schema']) {
+                for (const name of ['get_reference', 'get_examples', 'get_schema']) {
                     const tool = tools.find((t) => t.name === name);
                     expect(tool, `tool ${name} missing`).toBeDefined();
                     expect(typeof tool!.annotations?.title, `${name} title`).toBe('string');
@@ -162,7 +171,7 @@ for (const era of ERAS) {
 
             it('create carries destructiveHint + idempotentHint + title + openWorldHint', async () => {
                 const { tools } = await client.listTools();
-                const create = tools.find((t) => t.name === 'create');
+                const create = tools.find((t) => t.name === 'create_roadmap');
                 expect(create).toBeDefined();
                 expect(create!.annotations?.destructiveHint).toBe(true);
                 expect(create!.annotations?.idempotentHint).toBe(true);
@@ -172,7 +181,7 @@ for (const era of ERAS) {
 
             it('delete carries destructiveHint + title + openWorldHint', async () => {
                 const { tools } = await client.listTools();
-                const del = tools.find((t) => t.name === 'delete');
+                const del = tools.find((t) => t.name === 'delete_roadmap');
                 expect(del).toBeDefined();
                 expect(del!.annotations?.destructiveHint).toBe(true);
                 expect(del!.annotations?.title).toBe('Delete Roadmap');
@@ -181,7 +190,7 @@ for (const era of ERAS) {
 
             it('update carries destructiveHint + idempotentHint + title + openWorldHint', async () => {
                 const { tools } = await client.listTools();
-                const update = tools.find((t) => t.name === 'update');
+                const update = tools.find((t) => t.name === 'update_roadmap');
                 expect(update).toBeDefined();
                 expect(update!.annotations?.destructiveHint).toBe(true);
                 expect(update!.annotations?.idempotentHint).toBe(true);
@@ -198,7 +207,7 @@ for (const era of ERAS) {
 
             it('render declares MCP Apps _meta.ui.resourceUri and openai/outputTemplate alias', async () => {
                 const { tools } = await client.listTools();
-                const render = tools.find((t) => t.name === 'render');
+                const render = tools.find((t) => t.name === 'render_roadmap');
                 expect(render).toBeDefined();
                 const meta = render!._meta as Record<string, unknown>;
                 const ui = meta.ui as { resourceUri?: string } | undefined;
@@ -242,7 +251,7 @@ for (const era of ERAS) {
 
             it('read on a missing path returns isError with NL.MCP.NOT_FOUND', async () => {
                 const result = await client.callTool({
-                    name: 'read',
+                    name: 'read_roadmap',
                     arguments: { path: 'missing.nowline' },
                 });
                 expect(result.isError).toBe(true);
@@ -253,7 +262,7 @@ for (const era of ERAS) {
 
             it('read on a path outside the allowed root returns isError with NL.MCP.OUT_OF_ROOT', async () => {
                 const result = await client.callTool({
-                    name: 'read',
+                    name: 'read_roadmap',
                     arguments: { path: path.join('..', 'outside-root.nowline') },
                 });
                 expect(result.isError).toBe(true);
@@ -263,7 +272,7 @@ for (const era of ERAS) {
 
             it('delete on a missing path returns isError with NL.MCP.NOT_FOUND', async () => {
                 const result = await client.callTool({
-                    name: 'delete',
+                    name: 'delete_roadmap',
                     arguments: { path: 'missing.nowline' },
                 });
                 expect(result.isError).toBe(true);
@@ -273,7 +282,7 @@ for (const era of ERAS) {
 
             it('delete on a path outside the allowed root returns isError with NL.MCP.OUT_OF_ROOT', async () => {
                 const result = await client.callTool({
-                    name: 'delete',
+                    name: 'delete_roadmap',
                     arguments: { path: path.join('..', 'outside-root.nowline') },
                 });
                 expect(result.isError).toBe(true);
@@ -287,7 +296,7 @@ for (const era of ERAS) {
         describe('@nowline/mcp — validate', () => {
             it('returns ok=true + empty diagnostics for valid source', async () => {
                 const result = await client.callTool({
-                    name: 'validate',
+                    name: 'validate_roadmap',
                     arguments: { source: MINIMAL },
                 });
                 expect(result.isError).toBeFalsy();
@@ -301,7 +310,7 @@ for (const era of ERAS) {
 
             it('returns ok=false + diagnostics for invalid source', async () => {
                 const result = await client.callTool({
-                    name: 'validate',
+                    name: 'validate_roadmap',
                     arguments: { source: INVALID_SOURCE },
                 });
                 const structured = result.structuredContent as {
@@ -314,7 +323,7 @@ for (const era of ERAS) {
 
             it('returns NL.E0004 for swimlane-less source', async () => {
                 const result = await client.callTool({
-                    name: 'validate',
+                    name: 'validate_roadmap',
                     arguments: { source: NO_SWIMLANE },
                 });
                 const structured = result.structuredContent as {
@@ -326,7 +335,7 @@ for (const era of ERAS) {
 
             it('returns NL.E0600 for item without duration or size', async () => {
                 const result = await client.callTool({
-                    name: 'validate',
+                    name: 'validate_roadmap',
                     arguments: { source: ITEM_NO_DURATION },
                 });
                 const structured = result.structuredContent as {
@@ -337,7 +346,7 @@ for (const era of ERAS) {
 
             it('structuredContent matches text content', async () => {
                 const result = await client.callTool({
-                    name: 'validate',
+                    name: 'validate_roadmap',
                     arguments: { source: MINIMAL },
                 });
                 const textBlock = result.content.find((c) => c.type === 'text') as
@@ -359,7 +368,7 @@ for (const era of ERAS) {
         describe('@nowline/mcp — render/export structured errors', () => {
             it('render returns isError with structured diagnostics on invalid source', async () => {
                 const result = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: { source: INVALID_SOURCE, format: 'svg', now: '2025-01-15' },
                 });
                 expect(result.isError).toBe(true);
@@ -378,7 +387,7 @@ for (const era of ERAS) {
 
             it('export returns isError with structured diagnostics on invalid source', async () => {
                 const result = await client.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: { source: INVALID_SOURCE, format: 'html' },
                 });
                 expect(result.isError).toBe(true);
@@ -408,7 +417,7 @@ for (const era of ERAS) {
             it('render with an out-of-root output returns OUT_OF_ROOT naming the output path', async () => {
                 const outside = path.join('..', 'escape.svg');
                 const result = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: {
                         source: MINIMAL,
                         format: 'svg',
@@ -426,7 +435,7 @@ for (const era of ERAS) {
             it('export with an out-of-root output returns OUT_OF_ROOT naming the output path', async () => {
                 const outside = path.join('..', 'escape.pdf');
                 const result = await client.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: { source: MINIMAL, format: 'pdf', output: outside },
                 });
                 expect(result.isError).toBe(true);
@@ -512,7 +521,7 @@ for (const era of ERAS) {
 
             it('validate reports NL.E0202 with file and line, and ok=false', async () => {
                 const result = await client.callTool({
-                    name: 'validate',
+                    name: 'validate_roadmap',
                     arguments: { path: 'waves/parent.nowline' },
                 });
                 const structured = result.structuredContent as { ok: boolean; diagnostics: Diag[] };
@@ -524,7 +533,7 @@ for (const era of ERAS) {
 
             it('validate reports wave-rule warnings in a child and stays ok', async () => {
                 const result = await client.callTool({
-                    name: 'validate',
+                    name: 'validate_roadmap',
                     arguments: { path: 'waves/warn-parent.nowline' },
                 });
                 const structured = result.structuredContent as { ok: boolean; diagnostics: Diag[] };
@@ -536,7 +545,7 @@ for (const era of ERAS) {
 
             it("validate reports an included file's syntax error in that file", async () => {
                 const result = await client.callTool({
-                    name: 'validate',
+                    name: 'validate_roadmap',
                     arguments: { path: 'waves/broken-parent.nowline' },
                 });
                 const structured = result.structuredContent as { ok: boolean; diagnostics: Diag[] };
@@ -557,7 +566,7 @@ for (const era of ERAS) {
 
             it('validate reports a missing include as NL.E0203 on its include line', async () => {
                 const result = await client.callTool({
-                    name: 'validate',
+                    name: 'validate_roadmap',
                     arguments: { path: 'waves/missing-parent.nowline' },
                 });
                 const structured = result.structuredContent as { ok: boolean; diagnostics: Diag[] };
@@ -569,7 +578,7 @@ for (const era of ERAS) {
 
             it('render returns structured diagnostics for NL.E0202', async () => {
                 const result = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: { path: 'waves/parent.nowline', format: 'svg', now: '2026-01-15' },
                 });
                 expect(result.isError).toBe(true);
@@ -582,7 +591,7 @@ for (const era of ERAS) {
 
             it('render in preview mode (no kernel run) still returns NL.E0202', async () => {
                 const result = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: { path: 'waves/parent.nowline', now: '2026-01-15', preview: true },
                 });
                 expect(result.isError).toBe(true);
@@ -593,7 +602,7 @@ for (const era of ERAS) {
 
             it('export returns structured diagnostics for NL.E0202', async () => {
                 const result = await client.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: { path: 'waves/parent.nowline', format: 'html' },
                 });
                 expect(result.isError).toBe(true);
@@ -604,7 +613,7 @@ for (const era of ERAS) {
 
             it('render returns structured diagnostics for a missing include', async () => {
                 const result = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: {
                         path: 'waves/missing-parent.nowline',
                         format: 'svg',
@@ -621,7 +630,7 @@ for (const era of ERAS) {
             // wave-rule diagnostics reported alongside it (specs/waves.md §6.1).
             it('render reports a missing include with the wave-rule errors', async () => {
                 const result = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: {
                         path: 'waves/combo-parent.nowline',
                         format: 'svg',
@@ -637,7 +646,7 @@ for (const era of ERAS) {
 
             it('render in preview mode reports a missing include with the wave-rule errors', async () => {
                 const preview = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: {
                         path: 'waves/combo-parent.nowline',
                         now: '2026-01-15',
@@ -653,7 +662,7 @@ for (const era of ERAS) {
 
             it('validate reports a missing include with the wave-rule errors', async () => {
                 const result = await client.callTool({
-                    name: 'validate',
+                    name: 'validate_roadmap',
                     arguments: { path: 'waves/combo-parent.nowline' },
                 });
                 const structured = result.structuredContent as { ok: boolean; diagnostics: Diag[] };
@@ -671,7 +680,7 @@ for (const era of ERAS) {
             it('reference returns non-empty text for condensed and full', async () => {
                 for (const format of ['condensed', 'full'] as const) {
                     const result = await client.callTool({
-                        name: 'reference',
+                        name: 'get_reference',
                         arguments: { format },
                     });
                     expect(result.isError).toBeFalsy();
@@ -682,14 +691,14 @@ for (const era of ERAS) {
             });
 
             it('examples returns catalog without name and specific source by name', async () => {
-                const catalog = await client.callTool({ name: 'examples', arguments: {} });
+                const catalog = await client.callTool({ name: 'get_examples', arguments: {} });
                 expect(catalog.isError).toBeFalsy();
                 const cat = catalog.structuredContent as { names: string[]; source: string };
                 expect(cat.names.length).toBeGreaterThan(0);
                 expect(cat.source).toContain('nowline v1');
 
                 const named = await client.callTool({
-                    name: 'examples',
+                    name: 'get_examples',
                     arguments: { name: 'minimal' },
                 });
                 expect(named.isError).toBeFalsy();
@@ -699,7 +708,7 @@ for (const era of ERAS) {
             });
 
             it('schema returns expected key slices', async () => {
-                const result = await client.callTool({ name: 'schema', arguments: {} });
+                const result = await client.callTool({ name: 'get_schema', arguments: {} });
                 expect(result.isError).toBeFalsy();
                 const structured = result.structuredContent as {
                     directiveKeys: string[];
@@ -731,7 +740,7 @@ for (const era of ERAS) {
             });
 
             it('reference with no format teaches the working calendar declarations', async () => {
-                const result = await client.callTool({ name: 'reference', arguments: {} });
+                const result = await client.callTool({ name: 'get_reference', arguments: {} });
                 expect(result.isError).toBeFalsy();
                 const structured = result.structuredContent as { format: string; text: string };
                 expect(structured.text).toContain('non-working');
@@ -739,7 +748,7 @@ for (const era of ERAS) {
             });
 
             it('reference with no format teaches the break line', async () => {
-                const result = await client.callTool({ name: 'reference', arguments: {} });
+                const result = await client.callTool({ name: 'get_reference', arguments: {} });
                 expect(result.isError).toBeFalsy();
                 const structured = result.structuredContent as { text: string };
                 expect(structured.text).toContain('## Breaks');
@@ -752,7 +761,7 @@ for (const era of ERAS) {
         describe('@nowline/mcp — render review and insights', () => {
             it('render with review:true adds a review nudge on valid source', async () => {
                 const result = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15', review: true },
                 });
                 expect(result.isError).toBeFalsy();
@@ -776,7 +785,7 @@ for (const era of ERAS) {
                     '  item c "C" duration:14w',
                 ].join('\n');
                 const result = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: { source: wide, format: 'svg', now: '2026-01-15', review: true },
                 });
                 expect(result.isError).toBeFalsy();
@@ -792,7 +801,7 @@ for (const era of ERAS) {
             it('render format:png defaults to 2x and honours an explicit scale (kernel default is 1)', async () => {
                 const widthFor = async (scale?: number): Promise<number> => {
                     const result = await client.callTool({
-                        name: 'render',
+                        name: 'render_roadmap',
                         arguments: {
                             source: MINIMAL,
                             format: 'png',
@@ -823,7 +832,7 @@ for (const era of ERAS) {
                     '  item x "This title is far too long to fit inside a one-week bar" duration:1w',
                 ].join('\n');
                 const result = await client.callTool({
-                    name: 'validate',
+                    name: 'validate_roadmap',
                     arguments: { source: longTitle },
                 });
                 expect(result.isError).toBeFalsy();
@@ -845,7 +854,7 @@ for (const era of ERAS) {
         describe('@nowline/mcp — create/update validation gating', () => {
             it('create rejects invalid source with isError=true', async () => {
                 const result = await client.callTool({
-                    name: 'create',
+                    name: 'create_roadmap',
                     arguments: { path: 'bad.nowline', source: INVALID_SOURCE },
                 });
                 expect(result.isError).toBe(true);
@@ -853,7 +862,7 @@ for (const era of ERAS) {
 
             it('create writes a valid file', async () => {
                 const result = await client.callTool({
-                    name: 'create',
+                    name: 'create_roadmap',
                     arguments: { path: 'created.nowline', source: MINIMAL },
                 });
                 expect(result.isError).toBeFalsy();
@@ -864,7 +873,7 @@ for (const era of ERAS) {
 
             it('update rejects invalid source with isError=true', async () => {
                 const result = await client.callTool({
-                    name: 'update',
+                    name: 'update_roadmap',
                     arguments: { path: 'smoke.nowline', source: INVALID_SOURCE },
                 });
                 expect(result.isError).toBe(true);
@@ -872,7 +881,7 @@ for (const era of ERAS) {
 
             it('update accepts valid source', async () => {
                 const result = await client.callTool({
-                    name: 'update',
+                    name: 'update_roadmap',
                     arguments: { path: 'smoke.nowline', source: MINIMAL },
                 });
                 expect(result.isError).toBeFalsy();
@@ -886,7 +895,7 @@ for (const era of ERAS) {
         describe('@nowline/mcp — convert round-trip', () => {
             it('convert to:json returns a JSON string with AST structure', async () => {
                 const result = await client.callTool({
-                    name: 'convert',
+                    name: 'convert_roadmap',
                     arguments: { source: MINIMAL, to: 'json' },
                 });
                 expect(result.isError).toBeFalsy();
@@ -898,14 +907,14 @@ for (const era of ERAS) {
 
             it('convert to:json then to:nowline round-trips without error', async () => {
                 const toJson = await client.callTool({
-                    name: 'convert',
+                    name: 'convert_roadmap',
                     arguments: { source: MINIMAL, to: 'json' },
                 });
                 const jsonResult = (toJson.structuredContent as { to: string; result: string })
                     .result;
 
                 const toNowline = await client.callTool({
-                    name: 'convert',
+                    name: 'convert_roadmap',
                     arguments: { source: jsonResult, to: 'nowline' },
                 });
                 expect(toNowline.isError).toBeFalsy();
@@ -920,7 +929,7 @@ for (const era of ERAS) {
 
         describe('@nowline/mcp — capabilities', () => {
             it('returns all five capability slices', async () => {
-                const result = await client.callTool({ name: 'capabilities', arguments: {} });
+                const result = await client.callTool({ name: 'get_capabilities', arguments: {} });
                 expect(result.isError).toBeFalsy();
                 const structured = result.structuredContent as {
                     themes: string[];
@@ -937,7 +946,7 @@ for (const era of ERAS) {
             });
 
             it('themes includes light, dark, grayscale', async () => {
-                const result = await client.callTool({ name: 'capabilities', arguments: {} });
+                const result = await client.callTool({ name: 'get_capabilities', arguments: {} });
                 const structured = result.structuredContent as { themes: string[] };
                 expect(structured.themes).toContain('light');
                 expect(structured.themes).toContain('dark');
@@ -945,7 +954,7 @@ for (const era of ERAS) {
             });
 
             it('formats includes all eight export formats', async () => {
-                const result = await client.callTool({ name: 'capabilities', arguments: {} });
+                const result = await client.callTool({ name: 'get_capabilities', arguments: {} });
                 const structured = result.structuredContent as { formats: string[] };
                 for (const fmt of [
                     'svg',
@@ -963,8 +972,8 @@ for (const era of ERAS) {
 
             it('list-themes matches capabilities.themes', async () => {
                 const [capResult, listResult] = await Promise.all([
-                    client.callTool({ name: 'capabilities', arguments: {} }),
-                    client.callTool({ name: 'list-themes', arguments: {} }),
+                    client.callTool({ name: 'get_capabilities', arguments: {} }),
+                    client.callTool({ name: 'list_themes', arguments: {} }),
                 ]);
                 const caps = capResult.structuredContent as { themes: string[] };
                 const list = listResult.structuredContent as { items: string[] };
@@ -973,8 +982,8 @@ for (const era of ERAS) {
 
             it('list-icons matches capabilities.icons', async () => {
                 const [capResult, listResult] = await Promise.all([
-                    client.callTool({ name: 'capabilities', arguments: {} }),
-                    client.callTool({ name: 'list-icons', arguments: {} }),
+                    client.callTool({ name: 'get_capabilities', arguments: {} }),
+                    client.callTool({ name: 'list_icons', arguments: {} }),
                 ]);
                 const caps = capResult.structuredContent as { icons: string[] };
                 const list = listResult.structuredContent as { items: string[] };
@@ -983,8 +992,8 @@ for (const era of ERAS) {
 
             it('list-locales matches capabilities.locales', async () => {
                 const [capResult, listResult] = await Promise.all([
-                    client.callTool({ name: 'capabilities', arguments: {} }),
-                    client.callTool({ name: 'list-locales', arguments: {} }),
+                    client.callTool({ name: 'get_capabilities', arguments: {} }),
+                    client.callTool({ name: 'list_locales', arguments: {} }),
                 ]);
                 const caps = capResult.structuredContent as { locales: string[] };
                 const list = listResult.structuredContent as { items: string[] };
@@ -993,8 +1002,8 @@ for (const era of ERAS) {
 
             it('list-formats matches capabilities.formats', async () => {
                 const [capResult, listResult] = await Promise.all([
-                    client.callTool({ name: 'capabilities', arguments: {} }),
-                    client.callTool({ name: 'list-formats', arguments: {} }),
+                    client.callTool({ name: 'get_capabilities', arguments: {} }),
+                    client.callTool({ name: 'list_formats', arguments: {} }),
                 ]);
                 const caps = capResult.structuredContent as { formats: string[] };
                 const list = listResult.structuredContent as { items: string[] };
@@ -1003,8 +1012,8 @@ for (const era of ERAS) {
 
             it('list-templates matches capabilities.templates', async () => {
                 const [capResult, listResult] = await Promise.all([
-                    client.callTool({ name: 'capabilities', arguments: {} }),
-                    client.callTool({ name: 'list-templates', arguments: {} }),
+                    client.callTool({ name: 'get_capabilities', arguments: {} }),
+                    client.callTool({ name: 'list_templates', arguments: {} }),
                 ]);
                 const caps = capResult.structuredContent as { templates: string[] };
                 const list = listResult.structuredContent as { items: string[] };
@@ -1216,7 +1225,7 @@ for (const era of ERAS) {
         describe('@nowline/mcp — structuredContent shapes', () => {
             it('validate structuredContent has ok (boolean) + diagnostics (array)', async () => {
                 const result = await client.callTool({
-                    name: 'validate',
+                    name: 'validate_roadmap',
                     arguments: { source: MINIMAL },
                 });
                 const sc = result.structuredContent as Record<string, unknown>;
@@ -1226,7 +1235,7 @@ for (const era of ERAS) {
 
             it('read structuredContent has path (string) + source (string)', async () => {
                 const result = await client.callTool({
-                    name: 'read',
+                    name: 'read_roadmap',
                     arguments: { path: 'smoke.nowline' },
                 });
                 const sc = result.structuredContent as Record<string, unknown>;
@@ -1235,14 +1244,14 @@ for (const era of ERAS) {
             });
 
             it('list structuredContent has paths (array)', async () => {
-                const result = await client.callTool({ name: 'list', arguments: {} });
+                const result = await client.callTool({ name: 'list_roadmaps', arguments: {} });
                 const sc = result.structuredContent as Record<string, unknown>;
                 expect(Array.isArray(sc.paths)).toBe(true);
             });
 
             it('render (svg) structuredContent has format field', async () => {
                 const result = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
                 });
                 expect(result.isError).toBeFalsy();
@@ -1252,7 +1261,7 @@ for (const era of ERAS) {
 
             it('share returns shareUrl pointing to free.nowline.io/open', async () => {
                 const result = await client.callTool({
-                    name: 'share',
+                    name: 'share_roadmap',
                     arguments: { source: MINIMAL },
                 });
                 expect(result.isError).toBeFalsy();
@@ -1263,7 +1272,7 @@ for (const era of ERAS) {
 
             it('export pdf returns a resource block; export png returns an image block', async () => {
                 const pdfResult = await client.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: { source: MINIMAL, format: 'pdf', now: '2025-01-15' },
                 });
                 expect(pdfResult.isError).toBeFalsy();
@@ -1275,7 +1284,7 @@ for (const era of ERAS) {
                 });
 
                 const pngResult = await client.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: { source: MINIMAL, format: 'png', now: '2025-01-15' },
                 });
                 expect(pngResult.isError).toBeFalsy();
@@ -1288,7 +1297,7 @@ for (const era of ERAS) {
             });
 
             it('capabilities structuredContent has 5 array fields', async () => {
-                const result = await client.callTool({ name: 'capabilities', arguments: {} });
+                const result = await client.callTool({ name: 'get_capabilities', arguments: {} });
                 const sc = result.structuredContent as Record<string, unknown>;
                 for (const field of ['themes', 'icons', 'locales', 'formats', 'templates']) {
                     expect(Array.isArray(sc[field]), `${field} should be array`).toBe(true);
@@ -1323,7 +1332,7 @@ for (const era of ERAS) {
 
             it('delivery:"inline" returns a resource block + hint for pdf; no file written', async () => {
                 const result = await deliveryClient.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: {
                         source: MINIMAL,
                         format: 'pdf',
@@ -1346,7 +1355,7 @@ for (const era of ERAS) {
 
             it('delivery:"file" writes pdf to disk; structuredContent has path+bytes; no resource block', async () => {
                 const result = await deliveryClient.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: {
                         source: MINIMAL,
                         format: 'pdf',
@@ -1369,7 +1378,7 @@ for (const era of ERAS) {
 
             it('delivery:"both" writes pdf to disk and attaches inline resource block', async () => {
                 const result = await deliveryClient.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: {
                         source: MINIMAL,
                         format: 'pdf',
@@ -1390,7 +1399,7 @@ for (const era of ERAS) {
 
             it('smart default with rootConfigured:true writes pdf to disk; no resource block', async () => {
                 const result = await deliveryClient.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: { source: MINIMAL, format: 'pdf', now: '2025-01-15' },
                 });
                 expect(result.isError).toBeFalsy();
@@ -1404,7 +1413,7 @@ for (const era of ERAS) {
             it('smart default with rootConfigured:false returns resource + hint for pdf (no file)', async () => {
                 // main client's server was created without rootConfigured (defaults false)
                 const result = await client.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: { source: MINIMAL, format: 'pdf', now: '2025-01-15' },
                 });
                 expect(result.isError).toBeFalsy();
@@ -1418,7 +1427,7 @@ for (const era of ERAS) {
 
             it('accepts svg as an export format and returns inline SVG text by default', async () => {
                 const result = await deliveryClient.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
                 });
                 expect(result.isError).toBeFalsy();
@@ -1432,7 +1441,7 @@ for (const era of ERAS) {
 
             it('delivery:"file" writes an svg file with a .svg extension', async () => {
                 const result = await deliveryClient.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: {
                         source: MINIMAL,
                         format: 'svg',
@@ -1449,7 +1458,7 @@ for (const era of ERAS) {
 
             it('smart default with rootConfigured:true writes png to disk; no inline image', async () => {
                 const result = await deliveryClient.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: { source: MINIMAL, format: 'png', now: '2025-01-15' },
                 });
                 expect(result.isError).toBeFalsy();
@@ -1467,7 +1476,7 @@ for (const era of ERAS) {
                 // The MCP SDK strips unknown TextContent fields during transport, so the
                 // client sees only { type:'text', text:'...' } — we assert content only.
                 const result = await deliveryClient.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
                 });
                 expect(result.isError).toBeFalsy();
@@ -1483,7 +1492,7 @@ for (const era of ERAS) {
 
             it('html export returns inline text (mimeType set server-side; stripped by SDK transport)', async () => {
                 const result = await deliveryClient.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: { source: MINIMAL, format: 'html', now: '2025-01-15' },
                 });
                 expect(result.isError).toBeFalsy();
@@ -1501,7 +1510,7 @@ for (const era of ERAS) {
                 // root IS configured on this server — hint should steer away from inline,
                 // not tell the model to "configure an output folder"
                 const result = await deliveryClient.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: {
                         source: MINIMAL,
                         format: 'pdf',
@@ -1532,7 +1541,7 @@ for (const era of ERAS) {
             it('delivery:"inline" pdf hint mentions configuring a folder when no root configured', async () => {
                 // main client — rootConfigured:false
                 const result = await client.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: {
                         source: MINIMAL,
                         format: 'pdf',
@@ -1591,7 +1600,7 @@ for (const era of ERAS) {
 
                 // MCP tool call
                 const mcpResult = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: { source: MINIMAL, format: 'svg', now: fixedDate },
                 });
                 expect(mcpResult.isError).toBeFalsy();
@@ -1605,7 +1614,7 @@ for (const era of ERAS) {
 
         // ---- Non-working display (m2p phase 4) --------------------------------------
 
-        // `nonWorking` on `render` and `export` is the render-time option of the
+        // `nonWorking` on `render_roadmap` and `export_roadmap` is the render-time option of the
         // non-working display. Precedence: the argument, then the file's
         // `default roadmap non-working:` key, then hide. Unset stays undefined.
         const NW_BODY = [
@@ -1636,7 +1645,7 @@ for (const era of ERAS) {
         describe('@nowline/mcp — non-working display', () => {
             it('render with nonWorking show adds the non-working layer', async () => {
                 const result = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: {
                         source: NW_PLAIN,
                         format: 'svg',
@@ -1650,7 +1659,7 @@ for (const era of ERAS) {
 
             it('render of a file-show source with no argument has the layer', async () => {
                 const result = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: { source: NW_FILE_SHOW, format: 'svg', now: '2026-01-07' },
                 });
                 expect(result.isError).toBeFalsy();
@@ -1659,7 +1668,7 @@ for (const era of ERAS) {
 
             it('render of a file-show source with nonWorking hide has no layer', async () => {
                 const result = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: {
                         source: NW_FILE_SHOW,
                         format: 'svg',
@@ -1673,7 +1682,7 @@ for (const era of ERAS) {
 
             it('render rejects a value other than hide or show', async () => {
                 const result = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: { source: NW_PLAIN, format: 'svg', nonWorking: 'maybe' },
                 });
                 expect(result.isError).toBe(true);
@@ -1706,7 +1715,7 @@ for (const era of ERAS) {
                         host,
                     );
                     const viaMcp = await client.callTool({
-                        name: 'render',
+                        name: 'render_roadmap',
                         arguments: {
                             source: NW_FILE_SHOW,
                             format: 'svg',
@@ -1722,7 +1731,7 @@ for (const era of ERAS) {
 
             it('export svg with nonWorking show adds the layer', async () => {
                 const result = await client.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: {
                         source: NW_PLAIN,
                         format: 'svg',
@@ -1736,7 +1745,7 @@ for (const era of ERAS) {
 
             it('export svg of a file-show source with no argument has the layer', async () => {
                 const result = await client.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: { source: NW_FILE_SHOW, format: 'svg', now: '2026-01-07' },
                 });
                 expect(result.isError).toBeFalsy();
@@ -1745,7 +1754,7 @@ for (const era of ERAS) {
 
             it('export svg of a file-show source with nonWorking hide has no layer', async () => {
                 const result = await client.callTool({
-                    name: 'export',
+                    name: 'export_roadmap',
                     arguments: {
                         source: NW_FILE_SHOW,
                         format: 'svg',
@@ -1763,7 +1772,10 @@ for (const era of ERAS) {
                 });
                 try {
                     const payloadOf = async (args: Record<string, unknown>) => {
-                        const result = await uiClient.callTool({ name: 'render', arguments: args });
+                        const result = await uiClient.callTool({
+                            name: 'render_roadmap',
+                            arguments: args,
+                        });
                         expect(result.isError).toBeFalsy();
                         const block = textBlocks(result).find((t) =>
                             t.includes('"kind":"nowline.preview"'),
@@ -1813,7 +1825,7 @@ for (const era of ERAS) {
                 ].join('\n');
                 const insightsFor = async (nonWorking: 'hide' | 'show') => {
                     const result = await client.callTool({
-                        name: 'render',
+                        name: 'render_roadmap',
                         arguments: { source, format: 'svg', now: '2026-01-07', nonWorking },
                     });
                     expect(result.isError).toBeFalsy();
@@ -1874,7 +1886,7 @@ for (const era of ERAS) {
         describe('@nowline/mcp — now-line', () => {
             it('render and export describe omitted as today and "-" as suppress', async () => {
                 const { tools } = await client.listTools();
-                for (const name of ['render', 'export']) {
+                for (const name of ['render_roadmap', 'export_roadmap']) {
                     const tool = tools.find((t) => t.name === name);
                     const now = (
                         tool?.inputSchema.properties as Record<string, { description?: string }>
@@ -1890,13 +1902,13 @@ for (const era of ERAS) {
             it('render with now omitted draws the now-line at today', async () => {
                 const source = sourceSpanningToday();
                 const omitted = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: { source, format: 'svg' },
                 });
                 expect(omitted.isError).toBeFalsy();
                 expect(svgOf(omitted)).toContain(NOW_LAYER);
                 const explicitToday = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: { source, format: 'svg', now: isoDaysFromToday(0) },
                 });
                 expect(svgOf(omitted)).toBe(svgOf(explicitToday));
@@ -1905,7 +1917,7 @@ for (const era of ERAS) {
             it('render with now "-" suppresses the now-line', async () => {
                 const source = sourceSpanningToday();
                 const result = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: { source, format: 'svg', now: '-' },
                 });
                 expect(result.isError).toBeFalsy();
@@ -1914,7 +1926,7 @@ for (const era of ERAS) {
 
             it('render with an explicit date draws the now-line', async () => {
                 const result = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: {
                         source: sourceSpanningToday(),
                         format: 'svg',
@@ -1929,7 +1941,7 @@ for (const era of ERAS) {
                 const source = sourceSpanningToday();
                 const exportSvg = async (args: Record<string, unknown>) => {
                     const result = await client.callTool({
-                        name: 'export',
+                        name: 'export_roadmap',
                         arguments: { source, format: 'svg', ...args },
                     });
                     expect(result.isError).toBeFalsy();
@@ -1940,7 +1952,7 @@ for (const era of ERAS) {
             });
 
             it('render and export reject a now that is neither YYYY-MM-DD nor "-"', async () => {
-                for (const name of ['render', 'export']) {
+                for (const name of ['render_roadmap', 'export_roadmap']) {
                     for (const now of ['none', 'today', '2026-1-5']) {
                         const result = await client.callTool({
                             name,
@@ -1957,7 +1969,7 @@ for (const era of ERAS) {
                 });
                 try {
                     const result = await uiClient.callTool({
-                        name: 'render',
+                        name: 'render_roadmap',
                         arguments: { source: MINIMAL, now: '-' },
                     });
                     expect(result.isError).toBeFalsy();
@@ -1996,7 +2008,7 @@ for (const era of ERAS) {
         describe('@nowline/mcp — MCP Apps preview', () => {
             it('default client (no UI capability) returns full SVG inline', async () => {
                 const result = await client.callTool({
-                    name: 'render',
+                    name: 'render_roadmap',
                     arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
                 });
                 expect(result.isError).toBeFalsy();
@@ -2020,7 +2032,7 @@ for (const era of ERAS) {
                 });
                 try {
                     const result = await uiClient.callTool({
-                        name: 'render',
+                        name: 'render_roadmap',
                         arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
                     });
                     expect(result.isError).toBeFalsy();
@@ -2055,7 +2067,7 @@ for (const era of ERAS) {
                 });
                 try {
                     const result = await uiClient.callTool({
-                        name: 'render',
+                        name: 'render_roadmap',
                         arguments: {
                             source: MINIMAL,
                             format: 'svg',
@@ -2095,7 +2107,7 @@ for (const era of ERAS) {
                 const uiClient = ui.client;
                 try {
                     const result = await uiClient.callTool({
-                        name: 'render',
+                        name: 'render_roadmap',
                         arguments: { source: MINIMAL, format: 'svg', now: '2025-01-15' },
                     });
                     expect(result.isError).toBeFalsy();
@@ -2129,12 +2141,12 @@ for (const era of ERAS) {
                 try {
                     const before = dateIn14();
                     const zoned = await uiClient.callTool({
-                        name: 'render',
+                        name: 'render_roadmap',
                         arguments: { source: MINIMAL, format: 'svg', timezone: '+14:00' },
                     });
                     const after = dateIn14();
                     const plain = await uiClient.callTool({
-                        name: 'render',
+                        name: 'render_roadmap',
                         arguments: { source: MINIMAL, format: 'svg' },
                     });
                     const previewNow = (result: typeof zoned) => {

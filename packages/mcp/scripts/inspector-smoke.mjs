@@ -3,7 +3,7 @@
 // Exercises real stdio framing against packages/mcp/dist/index.js.
 //
 // The render calls pass --advertise-apps so Inspector claims the MCP Apps UI
-// capability, and a plain `render` takes the apps-host path and returns the
+// capability, and a plain `render_roadmap` takes the apps-host path and returns the
 // lean nowline.preview payload instead of inline SVG. Both branches are
 // covered below: the default call must hand back the preview payload, and
 // `preview: false` must force SVG.
@@ -30,7 +30,7 @@ const MINIMAL = [
     '  item foo "Foo Item" duration:1w',
 ].join('\n');
 
-const EXPECTED_TOOLS = [...expectedToolsJson].sort();
+const EXPECTED_TOOLS = [...expectedToolsJson.tools, ...expectedToolsJson.deprecatedAliases].sort();
 
 const ERAS = ['legacy', 'modern'];
 
@@ -53,7 +53,7 @@ function runEra(protocolEra) {
         serverEntry,
         protocolEra,
         method: 'tools/call',
-        toolName: 'validate',
+        toolName: 'validate_roadmap',
         toolArgs: { source: MINIMAL },
     });
     const validateResult = toolCallContent(validateOut);
@@ -68,7 +68,7 @@ function runEra(protocolEra) {
         serverEntry,
         protocolEra,
         method: 'tools/call',
-        toolName: 'render',
+        toolName: 'render_roadmap',
         advertiseApps: true,
         toolArgs: {
             source: MINIMAL,
@@ -92,7 +92,7 @@ function runEra(protocolEra) {
         serverEntry,
         protocolEra,
         method: 'tools/call',
-        toolName: 'render',
+        toolName: 'render_roadmap',
         advertiseApps: true,
         toolArgs: {
             source: MINIMAL,

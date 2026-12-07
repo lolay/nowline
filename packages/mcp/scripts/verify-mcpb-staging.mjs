@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Smoke-verify the packed .mcpb staging tree END-TO-END through the bundled
 // server. Spawns staging/dist/index.js as a real stdio MCP server and calls
-// its `export` tool for PNG and PDF via MCP Inspector CLI, so the externalized
+// its `export_roadmap` tool for PNG and PDF via MCP Inspector CLI, so the externalized
 // packages are exercised exactly as Claude Desktop will run them:
 //
 //   - module graph loads (langium + vscode-jsonrpc resolve from staging/node_modules)
@@ -68,7 +68,7 @@ async function main() {
             serverEntry: bundlePath,
             cwd: tmpDir,
             method: 'tools/call',
-            toolName: 'export',
+            toolName: 'export_roadmap',
             toolArgs: {
                 source: MINIMAL,
                 format: 'png',
@@ -88,7 +88,7 @@ async function main() {
             serverEntry: bundlePath,
             cwd: tmpDir,
             method: 'tools/call',
-            toolName: 'export',
+            toolName: 'export_roadmap',
             toolArgs: {
                 source: MINIMAL,
                 format: 'pdf',

@@ -42,7 +42,7 @@ The staging steps (parse and validate, resolve includes with the include-error p
 ### 1.4 The same work runs more than once
 
 - **The logo is read twice per render, three times per raster export.** `loadLogo` reads the file to measure it (`packages/renderer/src/logo.ts:46-48`); `renderSvg` reads it again to embed it (`embedLogo`, `packages/renderer/src/svg/header.ts:190-206`); the kernel's PNG and PDF paths render a second, font-pinned SVG (`export/src/index.ts:327-341`, `:455`, `:470`), which reads it a third time.
-- **An MCP `render` call parses twice and resolves and lays out twice.** `diagnosticsErrorBlock` parses and validates (`server.ts:694`), `exportDocument` parses again, resolves and lays out (`:721`), and `collectMcpLayoutInsights` reuses the first parse (`doc: blocked.doc`, `:747`) but resolves includes and lays out a second time (`:738-749`, `diagnostics.ts:201-221`). `export` parses twice too (`:934`, `:958`) and collects no insights.
+- **An MCP `render_roadmap` call parses twice and resolves and lays out twice.** `diagnosticsErrorBlock` parses and validates (`server.ts:694`), `exportDocument` parses again, resolves and lays out (`:721`), and `collectMcpLayoutInsights` reuses the first parse (`doc: blocked.doc`, `:747`) but resolves includes and lays out a second time (`:738-749`, `diagnostics.ts:201-221`). `export_roadmap` parses twice too (`:934`, `:958`) and collects no insights.
 - **A CLI render parses twice.** `produce` validates first so diagnostics come out in the operator's locale, and the kernel re-parses ("double work accepted", `render.ts:266-271`).
 
 ## 2. Goals and non-goals
@@ -131,7 +131,7 @@ export function resolveSurfaceOptions(
 |---|---|---|---|
 | CLI render | flags, `.nowlinerc` | `light` | exit 2 with today's text |
 | CLI `--serve` | flags, `.nowlinerc` (the same call as render) | `light` | exit 2 at start-up |
-| MCP `render`, `export`, `validate` | tool arguments | `light` | `InputRequiredError` with today's text |
+| MCP `render_roadmap`, `export_roadmap`, `validate_roadmap` | tool arguments | `light` | `InputRequiredError` with today's text |
 | VS Code preview and export | toolbar, settings, `.nowlinerc` (unless `nowline.ignoreRcFile`) | editor light or dark | rc errors ignored as today; setting values are typed by VS Code |
 
 The browser pipeline takes already-resolved values (`RenderOptions`) from its host and does not read the schema; the preview shell and the embed resolve their own chrome.
@@ -233,7 +233,7 @@ export interface LoadedLogo {
 | Browser `renderSource` | `stageRoadmap` with the no-op include reader and the host's resolver, then layout insights and `renderSvg` as today. |
 | CLI render | stages once with the CLI's services: diagnostics come from the stage's document (still in the operator's locale), then `exportStaged`. The second parse goes. |
 | CLI `--serve` | resolves options like render (§3.2), stages, renders with `noLinks` and `strict`, honours `width`. |
-| MCP | one stage per call: `diagnosticsErrorBlock`'s document is passed in, insights read the staged model (logo included), and `render` / `export` call `exportStaged`. |
+| MCP | one stage per call: `diagnosticsErrorBlock`'s document is passed in, insights read the staged model (logo included), and `render_roadmap` / `export_roadmap` call `exportStaged`. |
 
 ## 4. Migration plan
 
@@ -310,7 +310,7 @@ Add `packages/renderer/src/stage.ts` (§3.3) with tests for each result kind: va
 
 #### s5 - Stage MCP once per call
 
-`render`, `export` and `validate` stage once, reuse `diagnosticsErrorBlock`'s document, read insights from the staged model and export with `exportStaged`. *Behaviour* for files with a `logo:`: insights now see the drawn header (fragment `fixed`). G1, G2, G3.
+`render_roadmap`, `export_roadmap` and `validate_roadmap` stage once, reuse `diagnosticsErrorBlock`'s document, read insights from the staged model and export with `exportStaged`. *Behaviour* for files with a `logo:`: insights now see the drawn header (fragment `fixed`). G1, G2, G3.
 
 #### s6 - Stage CLI render once
 

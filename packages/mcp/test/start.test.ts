@@ -221,7 +221,7 @@ describe('startMcpServer over HTTP', () => {
             for (const client of clients) {
                 await client.connect(new StreamableHTTPClientTransport(url));
                 const result = await client.callTool({
-                    name: 'read',
+                    name: 'read_roadmap',
                     arguments: {
                         path: path.join(process.cwd(), 'nowline-mcp-cwd-probe-missing.nowline'),
                     },

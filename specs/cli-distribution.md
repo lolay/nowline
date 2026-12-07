@@ -138,7 +138,7 @@ This section is the authoritative record for artifact ids. Already-published VS 
 
 **Hard rules:**
 - The OSS id is the bare `nowline`, never suffixed `-oss`. The Pro id is `nowline-pro` on every channel.
-- Tool names stay identical across OSS and Pro (`validate`, `render`, `read`, `create`, `update`, `delete`, `list`, `export`); Pro adds `search` + push/pull.
-- Pro artifacts ship only from the proprietary side (`lolay/nowline-api`), never from `lolay/nowline`. This repo's plugin marketplace lists OSS plugins only.
+- The OSS/Pro tool contract is [`specs/mcp-tool-names.md`](./mcp-tool-names.md); Pro adds `search_roadmaps` + push/pull.
+- Pro artifacts ship only from the proprietary side (`api/` in `lolay/nowline-commercial`), never from `lolay/nowline`. This repo's plugin marketplace lists OSS plugins only.
 
 See [`specs/releasing.md`](./releasing.md) § MCP publishing artifacts for the release pipeline integration and [`specs/mcp.md`](./mcp.md) for the full harness coverage matrix.

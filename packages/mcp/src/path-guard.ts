@@ -16,10 +16,10 @@ import { isWithin } from '@nowline/export/node';
 import { InputRequiredError, PathOutsideRootError } from './diagnostics.js';
 import { isInsideRoots, type WorkspaceRoots } from './workspace-roots.js';
 
-/** The extension the roadmap file tools (`read`, `create`, `update`, `delete`, `path` inputs) accept. */
+/** The extension the roadmap file tools (`read_roadmap`, `create_roadmap`, `update_roadmap`, `delete_roadmap`, `path` inputs) accept. */
 export const NOWLINE_EXTENSIONS = ['.nowline'] as const;
 
-/** The extensions `render` / `export` may write: one per export format. */
+/** The extensions `render_roadmap` / `export_roadmap` may write: one per export format. */
 export const OUTPUT_EXTENSIONS = ['.svg', '.png', '.pdf', '.html', '.md', '.xml', '.xlsx'] as const;
 
 export interface GuardedPath {

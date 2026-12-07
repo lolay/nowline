@@ -52,7 +52,7 @@ Add a TXT record on the `nowline.io` zone (exact host depends on your DNS provid
 v=MCPv1; k=ed25519; p=<PUBLIC_KEY_BASE64>
 ```
 
-This is **not** a repo file — it respects the OSS boundary (no `nowline-site` PR). DNS auth grants `io.nowline/*` subdomains. The live record is Terraform-managed in [`lolay/nowline-infra`](https://github.com/lolay/nowline-infra): `stacks/platform/variables.tf` (`nowline_io_mcp_registry_ed25519_pubkey`) → apex TXT via `stacks/site/prod/dns.tf`. See [`nowline-infra/ops/dns.md`](https://github.com/lolay/nowline-infra/blob/main/ops/dns.md).
+This is **not** a repo file — it respects the OSS boundary (no `lolay/nowline-commercial` PR). DNS auth grants `io.nowline/*` subdomains. The live record is Terraform-managed in [`lolay/nowline-commercial`](https://github.com/lolay/nowline-commercial) (`infra/`): `infra/stacks/platform/variables.tf` (`nowline_io_mcp_registry_ed25519_pubkey`) → apex TXT via `infra/stacks/site/prod/dns.tf`. See [`infra/ops/dns.md`](https://github.com/lolay/nowline-commercial/blob/main/infra/ops/dns.md).
 
 Allow DNS propagation (minutes to hours) before verifying.
 
