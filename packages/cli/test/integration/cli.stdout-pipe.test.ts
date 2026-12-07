@@ -41,21 +41,28 @@ describeBuilt('-o - into a pipe (requires `pnpm build`)', () => {
             const input = path.join(dir, 'big.nowline');
             await fs.writeFile(input, bigSource());
 
-            // Like `| head -c 20`: take the first chunk, then close the pipe.
-            const child = spawn(process.execPath, [distEntry, input, '-f', 'json', '-o', '-'], {
-                stdio: ['ignore', 'pipe', 'pipe'],
-            });
-            let stderr = '';
-            child.stderr.on('data', (d: Buffer) => {
-                stderr += d.toString('utf-8');
-            });
-            child.stdout.once('data', () => child.stdout.destroy());
-            const exitCode = await new Promise<number | null>((resolve) => {
-                child.on('close', resolve);
-            });
+            const { exitCode, stderr } = await runEarlyClose(input);
 
-            expect(stderr).not.toMatch(/EPIPE/);
-            expect(exitCode).toBe(0);
+            // A closed reader is a normal exit: no message at all. The stderr
+            // goes in the failure message so a failure names the error code.
+            expect(stderr, `child stderr (exit ${exitCode})`).toBe('');
+            expect(exitCode, `child stderr: ${stderr}`).toBe(0);
         });
     }, 30_000);
 });
+
+// Like `| head -c 20`: take the first chunk, then close the pipe.
+async function runEarlyClose(input: string): Promise<{ exitCode: number | null; stderr: string }> {
+    const child = spawn(process.execPath, [distEntry, input, '-f', 'json', '-o', '-'], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stderr = '';
+    child.stderr.on('data', (d: Buffer) => {
+        stderr += d.toString('utf-8');
+    });
+    child.stdout.once('data', () => child.stdout.destroy());
+    const exitCode = await new Promise<number | null>((resolve) => {
+        child.on('close', resolve);
+    });
+    return { exitCode, stderr };
+}

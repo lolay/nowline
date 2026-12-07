@@ -1,8 +1,15 @@
 /**
  * Error codes for a reader that went away (`| head` closing the pipe early).
- * Windows reports some broken pipes as EOF rather than EPIPE.
+ *
+ * - `EPIPE`: the usual code.
+ * - `ENOTCONN`: macOS reports this, not EPIPE, when the reader closes a
+ *   socket-backed stdout (a parent spawning the CLI with `stdio: 'pipe'`) in
+ *   the middle of a write.
+ * - `EOF`: Windows reports some broken pipes this way.
+ *
+ * Codes that mean the destination itself failed (`ENOSPC`, `EIO`) stay out.
  */
-const READER_GONE = new Set(['EPIPE', 'EOF']);
+const READER_GONE = new Set(['EPIPE', 'ENOTCONN', 'EOF']);
 
 /** True when a write failed only because the reader closed the pipe. */
 export function isReaderGone(err: unknown): boolean {

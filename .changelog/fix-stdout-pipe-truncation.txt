@@ -3,5 +3,5 @@
 ```
 
 ```release-note:fixed
-A failed write to stdout (a full disk, say) prints `Could not write stdout: ...` and exits 3. It used to exit 0 from the release binary, or crash with a stack trace under Node.
+A failed write to stdout (a full disk, say) prints `Could not write stdout: ...` and exits 3. It used to exit 0 from the release binary, or crash with a stack trace under Node. A reader that closes the pipe early (`| head`) still exits 0, including on macOS, where that can surface as `ENOTCONN` rather than `EPIPE`.
 ```
