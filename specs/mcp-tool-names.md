@@ -6,7 +6,7 @@
 
 **Milestone:** m4.17. Depends on m4.8 (`@nowline/mcp`) and m4.16 (the `roadmap` skill names the tools). Source: decision r1.f5 of the r1 estate review (lolay/nowline#245).
 
-**Status:** planned.
+**Status:** s1 done in lolay/nowline#385 (aliases shipped); s2 (remove the aliases) planned.
 
 ## Why rename
 
@@ -89,7 +89,7 @@ The worker greps for every old name; this list is the known set at the time of w
 
 ## Implementation
 
-### s1 - Rename with aliases [exec]
+### s1 - Rename with aliases [exec] (done, lolay/nowline#385)
 
 The rename, aliases, tests, skill, specs and changelog above, in one PR. Review tier [study]: it changes the published tool contract.
 

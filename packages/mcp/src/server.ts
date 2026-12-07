@@ -462,7 +462,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 'or an IANA name ("America/Los_Angeles"). The same forms as the CLI\'s `--timezone`.',
         );
 
-    // ---- validate_roadmap -----------------------------------------------------------
+    // ---- validate_roadmap ---------------------------------------------------
 
     tools.registerTool(
         'validate_roadmap',

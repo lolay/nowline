@@ -1,7 +1,7 @@
 import { THEME_NAMES } from '@nowline/layout';
 
 // Aggregated server capabilities. Used by the `get_capabilities` tool and the
-// individual `list-*` projection tools. Values are hardcoded to their stable
+// individual `list_*` projection tools. Values are hardcoded to their stable
 // registry sources and must be kept in sync with:
 //   - themes: THEME_NAMES, imported from @nowline/layout
 //   - icons: @nowline/renderer/src/svg/icons.ts (CAPACITY_ICON_SVG keys)

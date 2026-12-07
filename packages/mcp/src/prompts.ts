@@ -89,7 +89,7 @@ export function registerPrompts(server: McpServer): void {
                     .string()
                     .optional()
                     .describe(
-                        'JSON array of diagnostic objects from the validate tool. Omit to let the LLM call validate itself.',
+                        'JSON array of diagnostic objects from the validate_roadmap tool. Omit to let the LLM call validate_roadmap itself.',
                     ),
             }),
         },

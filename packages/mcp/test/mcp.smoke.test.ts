@@ -925,7 +925,7 @@ for (const era of ERAS) {
             });
         });
 
-        // ---- capabilities + list-* --------------------------------------------------
+        // ---- get_capabilities + list_* --------------------------------------------------
 
         describe('@nowline/mcp — capabilities', () => {
             it('returns all five capability slices', async () => {
@@ -970,7 +970,7 @@ for (const era of ERAS) {
                 }
             });
 
-            it('list-themes matches capabilities.themes', async () => {
+            it('list_themes matches get_capabilities themes', async () => {
                 const [capResult, listResult] = await Promise.all([
                     client.callTool({ name: 'get_capabilities', arguments: {} }),
                     client.callTool({ name: 'list_themes', arguments: {} }),
