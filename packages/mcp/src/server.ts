@@ -57,7 +57,6 @@ import {
     toolDescriptionWithSyntax,
 } from './diagnostics.js';
 import { EXAMPLES, type ExampleFile, REFERENCE_MAN_PAGE } from './generated/resources.js';
-import { PREVIEW_HTML } from './generated/ui-bundle.js';
 import { MCP_VERSION } from './generated/version.js';
 import { type McpResolvedOptions, resolveMcpOptions } from './options.js';
 import {
@@ -68,6 +67,7 @@ import {
     NOWLINE_EXTENSIONS,
     realPathAllowingMissing,
 } from './path-guard.js';
+import { previewHtml } from './preview-html.js';
 import { registerPrompts } from './prompts.js';
 import { REFERENCE_CHEATSHEET } from './reference-cheatsheet.js';
 import { requestClientCapabilities } from './request-era.js';
@@ -408,7 +408,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 {
                     uri: PREVIEW_UI_URI,
                     mimeType: RESOURCE_MIME_TYPE,
-                    text: PREVIEW_HTML,
+                    text: previewHtml(),
                 },
             ],
         }),

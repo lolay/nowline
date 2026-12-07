@@ -9,7 +9,13 @@
 // loads, so `nowline -f pdf` fails). lolay/nowline#371.
 //
 // The entry is scripts/bun-entry.mjs, whose `with { type: 'file' }` import
-// still embeds resvg.wasm; nothing else about the bundle changes.
+// still embeds resvg.wasm.
+//
+// `minify` takes about 3 MB off every target (lolay/nowline#363). `keepNames`
+// costs nothing measurable and keeps `Function.name` and class names intact
+// in stack traces; user-facing error classes set `this.name` explicitly, so
+// their names never depended on it. Exporter output is byte-identical with and
+// without minify (specs/bun-trim.md).
 
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +41,8 @@ const { target, outfile } = parseArgs(process.argv);
 const result = await Bun.build({
     entrypoints: [join(packageRoot, 'scripts', 'bun-entry.mjs')],
     compile: { target, outfile },
+    minify: true,
+    keepNames: true,
     plugins: [unicodePropertiesInlineTrie],
 });
 
