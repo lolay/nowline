@@ -1,0 +1,3 @@
+```release-note:fixed
+`-o -` no longer loses output when stdout is a pipe: the CLI finishes writing before it exits, so a document larger than a pipe buffer arrives whole instead of cut at 64 KiB with exit 0.
+```

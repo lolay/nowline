@@ -59,10 +59,10 @@ function handleError(err: unknown): number {
 
 run()
     .then((code) => {
-        process.exit(code);
+        process.exitCode = code;
     })
     .catch((err: unknown) => {
         const message = err instanceof Error ? (err.stack ?? err.message) : String(err);
         process.stderr.write(`${message}\n`);
-        process.exit(ExitCode.ValidationError);
+        process.exitCode = ExitCode.ValidationError;
     });

@@ -18,6 +18,11 @@ export interface WriteOutputOptions {
      */
     stdoutWrite?: (data: string | Uint8Array) => boolean;
     /**
+     * Test seam: waits for stdout to accept more bytes after `stdoutWrite`
+     * reports backpressure. Defaults to a `drain` listener on stdout.
+     */
+    stdoutDrain?: () => Promise<void>;
+    /**
      * Test seam: stdout-is-a-TTY override. Defaults to `process.stdout.isTTY`.
      */
     stdoutIsTTY?: boolean;
@@ -44,7 +49,9 @@ export async function writeOutput(
         guardBinaryStdout(format, options);
         const write = options.stdoutWrite ?? ((chunk) => process.stdout.write(chunk));
         const payload = ensureTrailingNewline(data, format);
-        write(payload);
+        if (!write(payload)) {
+            await (options.stdoutDrain ?? waitForDrain)();
+        }
         return;
     }
 
@@ -57,6 +64,10 @@ export async function writeOutput(
     } catch (err) {
         throw new CliError(ExitCode.OutputError, formatWriteError(outputArg, err));
     }
+}
+
+function waitForDrain(): Promise<void> {
+    return new Promise((resolve) => process.stdout.once('drain', resolve));
 }
 
 function guardBinaryStdout(format: OutputFormat, options: WriteOutputOptions): void {
