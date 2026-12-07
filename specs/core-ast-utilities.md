@@ -148,7 +148,7 @@ export function firstDeclarations(file: NowlineFile): Map<string, AstNode>;
 | rule 24 / rule 25 / person walks, `collectWaveHosts`, `collectNamedEntities` | `declarations(file, …)` with a filter |
 | `collectItems` (layout), the walkers of the wave rules and of `waves-order.ts` | `trackNodes` / `trackChildren` |
 
-Walks that carry state down the tree (wave inheritance in `assignWaves`, slot numbering in `waves-order.ts`, the LSP outline's nesting, and the day scheduler's cursor, `prevEnd` and wave pass in `walkLane` / `walkNode`, `packages/layout/src/schedule.ts`) keep their own recursion and use `trackChildren` for the descent, so the rule for "what is a child" still lives once. The dead `PersonDeclaration`-in-team branches disappear, which changes nothing because the grammar cannot produce that shape.
+Walks that carry state down the tree (wave inheritance in `assignWaves`, slot numbering in `waves-order.ts`, the LSP outline's nesting, and the day scheduler's cursor, `prevEnd` and wave pass in `walkLane` / `walkNode`, `packages/layout/src/schedule/walker.ts`) keep their own recursion and use `trackChildren` for the descent, so the rule for "what is a child" still lives once. The dead `PersonDeclaration`-in-team branches disappear, which changes nothing because the grammar cannot produce that shape.
 
 ### 3.2 The resolver no longer reaches the validator
 
