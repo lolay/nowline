@@ -25,7 +25,7 @@ Peer tool lists, as of 2026-12: [Figma](https://developers.figma.com/docs/figma-
 
 ## The contract
 
-This repo owns the contract. `lolay/nowline-api` `specs/mcp.md` refers to this section and does not restate it. Nowline Pro is a **superset** of Nowline: every tool here exists in Pro, and Pro adds cloud tools.
+This repo owns the contract. The Pro server's spec, `api/specs/mcp.md` in lolay/nowline-commercial, refers to this section and does not restate it. Nowline Pro is a **superset** of Nowline: every tool here exists in Pro, and Pro adds cloud tools.
 
 Each OSS tool is in one of two categories:
 
@@ -77,7 +77,7 @@ The worker greps for every old name; this list is the known set at the time of w
 - `packages/mcp/scripts/mcp-claude-e2e.mjs` (`--allowedTools mcp__nowline__validate,mcp__nowline__render`) and `verify-mcpb-staging.mjs`.
 - `packages/mcp/README.md`. (`manifest.json` lists no tools today; check it still doesn't.)
 - `plugins/nowline/skills/roadmap/` (`SKILL.md` and `references/`): about 22 tool-name mentions.
-- Specs: `specs/mcp.md` (the Shared tool contract and Additional OSS tools tables become one table that points here; the annotations table; every prose mention), `specs/releasing.md` (the hard rule "Tool names stay identical across OSS and Pro" becomes "The OSS/Pro tool contract is `specs/mcp-tool-names.md`"), `specs/agent-skill.md`, `specs/architecture.md`, `specs/cli.md`, `specs/rendering.md`, `specs/working-calendar.md`. Leave `specs/handoffs/` and `CHANGELOG.md` history alone.
+- Specs: `specs/mcp.md` (the Shared tool contract and Additional OSS tools tables become one table that points here; the annotations table; every prose mention; its links to `lolay/nowline-api/specs/mcp.md` move to `lolay/nowline-commercial`'s `api/specs/mcp.md`, since nowline-api is retired), `specs/releasing.md` (the hard rule "Tool names stay identical across OSS and Pro" becomes "The OSS/Pro tool contract is `specs/mcp-tool-names.md`"), `specs/agent-skill.md`, `specs/architecture.md`, `specs/cli.md`, `specs/rendering.md`, `specs/working-calendar.md`. Leave `specs/handoffs/` and `CHANGELOG.md` history alone.
 - `.changelog/`: one fragment with a `changed` block (the rename) and a `deprecated` block (the old names, removed next minor).
 
 ## Testing
