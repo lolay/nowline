@@ -44,6 +44,7 @@ import { type LoadConfigResult, loadConfig } from '../io/config.js';
 import { CliError, ExitCode } from '../io/exit-codes.js';
 import { createLog, type Log } from '../io/log.js';
 import { readInput } from '../io/read.js';
+import { writeAndFlush } from '../io/stdio.js';
 import { writeOutput } from '../io/write.js';
 
 export interface RenderHandlerOptions {
@@ -532,7 +533,19 @@ async function parseAndValidate(
     // a warnings-only run still exits 0 with the report on stderr. Under -q,
     // text mode keeps only errors (emitDiagnostics).
     if (failed || diagnostics.length > 0) {
-        emitDiagnostics(diagnostics, sources, args.operatorLocale, args.diagnosticFormat, args.log);
+        try {
+            await emitDiagnostics(
+                diagnostics,
+                sources,
+                args.operatorLocale,
+                args.diagnosticFormat,
+                args.log,
+            );
+        } catch (err) {
+            // A validation failure outranks a failure to print it: exit 1, not 3.
+            // Anything else (a formatter bug) still surfaces.
+            if (!failed || !(err instanceof CliError)) throw err;
+        }
     }
     if (failed) {
         throw new CliError(ExitCode.ValidationError, '');
@@ -596,20 +609,28 @@ function resolveDiagnosticFormat(args: ParsedArgs): DiagnosticFormat {
     return 'text';
 }
 
-function emitDiagnostics(
+async function emitDiagnostics(
     diagnostics: CliDiagnostic[],
     sources: Map<string, DiagnosticSource>,
     operatorLocale: string,
     format: DiagnosticFormat,
     log: Log,
-): void {
+): Promise<void> {
     // JSON is machine output and always prints whole; text drops warnings under -q.
     const shown = format === 'text' ? errorsOnlyWhenQuiet(diagnostics, log) : diagnostics;
     const rendered = formatDiagnostics(shown, format, sources, {
         color: process.stderr.isTTY === true,
         operatorLocale,
     });
-    if (rendered) process.stderr.write(`${rendered}\n`);
+    // Awaited: the JSON document can outgrow a pipe buffer before the process exits.
+    if (!rendered) return;
+    try {
+        await writeAndFlush(process.stderr, `${rendered}\n`);
+    } catch (err) {
+        // stderr itself failed, so the message may not land; the exit code still does.
+        const reason = err instanceof Error ? err.message : String(err);
+        throw new CliError(ExitCode.OutputError, `nowline: failed to write diagnostics: ${reason}`);
+    }
 }
 
 /** Under `-q`, text-mode diagnostics keep only errors. Shared with serve. */
