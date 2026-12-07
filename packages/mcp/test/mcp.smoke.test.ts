@@ -6,6 +6,7 @@
 // (the export-determinism spec: same source + inputs → same bytes from the
 // MCP render tool and the kernel).
 
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -2273,6 +2274,20 @@ describe('@nowline/mcp — resource content (generated)', () => {
         const { CONVERSIONS_GUIDE } = await import('../src/generated/resources.js');
         expect(typeof CONVERSIONS_GUIDE).toBe('string');
         expect(CONVERSIONS_GUIDE.length).toBeGreaterThan(50);
+    });
+
+    // The preview document is stored brotli-compressed (lolay/nowline#363); the
+    // served text must be the exact bytes bundle-ui.mjs built, not just valid HTML.
+    it('previewHtml() decompresses to the bytes bundle-ui.mjs hashed, once', async () => {
+        const { PREVIEW_HTML_BROTLI_BASE64, PREVIEW_HTML_SHA256 } = await import(
+            '../src/generated/ui-bundle.js'
+        );
+        const { previewHtml } = await import('../src/preview-html.js');
+        const html = previewHtml();
+        expect(createHash('sha256').update(html, 'utf8').digest('hex')).toBe(PREVIEW_HTML_SHA256);
+        expect(html.startsWith('<!doctype html>')).toBe(true);
+        expect(PREVIEW_HTML_BROTLI_BASE64.length).toBeLessThan(html.length / 2);
+        expect(previewHtml()).toBe(html);
     });
 });
 

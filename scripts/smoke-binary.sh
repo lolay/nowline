@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Smoke-test a compiled `nowline` binary: render a minimal example to every
-# supported output format and assert each artifact is non-empty.
+# supported output format and assert each artifact is non-empty, then start
+# `--mcp` and read the preview resource over stdio.
 #
 # Extracted verbatim from .github/workflows/build.yml's inline smoke step so
 # `make smoke` and CI run identical checks (the Makefile is the single source
@@ -124,4 +125,28 @@ head -c 4 "$OUT.png" | od -An -c | grep -q 'P   N   G'
 for ext in svg png pdf html md xlsx xml; do
     test -s "$OUT.$ext" || { echo "empty: $OUT.$ext" >&2; exit 1; }
 done
+# MCP over stdio: the handshake, then a read of the in-chat preview resource,
+# which the binary stores brotli-compressed and decodes on first read
+# (lolay/nowline#363). Vitest runs on Node, so only this sees Bun's zlib.
+printf '%s\n' \
+    '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}' \
+    '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+    '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://nowline/preview-v2"}}' \
+    > "$OUT.mcp.in"
+# The server exits when stdin closes. Bound it anyway (macOS has no
+# `timeout`), so a server that hangs fails this step instead of the job.
+"$BIN" --mcp < "$OUT.mcp.in" > "$OUT.mcp.jsonl" &
+mcp_pid=$!
+for _ in $(seq 1 60); do
+    kill -0 "$mcp_pid" 2>/dev/null || break
+    sleep 0.5
+done
+if kill -0 "$mcp_pid" 2>/dev/null; then
+    kill "$mcp_pid"
+    echo "mcp: server still running 30 s after stdin closed" >&2
+    exit 1
+fi
+wait "$mcp_pid"
+grep -q '"id":1' "$OUT.mcp.jsonl" || { echo "mcp: no initialize response" >&2; cat "$OUT.mcp.jsonl" >&2; exit 1; }
+grep -q '<!doctype html>' "$OUT.mcp.jsonl" || { echo "mcp: preview resource missing" >&2; head -c 2000 "$OUT.mcp.jsonl" >&2; exit 1; }
 echo "smoke: ok ($BIN)"

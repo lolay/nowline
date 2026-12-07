@@ -51,14 +51,14 @@ Ceilings are **per target** rather than global, asserted in CI by [`packages/cli
 
 | Target          | Measured | Ceiling | Headroom |
 | --------------- | -------- | ------- | -------- |
-| `darwin-arm64`  | ~98 MB   | 105 MB  | ~7 MB    |
-| `darwin-x64`    | ~106 MB  | 114 MB  | ~8 MB    |
-| `linux-x64`     | ~117 MB  | 125 MB  | ~8 MB    |
-| `linux-arm64`   | ~117 MB  | 125 MB  | ~8 MB    |
-| `windows-x64`   | ~122 MB  | 130 MB  | ~8 MB    |
-| `windows-arm64` | ~108 MB  | 125 MB  | ~17 MB   |
+| `darwin-arm64`  | ~94 MB   | 100 MB  | ~6 MB    |
+| `darwin-x64`    | ~102 MB  | 108 MB  | ~6 MB    |
+| `linux-x64`     | ~113 MB  | 119 MB  | ~6 MB    |
+| `linux-arm64`   | ~113 MB  | 119 MB  | ~6 MB    |
+| `windows-x64`   | ~119 MB  | 125 MB  | ~6 MB    |
+| `windows-arm64` | ~104 MB  | 110 MB  | ~6 MB    |
 
-Measured sizes are from CI with Bun 1.4.5. Bun 1.4.4 grew the macOS and Linux binaries by 16 to 18 MB with the same bundle (linux-x64 went from 99.0 MB on 1.4.3 to 116.5 MB on 1.4.5, [lolay/nowline#367](https://github.com/lolay/nowline/issues/367)), and those four ceilings were raised once to accept it. The Windows binaries still fit under 130 and 125 MB, so those two ceilings stay where they were. [lolay/nowline#363](https://github.com/lolay/nowline/issues/363) (shrinking the macOS arm64 binary) still applies, against the new baseline.
+Measured sizes are from Bun 1.4.5 (CI for Linux; macOS and Windows cross-compiled on linux-x64, which matches CI to the tenth), and each ceiling is that plus about 6 MB. Bun 1.4.4 grew the macOS and Linux binaries by 16 to 18 MB with the same bundle (linux-x64 went from 99.0 MB on 1.4.3 to 116.5 MB on 1.4.5, [lolay/nowline#367](https://github.com/lolay/nowline/issues/367)), and the ceilings were raised once to accept it. Whitespace minification and storing the MCP preview page compressed then took 2.8 MB off every target ([lolay/nowline#363](https://github.com/lolay/nowline/issues/363)). Getting macOS arm64 under 80 MB needs Bun's `--trim`, which waits for a stable Bun release ([`bun-trim.md`](./bun-trim.md) m2).
 
 Headroom comfortably absorbs Bun patch versions and most minor bumps; a new exporter, native dependency, or Bun major bump should still trip the ceiling and force the explicit conversation called out below.
 
@@ -68,9 +68,9 @@ If a build breaches its target's ceiling, the next conversation re-opens the tie
 
 Re-read this doc and re-measure if any of the following becomes true:
 
-1. **Bun runtime drops materially** (e.g. `bun --compile --slim` lands a 20 MB runtime). Then the 5 MB exporter delta becomes a 25 MB delta and a tier potentially earns its keep. Bun's `--trim` (canary as of 1.4.6) is this case: it takes linux-x64 below its Bun 1.4.3 size and macOS arm64 back to about it, and every target 14 to 27 MB below its 1.4.5 size. Plan in [`bun-trim.md`](./bun-trim.md).
-2. **A new exporter adds > 5 MB to the compiled binary.** The current "darwin-arm64 fits in 105 MB / linux-x64 in 125 MB" math depends on each exporter being small once tree-shaken; a heavyweight format would re-open the question.
-3. **A new distribution channel emerges with hard size limits.** Today every channel (Homebrew, .deb, GitHub Release, npm) tolerated ~70 MB without complaint when this was written; re-check it against the ~100 to ~125 MB binaries now.
+1. **Bun runtime drops materially** (e.g. `bun --compile --slim` lands a 20 MB runtime). Then the 5 MB exporter delta becomes a 25 MB delta and a tier potentially earns its keep. Bun's `--trim` (canary as of 1.4.6) is this case: it takes linux-x64 below its Bun 1.4.3 size and macOS arm64 under 80 MB, and every target 14 to 27 MB below its 1.4.5 size. Plan in [`bun-trim.md`](./bun-trim.md).
+2. **A new exporter adds > 5 MB to the compiled binary.** The current "darwin-arm64 fits in 100 MB / linux-x64 in 119 MB" math depends on each exporter being small once tree-shaken; a heavyweight format would re-open the question.
+3. **A new distribution channel emerges with hard size limits.** Today every channel (Homebrew, .deb, GitHub Release, npm) tolerated ~70 MB without complaint when this was written; re-check it against the ~95 to ~120 MB binaries now.
 4. **Profile data shows users actually want a smaller download.** No one has asked yet; the current premise is "if we measured wrong, fix it; don't speculate."
 
 ## Distribution channels (current)

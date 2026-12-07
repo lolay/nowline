@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Bundle the MCP Apps in-chat preview entry (src/ui/entry.ts) into a
-// self-contained browser IIFE and inline it into src/generated/ui-bundle.ts
-// as the UI_BUNDLE string. The server wraps this bundle in a text/html
-// resource returned by `render` under the MCP Apps UI capability, so no
-// runtime file I/O or external fetch is needed.
+// self-contained browser IIFE, wrap it in the static text/html document the
+// server returns as the MCP Apps ui:// resource, and inline that document into
+// src/generated/ui-bundle.ts, brotli-compressed, so no runtime file I/O or
+// external fetch is needed.
 //
 // Mirrors the webview config in packages/vscode-extension/scripts/bundle.mjs:
 // a browser-targeted IIFE with no host API. The difference is that this entry
@@ -11,9 +11,11 @@
 // in the full parse/layout/render stack — the same browser-safe stack the
 // embed CDN bundle ships. Runs as part of prebuild, after bundle-resources.
 
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brotliCompressSync, constants as zlibConstants } from 'node:zlib';
 import { build } from 'esbuild';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -82,6 +84,20 @@ const previewHtml = [
     '',
 ].join('\n');
 
+// Stored brotli-compressed (1.5 MB of minified JS down to about 0.4 MB of
+// base64) because this string rides in every compiled CLI binary and is read
+// only when an MCP host fetches the ui:// resource. src/preview-html.ts
+// decompresses it once, lazily, and the SHA-256 lets a test prove the served
+// HTML is byte-identical to what this script built. lolay/nowline#363.
+const previewBytes = Buffer.from(previewHtml, 'utf8');
+const previewBrotli = brotliCompressSync(previewBytes, {
+    params: {
+        [zlibConstants.BROTLI_PARAM_QUALITY]: zlibConstants.BROTLI_MAX_QUALITY,
+        [zlibConstants.BROTLI_PARAM_SIZE_HINT]: previewBytes.length,
+    },
+});
+const previewSha256 = createHash('sha256').update(previewBytes).digest('hex');
+
 const lines = [
     '// GENERATED — do not edit. Re-run `pnpm --filter @nowline/mcp build` to regenerate.',
     '//',
@@ -89,15 +105,16 @@ const lines = [
     '//         packages/mcp/scripts/bundle-ui.mjs.',
     '//',
     '// Served as the pre-declared ui:// resource; per-call data flows via ontoolresult.',
+    '// Read it through previewHtml() in src/preview-html.ts, which decompresses it.',
     '',
-    '/** Self-contained browser IIFE for the MCP Apps in-chat live preview. */',
-    `export const UI_BUNDLE: string = ${JSON.stringify(bundle)};`,
+    '/** Brotli-compressed, base64-encoded text/html;profile=mcp-app document for the ui:// preview resource. */',
+    `export const PREVIEW_HTML_BROTLI_BASE64: string = ${JSON.stringify(previewBrotli.toString('base64'))};`,
     '',
-    '/** Static text/html;profile=mcp-app document for the ui:// preview resource. */',
-    `export const PREVIEW_HTML: string = ${JSON.stringify(previewHtml)};`,
+    '/** Hex SHA-256 of the decompressed UTF-8 HTML. */',
+    `export const PREVIEW_HTML_SHA256: string = ${JSON.stringify(previewSha256)};`,
 ];
 
 writeFileSync(path.join(outDir, 'ui-bundle.ts'), `${lines.join('\n')}\n`);
 console.log(
-    `bundled mcp preview UI (${(bundle.length / 1024).toFixed(0)} KiB) → src/generated/ui-bundle.ts`,
+    `bundled mcp preview UI (${(bundle.length / 1024).toFixed(0)} KiB, ${(previewBrotli.length / 1024).toFixed(0)} KiB brotli) → src/generated/ui-bundle.ts`,
 );

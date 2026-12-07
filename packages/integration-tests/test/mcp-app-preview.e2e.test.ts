@@ -114,8 +114,9 @@ function expectedHeight(viewBox: { w: number; h: number }, width: number, cap: n
 let browser: Browser;
 
 beforeAll(async () => {
-    const bundleUrl = new URL('../../mcp/dist/generated/ui-bundle.js', import.meta.url);
-    ({ PREVIEW_HTML } = (await import(bundleUrl.href)) as { PREVIEW_HTML: string });
+    const previewUrl = new URL('../../mcp/dist/preview-html.js', import.meta.url);
+    const { previewHtml } = (await import(previewUrl.href)) as { previewHtml: () => string };
+    PREVIEW_HTML = previewHtml();
 
     const bridgeEntry = path.join(__dirname, 'support/mcp-app-host-bridge.ts');
     const result = await esbuild.build({

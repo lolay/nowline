@@ -9,7 +9,14 @@
 // loads, so `nowline -f pdf` fails). lolay/nowline#371.
 //
 // The entry is scripts/bun-entry.mjs, whose `with { type: 'file' }` import
-// still embeds resvg.wasm; nothing else about the bundle changes.
+// still embeds resvg.wasm.
+//
+// Whitespace-only minification takes about 2.8 MB off every target
+// (lolay/nowline#363). Leave the syntax and identifier minifiers off: they drop
+// the name of the inline `function PDFPattern() {}` that @kittl/svg-to-pdfkit
+// creates and later checks with `constructor.name === 'PDFPattern'`, even with
+// `keepNames`, so every SVG pattern fill vanishes from PDF output (the
+// determinism gate's waves:pdf cell catches it). specs/bun-trim.md.
 
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +42,7 @@ const { target, outfile } = parseArgs(process.argv);
 const result = await Bun.build({
     entrypoints: [join(packageRoot, 'scripts', 'bun-entry.mjs')],
     compile: { target, outfile },
+    minify: { whitespace: true },
     plugins: [unicodePropertiesInlineTrie],
 });
 

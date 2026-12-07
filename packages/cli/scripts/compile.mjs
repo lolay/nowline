@@ -17,30 +17,28 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const packageRoot = path.resolve(__dirname, '..');
 
 // Per-target size ceilings (MB). Bun's standalone runtime varies by ~25 MB
-// across targets — with bun 1.4.5 darwin-arm64 ships ~85 MB, linux-x64 is
-// ~102 MB, and windows-x64 is ~110 MB. A single global ceiling would
-// either let darwin regressions slide or fail every Linux/Windows build, so
-// each target carries its own budget = (currently measured size) + ~6–10 MB
-// headroom for future bun-runtime growth and modest exporter additions.
-// windows-arm64 is the exception at ~17 MB (108.0 MB under 125): its old
-// ceiling already fit, and tightening it is a separate call.
-// Tight by design: a breach should trigger the conversation called out in
-// `specs/cli-distribution.md` "Size budget", not be silently absorbed.
+// across targets (on bun 1.4.5 darwin-arm64's is ~85 MB, linux-x64's ~102 MB,
+// windows-x64's ~110 MB), so a single global ceiling would either let darwin
+// regressions slide or fail every Linux/Windows build. Each target's budget is
+// its CI measurement plus ~6 MB. Tight by design: a breach should trigger the
+// conversation called out in `specs/cli-distribution.md` "Size budget", not be
+// silently absorbed.
 //
-// Last measured with bun 1.4.5 (CI, @resvg/resvg-wasm, no native .node):
-//   darwin-arm64=97.5  darwin-x64=106.1  linux-arm64=116.6  linux-x64=116.5
-//   windows-x64=122.4  windows-arm64=108.0 (both already under their old ceilings)
-// Bun 1.4.4 grew the macOS and Linux binaries by 16 to 18 MB with the same
-// bundle (linux-x64 99.0 MB on 1.4.3, 116.5 MB on 1.4.5; lolay/nowline#367), so
-// those four ceilings were raised on purpose to accept it, not because our
-// bundle grew. The Windows binaries still fit under 130 and 125 MB, so those two stay there.
+// Last measured with bun 1.4.5 (@resvg/resvg-wasm, no native .node; linux in
+// CI, the rest cross-compiled on linux-x64, which matches CI to the tenth):
+//   darwin-arm64=93.8  darwin-x64=102.4  linux-arm64=112.9  linux-x64=112.8
+//   windows-x64=118.7  windows-arm64=104.3
+// Two changes take 2.8 MB off every target: whitespace
+// minification in bun-compile.mjs and the MCP preview page stored
+// brotli-compressed (lolay/nowline#363). The next drop is Bun's `--trim`,
+// which waits for a stable Bun release (specs/bun-trim.md m2).
 const ALL_TARGETS = [
-    { id: 'bun-darwin-arm64', suffix: 'macos-arm64', maxMb: 105 },
-    { id: 'bun-darwin-x64', suffix: 'macos-x64', maxMb: 114 },
-    { id: 'bun-linux-x64', suffix: 'linux-x64', maxMb: 125 },
-    { id: 'bun-linux-arm64', suffix: 'linux-arm64', maxMb: 125 },
-    { id: 'bun-windows-x64', suffix: 'windows-x64.exe', maxMb: 130 },
-    { id: 'bun-windows-arm64', suffix: 'windows-arm64.exe', maxMb: 125 },
+    { id: 'bun-darwin-arm64', suffix: 'macos-arm64', maxMb: 100 },
+    { id: 'bun-darwin-x64', suffix: 'macos-x64', maxMb: 108 },
+    { id: 'bun-linux-x64', suffix: 'linux-x64', maxMb: 119 },
+    { id: 'bun-linux-arm64', suffix: 'linux-arm64', maxMb: 119 },
+    { id: 'bun-windows-x64', suffix: 'windows-x64.exe', maxMb: 125 },
+    { id: 'bun-windows-arm64', suffix: 'windows-arm64.exe', maxMb: 110 },
 ];
 
 function parseArgs(argv) {
