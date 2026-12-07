@@ -99,7 +99,6 @@ import {
     ValidateOutputSchema,
 } from './schemas.js';
 import { skillCatalog } from './skills.js';
-import { withDeprecatedAliases } from './tool-names.js';
 import { createWorkspaceRoots, type WorkspaceRoots } from './workspace-roots.js';
 
 // ---- MCP Apps UI (in-chat live preview) -------------------------------------
@@ -419,12 +418,6 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     registerPrompts(server);
 
-    // Every tool is registered under its snake_case name and, for one minor
-    // release, again under the name it replaced (specs/mcp-tool-names.md
-    // § Migration): same handler, schemas, annotations and `_meta`, with a
-    // one-line deprecation description.
-    const tools = withDeprecatedAliases(server);
-
     const nonWorkingSchema = z
         .enum(NON_WORKING_DISPLAYS)
         .optional()
@@ -464,7 +457,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     // ---- validate_roadmap ---------------------------------------------------
 
-    tools.registerTool(
+    server.registerTool(
         'validate_roadmap',
         {
             description: toolDescriptionWithSyntax(
@@ -534,7 +527,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     // ---- read_roadmap -------------------------------------------------------
 
-    tools.registerTool(
+    server.registerTool(
         'read_roadmap',
         {
             description: 'Read a local .nowline file.',
@@ -565,7 +558,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     // ---- create_roadmap -----------------------------------------------------
 
-    tools.registerTool(
+    server.registerTool(
         'create_roadmap',
         {
             description: toolDescriptionWithSyntax(
@@ -604,7 +597,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     // ---- update_roadmap -----------------------------------------------------
 
-    tools.registerTool(
+    server.registerTool(
         'update_roadmap',
         {
             description: toolDescriptionWithSyntax(
@@ -643,7 +636,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     // ---- delete_roadmap -----------------------------------------------------
 
-    tools.registerTool(
+    server.registerTool(
         'delete_roadmap',
         {
             description: 'Delete a local .nowline file.',
@@ -676,7 +669,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     // ---- list_roadmaps ------------------------------------------------------
 
-    tools.registerTool(
+    server.registerTool(
         'list_roadmaps',
         {
             description: 'List .nowline files under a directory.',
@@ -718,7 +711,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
     // ---- render_roadmap -----------------------------------------------------
 
     registerAppTool(
-        tools,
+        server,
         'render_roadmap',
         {
             description: toolDescriptionWithSyntax(
@@ -970,7 +963,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
     const EXPORT_FORMATS = ['svg', 'pdf', 'html', 'mermaid', 'xlsx', 'msproj', 'png'] as const;
     type NonRenderFormat = (typeof EXPORT_FORMATS)[number];
 
-    tools.registerTool(
+    server.registerTool(
         'export_roadmap',
         {
             description:
@@ -1206,7 +1199,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     // ---- share_roadmap ------------------------------------------------------
 
-    tools.registerTool(
+    server.registerTool(
         'share_roadmap',
         {
             description:
@@ -1257,7 +1250,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     // ---- convert_roadmap ----------------------------------------------------
 
-    tools.registerTool(
+    server.registerTool(
         'convert_roadmap',
         {
             description:
@@ -1358,7 +1351,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     // ---- get_capabilities ---------------------------------------------------
 
-    tools.registerTool(
+    server.registerTool(
         'get_capabilities',
         {
             description:
@@ -1384,7 +1377,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     // ---- list_themes --------------------------------------------------------
 
-    tools.registerTool(
+    server.registerTool(
         'list_themes',
         {
             description: `List supported color themes: ${THEME_NAMES.join(', ')}.`,
@@ -1403,7 +1396,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     // ---- list_icons ---------------------------------------------------------
 
-    tools.registerTool(
+    server.registerTool(
         'list_icons',
         {
             description:
@@ -1423,7 +1416,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     // ---- list_locales -------------------------------------------------------
 
-    tools.registerTool(
+    server.registerTool(
         'list_locales',
         {
             description: 'List supported BCP-47 locale tags.',
@@ -1442,7 +1435,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     // ---- list_formats -------------------------------------------------------
 
-    tools.registerTool(
+    server.registerTool(
         'list_formats',
         {
             description:
@@ -1462,7 +1455,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     // ---- list_templates -----------------------------------------------------
 
-    tools.registerTool(
+    server.registerTool(
         'list_templates',
         {
             description: 'List built-in template names usable with `nowline --init --template`.',
@@ -1481,7 +1474,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     // ---- get_reference / get_examples / get_schema (discovery tools) --------
 
-    tools.registerTool(
+    server.registerTool(
         'get_reference',
         {
             description:
@@ -1506,7 +1499,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    tools.registerTool(
+    server.registerTool(
         'get_examples',
         {
             description:
@@ -1562,7 +1555,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    tools.registerTool(
+    server.registerTool(
         'get_schema',
         {
             description:

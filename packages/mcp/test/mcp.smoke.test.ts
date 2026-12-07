@@ -112,9 +112,7 @@ for (const era of ERAS) {
             it('lists the expected set of tools', async () => {
                 const { tools } = await client.listTools();
                 const names = tools.map((t) => t.name).sort();
-                expect(names).toEqual(
-                    [...EXPECTED_TOOLS_JSON.tools, ...EXPECTED_TOOLS_JSON.deprecatedAliases].sort(),
-                );
+                expect(names).toEqual([...EXPECTED_TOOLS_JSON.tools].sort());
             });
 
             it('read-only tools carry readOnlyHint + idempotentHint + title + openWorldHint', async () => {

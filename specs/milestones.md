@@ -714,9 +714,9 @@ Ship one Agent Skill, `roadmap` (`nowline:roadmap`), with the workflow for writi
 
 Depends on: m4.8, m4.9. Spec: [`specs/agent-skill.md`](./agent-skill.md).
 
-### m4.17 — MCP tool names and the OSS/Pro contract
+### ~~m4.17 — MCP tool names and the OSS/Pro contract~~
 
-Rename the `@nowline/mcp` tools to snake_case `verb_noun` names that say what they act on (`render` becomes `render_roadmap`, `list-themes` becomes `list_themes`), with the old names kept as deprecated aliases for one minor release. Write down the contract with the hosted Nowline Pro server, owned here: Pro is a superset, serving every source-only tool under the same name and the same schemas, and redefining the local-file tools for cloud roadmaps by `id`. From the r1 estate review (r1.f5, lolay/nowline#245).
+Rename the `@nowline/mcp` tools to snake_case `verb_noun` names that say what they act on (`render` becomes `render_roadmap`, `list-themes` becomes `list_themes`), with no alias release: the old names were never kept, because there were no users of them. Write down the contract with the hosted Nowline Pro server, owned here: Pro is a superset, serving every source-only tool under the same name and the same schemas, and redefining the local-file tools for cloud roadmaps by `id`. From the r1 estate review (r1.f5, lolay/nowline#245). Status: **implemented** (s1, the rename, in lolay/nowline#385; s2, removing the aliases, in lolay/nowline#388).
 
 Depends on: m4.8, m4.16. Spec: [`specs/mcp-tool-names.md`](./mcp-tool-names.md).
 
