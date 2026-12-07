@@ -388,8 +388,8 @@ re-introducing a tier (see
 Six platform binaries ship per release (macOS arm64/x64, Linux
 x64/arm64, Windows x64/arm64), attached to every GitHub Release. Size
 budgets are per target (Bun's standalone runtime varies by ~25 MB across
-platforms): macOS-arm64 ~95 MB, macOS-x64 ~103 MB, Linux ~114 MB, Windows
-~105–120 MB. CI asserts on disk for every target via
+platforms): macOS-arm64 ~94 MB, macOS-x64 ~102 MB, Linux ~113 MB, Windows
+~104–119 MB. CI asserts on disk for every target via
 [`packages/cli/scripts/compile.mjs`](./scripts/compile.mjs). See
 [`specs/cli-distribution.md`](../../specs/cli-distribution.md#size-budget)
 for the full ceiling table.

@@ -540,13 +540,13 @@ Ceilings are **per target**, asserted in CI by [`packages/cli/scripts/compile.mj
 
 | Target          | Measured | Ceiling |
 | --------------- | -------- | ------- |
-| `darwin-arm64`  | ~95 MB   | 101 MB  |
-| `darwin-x64`    | ~103 MB  | 109 MB  |
-| `linux-x64`     | ~114 MB  | 120 MB  |
-| `linux-arm64`   | ~114 MB  | 120 MB  |
-| `windows-x64`   | ~120 MB  | 126 MB  |
-| `windows-arm64` | ~105 MB  | 111 MB  |
+| `darwin-arm64`  | ~94 MB   | 100 MB  |
+| `darwin-x64`    | ~102 MB  | 108 MB  |
+| `linux-x64`     | ~113 MB  | 119 MB  |
+| `linux-arm64`   | ~113 MB  | 119 MB  |
+| `windows-x64`   | ~119 MB  | 125 MB  |
+| `windows-arm64` | ~104 MB  | 110 MB  |
 
-Measured with bun 1.4.5 in CI, after whitespace minification and the compressed MCP preview page took 2.8 MB off every target. See [`specs/cli-distribution.md`](./cli-distribution.md) "Size budget" for how the ceilings got here, and [`specs/bun-trim.md`](./bun-trim.md) for the next drop.
+Measured with bun 1.4.5 (CI for Linux, cross-compiled for the rest), after whitespace minification and the compressed MCP preview page took 2.8 MB off every target. See [`specs/cli-distribution.md`](./cli-distribution.md) "Size budget" for how the ceilings got here, and [`specs/bun-trim.md`](./bun-trim.md) for the next drop.
 
 Comparable runtimes: Deno (~40 MB), Bun standalone (~85 to ~110 MB since 1.4.4) — acceptable for a developer tool installed once. See [`specs/cli-distribution.md`](./cli-distribution.md) for the measurement breakdown that ruled out a tiered split. The npm package is much smaller since it relies on the user's own Node.js / Bun runtime.

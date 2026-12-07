@@ -50,7 +50,7 @@ MB is MiB, as `compile.mjs` reports it. Only linux-x64 (99.0) and macos-arm64 (a
 
 ### Landed ahead of m2
 
-Measured on 2026-12-07 through the production path (`bun-compile.mjs`, with the trie plugin), `main` at 3c8a76f plus [lolay/nowline#382](https://github.com/lolay/nowline/pull/382), cross-compiled on linux-x64. These local numbers run about 0.9 MB under CI's; `compile.mjs` carries CI's.
+Measured on 2026-12-07 through the production path (`bun-compile.mjs`, with the trie plugin), `main` at 3c8a76f plus [lolay/nowline#382](https://github.com/lolay/nowline/pull/382), cross-compiled on linux-x64. CI measured the same linux-x64 binary at 112.8 MB, matching to the tenth; the older 1.4.5 CI figures in the first table were from earlier code.
 
 | Target | 1.4.5, before | compressed preview | + whitespace minify | canary `--trim` | canary `--trim` + whitespace minify |
 | --- | --- | --- | --- | --- | --- |
@@ -97,7 +97,7 @@ Refresh the pinned per-`pdf` overrides in the determinism gate for the new zlib 
 
 #### s4 - Re-tighten the ceilings
 
-Set each `maxMb` to the CI measurement plus about 6 MB, as #368 did, and rewrite the comment block above `ALL_TARGETS`. From the canary numbers, roughly: macos-arm64 84 (77.0 locally, plus 0.9 for CI, plus 6), and for the others about 3.5 MB under the full-minify column plus 6. Use CI's numbers, not these.
+Set each `maxMb` to the CI measurement plus about 6 MB, as #368 did, and rewrite the comment block above `ALL_TARGETS`. From the canary numbers, roughly: macos-arm64 83 (77.0, plus 6), and for the others about 3.5 MB under the full-minify column plus 6. Use CI's numbers, not these.
 
 #### s5 - Docs and changelog
 

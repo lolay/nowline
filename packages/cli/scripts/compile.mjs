@@ -24,20 +24,21 @@ const packageRoot = path.resolve(__dirname, '..');
 // conversation called out in `specs/cli-distribution.md` "Size budget", not be
 // silently absorbed.
 //
-// Last measured with bun 1.4.5 (CI, @resvg/resvg-wasm, no native .node):
-//   darwin-arm64=94.7  darwin-x64=103.3  linux-arm64=113.8  linux-x64=113.7
-//   windows-x64=119.6  windows-arm64=105.2
-// That's 2.8 MB under the previous measurement on every target: whitespace
+// Last measured with bun 1.4.5 (@resvg/resvg-wasm, no native .node; linux in
+// CI, the rest cross-compiled on linux-x64, which matches CI to the tenth):
+//   darwin-arm64=93.8  darwin-x64=102.4  linux-arm64=112.9  linux-x64=112.8
+//   windows-x64=118.7  windows-arm64=104.3
+// Two changes take 2.8 MB off every target: whitespace
 // minification in bun-compile.mjs and the MCP preview page stored
 // brotli-compressed (lolay/nowline#363). The next drop is Bun's `--trim`,
 // which waits for a stable Bun release (specs/bun-trim.md m2).
 const ALL_TARGETS = [
-    { id: 'bun-darwin-arm64', suffix: 'macos-arm64', maxMb: 101 },
-    { id: 'bun-darwin-x64', suffix: 'macos-x64', maxMb: 109 },
-    { id: 'bun-linux-x64', suffix: 'linux-x64', maxMb: 120 },
-    { id: 'bun-linux-arm64', suffix: 'linux-arm64', maxMb: 120 },
-    { id: 'bun-windows-x64', suffix: 'windows-x64.exe', maxMb: 126 },
-    { id: 'bun-windows-arm64', suffix: 'windows-arm64.exe', maxMb: 111 },
+    { id: 'bun-darwin-arm64', suffix: 'macos-arm64', maxMb: 100 },
+    { id: 'bun-darwin-x64', suffix: 'macos-x64', maxMb: 108 },
+    { id: 'bun-linux-x64', suffix: 'linux-x64', maxMb: 119 },
+    { id: 'bun-linux-arm64', suffix: 'linux-arm64', maxMb: 119 },
+    { id: 'bun-windows-x64', suffix: 'windows-x64.exe', maxMb: 125 },
+    { id: 'bun-windows-arm64', suffix: 'windows-arm64.exe', maxMb: 110 },
 ];
 
 function parseArgs(argv) {
