@@ -2,7 +2,7 @@
 
 Source: lolay/nowline#245 (the estate register is private; the issue text is the record)
 Order: decisions first (r1.f5), then fixes in the issue's order (r1.f3, r1.f12); r1.f13 moved to m4.5 outside the walk
-Status: 1 of 3 recorded; next r1.f3
+Status: 2 of 3 recorded; next r1.f12
 
 ## r1.f5 MCP tool contract as JSON Schema; hosted server display name and registry id
 Kind: decision
@@ -11,7 +11,8 @@ Note: OSS is a subset of Pro. Only the OSS documents what its tools do; the Pro 
 
 ## r1.f3 Release: publish SHA256SUMS and a build-provenance attestation next to the CLI binaries
 Kind: fix
-Outcome: pending
+Outcome: fix
+Note: include npm --provenance on the @nowline/* publish in the same PR (same id-token permission)
 
 ## r1.f12 @nowline/share-link: add decodeText, parseLocationHash and an embed bundle-URL helper
 Kind: fix
