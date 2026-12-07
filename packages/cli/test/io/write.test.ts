@@ -26,16 +26,23 @@ describe('writeAndFlush', () => {
         expect(stream.read()?.toString()).toBe('hello');
     });
 
-    it('resolves when the reader closed the pipe (EPIPE, or EOF on Windows)', async () => {
-        await expect(writeAndFlush(failingStream(errno('EPIPE')), 'x')).resolves.toBeUndefined();
-        await expect(writeAndFlush(failingStream(errno('EOF')), 'x')).resolves.toBeUndefined();
+    it.each([
+        ['EPIPE', 'the usual broken pipe'],
+        ['ENOTCONN', 'macOS, reader closed a socket-backed stdout mid-write'],
+        ['ECONNRESET', 'a socket peer closed with unread data'],
+        ['EOF', 'Windows'],
+    ])('resolves when the reader closed the pipe (%s: %s)', async (code) => {
+        await expect(writeAndFlush(failingStream(errno(code)), 'x')).resolves.toBeUndefined();
     });
 
-    it('rejects on any other write failure', async () => {
-        await expect(writeAndFlush(failingStream(errno('ENOSPC')), 'x')).rejects.toMatchObject({
-            code: 'ENOSPC',
-        });
-    });
+    it.each(['ENOSPC', 'EIO', 'EBADF', 'ERR_STREAM_DESTROYED'])(
+        'rejects on a genuine write failure (%s)',
+        async (code) => {
+            await expect(writeAndFlush(failingStream(errno(code)), 'x')).rejects.toMatchObject({
+                code,
+            });
+        },
+    );
 });
 
 describe('writeOutput to stdout', () => {

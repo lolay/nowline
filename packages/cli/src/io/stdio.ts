@@ -1,8 +1,17 @@
 /**
  * Error codes for a reader that went away (`| head` closing the pipe early).
- * Windows reports some broken pipes as EOF rather than EPIPE.
+ *
+ * - `EPIPE`: the usual code, from Linux and macOS alike.
+ * - `ENOTCONN`: macOS reports this, not EPIPE, when the reader closes a
+ *   socket-backed stdout (a parent spawning the CLI with `stdio: 'pipe'`) in
+ *   the middle of a write. Seen in about 1 early close in 20 on macOS CI.
+ * - `ECONNRESET`: a socket peer that closed with unread data reports a reset.
+ *   Not seen in CI; included because it is the same event on a socket.
+ * - `EOF`: Windows reports some broken pipes this way.
+ *
+ * Codes that mean the destination itself failed (`ENOSPC`, `EIO`) stay out.
  */
-const READER_GONE = new Set(['EPIPE', 'EOF']);
+const READER_GONE = new Set(['EPIPE', 'ENOTCONN', 'ECONNRESET', 'EOF']);
 
 /** True when a write failed only because the reader closed the pipe. */
 export function isReaderGone(err: unknown): boolean {
