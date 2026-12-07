@@ -3,6 +3,11 @@
     "version": "0.14.0",
     "description": "Nowline export engine — the single code path every tool shares, so a roadmap exports identically everywhere.",
     "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/lolay/nowline.git",
+        "directory": "packages/export"
+    },
     "engines": {
         "node": ">=22",
         "pnpm": ">=11"

@@ -40,6 +40,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      # `make publish-npm` publishes with --provenance, which signs with the
+      # job's OIDC token.
+      id-token: write
 
     steps:
       - name: Checkout main

@@ -4,6 +4,11 @@
     "version": "0.14.0",
     "description": "Nowline MCP server — lets AI agents create, edit, and render your roadmaps.",
     "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/lolay/nowline.git",
+        "directory": "packages/mcp"
+    },
     "engines": {
         "node": ">=22",
         "pnpm": ">=11"

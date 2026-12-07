@@ -38,6 +38,9 @@ SHELL := bash
 #   VSIX                  the .vsix to publish (CI passes the downloaded artifact path)
 VSIX ?= packages/vscode-extension/dist/nowline-vscode.vsix
 NPM_DIST_TAG ?= latest
+#   NPM_PROVENANCE        npm publish flag that signs a provenance statement; it needs the CI
+#                         OIDC token (`id-token: write`), so a manual run outside CI sets it empty
+NPM_PROVENANCE ?= --provenance
 
 # mcp-publisher, the MCP registry's publish CLI, is installed by
 # `make install-mcp-publisher` from a pinned release and checked against the
@@ -389,7 +392,7 @@ publish-npm: ## [danger] Publish the @nowline/* tarballs in dist-pack/ to npmjs.
 	  tarball=$$(find dist-pack -maxdepth 1 -name "$${pkg}-[0-9]*.tgz" -print -quit); \
 	  test -n "$$tarball" || { echo "missing tarball for $${pkg}" >&2; exit 1; }; \
 	  echo "publishing $$tarball"; \
-	  npm publish "./$$tarball" --access public --tag $(NPM_DIST_TAG); \
+	  npm publish "./$$tarball" --access public --tag $(NPM_DIST_TAG) $(NPM_PROVENANCE); \
 	done
 
 publish-vscode: ## [danger] Publish the VS Code extension to the VS Code Marketplace + Open VSX

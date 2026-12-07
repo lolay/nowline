@@ -403,3 +403,14 @@ The shipped `.exe` binaries are **unsigned**. Windows may show a SmartScreen war
 3. Run the binary from a terminal (`cmd` or PowerShell).
 
 Corporate endpoints may block unsigned binaries entirely. In that case, `npm install -g @nowline/cli` (which runs on Node/Bun) is an alternative.
+
+### Verify a download
+
+Each GitHub Release carries a `SHA256SUMS` asset and a build-provenance attestation for every binary and `.deb`:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+gh attestation verify nowline-linux-x64 --repo lolay/nowline
+```
+
+For the npm install, `npm audit signatures` checks the provenance npm records. Details and what each check proves: [`specs/cli-distribution.md` § Verify a download](../../specs/cli-distribution.md#verify-a-download).

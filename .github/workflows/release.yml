@@ -132,6 +132,16 @@ jobs:
     if: ${{ startsWith(github.ref, 'refs/tags/v') }}
     needs: build
     runs-on: ubuntu-latest
+    # Job-level on purpose: the workflow-wide grant stays `contents: write`.
+    # `id-token: write` is what npm's `--provenance` (npm cell) and the
+    # attestation (github-release cell) sign with; `attestations: write`
+    # stores the attestation. Matrix cells share their job's permissions, so
+    # the vscode and action-mirror cells hold them too, though no step there
+    # asks for a token. See specs/releasing.md.
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     strategy:
       # A flaky npm publish must not cancel an in-flight Marketplace
       # publish or the github-release/tap cell. Partial failures still
@@ -187,7 +197,8 @@ jobs:
       # dependency order (the digit-anchored glob + `./` path prefix logic
       # lives in the Makefile). CONFIRM_PUBLISH=1 satisfies the friction guard
       # that refuses an accidental manual run. Auth stays here via the registry
-      # token; only the command is sourced from the Makefile.
+      # token; only the command is sourced from the Makefile, which also adds
+      # `--provenance` (signed with this job's `id-token: write`).
       - name: Publish to npm (dependency order)
         if: matrix.kind == 'npm'
         env:
@@ -282,7 +293,30 @@ jobs:
             [ -f "$srcfile1" ] && cp "$srcfile1" "release-assets/nowline.${locale}.1"
             [ -f "$srcfile5" ] && cp "$srcfile5" "release-assets/nowline.${locale}.5"
           done
+          # SHA256SUMS covers the binaries and the .deb (not the man pages),
+          # file names only, so `sha256sum -c SHA256SUMS --ignore-missing`
+          # works from the download directory. The attestation step below
+          # signs the same list.
+          (
+            cd release-assets
+            find . -maxdepth 1 -type f \( -name 'nowline-*' -o -name '*.deb' \) -printf '%f\n' \
+              | LC_ALL=C sort > SHA256SUMS.list
+            [ -s SHA256SUMS.list ] || { echo "::error::no binaries staged for SHA256SUMS"; exit 1; }
+            xargs -d '\n' sha256sum < SHA256SUMS.list > SHA256SUMS
+            rm SHA256SUMS.list
+            cat SHA256SUMS
+          )
           ls -la release-assets
+
+      # Build provenance for exactly the files SHA256SUMS lists, signed with
+      # the job's OIDC token and stored with GitHub's attestations API. The
+      # digests come from SHA256SUMS, so the attestation and the checksum
+      # file cannot disagree.
+      - name: Attest build provenance
+        if: matrix.kind == 'github-release'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: release-assets/SHA256SUMS
 
       # The page carries the release's CHANGELOG.md section, the notes the
       # fragments were folded into. With no section, or an empty one, it

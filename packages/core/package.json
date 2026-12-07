@@ -3,6 +3,11 @@
     "version": "0.14.0",
     "description": "Reads and checks the Nowline roadmap language — the parser and validator every Nowline tool builds on.",
     "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/lolay/nowline.git",
+        "directory": "packages/core"
+    },
     "engines": {
         "node": ">=22",
         "pnpm": ">=11"

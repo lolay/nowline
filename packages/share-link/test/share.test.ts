@@ -1,6 +1,14 @@
-import { unzlibSync } from 'fflate';
+import { unzlibSync, zlibSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { buildShareLink, DEFAULT_SHARE_BASE, encodeText } from '../src/index.js';
+import {
+    buildShareLink,
+    DEFAULT_SHARE_BASE,
+    decodeText,
+    embedBundleUrl,
+    encodeText,
+    parseLocationHash,
+    ShareDecodeError,
+} from '../src/index.js';
 
 // ---------------------------------------------------------------------------
 // encodeText — round-trip + wire-format assertions
@@ -157,5 +165,205 @@ describe('buildShareLink — share: { textUrl, remoteUrl } template', () => {
 describe('buildShareLink — DEFAULT_SHARE_BASE constant', () => {
     it('equals the canonical free-app open route', () => {
         expect(DEFAULT_SHARE_BASE).toBe('https://free.nowline.io/open');
+    });
+});
+
+// ---------------------------------------------------------------------------
+// decodeText — the inverse of encodeText
+// ---------------------------------------------------------------------------
+
+function bytesToBase64url(bytes: Uint8Array): string {
+    let bin = '';
+    for (const b of bytes) {
+        bin += String.fromCharCode(b);
+    }
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function expectDecodeError(fn: () => unknown, code: string): void {
+    try {
+        fn();
+    } catch (err) {
+        expect(err).toBeInstanceOf(ShareDecodeError);
+        expect((err as ShareDecodeError).code).toBe(code);
+        return;
+    }
+    throw new Error('expected ShareDecodeError');
+}
+
+describe('decodeText', () => {
+    const sources: Record<string, string> = {
+        ascii: 'roadmap alpha "Hello" start:2026-01-01 scale:1w\n',
+        // Non-BMP (emoji, surrogate pairs), CJK and combining marks
+        'non-ascii': 'roadmap "Launch 🚀 計画 ロードマップ café ñ é"\n',
+        empty: '',
+        // Big enough to span several compression blocks and the 32 KB
+        // chunking in the encoder; varied so it doesn't collapse to nothing.
+        large: Array.from(
+            { length: 6000 },
+            (_, i) => `item task${i} "Task ${i} 🚀" size:${i % 9}d`,
+        ).join('\n'),
+    };
+
+    for (const [name, source] of Object.entries(sources)) {
+        it(`round-trips ${name} with the #text= prefix`, () => {
+            expect(decodeText(encodeText(source))).toBe(source);
+        });
+
+        it(`round-trips ${name} without the prefix`, () => {
+            expect(decodeText(encodeText(source).slice('#text='.length))).toBe(source);
+        });
+    }
+
+    it('keeps the large source bigger than one encoder chunk', () => {
+        expect(sources.large.length).toBeGreaterThan(0x8000);
+    });
+
+    it('tolerates trailing = padding', () => {
+        const payload = encodeText('padding\n').slice('#text='.length);
+        expect(decodeText(`${payload}${'='.repeat((4 - (payload.length % 4)) % 4)}`)).toBe(
+            'padding\n',
+        );
+    });
+
+    it('rejects characters outside the base64url alphabet', () => {
+        expectDecodeError(() => decodeText('#text=not base64!'), 'invalid-base64url');
+        // Standard-base64 characters are not base64url.
+        expectDecodeError(() => decodeText('ab+/'), 'invalid-base64url');
+    });
+
+    it('rejects a length that no byte string encodes to', () => {
+        expectDecodeError(() => decodeText('abcde'), 'invalid-base64url');
+    });
+
+    it('rejects valid base64url that is not zlib data', () => {
+        expectDecodeError(
+            () => decodeText(bytesToBase64url(new TextEncoder().encode('hello world'))),
+            'invalid-zlib',
+        );
+    });
+
+    it('rejects an empty payload', () => {
+        expectDecodeError(() => decodeText(''), 'invalid-zlib');
+        expectDecodeError(() => decodeText('#text='), 'invalid-zlib');
+    });
+
+    it('rejects a truncated zlib stream', () => {
+        const payload = encodeText(sources.large).slice('#text='.length);
+        expectDecodeError(() => decodeText(payload.slice(0, 40)), 'invalid-zlib');
+    });
+
+    it('rejects zlib data that is not UTF-8', () => {
+        const payload = bytesToBase64url(zlibSync(Uint8Array.from([0xff, 0xfe, 0xfd])));
+        expectDecodeError(() => decodeText(payload), 'invalid-utf8');
+    });
+
+    it('throws an Error subclass with a name and message', () => {
+        let caught: unknown;
+        try {
+            decodeText('!!');
+        } catch (err) {
+            caught = err;
+        }
+        expect(caught).toBeInstanceOf(Error);
+        expect((caught as Error).name).toBe('ShareDecodeError');
+        expect((caught as Error).message).toMatch(/base64url/);
+    });
+});
+
+// ---------------------------------------------------------------------------
+// parseLocationHash — every branch
+// ---------------------------------------------------------------------------
+
+describe('parseLocationHash', () => {
+    const source = 'roadmap alpha "Héllo 🚀"\n';
+    const text = encodeText(source);
+    const remote = 'https://example.com/roadmaps/a b.nowline?x=1&y=2';
+    const urlHash = `#url=${encodeURIComponent(remote)}`;
+
+    it('returns decoded text for #text=', () => {
+        expect(parseLocationHash(text)).toEqual({ kind: 'text', source });
+    });
+
+    it('treats the leading # as optional', () => {
+        expect(parseLocationHash(text.slice(1))).toEqual({ kind: 'text', source });
+        expect(parseLocationHash(urlHash.slice(1))).toEqual({ kind: 'url', url: remote });
+    });
+
+    it('returns the decoded URL for #url=', () => {
+        expect(parseLocationHash(urlHash)).toEqual({ kind: 'url', url: remote });
+    });
+
+    it('lets #text= win over #url=, in either order', () => {
+        expect(parseLocationHash(`${text}&${urlHash.slice(1)}`)).toEqual({ kind: 'text', source });
+        expect(parseLocationHash(`${urlHash}&${text.slice(1)}`)).toEqual({ kind: 'text', source });
+    });
+
+    it('returns none for an empty or bare hash', () => {
+        expect(parseLocationHash('')).toEqual({ kind: 'none' });
+        expect(parseLocationHash('#')).toEqual({ kind: 'none' });
+    });
+
+    it('returns none for an unrelated hash', () => {
+        expect(parseLocationHash('#section-2')).toEqual({ kind: 'none' });
+        expect(parseLocationHash('#foo=bar')).toEqual({ kind: 'none' });
+    });
+
+    it('returns none for a #url= that is not https', () => {
+        expect(parseLocationHash('#url=http%3A%2F%2Fexample.com%2Fa.nowline')).toEqual({
+            kind: 'none',
+        });
+        expect(parseLocationHash('#url=javascript%3Aalert(1)')).toEqual({ kind: 'none' });
+        expect(parseLocationHash('#url=not%20a%20url')).toEqual({ kind: 'none' });
+        expect(parseLocationHash('#url=')).toEqual({ kind: 'none' });
+    });
+
+    it('throws on a malformed #text= payload instead of falling back to #url=', () => {
+        expectDecodeError(() => parseLocationHash('#text=!!!'), 'invalid-base64url');
+        expectDecodeError(
+            () => parseLocationHash(`#text=!!!&${urlHash.slice(1)}`),
+            'invalid-base64url',
+        );
+        expectDecodeError(() => parseLocationHash('#text='), 'invalid-zlib');
+    });
+
+    it('reads what buildShareLink wrote', () => {
+        const inline = new URL(buildShareLink({ source, share: true }) as string);
+        expect(parseLocationHash(inline.hash)).toEqual({ kind: 'text', source });
+
+        const remoteLink = new URL(
+            buildShareLink({ source, sourceUrl: remote, share: true }) as string,
+        );
+        expect(parseLocationHash(remoteLink.hash)).toEqual({ kind: 'url', url: remote });
+    });
+});
+
+// ---------------------------------------------------------------------------
+// embedBundleUrl
+// ---------------------------------------------------------------------------
+
+describe('embedBundleUrl', () => {
+    it('builds the jsDelivr bundle URL for a dist-tag', () => {
+        expect(embedBundleUrl('latest')).toBe(
+            'https://cdn.jsdelivr.net/npm/@nowline/embed@latest/dist/nowline.min.js',
+        );
+    });
+
+    it('builds it for an exact version, a range and a pre-release', () => {
+        expect(embedBundleUrl('0.14.0')).toBe(
+            'https://cdn.jsdelivr.net/npm/@nowline/embed@0.14.0/dist/nowline.min.js',
+        );
+        expect(embedBundleUrl('0.14')).toBe(
+            'https://cdn.jsdelivr.net/npm/@nowline/embed@0.14/dist/nowline.min.js',
+        );
+        expect(embedBundleUrl('1.0.0-rc.1')).toBe(
+            'https://cdn.jsdelivr.net/npm/@nowline/embed@1.0.0-rc.1/dist/nowline.min.js',
+        );
+    });
+
+    it('rejects a tag that would change the URL path', () => {
+        for (const bad of ['', ' ', '1.0.0/../x', '../x', '1..0', 'a b', '@x', 'a?b', 'a#b']) {
+            expect(() => embedBundleUrl(bad), JSON.stringify(bad)).toThrow(RangeError);
+        }
     });
 });
