@@ -31,8 +31,8 @@ describeBuilt('-o - into a pipe (requires `pnpm build`)', () => {
                 stdoutReadDelayMs: 1000,
             });
             expect(piped.exitCode).toBe(0);
-            expect(piped.stdoutBytes.length).toBeGreaterThanOrEqual(expected.length);
-            expect(() => JSON.parse(piped.stdout)).not.toThrow();
+            // stdout gains the trailing newline writeOutput adds to text output.
+            expect(piped.stdout.trimEnd()).toBe(expected.toString('utf-8').trimEnd());
         });
     }, 30_000);
 

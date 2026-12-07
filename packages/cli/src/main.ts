@@ -57,13 +57,13 @@ function handleError(err: unknown): number {
     return ExitCode.ValidationError;
 }
 
-// A reader that stops early (`| head`) closes the pipe, and the next write to
-// it fails with EPIPE. The reader has what it wanted, so carry on to a normal
-// exit rather than crash on the unhandled 'error' event.
+// A failed write to stdout or stderr also emits 'error' on the stream, and an
+// unhandled one crashes the process with a stack trace. The writes that matter
+// report their own failure through the write callback (io/stdio.ts): a reader
+// that closed early (`| head`) is a normal exit, anything else exits with
+// OutputError. So the event itself is ignored here.
 for (const stream of [process.stdout, process.stderr]) {
-    stream.on('error', (err: NodeJS.ErrnoException) => {
-        if (err.code !== 'EPIPE') throw err;
-    });
+    stream.on('error', () => {});
 }
 
 run()

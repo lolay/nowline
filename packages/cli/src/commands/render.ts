@@ -533,13 +533,18 @@ async function parseAndValidate(
     // a warnings-only run still exits 0 with the report on stderr. Under -q,
     // text mode keeps only errors (emitDiagnostics).
     if (failed || diagnostics.length > 0) {
-        await emitDiagnostics(
-            diagnostics,
-            sources,
-            args.operatorLocale,
-            args.diagnosticFormat,
-            args.log,
-        );
+        try {
+            await emitDiagnostics(
+                diagnostics,
+                sources,
+                args.operatorLocale,
+                args.diagnosticFormat,
+                args.log,
+            );
+        } catch (err) {
+            // A validation failure outranks a failure to print it: exit 1, not 3.
+            if (!failed) throw err;
+        }
     }
     if (failed) {
         throw new CliError(ExitCode.ValidationError, '');
@@ -617,7 +622,14 @@ async function emitDiagnostics(
         operatorLocale,
     });
     // Awaited: the JSON document can outgrow a pipe buffer before the process exits.
-    if (rendered) await writeAndFlush(process.stderr, `${rendered}\n`);
+    if (!rendered) return;
+    try {
+        await writeAndFlush(process.stderr, `${rendered}\n`);
+    } catch (err) {
+        // stderr itself failed, so the message may not land; the exit code still does.
+        const reason = err instanceof Error ? err.message : String(err);
+        throw new CliError(ExitCode.OutputError, `nowline: failed to write diagnostics: ${reason}`);
+    }
 }
 
 /** Under `-q`, text-mode diagnostics keep only errors. Shared with serve. */

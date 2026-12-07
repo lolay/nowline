@@ -45,7 +45,11 @@ export async function writeOutput(
     if (outputArg === undefined || outputArg === '-') {
         guardBinaryStdout(format, options);
         const write = options.stdoutWrite ?? ((chunk) => writeAndFlush(process.stdout, chunk));
-        await write(ensureTrailingNewline(data, format));
+        try {
+            await write(ensureTrailingNewline(data, format));
+        } catch (err) {
+            throw new CliError(ExitCode.OutputError, formatWriteError('stdout', err));
+        }
         return;
     }
 
