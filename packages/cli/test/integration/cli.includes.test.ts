@@ -179,10 +179,13 @@ describeBuilt('include policy (requires `pnpm build`)', () => {
     // is `-o -` without `--dry-run`, and `-o -` writes no file (lolay/nowline#375).
     describe('validate and emit the AST in one run', () => {
         const AST_JSON = ['-', '--format=json', '-o', '-', '--diagnostic-format', 'json'];
+        // The whole temp tree (`root/`, `cwd/`, `outside/`), not just the working directory.
+        const listTree = async (cwd: string) =>
+            (await fs.readdir(path.dirname(cwd), { recursive: true })).sort();
 
-        it('prints the AST on stdout and warnings on stderr when valid, writing no file', async () => {
+        it('prints the AST on stdout and warnings on stderr when valid, writing no file in the tree', async () => {
             await withTree({}, async ({ cwd }) => {
-                const before = await fs.readdir(cwd);
+                const before = await listTree(cwd);
                 const r = await run(
                     [...AST_JSON, '--no-includes'],
                     'roadmap r "R"\n\nswimlane s\n  item a duration:1w wave:nope\n',
@@ -195,13 +198,13 @@ describeBuilt('include policy (requires `pnpm build`)', () => {
                 expect(r.diagnostics.map((d) => [d.code, d.severity])).toEqual([
                     ['NL.W0702', 'warning'],
                 ]);
-                expect(await fs.readdir(cwd)).toEqual(before);
+                expect(await listTree(cwd)).toEqual(before);
             });
         });
 
-        it('leaves stdout empty on a validation error, writing no file', async () => {
+        it('leaves stdout empty on a validation error, writing no file in the tree', async () => {
             await withTree({}, async ({ cwd }) => {
-                const before = await fs.readdir(cwd);
+                const before = await listTree(cwd);
                 const r = await run(
                     [...AST_JSON, '--no-includes'],
                     `include "./secret.nowline"\n${ROADMAP}`,
@@ -210,7 +213,7 @@ describeBuilt('include policy (requires `pnpm build`)', () => {
                 expect(r.exitCode).toBe(1);
                 expect(r.stdout).toBe('');
                 expect(r.diagnostics.map(brief)).toEqual([['<stdin>', 1, 9, 'NL.E0209']]);
-                expect(await fs.readdir(cwd)).toEqual(before);
+                expect(await listTree(cwd)).toEqual(before);
             });
         });
     });

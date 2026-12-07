@@ -259,7 +259,7 @@ nowline roadmap.nowline --dry-run --diagnostic-format json
 
 Exit 0 on success, 1 on validation error. Warnings never change the exit code. Diagnostics go to stderr; see [Diagnostics](#diagnostics) for `--diagnostic-format`.
 
-`--dry-run` produces no output, `-o -` included. A caller that wants to validate and get the AST from one run drops `--dry-run` and writes to stdout instead, which touches no file (see [Stdout](#stdout)):
+`--dry-run` writes nothing to stdout, `-o -` included; diagnostics still go to stderr. A caller that wants to validate and get the AST from one run drops `--dry-run` and writes to stdout instead, which touches no file (see [Stdout](#stdout)):
 
 ```bash
 nowline - --format=json -o - --diagnostic-format json --no-includes
