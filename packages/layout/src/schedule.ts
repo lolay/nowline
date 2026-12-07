@@ -75,6 +75,7 @@ import { type BreakAxis, resolveBreaks } from './break-windows.js';
 import { deriveItemDurationDays, resolveSizes } from './calendar.js';
 import { type ResolvedCalendar, resolveWorkingCalendar } from './calendar-resolver.js';
 import { parseIsoDate, propValue } from './dsl-utils.js';
+import type { ScheduleContext } from './schedule/context.js';
 import { type AfterTerm, startTermsOf } from './start-terms.js';
 import { solveWaveBarriers, summarizeWaves, WavePass, waveFloorDays } from './wave-barrier.js';
 import { spanEndDate } from './working-calendar.js';
@@ -263,18 +264,16 @@ export function scheduleRoadmap(
 ): RoadmapSchedule {
     const resolvedCalendar = resolveWorkingCalendar(file, resolved);
     const { config: cal, working: calendar } = resolvedCalendar;
-    const sizes = resolveSizes(resolved.content.sizes, cal);
 
     // Resolve roadmap start date — same precedence as the date-window phase.
     const startRaw = propValue(file.roadmapDecl?.properties ?? [], 'start');
     const startDate = parseIsoDate(startRaw) ?? utcMidnight(options.today ?? new Date());
     // Working-day index of a date, and back: a point and an exclusive end.
     const dayOf = (date: Date): number => calendar.workingIndexOf(startDate, date);
-    const pointAt = (day: number): Date => calendar.dateAtWorkingIndex(startDate, day);
-    const endAt = (start: number, end: number): Date =>
-        spanEndDate(calendar, startDate, start, end);
 
     // The latest day any lane cursor, anchor, milestone or wave edge reaches.
+    // Only `scheduleRoadmap` writes it; the walks report through `reach`
+    // callbacks they are handed.
     let contentEndDay = 0;
     const reachMax = (day: number): void => {
         contentEndDay = Math.max(contentEndDay, day);
@@ -284,6 +283,19 @@ export function scheduleRoadmap(
     // `after:` against; named work's ends live in each walk's own maps.
     const anchorEnd = new Map<string, number>(); // id → date day
     const milestoneEnd = new Map<string, number>(); // id → date day
+
+    // What the walks read and never change (`schedule/context.ts`).
+    const ctx: ScheduleContext = {
+        calendar,
+        cal,
+        startDate,
+        sizes: resolveSizes(resolved.content.sizes, cal),
+        dayOf,
+        pointAt: (day) => calendar.dateAtWorkingIndex(startDate, day),
+        endAt: (start, end) => spanEndDate(calendar, startDate, start, end),
+        anchorEnd,
+        milestoneEnd,
+    };
 
     // Result maps (Date objects). Every walk rebuilds the item maps; the
     // last walk's stand.
@@ -316,7 +328,7 @@ export function scheduleRoadmap(
     ): void => {
         for (const [id, ms] of milestones) {
             const d = parseIsoDate(propValue(ms.properties, 'date'));
-            if (d) into.set(id, dayOf(d));
+            if (d) into.set(id, ctx.dayOf(d));
         }
     };
     seedDatedMilestones(resolved.content.milestones, milestoneEnd);
@@ -338,7 +350,7 @@ export function scheduleRoadmap(
         refLookup: BreakRefLookup;
         anchorEnd: ReadonlyMap<string, number>;
         milestoneEnd: ReadonlyMap<string, number>;
-        sizes: typeof sizes;
+        sizes: ScheduleContext['sizes'];
         /**
          * The scope's `default` lines: an item's `capacity:` may come from
          * `default item` (specs/dsl.md § Defaults).
@@ -381,7 +393,7 @@ export function scheduleRoadmap(
 
         // Resolve a single `after:` element to a day-offset.
         const resolveAfterDay = (term: AfterTerm): number => {
-            if ('date' in term) return dayOf(term.date);
+            if ('date' in term) return ctx.dayOf(term.date);
             return endOfRef(term.ref) ?? 0;
         };
         // The start rule for an entity with `properties`, no earlier than `floor`.
@@ -424,7 +436,7 @@ export function scheduleRoadmap(
                 const dur = deriveItemDurationDays(
                     withDefaultProps('item', node.properties, scope.defaults),
                     scope.sizes,
-                    cal,
+                    ctx.cal,
                 );
                 let start = startAfter(node.properties, prevEnd);
                 // The barrier floor is one more term in the max.
@@ -441,13 +453,13 @@ export function scheduleRoadmap(
                     // and each piece joins its own wave (specs/break.md §4.1).
                     const inputs = resolveBreakInputs(node, {
                         work: dur,
-                        cal,
+                        cal: ctx.cal,
                         status: breakStatusOf(node, wave?.plan, scope.refLookup),
                         refs: {
                             end: endOfRef,
                             start: startOfRef,
-                            date: dayOf,
-                            beforeStart: (date) => date < startDate,
+                            date: ctx.dayOf,
+                            beforeStart: (date) => date < ctx.startDate,
                         },
                         waveStart: (k) => wave?.S[k - 1],
                     });
@@ -473,8 +485,8 @@ export function scheduleRoadmap(
                     }
                     if (resolved.stretches.length > 1) {
                         stretches = resolved.stretches.map((s) => ({
-                            start: pointAt(s.start),
-                            end: endAt(s.start, s.end),
+                            start: ctx.pointAt(s.start),
+                            end: ctx.endAt(s.start, s.end),
                             days: s.work,
                             ...(wave && s.wave !== undefined
                                 ? { wave: wave.plan.waves[s.wave - 1].name as string }
@@ -488,8 +500,8 @@ export function scheduleRoadmap(
                         breakWindows = resolved.windows.map((w) =>
                             w
                                 ? {
-                                      start: pointAt(w.stop),
-                                      end: pointAt(w.resume),
+                                      start: ctx.pointAt(w.stop),
+                                      end: ctx.pointAt(w.resume),
                                       days: w.resume - w.stop,
                                       overStart: w.overStart,
                                   }
@@ -498,8 +510,8 @@ export function scheduleRoadmap(
                     }
                 }
                 const scheduled: ScheduledItem = {
-                    start: pointAt(start),
-                    end: endAt(start, end),
+                    start: ctx.pointAt(start),
+                    end: ctx.endAt(start, end),
                     days: dur,
                     ...(stretches ? { stretches } : {}),
                     ...(breakWindows ? { breakWindows } : {}),
@@ -559,7 +571,7 @@ export function scheduleRoadmap(
         resolveAfterDay: (term: AfterTerm) => number,
     ): number | undefined => {
         const d = parseIsoDate(propValue(ms.properties, 'date'));
-        if (d) return dayOf(d);
+        if (d) return ctx.dayOf(d);
         const { after } = startTermsOf(ms.properties);
         return after.length > 0 ? latestAfter(0, after, resolveAfterDay) : undefined;
     };
@@ -618,22 +630,23 @@ export function scheduleRoadmap(
         content: ResolvedContent,
         defaults: ReadonlyMap<string, DefaultDeclaration>,
         firstLevel: boolean,
+        reach: (day: number) => void,
     ): void => {
         const regionAnchorEnd = new Map<string, number>();
         const regionMilestoneEnd = new Map<string, number>();
         for (const [id, anchor] of content.anchors) {
             const d = parseIsoDate(propValue(anchor.properties, 'date'));
             if (d) {
-                const day = dayOf(d);
+                const day = ctx.dayOf(d);
                 regionAnchorEnd.set(id, day);
-                reachMax(day);
+                reach(day);
             }
         }
         seedDatedMilestones(content.milestones, regionMilestoneEnd);
-        const regionSizes = resolveSizes(content.sizes, cal);
+        const regionSizes = resolveSizes(content.sizes, ctx.cal);
         const regionLookup = breakRefLookup(content, undefined);
         const settled = settleForwardRefs((ahead) => {
-            let reach = 0;
+            let walkReach = 0;
             const run = walkScope(
                 content.swimlanes.values(),
                 {
@@ -648,16 +661,16 @@ export function scheduleRoadmap(
                 NO_SEEDS,
                 undefined,
                 (day) => {
-                    reach = Math.max(reach, day);
+                    walkReach = Math.max(walkReach, day);
                 },
             );
             return {
                 scopes: new Map([[content, run]]),
                 missed: run.missed && settles(content),
-                reach,
+                reach: walkReach,
             };
         });
-        reachMax(settled.reach);
+        reach(settled.reach);
         const run = settled.scopes.get(content)!;
         if (firstLevel && settled.settled && settles(content)) recordSpans(content, run);
         const { resolveAfterDay } = makeWalker(
@@ -673,16 +686,16 @@ export function scheduleRoadmap(
                 inByNode: false,
             },
             undefined,
-            reachMax,
+            reach,
         );
         for (const [id, ms] of content.milestones) {
             const day = milestoneDay(ms, resolveAfterDay);
             if (day === undefined) continue;
             regionMilestoneEnd.set(id, day);
-            reachMax(day);
+            reach(day);
         }
         for (const nested of content.isolatedRegions) {
-            scheduleRegion(nested.content, nested.config.defaults, false);
+            scheduleRegion(nested.content, nested.config.defaults, false, reach);
         }
     };
 
@@ -704,7 +717,7 @@ export function scheduleRoadmap(
                     refLookup: mainLookup,
                     anchorEnd,
                     milestoneEnd,
-                    sizes,
+                    sizes: ctx.sizes,
                     defaults: resolved.config.defaults,
                     itemResults,
                     inByNode: true,
@@ -731,7 +744,7 @@ export function scheduleRoadmap(
         // barrier pass settles its forward references first, so a pass is
         // a function of `S` alone.
         const ids = plan.waves.map((w) => w.name as string);
-        const floors = waveFloorDays(plan, startDate, calendar);
+        const floors = waveFloorDays(plan, ctx.startDate, ctx.calendar);
         let finalPass: WavePass | undefined;
         let finalScopes: Map<object, ScopeRun> | undefined;
         let finalSettled = true;
@@ -762,7 +775,7 @@ export function scheduleRoadmap(
                         refLookup: mainLookup,
                         anchorEnd,
                         milestoneEnd,
-                        sizes,
+                        sizes: ctx.sizes,
                         defaults: resolved.config.defaults,
                         itemResults,
                         inByNode: true,
@@ -786,7 +799,7 @@ export function scheduleRoadmap(
                             refLookup: breakRefLookup(region.content, plan),
                             anchorEnd: new Map(),
                             milestoneEnd: new Map(),
-                            sizes: resolveSizes(region.content.sizes, cal),
+                            sizes: resolveSizes(region.content.sizes, ctx.cal),
                             defaults: region.config.defaults,
                             inByNode: true,
                         },
@@ -818,8 +831,8 @@ export function scheduleRoadmap(
         for (const span of summarizeWaves(plan, result, finalPass!, 0, floors)) {
             waves.set(span.id, {
                 index: span.index,
-                start: pointAt(span.start),
-                end: endAt(span.start, span.end),
+                start: ctx.pointAt(span.start),
+                end: ctx.endAt(span.start, span.end),
                 memberCount: span.memberCount,
                 ...(span.heldBy !== undefined ? { heldBy: span.heldBy } : {}),
                 ...(span.floorRef !== undefined ? { floorRef: span.floorRef } : {}),
@@ -837,7 +850,7 @@ export function scheduleRoadmap(
             refLookup: mainLookup,
             anchorEnd,
             milestoneEnd,
-            sizes,
+            sizes: ctx.sizes,
             defaults: resolved.config.defaults,
             inByNode: false,
         },
@@ -849,7 +862,7 @@ export function scheduleRoadmap(
         if (day === undefined) continue;
         // A dated milestone keeps its own date; an after-only one is a point
         // at the latest predecessor end: the next working day.
-        const date = parseIsoDate(propValue(ms.properties, 'date')) ?? pointAt(day);
+        const date = parseIsoDate(propValue(ms.properties, 'date')) ?? ctx.pointAt(day);
         milestoneEnd.set(id, day);
         milestoneResults.set(id, date);
         milestoneByNode.set(ms, date);
@@ -859,7 +872,7 @@ export function scheduleRoadmap(
     // Isolated regions without waves (with waves they joined the passes).
     if (!plan) {
         for (const region of resolved.content.isolatedRegions) {
-            scheduleRegion(region.content, region.config.defaults, true);
+            scheduleRegion(region.content, region.config.defaults, true, reachMax);
         }
     }
     return {
