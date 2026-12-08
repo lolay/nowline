@@ -1,3 +1,0 @@
-```release-note:changed
-Standalone CLI binaries are about 3 MB smaller on every platform: the bundled JavaScript is whitespace-minified, and the MCP server's in-chat preview page is stored compressed and decoded on first use. Exported files are byte-identical.
-```

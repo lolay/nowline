@@ -4,6 +4,32 @@ All notable changes to Nowline are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Packages in this monorepo share a single version and ship together. Don't edit this file in a PR: add a fragment to [`.changelog/`](./.changelog/README.md), and the release cut folds every pending fragment into a new `## [X.Y.Z]` section (see [`specs/releasing.md`](./specs/releasing.md#changelog-workflow)). The `## [Unreleased]` section below predates fragments; the next release folds it in and drops the heading.
 
+## [0.15.0] - 2026-12-08
+
+### Added
+
+- `@nowline/mcp` and `nowline --mcp` serve MCP protocol revision 2026-07-28 alongside 2025-11-25, over stdio and over `--port` (Streamable HTTP). A client that negotiates either revision works with no flag. On 2026-07-28 the server's name, version and icons arrive in `_meta['io.modelcontextprotocol/serverInfo']` and in `server/discover` instead of the `initialize` response, and MCP Apps hosts are still detected, so `render_roadmap` still returns the lean in-chat preview to them.
+- The Nowline plugin ships a `roadmap` Agent Skill (`nowline:roadmap`): the workflow for writing, fixing, presenting and converting `.nowline` roadmaps with the Nowline MCP tools, plus the Mermaid, MS Project, Excel, Google Sheets and CSV conversion guide.
+- `@nowline/mcp` and `nowline --mcp` serve the `roadmap` Agent Skill through the MCP Skills extension (`io.modelcontextprotocol/skills`), as `skill://roadmap/SKILL.md` and `skill://roadmap/references/conversions.md`, to hosts that load skills from MCP servers (Claude Code 2.1.331 and later). It is the same folder the plugin ships, so both channels carry the same bytes.
+- `--no-skills` on `npx @nowline/mcp` and `nowline --mcp` (and `skills: false` on `createMcpServer`) leaves the Skills extension off. The Nowline plugin's MCP config passes it, so a plugin user gets the skill once, from the plugin.
+- GitHub Releases now include a `SHA256SUMS` file for the CLI binaries and the `.deb`, and a signed build-provenance attestation for each of them. Check a download with `sha256sum -c SHA256SUMS --ignore-missing` or `gh attestation verify <file> --repo lolay/nowline`.
+- The `@nowline/*` npm packages are published with provenance, so `npm audit signatures` can verify them against this repository's release workflow.
+- `@nowline/share-link` exports `decodeText`, `parseLocationHash`, `ShareDecodeError` and `embedBundleUrl`, the receiving half of the share-link grammar and the jsDelivr URL of the `@nowline/embed` bundle.
+
+### Changed
+
+- On a 2026-07-28 connection the server no longer sends `roots/list` itself, since that revision does not allow it. Without `--root` it asks a client that declares roots by returning `input_required` from the first tool call that needs a path, and caches the answer for the connection. It does not follow later roots changes there, because `notifications/roots/list_changed` no longer exists. `--port` never asks the client for roots on either revision (`--root`, else the working directory). 2025 connections are unchanged.
+- The `nowline` CLI starts faster: each command loads only its own code, so a render no longer loads the MCP server or the preview server, and `--version` and `--help` load no command at all (about 0.7s down to 0.25s). It also turns on Node's compile cache, which keeps compiled code in the OS temp directory so a repeat run skips recompiling; set `NODE_DISABLE_COMPILE_CACHE=1` to turn it off.
+- Standalone CLI binaries are about 3 MB smaller on every platform: the bundled JavaScript is whitespace-minified, and the MCP server's in-chat preview page is stored compressed and decoded on first use. Exported files are byte-identical.
+- **Breaking:** `@nowline/mcp` tools are renamed to snake_case `verb_noun` names: `validate_roadmap`, `render_roadmap`, `export_roadmap`, `convert_roadmap`, `share_roadmap`, `list_roadmaps`, `read_roadmap`, `create_roadmap`, `update_roadmap`, `delete_roadmap`, `get_capabilities`, `get_reference`, `get_examples`, `get_schema`, `list_themes`, `list_icons`, `list_locales`, `list_formats` and `list_templates`. Arguments and results are unchanged. The old names (`validate`, `render`, `export`, `convert`, `share`, `list`, `read`, `create`, `update`, `delete`, `capabilities`, `reference`, `examples`, `schema`, `list-themes`, `list-icons`, `list-locales`, `list-formats`, `list-templates`) are removed with no alias release, so update prompts and allowlists such as `mcp__nowline__render` to `mcp__nowline__render_roadmap`. The OSS/Pro tool contract is `specs/mcp-tool-names.md`.
+
+### Fixed
+
+- `@nowline/mcp` prompts `create-roadmap`, `fix-diagnostics` and `convert-to-nowline` now embed the full text of the `nowline://reference`, `nowline://examples` and `nowline://conversions` resources. They embedded each with empty text, so a client got "Using the Nowline DSL reference and examples above..." with nothing above it.
+- The `nowline://conversions` guide's example output no longer indents a `milestone` under a swimlane, which `nowline` rejects.
+- `-o -` writes the whole output when stdout is a pipe. Output larger than the pipe buffer (64 KiB on Linux) was cut short with exit code 0.
+- A failed write to stdout (a full disk, say) prints `Could not write stdout: ...` and exits 3. It used to exit 0 from the release binary, or crash with a stack trace under Node. A reader that closes the pipe early (`| head`) still exits 0, including on macOS, where that can surface as `ENOTCONN` rather than `EPIPE`.
+
 ## [0.14.0] - 2026-12-03
 
 ### Added

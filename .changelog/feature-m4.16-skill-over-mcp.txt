@@ -1,7 +1,0 @@
-```release-note:added
-`@nowline/mcp` and `nowline --mcp` serve the `roadmap` Agent Skill through the MCP Skills extension (`io.modelcontextprotocol/skills`), as `skill://roadmap/SKILL.md` and `skill://roadmap/references/conversions.md`, to hosts that load skills from MCP servers (Claude Code 2.1.331 and later). It is the same folder the plugin ships, so both channels carry the same bytes.
-```
-
-```release-note:added
-`--no-skills` on `npx @nowline/mcp` and `nowline --mcp` (and `skills: false` on `createMcpServer`) leaves the Skills extension off. The Nowline plugin's MCP config passes it, so a plugin user gets the skill once, from the plugin.
-```

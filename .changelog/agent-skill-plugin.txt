@@ -1,7 +1,0 @@
-```release-note:added
-The Nowline plugin ships a `roadmap` Agent Skill (`nowline:roadmap`): the workflow for writing, fixing, presenting and converting `.nowline` roadmaps with the Nowline MCP tools, plus the Mermaid, MS Project, Excel, Google Sheets and CSV conversion guide.
-```
-
-```release-note:fixed
-The `nowline://conversions` guide's example output no longer indents a `milestone` under a swimlane, which `nowline` rejects.
-```
