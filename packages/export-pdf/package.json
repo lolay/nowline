@@ -40,10 +40,10 @@
         "@nowline/core": "workspace:*",
         "@nowline/layout": "workspace:*",
         "@nowline/renderer": "workspace:*",
-        "@types/node": "^26.6.6",
+        "@types/node": "^26.6.11",
         "@types/pdfkit": "^0.17.7",
         "langium": "~4.4.2",
         "typescript": "^7.0.2",
-        "vitest": "^5.1.1"
+        "vitest": "^5.1.2"
     }
 }
