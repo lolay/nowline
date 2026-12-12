@@ -1,0 +1,51 @@
+nowline v1
+
+// Breaks: work that pauses and resumes. Search, wallet and observability
+// work each stop for a stretch while other waves run, and the warehouse
+// migration waits on a legal sign-off (the `legal` anchor). A `break` is a
+// line under an item: it takes two of after:, before: and duration:, and the
+// item keeps its total duration. Details live in specs/break.md.
+
+roadmap marketplace-release "Marketplace release" author:"Product Engineering" start:2026-01-05 scale:1w calendar:full
+
+wave foundations "Foundations"
+wave build "Build"
+wave launch "Launch"
+wave harden "Harden"
+
+anchor legal "Legal sign-off" date:2026-02-23
+
+swimlane platform "Platform"
+  item auth "Auth service split" duration:3w wave:foundations status:done
+  item payments-api "Payments API v2" duration:6w wave:build status:in-progress remaining:60%
+  item rate-limits "Rate limits" duration:2w wave:launch
+  item failover "Regional failover" duration:3w wave:harden
+
+// Two weeks in Foundations, then nothing until Launch opens, two weeks in
+// Launch, then nothing until Harden opens. The work after each pause belongs
+// to the wave that ends it.
+swimlane web "Web"
+  item search "Search rebuild" duration:6w wave:foundations status:in-progress
+    break after:2w before:launch
+    break after:2w before:harden
+
+// The first 5w are the last work in Foundations, so the pause opens no gap:
+// one plain bar that crosses the Foundations/Build boundary.
+swimlane mobile "Mobile"
+  item wallet "Wallet integration" duration:9w wave:foundations status:in-progress
+    break after:5w before:build
+  item store-release "App store release" duration:4w wave:launch
+
+// No wave: background work. The pause only times the resume.
+swimlane ops "Ops"
+  item observability "Observability rollout" duration:6w status:in-progress
+    break after:3w before:launch
+
+// A pause held by an anchor: 2w of work, then nothing until legal signs off.
+swimlane data "Data"
+  item warehouse "Warehouse migration" duration:5w status:in-progress
+    break after:2w before:legal
+  item dashboards "Dashboards" duration:2w
+
+milestone beta "Beta" after:build
+milestone ga "GA" after:harden

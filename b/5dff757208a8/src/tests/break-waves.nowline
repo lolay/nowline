@@ -1,0 +1,44 @@
+nowline v1
+
+// Fixture for breaks across waves (specs/break.md §9 Examples 1, 2 and 4;
+// the approved waves mock). Stresses: per-stretch wave membership.
+//
+// What to look for when rendering this:
+//   - "Search rebuild" is three stretches on one row (Foundations, Launch,
+//     Harden), the title wrapped inside the first and the later two bare,
+//     joined by a dotted line along the bottom edge.
+//   - "Wallet integration" is ONE plain 9w bar with normal rounded corners:
+//     its break opens no gap (Foundations closes when the first 5w end), yet
+//     the bar crosses the Foundations/Build boundary because its last 4w are
+//     members of Build.
+//   - "Observability rollout" is unwaved background work: two hatched
+//     stretches, its caption spilled into the first gap, no wave held open.
+//   - Wave boundary marks cross the hatched stretches, never the gap.
+
+roadmap breaks-waves "Breaks across several waves" start:2026-01-05 scale:1w calendar:full
+
+wave foundations "Foundations"
+wave build "Build"
+wave launch "Launch"
+wave harden "Harden"
+
+swimlane platform "Platform"
+  item auth "Auth service split" duration:3w wave:foundations status:done
+  item payments "Payments API v2" duration:6w wave:build status:in-progress remaining:60%
+  item rate-limits "Rate limits" duration:2w wave:launch
+  item failover "Regional failover" duration:3w wave:harden
+
+swimlane web "Web"
+  item search "Search rebuild" duration:6w wave:foundations status:in-progress
+    break after:2w before:launch
+    break after:2w before:harden
+
+swimlane mobile "Mobile"
+  item wallet "Wallet integration" duration:9w wave:foundations status:in-progress
+    break after:5w before:build
+  item store "App store release" duration:4w wave:launch
+
+// No wave: background work. before:<wave> only times the resume.
+swimlane ops "Ops"
+  item obs "Observability rollout" duration:6w status:in-progress
+    break after:3w before:launch

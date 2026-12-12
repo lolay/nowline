@@ -1,0 +1,61 @@
+nowline v1
+
+// icon: on every entity that takes style: (specs/rendering.md "Entity
+// icons"). Each icon sits in its entity's slot, in the colour of the text it
+// leads: the header title, the Platform tab and its owner glyph, the Auth
+// title (on its own first line when the title fits line 2 whole), the SOX
+// chip, the on-hold status in place of the dot, the 3-point size and Sam in
+// the meta line, the XL size alone (text:none), the Rollout header and its
+// owner glyph, Freeze and GA between diamond and label, the First wave's
+// strip label and the Vendor footnote's panel entry.
+
+config
+
+symbol flag "Flag" unicode:"⚑" ascii:"F"
+
+style secure
+  icon: shield
+
+style locked
+  icon: lock
+
+style risky
+  icon: warning
+
+style hold
+  icon: warning
+  fg: #b45309
+
+style points-icon
+  icon: points
+
+style icon-only
+  icon: lock
+  text: none
+
+style flagged
+  icon: flag
+
+roadmap icons "Icon slots" start:2026-01-05 scale:1w length:12w style:secure
+
+status on-hold "On hold" style:hold
+size s3 "3" effort:1w style:points-icon
+size xl "XL" effort:2w style:icon-only
+label sox "SOX" style:flagged
+person sam "Sam" style:secure
+
+anchor freeze "Code freeze" date:2026-02-02 style:locked
+milestone ga "GA" date:2026-03-23 style:secure
+
+wave first "First" style:risky
+
+swimlane platform "Platform" owner:sam style:secure
+  item auth "Auth hardening" duration:3w style:secure labels:[sox] wave:first
+  item keys "Key rotation" size:s3 owner:sam status:on-hold
+  item big "Big one" size:xl capacity:2
+  group rollout "Rollout" style:risky owner:sam
+    item canary "Canary" duration:2w
+    item fleet "Fleet" duration:2w style:locked
+
+footnote "Vendor" on:keys style:flagged
+  description "Waiting on the HSM vendor contract."

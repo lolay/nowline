@@ -1,0 +1,29 @@
+nowline v1
+
+// Fixture for breaks resumed by anchors (specs/break.md §9 Example 3; the
+// approved anchors mock). Stresses: a pause that ends on a dated anchor.
+//
+// What to look for when rendering this:
+//   - "Warehouse migration" is three stretches on one row (2w, 2w, the last
+//     1w); each pause ends exactly on its anchor line (legal, freeze).
+//   - Its caption spills into the first gap, and the dotted connector runs
+//     under it along the bottom edge.
+//   - "Dashboards", the next item in the lane, starts where the last
+//     stretch ends (Apr 20) on the same row: a caption in the first gap
+//     reserves nothing past the hull.
+
+roadmap breaks-anchors "Several breaks" start:2026-01-05 scale:1w calendar:full
+
+anchor legal date:2026-02-23
+anchor freeze date:2026-04-13
+
+swimlane platform "Platform"
+  item auth "Auth service split" duration:3w status:done
+  item payments "Payments API v2" duration:8w status:in-progress remaining:40%
+  item rate-limits "Rate limits" duration:2w
+
+swimlane data "Data"
+  item warehouse "Warehouse migration" duration:5w status:in-progress owner:data
+    break after:2w before:legal
+    break after:2w before:freeze
+  item dashboards "Dashboards" duration:2w

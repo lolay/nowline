@@ -1,0 +1,1153 @@
+{
+  "schema": 2,
+  "id": "pr-360-758be2c894f2",
+  "sha": "758be2c894f26e0dae5b895fc405d6c71d1ec9d5",
+  "subject": "chore(deps): lock file maintenance",
+  "author": "renovate[bot]",
+  "date": "2026-12-09T20:01:38Z",
+  "ref": "renovate/lock-file-maintenance",
+  "runUrl": "https://github.com/lolay/nowline/actions/runs/48392834352",
+  "repoUrl": "https://github.com/lolay/nowline",
+  "dirty": false,
+  "line": "pr-360",
+  "pr": {
+    "number": 360,
+    "title": "chore(deps): lock file maintenance",
+    "url": "https://github.com/lolay/nowline/pull/360",
+    "headRef": "renovate/lock-file-maintenance",
+    "headSha": "758be2c894f26e0dae5b895fc405d6c71d1ec9d5",
+    "baseSha": "c481cef6e3bc5d57316904df72d22f37afcc30e4"
+  },
+  "groups": [
+    {
+      "id": "examples",
+      "title": "Examples",
+      "entries": [
+        {
+          "slug": "minimal",
+          "title": "Starter",
+          "description": "Smallest complete file.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/minimal.nowline",
+          "files": [
+            "examples/minimal.nowline"
+          ],
+          "svgHash": "707ecc87e03687703ca6429521a69816d76e0a68f70cb084c27d7898afa94a48",
+          "sourceHash": "aaee79d5841434dc0a15a57bbd3d370529307fb6b177e110895fb2fc7784f862"
+        },
+        {
+          "slug": "minimal.fr",
+          "title": "Démarrage",
+          "description": "Localized output, fr-CA.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/minimal.fr.nowline",
+          "files": [
+            "examples/minimal.fr.nowline"
+          ],
+          "svgHash": "9086dd0f76891d6edf925904e8ffcb1781c781509d07d89bf9a56faf2d709de4",
+          "sourceHash": "a8284b931fa72b63a7908a78dc513984e509e47f6a96a0cd579b77e7bd5d3b43"
+        },
+        {
+          "slug": "continuation",
+          "title": "Spec example",
+          "description": "Backslash line continuation.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/continuation.nowline",
+          "files": [
+            "examples/continuation.nowline"
+          ],
+          "svgHash": "d3029b4893fbcd3084ef21829c70200331b6870dea1bf29c06b856754c543de8",
+          "sourceHash": "36f049b6f889f7a177db33d1955cf21001a9439183dc406cb39ceda81e7d754a"
+        },
+        {
+          "slug": "capacity",
+          "title": "Engineering Q1",
+          "description": "Lean example: one engineering swimlane with lane capacity, item capacity, and utilization along the band. \"On-call support\" is 1 of 4 = 25% of the team. For warn/over/segment demos see tests/utilization-states.nowline.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/capacity.nowline",
+          "files": [
+            "examples/capacity.nowline"
+          ],
+          "svgHash": "27338fa677fef01d6fdbc2a5dadc9be1333ada5426d597801af90d7ead750fd5",
+          "sourceHash": "ea59cee242939d395e2ee204b12ee8e6b062300d6b536c74f7ab3cbc5b00e0c6"
+        },
+        {
+          "slug": "sizing",
+          "title": "Web Platform Q1",
+          "description": "Lean example: T-shirt sizes plus one \"crash a job\" — an XL burns one month of effort but lands as a 2w bar with capacity:2. Full matrix of size + capacity combinations lives in tests/size-and-capacity.nowline.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/sizing.nowline",
+          "files": [
+            "examples/sizing.nowline"
+          ],
+          "svgHash": "bc0ecc44232b7180753468fee474f9ae0c9b5adbb9aa9924a00671c81d409698",
+          "sourceHash": "2b4107ccc7a10ea341fa11c9e35467d7535e452645fc3b038687813c4ad2819d"
+        },
+        {
+          "slug": "teams",
+          "title": "Teams Roadmap 2026",
+          "description": "Persons, teams, anchors, milestones, footnotes.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/teams.nowline",
+          "files": [
+            "examples/teams.nowline"
+          ],
+          "svgHash": "045d57e33a28505098a024260c6c13dea30bbafb446ff9e8e3c88743b6fbfba4",
+          "sourceHash": "84bb27917061f05128798ff611832cf223b7009c8162dbb1da01cbba58db6d2e"
+        },
+        {
+          "slug": "product",
+          "title": "Platform 2026",
+          "description": "Full config, styles, labels, parallels, groups, descriptions.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/product.nowline",
+          "files": [
+            "examples/product.nowline"
+          ],
+          "svgHash": "5b16a0f0c779fcd233597d942d0dacbe74c45fcf1276598b38cbef036675adb4",
+          "sourceHash": "756bd18c338728e8326d4c8be9db20be5a8a9ff5e85ec6d2b17df7af252bd811"
+        },
+        {
+          "slug": "long",
+          "title": "Long Example 2026",
+          "description": "Stress test: eight swimlanes, ~160 items, parallels, groups, anchors, milestones, footnotes, cross-cutting labels.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/long.nowline",
+          "files": [
+            "examples/long.nowline"
+          ],
+          "svgHash": "dcf67eeb0ea659dfbd06a4b927a8f62cc053c898fbcb8cc9988a6692e5b2b5a4",
+          "sourceHash": "d0eaae378a4a54d35b185307870ac1e9622e8bedf592ffb496b2cd0d3c04069c"
+        },
+        {
+          "slug": "nested",
+          "title": "Nested Example 2026",
+          "description": "Parent Security swimlane plus five isolated per-team roadmap includes (iOS, Android, Web, Platform, Data). Demonstrates `roadmap:isolate`.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/nested.nowline",
+          "files": [
+            "examples/nested.nowline",
+            "examples/nested/platform.nowline",
+            "examples/nested/ios.nowline",
+            "examples/nested/android.nowline",
+            "examples/nested/web.nowline",
+            "examples/nested/data.nowline"
+          ],
+          "svgHash": "e643308cf0184ae831e723b9ed12c1db555809122336294218b45fa1a0d83cb7",
+          "sourceHash": "bc48d690efd8c0d378b069efc63b91ebc35caa649f84be75f6247c7588a2fb6b"
+        },
+        {
+          "slug": "waves",
+          "title": "Checkout relaunch",
+          "description": "Lean example: three waves (Foundations, Build, Launch) as barriers across three lanes, plus unwaved background ops work. Details live in specs/waves.md.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/waves.nowline",
+          "files": [
+            "examples/waves.nowline"
+          ],
+          "svgHash": "009daddd3df5c60e8d2cac1841eee1554b5c879ea43c4d7881fb4aa6e46c1aef",
+          "sourceHash": "9ee12e60cd59b48a268883ffa9dc535fd94ed7bb89a23f0cf294fc250622bd7d"
+        },
+        {
+          "slug": "waves-dark",
+          "title": "Checkout relaunch",
+          "description": "Lean example: three waves (Foundations, Build, Launch) as barriers across three lanes, plus unwaved background ops work. Details live in specs/waves.md.",
+          "theme": "dark",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/waves.nowline",
+          "files": [
+            "examples/waves.nowline"
+          ],
+          "svgHash": "caca7288d4e5e238b0fbaebe8d4f83cb1e5b48c59dcc32a2281a142fedd09611",
+          "sourceHash": "9ee12e60cd59b48a268883ffa9dc535fd94ed7bb89a23f0cf294fc250622bd7d"
+        },
+        {
+          "slug": "waves-grayscale",
+          "title": "Checkout relaunch",
+          "description": "Lean example: three waves (Foundations, Build, Launch) as barriers across three lanes, plus unwaved background ops work. Details live in specs/waves.md.",
+          "theme": "grayscale",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/waves.nowline",
+          "files": [
+            "examples/waves.nowline"
+          ],
+          "svgHash": "e370d3f02b8c674467521b8ffeadfb95d07aacc473f0df262347494eb281b764",
+          "sourceHash": "9ee12e60cd59b48a268883ffa9dc535fd94ed7bb89a23f0cf294fc250622bd7d"
+        },
+        {
+          "slug": "waves-program",
+          "title": "Program",
+          "description": "Multi-team waves: every file declares the same waves, floor included, so each team file renders alone and the program file merges them behind one barrier.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/waves-program.nowline",
+          "files": [
+            "examples/waves-program.nowline",
+            "examples/waves-program/web.nowline",
+            "examples/waves-program/api.nowline"
+          ],
+          "svgHash": "19d75da158d50c07c5ac392355132b11d665882caa5b72b6443658ee1879da49",
+          "sourceHash": "63b0639e8326f8c7b69845ad25d911b90f1fd87aeaa61c5814fba2645e215dc2"
+        },
+        {
+          "slug": "breaks",
+          "title": "Marketplace release",
+          "description": "Items that pause and resume across waves, and on an anchor (`break`).",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/breaks.nowline",
+          "files": [
+            "examples/breaks.nowline"
+          ],
+          "svgHash": "b4852a4825d4563fac41f88a3ae5c91a563cfc1e7e967852b9becbf6976f741f",
+          "sourceHash": "519ae53c5d16a38f8653bd7c9ca4e40c824cf171f7cb1bac87d4d824fb8d4080"
+        },
+        {
+          "slug": "platform-2026",
+          "title": "Platform 2026",
+          "description": "Platform roadmap; sample-fidelity reference for specs/samples/.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/platform-2026.nowline",
+          "files": [
+            "examples/platform-2026.nowline"
+          ],
+          "svgHash": "d15aef426997f1ffcdd9f81d5033fdde9bcfc148e6dd7b80e66924764bb5c6fe",
+          "sourceHash": "d1ee39b27fa4f22a512e0a2fa042c2c3134c73d3d8f06cac58878d2f0c6cce22"
+        },
+        {
+          "slug": "platform-2026-dark",
+          "title": "Platform 2026",
+          "description": "",
+          "theme": "dark",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/platform-2026.nowline",
+          "files": [
+            "examples/platform-2026.nowline"
+          ],
+          "svgHash": "5a659ddd152f6744c7bb6717874792bd072ac28c401abf25df14c336b6f41b45",
+          "sourceHash": "d1ee39b27fa4f22a512e0a2fa042c2c3134c73d3d8f06cac58878d2f0c6cce22"
+        },
+        {
+          "slug": "platform-2026-grayscale",
+          "title": "Platform 2026",
+          "description": "",
+          "theme": "grayscale",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/platform-2026.nowline",
+          "files": [
+            "examples/platform-2026.nowline"
+          ],
+          "svgHash": "224f315c1446856c105830f453429cbe714e1ce9b2caa9ef33c989b038552491",
+          "sourceHash": "d1ee39b27fa4f22a512e0a2fa042c2c3134c73d3d8f06cac58878d2f0c6cce22"
+        },
+        {
+          "slug": "dependencies",
+          "title": "Dependency Demo",
+          "description": "Dependency arrows between items; sample-fidelity reference.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/dependencies.nowline",
+          "files": [
+            "examples/dependencies.nowline"
+          ],
+          "svgHash": "7e3a49e04feffb3819f2205d4633541a2b3e32d5fd5ee97eddf718f3d5720801",
+          "sourceHash": "e26a8a75c5b881db17e93d512581adfe9a0416d2e975b2054b6f54731051e221"
+        },
+        {
+          "slug": "isolate-include",
+          "title": "Primary Release",
+          "description": "A partner roadmap included with `roadmap:isolate`.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/isolate-include.nowline",
+          "files": [
+            "examples/isolate-include.nowline",
+            "examples/partner.nowline"
+          ],
+          "svgHash": "9cc6a291462b2d0f61488731027fa6fb60465ccffa7d7e3ff10898cc9619d4a3",
+          "sourceHash": "433ab73e80551d0752f5df67c64c4e6ebb8f54a0a2faef97dcb8f454364c1a10"
+        },
+        {
+          "slug": "partner",
+          "title": "Partner - Vendor plugin roadmap",
+          "description": "The partner roadmap on its own (the child of isolate-include).",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/partner.nowline",
+          "files": [
+            "examples/partner.nowline"
+          ],
+          "svgHash": "714d749c0c75464542596ca8ae0681cdea6ea803648a181dcbaf475f530ce70b",
+          "sourceHash": "736f1f811add60c59a095e9d70067474d7eb3a183e1bbd0e212bf57b471f7b93"
+        },
+        {
+          "slug": "inline-date-pins",
+          "title": "Inline date pins",
+          "description": "Inline date pins on `after:` / `before:` — pin an item, group, or parallel to a specific calendar date without declaring a named `anchor`. The renderer paints a small `calendar` glyph on the entity's left (`after`) or right (`before`): in an item bar's top corner, or in a group's or parallel's title row. See `specs/dsl.md` \"Inline date pins\" and `specs/rendering.md` \"Inline-date glyph\".",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/inline-date-pins.nowline",
+          "files": [
+            "examples/inline-date-pins.nowline"
+          ],
+          "svgHash": "929df36620260aa660bff02e463bac0e838401b43a7695d89bf65f91090ebea9",
+          "sourceHash": "a48816e8725e82444fd48859ceee346b7150a8746f2c7dd54a14858d7f5282aa"
+        },
+        {
+          "slug": "showcase",
+          "title": "Nowline Showcase",
+          "description": "",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/showcase.nowline",
+          "files": [
+            "examples/showcase.nowline"
+          ],
+          "svgHash": "b0ae91c7e18a764efb2300290f1045581c4b7d0101c190cbf2348e020f6cee1b",
+          "sourceHash": "3aea518192d604d2a6d71e752703a5d676c1cc8e9cecff99195fd1105322c7b3"
+        },
+        {
+          "slug": "working-calendar",
+          "title": "Holiday quarter",
+          "description": "Holiday quarter (m2p phase 5b, specs/working-calendar.md §4, §10): a Nov to Jan plan for a team on a business calendar that names the days it is closed and the one Saturday it works. - Thanksgiving, a two-day holiday inside a bar. - Winter break, Dec 24 to Jan 1: seven working days, so a bar that crosses it ends seven working days later than it would without it. - Company summit, Wed Jan 13 to Fri Jan 15. - Launch prep Saturday, a working exception. The chart labels it \"Launch prep Saturday · +1d\", with no cut line since it removes no time; MS Project writes it as a working exception and Mermaid counts it in its lossy summary. Hidden by default: each closure is a labelled seam in the marker row. Export it with `nowline examples/working-calendar.nowline -f msproj` to see the closures as base-calendar <Exceptions>, or `-f mermaid` for the dated `excludes` line.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "examples/working-calendar.nowline",
+          "files": [
+            "examples/working-calendar.nowline"
+          ],
+          "svgHash": "b5a145f237d21f99b6426f4638da4b4d281be203ecbeab01defe35d60cdfef3c",
+          "sourceHash": "d117054a872a490427e19670cdbb2e203496008c14f98f233d59fe5ae16cd914"
+        }
+      ]
+    },
+    {
+      "id": "tests",
+      "title": "Tests",
+      "entries": [
+        {
+          "slug": "large-roadmap-title",
+          "title": "Large Roadmap Title That Exercises Header Card Sizing",
+          "description": "",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/large-roadmap-title.nowline",
+          "files": [
+            "tests/large-roadmap-title.nowline"
+          ],
+          "svgHash": "b4b0d67e400cde9f28ea0d02038f42acc12340600a21245563d298afc3fffc93",
+          "sourceHash": "c3462ba16523d51188590b887961cd2d7344c2b50383c9ee7ac30e13a7520438"
+        },
+        {
+          "slug": "large-swimlane-title",
+          "title": "Starter",
+          "description": "",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/large-swimlane-title.nowline",
+          "files": [
+            "tests/large-swimlane-title.nowline"
+          ],
+          "svgHash": "3f0d9563f04e25f26740080fd88c464e5070e61f060775a094580f83c7f834d7",
+          "sourceHash": "6e395e36a923a74ffd5ce16cc1f1e611ed386e3d259bdc2815c41eda1d92e166"
+        },
+        {
+          "slug": "text-fits-inside-bars",
+          "title": "Starter",
+          "description": "",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/text-fits-inside-bars.nowline",
+          "files": [
+            "tests/text-fits-inside-bars.nowline"
+          ],
+          "svgHash": "7a05e8354614fd8b73684ac07607f36c34ef16acf94c4ed446f3dd895dd19aca",
+          "sourceHash": "310d5682592abce2557a132f586d966b40cf33c75fbf50713f1871576ce9044b"
+        },
+        {
+          "slug": "text-spills-right",
+          "title": "Starter",
+          "description": "",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/text-spills-right.nowline",
+          "files": [
+            "tests/text-spills-right.nowline"
+          ],
+          "svgHash": "1c3b9f744887bbef05d3b0cf3101e6e9b38492c742c99c88a51d1816c0253354",
+          "sourceHash": "ae5994d7415e9ad999d8f4add4965330fe5a839a25981edb9d031dadaf953ae6"
+        },
+        {
+          "slug": "text-wraps-inside-bars",
+          "title": "Generative AI",
+          "description": "Fixture for item-title wrapping (lolay/nowline#59). A title that is too wide for its bar on one line but fits on at most two whitespace-wrapped lines stays INSIDE the bar instead of spilling to the right. The old spill pushed the next chained item down a whole row. What to look for when rendering this: - Platform lane: \"Technology Selection\" (2w at scale:2w, a 148px bar) wraps to \"Technology\" / \"Selection\" inside its bar. The bar grows 16px to hold the second title line plus the meta line, and \"API\" stays on the same row instead of dropping to a fresh one. - Every other title in the issue's roadmap already fits on one line (short title, or a bar of 3w or more), so it renders as before. - Link icon lane: \"Auth token refactor\" wraps too, and its caption starts past the 14px link-icon tile (24px inset, not 12px), so the title never sits under the tile. - Dot clearance lane: the first title line also stops short of the status dot (and any footnote digits or `before:` glyph) in the bar's upper-right. \"Authentication refactor\" in a 2w bar with a link icon would put \"Authentication\" (about 106px) in a 103px first-line budget, running under the dot, so it spills to the right instead. This is the regression case for that overlap. A wrapped item WITHOUT a meta line (the 2-line, no-growth case: line 2 lands at baseline 36, so the bar stays 56px) cannot be written in the DSL. Every item needs a `duration:` or `size:`, and either one is rendered as the meta line, so every bar wide enough to wrap carries meta. That case is pinned by the layout unit tests instead. Titles that cannot wrap into two lines still spill to the right; see text-spills-right.nowline and item-bumps-up.nowline (single words).",
+          "theme": "light",
+          "now": "2026-05-11",
+          "volatile": false,
+          "source": "tests/text-wraps-inside-bars.nowline",
+          "files": [
+            "tests/text-wraps-inside-bars.nowline"
+          ],
+          "svgHash": "1f4e88cfef7e576571e7501cc450cd313330869db19c5d79e0fefba977f2152a",
+          "sourceHash": "3b58a14e71d8519ad125a5a525e244e402eb741e935be5daa07b19513f7deef3"
+        },
+        {
+          "slug": "title-line-breaks",
+          "title": "Explicit title line breaks",
+          "description": "Fixture for explicit title line breaks (lolay/nowline#60). A `\\n` inside an item title is a hard line break: the author's lines are authoritative, so no auto-wrap runs on them and the two-line cap does not apply. Each line paints as its own <text>, 16px apart, with the meta line below the last one. `\\\\n` is just the literal text `\\n` (single line). What to look for when rendering this: - Breaks lane: \"Technology\" / \"Selection\" is the issue's title, broken by hand (auto-wrap would give the same split in this 2w bar; \"Plan\" / \"rollout\" is the case that proves the break wins, since \"Plan rollout\" fits one line in a 4w bar and still breaks). - Three lines lane: a 3-line title stays INSIDE the bar. Auto-wrap would have spilled it (a 2-line cap); an explicit break has no cap. The bar grows 32px with its meta line (88px), and \"Next up\" stays on the row. - Literal lane: `\\\\n` shows the two characters `\\n` on ONE line; it is a backslash and an n, not a break. - Too wide lane: line 1 (\"Internationalization of\") is wider than a 2w bar's text area, so the whole block spills to the RIGHT with its breaks preserved (two stacked lines, meta below). The spill reserves its widest line, so \"Follow up\" drops to the next row. - Link + footnote lane: line 1 shares the bar's upper-right with the status dot and the footnote digit, and the link tile pushes the caption right, so line 1 has to stop short of that cluster. \"Auth service\" just fits (about 90px of a 92px budget); line 2 is below the dot and uses the full width. A bare break at either end of a title (\"Plan\\n\") is trimmed and the title is then an ordinary one-line title; interior blank lines stay blank.",
+          "theme": "light",
+          "now": "2026-05-11",
+          "volatile": false,
+          "source": "tests/title-line-breaks.nowline",
+          "files": [
+            "tests/title-line-breaks.nowline"
+          ],
+          "svgHash": "f6ba9ee42144a62224c6d4716e644fee4ed4959e49de600d9f3a67808c7f8e61",
+          "sourceHash": "ff36f4cc0ead3f7185a218e993c4998f7f0ffef698d442fd5136b54da8306ddf"
+        },
+        {
+          "slug": "row-equal-heights",
+          "title": "Row equal heights",
+          "description": "Fixture for equal bar heights per row (specs/rendering.md § Item Bars, \"Row bar heights\"). Bars that sit side by side share one height: a shorter bar grows downward to the tallest bar on its row. What to look for when rendering this: - A: \"Billing\" (one line, caption spilled right) is as tall as the wrapped \"Capture Flywheel TBD 1, TBD 2\" beside it, 72 px. - B: the same, with the wrapped bar inside a group: Billing lines up with the group's first bar, top and bottom. - C: \"Technology Selection\" sits level with the iOS \"SDK\" bar, not with the iOS header, and is taller than it, so the iOS row grows to 72 px and the Android track moves down 16 px. The Android bars, a separate stacked row, stay 56 px.",
+          "theme": "light",
+          "now": "2026-05-01",
+          "volatile": false,
+          "source": "tests/row-equal-heights.nowline",
+          "files": [
+            "tests/row-equal-heights.nowline"
+          ],
+          "svgHash": "ed42a58d8e742927fd893125c318de6d940c93ac14e54773ddad873c342d58ad",
+          "sourceHash": "f4b2f4ab21e41bc258419847694792be85e7dce21e670334f071a080bb527ce2"
+        },
+        {
+          "slug": "item-bumps-up",
+          "title": "Starter",
+          "description": "\"Design\" spills its caption, so \"Build\" cannot share its row. The packer used to be first-fit from the top and move \"Build\" up beside \"Research\"; rows now never move up (specs/true-width-layout.md §3.2), so \"Build\" drops below \"Design\". The file keeps its name for the gallery history.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/item-bumps-up.nowline",
+          "files": [
+            "tests/item-bumps-up.nowline"
+          ],
+          "svgHash": "3ffc096b932c729facec5a1abab87e773a1cc895cc3020fac46df52622a15368",
+          "sourceHash": "ce09adb5c74346d0518b72ad875629b8d5c59354f2ea2c3bb885c214531bd710"
+        },
+        {
+          "slug": "isolate-include-multi",
+          "title": "Primary Release",
+          "description": "",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/isolate-include-multi.nowline",
+          "files": [
+            "tests/isolate-include-multi.nowline",
+            "tests/partner-multi.nowline"
+          ],
+          "svgHash": "230dc690a439a7f06e329b180e29a6f91506728c63bbde671e39f65e65ca9f10",
+          "sourceHash": "a835c1ee20c0ac64d29fe9dd2a9440487e30e9aef5b0001f3330d3933e4b69a6"
+        },
+        {
+          "slug": "defaults-no-start-no-now",
+          "title": "Defaults — no start, no now",
+          "description": "Defaults exerciser — intentionally omits `start:` from the roadmap declaration so the layout falls back to today's date (matching the spec: \"renderers choose their own reference date (e.g. the day of rendering)\"), and is rendered without `--now` so the renderer also falls back to today's date for the now-line. The output therefore drifts every day — that's by design. This fixture is NOT a byte-stable snapshot (see `scripts/render-tests.mjs` MANIFEST), it's purely a visual reference that the default-handling code paths still produce a sensible diagram.",
+          "theme": "light",
+          "now": null,
+          "volatile": true,
+          "source": "tests/defaults-no-start-no-now.nowline",
+          "files": [
+            "tests/defaults-no-start-no-now.nowline"
+          ],
+          "svgHash": "365896b2186a1b0c343d44d464b56dbae3a797f9196e977c873379a1a2566833",
+          "sourceHash": "7319ab72996a51b1e9a0590efc3d3778d7868fa7ffae6dd9d3925299e1cd09ca"
+        },
+        {
+          "slug": "capacity-items",
+          "title": "Capacity item suffixes",
+          "description": "Fixture exercising item-level `capacity:` suffixes for each shape of `capacity-icon:` value: default multiplier, built-in SVG icons, inline Unicode literal, and a declared custom glyph. Each scenario lives in its own swimlane so items don't chain off-screen and the rendered suffix is easy to compare visually. Lane-level capacity (m7) and the overload underline (m8) come later. Style names avoid the grammar keywords `team`, `person`, and `description` to prevent the lexer from picking them up as declaration keywords (would parse as TeamDeclaration / PersonDecl otherwise). Comments use `//` per the .langium hidden terminal.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/capacity-items.nowline",
+          "files": [
+            "tests/capacity-items.nowline"
+          ],
+          "svgHash": "0fa31afe0a4b626e2ba62918f3c1b4b9c113081b2a8146f33792300a66de687b",
+          "sourceHash": "e6f51006e5fb9c128333792f4ef663e30db421fa791dac8bb49ba61390aa386e"
+        },
+        {
+          "slug": "capacity-lanes",
+          "title": "Lane capacity badges",
+          "description": "Fixture exercising lane-level `capacity:N` badges in the frame tab. Each lane uses a different `capacity-icon:` so the renderer's full suffix-rendering matrix (text, built-in SVG, inline literal, custom glyph, none) is visible inside the chiclet alongside lanes that also have items declaring item-level capacity. Style names avoid grammar keywords (`team`, `person`, `description`). Lane ids likewise avoid `team`, etc. Comments use `//`.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/capacity-lanes.nowline",
+          "files": [
+            "tests/capacity-lanes.nowline"
+          ],
+          "svgHash": "2107e13db53e5fb093960eebe6d8e35444bbe7106835eecbc11a6e968237c5d4",
+          "sourceHash": "a2c33041e90fe1f2e8e42724bb70c4438c4bb412be25ee08916e2f201ccc89a8"
+        },
+        {
+          "slug": "size-and-capacity",
+          "title": "Size + capacity demo",
+          "description": "Fixture exercising the size + capacity interaction on items. Each lane shows a single combination so the driver token (size chip or duration literal) and capacity suffix are easy to read on the rendered SVG. Pairs nicely with tests/capacity-items.nowline (capacity glyph variants) and examples/long.nowline (size catalog without capacity). Meta line: one **driver** token only — the `duration:` literal when present, else the size chip. Bar width encodes derived calendar span for sized items without repeating it in text. Then optional owner / remaining, then the capacity suffix — see specs/rendering.md § Item size chip.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/size-and-capacity.nowline",
+          "files": [
+            "tests/size-and-capacity.nowline"
+          ],
+          "svgHash": "6c0ab8c8ff846727b7bff737c6024a9619a15c8935456e3aa693e14b27c6fafc",
+          "sourceHash": "26b8cfa17c3512b9ed9d739bfd480f0e3419f8b26a4640a1acd667904a61f375"
+        },
+        {
+          "slug": "defaults-unset",
+          "title": "Unset defaulted keys",
+          "description": "Fixture for unsetting a defaulted key (specs/dsl.md § Defaults, Unsetting a key). The default lines give every item a status, a label and a capacity, and every swimlane an owner. Item \"a\" and lane \"core\" keep them; the rest unset them with `none` (or `labels:[]`) and must draw as if the default line never named the key.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/defaults-unset.nowline",
+          "files": [
+            "tests/defaults-unset.nowline"
+          ],
+          "svgHash": "779a82966d9961dcf7fd8bfbec27d2b96332cf2393155d0fa61e9661c13173c9",
+          "sourceHash": "79b7b78c1d69041d4fbe9ea4b9885d5102a67ec87a9d1823120195f9db03a349"
+        },
+        {
+          "slug": "utilization-states",
+          "title": "Lane utilization states",
+          "description": "Fixture exercising the tri-state lane utilization underline (m13). Each lane has `capacity:` declared so the underline paints; the segments along the band's bottom edge map to the lane's per-timestep load against capacity: green — load < `utilization-warn-at` (default 80%) yellow — load in `[warn-at, over-at)` (default warn 80%, over 100%) red — load >= `utilization-over-at` (default 100%) Items use `duration:` literals (not `size:`) so each bar — and therefore each underline segment — is the full lane width and the color band is easy to read at a glance. For a small real-world story (on-call support as a capacity sink) see examples/capacity.nowline. See specs/rendering.md § Lane utilization underline for the full model.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/utilization-states.nowline",
+          "files": [
+            "tests/utilization-states.nowline"
+          ],
+          "svgHash": "fa941cf935db790ffacc5b22f1e4dbf5332262a8c6f542299b0587b383b7480a",
+          "sourceHash": "7d745c9a30e44737a814b199af4d35a09fb670b00205c6f92ffe6e73448b95f0"
+        },
+        {
+          "slug": "nested-both-headers",
+          "title": "Bottom Timeline + Minor Grid",
+          "description": "Tall-roadmap readability fixture — exercises the opt-in `timeline-position:both` mirrored bottom date strip and the `minor-grid:true` per-tick faint grid. Several swimlanes keep the canvas tall so scrolling the rendered SVG hides the top strip; the mirrored bottom strip keeps date context visible.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/nested-both-headers.nowline",
+          "files": [
+            "tests/nested-both-headers.nowline"
+          ],
+          "svgHash": "4eb9f6c0345f97ec247d624a0ab6cd9b0ab27f46ecf5b61dc09aa9cdae9e1aba",
+          "sourceHash": "b825792b6c0743ee4748cb596e1d6cbf567d7bff24ca1e0c6683fdbf87e82c02"
+        },
+        {
+          "slug": "header-height-xl",
+          "title": "Header height: xl",
+          "description": "Timeline header height fixture (specs/rendering.md § Timeline Scale). `default roadmap header-height:xl` is the tallest bucket: the top and the mirrored bottom tick panels grow to 40 px and keep their date labels vertically centered, and the wave strip, marker row and chart move down by the extra 16 px. `header-height:md` (the default) is the 24 px panel every other fixture draws; compare against header-height-none.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/header-height-xl.nowline",
+          "files": [
+            "tests/header-height-xl.nowline"
+          ],
+          "svgHash": "2c2c748b2ad53163536792b76e75e78d0b5e5ed2b218a5be72de73ac5b264f5e",
+          "sourceHash": "e7a208f879f60940fdbc12351d02e2a7c3cf9850c764ae9da55fb3875099db2c"
+        },
+        {
+          "slug": "header-height-none",
+          "title": "Header height: none",
+          "description": "Timeline header height fixture (specs/rendering.md § Timeline Scale). `default roadmap header-height:none` drops every tick panel, so neither date strip draws even though `timeline-position:both` asks for both. The now-pill, wave strip and marker row stack directly, and the now-line stops at the last swimlane. The validator flags the combination with the warning NL.W0704. Compare against header-height-xl.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/header-height-none.nowline",
+          "files": [
+            "tests/header-height-none.nowline"
+          ],
+          "svgHash": "64f47cef0bd8745f18d57308497cc59ef692b1cb7f9f00e8aaf3e8eee038cd82",
+          "sourceHash": "2a7633864571d11ef1facae3f976f4cb30d2527a37054d0cb46b3398e17f644a"
+        },
+        {
+          "slug": "inline-date-corners",
+          "title": "Inline-date pin corners",
+          "description": "Fixture exercising the inline-date pin glyph (`after:DATE` / `before:DATE`) on every entity type that supports it: items in every decoration-row state, styled groups (chiclet row), and unstyled groups, bracketed parallels, and bare parallels (header band above the box). Each scenario lives in its own swimlane so the glyphs are easy to compare visually. A container's first child bar starts flush with the container's top corners, so no container glyph may sit there: it would be painted over. See specs/dsl.md \"Inline date pins\" and specs/rendering.md \"Inline-date glyph\" for the full contract.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/inline-date-corners.nowline",
+          "files": [
+            "tests/inline-date-corners.nowline"
+          ],
+          "svgHash": "af9c1ea3dfeb8344d3ddbad1ff62e0c8f118a5bcf8b034e1fdaf4413dab0416d",
+          "sourceHash": "53955b7b6fa728f2480046e1a0055acf2329e41d32e79b92c55bc47c06d0d2de"
+        },
+        {
+          "slug": "container-footnotes",
+          "title": "Container footnotes",
+          "description": "Fixture for footnote superscripts on group and parallel headers: each sits at the right end of the container's title row, with a `before:` glyph one gap to its left, and the pair never slides onto the title. Each scenario lives in its own swimlane. See specs/rendering.md \"Parallel and Group Rendering\" and \"Inline-date glyph\".",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/container-footnotes.nowline",
+          "files": [
+            "tests/container-footnotes.nowline"
+          ],
+          "svgHash": "be5e8c564190c64e9a0cbf22ea08d00f53ca0b7875b5b8f4985737f4b66399fa",
+          "sourceHash": "be7fea69bef51f1bddaf651d8e738a6bf500923685cf982c9c98ddeaf94c2953"
+        },
+        {
+          "slug": "footnote-runs",
+          "title": "Footnote runs",
+          "description": "Fixture for the footnote number run, the one format every host draws: \"4,12\" comma-joined, ascending, up to three numbers; past three the first two and \"+\" (\"1,2,+\", with warning NL.W0707); beside the caption when the run does not fit the bar. The Work lane is #282's repro; the Notes lane and the markers show the same run on a lane tab, a group header, an anchor and a milestone. See specs/rendering.md \"Footnotes\" and \"Item Bars\".",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/footnote-runs.nowline",
+          "files": [
+            "tests/footnote-runs.nowline"
+          ],
+          "svgHash": "614ffd564e8137e86adddf0cac90ccc6d5006cb3ba915f5eee040d053bb3a0bb",
+          "sourceHash": "3cc7ccca5407056414fe4ffaaa35bd4b0714c5ec80c81958a466e0bb5bf4a64a"
+        },
+        {
+          "slug": "late-row-shifts",
+          "title": "Late row shifts",
+          "description": "Fixture for geometry that must follow a bar when layout moves it down AFTER placing it: when the anchors and milestones need more marker rows than the band was sized for, the band grows and the whole chart moves down. (Retroactive row growth, an item landing back on an earlier row and growing it, went away when rows stopped moving up, specs/true-width-layout.md §3.2; the first lane keeps that shape.) What to look for when rendering this: - First lane: \"Auth refactor\" spills, so \"Next\" and \"Plain thing\" drop to row 1, and every later child stays at or below the one before it. The a -> b arrow must land on \"Next\"'s top edge, the dotted c -> d arrow must leave \"Plain thing\"'s bottom edge and pass behind no bar on its way to \"Next one\" (it used to cross \"Delta\"), and the calendar glyphs on \"Plain thing\", the group's header row and the parallel's header band must sit on their own (moved) boxes. - The \"Ship\" milestone's slack arrow leaves \"Gamma\" (row 2) at its progress strip, not 16px above it. - Marker band: the anchor and the \"Beta\" milestone collide, so the band grows to two rows and everything below it moves down. The `after:` glyph on \"Alpha\" must sit inside Alpha's bar, not above it. - \"Omega\" waits on the code-freeze anchor (it starts two weeks after it), so a dotted stub runs from the anchor's cut line to Omega's start on Omega's (moved) midline.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/late-row-shifts.nowline",
+          "files": [
+            "tests/late-row-shifts.nowline"
+          ],
+          "svgHash": "5dfbb0ca59854c95705f25a9d290473cee134e01ab5481b77ae349e2a8563a96",
+          "sourceHash": "8db42e6df8ca0df2190b5bce9c822c528f482b2bddab4d423193990785b7bc90"
+        },
+        {
+          "slug": "marker-predecessor-arrows",
+          "title": "Marker predecessor arrows",
+          "description": "Marker predecessors in the marker band, on the host and in an isolated region: slack arrows from anchors and milestones to after-only milestones, and dated milestones that slip when a marker predecessor lands after their date (Cut after Code freeze, Review after Alpha, Partner due after Partner alpha): a red diamond on the date, a red dotted span along the row, and the milestone, its label and cut line where it lands.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/marker-predecessor-arrows.nowline",
+          "files": [
+            "tests/marker-predecessor-arrows.nowline",
+            "tests/marker-predecessor-partner.nowline"
+          ],
+          "svgHash": "7316daa5ada5f614c7fa29d5bdd0080887ecd75986e33a04af775ba630b3fd83",
+          "sourceHash": "0a868ddc271d441ec4b85c82395cd7bc7adf9d61f1f3462aa79095d72cafb568"
+        },
+        {
+          "slug": "milestone-overrun",
+          "title": "Milestone overrun",
+          "description": "A dated milestone overrun by an item: Polish ends four weeks past Ship's date, so Ship slips. Its diamond on the date renders red, a red dotted span runs along its row to a normal diamond at Polish's end, and the label and cut line sit there. UI finishes before Ship and changes nothing. Review's predecessor ends on time, so Review stays in ink.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/milestone-overrun.nowline",
+          "files": [
+            "tests/milestone-overrun.nowline"
+          ],
+          "svgHash": "0ef744c2bef1d96df817d8ae3c8a984cd9326bc97ac843482c69e98730450920",
+          "sourceHash": "f155678f279d9e81a41659cb96a4936a117d3302ad1e56e01073f5dbb41884e1"
+        },
+        {
+          "slug": "style-on-vocab",
+          "title": "Styled vocabulary",
+          "description": "style: on the vocabulary and the markers. Sam and Core take owner-ink (purple, bold) in the meta line and on the lane tab; the M size token takes size-ink (orange, italic); on-hold tints API's bar, border and dot from hold; Kickoff and GA take their style's diamond, label and cut line; the Vendor footnote's number is purple on API and in the panel.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/style-on-vocab.nowline",
+          "files": [
+            "tests/style-on-vocab.nowline"
+          ],
+          "svgHash": "209a6e2818b1d97fa6da99aff37de8b55a7e8f814525ac272f7ece19c4ae66c2",
+          "sourceHash": "98634ca01429cd7b9d046bc00f7da651064a145a358b38f3c61b459c7b0a05e8"
+        },
+        {
+          "slug": "style-icons",
+          "title": "Icon slots",
+          "description": "icon: on every entity that takes style: (specs/rendering.md \"Entity icons\"). Each icon sits in its entity's slot, in the colour of the text it leads: the header title, the Platform tab and its owner glyph, the Auth title (on its own first line when the title fits line 2 whole), the SOX chip, the on-hold status in place of the dot, the 3-point size and Sam in the meta line, the XL size alone (text:none), the Rollout header and its owner glyph, Freeze and GA between diamond and label, the First wave's strip label and the Vendor footnote's panel entry.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/style-icons.nowline",
+          "files": [
+            "tests/style-icons.nowline"
+          ],
+          "svgHash": "baaccc2a04ce58e80ff9180460060d6d09cce8605ed526ed9a8d65871711c733",
+          "sourceHash": "2a8d29c96b8ad79ef7bf40a7626ea809f20ca57088ffe39ca6b0e9b4395c1419"
+        },
+        {
+          "slug": "forward-references",
+          "title": "Forward references",
+          "description": "Fixture for forward references: an after: or before: naming work that is declared in a later swimlane, or in a later track of the same parallel. Lane order is presentation, so layout honours them as if the lanes were declared the other way round (specs/dsl.md \"Dependencies and Anchoring\"). What to look for when rendering this: - \"Integrate\" starts the week \"Partner API\" ends (Mar 16), not right after \"Prototype\", and its arrow from \"Partner API\" runs forward in time, never back to an earlier column. - \"Docs\" (first parallel track) starts when \"SDK\" (second track) ends. - \"Kickoff deck\" (first lane) ends two weeks past \"Contract\"'s start: its red overflow tail runs from \"Contract\"'s left edge (Mar 16) to the deck's end.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/forward-references.nowline",
+          "files": [
+            "tests/forward-references.nowline"
+          ],
+          "svgHash": "24a59bab95e1b342978772da1ae15f6a29b78c6c695f35a06d7b39de6a45c1a6",
+          "sourceHash": "8624290690916c206a8f68521b7c51e38d8bd3f6cb672b39ee1ca61d6f9dc7b6"
+        },
+        {
+          "slug": "swimlane-after",
+          "title": "Swimlane after",
+          "description": "Fixture for a swimlane's own `after:`: the lane's first child starts no earlier than every element, the rest follow in order, and a child's own `after:` still applies on top. No arrow is drawn for a lane's `after:`. See specs/dsl.md \"Dependencies and Anchoring\".",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/swimlane-after.nowline",
+          "files": [
+            "tests/swimlane-after.nowline"
+          ],
+          "svgHash": "e7e61fe96ea2ddf858ef62b187cc9734ea2a4925518e1898431dc6b1178987fe",
+          "sourceHash": "4b3108092ca1ac4171c90384384f5ad9e3528e6eca72a5ad0d888ffe7623de3b"
+        },
+        {
+          "slug": "swimlane-references",
+          "title": "Swimlane references",
+          "description": "Fixture for a swimlane id as an `after:` or `before:` target. A lane reference reads like a group's: `after:<lane>` waits for the end of the lane's last work (wave-less background work included), `before:<lane>` caps at the start of its first work, and an empty lane behaves like an empty group. Neither draws an arrow. A `before:` stays soft: a miss paints the usual red tail. See specs/dsl.md \"Dependencies and Anchoring\".",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/swimlane-references.nowline",
+          "files": [
+            "tests/swimlane-references.nowline"
+          ],
+          "svgHash": "b13a623ea75dbbe36a95e66cf6758a73378a5ec28f64f0cee98674f984dacd31",
+          "sourceHash": "2971af93092515310ad4bfbf820f2ea627867bbe47e126a1bbc98a2487296d27"
+        },
+        {
+          "slug": "before-overruns",
+          "title": "Before overruns",
+          "description": "Fixture for `before:` misses. An item paints a red tail over its own late part, never left of the item and behind its caption. A group, parallel or swimlane paints the same red behind its children, from the cap (or its start, if later) to its end: a body, or a lane's full height. A child turns red only through its own `before:`. See specs/rendering.md \"Before Constraints\".",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/before-overruns.nowline",
+          "files": [
+            "tests/before-overruns.nowline"
+          ],
+          "svgHash": "cfff8b7502e069f15e79bd29893616bf245dc431b7627f056484e2531bfa596d",
+          "sourceHash": "13dc77189176456062e33baa45ef19d322a9b46f710390e7846e2cacb39c1e0a"
+        },
+        {
+          "slug": "waves-empty",
+          "title": "Empty wave",
+          "description": "Wave fixture: an empty wave (no items) between two populated ones. It spans no time, draws nothing (no marker, no legend entry), and reports NL.I1006.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/waves-empty.nowline",
+          "files": [
+            "tests/waves-empty.nowline"
+          ],
+          "svgHash": "17eadcfca125b9ab6e0b2cdaaecbd7e3b0f0285a67e368dd4e7c8de0b19c8fde",
+          "sourceHash": "03e573fadf8e02ad63ca4c86530ce461e84bcdbc24249e02116294bcafb4e347"
+        },
+        {
+          "slug": "waves-parallel-group",
+          "title": "Parallel and group waves",
+          "description": "Wave fixture: parallel tracks in different waves; an id-only `group api-track wave:w1` and an anonymous `group wave:w2` that assign their children and draw nothing themselves (no bracket, no label); and a titled group that spans a boundary and keeps its bracket.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/waves-parallel-group.nowline",
+          "files": [
+            "tests/waves-parallel-group.nowline"
+          ],
+          "svgHash": "2bbb3bf1b6e458fac6ad613da0f35ad9a162439e5d1bc6c20c7561ad304f1d5b",
+          "sourceHash": "140dc03f07645dc2ba224bb110e453fb2eb8126324ff97f67719b56402e16d4c"
+        },
+        {
+          "slug": "waves-gap-deadline",
+          "title": "Gaps and deadline",
+          "description": "Wave fixture: start floors that create gaps (an anchor floor and an inline-date floor) and a dated deadline milestone `after:<wave>` that the wave overruns. The inline-date gap shows its gap label (the one-week anchor gap is too narrow for one), plus the deadline's slip to the wave's end and NL.I1007.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/waves-gap-deadline.nowline",
+          "files": [
+            "tests/waves-gap-deadline.nowline"
+          ],
+          "svgHash": "30e3ea317be2cac106bdb22ecc046db298aafb1474ae36ef0ae838a2965ca669",
+          "sourceHash": "4eaaca7fbc6b5596350266a163cd21e91570910755a4a6a3440b486101fb8546"
+        },
+        {
+          "slug": "waves-isolate",
+          "title": "Isolated region and waves",
+          "description": "Wave fixture: a roadmap:isolate include that takes part in the barrier. Region ids stay private, but the waves are global: pf-scale waits for the region's ios-offline. Child: waves-isolate-team.nowline (same waves).",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/waves-isolate.nowline",
+          "files": [
+            "tests/waves-isolate.nowline",
+            "tests/waves-isolate-team.nowline"
+          ],
+          "svgHash": "31fe452278af0b4cd4df9d99e7325dcf175d948afa699e4abf1ea914f36a54aa",
+          "sourceHash": "8009233f26f5f141e0b120a5a77dc6e4a926be4547edeed872046609f8c5aac4"
+        },
+        {
+          "slug": "waves-coarse",
+          "title": "Coarse waves",
+          "description": "Wave fixture at coarse scale (scale:1m): seven waves including an empty one, a gap from a start floor, and a styled wave; two stacked marker rows; background work crossing boundaries; and a `group wave:x` on a boundary.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/waves-coarse.nowline",
+          "files": [
+            "tests/waves-coarse.nowline"
+          ],
+          "svgHash": "c6c2f7352ff4b3c063585a1d60c2c9672961a378a37dc5bcc4d9e6b801fb1c32",
+          "sourceHash": "63ea21d96e8efef60139ebfd4eb58ea35abed17e0b4826c543c173aa709c627b"
+        },
+        {
+          "slug": "waves-all-empty",
+          "title": "All waves empty",
+          "description": "Wave fixture: waves are declared but no item, group or parallel is assigned to any of them. Nothing about waves is drawn (specs/waves.md §9.1): no strip, boundaries, hatch or legend, so it renders as if the wave lines were absent. NL.I1006 names all three waves in one message.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/waves-all-empty.nowline",
+          "files": [
+            "tests/waves-all-empty.nowline"
+          ],
+          "svgHash": "898f87264ec260b98d3bf0bc75bfbc856dab98c3285193dbe088b9d442bbca15",
+          "sourceHash": "f22f0540ed2e3e5b470fad6acc82b84650bcbb0b4aa8d4c00fbb43970b9ffd8d"
+        },
+        {
+          "slug": "break-pairs",
+          "title": "Break pairs",
+          "description": "Fixture for every valid break pair (specs/break.md §3.4). Stresses: how each pair of after:, before: and duration: places a pause. Every item is 4w of work (the sized one is 4w of effort) alone in its own lane, so the stretches line up against the same date columns. What to look for when rendering this: - Each lane shows two stretches (three for \"Both references\") joined by a dotted line, and the work adds up to 4w. - The pause starts and ends where the pair says: on the dated anchors \"review\" (Jan 19), \"mid\" (Feb 2) and \"ship\" (Mar 2), after 2w of work, 1w before the end of the work, or a fixed 3w after the stop. - \"Offset past the work\" has no gap: its stop is past the end of the work, so it is one plain bar (the collapse cases are in break-collapse.nowline). Error pairs (each is NL.E1200 to NL.E1205, so they stay comments): break after:1w before:1w // two split points in the work break before:1w after:review // two stop points break after:1w duration:1w before:2w // all three keys break after:1w // one key break size:2w duration:1w // size is not a pause key break after:1w before:next-ship // a milestone with no date",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/break-pairs.nowline",
+          "files": [
+            "tests/break-pairs.nowline"
+          ],
+          "svgHash": "393daf92090fbf8c033cddebf836d494a7eb8c01bb45604a1029e77e20edae80",
+          "sourceHash": "16534f61a53321eff1231a7234dc2d9967801584b816d15c5f6c3e10cb9cf4d7"
+        },
+        {
+          "slug": "break-collapse",
+          "title": "Collapsed breaks",
+          "description": "Fixture for collapsed breaks (specs/break.md §4.2). Stresses: a break that opens no gap draws nothing, and moves no pixels. Each item below has a break, and each draws as ONE plain bar with normal rounded corners, no seam, no dotted line and no extra tooltip line, exactly as the \"Plain bar\" control does. Items outside a wave draw hatched, as background work. What to look for when rendering this: - Every lane is one plain bar. A pause that covers the start only delays it: \"Pause over the start\" begins a week late, \"Two pauses over the start\" two weeks late (the second extends the first). - \"Wallet integration\" crosses the Foundations/Build boundary as one bar: its break collapses, yet the last 4w belong to Build (specs/break.md Example 2), so Foundations closes at 5w, not 9w. - \"Tail hold\" stays inside Foundations: a pause that names a wave but comes after all the work moves nothing. What collapses: offset past the work break after:10w duration:1w stop at the end break after:4w duration:1w resume before the stop break after:2w before:2026-01-12 pause over the start break before:4w duration:1w pauses over the start break before:4w duration:1w (twice: extends) a pause at the start of an after: date",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/break-collapse.nowline",
+          "files": [
+            "tests/break-collapse.nowline"
+          ],
+          "svgHash": "90a10aa359b125a15dc2e550234f04ed95f986b314ff9b0f9eb3e98d4b77f858",
+          "sourceHash": "15cef5707bb0728aa5dc8cafd0805a0389746e9d77e39615b54cad416a31fe35"
+        },
+        {
+          "slug": "break-waves",
+          "title": "Breaks across several waves",
+          "description": "Fixture for breaks across waves (specs/break.md §9 Examples 1, 2 and 4; the approved waves mock). Stresses: per-stretch wave membership. What to look for when rendering this: - \"Search rebuild\" is three stretches on one row (Foundations, Launch, Harden), the title wrapped inside the first and the later two bare, joined by a dotted line along the bottom edge. - \"Wallet integration\" is ONE plain 9w bar with normal rounded corners: its break opens no gap (Foundations closes when the first 5w end), yet the bar crosses the Foundations/Build boundary because its last 4w are members of Build. - \"Observability rollout\" is unwaved background work: two hatched stretches, its caption spilled into the first gap, no wave held open. - Wave boundary marks cross the hatched stretches, never the gap.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/break-waves.nowline",
+          "files": [
+            "tests/break-waves.nowline"
+          ],
+          "svgHash": "97688e4efa33cc63d8c1b5e0460c38d3be2d4b1c8c61808798e0d8f18b78cf89",
+          "sourceHash": "ae9748af6946471a1897ce41d29e39543e904fc9e2086a340bea1e362cdef4a9"
+        },
+        {
+          "slug": "break-anchors",
+          "title": "Several breaks",
+          "description": "Fixture for breaks resumed by anchors (specs/break.md §9 Example 3; the approved anchors mock). Stresses: a pause that ends on a dated anchor. What to look for when rendering this: - \"Warehouse migration\" is three stretches on one row (2w, 2w, the last 1w); each pause ends exactly on its anchor line (legal, freeze). - Its caption spills into the first gap, and the dotted connector runs under it along the bottom edge. - \"Dashboards\", the next item in the lane, starts where the last stretch ends (Apr 20) on the same row: a caption in the first gap reserves nothing past the hull.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/break-anchors.nowline",
+          "files": [
+            "tests/break-anchors.nowline"
+          ],
+          "svgHash": "5a3a0910801afb0a5de394ceb74ee5a60939ebc7c41df0ba2387c58829e9e90e",
+          "sourceHash": "2e1cee5c885d1b49b7db55b370074bbe9da7e825b325f90053e2b5e00299910f"
+        },
+        {
+          "slug": "break-stress",
+          "title": "Break stress",
+          "description": "Stress fixture for breaks (specs/break.md §6, §7). Stresses: everything an item with breaks has to share a row with, on a business calendar drawn with `non-working:show`, so every stretch paints across shaded weekend bands. The pause on \"Inside\" is 10d, a whole number of weeks, so the Design wave closes on a Friday and the Build wave starts on the weekend after it, which engine A draws at the previous wave's end and engine C dates on the Monday. What to look for when rendering this: - Many stretches: \"Many stretches\" is six hatched stretches (background work) with five dotted gaps, boundary marks only across stretches. - Slivers: \"Sliver\" starts and ends with a stretch under 3 px wide, still drawn, never dropped, and the caption spills clear of both. - The three caption placements: \"Inside\" (title wrapped inside the first stretch, label chips under it), \"Gap\" (spilled into the first pause) and \"Last\" (the pause is too short, so it spills right of the last stretch and pushes the next item to the next row). - Capacity: the \"Staffed\" lane's underline reads zero load over the pause of \"Staffed item\", which holds capacity:1 beside a steady item. - Styled, linked, footnoted: one item with breaks carries a style, a link icon and a footnote; the icon and footnote sit in the first stretch, later stretches are bare. - Arrows: \"Feeder\" -> \"Broken\" lands on Broken's first stretch and \"Broken\" -> \"Consumer\" leaves its last, a vertical leg may cross a gap. - Group and parallel: items with breaks inside a group and inside a parallel track, the container brackets spanning the last stretch. - `before:`: \"Late\" has a red overflow tail on its LAST stretch only; the cap falls inside an earlier pause.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/break-stress.nowline",
+          "files": [
+            "tests/break-stress.nowline"
+          ],
+          "svgHash": "f567fa12231e168285f8773a02f443c82b70dccc265f5353bea3b3a0c0f8b559",
+          "sourceHash": "0977eaa67aec8088c2bac48fc888ecbb8c94a0128ab4981306d7a7443baf4529"
+        },
+        {
+          "slug": "weekends-show",
+          "title": "Weekends shown",
+          "description": "Non-working display fixture (m2p phase 4, specs/working-calendar.md §4.2, §7.3, §10 Example A). `default roadmap non-working:show` draws each weekend of a business calendar as a full-width shaded band, so a week is 7 days wide (56 px at this scale) instead of 5. A bar paints across the band but ends at the end of its last working day, which is what leaves the gap visible. The lanes stress one thing each: - Chained weeks: Example A, four 1w bars with a band between each pair. - Wednesday start: a bar that starts mid-week (`after:` a Wednesday) and crosses a weekend. - Group after Friday: a group that begins after a bar ends on a Friday starts on the next Monday, not inside the weekend. The milestones sit on their own dates: Friday Jan 30 and Saturday Jan 31 (the Saturday one lands inside the last band).",
+          "theme": "light",
+          "now": "2026-01-14",
+          "volatile": false,
+          "source": "tests/weekends-show.nowline",
+          "files": [
+            "tests/weekends-show.nowline"
+          ],
+          "svgHash": "d3dd34524db975df94cf09fccd5c0c465632c876e2f2045bbd68110e06787606",
+          "sourceHash": "9e3fb378fd782927a511e35a8759500abf51d6f3c7f45788d17c83d2b5a11f24"
+        },
+        {
+          "slug": "non-working-hide",
+          "title": "Named days hidden",
+          "description": "Named non-working days, hidden (m2p phase 5b, specs/working-calendar.md §4, §7.2, §10 Example B). With the default `non-working:hide`, a titled closure is cut out of the time axis and drawn as a labelled seam: a dotted line down from a label in the marker row that names it and counts the working days it removes (\"Thanksgiving · 2d\", \"Company summit · 3d\"). The stressed axis is the labels and their packing: - Thanksgiving: Thu Nov 26 to Fri Nov 27, inside the Checkout bar, which is pushed out by the two days it loses. - Company summit: Wed Dec 9 to Fri Dec 11, inside the Rollout bar. - Launch: a Saturday milestone that hides onto the same x as the Thanksgiving seam, so the label packs onto its own marker row. Only dated, titled, non-working declarations are labelled.",
+          "theme": "light",
+          "now": "2026-11-25",
+          "volatile": false,
+          "source": "tests/non-working-hide.nowline",
+          "files": [
+            "tests/non-working-hide.nowline"
+          ],
+          "svgHash": "a273f5b968c581ac5e86b43c2b12fb43af1b6e6732784a3dfb0b63edede2141d",
+          "sourceHash": "b313331934b5552326421866365a6ec640114b00e2b31797c8c1420353919eb2"
+        },
+        {
+          "slug": "non-working-show",
+          "title": "Named days shown",
+          "description": "Named non-working days, shown (m2p phase 5b, specs/working-calendar.md §4, §7.2, §10 Example B). The same body as non-working-hide.nowline, with `default roadmap non-working:show`: each closure is a shaded band at its true width, and its label (\"Thanksgiving · 2d\", \"Company summit · 3d\") sits in the marker row above the band's left edge. The one stressed axis is the view. Compare it with non-working-hide.nowline: there the closures are labelled seams, here they are labelled bands, and Launch (a Saturday milestone) lands on its own date instead of the seam.",
+          "theme": "light",
+          "now": "2026-11-25",
+          "volatile": false,
+          "source": "tests/non-working-show.nowline",
+          "files": [
+            "tests/non-working-show.nowline"
+          ],
+          "svgHash": "a2df2283926a9c56f24a4efea9bbbb6d9439738abe3f0ad5cabbebfd29c1bcec",
+          "sourceHash": "311c57c4927ce73b6fe7eefbd09fb007c619552b99cc458a20452923a494322c"
+        },
+        {
+          "slug": "working-exceptions",
+          "title": "Working exceptions",
+          "description": "Titled working exceptions (specs/working-calendar.md §4, §7.4, §10 Example D). A titled, dated `working` declaration puts days back into the schedule and is labelled in the marker row with the days it adds (\"Release crunch · +1d\"). The label has no cut line under `hide` and no band under `show`: a working day removes no time. The stressed axis is the working-exception labels: - Release crunch: a working Saturday, Dec 5, one day after the Launch milestone, so the two pack against each other in the marker row. - Crunch weekend: a range over Sat Dec 19 and Sun Dec 20, so `+2d`. - Make-up day: Wed Dec 30 works inside Winter break, which splits the closure into two labelled seams; the make-up label says why. - An untitled working Saturday, Dec 12: the day works, nothing is drawn.",
+          "theme": "light",
+          "now": "2026-12-02",
+          "volatile": false,
+          "source": "tests/working-exceptions.nowline",
+          "files": [
+            "tests/working-exceptions.nowline"
+          ],
+          "svgHash": "bb2d6894ce5b897966e2d0a3df0128f307e7da9bf2549aa2bc3facb7700609ef",
+          "sourceHash": "a022917e4943f0f0154f68937fad6ad911d23cfae4c254652d6d0dd80db4f9d6"
+        },
+        {
+          "slug": "marker-left-overflow",
+          "title": "Marker overflow",
+          "description": "Marker labels that fit on neither side of their marker. The chart is one week wide and the header card sits beside it (the default `header-position:beside`), so a long label pinned near the left edge overflows the canvas on the right and runs into the card on the left. The stressed axis is that left fallback: the canvas grows on the right until each label fits there, the way a titled non-working run's label does, so no label lands on the header card. - Kickoff: an anchor on the first day. - Beta: a dated milestone a day later; its label packs onto its own row. - Ready: an after-only milestone at the end of Build.",
+          "theme": "light",
+          "now": "2026-01-07",
+          "volatile": false,
+          "source": "tests/marker-left-overflow.nowline",
+          "files": [
+            "tests/marker-left-overflow.nowline"
+          ],
+          "svgHash": "24f0e449a7fdc281be83cef2657bf823628b4c4d459874d78e91954c09aad150",
+          "sourceHash": "e9c88df19ea5e699cd10a557a5ae3e10a35453bee44960d57c713a5648c5daeb"
+        },
+        {
+          "slug": "non-working-recurrence",
+          "title": "Summer Fridays",
+          "description": "Narrow-column labels under a bounded recurrence (specs/working-calendar.md §7.2). Summer Fridays take every Friday out from Jul 1 to Aug 31, so each week from Jun 29 to Aug 24 has four working days and its column is 32 px under the default `non-working:hide`, too narrow for a 35 px \"Jun 29\". The stressed axis is the week tick labels: - Inside the recurrence the nine narrowed weeks form one run, so their labels alternate (Jul 06, Jul 20, Aug 03, Aug 17), each one borrowing half of the unlabelled column on either side. Before the fix every label in the run was dropped and the axis was blank for nine weeks. - Juneteenth (Fri Jun 19) narrows one week between two full ones. A lone narrowed week keeps the plain rule: its label is dropped. The recurrence has a title but is not labelled on the chart (only dated declarations are), so the axis is the only place the stretch shows.",
+          "theme": "light",
+          "now": "2026-07-15",
+          "volatile": false,
+          "source": "tests/non-working-recurrence.nowline",
+          "files": [
+            "tests/non-working-recurrence.nowline"
+          ],
+          "svgHash": "31e9d21b92dd28bc0ac3a6f43a0b2f8b36e652210ea8c882a0d63cd472b665f6",
+          "sourceHash": "31a00af55244d6f3779e8270be6fef21742e1e4310668dda9aeaaa4481e665e9"
+        },
+        {
+          "slug": "logo-beside",
+          "title": "Logo beside",
+          "description": "Company logo, beside header (specs/rendering.md § Roadmap Header). A 4:1 wordmark (viewBox only) at the default `logo-size:md` draws 144 x 36 px left of the title: the card widens by the logo plus its 12 px gap, the title and author shift right, and the chart starts right of the wider card. Compare against examples/minimal.nowline, which has no logo.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/logo-beside.nowline",
+          "files": [
+            "tests/logo-beside.nowline"
+          ],
+          "svgHash": "13615c60495a84d03909fb3c1373955c0260e0407454af246240bff2fe4c1243",
+          "sourceHash": "4f82610d6b614cd9f467e34c17960742b6e5a5eb1a64ad6a8421bc4d362ec8c6"
+        },
+        {
+          "slug": "logo-above-xl",
+          "title": "Logo above, xl",
+          "description": "Company logo, above header at the largest preset (specs/rendering.md § Company Logo Size Presets). A 512 px square mark scales down to the 72 px `logo-size:xl` slot, which is taller than the 72 px band allows with its 10 px clearance, so the band grows to 92 px, the title and author center vertically beside the logo, and the chart moves down 20 px.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/logo-above-xl.nowline",
+          "files": [
+            "tests/logo-above-xl.nowline"
+          ],
+          "svgHash": "0f768992bcef827370c70c645e441fd787d2e8b9d920a395bfd9bb35b692e21c",
+          "sourceHash": "6ee653a51ef99035277ce5d0cc2a2e8f8926d72e7c4cd35691e1ef09bce164b8"
+        },
+        {
+          "slug": "container-before-caps",
+          "title": "Container before: caps",
+          "description": "Fixture for before: on a group or parallel: the container overruns when its end in time (a group's last child end, a parallel's latest track end) passes the earliest cap it names (specs/dsl.md \"Dependencies and Anchoring\", specs/rendering.md \"Before Constraints\"). What to look for when rendering this: - \"Discovery\" (date cap, Feb 2) overruns by two weeks: red from Feb 2 to its end, captioned \"past 2026-02-02\". - \"Build\" caps on \"Launch prep\", declared in a later lane (a forward reference): red from \"Launch prep\"'s start (Mar 2) to Build's end. - \"Rollout\" (anchor cap, Mar 30): only the EU track passes the cap, so the parallel overruns from Mar 30 to EU's end; the US track ends before it. - \"Hardening\" ends on Mar 16, before its cap: nothing red.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/container-before-caps.nowline",
+          "files": [
+            "tests/container-before-caps.nowline"
+          ],
+          "svgHash": "90f259932e10257ce05060bbf5d339c1487084c35625e940ccadc2c43d7fe003",
+          "sourceHash": "b919895948205796363ddd124b3f97b8f702bbfacd201e16f616c4c442633872"
+        },
+        {
+          "slug": "entity-links",
+          "title": "Entity links",
+          "description": "Fixture for `link:` beyond items: on the roadmap line, a swimlane and a footnote. Each draws the item's link tile beside its title, inside an <a href>; `--no-links` drops the tile and the anchor. Unlinked neighbours sit beside each for comparison. See specs/rendering.md \"Link icons\".",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/entity-links.nowline",
+          "files": [
+            "tests/entity-links.nowline"
+          ],
+          "svgHash": "39e8cf02afd10dca8bce7ab6e9ec4a9cd287a24c8d6d01f44e430e8c36c7ff53",
+          "sourceHash": "831c599314733ca0e6db30eb138a254bc9c702c0708044dc0d4ac67bae257b92"
+        },
+        {
+          "slug": "entity-owners",
+          "title": "Entity owners",
+          "description": "Fixture for `owner:` beyond items and swimlanes: on the roadmap line (under the author in the header card), and on group and parallel headers (after the title). Each resolves the owner as an item does: a person's or team's title, else the bare id. See specs/rendering.md \"Header\" and \"Parallel and Group Rendering\".",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/entity-owners.nowline",
+          "files": [
+            "tests/entity-owners.nowline"
+          ],
+          "svgHash": "ea402247e11a50e0e81ce1c0d2d6901f0663229285edf34ccee7baa072ef19c2",
+          "sourceHash": "cd6825c724e16d3f30ff540a9cd6f3a614ae28d59d549cb8f70ef3033db3c990"
+        },
+        {
+          "slug": "entity-owner-styles",
+          "title": "Owner styles",
+          "description": "Fixture for a styled person or team where `owner:` draws it beyond an item's meta line and a lane tab: in a group's and a parallel's header and under the author on the roadmap line. Each takes the owner's `text`, `font`, `weight`, `italic` and `icon`, and `text:none` hides the name. A footnote draws its owner after its title (and link tile) and before its description; the owner drops to a row of its own, glyph first, when it does not fit beside the title. See specs/rendering.md \"Styles on vocabulary and markers\".",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/entity-owner-styles.nowline",
+          "files": [
+            "tests/entity-owner-styles.nowline"
+          ],
+          "svgHash": "70816aa65a3b8f33ab4d37eaadff0c27347e2b0311e701163bfcfc9ada756ed7",
+          "sourceHash": "839910d848523f6b8fbf0b0c27135217c6a78e6acb7b5fe8600f13e200c6bb1f"
+        },
+        {
+          "slug": "custom-colors",
+          "title": "Custom colors",
+          "description": "Custom colors (specs/dsl.md § Config Section, Colors): one source, a value per theme. Rendered three times: custom-colors (light), custom-colors-dark and custom-colors-grayscale. `brand` sets all three themes. `brand-ink` sets light and dark only, so under grayscale the chip and bar keep their default text color. `blocked` is a fixed hex under light and the dark theme's own red under dark (a named value); it and `blocked-ink` keep the defaults under grayscale, so the bar stays readable there. `dark-edge` sets dark only: item borders turn yellow under dark and keep the theme default everywhere else.",
+          "theme": "light",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/custom-colors.nowline",
+          "files": [
+            "tests/custom-colors.nowline"
+          ],
+          "svgHash": "a1af01629f31ef4f882f51797401e4ac8265f61323651db4eb72e345ffc56615",
+          "sourceHash": "1619f3b30d8313c7d37e048a8ca8de000b80f8d8655eee451399eec7bc965b1b"
+        },
+        {
+          "slug": "custom-colors-dark",
+          "title": "Custom colors",
+          "description": "Custom colors (specs/dsl.md § Config Section, Colors): one source, a value per theme. Rendered three times: custom-colors (light), custom-colors-dark and custom-colors-grayscale. `brand` sets all three themes. `brand-ink` sets light and dark only, so under grayscale the chip and bar keep their default text color. `blocked` is a fixed hex under light and the dark theme's own red under dark (a named value); it and `blocked-ink` keep the defaults under grayscale, so the bar stays readable there. `dark-edge` sets dark only: item borders turn yellow under dark and keep the theme default everywhere else.",
+          "theme": "dark",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/custom-colors.nowline",
+          "files": [
+            "tests/custom-colors.nowline"
+          ],
+          "svgHash": "a2fedee60c58a669af32d17f2fa7686323c9457bb9011b3858a451971a134cac",
+          "sourceHash": "1619f3b30d8313c7d37e048a8ca8de000b80f8d8655eee451399eec7bc965b1b"
+        },
+        {
+          "slug": "custom-colors-grayscale",
+          "title": "Custom colors",
+          "description": "Custom colors (specs/dsl.md § Config Section, Colors): one source, a value per theme. Rendered three times: custom-colors (light), custom-colors-dark and custom-colors-grayscale. `brand` sets all three themes. `brand-ink` sets light and dark only, so under grayscale the chip and bar keep their default text color. `blocked` is a fixed hex under light and the dark theme's own red under dark (a named value); it and `blocked-ink` keep the defaults under grayscale, so the bar stays readable there. `dark-edge` sets dark only: item borders turn yellow under dark and keep the theme default everywhere else.",
+          "theme": "grayscale",
+          "now": "2026-02-09",
+          "volatile": false,
+          "source": "tests/custom-colors.nowline",
+          "files": [
+            "tests/custom-colors.nowline"
+          ],
+          "svgHash": "36fd7c499b9f900b3a5d53a6c47d1a0f96d5161b89fc720d38c7e2efd3d208c8",
+          "sourceHash": "1619f3b30d8313c7d37e048a8ca8de000b80f8d8655eee451399eec7bc965b1b"
+        }
+      ]
+    }
+  ],
+  "baseId": "7b0088f19d9f"
+}
