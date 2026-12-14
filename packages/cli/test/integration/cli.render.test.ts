@@ -193,8 +193,8 @@ describeBuilt('verbless render (requires `pnpm build`)', () => {
         expect(canvasWidth(natural.stdout)).toBeGreaterThan(2000);
         expect(canvasWidth(capped.stdout)).toBeLessThanOrEqual(900);
 
-        // `now` pinned inside the roadmap: a later today widens the canvas
-        // to reach it, past the 4000 px cap.
+        // `--now` pinned: a later today widens the canvas to reach it,
+        // past the 4000 px cap.
         const narrow = path.join(examplesDir, 'minimal.nowline');
         const fit = await runCliBuilt([narrow, '--now', '2026-03-01', '-o', '-']);
         const roomy = await runCliBuilt([narrow, '--now', '2026-03-01', '-w', '4000', '-o', '-']);
