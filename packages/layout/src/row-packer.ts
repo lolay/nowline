@@ -34,6 +34,10 @@ export interface PackedRow {
      *  its first track, so the item beside it aligns with that track rather
      *  than with the block's header band. */
     contentOffsetY: number;
+    /** Least x a block joining this row may start at: past the header text
+     *  (title, glyphs, footnotes, overrun caption) of every block already on
+     *  it, plus clearance, so two headers never run together. */
+    headerClearX: number;
 }
 
 export interface RowPackerOptions {
@@ -101,6 +105,8 @@ export interface ItemCommitInput {
 export interface BlockPlacement {
     rowIndex: number;
     y: number;
+    /** True when the block shares a row that already holds a child. */
+    joined: boolean;
 }
 
 /** Block-commit payload — passed to `commitBlock` AFTER sequencing. */
@@ -127,6 +133,9 @@ export interface BlockCommitInput {
      *  `usedRightX()` (the lane's extent, and so the canvas); the
      *  caller reserves it on the row through `spillReservation`. */
     paintedRight?: number;
+    /** Right x of the block's header text plus clearance; see
+     *  `PackedRow.headerClearX`. Omitted when the block draws no header text. */
+    headerClearX?: number;
 }
 
 export class RowPacker {
@@ -145,6 +154,7 @@ export class RowPacker {
                 rightEdge: opts.laneLeftX,
                 spillX: opts.laneLeftX,
                 contentOffsetY: 0,
+                headerClearX: opts.laneLeftX,
             },
         ];
     }
@@ -168,18 +178,40 @@ export class RowPacker {
     }
 
     /**
-     * Blocks (parallel / group) always claim a fresh row at the bottom
-     * of the stack so their inner sub-tracks have contiguous rows to
-     * expand into. If the bottom row is empty, we reuse it; otherwise
-     * we append.
+     * A block (parallel / group) joins the last row when that row already
+     * holds a child and the block starts at or past both its `rightEdge` and
+     * its caption `spillX`, so a run of consecutive groups reads as one row.
+     * Otherwise it claims the bottom row: the empty one if there is one, else
+     * a fresh row, so its inner tracks have contiguous rows to expand into.
+     *
+     * A joined block's first bar must sit level with the row's
+     * (`contentOffsetY`); the caller checks that once the block is placed and
+     * calls `placeBlockOnFreshRow()` when it does not.
      */
-    placeBlock(): BlockPlacement {
+    placeBlock(desiredStart: number): BlockPlacement {
         const last = this.rows[this.rows.length - 1];
-        if (last.rightEdge > this.opts.laneLeftX) {
-            const fresh = this.appendRow(this.opts.minRowHeight);
-            return { rowIndex: this.rows.length - 1, y: fresh.y };
+        if (last.rightEdge <= this.opts.laneLeftX) {
+            return { rowIndex: this.rows.length - 1, y: last.y, joined: false };
         }
-        return { rowIndex: this.rows.length - 1, y: last.y };
+        if (
+            desiredStart >= last.rightEdge &&
+            desiredStart >= last.spillX &&
+            desiredStart >= last.headerClearX
+        ) {
+            return { rowIndex: this.rows.length - 1, y: last.y, joined: true };
+        }
+        return this.placeBlockOnFreshRow();
+    }
+
+    /** Append a row for a block that cannot share the last one. */
+    placeBlockOnFreshRow(): BlockPlacement {
+        const fresh = this.appendRow(this.opts.minRowHeight);
+        return { rowIndex: this.rows.length - 1, y: fresh.y, joined: false };
+    }
+
+    /** How far below its top the given row's bars sit (see `PackedRow`). */
+    rowContentOffsetY(rowIndex: number): number {
+        return this.rows[rowIndex].contentOffsetY;
     }
 
     /**
@@ -197,8 +229,8 @@ export class RowPacker {
     }
 
     /**
-     * Record a placed block. Sets the row's height to the block's full
-     * height (blocks own their row, no other child shares it).
+     * Record a placed block. Grows the row to the block's full height and
+     * advances `rightEdge` and the spill reservation past it.
      */
     commitBlock(input: BlockCommitInput): void {
         const row = this.rows[input.rowIndex];
@@ -206,6 +238,7 @@ export class RowPacker {
         row.contentOffsetY = input.contentOffsetY ?? 0;
         row.rightEdge = input.blockEnd;
         row.spillX = input.spillReservation ?? this.opts.laneLeftX;
+        row.headerClearX = Math.max(row.headerClearX, input.headerClearX ?? this.opts.laneLeftX);
         if (input.paintedRight !== undefined && input.paintedRight > this.paintedRightX) {
             this.paintedRightX = input.paintedRight;
         }
@@ -265,6 +298,7 @@ export class RowPacker {
             rightEdge: this.opts.laneLeftX,
             spillX: this.opts.laneLeftX,
             contentOffsetY: 0,
+            headerClearX: this.opts.laneLeftX,
         };
         this.rows.push(r);
         return r;
