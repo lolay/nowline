@@ -44,6 +44,9 @@ const result = await Bun.build({
     compile: { target, outfile },
     minify: { whitespace: true },
     plugins: [unicodePropertiesInlineTrie],
+    // unzipper 0.12 (exceljs's zip reader) lazily requires the AWS S3 client
+    // for its Open.s3_v3 entry point, which the CLI never calls.
+    external: ['@aws-sdk/client-s3'],
 });
 
 if (!result.success) {

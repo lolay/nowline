@@ -104,7 +104,10 @@ const extensionConfig = {
     ...sharedOptions,
     entryPoints: [resolve(root, 'src', 'extension.ts')],
     outfile: resolve(root, 'dist', 'extension.cjs'),
-    external: ['vscode'],
+    // unzipper (exceljs's zip reader) lazily requires the AWS S3 client for
+    // its Open.s3_v3 entry point, which nothing here calls. Leave it
+    // unresolved instead of failing the build.
+    external: ['vscode', '@aws-sdk/client-s3'],
     plugins: [pdfkitForCjs, unicodePropertiesInlineTrie],
 };
 

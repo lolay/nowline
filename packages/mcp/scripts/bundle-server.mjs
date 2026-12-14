@@ -74,7 +74,10 @@ await build({
     legalComments: 'none',
     minify: false,
     logLevel: 'info',
-    external: MCPB_EXTERNAL_ALLOWLIST,
+    // @aws-sdk/client-s3 is not staged: unzipper 0.12 (exceljs's zip reader)
+    // requires it lazily, only for its Open.s3_v3 entry point, which nothing
+    // here calls.
+    external: [...MCPB_EXTERNAL_ALLOWLIST, '@aws-sdk/client-s3'],
 });
 
 const exportPngPkg = JSON.parse(
