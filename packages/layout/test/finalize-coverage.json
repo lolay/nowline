@@ -192,7 +192,7 @@
             ]
         },
         "waves": {
-            "count": 18,
+            "count": 19,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/waves-program.nowline",
@@ -202,6 +202,7 @@
                 "tests/break-collapse.nowline",
                 "tests/break-stress.nowline",
                 "tests/break-waves.nowline",
+                "tests/consecutive-groups.nowline",
                 "tests/header-height-none.nowline",
                 "tests/header-height-xl.nowline",
                 "tests/style-icons.nowline",
@@ -281,7 +282,7 @@
             ]
         },
         "nowline": {
-            "count": 77,
+            "count": 78,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -316,6 +317,7 @@
                 "tests/break-waves.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
+                "tests/consecutive-groups.nowline",
                 "tests/container-before-caps.nowline",
                 "tests/container-footnotes.nowline",
                 "tests/custom-colors.nowline",
@@ -363,7 +365,7 @@
             ]
         },
         "waveLegend": {
-            "count": 8,
+            "count": 9,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/waves-program.nowline",
@@ -371,6 +373,7 @@
                 "tests/break-collapse.nowline",
                 "tests/break-stress.nowline",
                 "tests/break-waves.nowline",
+                "tests/consecutive-groups.nowline",
                 "tests/style-icons.nowline",
                 "tests/waves-coarse.nowline"
             ]
@@ -396,7 +399,7 @@
             ]
         },
         "header": {
-            "count": 84,
+            "count": 85,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -432,6 +435,7 @@
                 "tests/break-waves.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
+                "tests/consecutive-groups.nowline",
                 "tests/container-before-caps.nowline",
                 "tests/container-footnotes.nowline",
                 "tests/custom-colors.nowline",
@@ -485,7 +489,7 @@
             ]
         },
         "attribution": {
-            "count": 85,
+            "count": 86,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -521,6 +525,7 @@
                 "tests/break-waves.nowline",
                 "tests/capacity-items.nowline",
                 "tests/capacity-lanes.nowline",
+                "tests/consecutive-groups.nowline",
                 "tests/container-before-caps.nowline",
                 "tests/container-footnotes.nowline",
                 "tests/custom-colors.nowline",

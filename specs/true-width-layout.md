@@ -39,6 +39,7 @@ Out of scope, by decision:
 
 - A caption that fits inside its bar stays inside; otherwise it sits right of the bar, as before, including the one-column cap at the chart's end (m4.11 F7).
 - **Rows never move up.** The next child of a track (lane or group) stays on the previous child's row if its bar and caption fit there, and otherwise drops to the first row below that fits. It never moves above the previous child. The packer before m4.15 was first-fit from the top, which could put an item above the work before it (`Release` above `Integration` in the nested-parallels stress case, §6).
+- **A block after a child joins its row when it fits.** A parallel or group stays on the previous child's row when it starts at or past that row's right edge and spill, at least two clearances (12 px) past the header text of any block already on it (title, owner, glyphs, footnotes and `past <cap>` caption), and its first bar lands level with the row's bars. So back-to-back groups read as one row. A titled block beside bare items fails the last test (its bars sit a header band lower), as does one beside a block whose header is taller; it opens a fresh row instead. A wave-only group draws no header, so it joins a row of items.
 - **A child after a block joins at its first track.** When the next child of a track joins the row a parallel or group opened, it sits level with that block's first track (the block's header band and body pad above it), not with the block's top, so it reads as following the work rather than the header. A block that reserves no chrome (a wave-only group) offsets by 0.
 - Collisions use the painted footprint (bar, spilled caption, container header), so a long caption pushes the next item down rather than right.
 
@@ -46,7 +47,7 @@ Out of scope, by decision:
 
 A container no longer takes horizontal space. It is drawn above and around its content, never beside it:
 
-- **Header**: the title over a bracket that spans exactly the container's dates. A group's bracket is solid, a parallel's dashed. The title starts at the container's start and may run past the bracket's end; the packer treats it as footprint.
+- **Header**: the title over a bracket that spans the container's dates, its ends `CONTAINER_BRACKET_SEAM_PX` (3 px) inside them, so two containers that abut on a row show two brackets with a 6 px break rather than one line with a tick in the middle. Bars give up a seam the same way (§3.1); a thin stroke needs more than 1 px to read as a break. A group's bracket is solid, a parallel's dashed. The title starts at the container's start and may run past the bracket's end; the packer treats it as footprint.
 - **Body**: a shaded rectangle spanning exactly the container's dates, from the header down to below the last child, with padding above and below the content (6 px each). There is no left or right padding.
 - **Nesting** adds one header and its padding per level. A parallel stacks its children's tracks vertically inside its body.
 - **Styles**: the body shading takes the container's `bg`. The default themes give groups and parallels distinct light tints. The left `[` bracket, the styled group's box and title chiclet (`GROUP_TITLE_TAB_*`) and `GROUP_BRACKET_LABEL_OVERHANG_PX` retire. `bracket:` keeps its values and now styles the header bracket (`none` hides it); see §8 O5.

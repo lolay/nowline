@@ -2,8 +2,9 @@
 // (specs/layout-phases.md §3.8). Feeds a lane's or a group's content to
 // a `RowPacker` in DSL order: an item is measured (`measureItem`) so the
 // packer can bump it to a fresh row before `sequenceItem` places it with
-// the same measure; a parallel or nested group takes a fresh row of its own through
-// `sequenceOne`. The callers keep what differs between them: the lane
+// the same measure; a parallel or nested group goes through `sequenceOne`,
+// on the last row when it fits beside that row's content, else on a fresh
+// row of its own. The callers keep what differs between them: the lane
 // its title tab and top-pad collapse, the group its header and body. Both
 // read the packer's used height and right edge, and the track's span in
 // time, from the result.
@@ -107,6 +108,9 @@ export function sequenceRowTrack(
  */
 const MAX_TRACK_PLACEMENTS = 4;
 
+/** Two first-bar offsets closer than this put the bars level on one row. */
+const BAR_LEVEL_TOLERANCE_PX = 0.01;
+
 /** The least bar height for the `child`-th child, landed on row `row`. */
 type BarFloor = (child: number, row: number) => number;
 
@@ -151,14 +155,39 @@ function placeRowTrack(
         for (const id of itemIdsUnder(child)) pendingIds.delete(id);
         if (!isItemDeclaration(child)) {
             const blockStart = resolveChildStart(child, timeCursorX, ctx);
-            const { rowIndex, y: blockY } = packer.placeBlock();
-            const cursor = newCursor(blockStart, blockY);
-            const positioned = helpers.sequenceOne(
+            // A block that fits beside the last row's content joins it, but
+            // only when its first bar lands level with that row's bars
+            // (`contentOffsetY`): a titled group beside bare items, or beside
+            // a group whose header is taller, would put its bars on a step.
+            // A slack arrow running through that row needs no check of its
+            // own: it crosses the block's first item, which drops to an inner
+            // row, so the bars are no longer level. It is placed again on a fresh row from the same context state.
+            let placement = packer.placeBlock(blockStart);
+            const beforeBlock = placement.joined ? snapshotSequencing(ctx) : undefined;
+            let cursor = newCursor(blockStart, placement.y);
+            let positioned = helpers.sequenceOne(
                 child,
                 cursor,
                 ctx,
-                floorOf(children.length, rowIndex),
+                floorOf(children.length, placement.rowIndex),
             );
+            if (
+                beforeBlock &&
+                Math.abs(
+                    firstBarOffsetY(positioned) - packer.rowContentOffsetY(placement.rowIndex),
+                ) > BAR_LEVEL_TOLERANCE_PX
+            ) {
+                restoreSequencing(ctx, beforeBlock);
+                placement = packer.placeBlockOnFreshRow();
+                cursor = newCursor(blockStart, placement.y);
+                positioned = helpers.sequenceOne(
+                    child,
+                    cursor,
+                    ctx,
+                    floorOf(children.length, placement.rowIndex),
+                );
+            }
+            const rowIndex = placement.rowIndex;
             children.push(positioned);
             rowOf.push(rowIndex);
             // A block's box spans only its dates, so a caption its children
@@ -180,6 +209,7 @@ function placeRowTrack(
                 contentOffsetY: firstBarOffsetY(positioned),
                 spillReservation: contentRight > blockEnd ? contentRight : null,
                 paintedRight: trackChildPaintedRightX(positioned),
+                headerClearX: headerClearX(positioned),
             });
             timeStartX = Math.min(timeStartX, cursor.startX);
             timeCursorX = Math.max(timeCursorX, cursor.x);
@@ -269,6 +299,28 @@ function itemSpillReservation(item: PositionedItem): number | null {
         Math.max(item.decorationsRightX, item.chipsOutside ? item.chipsRightX : 0) +
         ITEM_SPILL_GUTTER_PX
     );
+}
+
+/**
+ * Least space between one block's header text and the next block's title on
+ * a shared row: two clearances, so two titles at one size and baseline read
+ * as two, not as one title with a wide space.
+ */
+const HEADER_TO_HEADER_GAP_PX = 2 * CONTAINER_HEADER_CLEARANCE_PX;
+
+/**
+ * Where the next block on a row may start beside a placed block: past its
+ * header text, the right-aligned cluster (`before:` glyph, footnotes,
+ * `past <cap>` caption) included, plus clearance. Undefined when the block
+ * draws no header text.
+ */
+function headerClearX(block: PositionedTrackChild): number | undefined {
+    if (block.kind === 'item') return undefined;
+    const right = Math.max(
+        containerHeaderRightX(block),
+        block.overrun?.caption?.rightX ?? -Infinity,
+    );
+    return Number.isFinite(right) ? right + HEADER_TO_HEADER_GAP_PX : undefined;
 }
 
 /**

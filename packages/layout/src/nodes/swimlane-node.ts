@@ -1,7 +1,7 @@
 // SwimlaneNode — second Renderable entity in the m2.5c port. Owns the
 // per-lane row-packing decisions (title-tab top-pad collapse, sibling row
-// bumps, previous-title-spill carry-forward, parallels/groups owning
-// fresh rows) and emits a `PositionedSwimlane` plus the band's used
+// bumps, previous-title-spill carry-forward, parallels/groups joining
+// the last row or opening fresh ones) and emits a `PositionedSwimlane` plus the band's used
 // height.
 //
 // The lane's children go through the shared row track (`row-track.ts`):
