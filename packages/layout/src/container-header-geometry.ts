@@ -145,6 +145,26 @@ export function containerChrome(opts: {
     return { header, pad: CONTAINER_BODY_PAD_PX };
 }
 
+/** How far (px) each end of a header bracket sits inside its container's
+ *  dates, so two containers that abut on one row show two brackets with a
+ *  break between them rather than one line with a tick in the middle. An item
+ *  bar gives up a 1 px seam the same way (specs/true-width-layout.md §3.1);
+ *  a bracket is a thin stroke, so it takes more to read as a break. */
+export const CONTAINER_BRACKET_SEAM_PX = 3;
+
+/**
+ * Left and right x of a header bracket over a container box: one seam inside
+ * each end. A box too narrow for both seams and a 1 px line shrinks the seams
+ * instead, keeping the bracket centred on the box.
+ */
+export function containerBracketEndsX(box: { x: number; width: number }): {
+    x0: number;
+    x1: number;
+} {
+    const seam = Math.max(0, Math.min(CONTAINER_BRACKET_SEAM_PX, (box.width - 1) / 2));
+    return { x0: box.x + seam, x1: box.x + box.width - seam };
+}
+
 /**
  * Y of the bracket's horizontal line: `CONTAINER_BRACKET_TICK_PX` above the
  * body's top (`boxY + headerHeight`), so a full band and a bracket-only one

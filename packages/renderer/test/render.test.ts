@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
+    CONTAINER_BRACKET_SEAM_PX,
     darkTheme,
     estimateTextWidth,
     grayscaleTheme,
@@ -1619,7 +1620,7 @@ swimlane a
             const block = svg.slice(svg.indexOf('data-layer="parallel"'));
             const d = block.match(/<path d="M([\d.]+) ([\d.]+) V([\d.]+) H/);
             if (!d) throw new Error('no bracket path');
-            expect(Number(d[1])).toBeCloseTo(p.box.x, 1);
+            expect(Number(d[1])).toBeCloseTo(p.box.x + CONTAINER_BRACKET_SEAM_PX, 1);
             expect(Number(d[2])).toBeCloseTo(bodyY, 1);
             expect(Number(d[3])).toBeCloseTo(bodyY - 5, 1);
         }
@@ -2393,8 +2394,10 @@ describe('renderSvg — a container `before:` overrun', () => {
         const svg = await renderSvg(model);
         const block = svg.slice(svg.indexOf('<g data-id="p" data-layer="parallel">'));
         const red = (block.match(/<path d="([^"]+)"[^>]*stroke="#ef4444"/) ?? [])[1] ?? '';
-        // Starts at the body's top on the left edge: the left tick is red too.
-        expect(red.startsWith(`M${p.box.x} ${p.box.y + p.headerHeight} V`)).toBe(true);
+        // Starts at the body's top on the bracket's left end: the left tick is red too.
+        expect(
+            red.startsWith(`M${p.box.x + CONTAINER_BRACKET_SEAM_PX} ${p.box.y + p.headerHeight} V`),
+        ).toBe(true);
     });
 
     it('paints nothing red for a container that meets its cap', async () => {

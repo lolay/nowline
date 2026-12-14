@@ -20,6 +20,7 @@ import {
     CONTAINER_MAX_FILLED_DEPTH,
     CONTAINER_NESTED_BODY_FILL_OPACITY,
     CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX,
+    containerBracketEndsX,
     containerBracketLineY,
     containerHeaderIconX,
     containerHeaderOwnerTextX,
@@ -47,8 +48,9 @@ import { num, tag, textTag } from './xml.js';
 /**
  * A group or parallel, drawn above and around its content
  * (specs/true-width-layout.md §3.3): a body shaded with the container's `bg`
- * spanning exactly its dates, a header bracket over those dates (solid for
- * a group, dashed for a parallel by default; `bracket:` styles it), the
+ * spanning exactly its dates, a header bracket over those dates, a seam in
+ * from each end (solid for a group, dashed for a parallel by default;
+ * `bracket:` styles it), the
  * title at the container's start with any inline-date glyphs beside it,
  * footnote superscripts at the right end of the title row, then the
  * children. A wave-only group draws only its children.
@@ -115,8 +117,9 @@ function renderContainer(
         const ink = c.kind === 'group' ? c.style.fg : palette.parallel.bracketStroke;
         if (c.headerHeight > 0 && c.style.bracket !== 'none') {
             const lineY = containerBracketLineY(c.box.y, c.headerHeight);
-            const x0 = c.box.x;
-            const x1 = c.box.x + c.box.width;
+            // Each end sits a seam inside the dates, so two containers that
+            // abut on a row show two brackets.
+            const { x0, x1 } = containerBracketEndsX(c.box);
             parts.push(
                 tag('path', {
                     d: `M${num(x0)} ${num(bodyY)} V${num(lineY)} H${num(x1)} V${num(bodyY)}`,
@@ -130,10 +133,10 @@ function renderContainer(
             // A container late from its start (the cap at or before its left
             // edge) turns red whole, its left end tick included.
             if (c.overrun) {
-                const lateFromStart = c.overrun.x <= x0;
+                const lateFromStart = c.overrun.x <= c.box.x;
                 const lateStart = lateFromStart
                     ? `M${num(x0)} ${num(bodyY)} V${num(lineY)}`
-                    : `M${num(c.overrun.x)} ${num(lineY)}`;
+                    : `M${num(Math.max(c.overrun.x, x0))} ${num(lineY)}`;
                 parts.push(
                     tag('path', {
                         d: `${lateStart} H${num(x1)} V${num(bodyY)}`,

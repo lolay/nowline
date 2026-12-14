@@ -212,6 +212,8 @@ export const TESTS = [
     { slug: 'logo-beside', theme: 'light', now: NOW },
     { slug: 'logo-above-xl', theme: 'light', now: NOW },
     { slug: 'container-before-caps', theme: 'light', now: NOW },
+    // Starts 2026-01-05; `now` sits inside M1, the first group's in-progress item.
+    { slug: 'consecutive-groups', theme: 'light', now: '2026-02-16' },
     { slug: 'entity-links', theme: 'light', now: NOW },
     { slug: 'entity-owners', theme: 'light', now: NOW },
     { slug: 'entity-owner-styles', theme: 'light', now: NOW },

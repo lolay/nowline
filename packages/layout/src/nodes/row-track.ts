@@ -2,8 +2,9 @@
 // (specs/layout-phases.md §3.8). Feeds a lane's or a group's content to
 // a `RowPacker` in DSL order: an item is measured (`measureItem`) so the
 // packer can bump it to a fresh row before `sequenceItem` places it with
-// the same measure; a parallel or nested group takes a fresh row of its own through
-// `sequenceOne`. The callers keep what differs between them: the lane
+// the same measure; a parallel or nested group goes through `sequenceOne`,
+// on the last row when it fits beside that row's content, else on a fresh
+// row of its own. The callers keep what differs between them: the lane
 // its title tab and top-pad collapse, the group its header and body. Both
 // read the packer's used height and right edge, and the track's span in
 // time, from the result.
