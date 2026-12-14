@@ -98,6 +98,19 @@ describe('a block that does not fit drops a row', () => {
         expect(children[1].box.y).toBeGreaterThan(children[0].box.y);
     });
 
+    it('a slack arrow running through the row from the previous group', async () => {
+        // `a1` is a non-binding predecessor of `m`, so its slack arrow runs
+        // right on its row to the milestone, across where group b would join.
+        const children = await lane(`  group a "A"
+    item a1 "A1" duration:5w
+  group b "B"
+    item b1 "B1" duration:5w
+swimlane t "T"
+  item long "Long" duration:20w
+milestone m "M" after:[a1, long]`);
+        expect(children[1].box.y).toBeGreaterThan(children[0].box.y);
+    });
+
     it('a titled group after an item: its bars would sit a header band lower', async () => {
         const children = await lane(`  item k "Kickoff" duration:2w
   group g "Support"

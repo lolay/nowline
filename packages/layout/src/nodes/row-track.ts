@@ -159,9 +159,11 @@ function placeRowTrack(
             // only when its first bar lands level with that row's bars
             // (`contentOffsetY`): a titled group beside bare items, or beside
             // a group whose header is taller, would put its bars on a step.
-            // It is placed again on a fresh row from the same context state.
-            const beforeBlock = snapshotSequencing(ctx);
+            // A slack arrow running through that row needs no check of its
+            // own: it crosses the block's first item, which drops to an inner
+            // row, so the bars are no longer level. It is placed again on a fresh row from the same context state.
             let placement = packer.placeBlock(blockStart);
+            const beforeBlock = placement.joined ? snapshotSequencing(ctx) : undefined;
             let cursor = newCursor(blockStart, placement.y);
             let positioned = helpers.sequenceOne(
                 child,
@@ -170,7 +172,7 @@ function placeRowTrack(
                 floorOf(children.length, placement.rowIndex),
             );
             if (
-                placement.joined &&
+                beforeBlock &&
                 Math.abs(
                     firstBarOffsetY(positioned) - packer.rowContentOffsetY(placement.rowIndex),
                 ) > BAR_LEVEL_TOLERANCE_PX
