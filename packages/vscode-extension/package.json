@@ -424,6 +424,7 @@
         "@nowline/export-mermaid": "workspace:*",
         "@nowline/export-msproj": "workspace:*",
         "@nowline/export-pdf": "workspace:*",
+        "@nowline/export-pptx": "workspace:*",
         "@nowline/export-xlsx": "workspace:*",
         "@nowline/layout": "workspace:*",
         "@nowline/lsp": "workspace:*",

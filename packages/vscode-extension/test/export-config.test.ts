@@ -216,6 +216,9 @@ describe('defaultExportTarget', () => {
         expect(defaultExportTarget('md')).toBe(target('mermaid'));
         expect(defaultExportTarget('excel')).toBe(target('xlsx'));
         expect(defaultExportTarget('ms-project')).toBe(target('msproj'));
+        expect(defaultExportTarget('powerpoint')).toBe(target('pptx'));
+        expect(defaultExportTarget('ms-powerpoint')).toBe(target('pptx'));
+        expect(defaultExportTarget('pptx')).toBe(target('pptx'));
     });
 
     it('picks nothing for an unset or unknown format', () => {
@@ -250,6 +253,13 @@ describe('buildCliArgs', () => {
                 /--(page-size|orientation|margin|font-sans|font-mono|headless|scale|start)\b/,
             );
         }
+    });
+
+    it('passes the page settings to pptx as to pdf, and nothing else for it', () => {
+        const flags = args('pptx', { ...UNSET, pdfPageSize: 'a4', pdfMargin: '10' });
+        expect(flags).toEqual(expect.arrayContaining(['-f', 'pptx', '--page-size', 'a4']));
+        expect(flags).toEqual(expect.arrayContaining(['--margin', '10']));
+        expect(flags.join(' ')).not.toMatch(/--(font-sans|font-mono|headless|scale|start)\b/);
     });
 
     it('passes a setting the user set, and only that one', () => {
