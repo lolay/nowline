@@ -1018,13 +1018,15 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     .string()
                     .optional()
                     .describe(
-                        'PDF page size: a preset name, "content", or <W>x<H><unit> (e.g. 8.5x11in). Validated for every format.',
+                        'PDF page size and pptx slide size: a preset name, "content", or <W>x<H><unit> (e.g. 8.5x11in). Defaults: letter for PDF, 13.333x7.5in for pptx. Validated for every format.',
                     ),
                 orientation: z
                     .enum(['portrait', 'landscape', 'auto'])
                     .optional()
-                    .describe('PDF orientation.'),
-                marginPt: z.number().optional().describe('PDF margin in points.'),
+                    .describe(
+                        'PDF and pptx orientation. Defaults: auto for PDF, landscape for pptx.',
+                    ),
+                marginPt: z.number().optional().describe('PDF and pptx margin in points.'),
                 msprojStart: z
                     .string()
                     .optional()
