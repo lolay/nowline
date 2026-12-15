@@ -1,0 +1,521 @@
+import { describe, expect, it } from 'vitest';
+import { type TranslateOptions, translateSvg } from '../src/translate.js';
+import { assertWellFormed } from './xml.js';
+
+const PX = 9525; // EMU per px at scale 1
+
+interface Run {
+    xml: string;
+    notices: string[];
+    nextId: number;
+    background?: string;
+    groupCount: number;
+}
+
+/** Translate `body` inside a 200 x 100 px svg, at 1 px = 9525 EMU unless told otherwise. */
+function run(body: string, options: Partial<TranslateOptions> = {}, attrs = ''): Run {
+    const notices: string[] = [];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"${attrs}>${body}</svg>`;
+    const r = translateSvg(svg, {
+        emuPerPx: PX,
+        offsetX: 0,
+        offsetY: 0,
+        onWarning: (m) => notices.push(m),
+        ...options,
+    });
+    assertWellFormed(`<r xmlns:a="a" xmlns:p="p">${r.shapesXml}</r>`, 'shapes');
+    return {
+        xml: r.shapesXml,
+        notices,
+        nextId: r.nextId,
+        background: r.background,
+        groupCount: r.groupCount,
+    };
+}
+
+const attr = (xml: string, name: string): string[] =>
+    [...xml.matchAll(new RegExp(`(?<![\\w:-])${name}="([^"]*)"`, 'g'))].map((m) => m[1]);
+
+describe('background', () => {
+    it('turns the first covering root rect into the background shape and the slide fill', () => {
+        const r = run(
+            '<rect fill="#f8fafc" height="100" width="200" x="0" y="0"/><rect x="1" y="1" width="5" height="5" fill="#000"/>',
+        );
+        expect(r.background).toBe('F8FAFC');
+        expect(attr(r.xml, 'name')).toEqual(['background', 'rect 3']);
+        expect(r.xml).toContain('<a:off x="0" y="0"/><a:ext cx="1905000" cy="952500"/>');
+    });
+
+    it('does not treat a smaller first rect as the background', () => {
+        const r = run('<rect fill="#f8fafc" height="50" width="200" x="0" y="0"/>');
+        expect(r.background).toBeUndefined();
+        expect(attr(r.xml, 'name')).toEqual(['rect 2']);
+    });
+
+    it('has no background when the covering rect has no fill', () => {
+        const r = run('<rect fill="none" stroke="#000" height="100" width="200" x="0" y="0"/>');
+        expect(r.background).toBeUndefined();
+    });
+});
+
+describe('rect', () => {
+    it('writes a rectangle with fill and a stroke in EMU', () => {
+        const r = run(
+            '<rect x="10" y="20" width="100" height="50" fill="#abc" stroke="#112233" stroke-width="2"/>',
+        );
+        expect(r.xml).toBe(
+            '<p:sp><p:nvSpPr><p:cNvPr id="2" name="rect 2"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>' +
+                '<a:xfrm><a:off x="95250" y="190500"/><a:ext cx="952500" cy="476250"/></a:xfrm>' +
+                '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' +
+                '<a:solidFill><a:srgbClr val="AABBCC"/></a:solidFill>' +
+                '<a:ln w="19050"><a:solidFill><a:srgbClr val="112233"/></a:solidFill></a:ln>' +
+                '</p:spPr></p:sp>',
+        );
+    });
+
+    it('writes a rounded rectangle with the adjust value from rx', () => {
+        const adj = (rx: string, w = 100, h = 20): string =>
+            attr(
+                run(
+                    `<rect x="0" y="0" width="${w}" height="${h}" rx="${rx}" ry="${rx}" fill="#000"/>`,
+                ).xml,
+                'fmla',
+            )[0];
+        expect(adj('4')).toBe('val 20000'); // 4 / min(100, 20)
+        expect(adj('10')).toBe('val 50000'); // a pill
+        expect(adj('30')).toBe('val 50000'); // capped at half the short side
+        expect(run('<rect x="0" y="0" width="9" height="9" rx="2" fill="#000"/>').xml).toContain(
+            'prst="roundRect"',
+        );
+        expect(run('<rect x="0" y="0" width="9" height="9" rx="0" fill="#000"/>').xml).toContain(
+            'prst="rect"',
+        );
+    });
+
+    it('writes no fill when fill is none or transparent, and no line without a stroke', () => {
+        const none = run('<rect x="0" y="0" width="9" height="9" fill="none" stroke="#000"/>').xml;
+        expect(none).toContain('<a:noFill/><a:ln w="9525">');
+        const transparent = run(
+            '<rect x="0" y="0" width="9" height="9" fill="#000" stroke="transparent"/>',
+        ).xml;
+        expect(transparent).toContain('<a:ln><a:noFill/></a:ln>');
+    });
+
+    it('skips a shape with neither fill nor stroke, and a zero-size rect', () => {
+        expect(run('<rect x="0" y="0" width="9" height="9" fill="none"/>').xml).toBe('');
+        expect(run('<rect x="0" y="0" width="0" height="9" fill="#000"/>').xml).toBe('');
+        expect(
+            run(
+                '<rect x="0" y="0" width="9" height="9" fill="#000" stroke="#111" stroke-width="0"/>',
+            ).xml,
+        ).toContain('<a:ln><a:noFill/></a:ln>');
+    });
+
+    it('turns fill-opacity and stroke-opacity into alpha', () => {
+        const xml = run(
+            '<rect x="0" y="0" width="9" height="9" fill="#000" fill-opacity="0.25" stroke="#fff" stroke-opacity="0.5"/>',
+        ).xml;
+        expect(xml).toContain('<a:srgbClr val="000000"><a:alpha val="25000"/></a:srgbClr>');
+        expect(xml).toContain('<a:srgbClr val="FFFFFF"><a:alpha val="50000"/></a:srgbClr>');
+    });
+
+    it('keeps a thin stroke at 1 EMU or more', () => {
+        expect(
+            run(
+                '<rect x="0" y="0" width="9" height="9" fill="none" stroke="#000" stroke-width="0.00001"/>',
+            ).xml,
+        ).toContain('<a:ln w="1">');
+    });
+
+    it('rounds the endpoints so adjacent rects stay flush', () => {
+        const r = run(
+            '<rect x="0.3" y="0" width="10.4" height="5" fill="#000"/><rect x="10.7" y="0" width="5" height="5" fill="#000"/>',
+            {
+                emuPerPx: 3.3,
+            },
+        );
+        const offs = attr(r.xml, 'x').map(Number);
+        const exts = attr(r.xml, 'cx').map(Number);
+        expect(offs[0] + exts[0]).toBe(offs[1]);
+    });
+
+    it('inherits paint from a parent g and lets the element override it', () => {
+        const r = run(
+            '<g fill="#ff0000" stroke="#00ff00"><rect x="0" y="0" width="9" height="9"/><rect x="0" y="0" width="9" height="9" fill="#0000ff"/></g>',
+        );
+        expect(r.xml).toContain('<a:srgbClr val="FF0000"/>');
+        expect(r.xml).toContain('<a:srgbClr val="0000FF"/>');
+        expect(r.xml).toContain('<a:srgbClr val="00FF00"/>');
+    });
+});
+
+describe('line', () => {
+    it('writes a straight connector from the min corner with the extents', () => {
+        const r = run('<line x1="10" y1="20" x2="40" y2="20" stroke="#334155" stroke-width="2"/>');
+        expect(r.xml).toBe(
+            '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="2" name="line 2"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr>' +
+                '<a:xfrm><a:off x="95250" y="190500"/><a:ext cx="285750" cy="0"/></a:xfrm>' +
+                '<a:prstGeom prst="line"><a:avLst/></a:prstGeom>' +
+                '<a:ln w="19050"><a:solidFill><a:srgbClr val="334155"/></a:solidFill></a:ln></p:spPr></p:cxnSp>',
+        );
+    });
+
+    it('flips when x2 < x1 or y2 < y1', () => {
+        expect(run('<line x1="40" y1="5" x2="10" y2="5" stroke="#000"/>').xml).toContain(
+            '<a:xfrm flipH="1">',
+        );
+        expect(run('<line x1="5" y1="40" x2="5" y2="10" stroke="#000"/>').xml).toContain(
+            '<a:xfrm flipV="1">',
+        );
+        expect(run('<line x1="40" y1="40" x2="10" y2="10" stroke="#000"/>').xml).toContain(
+            '<a:xfrm flipH="1" flipV="1">',
+        );
+    });
+
+    it('skips a line with no stroke', () => {
+        expect(run('<line x1="0" y1="0" x2="5" y2="5"/>').xml).toBe('');
+    });
+});
+
+describe('circle', () => {
+    it('writes an ellipse in the box (cx - r, cy - r, 2r, 2r)', () => {
+        const r = run('<circle cx="50" cy="40" r="5" fill="#ff0000"/>');
+        expect(r.xml).toContain('<a:off x="428625" y="333375"/><a:ext cx="95250" cy="95250"/>');
+        expect(r.xml).toContain('<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>');
+        expect(r.xml).toContain('name="circle 2"');
+    });
+});
+
+describe('path', () => {
+    const geom = (d: string, extra = 'fill="none" stroke="#000"'): string =>
+        run(`<path d="${d}" ${extra}/>`).xml;
+
+    it('writes custGeom with the box around the points and points relative to it', () => {
+        const xml = geom('M 10 20 L 30 20 L 30 40');
+        expect(xml).toContain('<a:off x="95250" y="190500"/><a:ext cx="190500" cy="190500"/>');
+        expect(xml).toContain('<a:path w="190500" h="190500">');
+        expect(xml).toContain(
+            '<a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="190500" y="0"/></a:lnTo><a:lnTo><a:pt x="190500" y="190500"/></a:lnTo>',
+        );
+        expect(xml).toContain('name="path 2"');
+    });
+
+    it('turns H, V and Z into lines and close, and starts a subpath per M', () => {
+        const xml = geom('M0 0 H10 V10 Z M20 20 L30 30');
+        expect((xml.match(/<a:moveTo>/g) ?? []).length).toBe(2);
+        expect((xml.match(/<a:lnTo>/g) ?? []).length).toBe(3);
+        expect(xml).toContain('<a:close/>');
+    });
+
+    it('clamps a zero-height box to at least 1 EMU', () => {
+        const xml = geom('M250 231 H324');
+        expect(xml).toContain('<a:ext cx="704850" cy="1"/>');
+        expect(xml).toContain('<a:path w="704850" h="1">');
+    });
+
+    it('raises a quadratic to a cubic exactly', () => {
+        const xml = geom('M0 0 Q30 0 30 30');
+        // c1 = (20, 0), c2 = (30, 10) in px
+        expect(xml).toContain(
+            `<a:cubicBezTo><a:pt x="${20 * PX}" y="0"/><a:pt x="${30 * PX}" y="${10 * PX}"/><a:pt x="${30 * PX}" y="${30 * PX}"/></a:cubicBezTo>`,
+        );
+    });
+
+    it('turns an arc into cubics of at most 90 degrees', () => {
+        const quarter = geom('M0 10 A10 10 0 0 1 10 0');
+        expect((quarter.match(/<a:cubicBezTo>/g) ?? []).length).toBe(1);
+        const half = geom('M0 10 A10 10 0 0 1 20 10');
+        expect((half.match(/<a:cubicBezTo>/g) ?? []).length).toBe(2);
+        expect(run('<path d="M0 0 A5 0 0 0 1 10 0" stroke="#000" fill="none"/>').xml).toContain(
+            '<a:lnTo>',
+        );
+    });
+
+    it('fills and strokes like any shape, and skips path data that draws nothing', () => {
+        expect(geom('M0 0 L10 10', 'fill="#00f" stroke="#000" stroke-width="3"')).toContain(
+            '<a:ln w="28575">',
+        );
+        expect(run('<path d="M 5 5" fill="#000"/>').xml).toBe('');
+        expect(run('<path d="L 5 5" fill="#000"/>').xml).toBe('');
+        expect(run('<path fill="#000"/>').xml).toBe('');
+    });
+});
+
+describe('polygon', () => {
+    it('writes a closed custGeom through its points', () => {
+        const xml = run('<polygon points="0,0 10,0 10,10" fill="#000"/>').xml;
+        expect(xml).toContain('name="polygon 2"');
+        expect(xml).toContain('<a:lnTo>');
+        expect(xml).toContain('<a:close/>');
+    });
+});
+
+describe('text', () => {
+    const t = (attrs: string, content = 'Hello', style = 'font-size="10" fill="#0f172a"'): string =>
+        run(`<text x="100" y="50" ${style} ${attrs}>${content}</text>`).xml;
+
+    it('writes a text box placed from the baseline', () => {
+        // w = 5 * 10 * 0.58 = 29 px; top = 50 - 9.05; height = 11.5
+        expect(t('')).toBe(
+            '<p:sp><p:nvSpPr><p:cNvPr id="2" name="text 2"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>' +
+                `<a:xfrm><a:off x="${100 * PX}" y="${Math.round(40.95 * PX)}"/><a:ext cx="${29 * PX}" cy="${Math.round((40.95 + 11.5) * PX) - Math.round(40.95 * PX)}"/></a:xfrm>` +
+                '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>' +
+                '<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t" rtlCol="0"><a:noAutofit/></a:bodyPr>' +
+                '<a:lstStyle/><a:p><a:pPr algn="l"/><a:r><a:rPr sz="750"><a:solidFill><a:srgbClr val="0F172A"/></a:solidFill>' +
+                '<a:latin typeface="Arial"/></a:rPr><a:t>Hello</a:t></a:r></a:p></p:txBody></p:sp>',
+        );
+    });
+
+    it('anchors the box by text-anchor', () => {
+        const left = (xml: string): number => Number(attr(xml, 'x')[0]);
+        expect(left(t('text-anchor="start"'))).toBe(100 * PX);
+        expect(left(t('text-anchor="middle"'))).toBe(Math.round(85.5 * PX));
+        expect(left(t('text-anchor="end"'))).toBe(71 * PX);
+        expect(t('text-anchor="middle"')).toContain('algn="ctr"');
+        expect(t('text-anchor="end"')).toContain('algn="r"');
+    });
+
+    it('inherits text-anchor and font-size from a parent g', () => {
+        const xml = run(
+            '<g text-anchor="end" font-size="20"><text x="100" y="50" fill="#000">Hi</text></g>',
+        ).xml;
+        expect(xml).toContain('algn="r"');
+        expect(xml).toContain('sz="1500"');
+    });
+
+    it('decodes entities and re-escapes them', () => {
+        const xml = t('', 'A &amp; B &lt;c&gt; &quot;d&quot;');
+        expect(xml).toContain('<a:t>A &amp; B &lt;c&gt; "d"</a:t>');
+    });
+
+    it('drops characters XML cannot carry', () => {
+        expect(t('', 'a&#1;b&#xFFFE;c')).toContain('<a:t>abc</a:t>');
+    });
+
+    it('joins tspan characters into one run and collapses whitespace', () => {
+        const xml = run(
+            '<text x="1" y="9" font-size="10" fill="#000">  Done\n  <tspan dx="2" fill="#f00">x3</tspan>\t </text>',
+        ).xml;
+        expect((xml.match(/<a:r>/g) ?? []).length).toBe(1);
+        expect(xml).toContain('<a:t>Done x3</a:t>');
+    });
+
+    it('makes no shape for empty text or a text with no fill', () => {
+        expect(t('', '   ')).toBe('');
+        expect(t('', 'x', 'font-size="10" fill="none"')).toBe('');
+    });
+
+    it('sizes the font from font-size, the CTM and the slide scale', () => {
+        expect(t('', 'x', 'font-size="12" fill="#000"')).toContain('sz="900"');
+        const scaled = run('<text x="0" y="9" font-size="10" fill="#000">x</text>', {
+            emuPerPx: PX * 2,
+        }).xml;
+        expect(scaled).toContain('sz="1500"');
+    });
+
+    it('applies fill-opacity to the run color', () => {
+        expect(t('fill-opacity="0.5"')).toContain('<a:alpha val="50000"/>');
+    });
+
+    it('clamps a font below 1 pt with one notice and the --page-size content hint', () => {
+        const r = run(
+            '<text x="0" y="9" font-size="1" fill="#000">a</text><text x="0" y="9" font-size="1" fill="#000">b</text>',
+            { emuPerPx: PX * 0.05 },
+        );
+        expect(r.xml).toContain('sz="100"');
+        expect(r.notices).toEqual([
+            "pptx: 2 text labels below PowerPoint's 1 pt minimum were set to 1 pt; try --page-size content",
+        ]);
+    });
+});
+
+describe('groups, naming and ids', () => {
+    it('makes g[data-id] a group named <layer>:<id> with ids in document order', () => {
+        const r = run(
+            '<g data-layer="swimlane"><g data-id="backend"><rect x="0" y="0" width="9" height="9" fill="#000"/>' +
+                '<g data-id="api" data-layer="item"><text x="1" y="9" font-size="10" fill="#000">T</text></g></g></g>',
+        );
+        expect(attr(r.xml, 'name')).toEqual(['swimlane:backend', 'rect 3', 'item:api', 'text 5']);
+        expect(attr(r.xml, 'id')).toEqual(['2', '3', '4', '5']);
+        expect(r.nextId).toBe(6);
+        expect(r.groupCount).toBe(2);
+    });
+
+    it('starts ids at firstId', () => {
+        const r = run('<rect x="0" y="0" width="9" height="9" fill="#000"/>', { firstId: 40 });
+        expect(attr(r.xml, 'id')).toEqual(['40']);
+        expect(r.nextId).toBe(41);
+    });
+
+    it('names a group with no layer group:<id> and escapes the name', () => {
+        const r = run(
+            '<g data-id="a&quot;b&amp;c"><rect x="0" y="0" width="9" height="9" fill="#000"/></g>',
+        );
+        expect(r.xml).toContain('name="group:a&quot;b&amp;c"');
+    });
+
+    it('sets the group xfrm to the union of its children with chOff and chExt equal', () => {
+        const r = run(
+            '<g data-id="u"><rect x="10" y="10" width="10" height="10" fill="#000"/><rect x="40" y="30" width="10" height="20" fill="#000"/></g>',
+        );
+        const grp = r.xml.slice(0, r.xml.indexOf('<p:sp>'));
+        expect(grp).toContain(
+            `<a:off x="${10 * PX}" y="${10 * PX}"/><a:ext cx="${40 * PX}" cy="${40 * PX}"/>`,
+        );
+        expect(grp).toContain(
+            `<a:chOff x="${10 * PX}" y="${10 * PX}"/><a:chExt cx="${40 * PX}" cy="${40 * PX}"/>`,
+        );
+    });
+
+    it('flattens a g without data-id and an a, keeping z-order', () => {
+        const r = run(
+            '<rect x="0" y="0" width="9" height="9" fill="#111"/><g data-layer="x"><a href="u"><rect x="0" y="0" width="9" height="9" fill="#222"/></a></g><rect x="0" y="0" width="9" height="9" fill="#333"/>',
+        );
+        expect(r.xml).not.toContain('grpSp');
+        expect([...r.xml.matchAll(/srgbClr val="(\w+)"/g)].map((m) => m[1])).toEqual([
+            '111111',
+            '222222',
+            '333333',
+        ]);
+    });
+
+    it('does not emit a group whose children all drop out', () => {
+        const r = run(
+            '<g data-id="empty"><rect x="0" y="0" width="9" height="9" fill="none"/></g>',
+        );
+        expect(r.xml).toBe('');
+        expect(r.groupCount).toBe(0);
+    });
+});
+
+describe('transforms', () => {
+    it('bakes translate and scale into coordinates, font size and stroke width', () => {
+        const r = run(
+            '<g transform="translate(100 50) scale(0.5)"><rect x="10" y="20" width="40" height="20" fill="#000" stroke="#fff" stroke-width="4"/>' +
+                '<text x="10" y="20" font-size="20" fill="#000">T</text></g>',
+        );
+        expect(r.xml).toContain(
+            `<a:off x="${105 * PX}" y="${60 * PX}"/><a:ext cx="${20 * PX}" cy="${10 * PX}"/>`,
+        );
+        expect(r.xml).toContain(`<a:ln w="${2 * PX}">`);
+        expect(r.xml).toContain('sz="750"'); // 20 px * 0.5 = 10 px = 7.5 pt
+    });
+
+    it('composes nested transforms and accepts comma separators and a one-argument translate', () => {
+        const r = run(
+            '<g transform="translate(10,20)"><g transform="scale(2)"><rect x="1" y="1" width="2" height="2" fill="#000"/></g></g>',
+        );
+        expect(r.xml).toContain(
+            `<a:off x="${12 * PX}" y="${22 * PX}"/><a:ext cx="${4 * PX}" cy="${4 * PX}"/>`,
+        );
+        expect(
+            run(
+                '<g transform="translate(10)"><rect x="0" y="0" width="1" height="1" fill="#000"/></g>',
+            ).xml,
+        ).toContain(`<a:off x="${10 * PX}" y="0"/>`);
+    });
+
+    it('drops an element with rotate, skew or matrix and its subtree, one notice per function', () => {
+        const r = run(
+            '<g transform="rotate(45)"><rect x="0" y="0" width="9" height="9" fill="#000"/></g>' +
+                '<rect transform="rotate(10)" x="0" y="0" width="9" height="9" fill="#000"/>' +
+                '<g transform="skewX(5)"><rect x="0" y="0" width="9" height="9" fill="#000"/></g>' +
+                '<g transform="matrix(1 0 0 1 0 0)"><rect x="0" y="0" width="9" height="9" fill="#000"/></g>',
+        );
+        expect(r.xml).toBe('');
+        expect(r.notices).toEqual([
+            'pptx: dropped 2 elements with transform rotate()',
+            'pptx: dropped 1 element with transform skewX()',
+            'pptx: dropped 1 element with transform matrix()',
+        ]);
+    });
+});
+
+describe('elements outside the map', () => {
+    it('drops an unknown element with its subtree and one notice per element name', () => {
+        const r = run(
+            '<foo><rect x="0" y="0" width="9" height="9" fill="#000"/></foo><foo/><use href="#x"/><rect x="0" y="0" width="9" height="9" fill="#000"/>',
+        );
+        expect(attr(r.xml, 'name')).toEqual(['rect 2']);
+        expect(r.notices).toEqual([
+            'pptx: dropped 2 <foo> elements: no PowerPoint equivalent',
+            'pptx: dropped 1 <use> element: no PowerPoint equivalent',
+        ]);
+    });
+
+    it('skips the m2 elements silently and never draws defs', () => {
+        const r = run(
+            '<defs><rect x="0" y="0" width="9" height="9" fill="#000"/><filter id="f"><feGaussianBlur/></filter><marker id="m"><path d="M0 0 L5 5"/></marker></defs>' +
+                '<title>t</title><desc>d</desc><pattern id="p"><line x1="0" y1="0" x2="4" y2="4" stroke="#000"/></pattern>' +
+                '<svg x="0" y="0" width="16" height="16" viewBox="0 0 24 24"><path d="M0 0 L5 5" stroke="#000"/></svg>' +
+                '<image href="x.png"/><ellipse cx="1" cy="1" rx="1" ry="1" fill="#000"/><polyline points="0,0 1,1" stroke="#000"/>' +
+                '<linearGradient id="g"><stop offset="0"/></linearGradient>',
+        );
+        expect(r.xml).toBe('');
+        expect(r.notices).toEqual([]);
+    });
+
+    it('ignores filter, marker-end and opacity attributes in m1 without a notice', () => {
+        const r = run(
+            '<rect x="0" y="0" width="9" height="9" fill="#000" filter="url(#f)" opacity="0.5" stroke-dasharray="4 2"/>',
+        );
+        expect(r.xml).toContain('name="rect 2"');
+        expect(r.notices).toEqual([]);
+    });
+});
+
+describe('paint', () => {
+    it('draws a url() paint as none without a notice', () => {
+        const r = run('<rect x="0" y="0" width="9" height="9" fill="url(#hatch)"/>');
+        expect(r.xml).toBe('');
+        expect(r.notices).toEqual([]);
+    });
+
+    it('draws any other unsupported value as none, one notice per distinct value', () => {
+        const r = run(
+            '<rect x="0" y="0" width="9" height="9" fill="rgb(1,2,3)" stroke="#000"/><rect x="0" y="0" width="9" height="9" fill="rgb(1,2,3)" stroke="#000"/>' +
+                '<rect x="0" y="0" width="9" height="9" fill="red" stroke="#000"/>',
+        );
+        expect(r.notices).toEqual([
+            'pptx: unsupported paint "rgb(1,2,3)" drawn as none',
+            'pptx: unsupported paint "red" drawn as none',
+        ]);
+        expect(r.xml).toContain('<a:noFill/>');
+    });
+
+    it('uppercases hex colors and expands #rgb', () => {
+        expect(run('<rect x="0" y="0" width="9" height="9" fill="#a1b2c3"/>').xml).toContain(
+            'val="A1B2C3"',
+        );
+        expect(run('<rect x="0" y="0" width="9" height="9" fill="#f0a"/>').xml).toContain(
+            'val="FF00AA"',
+        );
+    });
+});
+
+describe('mapping to the slide', () => {
+    it('applies the EMU scale and offset to every coordinate', () => {
+        const r = run('<rect x="10" y="20" width="100" height="50" fill="#000"/>', {
+            emuPerPx: 5000,
+            offsetX: 1000,
+            offsetY: 2000,
+        });
+        expect(r.xml).toContain('<a:off x="51000" y="102000"/><a:ext cx="500000" cy="250000"/>');
+    });
+
+    it('maps the viewBox to the width and height', () => {
+        const r = run('<rect x="0" y="0" width="100" height="50" fill="#000"/>');
+        expect(r.xml).toContain(`<a:ext cx="${100 * PX}" cy="${50 * PX}"/>`);
+        const scaled = translateSvg(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 200 100"><rect x="0" y="0" width="100" height="50" fill="#000"/></svg>',
+            { emuPerPx: PX, offsetX: 0, offsetY: 0 },
+        );
+        expect(scaled.shapesXml).toContain(`<a:ext cx="${200 * PX}" cy="${100 * PX}"/>`);
+    });
+
+    it('throws on input that is not an svg', () => {
+        expect(() => translateSvg('<html/>', { emuPerPx: PX, offsetX: 0, offsetY: 0 })).toThrow(
+            /no <svg> root/,
+        );
+    });
+});
