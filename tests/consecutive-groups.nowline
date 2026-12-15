@@ -12,6 +12,10 @@ nowline v1
 //     a row rather than run its title into the caption.
 //   - "Ops": an item before a titled group. The group's bars would sit a
 //     header band below the item's, so the group drops a row.
+//   - "Models": tracks of a parallel. "Robotics" starts once "Fruit" and
+//     "Pilot farm" have ended, so it joins the topmost of their rows, beside
+//     "Fruit". "Pilot farm" and "Soil" start with the parallel, so each
+//     opens its own row.
 
 roadmap orchard "Orchard sensors" start:2026-01-05 scale:1w calendar:full
 
@@ -46,3 +50,15 @@ swimlane ops "Ops"
   item kickoff "Kickoff" duration:2w
   group support "Support"
     item runbook "Runbook" duration:4w
+
+swimlane models "Models"
+  parallel
+    group fruit "Fruit" wave:plan
+      item f1 "F1\nApples" duration:4w
+      item f2 "F2\nPears" duration:4w
+    item pilot-farm "Pilot farm" duration:4w wave:plan status:done
+    group robotics "Robotics" wave:mvp-a
+      item r1 "R1\nGripper" duration:4w status:blocked
+      item r2 "R2\nPicker" duration:4w
+    group soil "Soil" wave:plan
+      item s1 "S1" duration:4w
