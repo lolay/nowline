@@ -60,4 +60,14 @@ describeBuilt('npx @nowline/mcp flags (requires a build)', () => {
         const extensions = reply.result.capabilities.extensions ?? {};
         expect('io.modelcontextprotocol/skills' in extensions).toBe(declared);
     });
+
+    it.each([
+        [[], true],
+        [['--no-local-files'], false],
+    ])('%j gives file-delivery guidance in its instructions: %s', async (flags, guided) => {
+        const reply = (await firstReply(flags, initialize)) as {
+            result: { instructions?: string };
+        };
+        expect(/configured folder/.test(reply.result.instructions ?? '')).toBe(guided);
+    });
 });

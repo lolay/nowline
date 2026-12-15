@@ -26,6 +26,7 @@
 .Fl -mcp
 .Op Fl -root Ar dir
 .Op Fl -no-skills
+.Op Fl -no-local-files
 .Nm
 .Fl -mcp-install
 .Op Ar client
@@ -561,6 +562,16 @@ Do not serve the
 .Sy roadmap
 Agent Skill through MCP.
 The Nowline plugin passes this, because it carries its own copy of the skill.
+.It Fl -no-local-files
+Run the MCP server without local file access, as the hosted server does.
+It registers no file tools, takes no
+.Sy path
+or
+.Sy output
+argument, refuses
+.Sy include
+and asset files, and returns every export in the response.
+The server never asks the client for its roots.
 .It Fl -scope Ar scope
 Where
 .Fl -mcp-install

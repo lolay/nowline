@@ -231,10 +231,12 @@ function mutatingTool(title: string, opts: { destructiveHint: boolean; idempoten
  * it. Assets resolve against the roadmap's directory and must stay in it,
  * symlinks resolved.
  */
-function createNodeHostEnv(target: GuardedPath): HostEnv {
+function createNodeHostEnv(target: GuardedPath, localFiles: boolean): HostEnv {
     const assetRoot = path.dirname(target.real);
     return {
         async readSource(p: string): Promise<string> {
+            if (!localFiles)
+                throw new Error(`Include ${p} refused: this server reads no local files`);
             const real = await fs.realpath(p);
             if (!isWithin(target.root, real) || !real.endsWith('.nowline')) {
                 throw new Error(`Include ${p} is outside the allowed root ${target.root}`);
@@ -242,6 +244,8 @@ function createNodeHostEnv(target: GuardedPath): HostEnv {
             return fs.readFile(real, 'utf-8');
         },
         async readAsset(ref: string): Promise<Uint8Array> {
+            if (!localFiles)
+                throw new Error(`Asset ${ref} refused: this server reads no local files`);
             return readAssetUnder(assetRoot, ref);
         },
         async loadWasm(): Promise<ArrayBuffer> {
@@ -295,6 +299,41 @@ async function sourceAndPath(
     throw new InputRequiredError('At least one of `source` or `path` is required.');
 }
 
+const LOCAL_PATH_DESCRIPTION =
+    'Real local filesystem path to the .nowline file (e.g. /Users/name/Desktop/foo.nowline). ' +
+    'Never pass a virtual or sandbox path such as /mnt/user-data/… — ' +
+    'those do not exist on the host filesystem. Pass `source` instead.';
+
+// The workflow text both modes share, up to where file guidance would start.
+const INSTRUCTIONS_COMMON =
+    'Nowline manages roadmaps written in the .nowline plain-text DSL — NOT JSON or any other ' +
+    'structured format. All `source` parameters expect `.nowline` DSL text (starts with `nowline v1`). ' +
+    'Workflow: 1. call `get_reference` or `get_examples` to learn syntax → 2. write `.nowline` → ' +
+    '3. call `render_roadmap` (validates + renders; or `validate_roadmap` alone) → 4. fix errors keyed on `NL.E####` ' +
+    'and re-render → 5. review returned layout `insights` (what reflowed) → 6. when uncertain, ' +
+    'call `render_roadmap` with `review:true` for a final visual check. JSON in `convert_roadmap` is AST conversion only. ' +
+    'Presenting output: default to `render_roadmap` (in-chat preview / inline image) — the primary presentation. ' +
+    'The in-chat preview is view-only (no download/export button). Use `export_roadmap` to produce a file. ';
+
+const LOCAL_INSTRUCTIONS =
+    INSTRUCTIONS_COMMON +
+    'Export files: binary formats (pdf, xlsx, png) are auto-saved to the configured folder — omit `delivery` ' +
+    'and omit `output` to let the server save the file; never use `delivery:"inline"` for pdf/xlsx on Claude ' +
+    'Desktop (the host cannot display inline documents, so nothing appears). For svg/html/mermaid exports, ' +
+    'present the returned text to the user as a downloadable artifact of the matching type ' +
+    '(.svg / .html / .mermaid) so they can save it. ' +
+    'Use the `share_roadmap` tool only when the user explicitly wants a link they can open or share ' +
+    '(opens the free Nowline web app, where they can also export).';
+
+// Hosted mode (`--no-local-files`): the server has no filesystem to point at.
+const HOSTED_INSTRUCTIONS =
+    INSTRUCTIONS_COMMON +
+    'Export files: every format comes back in the response (pdf and xlsx as embedded documents, png as an image). ' +
+    'For svg/html/mermaid exports, present the returned text to the user as a downloadable artifact of the ' +
+    'matching type (.svg / .html / .mermaid) so they can save it. ' +
+    'Use the `share_roadmap` tool only when the user explicitly wants a link they can open or share ' +
+    '(opens the free Nowline web app, where they can also export).';
+
 // ---- Server factory ---------------------------------------------------------
 
 export interface McpServerOptions {
@@ -321,10 +360,18 @@ export interface McpServerOptions {
      * gets the plugin's copy of the skill once, not the same skill from two channels.
      */
     skills?: boolean;
+    /**
+     * Whether the server may touch the local filesystem. Defaults to true. `false` is the hosted
+     * mode (`--no-local-files`): no file tools, no `path` or `output` arguments, no `delivery:"file"`,
+     * every export comes back inline, includes and asset files are refused, and the client is
+     * never asked for roots.
+     */
+    localFiles?: boolean;
 }
 
 export function createMcpServer(opts: McpServerOptions = {}): McpServer {
-    const rootConfigured = opts.rootConfigured ?? false;
+    const localFiles = opts.localFiles ?? true;
+    const rootConfigured = localFiles && (opts.rootConfigured ?? false);
     const server = new McpServer(
         {
             name: opts.name ?? 'nowline',
@@ -332,29 +379,32 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             icons: [...NOWLINE_MCP_ICONS],
         },
         {
-            instructions:
-                'Nowline manages roadmaps written in the .nowline plain-text DSL — NOT JSON or any other ' +
-                'structured format. All `source` parameters expect `.nowline` DSL text (starts with `nowline v1`). ' +
-                'Workflow: 1. call `get_reference` or `get_examples` to learn syntax → 2. write `.nowline` → ' +
-                '3. call `render_roadmap` (validates + renders; or `validate_roadmap` alone) → 4. fix errors keyed on `NL.E####` ' +
-                'and re-render → 5. review returned layout `insights` (what reflowed) → 6. when uncertain, ' +
-                'call `render_roadmap` with `review:true` for a final visual check. JSON in `convert_roadmap` is AST conversion only. ' +
-                'Presenting output: default to `render_roadmap` (in-chat preview / inline image) — the primary presentation. ' +
-                'The in-chat preview is view-only (no download/export button). Use `export_roadmap` to produce a file. ' +
-                'Export files: binary formats (pdf, xlsx, png) are auto-saved to the configured folder — omit `delivery` ' +
-                'and omit `output` to let the server save the file; never use `delivery:"inline"` for pdf/xlsx on Claude ' +
-                'Desktop (the host cannot display inline documents, so nothing appears). For svg/html/mermaid exports, ' +
-                'present the returned text to the user as a downloadable artifact of the matching type ' +
-                '(.svg / .html / .mermaid) so they can save it. ' +
-                'Use the `share_roadmap` tool only when the user explicitly wants a link they can open or share ' +
-                '(opens the free Nowline web app, where they can also export).',
+            instructions: localFiles ? LOCAL_INSTRUCTIONS : HOSTED_INSTRUCTIONS,
         },
     );
 
     if (opts.skills ?? true) skillCatalog.attach(server);
 
+    // Hosted mode reads no include at all: every `include` is NL.E0209.
+    const includePolicy = (target: GuardedPath): IncludePolicy =>
+        localFiles ? includePolicyFor(target) : { kind: 'disabled' };
+
+    // The path-taking tools' input. Hosted mode drops the file arguments from the
+    // shape and makes it strict, so a stray `path` or `output` is an input error
+    // rather than silently ignored.
+    const toolInput = <T extends z.ZodRawShape>(shape: T): z.ZodObject<T> =>
+        localFiles ? z.object(shape) : (z.strictObject(shape) as unknown as z.ZodObject<T>);
+
+    /** Input fields that exist only when the server touches local files: `path`, `output`. */
+    const localOnly = <T extends z.ZodRawShape>(shape: T): T => (localFiles ? shape : ({} as T));
+
+    /** The optional `path` argument of a tool that takes a roadmap. */
+    const pathField = (description: string) =>
+        localOnly({ path: z.string().optional().describe(description) });
+
     const workspaceRoots = createWorkspaceRoots(server, opts.allowedRoot, {
-        askClient: opts.clientRoots ?? true,
+        // The hosted mode has no filesystem to ask a client about.
+        askClient: localFiles && (opts.clientRoots ?? true),
     });
 
     // ---- Resources ----------------------------------------------------------
@@ -463,12 +513,9 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             description: toolDescriptionWithSyntax(
                 'Parse and validate a .nowline roadmap. Returns ok=true with optional layout insights when valid, or ok=false with structured diagnostics.',
             ),
-            inputSchema: z.object({
+            inputSchema: toolInput({
                 source: z.string().optional().describe('Inline .nowline source text to validate.'),
-                path: z
-                    .string()
-                    .optional()
-                    .describe('Absolute or relative path to a .nowline file to validate.'),
+                ...pathField('Absolute or relative path to a .nowline file to validate.'),
                 now: nowSchema,
                 timezone: timezoneSchema,
             }),
@@ -498,8 +545,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                             locale: 'en-US',
                             theme: 'light',
                         },
-                        createNodeHostEnv(target),
-                        includePolicyFor(target),
+                        createNodeHostEnv(target, localFiles),
+                        includePolicy(target),
                     );
                     diagnostics.push(...stageRoutedDiagnostics(stage));
                     if (stage.kind === 'staged') insights = layoutInsightsFromStage(stage);
@@ -525,188 +572,193 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    // ---- read_roadmap -------------------------------------------------------
+    // The file tools exist only when the server may touch local files.
+    if (localFiles) {
+        // ---- read_roadmap -------------------------------------------------------
 
-    server.registerTool(
-        'read_roadmap',
-        {
-            description: 'Read a local .nowline file.',
-            inputSchema: z.object({
-                path: z
-                    .string()
-                    .describe('Absolute or relative path to the .nowline file to read.'),
-            }),
-            outputSchema: ReadOutputSchema,
-            annotations: readOnlyTool('Read Roadmap'),
-        },
-        async (args, ctx) => {
-            const roots = await workspaceRoots(ctx);
-            if (isInputRequiredResult(roots)) return roots;
-            try {
-                const { abs, real } = await guardPath(args.path, roots, NOWLINE_EXTENSIONS);
-                const source = await fs.readFile(real, 'utf-8');
-                const structured = { path: abs, source };
-                return {
-                    content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
-                    structuredContent: structured,
-                };
-            } catch (err) {
-                return handleToolError(err, args.path);
-            }
-        },
-    );
+        server.registerTool(
+            'read_roadmap',
+            {
+                description: 'Read a local .nowline file.',
+                inputSchema: z.object({
+                    path: z
+                        .string()
+                        .describe('Absolute or relative path to the .nowline file to read.'),
+                }),
+                outputSchema: ReadOutputSchema,
+                annotations: readOnlyTool('Read Roadmap'),
+            },
+            async (args, ctx) => {
+                const roots = await workspaceRoots(ctx);
+                if (isInputRequiredResult(roots)) return roots;
+                try {
+                    const { abs, real } = await guardPath(args.path, roots, NOWLINE_EXTENSIONS);
+                    const source = await fs.readFile(real, 'utf-8');
+                    const structured = { path: abs, source };
+                    return {
+                        content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
+                        structuredContent: structured,
+                    };
+                } catch (err) {
+                    return handleToolError(err, args.path);
+                }
+            },
+        );
 
-    // ---- create_roadmap -----------------------------------------------------
+        // ---- create_roadmap -----------------------------------------------------
 
-    server.registerTool(
-        'create_roadmap',
-        {
-            description: toolDescriptionWithSyntax(
-                'Write a new .nowline file after validation. Overwrites if the path already exists.',
-            ),
-            inputSchema: z.object({
-                path: z.string().describe('Absolute or relative path to write the .nowline file.'),
-                source: z.string().describe('The .nowline source text to write.'),
-            }),
-            outputSchema: CreateOutputSchema,
-            // Overwrites silently → destructive; same source always produces same file → idempotent.
-            annotations: mutatingTool('Create Roadmap', {
-                destructiveHint: true,
-                idempotentHint: true,
-            }),
-        },
-        async (args, ctx) => {
-            const roots = await workspaceRoots(ctx);
-            if (isInputRequiredResult(roots)) return roots;
-            try {
-                const { abs, real } = await guardPath(args.path, roots, NOWLINE_EXTENSIONS);
-                const blocked = await diagnosticsErrorBlock(args.source, abs);
-                if (!blocked.ok) return blocked.response;
-                await fs.mkdir(path.dirname(real), { recursive: true });
-                await fs.writeFile(real, args.source, 'utf-8');
-                const structured = { ok: true, path: abs };
-                return {
-                    content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
-                    structuredContent: structured,
-                };
-            } catch (err) {
-                return handleToolError(err, args.path);
-            }
-        },
-    );
+        server.registerTool(
+            'create_roadmap',
+            {
+                description: toolDescriptionWithSyntax(
+                    'Write a new .nowline file after validation. Overwrites if the path already exists.',
+                ),
+                inputSchema: z.object({
+                    path: z
+                        .string()
+                        .describe('Absolute or relative path to write the .nowline file.'),
+                    source: z.string().describe('The .nowline source text to write.'),
+                }),
+                outputSchema: CreateOutputSchema,
+                // Overwrites silently → destructive; same source always produces same file → idempotent.
+                annotations: mutatingTool('Create Roadmap', {
+                    destructiveHint: true,
+                    idempotentHint: true,
+                }),
+            },
+            async (args, ctx) => {
+                const roots = await workspaceRoots(ctx);
+                if (isInputRequiredResult(roots)) return roots;
+                try {
+                    const { abs, real } = await guardPath(args.path, roots, NOWLINE_EXTENSIONS);
+                    const blocked = await diagnosticsErrorBlock(args.source, abs);
+                    if (!blocked.ok) return blocked.response;
+                    await fs.mkdir(path.dirname(real), { recursive: true });
+                    await fs.writeFile(real, args.source, 'utf-8');
+                    const structured = { ok: true, path: abs };
+                    return {
+                        content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
+                        structuredContent: structured,
+                    };
+                } catch (err) {
+                    return handleToolError(err, args.path);
+                }
+            },
+        );
 
-    // ---- update_roadmap -----------------------------------------------------
+        // ---- update_roadmap -----------------------------------------------------
 
-    server.registerTool(
-        'update_roadmap',
-        {
-            description: toolDescriptionWithSyntax(
-                'Replace an existing .nowline file after validation.',
-            ),
-            inputSchema: z.object({
-                path: z
-                    .string()
-                    .describe('Absolute or relative path of the .nowline file to update.'),
-                source: z.string().describe('The new .nowline source text.'),
-            }),
-            outputSchema: UpdateOutputSchema,
-            annotations: mutatingTool('Update Roadmap', {
-                destructiveHint: true,
-                idempotentHint: true,
-            }),
-        },
-        async (args, ctx) => {
-            const roots = await workspaceRoots(ctx);
-            if (isInputRequiredResult(roots)) return roots;
-            try {
-                const { abs, real } = await guardPath(args.path, roots, NOWLINE_EXTENSIONS);
-                const blocked = await diagnosticsErrorBlock(args.source, abs);
-                if (!blocked.ok) return blocked.response;
-                await fs.writeFile(real, args.source, 'utf-8');
-                const structured = { ok: true, path: abs };
-                return {
-                    content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
-                    structuredContent: structured,
-                };
-            } catch (err) {
-                return handleToolError(err, args.path);
-            }
-        },
-    );
+        server.registerTool(
+            'update_roadmap',
+            {
+                description: toolDescriptionWithSyntax(
+                    'Replace an existing .nowline file after validation.',
+                ),
+                inputSchema: z.object({
+                    path: z
+                        .string()
+                        .describe('Absolute or relative path of the .nowline file to update.'),
+                    source: z.string().describe('The new .nowline source text.'),
+                }),
+                outputSchema: UpdateOutputSchema,
+                annotations: mutatingTool('Update Roadmap', {
+                    destructiveHint: true,
+                    idempotentHint: true,
+                }),
+            },
+            async (args, ctx) => {
+                const roots = await workspaceRoots(ctx);
+                if (isInputRequiredResult(roots)) return roots;
+                try {
+                    const { abs, real } = await guardPath(args.path, roots, NOWLINE_EXTENSIONS);
+                    const blocked = await diagnosticsErrorBlock(args.source, abs);
+                    if (!blocked.ok) return blocked.response;
+                    await fs.writeFile(real, args.source, 'utf-8');
+                    const structured = { ok: true, path: abs };
+                    return {
+                        content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
+                        structuredContent: structured,
+                    };
+                } catch (err) {
+                    return handleToolError(err, args.path);
+                }
+            },
+        );
 
-    // ---- delete_roadmap -----------------------------------------------------
+        // ---- delete_roadmap -----------------------------------------------------
 
-    server.registerTool(
-        'delete_roadmap',
-        {
-            description: 'Delete a local .nowline file.',
-            inputSchema: z.object({
-                path: z
-                    .string()
-                    .describe('Absolute or relative path of the .nowline file to delete.'),
-            }),
-            outputSchema: DeleteOutputSchema,
-            annotations: mutatingTool('Delete Roadmap', { destructiveHint: true }),
-        },
-        async (args, ctx) => {
-            const roots = await workspaceRoots(ctx);
-            if (isInputRequiredResult(roots)) return roots;
-            try {
-                // The link itself is removed when `path` is a symlink; the guard
-                // still requires its target to be a `.nowline` file in a root.
-                const { abs } = await guardPath(args.path, roots, NOWLINE_EXTENSIONS);
-                await fs.unlink(abs);
-                const structured = { path: abs };
-                return {
-                    content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
-                    structuredContent: structured,
-                };
-            } catch (err) {
-                return handleToolError(err, args.path);
-            }
-        },
-    );
+        server.registerTool(
+            'delete_roadmap',
+            {
+                description: 'Delete a local .nowline file.',
+                inputSchema: z.object({
+                    path: z
+                        .string()
+                        .describe('Absolute or relative path of the .nowline file to delete.'),
+                }),
+                outputSchema: DeleteOutputSchema,
+                annotations: mutatingTool('Delete Roadmap', { destructiveHint: true }),
+            },
+            async (args, ctx) => {
+                const roots = await workspaceRoots(ctx);
+                if (isInputRequiredResult(roots)) return roots;
+                try {
+                    // The link itself is removed when `path` is a symlink; the guard
+                    // still requires its target to be a `.nowline` file in a root.
+                    const { abs } = await guardPath(args.path, roots, NOWLINE_EXTENSIONS);
+                    await fs.unlink(abs);
+                    const structured = { path: abs };
+                    return {
+                        content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
+                        structuredContent: structured,
+                    };
+                } catch (err) {
+                    return handleToolError(err, args.path);
+                }
+            },
+        );
 
-    // ---- list_roadmaps ------------------------------------------------------
+        // ---- list_roadmaps ------------------------------------------------------
 
-    server.registerTool(
-        'list_roadmaps',
-        {
-            description: 'List .nowline files under a directory.',
-            inputSchema: z.object({
-                directory: z
-                    .string()
-                    .optional()
-                    .describe(
-                        "Directory to scan. Defaults to the project root (--root, else the client's first MCP root, else cwd). Absolute or relative.",
-                    ),
-                recursive: z
-                    .boolean()
-                    .optional()
-                    .describe('Whether to scan subdirectories. Defaults to false.'),
-            }),
-            outputSchema: ListOutputSchema,
-            annotations: readOnlyTool('List Roadmaps'),
-        },
-        async (args, ctx) => {
-            const roots = await workspaceRoots(ctx);
-            if (isInputRequiredResult(roots)) return roots;
-            try {
-                const dir = args.directory
-                    ? (await guardPath(args.directory, roots)).abs
-                    : roots.primary;
-                const recursive = args.recursive ?? false;
-                const paths = await listNowlineFiles(dir, recursive);
-                const structured = { paths };
-                return {
-                    content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
-                    structuredContent: structured,
-                };
-            } catch (err) {
-                return handleToolError(err, args.directory);
-            }
-        },
-    );
+        server.registerTool(
+            'list_roadmaps',
+            {
+                description: 'List .nowline files under a directory.',
+                inputSchema: z.object({
+                    directory: z
+                        .string()
+                        .optional()
+                        .describe(
+                            "Directory to scan. Defaults to the project root (--root, else the client's first MCP root, else cwd). Absolute or relative.",
+                        ),
+                    recursive: z
+                        .boolean()
+                        .optional()
+                        .describe('Whether to scan subdirectories. Defaults to false.'),
+                }),
+                outputSchema: ListOutputSchema,
+                annotations: readOnlyTool('List Roadmaps'),
+            },
+            async (args, ctx) => {
+                const roots = await workspaceRoots(ctx);
+                if (isInputRequiredResult(roots)) return roots;
+                try {
+                    const dir = args.directory
+                        ? (await guardPath(args.directory, roots)).abs
+                        : roots.primary;
+                    const recursive = args.recursive ?? false;
+                    const paths = await listNowlineFiles(dir, recursive);
+                    const structured = { paths };
+                    return {
+                        content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
+                        structuredContent: structured,
+                    };
+                } catch (err) {
+                    return handleToolError(err, args.directory);
+                }
+            },
+        );
+    }
 
     // ---- render_roadmap -----------------------------------------------------
 
@@ -719,16 +771,9 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     'Returns structured diagnostics on error-severity input instead of a raw kernel error. ' +
                     'On MCP Apps hosts the in-chat preview is view-only (no download/export button); use `export_roadmap` for files and the `share_roadmap` tool for an openable link.',
             ),
-            inputSchema: z.object({
+            inputSchema: toolInput({
                 source: z.string().optional().describe('Inline .nowline source text.'),
-                path: z
-                    .string()
-                    .optional()
-                    .describe(
-                        'Real local filesystem path to the .nowline file (e.g. /Users/name/Desktop/foo.nowline). ' +
-                            'Never pass a virtual or sandbox path such as /mnt/user-data/… — ' +
-                            'those do not exist on the host filesystem. Pass `source` instead.',
-                    ),
+                ...pathField(LOCAL_PATH_DESCRIPTION),
                 format: z
                     .enum(['svg', 'png'])
                     .optional()
@@ -747,14 +792,16 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     .number()
                     .optional()
                     .describe('PNG pixel-density multiplier. Defaults to 2.'),
-                output: z
-                    .string()
-                    .optional()
-                    .describe(
-                        'Real local filesystem path to write the output file (e.g. /Users/name/Desktop/roadmap.svg). ' +
-                            'Never pass a virtual or sandbox path such as /mnt/user-data/… — ' +
-                            'omit this parameter to receive output inline instead.',
-                    ),
+                ...localOnly({
+                    output: z
+                        .string()
+                        .optional()
+                        .describe(
+                            'Real local filesystem path to write the output file (e.g. /Users/name/Desktop/roadmap.svg). ' +
+                                'Never pass a virtual or sandbox path such as /mnt/user-data/… — ' +
+                                'omit this parameter to receive output inline instead.',
+                        ),
+                }),
                 review: z
                     .boolean()
                     .optional()
@@ -815,7 +862,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 nonWorking: options.nonWorking,
                 pngScale: args.scale ?? MCP_PNG_SCALE,
             };
-            const host = createNodeHostEnv(target);
+            const host = createNodeHostEnv(target, localFiles);
             // Explicit true/false wins; undefined follows the host's capabilities.
             const appActive = args.preview ?? clientSupportsAppsUi(server, ctx);
             // Skip the full render when the bytes won't be used: apps host with
@@ -831,7 +878,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 source,
                 inputs,
                 host,
-                includePolicyFor(target),
+                includePolicy(target),
             );
             if (stage.kind === 'invalid') {
                 return diagnosticsErrorResponse(
@@ -873,7 +920,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                           bytes,
                           inputs,
                           host,
-                          includePolicyFor(target),
+                          includePolicy(target),
                           // The bare-PNG branch below is the only one that
                           // returns the artifact itself as an image block.
                           !appActive && !args.output && format === 'png',
@@ -968,32 +1015,29 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         {
             description:
                 'Export a .nowline roadmap to any of the eight canonical formats. Byte-identical to `nowline -f <format>` for the same source and inputs. ' +
-                'For pdf/xlsx/png: omit `delivery` and omit `output` — the server auto-saves to the configured folder and returns the path. ' +
-                'Never use `delivery:"inline"` for binary formats on Claude Desktop (inline binary cannot be displayed). ' +
+                (localFiles
+                    ? 'For pdf/xlsx/png: omit `delivery` and omit `output` — the server auto-saves to the configured folder and returns the path. ' +
+                      'Never use `delivery:"inline"` for binary formats on Claude Desktop (inline binary cannot be displayed). '
+                    : 'Every format is returned in the response: pdf and xlsx as embedded documents, png as an image. ') +
                 'For svg/html/mermaid: the text is returned inline — present it to the user as a downloadable artifact of the matching type.',
-            inputSchema: z.object({
+            inputSchema: toolInput({
                 source: z.string().optional().describe('Inline .nowline source text.'),
-                path: z
-                    .string()
-                    .optional()
-                    .describe(
-                        'Real local filesystem path to the .nowline file (e.g. /Users/name/Desktop/foo.nowline). ' +
-                            'Never pass a virtual or sandbox path such as /mnt/user-data/… — ' +
-                            'those do not exist on the host filesystem. Pass `source` instead.',
-                    ),
+                ...pathField(LOCAL_PATH_DESCRIPTION),
                 format: z
                     .enum(EXPORT_FORMATS)
                     .describe('Export format: svg, pdf, html, mermaid, xlsx, msproj, or png.'),
-                output: z
-                    .string()
-                    .optional()
-                    .describe(
-                        'Optional path to write the output file. Omit for binary formats (pdf, xlsx, png) — ' +
-                            'the server auto-saves to the configured folder as <roadmap-id>.<ext>. ' +
-                            'To choose a filename, pass a bare filename (e.g. "roadmap.pdf") — it is saved into the configured folder. ' +
-                            'Never pass a virtual or sandbox path such as /home/claude/…, /mnt/user-data/…, or any path ' +
-                            'outside the configured output folder — those do not exist on the host filesystem.',
-                    ),
+                ...localOnly({
+                    output: z
+                        .string()
+                        .optional()
+                        .describe(
+                            'Optional path to write the output file. Omit for binary formats (pdf, xlsx, png) — ' +
+                                'the server auto-saves to the configured folder as <roadmap-id>.<ext>. ' +
+                                'To choose a filename, pass a bare filename (e.g. "roadmap.pdf") — it is saved into the configured folder. ' +
+                                'Never pass a virtual or sandbox path such as /home/claude/…, /mnt/user-data/…, or any path ' +
+                                'outside the configured output folder — those do not exist on the host filesystem.',
+                        ),
+                }),
                 now: nowSchema,
                 timezone: timezoneSchema,
                 theme: themeSchema,
@@ -1017,17 +1061,25 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     .string()
                     .optional()
                     .describe('MS Project start date override (YYYY-MM-DD).'),
-                delivery: z
-                    .enum(['file', 'inline', 'both'])
-                    .optional()
-                    .describe(
-                        '"file" — write to disk and return the path (no inline bytes). ' +
-                            '"inline" — return bytes in the response (embedded resource for pdf/xlsx, image for png, text for other formats). ' +
-                            '"both" — write to disk and also attach inline bytes. ' +
-                            'Default is smart per format: pdf/xlsx/png write to disk when a root folder is configured, else return inline; text formats (svg/html/mermaid/msproj) always return inline. ' +
-                            'IMPORTANT — for pdf/xlsx/png on Claude Desktop, prefer omitting `delivery` entirely (smart default saves the file). ' +
-                            'Do NOT use delivery:"inline" for pdf/xlsx — Claude Desktop silently drops inline documents, so nothing appears to the user.',
-                    ),
+                delivery: localFiles
+                    ? z
+                          .enum(['file', 'inline', 'both'])
+                          .optional()
+                          .describe(
+                              '"file" — write to disk and return the path (no inline bytes). ' +
+                                  '"inline" — return bytes in the response (embedded resource for pdf/xlsx, image for png, text for other formats). ' +
+                                  '"both" — write to disk and also attach inline bytes. ' +
+                                  'Default is smart per format: pdf/xlsx/png write to disk when a root folder is configured, else return inline; text formats (svg/html/mermaid/msproj) always return inline. ' +
+                                  'IMPORTANT — for pdf/xlsx/png on Claude Desktop, prefer omitting `delivery` entirely (smart default saves the file). ' +
+                                  'Do NOT use delivery:"inline" for pdf/xlsx — Claude Desktop silently drops inline documents, so nothing appears to the user.',
+                          )
+                    : z
+                          .enum(['inline'])
+                          .optional()
+                          .describe(
+                              '"inline" — return bytes in the response (embedded resource for pdf/xlsx, image for png, text for other formats). ' +
+                                  'This is the only delivery here and the default.',
+                          ),
             }),
             outputSchema: ExportOutputSchema,
             annotations: mutatingTool('Export Roadmap', {
@@ -1076,17 +1128,11 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 const result = await resolveFonts({ headless: true });
                 inputs.fonts = { sans: result.sans, mono: result.mono };
             }
-            const host = createNodeHostEnv(target);
+            const host = createNodeHostEnv(target, localFiles);
             let bytes: Uint8Array;
             try {
                 const staged = acceptStagedRoadmap(
-                    await stageMcpRoadmap(
-                        blocked.doc,
-                        source,
-                        inputs,
-                        host,
-                        includePolicyFor(target),
-                    ),
+                    await stageMcpRoadmap(blocked.doc, source, inputs, host, includePolicy(target)),
                     inputs,
                 );
                 bytes = await exportStaged(staged, format, inputs, host);
@@ -1110,7 +1156,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
             // Resolve delivery mode.
             const hasExplicitOutput = !!args.output;
-            const delivery = args.delivery;
+            // Hosted mode narrows the schema to "inline"; the branches below stay shared.
+            const delivery = args.delivery as 'file' | 'inline' | 'both' | undefined;
             let doWrite: boolean;
             let doInline: boolean;
 
@@ -1167,7 +1214,13 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             if (doInline) {
                 if (isBinary) {
                     contentBlocks.push(
-                        ...buildExportInlineContentBlocks(format, bytes, !doWrite, rootConfigured),
+                        ...buildExportInlineContentBlocks(
+                            format,
+                            bytes,
+                            !doWrite,
+                            rootConfigured,
+                            localFiles,
+                        ),
                     );
                 } else {
                     const TEXT_MIME: Record<string, string> = {
@@ -1208,16 +1261,9 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 '(free.nowline.io/open), where anyone with the link can view it and export to PDF/PNG/SVG. ' +
                 'Prefer `render_roadmap` to show a roadmap in chat — that is the default. Use `share_roadmap` only when the user ' +
                 'explicitly asks for a link to open, send, or export elsewhere.',
-            inputSchema: z.object({
+            inputSchema: toolInput({
                 source: z.string().optional().describe('Inline .nowline source text.'),
-                path: z
-                    .string()
-                    .optional()
-                    .describe(
-                        'Real local filesystem path to the .nowline file (e.g. /Users/name/Desktop/foo.nowline). ' +
-                            'Never pass a virtual or sandbox path such as /mnt/user-data/… — ' +
-                            'those do not exist on the host filesystem. Pass `source` instead.',
-                    ),
+                ...pathField(LOCAL_PATH_DESCRIPTION),
             }),
             outputSchema: ShareOutputSchema,
             annotations: readOnlyTool('Share Roadmap'),
@@ -1255,16 +1301,13 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         {
             description:
                 'Convert between .nowline source text and its JSON AST representation. `to:json` serializes a .nowline file to the JSON AST; `to:nowline` pretty-prints a JSON AST back to canonical .nowline source.',
-            inputSchema: z.object({
+            inputSchema: toolInput({
                 source: z.string().optional().describe('Inline source text to convert.'),
-                path: z
-                    .string()
-                    .optional()
-                    .describe(
-                        'Real local filesystem path to the source file. ' +
-                            'Never pass a virtual or sandbox path such as /mnt/user-data/… — ' +
-                            'pass `source` instead.',
-                    ),
+                ...pathField(
+                    'Real local filesystem path to the source file. ' +
+                        'Never pass a virtual or sandbox path such as /mnt/user-data/… — ' +
+                        'pass `source` instead.',
+                ),
                 to: z
                     .enum(['json', 'nowline'])
                     .describe(
@@ -1280,7 +1323,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     const roots = await workspaceRoots(ctx);
                     if (isInputRequiredResult(roots)) return roots;
                     const { source, target } = await sourceAndPath(args, roots);
-                    const host = createNodeHostEnv(target);
+                    const host = createNodeHostEnv(target, localFiles);
                     // The JSON AST does not depend on today's date, so convert
                     // takes no `now`; the kernel still wants a concrete one.
                     const { options } = resolveMcpOptions({});
@@ -1299,7 +1342,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                                 source,
                                 jsonInputs,
                                 host,
-                                includePolicyFor(target),
+                                includePolicy(target),
                             ),
                             jsonInputs,
                         );
@@ -1598,6 +1641,10 @@ const EXPORT_BINARY_SHARE_HINT_NO_ROOT =
     '(on Claude Desktop, configure an output folder in the server settings so the server can auto-save). ' +
     'For a shareable link the user can view and export from, call the `share_roadmap` tool.';
 
+const EXPORT_BINARY_SHARE_HINT_HOSTED =
+    'The document is attached to this response. If the host cannot display it, call the `share_roadmap` tool ' +
+    'for a link the user can open, view and export from.';
+
 const EXPORT_BINARY_SHARE_HINT_ROOT_CONFIGURED =
     'No file was written because `delivery:"inline"` was requested. ' +
     'Claude Desktop cannot display inline pdf/xlsx documents, so nothing appeared. ' +
@@ -1609,6 +1656,7 @@ function buildExportInlineContentBlocks(
     bytes: Uint8Array,
     showHint = true,
     rootConfigured = false,
+    localFiles = true,
 ): ContentBlock[] {
     const mimeMap: Record<string, string> = {
         png: 'image/png',
@@ -1636,9 +1684,11 @@ function buildExportInlineContentBlocks(
         },
     ];
     if (showHint) {
-        const hint = rootConfigured
-            ? EXPORT_BINARY_SHARE_HINT_ROOT_CONFIGURED
-            : EXPORT_BINARY_SHARE_HINT_NO_ROOT;
+        const hint = !localFiles
+            ? EXPORT_BINARY_SHARE_HINT_HOSTED
+            : rootConfigured
+              ? EXPORT_BINARY_SHARE_HINT_ROOT_CONFIGURED
+              : EXPORT_BINARY_SHARE_HINT_NO_ROOT;
         blocks.push({ type: 'text', text: hint });
     }
     return blocks;
