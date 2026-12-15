@@ -204,6 +204,7 @@ export function sequenceItem(
         hasLinkIcon,
         hasAfterGlyph: pickInlineDate(afterRaw) !== undefined,
         hasBeforeGlyph: pickInlineDate(beforeRaw) !== undefined,
+        hasStatusDot: measure.hasStatusDot,
     });
     const textSpills = placed.textSpills || iconSpills;
     // The lines the title paints on (`resolveCaptionTitleLines`).

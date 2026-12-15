@@ -148,6 +148,7 @@ export {
     itemCaptionInsetX,
     itemCaptionLastBaselineOffset,
     itemCaptionMetaBaselineOffset,
+    itemFootnoteInsetRightPx,
     itemFootnoteRun,
     itemFootnoteRunInsideWidth,
     itemTitleFirstLineRightReservePx,

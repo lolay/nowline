@@ -641,6 +641,7 @@ export function resolveTitleFirstLineReserve(
             hasLinkIcon: glyphs.hasLinkIcon,
             hasAfterGlyph: pickInlineDate(glyphs.afterRaw) !== undefined,
             hasBeforeGlyph,
+            hasStatusDot,
         }),
         hasBeforeGlyph,
         hasStatusDot,
@@ -1005,6 +1006,7 @@ export function measureItem(
         hasLinkIcon,
         hasAfterGlyph: pickInlineDate(afterRaw) !== undefined,
         hasBeforeGlyph: pickInlineDate(beforeRaw) !== undefined,
+        hasStatusDot,
     });
     const titleLines = resolveCaptionTitleLines(title, captionFit.fit, iconSpills);
     // A chip set that does not fit inside the bar moves to the spill column

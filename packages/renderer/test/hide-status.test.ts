@@ -27,4 +27,22 @@ describe('hide:status', () => {
         expect(itemMarkup(svg, 'a')).toContain('<circle');
         expect(itemMarkup(svg, 'b')).not.toContain('<circle');
     });
+
+    it("moves the footnote run into the dot's place", async () => {
+        const model = await parseToModel(`${SOURCE}\nfootnote f1 "Note" on:[a, b]\n`, {
+            theme: 'light',
+        });
+        const svg = await renderSvg(model, { theme: 'light' });
+        // The run's right end: 22 px in, left of the dot, or 7 px in, where
+        // the dot's right edge was.
+        const inset = (id: string) => {
+            const markup = itemMarkup(svg, id);
+            const bar = markup.match(/<rect[^>]* width="([\d.]+)" x="([\d.]+)"/);
+            const run = markup.match(/<text[^>]*font-size="10"[^>]* x="([\d.]+)"/);
+            if (!bar || !run) throw new Error(`no bar or run on ${id}`);
+            return Number(bar[1]) + Number(bar[2]) - Number(run[1]);
+        };
+        expect(inset('a')).toBe(22);
+        expect(inset('b')).toBe(7);
+    });
 });

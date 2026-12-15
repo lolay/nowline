@@ -223,4 +223,22 @@ ${items}
         expect(right(item(model, 'a'))).toBe(21);
         expect(right(item(model, 'b'))).toBe(6);
     });
+
+    it("keeps a before: glyph left of a footnote run that took the dot's place", async () => {
+        const model = await lay(
+            narrow(
+                '',
+                '  item a duration:2w before:2026-12-31\n  item b duration:2w before:2026-12-31 hide:status\nfootnote f1 "Note" on:[a, b]',
+            ),
+        );
+        const right = (i: PositionedItem) => {
+            const pin = i.inlineDatePins?.find((p) => p.side === 'before');
+            if (!pin) throw new Error('no before pin');
+            return i.box.x + i.box.width - (pin.glyphTopLeft.x + pin.glyphSize);
+        };
+        // Both glyphs sit 4 px left of the same run: it ends 22 px in
+        // beside the dot, 7 px in without it.
+        expect(item(model, 'b').footnoteSpills).toBe(false);
+        expect(right(item(model, 'a')) - 22).toBe(right(item(model, 'b')) - 7);
+    });
 });
