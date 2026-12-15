@@ -263,9 +263,13 @@ export function presPropsXml(): string {
     return `${DECL}<p:presentationPr ${NS_ALL}/>`;
 }
 
+// `p:normalViewPr` must hold `p:restoredLeft` and `p:restoredTop` (ECMA-376
+// pml.xsd); an empty one makes PowerPoint offer to repair the deck.
 export function viewPropsXml(): string {
     return (
-        `${DECL}<p:viewPr ${NS_ALL}><p:normalViewPr/><p:slideViewPr><p:cSldViewPr><p:cViewPr>` +
+        `${DECL}<p:viewPr ${NS_ALL}><p:normalViewPr>` +
+        '<p:restoredLeft sz="15620"/><p:restoredTop sz="94660"/></p:normalViewPr>' +
+        '<p:slideViewPr><p:cSldViewPr><p:cViewPr>' +
         '<p:scale><a:sx n="100" d="100"/><a:sy n="100" d="100"/></p:scale><p:origin x="0" y="0"/>' +
         '</p:cViewPr></p:cSldViewPr></p:slideViewPr><p:gridSpacing cx="76200" cy="76200"/></p:viewPr>'
     );
