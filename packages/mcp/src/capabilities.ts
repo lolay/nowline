@@ -1,3 +1,4 @@
+import { PPTX_MARGIN_NAMES, presetNames } from '@nowline/export-core';
 import { THEME_NAMES } from '@nowline/layout';
 
 // Aggregated server capabilities. Used by the `get_capabilities` tool and the
@@ -8,6 +9,8 @@ import { THEME_NAMES } from '@nowline/layout';
 //   - locales: @nowline/core/src/i18n (message bundle files)
 //   - formats: @nowline/export ExportFormat union
 //   - templates: @nowline/core TEMPLATE_NAMES
+//   - pageSizes, margins: @nowline/export-core's presets and named margins
+//     (specs/paged-export.md D5), with the free forms spelled as patterns
 
 export interface ServerCapabilities {
     themes: readonly string[];
@@ -15,7 +18,13 @@ export interface ServerCapabilities {
     locales: readonly string[];
     formats: readonly string[];
     templates: readonly string[];
+    /** `pdf.pageSize` and `pptx.pageSize`: the names, then the free forms as patterns. */
+    pageSizes: { pdf: readonly string[]; pptx: readonly string[] };
+    /** `pdf.margin` and `pptx.margin`: the length form, and PowerPoint's named margins. */
+    margins: { pdf: readonly string[]; pptx: readonly string[] };
 }
+
+const MARGIN_LENGTHS = '<length>[,<length>...] (1 to 4, CSS order; or a number of points)';
 
 export const CAPABILITIES: ServerCapabilities = {
     themes: THEME_NAMES,
@@ -24,4 +33,23 @@ export const CAPABILITIES: ServerCapabilities = {
     locales: ['en', 'fr', 'fr-CA', 'fr-FR'],
     formats: ['svg', 'png', 'pdf', 'html', 'mermaid', 'xlsx', 'pptx', 'msproj', 'json'],
     templates: ['minimal', 'teams', 'product', 'showcase'],
+    pageSizes: {
+        pdf: [...presetNames(), 'content', '<W>x<H><unit>'],
+        pptx: [
+            'widescreen',
+            '16:9',
+            'standard',
+            '4:3',
+            '16:10',
+            'google',
+            '<W>:<H>',
+            '<decimal ratio>',
+            '<W>x<H><unit>',
+            'content',
+        ],
+    },
+    margins: {
+        pdf: [MARGIN_LENGTHS],
+        pptx: [...PPTX_MARGIN_NAMES, MARGIN_LENGTHS],
+    },
 };

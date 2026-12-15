@@ -127,7 +127,7 @@ export async function exportInProcess(
                 : undefined,
         pageSize: page.pageSize,
         orientation: page.orientation,
-        marginPt: page.marginPt,
+        margin: page.margin,
         msprojStart: settings.msprojStart || undefined,
     };
 

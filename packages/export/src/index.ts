@@ -143,15 +143,21 @@ export interface RenderInputs {
 
     // ---- format-specific options ----------------------------------------
     /**
-     * PDF page size, and the pptx slide size: a preset name, a custom dimensions string, or a value
-     * already parsed with `parsePageSize` (so a caller can reject a bad one
-     * before rendering).
+     * PDF page size, or the pptx slide size, in that format's grammar: a
+     * string as `--page-size` takes it, or a value already parsed with
+     * `parsePageSizeFor` (so a caller can reject a bad one before rendering).
+     * PDF takes its presets, `content` or `WxH`; pptx takes `widescreen`,
+     * `standard`, `google`, a ratio, `content` or `WxH`.
      */
-    pageSize?: import('@nowline/export-core').PdfPageSize | string;
-    /** PDF orientation, and the pptx slide's (default landscape). */
+    pageSize?: import('@nowline/export-core').PageSize | string;
+    /** PDF only: page orientation (default auto). A slide's shape comes from its size. */
     orientation?: import('@nowline/export-core').PdfOrientation;
-    /** PDF margin, and pptx slide margin, in points. */
-    marginPt?: number;
+    /**
+     * PDF margin, or the pptx slide margin: four sides in points, a named
+     * pptx margin (`blank`, `title-and-content`, `title-only`), or a string
+     * as `--margin` takes it (`0.5in`, `1in,0.5in`). Replaces `marginPt`.
+     */
+    margin?: import('@nowline/export-core').PageMargin | string;
     /** PNG pixel-density multiplier (default 1, `DEFAULT_PNG_SCALE` in `@nowline/export-png`). */
     pngScale?: number;
     /** MS Project start-date override (YYYY-MM-DD). */
@@ -509,8 +515,7 @@ export async function exportStaged(
         const mod = await import('@nowline/export-pptx');
         return mod.exportPptx(exportInputs, svg, {
             pageSize: inputs.pageSize,
-            orientation: inputs.orientation,
-            marginPt: inputs.marginPt,
+            margin: inputs.margin,
             generated: inputs.today,
             onWarning: inputs.onNotice,
         });
@@ -548,7 +553,7 @@ export async function exportStaged(
         const bytes = await mod.exportPdf(exportInputs, svg, {
             pageSize: inputs.pageSize,
             orientation: inputs.orientation,
-            marginPt: inputs.marginPt,
+            margin: inputs.margin,
             fonts: inputs.fonts,
         });
         return bytes;

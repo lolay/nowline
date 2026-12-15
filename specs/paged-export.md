@@ -200,6 +200,7 @@ One length grammar everywhere: a number with a unit `pt`, `in`, `mm`, `cm` or th
 
   `blank` is 0.5 in on every side at every size.
 - **The margin is validated after resolving,** as today: margins that leave no printable width or height are exit 2 naming `--margin`.
+- **As built (pr4.s2):** `widescreen` and the ratios resolve in points (`540 × W / H`), so `16:9` is exactly 960 × 540 pt and the default deck keeps its bytes, while a `13.333x7.5in` written out stays 959.976 pt as before. A fixed slide outside 1 to 56 in is caught when the value is parsed (so MCP and VS Code report it too), not only when the slide is laid out. A slide has no orientation: `layoutSlide` no longer turns a portrait `WxH` landscape, and `PptxOptions` has no `orientation`. On a `content` slide a named margin's fractions size the slide around the roadmap (slide width = content width / (1 − left − right)), with PowerPoint's fractions. A margin's names are case-insensitive, like units. With no paged `-f`, `--print-config effective` shows `--page-size` and `--margin` under each format whose grammar takes the value, and reports one neither takes. `get_capabilities` gains `pageSizes` and `margins`. A PDF page size that is no PDF form reads like the pptx one (`invalid --page-size "huge" for pdf. Expected ...`).
 
 ### D6. Pagination (PR 4)
 

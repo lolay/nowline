@@ -16,7 +16,7 @@ import {
     SURFACE_OPTION_SPECS,
     type SurfaceOptions,
 } from '@nowline/config';
-import type { PdfPageSize } from '@nowline/export-core';
+import type { PageMargin, PageSize } from '@nowline/export-core';
 import { type NormalizedZone, normalizeZone, type ThemeName, TimezoneError } from '@nowline/layout';
 import { type McpConfigFile, NO_CONFIG_FILE } from './config-file.js';
 import { InputRequiredError } from './diagnostics.js';
@@ -90,13 +90,14 @@ export function resolveMcpOptions(
 export interface McpPdfArguments {
     pageSize?: string;
     orientation?: string;
-    /** A length (`"0.5in"`) or a number of points. */
+    /** 1 to 4 lengths in the CLI grammar (`"0.5in"`, `"1in,0.5in"`) or a number of points. */
     margin?: string | number;
 }
 
 /** `export_roadmap`'s `pptx` block. */
 export interface McpPptxArguments {
     pageSize?: string;
+    /** As `pdf.margin`, or a named margin (`"title-and-content"`). */
     margin?: string | number;
 }
 
@@ -106,11 +107,12 @@ export interface McpPageArguments {
 }
 
 export interface McpPageOptions {
-    pageSize?: PdfPageSize;
+    /** In the format's grammar: a PDF page or a PowerPoint slide size. */
+    pageSize?: PageSize;
     /** PDF only. */
     orientation?: PdfOrientation;
-    /** The margin in points. */
-    marginPt?: number;
+    /** Four sides in points; for pptx also a named margin. */
+    margin?: PageMargin;
 }
 
 /**
@@ -140,7 +142,7 @@ export function resolveMcpPageOptions(
     const resolved: McpPageOptions = {};
     if (values.pageSize !== undefined) resolved.pageSize = values.pageSize;
     if (values.orientation !== undefined) resolved.orientation = values.orientation;
-    if (values.margin !== undefined) resolved.marginPt = values.margin;
+    if (values.margin !== undefined) resolved.margin = values.margin;
     return resolved;
 }
 

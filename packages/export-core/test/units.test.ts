@@ -22,7 +22,7 @@ describe('lengthToPoints', () => {
 
 describe('pointsToLength', () => {
     it('round-trips with lengthToPoints for every unit', () => {
-        for (const unit of ['pt', 'in', 'mm', 'cm'] as const) {
+        for (const unit of ['pt', 'in', 'mm', 'cm', 'px'] as const) {
             const original = { value: 12.5, unit };
             const pts = lengthToPoints(original);
             const back = pointsToLength(pts, unit);
@@ -66,7 +66,27 @@ describe('parseLength', () => {
 
     it('rejects unknown units', () => {
         expect(() => parseLength('36em')).toThrow(/unknown unit/);
-        expect(() => parseLength('36px')).toThrow(/unknown unit/);
+        expect(() => parseLength('36pc')).toThrow(
+            /unknown unit "pc"; expected one of pt, in, mm, cm, px/,
+        );
+    });
+
+    it('parses px at 96 per inch (0.75 pt)', () => {
+        expect(parseLength('48px')).toEqual({ value: 48, unit: 'px' });
+        expect(lengthToPoints(parseLength('96px'))).toBe(72);
+        expect(lengthToPoints({ value: 1, unit: 'px' })).toBe(0.75);
+    });
+
+    it('takes zero and bare numbers only when asked (margins do)', () => {
+        expect(() => parseLength('0in')).toThrow(/positive/);
+        expect(parseLength('0in', { allowZero: true })).toEqual({ value: 0, unit: 'in' });
+        expect(parseLength('0', { allowZero: true, allowBareNumber: true })).toEqual({
+            value: 0,
+            unit: 'pt',
+        });
+        expect(parseLength('36', { allowBareNumber: true })).toEqual({ value: 36, unit: 'pt' });
+        expect(() => parseLength('0', { allowBareNumber: true })).toThrow(/positive/);
+        expect(() => parseLength('-1in', { allowZero: true })).toThrow(/must not be negative/);
     });
 
     it('rejects non-numeric values', () => {

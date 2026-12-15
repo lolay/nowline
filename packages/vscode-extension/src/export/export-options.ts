@@ -30,7 +30,7 @@ import {
     rcLayer,
     resolveOptions,
 } from '@nowline/config';
-import type { PdfOrientation, PdfPageSize } from '@nowline/export-core';
+import type { PageMargin, PageSize, PdfOrientation } from '@nowline/export-core';
 
 // ---- Settings ---------------------------------------------------------------
 
@@ -117,11 +117,12 @@ export interface ExportOptionProblem {
 
 /** The page options of one paged format, as the kernel takes them. */
 export interface ResolvedPageOptions {
-    pageSize?: PdfPageSize;
+    /** In the format's grammar: a PDF page or a PowerPoint slide size. */
+    pageSize?: PageSize;
     /** PDF only: a PowerPoint slide's shape comes from its size. */
     orientation?: PdfOrientation;
-    /** Page margin in points. */
-    marginPt?: number;
+    /** Four sides in points; for PowerPoint also a named margin. */
+    margin?: PageMargin;
 }
 
 export interface ResolvedExportOptions {
@@ -241,8 +242,10 @@ function problemFor(
               ? error.source.name
               : String(error.key);
     const accepted = error.expected ? ` (${error.expected.join(', ')})` : '';
+    // A page size that is no form of its format reads `"letter" for pptx (...)`.
+    const detail = error.detail.startsWith('for ') ? ` ${error.detail}` : `: ${error.detail}`;
     const problem: ExportOptionProblem = {
-        message: `Invalid ${name} "${String(error.raw)}": ${error.detail}${accepted}. Using the built-in default instead.`,
+        message: `Invalid ${name} "${String(error.raw)}"${detail}${accepted}. Using the built-in default instead.`,
     };
     if (fromRc && rcPath) problem.file = rcPath;
     return problem;
@@ -264,11 +267,11 @@ export function resolveExportOptions(ctx: ResolveExportContext): ResolvedExportO
         pdf: {
             pageSize: values.pdfPageSize,
             orientation: values.pdfOrientation,
-            marginPt: values.pdfMargin,
+            margin: values.pdfMargin,
         },
         pptx: {
             pageSize: values.pptxPageSize,
-            marginPt: values.pptxMargin,
+            margin: values.pptxMargin,
         },
         fontSans: settingFonts.fontSans,
         fontMono: settingFonts.fontMono,
@@ -292,7 +295,7 @@ export function pageOptionsFor(
 ): ResolvedPageOptions {
     if (format === 'pdf') return options.pdf;
     if (format === 'pptx') {
-        return { pageSize: options.pptx.pageSize, marginPt: options.pptx.marginPt };
+        return { pageSize: options.pptx.pageSize, margin: options.pptx.margin };
     }
     return {};
 }

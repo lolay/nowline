@@ -11,12 +11,26 @@
 // 2026-01-05 — never the clock — and the zip's mtime is built so it does not
 // depend on the time zone (see zip.ts).
 
-import type { ExportInputs, PdfOrientation, PdfPageSize } from '@nowline/export-core';
+import type {
+    ExportInputs,
+    MarginSides,
+    PageMargin,
+    PageSize,
+    PptxPageSize,
+} from '@nowline/export-core';
 import {
-    PageSizeParseError,
-    parsePageSize,
-    resolvePage,
+    MAX_SLIDE_PT,
+    MIN_SLIDE_PT,
+    namedMarginFractions,
+    parseMargin,
+    parsePptxPageSize,
+    pptxSlideSize,
+    resolveMargin,
+    slideLayoutsFor,
+    slideLimitError,
+    toPptxPageSize,
     validateMargin,
+    withinSlideLimits,
 } from '@nowline/export-core';
 import { createMediaStore, createSlideRels, deckParts } from './ooxml.js';
 import { parseSvg, svgContentSize } from './svg-parse.js';
@@ -24,12 +38,19 @@ import { translateSvg } from './translate.js';
 import { zipParts } from './zip.js';
 
 export interface PptxOptions {
-    /** Slide size. Omitted: 960 × 540 pt (13.333 × 7.5 in). */
-    pageSize?: PdfPageSize | string;
-    /** Omitted: `landscape` (slides are landscape unless the caller says otherwise). */
-    orientation?: PdfOrientation;
-    /** Omitted: 36 pt. */
-    marginPt?: number;
+    /**
+     * Slide size, parsed or as `--page-size` takes it for pptx: `widescreen`
+     * (16:9), `standard` (4:3), `google`, a ratio at 7.5 in tall, `WxH` with a
+     * unit, or `content`. A slide has no orientation: its shape is the size as
+     * written. A PDF preset is an error. Omitted: `widescreen`, 960 × 540 pt.
+     */
+    pageSize?: PageSize | string;
+    /**
+     * Slide margin: four sides in points, a named margin (`blank`,
+     * `title-and-content`, `title-only`), or a string in the `--margin`
+     * grammar. Omitted: `blank`, 36 pt on every side.
+     */
+    margin?: PageMargin | string;
     /** `core.xml` and zip dates; then `inputs.today`, then 2026-01-05. */
     generated?: Date;
     /** Omitted: the roadmap's title, then `Nowline Roadmap`. */
@@ -42,15 +63,7 @@ export interface PptxOptions {
 
 const PX_TO_PT = 0.75;
 const EMU_PER_PT = 12700;
-const DEFAULT_PAGE: PdfPageSize = {
-    kind: 'custom',
-    width: { value: 960, unit: 'pt' },
-    height: { value: 540, unit: 'pt' },
-};
-const DEFAULT_MARGIN_PT = 36;
-/** PowerPoint's slide limits: 1 to 56 inches in each dimension. */
-const MIN_SLIDE_PT = 72;
-const MAX_SLIDE_PT = 4032;
+const DEFAULT_PAGE: PptxPageSize = { kind: 'preset', name: 'widescreen' };
 const DEFAULT_DATE = new Date(Date.UTC(2026, 0, 5));
 
 /** Where notices go when the caller passes no `onWarning` (msproj's sink). */
@@ -76,64 +89,103 @@ export interface SlideLayout {
 
 /**
  * Slide size, content scale and offset (Design: Units and slide size). A fixed
- * page scales the content up or down to fit inside the margins and centers it;
- * `content` keeps the content at its size (shrunk only to PowerPoint's 56 in
- * maximum) and adds the margins around it.
+ * slide scales the content up or down to fit inside the margins and centers it
+ * there; `content` keeps the content at its size (shrunk only to PowerPoint's
+ * 56 in maximum) and adds the margins around it. A named margin resolves
+ * against the slide: on a `content` slide its fractions size the slide so the
+ * content fills the layout's body area exactly.
  */
 export function layoutSlide(
     contentPx: { width: number; height: number },
-    options: Pick<PptxOptions, 'pageSize' | 'orientation' | 'marginPt'> = {},
+    options: Pick<PptxOptions, 'pageSize' | 'margin'> = {},
 ): SlideLayout {
     const pageSize =
         typeof options.pageSize === 'string'
-            ? parsePageSize(options.pageSize)
-            : (options.pageSize ?? DEFAULT_PAGE);
-    const marginPt = options.marginPt ?? DEFAULT_MARGIN_PT;
+            ? parsePptxPageSize(options.pageSize)
+            : options.pageSize
+              ? toPptxPageSize(options.pageSize)
+              : DEFAULT_PAGE;
+    const margin: PageMargin =
+        typeof options.margin === 'string'
+            ? parseMargin(options.margin, 'pptx')
+            : (options.margin ?? 'blank');
     const contentW = contentPx.width * PX_TO_PT;
     const contentH = contentPx.height * PX_TO_PT;
-    const page = resolvePage({
-        pageSize,
-        orientation: options.orientation ?? 'landscape',
-        contentWidthPt: contentW,
-        contentHeightPt: contentH,
-        marginPt,
-    });
-    validateMargin(marginPt, page);
 
     let slideW: number;
     let slideH: number;
     let k: number;
-    if (page.isContentSized) {
-        k = Math.min(
-            1,
-            (MAX_SLIDE_PT - 2 * marginPt) / contentW,
-            (MAX_SLIDE_PT - 2 * marginPt) / contentH,
-        );
-        slideW = Math.max(MIN_SLIDE_PT, contentW * k + 2 * marginPt);
-        slideH = Math.max(MIN_SLIDE_PT, contentH * k + 2 * marginPt);
+    let sides: MarginSides;
+    if (pageSize.kind === 'content') {
+        ({ slideW, slideH, k, sides } = contentSlide(contentW, contentH, margin));
     } else {
-        slideW = page.widthPt;
-        slideH = page.heightPt;
-        if (
-            slideW < MIN_SLIDE_PT ||
-            slideH < MIN_SLIDE_PT ||
-            slideW > MAX_SLIDE_PT ||
-            slideH > MAX_SLIDE_PT
-        ) {
-            throw new PageSizeParseError(
-                `slide ${slideW}x${slideH}pt is outside PowerPoint's limits: each side must be 1 to 56 in`,
-            );
-        }
-        k = Math.min((slideW - 2 * marginPt) / contentW, (slideH - 2 * marginPt) / contentH);
+        ({ widthPt: slideW, heightPt: slideH } = pptxSlideSize(pageSize));
+        if (!withinSlideLimits(slideW, slideH)) throw slideLimitError(slideW, slideH);
+        sides = resolveMargin(
+            margin,
+            { widthPt: slideW, heightPt: slideH },
+            slideLayoutsFor(pageSize),
+        );
+        validateMargin(sides, { widthPt: slideW, heightPt: slideH });
+        // `left + right` is exactly `2 × margin` for equal sides, so a one-value
+        // margin scales the content exactly as it always did.
+        k = Math.min(
+            (slideW - (sides.left + sides.right)) / contentW,
+            (slideH - (sides.top + sides.bottom)) / contentH,
+        );
     }
-    const offsetXpt = (slideW - contentW * k) / 2;
-    const offsetYpt = (slideH - contentH * k) / 2;
+    // Centered in the area inside the margins: `left + (W − l − r − w) / 2`,
+    // written so equal sides add an exact 0 to the old `(W − w) / 2`.
+    const offsetXpt = (slideW - contentW * k + (sides.left - sides.right)) / 2;
+    const offsetYpt = (slideH - contentH * k + (sides.top - sides.bottom)) / 2;
     return {
         slideWidthEmu: Math.round(slideW * EMU_PER_PT),
         slideHeightEmu: Math.round(slideH * EMU_PER_PT),
         emuPerPx: 9525 * k,
         offsetX: Math.round(offsetXpt * EMU_PER_PT),
         offsetY: Math.round(offsetYpt * EMU_PER_PT),
+    };
+}
+
+/**
+ * A `content` slide: the content at its size, shrunk only to keep the slide
+ * within 56 in, plus the margins, and at least 1 in each way. Point margins
+ * add to the content; a named margin's fractions size the slide so the
+ * content fills that fraction of it (PowerPoint's layouts: a content slide is
+ * never `google`).
+ */
+function contentSlide(
+    contentW: number,
+    contentH: number,
+    margin: PageMargin,
+): { slideW: number; slideH: number; k: number; sides: MarginSides } {
+    if (typeof margin === 'string' && margin !== 'blank') {
+        const f = namedMarginFractions(margin, 'office');
+        const freeW = 1 - (f.left + f.right);
+        const freeH = 1 - (f.top + f.bottom);
+        const k = Math.min(1, (MAX_SLIDE_PT * freeW) / contentW, (MAX_SLIDE_PT * freeH) / contentH);
+        const slideW = Math.max(MIN_SLIDE_PT, (contentW * k) / freeW);
+        const slideH = Math.max(MIN_SLIDE_PT, (contentH * k) / freeH);
+        return {
+            slideW,
+            slideH,
+            k,
+            sides: resolveMargin(margin, { widthPt: slideW, heightPt: slideH }),
+        };
+    }
+    const sides = resolveMargin(margin, { widthPt: 0, heightPt: 0 });
+    // Margins that alone fill PowerPoint's largest slide leave no room for content.
+    validateMargin(sides, { widthPt: MAX_SLIDE_PT, heightPt: MAX_SLIDE_PT });
+    const k = Math.min(
+        1,
+        (MAX_SLIDE_PT - (sides.left + sides.right)) / contentW,
+        (MAX_SLIDE_PT - (sides.top + sides.bottom)) / contentH,
+    );
+    return {
+        slideW: Math.max(MIN_SLIDE_PT, contentW * k + (sides.left + sides.right)),
+        slideH: Math.max(MIN_SLIDE_PT, contentH * k + (sides.top + sides.bottom)),
+        k,
+        sides,
     };
 }
 

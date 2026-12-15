@@ -221,6 +221,37 @@ describeBuilt('--print-config and --init-config (requires `pnpm build`)', () => 
         expect(bad.exitCode).toBe(2);
     });
 
+    it('--print-config effective shows pptx defaults and a page flag under the formats that take it', async () => {
+        const defaults = await run({}, ['--print-config', 'effective']);
+        expect(defaults.exitCode, defaults.stderr).toBe(0);
+        expect(defaults.stdout).toContain('pptx:\n  page-size: widescreen  # default\n');
+        expect(defaults.stdout).toContain('  margin: blank  # default\n');
+
+        // With no -f, `16:9` is a slide size only and `letter` a PDF size only.
+        const ratio = await run({}, ['--print-config', 'effective', '--page-size', '16:9']);
+        expect(ratio.exitCode, ratio.stderr).toBe(0);
+        expect(ratio.stdout).toContain('pdf:\n  page-size: letter  # default\n');
+        expect(ratio.stdout).toContain("pptx:\n  page-size: '16:9'  # flag --page-size\n");
+        const letter = await run({}, ['--print-config', 'effective', '--page-size', 'letter']);
+        expect(letter.exitCode, letter.stderr).toBe(0);
+        expect(letter.stdout).toContain('pptx:\n  page-size: widescreen  # default\n');
+
+        // A value neither format takes is reported; with -f pptx a PDF preset is too.
+        const huge = await run({}, ['--print-config', 'effective', '--page-size', 'huge']);
+        expect(huge.exitCode).toBe(2);
+        expect(huge.stderr).toContain('nowline: invalid --page-size "huge" for pdf.');
+        const pinned = await run({}, [
+            '--print-config',
+            'effective',
+            '-f',
+            'pptx',
+            '--page-size',
+            'letter',
+        ]);
+        expect(pinned.exitCode).toBe(2);
+        expect(pinned.stderr).toContain('nowline: invalid --page-size "letter" for pptx.');
+    });
+
     it('--print-config takes only "effective"', async () => {
         const r = await run({}, ['--print-config', 'all']);
         expect(r.exitCode).toBe(2);

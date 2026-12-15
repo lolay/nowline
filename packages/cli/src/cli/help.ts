@@ -120,18 +120,25 @@ RENDER OPTIONS
                           LC_MESSAGES / LANG, then en-US.
 
 FORMAT OPTIONS (apply to the format -f or -o picks; exit 2 if invalid)
-      --page-size <size>  PDF page and PowerPoint slide size: letter (PDF
-                          default), legal, tabloid, ledger, a1-a5, b3-b5,
-                          content, or WxHunit (e.g. 8.5x11in, 210x297mm).
-                          PowerPoint default: 13.333x7.5in; a slide must be
-                          1 to 56 in each way. Config: pdf: page-size,
-                          pptx: page-size.
+      --page-size <size>  PDF: letter (default), legal, tabloid, ledger,
+                          a1-a5, b3-b5, content, or WxH with a unit
+                          (8.5x11in, 210x297mm).
+                          PowerPoint: widescreen or 16:9 (default,
+                          13.333x7.5in), standard or 4:3 (10x7.5in), 16:10,
+                          google (10x5.625in), a W:H or decimal ratio at
+                          7.5in tall, WxH with a unit, or content. A slide
+                          must be 1 to 56 in each way.
+                          Config: pdf: page-size, pptx: page-size.
       --orientation <o>   PDF only: portrait | landscape | auto (default).
                           An error with pptx, whose slide shape comes from
                           --page-size. Config: pdf: orientation.
-      --margin <length>   PDF and PowerPoint page margin: points, or in /
-                          mm / cm. Default: 36pt. Config: pdf: margin,
-                          pptx: margin.
+      --margin <m>        1 to 4 lengths in CSS order (top, right, bottom,
+                          left), comma-separated: 0.5in or 1in,0.5in. Units
+                          pt, in, mm, cm, px; a bare number is points.
+                          PDF default: 0.5in. PowerPoint also takes blank
+                          (default; 0.5in), title-and-content or title-only:
+                          the body area of PowerPoint's default layouts.
+                          Config: pdf: margin, pptx: margin.
                           A page flag with any other format is an error.
       --start <date>      MS Project start date (YYYY-MM-DD). Default: the
                           roadmap's start:, else --now.

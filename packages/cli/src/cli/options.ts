@@ -29,7 +29,7 @@ import {
     type SurfaceOptions,
 } from '@nowline/config';
 import { isRealIsoDate } from '@nowline/core/internal';
-import type { PdfPageSize } from '@nowline/export-core';
+import type { PageMargin, PageSize } from '@nowline/export-core';
 import { type NormalizedZone, normalizeZone, TimezoneError } from '@nowline/layout';
 import { CliError, ExitCode } from '../io/exit-codes.js';
 import type { ParsedArgs } from './args.js';
@@ -87,10 +87,11 @@ const FONT_SPECS = {
 
 /** The page options of one paged format, as the kernel takes them. */
 export interface PageSettings {
-    pageSize?: PdfPageSize;
+    /** In the format's grammar: a PDF page or a PowerPoint slide size. */
+    pageSize?: PageSize;
     orientation?: PdfOrientation;
-    /** Page margin in points. */
-    marginPt?: number;
+    /** Four sides in points; for pptx also a named margin. */
+    margin?: PageMargin;
 }
 
 export interface CliOptions {
@@ -214,7 +215,7 @@ export function resolveCliOptions(
             return {
                 pageSize: page.pageSize,
                 orientation: page.orientation,
-                marginPt: page.margin,
+                margin: page.margin,
             };
         },
         assertExportSettingsValid: (format) => {
@@ -367,6 +368,10 @@ function configFontPath(
  */
 export function formatOptionError(error: OptionError<string>): string {
     const lead = `nowline: invalid ${describeSource(error.source)} "${String(error.raw)}"`;
+    // A page size that is no form of the format names it: `"letter" for pptx.`
+    if (error.key === 'pageSize' && error.expected) {
+        return `${lead} ${error.detail}. Expected ${formatChoices(error.expected)}.`;
+    }
     if (error.expected) return `${lead}. Expected ${formatChoices(error.expected)}.`;
     switch (error.key) {
         // Detail reads "must be YYYY-MM-DD, ...": the CLI says "Expected".

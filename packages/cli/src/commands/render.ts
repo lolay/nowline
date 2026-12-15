@@ -11,7 +11,7 @@ import {
     stageForExport,
 } from '@nowline/export';
 import { readAssetUnder } from '@nowline/export/node';
-import { PageSizeParseError, type PdfPageSize } from '@nowline/export-core';
+import { type PageMargin, type PageSize, PageSizeParseError } from '@nowline/export-core';
 import type { NonWorkingDisplay, ThemeName } from '@nowline/layout';
 import type { ParsedArgs } from '../cli/args.js';
 import {
@@ -237,10 +237,10 @@ interface ProduceArgs {
     strict: boolean;
     assetRoot?: string;
     // m2c format-specific
-    pageSize?: PdfPageSize;
+    pageSize?: PageSize;
     orientation?: PdfOrientation;
-    /** Page margin in points. */
-    marginPt?: number;
+    /** Four sides in points; for pptx also a named margin. */
+    margin?: PageMargin;
     /** Reports a bad or misplaced page setting, or a bad `--start`; run after validation so its error follows any diagnostics. */
     assertExportSettingsValid: () => void;
     fontSans?: string;
@@ -333,7 +333,7 @@ async function produce(args: ProduceArgs): Promise<ProduceResult> {
         strict: args.strict,
         pageSize: args.pageSize,
         orientation: args.orientation,
-        marginPt: args.marginPt,
+        margin: args.margin,
         pngScale: parseScale(args.scale),
         msprojStart: args.start,
         onNotice: (message) => args.log.notice(message),

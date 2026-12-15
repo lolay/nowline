@@ -59,7 +59,10 @@ describe('resolveCliOptions', () => {
             useSystemFonts: false,
             rcLocale: 'fr',
         });
-        expect(options.page('pdf')).toEqual({ orientation: 'landscape', marginPt: 72 });
+        expect(options.page('pdf')).toEqual({
+            orientation: 'landscape',
+            margin: { top: 72, right: 72, bottom: 72, left: 72 },
+        });
     });
 
     it("reads each paged format's own rc block, and nothing for other formats", () => {
@@ -67,9 +70,15 @@ describe('resolveCliOptions', () => {
             pdf: { 'page-size': 'a4', margin: 18 },
             pptx: { 'page-size': '10x7.5in', margin: '1in' },
         };
+        const all = (points: number) => ({
+            top: points,
+            right: points,
+            bottom: points,
+            left: points,
+        });
         expect(resolve([], rc).page('pdf')).toEqual({
             pageSize: { kind: 'preset', name: 'a4' },
-            marginPt: 18,
+            margin: all(18),
         });
         expect(resolve([], rc).page('pptx')).toEqual({
             pageSize: {
@@ -77,11 +86,41 @@ describe('resolveCliOptions', () => {
                 width: { value: 10, unit: 'in' },
                 height: { value: 7.5, unit: 'in' },
             },
-            marginPt: 72,
+            margin: all(72),
         });
         expect(resolve([], rc).page('svg')).toEqual({});
         // The flags apply to whichever format is exported.
-        expect(resolve(['--margin', '0.25in'], rc).page('pptx').marginPt).toBe(18);
+        expect(resolve(['--margin', '0.25in'], rc).page('pptx').margin).toEqual(all(18));
+    });
+
+    it('reads each format in its own grammar (specs/paged-export.md D5)', () => {
+        const pptx = resolve(['--page-size', '16:9', '--margin', 'title-only']);
+        expect(pptx.page('pptx')).toEqual({
+            pageSize: { kind: 'ratio', width: 16, height: 9 },
+            margin: 'title-only',
+        });
+        expect(() => pptx.assertExportSettingsValid('pptx')).not.toThrow();
+        expect(failure(() => pptx.assertExportSettingsValid('pdf'))).toBe(
+            'nowline: invalid --page-size "16:9" for pdf. Expected letter (default), legal, tabloid, ledger, a1-a5, b3-b5, content, or WxH with a unit (8.5x11in, 210x297mm).',
+        );
+        const letter = resolve(['--page-size', 'letter']);
+        expect(failure(() => letter.assertExportSettingsValid('pptx'))).toBe(
+            'nowline: invalid --page-size "letter" for pptx. Expected widescreen (16:9), standard (4:3), 16:10, google, a ratio like 3:2, WxH with a unit, or content.',
+        );
+        const named = resolve(['--margin', 'title-only']);
+        expect(failure(() => named.assertExportSettingsValid('pdf'))).toBe(
+            'nowline: invalid --margin "title-only": title-only is a PowerPoint margin; pdf takes 1 to 4 lengths (0.5in, or 1in,0.5in)',
+        );
+        expect(resolve(['--margin', '1in,0.5in']).page('pdf').margin).toEqual({
+            top: 72,
+            right: 36,
+            bottom: 72,
+            left: 36,
+        });
+        const slide = resolve(['--page-size', '60x10in']);
+        expect(failure(() => slide.assertExportSettingsValid('pptx'))).toBe(
+            'nowline: invalid --page-size "60x10in": the slide would be 60x10in; each side must be 1 to 56 in',
+        );
     });
 
     it('lets a flag override a CLI-only rc key', () => {

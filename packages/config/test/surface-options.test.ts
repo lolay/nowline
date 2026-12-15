@@ -38,9 +38,16 @@ function resolve(...layers: OptionLayer[]) {
     return resolveSurfaceOptions(layers, DEFAULTS, UTC_POLICY);
 }
 
-const PAGE_SIZE_EXPECTED_DETAIL =
-    'expected preset (letter, legal, tabloid, ledger, a1, a2, a3, a4, a5, b3, b4, b5), ' +
-    '"content", or <W>x<H><unit> (e.g. 8.5x11in)';
+const PDF_PAGE_SIZE_FORMS = [
+    'letter (default)',
+    'legal',
+    'tabloid',
+    'ledger',
+    'a1-a5',
+    'b3-b5',
+    'content',
+    'WxH with a unit (8.5x11in, 210x297mm)',
+];
 
 type ParseCase =
     | { raw: unknown; value: unknown }
@@ -107,8 +114,10 @@ const PARSE_CASES: Record<SurfaceOptionKey, ParseCase[]> = {
             },
         },
         { raw: '', value: undefined },
-        { raw: 'huge', detail: PAGE_SIZE_EXPECTED_DETAIL },
-        { raw: 5, detail: PAGE_SIZE_EXPECTED_DETAIL },
+        { raw: 'huge', detail: 'for pdf', expected: PDF_PAGE_SIZE_FORMS },
+        { raw: 5, detail: 'for pdf', expected: PDF_PAGE_SIZE_FORMS },
+        { raw: '16:9', detail: 'for pdf', expected: PDF_PAGE_SIZE_FORMS },
+        { raw: 'widescreen', detail: 'for pdf', expected: PDF_PAGE_SIZE_FORMS },
         {
             raw: '210mmx11in',
             detail: 'mixed units (mm vs in); use the same unit for width and height',

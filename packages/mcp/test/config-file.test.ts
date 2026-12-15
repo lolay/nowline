@@ -144,11 +144,11 @@ describe('resolveMcpOptions and resolveMcpPageOptions over a config file', () =>
     it("takes the export format's page block from the file, under the argument block", () => {
         expect(resolveMcpPageOptions('pdf', {}, file)).toEqual({
             pageSize: { kind: 'preset', name: 'a4' },
-            marginPt: 72,
+            margin: { top: 72, right: 72, bottom: 72, left: 72 },
         });
         expect(resolveMcpPageOptions('pdf', { pdf: { pageSize: 'letter' } }, file)).toEqual({
             pageSize: { kind: 'preset', name: 'letter' },
-            marginPt: 72,
+            margin: { top: 72, right: 72, bottom: 72, left: 72 },
         });
         // The pdf block is not read for pptx.
         expect(resolveMcpPageOptions('pptx', {}, file)).toEqual({});

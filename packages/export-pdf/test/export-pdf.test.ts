@@ -85,12 +85,42 @@ describe('exportPdf — output shape', () => {
         const pdf = await exportPdf(inputs, svg, {
             fonts,
             pageSize: 'content',
-            marginPt: margin,
+            margin: `${margin}pt`,
         });
         const text = Buffer.from(pdf).toString('latin1');
         const expectedW = inputs.model.width + 2 * margin;
         const expectedH = inputs.model.height + 2 * margin;
         expect(text).toContain(`/MediaBox [0 0 ${expectedW} ${expectedH}]`);
+    });
+
+    it('content-sized page adds each of 1 to 4 margins', async () => {
+        const { inputs, svg } = await svgFor(MINIMAL_FIXTURE);
+        const fonts = await bundledFonts();
+        const pdf = await exportPdf(inputs, svg, {
+            fonts,
+            pageSize: 'content',
+            margin: '1in,0.5in,0,48px',
+        });
+        const text = Buffer.from(pdf).toString('latin1');
+        const expectedW = inputs.model.width + (36 + 36);
+        const expectedH = inputs.model.height + (72 + 0);
+        expect(text).toContain(`/MediaBox [0 0 ${expectedW} ${expectedH}]`);
+    });
+
+    it('gives the same bytes for a one-value margin however it is written', async () => {
+        const { inputs, svg } = await svgFor(MINIMAL_FIXTURE);
+        const fonts = await bundledFonts();
+        const byDefault = await exportPdf(inputs, svg, { fonts });
+        for (const margin of [
+            '0.5in',
+            '36',
+            '36pt',
+            '48px',
+            { top: 36, right: 36, bottom: 36, left: 36 },
+        ]) {
+            const pdf = await exportPdf(inputs, svg, { fonts, margin });
+            expect(sha256(pdf), JSON.stringify(margin)).toBe(sha256(byDefault));
+        }
     });
 });
 
@@ -181,8 +211,22 @@ describe('exportPdf — validation', () => {
         const { inputs, svg } = await svgFor(MINIMAL_FIXTURE);
         const fonts = await bundledFonts();
         await expect(
-            exportPdf(inputs, svg, { fonts, pageSize: 'letter', marginPt: 1000 }),
+            exportPdf(inputs, svg, { fonts, pageSize: 'letter', margin: '1000pt' }),
         ).rejects.toThrow(/consumes the entire/);
+    });
+
+    it('rejects a PowerPoint size or a named margin', async () => {
+        const { inputs, svg } = await svgFor(MINIMAL_FIXTURE);
+        const fonts = await bundledFonts();
+        await expect(exportPdf(inputs, svg, { fonts, pageSize: '16:9' })).rejects.toThrow(
+            /invalid page size "16:9" for pdf\. Expected letter/,
+        );
+        await expect(
+            exportPdf(inputs, svg, { fonts, pageSize: { kind: 'preset', name: 'widescreen' } }),
+        ).rejects.toThrow(/for pdf/);
+        await expect(exportPdf(inputs, svg, { fonts, margin: 'title-only' })).rejects.toThrow(
+            /title-only is a PowerPoint margin/,
+        );
     });
 
     it('parses a string page size', async () => {

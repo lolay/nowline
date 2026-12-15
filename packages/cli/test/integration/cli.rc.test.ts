@@ -78,7 +78,7 @@ describeBuilt('config file render keys (requires `pnpm build`)', () => {
     it('an invalid rc pdf: page-size is an input error naming the key', async () => {
         const r = await renderWithRc('pdf:\n  page-size: huge\n', PDF);
         expect(r.exitCode).toBe(2);
-        expect(r.stderr).toContain('invalid config pdf.page-size "huge": expected preset');
+        expect(r.stderr).toContain('invalid config pdf.page-size "huge" for pdf. Expected letter');
     });
 
     it('a page block is read only for its own format', async () => {

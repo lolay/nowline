@@ -25,9 +25,9 @@ exporters. The fonts fallback is the Node resolver in
 import { exportPdf } from '@nowline/export-pdf';
 
 const pdf = await exportPdf(inputs, svg, {
-    pageSize: 'letter',          // preset name, "WxHunit" custom, or "content"
+    pageSize: 'letter',          // preset name, "WxH" with a unit, or "content"
     orientation: 'auto',         // 'portrait' | 'landscape' | 'auto'
-    marginPt: 36,                // points (¼ inch). Use parseLength() for in/mm/cm.
+    margin: '0.5in',             // 1 to 4 lengths ("1in,0.5in"), or { top, right, bottom, left } in points
     fonts,                       // ResolvedFontPair from @nowline/export-core
 });
 
@@ -38,14 +38,14 @@ const pdf = await exportPdf(inputs, svg, {
 
 | Option         | Default                              | Notes |
 |----------------|--------------------------------------|-------|
-| `pageSize`     | `'letter'`                           | Preset name (`letter`, `legal`, `tabloid`, `ledger`, `a1`–`a5`, `b3`–`b5`), `'content'` for auto-fit, or `WxHunit` for custom (e.g., `8.5x11in`, `210x297mm`). |
+| `pageSize`     | `'letter'`                           | Preset name (`letter`, `legal`, `tabloid`, `ledger`, `a1`–`a5`, `b3`–`b5`), `'content'` for auto-fit, or `WxH` with a unit `pt`, `in`, `mm`, `cm` or `px` (e.g., `8.5x11in`, `210x297mm`). A PowerPoint size (`16:9`, `widescreen`) throws. |
 | `orientation`  | `'auto'`                             | `'portrait'`, `'landscape'`, or `'auto'`. Auto picks the shorter-edge orientation that lets the model fit at ≥ 1:1. |
-| `marginPt`     | `36` (½ inch)                        | Margin in PDF points on every side. The CLI parses `--margin 0.5in` via `@nowline/export-core`'s unit converter. |
+| `margin`       | 36 pt (½ inch) on every side         | Four sides in points (`{ top, right, bottom, left }`), or a string in the `--margin` grammar: 1 to 4 lengths in CSS order (`'0.5in'`, `'1in,0.5in'`). A named PowerPoint margin throws. Was `marginPt` before 0.16. |
 | `fonts`        | `resolveFonts()`                     | Pre-resolved sans/mono pair. If omitted, the exporter calls the resolver itself. |
 | `title`        | roadmap title or `'Nowline Roadmap'` | PDF `Info /Title`. |
 | `compress`     | `true`                               | PDFKit `compress` option. Set `false` to make the raw PDF byte stream readable for tests. |
 
-A roadmap whose content box exceeds `(page − 2 × margin)` at 1:1 is scaled
+A roadmap whose content box exceeds the page less its margins at 1:1 is scaled
 **uniformly down** to fit; we never scale up. This keeps a tiny roadmap
 small on a Letter page rather than bloating it.
 

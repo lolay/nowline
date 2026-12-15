@@ -127,9 +127,9 @@ Each applies only to the formats listed; with any other format it is a usage err
 
 | Flag                       | Default      | Applies to | Notes |
 |----------------------------|--------------|------------|-------|
-| `--page-size <size>`       | `letter` (pdf), `13.333x7.5in` (pptx) | pdf, pptx | Preset (`letter`, `legal`, `tabloid`, `ledger`, `a1`–`a5`, `b3`–`b5`), `content` for auto-fit, or `WxHunit` for custom (`8.5x11in`, `210x297mm`). A pptx slide must be 1 to 56 in each way. |
+| `--page-size <size>`       | `letter` (pdf), `widescreen` (pptx) | pdf, pptx | PDF: a preset (`letter`, `legal`, `tabloid`, `ledger`, `a1`–`a5`, `b3`–`b5`), `content` for auto-fit, or `WxH` with a unit (`8.5x11in`, `210x297mm`). PowerPoint: `widescreen` or `16:9`, `standard` or `4:3`, `16:10`, `google`, any `W:H` or decimal ratio at 7.5 in tall, `WxH` with a unit, or `content`; a slide must be 1 to 56 in each way. |
 | `--orientation <name>`     | `auto`       | pdf        | `portrait` \| `landscape` \| `auto`. An error with pptx, whose slide shape comes from `--page-size`. |
-| `--margin <length>`        | `36pt`       | pdf, pptx  | Page margin. Bare numbers are points; `0.5in`, `12mm`, `1cm` accepted. |
+| `--margin <m>`             | `0.5in` (pdf), `blank` (pptx) | pdf, pptx  | 1 to 4 lengths in CSS order, comma-separated (`0.5in`, `1in,0.5in`); units `pt`, `in`, `mm`, `cm`, `px`, and a bare number is points. PowerPoint also takes `blank`, `title-and-content` or `title-only`, the body area of its default layouts. |
 | `--font-sans <path\|alias>` | platform-resolved | png, pdf | TTF/OTF path, or alias `sf`, `helvetica`, `dejavu`, etc. |
 | `--font-mono <path\|alias>` | platform-resolved | png, pdf | TTF/OTF path or alias for monospace. |
 | `--headless`               | (off)        | png, pdf   | Skip platform font probe; use bundled DejaVu pair. Byte-stable across machines. |
@@ -245,8 +245,8 @@ pdf:                       # read only for PDF output
   orientation: landscape   # --orientation
   margin: 0.5in            # --margin
 pptx:                      # read only for PowerPoint output
-  page-size: 13.333x7.5in  # --page-size
-  margin: 36pt             # --margin
+  page-size: 16:9          # --page-size
+  margin: title-only       # --margin
 ```
 
 ```json
@@ -257,7 +257,7 @@ pptx:                      # read only for PowerPoint output
   "font-sans": "sf",
   "asset-root": "assets",
   "pdf": { "page-size": "a4", "orientation": "landscape", "margin": "0.5in" },
-  "pptx": { "page-size": "13.333x7.5in", "margin": "36pt" }
+  "pptx": { "page-size": "16:9", "margin": "title-only" }
 }
 ```
 

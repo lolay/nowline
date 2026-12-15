@@ -137,21 +137,25 @@ Render options
 
 Format-specific options (apply to the format -f or -o picks; a page option
 with any other format exits 2)
-  --page-size <size>     PDF page size and PowerPoint slide size: preset
-                         (letter | legal | tabloid | ledger | a1..a5 |
-                         b3..b5), `content` for auto-fit, or `WxHunit` for
-                         custom (e.g. 8.5x11in, 210x297mm).
-                         Default: letter for PDF; 13.333x7.5in for pptx.
-                         A pptx slide must be 1 to 56 in each way, else
-                         exit 2. Config: `pdf: page-size`,
-                         `pptx: page-size`.
+  --page-size <size>     PDF: letter (default), legal, tabloid, ledger,
+                         a1-a5, b3-b5, content, or WxH with a unit
+                         (8.5x11in, 210x297mm).
+                         PowerPoint: widescreen or 16:9 (default,
+                         13.333x7.5in), standard or 4:3 (10x7.5in), 16:10,
+                         google (10x5.625in), a W:H or decimal ratio at
+                         7.5in tall, WxH with a unit, or content. A slide
+                         must be 1 to 56 in each way, else exit 2.
+                         Config: `pdf: page-size`, `pptx: page-size`.
   --orientation <name>   PDF only: portrait | landscape | auto. Default: auto.
                          With pptx it exits 2: a slide takes its shape from
                          --page-size. Config: `pdf: orientation`.
-  --margin <length>      PDF and pptx page margin. Bare numbers are points;
-                         length suffixes (in, mm, cm) are accepted.
-                         Default: 36pt (½ inch). Config: `pdf: margin`,
-                         `pptx: margin`.
+  --margin <m>           1 to 4 lengths in CSS order (top, right, bottom,
+                         left), comma-separated: 0.5in or 1in,0.5in. Units
+                         pt, in, mm, cm, px; a bare number is points.
+                         PDF default: 0.5in. PowerPoint also takes blank
+                         (default; 0.5in), title-and-content or title-only:
+                         the body area of PowerPoint's default layouts.
+                         Config: `pdf: margin`, `pptx: margin`.
   --font-sans <ref>      Sans font for PNG/PDF: TTF/OTF path, or alias
                          (sf, helvetica, dejavu, etc.). Default: the bundled
                          DejaVu pair. See "Font resolution" below.
@@ -444,6 +448,17 @@ Both are flags only, with no config key: the policy belongs to whoever runs the 
 
 Whatever the policy, include resolution is bounded on its own, without relying on a caller's timeout: each file is read once per include edge and resolved once, a cycle is caught before the file that closes it is read again (`NL.E0204`), and a chain deeper than 16 includes stops with `NL.E0210`.
 
+### Lengths, page sizes and margins
+
+One length grammar for `--page-size`, `--margin` and their config keys ([`paged-export.md` D5](./paged-export.md#d5-lengths-sizes-and-margins-pr-4-pr-2-keeps-todays-grammar)): a number with a unit `pt`, `in`, `mm`, `cm` or `px` (96 per inch, so 0.75 pt), or, for a margin, a bare number of points. Case-insensitive.
+
+- **PDF `--page-size`:** a preset (`letter`, `legal`, `tabloid`, `ledger`, `a1`-`a5`, `b3`-`b5`), `content`, or `WxH` with a unit (`8.5x11in`, `210mmx297mm`). A ratio or a PowerPoint name is exit 2: `nowline: invalid --page-size "16:9" for pdf. Expected letter (default), legal, tabloid, ledger, a1-a5, b3-b5, content, or WxH with a unit (8.5x11in, 210x297mm).`
+- **PowerPoint `--page-size`:** `widescreen` or `16:9` (13 1/3 × 7.5 in, the default), `standard` or `4:3` (10 × 7.5 in), `16:10` (12 × 7.5 in), `google` (10 × 5.625 in), any `W:H` or decimal ratio (`1.43`) at 7.5 in tall, `WxH` with a unit, or `content`. A slide has no orientation: `3:4` and `7.5x10in` are portrait slides. A PDF preset is exit 2: `nowline: invalid --page-size "letter" for pptx. Expected widescreen (16:9), standard (4:3), 16:10, google, a ratio like 3:2, WxH with a unit, or content.` A slide outside 1 to 56 in either way is exit 2 too.
+- **Parsing order**, so a new form can't shadow an old one: `content`; the format's names; `W:H`; a bare decimal; then `WxH`. Every value accepted before these forms existed parses to the same size.
+- **`--margin`:** 1 to 4 lengths in CSS order (one: every side; two: top and bottom, then the sides; three: top, the sides, bottom; four: top, right, bottom, left), separated by commas (`1in,0.5in`, spaces after a comma allowed) or by spaces when quoted (`--margin "1in 0.5in"`). Sides may mix units, and zero is allowed. PDF's default is `0.5in`.
+- **Named margins** (PowerPoint only; with PDF they are exit 2): `blank` (0.5 in on every side, the default), `title-and-content` (the body placeholder of PowerPoint's Title and Content layout: 26.62 % of the height at the top, 6.875 % of the width at each side, 9.93 % at the bottom) and `title-only` (below the Title Only layout's title, down to the footers: 24.65 %, 6.875 %, 7.31 %). They are fractions of the slide, so they fit any size; on a `google` slide they follow Google Slides' own layouts instead. On a `content` slide the fractions size the slide around the roadmap.
+- A margin that leaves no room between the sides or between top and bottom is an error naming `--margin`, as before (exit 2 for pptx, exit 3 for PDF).
+
 ## Diagnostics
 
 Default text format renders biome / oxc-style frames via `@babel/code-frame`:
@@ -535,8 +550,8 @@ pdf:
   orientation: auto
   margin: 0.5in
 pptx:
-  page-size: 13.333x7.5in
-  margin: 36pt
+  page-size: 16:9
+  margin: title-only
 ```
 
 Each recognized key is the default for one flag, resolved flag > config file > built-in default:
@@ -553,11 +568,11 @@ Each recognized key is the default for one flag, resolved flag > config file > b
 | `use-system-fonts` | `--use-system-fonts` | Boolean; either source turns it on. |
 | `pdf: page-size` | `--page-size` | PDF output only. |
 | `pdf: orientation` | `--orientation` | PDF output only. |
-| `pdf: margin` | `--margin` | PDF output only. A bare number (YAML/JSON number or string) is points. |
-| `pptx: page-size` | `--page-size` | PowerPoint output only. |
-| `pptx: margin` | `--margin` | PowerPoint output only. A bare number is points. |
+| `pdf: margin` | `--margin` | PDF output only. 1 to 4 lengths (see [Lengths, page sizes and margins](#lengths-page-sizes-and-margins)); a bare number (YAML/JSON number or string) is points. |
+| `pptx: page-size` | `--page-size` | PowerPoint output only. The slide forms below, not the PDF presets. |
+| `pptx: margin` | `--margin` | PowerPoint output only. 1 to 4 lengths, or `blank`, `title-and-content`, `title-only`. |
 
-An invalid value is a usage error (exit 2) that names the key, for example `nowline: invalid config theme "sepia". Expected light, dark, or grayscale.` or `nowline: invalid config pdf.page-size "huge": ...`, rather than a flag the user never passed. A valid flag still wins over an invalid key. A page block's values are checked only when that format is exported. Unknown top-level keys are ignored. A config file that cannot be parsed (malformed YAML or JSON, or a top level that is not a mapping) is the same usage error, naming the file and the reason; no config file at all is not an error.
+An invalid value is a usage error (exit 2) that names the key, for example `nowline: invalid config theme "sepia". Expected light, dark, or grayscale.` or `nowline: invalid config pptx.page-size "letter" for pptx. Expected ...`, rather than a flag the user never passed. A valid flag still wins over an invalid key. A page block's values are checked only when that format is exported. Unknown top-level keys are ignored. A config file that cannot be parsed (malformed YAML or JSON, or a top level that is not a mapping) is the same usage error, naming the file and the reason; no config file at all is not an error.
 
 Removed and misplaced keys are usage errors (exit 2), one line each, naming the file:
 

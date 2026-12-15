@@ -75,7 +75,18 @@ describe('render: the config file reaches LayoutOptions', () => {
         expect(exportCalls[0]).toMatchObject({
             pageSize: { kind: 'preset', name: 'a4' },
             orientation: 'landscape',
-            marginPt: 36,
+            margin: { top: 36, right: 36, bottom: 36, left: 36 },
+        });
+    });
+
+    it('rc pptx: page-size and a named margin reach the export kernel', async () => {
+        await dryRunWithRc('pptx:\n  page-size: "16:10"\n  margin: title-and-content\n', [
+            '-f',
+            'pptx',
+        ]);
+        expect(exportCalls[0]).toMatchObject({
+            pageSize: { kind: 'ratio', width: 16, height: 10 },
+            margin: 'title-and-content',
         });
     });
 
