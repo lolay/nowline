@@ -14,10 +14,12 @@ Everything under "Decided" was settled with the Owner. Don't reopen it; flag a c
 
 ## Where things stand
 
+This section is how `main` works today, before m4.19. Several of these things go away; see Decided.
+
 - **pptx:** `nowline -f pptx` writes one slide, 13.333 × 7.5 in (16:9). It scales the roadmap up or down to fit inside a uniform margin and bakes text sizes into absolute points. PowerPoint doesn't change font sizes when a pasted group is resized, so a deck has to be exported at the size it will be shown. pptx is merged but not yet in a release.
 - **PDF:** writes one page. `--page-size` (presets `letter`, `legal`, `tabloid`, `ledger`, `a1`-`a5`, `b3`-`b5`, case-insensitive; `content`; or `WxH` with a unit) defaults to `letter`, `--orientation` defaults to `auto`, and the roadmap shrinks to fit. `--page-size`, `--orientation` and `--margin` are shared by PDF and pptx today. Lengths take `pt`, `in`, `mm`, `cm`; a bare number is points.
-- **Config:** a single `.nowlinerc` (YAML, JSON also accepted), found by walking up from the input file's directory; the first match wins. Keys are camelCase, and several don't match their flags: `pdfPageSize`, `pdfOrientation`, `pdfMargin`, `headlessFonts` (flag `--headless`), `defaultFormat` (flag `-f, --format`). An apparently unused `format` field also exists in the rc type. The repo itself has no `.nowlinerc`.
-- **Environment variables read at runtime:** `NOWLINE_FONT_SANS`, `NOWLINE_FONT_MONO`, `NOWLINE_HEADLESS`, `NOWLINE_LOCALE`. `NOWLINE_SKIP_RENDER` is build-internal; other `NOWLINE_*` names in the code are constants, not environment variables.
+- **Config today (replaced by Decided §4 and §5; `.nowlinerc` is removed):** a single `.nowlinerc` (YAML, JSON also accepted), found by walking up from the input file's directory; the first match wins. Keys are camelCase, and several don't match their flags: `pdfPageSize`, `pdfOrientation`, `pdfMargin`, `headlessFonts` (flag `--headless`), `defaultFormat` (flag `-f, --format`). An apparently unused `format` field also exists in the rc type. The repo itself has no `.nowlinerc`.
+- **Environment variables read at runtime today (`NOWLINE_LOCALE` is removed by Decided §5):** `NOWLINE_FONT_SANS`, `NOWLINE_FONT_MONO`, `NOWLINE_HEADLESS`, `NOWLINE_LOCALE`. `NOWLINE_SKIP_RENDER` is build-internal; other `NOWLINE_*` names in the code are constants, not environment variables.
 - **VS Code and MCP:** VS Code settings are `nowline.export.pdf.*`. #407 changed their descriptions to "PDF and PowerPoint"; they're reverted under Decided §3. MCP `export_roadmap` takes `pageSize`, `orientation` and `marginPt` per call.
 - **CLI verbosity flags:** `-v, --verbose` already exists; `-V` is `--version`.
 - **nowline-action** has 11 inputs (`mode`, `input`, `output`, `files`, `output-dir`, `format`, `theme`, `non-working`, `now`, `args`, `cli-version`) and renders svg and png only.
