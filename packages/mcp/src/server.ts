@@ -37,6 +37,7 @@ import { buildShareLink } from '@nowline/share-link';
 import { z } from 'zod';
 import { NOWLINE_MCP_ICONS } from './branding.js';
 import { CAPABILITIES } from './capabilities.js';
+import { type McpConfigFile, NO_CONFIG_FILE, readMcpConfig } from './config-file.js';
 import {
     buildDocument,
     collectMcpDiagnostics,
@@ -455,6 +456,11 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             askClient: localFiles && (opts.clientRoots ?? true),
         },
     );
+
+    // The config file under the primary root, read on each render and export
+    // (specs/paged-export.md D8); the hosted mode has no files to read.
+    const configFile = (roots: WorkspaceRoots): Promise<McpConfigFile> =>
+        localFiles ? readMcpConfig(roots.primary) : Promise.resolve(NO_CONFIG_FILE);
 
     // ---- Resources ----------------------------------------------------------
 
@@ -891,7 +897,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             // bubbles unchanged so it is never mislabeled as a path/IO failure.
             let resolved: McpResolvedOptions;
             try {
-                resolved = resolveMcpOptions(args);
+                resolved = resolveMcpOptions(args, undefined, await configFile(roots));
             } catch (err) {
                 return handleToolError(err);
             }
@@ -1185,8 +1191,9 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             let options: SurfaceOptions;
             let page: McpPageOptions;
             try {
-                ({ options } = resolveMcpOptions(args));
-                page = resolveMcpPageOptions(args.format, args);
+                const file = await configFile(roots);
+                ({ options } = resolveMcpOptions(args, undefined, file));
+                page = resolveMcpPageOptions(args.format, args, file);
             } catch (err) {
                 return handleToolError(err);
             }

@@ -1,8 +1,9 @@
 // The export-only options resolve over the `nowline.export.*` settings the user
-// set, then the `.nowlinerc`, then the kernel's defaults (specs/ide.md §
+// set, then the config file, then the kernel's defaults (specs/ide.md §
 // Configuration), and an external CLI run is handed only the settings the user
 // set. These pin the resolution, the `inspect` reading and the CLI arguments.
 
+import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     type ExportSettings,
@@ -183,10 +184,27 @@ describe('resolveExportOptions', () => {
         expect(options.rcFontSans).toBe('/rc.ttf');
     });
 
-    it('ignores the rc when the caller passes none (nowline.ignoreRcFile)', () => {
+    it('ignores the rc when the caller passes none (nowline.ignoreConfigFile)', () => {
         const options = resolveExportOptions({ settings: UNSET, rc: {} });
         expect(options.pdf.pageSize).toBeUndefined();
         expect(options.defaultFormat).toBeUndefined();
+    });
+
+    it('resolves a relative config font path against the project root, keeping an alias', () => {
+        const relative = resolveExportOptions({
+            settings: UNSET,
+            rc: { 'font-sans': 'fonts/brand.ttf', 'font-mono': 'menlo' },
+            rcPath: '/repo/.config/nowline.yaml',
+            rcRoot: '/repo',
+        });
+        expect(relative.rcFontSans).toBe(path.resolve('/repo', 'fonts/brand.ttf'));
+        expect(relative.rcFontMono).toBe('menlo');
+        const absolute = resolveExportOptions({
+            settings: UNSET,
+            rc: { 'font-sans': path.resolve('/abs/brand.otf') },
+            rcRoot: '/repo',
+        });
+        expect(absolute.rcFontSans).toBe(path.resolve('/abs/brand.otf'));
     });
 
     it('reads neither the old camelCase keys nor a page key at the top level', () => {
@@ -248,28 +266,30 @@ describe('resolveExportOptions', () => {
                     pdf: { orientation: 'sideways', margin: 'wide' },
                     pptx: { 'page-size': 'huge' },
                 },
-                rcPath: '/work/.nowlinerc',
+                rcPath: '/work/.config/nowline.yaml',
             });
             expect(options.pdf.orientation).toBeUndefined();
             expect(options.pdf.marginPt).toBeUndefined();
             expect(options.pptx.pageSize).toBeUndefined();
             expect(options.problems.map((p) => p.message)).toEqual([
-                'Invalid .nowlinerc pdf.orientation "sideways": must be an orientation (portrait, landscape, auto). Using the built-in default instead.',
+                'Invalid config pdf.orientation "sideways": must be an orientation (portrait, landscape, auto). Using the built-in default instead.',
                 expect.stringMatching(
-                    /^Invalid \.nowlinerc pdf\.margin "wide": .*Using the built-in default instead\.$/,
+                    /^Invalid config pdf\.margin "wide": .*Using the built-in default instead\.$/,
                 ),
                 expect.stringMatching(
-                    /^Invalid \.nowlinerc pptx\.page-size "huge": .*Using the built-in default instead\.$/,
+                    /^Invalid config pptx\.page-size "huge": .*Using the built-in default instead\.$/,
                 ),
             ]);
-            expect(options.problems.every((p) => p.file === '/work/.nowlinerc')).toBe(true);
+            expect(options.problems.every((p) => p.file === '/work/.config/nowline.yaml')).toBe(
+                true,
+            );
         });
 
         it('in a setting is reported by the setting, with no file to open', () => {
             const options = resolveExportOptions({
                 settings: { ...UNSET, pdfPageSize: 'a7' },
                 rc: { pdf: { 'page-size': 'a4' } },
-                rcPath: '/work/.nowlinerc',
+                rcPath: '/work/.config/nowline.yaml',
             });
             // A bad setting hides the rc value, as a bad width setting does for the preview.
             expect(options.pdf.pageSize).toBeUndefined();

@@ -29,8 +29,12 @@ inputs:
         description: 'svg or png'
         required: false
         default: 'svg'
+    config:
+        description: 'Path to a config file, relative to the repo root (--config). A missing file fails the run. Leave empty to find .config/nowline/config.yaml or .config/nowline.yaml at the repo root and pass it to every render; when neither exists, nothing is passed.'
+        required: false
+        default: ''
     theme:
-        description: "light, dark, or grayscale (greyscale is accepted as an alias). Leave empty to follow the repo's .nowlinerc theme, then the CLI's own default, light. The flag is passed only when this is set, so a set value overrides the rc."
+        description: "light, dark, or grayscale (greyscale is accepted as an alias). Leave empty to follow the config file's theme (see config), then the CLI's own default, light. The flag is passed only when this is set, so a set value overrides the config file."
         required: false
         default: ''
     non-working:

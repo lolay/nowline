@@ -11,6 +11,8 @@ export type ModeKind =
     | 'mcp'
     | 'mcp-install'
     | 'mcp-uninstall'
+    | 'print-config'
+    | 'init-config'
     | 'help'
     | 'version';
 
@@ -22,7 +24,8 @@ export interface ParsedArgs {
     mode: ModeKind;
     /**
      * Positional argument, or undefined. Render = input path. Init = project name. Serve = input path.
-     * MCP install / uninstall = client id.
+     * MCP install / uninstall = client id. `--print-config` = `effective` or
+     * nothing. `--init-config` = the file to write.
      */
     positional?: string;
     /** True if `--dry-run` / `-n` was passed (render and MCP install / uninstall). */
@@ -34,6 +37,8 @@ export interface ParsedArgs {
     output?: string;
     format?: string;
     inputFormat?: string;
+    /** `--config <file>`: read settings from this file only (specs/paged-export.md D2). */
+    config?: string;
 
     // Render options
     theme?: string;
@@ -200,6 +205,8 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
     if (values.mcp === true) modes.push('mcp');
     if (values['mcp-install'] === true) modes.push('mcp-install');
     if (values['mcp-uninstall'] === true) modes.push('mcp-uninstall');
+    if (values['print-config'] === true) modes.push('print-config');
+    if (values['init-config'] === true) modes.push('init-config');
     if (modes.length > 1) {
         throw new CliError(
             ExitCode.InputError,
@@ -210,7 +217,14 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
     const dryRun = values['dry-run'] === true;
     const mode: ModeKind = modes[0] ?? 'render';
 
-    if (dryRun && (mode === 'serve' || mode === 'init' || mode === 'mcp')) {
+    if (
+        dryRun &&
+        (mode === 'serve' ||
+            mode === 'init' ||
+            mode === 'mcp' ||
+            mode === 'print-config' ||
+            mode === 'init-config')
+    ) {
         throw new CliError(
             ExitCode.InputError,
             `nowline: --dry-run cannot be combined with --${mode}.`,
@@ -266,6 +280,7 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
         output: stringOrUndefined(values.output),
         format: stringOrUndefined(values.format),
         inputFormat: stringOrUndefined(values['input-format']),
+        config: stringOrUndefined(values.config),
         theme: stringOrUndefined(values.theme),
         now: stringOrUndefined(values.now),
         timezone: stringOrUndefined(values.timezone),

@@ -3,6 +3,7 @@ export {
     EXPORT_OPTION_SPECS,
     type ExportOptionSpecs,
     isPageFormat,
+    LOCALE_SPEC,
     MARGIN_PARSE,
     ORIENTATION_PARSE,
     PAGE_FORMATS,
@@ -14,12 +15,28 @@ export {
     pageOptionSpecs,
 } from './export-options.js';
 export {
-    type LoadConfigOptions,
-    type LoadConfigResult,
-    loadConfig,
-    type NowlineRc,
-    parseConfig,
-} from './load-config.js';
+    CONFIG_FILE_NAMES,
+    ConfigFileError,
+    configRoot,
+    type FindConfigOptions,
+    type FindLegacyRcOptions,
+    type FoundConfig,
+    findConfig,
+    findLegacyRc,
+    legacyRcMessage,
+    PROJECT_CONFIG_DIR,
+    userConfigDir,
+    userConfigFile,
+} from './find-config.js';
+export { type NowlineRc, parseConfig } from './load-config.js';
+export { CONFIG_KEY_DOCS, type ConfigKeyDoc, type ConfigSection } from './option-docs.js';
+export {
+    type EffectiveConfigInput,
+    type EffectiveValue,
+    renderDefaultConfig,
+    renderEffectiveConfig,
+    type ValueSource,
+} from './print-config.js';
 export {
     ASSET_ROOT_SPEC,
     MIN_WIDTH,

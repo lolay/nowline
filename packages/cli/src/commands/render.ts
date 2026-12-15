@@ -40,7 +40,7 @@ import {
     readDirectiveLocale,
     resolveLocaleOverride,
 } from '../i18n/locale.js';
-import { checkConfigKeys, type LoadConfigResult, loadConfig } from '../io/config.js';
+import { legacyStartDir, loadCliConfig } from '../io/config.js';
 import { CliError, ExitCode } from '../io/exit-codes.js';
 import { createLog, type Log } from '../io/log.js';
 import { readInput } from '../io/read.js';
@@ -71,10 +71,15 @@ export async function renderHandler(options: RenderHandlerOptions): Promise<void
 
     const isStdoutOutput = args.output === '-';
     const log = createLog(args.logLevel);
-    const { config, path: rcPath } = await loadConfigFor(args.positional, cwd);
-    // Every rc-backed setting resolves flag > .nowlinerc > default; a bad
+    const { config, root: configRoot } = await loadCliConfig({
+        explicit: args.config,
+        cwd,
+        legacyStartDir: legacyStartDir(args.positional, cwd),
+        log,
+    });
+    // Every config-backed setting resolves flag > config file > default; a bad
     // value is reported by `assertValid` below, where it always has been.
-    const cliOptions = resolveCliOptions(args, config, { rcPath });
+    const cliOptions = resolveCliOptions(args, config, { configRoot, cwd });
 
     const format = resolveFormatOrThrow({
         flag: args.format,
@@ -571,37 +576,6 @@ function routedDiagnostics(stage: StageResult): ResolveDiagnostic[] {
         return stage.routed;
     }
     return [];
-}
-
-// Walk up from the input (or `cwd` for stdin) to the nearest `.nowlinerc`.
-// No rc file is not an error. One that exists but cannot be read or parsed is
-// a usage error (specs/cli.md, `.nowlinerc`): silently ignoring it would
-// render with settings the user believes they changed. The loader's reason
-// already names the file, so it is passed through. A removed or misplaced key
-// is the same usage error, one line per problem, naming the file
-// (specs/paged-export.md D11). `--serve` shares this.
-export async function loadConfigFor(inputArg: string, cwd: string): Promise<LoadConfigResult> {
-    let loaded: LoadConfigResult;
-    try {
-        loaded =
-            inputArg === '-'
-                ? await loadConfig(cwd)
-                : await loadConfig(path.dirname(path.resolve(cwd, inputArg)));
-    } catch (err) {
-        throw new CliError(
-            ExitCode.InputError,
-            `nowline: invalid .nowlinerc: ${err instanceof Error ? err.message : String(err)}`,
-        );
-    }
-    const problems = checkConfigKeys(loaded.config);
-    if (problems.length > 0) {
-        const file = loaded.path ?? '.nowlinerc';
-        throw new CliError(
-            ExitCode.InputError,
-            problems.map((problem) => `nowline: ${file}: ${problem}`).join('\n'),
-        );
-    }
-    return loaded;
 }
 
 function parseScale(raw: string | undefined): number | undefined {

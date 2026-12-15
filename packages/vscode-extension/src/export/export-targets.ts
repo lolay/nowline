@@ -115,8 +115,8 @@ export function defaultExportTarget(defaultFormat: string | undefined): ExportTa
  * The arguments for an external `nowline` run. The preview's resolved options
  * are always passed (the export must match the preview). The export-only
  * settings are passed only when the user set them: the CLI reads the same
- * `.nowlinerc` itself, so a flag for an untouched default would shadow the
- * rc key it is meant to defer to.
+ * config file itself, so a flag for an untouched default would shadow the
+ * config key it is meant to defer to.
  */
 export function buildCliArgs(
     target: ExportTarget,

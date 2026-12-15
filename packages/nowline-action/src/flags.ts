@@ -30,6 +30,7 @@ export interface FlagInput {
  * older `cli-version` never sees a flag it doesn't know.
  */
 export const FLAG_INPUTS: readonly FlagInput[] = [
+    { input: 'config', kind: 'path' },
     { input: 'theme', kind: 'value' },
     { input: 'non-working', kind: 'value' },
     { input: 'now', kind: 'value' },
@@ -81,6 +82,8 @@ export const FLAG_EXCEPTIONS: Readonly<Record<string, string>> = {
     open: 'a --serve option',
     init: OTHER_MODE,
     template: 'an --init option',
+    'print-config': OTHER_MODE,
+    'init-config': OTHER_MODE,
     mcp: OTHER_MODE,
     'mcp-install': OTHER_MODE,
     'mcp-uninstall': OTHER_MODE,

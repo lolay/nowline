@@ -29,6 +29,9 @@ async function run(): Promise<number> {
         } else if (parsed.mode === 'mcp') {
             const { mcpHandler } = await import('./commands/mcp.js');
             await mcpHandler({ args: parsed });
+        } else if (parsed.mode === 'print-config' || parsed.mode === 'init-config') {
+            const { configHandler } = await import('./commands/config.js');
+            await configHandler({ args: parsed });
         } else if (parsed.mode === 'mcp-install' || parsed.mode === 'mcp-uninstall') {
             const { mcpInstallHandler } = await import('./commands/mcp-install.js');
             await mcpInstallHandler({ args: parsed });

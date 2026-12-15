@@ -1,0 +1,19 @@
+```release-note:added
+The GitHub Action has a `config` input, a config file path relative to the repo root, passed to every render as `--config`; a missing file fails the run. When it is empty, the action looks for `.config/nowline/config.yaml`, then `.config/nowline.yaml`, at the repo root and passes the one it finds, so markdown-mode blocks, which render from their markdown file's directory, use the repo's config too.
+```
+
+```release-note:changed
+The config file is `.config/nowline/config.yaml` or `.config/nowline.yaml` in the working directory, else the same names in the user config directory (`$XDG_CONFIG_HOME`, default `~/.config`; `%APPDATA%` on Windows). It is no longer found by walking up from the input file's directory: the first file found wins, with no merging. A relative path in it (`asset-root`, and font paths) resolves against the directory that holds its `.config` directory, so it means the same thing from any subdirectory. Only `.yaml` is read; a `.yml` at a searched name is a usage error. An invalid value now names the key as `config <key>`, and `-v` prints `nowline: config=<path>`.
+```
+
+```release-note:added
+`--config <file>` reads settings from one file only. `nowline --print-config` prints a config file with every key commented out at its default and explained, `nowline --print-config effective` prints the values a command line resolves to and where each came from, and `nowline --init-config [<path>]` writes the defaults file (default the user config file), never overwriting one.
+```
+
+```release-note:removed
+`.nowlinerc` and `~/.nowlinerc`. Finding one where the old lookup looked (the input file's directory or a parent, or the home directory) is a usage error that names `.config/nowline.yaml`.
+```
+
+```release-note:added
+The MCP server's `render_roadmap` and `export_roadmap` read the config file under the server's root (`--root`, else the client's first root, else the working directory), then the user config file, on every call: `theme` and `width`, and for `export_roadmap` the export format's `pdf:` or `pptx:` block. Tool arguments win over the file. A `.nowlinerc`, a `.yml` config name or a removed key is an input error with the CLI's message. With `--no-local-files` no config file is read.
+```

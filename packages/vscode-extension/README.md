@@ -9,7 +9,7 @@
 - **File icon** for `.nowline` documents
 - **Export…** to PDF, PNG, SVG, HTML, Mermaid, XLSX, or MS Project XML by shelling out to the bundled `nowline` CLI
 - **New Roadmap…** scaffolds a `.nowline` file from the same templates the CLI's `--init` writes
-- **`.nowlinerc` baseline** — the preview honors a project-local `.nowlinerc` discovered up the directory tree; VS Code settings take precedence
+- **Config file baseline** — the preview and exports honor the Nowline config file (`.config/nowline.yaml` in the workspace folder, else your user config file), as the CLI does; VS Code settings take precedence
 
 For pixel-strict PNG / PDF / XLSX output you still need the `nowline` CLI installed; the in-webview *Save / Copy PNG* buttons use the browser canvas (~95% font fidelity). The Export… command bridges the gap without bundling native dependencies into the `.vsix`.
 
@@ -85,9 +85,9 @@ Locale, strict, width, and asset-root stay settings-only — they aren't things 
 
 `Nowline: Export…` (palette, editor title bar, editor right-click, tab right-click, Explorer right-click) shells out to the bundled `nowline` CLI to produce PDF, pixel-strict PNG, SVG, HTML, Markdown+Mermaid, XLSX, or MS Project XML. The flow:
 
-1. Pick the format from a quickPick (it opens on the `format` of your `.nowlinerc`, when it has one).
+1. Pick the format from a quickPick (it opens on the `format` of your config file, when it has one).
 2. Choose a destination via the standard save dialog.
-3. The extension spawns `nowline <source> -f <fmt> -o <path>` with the `nowline.export.*` settings you set (the CLI reads the rest from `.nowlinerc` itself), streaming stderr to the *Nowline Export* output channel.
+3. The extension spawns `nowline <source> -f <fmt> -o <path>` with the `nowline.export.*` settings you set (the CLI, run in the workspace folder, reads the rest from the config file itself), streaming stderr to the *Nowline Export* output channel.
 
 If the `nowline` binary isn't on `PATH`, set `nowline.export.cliPath` (supports `${workspaceFolder}` substitution).
 
@@ -100,18 +100,20 @@ If the `nowline` binary isn't on `PATH`, set `nowline.export.cliPath` (supports 
 Render-affecting and export-affecting options are resolved through one chain (highest wins):
 
 1. **Toolbar / session override** (active preview only).
-2. **VS Code settings** (`nowline.preview.*`, `nowline.export.*`, `nowline.ignoreRcFile`).
-3. **`.nowlinerc`** — discovered by walking up from the source file. Skip with `nowline.ignoreRcFile: true`.
+2. **VS Code settings** (`nowline.preview.*`, `nowline.export.*`, `nowline.ignoreConfigFile`).
+3. **Config file** — the first of `.config/nowline/config.yaml` and `.config/nowline.yaml` in the workspace folder that holds the source file, else the same two names in your user config directory (`$XDG_CONFIG_HOME` or `~/.config`; `%APPDATA%` on Windows). A file outside any workspace folder reads only the user file. Keys are kebab-case and named as the CLI's flags (`nowline --print-config` lists them). A relative `asset-root` or font path resolves against the folder holding `.config`. Skip with `nowline.ignoreConfigFile: true`.
 4. **DSL directive** in the source file (e.g. `nowline v1 locale:fr-CA`).
 5. **Built-in defaults** — match the CLI defaults.
 
 The preview byte-matches `nowline render` for the same source under the same chain.
 
+A `.nowlinerc` is no longer read. When one is found above the source file (or in your home directory), or the config file has a `.yml` name, doesn't parse, or uses a removed key, the extension shows the CLI's message in a warning with an **Open** action, once per session, and renders from settings and defaults until it is fixed. `nowline.ignoreRcFile` is now `nowline.ignoreConfigFile`; the old setting still applies until you rename it, and the extension warns once that it should be renamed.
+
 ### Locale
 
 Locale uses two chains, mirroring the CLI:
 
-- **Operator chain** (validator-table messages): `nowline.preview.locale` > `.nowlinerc` `locale` > `vscode.env.language` > `en-US`.
+- **Operator chain** (validator-table messages): `nowline.preview.locale` > config file `locale` > `vscode.env.language` > `en-US`.
 - **Content chain** (rendered axis labels, now-pill): the file's `nowline v1 locale:` directive wins outright.
 
 `vscode.env.language` plays the role the CLI's `LC_*` / `LANG` env vars play. Leaving `nowline.preview.locale` empty makes a French-installed Cursor render French previews and French diagnostics with no configuration; setting it to `en-US` overrides that.
@@ -123,33 +125,33 @@ Locale uses two chains, mirroring the CLI:
 | Setting | Default | CLI flag | Description |
 | --- | --- | --- | --- |
 | `nowline.trace.server` | `off` | — | Trace LSP traffic (`off` / `messages` / `verbose`) — useful when filing issues. |
-| `nowline.ignoreRcFile` | `false` | — | Skip the `.nowlinerc` baseline lookup entirely. |
+| `nowline.ignoreConfigFile` | `false` | — | Skip the config file lookup entirely. Replaces `nowline.ignoreRcFile`. |
 | `nowline.preview.refreshOn` | `keystroke` | — | When to re-render. `keystroke` = render on every change (debounced); `save` = render only on `Cmd/Ctrl+S`. |
 | `nowline.preview.debounceMs` | `200` | — | Debounce window for keystroke renders, in milliseconds. |
 | `nowline.preview.theme` | `auto` | `--theme` | Render palette: `auto` follows the active VS Code color theme; force `light`, `dark`, or `grayscale` to override. |
 | `nowline.preview.defaultFit` | `fitPage` | — | Initial fit mode: `fitPage`, `fitWidth`, or `actual` (1:1). |
 | `nowline.preview.showMinimap` | `true` | — | Show the bottom-right minimap with a viewport indicator. |
-| `nowline.preview.locale` | `""` | `--locale` | BCP-47 locale; empty falls through to `.nowlinerc` → `vscode.env.language` → `en-US`. |
+| `nowline.preview.locale` | `""` | `--locale` | BCP-47 locale; empty falls through to the config file → `vscode.env.language` → `en-US`. |
 | `nowline.preview.now` | `auto` | `--now` | `auto` (today) / `none` (hide) / `YYYY-MM-DD` (snapshot). |
 | `nowline.preview.strict` | `false` | `--strict` | Promote asset / sanitizer warnings to errors in the diagnostic table. |
 | `nowline.preview.showLinks` | `true` | inverse of `--no-links` | Show link icons inside item bars. |
-| `nowline.preview.nonWorking` | `file` | `--non-working` | How a business calendar's non-working days appear: `file` follows the roadmap's `default roadmap non-working:` key (then `hide`); `hide` collapses them; `show` draws shaded bands. Settings-only: there is no `.nowlinerc` key. Applies to the preview and to every export. |
-| `nowline.preview.width` | `0` | `--width` | Maximum canvas width in px: an integer of at least 320, as for `--width`. `0` leaves it unset, fitting the content (preview has zoom anyway). A smaller value, here or as `width` in `.nowlinerc`, shows a warning in the preview's problems table and fits the content instead. |
-| `nowline.preview.assetRoot` | `""` | `--asset-root` | Asset-resolver root. Empty falls through to the `asset-root` key of `.nowlinerc` (relative to that file), then the source file's directory. |
+| `nowline.preview.nonWorking` | `file` | `--non-working` | How a business calendar's non-working days appear: `file` follows the roadmap's `default roadmap non-working:` key (then `hide`); `hide` collapses them; `show` draws shaded bands. Settings-only: there is no config file key. Applies to the preview and to every export. |
+| `nowline.preview.width` | `0` | `--width` | Maximum canvas width in px: an integer of at least 320, as for `--width`. `0` leaves it unset, fitting the content (preview has zoom anyway). A smaller value, here or as `width` in the config file, shows a warning in the preview's problems table and fits the content instead. |
+| `nowline.preview.assetRoot` | `""` | `--asset-root` | Asset-resolver root. Empty falls through to the config file's `asset-root` (relative to the folder holding `.config`), then the source file's directory. |
 
 ### Export
 
 | Setting | Default | CLI flag | Description |
 | --- | --- | --- | --- |
 | `nowline.export.cliPath` | `nowline` | — | Path to the `nowline` binary. `${workspaceFolder}` substitution supported. |
-| `nowline.export.pdf.pageSize` | `letter` | `--page-size` | PDF page size: a preset (`letter`, `a4`, `tabloid`, …), `content`, or `WxHunit`. Left at the default, `.nowlinerc` `pdf: page-size` applies. |
-| `nowline.export.pdf.orientation` | `auto` | `--orientation` | PDF orientation: `auto` / `portrait` / `landscape`. Left at the default, `.nowlinerc` `pdf: orientation` applies. |
-| `nowline.export.pdf.margin` | `36pt` | `--margin` | PDF page margin (e.g. `36pt`, `0.5in`, `12mm`). Left at the default, `.nowlinerc` `pdf: margin` applies. |
-| `nowline.export.pptx.pageSize` | `13.333x7.5in` | `--page-size` | PowerPoint slide size: a PDF-style preset, `content`, or `WxHunit`; 1 to 56 in each way. Left at the default, `.nowlinerc` `pptx: page-size` applies. |
-| `nowline.export.pptx.margin` | `36pt` | `--margin` | PowerPoint slide margin (e.g. `36pt`, `0.5in`, `12mm`). Left at the default, `.nowlinerc` `pptx: margin` applies. |
-| `nowline.export.fonts.sans` | `""` | `--font-sans` | Sans font for PDF/PNG (path or alias). Empty falls through to `NOWLINE_FONT_SANS`, then `.nowlinerc` `font-sans`, then the bundled DejaVu. |
-| `nowline.export.fonts.mono` | `""` | `--font-mono` | Mono font for PDF/PNG. Empty falls through to `NOWLINE_FONT_MONO`, then `.nowlinerc` `font-mono`, then the bundled DejaVu. |
-| `nowline.export.fonts.headless` | `false` | `--headless` | Force the bundled DejaVu fonts for byte-stable output, ignoring `NOWLINE_FONT_*` and the rc fonts. Off falls through to `.nowlinerc` `headless`. |
+| `nowline.export.pdf.pageSize` | `letter` | `--page-size` | PDF page size: a preset (`letter`, `a4`, `tabloid`, …), `content`, or `WxHunit`. Left at the default, the config file's `pdf: page-size` applies. |
+| `nowline.export.pdf.orientation` | `auto` | `--orientation` | PDF orientation: `auto` / `portrait` / `landscape`. Left at the default, the config file's `pdf: orientation` applies. |
+| `nowline.export.pdf.margin` | `36pt` | `--margin` | PDF page margin (e.g. `36pt`, `0.5in`, `12mm`). Left at the default, the config file's `pdf: margin` applies. |
+| `nowline.export.pptx.pageSize` | `13.333x7.5in` | `--page-size` | PowerPoint slide size: a PDF-style preset, `content`, or `WxHunit`; 1 to 56 in each way. Left at the default, the config file's `pptx: page-size` applies. |
+| `nowline.export.pptx.margin` | `36pt` | `--margin` | PowerPoint slide margin (e.g. `36pt`, `0.5in`, `12mm`). Left at the default, the config file's `pptx: margin` applies. |
+| `nowline.export.fonts.sans` | `""` | `--font-sans` | Sans font for PDF/PNG (path or alias). Empty falls through to `NOWLINE_FONT_SANS`, then the config file's `font-sans`, then the bundled DejaVu. |
+| `nowline.export.fonts.mono` | `""` | `--font-mono` | Mono font for PDF/PNG. Empty falls through to `NOWLINE_FONT_MONO`, then the config file's `font-mono`, then the bundled DejaVu. |
+| `nowline.export.fonts.headless` | `false` | `--headless` | Force the bundled DejaVu fonts for byte-stable output, ignoring `NOWLINE_FONT_*` and the rc fonts. Off falls through to the config file's `headless`. |
 | `nowline.export.png.scale` | `1` | `--scale` | Raster scale factor for PNG export; 1 is the SVG's own pixel size. |
 | `nowline.export.msproj.start` | `""` | `--start` | MS Project export start date. Empty uses the roadmap's `start:`, else today. |
 
@@ -161,7 +163,7 @@ The extension is fully self-contained for live preview and authoring. The `.vsix
 - `@nowline/core` — grammar, parser, validator
 - `@nowline/layout` — layout engine (used by the live preview)
 - `@nowline/renderer` — SVG renderer (used by the live preview)
-- `@nowline/config` — `.nowlinerc` reader (shared with the CLI)
+- `@nowline/config` — config file lookup and reader (shared with the CLI)
 
 No external Node runtime, native modules, or fonts are required for the preview. PDF / pixel-strict PNG / XLSX export rely on native bindings; the **Export…** command shells out to the `nowline` CLI for those formats so the extension stays small.
 

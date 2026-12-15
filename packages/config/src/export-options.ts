@@ -101,6 +101,12 @@ export function pageOptionSpecs(format: PageFormat): Readonly<PageOptionSpecs> {
     return PAGE_OPTION_SPECS[format];
 }
 
+/** How the `locale` key is read: a BCP-47 tag as written (the CLI and `--serve` read it). */
+export const LOCALE_SPEC: Readonly<OptionSpec<string>> = Object.freeze({
+    rcKey: 'locale',
+    parse: lenientString,
+});
+
 export interface ExportOptionSpecs {
     /** The default output format: the `format` key, used when no flag or extension gives one. */
     format: OptionSpec<string>;

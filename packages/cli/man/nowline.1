@@ -40,6 +40,13 @@
 .Op Ar options
 .Ar input
 .Nm
+.Fl -print-config
+.Op Cm effective
+.Op Ar options
+.Nm
+.Fl -init-config
+.Op Ar path
+.Nm
 .Op Fl V | Fl -version
 .Nm
 .Op Fl h | Fl -help
@@ -197,6 +204,26 @@ See
 .Sx MCP OPTIONS .
 .It Fl -mcp-uninstall Op Ar client
 Remove the server from the same configurations.
+.It Fl -print-config Op Cm effective
+Print a config file to standard output with every key commented out at its
+default, each after comment lines saying what it does, its values, its
+default and its flag.
+With
+.Cm effective :
+the values this command line resolves to, the config file used, and where
+each value came from (a flag, an environment variable, the file, or the
+default).
+It runs the checks a render runs, so it also tells whether the setup is valid.
+.It Fl -init-config Op Ar path
+Write the
+.Fl -print-config
+defaults file to
+.Ar path ,
+default the user config file (see
+.Sx FILES ) ,
+creating its directory, and print
+.Dq wrote Ar path .
+An existing file is never overwritten: exits with status 3.
 .It Fl n , -dry-run
 Run the full pipeline (parse + validate + layout + format) but skip the
 write step.
@@ -236,8 +263,7 @@ Output format:
 .Sy svg , png , pdf , html , mermaid , xlsx , pptx , msproj , json , nowline .
 Default: inferred from
 .Fl o
-extension, else
-.Pa .nowlinerc
+extension, else the config file's
 .Sy format ,
 else
 .Sy svg .
@@ -264,6 +290,13 @@ Force input format:
 .Sy nowline | json .
 Default: inferred from extension; standard input defaults to
 .Sy nowline .
+.It Fl -config Ar file
+Read settings from
+.Ar file
+only, instead of looking up the config file (see
+.Sx FILES ) .
+A relative path resolves against the working directory.
+A missing file exits with status 2.
 .El
 .Sh RENDER OPTIONS
 .Bl -tag -width Fl
@@ -271,8 +304,7 @@ Default: inferred from extension; standard input defaults to
 .Sy light | dark | grayscale ;
 .Sy greyscale
 is accepted as an alias.
-Default:
-.Pa .nowlinerc
+Default: the config file's
 .Sy theme ,
 else
 .Sy light .
@@ -375,8 +407,7 @@ Raster scale factor (PNG only; default 1).
 Promote asset / sanitizer warnings to errors.
 .It Fl w , -width Ar px
 Maximum canvas width in pixels.
-Default:
-.Pa .nowlinerc
+Default: the config file's
 .Sy width ,
 else unset, so the canvas fits its content.
 A wider roadmap shrinks its timeline to fit, down to one pixel per day;
@@ -398,9 +429,7 @@ does not change.
 Directory from which logo / image assets may be loaded
 (default: the
 .Sy asset-root
-key of
-.Pa .nowlinerc ,
-then the input file's directory).
+key of the config file, then the input file's directory).
 .It Fl -include-root Ar dir
 Read includes only from inside
 .Ar dir .
@@ -426,9 +455,7 @@ Diagnostics in an included file name it relative to
 A
 .Ar dir
 that does not exist or is not a directory exits with status 2.
-Flag only: there is no
-.Pa .nowlinerc
-key.
+Flag only: there is no config key.
 .It Fl -no-includes
 Read no includes: every
 .Cm include
@@ -486,9 +513,7 @@ this flag,
 .Ev NOWLINE_FONT_SANS ,
 the
 .Sy font-sans
-key of
-.Pa .nowlinerc ,
-then the bundled pair.
+key of the config file, then the bundled pair.
 An explicit headless request
 .Po
 .Fl -headless ,
@@ -496,7 +521,7 @@ An explicit headless request
 or
 .Sy headless
 .Pc
-outranks the environment variable and the rc key, but not this flag.
+outranks the environment variable and the config key, but not this flag.
 .It Fl -font-mono Ar ref
 Monospace font for PNG/PDF; same resolution chain as
 .Fl -font-sans ,
@@ -504,18 +529,18 @@ with
 .Ev NOWLINE_FONT_MONO
 and the
 .Sy font-mono
-rc key.
+config key.
 .It Fl -use-system-fonts
 Opt in to the platform font probe: the first static installed font wins
 (variable fonts are skipped), the bundled pair if none.
 Output then varies by machine.
-Only fonts that no flag, environment variable or rc key names are probed.
+Only fonts that no flag, environment variable or config key names are probed.
 .It Fl -headless
 Force the bundled DejaVu pair, ignoring system fonts,
 .Fl -use-system-fonts ,
 .Ev NOWLINE_FONT_SANS ,
 .Ev NOWLINE_FONT_MONO
-and the rc font keys.
+and the config font keys.
 A
 .Fl -font-sans
 or
@@ -527,7 +552,7 @@ CI without a TTY
 only skips the system-font probe: it never overrides a font that
 .Ev NOWLINE_FONT_SANS ,
 .Ev NOWLINE_FONT_MONO
-or the rc names.
+or the config file names.
 .It Fl -start Ar date
 MS Project: project start date
 .Pq Pa YYYY-MM-DD .
@@ -606,8 +631,11 @@ which follows npm independently of the CLI.
 The logging flags are mutually exclusive.
 .Bl -tag -width Fl
 .It Fl v , -verbose
-Print extra diagnostics to standard error (config path, pipeline
-timings, font resolution, fallback decisions).
+Print extra diagnostics to standard error: the config file used
+.Pq Dq nowline: config= Ns Ar path No or Dq nowline: config=none ,
+each file found and not used
+.Pq Dq nowline: config-shadowed= Ns Ar path ,
+pipeline timings, font resolution and fallback decisions.
 .It Fl q , -quiet
 Suppress non-error standard error: warnings, notices, and the warnings
 in the text diagnostic report.
@@ -644,7 +672,7 @@ above the
 .Sy font-sans
 and
 .Sy font-mono
-rc keys.
+config keys.
 .Fl -headless
 and
 .Ev NOWLINE_HEADLESS
@@ -663,7 +691,7 @@ without a TTY on stdout skips the system-font probe.
 It does not override
 .Ev NOWLINE_FONT_SANS ,
 .Ev NOWLINE_FONT_MONO
-or the rc font keys.
+or the config font keys.
 .It Ev LC_ALL , LC_MESSAGES , LANG
 Operator locale fallback when
 .Fl -locale
@@ -688,9 +716,34 @@ for the resolution matrix.
 .El
 .Sh FILES
 .Bl -tag -width Pa
-.It Pa .nowlinerc
-Optional JSON or YAML configuration file.
-Walked up from the input file's directory; nearest one wins.
+.It Pa .config/nowline/config.yaml , .config/nowline.yaml
+Optional YAML configuration file (JSON content works too).
+The first found wins, with no merging:
+.Fl -config Ar file ;
+then
+.Pa .config/nowline/config.yaml
+and then
+.Pa .config/nowline.yaml
+in the working directory (not the input file's directory, and no parent
+directory is searched);
+then the same two names in the user config directory,
+.Ev XDG_CONFIG_HOME
+(default
+.Pa ~/.config )
+or, on Windows,
+.Ev APPDATA .
+When both names exist in one directory,
+.Pa nowline/config.yaml
+is used and a warning names the ignored file.
+A
+.Pa .yml
+file at a searched name exits with status 2 naming the
+.Pa .yaml
+path.
+.Fl -print-config
+prints a commented file with every key, and
+.Fl -init-config
+writes it.
 Keys are kebab-case and named as their flags.
 Each recognized key is the default for one flag: the flag wins when
 given, then the key, then the built-in default.
@@ -731,11 +784,11 @@ applies only when
 has no recognized extension;
 .Sy locale
 ranks below the locale environment variables.
-A relative
-.Sy asset-root
-is resolved against the directory of the
-.Pa .nowlinerc
-that holds it, while a relative
+A relative path in the file
+.Pq Sy asset-root , font-sans , font-mono
+is resolved against the directory that holds the file's
+.Pa .config
+directory (the file's own directory when it is not in one), while a relative
 .Fl -asset-root
 is resolved against the working directory.
 .Fl -serve
@@ -754,6 +807,11 @@ top level and an unknown key under
 .Sy pdf :
 or
 .Sy pptx : .
+The old
+.Pa .nowlinerc
+is no longer read: one in the input file's directory, a parent of it, or the
+home directory exits with status 2 naming
+.Pa .config/nowline.yaml .
 An invalid value is a usage error that names the key.
 Unknown top-level keys are ignored.
 There is no logging key:

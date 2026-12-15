@@ -122,7 +122,7 @@ export interface FormatResolutionInputs {
     flagFormat?: string;
     /** `-o / --output` path; the literal string the user wrote. */
     outputPath?: string;
-    /** `format` from `.nowlinerc`. */
+    /** `format` from the config file. */
     configFormat?: string;
     /** True when output is `-` (stdout); skips extension inference. */
     isStdout?: boolean;
@@ -139,7 +139,7 @@ export interface FormatResolution {
  *
  *   1. `-f / --format` flag
  *   2. `-o <path>` recognized extension (skipped for `-` / stdout)
- *   3. `.nowlinerc` `format`
+ *   3. the config file's `format`
  *   4. Built-in fallback `svg`
  *
  * Returns the resolved format and the precedence step that produced it. May
@@ -176,7 +176,7 @@ export function resolveFormat(inputs: FormatResolutionInputs): FormatResolution 
         const cfg = normalizeFormatAlias(inputs.configFormat);
         if (!isOutputFormat(cfg)) {
             throw new FormatResolutionError(
-                `Invalid .nowlinerc format "${inputs.configFormat}". Expected one of: ${ALL_OUTPUT_FORMATS.join(', ')}.`,
+                `Invalid config format "${inputs.configFormat}". Expected one of: ${ALL_OUTPUT_FORMATS.join(', ')}.`,
             );
         }
         return { format: cfg, source: 'config' };

@@ -5,10 +5,11 @@
 // `@nowline/config`, so a value means here what it means to `nowline <file>`:
 //
 //   1. the `nowline.export.*` setting, when the user set it
-//   2. the `.nowlinerc` key, unless `nowline.ignoreRcFile` is on
+//   2. the config file key (`.config/nowline.yaml` in the workspace folder,
+//      else the user's), unless `nowline.ignoreConfigFile` is on
 //
 // Page options are format-specific (specs/paged-export.md D1): the
-// `nowline.export.pdf.*` settings sit over the rc's `pdf:` block and the
+// `nowline.export.pdf.*` settings sit over the file's `pdf:` block and the
 // `nowline.export.pptx.*` settings over its `pptx:` block, and an export reads
 // only its own format's (see {@link pageOptionsFor}).
 //
@@ -19,6 +20,7 @@
 //
 // Spec: specs/ide.md § Configuration.
 
+import * as path from 'node:path';
 import {
     EXPORT_OPTION_SPECS,
     type NowlineRc,
@@ -109,7 +111,7 @@ export function readExportSettings(inspect: SettingInspector): ExportSettings {
 export interface ExportOptionProblem {
     /** One line for the output channel and the warning toast. */
     message: string;
-    /** The `.nowlinerc` a bad rc value came from, so the toast can open it. */
+    /** The config file a bad value came from, so the toast can open it. */
     file?: string;
 }
 
@@ -143,10 +145,15 @@ export interface ResolvedExportOptions {
 
 export interface ResolveExportContext {
     settings: ExportSettings;
-    /** The loaded `.nowlinerc`; `{}` when none was found or `nowline.ignoreRcFile` is on. */
+    /** The loaded config file; `{}` when none was found or `nowline.ignoreConfigFile` is on. */
     rc: NowlineRc;
-    /** The `.nowlinerc` the config came from. */
+    /** The config file `rc` came from. */
     rcPath?: string;
+    /**
+     * What a relative font path in the file resolves against: the directory
+     * holding its `.config` directory (`FoundConfig.root`).
+     */
+    rcRoot?: string;
 }
 
 const PDF_SPECS = pageOptionSpecs('pdf');
@@ -207,6 +214,21 @@ function settingLayer(settings: ExportSettings): OptionLayer<ExportKey> {
     };
 }
 
+/**
+ * A font value from the config file, with a relative path resolved against
+ * the project root (specs/paged-export.md D2). It counts as a path when the
+ * font resolver would read it as one; an alias (`helvetica`) is kept.
+ */
+function configPath(value: string | undefined, root: string | undefined): string | undefined {
+    if (value === undefined || root === undefined || path.isAbsolute(value)) return value;
+    const isPath =
+        value.startsWith('.') ||
+        value.includes('/') ||
+        value.includes(path.sep) ||
+        /\.(ttf|otf|ttc)$/.test(value);
+    return isPath ? path.resolve(root, value) : value;
+}
+
 function problemFor(
     error: OptionError<ExportKey>,
     rcPath: string | undefined,
@@ -214,7 +236,7 @@ function problemFor(
     const fromRc = error.source.kind === 'rc';
     const name =
         error.source.kind === 'rc'
-            ? `.nowlinerc ${error.source.key}`
+            ? `config ${error.source.key}`
             : error.source.kind === 'setting' || error.source.kind === 'flag'
               ? error.source.name
               : String(error.key);
@@ -250,8 +272,8 @@ export function resolveExportOptions(ctx: ResolveExportContext): ResolvedExportO
         },
         fontSans: settingFonts.fontSans,
         fontMono: settingFonts.fontMono,
-        rcFontSans: rcFonts.fontSans,
-        rcFontMono: rcFonts.fontMono,
+        rcFontSans: configPath(rcFonts.fontSans, ctx.rcRoot),
+        rcFontMono: configPath(rcFonts.fontMono, ctx.rcRoot),
         headless: values.headless ?? false,
         useSystemFonts: values.useSystemFonts ?? false,
         defaultFormat: values.format,

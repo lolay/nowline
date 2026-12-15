@@ -100,7 +100,7 @@ touched; git does that.
 ```yaml
 on:
     pull_request:
-        paths: ['**/*.nowline', '.nowlinerc']
+        paths: ['**/*.nowline', '.config/nowline.yaml', '.config/nowline/config.yaml']
 
 jobs:
     render:
@@ -169,6 +169,28 @@ Things that bite:
       git diff --exit-code -- '**/*.md' .nowline/
 ```
 
+## Config file
+
+The action reads the same config file as the CLI: YAML with kebab-case
+keys (`theme`, `width`, `locale`, `asset-root`, ...; `nowline
+--print-config` lists them all). Inputs that are set override it, as
+flags do.
+
+The action looks for it once, at the repo root (the action's working
+directory): `.config/nowline/config.yaml`, then `.config/nowline.yaml`.
+A file found there is passed as `--config <file>` to every render, so
+markdown blocks, which render from their markdown file's directory, use
+it too. Relative paths in it (`asset-root`, font paths) resolve against
+the repo root. Set the `config` input to use another file instead; a
+missing file fails the run.
+
+When the repo root has neither file and `config` is empty, the action
+passes nothing and the CLI's own lookup applies to each render: a
+`.config/nowline/config.yaml` or `.config/nowline.yaml` in the render's
+working directory (in markdown mode, the markdown file's directory),
+else the same names in the runner user's config directory
+(`$XDG_CONFIG_HOME`, or `~/.config`).
+
 ## Inputs
 
 | Input          | Description                                                                                | Default            |
@@ -179,7 +201,8 @@ Things that bite:
 | `files`        | Glob pattern for markdown files to scan (markdown mode)                                    | `**/*.md`          |
 | `output-dir`   | Directory where markdown-mode rendered images are written, relative to the repo root       | `.nowline/`        |
 | `format`       | `svg` or `png`                                                                             | `svg`              |
-| `theme`        | `light`, `dark`, or `grayscale` (`greyscale` alias). Empty follows the repo's `.nowlinerc` theme, then the CLI's own default, `light`; a value overrides the rc. | (empty)            |
+| `config`       | Path to a config file, relative to the repo root (`--config`); a missing file fails the run. Empty finds `.config/nowline/config.yaml` or `.config/nowline.yaml` at the repo root and passes it to every render (see [Config file](#config-file)). | (empty) |
+| `theme`        | `light`, `dark`, or `grayscale` (`greyscale` alias). Empty follows the config file's theme, then the CLI's own default, `light`; a value overrides the config file. | (empty)            |
 | `now`          | `-` hides the now-line; a date pins it (`YYYY-MM-DD` or an ISO 8601 instant). Empty draws today, so the image changes daily. | (empty)            |
 | `args`         | Extra arguments appended to every `nowline` call, for options without an input here (e.g. `--verbose`). Whitespace-split, quotes group; appended last, so they override (but leave `-o` alone: the action renders to a temp file and compares it with `output`). In markdown mode a relative path resolves against the markdown file's directory. | (empty)            |
 | `non-working`  | `hide` or `show`: how a business calendar's non-working days appear. Empty follows the roadmap's own `default roadmap non-working:` key, then `hide`. | (empty)            |
@@ -198,7 +221,7 @@ Things that bite:
 | `font-sans`    | Sans font for PNG (`--font-sans`): a TTF/OTF path relative to the repo root, or an alias such as `dejavu`. | (empty) |
 | `font-mono`    | Mono font for PNG (`--font-mono`): a path relative to the repo root, or an alias. | (empty) |
 
-Every render flag of the CLI is an input here, named exactly as the flag, except the ones that don't apply to an action that renders SVG and PNG (`--page-size`, `--orientation`, `--margin`, `--start`) or belong to another mode (`--serve`, `--mcp`, `--init` and their options, `--help`, `--dry-run`, logging). `make lint` checks that against the CLI's flag list, so a new render flag can't ship without an input or a stated reason. Each input is passed only when set, so an older `cli-version` never sees a flag it doesn't know. Path inputs resolve against the repo root even in markdown mode, where the CLI runs from the markdown file's directory.
+Every render flag of the CLI is an input here, named exactly as the flag, except the ones that don't apply to an action that renders SVG and PNG (`--page-size`, `--orientation`, `--margin`, `--start`) or belong to another mode (`--serve`, `--mcp`, `--init` and their options, `--print-config`, `--init-config`, `--help`, `--dry-run`, logging). `make lint` checks that against the CLI's flag list, so a new render flag can't ship without an input or a stated reason. Each input is passed only when set, so an older `cli-version` never sees a flag it doesn't know. Path inputs resolve against the repo root even in markdown mode, where the CLI runs from the markdown file's directory.
 
 ## Outputs
 
@@ -216,11 +239,13 @@ Every render flag of the CLI is an input here, named exactly as the flag, except
    is already on PATH). It never installs globally, so it needs no
    `actions/setup-node` step and works with the runner image's own Node.
 2. Shells out to `nowline <input> -o <output> -f <format>` for each
-   render, adding `-t <theme>`, `--non-working <value>` and
-   `--now <value>` only when those inputs are set (an unset `theme` must
-   not override the `.nowlinerc` theme, and older CLIs reject unknown
-   flags, so a workflow that does not use the input keeps working
-   against them), then whatever `args` holds.
+   render, adding `--config <file>` when the `config` input is set or
+   the repo root has a config file, and `--theme <theme>`,
+   `--non-working <value>`, `--now <value>` and the other flag inputs
+   only when they are set (an unset `theme` must not override the config
+   file's theme, and older CLIs reject unknown flags, so a workflow that
+   does not use the input keeps working against them), then whatever
+   `args` holds.
 3. (Markdown mode) parses each markdown file with
    [`remark`](https://github.com/remarkjs/remark), finds ` ```nowline `
    fenced code blocks, and for each block:
@@ -231,10 +256,12 @@ Every render flag of the CLI is an input here, named exactly as the flag, except
       `<output-dir>/<markdown-dir>/nowline-<slug>.svg`, piped on stdin
       with the markdown file's directory as the working directory. The
       block behaves as a `.nowline` file beside the markdown: the repo's
-      `.nowlinerc` applies, and relative `include` and `logo:` paths
-      resolve against that directory. `<markdown-dir>` is that directory
-      relative to the repo root (empty at the root), so identical blocks
-      in directories with different includes or rc get separate images.
+      config file applies (or, when the repo root has none, the CLI's
+      own lookup from that directory), and relative `include` and
+      `logo:` paths resolve against that directory. `<markdown-dir>` is
+      that directory relative to the repo root (empty at the root), so
+      identical blocks in directories with different includes or config
+      files get separate images.
       Paths are resolved through symlinks first: a markdown file whose
       real path is outside the repo root fails, and a file matched
       twice through a symlinked directory renders once.

@@ -1,4 +1,3 @@
-import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import * as yaml from 'js-yaml';
 import type { SurfaceRcValues } from './surface-options.js';
@@ -30,56 +29,11 @@ export interface NowlineRc extends SurfaceRcValues {
     [key: string]: unknown;
 }
 
-export interface LoadConfigResult {
-    config: NowlineRc;
-    /** Absolute path of the rc file that was discovered, when present. */
-    path?: string;
-}
-
-export interface LoadConfigOptions {
-    readFile?: (absPath: string) => Promise<string>;
-    fileExists?: (absPath: string) => Promise<boolean>;
-    filename?: string;
-    root?: string;
-}
-
-const CONFIG_FILENAME = '.nowlinerc';
-
-/**
- * Walk up from `startDir` looking for `.nowlinerc`. Returns the parsed
- * config and the absolute path it came from, or an empty config when no
- * file is found before hitting the filesystem root.
- */
-export async function loadConfig(
-    startDir: string,
-    options: LoadConfigOptions = {},
-): Promise<LoadConfigResult> {
-    const readFile = options.readFile ?? ((p) => fs.readFile(p, 'utf-8'));
-    const fileExists = options.fileExists ?? defaultFileExists;
-    const filename = options.filename ?? CONFIG_FILENAME;
-    const root = options.root ? path.resolve(options.root) : path.parse(startDir).root;
-
-    let dir = path.resolve(startDir);
-    const rootAbs = path.resolve(root);
-
-    while (true) {
-        const candidate = path.join(dir, filename);
-        if (await fileExists(candidate)) {
-            const contents = await readFile(candidate);
-            return { config: parseConfig(contents, candidate), path: candidate };
-        }
-        if (dir === rootAbs) break;
-        const parent = path.dirname(dir);
-        if (parent === dir) break;
-        dir = parent;
-    }
-
-    return { config: {} };
-}
-
 export function parseConfig(contents: string, source: string): NowlineRc {
     const trimmed = contents.trim();
-    if (trimmed === '') return {};
+    // Empty, or only comments (the file `--init-config` writes): no settings.
+    // js-yaml 5 rejects a document with no content, so this is checked first.
+    if (trimmed.split(/\r?\n/).every((line) => /^\s*(#.*)?$/.test(line))) return {};
     const parsed = parseJsonOrYaml(trimmed, source);
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
         throw new Error(
@@ -106,13 +60,4 @@ function parseJsonOrYaml(contents: string, source: string): unknown {
 
 function errMessage(err: unknown): string {
     return err instanceof Error ? err.message : String(err);
-}
-
-async function defaultFileExists(absPath: string): Promise<boolean> {
-    try {
-        await fs.access(absPath);
-        return true;
-    } catch {
-        return false;
-    }
 }

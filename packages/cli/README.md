@@ -117,7 +117,7 @@ nowline roadmap.nowline --headless               # bundled DejaVu fonts (determi
 | `--strict`            | (off)        | Promote asset / sanitizer warnings to errors. |
 | `-w, --width <px>`    | fit content  | Maximum canvas width. The timeline shrinks to fit (down to 1 px/day); spilled captions can still overflow. |
 | `--non-working <mode>` | (file key, else `hide`) | `hide` \| `show`. How a business calendar's non-working days appear: collapsed, or drawn as shaded bands. Overrides the file's `default roadmap non-working:` key; omit it to let the key apply. Also accepted by `--serve`. |
-| `--asset-root <dir>`  | `.nowlinerc` `asset-root`, else input dir | Root for `logo:` / image refs. |
+| `--asset-root <dir>`  | config `asset-root`, else input dir | Root for `logo:` / image refs. |
 | `--include-root <dir>` | (off)       | Read includes only from inside `<dir>`: an absolute path, a `..` or a symlink that leaves it is `NL.E0208`, and nothing outside is read. Stdin includes resolve against `<dir>`, never the cwd; included files are named relative to it. Flag only. |
 | `--no-includes`       | (off)        | Read no includes: every `include` is `NL.E0209` ("includes are not supported in this context"). For validating untrusted source. Flag only; exclusive with `--include-root`. |
 
@@ -142,7 +142,7 @@ Each applies only to the formats listed; with any other format it is a usage err
 | `-p, --port <n>`     | `4318`      |
 | `--host <host>`      | `127.0.0.1` |
 | `--open`             | (off)       |
-| `-w, --width <px>`   | `.nowlinerc` `width`, else fit content |
+| `-w, --width <px>`   | config `width`, else fit content |
 | `--no-links`         | (off)       |
 | `--strict`           | (off)       |
 
@@ -178,7 +178,7 @@ Each applies only to the formats listed; with any other format it is a usage err
 
 1. **`-f / --format` flag** — explicit always wins.
 2. **`-o <path>` extension** — recognized: `.svg`, `.png`, `.pdf`, `.html`/`.htm`, `.md`/`.markdown` (mermaid), `.xlsx`, `.pptx`, `.json`, `.nowline`. `.xml` is **ambiguous** and requires `-f msproj`.
-3. **`.nowlinerc` `format`** — project default.
+3. **The config `format` key** — project default.
 4. **`svg`** — built-in fallback.
 
 If `-f` and `-o` extension disagree, `-f` wins and the output filename is preserved as written (no auto-rename).
@@ -225,12 +225,12 @@ Mutual exclusivity rules (all exit 2 with a message):
 | 2    | Usage error (missing input, bad flags, unsupported format, file not found, empty stdin, invalid `--diagnostic-format`, binary→TTY refusal) |
 | 3    | Output error (cannot write to destination, exporter failure, page too small for margin) |
 
-## Configuration: `.nowlinerc`
+## Configuration: `.config/nowline.yaml`
 
-On any operation that takes an `<input>` file, `nowline` walks up from the input file's directory looking for a `.nowlinerc` (JSON or YAML). The nearest one wins. Keys are kebab-case and named as their flags; the page options go under the format they apply to (`pdf:` or `pptx:`). Each key is the default for its flag: a flag on the command line wins, then the key, then the built-in default. An invalid value is a usage error that names the key. `--serve` reads `theme`, `width`, `locale` and `asset-root`. Environment variables are not consulted, except the locale variables, which rank above the `locale` key, and the font variables (`NOWLINE_FONT_SANS`, `NOWLINE_FONT_MONO`, `NOWLINE_HEADLESS`), which rank between the flags and the font keys.
+`nowline` reads one config file, first found wins: `--config <file>`; then `.config/nowline/config.yaml` or `.config/nowline.yaml` in the working directory (not the input file's directory, and no parent is searched); then the same two names in the user config directory (`$XDG_CONFIG_HOME`, default `~/.config`; `%APPDATA%` on Windows). `nowline --print-config` prints every key with what it does, and `nowline --init-config [<path>]` writes that file to start from (default the user file). Keys are kebab-case and named as their flags; the page options go under the format they apply to (`pdf:` or `pptx:`). Each key is the default for its flag: a flag on the command line wins, then the key, then the built-in default. An invalid value is a usage error that names the key. A relative path in the file resolves against the directory holding its `.config` directory, so it means the same thing from any subdirectory. `--serve` reads `theme`, `width`, `locale` and `asset-root`. Environment variables are not consulted, except the locale variables, which rank above the `locale` key, and the font variables (`NOWLINE_FONT_SANS`, `NOWLINE_FONT_MONO`, `NOWLINE_HEADLESS`), which rank between the flags and the font keys. `-v` prints `nowline: config=<path>` (or `=none`).
 
 ```yaml
-# .nowlinerc (YAML)
+# .config/nowline.yaml
 theme: dark
 format: svg                # -f, --format
 width: 1200
@@ -238,7 +238,7 @@ font-sans: sf              # --font-sans  (alias or path)
 font-mono: sf-mono         # --font-mono
 headless: false            # --headless
 use-system-fonts: false    # --use-system-fonts
-asset-root: assets         # --asset-root (relative to this file)
+asset-root: assets         # --asset-root (relative to the project root)
 
 pdf:                       # read only for PDF output
   page-size: a4            # --page-size
@@ -261,7 +261,7 @@ pptx:                      # read only for PowerPoint output
 }
 ```
 
-Unknown top-level keys are ignored. The camelCase keys of earlier releases (`defaultFormat`, `pdfPageSize`, `pdfOrientation`, `pdfMargin`, `fontSans`, `fontMono`, `headlessFonts`, `useSystemFonts`, `assetRoot`) are errors that name their replacement, as are a page key at the top level and an unknown key under `pdf:` or `pptx:`.
+Unknown top-level keys are ignored. The old `.nowlinerc` is no longer read: finding one beside or above the input, or in the home directory, is a usage error that points here. The camelCase keys of earlier releases (`defaultFormat`, `pdfPageSize`, `pdfOrientation`, `pdfMargin`, `fontSans`, `fontMono`, `headlessFonts`, `useSystemFonts`, `assetRoot`) are errors that name their replacement, as are a page key at the top level and an unknown key under `pdf:` or `pptx:`.
 
 ## Validation (`--dry-run`)
 
@@ -376,7 +376,7 @@ nowline --init --template product # use the product template
 Supporting libraries:
 
 - [`@babel/code-frame`](https://babeljs.io/docs/babel-code-frame) — biome/oxc-style source excerpts with caret/tilde underlines for `--dry-run` text output.
-- [`js-yaml`](https://github.com/nodeca/js-yaml), through `@nowline/config` — `.nowlinerc` YAML parsing (JSON also supported).
+- [`js-yaml`](https://github.com/nodeca/js-yaml), through `@nowline/config` — config file YAML parsing (JSON also supported).
 
 ## Distribution
 

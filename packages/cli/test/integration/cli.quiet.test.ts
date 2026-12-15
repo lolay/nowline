@@ -56,6 +56,7 @@ async function run(
     return withTempDir(async (dir) => {
         await fs.writeFile(path.join(dir, 'in.nowline'), source);
         for (const [name, contents] of Object.entries(files)) {
+            await fs.mkdir(path.dirname(path.join(dir, name)), { recursive: true });
             await fs.writeFile(path.join(dir, name), contents);
         }
         return runCliBuilt(['in.nowline', ...args], { cwd: dir, env: NO_LOCALE_ENV });
@@ -121,9 +122,9 @@ describeBuilt('-q / --quiet (requires `pnpm build`)', () => {
         expect(r.stderr).toContain('invalid --width "10"');
     });
 
-    it('a .nowlinerc quiet key is ignored: logging is per invocation', async () => {
+    it('a config quiet key is ignored: logging is per invocation', async () => {
         const r = await run(LOSSY, ['-f', 'msproj', '-o', '-'], {
-            '.nowlinerc': '{"quiet": true}',
+            '.config/nowline.yaml': '{"quiet": true}',
         });
         expect(r.exitCode).toBe(0);
         expect(r.stderr).toContain('nowline: msproj export dropped');

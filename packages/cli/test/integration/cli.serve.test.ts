@@ -338,20 +338,22 @@ describeBuilt('--serve integration (requires `pnpm build`)', () => {
         });
     }, 15000);
 
-    it('.nowlinerc theme applies to served SVG when -t is absent', async () => {
+    it('the config theme applies to served SVG when -t is absent', async () => {
         await withTempDir(async (dir) => {
             const source = path.join(dir, 'sample.nowline');
             await fs.writeFile(
                 source,
                 'nowline v1\n\nroadmap r "R"\n\nswimlane a "A"\n  item x duration:1w\n',
             );
-            await fs.writeFile(path.join(dir, '.nowlinerc'), 'theme: dark\n');
+            await fs.mkdir(path.join(dir, '.config'), { recursive: true });
+            await fs.writeFile(path.join(dir, '.config', 'nowline.yaml'), 'theme: dark\n');
             const port = await pickPort();
             const child: ChildProcess = spawn(
                 process.execPath,
                 [distEntry, '--serve', source, '--port', String(port)],
                 {
-                    cwd: packageRoot,
+                    // The config is looked up in the working directory.
+                    cwd: dir,
                     env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
                     stdio: ['ignore', 'pipe', 'pipe'],
                 },
@@ -691,7 +693,7 @@ describeBuilt('--serve shares render options (requires `pnpm build`)', () => {
     }, 30000);
 
     it('an rc width applies, and --width overrides it', async () => {
-        const rc = { '.nowlinerc': 'width: 420\n' };
+        const rc = { '.config/nowline.yaml': 'width: 420\n' };
         const viaRc = await serve(files(rc), FIXED);
         expect(viaRc.svg).toBe(await rendered(files(), [...FIXED, '--width', '420']));
         const flagged = await serve(files(rc), [...FIXED, '--width', '900']);
@@ -721,7 +723,7 @@ describeBuilt('--serve shares render options (requires `pnpm build`)', () => {
         const project = {
             'main.nowline': WITH_LOGO,
             'brand/logo.svg': LOGO,
-            '.nowlinerc': 'asset-root: brand\n',
+            '.config/nowline.yaml': 'asset-root: brand\n',
         };
         const served = await serve(project, FIXED);
         expect(served.svg).toContain('data-layer="logo"');

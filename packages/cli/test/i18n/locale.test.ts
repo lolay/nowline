@@ -94,7 +94,7 @@ describe('resolveLocaleOverride', () => {
         });
     });
 
-    it('falls through to .nowlinerc when flag and env are unset', () => {
+    it('falls through to the config file when flag and env are unset', () => {
         const result = resolveLocaleOverride({ flag: undefined, env: {}, rc: 'fr-CA' });
         expect(result).toEqual({ tag: 'fr-CA', source: 'rc' });
     });
@@ -130,9 +130,9 @@ describe('describeContentLocaleSource', () => {
         expect(result).toEqual({ tag: 'fr-FR', source: 'from LANG env var' });
     });
 
-    it('reports .nowlinerc when rc produced the tag', () => {
+    it('reports the config file when it produced the tag', () => {
         const result = describeContentLocaleSource(undefined, { tag: 'fr-CA', source: 'rc' });
-        expect(result).toEqual({ tag: 'fr-CA', source: 'from .nowlinerc' });
+        expect(result).toEqual({ tag: 'fr-CA', source: 'from config' });
     });
 
     it('reports the en-US default when nothing is set', () => {

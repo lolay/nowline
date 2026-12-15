@@ -46,7 +46,8 @@ async function run(args: string[], env: NodeJS.ProcessEnv = {}, rc: string = RC_
     return withTempDir(async (dir) => {
         await fs.writeFile(path.join(dir, 'in.nowline'), SOURCE);
         await fs.writeFile(path.join(dir, 'vf.ttf'), variableFontStub());
-        await fs.writeFile(path.join(dir, '.nowlinerc'), rc);
+        await fs.mkdir(path.join(dir, '.config'), { recursive: true });
+        await fs.writeFile(path.join(dir, '.config', 'nowline.yaml'), rc);
         return runCliBuilt(['in.nowline', '-f', 'png', '-o', '-', ...args], {
             cwd: dir,
             env: { ...BASE_ENV, ...env },

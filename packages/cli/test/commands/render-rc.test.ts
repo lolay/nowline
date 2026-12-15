@@ -38,7 +38,8 @@ const SAMPLE = 'nowline v1\n\nroadmap r "R"\n\nswimlane a "A"\n  item x duration
 async function dryRunWithRc(rc: string, flags: string[] = []): Promise<void> {
     await withTempDir(async (dir) => {
         await fs.writeFile(path.join(dir, 'sample.nowline'), SAMPLE);
-        await fs.writeFile(path.join(dir, '.nowlinerc'), rc);
+        await fs.mkdir(path.join(dir, '.config'), { recursive: true });
+        await fs.writeFile(path.join(dir, '.config', 'nowline.yaml'), rc);
         const args = parseArgv(['sample.nowline', '--dry-run', '--now', '-', ...flags]);
         await renderHandler({ args, cwd: dir });
     });
@@ -49,7 +50,7 @@ afterEach(() => {
     exportCalls.length = 0;
 });
 
-describe('render: .nowlinerc reaches LayoutOptions', () => {
+describe('render: the config file reaches LayoutOptions', () => {
     it('rc width and theme reach layout when no flag is given', async () => {
         await dryRunWithRc('theme: dark\nwidth: 1600\n');
         expect(layoutCalls).toHaveLength(1);

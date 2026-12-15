@@ -157,11 +157,12 @@ async function processMarkdownFile(args: ProcessMarkdownFileArgs): Promise<FileR
 /**
  * The directory a markdown file's images go to: its own directory, relative
  * to the repo root, mirrored under the output directory. The slug is the
- * block text alone, but a block's render also depends on the `.nowlinerc`
- * and `include`/`logo:` paths found from the markdown file's directory, so
- * identical blocks in two directories can render different bytes. Keeping
- * each directory's images apart stops one overwriting the other, while
- * blocks in one directory (same rc, same include base) still share an image.
+ * block text alone, but a block's render also depends on the
+ * `include`/`logo:` paths, and (when the repo root has no config file) the
+ * `.config/` found from the markdown file's directory, so identical blocks in
+ * two directories can render different bytes. Keeping each directory's
+ * images apart stops one overwriting the other, while blocks in one directory
+ * (same config, same include base) still share an image.
  * Markdown at the repo root keeps the flat `<output-dir>/nowline-<slug>` path.
  *
  * Returns null for a markdown file outside the repo root, which has no
@@ -188,9 +189,10 @@ interface RenderBlockArgs {
 /**
  * Pipe the block to the CLI on stdin, run from the markdown file's directory.
  * For a stdin input the CLI takes that working directory as the base for
- * `.nowlinerc`, relative `include`s and `logo:` paths, so a block resolves
- * them exactly as a `.nowline` file beside the markdown would. Nothing is
- * written next to the markdown file.
+ * relative `include`s and `logo:` paths, and for its config lookup when the
+ * action passes no `--config`, so a block resolves them exactly as a
+ * `.nowline` file beside the markdown would. Nothing is written next to the
+ * markdown file.
  */
 async function renderBlock(args: RenderBlockArgs): Promise<RenderOutcome> {
     try {

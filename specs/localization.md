@@ -21,7 +21,7 @@ Highest wins, top to bottom:
 1. **File directive** — `nowline v1 locale:fr-CA`
 2. CLI `--locale <bcp47>`
 3. `LC_ALL` / `LC_MESSAGES` / `LANG` env vars (POSIX order)
-4. `.nowlinerc` `locale` key
+4. Config file `locale` key (`.config/nowline.yaml`; see [`cli.md`](./cli.md))
 5. Built-in default `en-US`
 
 The file directive wins because the file *is* the artifact. The same input rendered on any machine has to produce the same output: a French roadmap stays French regardless of who runs `nowline` against it. This matches HTML's `<html lang="...">`, AsciiDoc's `:lang:`, and Mermaid's `%%{init: {'config': {'locale': '...'}}}%%` — all of them pin the rendered language to the source.
@@ -34,7 +34,7 @@ Highest wins:
 
 1. CLI `--locale <bcp47>`
 2. `LC_ALL` / `LC_MESSAGES` / `LANG` env vars (POSIX order)
-3. `.nowlinerc` `locale` key
+3. Config file `locale` key
 4. Built-in default `en-US`
 
 The file's locale never enters this chain. Validator diagnostics, `--help`, and verbose logs are *operator-facing*; whichever language the operator's environment expresses wins. A French author publishing a roadmap with `locale:fr-CA` does not impose French error messages on a German collaborator running `nowline` against that file from a `LANG=de_DE` shell.

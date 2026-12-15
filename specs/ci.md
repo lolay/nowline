@@ -56,7 +56,7 @@ The release path runs no unpinned tool next to a secret. `vsce` and `ovsx` come 
 
 The repo's history has a list of every platform-specific fix:
 
-- `29d358e`: `.nowlinerc` discovery tests (cli, config).
+- `29d358e`: config file discovery tests (cli, config).
 - `f5d4115`: include-resolver `sourcePath` assertion (core).
 - `a309680`, `6a37df1`: font-resolve tests (export-core).
 - `7bbd78d`: POSIX paths in the action's changed-files output (nowline-action).

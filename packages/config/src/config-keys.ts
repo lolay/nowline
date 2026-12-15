@@ -34,7 +34,9 @@ export function checkConfigKeys(config: Readonly<Record<string, unknown>>): stri
     const renamed = keys.filter((key) => key in RENAMED_CONFIG_KEYS);
     if (renamed.length > 0) {
         const pairs = renamed.map((key) => `${key} is now ${RENAMED_CONFIG_KEYS[key]}`);
-        problems.push(`renamed keys: ${pairs.join('; ')}.`);
+        problems.push(
+            `renamed keys: ${pairs.join('; ')}. Run nowline --print-config to see every key.`,
+        );
     }
 
     for (const key of keys) {

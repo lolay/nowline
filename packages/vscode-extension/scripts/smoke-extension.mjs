@@ -150,6 +150,8 @@ const base = {
         }),
         // `inspect` reports no user-set value, so every setting is at its default.
         getConfiguration: () => ({ get: () => undefined, inspect: () => undefined }),
+        // No workspace folder: the config lookup reads the user file only.
+        getWorkspaceFolder: () => undefined,
         onDidChangeTextDocument: noopEvent,
         onDidSaveTextDocument: noopEvent,
         onDidChangeConfiguration: noopEvent,
@@ -166,6 +168,12 @@ const base = {
     Uri: { file: (p) => ({ fsPath: p, toString: () => `file://${p}` }) },
     ViewColumn: { Active: -1, Beside: -2, One: 1 },
     ColorThemeKind: { Light: 1, Dark: 2, HighContrast: 3, HighContrastLight: 4 },
+    RelativePattern: class RelativePattern {
+        constructor(base, pattern) {
+            this.base = base;
+            this.pattern = pattern;
+        }
+    },
     Range: class Range {},
     Selection: class Selection {},
     Disposable: class Disposable {

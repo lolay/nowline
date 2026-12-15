@@ -47,14 +47,25 @@ nowline <input> [options]
 I/O options
   -f, --format <fmt>     Output format: svg, png, pdf, html, mermaid, xlsx, pptx,
                          msproj, json, nowline
-                         Default: inferred from -o extension, else .nowlinerc
+                         Default: inferred from -o extension, else the config
                          `format`, else svg
   -o, --output <path>    Output file path. Use `-` for stdout (Unix dash convention)
                          Default: <cwd>/<input-base>.<format>
                          Overwrites existing files without prompting.
   --input-format <fmt>   Force input format: nowline | json (default: by extension)
+  --config <file>        Read settings from <file> only. Default: the first of
+                         ./.config/nowline/config.yaml, ./.config/nowline.yaml,
+                         then the same two in the user config directory (see
+                         Configuration).
 
 Mode flags (mutually exclusive)
+  --print-config [effective]
+                         Print a config file to stdout with every key
+                         commented out at its default and explained. With
+                         `effective`: the values this command line resolves
+                         to, the file used, and where each value came from.
+  --init-config [<path>] Write that defaults file to <path>, default the user
+                         config file. Never overwrites (exit 3); prints the path.
   --serve [-p <port>]    Live HTTP preview; -o opt-in writes output on each rebuild
                          Default port: 4318. --open to open browser.
   --init [<name>]        Scaffold a starter .nowline file; positional becomes name
@@ -116,7 +127,7 @@ Render options
                          or show.` Mermaid, MS Project, and XLSX output is the
                          same in both views. `--serve` takes it too.
   --asset-root <dir>     Directory from which logo / image assets may be loaded
-                         (default: the `.nowlinerc` `asset-root` key, then the
+                         (default: the config `asset-root` key, then the
                          input file's directory). A relative flag resolves
                          against the working directory. `--serve` takes it too.
   --include-root <dir>   Read includes only from inside <dir> (see Include
@@ -132,14 +143,14 @@ with any other format exits 2)
                          custom (e.g. 8.5x11in, 210x297mm).
                          Default: letter for PDF; 13.333x7.5in for pptx.
                          A pptx slide must be 1 to 56 in each way, else
-                         exit 2. .nowlinerc: `pdf: page-size`,
+                         exit 2. Config: `pdf: page-size`,
                          `pptx: page-size`.
   --orientation <name>   PDF only: portrait | landscape | auto. Default: auto.
                          With pptx it exits 2: a slide takes its shape from
-                         --page-size. .nowlinerc: `pdf: orientation`.
+                         --page-size. Config: `pdf: orientation`.
   --margin <length>      PDF and pptx page margin. Bare numbers are points;
                          length suffixes (in, mm, cm) are accepted.
-                         Default: 36pt (½ inch). .nowlinerc: `pdf: margin`,
+                         Default: 36pt (½ inch). Config: `pdf: margin`,
                          `pptx: margin`.
   --font-sans <ref>      Sans font for PNG/PDF: TTF/OTF path, or alias
                          (sf, helvetica, dejavu, etc.). Default: the bundled
@@ -157,8 +168,11 @@ with any other format exits 2)
                          is a usage error (exit 2) for every output format.
 
 Logging (mutually exclusive)
-  -v, --verbose          Print extra diagnostics to stderr (config path,
-                         pipeline timings, font resolution, fallback decisions)
+  -v, --verbose          Print extra diagnostics to stderr: the config file
+                         used (`nowline: config=<path>` or `=none`, then
+                         `nowline: config-shadowed=<path>` for each file found
+                         and not used), pipeline timings, font resolution,
+                         fallback decisions
   -q, --quiet            Suppress non-error stderr
 
 Standard
@@ -170,7 +184,7 @@ Standard
 
 `-V` (uppercase) is `--version`; lowercase `-v` is `--verbose`. Matches curl / ssh / wget / gpg convention.
 
-`-q` drops every stderr line that is not an error: `warning:` lines (font substitution, renderer asset warnings under `--serve`), the MS Project lossy-feature summary, the `--mcp --port` listening banner, and warning-severity diagnostics from the text report. It never changes the exit code. Errors still print, and so does machine output: the `--diagnostic-format json` document (including `--dry-run --format=json`) prints whole, warnings included, because a script asked for it. `--serve` still prints its URL to stdout. `-q` and `-v` are command-line only; `.nowlinerc` has no logging key (a `quiet` key is ignored like any unknown key), so a project file cannot silence warnings for everyone who runs it.
+`-q` drops every stderr line that is not an error: `warning:` lines (font substitution, renderer asset warnings under `--serve`), the MS Project lossy-feature summary, the `--mcp --port` listening banner, and warning-severity diagnostics from the text report. It never changes the exit code. Errors still print, and so does machine output: the `--diagnostic-format json` document (including `--dry-run --format=json`) prints whole, warnings included, because a script asked for it. `--serve` still prints its URL to stdout. `-q` and `-v` are command-line only; the config file has no logging key (a `quiet` key is ignored like any unknown key), so a project file cannot silence warnings for everyone who runs it.
 
 ## Examples
 
@@ -216,13 +230,13 @@ Options:
 | `-t, --theme <name>` | `light` | Same names and validation as for render. The page around the chart is dark only for `dark`; `grayscale` uses the light page. |
 | `-o, --output <path>` | none | Opt-in: also write the rendered output to this path on every rebuild. `-o -` is rejected for `--serve`. |
 | `--non-working <mode>` | file key, else `hide` | `hide` \| `show`; same meaning and validation as for render. |
-| `-w, --width <px>` | `.nowlinerc` `width`, else fit the content | Same rule as for render: an integer ≥ 320. |
+| `-w, --width <px>` | the config `width`, else fit the content | Same rule as for render: an integer ≥ 320. |
 | `--no-links` | off | Drop the link icons from the served SVG, as for render. |
 | `--strict` | off | A render warning, such as a missing logo, is shown as an error instead of a chart, as for render. |
-| `--now`, `--timezone`, `--locale`, `--asset-root` | as for render | Same meaning and validation as for render. `--asset-root` defaults to the `.nowlinerc` `asset-root`. |
+| `--now`, `--timezone`, `--locale`, `--asset-root` | as for render | Same meaning and validation as for render. `--asset-root` defaults to the config `asset-root`. |
 | `--include-root <dir>`, `--no-includes` | off | Same meaning and validation as for render (see Include policy). |
 
-`--serve` resolves these options exactly as render does (flag, then `.nowlinerc`, then the built-in default) and stages the roadmap through the same function, so the served SVG is the SVG `nowline <input>` writes for the same flags. A bad value is the same usage error (exit 2) at start-up. Page size, orientation, margin, fonts and `--format` do not apply: `--serve` shows SVG only.
+`--serve` resolves these options exactly as render does (flag, then the config file, then the built-in default) and stages the roadmap through the same function, so the served SVG is the SVG `nowline <input>` writes for the same flags. A bad value is the same usage error (exit 2) at start-up. Page size, orientation, margin, fonts and `--format` do not apply: `--serve` shows SVG only.
 
 `--serve` rejects `--dry-run`.
 
@@ -250,6 +264,14 @@ The positional argument is the project *name*, not an input path.
 Existing files at the destination are silently overwritten.
 
 `--init` rejects `--dry-run`.
+
+### `--print-config [effective]` and `--init-config [<path>]`
+
+`--print-config` writes a config file to stdout: a header with the precedence and lookup order, then every key commented out at its default (or an example, for a key with no default value), each after comment lines giving what it does, its values, its default and its flag, in the sections Output, Fonts, PDF and PowerPoint. The `pdf:` and `pptx:` blocks are commented as blocks, so uncommenting the block line and one key gives valid YAML. `--print-config effective` writes the values this command line resolves to instead, every key with a trailing comment naming its source (`# flag --theme`, `# env NOWLINE_FONT_SANS`, `# file`, `# default`), under a header naming the file used and any shadowed files. It runs the checks a render runs (a `.nowlinerc`, removed keys, bad values), so it also tells whether the setup is valid. Any other positional exits 2.
+
+`--init-config [<path>]` writes the `--print-config` defaults file to `<path>` (relative to the working directory), default the user config file (`$XDG_CONFIG_HOME/nowline/config.yaml`, `%APPDATA%\nowline\config.yaml` on Windows), creating its directory, and prints `wrote <absolute path>`. An existing file is never overwritten: exit 3 with `nowline: <path> already exists; not overwriting it.`
+
+Neither checks for a `.nowlinerc`: they are the migration tools. One generator renders both, from the key docs in `@nowline/config` (`CONFIG_KEY_DOCS`); a test fails when an option spec reads a key with no entry there.
 
 ### `--dry-run` (`-n`)
 
@@ -353,7 +375,7 @@ Precedence chain (first hit wins):
 
 1. **`-f` / `--format` flag** — explicit always wins.
 2. **`-o <path>` extension** — recognized output extension.
-3. **`.nowlinerc` `format`** — project-level default.
+3. **The config `format` key** — project-level default.
 4. **`svg`** — built-in fallback.
 
 Recognized extension → format map (also the canonical-extension table for auto-add):
@@ -418,7 +440,7 @@ By default an `include` resolves against the including file's directory (stdin: 
 - `--no-includes`: every `include`, at any position, is error `NL.E0209` ("Includes are not supported in this context") on its path, and nothing is read from disk. A source without includes is unaffected.
 - `--include-root <dir>`: every include, at any depth, must be a relative path that resolves, symbolic links followed, to a file inside `<dir>`. An absolute path, a `..` that leaves `<dir>`, or a symbolic link that points out of it is error `NL.E0208` on the `include` line, and the file is not read (a `..` escape is caught before the disk is touched). A stdin input sits in `<dir>`, so its relative includes resolve against `<dir>`, and logo assets default to it too: with a root set, the working directory never affects resolution. A file input is taken at its real path, and its includes must resolve inside `<dir>` as well. Diagnostics in an included file name it relative to `<dir>` (`teams/web.nowline`), so a multi-file caller can point at the right file. A relative `<dir>` resolves against the working directory; one that does not exist or is not a directory is a usage error (exit 2, `nowline: invalid --include-root "x". Expected an existing directory.`).
 
-Both are flags only, with no `.nowlinerc` key: the policy belongs to whoever runs the CLI, not to the roadmap. A checked-in key would be set by the same author whose includes it restricts, and the hosted caller passes flags anyway. `--format nowline` does not resolve includes, so neither flag affects it.
+Both are flags only, with no config key: the policy belongs to whoever runs the CLI, not to the roadmap. A checked-in key would be set by the same author whose includes it restricts, and the hosted caller passes flags anyway. `--format nowline` does not resolve includes, so neither flag affects it.
 
 Whatever the policy, include resolution is bounded on its own, without relying on a caller's timeout: each file is read once per include edge and resolved once, a cycle is caught before the file that closes it is read again (`NL.E0204`), and a chain deeper than 16 includes stops with `NL.E0210`.
 
@@ -489,7 +511,19 @@ nowline roadmap.json -f nowline -o roadmap.nowline
 
 ## Configuration
 
-The CLI reads an optional `.nowlinerc` file (JSON or YAML) from the input file's directory or the nearest parent that has one (from the current directory when the input is stdin). Keys are kebab-case and named exactly as their flags. Shared keys sit at the top level; the page options go under the format they apply to, and a block is read only for its own format:
+The CLI reads one optional config file, YAML (JSON content works too). The first found wins, with no merging and no directory walk:
+
+1. `--config <file>`, relative to the working directory. A missing file is exit 2.
+2. In the working directory: `.config/nowline/config.yaml`, then `.config/nowline.yaml`. The input file's directory doesn't matter, and no parent directory is searched.
+3. In the user config directory: `$XDG_CONFIG_HOME/nowline/config.yaml`, then `$XDG_CONFIG_HOME/nowline.yaml`, with `XDG_CONFIG_HOME` defaulting to `~/.config` on Linux and macOS; on Windows `%APPDATA%\nowline\config.yaml`, then `%APPDATA%\nowline.yaml`.
+
+When both names exist in one directory, `nowline/config.yaml` is used and `warning: <dir>/nowline.yaml is ignored; using <dir>/nowline/config.yaml.` is printed (not under `-q`). Only `.yaml` is read: a `.yml` at a searched name is exit 2, `nowline: <path>.yml: rename it to <path>.yaml; only .yaml is read.` `nowline --print-config` prints a commented file with every key, and `nowline --init-config` writes one to start from.
+
+The old `.nowlinerc` is no longer read. Render, `--serve` and `--print-config effective` look where the old lookup did (the input file's directory and its parents, the working directory's for stdin, and the home directory) and fail with exit 2 when they find one: `nowline: <file> is no longer read. Move its settings to .config/nowline.yaml with kebab-case keys (nowline --print-config shows them all), then delete it.`
+
+A relative path in the file (`asset-root`, and `font-sans` / `font-mono` when they look like a path) resolves against the directory that holds the file's `.config` directory, so `<repo>/.config/nowline.yaml` with `asset-root: assets` means `<repo>/assets` whichever subdirectory `nowline` runs in. A file outside any `.config` directory (`--config ./ci.yaml`, or Windows `%APPDATA%`) resolves against its own directory. A relative flag resolves against the working directory.
+
+Keys are kebab-case and named exactly as their flags. Shared keys sit at the top level; the page options go under the format they apply to, and a block is read only for its own format:
 
 ```yaml
 format: pdf
@@ -505,7 +539,7 @@ pptx:
   margin: 36pt
 ```
 
-Each recognized key is the default for one flag, resolved flag > `.nowlinerc` > built-in default:
+Each recognized key is the default for one flag, resolved flag > config file > built-in default:
 
 | Key | Flag | Notes |
 |---|---|---|
@@ -513,7 +547,7 @@ Each recognized key is the default for one flag, resolved flag > `.nowlinerc` > 
 | `theme` | `-t, --theme` | Same names and `greyscale` alias as the flag. Also read by `--serve`. |
 | `width` | `-w, --width` | Integer ≥ 320. Best-effort maximum canvas width, passed to `LayoutOptions.width` (see [`rendering.md` § Canvas width](./rendering.md#canvas-width)). Also read by `--serve`. |
 | `locale` | `--locale` | Ranks below the locale environment variables (see below). Also read by `--serve`. |
-| `asset-root` | `--asset-root` | A directory path. A relative value resolves against the directory of the `.nowlinerc` that holds it (a relative flag resolves against the working directory), so a checked-in `asset-root: assets` means the same directory wherever `nowline` is run from. Must be a string: any other type is a usage error. Also read by `--serve` and the VS Code preview. |
+| `asset-root` | `--asset-root` | A directory path. A relative value resolves against the config root (above). Must be a string: any other type is a usage error. Also read by `--serve` and the VS Code preview. |
 | `font-sans` / `font-mono` | `--font-sans` / `--font-mono` | Rank below `NOWLINE_FONT_SANS` / `NOWLINE_FONT_MONO` (see [Font resolution](#font-resolution)), not just below the flag. |
 | `headless` | `--headless` | Boolean; either source turns it on. |
 | `use-system-fonts` | `--use-system-fonts` | Boolean; either source turns it on. |
@@ -523,11 +557,11 @@ Each recognized key is the default for one flag, resolved flag > `.nowlinerc` > 
 | `pptx: page-size` | `--page-size` | PowerPoint output only. |
 | `pptx: margin` | `--margin` | PowerPoint output only. A bare number is points. |
 
-An invalid value is a usage error (exit 2) that names the key, for example `nowline: invalid .nowlinerc theme "sepia". Expected light, dark, or grayscale.` or `nowline: invalid .nowlinerc pdf.page-size "huge": ...`, rather than a flag the user never passed. A valid flag still wins over an invalid key. A page block's values are checked only when that format is exported. Unknown top-level keys are ignored. A `.nowlinerc` that cannot be parsed (malformed YAML or JSON, or a top level that is not a mapping) is the same usage error, `nowline: invalid .nowlinerc: <reason>`, with the file path in the reason; no `.nowlinerc` at all is not an error.
+An invalid value is a usage error (exit 2) that names the key, for example `nowline: invalid config theme "sepia". Expected light, dark, or grayscale.` or `nowline: invalid config pdf.page-size "huge": ...`, rather than a flag the user never passed. A valid flag still wins over an invalid key. A page block's values are checked only when that format is exported. Unknown top-level keys are ignored. A config file that cannot be parsed (malformed YAML or JSON, or a top level that is not a mapping) is the same usage error, naming the file and the reason; no config file at all is not an error.
 
 Removed and misplaced keys are usage errors (exit 2), one line each, naming the file:
 
-- The camelCase keys of earlier releases: `nowline: <file>: renamed keys: defaultFormat is now format; pdfPageSize is now pdf: page-size.` lists every one found, in file order. The full map: `defaultFormat` → `format`, `pdfPageSize` → `pdf: page-size`, `pdfOrientation` → `pdf: orientation`, `pdfMargin` → `pdf: margin`, `fontSans` → `font-sans`, `fontMono` → `font-mono`, `headlessFonts` → `headless`, `useSystemFonts` → `use-system-fonts`, `assetRoot` → `asset-root`.
+- The camelCase keys of earlier releases: `nowline: <file>: renamed keys: defaultFormat is now format; pdfPageSize is now pdf: page-size. Run nowline --print-config to see every key.` lists every one found, in file order. The full map: `defaultFormat` → `format`, `pdfPageSize` → `pdf: page-size`, `pdfOrientation` → `pdf: orientation`, `pdfMargin` → `pdf: margin`, `fontSans` → `font-sans`, `fontMono` → `font-mono`, `headlessFonts` → `headless`, `useSystemFonts` → `use-system-fonts`, `assetRoot` → `asset-root`.
 - A page key at the top level: `nowline: <file>: page-size goes under pdf: or pptx:.`
 - An unknown key in a block: `nowline: <file>: unknown key pptx: orientation. Keys under pptx: are page-size, margin.`
 
@@ -551,8 +585,8 @@ Nowline localizes axis tick labels, the now-pill text, the quarter prefix, valid
 
 Two independent locale chains, one per surface:
 
-- **Content chain** (the rendered SVG / PDF / etc.): file's `nowline v1 locale:` directive → `--locale` → `LC_ALL` / `LC_MESSAGES` / `LANG` → `.nowlinerc` `locale` → `en-US`. The file always wins for the artifact so a French roadmap stays French regardless of the operator's shell — same idea as HTML's `lang` and AsciiDoc's `:lang:`.
-- **Operator chain** (terminal output: validator diagnostics, `--help`, errors, verbose logs): `--locale` → `LC_ALL` / `LC_MESSAGES` / `LANG` → `.nowlinerc` `locale` → `en-US`. The file's directive never enters this chain — operator-facing text follows the operator's environment.
+- **Content chain** (the rendered SVG / PDF / etc.): file's `nowline v1 locale:` directive → `--locale` → `LC_ALL` / `LC_MESSAGES` / `LANG` → the config `locale` → `en-US`. The file always wins for the artifact so a French roadmap stays French regardless of the operator's shell — same idea as HTML's `lang` and AsciiDoc's `:lang:`.
+- **Operator chain** (terminal output: validator diagnostics, `--help`, errors, verbose logs): `--locale` → `LC_ALL` / `LC_MESSAGES` / `LANG` → the config `locale` → `en-US`. The file's directive never enters this chain — operator-facing text follows the operator's environment.
 
 Bundles follow the CLDR locale tree (`root → fr → {fr-CA, fr-FR}`); the loader strips trailing subtags and retries, so any future `fr-BE` resolves through `fr` for free. See [`specs/localization.md`](./localization.md) for the resolution matrix, bundle layout, fallback chain, error-code policy, and translation strategy.
 

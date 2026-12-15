@@ -19,12 +19,15 @@ export const ARGV_OPTIONS = {
     output: { type: 'string', short: 'o' },
     format: { type: 'string', short: 'f' },
     'input-format': { type: 'string' },
+    config: { type: 'string' },
 
     serve: { type: 'boolean' },
     init: { type: 'boolean' },
     mcp: { type: 'boolean' },
     'mcp-install': { type: 'boolean' },
     'mcp-uninstall': { type: 'boolean' },
+    'print-config': { type: 'boolean' },
+    'init-config': { type: 'boolean' },
     'dry-run': { type: 'boolean', short: 'n' },
 
     theme: { type: 'string', short: 't' },

@@ -1,4 +1,4 @@
-// How the CLI turns flags and `.nowlinerc` keys into render options. The shared
+// How the CLI turns flags and config-file keys into render options. The shared
 // options (theme, width, now, non-working display) come from
 // `@nowline/config`'s schema, and so do the export-only keys the VS Code
 // extension reads too (`EXPORT_OPTION_SPECS`); the CLI-only keys are registered
@@ -114,7 +114,7 @@ export interface CliOptions {
      * else the rc `assetRoot`. Unset means the input file's directory.
      */
     assetRoot?: string;
-    /** The rc `locale`; the flag and `NOWLINE_LOCALE` rank above it (`resolveLocaleOverride`). */
+    /** The rc `locale`; the flag and the locale environment variables rank above it (`resolveLocaleOverride`). */
     rcLocale?: string;
     /** `--start`, the MS Project start date (`YYYY-MM-DD`). */
     start?: string;
@@ -138,7 +138,7 @@ export interface CliOptions {
 }
 
 /**
- * Resolve the CLI's options over the flag layer, then the `.nowlinerc` layer.
+ * Resolve the CLI's options over the flag layer, then the config file's layer.
  * `render` and `--serve` both call this, so they read the same keys the same
  * way. `cwd` is what a relative `--asset-root` resolves against (default: the
  * process's). Nothing throws here: a caller reads `defaultFormat` early and reports bad
@@ -147,9 +147,9 @@ export interface CliOptions {
 export function resolveCliOptions(
     args: ParsedArgs,
     config: NowlineRc | null,
-    context: { rcPath?: string; cwd?: string; clock?: () => Date } = {},
+    context: { configRoot?: string; cwd?: string; clock?: () => Date } = {},
 ): CliOptions {
-    const { rcPath, cwd, clock } = context;
+    const { configRoot, cwd, clock } = context;
     const layers = [flagLayer(args), rcLayer(config ?? {}, CLI_OPTION_SPECS)];
 
     // `--timezone` is validated even when `--now` is explicit, as it always was.
@@ -187,11 +187,16 @@ export function resolveCliOptions(
         defaultFormat: values.format,
         fontSans: flagFonts.fontSans,
         fontMono: flagFonts.fontMono,
-        rcFontSans: rcFonts.fontSans,
-        rcFontMono: rcFonts.fontMono,
+        rcFontSans: configFontPath(rcFonts.fontSans, configRoot),
+        rcFontMono: configFontPath(rcFonts.fontMono, configRoot),
         headless: values.headless ?? false,
         useSystemFonts: values.useSystemFonts ?? false,
-        assetRoot: absoluteAssetRoot(values.assetRoot, args.assetRoot !== undefined, rcPath, cwd),
+        assetRoot: absoluteAssetRoot(
+            values.assetRoot,
+            args.assetRoot !== undefined,
+            configRoot,
+            cwd,
+        ),
         rcLocale: values.locale,
         start: values.start,
         assertValid: () =>
@@ -315,25 +320,47 @@ function readZone(raw: string | undefined): { zone?: NormalizedZone; error?: Cli
 
 /**
  * The asset root as an absolute path. A flag resolves against `cwd` (the
- * process's, unless a caller passes its own); an rc value against the
- * directory of the `.nowlinerc` it came from, so a checked-in `assetRoot:
- * assets` means the same directory wherever `nowline` is run from.
+ * process's, unless a caller passes its own); a config value against the
+ * config's root, the directory holding its `.config` (specs/paged-export.md
+ * D2), so a checked-in `asset-root: assets` means the same directory wherever
+ * `nowline` is run from.
  */
 function absoluteAssetRoot(
     value: string | undefined,
     fromFlag: boolean,
-    rcPath: string | undefined,
+    configRoot: string | undefined,
     cwd?: string,
 ): string | undefined {
     if (value === undefined) return undefined;
-    if (fromFlag || rcPath === undefined) return path.resolve(cwd ?? '.', value);
-    return path.resolve(path.dirname(rcPath), value);
+    if (fromFlag || configRoot === undefined) return path.resolve(cwd ?? '.', value);
+    return path.resolve(configRoot, value);
+}
+
+/**
+ * A config font resolved against the config's root when it is a relative
+ * path, by the font resolver's own test (`loadFlag` in export-core); an alias
+ * such as `dejavu`, or an absolute path, is kept as written.
+ */
+function configFontPath(
+    value: string | undefined,
+    configRoot: string | undefined,
+): string | undefined {
+    if (value === undefined || configRoot === undefined) return value;
+    const looksLikePath =
+        value.startsWith('.') ||
+        value.includes('/') ||
+        value.includes('\\') ||
+        value.endsWith('.ttf') ||
+        value.endsWith('.otf') ||
+        value.endsWith('.ttc');
+    if (!looksLikePath || path.isAbsolute(value)) return value;
+    return path.resolve(configRoot, value);
 }
 
 // ---- Error text -------------------------------------------------------------
 
 /**
- * An {@link OptionError} in the CLI's wording, naming the flag or `.nowlinerc`
+ * An {@link OptionError} in the CLI's wording, naming the flag or config
  * key the value came from: `nowline: invalid --width "abc". Must be an integer
  * ≥ 320.` The templates are the ones the CLI used before the schema, so
  * scripts that match them keep working.
@@ -362,7 +389,7 @@ function describeSource(source: OptionError['source']): string {
         case 'setting':
             return source.name;
         case 'rc':
-            return `.nowlinerc ${source.key}`;
+            return `config ${source.key}`;
     }
 }
 

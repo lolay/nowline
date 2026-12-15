@@ -17,6 +17,7 @@ vi.mock('../src/cli.js', async (importOriginal) => ({
     ensureCli: vi.fn(async () => '0.0.0-test'),
 }));
 
+import { resolveConfigInput } from '../src/config.js';
 import { runFileMode } from '../src/file-mode.js';
 import { runMarkdownMode } from '../src/markdown-mode.js';
 
@@ -123,22 +124,35 @@ describeBuilt('markdown mode against the built CLI', { timeout: 30_000 }, () => 
 
     async function run(source: string, theme?: 'light' | 'dark') {
         await fs.writeFile(path.join(docs, 'roadmap.md'), fence(source), 'utf-8');
-        const result = await runMarkdownMode({
-            mode: 'markdown',
-            files: '**/*.md',
-            outputDir: '.nowline/',
-            format: 'svg',
-            theme,
-            now: '-',
-            extraArgs: [],
-        });
+        const inputs = await resolveConfigInput(
+            {
+                mode: 'markdown',
+                files: '**/*.md',
+                outputDir: '.nowline/',
+                format: 'svg',
+                theme,
+                now: '-',
+                flags: {},
+                extraArgs: [],
+            },
+            workdir,
+        );
+        const result = await runMarkdownMode(inputs);
         const [image] = result.changedFiles.filter((f) => f.endsWith('.svg'));
         const svg = image ? await fs.readFile(path.join(workdir, image), 'utf-8') : undefined;
         return { result, svg };
     }
 
-    it("applies the repo's .nowlinerc theme when the theme input is unset", async () => {
-        await fs.writeFile(path.join(workdir, '.nowlinerc'), 'theme: dark\n', 'utf-8');
+    /** Write `theme: dark` to `<dir>/.config/nowline.yaml`. */
+    async function writeDarkConfig(dir: string): Promise<void> {
+        await fs.mkdir(path.join(dir, '.config'), { recursive: true });
+        await fs.writeFile(path.join(dir, '.config', 'nowline.yaml'), 'theme: dark\n', 'utf-8');
+    }
+
+    it("applies the repo's config file theme to a block in a subdirectory", async () => {
+        // The markdown is in docs/, where the CLI's own lookup finds no
+        // .config/: the action passes the repo-root file as --config.
+        await writeDarkConfig(workdir);
         const { result, svg } = await run(SINGLE_BLOCK);
 
         expect(result.failed).toBe(0);
@@ -146,15 +160,15 @@ describeBuilt('markdown mode against the built CLI', { timeout: 30_000 }, () => 
         expect(svg).not.toBe(cliRender(SINGLE_BLOCK, workdir, 'light'));
     });
 
-    it('lets an explicit theme input override the .nowlinerc theme', async () => {
-        await fs.writeFile(path.join(workdir, '.nowlinerc'), 'theme: dark\n', 'utf-8');
+    it('lets an explicit theme input override the config file theme', async () => {
+        await writeDarkConfig(workdir);
         const { result, svg } = await run(SINGLE_BLOCK, 'light');
 
         expect(result.failed).toBe(0);
         expect(svg).toBe(cliRender(SINGLE_BLOCK, workdir, 'light'));
     });
 
-    it('renders with the CLI default theme when neither input nor rc sets one', async () => {
+    it('renders with the CLI default theme when neither input nor config sets one', async () => {
         const { result, svg } = await run(SINGLE_BLOCK);
 
         expect(result.failed).toBe(0);
@@ -177,24 +191,31 @@ describeBuilt('markdown mode against the built CLI', { timeout: 30_000 }, () => 
         expect((await fs.readdir(docs)).sort()).toEqual(['partner.nowline', 'roadmap.md']);
     });
 
-    it('keeps identical blocks under different .nowlinerc files in separate images', async () => {
+    it('keeps identical blocks under different config files in separate images', async () => {
         // Regression: the slug is the block text alone, so before images were
         // kept per directory the second file overwrote the first's image.
         const dark = path.join(workdir, 'dark');
         const light = path.join(workdir, 'light');
         await fs.mkdir(dark);
         await fs.mkdir(light);
-        await fs.writeFile(path.join(dark, '.nowlinerc'), 'theme: dark\n', 'utf-8');
+        // The repo root has no config file, so the action passes no --config
+        // and each render's own lookup finds dark/.config/ or nothing.
+        await writeDarkConfig(dark);
         await fs.writeFile(path.join(dark, 'a.md'), fence(SINGLE_BLOCK), 'utf-8');
         await fs.writeFile(path.join(light, 'b.md'), fence(SINGLE_BLOCK), 'utf-8');
-        const inputs = {
-            mode: 'markdown',
-            files: '**/*.md',
-            outputDir: '.nowline/',
-            format: 'svg',
-            now: '-',
-            extraArgs: [],
-        } as const;
+        const inputs = await resolveConfigInput(
+            {
+                mode: 'markdown',
+                files: '**/*.md',
+                outputDir: '.nowline/',
+                format: 'svg',
+                now: '-',
+                flags: {},
+                extraArgs: [],
+            },
+            workdir,
+        );
+        expect(inputs.flags.config).toBeUndefined();
 
         const first = await runMarkdownMode(inputs);
 
@@ -220,20 +241,26 @@ describeBuilt('markdown mode against the built CLI', { timeout: 30_000 }, () => 
         expect(second).toMatchObject({ rendered: 2, failed: 0, changedFiles: [] });
     });
 
-    it("applies the repo's .nowlinerc theme in file mode too when the theme input is unset", async () => {
-        await fs.writeFile(path.join(workdir, '.nowlinerc'), 'theme: dark\n', 'utf-8');
+    it("applies the repo's config file theme in file mode too when the theme input is unset", async () => {
+        await writeDarkConfig(workdir);
         await fs.writeFile(path.join(workdir, 'roadmap.nowline'), SINGLE_BLOCK, 'utf-8');
 
-        const result = await runFileMode({
-            mode: 'file',
-            input: 'roadmap.nowline',
-            output: 'roadmap.svg',
-            files: '**/*.md',
-            outputDir: '.nowline/',
-            format: 'svg',
-            now: '-',
-            extraArgs: [],
-        });
+        const result = await runFileMode(
+            await resolveConfigInput(
+                {
+                    mode: 'file',
+                    input: 'roadmap.nowline',
+                    output: 'roadmap.svg',
+                    files: '**/*.md',
+                    outputDir: '.nowline/',
+                    format: 'svg',
+                    now: '-',
+                    flags: {},
+                    extraArgs: [],
+                },
+                workdir,
+            ),
+        );
 
         expect(result.failed).toBe(0);
         const svg = await fs.readFile(path.join(workdir, 'roadmap.svg'), 'utf-8');

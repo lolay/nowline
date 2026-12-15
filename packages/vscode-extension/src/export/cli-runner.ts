@@ -17,7 +17,7 @@ export interface RunExportArgs {
     sourceUri: vscode.Uri;
     /** The `nowline.export.*` settings the user set; an untouched default is absent. */
     settings: ExportSettings;
-    /** The export-only options resolved over the settings and the `.nowlinerc`. */
+    /** The export-only options resolved over the settings and the config file. */
     options: ResolvedExportOptions;
     outputChannel: vscode.OutputChannel;
     /**
@@ -83,7 +83,12 @@ export async function runExportCommand(args: RunExportArgs): Promise<void> {
         );
         outputChannel.appendLine(`$ ${quote(cliPath)} ${cliArgs.map(quote).join(' ')}`);
         try {
-            await runCli(cliPath, cliArgs, sourceDir, outputChannel);
+            // The CLI looks for `.config/nowline.yaml` in its working
+            // directory, so it runs in the workspace folder, where the
+            // extension looks too (specs/paged-export.md D2). The paths it is
+            // given are absolute.
+            const cwd = vscode.workspace.getWorkspaceFolder(sourceUri)?.uri.fsPath ?? sourceDir;
+            await runCli(cliPath, cliArgs, cwd, outputChannel);
         } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
             outputChannel.appendLine(`Export failed: ${message}`);

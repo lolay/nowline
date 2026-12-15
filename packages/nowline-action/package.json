@@ -49,6 +49,7 @@
     },
     "devDependencies": {
         "@nowline/cli": "workspace:*",
+        "@nowline/config": "workspace:*",
         "@nowline/layout": "workspace:*",
         "@types/mdast": "^4.0.4",
         "@types/node": "^26.6.11",
