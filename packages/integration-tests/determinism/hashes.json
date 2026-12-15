@@ -77,7 +77,7 @@
             "icu": true
         },
         "dependencies:json": {
-            "node": "bdd378334fb2ded280d6266a4f34a6a33a2fb24af1d74b7b2d40b7c93eef868d",
+            "node": "6c46cbb9745f709de0e34786caa6deb42e4a9ef61bc467b506e4484816d5febc",
             "icu": false
         },
         "dependencies:mermaid": {
@@ -242,7 +242,7 @@
             "icu": true
         },
         "platform-2026-dark:json": {
-            "node": "a63319d33e2eda47199fd3841d0a3010000b3f74c916e00482715150d2017dc3",
+            "node": "85045a52c8efc0053b52f1ece56da5a93844fed0d799f821010e3f00f7c7579c",
             "icu": false
         },
         "platform-2026-dark:mermaid": {
@@ -275,7 +275,7 @@
             "icu": true
         },
         "platform-2026:json": {
-            "node": "a63319d33e2eda47199fd3841d0a3010000b3f74c916e00482715150d2017dc3",
+            "node": "85045a52c8efc0053b52f1ece56da5a93844fed0d799f821010e3f00f7c7579c",
             "icu": false
         },
         "platform-2026:mermaid": {
