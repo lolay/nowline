@@ -468,6 +468,9 @@ function emitParallel(
         } else if (child.$type === 'GroupBlock') {
             drops.group += 1;
             emitGroup(child, breadcrumb, drops, out, { prevIds: entryIds }, ctx);
+        } else if (child.$type === 'ParallelBlock') {
+            drops.parallel += 1;
+            emitParallel(child, breadcrumb, drops, out, { prevIds: entryIds }, ctx);
         } else if (child.$type === 'DescriptionDirective') {
             drops.description += 1;
         }

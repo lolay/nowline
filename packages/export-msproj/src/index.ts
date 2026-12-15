@@ -30,6 +30,7 @@ import type {
     MilestoneDeclaration,
     NowlineFile,
     ParallelBlock,
+    ParallelContent,
     PersonDeclaration,
     SwimlaneContent,
     SwimlaneDeclaration,
@@ -434,12 +435,13 @@ function walkSequence(
 }
 
 /**
- * Writes one lane or group child and returns the UIDs that end it. `entry`
- * links to the previous node; `inheritedAfter` is a parallel's own `after:`,
- * which each of its tracks carries since the parallel has no task.
+ * Writes one lane, group or parallel child and returns the UIDs that end it.
+ * `entry` links to the previous node; `inheritedAfter` is the enclosing
+ * parallels' `after:`, which each of their tracks carries since a parallel
+ * has no task.
  */
 function walkNode(
-    child: SwimlaneContent | GroupContent,
+    child: SwimlaneContent | GroupContent | ParallelContent,
     entry: number[],
     inheritedAfter: string[],
     outline: number,
@@ -455,7 +457,7 @@ function walkNode(
         return [emitGroup(child, entry, inheritedAfter, outline, ctx, drops, tasks, schedule)];
     }
     if (child.$type === 'ParallelBlock') {
-        return walkParallel(child, entry, outline, ctx, drops, tasks, schedule);
+        return walkParallel(child, entry, inheritedAfter, outline, ctx, drops, tasks, schedule);
     }
     // A lane's or group's description is its summary task's Notes.
     return entry;
@@ -514,13 +516,16 @@ function ownerRefsOf(keyword: string, host: PropertyHost, ctx: WalkCtx): string[
 function walkParallel(
     parallel: ParallelBlock,
     entry: number[],
+    inheritedAfter: string[],
     outline: number,
     ctx: WalkCtx,
     drops: DropCounts,
     tasks: TaskRow[],
     schedule: RoadmapSchedule,
 ): number[] {
-    const after = getProps(parallel, 'after') as string[];
+    // A parallel nested in a parallel has no task either, so its tracks
+    // carry the outer block's `after:` as well as its own.
+    const after = [...inheritedAfter, ...(getProps(parallel, 'after') as string[])];
     if (getProps(parallel, 'before').length > 0) drops.before += 1;
     // A parallel has no task to carry its description, link or owner.
     if (descriptionText(parallel) !== undefined) drops.description += 1;
@@ -528,7 +533,7 @@ function walkParallel(
     if (hasProp(withDefaults('parallel', parallel, ctx.defaults), 'owner')) drops.owner += 1;
     const ends: number[] = [];
     for (const track of parallel.content) {
-        if (track.$type === 'ItemDeclaration' || track.$type === 'GroupBlock') {
+        if (track.$type !== 'DescriptionDirective') {
             ends.push(...walkNode(track, entry, after, outline, ctx, drops, tasks, schedule));
         }
     }

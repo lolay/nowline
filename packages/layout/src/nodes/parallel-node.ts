@@ -28,7 +28,7 @@ import {
     type TrackCursor,
 } from '../layout-context.js';
 import { resolveOwnerDisplay } from '../owner-display.js';
-import { earliestBeforeCap } from '../start-rules.js';
+import { earliestBeforeCap, resolvePinnedOrSequentialStart } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedParallel, PositionedTrackChild } from '../types.js';
 import { waveFloorX } from '../wave-layout.js';
@@ -62,10 +62,18 @@ export class ParallelNode {
         const { node } = this;
         const { helpers } = this;
         const style = resolveStyle('parallel', node.properties, ctx.styleCtx);
-        // The block's own wave and its lead wave floor the shared start
-        // (specs/waves.md §5.1); each track is floored again by its own
-        // wave where it is placed. A no-op without waves.
-        const startX = waveFloorX(node, cursor.x, ctx);
+        // The block starts after every `after:` term, then its own wave and
+        // its lead wave floor the shared start (specs/waves.md §5.1); each
+        // track is floored again by its own wave where it is placed. A lane
+        // or group child's cursor already sits there (`resolveChildStart`),
+        // so this is the identity for it; a parallel's parallel track starts
+        // at the outer block's start, so this is where its `after:` applies,
+        // as for a group track (specs/scheduler-unification.md §8 decision 5).
+        const startX = waveFloorX(
+            node,
+            resolvePinnedOrSequentialStart(node.properties, cursor.x, ctx),
+            ctx,
+        );
         const afterDate = pickInlineDate(inlineDateTerms(node.properties, 'after', ctx));
         const beforeRaw = inlineDateTerms(node.properties, 'before', ctx);
         const beforeDate = pickInlineDate(beforeRaw);
@@ -102,7 +110,7 @@ export class ParallelNode {
         const tracks = node.content
             .filter((child) => child.$type !== 'DescriptionDirective')
             .map((child, childIndex) => ({
-                child: child as ItemDeclaration | GroupBlock,
+                child: child as ItemDeclaration | GroupBlock | ParallelBlock,
                 flowKey: `${previousFlowKey}/par:${parId}#${childIndex}`,
             }));
         const rows = packTracks(tracks, {
@@ -223,7 +231,7 @@ export class ParallelNode {
 
 /** One child of a parallel, in DSL order, with the flow key its track runs under. */
 interface TrackInput {
-    child: ItemDeclaration | GroupBlock;
+    child: ItemDeclaration | GroupBlock | ParallelBlock;
     flowKey: string;
 }
 

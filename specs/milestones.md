@@ -773,3 +773,7 @@ A plan that ships several milestones in one PR gets one review, after that PR me
 ## Beyond m4.16
 
 Hosted products (pro editor, free viewer, cloud MCP server, enterprise, FedRAMP) consume these OSS packages via npm but are built in separate, proprietary repos. See the commercial roadmap for that scope.
+
+### DSL candidates (unscheduled)
+
+- **`sequential` as an alias for `group`.** `group` and `parallel` read as a pair only once you know `group` means "in sequence". An alias is additive, so it could ship within `nowline v1`; retiring `group` would need `nowline v2`. The grammar change is one line, but the alias reaches further: the printer must keep the author's spelling for round-trips to hold, and the TextMate grammar, LSP completion, `default group` lines and diagnostics that name "group" all need a decision on which word they use.

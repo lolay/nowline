@@ -229,3 +229,30 @@ describe('exportMermaid — after: a group or a parallel', () => {
         expect(mermaidDate('bp1')).toBe('2026-03-30T00:00:00.000Z');
     });
 });
+
+describe('exportMermaid — a parallel nested in a parallel', () => {
+    const NESTED = `nowline v1
+
+roadmap nested "Nested" start:2026-03-02
+
+swimlane source "Source"
+  item x "X" duration:2w
+
+swimlane build "Build"
+  item k0 "K0" duration:1w
+  parallel outer
+    item a "A" duration:1w
+    parallel inner after:x
+      item b "B" duration:2w
+      item c "C" duration:3w
+  item join "Join" duration:1w
+`;
+
+    it("writes the inner block's tracks from the outer entry and its own after:", async () => {
+        const tasks = parseTasks(exportMermaid(await buildExportInputs(NESTED)));
+        const byId = new Map(tasks.map((t) => [t.id, t]));
+        expect(byId.get('a')?.start).toBe('after k0');
+        for (const id of ['b', 'c']) expect(byId.get(id)?.start).toBe('after k0 x');
+        expect(byId.get('join')?.start.split(' ').slice(1).sort()).toEqual(['a', 'b', 'c']);
+    });
+});
