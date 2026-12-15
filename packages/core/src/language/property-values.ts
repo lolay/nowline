@@ -24,11 +24,15 @@ import { isBreakKey } from './break-values.js';
 import { classifyCalendarDeclaration } from './calendar-declarations.js';
 import { isUnsetProp } from './default-props.js';
 import { isColorReference } from './include-colors.js';
+import { describeNode } from './validator-utils.js';
 import {
     CALENDAR_MODES as CALENDAR_MODE_LIST,
     COLOR_NAMES as COLOR_NAME_LIST,
     DURATION_RE,
     HEX_COLOR_RE,
+    HIDE_ENTITY_AST_TYPES,
+    HIDE_PARTS as HIDE_PART_LIST,
+    HIDE_PARTS_BY_ENTITY,
     NON_WORKING_DISPLAYS,
     PERCENTAGE_RE,
     POSITIVE_DECIMAL_FRACTION_RE,
@@ -49,6 +53,8 @@ const STYLE_PROP_KEYS: ReadonlySet<string> = new Set(STYLE_PROP_KEY_LIST);
 const NON_WORKING_VALUES: ReadonlySet<string> = new Set(NON_WORKING_DISPLAYS);
 const COLOR_NAMES: ReadonlySet<string> = new Set(COLOR_NAME_LIST);
 const CALENDAR_MODES: ReadonlySet<string> = new Set(CALENDAR_MODE_LIST);
+const HIDE_PARTS: ReadonlySet<string> = new Set(HIDE_PART_LIST);
+const HIDE_ALLOWED = [UNSET_VALUE, ...HIDE_PART_LIST].join(', ');
 const STYLE_PROP_ENUMS: Record<string, ReadonlySet<string>> = Object.fromEntries(
     Object.entries(STYLE_PROP_ENUM_LISTS).map(([key, values]) => [key, new Set(values)]),
 );
@@ -296,6 +302,10 @@ export function checkPropertyValues(prop: EntityProperty, accept: ValidationAcce
             // Same handling as capacity-icon.
             break;
 
+        case 'hide':
+            checkHideValue(prop, accept);
+            break;
+
         case 'non-working':
             // Raw on an entity line the key is Rule 20's error alone
             // (checkNoRawStyleProperties); the value is checked where the
@@ -344,6 +354,26 @@ export function checkStylePropertyEnum(
     const key = propKey(prop);
     const val = prop.value;
 
+    if (key === 'hide') {
+        checkHideValue(prop, accept);
+        return;
+    }
+    // Only `hide:` takes a list in a style block.
+    if (val === undefined) {
+        if (STYLE_PROP_KEYS.has(key)) {
+            acceptTr(accept, 'error', { node: prop, property: 'values' }, 'NL.E0802', {
+                value: `[${prop.values.join(', ')}]`,
+                key,
+                allowed: STYLE_PROP_ENUMS[key]
+                    ? [...STYLE_PROP_ENUMS[key]].join(', ')
+                    : 'one value',
+            });
+        } else if (unknownKeys) {
+            acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.E0803', { key });
+        }
+        return;
+    }
+
     if (key === 'bg' || key === 'fg' || key === 'text') {
         if (!isColorValue(val)) {
             acceptTr(accept, 'error', { node: prop, property: 'value' }, 'NL.E0801', {
@@ -365,6 +395,83 @@ export function checkStylePropertyEnum(
     } else if (unknownKeys && !STYLE_PROP_KEYS.has(key)) {
         acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.E0803', { key });
     }
+}
+
+/**
+ * `hide:` on a `default` line, an entity line or in a style block: `none`
+ * alone, or one or more of `HIDE_PARTS` (NL.E0802 for any other name,
+ * NL.E0415 for `none` in a list, NL.E0408 for an empty list). On an entity's
+ * line or its `default` line, a part that entity does not draw warns
+ * (NL.W0703); a style block may be shared by entities that draw different
+ * parts, so its parts are not checked against one.
+ */
+function checkHideValue(prop: EntityProperty | StyleProperty, accept: ValidationAcceptor): void {
+    const key = propKey(prop);
+    const val = prop.value;
+    const drawn = hideEntity(prop);
+    const checkPart = (part: string, index?: number): void => {
+        if (!drawn || drawn.parts.includes(part)) return;
+        acceptTr(
+            accept,
+            'warning',
+            { node: prop, property: index === undefined ? 'value' : 'values', index },
+            'NL.W0703',
+            {
+                key,
+                entityType: drawn.entityType,
+                entity: drawn.entity,
+                part,
+                parts: drawn.parts,
+            },
+        );
+    };
+    if (val !== undefined) {
+        if (val !== UNSET_VALUE && !HIDE_PARTS.has(val)) {
+            acceptTr(accept, 'error', { node: prop, property: 'value' }, 'NL.E0802', {
+                value: val,
+                key,
+                allowed: HIDE_ALLOWED,
+            });
+        } else if (val !== UNSET_VALUE) {
+            checkPart(val);
+        }
+        return;
+    }
+    if (prop.values.length === 0) {
+        acceptTr(accept, 'warning', { node: prop }, 'NL.E0408', { key });
+        return;
+    }
+    prop.values.forEach((value, index) => {
+        if (value === UNSET_VALUE) {
+            acceptTr(accept, 'error', { node: prop, property: 'values', index }, 'NL.E0415', {
+                key,
+            });
+        } else if (!HIDE_PARTS.has(value)) {
+            acceptTr(accept, 'error', { node: prop, property: 'values', index }, 'NL.E0802', {
+                value,
+                key,
+                allowed: HIDE_ALLOWED,
+            });
+        } else {
+            checkPart(value, index);
+        }
+    });
+}
+
+// The entity a `hide:` property sits on and the parts it draws, or undefined
+// in a style block or on an entity that reads no `hide:` (rule 20 and
+// `checkDefaultDeclaration` report those).
+function hideEntity(
+    prop: EntityProperty | StyleProperty,
+): { entityType: string; entity: string; parts: readonly string[] } | undefined {
+    const parent = prop.$container as AstNode & { name?: string; title?: string };
+    const entityType = isDefaultDeclaration(parent)
+        ? parent.entityType
+        : HIDE_ENTITY_AST_TYPES[parent.$type];
+    const parts = entityType === undefined ? undefined : HIDE_PARTS_BY_ENTITY[entityType];
+    if (entityType === undefined || parts === undefined) return undefined;
+    const entity = isDefaultDeclaration(parent) ? `"default ${entityType}"` : describeNode(parent);
+    return { entityType, entity, parts };
 }
 
 // A color key's value: a built-in name, alias or `none`, a hex value, or the

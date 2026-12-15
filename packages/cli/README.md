@@ -327,7 +327,7 @@ Every node carries `$type`, `$position`, and the properties defined by the corre
 
 - **Indent:** 2 spaces.
 - **Positional order on declaration lines:** `id` → `title` → keyed properties.
-- **Keyed-property order:** `date, length, on, duration, status, owner, after, before, remaining, labels, style, link, (any remaining keys, alphabetical)`.
+- **Keyed-property order:** `date, length, on, duration, status, owner, after, before, remaining, labels, style, hide, link, (any remaining keys, alphabetical)`.
 - **List shape:** single-element lists render as bare (`labels:enterprise`); multi-element lists use bracket form (`labels:[enterprise, security]`).
 - **`description` sub-directive:** rendered on its own line indented one level under its host.
 - **Comments:** not preserved across round-trips. Documented limitation; a follow-up grammar ticket will add trivia support.

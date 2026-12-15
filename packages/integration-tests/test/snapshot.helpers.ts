@@ -84,6 +84,9 @@ export const SAMPLES: SampleSpec[] = [
     },
     // m6: pins every shape of `capacity:` + `capacity-icon:` for items (matrix in tests/).
     { name: 'capacity-items', sourceFile: 'capacity-items.nowline', dir: 'tests', theme: 'light' },
+    // `hide:` on items: each way to set it, and the parts it hides.
+    { name: 'item-hide', sourceFile: 'item-hide.nowline', dir: 'tests', theme: 'light' },
+    { name: 'container-hide', sourceFile: 'container-hide.nowline', dir: 'tests', theme: 'light' },
     // m7: lane-level `capacity:N` badges across the same icon matrix.
     { name: 'capacity-lanes', sourceFile: 'capacity-lanes.nowline', dir: 'tests', theme: 'light' },
     // lolay/nowline#59: titles word-wrap to two lines inside the bar before spilling right.

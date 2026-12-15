@@ -1,0 +1,7 @@
+```release-note:added
+`hide:` leaves parts of an item's caption out while keeping their effect: `hide:remaining` keeps the progress strip, `hide:[owner, duration]` keeps the bar width. Values are `remaining`, `duration`, `size`, `owner` and `capacity`, or `none`. Set it in a `style` block, on `default item`, or on the item's own line; the nearest one wins. Swimlanes take `hide:owner` and `hide:capacity` (the frame tab badges; the utilization underline stays), groups and parallels `hide:owner`, the same three ways.
+```
+
+```release-note:changed
+A `style` block property can hold a list (`hide: [owner, duration]`), so its AST JSON node has a `values` array alongside `value`.
+```

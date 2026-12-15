@@ -34,7 +34,7 @@ import { footnoteNumbersOn, type LayoutContext, type LayoutHelpers } from '../la
 import { resolveLinkTarget } from '../link-target.js';
 import { type OwnerDisplay, resolveOwnerDisplay } from '../owner-display.js';
 import { laneOverrun, resolveChildStart, resolvePinnedOrSequentialStart } from '../start-rules.js';
-import { resolveStyle } from '../style-resolution.js';
+import { entityHide, resolveStyle } from '../style-resolution.js';
 import type {
     BoundingBox,
     PositionedCapacity,
@@ -166,7 +166,16 @@ export class SwimlaneNode {
         // Resolve lane capacity early — its width feeds into the
         // chiclet's right-edge collision calculation, which determines
         // whether the first row sits at TAB_TOP_Y or TAB_BOTTOM_Y.
-        const { capacity, badgeWidthPx } = resolveLaneCapacity(lane, style, ctx.symbols);
+        // `hide:` drops the owner badge and the capacity badge from the tab;
+        // the capacity still drives the utilization underline.
+        const hide = entityHide(lane.properties, style);
+        const { capacity, badgeWidthPx: capacityBadgeWidthPx } = resolveLaneCapacity(
+            lane,
+            style,
+            ctx.symbols,
+        );
+        const capacityShown = !hide.has('capacity');
+        const badgeWidthPx = capacityShown ? capacityBadgeWidthPx : 0;
         // Footnote indicators (the small "1, 2" red text in the upper
         // right of the chiclet) need to be reserved in the chiclet's
         // width too, otherwise they paint on top of the owner / badge
@@ -186,7 +195,7 @@ export class SwimlaneNode {
         // lane box sits at x 0 (`box` below); finalize sets only widths.
         const boxX = 0;
         // A lane without its own `owner:` takes `default swimlane owner:`.
-        const owner = resolveLaneOwner(lane, ctx);
+        const owner = hide.has('owner') ? undefined : resolveLaneOwner(lane, ctx);
         const linkTarget = resolveLinkTarget(propValue(lane.properties, 'link'));
         const title = lane.title ?? lane.name ?? '';
         // The lane's own `icon:` leads its title in the tab.
@@ -315,7 +324,7 @@ export class SwimlaneNode {
                 ...(icon && tab ? { icon } : {}),
                 ...(link ? { link } : {}),
                 footnoteIndicators,
-                capacity,
+                capacity: capacityShown ? capacity : null,
                 tab,
                 utilization,
                 ...(overrun ? { overflowBox: overrun.box, overflowAnchorId: overrun.ref } : {}),

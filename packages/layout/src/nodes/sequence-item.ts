@@ -107,6 +107,7 @@ export function sequenceItem(
         metaText,
         ownerDisplay,
         capacity,
+        hiddenCapacity,
         capacityTrailingWidth,
         metaRuns,
         metaStyleExtraWidth,
@@ -487,6 +488,7 @@ export function sequenceItem(
     // icon-free models keep their exact shape).
     if (caption.icon) result.icon = caption.icon;
     if (measure.statusIcon) result.statusIcon = measure.statusIcon;
+    if (hiddenCapacity !== undefined) result.hiddenCapacity = hiddenCapacity;
     // Wave fields exist only in a roadmap with waves (omitted, never
     // undefined, so wave-free models keep their exact shape).
     const waveRole = waveRoleOf(node, ctx);

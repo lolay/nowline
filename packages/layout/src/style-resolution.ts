@@ -65,7 +65,35 @@ function entityStyleToResolved(e: EntityStyle, theme: Theme): ResolvedStyle {
         timelinePosition: 'top',
         minorGrid: false,
         nonWorking: 'hide',
+        hide: [],
     };
+}
+
+/**
+ * The list a `hide:` property sets: `none` (or `[]`) is the empty list, any
+ * other single value a one-element list. A later layer replaces it whole.
+ */
+export function hideList(prop: { value?: string; values: readonly string[] }): readonly string[] {
+    if (prop.value !== undefined) return prop.value === 'none' ? [] : [prop.value];
+    return prop.values.filter((v) => v !== 'none');
+}
+
+// An empty list (`hide: []`) sets nothing (NL.E0408): the next layer applies.
+function setsHide(prop: { value?: string; values: readonly string[] }): boolean {
+    return prop.value !== undefined || prop.values.length > 0;
+}
+
+/**
+ * The parts an entity hides: `hide:` on its own line wins over its style
+ * chain's (specs/dsl.md rule 20 lets an item, swimlane, group or parallel set
+ * this one style key itself).
+ */
+export function entityHide(
+    properties: readonly { key: string; value?: string; values: readonly string[] }[],
+    style: ResolvedStyle,
+): ReadonlySet<string> {
+    const own = properties.find((p) => propKey(p) === 'hide' && setsHide(p));
+    return new Set(own ? hideList(own) : style.hide);
 }
 
 // Apply a single style property (from `style` blocks, `default` blocks, or
@@ -199,7 +227,15 @@ function applyStyleDecl(
 ): void {
     if (!decl) return;
     for (const p of decl.properties as StyleProperty[]) {
-        const field = applyProp(target, propKey(p), p.value, ctx);
+        const key = propKey(p);
+        // `hide:` sets no authored field: no entity draws it as a style
+        // (persons, sizes and markers would otherwise count it authored).
+        if (key === 'hide') {
+            if (setsHide(p)) target.hide = hideList(p);
+            continue;
+        }
+        if (p.value === undefined) continue;
+        const field = applyProp(target, key, p.value, ctx);
         if (field) set?.add(field);
     }
 }
@@ -212,7 +248,9 @@ function applyProperties(
 ): void {
     for (const p of props) {
         const key = propKey(p);
-        if (p.value !== undefined) {
+        if (key === 'hide') {
+            if (setsHide(p)) target.hide = hideList(p);
+        } else if (p.value !== undefined) {
             const field = applyProp(target, key, p.value, ctx);
             if (field) set?.add(field);
         }

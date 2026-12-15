@@ -25,7 +25,9 @@ Items need \`duration:\` or \`size:\`. Use 2-space indentation under parents.
 
 ## Item properties
 
-\`duration:\` (or \`size:\`), \`status:\`, \`remaining:\`, \`owner:\`, \`wave:\`, \`after:\`, \`before:\`, \`labels:\`, \`link:\`, \`style:\`.
+\`duration:\` (or \`size:\`), \`status:\`, \`remaining:\`, \`owner:\`, \`wave:\`, \`after:\`, \`before:\`, \`labels:\`, \`link:\`, \`style:\`, \`hide:\`.
+
+\`hide:\` drops parts of the item's caption and keeps their effect: \`hide:remaining\` keeps the progress strip, \`hide:[owner, duration]\` keeps the bar width. Values: \`remaining\`, \`duration\`, \`size\`, \`owner\`, \`capacity\`, or \`none\`. Set it on \`default item\` for every item. A swimlane can hide \`owner\` and \`capacity\` (its tab badges; utilization still draws), a group or parallel \`owner\`, the same way.
 
 There is NO \`progress:\` or \`color:\` key. Show completion with \`status:\` + \`remaining:\`; set visuals with a \`style:\` reference (see full reference).
 

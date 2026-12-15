@@ -29,7 +29,7 @@ import {
 } from '../layout-context.js';
 import { resolveOwnerDisplay } from '../owner-display.js';
 import { earliestBeforeCap, resolvePinnedOrSequentialStart } from '../start-rules.js';
-import { resolveStyle } from '../style-resolution.js';
+import { entityHide, resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedParallel, PositionedTrackChild } from '../types.js';
 import { waveFloorX } from '../wave-layout.js';
 import {
@@ -79,14 +79,17 @@ export class ParallelNode {
         const beforeDate = pickInlineDate(beforeRaw);
         const title = node.title ?? node.name;
         const footnotes = footnoteNumbersOn(node.name, ctx);
-        const owner = resolveOwnerDisplay(
-            // A block without its own `owner:` takes `default parallel owner:`.
-            propValue(
-                withDefaultProps('parallel', node.properties, ctx.styleCtx.defaults),
-                'owner',
-            ),
-            ctx,
-        );
+        // `hide:owner` leaves the owner out of the header, as if unset.
+        const owner = entityHide(node.properties, style).has('owner')
+            ? undefined
+            : resolveOwnerDisplay(
+                  // A block without its own `owner:` takes `default parallel owner:`.
+                  propValue(
+                      withDefaultProps('parallel', node.properties, ctx.styleCtx.defaults),
+                      'owner',
+                  ),
+                  ctx,
+              );
         // The parallel's own `icon:` leads its title in the header.
         const icon = resolveEntityIcon(style.icon, ctx.symbols);
         const chrome = containerChrome({
