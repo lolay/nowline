@@ -8,7 +8,7 @@ Plan, don't implement. Write [`../paged-export.md`](../paged-export.md) in the s
 
 1. **Review gate first.** [`../milestones.md`](../milestones.md) "Review gate": m4.17 and m4.18 landed after the last review (r3). Ask the Owner whether to run the review before planning. Don't waive it yourself; m4.18's plan already had it waived once.
 2. **Read first:** `AGENTS.md`, [`../principles.md`](../principles.md), [`../pptx-export.md`](../pptx-export.md) (Design, Decision log, Deviations), [`../rendering.md`](../rendering.md), [`../cli.md`](../cli.md) (including Font resolution), [`../surface-options.md`](../surface-options.md), [`../mcp-tool-names.md`](../mcp-tool-names.md), `packages/export-core/src/pdf-page.ts`, `packages/export-core/src/units.ts`, `packages/export-core/src/fonts/resolve.ts`, `packages/config/src/{surface-options,export-options,load-config}.ts`, `packages/cli/src/cli/args.ts`, `packages/nowline-action/{action.yml,src/}`.
-3. **Delete this file when you're done.** Cut your plan branch from `run/pptx-export` (where this file lives) and delete `specs/handoffs/handoff-m4.19-paged-export.md` in your plan PR's last commit, so only `specs/paged-export.md` (plus the milestone entry) lands on `main`.
+3. **Delete this file when you're done.** Delete `specs/handoffs/handoff-m4.19-paged-export.md` in your plan PR's last commit, so `main` keeps `specs/paged-export.md` (plus the milestone entry) and not this handoff.
 
 Everything under "Decided" was settled with the Owner. Don't reopen it; flag a conflict if the code contradicts it.
 
