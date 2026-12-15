@@ -43,6 +43,7 @@
         "@nowline/export-msproj": "workspace:*",
         "@nowline/export-pdf": "workspace:*",
         "@nowline/export-png": "workspace:*",
+        "@nowline/export-pptx": "workspace:*",
         "@nowline/export-xlsx": "workspace:*",
         "@nowline/layout": "workspace:*",
         "@nowline/renderer": "workspace:*"

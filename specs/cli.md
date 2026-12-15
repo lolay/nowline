@@ -45,8 +45,8 @@ nowline <input> [options]
                          (required unless --init or --version or --help)
 
 I/O options
-  -f, --format <fmt>     Output format: svg, png, pdf, html, mermaid, xlsx, msproj,
-                         json, nowline
+  -f, --format <fmt>     Output format: svg, png, pdf, html, mermaid, xlsx, pptx,
+                         msproj, json, nowline
                          Default: inferred from -o extension, else .nowlinerc
                          `defaultFormat`, else svg
   -o, --output <path>    Output file path. Use `-` for stdout (Unix dash convention)
@@ -125,15 +125,18 @@ Render options
                          Include policy). `--serve` takes it too.
 
 Format-specific options
-  --page-size <size>     PDF page size: preset (letter | legal | tabloid |
-                         ledger | a1..a5 | b3..b5), `content` for auto-fit,
-                         or `WxHunit` for custom (e.g. 8.5x11in, 210x297mm).
-                         Default: letter. Like --orientation and --margin, an
+  --page-size <size>     PDF page size and PowerPoint slide size: preset
+                         (letter | legal | tabloid | ledger | a1..a5 |
+                         b3..b5), `content` for auto-fit, or `WxHunit` for
+                         custom (e.g. 8.5x11in, 210x297mm).
+                         Default: letter for PDF; 13.333x7.5in for pptx.
+                         A pptx slide must be 1 to 56 in each way, else
+                         exit 2. Like --orientation and --margin, an
                          invalid value is a usage error (exit 2) for every
-                         output format, not only PDF.
-  --orientation <name>   PDF orientation: portrait | landscape | auto.
-                         Default: auto.
-  --margin <length>      PDF page margin. Bare numbers are points;
+                         output format, not only PDF and pptx.
+  --orientation <name>   PDF and pptx orientation: portrait | landscape | auto.
+                         Default: auto for PDF; landscape for pptx.
+  --margin <length>      PDF and pptx page margin. Bare numbers are points;
                          length suffixes (in, mm, cm) are accepted.
                          Default: 36pt (½ inch).
   --font-sans <ref>      Sans font for PNG/PDF: TTF/OTF path, or alias
@@ -359,6 +362,7 @@ Recognized extension → format map (also the canonical-extension table for auto
 | `.html`, `.htm` | `html` |
 | `.md`, `.markdown` | `mermaid` |
 | `.xlsx` | `xlsx` |
+| `.pptx` | `pptx` |
 | `.xml` | **not inferred** — ambiguous; `-f msproj` is required |
 | any other | falls through to step 3 |
 
@@ -394,7 +398,7 @@ The exception is a default render output that resolves to the input file's real 
 - `-o -` is the only way to write to stdout (Unix dash convention; matches mmdc, d2, pandoc, ffmpeg). It never creates or writes a file, so a validator that embeds the CLI can use it as a side-effect-free way to get the output.
 - A run that fails validation (exit 1) writes nothing to stdout, so a caller can treat non-empty stdout as the output of a valid source.
 - Textual formats (svg, html, mermaid, json, .nowline, msproj) always work on stdout.
-- Binary formats (png, pdf, xlsx) on stdout: work if stdout is a pipe; refused with exit 2 if stdout is a TTY (`nowline: binary output (png) to terminal refused; use -o or pipe to a file`). Curl convention.
+- Binary formats (png, pdf, xlsx, pptx) on stdout: work if stdout is a pipe; refused with exit 2 if stdout is a TTY (`nowline: binary output (png) to terminal refused; use -o or pipe to a file`). Curl convention.
 
 ### Input
 
@@ -498,7 +502,7 @@ Each recognized key is the default for one flag, resolved flag > `.nowlinerc` > 
 | `theme` | `-t, --theme` | Same names and `greyscale` alias as the flag. Also read by `--serve`. |
 | `defaultFormat` | `-f, --format` | Step 3 of the format-resolution chain: used when neither `-f` nor a recognized `-o` extension is present. |
 | `width` | `-w, --width` | Integer ≥ 320. Best-effort maximum canvas width, passed to `LayoutOptions.width` (see [`rendering.md` § Canvas width](./rendering.md#canvas-width)). Also read by `--serve`. |
-| `pdfPageSize` | `--page-size` | Validated for every output format, like `pdfOrientation` and `pdfMargin`. |
+| `pdfPageSize` | `--page-size` | Validated for every output format, like `pdfOrientation` and `pdfMargin`. Sizes pptx slides too (as do `pdfOrientation` and `pdfMargin`). |
 | `pdfOrientation` | `--orientation` | |
 | `pdfMargin` | `--margin` | A bare number (YAML/JSON number or string) is points. |
 | `fontSans` / `fontMono` | `--font-sans` / `--font-mono` | Rank below `NOWLINE_FONT_SANS` / `NOWLINE_FONT_MONO` (see [Font resolution](#font-resolution)), not just below the flag. |

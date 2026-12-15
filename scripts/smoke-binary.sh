@@ -121,8 +121,9 @@ head -c 4 "$OUT.png" | od -An -c | grep -q 'P   N   G'
 "$BIN" "$EXAMPLE" -f html -o "$OUT.html"
 "$BIN" "$EXAMPLE" -f mermaid -o "$OUT.md"
 "$BIN" "$EXAMPLE" -f xlsx -o "$OUT.xlsx"
+"$BIN" "$EXAMPLE" -f pptx -o "$OUT.pptx"
 "$BIN" "$EXAMPLE" -f msproj -o "$OUT.xml"
-for ext in svg png pdf html md xlsx xml; do
+for ext in svg png pdf html md xlsx pptx xml; do
     test -s "$OUT.$ext" || { echo "empty: $OUT.$ext" >&2; exit 1; }
 done
 # MCP over stdio: the handshake, then a read of the in-chat preview resource,

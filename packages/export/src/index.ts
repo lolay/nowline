@@ -1,6 +1,6 @@
 // @nowline/export — the shared export kernel.
 //
-// The single code path from `.nowline` source to any of the eight export
+// The single code path from `.nowline` source to any of the nine export
 // artifacts (stageRoadmap: parse → resolve includes → load logo → schedule →
 // layout; then renderSvg → format adapter).
 // Every surface — the CLI, the `@nowline/mcp` server, the VS Code extension,
@@ -70,8 +70,17 @@ export class IncludeResolveError extends Error {
     }
 }
 
-/** The eight canonical export formats. Every surface produces exactly these. */
-export type ExportFormat = 'svg' | 'png' | 'pdf' | 'html' | 'mermaid' | 'xlsx' | 'msproj' | 'json';
+/** The nine canonical export formats. Every surface produces exactly these. */
+export type ExportFormat =
+    | 'svg'
+    | 'png'
+    | 'pdf'
+    | 'html'
+    | 'mermaid'
+    | 'xlsx'
+    | 'msproj'
+    | 'json'
+    | 'pptx';
 
 /**
  * The only environment-specific seam in the kernel. The host supplies I/O —
@@ -112,7 +121,7 @@ export interface RenderInputs {
     /**
      * Pinned font byte buffers — canonical export embeds the bundled DejaVu
      * pair. Required for formats that rasterize or embed fonts (png, pdf).
-     * Optional for text-only formats (svg, html, json, mermaid, msproj, xlsx).
+     * Optional for the formats that need no fonts (svg, html, json, mermaid, msproj, xlsx, pptx).
      */
     fonts?: ResolvedFontPair;
 
@@ -134,14 +143,14 @@ export interface RenderInputs {
 
     // ---- format-specific options ----------------------------------------
     /**
-     * PDF page size: a preset name, a custom dimensions string, or a value
+     * PDF page size, and the pptx slide size: a preset name, a custom dimensions string, or a value
      * already parsed with `parsePageSize` (so a caller can reject a bad one
      * before rendering).
      */
     pageSize?: import('@nowline/export-core').PdfPageSize | string;
-    /** PDF orientation. */
+    /** PDF orientation, and the pptx slide's (default landscape). */
     orientation?: import('@nowline/export-core').PdfOrientation;
-    /** PDF margin in points. */
+    /** PDF margin, and pptx slide margin, in points. */
     marginPt?: number;
     /** PNG pixel-density multiplier (default 1, `DEFAULT_PNG_SCALE` in `@nowline/export-png`). */
     pngScale?: number;
@@ -407,7 +416,7 @@ function toUtf8(text: string): Uint8Array {
  * It is `stageRoadmap` plus the kernel's error mapping, then `exportStaged`.
  *
  * Text formats (svg / json / html / mermaid / msproj) are returned as UTF-8
- * bytes; binary formats (png / pdf / xlsx) as their native bytes. Returning
+ * bytes; binary formats (png / pdf / xlsx / pptx) as their native bytes. Returning
  * Uint8Array for every format keeps the determinism gate able to `sha256` one
  * value per (fixture, format).
  */
@@ -434,7 +443,7 @@ export async function exportDocument(
  * (`exportDocument` maps them to the kernel's contract first); this applies
  * `noLinks`, `strict` and `onWarning` to the render only.
  *
- * The SVG is rendered only for the formats that use it (svg, html, png, pdf).
+ * The SVG is rendered only for the formats that use it (svg, html, pptx, png, pdf).
  */
 export async function exportStaged(
     stage: StagedRoadmap,
@@ -493,6 +502,18 @@ export async function exportStaged(
         const mod = await import('@nowline/export-xlsx');
         const bytes = await mod.exportXlsx(exportInputs, { generated: inputs.today });
         return bytes;
+    }
+
+    if (format === 'pptx') {
+        const svg = await portableSvg();
+        const mod = await import('@nowline/export-pptx');
+        return mod.exportPptx(exportInputs, svg, {
+            pageSize: inputs.pageSize,
+            orientation: inputs.orientation,
+            marginPt: inputs.marginPt,
+            generated: inputs.today,
+            onWarning: inputs.onNotice,
+        });
     }
 
     if (format === 'png') {

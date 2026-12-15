@@ -8,7 +8,7 @@ The `nowline` command-line tool parses, validates, and renders `.nowline` roadma
 ## Install
 
 A single `nowline` binary ships every export format (SVG, PNG, PDF, HTML,
-Markdown+Mermaid, XLSX, MS Project XML) plus AST round-trip
+Markdown+Mermaid, XLSX, PowerPoint, MS Project XML) plus AST round-trip
 (`json` ↔ `nowline`). Approximate size: ~95 to ~120 MB by
 platform (the bun runtime is ~85 to ~110 MB of that — see
 [`specs/cli-distribution.md`](../../specs/cli-distribution.md) for why
@@ -68,6 +68,7 @@ nowline roadmap.nowline -f pdf                   # writes ./roadmap.pdf
 nowline roadmap.nowline -f html                  # writes ./roadmap.html
 nowline roadmap.nowline -f mermaid               # writes ./roadmap.md
 nowline roadmap.nowline -f xlsx                  # writes ./roadmap.xlsx
+nowline roadmap.nowline -f pptx                  # writes ./roadmap.pptx (one slide of editable shapes)
 nowline roadmap.nowline -f msproj                # writes ./roadmap.xml
 nowline roadmap.nowline -o roadmap.pdf           # format inferred from extension
 nowline roadmap.nowline -o -                     # SVG → stdout (Unix dash)
@@ -90,7 +91,7 @@ nowline roadmap.nowline --headless               # bundled DejaVu fonts (determi
 
 | Flag                       | Default                                | Notes                                          |
 |----------------------------|----------------------------------------|------------------------------------------------|
-| `-f, --format <fmt>`       | inferred                               | `svg`, `png`, `pdf`, `html`, `mermaid`, `xlsx`, `msproj`, `json`, `nowline`. |
+| `-f, --format <fmt>`       | inferred                               | `svg`, `png`, `pdf`, `html`, `mermaid`, `xlsx`, `pptx`, `msproj`, `json`, `nowline`. |
 | `-o, --output <path>`      | `<cwd>/<input-base>.<format>`           | `-` for stdout. Existing files silently overwritten. |
 | `--input-format <fmt>`     | by extension; stdin → `nowline`        | `nowline` or `json`.                            |
 
@@ -124,9 +125,9 @@ nowline roadmap.nowline --headless               # bundled DejaVu fonts (determi
 
 | Flag                       | Default      | Applies to | Notes |
 |----------------------------|--------------|------------|-------|
-| `--page-size <size>`       | `letter`     | pdf        | Preset (`letter`, `legal`, `tabloid`, `ledger`, `a1`–`a5`, `b3`–`b5`), `content` for auto-fit, or `WxHunit` for custom (`8.5x11in`, `210x297mm`). |
-| `--orientation <name>`     | `auto`       | pdf        | `portrait` \| `landscape` \| `auto`. |
-| `--margin <length>`        | `36pt`       | pdf        | Page margin. Bare numbers are points; `0.5in`, `12mm`, `1cm` accepted. |
+| `--page-size <size>`       | `letter` (pdf), `13.333x7.5in` (pptx) | pdf, pptx | Preset (`letter`, `legal`, `tabloid`, `ledger`, `a1`–`a5`, `b3`–`b5`), `content` for auto-fit, or `WxHunit` for custom (`8.5x11in`, `210x297mm`). A pptx slide must be 1 to 56 in each way. |
+| `--orientation <name>`     | `auto` (pdf), `landscape` (pptx) | pdf, pptx | `portrait` \| `landscape` \| `auto`. |
+| `--margin <length>`        | `36pt`       | pdf, pptx  | Page margin. Bare numbers are points; `0.5in`, `12mm`, `1cm` accepted. |
 | `--font-sans <path\|alias>` | platform-resolved | png, pdf | TTF/OTF path, or alias `sf`, `helvetica`, `dejavu`, etc. |
 | `--font-mono <path\|alias>` | platform-resolved | png, pdf | TTF/OTF path or alias for monospace. |
 | `--headless`               | (off)        | png, pdf   | Skip platform font probe; use bundled DejaVu pair. Byte-stable across machines. |
@@ -173,7 +174,7 @@ nowline roadmap.nowline --headless               # bundled DejaVu fonts (determi
 ### Format resolution (precedence chain)
 
 1. **`-f / --format` flag** — explicit always wins.
-2. **`-o <path>` extension** — recognized: `.svg`, `.png`, `.pdf`, `.html`/`.htm`, `.md`/`.markdown` (mermaid), `.xlsx`, `.json`, `.nowline`. `.xml` is **ambiguous** and requires `-f msproj`.
+2. **`-o <path>` extension** — recognized: `.svg`, `.png`, `.pdf`, `.html`/`.htm`, `.md`/`.markdown` (mermaid), `.xlsx`, `.pptx`, `.json`, `.nowline`. `.xml` is **ambiguous** and requires `-f msproj`.
 3. **`.nowlinerc` `defaultFormat`** — project default.
 4. **`svg`** — built-in fallback.
 
@@ -199,7 +200,7 @@ Existing files are silently overwritten — no `--force` flag, matching POSIX re
 ### Stdout
 
 - `-o -` is the only way to write to stdout (Unix dash convention).
-- Binary formats (png, pdf, xlsx) on a TTY are refused with exit 2 (`nowline: binary output (png) to terminal refused; use -o or pipe to a file`). Pipes / redirects are fine.
+- Binary formats (png, pdf, xlsx, pptx) on a TTY are refused with exit 2 (`nowline: binary output (png) to terminal refused; use -o or pipe to a file`). Pipes / redirects are fine.
 
 ### Mode dispatch
 

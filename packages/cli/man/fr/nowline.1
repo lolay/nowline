@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:f229a48481828440573925a31eb271716515c945908fd311c11a6de50792180a
+.\" translated-from: nowline.1 sha256:1a57e72bd7cae80335f46f63d160adc960502716fa5d3f86b0924266f78bce25
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -57,7 +57,7 @@ est une CLI qui traite des fichiers
 simples et lisibles qui définissent une feuille de route, et non un
 diagramme de Gantt.
 L'artefact principal est un SVG, mais elle génère aussi de nombreux
-autres artefacts dont PNG, PDF, HTML, Markdown+Mermaid, XLSX,
+autres artefacts dont PNG, PDF, HTML, Markdown+Mermaid, XLSX, PowerPoint,
 MS Project XML.
 .Pp
 Cette page documente la CLI.
@@ -249,7 +249,7 @@ Toute autre valeur se termine avec le code 2.
 .Bl -tag -width Fl
 .It Fl f , -format Ar fmt
 Format de sortie\ :
-.Sy svg , png , pdf , html , mermaid , xlsx , msproj , json , nowline .
+.Sy svg , png , pdf , html , mermaid , xlsx , pptx , msproj , json , nowline .
 Par défaut\ : déduit de l'extension de
 .Fl o ,
 sinon
@@ -465,7 +465,7 @@ Incompatible avec
 .Sh OPTIONS SPÉCIFIQUES AU FORMAT
 .Bl -tag -width Fl
 .It Fl -page-size Ar taille
-Taille de page PDF\ : préréglage
+Taille de page PDF et de diapositive PowerPoint\ : préréglage
 .Pq Sy letter , legal , tabloid , ledger , a1 No \(en Sy a5 , b3 No \(en Sy b5 ,
 .Sy content
 pour ajustement automatique, ou
@@ -473,14 +473,21 @@ pour ajustement automatique, ou
 pour une taille personnalisée (p.\ ex.
 .Sy 8.5x11in , 210x297mm ) .
 Par défaut\ :
-.Sy letter .
+.Sy letter
+pour PDF,
+.Sy 13.333x7.5in
+pour PowerPoint, dont les diapositives doivent mesurer de 1 à 56 pouces
+dans chaque sens (sinon code de sortie 2).
 .It Fl -orientation Ar nom
-Orientation PDF\ :
+Orientation PDF et PowerPoint\ :
 .Sy portrait | landscape | auto .
 Par défaut\ :
-.Sy auto .
+.Sy auto
+pour PDF,
+.Sy landscape
+pour PowerPoint.
 .It Fl -margin Ar longueur
-Marge de page PDF.
+Marge de page PDF et PowerPoint.
 Les nombres seuls sont en points\ ; les suffixes
 .Pq Sy in , mm , cm
 sont acceptés.

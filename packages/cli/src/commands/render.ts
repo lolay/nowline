@@ -11,7 +11,7 @@ import {
     stageForExport,
 } from '@nowline/export';
 import { readAssetUnder } from '@nowline/export/node';
-import type { PdfPageSize } from '@nowline/export-core';
+import { PageSizeParseError, type PdfPageSize } from '@nowline/export-core';
 import type { NonWorkingDisplay, ThemeName } from '@nowline/layout';
 import type { ParsedArgs } from '../cli/args.js';
 import {
@@ -266,7 +266,7 @@ interface ProduceResult {
     isBinary: boolean;
 }
 
-const BINARY_FORMATS = new Set<OutputFormat>(['png', 'pdf', 'xlsx']);
+const BINARY_FORMATS = new Set<OutputFormat>(['png', 'pdf', 'xlsx', 'pptx']);
 const FONT_FORMATS = new Set<OutputFormat>(['png', 'pdf']);
 
 async function produce(args: ProduceArgs): Promise<ProduceResult> {
@@ -350,6 +350,12 @@ async function produce(args: ProduceArgs): Promise<ProduceResult> {
     } catch (err) {
         if (err instanceof CliError) throw err;
         const message = err instanceof Error ? err.message : String(err);
+        // A slide outside PowerPoint's 1 to 56 in (or a margin that eats it) is
+        // a bad --page-size / --margin, so an input error like the ones
+        // `assertExportSettingsValid` throws. PDF keeps its exit 3 here.
+        if (args.format === 'pptx' && err instanceof PageSizeParseError) {
+            throw new CliError(ExitCode.InputError, `nowline: ${message}`);
+        }
         throw new CliError(
             ExitCode.OutputError,
             `nowline: ${args.format} export failed: ${message}`,

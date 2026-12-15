@@ -31,6 +31,10 @@
             "node": "90b481529f98199d40d544ed34861112a2276d37db48dc9462d8dc9d02f419af",
             "icu": true
         },
+        "capacity:pptx": {
+            "node": "496247c996a5dd35eafb028af7b9aea745e28f6999f04b5f6b75d2623899df78",
+            "icu": true
+        },
         "capacity:svg": {
             "node": "27338fa677fef01d6fdbc2a5dadc9be1333ada5426d597801af90d7ead750fd5",
             "icu": true
@@ -62,6 +66,10 @@
         },
         "clean-quarters:png": {
             "node": "6a8182fcedf8c468bf57bebd0bddd34821ebb8286b67c41743a54ab72045c671",
+            "icu": false
+        },
+        "clean-quarters:pptx": {
+            "node": "d3e4ee687cc957ee748f3d24e9c826d8fc5905f9f6a244f2f357591919723c53",
             "icu": false
         },
         "clean-quarters:svg": {
@@ -97,6 +105,10 @@
             "node": "970b5cc3269f00acd9620a1bda15d4eaf98434de7e5c2682e649534e1983dd52",
             "icu": true
         },
+        "dependencies:pptx": {
+            "node": "cdae80ba10a80741cf386507fe7f1d8eefa526f55e690e52e594e26d41924028",
+            "icu": true
+        },
         "dependencies:svg": {
             "node": "5b98828210373eca6c5b0aff7b0a45b2ee79fedbb52e0086144175b9d3ea3b00",
             "icu": true
@@ -128,6 +140,10 @@
         },
         "isolate-include:png": {
             "node": "47040d4d9e26486563fcc40ca5fbfa82e453f0a0c442dd1856e70dc1e2f1049a",
+            "icu": true
+        },
+        "isolate-include:pptx": {
+            "node": "16c39f2fa4e05109558a83427c111953035c53858f40bdf3f2dfa09c292a8529",
             "icu": true
         },
         "isolate-include:svg": {
@@ -163,6 +179,10 @@
             "node": "514151e0676d352d406cf6d6c9dea021ec2820b8c217a3758716f4897471f6c7",
             "icu": true
         },
+        "minimal-fr:pptx": {
+            "node": "5c5bbbeaf837f605cf97c3f13c3160a8b197aceaa4e5258dedfe83638b48e4ab",
+            "icu": true
+        },
         "minimal-fr:svg": {
             "node": "122f03d1b39be9a90ec85b401c861e9774eabf1b776e8e731e8fbf1b862f3046",
             "icu": true
@@ -194,6 +214,10 @@
         },
         "minimal:png": {
             "node": "a4b03a2ce5f336b25d632cf4dc741eb3269211f22738d75156e7f8ac955e2dbd",
+            "icu": true
+        },
+        "minimal:pptx": {
+            "node": "d3f1ae2965eb50b94229ef514bf4f6643046ba76465d5050c3cc6bc28da00923",
             "icu": true
         },
         "minimal:svg": {
@@ -229,6 +253,10 @@
             "node": "4c93f4b3b0a6810537fd4db1c52020d241085b76634803d7d8237a4523ee370c",
             "icu": true
         },
+        "nested-both-headers:pptx": {
+            "node": "7e5a35c1296f0ab723ec79bd9ad15813967f1908c00793d7bf61a307f0476a12",
+            "icu": true
+        },
         "nested-both-headers:svg": {
             "node": "6492f441f3e6421865634ffe71fac2e1ae9d311a8eb74305e146a6220fe9ae6c",
             "icu": true
@@ -260,6 +288,10 @@
         },
         "platform-2026-dark:png": {
             "node": "5d0eb3bd9489c21f7c71ba4dc12cecc4f3af01456accdb6f9637dd0bfa3a5eb6",
+            "icu": true
+        },
+        "platform-2026-dark:pptx": {
+            "node": "744db54fa43897f6838d80f9e59c06b38c1c938c0d545b970fbf93e39607fea5",
             "icu": true
         },
         "platform-2026-dark:svg": {
@@ -295,6 +327,10 @@
             "node": "4338dbd9eff9e8bddd090aec35364c39c6214f6d7118ae02f13af4480dc64378",
             "icu": true
         },
+        "platform-2026:pptx": {
+            "node": "435caf36bc1b5e54d9a398a820fb6a4509d7fbb6e5a9f1dee96323714d491955",
+            "icu": true
+        },
         "platform-2026:svg": {
             "node": "22c348e2121fdfe01f0a25ea4f89e389d2e39ac860df5f243f4d53c156eab41b",
             "icu": true
@@ -326,6 +362,10 @@
         },
         "sizing:png": {
             "node": "ed734bf47a65cd54de0f07bf3b4f279764aa2a3de32e1aec9b855517101b2194",
+            "icu": true
+        },
+        "sizing:pptx": {
+            "node": "fe16298e3c5639e3d5422e68e92aa52c887fc53b8f3a411839465fed5510ec92",
             "icu": true
         },
         "sizing:svg": {
@@ -361,6 +401,10 @@
             "node": "471db1598efd8f2797c9e20465c85a0bca76e149b8594bcefa2198fbd746c616",
             "icu": true
         },
+        "waves:pptx": {
+            "node": "f49508b7ad055949d0167affd4e4655e5dd0e9302cf2209d489db8bc3d6a50a8",
+            "icu": true
+        },
         "waves:svg": {
             "node": "76f370b20d98b76d228cbfc4d099d3958be43ccec93e07ddc3e171085121bbc2",
             "icu": true
@@ -394,6 +438,10 @@
             "node": "b6d6c0fceb641da8e8cd38eb558820c3ffee494fc27a3adbb8485bdcaea7361f",
             "icu": true
         },
+        "weekends-show:pptx": {
+            "node": "1c3f3f0716fa55987025a4c2d02faedb930a0041965421454f8f7bf93887a21e",
+            "icu": true
+        },
         "weekends-show:svg": {
             "node": "b6add946779d9894cbea06e998d72dc1e5def117acf9ac724b43276717ed5b35",
             "icu": true
@@ -425,6 +473,10 @@
         },
         "working-calendar:png": {
             "node": "7fba4acd8d9d10aa89d1169567a2330c2f0c0ce76a9f1b9e123cf4c01f5d3cac",
+            "icu": true
+        },
+        "working-calendar:pptx": {
+            "node": "0c34a8aa0683e7ba39f5c9951aeaf29e8590be5cc826904efda72dd3c239caf8",
             "icu": true
         },
         "working-calendar:svg": {
