@@ -22,6 +22,6 @@ export const CAPABILITIES: ServerCapabilities = {
     // Built-in `capacity-icon:` vocabulary (CAPACITY_ICON_SVG keys).
     icons: ['person', 'people', 'points', 'time'],
     locales: ['en', 'fr', 'fr-CA', 'fr-FR'],
-    formats: ['svg', 'png', 'pdf', 'html', 'mermaid', 'xlsx', 'msproj', 'json'],
+    formats: ['svg', 'png', 'pdf', 'html', 'mermaid', 'xlsx', 'pptx', 'msproj', 'json'],
     templates: ['minimal', 'teams', 'product', 'showcase'],
 };

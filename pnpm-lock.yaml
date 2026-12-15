@@ -826,6 +826,9 @@ importers:
       '@nowline/export-pdf':
         specifier: workspace:*
         version: link:../export-pdf
+      '@nowline/export-pptx':
+        specifier: workspace:*
+        version: link:../export-pptx
       '@nowline/export-xlsx':
         specifier: workspace:*
         version: link:../export-xlsx
