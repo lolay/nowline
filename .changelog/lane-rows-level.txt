@@ -1,0 +1,3 @@
+```release-note:changed
+A titled group or parallel that fits after bare items in a swimlane or group now shares their row instead of stepping down one. The items on that row drop level with its bars, under its header band.
+```

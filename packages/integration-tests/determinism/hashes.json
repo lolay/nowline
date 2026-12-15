@@ -73,7 +73,7 @@
             "icu": false
         },
         "dependencies:html": {
-            "node": "3a1b68746ce019bf426200234b11c912c3422df09a2d0ddd8f7bc825ff3f3137",
+            "node": "c28db681c3400fc8acd54917dc83cc6c80485f236b9093bb47abf305b822b8d5",
             "icu": true
         },
         "dependencies:json": {
@@ -89,16 +89,16 @@
             "icu": false
         },
         "dependencies:pdf": {
-            "node": "5b60017d5601449ca59d3952a1e09010baa7d777fa7a959f087313bc9be0562c",
+            "node": "b8f540786e71119cb8f3731d782b03e03170c059163bf94555b9cace8f9878c1",
             "icu": true,
-            "cli": "8bda00eca00e46741ac68b8cbeafe0aca10aaf80148bc4384a23c3816498c919"
+            "cli": "bd988073968892593134de0d43e1348cb8842f1fa563643e1d4d56d7de579a90"
         },
         "dependencies:png": {
-            "node": "674d05c18ee0bcb88faf99d4feab757e8b212fd5ed61fa739bf979d37e809a0f",
+            "node": "970b5cc3269f00acd9620a1bda15d4eaf98434de7e5c2682e649534e1983dd52",
             "icu": true
         },
         "dependencies:svg": {
-            "node": "14c813df57cc094423ccc3e8292e0ffad2d60c0b3061763e9fe70d30bbf07ae9",
+            "node": "5b98828210373eca6c5b0aff7b0a45b2ee79fedbb52e0086144175b9d3ea3b00",
             "icu": true
         },
         "dependencies:xlsx": {
