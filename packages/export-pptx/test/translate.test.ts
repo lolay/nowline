@@ -292,12 +292,13 @@ describe('text', () => {
         expect(t('', 'a&#1;b&#xFFFE;c')).toContain('<a:t>abc</a:t>');
     });
 
-    it('joins tspan characters into one run and collapses whitespace', () => {
+    it('joins tspans into one paragraph and collapses whitespace across runs', () => {
         const xml = run(
-            '<text x="1" y="9" font-size="10" fill="#000">  Done\n  <tspan dx="2" fill="#f00">x3</tspan>\t </text>',
+            '<text x="1" y="9" font-size="10" fill="#000">  Done\n  <tspan fill="#f00"> x3</tspan>\t </text>',
         ).xml;
-        expect((xml.match(/<a:r>/g) ?? []).length).toBe(1);
-        expect(xml).toContain('<a:t>Done x3</a:t>');
+        expect((xml.match(/<a:p>/g) ?? []).length).toBe(1);
+        expect(attr(xml, 'val')).toEqual(['000000', 'FF0000']);
+        expect(xml.match(/<a:t>([^<]*)<\/a:t>/g)).toEqual(['<a:t>Done </a:t>', '<a:t>x3</a:t>']);
     });
 
     it('makes no shape for empty text or a text with no fill', () => {
@@ -326,6 +327,221 @@ describe('text', () => {
         expect(r.notices).toEqual([
             "pptx: 2 text labels below PowerPoint's 1 pt minimum were set to 1 pt; try --page-size content",
         ]);
+    });
+});
+
+describe('styled text', () => {
+    const t = (style: string, content = 'Hi'): string =>
+        run(`<text x="10" y="50" font-size="10" fill="#000" ${style}>${content}</text>`).xml;
+    const rPr = (xml: string): string[] => [...xml.matchAll(/<a:rPr ([^>]*)>/g)].map((m) => m[1]);
+
+    it('sets bold from font-weight 600 up', () => {
+        expect(rPr(t('font-weight="600"'))).toEqual(['sz="750" b="1"']);
+        expect(rPr(t('font-weight="700"'))).toEqual(['sz="750" b="1"']);
+        expect(rPr(t('font-weight="bold"'))).toEqual(['sz="750" b="1"']);
+        expect(rPr(t('font-weight="500"'))).toEqual(['sz="750"']);
+        expect(rPr(t('font-weight="400"'))).toEqual(['sz="750"']);
+    });
+
+    it('sets italic from font-style', () => {
+        expect(rPr(t('font-style="italic"'))).toEqual(['sz="750" i="1"']);
+        expect(rPr(t('font-style="normal"'))).toEqual(['sz="750"']);
+    });
+
+    it('uses Courier New for a monospace family and Arial otherwise', () => {
+        const mono = t('font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"');
+        expect(mono).toContain('<a:latin typeface="Courier New"/>');
+        const sans = t('font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, sans-serif"');
+        expect(sans).toContain('<a:latin typeface="Arial"/>');
+    });
+
+    it('inherits weight, style and family down a parent g', () => {
+        const xml = run(
+            '<g font-weight="700" font-style="italic" font-family="monospace"><text x="0" y="9" font-size="10" fill="#000">x</text></g>',
+        ).xml;
+        expect(rPr(xml)).toEqual(['sz="750" b="1" i="1"']);
+        expect(xml).toContain('Courier New');
+    });
+
+    it('makes a tspan its own run with its fill, size, weight and style', () => {
+        const xml = t(
+            '',
+            'Kickoff<tspan fill="#f00" font-size="8" font-weight="700" font-style="italic">12</tspan>',
+        );
+        expect(rPr(xml)).toEqual(['sz="750"', 'sz="600" b="1" i="1"']);
+        expect(attr(xml, 'val')).toEqual(['000000', 'FF0000']);
+        expect(xml.match(/<a:t>[^<]*<\/a:t>/g)).toEqual(['<a:t>Kickoff</a:t>', '<a:t>12</a:t>']);
+        expect((xml.match(/<p:sp>/g) ?? []).length).toBe(1);
+    });
+
+    it('turns dy into a baseline shift of -dy over the parent font size', () => {
+        const up = t('', 'a<tspan dy="-5" font-size="8">1</tspan>');
+        // 8 px at 0.75 = 6 pt, times 1.6 to offset the Office apps' own shrink of a shifted run
+        expect(rPr(up)[1]).toBe('sz="960" baseline="50000"');
+        const down = t('', 'a<tspan dy="2">1</tspan>');
+        expect(rPr(down)[1]).toBe('sz="1200" baseline="-20000"');
+    });
+
+    it('turns dx into leading spaces at the run size, at least one', () => {
+        // Arial space = 0.278 em: 6.6 px at 6.6 px font is ~3.6 spaces -> 4; 2 px at 8 px -> 1
+        const x6 = t('', 'a<tspan dx="6.6" font-size="6.6">x3</tspan>');
+        expect(x6).toContain('<a:t>    x3</a:t>');
+        const x2 = t('', 'a<tspan dx="2" font-size="8">1</tspan>');
+        expect(x2).toContain('<a:t> 1</a:t>');
+    });
+
+    it('collapses whitespace across runs and trims the ends of the paragraph', () => {
+        const xml = t('', '  a \n <tspan> b </tspan>  c  ');
+        expect(xml.match(/<a:t>[^<]*<\/a:t>/g)).toEqual([
+            '<a:t>a </a:t>',
+            '<a:t>b </a:t>',
+            '<a:t>c</a:t>',
+        ]);
+    });
+
+    it('starts a new text box at a tspan with an absolute x or y', () => {
+        const xml = run(
+            '<text x="10" y="50" font-size="10" fill="#000" text-anchor="start">Owner' +
+                '<tspan x="60" font-weight="700" fill="#f00">3</tspan> <tspan x="80" y="70">Sam</tspan></text>',
+        ).xml;
+        const boxes = xml.split('<p:sp>').slice(1);
+        expect(boxes.length).toBe(3);
+        const left = (b: string): number => Number(attr(b, 'x')[0]);
+        expect(left(boxes[0])).toBe(10 * PX);
+        expect(left(boxes[1])).toBe(60 * PX);
+        expect(left(boxes[2])).toBe(80 * PX);
+        // Baselines: y = 50, 50 (inherited), 70.
+        const top = (b: string): number => Number(attr(b, 'y')[0]);
+        expect(top(boxes[1])).toBe(top(boxes[0]));
+        expect(top(boxes[2])).toBe(top(boxes[0]) + 20 * PX);
+        expect(boxes[1]).toContain('b="1"');
+        expect(boxes[1]).toContain('<a:t>3</a:t>');
+        expect(boxes.map((b) => /<a:t>([^<]*)<\/a:t>/.exec(b)?.[1])).toEqual(['Owner', '3', 'Sam']);
+    });
+
+    it('makes no box for the text before an absolute tspan when that text is blank', () => {
+        const xml = run(
+            '<text x="10" y="50" font-size="10" fill="#000">  <tspan x="60">3</tspan></text>',
+        ).xml;
+        expect((xml.match(/<p:sp>/g) ?? []).length).toBe(1);
+    });
+
+    it('sizes a mixed-size paragraph by the sum of its runs', () => {
+        const xml = t('', 'abcd<tspan font-size="20">efgh</tspan>');
+        const w = (4 * 10 + 4 * 20) * 0.58;
+        expect(Number(attr(xml, 'cx')[0])).toBe(Math.round(w * PX));
+    });
+});
+
+describe('links', () => {
+    const rels = (): { calls: string[]; linkRel: (url: string) => string } => {
+        const urls: string[] = [];
+        return {
+            calls: urls,
+            linkRel: (url) => {
+                if (!urls.includes(url)) urls.push(url);
+                return `rId${urls.indexOf(url) + 2}`;
+            },
+        };
+    };
+    const box = '<rect x="0" y="0" width="9" height="9" fill="#000"/>';
+    const link = '<a:hlinkClick r:id="rId2"/>';
+
+    it('puts a:hlinkClick on the cNvPr of every shape inside an a', () => {
+        const { linkRel } = rels();
+        const xml = run(
+            `<a href="https://example.com/x">${box}<path d="M0 0 H9" stroke="#000" fill="none"/><text x="0" y="9" font-size="9" fill="#000">go</text></a>${box}`,
+            { linkRel },
+        ).xml;
+        expect(xml.match(/<a:hlinkClick r:id="rId2"\/>/g)?.length).toBe(3);
+        // The shape after the link is not linked.
+        expect(xml.slice(xml.lastIndexOf('<p:sp>'))).not.toContain('hlinkClick');
+    });
+
+    it('writes the link inside p:cNvPr, ahead of nothing else', () => {
+        const { linkRel } = rels();
+        const xml = run(`<a href="https://example.com/x">${box}</a>`, { linkRel }).xml;
+        expect(xml).toContain(`<p:cNvPr id="2" name="rect 2">${link}</p:cNvPr><p:cNvSpPr/>`);
+    });
+
+    it('links a connector and a group, and the shapes inside the group', () => {
+        const { linkRel } = rels();
+        const xml = run(
+            '<g data-id="g"><a href="https://example.com/x"><line x1="0" y1="0" x2="9" y2="0" stroke="#000"/></a></g>' +
+                '<a href="https://example.com/x"><g data-id="h">' +
+                box +
+                '</g></a>',
+            { linkRel },
+        ).xml;
+        expect(xml).toContain(`name="line 3">${link}`);
+        // The group h is inside the a: the group and its child both link.
+        expect(xml).toContain(`name="group:h">${link}`);
+        expect(xml).toContain(`name="rect 5">${link}`);
+        expect(xml).not.toContain(`name="group:g">${link}`);
+    });
+
+    it('hands out one id per distinct URL in first-occurrence order', () => {
+        const { linkRel, calls } = rels();
+        const xml = run(
+            `<a href="https://b.example">${box}</a><a href="https://a.example">${box}</a><a href="https://b.example">${box}</a>`,
+            { linkRel },
+        ).xml;
+        expect(calls).toEqual(['https://b.example', 'https://a.example']);
+        expect(attr(xml, 'r:id')).toEqual(['rId2', 'rId3', 'rId2']);
+    });
+
+    it('asks for no relationship for an a with no shapes, or without href', () => {
+        const { linkRel, calls } = rels();
+        const xml = run(
+            `<a href="https://empty.example"><rect x="0" y="0" width="0" height="9" fill="#000"/></a><a>${box}</a>`,
+            { linkRel },
+        ).xml;
+        expect(calls).toEqual([]);
+        expect(xml).not.toContain('hlinkClick');
+    });
+
+    it('writes no link when the caller gives no linkRel', () => {
+        const xml = run(`<a href="https://example.com/x">${box}</a>`).xml;
+        expect(xml).not.toContain('hlinkClick');
+    });
+});
+
+describe('alt text', () => {
+    const box = '<rect x="0" y="0" width="9" height="9" fill="#000"/>';
+
+    it('puts a g[data-id] title on the group, not on its shapes', () => {
+        const xml = run(
+            `<g data-id="w1" data-layer="wave"><title>Foundations · Jan 5 – Feb 9</title>${box}</g>`,
+        ).xml;
+        expect(xml).toContain(
+            '<p:cNvPr id="2" name="wave:w1" descr="Foundations · Jan 5 – Feb 9"/>',
+        );
+        expect(xml).toContain('<p:cNvPr id="3" name="rect 3"/>');
+    });
+
+    it('puts the title of a g without data-id on each shape it yields', () => {
+        const xml = run(
+            `<g data-layer="inline-date-pin"><title>Ship Mar 4</title>${box}<line x1="0" y1="0" x2="9" y2="0" stroke="#000"/></g>${box}`,
+        ).xml;
+        expect(attr(xml, 'descr')).toEqual(['Ship Mar 4', 'Ship Mar 4']);
+        expect(xml).toContain('<p:cNvPr id="4" name="rect 4"/>');
+    });
+
+    it('escapes quotes, ampersands and angle brackets, and collapses whitespace', () => {
+        const xml = run(
+            `<g data-id="x"><title>  A &amp; B "q"\n &lt;c&gt;  </title>${box}</g>`,
+        ).xml;
+        expect(xml).toContain('descr="A &amp; B &quot;q&quot; &lt;c&gt;"');
+    });
+
+    it('skips an empty title', () => {
+        expect(run(`<g data-id="x"><title>  </title>${box}</g>`).xml).not.toContain('descr');
+    });
+
+    it('lets a titled g without data-id title a group inside it that has no title', () => {
+        const xml = run(`<g><title>Outer</title><g data-id="in">${box}</g></g>`).xml;
+        expect(attr(xml, 'descr')).toEqual(['Outer']);
+        expect(xml).toContain('name="group:in" descr="Outer"');
     });
 });
 

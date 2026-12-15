@@ -115,6 +115,9 @@ interface Style {
     textAnchor: string;
     /** Multiplied down the tree; applies to both fill and stroke alpha. */
     opacity: number;
+    fontWeight: number;
+    italic: boolean;
+    mono: boolean;
     dash: string | undefined;
     roundCap: boolean;
     roundJoin: boolean;
@@ -129,10 +132,23 @@ const DEFAULT_STYLE: Style = {
     fontSize: 16,
     textAnchor: 'start',
     opacity: 1,
+    fontWeight: 400,
+    italic: false,
+    mono: false,
     dash: undefined,
     roundCap: false,
     roundJoin: false,
 };
+
+function fontWeightOf(value: string | undefined, fallback: number): number {
+    if (value === undefined) return fallback;
+    const v = value.trim();
+    if (v === 'bold') return 700;
+    if (v === 'normal') return 400;
+    if (v === 'bolder') return Math.min(900, fallback + 300);
+    if (v === 'lighter') return Math.max(100, fallback - 300);
+    return number(v) ?? fallback;
+}
 
 function number(value: string | undefined): number | undefined {
     if (value === undefined) return undefined;
@@ -157,6 +173,15 @@ function inherit(parent: Style, attrs: Record<string, string>): Style {
         fontSize: number(attrs['font-size']) ?? parent.fontSize,
         textAnchor: str(attrs['text-anchor'], parent.textAnchor),
         opacity: parent.opacity * (opacity(attrs.opacity) ?? 1),
+        fontWeight: fontWeightOf(attrs['font-weight'], parent.fontWeight),
+        italic:
+            attrs['font-style'] === undefined
+                ? parent.italic
+                : /^(italic|oblique)/.test(attrs['font-style'].trim()),
+        mono:
+            attrs['font-family'] === undefined
+                ? parent.mono
+                : /monospace|\bmono\b|courier|consolas|menlo/i.test(attrs['font-family']),
         dash:
             attrs['stroke-dasharray'] === undefined
                 ? parent.dash
@@ -211,6 +236,10 @@ interface Context {
     style: Style;
     /** `data-layer` of the nearest ancestor that has one. */
     layer: string | undefined;
+    /** The `a href` the element sits inside; `rid` is handed out on first use. */
+    link?: { url: string; rid?: string };
+    /** Alt text of a titled `g` without `data-id`: every shape it yields carries it. */
+    descr?: string;
 }
 
 /** Elements the design never draws (`defs`, `title`, `desc`) or assigns to m2.s3: skipped silently. */
@@ -232,6 +261,8 @@ const SILENT = new Set([
 
 const MIN_FONT_HUNDREDTHS = 100;
 const MAX_FONT_HUNDREDTHS = 400000;
+/** Offsets the Office apps' automatic shrink of superscript and subscript runs. */
+const SHIFTED_RUN_SCALE = 1.6;
 // Arial: ascender 1854/2048 em; hhea line height (1854 + 434 + 67)/2048 em.
 const ASCENT_EM = 0.905;
 const LINE_HEIGHT_EM = 1.15;
@@ -248,6 +279,11 @@ function stripIllegalXml(text: string): string {
         if (legal) out += ch;
     }
     return out;
+}
+
+/** The characters under an element, tags dropped. */
+function plainText(el: SvgElement): string {
+    return el.children.map((c) => (typeof c === 'string' ? c : plainText(c))).join('');
 }
 
 export function translateSvg(svg: string, options: TranslateOptions): TranslateResult {
@@ -554,68 +590,168 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
         };
     };
 
-    /** The characters of a `text`, its `tspan`s joined into one run (m1). */
-    const textOf = (el: SvgElement): string => {
-        let out = '';
-        for (const child of el.children) {
-            if (typeof child === 'string') out += child;
-            else if (child.name === 'tspan') out += textOf(child);
-        }
-        return out;
-    };
-
     let clampedLow = 0;
     let clampedHigh = 0;
 
-    const textShape = (el: SvgElement, ctx: Context): ShapeNode | undefined => {
-        const content = stripIllegalXml(textOf(el))
-            .replace(/[\t\n\r]/g, ' ')
-            .replace(/ +/g, ' ')
-            .trim();
-        if (content === '') return undefined;
-        const fill = paint(ctx.style.fill);
-        if (!fill) return undefined;
-        const s = scaleOf(ctx.ctm);
-        const fs = ctx.style.fontSize * s;
-        if (!(fs > 0)) return undefined;
-        const first = (v: string | undefined): number => number(v?.trim().split(/[\s,]+/)[0]) ?? 0;
-        const [bx, by] = apply(ctx.ctm, first(el.attrs.x), first(el.attrs.y));
-        const width = estimateTextWidth(content, fs);
-        const anchor = ctx.style.textAnchor;
-        const left = anchor === 'middle' ? bx - width / 2 : anchor === 'end' ? bx - width : bx;
-        const algn = anchor === 'middle' ? 'ctr' : anchor === 'end' ? 'r' : 'l';
-        const top = by - ASCENT_EM * fs;
-        const box: Box = {
-            x: X(left),
-            y: Y(top),
-            cx: X(left + width) - X(left),
-            cy: Y(top + LINE_HEIGHT_EM * fs) - Y(top),
+    /** One styled stretch of a paragraph. */
+    interface Run {
+        text: string;
+        style: Style;
+        /** `dx` in px, turned into leading spaces. */
+        dx: number;
+        /** Superscript/subscript in hundred-thousandths of the font size, 0 for none. */
+        baseline: number;
+    }
+
+    /** A text box: runs that share a paragraph, anchored at one point. */
+    interface Segment {
+        x: number;
+        y: number;
+        style: Style;
+        runs: Run[];
+    }
+
+    const first = (v: string | undefined): number | undefined =>
+        number(v?.trim().split(/[\s,]+/)[0]);
+
+    /**
+     * A `text`'s segments. A `tspan` with an absolute `x` or `y` starts a new
+     * text box at its own anchor; every other `tspan` is a run in the current
+     * paragraph with its own style (Design: Styled runs).
+     */
+    const segmentsOf = (el: SvgElement, style: Style): Segment[] => {
+        const segments: Segment[] = [];
+        let cur: Segment = {
+            x: first(el.attrs.x) ?? 0,
+            y: first(el.attrs.y) ?? 0,
+            style,
+            runs: [],
         };
-        let sz = Math.round((ctx.style.fontSize * s * emuPerPx) / 127);
-        if (sz < MIN_FONT_HUNDREDTHS) {
-            sz = MIN_FONT_HUNDREDTHS;
-            clampedLow++;
-        } else if (sz > MAX_FONT_HUNDREDTHS) {
-            sz = MAX_FONT_HUNDREDTHS;
-            clampedHigh++;
-        }
-        const run =
-            `<a:r><a:rPr sz="${sz}"><a:solidFill>${color(fill, ctx.style.fillOpacity * ctx.style.opacity)}</a:solidFill>` +
-            `<a:latin typeface="Arial"/></a:rPr><a:t>${escapeXml(content)}</a:t></a:r>`;
-        return {
-            kind: 'shape',
-            box,
-            xml: (id, meta) =>
-                `<p:sp><p:nvSpPr>${cNvPr(id, `text ${id}`, meta)}<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
-                `<p:spPr>${xfrmXml(box)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>` +
-                '<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t" rtlCol="0"><a:noAutofit/></a:bodyPr>' +
-                `<a:lstStyle/><a:p><a:pPr algn="${algn}"/>${run}</a:p></p:txBody></p:sp>`,
+        segments.push(cur);
+        const visit = (node: SvgElement, st: Style, parentFs: number): void => {
+            for (const child of node.children) {
+                if (typeof child === 'string') {
+                    cur.runs.push({ text: child, style: st, dx: 0, baseline: 0 });
+                    continue;
+                }
+                if (child.name !== 'tspan') continue;
+                const sub = inherit(st, child.attrs);
+                if (child.attrs.x !== undefined || child.attrs.y !== undefined) {
+                    cur = {
+                        x: first(child.attrs.x) ?? cur.x,
+                        y: first(child.attrs.y) ?? cur.y,
+                        style: sub,
+                        runs: [],
+                    };
+                    segments.push(cur);
+                    visit(child, sub, sub.fontSize);
+                    continue;
+                }
+                const dy = first(child.attrs.dy) ?? 0;
+                const dx = first(child.attrs.dx) ?? 0;
+                const at = cur.runs.length;
+                visit(child, sub, sub.fontSize);
+                // dx and dy belong to the tspan's first run.
+                if (cur.runs.length > at) {
+                    cur.runs[at].dx = dx;
+                    cur.runs[at].baseline =
+                        dy !== 0 && parentFs > 0 ? Math.round((-dy / parentFs) * 100000) : 0;
+                }
+            }
         };
+        visit(el, style, style.fontSize);
+        return segments;
     };
 
     const textShapes = (el: SvgElement, ctx: Context): ShapeNode[] => {
-        const node = textShape(el, ctx);
-        return node ? [node] : [];
+        const out: ShapeNode[] = [];
+        const s = scaleOf(ctx.ctm);
+        for (const seg of segmentsOf(el, ctx.style)) {
+            // SVG's default whitespace: tabs and newlines to spaces, runs of
+            // spaces collapse (across run boundaries), the ends are trimmed.
+            const runs: Run[] = [];
+            let prevSpace = true; // trims the start
+            for (const run of seg.runs) {
+                let t = stripIllegalXml(run.text)
+                    .replace(/[\t\n\r]/g, ' ')
+                    .replace(/ +/g, ' ');
+                if (prevSpace && t.startsWith(' ')) t = t.slice(1);
+                if (t === '') continue;
+                prevSpace = t.endsWith(' ');
+                runs.push({ ...run, text: t });
+            }
+            const last = runs[runs.length - 1];
+            if (last) last.text = last.text.replace(/ $/, '');
+            if (last && last.text === '') runs.pop();
+            if (runs.length === 0) continue;
+            for (const run of runs) {
+                if (run.dx > 0) {
+                    const n = Math.max(1, Math.round(run.dx / (0.278 * run.style.fontSize)));
+                    run.text = ' '.repeat(n) + run.text;
+                }
+            }
+
+            const fs = seg.style.fontSize * s;
+            if (!(fs > 0)) continue;
+            const width = runs.reduce(
+                (w, r) => w + estimateTextWidth(r.text, r.style.fontSize * s),
+                0,
+            );
+            const [bx, by] = apply(ctx.ctm, seg.x, seg.y);
+            const anchor = seg.style.textAnchor;
+            const left = anchor === 'middle' ? bx - width / 2 : anchor === 'end' ? bx - width : bx;
+            const algn = anchor === 'middle' ? 'ctr' : anchor === 'end' ? 'r' : 'l';
+            const top = by - ASCENT_EM * fs;
+            const box: Box = {
+                x: X(left),
+                y: Y(top),
+                cx: X(left + width) - X(left),
+                cy: Y(top + LINE_HEIGHT_EM * fs) - Y(top),
+            };
+
+            let runsXml = '';
+            let low = false;
+            let high = false;
+            for (const run of runs) {
+                const fill = paint(run.style.fill);
+                if (!fill) continue;
+                let sz = Math.round((run.style.fontSize * s * emuPerPx) / 127);
+                if (sz < MIN_FONT_HUNDREDTHS) {
+                    sz = MIN_FONT_HUNDREDTHS;
+                    low = true;
+                } else if (sz > MAX_FONT_HUNDREDTHS) {
+                    sz = MAX_FONT_HUNDREDTHS;
+                    high = true;
+                }
+                // Office apps draw a shifted run at about 60 % of its size
+                // (LibreOffice 58 %, PowerPoint about two thirds), so a bare
+                // 8 px footnote number came out unreadable; scale it back up.
+                if (run.baseline !== 0) {
+                    sz = Math.min(MAX_FONT_HUNDREDTHS, Math.round(sz * SHIFTED_RUN_SCALE));
+                }
+                const attrs =
+                    `sz="${sz}"${run.style.fontWeight >= 600 ? ' b="1"' : ''}` +
+                    `${run.style.italic ? ' i="1"' : ''}` +
+                    `${run.baseline !== 0 ? ` baseline="${run.baseline}"` : ''}`;
+                const face = run.style.mono ? 'Courier New' : 'Arial';
+                runsXml +=
+                    `<a:r><a:rPr ${attrs}><a:solidFill>${color(fill, run.style.fillOpacity * run.style.opacity)}</a:solidFill>` +
+                    `<a:latin typeface="${face}"/></a:rPr><a:t>${escapeXml(run.text)}</a:t></a:r>`;
+            }
+            if (runsXml === '') continue;
+            if (low) clampedLow++;
+            if (high) clampedHigh++;
+            out.push({
+                kind: 'shape',
+                box,
+                xml: (id, meta) =>
+                    `<p:sp><p:nvSpPr>${cNvPr(id, `text ${id}`, meta)}<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
+                    `<p:spPr>${xfrmXml(box)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>` +
+                    '<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t" rtlCol="0"><a:noAutofit/></a:bodyPr>' +
+                    `<a:lstStyle/><a:p><a:pPr algn="${algn}"/>${runsXml}</a:p></p:txBody></p:sp>`,
+            });
+        }
+        return out;
     };
 
     // ---- The walk ----
@@ -642,14 +778,48 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             ctm,
             style: inherit(parent.style, el.attrs),
             layer: el.attrs['data-layer'] ?? parent.layer,
+            link: parent.link,
+            descr: parent.descr,
+        };
+
+        /** The cNvPr extras for a shape made under `ctx`; a link's rId is handed out on first use. */
+        const metaOf = (): Meta => {
+            const meta: Meta = {};
+            if (ctx.descr) meta.descr = ctx.descr;
+            if (ctx.link && options.linkRel) {
+                ctx.link.rid ??= options.linkRel(ctx.link.url);
+                meta.rid = ctx.link.rid;
+            }
+            return meta;
+        };
+
+        const titleOf = (): string | undefined => {
+            const title = el.children.find(
+                (c): c is SvgElement => typeof c !== 'string' && c.name === 'title',
+            );
+            if (!title) return undefined;
+            const text = stripIllegalXml(plainText(title)).replace(/\s+/g, ' ').trim();
+            return text === '' ? undefined : text;
         };
 
         let nodes: TreeNode[] = [];
         switch (name) {
-            case 'a':
+            case 'a': {
+                const href = el.attrs.href ?? el.attrs['xlink:href'];
+                if (href !== undefined && href.trim() !== '') {
+                    // The same `a` element hands one rId to every shape inside it.
+                    ctx.link = { url: href.trim() };
+                }
+                for (const child of el.children) {
+                    if (typeof child !== 'string') walk(child, ctx, out);
+                }
+                return;
+            }
             case 'g': {
-                const dataId = name === 'g' ? el.attrs['data-id'] : undefined;
+                const dataId = el.attrs['data-id'];
+                const title = titleOf();
                 if (dataId === undefined) {
+                    if (title !== undefined) ctx.descr = title;
                     for (const child of el.children) {
                         if (typeof child !== 'string') walk(child, ctx, out);
                     }
@@ -659,6 +829,10 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
                         name: stripIllegalXml(`${ctx.layer ?? 'group'}:${dataId}`),
                         children: [],
                     };
+                    // The group carries the alt text; its children don't repeat it.
+                    ctx.descr = title ?? ctx.descr;
+                    group.meta = metaOf();
+                    ctx.descr = undefined;
                     for (const child of el.children) {
                         if (typeof child !== 'string') walk(child, ctx, group.children);
                     }
@@ -710,6 +884,7 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
                 return;
         }
         for (const node of nodes) {
+            if (node.kind === 'shape') node.meta = metaOf();
             out.push(node);
         }
     };

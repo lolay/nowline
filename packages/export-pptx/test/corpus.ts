@@ -39,6 +39,7 @@ export async function nowlineFiles(dir: string): Promise<string[]> {
 export async function renderFile(
     relPath: string,
     theme: 'light' | 'dark' | 'grayscale' = 'light',
+    renderOptions: { noLinks?: boolean } = {},
 ): Promise<string> {
     services ??= createNowlineServices();
     const sourcePath = path.join(REPO_ROOT, relPath);
@@ -56,5 +57,5 @@ export async function renderFile(
         layout: { theme, today: FIXED_TODAY },
     });
     if (stage.kind !== 'staged') throw new Error(`${relPath} did not stage (${stage.kind})`);
-    return renderSvg(stage.model, { assetResolver, logo: stage.logo });
+    return renderSvg(stage.model, { assetResolver, logo: stage.logo, ...renderOptions });
 }

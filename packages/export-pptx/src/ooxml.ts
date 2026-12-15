@@ -25,15 +25,26 @@ export function escapeAttr(text: string): string {
     return escapeXml(text).replace(/"/g, '&quot;');
 }
 
-interface Relationship {
+export interface Relationship {
     id: string;
     type: string;
     target: string;
+    /** `External` for a target outside the package (a hyperlink). */
+    mode?: 'External';
 }
+
+/** Relationship type URIs: `R` of the design's relationships table. */
+export const REL_TYPE = {
+    hyperlink: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink',
+} as const;
 
 function relationships(items: readonly Relationship[]): string {
     const body = items
-        .map((r) => `<Relationship Id="${r.id}" Type="${r.type}" Target="${r.target}"/>`)
+        .map(
+            (r) =>
+                `<Relationship Id="${r.id}" Type="${r.type}" Target="${escapeAttr(r.target)}"` +
+                `${r.mode ? ` TargetMode="${r.mode}"` : ''}/>`,
+        )
         .join('');
     return `${DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${body}</Relationships>`;
 }

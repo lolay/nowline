@@ -80,3 +80,72 @@ describe('exportPptx with the renderer output', () => {
         expect(content).toEqual([]);
     });
 });
+
+describe('exportPptx hyperlinks', () => {
+    const slideOf = async (svg: string) => {
+        const inputs = await buildExportInputs(MINIMAL_FIXTURE);
+        const files = unzipSync(await exportPptx(inputs, svg));
+        return {
+            slide: decode(files['ppt/slides/slide1.xml']),
+            rels: decode(files['ppt/slides/_rels/slide1.xml.rels']),
+        };
+    };
+    const relationships = (
+        rels: string,
+    ): Array<{ id: string; type: string; target: string; mode?: string }> =>
+        [
+            ...rels.matchAll(
+                /<Relationship Id="([^"]+)" Type="([^"]+)" Target="([^"]*)"(?: TargetMode="([^"]+)")?\/>/g,
+            ),
+        ].map((m) => ({ id: m[1], type: m[2], target: m[3], mode: m[4] }));
+
+    it('gives tests/entity-links.nowline one external relationship per distinct URL, all resolving', async () => {
+        const svg = await renderFile('tests/entity-links.nowline');
+        const { slide, rels } = await slideOf(svg);
+        assertWellFormed(rels, 'slide1.xml.rels');
+        const all = relationships(rels);
+        const ids = all.map((r) => r.id);
+        expect(new Set(ids).size).toBe(ids.length);
+
+        // Every r:id on the slide has a relationship.
+        const used = [...new Set([...slide.matchAll(/r:id="([^"]+)"/g)].map((m) => m[1]))];
+        expect(used.length).toBeGreaterThan(1);
+        for (const id of used) expect(ids, id).toContain(id);
+
+        // rId1 is the layout; links follow from rId2 in first-occurrence document order.
+        expect(all[0]).toMatchObject({ id: 'rId1', target: '../slideLayouts/slideLayout1.xml' });
+        const links = all.slice(1);
+        expect(links.map((r) => r.id)).toEqual(links.map((_, i) => `rId${i + 2}`));
+        for (const l of links) {
+            expect(l.type).toBe(
+                'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink',
+            );
+            expect(l.mode).toBe('External');
+        }
+        const hrefs = [...svg.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
+        expect(links.map((l) => l.target)).toEqual([...new Set(hrefs)]);
+        expect(links.map((l) => l.target)).toContain('https://nowline.io');
+    });
+
+    it('with noLinks keeps only the attribution link', async () => {
+        const svg = await renderFile('tests/entity-links.nowline', 'light', { noLinks: true });
+        const { slide, rels } = await slideOf(svg);
+        const links = relationships(rels).slice(1);
+        expect(links.map((l) => l.target)).toEqual(['https://nowline.io']);
+        const used = new Set([...slide.matchAll(/r:id="([^"]+)"/g)].map((m) => m[1]));
+        expect([...used]).toEqual(['rId2']);
+    });
+
+    it('escapes an & in a URL in the relationship target', async () => {
+        const inputs = await buildExportInputs(MINIMAL_FIXTURE);
+        const svg = (await renderSvg(inputs.model, {})).replace(
+            '</svg>',
+            '<a href="https://x.example/?a=1&amp;b=&quot;2&quot;"><rect x="0" y="0" width="9" height="9" fill="#000"/></a></svg>',
+        );
+        const { rels } = await slideOf(svg);
+        assertWellFormed(rels, 'slide1.xml.rels');
+        expect(rels).toContain(
+            'Target="https://x.example/?a=1&amp;b=&quot;2&quot;" TargetMode="External"',
+        );
+    });
+});

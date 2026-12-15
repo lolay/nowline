@@ -25,6 +25,8 @@ import {
     presentationRelsXml,
     presentationXml,
     presPropsXml,
+    REL_TYPE,
+    type Relationship,
     rootRelsXml,
     slideLayoutRelsXml,
     slideLayoutXml,
@@ -169,10 +171,24 @@ export async function exportPptx(
     const header = inputs.model.header;
     const author = options.author ?? header.author;
 
+    // Slide relationships from rId2 up, one per distinct hyperlink URL, in
+    // first-occurrence document order (the translator walks in that order).
+    const slideRels: Relationship[] = [];
+    const linkIds = new Map<string, string>();
+
     const { shapesXml, background } = translateSvg(svg, {
         emuPerPx: layout.emuPerPx,
         offsetX: layout.offsetX,
         offsetY: layout.offsetY,
+        linkRel: (url) => {
+            let id = linkIds.get(url);
+            if (id === undefined) {
+                id = `rId${slideRels.length + 2}`;
+                linkIds.set(url, id);
+                slideRels.push({ id, type: REL_TYPE.hyperlink, target: url, mode: 'External' });
+            }
+            return id;
+        },
         onWarning: options.onWarning ?? defaultSink,
     });
 
@@ -193,7 +209,7 @@ export async function exportPptx(
         'ppt/slideLayouts/slideLayout1.xml': slideLayoutXml(),
         'ppt/slideLayouts/_rels/slideLayout1.xml.rels': slideLayoutRelsXml(),
         'ppt/slides/slide1.xml': slideXml(shapesXml, background),
-        'ppt/slides/_rels/slide1.xml.rels': slideRelsXml(),
+        'ppt/slides/_rels/slide1.xml.rels': slideRelsXml(slideRels),
         'ppt/theme/theme1.xml': themeXml(),
         'ppt/presProps.xml': presPropsXml(),
         'ppt/viewProps.xml': viewPropsXml(),

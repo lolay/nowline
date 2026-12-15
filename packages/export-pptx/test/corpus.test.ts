@@ -64,8 +64,24 @@ function expected(root: SvgElement): Counts {
         a.stroke !== undefined &&
         HEX.test(a.stroke) &&
         Number.parseFloat(a['stroke-width'] ?? '1') > 0;
-    const textOf = (el: SvgElement): string =>
-        el.children.map((c) => (typeof c === 'string' ? c : textOf(c))).join('');
+    // A text is one box, plus one per `tspan` with an absolute x or y; a box
+    // with only whitespace is no box.
+    const textBoxes = (el: SvgElement): number => {
+        const filled: boolean[] = [false];
+        const walk = (node: SvgElement): void => {
+            for (const child of node.children) {
+                if (typeof child === 'string') {
+                    if (child.trim() !== '') filled[filled.length - 1] = true;
+                } else if (child.name === 'tspan') {
+                    if (child.attrs.x !== undefined || child.attrs.y !== undefined)
+                        filled.push(false);
+                    walk(child);
+                }
+            }
+        };
+        walk(el);
+        return filled.filter(Boolean).length;
+    };
     const visit = (el: SvgElement, top: boolean): void => {
         if (!top && OPAQUE.has(el.name)) return;
         const a = el.attrs;
@@ -92,8 +108,7 @@ function expected(root: SvgElement): Counts {
                 }
             }
         } else if (el.name === 'text') {
-            if (textOf(el).trim() !== '' && (a.fill === undefined || HEX.test(a.fill)))
-                counts.text++;
+            if (a.fill === undefined || HEX.test(a.fill)) counts.text += textBoxes(el);
             return; // tspans are part of the text
         }
         for (const child of el.children) if (typeof child !== 'string') visit(child, false);
@@ -101,6 +116,27 @@ function expected(root: SvgElement): Counts {
     visit(root, true);
     return counts;
 }
+
+const n = (xml: string, re: RegExp): number => (xml.match(re) ?? []).length;
+
+/** Every element called `name` below `root`, in document order. */
+function collect(root: SvgElement, name: string): SvgElement[] {
+    const out: SvgElement[] = [];
+    const walk = (el: SvgElement): void => {
+        if (el.name === name) out.push(el);
+        for (const c of el.children) if (typeof c !== 'string') walk(c);
+    };
+    walk(root);
+    return out;
+}
+
+const hasTitle = (g: SvgElement): boolean =>
+    g.children.some(
+        (c) =>
+            typeof c !== 'string' &&
+            c.name === 'title' &&
+            c.children.some((t) => typeof t === 'string' && t.trim() !== ''),
+    );
 
 function actual(xml: string): Counts {
     const n = (re: RegExp): number => (xml.match(re) ?? []).length;
@@ -138,19 +174,38 @@ describe('corpus', () => {
         it(`${file} (${theme}) translates one shape per visible element`, async () => {
             const svg = await renderFile(file, theme);
             const notices: string[] = [];
+            const urls: string[] = [];
             const r = translateSvg(svg, {
                 emuPerPx: 9525,
                 offsetX: 0,
                 offsetY: 0,
+                linkRel: (url) => {
+                    if (!urls.includes(url)) urls.push(url);
+                    return `rId${urls.indexOf(url) + 2}`;
+                },
                 onWarning: (m) => notices.push(m),
             });
             expect(notices).toEqual([]);
 
-            const want = expected(parseSvg(svg));
+            const root = parseSvg(svg);
+            const want = expected(root);
             const got = actual(r.shapesXml);
             expect(got).toEqual(want);
             expect(want.rect + want.text).toBeGreaterThan(0);
             expect(r.groupCount).toBe(want.dataIds);
+
+            // Links: one relationship per distinct href, every r:id is one of them.
+            const hrefs = [...new Set(collect(root, 'a').map((a) => a.attrs.href))];
+            expect([...urls].sort()).toEqual([...hrefs].sort());
+            for (const id of r.shapesXml.matchAll(/r:id="([^"]*)"/g)) {
+                expect(id[1]).toMatch(/^rId\d+$/);
+                expect(Number(id[1].slice(3))).toBeLessThan(urls.length + 2);
+            }
+            // Alt text: a titled g[data-id] is a group with descr; titled plain gs title their shapes.
+            const titled = collect(root, 'g').filter(
+                (g) => g.attrs['data-id'] !== undefined && hasTitle(g),
+            ).length;
+            expect(n(r.shapesXml, /<p:grpSp><p:nvGrpSpPr><p:cNvPr [^>]* descr="/g)).toBe(titled);
 
             // Ids run 2..nextId-1 once each, in document order.
             const ids = [...r.shapesXml.matchAll(/<p:cNvPr id="(\d+)"/g)].map((m) => Number(m[1]));
