@@ -1518,7 +1518,7 @@ Every include error is coded and reported on the path of the `include` line that
 
 ### Parallel and group rules
 
-1. `parallel` must contain at least 2 children (items or groups). A single-child parallel is a warning.
+1. `parallel` must contain at least 2 children (items, groups or parallel blocks). A single-child parallel is a warning.
 2. `group` must contain at least 1 child (item, parallel, or nested group).
 3. `size`, `duration`, and `remaining` are not valid on `parallel` or `group` (computed from children); each is a warning and the key is ignored.
 4. `parallel` and `group` are each valid inside swimlane, parallel, or group.
