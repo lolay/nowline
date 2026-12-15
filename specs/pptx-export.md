@@ -83,10 +83,10 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-15)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | #405 | `feature/m1-pptx-package` | `main` | m1.s2-s3 | `[check]` | draft, CI green | root |
-| 2 | #406 | `feature/m1-pptx-wiring` | `feature/m1-pptx-package` | m1.s4 | `[check]` | draft, gate green | root |
+| 1 | #405 | `feature/m1-pptx-package` | `main` | m1.s2-s3 | `[check]` | merged 2026-12-15 | root |
+| 2 | #406 | `feature/m1-pptx-wiring` | `feature/m1-pptx-package` | m1.s4 | `[check]` | merged 2026-12-15 | root |
 | 3 | - | `feature/m2-pptx-fidelity` | `feature/m1-pptx-wiring` | m2.s1-s4 | `[check]` | s1-s2 committed, s3-s4 running | |
-| 4 | #407 | `feature/m3-pptx-surfaces` | `feature/m1-pptx-wiring` | m3.s1-s3 | `[check]` | draft, gate green | root |
+| 4 | #407 | `feature/m3-pptx-surfaces` | `main` (retargeted) | m3.s1-s3 | `[check]` | draft; carries the lockfile fix for `main`, CI running | root |
 
 PR 1 adds a direct dependency (`fflate`, already in the lockfile through `@nowline/share-link`), so it sits on the dependency floor. PR 1 is inert: nothing imports the package until PR 2. PR 3 changes the pptx determinism hashes PR 2 adds, on purpose: they are new in this plan, and PR 3's body names the bump. PR 3 and PR 4 are independent chains on top of PR 2.
 
@@ -101,6 +101,7 @@ PR 1 adds a direct dependency (`fflate`, already in the lockfile through `@nowli
 
 ## Deviations
 
+- 2026-12-15, after #406 merged: `main` went red. #406 was merged after #405's squash but before its branch had `main` merged in, so the squash carried #405's lockfile hunk a second time and `pnpm-lock.yaml` held the `packages/export-pptx` importer twice (frozen install fails). #407 fixes it (one importer, plus `export-pptx`'s `@types/node` and `vitest` moved to #391's versions). #406's CI had run against its old base, so no check saw the post-squash merge. For the rest of the run, every stacked PR gets `main` merged in and CI green on the retargeted base before it's offered for merge; branch protection's "require branches to be up to date" would enforce it repo-wide (the Owner's call).
 - 2026-12-15, m2.s2: a baseline-shifted run (the footnote superscript) is drawn at 1.6× its size, because LibreOffice draws shifted runs at about 58 % and the numbers were unreadable. PowerPoint shrinks to about two thirds, so there they may come out slightly large; the m2 check-in decides (one constant, `SHIFTED_RUN_SCALE`). A `g[data-id]` inside an `a` carries `hlinkClick` on the group as well as its shapes.
 - 2026-12-15, m3.s2: VS Code's `buildCliArgs` passes `--page-size`, `--orientation` and `--margin` for pptx as well as pdf, so a `cliPath` override sizes slides like the in-process path; the PDF settings' descriptions (and MCP's `pageSize`/`orientation`/`marginPt`) now say they size slides too. m3.s3's m4.18 entry depends on m2c, m3e, m4.8, m4.16 and m4.17.
 - 2026-12-15, m1.s4: `PageSizeParseError` maps to `InputError` (exit 2) for pptx only; PDF keeps exit 3 for an oversized margin, which an existing test pins. The worker also found format lists the step text missed (`specs/principles.md`, `specs/cli-distribution.md`, `specs/releasing.md`, `packages/renderer/README.md`, `packages/cli/man/nowline.5` and its French page, `scripts/smoke-binary.sh`) and updated them. The `added` fragment says shadows, arrowheads, hatching, links and logos aren't drawn yet; m2 edits that sentence in the same fragment rather than adding a new one.
