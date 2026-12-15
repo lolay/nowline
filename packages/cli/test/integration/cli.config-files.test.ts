@@ -19,13 +19,17 @@ async function writeFiles(dir: string, files: Record<string, string>): Promise<v
     }
 }
 
-/** A home and user config directory inside `dir`, so the machine's own never leak in. */
+/**
+ * A home and user config directory inside `dir`, so the machine's own never
+ * leak in. `APPDATA` (the Windows user directory) and `XDG_CONFIG_HOME` both
+ * name `home/.config`, so the tests expect one user directory on every platform.
+ */
 function isolatedEnv(dir: string): NodeJS.ProcessEnv {
     return {
         HOME: path.join(dir, 'home'),
         USERPROFILE: path.join(dir, 'home'),
         XDG_CONFIG_HOME: path.join(dir, 'home', '.config'),
-        APPDATA: path.join(dir, 'home', 'AppData'),
+        APPDATA: path.join(dir, 'home', '.config'),
         LC_ALL: '',
         LC_MESSAGES: '',
         LANG: '',

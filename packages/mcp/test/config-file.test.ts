@@ -43,7 +43,8 @@ beforeAll(() => {
     process.env.HOME = home;
     process.env.USERPROFILE = home;
     process.env.XDG_CONFIG_HOME = path.join(home, '.config');
-    process.env.APPDATA = path.join(home, 'AppData', 'Roaming');
+    // The Windows user directory, the same one, so the fallback test holds there too.
+    process.env.APPDATA = path.join(home, '.config');
 });
 
 afterAll(() => {
