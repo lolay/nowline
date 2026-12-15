@@ -1,3 +1,3 @@
 ```release-note:changed
-A track of a parallel that starts once everything on the parallel's last row has ended now shares that row instead of opening its own. Its bars sit level with the row's: a bare item beside a titled group moves down under the group's header band.
+A track of a parallel that starts once everything on one of the parallel's rows has ended now shares the topmost such row instead of opening its own. Its bars sit level with the row's: a bare item beside a titled group moves down under the group's header band.
 ```

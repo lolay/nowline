@@ -169,12 +169,21 @@ ${body}`);
         expect(bars(group)[0].box.height).toBe((a as PositionedItem).box.height);
     });
 
-    it('only the last row takes a track: an earlier row with room stays as it is', async () => {
+    it('a track joins the topmost row it fits on, above a track written before it', async () => {
         const [a, b, c] = await tracks(`    item a "A" duration:2w
     item b "B" duration:6w
     item c "C" duration:2w after:2026-01-26`);
         expect(b.box.y).toBeGreaterThan(a.box.y);
-        expect(c.box.y).toBeGreaterThan(b.box.y);
+        expect(c.box.y).toBe(a.box.y);
+    });
+
+    it('a titled group joining the top row moves the rows below it down', async () => {
+        const [a, b, g] = await tracks(`    item a "A" duration:2w
+    item b "B" duration:6w
+    group g "Later"
+      item g1 "G1" duration:2w after:2026-01-26`);
+        expect(bars(g)[0].box.y).toBe(a.box.y);
+        expect(b.box.y).toBeGreaterThanOrEqual(a.box.y + a.box.height);
     });
 });
 
