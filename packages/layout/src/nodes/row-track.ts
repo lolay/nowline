@@ -314,7 +314,7 @@ const HEADER_TO_HEADER_GAP_PX = 2 * CONTAINER_HEADER_CLEARANCE_PX;
  * `past <cap>` caption) included, plus clearance. Undefined when the block
  * draws no header text.
  */
-function headerClearX(block: PositionedTrackChild): number | undefined {
+export function headerClearX(block: PositionedTrackChild): number | undefined {
     if (block.kind === 'item') return undefined;
     const right = Math.max(
         containerHeaderRightX(block),
@@ -329,7 +329,7 @@ function headerClearX(block: PositionedTrackChild): number | undefined {
  * furthest of its header (title and glyphs, plus clearance) and its
  * children's reservations.
  */
-function reservedRightX(child: PositionedTrackChild): number {
+export function reservedRightX(child: PositionedTrackChild): number {
     const boxRight = child.box.x + child.box.width;
     if (child.kind === 'item') return Math.max(boxRight, itemSpillReservation(child) ?? boxRight);
     const headerRight = containerHeaderRightX(child);

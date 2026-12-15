@@ -32,6 +32,14 @@ import { earliestBeforeCap } from '../start-rules.js';
 import { resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedParallel, PositionedTrackChild } from '../types.js';
 import { waveFloorX } from '../wave-layout.js';
+import {
+    firstBarOffsetY,
+    firstRowBars,
+    restoreSequencing,
+    type SequencingSnapshot,
+    snapshotSequencing,
+} from './row-equalize.js';
+import { headerClearX, reservedRightX } from './row-track.js';
 
 export class ParallelNode {
     constructor(
@@ -82,13 +90,6 @@ export class ParallelNode {
             hasBracket: style.bracket !== 'none',
         });
         const firstTrackY = cursor.y + chrome.header + chrome.pad;
-        const children: PositionedTrackChild[] = [];
-        // The tracks' span in time: the bracket and body open on the
-        // earliest track start and close on the latest track end, the join
-        // (bars span exactly their dates, specs/true-width-layout.md §3.1).
-        let minTimeLeft = Number.POSITIVE_INFINITY;
-        let maxTimeRight = Number.NEGATIVE_INFINITY;
-        let accumulatedHeight = 0;
 
         // Each child of a parallel block lives on its own sub-track,
         // so each child starts a fresh flow segment under the parent's
@@ -98,25 +99,31 @@ export class ParallelNode {
         const previousFlowKey = ctx.currentFlowKey;
         ctx.nextParallelId += 1;
         const parId = node.name ?? `parallel-${ctx.nextParallelId}`;
-
-        let childIndex = 0;
-        for (const child of node.content) {
-            if (child.$type === 'DescriptionDirective') continue;
-            ctx.currentFlowKey = `${previousFlowKey}/par:${parId}#${childIndex}`;
-            const subCursor = newCursor(startX, firstTrackY + accumulatedHeight);
-            const positioned = helpers.sequenceOne(
-                child as ItemDeclaration | GroupBlock,
-                subCursor,
-                ctx,
-                childIndex === 0 ? firstRowBarFloor : 0,
-            );
-            children.push(positioned);
-            accumulatedHeight += Math.max(ctx.bandScale.step(), subCursor.height);
-            minTimeLeft = Math.min(minTimeLeft, subCursor.startX);
-            maxTimeRight = Math.max(maxTimeRight, subCursor.x);
-            childIndex++;
-        }
+        const tracks = node.content
+            .filter((child) => child.$type !== 'DescriptionDirective')
+            .map((child, childIndex) => ({
+                child: child as ItemDeclaration | GroupBlock,
+                flowKey: `${previousFlowKey}/par:${parId}#${childIndex}`,
+            }));
+        const rows = packTracks(tracks, {
+            startX,
+            firstTrackY,
+            firstRowBarFloor,
+            ctx,
+            sequenceOne: helpers.sequenceOne,
+        });
         ctx.currentFlowKey = previousFlowKey;
+
+        // Children keep DSL order; a row may hold several tracks.
+        const placed = rows.flatMap((row) => row.tracks).sort((a, b) => a.order - b.order);
+        const children: PositionedTrackChild[] = placed.map((t) => t.positioned);
+        // The tracks' span in time: the bracket and body open on the
+        // earliest track start and close on the latest track end, the join
+        // (bars span exactly their dates, specs/true-width-layout.md §3.1).
+        let minTimeLeft = Math.min(...placed.map((t) => t.cursor.startX));
+        let maxTimeRight = Math.max(...placed.map((t) => t.cursor.x));
+        const accumulatedHeight =
+            rows.length === 0 ? 0 : rowBottomY(rows[rows.length - 1], ctx) - firstTrackY;
         if (children.length === 0) {
             // Under `show` an empty box still opens on a working day.
             minTimeLeft = ctx.scale.showsNonWorking ? ctx.scale.startX(startX) : startX;
@@ -212,4 +219,145 @@ export class ParallelNode {
             ...(overrun ? { overrun } : {}),
         };
     }
+}
+
+/** One child of a parallel, in DSL order, with the flow key its track runs under. */
+interface TrackInput {
+    child: ItemDeclaration | GroupBlock;
+    flowKey: string;
+}
+
+/** A track as placed: where, and its first bar's offset below its top. */
+interface PlacedTrack {
+    order: number;
+    input: TrackInput;
+    positioned: PositionedTrackChild;
+    cursor: TrackCursor;
+    /** Where the track's top sits: lowered on a shared row to level its bars. */
+    top: number;
+    offset: number;
+}
+
+/** A row of tracks, and the context state from before its first track. */
+interface TrackRow {
+    y: number;
+    floor: number;
+    before: SequencingSnapshot;
+    tracks: PlacedTrack[];
+}
+
+interface PackTracksOptions {
+    startX: number;
+    firstTrackY: number;
+    firstRowBarFloor: number;
+    ctx: LayoutContext;
+    sequenceOne: LayoutHelpers['sequenceOne'];
+}
+
+/** Two first-bar tops closer than this put the bars level on one row. */
+const BAR_LEVEL_TOLERANCE_PX = 0.01;
+
+/**
+ * Lay a parallel's tracks out in rows, top to bottom in DSL order. A track
+ * that starts at or past everything on the last row, its header text and
+ * spill included, joins that row instead of opening its own, so a track
+ * that only starts once an earlier one has ended reads beside it. On a
+ * shared row the bars are level and as tall as the row's tallest: a track
+ * whose first bar sits higher (a bare item beside a titled group) moves
+ * down to meet the lowest, so the row opens a header band where it needs
+ * one. A join that would leave the bars off level (a slack arrow that drops
+ * a group's first item to an inner row at the new height) is undone, and
+ * the track opens its own row.
+ */
+function packTracks(inputs: readonly TrackInput[], opts: PackTracksOptions): TrackRow[] {
+    const { ctx } = opts;
+    const rows: TrackRow[] = [];
+    inputs.forEach((input, order) => {
+        const before = snapshotSequencing(ctx);
+        const last = rows[rows.length - 1];
+        if (last) {
+            ctx.currentFlowKey = input.flowKey;
+            const trial = opts.sequenceOne(input.child, newCursor(opts.startX, last.y), ctx, 0);
+            if (trial.box.x >= rowClearX(last.tracks)) {
+                const members = [...last.tracks, { order, input, offset: firstBarOffsetY(trial) }];
+                const joined = placeRow(last.y, last.before, last.floor, members, opts);
+                const added = joined[joined.length - 1];
+                if (barsLevel(joined) && added.positioned.box.x >= rowClearX(joined.slice(0, -1))) {
+                    last.tracks = joined;
+                    return;
+                }
+            }
+            // The last row's tracks stand as first placed.
+            restoreSequencing(ctx, before);
+        }
+        const y = last ? rowBottomY(last, ctx) : opts.firstTrackY;
+        const floor = last ? 0 : opts.firstRowBarFloor;
+        rows.push({
+            y,
+            floor,
+            before,
+            tracks: placeRow(y, before, floor, [{ order, input, offset: 0 }], opts),
+        });
+    });
+    return rows;
+}
+
+/**
+ * Place `members` on one row at `y`, from the context state `before`: each
+ * track lowered so its first bar meets the lowest, and every first-row bar
+ * grown to the row's tallest (`row-equalize.ts`).
+ */
+function placeRow(
+    y: number,
+    before: SequencingSnapshot,
+    floor: number,
+    members: readonly Pick<PlacedTrack, 'order' | 'input' | 'offset'>[],
+    opts: PackTracksOptions,
+): PlacedTrack[] {
+    const { ctx } = opts;
+    const rowOffset = Math.max(...members.map((m) => m.offset));
+    let barFloor = floor;
+    let placed: PlacedTrack[] = [];
+    for (let pass = 0; pass < 2; pass++) {
+        restoreSequencing(ctx, before);
+        placed = members.map((m) => {
+            ctx.currentFlowKey = m.input.flowKey;
+            const top = y + rowOffset - m.offset;
+            const cursor = newCursor(opts.startX, top);
+            const positioned = opts.sequenceOne(m.input.child, cursor, ctx, barFloor);
+            return { ...m, positioned, cursor, top, offset: firstBarOffsetY(positioned) };
+        });
+        if (placed.length === 1) break;
+        const bars = placed.flatMap((t) => firstRowBars(t.positioned));
+        const tallest = Math.max(barFloor, ...bars.map((b) => b.box.height));
+        if (bars.every((b) => b.box.height >= tallest)) break;
+        barFloor = tallest;
+    }
+    return placed;
+}
+
+/** True when every track on the row has its first bars at one height. */
+function barsLevel(tracks: readonly PlacedTrack[]): boolean {
+    const tops = tracks
+        .filter((t) => firstRowBars(t.positioned).length > 0)
+        .map((t) => t.positioned.box.y + t.offset);
+    return tops.every((top) => Math.abs(top - tops[0]) <= BAR_LEVEL_TOLERANCE_PX);
+}
+
+/** Where the next track on a row may start: past everything the row's tracks reserve. */
+function rowClearX(tracks: readonly PlacedTrack[]): number {
+    return Math.max(
+        ...tracks.map((t) =>
+            Math.max(reservedRightX(t.positioned), headerClearX(t.positioned) ?? -Infinity),
+        ),
+    );
+}
+
+/** Where the row below `row` starts: under its deepest track, inter-row gap included. */
+function rowBottomY(row: TrackRow, ctx: LayoutContext): number {
+    const step = ctx.bandScale.step();
+    return Math.max(
+        row.y + step,
+        ...row.tracks.map((t) => t.top + Math.max(step, t.cursor.height)),
+    );
 }
