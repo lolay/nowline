@@ -410,6 +410,9 @@ export const messages = {
                   : `${a.target.kind} "${a.target.name}"`
         } is ignored: this roadmap declares no waves. Declare waves with "wave <id>" to use it, or remove the property.`,
     'NL.W0703': (a: W0703Args) => {
+        if (a.part !== undefined) {
+            return `"${a.part}" in "hide:" on ${a.entity ?? a.entityType} is ignored: ${a.entityType}s draw no ${a.part}. They can hide ${listEn(a.parts ?? [])}.`;
+        }
         if (a.style !== undefined) {
             const keys = a.keys ?? [a.key];
             return `Style "${a.style}" sets ${listEn(keys.map((k) => `"${k}"`))}, which ${a.entity ?? a.entityType} does not draw. ${keys.length > 1 ? 'They are' : 'It is'} ignored here.`;

@@ -32,7 +32,7 @@ import {
 } from '../layout-context.js';
 import { resolveOwnerDisplay } from '../owner-display.js';
 import { earliestBeforeCap, resolvePinnedOrSequentialStart } from '../start-rules.js';
-import { resolveStyle } from '../style-resolution.js';
+import { entityHide, resolveStyle } from '../style-resolution.js';
 import type { BoundingBox, PositionedGroup } from '../types.js';
 import { waveFloorX } from '../wave-layout.js';
 import { sequenceRowTrack } from './row-track.js';
@@ -73,11 +73,17 @@ export class GroupNode {
             ctx,
         );
         const footnotes = footnoteNumbersOn(node.name, ctx);
-        const ownerDisplay = resolveOwnerDisplay(
-            // A block without its own `owner:` takes `default group owner:`.
-            propValue(withDefaultProps('group', node.properties, ctx.styleCtx.defaults), 'owner'),
-            ctx,
-        );
+        // `hide:owner` leaves the owner out of the header, as if unset.
+        const ownerDisplay = entityHide(node.properties, style).has('owner')
+            ? undefined
+            : resolveOwnerDisplay(
+                  // A block without its own `owner:` takes `default group owner:`.
+                  propValue(
+                      withDefaultProps('group', node.properties, ctx.styleCtx.defaults),
+                      'owner',
+                  ),
+                  ctx,
+              );
         // In a roadmap with waves, a group with no title, no `style:` and no
         // footnote that carries `wave:` only assigns membership: it draws
         // nothing, which would otherwise sit exactly on the wave boundary its

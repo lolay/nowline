@@ -461,7 +461,7 @@ function waveStyle(
     const styleId = propValue(properties, 'style');
     const decl = styleId ? ctx.styleCtx.styles.get(styleId) : undefined;
     for (const p of (decl?.properties ?? []) as StyleProperty[]) {
-        raw.set(propKey(p), p.value);
+        if (p.value !== undefined) raw.set(propKey(p), p.value);
     }
     const color = (key: string): string | undefined => {
         const v = raw.get(key);

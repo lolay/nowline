@@ -6,6 +6,9 @@
  * reads. On a `style:` reference, `style` names the style, `keys` lists every
  * key it sets that `entity` (the entity as `describeNode` names it, or
  * `"default <entity>"`) does not draw, and `key` is the first of them.
+ * For a `hide:` part the entity does not draw, `part` is that part, `entity`
+ * names the entity (or `"default <entity>"`) and `parts` lists the parts its
+ * type can hide.
  */
 export interface W0703Args {
     key: string;
@@ -14,4 +17,6 @@ export interface W0703Args {
     style?: string;
     keys?: readonly string[];
     entity?: string;
+    part?: string;
+    parts?: readonly string[];
 }

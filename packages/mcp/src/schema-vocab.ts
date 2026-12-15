@@ -61,6 +61,8 @@ export const SCHEMA_VOCABULARY = {
     // and written as a `description:` property the validator warns on it.
     // Visual treatment is a single `style:` reference — raw color/style
     // props (`bg`, `fg`, `text`, ...) live in `style`/`default` config blocks.
+    // `hide` is the one style key an item (or a swimlane, group or parallel)
+    // may also set on its own line.
     itemPropertyKeys: [
         'status',
         'owner',
@@ -74,6 +76,7 @@ export const SCHEMA_VOCABULARY = {
         'labels',
         'link',
         'style',
+        'hide',
     ],
     // Properties valid on a `break` line, nested under an `item` after its
     // optional description (specs/break.md): exactly two of the three.

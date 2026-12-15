@@ -162,7 +162,39 @@ export const STYLE_PROP_KEYS: readonly string[] = [
     'timeline-position',
     'minor-grid',
     'non-working',
+    'hide',
 ];
+
+/**
+ * Values `hide:` takes (specs/dsl.md style table): each names a property
+ * whose text it hides from the entity. The property keeps its effect (bar
+ * width, progress strip, capacity math, utilization, exports). `none` alone
+ * (`hide:none`) hides nothing, so an entity can opt back out of a
+ * `default <entity> hide:` list.
+ */
+export const HIDE_PARTS: readonly string[] = ['remaining', 'duration', 'size', 'owner', 'capacity'];
+
+/**
+ * The `hide:` parts each entity draws: an item's meta line, a swimlane's frame
+ * tab (owner badge, capacity badge), a group's or parallel's header (owner).
+ * Only these entities read `hide:`, and only they may set it on their own line
+ * (specs/dsl.md rule 20). A part an entity does not draw warns (NL.W0703), as
+ * `hide:` on any other entity's `default` line does.
+ */
+export const HIDE_PARTS_BY_ENTITY: Readonly<Record<string, readonly string[]>> = {
+    item: HIDE_PARTS,
+    swimlane: ['owner', 'capacity'],
+    group: ['owner'],
+    parallel: ['owner'],
+};
+
+/** The AST type of each entity that reads `hide:`, keyed to its `default` keyword. */
+export const HIDE_ENTITY_AST_TYPES: Readonly<Record<string, string>> = {
+    ItemDeclaration: 'item',
+    SwimlaneDeclaration: 'swimlane',
+    GroupBlock: 'group',
+    ParallelBlock: 'parallel',
+};
 
 /**
  * Style keys only the roadmap reads (specs/dsl.md style table). On another

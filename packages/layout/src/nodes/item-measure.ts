@@ -60,7 +60,12 @@ import {
     type SpillChipPack,
 } from '../item-bar-geometry.js';
 import { footnoteNumbersOn, type LayoutContext, scheduledItemDays } from '../layout-context.js';
-import { resolveLabelChipStyle, resolveStyle, type StyleContext } from '../style-resolution.js';
+import {
+    entityHide,
+    resolveLabelChipStyle,
+    resolveStyle,
+    type StyleContext,
+} from '../style-resolution.js';
 import { ellipsizeToWidth, estimateTextWidth } from '../text-measure.js';
 import type { Theme } from '../themes/index.js';
 import { PADDING_PX, PROGRESS_STRIP_HEIGHT_PX } from '../themes/shared.js';
@@ -377,6 +382,9 @@ export function resolveItemMeta(
     status: StatusKind,
     progress: number,
     capacityIconName: string,
+    // `hide:` (specs/dsl.md): the properties whose text this meta line leaves
+    // out. Each keeps its effect: bar width, progress strip, capacity math.
+    hidden: ReadonlySet<string> = new Set(),
 ): ResolvedItemMeta {
     // Driver-only meta line (`rendering.md` § Item size chip): exactly one
     // leading token — the explicit non-empty `duration:LITERAL` when set,
@@ -386,9 +394,12 @@ export function resolveItemMeta(
     const durationDrives =
         !!explicitDurationLiteral && /^\d+(?:\.\d+)?[dwmqy]$/.test(explicitDurationLiteral);
     const sizeChipText = sizeResolved ? (sizeResolved.title ?? sizeResolved.name) : '';
-    let driverToken: string | undefined = durationDrives
-        ? explicitDurationLiteral
-        : sizeChipText || undefined;
+    const driverHidden = hidden.has(durationDrives ? 'duration' : 'size');
+    let driverToken: string | undefined = driverHidden
+        ? undefined
+        : durationDrives
+          ? explicitDurationLiteral
+          : sizeChipText || undefined;
     const remainingRaw = propValue(props, 'remaining');
     const remainingLiteral = resolveDurationLiteral(remainingRaw, ctx);
     // A styled size token and a styled owner draw in their own runs; a
@@ -401,7 +412,7 @@ export function resolveItemMeta(
     // A size's `icon:` leads its token, where the token shows (the size
     // drives); it outlives `text:none`, which then leaves the icon alone.
     const sizeIcon =
-        !durationDrives && sizeResolved
+        !durationDrives && sizeResolved && !driverHidden
             ? resolveEntityIcon(sizeStyle?.icon, ctx.symbols)
             : undefined;
     if (sizeStyle?.text === 'none') driverToken = sizeIcon ? '' : undefined;
@@ -415,18 +426,28 @@ export function resolveItemMeta(
         ownerRaw === undefined ? undefined : resolveEntityIcon(ownerStyle?.icon, ctx.symbols);
     const ownerDisplay =
         ownerStyle?.text === 'none' ? undefined : resolveActorDisplay(ownerRaw, ctx);
+    // A hidden owner leaves the meta line only: `ownerDisplay` still names it
+    // on the positioned item.
+    const ownerToken: MetaToken = hidden.has('owner')
+        ? { text: undefined, style: undefined, icon: undefined }
+        : {
+              text: ownerDisplay ?? (ownerIcon ? '' : undefined),
+              style: ownerStyle,
+              icon: ownerIcon,
+          };
     const tokens: MetaToken[] = [
         { text: driverToken, style: sizeStyle, icon: sizeIcon },
-        { text: ownerDisplay ?? (ownerIcon ? '' : undefined), style: ownerStyle, icon: ownerIcon },
+        ownerToken,
     ];
     // The tokens that show: their text, or an icon alone.
     const shown = tokens.filter((t) => Boolean(t.text) || (t.text !== undefined && t.icon));
     const head = shown.map((t) => t.text ?? '').join(' ');
     let metaText: string | undefined;
-    if (status === 'in-progress' && remainingLiteral) {
+    const remainingShown = !hidden.has('remaining');
+    if (remainingShown && status === 'in-progress' && remainingLiteral) {
         metaText =
             shown.length > 0 ? `${head} — ${remainingLiteral} left` : `${remainingLiteral} left`;
-    } else if (status === 'in-progress' && progress > 0 && progress < 1) {
+    } else if (remainingShown && status === 'in-progress' && progress > 0 && progress < 1) {
         const pct = Math.round((1 - progress) * 100);
         metaText = shown.length > 0 ? `${head} — ${pct}% left` : `${pct}% left`;
     } else if (shown.length > 0) {
@@ -441,7 +462,7 @@ export function resolveItemMeta(
     // spill detection accounts for `2w 5×` rather than just `2w`. The
     // suffix disappears entirely when capacity is missing or non-positive.
     const capacityRaw = propValue(props, 'capacity');
-    const capacityValue = parseCapacityValue(capacityRaw);
+    const capacityValue = hidden.has('capacity') ? null : parseCapacityValue(capacityRaw);
     let capacity: PositionedCapacity | null = null;
     let capacityTrailingWidth = 0;
     if (capacityValue !== null) {
@@ -919,7 +940,16 @@ export function measureItem(
 
     // The secondary line shown inside the item bar, plus the capacity
     // suffix that renders after it.
-    const meta = resolveItemMeta(props, ctx, sizeResolved, status, progress, style.capacityIcon);
+    const hide = entityHide(node.properties, resolvedStyle);
+    const meta = resolveItemMeta(
+        props,
+        ctx,
+        sizeResolved,
+        status,
+        progress,
+        style.capacityIcon,
+        hide,
+    );
 
     const title = node.title ?? node.name ?? '';
     // Footnote indicators and the `before:` glyph share the bar's

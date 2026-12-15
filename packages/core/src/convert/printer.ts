@@ -17,6 +17,7 @@ const KEY_ORDER = [
     'remaining',
     'labels',
     'style',
+    'hide',
     'unicode',
     'ascii',
     'light',
