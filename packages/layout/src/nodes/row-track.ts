@@ -4,7 +4,9 @@
 // packer can bump it to a fresh row before `sequenceItem` places it with
 // the same measure; a parallel or nested group goes through `sequenceOne`,
 // on the last row when it fits beside that row's content, else on a fresh
-// row of its own. The callers keep what differs between them: the lane
+// row of its own. Before a fresh row opens, a child tries the lower levels
+// of the last row (the lower tracks of a block on it) where its painted
+// footprint is clear (`placeOnLowerLevel`). The callers keep what differs between them: the lane
 // its title tab and top-pad collapse, the group its header and body. Both
 // read the packer's used height and right edge, and the track's span in
 // time, from the result.
@@ -17,9 +19,9 @@ import {
     CONTAINER_HEADER_CLEARANCE_PX,
     containerHeaderRightX,
 } from '../container-header-geometry.js';
-import { ITEM_SPILL_GUTTER_PX } from '../item-bar-geometry.js';
+import { ITEM_SPILL_GUTTER_PX, itemCaptionLastBaselineOffset } from '../item-bar-geometry.js';
 import { type LayoutContext, type LayoutHelpers, newCursor } from '../layout-context.js';
-import { RowPacker } from '../row-packer.js';
+import { type ChildFootprint, type FootprintRect, RowPacker } from '../row-packer.js';
 import { resolveChildStart } from '../start-rules.js';
 import type { PositionedItem, PositionedTrackChild } from '../types.js';
 import { itemSpanPx } from '../working-span.js';
@@ -28,6 +30,7 @@ import { measureItem } from './item-measure.js';
 import {
     firstBarOffsetY,
     hasUnevenRow,
+    itemBarsUnder,
     restoreSequencing,
     rowBarTargets,
     snapshotSequencing,
@@ -114,12 +117,17 @@ export function sequenceRowTrack(
                 lowered = true;
             }
         }
-        const targets = rowBarTargets(pass.children, pass.rowOf);
-        const uneven = hasUnevenRow(pass.children, pass.rowOf, targets);
+        const targets = rowBarTargets(pass.children, pass.barRowOf);
+        // A lower level's bars meet the bars already there, a block's lower
+        // track's included, though only the joiners' bars can grow.
+        for (const [key, height] of pass.levelBarHeights) {
+            if (targets.has(key)) targets.set(key, Math.max(targets.get(key) ?? 0, height));
+        }
+        const uneven = hasUnevenRow(pass.children, pass.barRowOf, targets);
         if (!lowered && !uneven) break;
         if (uneven) {
-            pass.rowOf.forEach((row, child) => {
-                childFloors[child] = Math.max(childFloors[child] ?? 0, targets.get(row) ?? 0);
+            pass.barRowOf.forEach((key, child) => {
+                childFloors[child] = Math.max(childFloors[child] ?? 0, targets.get(key) ?? 0);
             });
         }
         restoreSequencing(ctx, snapshot);
@@ -147,6 +155,13 @@ interface RowTrackPass {
     /** The row each of `children` landed on. */
     rowOf: number[];
     /**
+     * The visual row of bars each of `children` landed on: its row, or the
+     * row and level for one placed on a lower level of a row.
+     */
+    barRowOf: string[];
+    /** Tallest bar already on each lower level a child joined, by its `barRowOf` key. */
+    levelBarHeights: Map<string, number>;
+    /**
      * Rows whose bars should sit lower so a titled block can join them, by
      * the index of the child that opens the row: the block's first-bar
      * offset, to use as the row's `contentOffsetY`.
@@ -168,6 +183,8 @@ function placeRowTrack(
     const step = ctx.bandScale.step();
     const bandwidth = ctx.bandScale.bandwidth();
     const rowOf: number[] = [];
+    const barRowOf: string[] = [];
+    const levelBarHeights = new Map<string, number>();
     const leftX = origin.leftX;
 
     // Topmost-fit row pack. See `RowPacker` for the full contract.
@@ -192,6 +209,33 @@ function placeRowTrack(
     const wantRowOffsets = new Map<number, number>();
     // Rows a block joined level without being shifted: what lowering one is for.
     const metRows = new Set<number>();
+    // A child placed on a lower level of the last row: it joins that row's
+    // level of bars, and the row grows to hold it.
+    const commitLower = (lower: LowerPlacement) => {
+        const rowIndex = packer.rows.length - 1;
+        const key = `${rowIndex}@${lower.footprint.levelTop}`;
+        levelBarHeights.set(
+            key,
+            Math.max(
+                levelBarHeights.get(key) ?? 0,
+                packer.levelBarHeight(lower.footprint.levelTop),
+            ),
+        );
+        packer.commitLower({
+            rowIndex,
+            footprint: lower.footprint,
+            bottom: lower.bottom,
+            rightX: Math.max(
+                reservedRightX(lower.positioned),
+                trackChildPaintedRightX(lower.positioned),
+            ),
+        });
+        children.push(lower.positioned);
+        rowOf.push(rowIndex);
+        barRowOf.push(key);
+        timeStartX = Math.min(timeStartX, lower.startX);
+        timeCursorX = Math.max(timeCursorX, lower.timeEndX);
+    };
     for (const child of trackChildren(container)) {
         for (const id of itemIdsUnder(child)) pendingIds.delete(id);
         const childIndex = children.length;
@@ -206,6 +250,31 @@ function placeRowTrack(
             // this one. A block whose first item a slack arrow drops to an
             // inner row opens a fresh row: its bars are a whole row down.
             const beforeBlock = snapshotSequencing(ctx);
+            if (!packer.blockFitsLastRow(blockStart)) {
+                const lower = placeOnLowerLevel(packer, exemptIdsFor(child, pendingIds), (top) => {
+                    restoreSequencing(ctx, beforeBlock);
+                    const floor = floorOf(childIndex, LOWER_LEVEL_ROW);
+                    let cursor = newCursor(blockStart, top);
+                    let positioned = helpers.sequenceOne(child, cursor, ctx, floor);
+                    const offset = firstBarOffsetY(positioned);
+                    if (offset > BAR_LEVEL_TOLERANCE_PX) {
+                        restoreSequencing(ctx, beforeBlock);
+                        cursor = newCursor(blockStart, top - offset);
+                        positioned = helpers.sequenceOne(child, cursor, ctx, floor);
+                    }
+                    return {
+                        positioned,
+                        bottom: cursor.y + Math.max(step, cursor.height),
+                        startX: cursor.startX,
+                        timeEndX: cursor.x,
+                    };
+                });
+                if (lower) {
+                    commitLower(lower);
+                    continue;
+                }
+                restoreSequencing(ctx, beforeBlock);
+            }
             let placement = packer.placeBlock(blockStart, rowOffsetIfNew);
             let cursor = newCursor(blockStart, placement.y);
             const sequenceAt = (y: number) => {
@@ -249,6 +318,7 @@ function placeRowTrack(
             rowOpener[rowIndex] ??= childIndex;
             children.push(positioned);
             rowOf.push(rowIndex);
+            barRowOf.push(String(rowIndex));
             // A block's box spans only its dates, so a caption its children
             // spill and a header title that runs past its end are outside
             // it; the row reserves them, as it does an item's spill, so the
@@ -269,6 +339,7 @@ function placeRowTrack(
                 spillReservation: contentRight > blockEnd ? contentRight : null,
                 paintedRight: trackChildPaintedRightX(positioned),
                 headerClearX: headerClearX(positioned),
+                footprint: childFootprint(positioned),
             });
             timeStartX = Math.min(timeStartX, cursor.startX);
             timeCursorX = Math.max(timeCursorX, cursor.x);
@@ -285,14 +356,43 @@ function placeRowTrack(
         const predictedStart = ctx.scale.startX(desiredStart);
         const natural = measureItem(item, predictedStart, ctx);
         const desiredEnd = natural.itemStartX + natural.naturalWidth;
-        const { rowIndex, y: rowY } = packer.placeItem({
+        const itemPlacement = {
             childId: item.name ?? '',
             desiredStart: natural.itemStartX,
             desiredEnd,
             predictedHeight: step + natural.barExtra,
             pendingIds,
             rowOffsetIfNew,
-        });
+        };
+        const itemDurationEnd = (measure: typeof natural) =>
+            measure.breaks
+                ? measure.breaks.end
+                : predictedStart + itemSpanPx(ctx, predictedStart, measure.durationDays);
+        if (!packer.itemFitsLastRow(itemPlacement)) {
+            const beforeItem = snapshotSequencing(ctx);
+            const lower = placeOnLowerLevel(packer, exemptIdsFor(item, pendingIds), (top) => {
+                restoreSequencing(ctx, beforeItem);
+                const measure = withBarFloor(
+                    natural,
+                    floorOf(childIndex, LOWER_LEVEL_ROW),
+                    bandwidth,
+                );
+                const cursor = newCursor(desiredStart, top);
+                const positioned = sequenceItem(item, cursor, ctx, measure);
+                return {
+                    positioned,
+                    bottom: top + Math.max(positioned.box.height, step + measure.barExtra),
+                    startX: cursor.startX,
+                    timeEndX: itemDurationEnd(measure),
+                };
+            });
+            if (lower) {
+                commitLower(lower);
+                continue;
+            }
+            restoreSequencing(ctx, beforeItem);
+        }
+        const { rowIndex, y: rowY } = packer.placeItem(itemPlacement);
         rowOpener[rowIndex] ??= childIndex;
         // The row's floor grows the bar to the row's tallest
         // (`row-equalize.ts`); only its height changes, never its extent.
@@ -307,6 +407,7 @@ function placeRowTrack(
         const positioned = sequenceItem(item, cursor, ctx, measure);
         children.push(positioned);
         rowOf.push(rowIndex);
+        barRowOf.push(String(rowIndex));
         timeStartX = Math.min(timeStartX, cursor.startX);
 
         // The painted footprint in LOGICAL space: the item's span, or the
@@ -318,10 +419,7 @@ function placeRowTrack(
         );
         // The time cursor advances by the duration, so the next chained
         // item starts on its date, as in engine C.
-        const durationEnd = measure.breaks
-            ? measure.breaks.end
-            : predictedStart + itemSpanPx(ctx, predictedStart, measure.durationDays);
-        timeCursorX = Math.max(timeCursorX, durationEnd);
+        timeCursorX = Math.max(timeCursorX, itemDurationEnd(measure));
 
         packer.commitItem({
             rowIndex,
@@ -329,6 +427,7 @@ function placeRowTrack(
             logicalEnd: itemLogicalEnd,
             spillReservation: itemSpillReservation(positioned),
             rowHeight: pitch,
+            footprint: childFootprint(positioned),
         });
     }
 
@@ -340,9 +439,112 @@ function placeRowTrack(
         result: { children, timeCursorX, timeStartX, packer },
         children,
         rowOf,
+        barRowOf,
+        levelBarHeights,
         wantRowOffsets,
         unmetOpeners,
     };
+}
+
+/** `floorOf`'s row for a child on a lower level: never a track's first row. */
+const LOWER_LEVEL_ROW = -1;
+
+/** A child sequenced on a lower level, before the packer has checked it. */
+interface LowerAttempt {
+    positioned: PositionedTrackChild;
+    /** Bottom of its vertical reservation, pitch included. */
+    bottom: number;
+    /** Its start in time and the end the time cursor advances to. */
+    startX: number;
+    timeEndX: number;
+}
+
+/** A lower-level attempt the packer cleared, with its footprint. */
+interface LowerPlacement extends LowerAttempt {
+    footprint: ChildFootprint;
+}
+
+/**
+ * Try each level `packer.lowerLevelTops()` offers, top first: sequence the
+ * child with its first bars on that level and keep the first placement
+ * whose bars land there and whose footprint clears the row. Undefined when
+ * no level fits; the caller then restores the context and opens a row.
+ */
+function placeOnLowerLevel(
+    packer: RowPacker,
+    exemptIds: ReadonlySet<string>,
+    sequenceAt: (barTop: number) => LowerAttempt,
+): LowerPlacement | undefined {
+    for (const top of packer.lowerLevelTops()) {
+        const attempt = sequenceAt(top);
+        const footprint = childFootprint(attempt.positioned);
+        if (Math.abs(footprint.levelTop - top) > BAR_LEVEL_TOLERANCE_PX) continue;
+        if (!packer.footprintFits(footprint.footprints, exemptIds)) continue;
+        return { ...attempt, footprint };
+    }
+    return undefined;
+}
+
+/** Items whose slack arrows never bump `child`: its own and those still to come. */
+function exemptIdsFor(child: TrackNode, pendingIds: ReadonlySet<string>): Set<string> {
+    return new Set([...pendingIds, ...itemIdsUnder(child)]);
+}
+
+/**
+ * Descent below the last caption baseline: the 11 px meta font's, rounded
+ * up, so a header below a spilled caption clears its glyphs.
+ */
+const CAPTION_DESCENT_PX = 4;
+
+/**
+ * What a placed child paints, as rectangles, and where its bars sit: the
+ * footprint a child on a lower level of the row must clear
+ * (specs/true-width-layout.md §3.2). An item paints its bar and, when its
+ * caption or decorations spill, the spill reservation down to the caption's
+ * last line (the whole bar's height when chips spill). A block paints its
+ * box, its header text out to `headerClearX`, and what its children paint.
+ */
+export function childFootprint(child: PositionedTrackChild): ChildFootprint {
+    const bars = itemBarsUnder(child);
+    return {
+        levelTop: bars.length > 0 ? Math.min(...bars.map((b) => b.box.y)) : child.box.y,
+        footprints: paintedRects(child),
+        bars: bars.map((b) => ({ top: b.box.y, height: b.box.height })),
+    };
+}
+
+function paintedRects(child: PositionedTrackChild): FootprintRect[] {
+    const { box } = child;
+    const right = box.x + box.width;
+    if (child.kind === 'item') {
+        const barRight = child.overflowBox
+            ? Math.max(right, child.overflowBox.x + child.overflowBox.width)
+            : right;
+        const rects: FootprintRect[] = [
+            { x0: box.x, x1: barRight, y0: box.y, y1: box.y + box.height },
+        ];
+        const spill = itemSpillReservation(child);
+        if (spill !== null && spill > barRight) {
+            const captionBottom =
+                box.y +
+                itemCaptionLastBaselineOffset(
+                    child.titleLines?.length ?? 1,
+                    child.metaText !== undefined,
+                ) +
+                CAPTION_DESCENT_PX;
+            const bottom = child.chipsOutside
+                ? Math.max(box.y + box.height, captionBottom)
+                : captionBottom;
+            rects.push({ x0: barRight, x1: spill, y0: box.y, y1: bottom });
+        }
+        return rects;
+    }
+    const rects: FootprintRect[] = [{ x0: box.x, x1: right, y0: box.y, y1: box.y + box.height }];
+    const clear = headerClearX(child);
+    if (clear !== undefined && clear > right) {
+        rects.push({ x0: box.x, x1: clear, y0: box.y, y1: box.y + child.headerHeight });
+    }
+    return rects.concat(child.children.flatMap(paintedRects));
 }
 
 /**

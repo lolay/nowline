@@ -6,6 +6,13 @@
 // Each row's height is the max of its placed children's heights, with a
 // per-packer minimum.
 //
+// A row a multi-track block opened is taller than one row of bars: the
+// block's lower tracks sit inside it. Those tracks are the row's lower
+// levels. A child that does not fit beside the previous child tries each
+// level below it in the same row, where it fits when its painted footprint
+// clears everything already painted in the row, before a fresh row opens
+// (`lowerLevelTops`, `footprintFits`, `commitLower`).
+//
 // Two-phase API per child:
 //   1) `placeItem(...)` / `placeBlock(...)` decides which row the child
 //      lands on. The caller then sequences the child at the returned
@@ -38,6 +45,34 @@ export interface PackedRow {
      *  (title, glyphs, footnotes, overrun caption) of every block already on
      *  it, plus clearance, so two headers never run together. */
     headerClearX: number;
+    /** What committed children paint in this row, for a child that drops to
+     *  a lower level of it (`footprintFits`). */
+    footprints: FootprintRect[];
+    /** Top and height of every bar committed to this row, nested ones
+     *  included: the row's levels. */
+    bars: BarSpan[];
+}
+
+/** A painted rectangle in canvas px: a bar, a spilled caption, a header. */
+export interface FootprintRect {
+    x0: number;
+    x1: number;
+    y0: number;
+    y1: number;
+}
+
+/** One bar's top and height. */
+export interface BarSpan {
+    top: number;
+    height: number;
+}
+
+/** What a placed child paints and where its bars are, for the row's levels. */
+export interface ChildFootprint {
+    /** Top of the child's first-row bars: the level it sits on. */
+    levelTop: number;
+    footprints: FootprintRect[];
+    bars: BarSpan[];
 }
 
 export interface RowPackerOptions {
@@ -103,6 +138,8 @@ export interface ItemCommitInput {
      *  landed in an EXISTING row (where the placement step ignores
      *  `predictedHeight`). */
     rowHeight?: number;
+    /** What the item paints and where its bar is (see `ChildFootprint`). */
+    footprint?: ChildFootprint;
 }
 
 /** Result of a `placeBlock` query (parallel/group as a child). */
@@ -140,7 +177,22 @@ export interface BlockCommitInput {
     /** Right x of the block's header text plus clearance; see
      *  `PackedRow.headerClearX`. Omitted when the block draws no header text. */
     headerClearX?: number;
+    /** What the block paints and where its bars are (see `ChildFootprint`). */
+    footprint?: ChildFootprint;
 }
+
+/** Commit payload for a child placed on a lower level of the last row. */
+export interface LowerCommitInput {
+    rowIndex: number;
+    footprint: ChildFootprint;
+    /** Bottom of the child's vertical reservation in canvas px. */
+    bottom: number;
+    /** Rightmost x the child reserves or paints. */
+    rightX: number;
+}
+
+/** Two bar tops closer than this sit on one level. */
+const LEVEL_TOLERANCE_PX = 0.01;
 
 export class RowPacker {
     public readonly rows: PackedRow[];
@@ -149,6 +201,10 @@ export class RowPacker {
     private paintedRightX: number;
     /** Index of the last row a child committed to; -1 before the first. */
     private lastCommittedRow = -1;
+    /** Bar top of the last committed child's level; NaN before the first. */
+    private levelTop = Number.NaN;
+    /** True when the last committed child sits on a lower level of its row. */
+    private onLowerLevel = false;
 
     constructor(opts: RowPackerOptions) {
         this.opts = opts;
@@ -161,6 +217,8 @@ export class RowPacker {
                 spillX: opts.laneLeftX,
                 contentOffsetY: 0,
                 headerClearX: opts.laneLeftX,
+                footprints: [],
+                bars: [],
             },
         ];
     }
@@ -175,6 +233,7 @@ export class RowPacker {
         const offset = input.rowOffsetIfNew ?? 0;
         if (this.isEmpty(this.rows.length - 1)) last.contentOffsetY = offset;
         const fits =
+            !this.onLowerLevel &&
             input.desiredStart >= last.rightEdge &&
             input.desiredStart >= last.spillX &&
             !this.rowIntersectsCorridor(last, input) &&
@@ -204,6 +263,7 @@ export class RowPacker {
             return { rowIndex: this.rows.length - 1, y: last.y, joined: false };
         }
         if (
+            !this.onLowerLevel &&
             desiredStart >= last.rightEdge &&
             desiredStart >= last.spillX &&
             desiredStart >= last.headerClearX
@@ -217,6 +277,105 @@ export class RowPacker {
     placeBlockOnFreshRow(rowOffsetIfNew = 0): BlockPlacement {
         const fresh = this.appendRow(this.opts.minRowHeight, rowOffsetIfNew);
         return { rowIndex: this.rows.length - 1, y: fresh.y, joined: false };
+    }
+
+    /**
+     * True when an item would join the last row beside the previous child
+     * (`placeItem` without appending a row).
+     */
+    itemFitsLastRow(input: ItemPlacementInput): boolean {
+        const last = this.rows[this.rows.length - 1];
+        return (
+            !this.onLowerLevel &&
+            input.desiredStart >= last.rightEdge &&
+            input.desiredStart >= last.spillX &&
+            !this.rowIntersectsCorridor(last, input) &&
+            !this.rowCrossesOwnCorridor(last, input)
+        );
+    }
+
+    /**
+     * True when a block would join the last row beside the previous child,
+     * or claim it while it is empty (`placeBlock` without appending a row).
+     */
+    blockFitsLastRow(desiredStart: number): boolean {
+        const last = this.rows[this.rows.length - 1];
+        if (last.rightEdge <= this.opts.laneLeftX) return true;
+        return (
+            !this.onLowerLevel &&
+            desiredStart >= last.rightEdge &&
+            desiredStart >= last.spillX &&
+            desiredStart >= last.headerClearX
+        );
+    }
+
+    /**
+     * Bar tops of the last row's levels a child may drop to, top first: the
+     * previous child's own level when it sits on a lower level, then every
+     * level below it. Never one above the previous child (rows never move up).
+     */
+    lowerLevelTops(): number[] {
+        if (this.lastCommittedRow !== this.rows.length - 1) return [];
+        const last = this.rows[this.rows.length - 1];
+        const floor =
+            this.levelTop + (this.onLowerLevel ? -LEVEL_TOLERANCE_PX : LEVEL_TOLERANCE_PX);
+        const tops: number[] = [];
+        for (const top of last.bars.map((b) => b.top).sort((a, b) => a - b)) {
+            if (top < floor) continue;
+            if (tops.length > 0 && top - tops[tops.length - 1] < LEVEL_TOLERANCE_PX) continue;
+            tops.push(top);
+        }
+        return tops;
+    }
+
+    /** Tallest bar already on the last row's level at `top`; 0 when none. */
+    levelBarHeight(top: number): number {
+        const last = this.rows[this.rows.length - 1];
+        let height = 0;
+        for (const bar of last.bars) {
+            if (Math.abs(bar.top - top) < LEVEL_TOLERANCE_PX) height = Math.max(height, bar.height);
+        }
+        return height;
+    }
+
+    /**
+     * True when `rects` overlap nothing painted on the last row and no slack
+     * corridor runs through them. A corridor whose arrow starts at one of
+     * `exemptIds` (the child's own items, or items still to come) is ignored.
+     */
+    footprintFits(rects: readonly FootprintRect[], exemptIds: ReadonlySet<string>): boolean {
+        const last = this.rows[this.rows.length - 1];
+        const overlaps = (a: FootprintRect, b: FootprintRect) =>
+            a.x0 < b.x1 - LEVEL_TOLERANCE_PX &&
+            b.x0 < a.x1 - LEVEL_TOLERANCE_PX &&
+            a.y0 < b.y1 - LEVEL_TOLERANCE_PX &&
+            b.y0 < a.y1 - LEVEL_TOLERANCE_PX;
+        for (const rect of rects) {
+            if (last.footprints.some((placed) => overlaps(rect, placed))) return false;
+            const crossed = this.opts.slackCorridors.some(
+                (c) =>
+                    !exemptIds.has(c.slackPredId) &&
+                    c.y >= rect.y0 &&
+                    c.y < rect.y1 &&
+                    rect.x0 < c.xEnd &&
+                    rect.x1 > c.xStart,
+            );
+            if (crossed) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Record a child placed on a lower level of the last row (one
+     * `lowerLevelTops` offered and `footprintFits` cleared). The row grows
+     * to hold it; the next child starts from its level.
+     */
+    commitLower(input: LowerCommitInput): void {
+        const row = this.rows[input.rowIndex];
+        row.height = Math.max(row.height, input.bottom - row.y);
+        this.recordFootprint(row, input.footprint);
+        this.onLowerLevel = true;
+        if (input.rightX > this.paintedRightX) this.paintedRightX = input.rightX;
     }
 
     /** How far below its top the given row's bars sit (see `PackedRow`). */
@@ -237,6 +396,8 @@ export class RowPacker {
         row.rightEdge = input.logicalEnd;
         row.spillX = input.spillReservation ?? this.opts.laneLeftX;
         this.lastCommittedRow = input.rowIndex;
+        if (input.footprint) this.recordFootprint(row, input.footprint);
+        this.onLowerLevel = false;
     }
 
     /**
@@ -251,6 +412,8 @@ export class RowPacker {
         row.spillX = input.spillReservation ?? this.opts.laneLeftX;
         row.headerClearX = Math.max(row.headerClearX, input.headerClearX ?? this.opts.laneLeftX);
         this.lastCommittedRow = input.rowIndex;
+        if (input.footprint) this.recordFootprint(row, input.footprint);
+        this.onLowerLevel = false;
         if (input.paintedRight !== undefined && input.paintedRight > this.paintedRightX) {
             this.paintedRightX = input.paintedRight;
         }
@@ -302,6 +465,12 @@ export class RowPacker {
         );
     }
 
+    private recordFootprint(row: PackedRow, footprint: ChildFootprint): void {
+        row.footprints.push(...footprint.footprints);
+        row.bars.push(...footprint.bars);
+        this.levelTop = footprint.levelTop;
+    }
+
     /** True while no child has committed to the row. */
     private isEmpty(rowIndex: number): boolean {
         return rowIndex > this.lastCommittedRow;
@@ -316,6 +485,8 @@ export class RowPacker {
             spillX: this.opts.laneLeftX,
             contentOffsetY,
             headerClearX: this.opts.laneLeftX,
+            footprints: [],
+            bars: [],
         };
         this.rows.push(r);
         return r;
