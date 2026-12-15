@@ -67,7 +67,7 @@ swimlane override-cap "size:lg duration:3d capacity:3 (literal + capacity)"
   item o2 "Annotated short burst" size:lg duration:3d capacity:3
 
 // Lane 5 — sized item in-progress with literal `remaining:`.
-//   driver: "L" — meta: "L — 1w remaining" (1w of 2w single-eng effort left)
+//   driver: "L" — meta: "L — 1w left" (1w of 2w single-eng effort left)
 swimlane progress "size:lg capacity:2 status:in-progress remaining:1w"
   item p1 "Halfway through" size:lg capacity:2 status:in-progress remaining:1w
 

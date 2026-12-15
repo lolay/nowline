@@ -781,7 +781,7 @@ function diagramContentRightX(
  * f4 (was P9, N2, N4): placement left every width that spans the canvas
  * unset. Stretch every lane band to the final canvas so the lane
  * background contains its own spilled captions (text-spills-right's
- * "1w — 50% remaining" would otherwise sit outside it) and reaches the
+ * "1w — 50% left" would otherwise sit outside it) and reaches the
  * extended tick panel, and fit each region so its right-edge clamp reads
  * the final width.
  */

@@ -127,8 +127,8 @@ describe('ItemNode', () => {
     it('matches the legacy sequenceItem textSpills decision (innerWidth = visualWidth - 24)', () => {
         // Legacy arithmetic: textSpills = title|meta width > visualWidth - 24.
         const cases = [
-            { title: 'Design', metaText: '2w - 50% remaining', logicalRight: 230, expected: false },
-            { title: 'Design', metaText: '2w - 50% remaining', logicalRight: 50, expected: true },
+            { title: 'Design', metaText: '2w - 50% left', logicalRight: 230, expected: false },
+            { title: 'Design', metaText: '2w - 50% left', logicalRight: 50, expected: true },
             { title: 'Build', metaText: undefined, logicalRight: 90, expected: false },
         ];
         for (const c of cases) {
@@ -222,7 +222,7 @@ describe('ItemNode', () => {
             // 43 chars * 11 * 0.58 = 274.3px > 124px.
             const placed = place({
                 title,
-                metaText: '2w alice - 50% remaining and some more text',
+                metaText: '2w alice - 50% left and some more text',
             });
             expect(placed.textSpills).toBe(true);
             expect(placed.titleLines).toEqual([title]);

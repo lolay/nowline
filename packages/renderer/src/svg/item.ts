@@ -139,7 +139,7 @@ export function renderCapacitySuffix(
  * suffix as two unrelated `<text>` nodes whose horizontal offsets came
  * from `estimateTextWidth` — fine for short metas like `2w`, but
  * the per-character estimate over-reserves for longer captions like
- * `L 1w — 1w remaining`, leaving a visible gap before `2×`.
+ * `L 1w — 1w left`, leaving a visible gap before `2×`.
  *
  * The fix flows the suffix INSIDE the same `<text>` element via
  * `<tspan dx>` whenever the suffix is pure inline text (multiplier,

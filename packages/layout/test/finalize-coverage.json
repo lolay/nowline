@@ -8,7 +8,7 @@
     ],
     "steps": {
         "growCanvasForSpill": {
-            "count": 28,
+            "count": 25,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -28,12 +28,9 @@
                 "tests/inline-date-corners.nowline",
                 "tests/isolate-include-multi.nowline",
                 "tests/item-bumps-up.nowline",
-                "tests/large-roadmap-title.nowline",
-                "tests/large-swimlane-title.nowline",
                 "tests/non-working-hide.nowline",
                 "tests/parallel-in-parallel.nowline",
                 "tests/partner-multi.nowline",
-                "tests/text-spills-right.nowline",
                 "tests/waves-gap-deadline.nowline",
                 "tests/waves-isolate-team.nowline",
                 "tests/waves-parallel-group.nowline",
@@ -95,7 +92,7 @@
             ]
         },
         "fitWidths": {
-            "count": 43,
+            "count": 40,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/dependencies.nowline",
@@ -122,8 +119,6 @@
                 "tests/inline-date-corners.nowline",
                 "tests/isolate-include-multi.nowline",
                 "tests/item-bumps-up.nowline",
-                "tests/large-roadmap-title.nowline",
-                "tests/large-swimlane-title.nowline",
                 "tests/late-row-shifts.nowline",
                 "tests/marker-left-overflow.nowline",
                 "tests/marker-predecessor-arrows.nowline",
@@ -133,7 +128,6 @@
                 "tests/non-working-hide.nowline",
                 "tests/parallel-in-parallel.nowline",
                 "tests/partner-multi.nowline",
-                "tests/text-spills-right.nowline",
                 "tests/text-wraps-inside-bars.nowline",
                 "tests/waves-gap-deadline.nowline",
                 "tests/waves-isolate-team.nowline",

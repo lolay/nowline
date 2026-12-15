@@ -425,12 +425,10 @@ export function resolveItemMeta(
     let metaText: string | undefined;
     if (status === 'in-progress' && remainingLiteral) {
         metaText =
-            shown.length > 0
-                ? `${head} — ${remainingLiteral} remaining`
-                : `${remainingLiteral} remaining`;
+            shown.length > 0 ? `${head} — ${remainingLiteral} left` : `${remainingLiteral} left`;
     } else if (status === 'in-progress' && progress > 0 && progress < 1) {
         const pct = Math.round((1 - progress) * 100);
-        metaText = shown.length > 0 ? `${head} — ${pct}% remaining` : `${pct}% remaining`;
+        metaText = shown.length > 0 ? `${head} — ${pct}% left` : `${pct}% left`;
     } else if (shown.length > 0) {
         metaText = head;
     }

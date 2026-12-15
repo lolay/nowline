@@ -545,7 +545,7 @@ export interface PositionedItem {
     owner?: string; // owner id (person/team) for annotation
     description?: string;
     // Pre-formatted secondary line shown under the title inside the item bar
-    // (e.g. "1w" or "2w — 50% remaining"). Layout assembles this so the
+    // (e.g. "1w" or "2w — 50% left"). Layout assembles this so the
     // renderer stays palette-and-string-dumb.
     metaText?: string;
     /**
