@@ -113,10 +113,9 @@ In the layout and renderer. They produce N page SVGs; PDF writes one page per SV
 
 - **Lookup:** first found wins. No merging, no directory walk.
   1. `--config <file>` always wins.
-  2. Otherwise, the project `.config/` directory:
-     - CLI: the working directory;
+  2. Otherwise, `./.config/` in the current working directory (cwd). The input file's directory doesn't matter, and no parent directories are searched. Surfaces without a meaningful cwd use:
      - VS Code: the workspace folder containing the file;
-     - MCP: `--root` (defaults to the server's working directory).
+     - MCP: `--root` (defaults to the server's cwd).
   3. Otherwise, the user directory `$XDG_CONFIG_HOME/` (defaults to `~/.config/` on Linux and macOS; `%APPDATA%\nowline\config.yaml` on Windows).
 - **File names:** the same rule in both `.config/` directories: `nowline/config.yaml` first, then `nowline.yaml`.
   - If both exist, use `nowline/config.yaml` and warn that `nowline.yaml` is ignored.
