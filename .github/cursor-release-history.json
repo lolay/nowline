@@ -463,6 +463,12 @@
             "released_at": "2026-12-11T22:40:20.997Z",
             "vscode_version": "1.147.0",
             "source_url": "https://downloads.cursor.com/production/7150af14776f93fecc5aa6e07b0ad37930f6e921/linux/x64/Cursor-3.34.14-x86_64.AppImage"
+        },
+        {
+            "version": "3.34.23",
+            "released_at": "2026-12-14T15:59:59.648Z",
+            "vscode_version": "1.147.0",
+            "source_url": "https://downloads.cursor.com/production/33714e40ca193af7d35bce37ea8f21bc8f26ec32/linux/x64/Cursor-3.34.23-x86_64.AppImage"
         }
     ]
 }
