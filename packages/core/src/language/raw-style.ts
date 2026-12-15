@@ -7,7 +7,7 @@ import type { EntityProperty } from '../generated/ast.js';
 import { propKey } from '../util/props.js';
 import { acceptTr } from './accept-tr.js';
 import { describeNode } from './validator-utils.js';
-import { STYLE_PROP_KEYS as STYLE_PROP_KEY_LIST } from './value-tables.js';
+import { HIDE_ENTITY_AST_TYPES, STYLE_PROP_KEYS as STYLE_PROP_KEY_LIST } from './value-tables.js';
 
 const STYLE_PROP_KEYS: ReadonlySet<string> = new Set(STYLE_PROP_KEY_LIST);
 
@@ -44,6 +44,9 @@ export function checkNoRawStyleProperties(
 ): void {
     for (const prop of node.properties) {
         const key = propKey(prop);
+        // `hide:` is the one style key an entity that draws hidable parts
+        // (an item, swimlane, group or parallel) may set on its own line.
+        if (key === 'hide' && node.$type in HIDE_ENTITY_AST_TYPES) continue;
         if (STYLE_PROP_KEYS.has(key)) {
             acceptTr(accept, 'warning', { node: prop }, 'NL.E0804', {
                 key,

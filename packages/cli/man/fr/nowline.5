@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:77a1471fe46b5d78ec23e4912db4f2a9f0c653060c5c0686966d0989280a9673
+.\" translated-from: nowline.5 sha256:d6bba15a03225c916a558aff6200c37aa472dac327e300a452e92b10bd3f433b
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -1646,7 +1646,7 @@ Les propriétés de style brutes
 .Sy font , Sy weight , Sy italic , Sy text-size , Sy padding ,
 .Sy spacing , Sy header-height , Sy corner-radius , Sy bracket ,
 .Sy header-position , Sy capacity-icon , Sy timeline-position ,
-.Sy minor-grid , Sy non-working
+.Sy minor-grid , Sy non-working , Sy hide
 .Pc
 ne peuvent apparaître que dans des blocs
 .Sy style
@@ -1654,6 +1654,9 @@ et sur les lignes
 .Sy default <entité> \(em
 qui vivent toutes deux dans
 .Sy config .
+Seule exception\ :
+.Sy hide: ,
+qu'un élément, un couloir, un groupe ou un bloc parallèle peut aussi poser sur sa propre ligne.
 .Sh PROPRIÉTÉS D'ÉLÉMENT
 .Sy status , owner , after
 et
@@ -1779,6 +1782,15 @@ Les deux formes sont rendues à l'identique.
 .Sy status:done
 prime.
 Réservée aux éléments.
+.It Sy hide:
+Parties de la ligne de métadonnées à omettre\ ; voir
+.Sy hide
+sous
+.Sx PROPRIÉTÉS DE STYLE .
+Sur la ligne de l'élément, elle l'emporte sur son
+.Sy style:
+et sur
+.Sy default item .
 .It Sy capacity:
 Capacité concurrente consommée par cet élément pendant son
 exécution.
@@ -2294,6 +2306,36 @@ L'option
 de
 .Xr nowline 1
 et son équivalent sur chaque autre surface la remplacent.
+.It Sy hide
+Liste des parties du texte d'une entité à omettre, chacune nommée par la propriété qui la trace.
+Sur la ligne de métadonnées d'un élément\ :
+.Sy remaining
+(la bande de progression reste),
+.Sy duration
+et
+.Sy size
+(le jeton de taille ou de durée\ ; la largeur de la barre reste),
+.Sy owner ,
+.Sy capacity .
+Sur l'onglet d'un couloir\ :
+.Sy owner
+et
+.Sy capacity
+(le soulignement d'utilisation reste).
+Sur l'en-tête d'un groupe ou d'un bloc parallèle\ :
+.Sy owner .
+.Sy none
+seul n'omet rien.
+Le réglage le plus proche l'emporte en entier, sans fusion\ : le
+.Sy hide:
+de l'entité, puis son
+.Sy style: ,
+puis sa ligne
+.Sy default .
+Une partie que l'entité ne trace pas est ignorée, avec un avertissement.
+Seule clé de style qui accepte une liste dans un bloc
+.Sy style
+.Pq Sy hide: [owner, duration] .
 .El
 .Ss Styles du vocabulaire et des marqueurs
 Un

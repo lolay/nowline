@@ -67,9 +67,11 @@ ColorDeclaration:
 // 'non-working' and 'working' (NonWorkingDeclaration / WorkingDeclaration keywords) follow
 // the 'wave' precedent, and 'color' (ColorDeclaration keyword) follows them. Longer words
 // such as `non-working-team` or `color-blind` still lex as ID. 'break' (BreakDeclaration
-// keyword) follows too; `breaks` and `break-1` lex as ID.
+// keyword) follows too; `breaks` and `break-1` lex as ID. 'size' and 'status' (SizeDeclaration
+// and StatusDeclaration keywords) follow too, so `hide:size` parses and `hide:status` reaches
+// the validator's value check.
 StylePropertyValue returns string:
-    ID | COLOR_HEX | STRING | 'person' | 'wave' | 'non-working' | 'working' | 'color' | 'break';
+    ID | COLOR_HEX | STRING | 'person' | 'wave' | 'non-working' | 'working' | 'color' | 'break' | 'size' | 'status';
 
 // Calendar declarations (specs/working-calendar.md). Id and title are optional; the
 // property shapes (date, start, end, every) are enforced by the validator, not the grammar.
@@ -221,8 +223,12 @@ EntityProperty:
 BlockProperty:
     key=PROPERTY_KEY_WITH_COLON value=BlockPropertyValue;
 
+// A list value is for `hide:` (`hide: [remaining, owner]`); every other style key takes one value.
 StyleProperty:
-    key=PROPERTY_KEY_WITH_COLON value=StylePropertyValue;
+    key=PROPERTY_KEY_WITH_COLON (
+        value=StylePropertyValue |
+        '[' (values+=StylePropertyValue (',' values+=StylePropertyValue)*)? ']'
+    );
 
 // 'person' appears here for the same reason as in StylePropertyValue — it is a
 // declaration keyword that the lexer prefers over ID, but it must also be accepted
@@ -230,9 +236,9 @@ StyleProperty:
 // listed for the same reason, so v1 values such as `after:wave` and `owner:wave` keep parsing.
 // 'non-working' and 'working' are listed for the same reason, so a bare value such as
 // `owner:working` keeps parsing. 'color' is listed for the same reason (`labels:[color]`),
-// and so is 'break' (`after:break`, `labels:[break]`).
+// and so is 'break' (`after:break`, `labels:[break]`), and 'size' and 'status' (`hide:[size]`).
 PropertyAtom returns string:
-    ID | STRING | DURATION_LITERAL | PERCENTAGE | URL | DATE_LITERAL | COLOR_HEX | DECIMAL | INTEGER | 'person' | 'wave' | 'non-working' | 'working' | 'color' | 'break';
+    ID | STRING | DURATION_LITERAL | PERCENTAGE | URL | DATE_LITERAL | COLOR_HEX | DECIMAL | INTEGER | 'person' | 'wave' | 'non-working' | 'working' | 'color' | 'break' | 'size' | 'status';
 
 // --- Terminals ---
 // INDENT/DEDENT must be declared before ID to avoid Chevrotain unreachable-token errors.

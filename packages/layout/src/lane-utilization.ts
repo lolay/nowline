@@ -83,6 +83,7 @@ function walk(children: PositionedTrackChild[], out: LoadContributor[]): void {
 
 function inferItemLoad(item: PositionedItem): number {
     if (item.capacity) return item.capacity.value;
+    if (item.hiddenCapacity !== undefined) return item.hiddenCapacity;
     if (item.size) return 1;
     return 0;
 }

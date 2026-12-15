@@ -439,6 +439,9 @@ export const messages: MessageBundle = {
                   : `${a.target.kind} ${q(a.target.name)}`
         } est ignoré\u00A0: cette roadmap ne déclare aucune vague. Déclarez des vagues avec «\u00A0wave <id>\u00A0» pour l'utiliser, ou retirez la propriété.`,
     'NL.W0703': (a: W0703Args) => {
+        if (a.part !== undefined) {
+            return `${q(a.part)} dans ${q('hide:')} sur ${a.entity ?? a.entityType} est ignoré\u00A0: ce type d'entité ne l'affiche pas. Il peut masquer ${listFr(a.parts ?? [])}.`;
+        }
         if (a.style !== undefined) {
             const keys = a.keys ?? [a.key];
             return `Le style ${q(a.style)} définit ${listFr(keys.map(q))}, que ${a.entity ?? a.entityType} ne dessine pas. ${keys.length > 1 ? 'Ces clés sont ignorées' : 'Cette clé est ignorée'} ici.`;

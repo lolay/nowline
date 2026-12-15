@@ -1,4 +1,5 @@
 import { isSwimlaneDeclaration } from '@nowline/core';
+import { HIDE_PARTS_BY_ENTITY } from '@nowline/core/internal';
 import { type AstNode, CstUtils, type LangiumDocument, type MaybePromise } from 'langium';
 import {
     type CompletionAcceptor,
@@ -28,6 +29,7 @@ import {
     colorDeclarations,
     entityKind,
     fileFromDocument,
+    HIDE_PARTS,
     INCLUDE_MODES,
     type NamedEntity,
     NON_WORKING_DISPLAYS,
@@ -204,6 +206,11 @@ export class NowlineCompletionProvider extends DefaultCompletionProvider {
         if (hint.key === 'non-working') offer(NON_WORKING_DISPLAYS, 'non-working display');
         if (hint.key === 'icon') offer(BUILTIN_ICON_NAMES, 'built-in icon');
         if (hint.key === 'capacity-icon') offer(BUILTIN_CAPACITY_ICONS, 'built-in capacity icon');
+        if (hint.key === 'hide') {
+            offer(hideParts(context), 'hidden from the entity');
+            // `hide:none` shows everything; inside a list `none` is NL.E0415.
+            if (!hint.inList) offer([UNSET_VALUE], 'hide nothing');
+        }
         if (Object.hasOwn(STYLE_PROP_ENUMS, hint.key)) {
             offer(STYLE_PROP_ENUMS[hint.key], `${hint.key} value`);
         }
@@ -239,6 +246,16 @@ export class NowlineCompletionProvider extends DefaultCompletionProvider {
  * after:|`). A top-level line, even one continued on an indented line with
  * `\\`, is in none.
  */
+// The parts `hide:` can name on the entity (or `default` line) the cursor's
+// line declares, read from its leading keyword: an unfinished line does not
+// parse into its entity yet. Every part elsewhere, such as in a style block.
+function hideParts(context: CompletionContext): readonly string[] {
+    const text = context.textDocument.getText();
+    const lineStart = text.lastIndexOf('\n', context.offset - 1) + 1;
+    const head = /^\s*(?:default\s+)?([a-z]+)\s/.exec(text.slice(lineStart, context.offset));
+    return (head && HIDE_PARTS_BY_ENTITY[head[1]]) ?? HIDE_PARTS;
+}
+
 function enclosingLane(context: CompletionContext): AstNode | undefined {
     const root = context.document.parseResult?.value.$cstNode;
     if (!root) return undefined;

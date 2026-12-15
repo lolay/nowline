@@ -166,6 +166,8 @@ export const TESTS = [
     { slug: 'isolate-include-multi', theme: 'light', now: NOW },
     { slug: 'defaults-no-start-no-now', theme: 'light' },
     { slug: 'capacity-items', theme: 'light', now: NOW },
+    { slug: 'item-hide', theme: 'light', now: NOW },
+    { slug: 'container-hide', theme: 'light', now: NOW },
     { slug: 'capacity-lanes', theme: 'light', now: NOW },
     { slug: 'size-and-capacity', theme: 'light', now: NOW },
     { slug: 'defaults-unset', theme: 'light', now: NOW },

@@ -1558,7 +1558,7 @@ Raw style properties
 .Sy font , Sy weight , Sy italic , Sy text-size , Sy padding ,
 .Sy spacing , Sy header-height , Sy corner-radius , Sy bracket ,
 .Sy header-position , Sy capacity-icon , Sy timeline-position ,
-.Sy minor-grid , Sy non-working
+.Sy minor-grid , Sy non-working , Sy hide
 .Pc
 may only appear in
 .Sy style
@@ -1566,6 +1566,9 @@ blocks and
 .Sy default <entity>
 lines \(em both of which live in
 .Sy config .
+The one exception is
+.Sy hide: ,
+which an item, swimlane, group or parallel may also set on its own line.
 .Sh ITEM PROPERTIES
 .Sy status , owner , after ,
 and
@@ -1686,6 +1689,15 @@ Both forms render identically.
 .Sy status:done
 takes priority.
 Items only.
+.It Sy hide:
+Parts of the meta line to leave out; see
+.Sy hide
+under
+.Sx STYLE PROPERTIES .
+On the item's own line it wins over its
+.Sy style:
+and
+.Sy default item .
 .It Sy capacity:
 Concurrent capacity consumed by this item while it runs.
 Positive integer
@@ -2171,6 +2183,38 @@ The
 option of
 .Xr nowline 1
 and its equivalent on every other surface override it.
+.It Sy hide
+A list of the parts of an entity's text to leave out, each named by the property that draws it.
+On an item's meta line:
+.Sy remaining
+(the progress strip stays),
+.Sy duration
+and
+.Sy size
+(the driver token; the bar width stays),
+.Sy owner ,
+.Sy capacity .
+On a swimlane's frame tab:
+.Sy owner
+and
+.Sy capacity
+(the utilization underline stays).
+On a group's or parallel's header:
+.Sy owner .
+.Sy none
+on its own hides nothing.
+The nearest setting wins whole, not merged: the entity's own
+.Sy hide: ,
+then its
+.Sy style: ,
+then its
+.Sy default
+line.
+A part the entity does not draw is ignored with a warning.
+The one style key that takes a list in a
+.Sy style
+block
+.Pq Sy hide: [owner, duration] .
 .El
 .Ss Styles on vocabulary and markers
 A

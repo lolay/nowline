@@ -17,6 +17,7 @@ import { propKey } from '../../util/props.js';
 import { isUnsetProp } from '../default-props.js';
 import { styleLayers } from '../style-chain.js';
 import { defaultBannedMessage, describeNode, suggestKey } from '../validator-utils.js';
+import { HIDE_PARTS_BY_ENTITY } from '../value-tables.js';
 import { acceptTr } from './support.js';
 import {
     DEFAULT_APPLIED_KEYS,
@@ -80,6 +81,24 @@ export function checkDefaultDeclaration(
     }
 
     checkDefaultKeys(decl, banned, accept);
+
+    // `hide:` draws nothing on an entity with no `hide:` parts. The parts
+    // themselves are checked with the value (`checkHideValue`), and the
+    // entities in `ENTITY_DRAWN_STYLE_KEYS` by the undrawn-key check below.
+    if (
+        !(decl.entityType in HIDE_PARTS_BY_ENTITY) &&
+        ENTITY_DRAWN_STYLE_KEYS[decl.entityType] === undefined
+    ) {
+        for (const prop of decl.properties) {
+            const key = propKey(prop);
+            if (key === 'hide') {
+                acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.W0703', {
+                    key,
+                    entityType: decl.entityType,
+                });
+            }
+        }
+    }
 
     if (decl.entityType !== 'roadmap') {
         const drawn = ENTITY_DRAWN_STYLE_KEYS[decl.entityType];

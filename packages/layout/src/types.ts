@@ -73,6 +73,14 @@ export interface ResolvedStyle {
      * overrides it (`LayoutOptions.nonWorking`).
      */
     nonWorking: NonWorkingDisplay;
+    /**
+     * The properties whose text the entity leaves out (`hide:`,
+     * specs/dsl.md): any of `remaining`, `duration`, `size`, `owner`,
+     * `capacity` on an item's meta line, `owner` or `capacity` on a
+     * swimlane's frame tab, `owner` on a group's or parallel's header.
+     * Default empty; `hide:none` sets it back to empty.
+     */
+    hide: readonly string[];
 }
 
 export interface BoundingBox {
@@ -616,6 +624,12 @@ export interface PositionedItem {
      */
     capacity: PositionedCapacity | null;
     /**
+     * The item's capacity when `hide:capacity` leaves its suffix out
+     * (`capacity` is then null). Lane utilization still counts it. Omitted
+     * otherwise.
+     */
+    hiddenCapacity?: number;
+    /**
      * Resolved size when the item declared `size:NAME`. Null when the item
      * sized itself with a literal `duration:` or didn't declare a size at
      * all. Used by the renderer for the size chip on the meta line (m6) and
@@ -879,12 +893,12 @@ export interface PositionedSwimlane {
      * `capacity:N`. Null when no capacity is set or the value parses to
      * zero. The renderer paints the badge inside the frame tab after the
      * owner badge (or after the lane title when no owner is present),
-     * per specs/rendering.md § Lane capacity badge. m8 (overload sweep)
-     * also reads `value` to compute load against item capacities.
+     * per specs/rendering.md § Lane capacity badge.
      *
      * `capacity-icon:none` resolves to `icon: null` here (just the bare
-     * number renders, no glyph) but the badge still appears. Authors who
-     * want the badge fully hidden simply omit `capacity:`.
+     * number renders, no glyph) but the badge still appears. `hide:capacity`
+     * sets this to null and keeps the utilization underline, which reads
+     * the capacity on its own.
      */
     capacity: PositionedCapacity | null;
     /**

@@ -229,3 +229,22 @@ describe('convert — round-trip of items with breaks', () => {
         expect(canonical).toContain('    break after:50% duration:1w\n');
     });
 });
+
+// A list-valued style property (`hide:`, specs/dsl.md style table), the empty
+// list included: it prints as a list, so the text parses back.
+describe('convert — round-trip of list-valued style properties', () => {
+    const source =
+        'nowline v1\n\nconfig\n\nstyle quiet\n  hide: [owner, duration]\n\nstyle empty\n  hide: []\n\nroadmap r "R" start:2026-01-05\n\nswimlane s "S"\n  item a duration:1w style:quiet\n';
+
+    it('text -> json -> text keeps both lists', async () => {
+        const canonical = await textToText(source, 'hide.nowline');
+        expect(canonical).toContain('  hide: [owner, duration]\n');
+        expect(canonical).toContain('  hide: []\n');
+        const canonicalJson = JSON.parse(await textToJsonString(canonical, 'hide.nowline'));
+        expect(printNowlineFile(canonicalJson.ast)).toBe(canonical);
+    });
+
+    it('printing keeps everything the source says', async () => {
+        await expectFaithful(source, 'hide.nowline');
+    });
+});

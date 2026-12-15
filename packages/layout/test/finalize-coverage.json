@@ -8,7 +8,7 @@
     ],
     "steps": {
         "growCanvasForSpill": {
-            "count": 25,
+            "count": 26,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -28,6 +28,7 @@
                 "tests/inline-date-corners.nowline",
                 "tests/isolate-include-multi.nowline",
                 "tests/item-bumps-up.nowline",
+                "tests/item-hide.nowline",
                 "tests/non-working-hide.nowline",
                 "tests/parallel-in-parallel.nowline",
                 "tests/partner-multi.nowline",
@@ -38,7 +39,7 @@
             ]
         },
         "extendTimeline": {
-            "count": 36,
+            "count": 37,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/dependencies.nowline",
@@ -64,6 +65,7 @@
                 "tests/inline-date-corners.nowline",
                 "tests/isolate-include-multi.nowline",
                 "tests/item-bumps-up.nowline",
+                "tests/item-hide.nowline",
                 "tests/late-row-shifts.nowline",
                 "tests/marker-predecessor-arrows.nowline",
                 "tests/marker-predecessor-partner.nowline",
@@ -92,7 +94,7 @@
             ]
         },
         "fitWidths": {
-            "count": 40,
+            "count": 41,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/dependencies.nowline",
@@ -119,6 +121,7 @@
                 "tests/inline-date-corners.nowline",
                 "tests/isolate-include-multi.nowline",
                 "tests/item-bumps-up.nowline",
+                "tests/item-hide.nowline",
                 "tests/late-row-shifts.nowline",
                 "tests/marker-left-overflow.nowline",
                 "tests/marker-predecessor-arrows.nowline",
@@ -279,7 +282,7 @@
             ]
         },
         "nowline": {
-            "count": 79,
+            "count": 81,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -317,6 +320,7 @@
                 "tests/consecutive-groups.nowline",
                 "tests/container-before-caps.nowline",
                 "tests/container-footnotes.nowline",
+                "tests/container-hide.nowline",
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/defaults-unset.nowline",
@@ -332,6 +336,7 @@
                 "tests/inline-date-corners.nowline",
                 "tests/isolate-include-multi.nowline",
                 "tests/item-bumps-up.nowline",
+                "tests/item-hide.nowline",
                 "tests/large-roadmap-title.nowline",
                 "tests/large-swimlane-title.nowline",
                 "tests/late-row-shifts.nowline",
@@ -397,7 +402,7 @@
             ]
         },
         "header": {
-            "count": 86,
+            "count": 88,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -436,6 +441,7 @@
                 "tests/consecutive-groups.nowline",
                 "tests/container-before-caps.nowline",
                 "tests/container-footnotes.nowline",
+                "tests/container-hide.nowline",
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/defaults-unset.nowline",
@@ -451,6 +457,7 @@
                 "tests/inline-date-corners.nowline",
                 "tests/isolate-include-multi.nowline",
                 "tests/item-bumps-up.nowline",
+                "tests/item-hide.nowline",
                 "tests/large-roadmap-title.nowline",
                 "tests/large-swimlane-title.nowline",
                 "tests/late-row-shifts.nowline",
@@ -488,7 +495,7 @@
             ]
         },
         "attribution": {
-            "count": 87,
+            "count": 89,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -527,6 +534,7 @@
                 "tests/consecutive-groups.nowline",
                 "tests/container-before-caps.nowline",
                 "tests/container-footnotes.nowline",
+                "tests/container-hide.nowline",
                 "tests/custom-colors.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/defaults-unset.nowline",
@@ -542,6 +550,7 @@
                 "tests/inline-date-corners.nowline",
                 "tests/isolate-include-multi.nowline",
                 "tests/item-bumps-up.nowline",
+                "tests/item-hide.nowline",
                 "tests/large-roadmap-title.nowline",
                 "tests/large-swimlane-title.nowline",
                 "tests/late-row-shifts.nowline",
