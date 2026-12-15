@@ -69,8 +69,8 @@
     "devDependencies": {
         "@resvg/resvg-wasm": "^2.6.2",
         "@types/babel__code-frame": "^7.27.0",
-        "@types/node": "^26.6.6",
+        "@types/node": "^26.6.11",
         "typescript": "^7.0.2",
-        "vitest": "^5.1.1"
+        "vitest": "^5.1.2"
     }
 }
