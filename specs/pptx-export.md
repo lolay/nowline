@@ -1,6 +1,6 @@
 # PowerPoint export
 
-Status: running m1.s4 (wiring). Owner: not needed until the m1 check-in. Next: PR 2 (#405's child), then m2 and m3 at once.
+Status: running m2 and m3 at once; m1 is in PRs #405 and #406 for the Owner. Owner: needed to merge #405 then #406 (check-in queue). Next: PR 3 (m2) and PR 4 (m3).
 Run branch: `run/pptx-export`
 Root: [heron](https://claude.ai/code/session_01U87if5KxnRwcnh6nmAh1kc)
 Handle: heron
@@ -83,8 +83,8 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-15)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | #405 | `feature/m1-pptx-package` | `main` | m1.s2-s3 | `[check]` | draft, gate green | root |
-| 2 | - | `feature/m1-pptx-wiring` | `feature/m1-pptx-package` | m1.s4 | `[check]` | - | |
+| 1 | #405 | `feature/m1-pptx-package` | `main` | m1.s2-s3 | `[check]` | draft, CI green | root |
+| 2 | #406 | `feature/m1-pptx-wiring` | `feature/m1-pptx-package` | m1.s4 | `[check]` | draft, gate green | root |
 | 3 | - | `feature/m2-pptx-fidelity` | `feature/m1-pptx-wiring` | m2.s1-s4 | `[check]` | - | |
 | 4 | - | `feature/m3-pptx-surfaces` | `feature/m1-pptx-wiring` | m3.s1-s3 | `[check]` | - | |
 
@@ -101,12 +101,13 @@ PR 1 adds a direct dependency (`fflate`, already in the lockfile through `@nowli
 
 ## Deviations
 
+- 2026-12-15, m1.s4: `PageSizeParseError` maps to `InputError` (exit 2) for pptx only; PDF keeps exit 3 for an oversized margin, which an existing test pins. The worker also found format lists the step text missed (`specs/principles.md`, `specs/cli-distribution.md`, `specs/releasing.md`, `packages/renderer/README.md`, `packages/cli/man/nowline.5` and its French page, `scripts/smoke-binary.sh`) and updated them. The `added` fragment says shadows, arrowheads, hatching, links and logos aren't drawn yet; m2 edits that sentence in the same fragment rather than adding a new one.
 - 2026-12-15, m1.s2: `fflate` pinned exactly at 0.8.3 (share-link takes `^0.8.3`), because byte determinism depends on the deflate implementation; `src/path.ts` split out of `translate.ts` for size. PR 1 carries no changelog fragment and the `no-changelog` label: nothing is user-observable until PR 2.
 - 2026-12-15, root: the `personal-plan-orchestrate` playbook isn't installed in the root's cloud session, so the root runs the plan from this spec alone. Workers are in-session subagents by tier: [deep] on Opus, [exec] on Sonnet, [fast] on Haiku; the root reviews every worker's diff, runs `make pre-push` itself, and owns this spec.
 
 ## Check-in queue
 
-None yet.
+- m1 (2026-12-15): PRs #405 (package) and #406 (CLI wiring, review images in its body) are done: CI gate and Changelog green, no conflict. Merge #405, then #406. They stay drafts until you mark them ready, which adds the macOS and Windows cells.
 
 ## Design
 
@@ -306,7 +307,7 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
 
 ## Steps
 
-### ⬜ m1 - `nowline -f pptx` end to end
+### ✅ m1 - `nowline -f pptx` end to end
 
 The CLI writes a deterministic one-slide deck of grouped, editable shapes for every `examples/` and `tests/` fixture, opening in PowerPoint, LibreOffice and Google Slides. Shadows, arrowheads, hatching, links and logos wait for m2.
 
@@ -337,7 +338,7 @@ Checks, in `packages/export-pptx/test/`: the zip holds exactly the parts the des
 
 Checks: a unit test per element kind on the XML it produces; a corpus test that renders all 89 `.nowline` files under `examples/` and `tests/` (they all render standalone), translates it, and asserts each visible SVG element became one shape or is on the design's m2 list, with no notice for any m1 element; the group count equals the SVG's `data-id` count.
 
-#### ⬜ s4 - [exec] Wire the kernel, the CLI and the gates
+#### ✅ s4 - [exec] Wire the kernel, the CLI and the gates
 
 - `packages/export/src/index.ts`: `ExportFormat` gains `'pptx'`, exported from the portable SVG as svg and html are (no `inputs.fonts` needed), passing `pageSize`, `orientation`, `marginPt`, `generated: inputs.today` and `onWarning: inputs.onNotice` (Design: API); "eight" becomes "nine" in its comments. `packages/export/package.json` takes the dependency.
 - CLI: `packages/cli/src/cli/formats.ts` (format, binary set, `.pptx` extension, aliases `powerpoint` and `ms-powerpoint`, matching `excel` and `ms-excel`), `help.ts`, `src/commands/render.ts` (its binary set), `packages/cli/package.json`; a test in `packages/cli/test/cli/formats.test.ts` and an integration case beside the xlsx one in `packages/cli/test/integration/cli.exports.m2c.test.ts`.
