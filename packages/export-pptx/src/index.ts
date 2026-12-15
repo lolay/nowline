@@ -36,6 +36,8 @@ import {
     themeXml,
     viewPropsXml,
 } from './ooxml.js';
+import { parseSvg, svgContentSize } from './svg-parse.js';
+import { translateSvg } from './translate.js';
 import { zipParts } from './zip.js';
 
 export interface PptxOptions {
@@ -77,32 +79,7 @@ function defaultSink(message: string): void {
     }
 }
 
-/** The content size in px: `width`/`height` of the root `svg`, else its `viewBox`. */
-function readSvgSize(svg: string): { width: number; height: number } {
-    const tag = /<svg\b[^>]*>/.exec(svg)?.[0] ?? '';
-    const attr = (name: string): string | undefined =>
-        new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(tag)?.slice(1).find(Boolean);
-    const num = (v: string | undefined): number | undefined => {
-        const n = v === undefined ? Number.NaN : Number.parseFloat(v);
-        return Number.isFinite(n) && n > 0 ? n : undefined;
-    };
-    let width = num(attr('width'));
-    let height = num(attr('height'));
-    if (width === undefined || height === undefined) {
-        const box = attr('viewBox')
-            ?.trim()
-            .split(/[\s,]+/)
-            .map(Number);
-        if (box && box.length === 4) {
-            width ??= num(String(box[2]));
-            height ??= num(String(box[3]));
-        }
-    }
-    if (width === undefined || height === undefined) {
-        throw new Error('@nowline/export-pptx: the SVG has no width/height or viewBox.');
-    }
-    return { width, height };
-}
+export { type TranslateOptions, type TranslateResult, translateSvg } from './translate.js';
 
 export interface SlideLayout {
     slideWidthEmu: number;
@@ -187,14 +164,17 @@ export async function exportPptx(
     svg: string,
     options: PptxOptions = {},
 ): Promise<Uint8Array> {
-    const layout = layoutSlide(readSvgSize(svg), options);
+    const layout = layoutSlide(svgContentSize(parseSvg(svg)), options);
     const generated = options.generated ?? inputs.today ?? DEFAULT_DATE;
     const header = inputs.model.header;
     const author = options.author ?? header.author;
 
-    const shapesXml = '';
-    const background: string | undefined = undefined;
-    void (options.onWarning ?? defaultSink);
+    const { shapesXml, background } = translateSvg(svg, {
+        emuPerPx: layout.emuPerPx,
+        offsetX: layout.offsetX,
+        offsetY: layout.offsetY,
+        onWarning: options.onWarning ?? defaultSink,
+    });
 
     // Insertion order is the zip's entry order (ooxml.ts PART_ORDER).
     const parts: Record<string, string> = {
