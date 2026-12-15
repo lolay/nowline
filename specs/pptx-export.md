@@ -1,6 +1,6 @@
 # PowerPoint export
 
-Status: all steps done; #405 and #406 merged, #407 and #408 open. Owner: needed for the m2 check-in (PowerPoint and Google Slides) and to merge #407 then #408. Next: the run closes when both merge.
+Status: all steps done; #405 and #406 merged, #407 and #408 open. Owner: needed to re-check the fixed decks in PowerPoint and Google Slides (m2 check-in) and to merge #407 then #408. Next: the run closes when both merge.
 Run branch: `run/pptx-export`
 Root: [heron](https://claude.ai/code/session_01U87if5KxnRwcnh6nmAh1kc)
 Handle: heron
@@ -101,6 +101,7 @@ PR 1 adds a direct dependency (`fflate`, already in the lockfile through `@nowli
 
 ## Deviations
 
+- 2026-12-15, m2 check-in: PowerPoint for Mac opened `dependencies.pptx` with a repair prompt (it looked right after repair). Cause: `ppt/viewProps.xml` had an empty `<p:normalViewPr/>`, which ECMA-376 `pml.xsd` requires to hold `p:restoredLeft` and `p:restoredTop`; LibreOffice, the only consumer the run could execute, ignores it. The template came from m1, so decks from `main` prompt until #408 lands. #408 fixes it with a regression test, and all 89 fixtures' decks plus a PNG-logo deck pass the ECMA-376 transitional XSDs. Retrospective: no gate validates the parts against the schema; LibreOffice is too lenient to stand in for PowerPoint. Proposed follow-up (Owner's call, it adds the XSDs and an XSD validator as dev dependencies): a corpus test that validates every part of every fixture's deck.
 - 2026-12-15, m2.s3-s4: rotation and skew are allowed only inside a nested `svg` (icon or logo); raster logos stretch to their box (the renderer already sizes it to the image's aspect); gradient `stop-opacity` is ignored; `make pptx-preview` takes `FILE=`, `NOW=` and `PPTX_PREVIEW_DIR=`; `determinism/cli-surface.ts` gained the `pptx` extension (its CLI leg named temp files `.undefined`). #408 carries the same lockfile repair as #407 so it builds on its own.
 - 2026-12-15, after #406 merged: `main` went red. #406 was merged after #405's squash but before its branch had `main` merged in, so the squash carried #405's lockfile hunk a second time and `pnpm-lock.yaml` held the `packages/export-pptx` importer twice (frozen install fails). #407 fixes it (one importer, plus `export-pptx`'s `@types/node` and `vitest` moved to #391's versions). #406's CI had run against its old base, so no check saw the post-squash merge. For the rest of the run, every stacked PR gets `main` merged in and CI green on the retargeted base before it's offered for merge; branch protection's "require branches to be up to date" would enforce it repo-wide (the Owner's call).
 - 2026-12-15, m2.s2: a baseline-shifted run (the footnote superscript) is drawn at 1.6× its size, because LibreOffice draws shifted runs at about 58 % and the numbers were unreadable. PowerPoint shrinks to about two thirds, so there they may come out slightly large; the m2 check-in decides (one constant, `SHIFTED_RUN_SCALE`). A `g[data-id]` inside an `a` carries `hlinkClick` on the group as well as its shapes.
