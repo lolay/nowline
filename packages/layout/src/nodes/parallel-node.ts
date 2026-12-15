@@ -254,6 +254,13 @@ interface PackTracksOptions {
     sequenceOne: LayoutHelpers['sequenceOne'];
 }
 
+/**
+ * Most placements of one row: the first and the equalized one, plus two
+ * more in case a grown floor changes how a nested track packs, as in
+ * `sequenceRowTrack`.
+ */
+const MAX_ROW_PLACEMENTS = 4;
+
 /** Two first-bar tops closer than this put the bars level on one row. */
 const BAR_LEVEL_TOLERANCE_PX = 0.01;
 
@@ -318,7 +325,7 @@ function placeRow(
     const rowOffset = Math.max(...members.map((m) => m.offset));
     let barFloor = floor;
     let placed: PlacedTrack[] = [];
-    for (let pass = 0; pass < 2; pass++) {
+    for (let pass = 0; pass < MAX_ROW_PLACEMENTS; pass++) {
         restoreSequencing(ctx, before);
         placed = members.map((m) => {
             ctx.currentFlowKey = m.input.flowKey;
