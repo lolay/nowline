@@ -26,6 +26,7 @@ const EXT: Record<ExportFormat, string> = {
     xlsx: 'xlsx',
     png: 'png',
     pdf: 'pdf',
+    pptx: 'pptx',
 };
 
 /** Map host platform/arch to the compiled-binary suffix from compile.mjs. */

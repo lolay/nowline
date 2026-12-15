@@ -16,6 +16,16 @@ async function inputsWith(today?: Date) {
 const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
 describe('package parts', () => {
+    // Regression: an empty <p:normalViewPr/> is invalid against pml.xsd, and
+    // PowerPoint opened every deck with a repair prompt.
+    it('gives normalViewPr the children pml.xsd requires', async () => {
+        const files = unzipSync(await exportPptx(await inputsWith(), SVG));
+        const view = decode(files['ppt/viewProps.xml']);
+        expect(view).toMatch(
+            /<p:normalViewPr><p:restoredLeft sz="\d+"\/><p:restoredTop sz="\d+"\/><\/p:normalViewPr>/,
+        );
+    });
+
     it('holds exactly the design parts, in order', async () => {
         const zip = await exportPptx(await inputsWith(), SVG);
         expect(Object.keys(unzipSync(zip))).toEqual([...PART_ORDER]);

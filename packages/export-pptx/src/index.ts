@@ -25,6 +25,8 @@ import {
     presentationRelsXml,
     presentationXml,
     presPropsXml,
+    REL_TYPE,
+    type Relationship,
     rootRelsXml,
     slideLayoutRelsXml,
     slideLayoutXml,
@@ -169,16 +171,43 @@ export async function exportPptx(
     const header = inputs.model.header;
     const author = options.author ?? header.author;
 
+    // Slide relationships from rId2 up, one per distinct hyperlink URL, in
+    // first-occurrence document order (the translator walks in that order).
+    const slideRels: Relationship[] = [];
+    const linkIds = new Map<string, string>();
+
+    // Media parts follow the 16 fixed parts, one per image, numbered in
+    // first-occurrence order; `mediaExts` drives the content-type Defaults.
+    const media: Array<{ path: string; bytes: Uint8Array }> = [];
+    const mediaExts = new Set<string>();
+
     const { shapesXml, background } = translateSvg(svg, {
         emuPerPx: layout.emuPerPx,
         offsetX: layout.offsetX,
         offsetY: layout.offsetY,
+        linkRel: (url) => {
+            let id = linkIds.get(url);
+            if (id === undefined) {
+                id = `rId${slideRels.length + 2}`;
+                linkIds.set(url, id);
+                slideRels.push({ id, type: REL_TYPE.hyperlink, target: url, mode: 'External' });
+            }
+            return id;
+        },
+        imageRel: (bytes, ext) => {
+            const n = media.length + 1;
+            const id = `rId${slideRels.length + 2}`;
+            media.push({ path: `ppt/media/image${n}.${ext}`, bytes });
+            mediaExts.add(ext);
+            slideRels.push({ id, type: REL_TYPE.image, target: `../media/image${n}.${ext}` });
+            return id;
+        },
         onWarning: options.onWarning ?? defaultSink,
     });
 
     // Insertion order is the zip's entry order (ooxml.ts PART_ORDER).
-    const parts: Record<string, string> = {
-        '[Content_Types].xml': contentTypesXml(),
+    const parts: Record<string, string | Uint8Array> = {
+        '[Content_Types].xml': contentTypesXml(mediaExts),
         '_rels/.rels': rootRelsXml(),
         'docProps/core.xml': coreXml({
             title: options.title ?? (header.title || 'Nowline Roadmap'),
@@ -193,11 +222,12 @@ export async function exportPptx(
         'ppt/slideLayouts/slideLayout1.xml': slideLayoutXml(),
         'ppt/slideLayouts/_rels/slideLayout1.xml.rels': slideLayoutRelsXml(),
         'ppt/slides/slide1.xml': slideXml(shapesXml, background),
-        'ppt/slides/_rels/slide1.xml.rels': slideRelsXml(),
+        'ppt/slides/_rels/slide1.xml.rels': slideRelsXml(slideRels),
         'ppt/theme/theme1.xml': themeXml(),
         'ppt/presProps.xml': presPropsXml(),
         'ppt/viewProps.xml': viewPropsXml(),
         'ppt/tableStyles.xml': tableStylesXml(),
     };
+    for (const m of media) parts[m.path] = m.bytes;
     return zipParts(parts, generated);
 }
