@@ -20,7 +20,7 @@ INPUT
 I/O OPTIONS
   -f, --format <fmt>      Output format: svg, png, pdf, html, mermaid, xlsx,
                           pptx, msproj, json, nowline. Default: inferred from -o
-                          extension, else .nowlinerc 'defaultFormat', else svg.
+                          extension, else .nowlinerc 'format', else svg.
   -o, --output <path>     Output file path. Use '-' for stdout (Unix dash).
                           Default: <cwd>/<input-base>.<format>.
                           Existing files are silently overwritten.
@@ -88,7 +88,7 @@ RENDER OPTIONS
                           the key apply. Mermaid, MS Project, and XLSX output
                           is the same in both views.
       --asset-root <dir>  Root for logo / image assets (default: the
-                          .nowlinerc assetRoot key, then the input dir).
+                          .nowlinerc asset-root key, then the input dir).
       --include-root <dir>
                           Read includes only from inside <dir>. An absolute
                           path, a '..' or a symlink that leaves it is error
@@ -105,17 +105,20 @@ RENDER OPTIONS
                           wins for content. Falls back to LC_ALL /
                           LC_MESSAGES / LANG, then en-US.
 
-FORMAT OPTIONS (checked for every format; exit 2 if invalid)
+FORMAT OPTIONS (apply to the format -f or -o picks; exit 2 if invalid)
       --page-size <size>  PDF page and PowerPoint slide size: letter (PDF
                           default), legal, tabloid, ledger, a1-a5, b3-b5,
                           content, or WxHunit (e.g. 8.5x11in, 210x297mm).
                           PowerPoint default: 13.333x7.5in; a slide must be
-                          1 to 56 in each way.
-      --orientation <o>   PDF and PowerPoint orientation: portrait |
-                          landscape | auto. Default: auto for PDF,
-                          landscape for PowerPoint.
+                          1 to 56 in each way. .nowlinerc: pdf: page-size,
+                          pptx: page-size.
+      --orientation <o>   PDF only: portrait | landscape | auto (default).
+                          An error with pptx, whose slide shape comes from
+                          --page-size. .nowlinerc: pdf: orientation.
       --margin <length>   PDF and PowerPoint page margin: points, or in /
-                          mm / cm. Default: 36pt.
+                          mm / cm. Default: 36pt. .nowlinerc: pdf: margin,
+                          pptx: margin.
+                          A page flag with any other format is an error.
       --start <date>      MS Project start date (YYYY-MM-DD). Default: the
                           roadmap's start:, else --now.
 
@@ -127,9 +130,9 @@ FONT OPTIONS (png, pdf)
       --font-sans <ref>   Override the sans font: a .ttf/.otf/.ttc path or a
                           known alias. A variable font is not rasterizable and
                           is replaced by bundled DejaVu (error under --strict).
-                          Order: this flag, NOWLINE_FONT_SANS, rc fontSans.
+                          Order: this flag, NOWLINE_FONT_SANS, rc font-sans.
       --font-mono <ref>   Override the mono font (path or alias; same rules,
-                          NOWLINE_FONT_MONO, rc fontMono).
+                          NOWLINE_FONT_MONO, rc font-mono).
       --use-system-fonts  Opt in to the platform font probe; the first static
                           installed font wins (variable fonts skipped), bundled
                           if none. Output then varies by machine.

@@ -3,6 +3,7 @@ import {
     EXPORT_OPTION_SPECS,
     type OptionLayer,
     PDF_ORIENTATIONS,
+    pageOptionSpecs,
     rcLayer,
     resolveOptions,
 } from '../src/index.js';
@@ -10,26 +11,41 @@ import {
 type Key = keyof typeof EXPORT_OPTION_SPECS;
 
 const parse = <K extends Key>(key: K, raw: unknown) => EXPORT_OPTION_SPECS[key].parse(raw);
+const PDF = pageOptionSpecs('pdf');
+const PPTX = pageOptionSpecs('pptx');
+const parsePage = (key: 'orientation' | 'margin', raw: unknown) =>
+    (key === 'orientation' ? PDF.orientation?.parse : PDF.margin.parse)?.(raw);
 
 describe('the export-only option specs', () => {
-    it('map each option to its .nowlinerc key', () => {
+    it('map each option to its kebab-case config key, named as its flag', () => {
         expect(
             Object.fromEntries(Object.entries(EXPORT_OPTION_SPECS).map(([k, v]) => [k, v.rcKey])),
         ).toStrictEqual({
-            orientation: 'pdfOrientation',
-            margin: 'pdfMargin',
-            defaultFormat: 'defaultFormat',
-            fontSans: 'fontSans',
-            fontMono: 'fontMono',
-            headless: 'headlessFonts',
-            useSystemFonts: 'useSystemFonts',
+            format: 'format',
+            fontSans: 'font-sans',
+            fontMono: 'font-mono',
+            headless: 'headless',
+            useSystemFonts: 'use-system-fonts',
         });
+    });
+
+    it('read the page options from the format block', () => {
+        const keys = (specs: object) =>
+            Object.fromEntries(
+                Object.entries(specs).map(([k, v]) => [k, (v as { rcKey?: string }).rcKey]),
+            );
+        expect(keys(PDF)).toStrictEqual({
+            pageSize: 'pdf.page-size',
+            orientation: 'pdf.orientation',
+            margin: 'pdf.margin',
+        });
+        expect(keys(PPTX)).toStrictEqual({ pageSize: 'pptx.page-size', margin: 'pptx.margin' });
     });
 
     describe('orientation', () => {
         it('accepts every orientation, case-insensitively', () => {
             for (const orientation of PDF_ORIENTATIONS) {
-                expect(parse('orientation', orientation.toUpperCase())).toEqual({
+                expect(parsePage('orientation', orientation.toUpperCase())).toEqual({
                     ok: true,
                     value: orientation,
                 });
@@ -37,45 +53,45 @@ describe('the export-only option specs', () => {
         });
 
         it('reads an empty value as unset', () => {
-            expect(parse('orientation', '')).toEqual({ ok: true, value: undefined });
+            expect(parsePage('orientation', '')).toEqual({ ok: true, value: undefined });
         });
 
         it('rejects anything else and lists the accepted values', () => {
-            expect(parse('orientation', 'sideways')).toEqual({
+            expect(parsePage('orientation', 'sideways')).toEqual({
                 ok: false,
                 detail: 'must be an orientation',
                 expected: PDF_ORIENTATIONS,
             });
-            expect(parse('orientation', 3).ok).toBe(false);
+            expect(parsePage('orientation', 3).ok).toBe(false);
         });
     });
 
     describe('margin', () => {
         it('reads a bare number or numeric string as points', () => {
-            expect(parse('margin', 36)).toEqual({ ok: true, value: 36 });
-            expect(parse('margin', '36')).toEqual({ ok: true, value: 36 });
-            expect(parse('margin', '0.5')).toEqual({ ok: true, value: 0.5 });
+            expect(parsePage('margin', 36)).toEqual({ ok: true, value: 36 });
+            expect(parsePage('margin', '36')).toEqual({ ok: true, value: 36 });
+            expect(parsePage('margin', '0.5')).toEqual({ ok: true, value: 0.5 });
         });
 
         it('converts a length with a unit to points', () => {
-            expect(parse('margin', '1in')).toEqual({ ok: true, value: 72 });
-            expect(parse('margin', '36pt')).toEqual({ ok: true, value: 36 });
+            expect(parsePage('margin', '1in')).toEqual({ ok: true, value: 72 });
+            expect(parsePage('margin', '36pt')).toEqual({ ok: true, value: 36 });
         });
 
         it('reads an empty value as unset', () => {
-            expect(parse('margin', '')).toEqual({ ok: true, value: undefined });
+            expect(parsePage('margin', '')).toEqual({ ok: true, value: undefined });
         });
 
         it('rejects a value that is not a length', () => {
-            expect(parse('margin', 'wide').ok).toBe(false);
-            expect(parse('margin', -5).ok).toBe(false);
-            expect(parse('margin', true).ok).toBe(false);
+            expect(parsePage('margin', 'wide').ok).toBe(false);
+            expect(parsePage('margin', -5).ok).toBe(false);
+            expect(parsePage('margin', true).ok).toBe(false);
         });
     });
 
     describe('the lenient keys', () => {
         it('read a string as written and ignore any other type', () => {
-            for (const key of ['defaultFormat', 'fontSans', 'fontMono'] as const) {
+            for (const key of ['format', 'fontSans', 'fontMono'] as const) {
                 expect(parse(key, 'pdf')).toEqual({ ok: true, value: 'pdf' });
                 expect(parse(key, 3)).toEqual({ ok: true, value: undefined });
             }
@@ -90,24 +106,35 @@ describe('the export-only option specs', () => {
         });
     });
 
-    it('resolve over a flag layer ahead of the rc, naming the rc key on error', () => {
-        const flags: OptionLayer<Key> = {
+    it('resolve over a flag layer ahead of the config, naming the config key on error', () => {
+        type PageKey = keyof typeof PDF;
+        const flags: OptionLayer<PageKey> = {
             source: (key) => ({ kind: 'flag', name: `--${key}` }),
             values: { orientation: 'landscape' },
         };
-        const rc = rcLayer(
-            { pdfOrientation: 'portrait', pdfMargin: 'wide', headlessFonts: true },
-            EXPORT_OPTION_SPECS,
-        );
-        const { values, errors } = resolveOptions(EXPORT_OPTION_SPECS, [flags, rc]);
-        expect(values).toEqual({ orientation: 'landscape', headless: true });
+        const config = {
+            pdf: { orientation: 'portrait', margin: 'wide' },
+            pptx: { margin: '1in' },
+        };
+        const { values, errors } = resolveOptions(PDF, [flags, rcLayer(config, PDF)]);
+        expect(values).toEqual({ orientation: 'landscape' });
         expect(errors).toEqual([
             {
                 key: 'margin',
-                source: { kind: 'rc', key: 'pdfMargin' },
+                source: { kind: 'rc', key: 'pdf.margin' },
                 raw: 'wide',
                 detail: expect.any(String),
             },
         ]);
+        // The pptx block is read only for pptx.
+        expect(resolveOptions(PPTX, [rcLayer(config, PPTX)]).values).toEqual({ margin: 72 });
+    });
+
+    it('read the renamed top-level keys', () => {
+        const config = { format: 'pdf', 'font-sans': 'dejavu', headless: true, fontSans: 'sf' };
+        const { values } = resolveOptions(EXPORT_OPTION_SPECS, [
+            rcLayer(config, EXPORT_OPTION_SPECS),
+        ]);
+        expect(values).toEqual({ format: 'pdf', fontSans: 'dejavu', headless: true });
     });
 });

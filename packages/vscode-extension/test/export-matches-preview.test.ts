@@ -75,7 +75,7 @@ function resolve(ctx: Partial<ResolveContext> & { settings?: Partial<PreviewSett
 }
 
 async function exportAs(
-    format: 'svg' | 'png' | 'pdf',
+    format: 'svg' | 'png' | 'pdf' | 'pptx',
     source: Partial<ExportSource> & Pick<ExportSource, 'options'>,
     settings: ExportSettings = EXPORT_SETTINGS,
     rc: Parameters<typeof resolveExportOptions>[0]['rc'] = {},
@@ -135,12 +135,12 @@ describe('export matches the preview: the default now-line date', () => {
 });
 
 describe('export matches the preview: asset root', () => {
-    it('finds a logo under the rc assetRoot in a PNG (Save, copy fallback)', async () => {
+    it('finds a logo under the rc asset-root in a PNG (Save, copy fallback)', async () => {
         const project = path.join(dir, 'project');
         const brand = path.join(project, 'brand');
         await fs.mkdir(path.join(project, 'plans'), { recursive: true });
         await fs.mkdir(brand, { recursive: true });
-        await fs.writeFile(path.join(project, '.nowlinerc'), 'assetRoot: brand\n');
+        await fs.writeFile(path.join(project, '.nowlinerc'), 'asset-root: brand\n');
         await fs.writeFile(
             path.join(brand, 'logo.svg'),
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10"><rect width="40" height="10" fill="#c00"/></svg>',
@@ -205,11 +205,11 @@ describe('export matches the CLI: PNG scale', () => {
 });
 
 describe('export reads the export-only .nowlinerc keys', () => {
-    it('applies an rc pdfPageSize that no setting overrides, as `--page-size` does', async () => {
+    it('applies an rc pdf: page-size that no setting overrides, as `--page-size` does', async () => {
         const options = resolve({});
         const letter = (await exportAs('pdf', { options })) as Uint8Array;
         const fromRc = (await exportAs('pdf', { options }, EXPORT_SETTINGS, {
-            pdfPageSize: 'a4',
+            pdf: { 'page-size': 'a4' },
         })) as Uint8Array;
         const fromSetting = (await exportAs(
             'pdf',
@@ -226,9 +226,37 @@ describe('export reads the export-only .nowlinerc keys', () => {
             'pdf',
             { options },
             { ...EXPORT_SETTINGS, pdfPageSize: 'letter' },
-            { pdfPageSize: 'a4' },
+            { pdf: { 'page-size': 'a4' } },
         )) as Uint8Array;
         const letter = (await exportAs('pdf', { options })) as Uint8Array;
         expect(Buffer.from(settingWins)).toEqual(Buffer.from(letter));
+    });
+
+    it('sizes a pptx slide from the rc pptx: block, never the pdf: block', async () => {
+        const options = resolve({});
+        const widescreen = (await exportAs('pptx', { options })) as Uint8Array;
+        const fromPptx = (await exportAs('pptx', { options }, EXPORT_SETTINGS, {
+            pptx: { 'page-size': '10x7.5in' },
+        })) as Uint8Array;
+        const fromSetting = (await exportAs(
+            'pptx',
+            { options },
+            { ...EXPORT_SETTINGS, pptxPageSize: '10x7.5in' },
+        )) as Uint8Array;
+        const fromPdf = (await exportAs('pptx', { options }, EXPORT_SETTINGS, {
+            pdf: { 'page-size': '10x7.5in', orientation: 'portrait', margin: '1in' },
+        })) as Uint8Array;
+        expect(Buffer.from(fromPptx)).toEqual(Buffer.from(fromSetting));
+        expect(Buffer.from(fromPptx)).not.toEqual(Buffer.from(widescreen));
+        expect(Buffer.from(fromPdf)).toEqual(Buffer.from(widescreen));
+    });
+
+    it('sizes a PDF page from the pdf: block, never the pptx: block', async () => {
+        const options = resolve({});
+        const letter = (await exportAs('pdf', { options })) as Uint8Array;
+        const fromPptx = (await exportAs('pdf', { options }, EXPORT_SETTINGS, {
+            pptx: { 'page-size': 'a4', margin: '1in' },
+        })) as Uint8Array;
+        expect(Buffer.from(fromPptx)).toEqual(Buffer.from(letter));
     });
 });

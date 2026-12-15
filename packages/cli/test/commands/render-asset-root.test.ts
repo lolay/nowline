@@ -59,14 +59,14 @@ async function assetRootUsed(options: {
     return used;
 }
 
-describe('render: rc assetRoot', () => {
+describe('render: rc asset-root', () => {
     it('reads from the input directory when neither the flag nor the rc sets it', async () => {
         expect(await assetRootUsed({ rc: 'theme: dark\n' })).toBe('roadmaps');
     });
 
     it('resolves a relative rc value against the .nowlinerc directory', async () => {
         // The rc is in <dir>, the input in <dir>/roadmaps, `assets` is <dir>/assets.
-        expect(await assetRootUsed({ rc: 'assetRoot: assets\n' })).toBe('assets');
+        expect(await assetRootUsed({ rc: 'asset-root: assets\n' })).toBe('assets');
     });
 
     it('accepts an absolute rc value', async () => {
@@ -76,7 +76,7 @@ describe('render: rc assetRoot', () => {
             await fs.writeFile(path.join(dir, 'sample.nowline'), SAMPLE);
             await fs.writeFile(
                 path.join(dir, '.nowlinerc'),
-                `assetRoot: ${JSON.stringify(path.join(dir, 'abs'))}\n`,
+                `asset-root: ${JSON.stringify(path.join(dir, 'abs'))}\n`,
             );
             const args = parseArgv(['sample.nowline', '--dry-run']);
             await renderHandler({ args, cwd: dir });
@@ -87,7 +87,7 @@ describe('render: rc assetRoot', () => {
 
     it('lets --asset-root override the rc value', async () => {
         const used = await assetRootUsed({
-            rc: 'assetRoot: assets\n',
+            rc: 'asset-root: assets\n',
             flags: (dir) => ['--asset-root', path.join(dir, 'flagged')],
         });
         expect(used).toBe('flagged');
@@ -95,7 +95,7 @@ describe('render: rc assetRoot', () => {
 
     it('resolves a relative --asset-root against the working directory, not the rc', async () => {
         const used = await assetRootUsed({
-            rc: 'assetRoot: assets\n',
+            rc: 'asset-root: assets\n',
             flags: (dir) => [
                 '--asset-root',
                 path.relative(process.cwd(), path.join(dir, 'flagged')),
@@ -106,21 +106,21 @@ describe('render: rc assetRoot', () => {
 
     it('lets a valid flag hide a bad rc value', async () => {
         const used = await assetRootUsed({
-            rc: 'assetRoot: 5\n',
+            rc: 'asset-root: 5\n',
             flags: (dir) => ['--asset-root', path.join(dir, 'flagged')],
         });
         expect(used).toBe('flagged');
     });
 
     it('rejects a non-string rc value as a usage error naming the key', async () => {
-        const failure = await assetRootUsed({ rc: 'assetRoot: 5\n' }).then(
+        const failure = await assetRootUsed({ rc: 'asset-root: 5\n' }).then(
             () => undefined,
             (err: unknown) => err,
         );
         expect(failure).toBeInstanceOf(CliError);
         expect((failure as CliError).exitCode).toBe(ExitCode.InputError);
         expect((failure as CliError).message).toBe(
-            'nowline: invalid .nowlinerc assetRoot "5". Must be a directory path.',
+            'nowline: invalid .nowlinerc asset-root "5". Must be a directory path.',
         );
     });
 });

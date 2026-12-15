@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:48baadd7039ef97ade375132175a24057fa825fd26374506abe8f52030dd93b9
+.\" translated-from: nowline.1 sha256:d9f3903a3caa1bac0cad199ca1d4a41defaec352c9884c7986e14d42f5d45ca4
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -255,7 +255,7 @@ Par défaut\ : déduit de l'extension de
 .Fl o ,
 sinon
 .Pa .nowlinerc
-.Sy defaultFormat ,
+.Sy format ,
 sinon
 .Sy svg .
 .It Fl o , -output Ar chemin
@@ -420,7 +420,7 @@ MS Project et XLSX ne changent pas.
 .It Fl -asset-root Ar dossier
 Dossier à partir duquel les ressources logo / image peuvent être
 chargées (par défaut\ : la clé
-.Sy assetRoot
+.Sy asset-root
 de
 .Pa .nowlinerc ,
 puis le dossier du fichier d'entrée).
@@ -464,6 +464,11 @@ Incompatible avec
 .Fl -include-root .
 .El
 .Sh OPTIONS SPÉCIFIQUES AU FORMAT
+Chacune s'applique au format choisi par
+.Fl f
+ou par l'extension de
+.Fl o .
+Une option de page donnée avec un autre format donne le code de sortie 2.
 .Bl -tag -width Fl
 .It Fl -page-size Ar taille
 Taille de page PDF et de diapositive PowerPoint\ : préréglage
@@ -480,13 +485,12 @@ pour PDF,
 pour PowerPoint, dont les diapositives doivent mesurer de 1 à 56 pouces
 dans chaque sens (sinon code de sortie 2).
 .It Fl -orientation Ar nom
-Orientation PDF et PowerPoint\ :
+Orientation PDF\ :
 .Sy portrait | landscape | auto .
 Par défaut\ :
-.Sy auto
-pour PDF,
-.Sy landscape
-pour PowerPoint.
+.Sy auto .
+Avec une sortie PowerPoint, code de sortie 2\ : une diapositive prend sa forme de
+.Fl -page-size .
 .It Fl -margin Ar longueur
 Marge de page PDF et PowerPoint.
 Les nombres seuls sont en points\ ; les suffixes
@@ -503,7 +507,7 @@ Pour chaque rôle, la première source définie l'emporte\ :
 cette option,
 .Ev NOWLINE_FONT_SANS ,
 la clé
-.Sy fontSans
+.Sy font-sans
 de
 .Pa .nowlinerc ,
 puis la paire intégrée.
@@ -512,7 +516,7 @@ Une demande explicite de mode sans interface
 .Fl -headless ,
 .Ev NOWLINE_HEADLESS
 ou
-.Sy headlessFonts
+.Sy headless
 .Pc
 l'emporte sur la variable d'environnement et sur la clé du fichier rc,
 mais pas sur cette option.
@@ -522,7 +526,7 @@ Police monospace pour PNG/PDF\ ; même chaîne de résolution que
 avec
 .Ev NOWLINE_FONT_MONO
 et la clé rc
-.Sy fontMono .
+.Sy font-mono .
 .It Fl -use-system-fonts
 Active le sondage des polices de la plateforme\ : la première police
 statique installée l'emporte (les polices variables sont ignorées), sinon la
@@ -666,9 +670,9 @@ Elles passent après
 et
 .Fl -font-mono ,
 et avant les clés rc
-.Sy fontSans
+.Sy font-sans
 et
-.Sy fontMono .
+.Sy font-mono .
 .Fl -headless
 et
 .Ev NOWLINE_HEADLESS
@@ -714,41 +718,49 @@ pour la matrice de résolution.
 Fichier de configuration JSON ou YAML facultatif.
 Recherché en remontant depuis le dossier du fichier d'entrée\ ; le plus
 proche l'emporte.
+Les clés sont en kebab-case et portent le nom de leur indicateur.
 Chaque clé reconnue sert de valeur par défaut à un indicateur\ :
 l'indicateur l'emporte s'il est fourni, puis la clé, puis la valeur
 par défaut intégrée.
 .Sy theme
 .Pq Fl t ,
-.Sy defaultFormat
+.Sy format
 .Pq Fl f ,
 .Sy width
 .Pq Fl w ,
-.Sy pdfPageSize
-.Pq Fl -page-size ,
-.Sy pdfOrientation
-.Pq Fl -orientation ,
-.Sy pdfMargin
-.Pq Fl -margin ,
-.Sy fontSans
+.Sy font-sans
 .Pq Fl -font-sans ,
-.Sy fontMono
+.Sy font-mono
 .Pq Fl -font-mono ,
-.Sy headlessFonts
+.Sy headless
 .Pq Fl -headless ,
-.Sy useSystemFonts
+.Sy use-system-fonts
 .Pq Fl -use-system-fonts ,
-.Sy assetRoot
+.Sy asset-root
 .Pq Fl -asset-root ,
 .Sy locale
 .Pq Fl -locale .
-.Sy defaultFormat
+Les options de page se placent sous le format auquel elles s'appliquent, et ne sont lues que pour lui\ :
+.Sy pdf :
+avec
+.Sy page-size ,
+.Sy orientation
+et
+.Sy margin ,
+et
+.Sy pptx :
+avec
+.Sy page-size
+et
+.Sy margin .
+.Sy format
 ne s'applique que si l'extension de
 .Fl o
 n'est pas reconnue\ ;
 .Sy locale
 passe après les variables d'environnement de langue.
 Une clé
-.Sy assetRoot
+.Sy asset-root
 relative est résolue par rapport au dossier du
 .Pa .nowlinerc
 qui la contient, alors qu'une valeur relative de
@@ -758,11 +770,20 @@ est résolue par rapport au dossier de travail.
 lit
 .Sy theme ,
 .Sy width ,
-.Sy assetRoot
+.Sy asset-root
 et
 .Sy locale .
+Les clés en camelCase des versions précédentes, comme
+.Sy defaultFormat
+et
+.Sy pdfPageSize ,
+sont des erreurs d'utilisation qui nomment leur remplaçante, de même qu'une
+clé de page au premier niveau et qu'une clé inconnue sous
+.Sy pdf :
+ou
+.Sy pptx : .
 Une valeur invalide est une erreur d'utilisation qui nomme la clé.
-Les clés inconnues sont ignorées.
+Les clés inconnues de premier niveau sont ignorées.
 Il n'y a pas de clé de journalisation\ :
 .Sy quiet
 est ignorée, et

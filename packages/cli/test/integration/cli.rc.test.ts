@@ -61,31 +61,62 @@ describeBuilt('.nowlinerc render keys (requires `pnpm build`)', () => {
         expect(r.stderr).toContain('invalid .nowlinerc width "100". Must be an integer ≥ 320.');
     });
 
-    it('an invalid rc pdfOrientation is an input error naming .nowlinerc', async () => {
-        const r = await renderWithRc('pdfOrientation: sideways\n');
+    const PDF = ['-f', 'pdf', '--headless'];
+
+    it('an invalid rc pdf: orientation is an input error naming .nowlinerc', async () => {
+        const r = await renderWithRc('pdf:\n  orientation: sideways\n', PDF);
         expect(r.exitCode).toBe(2);
-        expect(r.stderr).toContain('invalid .nowlinerc pdfOrientation "sideways".');
+        expect(r.stderr).toContain('invalid .nowlinerc pdf.orientation "sideways".');
     });
 
-    it('an invalid rc pdfMargin is an input error naming .nowlinerc', async () => {
-        const r = await renderWithRc('pdfMargin: wide\n');
+    it('an invalid rc pdf: margin is an input error naming .nowlinerc', async () => {
+        const r = await renderWithRc('pdf:\n  margin: wide\n', PDF);
         expect(r.exitCode).toBe(2);
-        expect(r.stderr).toContain('invalid .nowlinerc pdfMargin "wide"');
+        expect(r.stderr).toContain('invalid .nowlinerc pdf.margin "wide"');
     });
 
-    // Page size is validated for every format, not only when a PDF is written.
-    for (const format of ['svg', 'pdf']) {
-        it(`an invalid rc pdfPageSize is an input error naming .nowlinerc (-f ${format})`, async () => {
-            const r = await renderWithRc('pdfPageSize: huge\n', ['-f', format, '--headless']);
-            expect(r.exitCode).toBe(2);
-            expect(r.stderr).toContain('invalid .nowlinerc pdfPageSize "huge": expected preset');
-        });
-    }
+    it('an invalid rc pdf: page-size is an input error naming .nowlinerc', async () => {
+        const r = await renderWithRc('pdf:\n  page-size: huge\n', PDF);
+        expect(r.exitCode).toBe(2);
+        expect(r.stderr).toContain('invalid .nowlinerc pdf.page-size "huge": expected preset');
+    });
 
-    it('a valid --page-size wins over an invalid rc pdfPageSize', async () => {
-        const r = await renderWithRc('pdfPageSize: huge\n', ['--page-size', 'a4']);
+    it('a page block is read only for its own format', async () => {
+        const svg = await renderWithRc('pdf:\n  page-size: huge\n');
+        expect(svg.exitCode).toBe(0);
+        const pdf = await renderWithRc('pptx:\n  page-size: huge\n', PDF);
+        expect(pdf.exitCode).toBe(0);
+    });
+
+    it('a valid --page-size wins over an invalid rc pdf: page-size', async () => {
+        const r = await renderWithRc('pdf:\n  page-size: huge\n', [...PDF, '--page-size', 'a4']);
         expect(r.exitCode).toBe(0);
-        expect(r.stdout).toContain('<svg');
+    });
+
+    // Removed and misplaced keys (specs/paged-export.md D11).
+    it('a renamed key is an input error naming the file and every replacement', async () => {
+        const r = await renderWithRc('defaultFormat: svg\npdfPageSize: a4\ntheme: dark\n');
+        expect(r.exitCode).toBe(2);
+        expect(r.stderr).toMatch(
+            /^nowline: .*\.nowlinerc: renamed keys: defaultFormat is now format; pdfPageSize is now pdf: page-size\.\n$/,
+        );
+    });
+
+    it('a page key at the top level and an unknown block key are input errors, one line each', async () => {
+        const r = await renderWithRc('margin: 1in\npptx:\n  orientation: portrait\n');
+        expect(r.exitCode).toBe(2);
+        const lines = r.stderr.trimEnd().split('\n');
+        expect(lines).toHaveLength(2);
+        expect(lines[0]).toMatch(/\.nowlinerc: margin goes under pdf: or pptx:\.$/);
+        expect(lines[1]).toMatch(
+            /\.nowlinerc: unknown key pptx: orientation\. Keys under pptx: are page-size, margin\.$/,
+        );
+    });
+
+    it('the renamed format key sets the default format', async () => {
+        const r = await renderWithRc('format: mermaid\n');
+        expect(r.exitCode).toBe(0);
+        expect(r.stdout).toContain('```mermaid');
     });
 
     // A rc that exists but cannot be parsed is a usage error, not an ignored

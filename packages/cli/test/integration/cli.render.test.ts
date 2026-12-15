@@ -937,7 +937,7 @@ describeBuilt('render: include diagnostics', () => {
                 expect(margin.exitCode).toBe(2);
                 expect(margin.stderr.startsWith(ok.stderr)).toBe(true);
                 expect(margin.stderr.slice(ok.stderr.length)).toMatch(
-                    /^nowline: invalid --margin "bogus": [^\n]*\n$/,
+                    /^nowline: --margin applies to pdf and pptx output, not svg\.\n$/,
                 );
 
                 const pageSize = await runCliBuilt([...base, '--page-size', 'bogus'], {
@@ -947,7 +947,7 @@ describeBuilt('render: include diagnostics', () => {
                 expect(pageSize.exitCode).toBe(2);
                 expect(pageSize.stderr.startsWith(ok.stderr)).toBe(true);
                 expect(pageSize.stderr.slice(ok.stderr.length)).toMatch(
-                    /^nowline: invalid --page-size "bogus": [^\n]*\n$/,
+                    /^nowline: --page-size applies to pdf and pptx output, not svg\.\n$/,
                 );
 
                 const verbose = await runCliBuilt([...base, '--verbose'], {

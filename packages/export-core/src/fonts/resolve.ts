@@ -13,18 +13,18 @@
 //   1. Explicit flag    — `--font-sans <path|alias>` / `--font-mono <path|alias>`
 //                          (the VS Code `nowline.export.fonts.*` settings
 //                          arrive here too)
-//   2. Explicit headless — `--headless`, `headlessFonts: true` in the rc,
+//   2. Explicit headless — `--headless`, `headless: true` in the rc,
 //                          NOWLINE_HEADLESS=1, or an MCP `headless: true`:
 //                          bundled DejaVu pair, ignoring env and rc fonts so
 //                          canonical exports are byte-stable on every surface
 //                          (specs/export-determinism.md).
 //   3. Environment      — NOWLINE_FONT_SANS / NOWLINE_FONT_MONO
-//   4. rc               — `fontSans` / `fontMono` from `.nowlinerc`
+//   4. rc               — `font-sans` / `font-mono` from `.nowlinerc`
 //   5. Auto headless / default — CI without a TTY (never beats steps 3 and 4,
 //                          so a CI job that sets a font on purpose keeps it),
-//                          OR the plain default (no `useSystemFonts`):
+//                          OR the plain default (no `use-system-fonts`):
 //                          bundled DejaVu pair, no probe.
-//   6. Platform probe   — opt-in via `useSystemFonts`; first existing STATIC
+//   6. Platform probe   — opt-in via `use-system-fonts`; first existing STATIC
 //                          entry from `probe-list.ts` (variable fonts skipped).
 //   7. Bundled fallback — DejaVuSans.ttf / DejaVuSansMono.ttf (after an
 //                          opted-in probe found nothing usable).
@@ -53,7 +53,7 @@ export interface ResolveOptions {
     /** Path or alias for the mono role. */
     fontMono?: string;
     /**
-     * `fontSans` from a `.nowlinerc`: the lowest explicit choice, below the
+     * `font-sans` from a `.nowlinerc`: the lowest explicit choice, below the
      * flag and `NOWLINE_FONT_SANS`. Pass the flag as `fontSans` and the rc
      * value here, not one merged value, so the order stays flag, env, rc.
      */

@@ -238,7 +238,7 @@ Default: inferred from
 .Fl o
 extension, else
 .Pa .nowlinerc
-.Sy defaultFormat ,
+.Sy format ,
 else
 .Sy svg .
 .It Fl o , -output Ar path
@@ -397,7 +397,7 @@ does not change.
 .It Fl -asset-root Ar dir
 Directory from which logo / image assets may be loaded
 (default: the
-.Sy assetRoot
+.Sy asset-root
 key of
 .Pa .nowlinerc ,
 then the input file's directory).
@@ -441,6 +441,12 @@ Cannot be combined with
 .Fl -include-root .
 .El
 .Sh FORMAT-SPECIFIC OPTIONS
+Each applies to the format chosen by
+.Fl f
+or the
+.Fl o
+extension.
+A page option given with any other format exits with status 2.
 .Bl -tag -width Fl
 .It Fl -page-size Ar size
 PDF page size and PowerPoint slide size: preset
@@ -457,13 +463,12 @@ for PDF,
 for PowerPoint, whose slides must be 1 to 56 inches each way
 (exit 2 otherwise).
 .It Fl -orientation Ar name
-PDF and PowerPoint orientation:
+PDF orientation:
 .Sy portrait | landscape | auto .
 Default:
-.Sy auto
-for PDF,
-.Sy landscape
-for PowerPoint.
+.Sy auto .
+With PowerPoint output it exits with status 2: a slide takes its shape from
+.Fl -page-size .
 .It Fl -margin Ar length
 PDF and PowerPoint page margin.
 Bare numbers are points; length suffixes
@@ -480,7 +485,7 @@ Per role, the first of these that is set wins:
 this flag,
 .Ev NOWLINE_FONT_SANS ,
 the
-.Sy fontSans
+.Sy font-sans
 key of
 .Pa .nowlinerc ,
 then the bundled pair.
@@ -489,7 +494,7 @@ An explicit headless request
 .Fl -headless ,
 .Ev NOWLINE_HEADLESS
 or
-.Sy headlessFonts
+.Sy headless
 .Pc
 outranks the environment variable and the rc key, but not this flag.
 .It Fl -font-mono Ar ref
@@ -498,7 +503,7 @@ Monospace font for PNG/PDF; same resolution chain as
 with
 .Ev NOWLINE_FONT_MONO
 and the
-.Sy fontMono
+.Sy font-mono
 rc key.
 .It Fl -use-system-fonts
 Opt in to the platform font probe: the first static installed font wins
@@ -636,9 +641,9 @@ Rank below
 and
 .Fl -font-mono ,
 above the
-.Sy fontSans
+.Sy font-sans
 and
-.Sy fontMono
+.Sy font-mono
 rc keys.
 .Fl -headless
 and
@@ -686,40 +691,48 @@ for the resolution matrix.
 .It Pa .nowlinerc
 Optional JSON or YAML configuration file.
 Walked up from the input file's directory; nearest one wins.
+Keys are kebab-case and named as their flags.
 Each recognized key is the default for one flag: the flag wins when
 given, then the key, then the built-in default.
 .Sy theme
 .Pq Fl t ,
-.Sy defaultFormat
+.Sy format
 .Pq Fl f ,
 .Sy width
 .Pq Fl w ,
-.Sy pdfPageSize
-.Pq Fl -page-size ,
-.Sy pdfOrientation
-.Pq Fl -orientation ,
-.Sy pdfMargin
-.Pq Fl -margin ,
-.Sy fontSans
+.Sy font-sans
 .Pq Fl -font-sans ,
-.Sy fontMono
+.Sy font-mono
 .Pq Fl -font-mono ,
-.Sy headlessFonts
+.Sy headless
 .Pq Fl -headless ,
-.Sy useSystemFonts
+.Sy use-system-fonts
 .Pq Fl -use-system-fonts ,
-.Sy assetRoot
+.Sy asset-root
 .Pq Fl -asset-root ,
 .Sy locale
 .Pq Fl -locale .
-.Sy defaultFormat
+The page options go under the format they apply to, read only for that format:
+.Sy pdf :
+with
+.Sy page-size ,
+.Sy orientation
+and
+.Sy margin ,
+and
+.Sy pptx :
+with
+.Sy page-size
+and
+.Sy margin .
+.Sy format
 applies only when
 .Fl o
 has no recognized extension;
 .Sy locale
 ranks below the locale environment variables.
 A relative
-.Sy assetRoot
+.Sy asset-root
 is resolved against the directory of the
 .Pa .nowlinerc
 that holds it, while a relative
@@ -729,11 +742,20 @@ is resolved against the working directory.
 reads
 .Sy theme ,
 .Sy width ,
-.Sy assetRoot
+.Sy asset-root
 and
 .Sy locale .
+The camelCase keys of earlier releases, such as
+.Sy defaultFormat
+and
+.Sy pdfPageSize ,
+are usage errors that name their replacement, as are a page key at the
+top level and an unknown key under
+.Sy pdf :
+or
+.Sy pptx : .
 An invalid value is a usage error that names the key.
-Unknown keys are ignored.
+Unknown top-level keys are ignored.
 There is no logging key:
 .Sy quiet
 is ignored, and

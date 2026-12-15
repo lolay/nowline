@@ -275,7 +275,7 @@ function resolveShowLinks(ctx: ResolveContext): boolean {
 }
 
 /**
- * The asset root: the setting, else the rc `assetRoot`. A relative rc value is
+ * The asset root: the setting, else the rc `asset-root`. A relative rc value is
  * relative to the `.nowlinerc` that holds it, as for `nowline --asset-root`'s
  * default, so it means the same directory for every source file below it.
  */

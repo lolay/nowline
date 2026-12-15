@@ -117,16 +117,18 @@ nowline roadmap.nowline --headless               # bundled DejaVu fonts (determi
 | `--strict`            | (off)        | Promote asset / sanitizer warnings to errors. |
 | `-w, --width <px>`    | fit content  | Maximum canvas width. The timeline shrinks to fit (down to 1 px/day); spilled captions can still overflow. |
 | `--non-working <mode>` | (file key, else `hide`) | `hide` \| `show`. How a business calendar's non-working days appear: collapsed, or drawn as shaded bands. Overrides the file's `default roadmap non-working:` key; omit it to let the key apply. Also accepted by `--serve`. |
-| `--asset-root <dir>`  | `.nowlinerc` `assetRoot`, else input dir | Root for `logo:` / image refs. |
+| `--asset-root <dir>`  | `.nowlinerc` `asset-root`, else input dir | Root for `logo:` / image refs. |
 | `--include-root <dir>` | (off)       | Read includes only from inside `<dir>`: an absolute path, a `..` or a symlink that leaves it is `NL.E0208`, and nothing outside is read. Stdin includes resolve against `<dir>`, never the cwd; included files are named relative to it. Flag only. |
 | `--no-includes`       | (off)        | Read no includes: every `include` is `NL.E0209` ("includes are not supported in this context"). For validating untrusted source. Flag only; exclusive with `--include-root`. |
 
 ### Format-specific options
 
+Each applies only to the formats listed; with any other format it is a usage error (exit 2).
+
 | Flag                       | Default      | Applies to | Notes |
 |----------------------------|--------------|------------|-------|
 | `--page-size <size>`       | `letter` (pdf), `13.333x7.5in` (pptx) | pdf, pptx | Preset (`letter`, `legal`, `tabloid`, `ledger`, `a1`–`a5`, `b3`–`b5`), `content` for auto-fit, or `WxHunit` for custom (`8.5x11in`, `210x297mm`). A pptx slide must be 1 to 56 in each way. |
-| `--orientation <name>`     | `auto` (pdf), `landscape` (pptx) | pdf, pptx | `portrait` \| `landscape` \| `auto`. |
+| `--orientation <name>`     | `auto`       | pdf        | `portrait` \| `landscape` \| `auto`. An error with pptx, whose slide shape comes from `--page-size`. |
 | `--margin <length>`        | `36pt`       | pdf, pptx  | Page margin. Bare numbers are points; `0.5in`, `12mm`, `1cm` accepted. |
 | `--font-sans <path\|alias>` | platform-resolved | png, pdf | TTF/OTF path, or alias `sf`, `helvetica`, `dejavu`, etc. |
 | `--font-mono <path\|alias>` | platform-resolved | png, pdf | TTF/OTF path or alias for monospace. |
@@ -176,7 +178,7 @@ nowline roadmap.nowline --headless               # bundled DejaVu fonts (determi
 
 1. **`-f / --format` flag** — explicit always wins.
 2. **`-o <path>` extension** — recognized: `.svg`, `.png`, `.pdf`, `.html`/`.htm`, `.md`/`.markdown` (mermaid), `.xlsx`, `.pptx`, `.json`, `.nowline`. `.xml` is **ambiguous** and requires `-f msproj`.
-3. **`.nowlinerc` `defaultFormat`** — project default.
+3. **`.nowlinerc` `format`** — project default.
 4. **`svg`** — built-in fallback.
 
 If `-f` and `-o` extension disagree, `-f` wins and the output filename is preserved as written (no auto-rename).
@@ -225,42 +227,41 @@ Mutual exclusivity rules (all exit 2 with a message):
 
 ## Configuration: `.nowlinerc`
 
-On any operation that takes an `<input>` file, `nowline` walks up from the input file's directory looking for a `.nowlinerc` (JSON or YAML). The nearest one wins. Each key is the default for its flag: a flag on the command line wins, then the key, then the built-in default. An invalid value is a usage error that names the key. `--serve` reads `theme`, `width`, `locale` and `assetRoot`. Environment variables are not consulted, except the locale variables, which rank above the `locale` key.
+On any operation that takes an `<input>` file, `nowline` walks up from the input file's directory looking for a `.nowlinerc` (JSON or YAML). The nearest one wins. Keys are kebab-case and named as their flags; the page options go under the format they apply to (`pdf:` or `pptx:`). Each key is the default for its flag: a flag on the command line wins, then the key, then the built-in default. An invalid value is a usage error that names the key. `--serve` reads `theme`, `width`, `locale` and `asset-root`. Environment variables are not consulted, except the locale variables, which rank above the `locale` key, and the font variables (`NOWLINE_FONT_SANS`, `NOWLINE_FONT_MONO`, `NOWLINE_HEADLESS`), which rank between the flags and the font keys.
 
 ```yaml
 # .nowlinerc (YAML)
 theme: dark
-defaultFormat: svg
+format: svg                # -f, --format
 width: 1200
+font-sans: sf              # --font-sans  (alias or path)
+font-mono: sf-mono         # --font-mono
+headless: false            # --headless
+use-system-fonts: false    # --use-system-fonts
+asset-root: assets         # --asset-root (relative to this file)
 
-# m2c format defaults — override with CLI flags at any time
-pdfPageSize: a4            # --page-size
-pdfOrientation: landscape  # --orientation
-pdfMargin: 0.5in           # --margin
-fontSans: sf               # --font-sans  (alias or path)
-fontMono: sf-mono          # --font-mono
-headlessFonts: false       # --headless
-useSystemFonts: false      # --use-system-fonts
-assetRoot: assets          # --asset-root (relative to this file)
+pdf:                       # read only for PDF output
+  page-size: a4            # --page-size
+  orientation: landscape   # --orientation
+  margin: 0.5in            # --margin
+pptx:                      # read only for PowerPoint output
+  page-size: 13.333x7.5in  # --page-size
+  margin: 36pt             # --margin
 ```
 
 ```json
 {
   "theme": "dark",
-  "defaultFormat": "svg",
+  "format": "svg",
   "width": 1200,
-  "pdfPageSize": "a4",
-  "pdfOrientation": "landscape",
-  "pdfMargin": "0.5in",
-  "fontSans": "sf",
-  "fontMono": "sf-mono",
-  "headlessFonts": false,
-  "useSystemFonts": false,
-  "assetRoot": "assets"
+  "font-sans": "sf",
+  "asset-root": "assets",
+  "pdf": { "page-size": "a4", "orientation": "landscape", "margin": "0.5in" },
+  "pptx": { "page-size": "13.333x7.5in", "margin": "36pt" }
 }
 ```
 
-Unknown keys are ignored.
+Unknown top-level keys are ignored. The camelCase keys of earlier releases (`defaultFormat`, `pdfPageSize`, `pdfOrientation`, `pdfMargin`, `fontSans`, `fontMono`, `headlessFonts`, `useSystemFonts`, `assetRoot`) are errors that name their replacement, as are a page key at the top level and an unknown key under `pdf:` or `pptx:`.
 
 ## Validation (`--dry-run`)
 

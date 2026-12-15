@@ -1,8 +1,17 @@
+export { checkConfigKeys, RENAMED_CONFIG_KEYS } from './config-keys.js';
 export {
     EXPORT_OPTION_SPECS,
     type ExportOptionSpecs,
+    isPageFormat,
+    MARGIN_PARSE,
+    ORIENTATION_PARSE,
+    PAGE_FORMATS,
+    PAGE_KEYS,
+    type PageFormat,
+    type PageOptionSpecs,
     PDF_ORIENTATIONS,
     type PdfOrientation,
+    pageOptionSpecs,
 } from './export-options.js';
 export {
     type LoadConfigOptions,
@@ -24,6 +33,7 @@ export {
     type OptionSpecTable,
     type OptionValues,
     rcLayer,
+    readConfigKey,
     resolveOptions,
     resolveSurfaceOptions,
     SURFACE_OPTION_SPECS,

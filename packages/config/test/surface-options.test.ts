@@ -217,18 +217,17 @@ describe('resolveSurfaceOptions: every source kind', () => {
     }
 
     it('reads the rc keys from a .nowlinerc layer and names them in errors', (): void => {
-        const good: NowlineRc = { theme: 'greyscale', width: '640', pdfPageSize: 'legal' };
+        const good: NowlineRc = { theme: 'greyscale', width: '640' };
         expect(resolve(rcLayer(good))).toEqual({
             options: {
                 theme: 'grayscale',
                 width: 640,
                 today: utc(2026, 2, 9),
-                pageSize: { kind: 'preset', name: 'legal' },
             },
             errors: [],
         });
 
-        const bad: NowlineRc = { theme: 'sepia', width: 300, pdfPageSize: 'huge' };
+        const bad: NowlineRc = { theme: 'sepia', width: 300 };
         expect(resolve(rcLayer(bad)).errors).toStrictEqual([
             {
                 key: 'theme',
@@ -243,21 +242,16 @@ describe('resolveSurfaceOptions: every source kind', () => {
                 raw: 300,
                 detail: 'must be an integer ≥ 320',
             },
-            {
-                key: 'pageSize',
-                source: { kind: 'rc', key: 'pdfPageSize' },
-                raw: 'huge',
-                detail: PAGE_SIZE_EXPECTED_DETAIL,
-            },
         ]);
     });
 
-    it('ignores rc keys the schema does not read (now, nonWorking, pageSize, assetRoot)', (): void => {
+    it('ignores rc keys the schema does not read (now, nonWorking, the page blocks, asset-root)', (): void => {
         const rc: NowlineRc = {
             now: 'not-a-date',
             nonWorking: 'shade',
             pageSize: 'huge',
-            assetRoot: 'assets',
+            pdf: { 'page-size': 'huge' },
+            'asset-root': 'assets',
         };
         expect(resolve(rcLayer(rc))).toEqual({
             options: { theme: 'light', today: utc(2026, 2, 9) },
@@ -271,7 +265,8 @@ describe('resolveSurfaceOptions: precedence', () => {
         const { options } = resolve(
             layer('flag', { theme: 'grayscale' }),
             layer('setting', { theme: 'dark', width: 900 }),
-            rcLayer({ theme: 'light', width: 1200, pdfPageSize: 'a4' }),
+            layer('argument', { pageSize: 'a4' }),
+            rcLayer({ theme: 'light', width: 1200 }),
         );
         expect(options.theme).toBe('grayscale');
         expect(options.width).toBe(900);
@@ -292,9 +287,9 @@ describe('resolveSurfaceOptions: precedence', () => {
         const { options, errors } = resolve(
             layer('flag', { theme: 'dark', width: '1000', now: '2026-05-01' }),
             layer('setting', { theme: 'sepia', width: 1, now: 'soon', nonWorking: 'show' }),
-            rcLayer({ theme: 'nope', width: 'wide', pdfPageSize: 'huge' }),
+            layer('argument', { theme: 'nope', width: 'wide', pageSize: 'huge' }),
         );
-        // pageSize had no higher value, so the rc's bad one is the winner.
+        // pageSize had no higher value, so the lowest layer's bad one is the winner.
         expect(errors.map((e) => e.key)).toEqual(['pageSize']);
         expect(options).toEqual({
             theme: 'dark',
@@ -323,7 +318,7 @@ describe('resolveSurfaceOptions: precedence', () => {
     it('treats an empty width or page size as unset, hiding lower layers', (): void => {
         const { options, errors } = resolve(
             layer('flag', { width: '', pageSize: '' }),
-            rcLayer({ width: 300, pdfPageSize: 'huge' }),
+            layer('setting', { width: 300, pageSize: 'huge' }),
         );
         expect(errors).toEqual([]);
         expect(options.width).toBeUndefined();
@@ -370,13 +365,14 @@ describe('resolveSurfaceOptions: the now policy', () => {
 
 describe('the rc key table', () => {
     it('records each option rc key, and assetRoot as a spec of its own', (): void => {
+        // The page size is format-specific: pageOptionSpecs reads pdf.page-size or pptx.page-size.
         expect(SURFACE_RC_KEYS).toEqual({
             theme: 'theme',
             width: 'width',
             now: undefined,
-            pageSize: 'pdfPageSize',
+            pageSize: undefined,
             nonWorking: undefined,
-            assetRoot: 'assetRoot',
+            assetRoot: 'asset-root',
         });
         expect(Object.keys(SURFACE_OPTION_SPECS)).toEqual([
             'theme',
@@ -388,16 +384,33 @@ describe('the rc key table', () => {
     });
 
     it('turns a .nowlinerc into a layer over the rc-backed options only', (): void => {
-        const rc = rcLayer({ theme: 'dark', width: 500, pdfPageSize: 'a5', assetRoot: 'x' });
-        expect(rc.values).toEqual({ theme: 'dark', width: 500, pageSize: 'a5' });
-        expect(rc.source('pageSize')).toEqual({ kind: 'rc', key: 'pdfPageSize' });
+        const rc = rcLayer({
+            theme: 'dark',
+            width: 500,
+            pdf: { 'page-size': 'a5' },
+            'asset-root': 'x',
+        });
+        expect(rc.values).toEqual({ theme: 'dark', width: 500 });
+        expect(rc.source('width')).toEqual({ kind: 'rc', key: 'width' });
+    });
+
+    it('reads a dotted key from a block, and nothing from a block that is not one', (): void => {
+        const specs = {
+            size: {
+                rcKey: 'pdf.page-size',
+                parse: (raw: unknown) => ({ ok: true as const, value: raw }),
+            },
+        };
+        expect(rcLayer({ pdf: { 'page-size': 'a5' } }, specs).values).toEqual({ size: 'a5' });
+        expect(rcLayer({ pdf: 'a5' }, specs).values).toEqual({ size: undefined });
+        expect(rcLayer({ pdf: ['a5'] }, specs).values).toEqual({ size: undefined });
     });
 });
 
 describe('surface-registered option specs', () => {
     // A stand-in for a CLI-only key: lower-case orientation, empty = unset.
     const orientation: OptionSpec<'portrait' | 'landscape'> = {
-        rcKey: 'pdfOrientation',
+        rcKey: 'pdf.orientation',
         parse: (raw) =>
             raw === '' || raw === 'portrait' || raw === 'landscape'
                 ? { ok: true, value: raw === '' ? undefined : raw }
@@ -412,8 +425,8 @@ describe('surface-registered option specs', () => {
     };
 
     it('resolves a surface table over the same layers as the shared one', (): void => {
-        const rc = rcLayer({ width: 900, pdfOrientation: 'portrait' });
-        const cliRc = rcLayer({ width: 900, pdfOrientation: 'portrait' }, CLI_SPECS);
+        const rc = rcLayer({ width: 900, pdf: { orientation: 'portrait' } });
+        const cliRc = rcLayer({ width: 900, pdf: { orientation: 'portrait' } }, CLI_SPECS);
         const shared = resolveSurfaceOptions([flags, rc], DEFAULTS, UTC_POLICY);
         const own = resolveOptions(CLI_SPECS, [flags, cliRc]);
         expect(shared.options.theme).toBe('dark');
@@ -422,11 +435,11 @@ describe('surface-registered option specs', () => {
     });
 
     it('reports a registered key with the rc key it came from', (): void => {
-        const cliRc = rcLayer({ pdfOrientation: 'sideways' }, CLI_SPECS);
+        const cliRc = rcLayer({ pdf: { orientation: 'sideways' } }, CLI_SPECS);
         expect(resolveOptions(CLI_SPECS, [cliRc]).errors).toStrictEqual([
             {
                 key: 'orientation',
-                source: { kind: 'rc', key: 'pdfOrientation' },
+                source: { kind: 'rc', key: 'pdf.orientation' },
                 raw: 'sideways',
                 detail: 'unknown',
                 expected: ['portrait', 'landscape'],
@@ -443,24 +456,26 @@ describe('the assetRoot spec', () => {
     const specs = { assetRoot: ASSET_ROOT_SPEC };
 
     it('reads the assetRoot rc key as written', () => {
-        const { values, errors } = resolveOptions(specs, [rcLayer({ assetRoot: 'assets' }, specs)]);
+        const { values, errors } = resolveOptions(specs, [
+            rcLayer({ 'asset-root': 'assets' }, specs),
+        ]);
         expect(values).toEqual({ assetRoot: 'assets' });
         expect(errors).toEqual([]);
     });
 
     it('treats an empty string as unset', () => {
-        const { values, errors } = resolveOptions(specs, [rcLayer({ assetRoot: '' }, specs)]);
+        const { values, errors } = resolveOptions(specs, [rcLayer({ 'asset-root': '' }, specs)]);
         expect(values).toEqual({});
         expect(errors).toEqual([]);
     });
 
     it('reports a value that is not a path, naming the rc key', () => {
-        const { values, errors } = resolveOptions(specs, [rcLayer({ assetRoot: 5 }, specs)]);
+        const { values, errors } = resolveOptions(specs, [rcLayer({ 'asset-root': 5 }, specs)]);
         expect(values).toEqual({});
         expect(errors).toEqual([
             {
                 key: 'assetRoot',
-                source: { kind: 'rc', key: 'assetRoot' },
+                source: { kind: 'rc', key: 'asset-root' },
                 raw: 5,
                 detail: 'must be a directory path',
             },
@@ -472,7 +487,10 @@ describe('the assetRoot spec', () => {
             source: (): OptionSource => ({ kind: 'flag', name: '--asset-root' }),
             values: { assetRoot: 'flagged' },
         };
-        const { values, errors } = resolveOptions(specs, [flag, rcLayer({ assetRoot: 5 }, specs)]);
+        const { values, errors } = resolveOptions(specs, [
+            flag,
+            rcLayer({ 'asset-root': 5 }, specs),
+        ]);
         expect(values).toEqual({ assetRoot: 'flagged' });
         expect(errors).toEqual([]);
     });

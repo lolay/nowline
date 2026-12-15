@@ -5,22 +5,28 @@ import type { SurfaceRcValues } from './surface-options.js';
 
 /**
  * Shape of the `.nowlinerc` file consumed by the CLI and the VS Code/Cursor
- * extension. Keys are intentionally optional — the file is sparse and any
- * key may be absent. The keys the shared options schema owns (`theme`,
- * `width`, `pdfPageSize`, `assetRoot`) take their types from
- * `SurfaceRcValues`; nothing here is validated until a surface resolves it.
+ * extension. Keys are kebab-case and named as their flags; page keys nest
+ * under the format (specs/paged-export.md D1). Every key is optional (the file
+ * is sparse), and nothing here is validated until a surface resolves it;
+ * `checkConfigKeys` reports removed and misplaced keys.
  */
 export interface NowlineRc extends SurfaceRcValues {
     format?: string;
-    defaultFormat?: string;
-    pdfOrientation?: string;
-    pdfMargin?: string;
-    fontSans?: string;
-    fontMono?: string;
-    headlessFonts?: boolean;
-    /** Opt in to system-font probing for raster/PDF export (bundled-first by default). */
-    useSystemFonts?: boolean;
     locale?: string;
+    'font-sans'?: string;
+    'font-mono'?: string;
+    headless?: boolean;
+    /** Opt in to system-font probing for raster/PDF export (bundled-first by default). */
+    'use-system-fonts'?: boolean;
+    pdf?: {
+        'page-size'?: string;
+        orientation?: string;
+        margin?: string | number;
+    };
+    pptx?: {
+        'page-size'?: string;
+        margin?: string | number;
+    };
     [key: string]: unknown;
 }
 

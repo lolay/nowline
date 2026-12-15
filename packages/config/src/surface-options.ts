@@ -1,9 +1,12 @@
 // The options every render surface shares: theme, width, now, page size and
 // non-working display (specs/surface-options.md §3.1). Each option is parsed
 // once, here, from whatever layers a surface stacks (flags, MCP arguments,
-// editor settings, `.nowlinerc`), so a value accepted by one surface is
+// editor settings, the config file), so a value accepted by one surface is
 // accepted by all of them. Errors come back as fields, not text: each surface
-// keeps its own message templates.
+// keeps its own message templates. Config keys are kebab-case and named as
+// their flags; page keys live under `pdf:` and `pptx:` (specs/paged-export.md
+// D1), so the page size here has no key of its own: `pageOptionSpecs` in
+// export-options.ts reads it from the export format's block.
 
 import { PageSizeParseError, type PdfPageSize, parsePageSize } from '@nowline/export-core';
 import {
@@ -36,7 +39,7 @@ export interface SurfaceOptions {
 /** Where a raw value came from: what an error must name. */
 export type OptionSource =
     | { kind: 'flag'; name: string } // --width
-    | { kind: 'rc'; key: string } // .nowlinerc width
+    | { kind: 'rc'; key: string } // .nowlinerc width, or pdf.page-size
     | { kind: 'argument'; name: string } // MCP width
     | { kind: 'setting'; name: string }; // nowline.preview.width
 
@@ -75,7 +78,10 @@ export type OptionParse<T> =
     | { ok: true; value: T | undefined }
     | { ok: false; detail: string; expected?: readonly string[] };
 
-/** How one option is read: its `.nowlinerc` key, when it has one, and its parser. */
+/**
+ * How one option is read: its config key, when it has one, and its parser.
+ * A key with a dot (`pdf.page-size`) reads a key nested under a block.
+ */
 export interface OptionSpec<T> {
     rcKey?: string;
     parse: (raw: unknown) => OptionParse<T>;
@@ -84,7 +90,7 @@ export interface OptionSpec<T> {
 /**
  * A set of option specs keyed by option name. The shared table is
  * {@link SURFACE_OPTION_SPECS}; a surface registers its own keys (the CLI's
- * `defaultFormat`, `pdfMargin`, ...) by passing its own table to
+ * `format`, `locale`, ...) by passing its own table to
  * {@link resolveOptions} and {@link rcLayer} over the same layers.
  */
 export type OptionSpecTable<S> = { readonly [K in keyof S]: OptionSpec<unknown> };
@@ -100,8 +106,10 @@ export type OptionKeyOf<S> = Extract<keyof S, string>;
 // ---- `.nowlinerc` keys ------------------------------------------------------
 
 /**
- * The `.nowlinerc` key of every setting the schema owns; `undefined` means
- * the option has no rc key. `assetRoot` is the default for `--asset-root`
+ * The config key of every setting the schema owns; `undefined` means the
+ * option has no key here. The page size has none: it is format-specific, read
+ * from `pdf.page-size` or `pptx.page-size` by `pageOptionSpecs`.
+ * `assetRoot` is the default for `--asset-root`
  * (specs/surface-options.md §7, decision 5). It is not a shared option (a
  * path means something different to each surface), so it has its own spec,
  * {@link ASSET_ROOT_SPEC}, that a surface adds to its table.
@@ -110,24 +118,22 @@ export const SURFACE_RC_KEYS = Object.freeze({
     theme: 'theme',
     width: 'width',
     now: undefined,
-    pageSize: 'pdfPageSize',
+    pageSize: undefined,
     nonWorking: undefined,
-    assetRoot: 'assetRoot',
+    assetRoot: 'asset-root',
 } as const satisfies Record<SurfaceOptionKey | 'assetRoot', string | undefined>);
 
 /**
- * The value types of the `.nowlinerc` keys the schema owns, as a file may
- * hold them before parsing. `NowlineRc` extends this.
+ * The value types of the config keys the schema owns, as a file may hold them
+ * before parsing. `NowlineRc` extends this.
  */
 export interface SurfaceRcValues {
     /** A theme name, case-insensitive; `greyscale` is accepted. */
     theme?: string;
     /** Integer ≥ 320. A string is read with `parseInt`, as the CLI always has. */
     width?: number | string;
-    /** A preset name, `content`, or `<W>x<H><unit>`. */
-    pdfPageSize?: string;
     /** Base directory for `logo:` assets. */
-    assetRoot?: string;
+    'asset-root'?: string;
 }
 
 // ---- Option specs -----------------------------------------------------------
@@ -197,9 +203,9 @@ function parseAssetRoot(raw: unknown): OptionParse<string> {
 }
 
 /**
- * How `assetRoot` is read: a path, kept as written. Resolving a relative one
+ * How `asset-root` is read: a path, kept as written. Resolving a relative one
  * is the surface's job, because the base differs: a flag or setting resolves
- * against the working directory, an rc value against the `.nowlinerc`'s own
+ * against the working directory, a config value against the config file's own
  * directory. Empty means unset.
  */
 export const ASSET_ROOT_SPEC: Readonly<OptionSpec<string>> = Object.freeze({
@@ -216,12 +222,17 @@ export interface SurfaceOptionSpecs {
     nonWorking: OptionSpec<NonWorkingDisplay>;
 }
 
-/** The shared option specs, in the order their errors are reported. */
+/**
+ * The shared option specs, in the order their errors are reported. `pageSize`
+ * here is the parser only, for a surface that has already picked the format's
+ * value (an MCP `pdf.pageSize` argument, a VS Code setting); config files
+ * reach it through `pageOptionSpecs`.
+ */
 export const SURFACE_OPTION_SPECS: Readonly<SurfaceOptionSpecs> = Object.freeze({
     theme: { rcKey: SURFACE_RC_KEYS.theme, parse: parseTheme },
     width: { rcKey: SURFACE_RC_KEYS.width, parse: parseWidth },
     now: { parse: parseNow },
-    pageSize: { rcKey: SURFACE_RC_KEYS.pageSize, parse: parsePageSizeOption },
+    pageSize: { parse: parsePageSizeOption },
     nonWorking: { parse: parseNonWorking },
 });
 
@@ -284,9 +295,10 @@ export function resolveSurfaceOptions(
 }
 
 /**
- * Turn a loaded `.nowlinerc` into a layer: each spec with an `rcKey` reads
- * that key, and an error names it. Pass a surface's own spec table to read
- * its keys; with none, the shared specs are read.
+ * Turn a loaded config file into a layer: each spec with an `rcKey` reads that
+ * key (a dotted key reads into a block: `pdf.page-size`), and an error names
+ * it. Pass a surface's own spec table to read its keys; with none, the shared
+ * specs are read.
  */
 export function rcLayer(config: Readonly<Record<string, unknown>>): OptionLayer;
 export function rcLayer<S extends OptionSpecTable<S>>(
@@ -299,12 +311,22 @@ export function rcLayer(
 ): OptionLayer<string> {
     const values: Record<string, unknown> = {};
     for (const [key, spec] of Object.entries(specs)) {
-        if (spec.rcKey !== undefined) values[key] = config[spec.rcKey];
+        if (spec.rcKey !== undefined) values[key] = readConfigKey(config, spec.rcKey);
     }
     return {
         source: (key) => ({ kind: 'rc', key: specs[key]?.rcKey ?? key }),
         values,
     };
+}
+
+/** The value at a config key; `pdf.page-size` reads `page-size` under `pdf:`. */
+export function readConfigKey(config: Readonly<Record<string, unknown>>, key: string): unknown {
+    let value: unknown = config;
+    for (const part of key.split('.')) {
+        if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
+        value = (value as Record<string, unknown>)[part];
+    }
+    return value;
 }
 
 function isGiven(value: unknown): boolean {

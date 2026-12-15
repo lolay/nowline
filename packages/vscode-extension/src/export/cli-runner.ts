@@ -134,7 +134,7 @@ export async function runExportCommand(args: RunExportArgs): Promise<void> {
 }
 
 /**
- * The format QuickPick. An rc `defaultFormat` that names one of the targets
+ * The format QuickPick. An rc `format` that names one of the targets
  * starts with that row highlighted, so Enter takes it; the list is unchanged.
  */
 async function pickExportTarget(
