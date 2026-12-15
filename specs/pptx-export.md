@@ -1,6 +1,6 @@
 # PowerPoint export
 
-Status: all steps done; #405 and #406 merged, #407 and #408 open. Owner: needed to re-check the fixed decks in PowerPoint and Google Slides (m2 check-in) and to merge #407 then #408. Next: the run closes when both merge.
+Status: all steps done; #405, #406 and #407 merged, #408 open with `main` merged in and its gate green. Owner: needed to re-check the fixed decks in PowerPoint and Google Slides (m2 check-in) and to merge #408. Next: the run closes when both merge.
 Run branch: `run/pptx-export`
 Root: [heron](https://claude.ai/code/session_01U87if5KxnRwcnh6nmAh1kc)
 Handle: heron
@@ -86,7 +86,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-15)
 | 1 | #405 | `feature/m1-pptx-package` | `main` | m1.s2-s3 | `[check]` | merged 2026-12-15 | root |
 | 2 | #406 | `feature/m1-pptx-wiring` | `feature/m1-pptx-package` | m1.s4 | `[check]` | merged 2026-12-15 | root |
 | 3 | #408 | `feature/m2-pptx-fidelity` | `main` | m2.s1-s4 | `[check]` | draft, gate green, CI running; waits on the m2 check-in | root |
-| 4 | #407 | `feature/m3-pptx-surfaces` | `main` (retargeted) | m3.s1-s3 | `[check]` | draft; carries the lockfile fix for `main`, CI running | root |
+| 4 | #407 | `feature/m3-pptx-surfaces` | `main` (retargeted) | m3.s1-s3 | `[check]` | merged 2026-12-15 (with the lockfile fix) | root |
 
 PR 1 adds a direct dependency (`fflate`, already in the lockfile through `@nowline/share-link`), so it sits on the dependency floor. PR 1 is inert: nothing imports the package until PR 2. PR 3 changes the pptx determinism hashes PR 2 adds, on purpose: they are new in this plan, and PR 3's body names the bump. PR 3 and PR 4 are independent chains on top of PR 2.
 
