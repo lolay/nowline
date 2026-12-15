@@ -144,7 +144,7 @@ describe('contrastRatio', () => {
 
 describe('wave theme contrast floors (specs/waves.md 9.10)', () => {
     const all = { light: lightTheme, dark: darkTheme, grayscale: grayscaleTheme };
-    // The light boundary is a pale teal on purpose: a strong line in every
+    // The light boundary is a pale violet on purpose: a strong line in every
     // wave column drowned the chart. Its luminance sits next to the grid's, so
     // the 2 px weight and the hue separate it from the 1 px grid and the floors
     // are lower. Dark and grayscale keep the stronger floors.

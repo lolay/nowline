@@ -13,6 +13,7 @@ import type { GroupBlock, SwimlaneDeclaration } from '@nowline/core';
 import { isItemDeclaration } from '@nowline/core';
 import { type TrackNode, trackChildren } from '@nowline/core/internal';
 import {
+    CONTAINER_BODY_PAD_PX,
     CONTAINER_HEADER_CLEARANCE_PX,
     containerHeaderRightX,
 } from '../container-header-geometry.js';
@@ -84,29 +85,55 @@ export function sequenceRowTrack(
     // row the next time: the result is checked again, with floors that only
     // rise, until every row is even. Floors are bounded by the tallest bar,
     // so this settles; the cap only guards that reasoning.
+    //
+    // A titled block that fits beside a row of bare items would put its bars
+    // a header band below theirs. The pass asks for that row's bars to sit
+    // lower (`wantRowOffsets`, keyed by the child that opens the row), and
+    // the track is placed again with them there, so the block joins level.
+    // A lowered row that no block joins level on that pass (a taller row
+    // can meet a slack corridor and move what follows) is put back and not
+    // lowered again, so items never sit a header band low beside nothing.
     const snapshot = snapshotSequencing(ctx);
     const parentFloor = (row: number) => (row === 0 ? firstRowBarFloor : 0);
     const childFloors: number[] = [];
-    let pass = placeRowTrack(container, origin, ctx, helpers, (_child, row) => parentFloor(row));
+    const rowOffsets = new Map<number, number>();
+    const refused = new Set<number>();
+    const floorOf: BarFloor = (child, row) => Math.max(childFloors[child] ?? 0, parentFloor(row));
+    let pass = placeRowTrack(container, origin, ctx, helpers, floorOf, rowOffsets);
     for (let placed = 1; placed < MAX_TRACK_PLACEMENTS; placed++) {
+        let lowered = false;
+        for (const opener of pass.unmetOpeners) {
+            rowOffsets.delete(opener);
+            refused.add(opener);
+            lowered = true;
+        }
+        for (const [opener, offset] of pass.wantRowOffsets) {
+            if (refused.has(opener)) continue;
+            if (offset > (rowOffsets.get(opener) ?? 0) + BAR_LEVEL_TOLERANCE_PX) {
+                rowOffsets.set(opener, offset);
+                lowered = true;
+            }
+        }
         const targets = rowBarTargets(pass.children, pass.rowOf);
-        if (!hasUnevenRow(pass.children, pass.rowOf, targets)) break;
-        pass.rowOf.forEach((row, child) => {
-            childFloors[child] = Math.max(childFloors[child] ?? 0, targets.get(row) ?? 0);
-        });
+        const uneven = hasUnevenRow(pass.children, pass.rowOf, targets);
+        if (!lowered && !uneven) break;
+        if (uneven) {
+            pass.rowOf.forEach((row, child) => {
+                childFloors[child] = Math.max(childFloors[child] ?? 0, targets.get(row) ?? 0);
+            });
+        }
         restoreSequencing(ctx, snapshot);
-        pass = placeRowTrack(container, origin, ctx, helpers, (child, row) =>
-            Math.max(childFloors[child] ?? 0, parentFloor(row)),
-        );
+        pass = placeRowTrack(container, origin, ctx, helpers, floorOf, rowOffsets);
     }
     return pass.result;
 }
 
 /**
- * Most placements of one track: the first, the equalized one, and two more
- * for a child that a moved row sent to another row.
+ * Most placements of one track: the first, one with rows lowered to meet a
+ * titled block, the equalized one, and three more for a child that a moved
+ * row sent to another row.
  */
-const MAX_TRACK_PLACEMENTS = 4;
+const MAX_TRACK_PLACEMENTS = 6;
 
 /** Two first-bar offsets closer than this put the bars level on one row. */
 const BAR_LEVEL_TOLERANCE_PX = 0.01;
@@ -119,6 +146,14 @@ interface RowTrackPass {
     children: PositionedTrackChild[];
     /** The row each of `children` landed on. */
     rowOf: number[];
+    /**
+     * Rows whose bars should sit lower so a titled block can join them, by
+     * the index of the child that opens the row: the block's first-bar
+     * offset, to use as the row's `contentOffsetY`.
+     */
+    wantRowOffsets: Map<number, number>;
+    /** Children whose row was lowered (`rowOffsets`) but no block joined it level. */
+    unmetOpeners: number[];
 }
 
 /** One placement of a track, each child's first-row bars at least `floorOf` tall. */
@@ -128,6 +163,7 @@ function placeRowTrack(
     ctx: LayoutContext,
     helpers: LayoutHelpers,
     floorOf: BarFloor,
+    rowOffsets: ReadonlyMap<number, number>,
 ): RowTrackPass {
     const step = ctx.bandScale.step();
     const bandwidth = ctx.bandScale.bandwidth();
@@ -151,43 +187,66 @@ function placeRowTrack(
     const pendingIds = new Set(trackChildren(container).flatMap(itemIdsUnder));
 
     const children: PositionedTrackChild[] = [];
+    // The child that opened each row, and rows to lower next pass.
+    const rowOpener: number[] = [];
+    const wantRowOffsets = new Map<number, number>();
+    // Rows a block joined level without being shifted: what lowering one is for.
+    const metRows = new Set<number>();
     for (const child of trackChildren(container)) {
         for (const id of itemIdsUnder(child)) pendingIds.delete(id);
+        const childIndex = children.length;
+        const rowOffsetIfNew = rowOffsets.get(childIndex) ?? 0;
         if (!isItemDeclaration(child)) {
             const blockStart = resolveChildStart(child, timeCursorX, ctx);
-            // A block that fits beside the last row's content joins it, but
-            // only when its first bar lands level with that row's bars
-            // (`contentOffsetY`): a titled group beside bare items, or beside
-            // a group whose header is taller, would put its bars on a step.
-            // A slack arrow running through that row needs no check of its
-            // own: it crosses the block's first item, which drops to an inner
-            // row, so the bars are no longer level. It is placed again on a fresh row from the same context state.
-            let placement = packer.placeBlock(blockStart);
-            const beforeBlock = placement.joined ? snapshotSequencing(ctx) : undefined;
+            // A block that fits beside the last row's content joins it, its
+            // first bar level with that row's bars (`contentOffsetY`). A block
+            // whose bars sit higher is placed again lower to meet them. One
+            // whose bars sit lower (a titled group beside bare items) asks for
+            // the row to be lowered on the next pass and opens a fresh row on
+            // this one. A block whose first item a slack arrow drops to an
+            // inner row opens a fresh row: its bars are a whole row down.
+            const beforeBlock = snapshotSequencing(ctx);
+            let placement = packer.placeBlock(blockStart, rowOffsetIfNew);
             let cursor = newCursor(blockStart, placement.y);
-            let positioned = helpers.sequenceOne(
-                child,
-                cursor,
-                ctx,
-                floorOf(children.length, placement.rowIndex),
-            );
-            if (
-                beforeBlock &&
-                Math.abs(
-                    firstBarOffsetY(positioned) - packer.rowContentOffsetY(placement.rowIndex),
-                ) > BAR_LEVEL_TOLERANCE_PX
-            ) {
+            const sequenceAt = (y: number) => {
                 restoreSequencing(ctx, beforeBlock);
-                placement = packer.placeBlockOnFreshRow();
-                cursor = newCursor(blockStart, placement.y);
-                positioned = helpers.sequenceOne(
+                cursor = newCursor(blockStart, y);
+                return helpers.sequenceOne(
                     child,
                     cursor,
                     ctx,
-                    floorOf(children.length, placement.rowIndex),
+                    floorOf(childIndex, placement.rowIndex),
                 );
+            };
+            let positioned = sequenceAt(placement.y);
+            let rowLevel = packer.rowContentOffsetY(placement.rowIndex);
+            let offset = firstBarOffsetY(positioned);
+            if (placement.joined && offset > rowLevel + BAR_LEVEL_TOLERANCE_PX) {
+                if (opensOnFirstRow(positioned, step)) {
+                    const opener = rowOpener[placement.rowIndex];
+                    wantRowOffsets.set(opener, Math.max(wantRowOffsets.get(opener) ?? 0, offset));
+                }
+                placement = packer.placeBlockOnFreshRow(rowOffsetIfNew);
+                positioned = sequenceAt(placement.y);
+                rowLevel = packer.rowContentOffsetY(placement.rowIndex);
+                offset = firstBarOffsetY(positioned);
+            }
+            let shift = 0;
+            if (offset < rowLevel - BAR_LEVEL_TOLERANCE_PX) {
+                shift = rowLevel - offset;
+                positioned = sequenceAt(placement.y + shift);
+                if (
+                    Math.abs(firstBarOffsetY(positioned) + shift - rowLevel) >
+                    BAR_LEVEL_TOLERANCE_PX
+                ) {
+                    shift = 0;
+                    if (placement.joined) placement = packer.placeBlockOnFreshRow(rowOffsetIfNew);
+                    positioned = sequenceAt(placement.y);
+                }
             }
             const rowIndex = placement.rowIndex;
+            if (placement.joined && shift === 0) metRows.add(rowIndex);
+            rowOpener[rowIndex] ??= childIndex;
             children.push(positioned);
             rowOf.push(rowIndex);
             // A block's box spans only its dates, so a caption its children
@@ -199,14 +258,14 @@ function placeRowTrack(
             // date, as in engine C (specs/scheduler-unification.md §8
             // decision 7).
             const blockEnd = positioned.box.x + positioned.box.width;
-            const blockHeight = Math.max(step, cursor.height);
+            const blockHeight = shift + Math.max(step, cursor.height);
             const contentRight = reservedRightX(positioned);
             packer.commitBlock({
                 rowIndex,
                 placed: positioned,
                 blockHeight,
                 blockEnd,
-                contentOffsetY: firstBarOffsetY(positioned),
+                contentOffsetY: shift + firstBarOffsetY(positioned),
                 spillReservation: contentRight > blockEnd ? contentRight : null,
                 paintedRight: trackChildPaintedRightX(positioned),
                 headerClearX: headerClearX(positioned),
@@ -232,7 +291,9 @@ function placeRowTrack(
             desiredEnd,
             predictedHeight: step + natural.barExtra,
             pendingIds,
+            rowOffsetIfNew,
         });
+        rowOpener[rowIndex] ??= childIndex;
         // The row's floor grows the bar to the row's tallest
         // (`row-equalize.ts`); only its height changes, never its extent.
         const measure = withBarFloor(natural, floorOf(children.length, rowIndex), bandwidth);
@@ -272,7 +333,16 @@ function placeRowTrack(
     }
 
     if (timeStartX === Number.POSITIVE_INFINITY) timeStartX = ctx.scale.startX(leftX);
-    return { result: { children, timeCursorX, timeStartX, packer }, children, rowOf };
+    const unmetOpeners = rowOpener.filter(
+        (opener, row) => (rowOffsets.get(opener) ?? 0) > 0 && !metRows.has(row),
+    );
+    return {
+        result: { children, timeCursorX, timeStartX, packer },
+        children,
+        rowOf,
+        wantRowOffsets,
+        unmetOpeners,
+    };
 }
 
 /**
@@ -302,6 +372,20 @@ function itemSpillReservation(item: PositionedItem): number | null {
 }
 
 /**
+ * True when a block's first child sits on the block's first inner row, and
+ * so on down its first children: its bars are a header band below its top,
+ * not a whole row. A slack arrow can drop a block's first item a row; the
+ * row beside it is not lowered to meet that.
+ */
+function opensOnFirstRow(child: PositionedTrackChild, step: number): boolean {
+    if (child.kind === 'item') return true;
+    const first = child.children[0];
+    if (!first) return true;
+    const firstRowBottom = child.box.y + child.headerHeight + CONTAINER_BODY_PAD_PX + step;
+    return first.box.y < firstRowBottom && opensOnFirstRow(first, step);
+}
+
+/**
  * Least space between one block's header text and the next block's title on
  * a shared row: two clearances, so two titles at one size and baseline read
  * as two, not as one title with a wide space.
@@ -314,7 +398,7 @@ const HEADER_TO_HEADER_GAP_PX = 2 * CONTAINER_HEADER_CLEARANCE_PX;
  * `past <cap>` caption) included, plus clearance. Undefined when the block
  * draws no header text.
  */
-function headerClearX(block: PositionedTrackChild): number | undefined {
+export function headerClearX(block: PositionedTrackChild): number | undefined {
     if (block.kind === 'item') return undefined;
     const right = Math.max(
         containerHeaderRightX(block),
@@ -329,7 +413,7 @@ function headerClearX(block: PositionedTrackChild): number | undefined {
  * furthest of its header (title and glyphs, plus clearance) and its
  * children's reservations.
  */
-function reservedRightX(child: PositionedTrackChild): number {
+export function reservedRightX(child: PositionedTrackChild): number {
     const boxRight = child.box.x + child.box.width;
     if (child.kind === 'item') return Math.max(boxRight, itemSpillReservation(child) ?? boxRight);
     const headerRight = containerHeaderRightX(child);
