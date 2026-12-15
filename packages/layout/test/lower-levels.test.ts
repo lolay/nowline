@@ -98,4 +98,14 @@ describe('a child drops to a lower level of the row', () => {
         const [p, , g] = children as [PositionedParallel, PositionedItem, PositionedGroup];
         expect(g.box.y).toBeGreaterThanOrEqual(bottom(p));
     });
+
+    it('a group body places a child on its lower level and grows to hold it', async () => {
+        const children = await lane(`  group outer
+${tallRow.replace(/^/gm, '  ')}
+    item d "D" duration:2w`);
+        const outer = children[0] as PositionedGroup;
+        const [p, , d] = outer.children as [PositionedParallel, PositionedItem, PositionedItem];
+        expect(d.box.y).toBe((p.children[1] as PositionedItem).box.y);
+        expect(bottom(outer)).toBeGreaterThanOrEqual(bottom(d));
+    });
 });

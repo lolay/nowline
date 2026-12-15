@@ -213,13 +213,10 @@ function placeRowTrack(
     // level of bars, and the row grows to hold it.
     const commitLower = (lower: LowerPlacement) => {
         const rowIndex = packer.rows.length - 1;
-        const key = `${rowIndex}@${lower.footprint.levelTop}`;
+        const key = `${rowIndex}@${lower.levelTop}`;
         levelBarHeights.set(
             key,
-            Math.max(
-                levelBarHeights.get(key) ?? 0,
-                packer.levelBarHeight(lower.footprint.levelTop),
-            ),
+            Math.max(levelBarHeights.get(key) ?? 0, packer.levelBarHeight(lower.levelTop)),
         );
         packer.commitLower({
             rowIndex,
@@ -462,6 +459,8 @@ interface LowerAttempt {
 /** A lower-level attempt the packer cleared, with its footprint. */
 interface LowerPlacement extends LowerAttempt {
     footprint: ChildFootprint;
+    /** The level's bar top as the packer offered it: the row key's level. */
+    levelTop: number;
 }
 
 /**
@@ -480,7 +479,7 @@ function placeOnLowerLevel(
         const footprint = childFootprint(attempt.positioned);
         if (Math.abs(footprint.levelTop - top) > BAR_LEVEL_TOLERANCE_PX) continue;
         if (!packer.footprintFits(footprint.footprints, exemptIds)) continue;
-        return { ...attempt, footprint };
+        return { ...attempt, footprint, levelTop: top };
     }
     return undefined;
 }
