@@ -52,7 +52,7 @@ That's it. Any ` ```nowline ` block in the page will render automatically on `DO
 
 **Non-working days.** Under `calendar:business`, `nonWorking` chooses how weekends appear on every block: `'hide'` collapses them to a seam, `'show'` draws them as shaded bands that bars paint across (see [`rendering.md` § Timeline Scale](./rendering.md#timeline-scale)). Precedence, first hit wins: the per-call `nonWorking` option (`nowline.render(source, { nonWorking })`, or the `overrides` argument to `nowline.init()`), then the value given to `initialize`, then each roadmap's own `default roadmap non-working:` key, then `hide`. Leave it unset to let each file's key apply. It is a render-time view only: the schedule, and therefore every exporter's output, is the same either way. `NonWorkingDisplay` is exported as a type.
 
-**Theme vocabulary.** `'auto'` (shown as **Auto** in UIs) is the follow-ambient value on the Theme axis everywhere — no per-surface rename. `system` is the Mode-axis counterpart, used only where tooling chrome exists (e.g. the interactive preview-shell or Free SPA); the embed has no Mode axis. The vocabulary is identical across surfaces; only sampling cadence differs: the embed samples `prefers-color-scheme` **once on init** (deterministic, screenshot-stable), the interactive preview-shell (IDE/Free SPA) samples **live**, and CLI / GitHub Action offer `light` / `dark` only (no `auto`). See `editor-ux.md` in `nowline-app` for the full Mode/Theme axis definitions.
+**Theme vocabulary.** `'auto'` (shown as **Auto** in UIs) is the follow-ambient value on the Theme axis everywhere — no per-surface rename. `system` is the Mode-axis counterpart, used only where tooling chrome exists (e.g. the interactive preview-shell or Free SPA); the embed has no Mode axis. The vocabulary is identical across surfaces; only sampling cadence differs: the embed samples `prefers-color-scheme` **once on init** (deterministic, screenshot-stable), the interactive preview-shell (IDE/Free SPA) samples **live**, and CLI / GitHub Action offer `light` / `dark` only (no `auto`). The hosted web app's own specs (not public) define the full Mode/Theme axes.
 
 ### Manual Rendering
 
@@ -196,7 +196,7 @@ When `share` is not `false`/`'none'`, the embed appends a small anchor immediate
 The encoding grammar is shared, by construction, with every downstream receiver:
 
 - The **embed** (this package) only *encodes*. It imports a single fflate function — `zlibSync` — plus a few lines of base64url normalization, keeping it well within the [≤ 202 KB gzipped bundle budget](#bundle-size-target).
-- **nowline-app** (the Free SPA at `free.nowline.io/open`, and in m6 the Pro app at `pro.nowline.io/open`) only *decodes*. It imports `unzlibSync` from the **same `fflate` library** and applies the inverse base64url normalization.
+- **The hosted web app** (the Free SPA at `free.nowline.io/open`, and in m6 the Pro app at `pro.nowline.io/open`) only *decodes*. It imports `unzlibSync` from the **same `fflate` library** and applies the inverse base64url normalization.
 
 Because both sides use the same library and the same zlib (RFC 1950) framing, encode and decode are byte-identical by construction — there is no second format to keep in sync. The grammar is also byte-compatible with the native `CompressionStream('deflate')` / `DecompressionStream`, so either side can migrate to the platform API later without a wire-format change. This compatibility is what makes the cross-app origin swap described in [§`/open` is a cross-app Nowline convention](#open-is-a-cross-app-nowline-convention) safe: the fragment is identical on both origins.
 
@@ -378,7 +378,7 @@ The action installs the `nowline` CLI (from npm) on the runner — skipped when 
 
 `@nowline/embed` is the foundation for a planned set of **host-side add-ins**: native integrations that embed a rendered Nowline diagram inside a third-party host tool — in a Jira issue panel, a Confluence page, a Notion block, a Google Docs document, a Word document, a PowerPoint slide, or a Linear issue.
 
-**Direction note:** this is the reverse of the Pro OAuth link-enrichment feature in `nowline-app`, which fetches metadata *from* those tools to render links *inside* a Nowline diagram. Host-side add-ins go the other direction — they put a Nowline diagram *into* the host. Do not conflate the two; they involve different APIs, different OAuth scopes, and live in different parts of the product.
+**Direction note:** this is the reverse of the Pro OAuth link-enrichment feature in the hosted web app, which fetches metadata *from* those tools to render links *inside* a Nowline diagram. Host-side add-ins go the other direction — they put a Nowline diagram *into* the host. Do not conflate the two; they involve different APIs, different OAuth scopes, and live in different parts of the product.
 
 ### Planned hosts
 
