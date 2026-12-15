@@ -9,8 +9,8 @@
 // instead of by a consumer. The headless-browser determinism leg
 // (`make determinism-browser`) then proves those formats produce the same bytes.
 //
-// Scope: the four exporters the Owner made browser-safe (html, mermaid, msproj,
-// xlsx) plus export-core's main entry. export-pdf is Node-only by decision
+// Scope: the five exporters made browser-safe (html, mermaid, msproj, xlsx,
+// pptx) plus export-core's main entry. export-pdf is Node-only by decision
 // (PDFKit, `node:stream`). export-png and the `@nowline/export` kernel reach
 // the browser through the determinism leg's Vite build, which only loads what
 // a format asks for; their lazy Node-only paths (`resolveFonts`, the WASM
@@ -63,6 +63,7 @@ describe('browser bundle (esbuild --platform=browser)', () => {
         'export-html',
         'export-mermaid',
         'export-msproj',
+        'export-pptx',
         'export-xlsx',
     ]) {
         it(`${pkg} bundles without Node builtins`, async () => {

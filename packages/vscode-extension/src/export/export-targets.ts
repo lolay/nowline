@@ -11,7 +11,7 @@ import type { ExportSettings } from './export-options.js';
  * filenames and adds the format-specific flags from settings.
  */
 export type ExportTarget = {
-    format: 'pdf' | 'png' | 'svg' | 'html' | 'mermaid' | 'xlsx' | 'msproj' | 'json';
+    format: 'pdf' | 'png' | 'svg' | 'html' | 'mermaid' | 'xlsx' | 'pptx' | 'msproj' | 'json';
     label: string;
     detail: string;
     extension: string;
@@ -62,6 +62,13 @@ export const EXPORT_TARGETS: ExportTarget[] = [
         fileFilters: { Excel: ['xlsx'] },
     },
     {
+        format: 'pptx',
+        label: 'PowerPoint (PPTX)',
+        detail: 'One editable slide (page size, margins from settings)',
+        extension: 'pptx',
+        fileFilters: { PowerPoint: ['pptx'] },
+    },
+    {
         format: 'msproj',
         label: 'MS Project XML',
         detail: 'Microsoft Project import',
@@ -88,6 +95,8 @@ const FORMAT_ALIASES: Readonly<Record<string, ExportTarget['format']>> = {
     markdown: 'mermaid',
     excel: 'xlsx',
     'ms-excel': 'xlsx',
+    powerpoint: 'pptx',
+    'ms-powerpoint': 'pptx',
 };
 
 /**
@@ -140,7 +149,8 @@ export function buildCliArgs(
     if (width !== undefined) args.push('--width', String(width));
     if (assetRoot) args.push('--asset-root', assetRoot);
 
-    if (target.format === 'pdf') {
+    // The deck's slide size follows the same page settings as the PDF's page.
+    if (target.format === 'pdf' || target.format === 'pptx') {
         if (settings.pdfPageSize) args.push('--page-size', settings.pdfPageSize);
         if (settings.pdfOrientation) args.push('--orientation', settings.pdfOrientation);
         if (settings.pdfMargin) args.push('--margin', settings.pdfMargin);

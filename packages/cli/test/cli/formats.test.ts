@@ -48,6 +48,16 @@ describe('format resolution precedence', () => {
         expect(() => resolveFormat({ configFormat: 'nonsense' })).toThrow(FormatResolutionError);
     });
 
+    it('-o extension infers pptx, and the PowerPoint aliases name it', () => {
+        expect(resolveFormat({ outputPath: 'deck.pptx' })).toEqual({
+            format: 'pptx',
+            source: 'output-extension',
+        });
+        expect(resolveFormat({ flagFormat: 'powerpoint' }).format).toBe('pptx');
+        expect(resolveFormat({ flagFormat: 'MS-PowerPoint' }).format).toBe('pptx');
+        expect(resolveFormat({ configFormat: 'powerpoint' }).format).toBe('pptx');
+    });
+
     it('falls through unknown extensions to config / fallback', () => {
         const r = resolveFormat({ outputPath: 'foo.weird', configFormat: 'svg' });
         expect(r.format).toBe('svg');
@@ -77,6 +87,7 @@ describe('format introspection helpers', () => {
         expect(canonicalExtension('svg')).toBe('.svg');
         expect(canonicalExtension('msproj')).toBe('.xml');
         expect(canonicalExtension('mermaid')).toBe('.md');
+        expect(canonicalExtension('pptx')).toBe('.pptx');
     });
 
     it('formatFromExtension covers the documented map', () => {
@@ -84,6 +95,7 @@ describe('format introspection helpers', () => {
         expect(formatFromExtension('.SVG')).toBe('svg');
         expect(formatFromExtension('.htm')).toBe('html');
         expect(formatFromExtension('.markdown')).toBe('mermaid');
+        expect(formatFromExtension('.pptx')).toBe('pptx');
         expect(formatFromExtension('.xml')).toBeUndefined();
         expect(formatFromExtension('.txt')).toBeUndefined();
     });
@@ -92,6 +104,8 @@ describe('format introspection helpers', () => {
         expect(isBinaryFormat('png')).toBe(true);
         expect(isBinaryFormat('pdf')).toBe(true);
         expect(isBinaryFormat('xlsx')).toBe(true);
+        expect(isBinaryFormat('pptx')).toBe(true);
+        expect(isTextFormat('pptx')).toBe(false);
         expect(isBinaryFormat('svg')).toBe(false);
         expect(isTextFormat('svg')).toBe(true);
         expect(isTextFormat('png')).toBe(false);

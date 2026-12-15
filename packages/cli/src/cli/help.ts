@@ -19,7 +19,7 @@ INPUT
 
 I/O OPTIONS
   -f, --format <fmt>      Output format: svg, png, pdf, html, mermaid, xlsx,
-                          msproj, json, nowline. Default: inferred from -o
+                          pptx, msproj, json, nowline. Default: inferred from -o
                           extension, else .nowlinerc 'defaultFormat', else svg.
   -o, --output <path>     Output file path. Use '-' for stdout (Unix dash).
                           Default: <cwd>/<input-base>.<format>.
@@ -106,13 +106,16 @@ RENDER OPTIONS
                           LC_MESSAGES / LANG, then en-US.
 
 FORMAT OPTIONS (checked for every format; exit 2 if invalid)
-      --page-size <size>  PDF page size: letter (default), legal, tabloid,
-                          ledger, a1-a5, b3-b5, content, or WxHunit
-                          (e.g. 8.5x11in, 210x297mm).
-      --orientation <o>   PDF orientation: portrait | landscape | auto
-                          (default).
-      --margin <length>   PDF page margin: points, or in / mm / cm.
-                          Default: 36pt.
+      --page-size <size>  PDF page and PowerPoint slide size: letter (PDF
+                          default), legal, tabloid, ledger, a1-a5, b3-b5,
+                          content, or WxHunit (e.g. 8.5x11in, 210x297mm).
+                          PowerPoint default: 13.333x7.5in; a slide must be
+                          1 to 56 in each way.
+      --orientation <o>   PDF and PowerPoint orientation: portrait |
+                          landscape | auto. Default: auto for PDF,
+                          landscape for PowerPoint.
+      --margin <length>   PDF and PowerPoint page margin: points, or in /
+                          mm / cm. Default: 36pt.
       --start <date>      MS Project start date (YYYY-MM-DD). Default: the
                           roadmap's start:, else --now.
 

@@ -78,7 +78,7 @@ export interface InProcessExportResult {
     isBinary: boolean;
 }
 
-const BINARY_FORMATS = new Set<KernelFormat>(['png', 'pdf', 'xlsx']);
+const BINARY_FORMATS = new Set<KernelFormat>(['png', 'pdf', 'xlsx', 'pptx']);
 const TEXT_DECODER = new TextDecoder('utf-8');
 
 /**

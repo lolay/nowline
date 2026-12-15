@@ -209,7 +209,7 @@ Locale, strict, width, and asset-root stay settings-only — they aren't things 
 
 ### Export to other formats
 
-`Nowline: Export…` (palette + editor-title menu + tab right-click; m3e) produces PDF, PNG, SVG, HTML, Markdown+Mermaid, XLSX, MS Project XML, or canonical JSON **in-process** — no `nowline` CLI install required. The flow:
+`Nowline: Export…` (palette + editor-title menu + tab right-click; m3e) produces PDF, PNG, SVG, HTML, Markdown+Mermaid, XLSX, PowerPoint (PPTX), MS Project XML, or canonical JSON **in-process** — no `nowline` CLI install required. The flow:
 
 1. Pick format → save dialog. The picker opens with the rc `defaultFormat` target highlighted, when there is one.
 2. Run the full parse → layout → render → export pipeline in the extension host.
@@ -229,6 +229,8 @@ Locale, strict, width, and asset-root stay settings-only — they aren't things 
 **CLI override and the rc.** With `nowline.export.cliPath` set, the extension passes the preview's resolved options and only the `nowline.export.*` settings the user set (an untouched default is no flag, so the rc key the CLI reads itself is not shadowed; `--scale` follows the same rule). The external CLI reads `.nowlinerc` from the source's directory on its own, so `nowline.ignoreRcFile` cannot stop it applying an rc key the extension does not pass.
 
 **CLI override escape hatch.** If `nowline.export.cliPath` is set to an explicit path (anything other than the default `'nowline'`), the command shells out to that binary instead — preserving exact CLI-identical output for environments where that matters. The existing in-webview SVG and browser-canvas-PNG toolbar buttons are unaffected.
+
+**PowerPoint.** The PPTX target writes the one-slide deck `nowline -f pptx` writes ([`pptx-export.md`](./pptx-export.md)). The slide size reads the same `nowline.export.pdf.pageSize`, `.orientation` and `.margin` settings (and rc keys) as the PDF page, in-process and through `cliPath` alike; fonts and PNG scale don't apply to it.
 
 **.vsix footprint.** The compressed marketplace bundle is approximately 2.5 MB (extension.cjs ~4 MB minified + resvg.wasm ~2.4 MB + server.cjs ~0.6 MB). This is larger than the pre-m3e footprint (~2 MB) but well within the VS Code Marketplace recommended limit.
 

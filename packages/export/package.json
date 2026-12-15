@@ -43,6 +43,7 @@
         "@nowline/export-msproj": "workspace:*",
         "@nowline/export-pdf": "workspace:*",
         "@nowline/export-png": "workspace:*",
+        "@nowline/export-pptx": "workspace:*",
         "@nowline/export-xlsx": "workspace:*",
         "@nowline/layout": "workspace:*",
         "@nowline/renderer": "workspace:*"
@@ -51,9 +52,9 @@
         "langium": "~4.4.2"
     },
     "devDependencies": {
-        "@types/node": "^26.6.6",
+        "@types/node": "^26.6.11",
         "langium": "~4.4.2",
         "typescript": "^7.0.2",
-        "vitest": "^5.1.1"
+        "vitest": "^5.1.2"
     }
 }

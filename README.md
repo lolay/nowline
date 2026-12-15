@@ -8,7 +8,7 @@
 <p align="center">
   Roadmaps as code. For everyone.<br />
   <strong>Human readable roadmaps, built for AI.</strong><br />
-  Plain <code>.nowline</code> text files. Version-controlled. Render to SVG, PNG, PDF, HTML, Mermaid, XLSX, and MS Project XML.
+  Plain <code>.nowline</code> text files. Version-controlled. Render to SVG, PNG, PDF, HTML, Mermaid, XLSX, PowerPoint, and MS Project XML.
 </p>
 
 ---
@@ -99,6 +99,7 @@ nowline roadmap.nowline -f pdf                   # writes ./roadmap.pdf
 nowline roadmap.nowline -f html                  # writes ./roadmap.html
 nowline roadmap.nowline -f mermaid               # writes ./roadmap.md
 nowline roadmap.nowline -f xlsx                  # writes ./roadmap.xlsx
+nowline roadmap.nowline -f pptx                  # writes ./roadmap.pptx
 nowline roadmap.nowline -f msproj                # writes ./roadmap.xml
 nowline roadmap.nowline -o roadmap.pdf           # format inferred from extension
 nowline roadmap.nowline -o -                     # SVG to stdout
@@ -286,7 +287,7 @@ A TextMate grammar lives at [`grammars/nowline.tmLanguage.json`](./grammars/nowl
 
 ## Status
 
-Nowline is on `v0.x` — published to Homebrew, npm, the VS Code Marketplace, Open VSX, and GitHub Releases. The parser, validator, layout, renderer, every export format (SVG, PNG, PDF, HTML, Markdown+Mermaid, XLSX, MS Project XML), and the verbless CLI (`--dry-run`, `--init`, `--serve`) are usable today. Breaking changes may land between `0.x` minor versions while the embed surface and IDE expansion settle; full SemVer guarantees kick in at `1.0`. The release-by-release roadmap lives in [`specs/milestones.md`](./specs/milestones.md).
+Nowline is on `v0.x` — published to Homebrew, npm, the VS Code Marketplace, Open VSX, and GitHub Releases. The parser, validator, layout, renderer, every export format (SVG, PNG, PDF, HTML, Markdown+Mermaid, XLSX, PowerPoint, MS Project XML), and the verbless CLI (`--dry-run`, `--init`, `--serve`) are usable today. Breaking changes may land between `0.x` minor versions while the embed surface and IDE expansion settle; full SemVer guarantees kick in at `1.0`. The release-by-release roadmap lives in [`specs/milestones.md`](./specs/milestones.md).
 
 ## Contributing
 

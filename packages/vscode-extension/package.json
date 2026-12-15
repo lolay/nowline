@@ -190,7 +190,7 @@
                 "nowline.export.pdf.pageSize": {
                     "type": "string",
                     "default": "letter",
-                    "description": "PDF page size: a preset (letter, legal, tabloid, ledger, a1..a5, b3..b5), 'content' for auto-fit, or WxHunit for custom (e.g. 8.5x11in). Only a value you set counts: left at its default, Export defers to the `pdfPageSize` key of `.nowlinerc`, then letter."
+                    "description": "PDF page size and PowerPoint slide size: a preset (letter, legal, tabloid, ledger, a1..a5, b3..b5), 'content' for auto-fit, or WxHunit for custom (e.g. 8.5x11in). Only a value you set counts: left at its default, Export defers to the `pdfPageSize` key of `.nowlinerc`, then letter (PowerPoint: 13.333x7.5in)."
                 },
                 "nowline.export.pdf.orientation": {
                     "type": "string",
@@ -200,12 +200,12 @@
                         "landscape"
                     ],
                     "default": "auto",
-                    "description": "PDF page orientation. Only a value you set counts: left at its default, Export defers to the `pdfOrientation` key of `.nowlinerc`, then auto."
+                    "description": "PDF and PowerPoint page orientation. Only a value you set counts: left at its default, Export defers to the `pdfOrientation` key of `.nowlinerc`, then auto (PowerPoint: landscape)."
                 },
                 "nowline.export.pdf.margin": {
                     "type": "string",
                     "default": "36pt",
-                    "description": "PDF page margin. Bare numbers are points; length suffixes (in, mm, cm) are accepted (e.g. 36pt, 0.5in, 12mm). Only a value you set counts: left at its default, Export defers to the `pdfMargin` key of `.nowlinerc`, then 36pt."
+                    "description": "PDF and PowerPoint page margin. Bare numbers are points; length suffixes (in, mm, cm) are accepted (e.g. 36pt, 0.5in, 12mm). Only a value you set counts: left at its default, Export defers to the `pdfMargin` key of `.nowlinerc`, then 36pt."
                 },
                 "nowline.export.fonts.sans": {
                     "type": "string",
@@ -424,6 +424,7 @@
         "@nowline/export-mermaid": "workspace:*",
         "@nowline/export-msproj": "workspace:*",
         "@nowline/export-pdf": "workspace:*",
+        "@nowline/export-pptx": "workspace:*",
         "@nowline/export-xlsx": "workspace:*",
         "@nowline/layout": "workspace:*",
         "@nowline/lsp": "workspace:*",
@@ -435,12 +436,12 @@
     },
     "devDependencies": {
         "@resvg/resvg-js": "^2.6.2",
-        "@types/node": "^26.6.6",
+        "@types/node": "^26.6.11",
         "@types/vscode": "^1.125.0",
         "@vscode/vsce": "^4.0.0",
         "esbuild": "^0.28.2",
         "ovsx": "1.4.0",
         "typescript": "^7.0.2",
-        "vitest": "^5.1.1"
+        "vitest": "^5.1.2"
     }
 }

@@ -4,7 +4,7 @@
 
 ## Decision
 
-Ship **one** compiled `nowline` binary per platform, bundling every `@nowline/export-*` package (SVG, PNG, PDF, HTML, Markdown+Mermaid, XLSX, MS Project XML).
+Ship **one** compiled `nowline` binary per platform, bundling every `@nowline/export-*` package (SVG, PNG, PDF, HTML, Markdown+Mermaid, XLSX, PowerPoint, MS Project XML).
 
 No `nowline-full` companion binary. No `@nowline/cli-full` npm package. No tiered Homebrew formulas. One Debian package. One artifact name pattern (`nowline-<os>-<arch>`).
 

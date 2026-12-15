@@ -38,6 +38,7 @@ graph LR
 
     %% standalone
     gallery_serve["gallery-serve"]
+    pptx_preview["pptx-preview"]
     gallery_e2e["gallery-e2e"]
     init
     format
@@ -94,6 +95,7 @@ pipeline that artifact is built in a separate CI job and handed over — see
 | `gallery-publish` | CI half of `gallery`, run by `.github/workflows/gallery.yml`: `scripts/gallery/publish.mjs` adds the build in `$(GALLERY_DIR)/raw` (downloaded from the CI run) to the history in `$(GALLERY_DIR)/data` (checked out from the `gallery-data` branch) and regenerates `$(GALLERY_DIR)/site`. `GALLERY_TRUST` is required and comes from the triggering run, never the build: `--pr <n>` or `--trusted-main`. `GALLERY_REPO` (owner/name) and `GALLERY_SHA` (the run's head sha) pin the build to the repository and commit. Every PR line not in `GALLERY_OPEN_PRS` is dropped, so an empty value drops them all except the line just published |
 | `gallery-serve` | Serve `$(GALLERY_DIR)/site` over http on every interface at `GALLERY_PORT` (default 8080), so a phone on the same network can browse it; http also enables the pixel diff and per-item history strip, which `file://` blocks |
 | `gallery-e2e` | Browser leg for the review gallery, next to `mcp-app-e2e`: publishes a synthetic three-build history with `scripts/gallery`, serves it with `scripts/gallery/serve.mjs`, and drives `gallery.js` in headless Chromium (view settings carried across pages, source toggle, Changed only, history links, Diff pixel count, layout and no horizontal scroll at phone and tablet sizes, range compare). Installs Chromium through Playwright unless `NOWLINE_E2E_CHROMIUM` points at an existing binary. Needs a browser, so it is not part of `make ci` or `make test` |
+| `pptx-preview` | The deck as LibreOffice draws it, for a reviewer: `make pptx-preview FILE=tests/style-icons.nowline` renders the file to `.pptx` with the built CLI (`--now $(NOW)`, default `2026-01-05`, so the date line matches the review images) and then to a PNG of the slide with `soffice --headless`, both into `$(PPTX_PREVIEW_DIR)` (default `.scratch/pptx-preview`, gitignored). soffice runs with its own profile under that directory, so it neither waits on nor disturbs an open LibreOffice. Needs a prior `build` or `build-fast` and LibreOffice (`soffice`) on PATH; not part of `ci`. The same conversion backs `packages/export-pptx/test/soffice-smoke.test.ts`, which skips without `soffice` |
 | `clean` | Remove build / binary / package artifacts (keeps `node_modules`) |
 | `lint-workflows` | actionlint the GitHub Actions workflows (`pnpm lint:workflows`); fails fast without shellcheck on PATH, since actionlint would otherwise skip the `run:` script checks CI does |
 | `lint-man` | `mandoc -T lint` every man page at warning level, minus the two warnings translated pages raise for their localized `NAME` section. Needs `mandoc` on PATH (apt `mandoc`; ships with macOS). Not part of `ci`: Windows has no mandoc, so CI runs it in one Linux job |

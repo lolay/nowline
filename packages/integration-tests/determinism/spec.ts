@@ -33,7 +33,7 @@ export const GATE_PNG_SCALE = 2;
 /** Canonical theme-independent render width is layout's default (undefined). */
 
 /**
- * The eight canonical formats, checked across the Node surfaces (compiled CLI
+ * The nine canonical formats, checked across the Node surfaces (compiled CLI
  * binary + kernel-in-Node). Every format must be byte-identical across those
  * two surfaces — that is the v1 lock.
  */
@@ -44,6 +44,7 @@ export const NODE_FORMATS: readonly ExportFormat[] = [
     'mermaid',
     'msproj',
     'xlsx',
+    'pptx',
     'png',
     'pdf',
 ] as const;
@@ -56,7 +57,7 @@ export const NODE_FORMATS: readonly ExportFormat[] = [
  *   - `png`     exercises the `@resvg/resvg-wasm` raster path that backs both
  *               "Export… → PNG" and "Copy as PNG", so one browser PNG hash
  *               covers both browser actions.
- *   - `html`, `mermaid`, `msproj`, `xlsx` run the same adapters a web app
+ *   - `html`, `mermaid`, `msproj`, `xlsx`, `pptx` run the same adapters a web app
  *               loads, so a Node-only import or global in one of them (r1.f23)
  *               fails here and in the esbuild bundle check
  *               (`test/browser-bundle.test.ts`).
@@ -68,6 +69,7 @@ export const BROWSER_FORMATS: readonly ExportFormat[] = [
     'mermaid',
     'msproj',
     'xlsx',
+    'pptx',
     'png',
 ] as const;
 

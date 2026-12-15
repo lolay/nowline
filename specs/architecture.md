@@ -43,6 +43,7 @@ nowline/
     export-mermaid/              # @nowline/export-mermaid — Markdown + Mermaid `gantt` block
     export-xlsx/                 # @nowline/export-xlsx — Five-sheet workbook via ExcelJS
     export-msproj/               # @nowline/export-msproj — MS Project import XML
+    export-pptx/                 # @nowline/export-pptx — One-slide PowerPoint deck of native, editable shapes; OOXML zipped by fflate
     config/                      # @nowline/config — `.nowlinerc` loader and the option schema the surfaces share (see surface-options.md)
     cli/                         # @nowline/cli — `nowline` CLI, every export format, ~95 to ~120 MB standalone binary
     lsp/                         # @nowline/lsp — Language server (validation, completion, navigation)
@@ -79,7 +80,7 @@ graph TD
   browser --> renderer
   exportcore["export-core"] --> core
   exportcore -.->|types| layout
-  formats["export-html, -pdf,<br/>-mermaid, -msproj, -xlsx"] --> exportcore
+  formats["export-html, -pdf,<br/>-mermaid, -msproj, -pptx, -xlsx"] --> exportcore
   png["export-png"] -.->|dynamic| exportcore
   export --> renderer
   export -.->|dynamic| formats & png
@@ -122,12 +123,13 @@ pnpm's strict linking is what's enforced: a package can import only what its `pa
 
 - **@nowline/export-core** — Shared types, unit converter, PDF page-size parser, AST helpers, the bundled DejaVu fonts (decoded for the browser by `loadBundledFontsForBrowser`) and the font resolver. The main entry is browser-safe: it imports no Node builtin and reads no `Buffer` or `process`. The Node font resolver (`resolveFonts`), the bundled-font loaders and paths and the platform probe list are the Node-only subpath `@nowline/export-core/fonts/node`, which the CLI, MCP, the VS Code extension, export-pdf and export-png's fallback import. The other `export-*` packages depend on this for common plumbing.
 - **@nowline/export-png** — PNG via [`@resvg/resvg-wasm`](https://github.com/yisibl/resvg-js) (pure WebAssembly; byte-reproducible across hosts and bundlable into a single universal artifact, unlike the native `@resvg/resvg-js` `.node` addon). See [`export-determinism.md`](./export-determinism.md) § PNG rasterizer correction.
-- **@nowline/export** — Shared export kernel. The single code path from `.nowline` source to any of the eight artifacts (parse → resolve includes → layout → `renderSvg` → format adapter), parameterized by a runtime-agnostic `HostEnv`. Every surface (CLI, MCP, extension, web apps) calls this rather than re-implementing the pipeline; this is what enforces [`export-determinism.md`](./export-determinism.md).
+- **@nowline/export** — Shared export kernel. The single code path from `.nowline` source to any of the nine artifacts (parse → resolve includes → layout → `renderSvg` → format adapter), parameterized by a runtime-agnostic `HostEnv`. Every surface (CLI, MCP, extension, web apps) calls this rather than re-implementing the pipeline; this is what enforces [`export-determinism.md`](./export-determinism.md).
 - **@nowline/export-pdf** — Vector PDF via [`pdfkit`](https://github.com/foliojs/pdfkit) + `svg-to-pdfkit`. Node-only by decision (PDFKit, `node:stream`, the Node font resolver): it is not part of the browser surface and is not in the browser determinism leg.
-- **@nowline/export-html** — Self-contained HTML page with inline pan/zoom JS. Browser-safe, as are `export-mermaid`, `export-msproj` and `export-xlsx`: `packages/integration-tests/test/browser-bundle.test.ts` bundles each of the four with esbuild `--platform=browser`, and the browser determinism leg exports them in Chromium (as it does `export-png`).
+- **@nowline/export-html** — Self-contained HTML page with inline pan/zoom JS. Browser-safe, as are `export-mermaid`, `export-msproj`, `export-pptx` and `export-xlsx`: `packages/integration-tests/test/browser-bundle.test.ts` bundles each of the five with esbuild `--platform=browser`, and the browser determinism leg exports them in Chromium (as it does `export-png`).
 - **@nowline/export-mermaid** — Markdown file with a Mermaid `gantt` block, for embedding in READMEs and wikis that already render Mermaid.
 - **@nowline/export-xlsx** — Five-sheet workbook via [`exceljs`](https://github.com/exceljs/exceljs).
 - **@nowline/export-msproj** — MS Project import XML.
+- **@nowline/export-pptx** — One-slide PowerPoint deck of native, editable shapes (bars, lanes, milestones, arrows, labels): OOXML parts written by hand and zipped by `fflate`. Browser-safe; it reads the portable SVG, so it needs no fonts. Spec: [`pptx-export.md`](./pptx-export.md).
 
 ### Surfaces
 

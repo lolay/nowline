@@ -144,14 +144,14 @@ Defined in [`build.yml`](./.github/workflows/build.yml). One job, one matrix, te
 | `bin-linux-arm64` | ubuntu-24.04-arm | `nowline-linux-arm64` + `nowline_arm64.deb` artifacts |
 | `bin-windows-x64` | windows-latest | `nowline-windows-x64.exe` artifact |
 | `bin-windows-arm64` | windows-11-arm | `nowline-windows-arm64.exe` artifact |
-| `pack-npm` | ubuntu-latest | `npm-tarballs` artifact (twenty-one `.tgz` files) |
+| `pack-npm` | ubuntu-latest | `npm-tarballs` artifact (twenty-two `.tgz` files) |
 | `pack-vsix` | ubuntu-latest | `nowline-vscode.vsix` artifact |
 | `pack-action` | ubuntu-latest | `action-mirror` bundle artifact |
 | `pack-mcp-mcpb` | ubuntu-latest | `nowline.mcpb` artifact (Claude Desktop Extensions bundle built from `packages/mcp/`) |
 
-Binary cells use `bun compile` and run the same per-format smoke test (SVG, PNG, PDF, HTML, Mermaid, XLSX, MS Project XML) against `examples/minimal.nowline` via `make smoke` ([`scripts/smoke-binary.sh`](../scripts/smoke-binary.sh)). Every cell runs on a runner that can execute its own binary, so all six shipped binaries are executed: the arm64 Linux and Windows cells use the native `ubuntu-24.04-arm` and `windows-11-arm` runners (free for public repos), and `bin-macos-x64` runs under Rosetta on the arm64 `macos-latest`. The script decides from the host's `uname` whether it can execute a binary; under GitHub Actions a cross-target skip fails the step unless the cell sets `SMOKE_ALLOW_CROSS_TARGET=1`. The two linux cells additionally invoke [`scripts/build-deb.sh`](../scripts/build-deb.sh) on the binary they just produced — keeping the binary→deb chain intra-cell skips an artifact upload/download round-trip.
+Binary cells use `bun compile` and run the same per-format smoke test (SVG, PNG, PDF, HTML, Mermaid, XLSX, PowerPoint, MS Project XML) against `examples/minimal.nowline` via `make smoke` ([`scripts/smoke-binary.sh`](../scripts/smoke-binary.sh)). Every cell runs on a runner that can execute its own binary, so all six shipped binaries are executed: the arm64 Linux and Windows cells use the native `ubuntu-24.04-arm` and `windows-11-arm` runners (free for public repos), and `bin-macos-x64` runs under Rosetta on the arm64 `macos-latest`. The script decides from the host's `uname` whether it can execute a binary; under GitHub Actions a cross-target skip fails the step unless the cell sets `SMOKE_ALLOW_CROSS_TARGET=1`. The two linux cells additionally invoke [`scripts/build-deb.sh`](../scripts/build-deb.sh) on the binary they just produced — keeping the binary→deb chain intra-cell skips an artifact upload/download round-trip.
 
-`pack-npm` runs `pnpm pack` for the twenty-one publishable packages in dependency order (`make pack` lists them, and `make publish-npm` the same set: `@nowline/core`, `@nowline/share-link`, `@nowline/layout`, `@nowline/renderer`, `@nowline/browser`, `@nowline/embed`, `@nowline/preview-shell`, `@nowline/preview`, `@nowline/lsp`, `@nowline/lsp-worker`, `@nowline/export-core`, the six per-format `@nowline/export-*` packages, `@nowline/export`, `@nowline/config`, `@nowline/mcp`, `@nowline/cli`). pnpm 10 rewrites `workspace:*` to the resolved version inside each tarball, so the publish phase uses plain `npm publish <tarball>` with no workspace-protocol shenanigans.
+`pack-npm` runs `pnpm pack` for the twenty-two publishable packages in dependency order (`make pack` lists them, and `make publish-npm` the same set: `@nowline/core`, `@nowline/share-link`, `@nowline/layout`, `@nowline/renderer`, `@nowline/browser`, `@nowline/embed`, `@nowline/preview-shell`, `@nowline/preview`, `@nowline/lsp`, `@nowline/lsp-worker`, `@nowline/export-core`, the seven per-format `@nowline/export-*` packages, `@nowline/export`, `@nowline/config`, `@nowline/mcp`, `@nowline/cli`). pnpm 10 rewrites `workspace:*` to the resolved version inside each tarball, so the publish phase uses plain `npm publish <tarball>` with no workspace-protocol shenanigans.
 
 > **Note on `@nowline/lsp`.** As of v0.4.0, `@nowline/lsp` is published to npm. `@nowline/lsp-worker` declares `"@nowline/lsp": "workspace:*"` in its runtime `dependencies`; pnpm rewrites that to the resolved version inside the published tarball, so `npm install @nowline/lsp-worker` needs `@nowline/lsp` resolvable on the registry. Publishing `@nowline/lsp` also fulfills the contract documented in its own README (`npx nowline-lsp` for Neovim/JetBrains/Helix/Emacs). The alternative — bundling `@nowline/lsp` into `@nowline/lsp-worker` via esbuild — was evaluated and deferred: `lsp-worker` has no bundler config today (`tsc -b` only), and introducing one would require designing externals for all four entry points plus `langium`/`vscode-languageserver`; that's a separate project, not a pre-release patch.
 
@@ -313,7 +313,7 @@ Entries still under a `## [Unreleased]` heading from before fragments were adopt
 ## After release
 
 - Verify the GitHub Release page lists all eight binaries / debs.
-- Verify each `@nowline/*` package shows the new version on npm (all 21 should return `X.Y.Z`):
+- Verify each `@nowline/*` package shows the new version on npm (all 22 should return `X.Y.Z`):
   - `npm view @nowline/core version`
   - `npm view @nowline/share-link version`
   - `npm view @nowline/layout version`
@@ -331,6 +331,7 @@ Entries still under a `## [Unreleased]` heading from before fragments were adopt
   - `npm view @nowline/export-mermaid version`
   - `npm view @nowline/export-xlsx version`
   - `npm view @nowline/export-msproj version`
+  - `npm view @nowline/export-pptx version`
   - `npm view @nowline/export version`
   - `npm view @nowline/config version`
   - `npm view @nowline/mcp version`

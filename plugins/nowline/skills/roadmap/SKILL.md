@@ -28,7 +28,7 @@ Call `get_capabilities` once for the themes, icons, locales and templates. Call 
 
 ## 4. Present
 
-`render_roadmap` is the default presentation. `export_roadmap` produces the artifact, and only sometimes a file. With a configured root folder, pdf, xlsx and png are saved there and the result names the path, so leave `delivery` and `output` unset. Without one they come back inline. Svg, html, mermaid and msproj come back inline as text by default; hand that to the user as a downloadable file of that type. When the user wants a file saved on disk, pass `delivery: "file"` (or an `output` name). Say a file was saved only when the result returns a path. Call `share_roadmap` only when the user asks for a link.
+`render_roadmap` is the default presentation. `export_roadmap` produces the artifact, and only sometimes a file. With a configured root folder, pdf, xlsx, pptx and png are saved there and the result names the path, so leave `delivery` and `output` unset. Without one they come back inline. Svg, html, mermaid and msproj come back inline as text by default; hand that to the user as a downloadable file of that type. When the user wants a file saved on disk, pass `delivery: "file"` (or an `output` name). Say a file was saved only when the result returns a path. Call `share_roadmap` only when the user asks for a link.
 
 ## 5. Files
 
