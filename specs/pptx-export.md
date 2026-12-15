@@ -1,6 +1,6 @@
 # PowerPoint export
 
-Status: running m2.s3-s4; m1 is in #405 and #406, m3 in #407, all for the Owner. Owner: needed to merge #405, #406, then #407 (check-in queue). Next: PR 3 (m2) and the m2 check-in in PowerPoint and Google Slides.
+Status: all steps done; #405 and #406 merged, #407 and #408 open. Owner: needed for the m2 check-in (PowerPoint and Google Slides) and to merge #407 then #408. Next: the run closes when both merge.
 Run branch: `run/pptx-export`
 Root: [heron](https://claude.ai/code/session_01U87if5KxnRwcnh6nmAh1kc)
 Handle: heron
@@ -85,7 +85,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-15)
 |---|---|---|---|---|---|---|---|
 | 1 | #405 | `feature/m1-pptx-package` | `main` | m1.s2-s3 | `[check]` | merged 2026-12-15 | root |
 | 2 | #406 | `feature/m1-pptx-wiring` | `feature/m1-pptx-package` | m1.s4 | `[check]` | merged 2026-12-15 | root |
-| 3 | - | `feature/m2-pptx-fidelity` | `feature/m1-pptx-wiring` | m2.s1-s4 | `[check]` | s1-s2 committed, s3-s4 running | |
+| 3 | #408 | `feature/m2-pptx-fidelity` | `main` | m2.s1-s4 | `[check]` | draft, gate green, CI running; waits on the m2 check-in | root |
 | 4 | #407 | `feature/m3-pptx-surfaces` | `main` (retargeted) | m3.s1-s3 | `[check]` | draft; carries the lockfile fix for `main`, CI running | root |
 
 PR 1 adds a direct dependency (`fflate`, already in the lockfile through `@nowline/share-link`), so it sits on the dependency floor. PR 1 is inert: nothing imports the package until PR 2. PR 3 changes the pptx determinism hashes PR 2 adds, on purpose: they are new in this plan, and PR 3's body names the bump. PR 3 and PR 4 are independent chains on top of PR 2.
@@ -101,6 +101,7 @@ PR 1 adds a direct dependency (`fflate`, already in the lockfile through `@nowli
 
 ## Deviations
 
+- 2026-12-15, m2.s3-s4: rotation and skew are allowed only inside a nested `svg` (icon or logo); raster logos stretch to their box (the renderer already sizes it to the image's aspect); gradient `stop-opacity` is ignored; `make pptx-preview` takes `FILE=`, `NOW=` and `PPTX_PREVIEW_DIR=`; `determinism/cli-surface.ts` gained the `pptx` extension (its CLI leg named temp files `.undefined`). #408 carries the same lockfile repair as #407 so it builds on its own.
 - 2026-12-15, after #406 merged: `main` went red. #406 was merged after #405's squash but before its branch had `main` merged in, so the squash carried #405's lockfile hunk a second time and `pnpm-lock.yaml` held the `packages/export-pptx` importer twice (frozen install fails). #407 fixes it (one importer, plus `export-pptx`'s `@types/node` and `vitest` moved to #391's versions). #406's CI had run against its old base, so no check saw the post-squash merge. For the rest of the run, every stacked PR gets `main` merged in and CI green on the retargeted base before it's offered for merge; branch protection's "require branches to be up to date" would enforce it repo-wide (the Owner's call).
 - 2026-12-15, m2.s2: a baseline-shifted run (the footnote superscript) is drawn at 1.6× its size, because LibreOffice draws shifted runs at about 58 % and the numbers were unreadable. PowerPoint shrinks to about two thirds, so there they may come out slightly large; the m2 check-in decides (one constant, `SHIFTED_RUN_SCALE`). A `g[data-id]` inside an `a` carries `hlinkClick` on the group as well as its shapes.
 - 2026-12-15, m3.s2: VS Code's `buildCliArgs` passes `--page-size`, `--orientation` and `--margin` for pptx as well as pdf, so a `cliPath` override sizes slides like the in-process path; the PDF settings' descriptions (and MCP's `pageSize`/`orientation`/`marginPt`) now say they size slides too. m3.s3's m4.18 entry depends on m2c, m3e, m4.8, m4.16 and m4.17.
@@ -111,7 +112,8 @@ PR 1 adds a direct dependency (`fflate`, already in the lockfile through `@nowli
 ## Check-in queue
 
 - m1 (2026-12-15): PRs #405 (package) and #406 (CLI wiring, review images in its body) are done: CI gate and Changelog green, no conflict. Merge #405, then #406. Both marked ready by the Owner 2026-12-15. #405's Windows cell failed once on `perf.test.ts` (layout of a dense roadmap, fastest of 15 samples 105 ms against a 100 ms budget; the PR touches neither layout nor the renderer); its one re-run is in flight.
-- m3 (2026-12-15): #407 (MCP and VS Code) is done locally, gate green, CI running. Merge after #406.
+- m3 (2026-12-15): #407 (MCP and VS Code, plus the lockfile fix that turns `main` green) is ready to merge once its CI is green. Merge it before #408.
+- m2 (2026-12-15): #408. Open the four review decks (sent in the session; `dependencies`, `style-icons`, `waves-parallel-group`, `entity-links`) in PowerPoint on Mac or Windows and upload one to Google Slides. Check: no repair prompt; bars, groups (Selection Pane names like `item:api`) and text editable; footnote superscript size (`SHIFTED_RUN_SCALE` 1.6 is tuned for LibreOffice); links clickable in `entity-links`; bold item titles acceptable (weight 600 maps to bold; the PNG export draws them regular).
 
 ## Design
 
@@ -354,7 +356,7 @@ Checks: a unit test per element kind on the XML it produces; a corpus test that 
 
 Checks: `make pre-push` green; `make ci` green on the canonical cell (the determinism legs run there).
 
-### ⬜ m2 - Fidelity: the deck looks like the PNG
+### ✅ m2 - Fidelity: the deck looks like the PNG
 
 The effects, line ends, hatching, styled text, links, icons and logos m1 skipped, so a deck and the PNG export of one roadmap read the same. At the m2 check-in the Owner opens the three review decks in PowerPoint (Mac or Windows) and uploads one to Google Slides: a workstation check nothing here can run.
 
@@ -366,11 +368,11 @@ In `translate.ts`: the renderer's shadow filters become `a:effectLst` `a:outerSh
 
 Multi-run text (`tspan` with `dx`/`dy`, footnote superscripts, the `×` glyph) as runs or separate boxes per s1's rule; `font-weight`, `font-style` and the mono family; `<a href>` as `a:hlinkClick` on every shape of the linked group, with an external relationship in the slide's rels (`--no-links` leaves only the attribution link, which the deck keeps as the SVG does); `<title>` as the group's `descr` (alt text), or each shape's `descr` when the titled `g` has no `data-id` (the `inline-date-pin` titles). Checks: unit tests per case; a fixture with links (`tests/entity-links.nowline`) exports with its relationships and resolves.
 
-#### ⬜ s3 - [exec] Icons and logos
+#### ✅ s3 - [exec] Icons and logos
 
 Nested `<svg>` (entity icons, inline SVG logos) as a group (`<layer>:icon` / `logo`) whose children are mapped through the viewport transform (`viewBox` + `preserveAspectRatio` meet), baked into their coordinates, through the same translator; general affine transforms in logo content (m1 drops `rotate`/`skew`/`matrix` with a notice), `ellipse` and `polyline`; a logo's gradients take their first stop as a solid fill, and its `clipPath` and `mask` drop with a notice. A raster logo (`<image href="data:...">`) becomes `p:pic` with its bytes as `ppt/media/image<N>.<ext>` and a content-type default per extension; WebP drops with a notice. Checks: `tests/logo-beside.nowline`, `tests/logo-above-xl.nowline` and `tests/style-icons.nowline` translate with no notice for icons; a PNG logo lands in `ppt/media/` (the corpus has no raster logo, so the check brings its own PNG-logo input).
 
-#### ⬜ s4 - [exec] The LibreOffice smoke check and the golden bump
+#### ✅ s4 - [exec] The LibreOffice smoke check and the golden bump
 
 `make pptx-preview FILE=<path>` renders a `.nowline` file to pptx and then to PNG with `soffice --headless`, for reviewers. A Vitest smoke test in `packages/export-pptx/test/` converts three fixtures with `soffice` and checks each opens and comes out at the slide's aspect ratio; it skips when `soffice` is missing, as the CLI integration tests skip without `dist/`. Regenerate the pptx entries in `hashes.json` and name the bump in the PR body. Checks: `make pre-push` green; the review images from m1.s4 re-rendered for PR 3's body.
 
