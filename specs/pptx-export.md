@@ -1,8 +1,8 @@
 # PowerPoint export
 
-Status: approved 2026-12-15, not started. Owner: not needed. Next: the spec PR merges, then the run starts on `run/pptx-export`, cut from `main`.
+Status: running m1.s1 (design note). Owner: not needed. Next: m1.s1 lands in this spec, then m1.s2 and m1.s3 on `feature/m1-pptx-package`.
 Run branch: `run/pptx-export`
-Root: none yet
+Root: [heron](https://claude.ai/code/session_01U87if5KxnRwcnh6nmAh1kc)
 Handle: heron
 Budget: about $30 for the run (API-equivalent). Spent: none.
 
@@ -96,7 +96,7 @@ None yet.
 
 ## Deviations
 
-None yet.
+- 2026-12-15, root: the `personal-plan-orchestrate` playbook isn't installed in the root's cloud session, so the root runs the plan from this spec alone. Workers are in-session subagents by tier: [deep] on Opus, [exec] on Sonnet, [fast] on Haiku; the root reviews every worker's diff, runs `make pre-push` itself, and owns this spec.
 
 ## Check-in queue
 
