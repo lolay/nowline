@@ -1,6 +1,6 @@
 # Nowline Waves
 
-**Status: Accepted. Implementation in progress as milestone m2o.** This is the design record for waves that run across swimlanes.
+**Status: Implemented (milestone m2o), except a wave's minimum length (`length:` on a wave and the `default wave` line), which is specified here and not built yet: §14 plans it.** This is the design record for waves that run across swimlanes.
 
 - The normative parts of this file are mirrored into [`specs/dsl.md`](./dsl.md) (syntax, validation, includes) and [`specs/rendering.md`](./rendering.md) (layout, rendering, exporters).
 - This file keeps the rationale and the worked examples. Where the two disagree, fix whichever is wrong in the same PR.
@@ -27,6 +27,7 @@ A wave is a batch of work that spans teams. It opens for every team at the same 
 
 - The layout computes each wave's span from its items.
 - An optional `after:` on a wave holds the wave's start back until an anchor, a dated milestone or a date.
+- An optional `length:` on a wave is a minimum span: the wave stays open at least that long after it opens, and grows past it when its work runs longer. `default wave length:` sets one for every wave.
 
 **Drawing.** Waves render as columns, the column counterpart of swimlanes:
 
@@ -38,7 +39,7 @@ A wave is a batch of work that spans teams. It opens for every team at the same 
 
 **Compatibility.** Files with no `wave` keyword and no `wave:` key parse, validate, lay out and render byte-identically.
 
-**Surface added.** One keyword (`wave`) and one property (`wave:`). Wave ids also become valid targets for `after:`, `before:` and `on:`.
+**Surface added.** One keyword (`wave`) and one property (`wave:`). Wave ids also become valid targets for `after:`, `before:` and `on:`. The minimum length adds no keyword: it reuses `length:`, and `default wave` reuses `default`.
 
 ## 2. Name and prior art
 
@@ -213,11 +214,12 @@ Mechanical edits that come with it:
 | id (positional) | **required** (NL.E1100) | The wave's identity. It joins the single shared id namespace (structural rule 2, NL.E0300). |
 | title (positional) | optional | The strip label. Falls back to the id. |
 | `after:` | optional; one value or a list | **Start floor `A_k`.** The wave cannot open before the latest of its elements. Each element must be an anchor id, the id of a milestone that has `date:`, or an ISO date (at most one date). Any other kind of entity is NL.E1106, a warning: the element is dropped. Inline dates follow NL.E0410, NL.E0412 and NL.E0413. |
+| `length:` | optional; one duration literal | **Minimum span.** The wave stays open until at least `S_k` plus this much time, measured as an item's `duration:` that starts at `S_k` would be (§5.1). It is a floor, not a cap: members that run longer push `E_k` past it, with no diagnostic. A value that is not one positive duration literal is NL.W1102, a warning, and the key is ignored. `length:none` opts the wave out of a `default wave length:` (§4.5). |
 | `style:` | optional (universal) | Wave colours (§9.4). |
 | `owner:`, `status:` | optional | Not painted. Exported: the XLSX Waves sheet's Owner and Status columns, and the owner as an MS Project assignment on the wave-end task. |
 | `labels:`, `link:`, `description` | optional (universal) | Not painted. All three are carried in the AST and JSON; LSP hover shows `labels:` and `description`. The XLSX Waves sheet writes `link:` and `description`, and MS Project writes them on the wave-end task. `labels:` is exported nowhere and draws the warning `NL.W0706`. |
 | `footnote:` | warning (existing rule 13a), ignored | Waves host footnotes through `on:`. |
-| `before:`, `date:`, `start:`, `length:`, `duration:`, `size:`, `capacity:`, `remaining:`, `wave:` | **warning** (NL.E1105), the key is ignored | A wave's span comes from its items. A wave deadline is a dated milestone `after:<wave>` (Example 11). NL.E1105 is the only diagnostic for these keys. |
+| `before:`, `date:`, `start:`, `duration:`, `size:`, `capacity:`, `remaining:`, `wave:` | **warning** (NL.E1105), the key is ignored | A wave's span comes from its items, held open at least its `length:`. A wave deadline is a dated milestone `after:<wave>` (Example 11). NL.E1105 is the only diagnostic for these keys. |
 | any other key | warning (existing NL.W0700) | Ignored. |
 | raw style properties | warning (existing rule 20), ignored | — |
 
@@ -255,13 +257,42 @@ ew(x) = own wave:x value                       if x declares wave:
 - **Breaks.** A break on a waved item may name a later wave in `before:`: the work after it belongs to that wave, so the item's effective wave is one per stretch. A break may not name a wave when the item's effective wave is inherited from a container (that would opt out of it, NL.E1204 `container-wave`), and on an unwaved item a break's `before:<wave>` only times the resume: the item stays background work.
 - **Containers without `wave:`.** A container with no `wave:` may hold children in different waves. That is how a group spans waves, and how parallel tracks sit in different waves.
 
-### 4.5 `default <entity>`
+### 4.5 `default <entity>` and `default wave`
 
-- **Not on default lines.** `wave` is not allowed on any `default <entity>` line.
+- **`wave:` is not a default.** The `wave:` key is not allowed on any `default <entity>` line, `default wave` included.
   - **In a roadmap with waves**, it is an error with the existing rule-23 message. For item, group and parallel, the rationale is the existing "Sequencing creates invisible dependencies".
   - **In a roadmap without waves**, it is the warning NL.W0702, because existing v1 files may carry the key.
 - **Where the check lives.** It is in the wave rules, not in the static `DEFAULT_BANNED` table, so that its severity can depend on whether the roadmap has waves.
-- **No `default wave`.**
+
+**`default wave`** sets keys for every wave that does not write them itself:
+
+```nowline
+config
+default wave length:5w
+
+roadmap cadence "Cadence" start:2026-01-05 scale:1w
+wave discover "Discover"
+wave build "Build" length:8w
+wave launch "Launch" length:none
+```
+
+`discover` stays open at least 5w, `build` at least 8w, and `launch` has no minimum.
+
+| Key on `default wave` | Effect |
+|---|---|
+| `length:` | Applied: the minimum span of every wave that writes no `length:` of its own. |
+| `owner:`, `status:` | Applied, as on `default swimlane` and `default group`: exported, not painted. |
+| `style:` and raw style properties | Applied, as on every default line. |
+| `after:` | Banned (dsl.md rule 23, a warning; the key is ignored). A start floor is a fact about one wave, and sequencing keys are banned on every default line. |
+| `link:`, `description` | Banned (rule 23), as on every default line. |
+| `labels:` | Kept as metadata with NL.W0706, as on a wave line. |
+| WV3's keys other than `wave:` | NL.E1105, as on a wave line. |
+| `wave:` | WV8 or WV9 (above). |
+| any other key | NL.W0700. |
+
+- **Why a default here, when `default item` bans `duration:`.** An item's size is the item, and a default would hide it. A wave's span still comes from its members: `length:` only sets the shortest the wave may be. A roadmap that runs on a cadence wants the same minimum on every wave, and writing it once keeps the cadence in one place.
+- **`none`.** `length:none` on a wave unsets the default for that wave. `length:none` on the `default wave` line sets nothing and draws NL.W0708, as `none` does for `owner:` and the other unsettable keys (dsl.md rule 23a).
+- **Resolved length.** A wave's resolved length is its own valid `length:`, else the `length:` of the `default wave` line in effect in its file (the file's own, else one merged from a `config:merge` include, the parent winning as for any default), else none. A `length:` that fails WV19 counts as unwritten, so the wave falls back to the default. The resolved length is part of include agreement (§7.2).
 
 ### 4.6 Ordering and forward declaration
 
@@ -328,6 +359,7 @@ All quantities are offsets in axis days from the roadmap origin (`start:`, or th
 - **Members.** `M_k = { items x : ew(x) = k }`. An item with breaks is a member through each of its *pieces* (a run of work in one wave; [`break.md`](./break.md) § 4.1): `M_k` holds pieces, `ew` is per piece, and the item's own `wave:` is the first piece's. A wave's member count counts an item once however many pieces it has there.
   - Only leaf items are members, never containers.
   - Items in isolated regions are members, and so are items without ids.
+- **Minimum length.** `len_k` is w_k's resolved length (§4.5), or none.
 - **Floor.** `A_k` is the latest date among w_k's `after:` elements (anchor date, dated-milestone date, inline date), converted to an axis offset. It is −∞ when the wave has no floor.
   - Dates are read straight from the declarations.
   - A date maps to an axis offset the same way each engine already maps an anchor date: engine A uses an unclamped `scale.forward(date)`, and engine C uses `daysBetween`.
@@ -337,10 +369,13 @@ All quantities are offsets in axis days from the roadmap origin (`start:`, or th
 
 ```
 S_1     = max(0, A_1)
-E_k     = max(S_k, max_{x ∈ M_k} end(x))       // empty wave: E_k = S_k (zero width)
+Λ_k     = S_k + span(len_k, S_k) if len_k, else −∞   // the length end
+E_k     = max(S_k, Λ_k, max_{x ∈ M_k} end(x))   // empty wave: E_k = max(S_k, Λ_k)
 S_{k+1} = max(E_k, A_{k+1})                     // a gap [E_k, S_{k+1}) exists iff A_{k+1} > E_k
 F(x)    = S_{ew(x)} if ew(x) ≠ ⊥, else none    // the item's floor
 ```
+
+**Length end.** `span(len, s)` is the span an item with `duration:<len>` that starts at `s` would have, in the same engine and under the same calendar rules (the roadmap's `calendar:` and its `non-working` and `working` declarations), so non-working days stretch it exactly as they stretch the item. A 5w wave and a 5w item that opens with it end at the same instant, which is why a placeholder item was the workaround before `length:`. `S_k + span(len, S_k)` never decreases as `S_k` grows, so the barrier stays monotone (§8.3). An empty wave with no length still has zero width.
 
 **Lead wave of a container.** A container that has no effective wave must not open its box in a column earlier than its first piece of work.
 
@@ -377,7 +412,7 @@ end(x)   = start(x) + dur(x)
 
 **Wave references**
 
-- **`after:w_k`** means "start no earlier than `E_k`". For an empty wave, `E_k = S_k`.
+- **`after:w_k`** means "start no earlier than `E_k`". For an empty wave, `E_k = S_k`, or its length end when it has a length.
 - **`before:w_k`** caps the entity's end at `S_k`. Like `before:` today, it is soft: nothing moves, and a miss paints the existing red overflow and reports NL.I1003.
 - **`on:w_k`** attaches a footnote to the wave.
 
@@ -387,11 +422,13 @@ end(x)   = start(x) + dur(x)
 
 - It is the member with the latest end in the engine that computes it: engine A for the positioned model and the strip tooltip, engine C for the XLSX `Waves` sheet.
 - Ties go to the first member in placement order: main lanes in order, then isolated-region lanes in include order, and document order within a lane.
-- It is omitted when no member's end equals `E_k` with `E_k > S_k`: an empty wave, or a wave whose members all end at or before its start floor.
+- It is omitted when no member's end equals `E_k` with `E_k > S_k`: an empty wave, a wave whose members all end at or before its start floor, or a wave held by its length.
+- **Held by its length.** When `Λ_k` is later than every member's end, the length sets `E_k` and the wave is *held by its length* (`heldByLength`). On a tie the member is named instead.
 - On day-level ties, engines A and C can name different members: engine A compares pixel duration ends and engine C compares day ends.
 
 - Without floors, the columns tile `[S_1, E_n]` with no gaps and no overlap.
 - A wave opens at its barrier instant, not at its earliest member's start. A column may therefore begin with idle lanes. That idle time is the honest cost of the barrier.
+- Likewise a wave held by its length closes after its last member ends, so its column may end with idle lanes. That is the cost of the cadence.
 
 **Background (⊥) items**
 
@@ -479,12 +516,12 @@ The layout emits L (WV15–WV18).
 |---|---|---|---|---|
 | WV1 | A wave declaration has an explicit id. | error | **NL.E1100** | S |
 | WV2 | Wave ids share the global id namespace. Within a file this is the existing `checkUniqueIdentifiers`. Across files, a participating file's explicit ids must not equal the root's wave ids. | error | NL.E0300 (existing) | S / I |
-| WV3 | A wave declaration does not take `before:`, `date:`, `start:`, `length:`, `duration:`, `size:`, `capacity:`, `remaining:` or `wave:`. The key is ignored. | warning | **NL.E1105** | S |
+| WV3 | A wave declaration (or `default wave` line) does not take `before:`, `date:`, `start:`, `duration:`, `size:`, `capacity:`, `remaining:` or `wave:`. The key is ignored. On a `default wave` line, `wave:` is WV8 or WV9 instead. | warning | **NL.E1105** | S |
 | WV4 | Each resolved element of a wave's `after:` is an anchor, a dated milestone or, at most once, an ISO date. NL.E0410, NL.E0412 and NL.E0413 apply to the date. A wrong-kind element is dropped. | warning | **NL.E1106** | S |
 | WV5 | `wave:` appears only on `item`, `group` and `parallel`. `wave:` elsewhere is ignored. | warning | **NL.E1104** | P |
 | WV6 | A `wave:` value is exactly one wave declared earlier. | error | **NL.E1101** | P |
 | WV7 | A descendant's `wave:` equals its container's `wave:`. | error | **NL.E1102** | P |
-| WV8 | When the roadmap has waves, `wave` is banned on every `default <entity>` line. | warning | existing rule-23 message | P |
+| WV8 | When the roadmap has waves, the `wave:` key is banned on every `default <entity>` line, `default wave` included. | warning | existing rule-23 message | P |
 | WV9 | When the roadmap has no waves, every `wave:` key is ignored. This replaces WV5–WV8 for the file. | warning | **NL.W0702** | P |
 | WV10 | The wave order can be realized: no member is forced to start after its own wave ends (§6.3). | error | **NL.E1103** | G |
 | WV11 | A `before:` can never be met (§6.3). | warning | **NL.W1100** | G |
@@ -493,8 +530,9 @@ The layout emits L (WV15–WV18).
 | WV14 | An included wave's presentation differs from the parent's. | warning | **NL.W0701** | I |
 | WV15 | *Retired with item pins* ([`dsl.md` § Pinning is not supported](./dsl.md#pinning-is-not-supported)): a barrier moved an item pin. | — | ~~NL.W1001~~ | L |
 | WV16 | The barrier driver hit its pass cap. This is defensive and unreachable for valid input. | warning | **NL.W1002** | L |
-| WV17 | One or more waves have no members, so they are not drawn. Reported once per roadmap, naming them all. | info | **NL.I1006** | L |
+| WV17 | One or more waves have no members and no length, so they are not drawn. Reported once per roadmap, naming them all. | info | **NL.I1006** | L |
 | WV18 | A wave overruns a dated milestone whose `after:` includes it. | info | **NL.I1007** | L |
+| WV19 | A `length:` on a wave or on `default wave` is one positive duration literal (`\d+(\.\d+)?[dwmqy]`, not zero), or `none`. Otherwise the key is ignored. `none` is not checked here: on a wave it unsets the default, and on `default wave` it is NL.W0708 (§4.5). | warning | **NL.W1102** | S |
 
 **Code ranges.**
 
@@ -509,6 +547,7 @@ The layout emits L (WV15–WV18).
 - NL.E0411 does not fire on a wave's `before:`; NL.E1105 covers it.
 - An element of a wave's `after:` that resolves to nothing gets only the "does not resolve" error (`NL.E0302`). One that resolves to the wrong kind gets only NL.E1106, a warning; layout ignores it in the wave's floor.
 - `default <entity> wave:[a, b]` gets only the WV8 or WV9 diagnostic.
+- An invalid `length:` on a wave or on `default wave` gets only NL.W1102, never NL.E0400 or NL.E1105.
 
 **Cascade control.**
 
@@ -516,6 +555,7 @@ The layout emits L (WV15–WV18).
 - A WV7 conflict uses the container's wave.
 - A wave that failed WV1 is not in the list.
 - A floor that failed WV4 is treated as absent.
+- A `length:` that failed WV19 is treated as unwritten: a wave falls back to `default wave length:`, and a `default wave` line sets no length.
 - A child that failed WV13 is not evaluated further.
 
 **Cycle detection skips a wave's own `after:`.** `checkCircularDependencies` ignores the outgoing edges of a wave's `after:`. Its targets are constants, so they cannot form a schedule cycle. Without this, `wave w2 after:gate` combined with `milestone gate date:… after:w2` (the wave-deadline idiom) would be a false "Circular dependency detected".
@@ -598,7 +638,8 @@ violation: an item x with ew(x) = k and lbS(x) ≥ k    // forced to start at or
 | NL.E1104 `milestone` | `"wave:" is not allowed on milestone "{name}". To place a milestone at the end of a wave, use after:{value}.` |
 | NL.E1104 `other` | `"wave:" is not allowed on {type} "{name}"; only item, group, and parallel can belong to a wave.` |
 | NL.E1105 `before` | `"before:" is not allowed on wave "{name}". A wave's end comes from its items; to give a wave a deadline, add a dated milestone: milestone {name}-due date:<YYYY-MM-DD> after:{name}.` |
-| NL.E1105 `other` | `"{key}:" is not allowed on wave "{name}". A wave's span comes from its items; only after: (an anchor, a dated milestone, or one ISO date) can hold back a wave's start.` |
+| NL.E1105 `other` | `"{key}:" is not allowed on wave "{name}". A wave's span comes from its items; only after: (an anchor, a dated milestone, or one ISO date) can hold back a wave's start, and length: sets its minimum span.` (On a `default wave` line, `wave "{name}"` reads `"default wave"`, here and in NL.W1102.) |
+| NL.W1102 | `Invalid length "{value}" on wave "{name}". Use one positive duration literal like 5w or 1m; the length is ignored.` |
 | NL.E1106 | `Wave "{name}" has after:{ref}, but "{ref}" is {kind}. A wave's after: accepts only anchors, dated milestones, or one ISO date; to make a wave wait for work, put that work in an earlier wave.` |
 | NL.W1100 `item` | `before:{ref} on "{name}" can never be met: "{name}" is in wave "{wave}", which cannot start until "{ref}" (wave "{refWave}") has finished. The overrun will be painted.` |
 | NL.W1100 `wave` | `before:{ref} on "{name}" can never be met: "{name}" is in wave "{wave}", which cannot finish before wave "{ref}" starts. The overrun will be painted.` |
@@ -608,9 +649,10 @@ violation: an item x with ew(x) = k and lbS(x) ≥ k    // forced to start at or
 | NL.E0202 `child-none` | `Included "{path}" declares no waves, but this file's waves are [{parent}]. Copy this file's wave lines into "{path}" so its work joins the waves.` |
 | NL.E0202 `parent-none` | `Included "{path}" declares waves [{child}], but this file declares none. Declare the same waves here so the barriers apply to the whole roadmap.` |
 | NL.E0202 `floor` | `Wave "{id}" in "{path}" opens no earlier than {childFloor}, but this file's wave "{id}" opens no earlier than {parentFloor}. A wave must have the same start floor in every included roadmap.` (`{…Floor}` is an ISO date. When the included file has no floor, the first clause reads `Wave "{id}" in "{path}" has no start floor`; when this file has none, the second reads `this file's wave "{id}" has no start floor`.) |
+| NL.E0202 `length` | `Wave "{id}" in "{path}" stays open at least {childLength}, but this file's wave "{id}" stays open at least {parentLength}. A wave must have the same minimum length in every included roadmap.` (`{…Length}` is the resolved literal, such as `5w`. When the included file's wave has no length, the first clause reads `Wave "{id}" in "{path}" has no minimum length`; when this file's has none, the second reads `this file's wave "{id}" has no minimum length`.) |
 | NL.W0701 | `Wave "{id}" in "{path}" differs from this file's definition ({fields}); this file's definition is used.` (`{fields}`, for example `title "Discovery" there, "Discover" here`) |
 | NL.W1002 | `Wave barriers did not settle after {passes} layout passes, so the drawn schedule may not respect the wave order. The roadmap probably has an ordering conflict that validation did not catch.` |
-| NL.I1006 (one) | `Wave "{name}" won't be displayed: it has no items assigned.` |
+| NL.I1006 (one) | `Wave "{name}" won't be displayed: it has no items assigned.` (A wave with a length is drawn, so it is never named here.) |
 | NL.I1006 (several) | `Waves {names} won't be displayed: they have no items assigned.` (`{names}`: `"abc", "xyz" and "123"`; past five, `"a", "b", "c", "d", "e" and 2 more`) |
 | NL.I1007 | `Milestone "{name}" ({date}) is overrun: wave "{wave}" ends {end}.` |
 
@@ -625,7 +667,8 @@ violation: an item x with ew(x) = k and lbS(x) ≥ k    // forced to start at or
 
 - **`own(F)`** is the ordered list of waves declared in F with a valid id (WV1). Includes never contribute waves: each participating file declares its own.
 - **`floor_F(w)`** is wave w's resolved start-floor date in F: the latest date among its `after:` elements, resolved against F's content. It is "no floor" when w has no floor, or when its floor failed WV4.
-- **`σ(F)`** is the ordered list of `(id, floor_F(id))` over `own(F)`.
+- **`len_F(w)`** is wave w's resolved length in F (§4.5), in days on F's calendar, so `5w` and `25d` agree under a five-day week. It is "no length" when w has none.
+- **`σ(F)`** is the ordered list of `(id, floor_F(id), len_F(id))` over `own(F)`.
   - Resolved dates are compared, not the written references.
   - Two files that write `after:fy-budget` and `after:2026-02-02` for the same date agree.
   - Two files whose `fy-budget` anchors carry different dates do not agree.
@@ -641,7 +684,7 @@ violation: an item x with ew(x) = k and lbS(x) ≥ k    // forced to start at or
 For every include edge `P → C` whose `roadmap:` mode is `merge` or `isolate` and where `participates(C)` holds, `σ(C)` must equal `σ(P)`.
 
 - Two empty lists pass.
-- A mismatch is an error reported on P's `include` line. The variant is `mismatch`, `child-none`, `parent-none` or `floor`.
+- A mismatch is an error reported on P's `include` line. The variant is `mismatch`, `child-none`, `parent-none`, `floor` or `length` (floors are compared before lengths, so one wave reports one variant).
 - Like rule 11 for `start:`, this is an explicit exception to rule 8's "parent wins with warning".
 - **Both directions are errors.**
   - A parent with waves and a participating child without them fails. Otherwise the child's work would silently become background work.
@@ -656,6 +699,7 @@ For every include edge `P → C` whose `roadmap:` mode is `merge` or `isolate` a
 | Case | Behaviour |
 |---|---|
 | **Re-declared waves (the pattern)** | Every participating file declares the same `wave` lines, including floors. Rule 12 catches drift at the root. Every file renders on its own, with full editor support. This is how `examples/nested/*` already re-declares sizes and labels (Example 16). |
+| A shared cadence | Put `default wave length:` in a config file that every participating file includes (`include "cadence.nowline" roadmap:ignore`, `config:merge` by default), so each file resolves the same lengths and renders the same on its own. A file that only sets the length on its own lines must match the others the same way. |
 | Floors combined with includes | Supported. Inline-date floors avoid anchor shadow warnings in merge mode, and σ compares resolved dates (Example 16). |
 | `config:` mode | Irrelevant. Waves are roadmap content. |
 | `roadmap:ignore` | Exempt. The child's waves are dropped. |
@@ -712,13 +756,14 @@ One driver, independent of units, serves both schedulers:
 - engine C, `scheduleRoadmap` (days). The date window reads its content day from C's result (`RoadmapSchedule.extent`), so there is no third day-space walk.
 
 ```
-solveWaveBarriers(n, origin, A[1..n], runPass):     // runPass(S, E) -> memberEnd[1..n] (−∞ if no member), endRead[1..n]
+solveWaveBarriers(n, origin, A[1..n], lenEnd, runPass):  // runPass(S, E) -> memberEnd[1..n] (−∞ if no member), endRead[1..n]
+                                                     // lenEnd(k, s) -> Λ_k for S_k = s (−∞ if w_k has no length)
   S[1] = max(origin, A[1]); for k in 2..n: S[k] = max(S[k-1], A[k])
-  E[k] = S[k] for all k                             // a valid lower bound
+  E[k] = max(S[k], lenEnd(k, S[k])) for all k       // a valid lower bound
   for pass in 1..n+1:
     m, read = runPass(S, E)                         // pure in (S, E): entity maps reset each pass
-    E'[1] = max(S[1], m[1])
-    for k in 2..n: S'[k] = max(E'[k-1], A[k]); E'[k] = max(S'[k], m[k])
+    E'[1] = max(S[1], lenEnd(1, S[1]), m[1])
+    for k in 2..n: S'[k] = max(E'[k-1], A[k]); E'[k] = max(S'[k], lenEnd(k, S'[k]), m[k])
     S'[1] = S[1]
     if S' == S and E'[k] == E[k] for every k in read: return { S, E', passes: pass }
     (S, E) = (S', E')
@@ -732,9 +777,11 @@ solveWaveBarriers(n, origin, A[1..n], runPass):     // runPass(S, E) -> memberEn
 
 It never goes through `forwardWithinDomain`, the seeded edge maps or `resolveAfterDay`. C fills `milestoneEnd` only after its lane walk, so reading a floor through those paths would return 0.
 
+`lenEnd(k, s)` is the length end of §5.1. Engine C adds `len_k` from day `s` with the working-calendar span it uses for an item's `duration:`. Engine A uses `itemSpanPx` from x `s`, the function that places a member's duration end, so a length end and a member of the same duration that opens with the wave land on the same x in both engines.
+
 ### 8.3 Termination and least schedule
 
-1. **Monotone.** Every start is a `max` of non-negative-offset terms, so positions are a monotone function of `(S, E)`. `RowPacker` bumps change y only (`row-packer.ts`).
+1. **Monotone.** Every start is a `max` of non-negative-offset terms, so positions are a monotone function of `(S, E)`. `RowPacker` bumps change y only (`row-packer.ts`). A length end is monotone in its wave's `S_k` and reads nothing else, so lengths keep both this and item 2.
 2. **Bounded dependencies.** For valid input (WV10 holds on every merged scope), a member of wave k depends only on constants, `S_1..S_k` and `E_1..E_{k−1}`.
 3. **At most n + 1 passes.** This is an upper bound, not an exact count. By the end of pass p, at least `E_1..E_p` are exact (floors can make later waves exact sooner), so the driver stops after at most n + 1 passes: entities that read `E_n` (`after:w_n`) are exact in pass n + 1 at the latest, and a pass that changes nothing confirms the result.
 4. **Least fixpoint.** Iteration starts from a valid lower bound and stops at the first fixpoint. By Kleene, the result is the least fixpoint: the earliest schedule that satisfies every constraint.
@@ -818,7 +865,7 @@ So bars of different waves always have a gutter of at least 2 px between them (2
 Nested regions contribute nothing to the barrier, because engine A does not draw them. Without waves, C still walks nested regions, but only to size the date window (`extent`); their items stay out of `byNode` and `items`.
 
 - `resolveAfterDay` resolves wave ids to `E_k`.
-- `RoadmapSchedule` gains `waves?: Map<id, { index, start, end, memberCount, heldBy?, floorRef? }>`.
+- `RoadmapSchedule` gains `waves?: Map<id, { index, start, end, memberCount, heldBy?, floorRef?, length?, lengthEnd?, heldByLength? }>`. `length` is the resolved literal (§4.5), `lengthEnd` is `Λ_k` in days, and `heldByLength` is set when the length end sets `E_k`.
 - `RoadmapSchedule.extent.contentEndDay` includes `E_n` and every `S_k`. Without this, the domain would be too short: ticks cover only the domain, and `forwardWithinDomain` drops date pins.
 - Each pass builds a `WavePass` (`wave-barrier.ts`): `WavePass.apply` floors a node's start by its wave's `S_k`, and `WavePass.accumulate` records a placed member's end. Engine A's pixel passes use the same class through `wave-layout.ts`.
 
@@ -853,14 +900,16 @@ export interface PositionedWave {
     id: string;
     title: string;                 // title ?? id
     index: number;                 // 0-based declaration order
-    visibleOrdinal?: number;       // 0-based among non-empty waves; drives strip-cell alternation
+    visibleOrdinal?: number;       // 0-based among drawn waves (members or a length); drives strip-cell alternation
     startX: number;                // S_k (logical px)
     endX: number;                  // E_k (logical px)
     startDate: Date;               // scale.invert(startX), whole UTC day
     endDate: Date;                 // exclusive
     memberCount: number;
-    empty: boolean;
+    empty: boolean;                // memberCount === 0; drawn anyway when it has a length
     heldBy?: string;               // binding member, id ?? title (§5.1 "Held by")
+    length?: string;               // resolved minimum length as written ('5w'): own or from default wave
+    heldByLength?: true;           // the length end set E_k (§5.1 "Held by its length")
     floorRef?: string;             // the after: value that set S_k when it beat E_{k-1}
     columnBox: BoundingBox;        // startX..endX × chartTopY..swimlaneBottomY
     strip: {
@@ -907,7 +956,7 @@ export interface PositionedWaveCrossing { x: number; topY: number; bottomY: numb
 - **Geometry.**
   - `waveStrip.y = tickPanelY + tickPanelHeight`.
   - The marker-row panel moves down by 20.
-  - The strip height is added to `HeaderBands.rowsHeight` (the measure phase, `phases/measure.ts`) only when some wave has items (`hasVisibleWaves`, read off the schedule's member counts). With every wave empty the header is laid out as if no waves were declared.
+  - The strip height is added to `HeaderBands.rowsHeight` (the measure phase, `phases/measure.ts`) only when some wave is drawn, that is, has items or a length (`hasVisibleWaves`, read off the schedule's member counts and lengths). With every wave empty and none with a length, the header is laid out as if no waves were declared.
 - **Why the strip never moves.** Its height is fixed, so `chartTopY` is known before the passes run. It sits above the marker rows, so the post-hoc marker re-pack growth never moves it.
 - **`timeline-position:bottom`.** The tick panel height is 0, so the strip sits directly under the now-pill row. The mirrored bottom panel carries no waves, the same as markers.
 - **Legend.** When it is shown (§9.5), it sits below the chart (and below the bottom tick panel, if any) and above the footnote panel. `ctx.chartBottomY` grows by `WAVE_LEGEND_GAP_PX` plus its line heights before `buildFootnotePanel` runs (`indexFootnotes` runs earlier, once, in the place phase).
@@ -924,6 +973,8 @@ When n = 0:
 - group brackets follow today's rule;
 - exporters add no columns, sheets, tasks or sections;
 - validation is unchanged for files with no `wave` keyword and no `wave:` key.
+
+The minimum length keeps every roadmap with no `length:` on a wave and no `default wave` line byte-identical: `lenEnd` returns −∞ for every wave, no new model field or column appears, and MS Project gets no new task. A file that already writes `length:` on a wave loses its NL.E1105 warning and gains the minimum; that goes under `### Changed` in its changelog fragment.
 
 The grammar change keeps the AST shape, so JSON hashes are unchanged.
 
@@ -943,7 +994,7 @@ Rendering [`examples/waves.nowline`](../examples/waves.nowline) shows the light-
 **Panel and cells** (`data-layer="wave-strip"`, emitted right after `renderTimeline`, before lane backgrounds and the grid)
 
 - **Backing panel.** A rect spanning the timeline width at `waveStrip.y`: 20 px high, `rx 4`, fill `timeline.panelFill`, stroke `timeline.border`.
-- **Cells.** One cell per non-empty wave over `[startX, endX]`. `visibleOrdinal` is 0-based: even ordinals use `wave.stripFill` and odd ordinals use `wave.stripFillAlt`, so empty waves and gaps never break the alternation.
+- **Cells.** One cell per drawn wave (a wave with members, or with a length) over `[startX, endX]`. `visibleOrdinal` is 0-based: even ordinals use `wave.stripFill` and odd ordinals use `wave.stripFillAlt`, so empty waves and gaps never break the alternation.
 - **Grid.** Major grid lines, drawn later, cross the cells exactly as they cross the tick panel.
 
 **Labels** (`data-layer="wave-labels"`, after the boundary lines)
@@ -958,16 +1009,18 @@ Rendering [`examples/waves.nowline`](../examples/waves.nowline) shows the light-
   5. no label.
 - **Date-floor glyph.** A wave whose declared floor is a date literal (`wave launch "Launch" after:2026-11-02`, `pickInlineDate`) paints the calendar glyph (rendering.md "Inline-date glyph") at its cell's left: `INLINE_DATE_GLYPH_INSET_LEFT_PX` (6) in from the cell's painted left edge, 12 px square, vertically centred in the 20 px strip, in `style.text`, wrapped in `<title>YYYY-MM-DD</title>` like any inline-date pin. It shows whether or not the floor opened a gap, so a floor that did not bind still reads as declared. A floor that names an entity (`after:fy-budget`) has no date to show and gets no glyph. The glyph needs `6 + 12 + 6` px of visible cell; narrower, it is dropped. The fit test below adds the glyph's `12 + 4` px (`INLINE_DATE_GLYPH_GAP_PX`) to the width, and the label is centred on the visible span but never left of the glyph's right edge plus that gap, as it is never under the superscripts. The italic gap label below stays: it dates the gap, the glyph dates the floor.
 - **Footnote run** (rendering.md § Footnotes) is right-aligned in the cell when the fit chain kept it. When it doesn't fit, it is not drawn; the footnote panel still lists the footnote.
-- **Tooltip.** Every cell has a `<title>`, for example `Launch · 2026-02-02 – 2026-02-23 · held by i2`. The end date is exclusive, and "held by" comes from the layout `LocaleStrings` table.
+- **Tooltip.** Every cell has a `<title>`, for example `Launch · 2026-02-02 – 2026-02-23 · held by i2`. The end date is exclusive, and "held by" comes from the layout `LocaleStrings` table. A wave with a length appends ` · minimum 5w`; when the length sets the end there is no "held by" part: `Build · 2026-01-05 – 2026-02-02 · minimum 4w`.
 
-**Empty wave.** It is not drawn: no cell, marker, label or boundary, and no legend entry. It still schedules: its span is `[S_k, S_k]`, its `after:` floor still holds back the waves after it, and a gap its floor opens is still drawn with its floor label (below), so the delay is explained. NL.I1006 names every empty wave in one message.
+**Empty wave with a length.** It is drawn like any other wave: a cell, a label and boundaries over `[S_k, Λ_k]`, with every lane idle in it. It holds time on the chart (a reserved hardening window, say), so hiding it would leave the delay unexplained, and NL.I1006 does not name it (Example 22).
+
+**Empty wave.** One with no length is not drawn: no cell, marker, label or boundary, and no legend entry. It still schedules: its span is `[S_k, S_k]`, its `after:` floor still holds back the waves after it, and a gap its floor opens is still drawn with its floor label (below), so the delay is explained. NL.I1006 names every empty wave with no length in one message.
 
 **Gap** (`S_{k+1} > E_k`).
 
 - The gap has no cell; the backing panel shows through.
 - The floor reference (`fy-budget` or `2026-02-02`) is drawn centred in the gap in 10 px italic `wave.labelMuted`, when it fits.
 
-**All waves empty.** This is the typical first render after adding `wave` lines. Nothing about waves is drawn: no strip (the header rows close up as if no waves were declared), no boundaries or crossings, no hatch on unassigned items (no item is background work while no wave is drawn) and no legend. The barrier still runs, so a floor still sets `E_k` for `after:<wave>`. NL.I1006 names the waves.
+**All waves empty.** This is the typical first render after adding `wave` lines. When no wave has members or a length, nothing about waves is drawn: no strip (the header rows close up as if no waves were declared), no boundaries or crossings, no hatch on unassigned items (no item is background work while no wave is drawn) and no legend. The barrier still runs, so a floor still sets `E_k` for `after:<wave>`. NL.I1006 names the waves. A roadmap whose waves are empty but have lengths (a `default wave length:` written before any work is assigned) draws its columns, and every item in it is background work, hatched, until it joins a wave.
 
 ### 9.2 Boundary lines (`data-layer="wave-boundary"`)
 
@@ -1138,6 +1191,22 @@ All wave output is gated on waves existing. Exporters read waves from `inputs.re
 | Snippets (`packages/vscode-extension/snippets/nowline.json`) | `wave` → `wave ${1:id} "${2:Title}"`, and `item-wave`. |
 | Man pages (`packages/cli/man/nowline.5`, `packages/cli/man/fr/nowline.5`) | `.Ss wave` in ROADMAP SECTION; `wave:` in ITEM PROPERTIES; VALIDATION gets a new Waves subsection plus the Includes (rule 12) and Defaults updates; EXAMPLES. `nowline://reference` regenerates from the man page. |
 | Docs | The `README.md` Entities table; `packages/core/README.md` (`resolved.content.waves`); `CHANGELOG.md` `[Unreleased]`, under both `### Added` and `### Changed`. |
+
+**Minimum length.** What `length:` on a wave and `default wave` add to each surface (§14 builds them):
+
+| Surface | Change |
+|---|---|
+| Grammar and AST | `DefaultEntityType` gains `'wave'`; `default wave` is a `DefaultDeclaration` with `entityType: "wave"`, and `length:` a plain `EntityProperty`. Additive, so `NOWLINE_SCHEMA_VERSION` stays `'1'`. |
+| Validator | `WAVE_BANNED_KEYS` drops `length`; WV19 (NL.W1102); `DEFAULT_BANNED.wave = {after, link, description}`; `default wave` applies `length:`, `owner:` and `status:` (§4.5); rule 23a covers `length:none`; σ and NL.E0202 `length` (§7). |
+| Core helpers | `waveLength(wave, content)` returns the resolved length (§4.5), beside `waveFloorDate`; `buildWavePlan` carries it, so layout and exporters read one value. |
+| Printer | No change: `length` is not in `KEY_ORDER`, so it prints after the listed keys, as the roadmap's `length:` does, and a `default wave` line prints like any default line. Round-trips cover both. |
+| XLSX | Waves sheet: `End (exclusive)` includes the length; `Held by` reads `(minimum length)` when the length sets the end; a `Length` column is appended after the sheet's last column, holding the resolved length as written, blank when none. |
+| MS Project | For each wave with a length, one task `{title} (minimum length)` with that duration, at outline level 1, appended after the wave-end tasks in declaration order, so no existing UID or ID renumbers. Its predecessors are the previous wave's end task (none for the first wave) and the wave's floor predecessors; it is a finish-to-start predecessor of its own wave's end task. Wave k+1's barrier links already run through that end task. |
+| Mermaid | No change in form: the wave-end milestone is dated from engine C's `E_k`, which includes the length. |
+| LSP | Hover on a wave adds "minimum 5w", and "(from default wave)" when inherited. Completion offers `wave` after `default`, and `length` among a wave's keys. |
+| TextMate | The `default` line pattern colours `wave` as an entity type. |
+| MCP | `default` entity types gain `wave`, a wave's keys gain `length`, and the cheatsheet shows both. |
+| Man pages (EN, FR) | `.Ss wave` documents `length:`; DEFAULTS documents `default wave`; VALIDATION gains NL.W1102 and rule 12's `length` variant. |
 
 ## 11. Worked examples
 
@@ -2066,6 +2135,83 @@ swimlane a wave:alpha
 - **After this change.** Lines 5, 9 and 10 each get the warning `NL.W0702 "wave:" on … is ignored: this roadmap declares no waves. Declare waves with "wave <id>" to use it, or remove the property.`, with the targets `"default item"`, `swimlane "a"` and `item "a1"`.
 - **Unchanged.** The file still validates without errors and renders byte-identically.
 
+### Example 22: a minimum length, held, overrun and reserved
+
+Shows a `default wave length:`, a wave held open by it, a wave whose work runs past it, an empty wave that reserves time, and a wave that opts out.
+
+```nowline
+nowline v1
+
+config
+default wave length:4w
+
+roadmap cadence "Four-week cadence" start:2026-01-05 scale:1w
+
+wave w1 "Wave 1"
+wave w2 "Wave 2"
+wave w3 "Hardening" length:2w
+wave w4 "Wave 4" length:none
+
+swimlane a
+  item a1 duration:2w wave:w1
+  item a2 duration:6w wave:w2
+  item a4 duration:1w wave:w4
+swimlane b
+  item b1 duration:3w wave:w1
+  item b2 duration:2w wave:w2
+  item b4 duration:2w wave:w4
+```
+
+| Item | Wave | Start–end | Binding constraint |
+|---|---|---|---|
+| a1 | w1 | W0–W2 | lane start |
+| b1 | w1 | W0–W3 | lane start |
+| a2 | w2 | W4–W10 | barrier W4 (lane W2) |
+| b2 | w2 | W4–W6 | barrier W4 (lane W3) |
+| a4 | w4 | W12–W13 | barrier W12 (lane W10) |
+| b4 | w4 | W12–W14 | barrier W12 (lane W6) |
+
+Waves:
+
+| Wave | Length | Span | Held by |
+|---|---|---|---|
+| w1 | 4w (default) | [W0, W4] | its length: `Λ_1` W4 beats b1's W3 |
+| w2 | 4w (default) | [W4, W10] | a2: its W10 beats `Λ_2` W8, so the wave grows to 6w with no diagnostic |
+| w3 | 2w (own) | [W10, W12] | its length; no members |
+| w4 | none (`length:none`) | [W12, W14] | b4 |
+
+- **w1** ends at W4 although its last member ends at W3. Every lane is idle in W3, and the tooltip reads `Wave 1 · 2026-01-05 – 2026-02-02 · minimum 4w`.
+- **w2** shows the minimum is a floor: `a2` runs past it and later waves move right, as they would without the length.
+- **w3** has no members but is drawn, with a cell labelled "Hardening" and two boundaries, because it holds two weeks. NL.I1006 does not fire.
+- **Without the default,** w1 would be [W0, W3] and w2 [W3, W9]; w3 keeps its own 2w, [W9, W11]; and w4 would be [W11, W13].
+
+```
+wk   0123|456789|01|23
+a    ##..|######|..|#.
+b    ###.|##....|..|##
+```
+
+### Example 23 (invalid): bad lengths
+
+```nowline
+nowline v1
+
+config
+default wave length:none after:gate
+
+roadmap bad "Bad lengths" start:2026-01-05 scale:1w
+
+anchor gate date:2026-02-02
+
+wave w1 "Wave 1" length:soon
+wave w2 "Wave 2" length:0w
+```
+
+- Line 4: `NL.W0708` on `length:none`, which sets nothing on a default line, and the rule-23 warning on `after:`, which is banned on `default wave`. Both keys are ignored.
+- Line 10: `NL.W1102 Invalid length "soon" on wave "w1". Use one positive duration literal like 5w or 1m; the length is ignored.`
+- Line 11: the same for `0w`, since zero is not a minimum.
+- Neither wave has a length, and with no members both are empty, so layout reports `NL.I1006` naming both.
+
 ## 12. Non-goals and future work
 
 **Non-goals**
@@ -2074,7 +2220,7 @@ swimlane a wave:alpha
 - **Wave approval**, sign-off, go/no-go, or wave status. Approval workflows are excluded by `principles.md`.
 - **Resource leveling** or per-wave capacity.
 - **Critical-path reporting.**
-- **Fixed-length waves.** Cadences belong to `scale` custom units.
+- **Fixed-length waves**, and an overrun diagnostic for `length:`. A wave's `length:` is a minimum (§5.1): work that runs past it grows the wave, quietly. Cadences belong to `scale` custom units, and a deadline is a dated milestone `after:<wave>` (Example 11).
 
 **Why waves are not Gantt-chart scheduling** (`principles.md`, "Not a project management tool"):
 
@@ -2088,9 +2234,9 @@ swimlane a wave:alpha
 | Item | Recommendation |
 |---|---|
 | A shared `waves.nowline` that provides waves to the files that include it | Defer. It needs deferred validation: the validator would have to see waves that only arrive with includes. It also needs an LSP that resolves includes. Re-declaring is explicit and already the convention for sizes and labels. |
-| Bake or cool-down time between waves (`gap:`) | Defer. A wave `after:` date or an explicit buffer item covers it today. |
+| Bake or cool-down time between waves (`gap:`) | Defer. A wave `after:` date, an explicit buffer item, or an empty wave with a `length:` (Example 22) covers it. |
 | Barrier slack visuals (per-lane idle segments), and "current wave" emphasis at the now-line | Defer. Both are optional additions that don't change the model. |
-| `default wave` | Defer. |
+| `default wave` | Specified for `length:`, `owner:`, `status:` and style (§4.5); §14 builds it. |
 | A wave `owner:` | Done as exported metadata (not drawn): `owner:` and `status:` on a wave go to the XLSX Waves sheet, and the owner to an MS Project assignment. |
 | Fix the remaining engine A divergences ((g) is fixed) | Separate PR, with a deliberate snapshot bump. |
 | MS Project implicit lane-sequence links, for all roadmaps | Done after m4.15, with a deliberate msproj golden bump ([`scheduler-unification.md`](./scheduler-unification.md) § Known open gaps). |
@@ -2112,3 +2258,51 @@ Decided in the planning session (no longer open):
 - waves are strictly sequential (§3.1).
 
 What tester sessions should confirm is listed in [the handoff, §10](./handoffs/handoff-m2o-waves.md#10-tester-questions).
+
+Decided for the minimum length (§14):
+
+- `length:` on a wave is a minimum, measured as an item's `duration:` from `S_k` would be, on the roadmap's calendar. A wave that runs past it grows with no diagnostic; a fixed length with an overrun warning was the alternative, and it stays a non-goal (§12).
+- It reuses the roadmap's `length:` key, which already means "minimum span, not a cap" (§5.3), so it adds no keyword and no new key.
+- `default wave` exists, applies `length:`, `owner:`, `status:` and style, and bans `after:` (§4.5).
+- An empty wave with a length is drawn, since it holds time (§9.1).
+- Include agreement compares resolved lengths, as an error, like floors (§7.2).
+- MS Project models a length as a `(minimum length)` task feeding the wave-end task (§10).
+
+## 14. Minimum length: implementation milestones
+
+Status: specified, nothing built. Each milestone is one PR; the steps are its commits.
+
+### ⬜ m1 - Language and schedule
+
+The narrowest slice that works end to end: a wave's `length:` and `default wave` parse, validate and move the schedule in both engines. The chart already draws a wave with members at its new width.
+
+#### ⬜ s1 - [exec] Grammar, AST and printer
+
+`DefaultEntityType` gains `'wave'`; `WAVE_BANNED_KEYS` drops `length`; `default wave` and a wave's `length:` round-trip (`roundtrip.test.ts`).
+
+#### ⬜ s2 - [exec] Validator and messages
+
+WV19 (NL.W1102), the `default wave` keys of §4.5 (`DEFAULT_BANNED.wave`, the applied keys, rule 23a for `length:none`), `waveLength`, and σ with lengths and NL.E0202 `length` (§7). EN and FR messages. Example 23 is a validator test.
+
+#### ⬜ s3 - [deep] The barrier with lengths
+
+`lenEnd` in `solveWaveBarriers` (§8.2), engine C's day span and engine A's `itemSpanPx`, the `RoadmapSchedule.waves` and `PositionedWave` fields, and the tooltip. Example 22 is asserted on both engines (`schedule.test.ts`, `waves.test.ts`), and the engine divergence register stays empty.
+Checkpoint: a length end lands where a `duration:<len>` item that opens with the wave ends, in both engines and on both calendars.
+
+### ⬜ m2 - Drawing, exporters and tooling
+
+#### ⬜ s1 - [exec] Empty waves with a length
+
+Draw them (§9.1), narrow NL.I1006, and gate the strip and header on drawn waves (§8.8). Add `tests/wave-min-length.nowline` (Example 22). It is a new fixture, so no existing render changes, but show its render to the maintainer before merging, per AGENTS.md "Visual changes".
+
+#### ⬜ s2 - [exec] Exporters
+
+The XLSX `Length` column and `Held by` value, the MS Project `(minimum length)` task, and a Mermaid test that the wave-end date includes the length (§10).
+
+#### ⬜ s3 - [exec] Editor and agent surfaces
+
+LSP hover and completion, the TextMate `default wave` pattern, the MCP vocabulary and cheatsheet, and the man pages (EN, FR).
+
+#### ⬜ s4 - [fast] Docs and changelog
+
+The `README.md` Entities table, a `.changelog/` fragment (`release-note:added` for `length:` and `default wave`, `release-note:changed` for files that already wrote `length:` on a wave), and this section's status.
