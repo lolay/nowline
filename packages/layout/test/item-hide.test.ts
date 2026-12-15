@@ -194,9 +194,7 @@ ${items}
         expect(item(model, 'a').dotSpills).toBe(false);
         expect(item(model, 'a').dotSpillCx).toBeNull();
         expect(item(model, 'b').dotSpills).toBe(true);
-        expect(item(model, 'a').decorationsRightX).toBeLessThan(
-            item(model, 'b').decorationsRightX,
-        );
+        expect(item(model, 'a').decorationsRightX).toBeLessThan(item(model, 'b').decorationsRightX);
     });
 
     it("gives the title's first line the dot's room", async () => {
