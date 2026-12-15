@@ -67,15 +67,46 @@ describe('the export-only option specs', () => {
     });
 
     describe('margin', () => {
-        it('reads a bare number or numeric string as points', () => {
-            expect(parsePage('margin', 36)).toEqual({ ok: true, value: 36 });
-            expect(parsePage('margin', '36')).toEqual({ ok: true, value: 36 });
-            expect(parsePage('margin', '0.5')).toEqual({ ok: true, value: 0.5 });
+        const all = (points: number) => ({
+            top: points,
+            right: points,
+            bottom: points,
+            left: points,
+        });
+
+        it('reads a bare number or numeric string as points on every side', () => {
+            expect(parsePage('margin', 36)).toEqual({ ok: true, value: all(36) });
+            expect(parsePage('margin', '36')).toEqual({ ok: true, value: all(36) });
+            expect(parsePage('margin', '0.5')).toEqual({ ok: true, value: all(0.5) });
+            expect(parsePage('margin', 0)).toEqual({ ok: true, value: all(0) });
         });
 
         it('converts a length with a unit to points', () => {
-            expect(parsePage('margin', '1in')).toEqual({ ok: true, value: 72 });
-            expect(parsePage('margin', '36pt')).toEqual({ ok: true, value: 36 });
+            expect(parsePage('margin', '1in')).toEqual({ ok: true, value: all(72) });
+            expect(parsePage('margin', '36pt')).toEqual({ ok: true, value: all(36) });
+            expect(parsePage('margin', '48px')).toEqual({ ok: true, value: all(36) });
+        });
+
+        it('reads 1 to 4 lengths in CSS order', () => {
+            expect(parsePage('margin', '1in,0.5in')).toEqual({
+                ok: true,
+                value: { top: 72, right: 36, bottom: 72, left: 36 },
+            });
+            expect(parsePage('margin', '1in, 0.5in, 0, 12pt')).toEqual({
+                ok: true,
+                value: { top: 72, right: 36, bottom: 0, left: 12 },
+            });
+        });
+
+        it('takes a named margin for pptx only', () => {
+            expect(PPTX.margin.parse('title-and-content')).toEqual({
+                ok: true,
+                value: 'title-and-content',
+            });
+            expect(parsePage('margin', 'blank')).toEqual({
+                ok: false,
+                detail: 'blank is a PowerPoint margin; pdf takes 1 to 4 lengths (0.5in, or 1in,0.5in)',
+            });
         });
 
         it('reads an empty value as unset', () => {
@@ -127,7 +158,55 @@ describe('the export-only option specs', () => {
             },
         ]);
         // The pptx block is read only for pptx.
-        expect(resolveOptions(PPTX, [rcLayer(config, PPTX)]).values).toEqual({ margin: 72 });
+        expect(resolveOptions(PPTX, [rcLayer(config, PPTX)]).values).toEqual({
+            margin: { top: 72, right: 72, bottom: 72, left: 72 },
+        });
+    });
+
+    describe('page size, per format', () => {
+        it('reads the PDF grammar for pdf and the slide grammar for pptx', () => {
+            expect(PDF.pageSize.parse('a4')).toEqual({
+                ok: true,
+                value: { kind: 'preset', name: 'a4' },
+            });
+            expect(PPTX.pageSize.parse('16:9')).toEqual({
+                ok: true,
+                value: { kind: 'ratio', width: 16, height: 9 },
+            });
+            expect(PPTX.pageSize.parse('google')).toEqual({
+                ok: true,
+                value: { kind: 'preset', name: 'google' },
+            });
+            expect(PPTX.pageSize.parse(1.5)).toEqual({
+                ok: true,
+                value: { kind: 'ratio', width: 1.5, height: 1 },
+            });
+            expect(PPTX.pageSize.parse('')).toEqual({ ok: true, value: undefined });
+        });
+
+        it("names the format and lists its forms for a value that is the other format's", () => {
+            expect(PPTX.pageSize.parse('letter')).toEqual({
+                ok: false,
+                detail: 'for pptx',
+                expected: [
+                    'widescreen (16:9)',
+                    'standard (4:3)',
+                    '16:10',
+                    'google',
+                    'a ratio like 3:2',
+                    'WxH with a unit',
+                    'content',
+                ],
+            });
+            expect(PDF.pageSize.parse('16:9')).toMatchObject({ ok: false, detail: 'for pdf' });
+        });
+
+        it('keeps the slide limit as a detail', () => {
+            expect(PPTX.pageSize.parse('60x10in')).toEqual({
+                ok: false,
+                detail: 'the slide would be 60x10in; each side must be 1 to 56 in',
+            });
+        });
     });
 
     it('read the renamed top-level keys', () => {

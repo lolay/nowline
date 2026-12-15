@@ -81,7 +81,7 @@ describe('resolvePage', () => {
             orientation: 'portrait',
             contentWidthPt: 100,
             contentHeightPt: 200,
-            marginPt: 36,
+            margin: 36,
         });
         expect(page.widthPt).toBe(612);
         expect(page.heightPt).toBe(792);
@@ -95,7 +95,7 @@ describe('resolvePage', () => {
             orientation: 'landscape',
             contentWidthPt: 100,
             contentHeightPt: 200,
-            marginPt: 36,
+            margin: 36,
         });
         expect(page.widthPt).toBe(792);
         expect(page.heightPt).toBe(612);
@@ -108,7 +108,7 @@ describe('resolvePage', () => {
             orientation: 'auto',
             contentWidthPt: 1500,
             contentHeightPt: 800,
-            marginPt: 36,
+            margin: 36,
         });
         expect(page.orientation).toBe('landscape');
         expect(page.widthPt).toBe(792);
@@ -120,7 +120,7 @@ describe('resolvePage', () => {
             orientation: 'auto',
             contentWidthPt: 1000,
             contentHeightPt: 500,
-            marginPt: 36,
+            margin: 36,
         });
         expect(page.widthPt).toBe(1072);
         expect(page.heightPt).toBe(572);
@@ -135,7 +135,7 @@ describe('validateMargin', () => {
             orientation: 'portrait',
             contentWidthPt: 100,
             contentHeightPt: 200,
-            marginPt: 36,
+            margin: 36,
         });
         expect(() => validateMargin(36, page)).not.toThrow();
     });
@@ -146,7 +146,7 @@ describe('validateMargin', () => {
             orientation: 'portrait',
             contentWidthPt: 100,
             contentHeightPt: 200,
-            marginPt: 36,
+            margin: 36,
         });
         expect(() => validateMargin(400, page)).toThrow(/consumes the entire/);
     });
@@ -164,7 +164,7 @@ describe('fitContent', () => {
             page,
             contentWidthPt: 1000,
             contentHeightPt: 500,
-            marginPt: 36,
+            margin: 36,
         });
         expect(fit.factor).toBe(1);
         expect(fit.offsetX).toBe(36);
@@ -177,13 +177,13 @@ describe('fitContent', () => {
             orientation: 'portrait',
             contentWidthPt: 100,
             contentHeightPt: 200,
-            marginPt: 36,
+            margin: 36,
         });
         const fit = fitContent({
             page,
             contentWidthPt: 100,
             contentHeightPt: 200,
-            marginPt: 36,
+            margin: 36,
         });
         expect(fit.factor).toBe(1);
         expect(fit.offsetX).toBeCloseTo(36 + (612 - 2 * 36 - 100) / 2, 6);
@@ -196,13 +196,13 @@ describe('fitContent', () => {
             orientation: 'portrait',
             contentWidthPt: 2000,
             contentHeightPt: 1000,
-            marginPt: 36,
+            margin: 36,
         });
         const fit = fitContent({
             page,
             contentWidthPt: 2000,
             contentHeightPt: 1000,
-            marginPt: 36,
+            margin: 36,
         });
         expect(fit.factor).toBeLessThan(1);
         // Aspect ratio preserved

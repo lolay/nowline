@@ -146,9 +146,9 @@ Locale uses two chains, mirroring the CLI:
 | `nowline.export.cliPath` | `nowline` | — | Path to the `nowline` binary. `${workspaceFolder}` substitution supported. |
 | `nowline.export.pdf.pageSize` | `letter` | `--page-size` | PDF page size: a preset (`letter`, `a4`, `tabloid`, …), `content`, or `WxHunit`. Left at the default, the config file's `pdf: page-size` applies. |
 | `nowline.export.pdf.orientation` | `auto` | `--orientation` | PDF orientation: `auto` / `portrait` / `landscape`. Left at the default, the config file's `pdf: orientation` applies. |
-| `nowline.export.pdf.margin` | `36pt` | `--margin` | PDF page margin (e.g. `36pt`, `0.5in`, `12mm`). Left at the default, the config file's `pdf: margin` applies. |
-| `nowline.export.pptx.pageSize` | `13.333x7.5in` | `--page-size` | PowerPoint slide size: a PDF-style preset, `content`, or `WxHunit`; 1 to 56 in each way. Left at the default, the config file's `pptx: page-size` applies. |
-| `nowline.export.pptx.margin` | `36pt` | `--margin` | PowerPoint slide margin (e.g. `36pt`, `0.5in`, `12mm`). Left at the default, the config file's `pptx: margin` applies. |
+| `nowline.export.pdf.margin` | `36pt` | `--margin` | PDF page margin: 1 to 4 lengths in CSS order, comma-separated (e.g. `0.5in`, `1in,0.5in`); units `pt`, `in`, `mm`, `cm`, `px`. Left at the default, the config file's `pdf: margin` applies. |
+| `nowline.export.pptx.pageSize` | `widescreen` | `--page-size` | PowerPoint slide size: `widescreen` or `16:9`, `standard` or `4:3`, `16:10`, `google`, any `W:H` or decimal ratio at 7.5 in tall, `WxH` with a unit, or `content`; 1 to 56 in each way. Left at the default, the config file's `pptx: page-size` applies. |
+| `nowline.export.pptx.margin` | `blank` | `--margin` | PowerPoint slide margin: `blank` (0.5 in), `title-and-content` or `title-only` (the body area of the default layouts), or 1 to 4 lengths as for PDF. Left at the default, the config file's `pptx: margin` applies. |
 | `nowline.export.fonts.sans` | `""` | `--font-sans` | Sans font for PDF/PNG (path or alias). Empty falls through to `NOWLINE_FONT_SANS`, then the config file's `font-sans`, then the bundled DejaVu. |
 | `nowline.export.fonts.mono` | `""` | `--font-mono` | Mono font for PDF/PNG. Empty falls through to `NOWLINE_FONT_MONO`, then the config file's `font-mono`, then the bundled DejaVu. |
 | `nowline.export.fonts.headless` | `false` | `--headless` | Force the bundled DejaVu fonts for byte-stable output, ignoring `NOWLINE_FONT_*` and the rc fonts. Off falls through to the config file's `headless`. |

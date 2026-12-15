@@ -8,12 +8,21 @@
 // keeps them under the format's block (`pdf: page-size`, `pptx: margin`), and
 // a surface reads the block of the format it exports with `pageOptionSpecs`.
 
-import { lengthToPoints, type PdfOrientation, parseLength } from '@nowline/export-core';
+import {
+    MarginParseError,
+    type PageMargin,
+    type PageSize,
+    PageSizeParseError,
+    type PdfOrientation,
+    type PptxPageSize,
+    parseMargin,
+    parsePptxPageSize,
+} from '@nowline/export-core';
 import {
     type OptionParse,
     type OptionSpec,
+    pageSizeFailure,
     SURFACE_OPTION_SPECS,
-    type SurfaceOptionSpecs,
 } from './surface-options.js';
 
 export type { PdfOrientation };
@@ -52,43 +61,58 @@ function parseOrientation(raw: unknown): OptionParse<PdfOrientation> {
     return { ok: false, detail: 'must be an orientation', expected: PDF_ORIENTATIONS };
 }
 
-function parseMargin(raw: unknown): OptionParse<number> {
+/**
+ * A margin in `format`'s grammar (specs/paged-export.md D5): 1 to 4 lengths,
+ * and for pptx a named margin. A number is points on every side; YAML and
+ * JSON hand the config one over as a number, and MCP takes one.
+ */
+function marginParser(format: PageFormat): (raw: unknown) => OptionParse<PageMargin> {
+    return (raw) => {
+        if (raw === '') return { ok: true, value: undefined };
+        try {
+            const input = typeof raw === 'number' ? raw : String(raw);
+            return { ok: true, value: parseMargin(input, format) };
+        } catch (err) {
+            if (!(err instanceof MarginParseError)) throw err;
+            return { ok: false, detail: err.message };
+        }
+    };
+}
+
+function parsePptxPageSizeOption(raw: unknown): OptionParse<PptxPageSize> {
     if (raw === '') return { ok: true, value: undefined };
-    // A bare number is points; YAML and JSON hand the config one over as a number.
-    if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) {
-        return { ok: true, value: raw };
-    }
-    const text = String(raw);
-    if (/^\d+(?:\.\d+)?$/.test(text)) return { ok: true, value: Number(text) };
     try {
-        return { ok: true, value: lengthToPoints(parseLength(text)) };
+        return { ok: true, value: parsePptxPageSize(String(raw)) };
     } catch (err) {
-        return { ok: false, detail: err instanceof Error ? err.message : String(err) };
+        if (!(err instanceof PageSizeParseError)) throw err;
+        return pageSizeFailure(err);
     }
 }
 
 /** How `--orientation` and `pdf: orientation` are read. */
 export const ORIENTATION_PARSE = parseOrientation;
-/** How `--margin` and a block's `margin` are read: points. */
-export const MARGIN_PARSE = parseMargin;
+/** How `--margin` and a block's `margin` are read, per format: four sides in points, or a pptx name. */
+export const MARGIN_PARSE: Readonly<Record<PageFormat, (raw: unknown) => OptionParse<PageMargin>>> =
+    Object.freeze({ pdf: marginParser('pdf'), pptx: marginParser('pptx') });
 
 /** The page options of one format. `orientation` is PDF's only. */
 export interface PageOptionSpecs {
-    pageSize: SurfaceOptionSpecs['pageSize'];
+    /** A PDF page size for `pdf`, a PowerPoint slide size for `pptx`. */
+    pageSize: OptionSpec<PageSize>;
     orientation?: OptionSpec<PdfOrientation>;
-    /** Page margin in points. */
-    margin: OptionSpec<number>;
+    /** Four sides in points; for pptx also a named margin. */
+    margin: OptionSpec<PageMargin>;
 }
 
 const PAGE_OPTION_SPECS: Readonly<Record<PageFormat, Readonly<PageOptionSpecs>>> = {
     pdf: Object.freeze({
         pageSize: { rcKey: 'pdf.page-size', parse: SURFACE_OPTION_SPECS.pageSize.parse },
         orientation: { rcKey: 'pdf.orientation', parse: parseOrientation },
-        margin: { rcKey: 'pdf.margin', parse: parseMargin },
+        margin: { rcKey: 'pdf.margin', parse: MARGIN_PARSE.pdf },
     }),
     pptx: Object.freeze({
-        pageSize: { rcKey: 'pptx.page-size', parse: SURFACE_OPTION_SPECS.pageSize.parse },
-        margin: { rcKey: 'pptx.margin', parse: parseMargin },
+        pageSize: { rcKey: 'pptx.page-size', parse: parsePptxPageSizeOption },
+        margin: { rcKey: 'pptx.margin', parse: MARGIN_PARSE.pptx },
     }),
 };
 

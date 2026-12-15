@@ -1,0 +1,3 @@
+```release-note:added
+`nowline.export.pdf.margin` takes 1 to 4 lengths in CSS order (`0.5in`, or `1in,0.5in` for 1 in top and bottom and 0.5 in at the sides) and the `px` unit, as the CLI's `--margin` does.
+```

@@ -37,25 +37,40 @@ import { PassThrough } from 'node:stream';
 import SVGtoPDF from '@kittl/svg-to-pdfkit';
 import type {
     ExportInputs,
+    MarginSides,
+    PageMargin,
+    PageSize,
     PdfOrientation,
     PdfPageSize,
     ResolvedFontPair,
 } from '@nowline/export-core';
 import {
     fitContent,
+    MarginParseError,
+    parseMargin,
     parsePageSize,
     type ResolvedPage,
     resolvePage,
+    toPdfPageSize,
+    uniformMargin,
     validateMargin,
 } from '@nowline/export-core';
 import { resolveFonts } from '@nowline/export-core/fonts/node';
 import PDFDocument from 'pdfkit';
 
 export interface PdfOptions {
-    pageSize?: PdfPageSize | string;
+    /**
+     * A PDF page size, parsed or as `--page-size` takes it. A PowerPoint name
+     * or ratio is an error. Default letter.
+     */
+    pageSize?: PageSize | string;
     orientation?: PdfOrientation;
-    /** Page margin in PDF points. Default 36 (½ inch). */
-    marginPt?: number;
+    /**
+     * Page margin: four sides in points, or a string in the `--margin` grammar
+     * (1 to 4 lengths, `1in,0.5in`). A named PowerPoint margin is an error.
+     * Default 36 pt (½ inch) on every side.
+     */
+    margin?: PageMargin | string;
     fonts?: ResolvedFontPair;
     /** Author baked into the PDF Info dict. */
     author?: string;
@@ -76,7 +91,7 @@ export interface PdfOptions {
 interface ResolvedPdfOptions {
     pageSize: PdfPageSize;
     orientation: PdfOrientation;
-    marginPt: number;
+    margin: MarginSides;
     fonts: ResolvedFontPair;
 }
 
@@ -92,15 +107,15 @@ export async function exportPdf(
         orientation: resolved.orientation,
         contentWidthPt: inputs.model.width,
         contentHeightPt: inputs.model.height,
-        marginPt: resolved.marginPt,
+        margin: resolved.margin,
     });
-    validateMargin(resolved.marginPt, page);
+    validateMargin(resolved.margin, page);
 
     const fit = fitContent({
         page,
         contentWidthPt: inputs.model.width,
         contentHeightPt: inputs.model.height,
-        marginPt: resolved.marginPt,
+        margin: resolved.margin,
     });
 
     const today = inputs.today ?? new Date(Date.UTC(2026, 0, 5)); // deterministic Monday default
@@ -175,11 +190,25 @@ async function resolveOptions(options: PdfOptions): Promise<ResolvedPdfOptions> 
     const pageSize: PdfPageSize =
         typeof options.pageSize === 'string'
             ? parsePageSize(options.pageSize)
-            : (options.pageSize ?? { kind: 'preset', name: 'letter' });
+            : options.pageSize
+              ? toPdfPageSize(options.pageSize)
+              : { kind: 'preset', name: 'letter' };
     const orientation = options.orientation ?? 'auto';
-    const marginPt = options.marginPt ?? 36;
+    const margin = pdfMargin(options.margin);
     const fonts = options.fonts ?? (await resolveFontsFor());
-    return { pageSize, orientation, marginPt, fonts };
+    return { pageSize, orientation, margin, fonts };
+}
+
+/** The margin as four sides; a named PowerPoint margin has no meaning on a page. */
+function pdfMargin(margin: PdfOptions['margin']): MarginSides {
+    if (margin === undefined) return uniformMargin(36);
+    const parsed = typeof margin === 'object' ? margin : parseMargin(margin, 'pdf');
+    if (typeof parsed === 'string') {
+        throw new MarginParseError(
+            `${parsed} is a PowerPoint margin; pdf takes 1 to 4 lengths (0.5in, or 1in,0.5in)`,
+        );
+    }
+    return parsed;
 }
 
 async function resolveFontsFor(): Promise<ResolvedFontPair> {

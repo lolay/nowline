@@ -258,14 +258,37 @@ describeBuilt('m2c — PPTX', () => {
     it('--page-size changes the slide', async () => {
         await withTempDir(async (dir) => {
             const def = await runCliBuilt([sampleInput, '-o', 'def.pptx'], { cwd: dir });
-            const a4 = await runCliBuilt([sampleInput, '-o', 'a4.pptx', '--page-size', 'a4'], {
-                cwd: dir,
-            });
+            const std = await runCliBuilt(
+                [sampleInput, '-o', 'std.pptx', '--page-size', 'standard'],
+                { cwd: dir },
+            );
+            const wide = await runCliBuilt(
+                [sampleInput, '-o', 'wide.pptx', '--page-size', '16:9', '--margin', 'blank'],
+                { cwd: dir },
+            );
             expect(def.exitCode).toBe(0);
-            expect(a4.exitCode).toBe(0);
+            expect(std.exitCode).toBe(0);
+            expect(wide.exitCode).toBe(0);
             const defBytes = await fs.readFile(path.join(dir, 'def.pptx'));
-            const a4Bytes = await fs.readFile(path.join(dir, 'a4.pptx'));
-            expect(a4Bytes.equals(defBytes)).toBe(false);
+            const stdBytes = await fs.readFile(path.join(dir, 'std.pptx'));
+            const wideBytes = await fs.readFile(path.join(dir, 'wide.pptx'));
+            expect(stdBytes.equals(defBytes)).toBe(false);
+            // widescreen and blank are the defaults: the same bytes.
+            expect(wideBytes.equals(defBytes)).toBe(true);
+        });
+    });
+
+    it('a PDF preset is not a slide size (exit 2, listing the slide forms)', async () => {
+        await withTempDir(async (dir) => {
+            const r = await runCliBuilt(
+                [sampleInput, '-f', 'pptx', '-o', 'a4.pptx', '--page-size', 'a4'],
+                { cwd: dir },
+            );
+            expect(r.exitCode).toBe(2);
+            expect(r.stderr).toContain(
+                'nowline: invalid --page-size "a4" for pptx. Expected widescreen (16:9), standard (4:3), 16:10, google, a ratio like 3:2, WxH with a unit, or content.',
+            );
+            expect(existsSync(path.join(dir, 'a4.pptx'))).toBe(false);
         });
     });
 
@@ -276,7 +299,9 @@ describeBuilt('m2c — PPTX', () => {
                 { cwd: dir },
             );
             expect(r.exitCode).toBe(2);
-            expect(r.stderr).toMatch(/PowerPoint's limits/);
+            expect(r.stderr).toContain(
+                'nowline: invalid --page-size "60x10in": the slide would be 60x10in; each side must be 1 to 56 in',
+            );
             expect(existsSync(path.join(dir, 'huge.pptx'))).toBe(false);
         });
     });
@@ -325,7 +350,9 @@ describeBuilt('m2c — flags', () => {
             '--headless',
         ]);
         expect(r.exitCode).toBe(2);
-        expect(r.stderr).toContain('nowline: invalid --page-size "huge": expected preset');
+        expect(r.stderr).toContain(
+            'nowline: invalid --page-size "huge" for pdf. Expected letter (default), legal,',
+        );
     });
 
     // specs/paged-export.md Q3: a page flag with a format that doesn't page is

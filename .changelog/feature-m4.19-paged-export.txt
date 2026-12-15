@@ -1,0 +1,23 @@
+```release-note:added
+PowerPoint slide sizes by name and ratio: `-f pptx --page-size` takes `widescreen` or `16:9` (13.333 by 7.5 in, the default), `standard` or `4:3` (10 by 7.5 in), `16:10`, `google` (10 by 5.625 in, Google Slides' default), any `W:H` or decimal ratio such as `3:2` or `1.43` at 7.5 in tall, `WxH` with a unit, or `content`. A slide has no orientation, so `3:4` or `7.5x10in` is a portrait slide. The `pptx: page-size` config key, MCP's `pptx.pageSize` and VS Code's `nowline.export.pptx.pageSize` take the same forms, and MCP's `get_capabilities` lists them.
+```
+
+```release-note:added
+Named PowerPoint margins: `-f pptx --margin` takes `blank` (0.5 in on every side, the default), `title-and-content` (the body area of PowerPoint's Title and Content layout) or `title-only` (below the Title Only layout's title, down to the footers). They are fractions of the slide, so they fit any slide size, and on a `google` slide they follow Google Slides' own layouts. They are PowerPoint-only: with PDF they are an error.
+```
+
+```release-note:added
+`--margin` takes 1 to 4 lengths in CSS order (top, right, bottom, left), comma-separated or space-separated when quoted: `1in,0.5in` is 1 in top and bottom and 0.5 in at the sides. Sides may mix units, and zero is allowed (`0`, `0in`). The `pdf: margin` and `pptx: margin` config keys, MCP's `pdf.margin` and `pptx.margin`, and VS Code's margin settings take the same forms; MCP still takes a number of points too.
+```
+
+```release-note:added
+`px` is a length unit for `--page-size` and `--margin` (96 per inch, so 0.75 pt): `--page-size 1280x720px`, `--margin 48px`.
+```
+
+```release-note:changed
+`-f pptx --page-size` no longer takes the PDF presets (`letter`, `a4` and the rest), which made portrait slides nobody asked for, and a portrait `WxH` slide is no longer turned landscape. A PDF preset with pptx, or a ratio or slide name with PDF, is a usage error (exit 2) that lists the sizes the format takes: `nowline: invalid --page-size "letter" for pptx. Expected widescreen (16:9), standard (4:3), 16:10, google, a ratio like 3:2, WxH with a unit, or content.` An unknown PDF page size now reads the same way, `invalid --page-size "huge" for pdf. Expected letter (default), ...`.
+```
+
+```release-note:changed
+`@nowline/export`'s `RenderInputs.marginPt` is now `margin`: four sides in points (`{ top, right, bottom, left }`), a named PowerPoint margin, or a string in the `--margin` grammar. `pageSize` takes a parsed PDF or PowerPoint size or a string, `orientation` applies to PDF only, and `@nowline/export-pdf`'s and `@nowline/export-pptx`'s options take `margin` the same way (`PptxOptions` has no `orientation`).
+```

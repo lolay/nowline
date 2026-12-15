@@ -20,10 +20,22 @@ export { _clearBrowserFontsCache, loadBundledFontsForBrowser } from './fonts/bro
 export { BUNDLED_MONO_FAMILY, BUNDLED_SANS_FAMILY } from './fonts/families.js';
 export { isVariableFontBytes } from './fonts/sfns.js';
 export {
+    BLANK_MARGIN_PT,
+    isPptxMarginName,
+    MarginParseError,
+    PPTX_MARGIN_NAMES,
+    parseMargin,
+    resolveMargin,
+    uniformMargin,
+} from './margins.js';
+export {
     type ContentScale,
     fitContent,
     isPdfPresetName,
+    listForms,
+    marginSides,
     PageSizeParseError,
+    PDF_PAGE_SIZE_FORMS,
     parsePageSize,
     presetDimensions,
     presetNames,
@@ -31,21 +43,48 @@ export {
     resolvePage,
     validateMargin,
 } from './pdf-page.js';
+export {
+    isPptxPresetName,
+    MAX_SLIDE_PT,
+    MIN_SLIDE_PT,
+    namedMarginFractions,
+    PPTX_PAGE_SIZE_FORMS,
+    parsePageSizeFor,
+    parsePptxPageSize,
+    pptxPresetNames,
+    pptxSlideSize,
+    SLIDE_HEIGHT_PT,
+    slideLayoutsFor,
+    slideLimitError,
+    toPdfPageSize,
+    toPptxPageSize,
+    withinSlideLimits,
+} from './pptx-page.js';
 export type {
     ExportInputs,
     FontRole,
     FontSource,
+    MarginSides,
+    PageFormat,
+    PageMargin,
+    PageSize,
     PdfLength,
     PdfLengthUnit,
     PdfOrientation,
     PdfPageSize,
     PdfPresetName,
+    PptxMarginName,
+    PptxPageSize,
+    PptxPresetName,
     ResolvedFont,
     ResolvedFontPair,
+    SlideLayouts,
 } from './types.js';
 export {
+    LENGTH_UNITS,
     LengthParseError,
     lengthToPoints,
+    type ParseLengthOptions,
     parseLength,
     pointsToLength,
 } from './units.js';

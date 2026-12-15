@@ -35,6 +35,14 @@
         "./pdf-page": {
             "types": "./dist/pdf-page.d.ts",
             "import": "./dist/pdf-page.js"
+        },
+        "./pptx-page": {
+            "types": "./dist/pptx-page.d.ts",
+            "import": "./dist/pptx-page.js"
+        },
+        "./margins": {
+            "types": "./dist/margins.d.ts",
+            "import": "./dist/margins.js"
         }
     },
     "files": [

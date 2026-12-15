@@ -951,6 +951,24 @@ for (const era of ERAS) {
                 expect(structured.themes).toContain('grayscale');
             });
 
+            it('lists the page sizes of pdf and pptx and the pptx named margins', async () => {
+                const result = await client.callTool({ name: 'get_capabilities', arguments: {} });
+                const structured = result.structuredContent as {
+                    pageSizes: { pdf: string[]; pptx: string[] };
+                    margins: { pdf: string[]; pptx: string[] };
+                };
+                expect(structured.pageSizes.pdf).toContain('letter');
+                expect(structured.pageSizes.pdf).toContain('content');
+                for (const size of ['widescreen', '16:9', 'standard', '4:3', '16:10', 'google']) {
+                    expect(structured.pageSizes.pptx).toContain(size);
+                }
+                expect(structured.pageSizes.pptx).not.toContain('letter');
+                for (const name of ['blank', 'title-and-content', 'title-only']) {
+                    expect(structured.margins.pptx).toContain(name);
+                    expect(structured.margins.pdf).not.toContain(name);
+                }
+            });
+
             it('formats includes all nine export formats', async () => {
                 const result = await client.callTool({ name: 'get_capabilities', arguments: {} });
                 const structured = result.structuredContent as { formats: string[] };
@@ -1718,6 +1736,19 @@ for (const era of ERAS) {
                 });
                 expect([...standard.subarray(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
                 expect(standard.equals(await exportBytes({ format: 'pptx' }))).toBe(false);
+                // `standard` is the name for 10x7.5in; `widescreen` and `blank` are the defaults.
+                const named = await exportBytes({ format: 'pptx', pptx: { pageSize: 'standard' } });
+                expect(named.equals(standard)).toBe(true);
+                const defaults = await exportBytes({
+                    format: 'pptx',
+                    pptx: { pageSize: '16:9', margin: 'blank' },
+                });
+                expect(defaults.equals(await exportBytes({ format: 'pptx' }))).toBe(true);
+                const body = await exportBytes({
+                    format: 'pptx',
+                    pptx: { margin: 'title-and-content' },
+                });
+                expect(body.equals(defaults)).toBe(false);
             });
 
             it('reads only the block matching the format', async () => {
@@ -1761,7 +1792,7 @@ for (const era of ERAS) {
                 });
                 const error = inputError(result);
                 expect(error.code).toBe('NL.MCP.INPUT');
-                expect(error.message).toMatch(/^Invalid pdf\.pageSize "bogus": /);
+                expect(error.message).toMatch(/^Invalid pdf\.pageSize "bogus"\. Expected one of: /);
             });
 
             it('names pptx.margin in the input error for a bad margin', async () => {

@@ -75,7 +75,7 @@ describe('@nowline/mcp: page size validation', () => {
         const error = errorOf(result);
         expect(error.code).toBe('NL.MCP.INPUT');
         expect(error.message).toContain('Invalid pdf.pageSize "bogus"');
-        expect(error.message).toContain('expected preset');
+        expect(error.message).toContain('Expected one of: letter (default)');
     });
 
     it('rejects a mixed-unit pptx.pageSize with the parser detail', async () => {

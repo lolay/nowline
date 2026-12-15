@@ -541,12 +541,18 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             `Color theme: ${THEME_NAMES.join(', ')} ("greyscale" is accepted). Defaults to light.`,
         );
 
-    // `pdf.margin` and `pptx.margin`: the CLI's `--margin`, or today's `marginPt` as a number.
-    const pageMarginSchema = z
+    // `pdf.margin` and `pptx.margin`: the CLI's `--margin`, or a number of points (the old `marginPt`).
+    const pdfMarginSchema = z
         .union([z.string(), z.number()])
         .optional()
         .describe(
-            'Margin on every side: a length string ("0.5in", "36pt", "12mm", "1cm") or a number of points. Default 0.5in (36 pt).',
+            'Page margin: 1 to 4 lengths in CSS order (top, right, bottom, left), comma-separated, as the CLI\'s --margin takes them ("0.5in", "1in,0.5in", "1in,0.5in,0.75in,0.5in"); units pt, in, mm, cm, px, and a bare number is points. Or a number of points for every side. Default 0.5in (36 pt).',
+        );
+    const pptxMarginSchema = z
+        .union([z.string(), z.number()])
+        .optional()
+        .describe(
+            'Slide margin: 1 to 4 lengths as for pdf.margin ("0.5in", "1in,0.5in"), a number of points, or a named margin: "blank" (default, 0.5in on every side), "title-and-content" or "title-only" (the body area of PowerPoint\'s default layouts, or Google Slides\' on a google slide).',
         );
 
     const nowSchema = z
@@ -1126,13 +1132,13 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                             .string()
                             .optional()
                             .describe(
-                                'PDF page size. Default letter. A preset (letter, legal, tabloid, ledger, a1-a5, b3-b5), "content" (the page fits the roadmap), or <W>x<H> with a unit (e.g. 8.5x11in, 210mmx297mm).',
+                                'PDF page size. Default letter. A preset (letter, legal, tabloid, ledger, a1-a5, b3-b5), "content" (the page fits the roadmap), or <W>x<H> with a unit pt, in, mm, cm or px (e.g. 8.5x11in, 210mmx297mm). A ratio or a PowerPoint name is an error.',
                             ),
                         orientation: z
                             .enum(['portrait', 'landscape', 'auto'])
                             .optional()
                             .describe('PDF page orientation. Default auto.'),
-                        margin: pageMarginSchema,
+                        margin: pdfMarginSchema,
                     })
                     .optional()
                     .describe(
@@ -1144,9 +1150,9 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                             .string()
                             .optional()
                             .describe(
-                                'PowerPoint slide size: <W>x<H> with a unit (e.g. 10x7.5in) or "content" (the slide fits the roadmap). Default 13.333x7.5in (16:9).',
+                                'PowerPoint slide size. Default "widescreen" (16:9, 13.333x7.5in). Also "16:9", "standard" or "4:3" (10x7.5in), "16:10" (12x7.5in), "google" (10x5.625in), any ratio "W:H" or decimal ratio ("1.43") at 7.5in tall, <W>x<H> with a unit (e.g. 10x7.5in), or "content" (the slide fits the roadmap). A slide must be 1 to 56 in each way; a PDF preset such as "letter" is an error.',
                             ),
-                        margin: pageMarginSchema,
+                        margin: pptxMarginSchema,
                     })
                     .optional()
                     .describe(
@@ -1219,7 +1225,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 pngScale: args.scale ?? MCP_PNG_SCALE,
                 pageSize: page.pageSize,
                 orientation: page.orientation,
-                marginPt: page.marginPt,
+                margin: page.margin,
                 msprojStart: args.msprojStart,
             };
             if (format === 'png' || format === 'pdf') {
@@ -1501,7 +1507,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         'get_capabilities',
         {
             description:
-                'Return all supported themes, icons, locales, export formats, and template names in a single response.',
+                'Return all supported themes, icons, locales, export formats, template names, page sizes (pdf and pptx) and margins (pptx named margins) in a single response.',
             inputSchema: z.object({}),
             outputSchema: CapabilitiesOutputSchema,
             annotations: readOnlyTool('View Roadmap Capabilities'),
@@ -1513,6 +1519,14 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 locales: [...CAPABILITIES.locales],
                 formats: [...CAPABILITIES.formats],
                 templates: [...CAPABILITIES.templates],
+                pageSizes: {
+                    pdf: [...CAPABILITIES.pageSizes.pdf],
+                    pptx: [...CAPABILITIES.pageSizes.pptx],
+                },
+                margins: {
+                    pdf: [...CAPABILITIES.margins.pdf],
+                    pptx: [...CAPABILITIES.margins.pptx],
+                },
             };
             return {
                 content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],

@@ -23,8 +23,8 @@ import { exportPptx } from '@nowline/export-pptx';
 // `svg` is the renderer's portable SVG (`renderSvg(model)`); `inputs` is the
 // same `ExportInputs` every export package takes.
 const pptx = await exportPptx(inputs, svg, {
-    pageSize: '13.333x7.5in', // default: 960 x 540 pt
-    marginPt: 36,
+    pageSize: 'widescreen',   // the default: 960 x 540 pt; also '4:3', 'google', '3:2', '10x7.5in', 'content'
+    margin: 'blank',          // the default: 36 pt; or 'title-and-content', 'title-only', '1in,0.5in'
     onWarning: (message) => console.warn(message),
 });
 
