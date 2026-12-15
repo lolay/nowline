@@ -232,13 +232,7 @@ export class RowPacker {
         const last = this.rows[this.rows.length - 1];
         const offset = input.rowOffsetIfNew ?? 0;
         if (this.isEmpty(this.rows.length - 1)) last.contentOffsetY = offset;
-        const fits =
-            !this.onLowerLevel &&
-            input.desiredStart >= last.rightEdge &&
-            input.desiredStart >= last.spillX &&
-            !this.rowIntersectsCorridor(last, input) &&
-            !this.rowCrossesOwnCorridor(last, input);
-        const row = fits
+        const row = this.itemFitsLastRow(input)
             ? last
             : this.appendRow(Math.max(this.opts.minRowHeight, input.predictedHeight), offset);
         return { rowIndex: this.rows.length - 1, y: row.y + row.contentOffsetY };
@@ -262,12 +256,7 @@ export class RowPacker {
             if (this.isEmpty(this.rows.length - 1)) last.contentOffsetY = rowOffsetIfNew;
             return { rowIndex: this.rows.length - 1, y: last.y, joined: false };
         }
-        if (
-            !this.onLowerLevel &&
-            desiredStart >= last.rightEdge &&
-            desiredStart >= last.spillX &&
-            desiredStart >= last.headerClearX
-        ) {
+        if (this.blockFitsLastRow(desiredStart)) {
             return { rowIndex: this.rows.length - 1, y: last.y, joined: true };
         }
         return this.placeBlockOnFreshRow(rowOffsetIfNew);
@@ -286,27 +275,27 @@ export class RowPacker {
     itemFitsLastRow(input: ItemPlacementInput): boolean {
         const last = this.rows[this.rows.length - 1];
         return (
-            !this.onLowerLevel &&
-            input.desiredStart >= last.rightEdge &&
-            input.desiredStart >= last.spillX &&
+            this.clearsLastRow(input.desiredStart) &&
             !this.rowIntersectsCorridor(last, input) &&
             !this.rowCrossesOwnCorridor(last, input)
         );
     }
 
     /**
-     * True when a block would join the last row beside the previous child,
-     * or claim it while it is empty (`placeBlock` without appending a row).
+     * True when a block would join the last row beside the previous child
+     * (`placeBlock` without appending a row; an empty row it claims anyway).
      */
     blockFitsLastRow(desiredStart: number): boolean {
-        const last = this.rows[this.rows.length - 1];
-        if (last.rightEdge <= this.opts.laneLeftX) return true;
         return (
-            !this.onLowerLevel &&
-            desiredStart >= last.rightEdge &&
-            desiredStart >= last.spillX &&
-            desiredStart >= last.headerClearX
+            this.clearsLastRow(desiredStart) &&
+            desiredStart >= this.rows[this.rows.length - 1].headerClearX
         );
+    }
+
+    /** True when `start` is past the last row's content, on its first level. */
+    private clearsLastRow(start: number): boolean {
+        const last = this.rows[this.rows.length - 1];
+        return !this.onLowerLevel && start >= last.rightEdge && start >= last.spillX;
     }
 
     /**
