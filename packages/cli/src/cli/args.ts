@@ -109,6 +109,8 @@ export interface ParsedArgs {
     root?: string;
     /** `--no-skills`: `--mcp` leaves the MCP Skills extension off. */
     noSkills?: boolean;
+    /** `--no-local-files`: `--mcp` runs without local file access (the hosted mode). */
+    noLocalFiles?: boolean;
     /** `--scope` for --mcp-install / --mcp-uninstall; validated in parseArgv. */
     scope?: McpScope;
     /** `--server` for --mcp-install; validated in parseArgv. */
@@ -165,6 +167,7 @@ export const ARGV_OPTIONS = {
     // MCP
     root: { type: 'string' },
     'no-skills': { type: 'boolean' },
+    'no-local-files': { type: 'boolean' },
     scope: { type: 'string' },
     server: { type: 'string' },
 
@@ -355,6 +358,7 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
         locale: stringOrUndefined(values.locale),
         root: stringOrUndefined(values.root),
         noSkills: values['no-skills'] === true,
+        noLocalFiles: values['no-local-files'] === true,
         scope,
         server,
     };

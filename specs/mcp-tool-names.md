@@ -2,7 +2,7 @@
 
 ## Overview
 
-`@nowline/mcp` names its tools with bare verbs (`validate`, `render`, `read`, `create`) and kebab-case (`list-themes`). Every comparable diagram server names tools in snake_case `verb_noun` form that says what the tool acts on (`save_diagram`, `get_screenshot`, `create_view`). This spec renames the OSS tools to that form. It also writes down the contract between this server and the hosted Nowline Pro server, which this repo owns and the Pro side follows.
+`@nowline/mcp` names its tools with bare verbs (`validate`, `render`, `read`, `create`) and kebab-case (`list-themes`). Every comparable diagram server names tools in snake_case `verb_noun` form that says what the tool acts on (`save_diagram`, `get_screenshot`, `create_view`). This spec renames the OSS tools to that form. It also writes down the contract between this server (Nowline Local) and the hosted server (Nowline), which this repo owns and the hosted side follows.
 
 **Milestone:** m4.17. Depends on m4.8 (`@nowline/mcp`) and m4.16 (the `roadmap` skill names the tools). Source: decision r1.f5 of the r1 estate review (lolay/nowline#245).
 
@@ -12,7 +12,7 @@
 
 - **Bare verbs have no subject.** `read`, `list`, `create`, `update` and `delete` say nothing about what they touch. A user running both connectors gets two `create` tools, one writing a local file and one saving to the cloud, told apart only by the server prefix. `create_roadmap` and a clear description carry the meaning on their own.
 - **Peers agree on the form.** Figma (`get_design_context`, `create_new_file`), Excalidraw (`create_view`, `read_me`), draw.io (`create_diagram`, `get_drawio_reference`), Mermaid Chart (`display_mermaid`, `save_diagram`) and Miro (`board_create`, `content_search`) all use snake_case. MCP itself does not mandate a format; [SEP-986](https://modelcontextprotocol.io/community/seps/986-specify-format-for-tool-names) proposes one and lists snake_case as the common choice.
-- **The Figma model fits.** Figma's desktop server and remote server use the same names where they overlap, and the remote server is a superset. That is the relationship between Nowline and Nowline Pro.
+- **The Figma model fits.** Figma's desktop server and remote server use the same names where they overlap, and the remote server is a superset. That is the relationship between Nowline Local and the hosted Nowline server.
 
 Peer tool lists, as of 2026-12: [Figma](https://developers.figma.com/docs/figma-mcp-server/tools-and-prompts), [Excalidraw](https://claude.com/connectors/excalidraw-app-demo), [draw.io](https://github.com/jgraph/drawio-mcp), [Mermaid Chart](https://claude.com/connectors/mermaid-chart), [Miro](https://developers.miro.com/docs/miro-mcp-tools).
 
@@ -25,39 +25,41 @@ Peer tool lists, as of 2026-12: [Figma](https://developers.figma.com/docs/figma-
 
 ## The contract
 
-This repo owns the contract. The Pro server's spec, `api/specs/mcp.md` in lolay/nowline-commercial, refers to this section and does not restate it. Nowline Pro is a **superset** of Nowline: every tool here exists in Pro, and Pro adds cloud tools.
+This repo owns the contract. The hosted server's own spec refers to this section and does not restate it. The hosted server is a **superset** of the local one: every tool here exists there, and it adds cloud tools.
+
+The hosted server has two tiers on one URL. **Anonymous:** it serves the "same" tools to anyone, with no account, by running the released CLI in hosted mode ([`specs/mcp.md`](./mcp.md) § Hosted mode). **Signed in:** it serves the "redefined" tools and its own Pro-only tools only behind a sign-in that the host triggers lazily, on the first call to one of them. A free user therefore never signs in, and a Pro user never reconnects.
 
 Each OSS tool is in one of two categories:
 
-- **Same.** Works on `source` and returns a result, with no local files involved. Pro serves it under the same name, accepts every OSS argument with the same meaning, and returns the same result shapes. Pro may add optional arguments (such as an `id` to render a saved roadmap) but never removes or reinterprets one. The OSS `inputSchema` and `outputSchema` (published by `tools/list` of the released `@nowline/mcp`) are the reference Pro conforms to.
-- **Redefined.** Works on local files by `path`. Pro is remote and cannot see the user's disk, so it keeps the name and gives it the cloud meaning: the same operation on a cloud roadmap addressed by `id`. Pro owns those arguments.
+- **Same.** Works on `source` and returns a result. Its only local-file inputs are optional (`path`, and `output` or `delivery: "file"` on the tools that write); the hosted server removes them and keeps everything else. It serves the tool under the same name, anonymously, accepts every remaining OSS argument with the same meaning, and returns the same result shapes. It may add optional arguments (such as an `id` to render a saved roadmap) but never removes or reinterprets one other than those file arguments. The OSS `inputSchema` and `outputSchema` (published by `tools/list` of the released `@nowline/mcp`) are the reference it conforms to.
+- **Redefined.** Works on local files by `path`. The hosted server is remote and cannot see the user's disk, so it keeps the name and gives it the cloud meaning behind sign-in: the same operation on a cloud roadmap addressed by `id`. It owns those arguments, and serves none of these tools anonymously.
 
-A Pro-only tool takes a name no OSS tool uses.
+A Pro-only tool takes a name no OSS tool uses, and is served only behind sign-in.
 
-| Purpose | Today | New name | Category | Pro |
+| Purpose | Today | New name | Category | Hosted server |
 |---|---|---|---|---|
 | Check source | `validate` | `validate_roadmap` | same | same |
 | Draw in chat | `render` | `render_roadmap` | same | same |
-| Export a file format | `export` | `export_roadmap` | same | same (Pro returns bytes; it writes no local file) |
+| Export a file format | `export` | `export_roadmap` | same | same (returns bytes; it writes no local file) |
 | Text and AST JSON | `convert` | `convert_roadmap` | same | same |
 | Option vocabulary | `capabilities` | `get_capabilities` | same | same |
 | One vocabulary each | `list-themes`, `list-icons`, `list-locales`, `list-formats`, `list-templates` | `list_themes`, `list_icons`, `list_locales`, `list_formats`, `list_templates` | same | same |
 | DSL reference | `reference` | `get_reference` | same | same |
 | Example roadmaps | `examples` | `get_examples` | same | same |
 | DSL key vocabulary | `schema` | `get_schema` | same | same |
-| Portable link | `share` | `share_roadmap` | redefined | link to a saved cloud roadmap |
+| Portable link | `share` | `share_roadmap` | same | same; may add an optional `id` to link a saved cloud roadmap |
 | Library | `list` | `list_roadmaps` | redefined | the caller's cloud roadmaps |
 | Open one | `read` | `read_roadmap` | redefined | by `id` |
 | Save a new one | `create` | `create_roadmap` | redefined | in the cloud; the agent asks the user before saving |
 | Save changes | `update` | `update_roadmap` | redefined | by `id` |
 | Remove | `delete` | `delete_roadmap` | redefined | by `id` |
-| Find | none | none | Pro only | `search_roadmaps` |
+| Find | none | none | Pro only | `search_roadmaps`, behind sign-in |
 
-`export_roadmap`'s and `render_roadmap`'s file delivery (`output`, `delivery: "file"`) writes to the local disk; Pro returns the bytes inline instead. That is the one exception to "accepts every OSS argument", and it is Pro's to document.
+`share_roadmap` moved from redefined to same: it builds its link entirely on the client from `source`, and only its `path` input is local. `export_roadmap`'s and `render_roadmap`'s file delivery (`output`, `delivery: "file"`) writes to the local disk, and every "same" tool's `path` reads it; the hosted server drops those arguments and returns the bytes inline instead. That is the one exception to "accepts every OSS argument", and `--no-local-files` makes the local server produce exactly that schema (14 tools: the "same" rows above).
 
 Out of scope here: the server display names and registry ids (`specs/releasing.md` § MCP publishing artifacts), resources, prompts and the skill's own name.
 
-**When OSS adds a tool**, it is in the "same" category unless it touches local files, and Pro picks it up. A new tool takes a name under the rules above.
+**When OSS adds a tool**, it is in the "same" category unless it touches local files, and the hosted server picks it up. A new tool takes a name under the rules above.
 
 ## Migration
 

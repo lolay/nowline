@@ -150,6 +150,9 @@ MCP OPTIONS
                           command.
       --no-skills         Don't serve the roadmap Agent Skill through MCP. The
                           Nowline plugin passes this; it has its own copy.
+      --no-local-files    Hosted mode: no file tools, no path or output
+                          arguments, every export returned inline, no Agent
+                          Skill.
       --scope <s>         --mcp-install target: user (default, every
                           project) or project (config files in cwd).
       --server <s>        What --mcp-install registers: self (default, this

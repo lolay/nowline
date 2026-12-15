@@ -8,7 +8,7 @@ The Nowline MCP server exposes the CLI's capabilities to AI agent harnesses thro
 **License:** Apache 2.0.
 **Milestone:** m4.8. Depends on m1 (core), m2a/m2b (CLI/layout/renderer), m3a (LSP — optional for richer navigation tools), m4.7 (`@nowline/browser` + `@nowline/preview-shell` + `@nowline/preview` — required only for the optional MCP Apps UI variant). See [`specs/milestones.md`](./milestones.md) § m4.8.
 
-> **Naming.** Display name **Nowline** (local OSS, no account), now and after the hosted server ships; no "OSS" suffix. Publishing id `nowline` (bare — never `-oss`); registry id `io.nowline/nowline`; `.mcpb` manifest `name: nowline`. The hosted server is **Nowline Pro** (id `nowline-pro`), the same name as the `pro.nowline.io` web app. Enterprise naming is deferred. Full convention: [`specs/releasing.md`](./releasing.md) § MCP publishing artifacts and [`specs/cli-distribution.md`](./cli-distribution.md) § MCP server distribution.
+> **Naming.** Two servers, two display names. This package is **Nowline Local**: local, stdio, no account, every local-file tool; no "OSS" suffix. Its ids did not change with the display name: publishing id `nowline` (bare, never `-oss`), registry id `io.nowline/nowline`, `.mcpb` manifest `name: nowline`, so existing installs keep working. The hosted server at `https://mcp.nowline.io/mcp` is **Nowline** (display name) with listing id `nowline-cloud` (registry id `io.nowline/nowline-cloud`). It runs this package in [hosted mode](#hosted-mode) and needs no account for the source-in, result-out tools; its Pro tools sign in lazily ([Hosted server](#hosted-server-nowline)). Enterprise naming is deferred. Full convention: [`specs/releasing.md`](./releasing.md) § MCP publishing artifacts and [`specs/cli-distribution.md`](./cli-distribution.md) § MCP server distribution.
 
 ## Why MCP (not "just call the CLI")
 
@@ -19,13 +19,13 @@ Shelling out to `nowline` works, but agent harnesses lose:
 - **Resources** — no way to prime the model with the DSL grammar, canonical examples, or conversion guidance before it writes `.nowline`.
 - **Prompts** — no reusable, server-authored workflow templates (create-a-roadmap, fix-these-diagnostics, convert-this-Gantt) the harness can surface as slash-commands.
 
-`@nowline/mcp` wraps `@nowline/core` and the same export capabilities the human-facing `nowline` binary exposes, behind the stable tool names shared with the Nowline Pro MCP contract (see [Shared tool contract](#shared-tool-contract)), with [tool annotations](#tool-annotations) and [structured outputs](#structured-output) so harnesses can reason about each tool's risk and parse results without guessing. It also ships MCP [resources](#resources) (to prime the model) and [prompts](#prompts) (to script the common create / fix / convert workflows). Nowline Pro adds `search` and push/pull over remote storage; the OSS server stays purely local per [Open core](#open-core-boundary).
+`@nowline/mcp` wraps `@nowline/core` and the same export capabilities the human-facing `nowline` binary exposes, behind the stable tool names shared with the hosted server (see [Shared tool contract](#shared-tool-contract)), with [tool annotations](#tool-annotations) and [structured outputs](#structured-output) so harnesses can reason about each tool's risk and parse results without guessing. It also ships MCP [resources](#resources) (to prime the model) and [prompts](#prompts) (to script the common create / fix / convert workflows). The hosted server runs this package without local file access ([Hosted mode](#hosted-mode)) and adds sign-in-gated Pro tools for search and cloud storage; this package itself stays free of network, auth and cloud code per [Open core](#open-core-boundary).
 
 **In-process, not a CLI shell-out.** `@nowline/mcp` runs as a Node process (`npx @nowline/mcp`), the same runtime as the CLI and the VS Code extension host, so it imports the shared `@nowline/export` kernel and `@nowline/core` directly and produces every artifact in-process — there is no `nowline` binary dependency on the canonical path. This is what lets `render_roadmap`/`export_roadmap` honor the byte-for-byte [export-determinism](./export-determinism.md) precedent: the MCP server, the CLI, and the extension all run the *same* kernel, so identical source + inputs yield identical bytes. The `nowline --mcp` power-user path is the one exception — it *is* the CLI hosting the same server code (see [MCP CLI vs MCP Desktop](#mcp-cli-vs-mcp-desktop)).
 
 ## MCP CLI vs MCP Desktop
 
-One codebase, two install wrappers — not two servers.
+One codebase, two install wrappers: not two servers. (The hosted connector is a third way to run the same code, with no install: [Hosted mode](#hosted-mode).)
 
 | Form | What it is | How it installs | Transport |
 |------|------------|-----------------|-----------|
@@ -52,7 +52,7 @@ The Nowline mark appears on every MCP surface that supports icons (MCP spec `202
 
 ## Shared tool contract
 
-Tool names are snake_case `verb_noun` (`render_roadmap`, `list_themes`) and follow the OSS/Pro contract in [`specs/mcp-tool-names.md`](./mcp-tool-names.md): the name table, the naming rules, and which tools Pro serves unchanged and which it redefines. This section holds each tool's arguments and behavior. Nowline Pro is a superset: the "same" tools return the same shapes there, and the tools that touch local files keep their name and take the cloud meaning (a roadmap addressed by `id`).
+Tool names are snake_case `verb_noun` (`render_roadmap`, `list_themes`) and follow the OSS/Pro contract in [`specs/mcp-tool-names.md`](./mcp-tool-names.md): the name table, the naming rules, and which tools the hosted server serves anonymously ("same") and which only behind sign-in ("redefined"). This section holds each tool's arguments and behavior, as this local server runs them. The hosted server serves the "same" tools anonymously with the same shapes, minus the file arguments (`path`, `output`, `delivery: "file"` and `"both"`, which [hosted mode](#hosted-mode) removes); the tools that touch local files exist only here, and the hosted server gives their names the cloud meaning (a roadmap addressed by `id`) only behind sign-in.
 
 | Tool | Args (OSS) | Returns | Notes |
 |------|------------|---------|-------|
@@ -76,7 +76,7 @@ Tool names are snake_case `verb_noun` (`render_roadmap`, `list_themes`) and foll
 
 ### Path roots
 
-The OSS tools take local paths, and every path must land inside an allowed root. The server picks its roots in this order:
+The OSS tools take local paths, and every path must land inside an allowed root. (In [hosted mode](#hosted-mode) there are no paths and no roots; this section does not apply.) The server picks its roots in this order:
 
 1. **`--root <dir>`** (or `allowedRoot` from an embedder of `createMcpServer`): the one root. The client is never asked. The [`.mcpb` bundle](#mcpb-bundle-packaging) relies on this to point the server at the folder picked in Claude Desktop.
 2. **The client's MCP roots.** When the client has the `roots` capability, the server asks on the first tool call that needs a path, as the next table says. Every `file://` root is allowed; relative paths, the default `list_roadmaps` directory, and the default `export_roadmap` output resolve against the **first** root, so a client that lists the project first gets project-relative paths. Non-`file://` roots are ignored.
@@ -103,7 +103,7 @@ Client roots change where paths resolve, not how `export_roadmap` delivers binar
 - Includes are confined to the root the roadmap lies in, as the CLI's `--include-root` confines them ([`dsl.md`](./dsl.md) Include rules 14 and 15): an absolute include, or one that leaves the root before or after symlinks are resolved, is `NL.E0208` and is not read. Inline `source` sits in the primary root.
 - A `logo:` asset must stay in the roadmap's own directory, symlinks resolved; one that leaves it is reported as a missing logo. The check and the read are separate steps, so a root that untrusted users can write to is not safe: a link swapped in during a render is not caught (see [`architecture.md`](./architecture.md#local-asset-resolution) on asset resolution).
 
-Pro-only additions (`search_roadmaps`) and the cloud meaning of the file tools (by `id`) live in [`api/specs/mcp.md`](https://github.com/lolay/nowline-commercial/blob/main/api/specs/mcp.md) in `lolay/nowline-commercial`. This doc covers the OSS local surface only.
+The hosted server's Pro tools (`search_roadmaps`, and the cloud meaning of the file tools by `id`) are not part of this package; [Hosted server](#hosted-server-nowline) says where they sit. This doc covers the OSS surface: local mode, and hosted mode as this package runs it.
 
 ### Tool annotations
 
@@ -133,6 +133,8 @@ Every tool declares an `outputSchema` and returns [structured content](https://m
 - `"inline"` — returns bytes in the response: embedded MCP resource block for `pdf`/`xlsx`/`pptx`, image block for `png`. No file written.
 - `"both"` — writes to disk and also attaches inline bytes.
 - **smart default (no `delivery` specified):** `pdf`/`xlsx`/`pptx`/`png` write to disk when the server has a configured root folder (e.g. the Claude Desktop `.mcpb` bundle with an output folder set); otherwise return inline bytes. Text formats (`svg`/`html`/`mermaid`/`msproj`) always return inline so the host can surface them as downloadable artifacts. This follows the MCP "return a reference, not the bytes" convention — binary bytes bloat context and Claude Desktop silently drops inline binary documents anyway.
+
+In [hosted mode](#hosted-mode) the only delivery is inline: `output` is not an argument and `delivery` accepts only `"inline"`, so every binary export comes back as a resource block or image whatever the format. The hint then points at `share_roadmap` for a link, and says nothing about folders or files.
 
 When no file is written for a binary inline export, a context-aware hint in the response tells agents what to do next: when a root folder is configured, the hint directs agents to omit `delivery` (or use `"file"`) to save to the configured folder; when no root is configured, the hint points at `output:`/`delivery:"file"` and `share_roadmap`. Inline `png` carries no hint.
 
@@ -204,6 +206,21 @@ The server serves the `roadmap` Agent Skill through the MCP [Skills extension](h
 
 No remote transport, no OAuth, no network calls to Lolay infrastructure. The server runs as the user with the user's file permissions.
 
+### Hosted mode
+
+`nowline --mcp --no-local-files` and `npx @nowline/mcp --no-local-files` (`localFiles: false` on `createMcpServer` and `startMcpServer`) run the server with no access to the local filesystem. It is the mode a hosted deployment runs, so that the tools anyone may call can be served from a machine with no user files on it. It changes what the server offers, not how a tool computes:
+
+- **No file tools.** `read_roadmap`, `create_roadmap`, `update_roadmap`, `delete_roadmap` and `list_roadmaps` are not registered, so `tools/list` carries the other 14.
+- **No file arguments.** `validate_roadmap`, `render_roadmap`, `export_roadmap`, `convert_roadmap` and `share_roadmap` lose `path`; `render_roadmap` and `export_roadmap` lose `output`; `export_roadmap`'s `delivery` accepts only `"inline"`. The input schemas are strict, so a call that still passes one is an input error rather than silently ignored.
+- **Inline delivery.** Every binary export comes back in the response ([Structured output](#structured-output) § export delivery). `rootConfigured` is never true.
+- **No roots.** The server never asks the client for roots, and `--root` has no effect on what tools may read.
+- **No real paths.** Paths in diagnostics and in the AST's `uri` are under a made-up root (`/nowline`), so the server's own working directory is never reported.
+- **No file reads from source.** An `include` is refused (`NL.E0209`) and a `logo:` file is not read, because inline `source` would otherwise resolve them against the server's working directory.
+- **No skill.** The `roadmap` Agent Skill is not served ([Skills](#skills)): it teaches the file tools and `delivery: "file"`, which this mode removes. `--no-local-files` implies `--no-skills`.
+- **`instructions`.** The server `instructions` text carries no file-delivery guidance: no auto-save, no configured folder, no `output`.
+
+Everything else is unchanged: the same results and structured errors, resources, prompts, and the MCP Apps preview (`ui://nowline/preview-v2`). The Streamable HTTP guard in [Transport](#transport) is unchanged too: a hosted deployment starts the server with `--port` on loopback and puts its own front door (limits, logging, sign-in) in front, so `Host` and `Origin` are rewritten there, not relaxed here. Hosted mode adds no network, auth or cloud code to this package; the front door is not part of it ([Open core](#open-core-boundary)).
+
 ## Optional MCP Apps UI variant
 
 When the harness supports the MCP Apps interactive-UI protocol (SEP-1865), `render_roadmap` auto-renders an in-chat preview on hosts that advertise the `io.modelcontextprotocol/ui` extension. The wiring follows the official four-piece model:
@@ -259,7 +276,9 @@ gh secret set ANTHROPIC_API_KEY --repo lolay/nowline --env claude-mcp
 
 ## Harness coverage (OSS tier only)
 
-The OSS local server ships wherever a harness can run a **local** stdio server with filesystem access. Web-only harnesses (ChatGPT web, Gemini app/Spark, MS Copilot) have no local runtime and are out of scope here — they use Nowline Pro instead.
+The OSS local server ships wherever a harness can run a **local** stdio server with filesystem access. Web-only harnesses (ChatGPT web, Gemini app/Spark, MS Copilot) have no local runtime and are out of scope for this table.
+
+The hosted connector (Nowline, `https://mcp.nowline.io/mcp`) is the route for hosts that run no local process: Claude on the web and on mobile, and cloud Claude Code sessions, add it as a custom connector with no account and get the source-in, result-out tools and the in-chat preview. It is not in the table below because it has no install form, and it serves no local files; a harness that can run a local server still uses Nowline Local for those.
 
 | Harness | OSS install form | Config / marketplace | CI (m4.9) |
 |---------|------------------|----------------------|-----------|
@@ -297,7 +316,7 @@ Both launch `npx -y @nowline/mcp@latest --no-skills`, like `gemini-extension.jso
 
 Where each harness starts the server matters, because the OSS server resolves file paths against its working directory ([Shared tool contract](#shared-tool-contract)). Claude Code starts plugin stdio servers in the project directory, which is what the server expects, so the plugin needs no `--root` on either protocol era. The server also honors the client's MCP roots ([Path roots](#path-roots)), which covers a harness that starts it elsewhere but tells it where the project is: pushed `roots/list` on 2025, multi round-trip on `2026-07-28` (roots there are deprecated, so this is a bridge, not the long-term answer). Codex does neither: it starts plugin servers in the plugin's install cache (`~/.codex/plugins/cache/nowline/nowline/<version>`), and as of Codex 0.164.0 its `initialize` advertises no `roots` capability and it answers `roots/list` with an empty list, so in Codex `read_roadmap`/`list_roadmaps`/`create_roadmap` see the cache rather than the project. Codex's `2026-07-28` support is reported opt-in from 0.147.0 (third-party sources only; not verified here); whether it answers roots by multi round-trip is unverified, and the plugin is unchanged either way. Codex users should register the server with `nowline --mcp-install codex` instead: a `config.toml` server with no `cwd` starts in the directory Codex runs in. Copilot CLI's working directory for a plugin server is not documented and couldn't be checked here (no `copilot` binary on the runner), so it is unverified. Neither manifest carries `--root`: a plugin manifest can't name the user's project in any harness-neutral way (there is no shared variable for it), so a fixed `--root` would pin every user to one path. A plugin manifest can't set a platform-specific command, so on native Windows, where a harness can't spawn `npx` without `cmd /c`, `nowline --mcp-install` is the fallback.
 
-The OSS plugin is not submitted to Anthropic's plugin directory; the repo marketplace is its only listing. The repo marketplace lists OSS plugins only. Nowline Pro, and any other hosted Nowline service (such as the free viewer at `free.nowline.io`, which consumes the OSS packages but isn't part of OSS), publishes from the proprietary side: Anthropic's directory or a proprietary marketplace, never this one. A Nowline Pro plugin takes the id `nowline-pro`, which also keeps it installable next to the OSS plugin: two plugins with the same name can't be installed side by side, because each one's MCP servers and skills are namespaced by its name.
+The OSS plugin is not submitted to Anthropic's plugin directory; the repo marketplace is its only listing. The repo marketplace lists OSS plugins only. The hosted Nowline server, and any other hosted Nowline service (such as the free viewer at `free.nowline.io`, which consumes the OSS packages but isn't part of OSS), publishes from the proprietary side: Anthropic's directory or a proprietary marketplace, never this one. A plugin for the hosted server takes the id `nowline-cloud`, which also keeps it installable next to the OSS plugin: two plugins with the same name can't be installed side by side, because each one's MCP servers and skills are namespaced by its name.
 
 Distribution detail (release pipeline, naming ids, `.mcpb` build): [`specs/cli-distribution.md`](./cli-distribution.md) § MCP server distribution and [`specs/releasing.md`](./releasing.md) § MCP publishing artifacts.
 
@@ -338,14 +357,20 @@ Capabilities other diagram MCP servers ship that Nowline's OSS server deliberate
 
 Per [`specs/principles.md`](./principles.md) § Open core:
 
-- `@nowline/mcp` is **purely local** — no network code, no auth, no proprietary dependencies, no cloud endpoints.
-- Push/pull to cloud is **not** implemented inside this package. A user who needs both local files and cloud storage runs **two connectors**: Nowline (this server) and Nowline Pro (remote, OAuth). The agent calls `read_roadmap` on this server and `create_roadmap` or `update_roadmap` on the cloud connector with the returned `source` — or opens the file in the Nowline Pro web editor. See [`api/specs/mcp.md`](https://github.com/lolay/nowline-commercial/blob/main/api/specs/mcp.md) in `lolay/nowline-commercial` § Push/pull.
+- `@nowline/mcp` is **purely local code**: no network code, no auth, no proprietary dependencies, no cloud endpoints. Hosted mode removes capabilities; it adds none.
+- Push/pull to cloud is **not** implemented inside this package. A user who needs both local files and cloud storage runs **two connectors**: Nowline Local (this server) and Nowline (the hosted server, signed in). The agent calls `read_roadmap` on this server and the cloud tools on the hosted one with the returned `source`.
+- The hosted server runs this package's CLI in `--no-local-files` mode, as a separate process behind a proprietary front door that adds limits, logging and sign-in. Nothing in that front door lives in this repo, and `nowline` never pushes to or triggers it: the hosted side pulls a released CLI binary ([`AGENTS.md`](../AGENTS.md#oss-boundary-invariant)).
 
-The OSS package may carry a **docs-only** forward pointer ("upgrade to Nowline Pro for OAuth-gated cloud roadmaps") — text only, no commercial wiring.
+The OSS package may carry a **docs-only** pointer to the hosted server (text only, no commercial wiring).
 
-## Nowline Pro (forward pointer)
+## Hosted server (Nowline)
 
-Lolay also ships a hosted MCP server — **Nowline Pro** — that exposes the same tool names over remote HTTP with OAuth, operates on cloud-stored roadmaps, and adds `search_roadmaps`. It requires a Nowline Pro account. Spec, cross-tier matrix, and commercial distribution ownership: [`api/specs/mcp.md`](https://github.com/lolay/nowline-commercial/blob/main/api/specs/mcp.md) in `lolay/nowline-commercial`.
+Lolay also ships a hosted MCP server, display name **Nowline**, at `https://mcp.nowline.io/mcp`. One URL serves two tiers:
+
+- **Anonymous.** Anyone adds it as a connector with no account and gets this package's "same" tools ([`specs/mcp-tool-names.md`](./mcp-tool-names.md)) and the MCP Apps preview, from the released CLI run in [hosted mode](#hosted-mode). It saves nothing and holds no user data.
+- **Pro tools, signed in lazily.** Saving, search and cloud editing are Pro tools on the same server: the "redefined" tools by `id`, plus `search_roadmaps`. A call to one without a sign-in gets an HTTP 401, which Claude turns into a Connect card in the conversation, so a free user never signs in and a Pro user never reconnects. A signed-in user without a subscription gets a tool error with the upgrade link, not a 403, which would loop the sign-in. This tier is a later milestone; until it ships the server lists only anonymous tools.
+
+The hosted side is proprietary and ships from there: the service, its sign-in, its listings (registry id `io.nowline/nowline-cloud`, listing id `nowline-cloud`) and its cloud tools. This repo owns the tool contract the hosted server follows and the CLI it runs.
 
 ## Local development
 
@@ -358,6 +383,9 @@ nowline --mcp
 
 # Optional local Streamable HTTP
 nowline --mcp --port 6789
+
+# Hosted mode: no file tools, every export inline
+nowline --mcp --port 6789 --no-local-files
 ```
 
 No account, no API keys, no cloud project. Operates on the developer's local `.nowline` files with their file permissions.
@@ -369,5 +397,5 @@ No account, no API keys, no cloud project. Operates on the developer's local `.n
 - CLI `--mcp` mode flag: [`specs/cli.md`](./cli.md)
 - Release + naming convention: [`specs/releasing.md`](./releasing.md) § MCP publishing artifacts
 - Per-channel distribution: [`specs/cli-distribution.md`](./cli-distribution.md) § MCP server distribution
-- Pro counterpart + full OSS-vs-Pro matrix: [`api/specs/mcp.md`](https://github.com/lolay/nowline-commercial/blob/main/api/specs/mcp.md) in `lolay/nowline-commercial`
+- The hosted server and its two tiers: [Hosted server](#hosted-server-nowline); the contract it follows: [`specs/mcp-tool-names.md`](./mcp-tool-names.md)
 - Export delivery prior art + per-client behavior matrix (so we don't re-research it): [`specs/mcp-export-references.md`](./mcp-export-references.md)

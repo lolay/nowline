@@ -304,6 +304,7 @@ describeBuilt('CLI --mcp flag (requires `pnpm build`)', () => {
     it.each([
         [[], true],
         [['--no-skills'], false],
+        [['--no-local-files'], false],
     ])('nowline --mcp %j declares the Skills extension: %s', async (flags, declared) => {
         const [init] = (await mcpSession(
             ['--mcp', ...flags],
@@ -323,6 +324,33 @@ describeBuilt('CLI --mcp flag (requires `pnpm build`)', () => {
         const extensions = init.result?.capabilities?.extensions ?? {};
         expect('io.modelcontextprotocol/skills' in extensions).toBe(declared);
     });
+
+    // The hosted front door starts `nowline --mcp --no-local-files`: the flag
+    // reaches the same server `npx @nowline/mcp --no-local-files` starts.
+    it.each([
+        [[], true],
+        [['--no-local-files'], false],
+    ])(
+        'nowline --mcp %j gives file-delivery guidance in its instructions: %s',
+        async (flags, guided) => {
+            const [init] = (await mcpSession(
+                ['--mcp', ...flags],
+                [
+                    {
+                        jsonrpc: '2.0',
+                        id: 1,
+                        method: 'initialize',
+                        params: {
+                            protocolVersion: '2025-06-18',
+                            capabilities: {},
+                            clientInfo: { name: 'nowline-cli-test', version: '0.0.1' },
+                        },
+                    },
+                ],
+            )) as [{ result?: { instructions?: string } }];
+            expect(/configured folder/.test(init.result?.instructions ?? '')).toBe(guided);
+        },
+    );
 
     it('--mcp --port with a non-numeric value exits 2', async () => {
         const result = await runCliBuilt(['--mcp', '--port', 'abc']);

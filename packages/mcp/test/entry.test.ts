@@ -53,11 +53,22 @@ describeBuilt('npx @nowline/mcp flags (requires a build)', () => {
     it.each([
         [[], true],
         [['--no-skills'], false],
+        [['--no-local-files'], false],
     ])('%j declares the Skills extension: %s', async (flags, declared) => {
         const reply = (await firstReply(flags, initialize)) as {
             result: { capabilities: { extensions?: Record<string, unknown> } };
         };
         const extensions = reply.result.capabilities.extensions ?? {};
         expect('io.modelcontextprotocol/skills' in extensions).toBe(declared);
+    });
+
+    it.each([
+        [[], true],
+        [['--no-local-files'], false],
+    ])('%j gives file-delivery guidance in its instructions: %s', async (flags, guided) => {
+        const reply = (await firstReply(flags, initialize)) as {
+            result: { instructions?: string };
+        };
+        expect(/configured folder/.test(reply.result.instructions ?? '')).toBe(guided);
     });
 });
