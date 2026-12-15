@@ -11,7 +11,7 @@
 // always gives the same ids. A DrawingML group never carries a child
 // transform: PowerPoint does not scale text or line widths through one.
 
-import { estimateTextWidth } from '@nowline/layout';
+import { fontTextWidth } from './font-width.js';
 import { escapeAttr, escapeXml } from './ooxml.js';
 import {
     arcToSegments,
@@ -391,6 +391,8 @@ const SHIFTED_RUN_SCALE = 1.6;
 // Arial: ascender 1854/2048 em; hhea line height (1854 + 434 + 67)/2048 em.
 const ASCENT_EM = 0.905;
 const LINE_HEIGHT_EM = 1.15;
+/** Text box width over the text's measured width, so rounding never wraps a line in Google Slides. */
+const WRAP_SLACK = 1.05;
 /** Drops the characters XML 1.0 cannot carry (most control characters, U+FFFE, U+FFFF). */
 function stripIllegalXml(text: string): string {
     let out = '';
@@ -929,10 +931,20 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
 
             const fs = seg.style.fontSize * s;
             if (!(fs > 0)) continue;
-            const width = runs.reduce(
-                (w, r) => w + estimateTextWidth(r.text, r.style.fontSize * s),
-                0,
-            );
+            // The real width in the font the run names, with slack: Google
+            // Slides wraps at the box edge whatever `wrap` says.
+            const width =
+                runs.reduce(
+                    (w, r) =>
+                        w +
+                        fontTextWidth(
+                            r.text,
+                            r.style.fontSize * s,
+                            r.style.fontWeight >= 600,
+                            r.style.mono,
+                        ),
+                    0,
+                ) * WRAP_SLACK;
             const [bx, by] = apply(ctx.ctm, seg.x, seg.y);
             const anchor = seg.style.textAnchor;
             const left = anchor === 'middle' ? bx - width / 2 : anchor === 'end' ? bx - width : bx;
