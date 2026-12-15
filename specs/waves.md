@@ -1092,14 +1092,15 @@ One line of 10 px `wave.labelText` at the chart origin: a hatch swatch with `Bac
 | Element | Stroke | Light | Dark | Grayscale | Span | Layer |
 |---|---|---|---|---|---|---|
 | Grid (major) | 1 px solid | `#cbd5e1` | `#475569` | `#bdbdbd` | tick panel to chart bottom | under bars |
-| **Wave boundary** | **2 px solid** | **`#5eead4`** (pale teal) | **`#0d9488`** | **`#828282`** | strip top to last lane | under bars |
+| **Wave boundary** | **2 px solid** | **`#c4b5fd`** (pale violet) | **`#c084fc`** (purple) | **`#828282`** | strip top to last lane | under bars |
 | Wave crossing | 1 px `2 2` | boundary colour | boundary colour | boundary colour | one background bar | over bars |
 | Anchor cut | 1 px `1 3` | `#64748b` | theme `anchorDiamond.cutLine` | theme | diamond to last lane | over bars |
 | Milestone cut | 2 px `6 4`, round caps | `#1e1b4b` (indigo) | `#a5b4fc` | `#2a2a2a` | diamond to last lane | over bars |
 | Now-line | solid, with pill | red | red | theme `nowline.stroke` | pill to bottom | topmost |
 
-- **Dark theme.** Teal keeps the boundary distinct from the indigo milestone cut, whose `cutLineNormal` is `#a5b4fc` there.
-- **Light theme.** The boundary is a pale teal, deliberately soft so that a line in every wave column does not dominate a many-wave chart. Its luminance is close to the grid's (about 1.0:1 against `gridLine`), so the 2 px weight and the hue carry the difference; it keeps about 1.4:1 against the lane tints.
+- **Hue.** Waves are violet because no status colour (emerald, blue, amber, red, slate) uses it, so a wave never reads as a status.
+- **Dark theme.** The boundary is purple-400 rather than violet: the pinker hue keeps it distinct from the indigo milestone cut (`cutLineNormal` `#a5b4fc`) by colour, not only by dash.
+- **Light theme.** The boundary is a pale violet, deliberately soft so that a line in every wave column does not dominate a many-wave chart. Its luminance is close to the grid's (about 1.2:1 against `gridLine`), so the 2 px weight and the hue carry the difference; it keeps about 1.8:1 against the lane tints.
 - **Grayscale.** The boundary differs from the grid by weight and tone (about 2:1), and from the milestone cut by dash.
 
 ### 9.7 Groups that carry `wave:`
@@ -1144,11 +1145,11 @@ A new `wave` group goes into `packages/layout/src/themes/shape.ts`, with values 
 
 | Token | light | dark | grayscale |
 |---|---|---|---|
-| `wave.stripFill` | `#f0fdfa` | `#042f2e` | `#fafafa` |
-| `wave.stripFillAlt` | `#ccfbf1` | `#134e4a` | `#e0e0e0` |
-| `wave.labelText` | `#134e4a` | `#99f6e4` | `#212121` |
-| `wave.labelMuted` | `#0f766e` | `#5eead4` | `#616161` |
-| `wave.boundary` | `#5eead4` | `#0d9488` | `#828282` |
+| `wave.stripFill` | `#f5f3ff` | `#3b1580` | `#fafafa` |
+| `wave.stripFillAlt` | `#ede9fe` | `#2e1065` | `#e0e0e0` |
+| `wave.labelText` | `#3b0764` | `#ddd6fe` | `#212121` |
+| `wave.labelMuted` | `#6d28d9` | `#c4b5fd` | `#616161` |
+| `wave.boundary` | `#c4b5fd` | `#c084fc` | `#828282` |
 | `wave.hatch` | `#0f172a` | `#0f172a` | `#000000` |
 | `wave.hatchOnDark` | `#ffffff` | `#ffffff` | `#ffffff` |
 

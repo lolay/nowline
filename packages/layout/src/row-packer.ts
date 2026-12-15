@@ -71,6 +71,10 @@ export interface ItemPlacementInput {
      *  whose arrow starts at one of them never bumps this item: rows
      *  never move up, so that item would follow it down. */
     pendingIds?: ReadonlySet<string>;
+    /** `contentOffsetY` of the row, when this item opens it: how far below
+     *  the row's top its bars sit, to meet a titled block that joins the
+     *  row later. 0 when omitted. */
+    rowOffsetIfNew?: number;
 }
 
 /** Result of a `placeItem` query. */
@@ -143,6 +147,8 @@ export class RowPacker {
     private readonly opts: RowPackerOptions;
     /** Rightmost `BlockCommitInput.paintedRight` committed so far. */
     private paintedRightX: number;
+    /** Index of the last row a child committed to; -1 before the first. */
+    private lastCommittedRow = -1;
 
     constructor(opts: RowPackerOptions) {
         this.opts = opts;
@@ -166,6 +172,8 @@ export class RowPacker {
      */
     placeItem(input: ItemPlacementInput): ItemPlacement {
         const last = this.rows[this.rows.length - 1];
+        const offset = input.rowOffsetIfNew ?? 0;
+        if (this.isEmpty(this.rows.length - 1)) last.contentOffsetY = offset;
         const fits =
             input.desiredStart >= last.rightEdge &&
             input.desiredStart >= last.spillX &&
@@ -173,7 +181,7 @@ export class RowPacker {
             !this.rowCrossesOwnCorridor(last, input);
         const row = fits
             ? last
-            : this.appendRow(Math.max(this.opts.minRowHeight, input.predictedHeight));
+            : this.appendRow(Math.max(this.opts.minRowHeight, input.predictedHeight), offset);
         return { rowIndex: this.rows.length - 1, y: row.y + row.contentOffsetY };
     }
 
@@ -186,11 +194,13 @@ export class RowPacker {
      *
      * A joined block's first bar must sit level with the row's
      * (`contentOffsetY`); the caller checks that once the block is placed and
-     * calls `placeBlockOnFreshRow()` when it does not.
+     * calls `placeBlockOnFreshRow()` when it does not. `rowOffsetIfNew` is
+     * the `contentOffsetY` of a row this block opens (see `placeItem`).
      */
-    placeBlock(desiredStart: number): BlockPlacement {
+    placeBlock(desiredStart: number, rowOffsetIfNew = 0): BlockPlacement {
         const last = this.rows[this.rows.length - 1];
         if (last.rightEdge <= this.opts.laneLeftX) {
+            if (this.isEmpty(this.rows.length - 1)) last.contentOffsetY = rowOffsetIfNew;
             return { rowIndex: this.rows.length - 1, y: last.y, joined: false };
         }
         if (
@@ -200,12 +210,12 @@ export class RowPacker {
         ) {
             return { rowIndex: this.rows.length - 1, y: last.y, joined: true };
         }
-        return this.placeBlockOnFreshRow();
+        return this.placeBlockOnFreshRow(rowOffsetIfNew);
     }
 
     /** Append a row for a block that cannot share the last one. */
-    placeBlockOnFreshRow(): BlockPlacement {
-        const fresh = this.appendRow(this.opts.minRowHeight);
+    placeBlockOnFreshRow(rowOffsetIfNew = 0): BlockPlacement {
+        const fresh = this.appendRow(this.opts.minRowHeight, rowOffsetIfNew);
         return { rowIndex: this.rows.length - 1, y: fresh.y, joined: false };
     }
 
@@ -226,6 +236,7 @@ export class RowPacker {
         );
         row.rightEdge = input.logicalEnd;
         row.spillX = input.spillReservation ?? this.opts.laneLeftX;
+        this.lastCommittedRow = input.rowIndex;
     }
 
     /**
@@ -239,6 +250,7 @@ export class RowPacker {
         row.rightEdge = input.blockEnd;
         row.spillX = input.spillReservation ?? this.opts.laneLeftX;
         row.headerClearX = Math.max(row.headerClearX, input.headerClearX ?? this.opts.laneLeftX);
+        this.lastCommittedRow = input.rowIndex;
         if (input.paintedRight !== undefined && input.paintedRight > this.paintedRightX) {
             this.paintedRightX = input.paintedRight;
         }
@@ -290,14 +302,19 @@ export class RowPacker {
         );
     }
 
-    private appendRow(height: number): PackedRow {
+    /** True while no child has committed to the row. */
+    private isEmpty(rowIndex: number): boolean {
+        return rowIndex > this.lastCommittedRow;
+    }
+
+    private appendRow(height: number, contentOffsetY = 0): PackedRow {
         const last = this.rows[this.rows.length - 1];
         const r: PackedRow = {
             y: last.y + last.height,
             height,
             rightEdge: this.opts.laneLeftX,
             spillX: this.opts.laneLeftX,
-            contentOffsetY: 0,
+            contentOffsetY,
             headerClearX: this.opts.laneLeftX,
         };
         this.rows.push(r);

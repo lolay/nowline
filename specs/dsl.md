@@ -230,7 +230,7 @@ swimlane platform
 - **Implicit join on dedent** — when the parallel block ends, the next sibling (`integration`) waits for all parallel children to complete.
 - Parallel with no subsequent sibling: parallel tracks float to completion independently.
 - Parallel follows the universal `[id] ["title"]` pattern (both optional).
-- **Drawing** — a parallel is drawn like a group (below), above and around its tracks, which stack top to bottom in its body; its header bracket is `dashed` by default. See `specs/rendering.md` "Parallel and Group Rendering".
+- **Drawing** — a parallel is drawn like a group (below), above and around its tracks, which stack top to bottom in its body (a track that starts once everything on the last row has ended shares that row); its header bracket is `dashed` by default. See `specs/rendering.md` "Parallel and Group Rendering".
 
 #### `group` — sequential item bundle
 

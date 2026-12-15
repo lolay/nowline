@@ -111,10 +111,10 @@ milestone m "M" after:[a1, long]`);
         expect(children[1].box.y).toBeGreaterThan(children[0].box.y);
     });
 
-    it('a titled group after an item: its bars would sit a header band lower', async () => {
+    it('a titled group after an item whose title spills past its bar', async () => {
         const children = await lane(`  item k "Kickoff" duration:2w
   group g "Support"
-    item r "Runbook" duration:4w`);
+    item rb "Runbook" duration:4w`);
         expect(children[1].box.y).toBeGreaterThan(children[0].box.y);
     });
 
@@ -127,6 +127,83 @@ milestone m "M" after:[a1, long]`);
         );
         const integrate = children.flatMap(bars).find((b) => b.id === 'i');
         expect(integrate?.box.y).toBe(children[0].box.y);
+    });
+});
+
+describe('bare items lower to meet a titled block', () => {
+    it('a titled group after an item joins its row; the item drops to the group bars', async () => {
+        const [k, g] = await lane(`  item k "Kickoff" duration:4w
+  group g "Support"
+    item rb "Runbook" duration:4w`);
+        expect(g.box.y).toBeLessThan(k.box.y);
+        expect(bars(g)[0].box.y).toBe(k.box.y);
+    });
+
+    it('every item already on the row drops, and one after the group sits level too', async () => {
+        const [a, b, g, c] = await lane(`  item a "Alpha" duration:4w
+  item b "Bravo" duration:4w
+  group g "Support"
+    item rb "Runbook" duration:4w
+  item c "Charlie" duration:4w`);
+        const level = bars(g)[0].box.y;
+        expect([a.box.y, b.box.y, c.box.y]).toEqual([level, level, level]);
+    });
+});
+
+describe('parallel tracks share a row', () => {
+    async function tracks(body: string) {
+        const [par] = await lane(`  parallel p
+${body}`);
+        return (par as PositionedParallel).children;
+    }
+
+    it('a titled group that starts after an item track ends joins its row, bars level', async () => {
+        const [item, group] = await tracks(`    item a "A" duration:2w
+    group g "Later"
+      item g1 "G1" duration:2w after:2026-01-26`);
+        const [g1] = bars(group);
+        expect(group.box.x).toBeGreaterThanOrEqual(item.box.x + item.box.width);
+        // The item moves down to the group's bars, under its header band.
+        expect(item.box.y).toBe(g1.box.y);
+        expect(group.box.y).toBeLessThan(item.box.y);
+    });
+
+    it('an item track after a titled group lowers itself to the group bars', async () => {
+        const [group, item] = await tracks(`    group g "First"
+      item g1 "G1" duration:2w
+    item b "B" duration:2w after:2026-02-02`);
+        expect(item.box.y).toBe(bars(group)[0].box.y);
+    });
+
+    it('a track that starts while the last row runs opens its own row', async () => {
+        const [a, b] = await tracks(`    item a "A" duration:4w
+    item b "B" duration:2w after:2026-01-12`);
+        expect(b.box.y).toBeGreaterThan(a.box.y + a.box.height);
+    });
+
+    it('bars on a shared row grow to the tallest one', async () => {
+        const [a, group] = await tracks(`    item a "A\\nwith\\nthree lines" duration:4w
+    group g "Later"
+      item g1 "G1" duration:4w after:2026-02-09`);
+        expect(bars(group)[0].box.y).toBe(a.box.y);
+        expect(bars(group)[0].box.height).toBe((a as PositionedItem).box.height);
+    });
+
+    it('a track joins the topmost row it fits on, above a track written before it', async () => {
+        const [a, b, c] = await tracks(`    item a "A" duration:2w
+    item b "B" duration:6w
+    item c "C" duration:2w after:2026-01-26`);
+        expect(b.box.y).toBeGreaterThan(a.box.y);
+        expect(c.box.y).toBe(a.box.y);
+    });
+
+    it('a titled group joining the top row moves the rows below it down', async () => {
+        const [a, b, g] = await tracks(`    item a "A" duration:2w
+    item b "B" duration:6w
+    group g "Later"
+      item g1 "G1" duration:2w after:2026-01-26`);
+        expect(bars(g)[0].box.y).toBe(a.box.y);
+        expect(b.box.y).toBeGreaterThanOrEqual(a.box.y + a.box.height);
     });
 });
 

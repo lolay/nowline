@@ -73,7 +73,7 @@
             "icu": false
         },
         "dependencies:html": {
-            "node": "3a1b68746ce019bf426200234b11c912c3422df09a2d0ddd8f7bc825ff3f3137",
+            "node": "c28db681c3400fc8acd54917dc83cc6c80485f236b9093bb47abf305b822b8d5",
             "icu": true
         },
         "dependencies:json": {
@@ -89,16 +89,16 @@
             "icu": false
         },
         "dependencies:pdf": {
-            "node": "5b60017d5601449ca59d3952a1e09010baa7d777fa7a959f087313bc9be0562c",
+            "node": "b8f540786e71119cb8f3731d782b03e03170c059163bf94555b9cace8f9878c1",
             "icu": true,
-            "cli": "8bda00eca00e46741ac68b8cbeafe0aca10aaf80148bc4384a23c3816498c919"
+            "cli": "bd988073968892593134de0d43e1348cb8842f1fa563643e1d4d56d7de579a90"
         },
         "dependencies:png": {
-            "node": "674d05c18ee0bcb88faf99d4feab757e8b212fd5ed61fa739bf979d37e809a0f",
+            "node": "970b5cc3269f00acd9620a1bda15d4eaf98434de7e5c2682e649534e1983dd52",
             "icu": true
         },
         "dependencies:svg": {
-            "node": "14c813df57cc094423ccc3e8292e0ffad2d60c0b3061763e9fe70d30bbf07ae9",
+            "node": "5b98828210373eca6c5b0aff7b0a45b2ee79fedbb52e0086144175b9d3ea3b00",
             "icu": true
         },
         "dependencies:xlsx": {
@@ -337,7 +337,7 @@
             "icu": false
         },
         "waves:html": {
-            "node": "37b7b294544b45b46c5137c54538b9f7b53e7cd5f786e367c4d800f3567084e4",
+            "node": "9da9d768564826b56a095e5648b30bae0dace4eb2fd3a38914b60e80bd2a4a79",
             "icu": true
         },
         "waves:json": {
@@ -353,16 +353,16 @@
             "icu": false
         },
         "waves:pdf": {
-            "node": "c07490f4d48292f393aa13f7b5f62b965ae6823ca0c2d45019c558fdf70e0502",
+            "node": "6ff3addcd3f163916dcd017057febc0ea63efedb3373f42fea0ff7f9e8f7e473",
             "icu": true,
-            "cli": "87975ae7b3e279bd97722f25d6a900ec3bd7ef741fa62bc40e00dff5b89aa7af"
+            "cli": "031c7e819baaabc46c0093e537ca63ba5010cb95bd9f7145ab2ddae999785ec6"
         },
         "waves:png": {
-            "node": "d9e2fffdb09129b1b47241afe9a66f81260933b690471023f56f5d8745bf2e0a",
+            "node": "3b6651abb033e648499e2828614c1486d8ab9241774f9bff6f0ee8118532d44c",
             "icu": true
         },
         "waves:svg": {
-            "node": "009daddd3df5c60e8d2cac1841eee1554b5c879ea43c4d7881fb4aa6e46c1aef",
+            "node": "522c546951c564ebd395448c7f46e9efc1890908cfbf0a11603a713266d73b3d",
             "icu": true
         },
         "waves:xlsx": {
