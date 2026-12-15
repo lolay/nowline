@@ -1,6 +1,6 @@
 # Nowline plugin
 
-Gives an AI agent the Nowline MCP server ([`@nowline/mcp`](../../packages/mcp/)): tools to create, validate, render, and export `.nowline` roadmaps, plus the DSL reference as MCP resources, and a `roadmap` skill that tells the agent how to use them. The server runs locally over stdio and needs Node 22 or later on `PATH` (the plugin starts it with `npx -y @nowline/mcp@latest --no-skills`).
+Gives an AI agent the Nowline Local MCP server ([`@nowline/mcp`](../../packages/mcp/)): tools to create, validate, render, and export `.nowline` roadmaps, plus the DSL reference as MCP resources, and a `roadmap` skill that tells the agent how to use them. The server runs locally over stdio and needs Node 22 or later on `PATH` (the plugin starts it with `npx -y @nowline/mcp@latest --no-skills`).
 
 ## Install
 

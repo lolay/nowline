@@ -19,7 +19,7 @@ npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills]
 | `--no-skills` | Don't serve the `roadmap` Agent Skill through the MCP Skills extension. |
 | `--version`, `--help` | Print the version, or the usage. |
 
-`nowline --mcp` is the same server from the `nowline` CLI, with the same flags. To register it with an agent, run `nowline --mcp-install`, or install the [Nowline plugin](../../plugins/nowline/README.md).
+`nowline --mcp` is the same server from the `nowline` CLI, with the same flags. To register it with an agent, run `nowline --mcp-install`, or install the [Nowline plugin](../../plugins/nowline/README.md). Clients list the server as **Nowline Local**; its id, `io.nowline/nowline`, is unchanged.
 
 ## Tools
 
