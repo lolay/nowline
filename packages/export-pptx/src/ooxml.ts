@@ -36,6 +36,7 @@ export interface Relationship {
 /** Relationship type URIs: `R` of the design's relationships table. */
 export const REL_TYPE = {
     hyperlink: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink',
+    image: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image',
 } as const;
 
 function relationships(items: readonly Relationship[]): string {
@@ -83,14 +84,23 @@ const OVERRIDES: ReadonlyArray<readonly [string, string]> = [
     ['/ppt/tableStyles.xml', `${CT}tableStyles+xml`],
 ];
 
-export function contentTypesXml(): string {
+/** `Default` content types for the media extensions a deck uses, in this fixed order. */
+const MEDIA_TYPES: ReadonlyArray<readonly [string, string]> = [
+    ['png', 'image/png'],
+    ['jpeg', 'image/jpeg'],
+];
+
+export function contentTypesXml(mediaExtensions: ReadonlySet<string> = new Set()): string {
+    const media = MEDIA_TYPES.filter(([ext]) => mediaExtensions.has(ext))
+        .map(([ext, type]) => `<Default Extension="${ext}" ContentType="${type}"/>`)
+        .join('');
     const overrides = OVERRIDES.map(
         ([part, type]) => `<Override PartName="${part}" ContentType="${type}"/>`,
     ).join('');
     return (
         `${DECL}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
-        '<Default Extension="xml" ContentType="application/xml"/>' +
+        `<Default Extension="xml" ContentType="application/xml"/>${media}` +
         `${overrides}</Types>`
     );
 }

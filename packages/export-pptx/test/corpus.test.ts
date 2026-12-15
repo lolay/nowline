@@ -1,8 +1,8 @@
 // The translator over every `.nowline` file under examples/ and tests/ (89
 // today, each of which renders standalone): the portable SVG is translated and
-// checked against the SVG itself. Every visible element is one shape or is
-// on the design's m2 list, no m1 element gives a notice, and the group count
-// is the `data-id` count.
+// checked against the SVG itself. Every visible element is one shape, no
+// element gives a notice (icons and logos included), and the group count is
+// the `data-id` count plus one per icon or logo `svg`.
 
 import { describe, expect, it } from 'vitest';
 import { parseSvg, type SvgElement } from '../src/svg-parse.js';
@@ -12,8 +12,8 @@ import { assertWellFormed } from './xml.js';
 
 const files = [...(await nowlineFiles('examples')), ...(await nowlineFiles('tests'))];
 
-/** Elements whose subtree is m2 or never drawn: nothing inside them counts. */
-const OPAQUE = new Set(['defs', 'svg', 'title', 'desc', 'image']);
+/** Elements that are never drawn (paint servers and filters live in `defs`): nothing inside them counts. */
+const OPAQUE = new Set(['defs', 'title', 'desc']);
 
 interface Counts {
     rect: number;
@@ -21,8 +21,14 @@ interface Counts {
     circle: number;
     path: number;
     polygon: number;
+    ellipse: number;
+    polyline: number;
     text: number;
+    /** Raster `image`s. */
+    pic: number;
     dataIds: number;
+    /** Top-level nested `svg`s: one icon or logo group each. */
+    nestedSvg: number;
     /** Effects, each counted from the SVG attributes of the shapes that are drawn. */
     shadow: number;
     tail: number;
@@ -32,7 +38,7 @@ interface Counts {
     join: number;
 }
 
-const SHAPES = new Set(['rect', 'line', 'circle', 'path', 'polygon']);
+const SHAPES = new Set(['rect', 'line', 'circle', 'path', 'polygon', 'ellipse', 'polyline']);
 const HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 // The only `url()` fill the renderer draws outside logos is the wave hatch pattern.
 const PATTERN = /^url\(#[^)]*wave-hatch[^)]*\)$/;
@@ -49,8 +55,12 @@ function expected(root: SvgElement): Counts {
         circle: 0,
         path: 0,
         polygon: 0,
+        ellipse: 0,
+        polyline: 0,
         text: 0,
+        pic: 0,
         dataIds: 0,
+        nestedSvg: 0,
         shadow: 0,
         tail: 0,
         hatch: 0,
@@ -59,10 +69,12 @@ function expected(root: SvgElement): Counts {
         join: 0,
     };
     const fillVisible = (a: Record<string, string>): boolean =>
-        a.fill === undefined ? true : HEX.test(a.fill) || PATTERN.test(a.fill);
+        a.fill === undefined
+            ? true
+            : HEX.test(a.fill) || PATTERN.test(a.fill) || a.fill === 'currentColor';
     const strokeVisible = (a: Record<string, string>): boolean =>
         a.stroke !== undefined &&
-        HEX.test(a.stroke) &&
+        (HEX.test(a.stroke) || a.stroke === 'currentColor') &&
         Number.parseFloat(a['stroke-width'] ?? '1') > 0;
     // A text is one box, plus one per `tspan` with an absolute x or y; a box
     // with only whitespace is no box.
@@ -82,10 +94,19 @@ function expected(root: SvgElement): Counts {
         walk(el);
         return filled.filter(Boolean).length;
     };
-    const visit = (el: SvgElement, top: boolean): void => {
+    const visit = (el: SvgElement, top: boolean, nested: boolean): void => {
         if (!top && OPAQUE.has(el.name)) return;
         const a = el.attrs;
-        if (el.name === 'g' || el.name === 'a') {
+        if (el.name === 'svg' && !top) {
+            // The first svg inside the root is an icon or a logo group; deeper ones only scale.
+            if (!nested) counts.nestedSvg++;
+            for (const child of el.children)
+                if (typeof child !== 'string') visit(child, false, true);
+            return;
+        }
+        if (el.name === 'image') {
+            counts.pic++;
+        } else if (el.name === 'g' || el.name === 'a') {
             // Paint on a container would be inherited; the walk relies on there being none.
             expect(a.fill, 'fill on a container').toBeUndefined();
             expect(a.stroke, 'stroke on a container').toBeUndefined();
@@ -111,9 +132,9 @@ function expected(root: SvgElement): Counts {
             if (a.fill === undefined || HEX.test(a.fill)) counts.text += textBoxes(el);
             return; // tspans are part of the text
         }
-        for (const child of el.children) if (typeof child !== 'string') visit(child, false);
+        for (const child of el.children) if (typeof child !== 'string') visit(child, false, nested);
     };
-    visit(root, true);
+    visit(root, true, false);
     return counts;
 }
 
@@ -146,8 +167,12 @@ function actual(xml: string): Counts {
         circle: n(/name="circle \d+"/g),
         path: n(/name="path \d+"/g),
         polygon: n(/name="polygon \d+"/g),
+        ellipse: n(/name="ellipse \d+"/g),
+        polyline: n(/name="polyline \d+"/g),
         text: n(/name="text \d+"/g),
-        dataIds: n(/<p:grpSp>/g),
+        pic: n(/<p:pic>/g),
+        dataIds: n(/<p:grpSp>/g) - n(/name="(?:[a-z-]+:icon|group:icon|logo)"/g),
+        nestedSvg: n(/name="(?:[a-z-]+:icon|group:icon|logo)"/g),
         shadow: n(/<a:outerShdw /g),
         tail: n(/<a:tailEnd /g),
         hatch: n(/<a:pattFill /g),
@@ -192,7 +217,7 @@ describe('corpus', () => {
             const got = actual(r.shapesXml);
             expect(got).toEqual(want);
             expect(want.rect + want.text).toBeGreaterThan(0);
-            expect(r.groupCount).toBe(want.dataIds);
+            expect(r.groupCount).toBe(want.dataIds + want.nestedSvg);
 
             // Links: one relationship per distinct href, every r:id is one of them.
             const hrefs = [...new Set(collect(root, 'a').map((a) => a.attrs.href))];
@@ -228,6 +253,36 @@ describe('corpus', () => {
         // fires would make the per-file equality above vacuous.
         for (const [key, total] of Object.entries(totals)) {
             expect(total, key).toBeGreaterThan(0);
+        }
+    });
+
+    it('draws the icons of tests/style-icons.nowline and the logos of the logo fixtures, with no notice', async () => {
+        const translate = async (file: string) => {
+            const notices: string[] = [];
+            const svg = await renderFile(file);
+            const r = translateSvg(svg, {
+                emuPerPx: 9525,
+                offsetX: 0,
+                offsetY: 0,
+                onWarning: (m) => notices.push(m),
+            });
+            return { svg, xml: r.shapesXml, notices };
+        };
+        const icons = await translate('tests/style-icons.nowline');
+        const iconSvgs = collect(parseSvg(icons.svg), 'svg')
+            .slice(1) // the root
+            .filter((e) => e.attrs.viewBox);
+        expect(iconSvgs.length).toBeGreaterThan(10);
+        expect(n(icons.xml, /name="[a-z-]+:icon"/g)).toBe(iconSvgs.length);
+        expect(icons.notices).toEqual([]);
+        for (const file of ['tests/logo-beside.nowline', 'tests/logo-above-xl.nowline']) {
+            const logo = await translate(file);
+            expect(n(logo.xml, /name="logo"/g), file).toBe(1);
+            // The wordmark has text, the mark (logo-above-xl) has a path: the group holds shapes.
+            const group = logo.xml.slice(logo.xml.indexOf('name="logo"'));
+            expect(group, file).toMatch(/^name="logo"[\s\S]*?<p:sp>/);
+            if (file.endsWith('beside.nowline')) expect(group).toContain('<a:t>ACME</a:t>');
+            expect(logo.notices, file).toEqual([]);
         }
     });
 

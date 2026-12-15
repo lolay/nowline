@@ -36,6 +36,9 @@ function run(body: string, options: Partial<TranslateOptions> = {}, attrs = ''):
 const attr = (xml: string, name: string): string[] =>
     [...xml.matchAll(new RegExp(`(?<![\\w:-])${name}="([^"]*)"`, 'g'))].map((m) => m[1]);
 
+/** Shape names in document order (the `adj` guide names of rounded rects are not shapes). */
+const names = (xml: string): string[] => attr(xml, 'name').filter((n) => n !== 'adj');
+
 describe('background', () => {
     it('turns the first covering root rect into the background shape and the slide fill', () => {
         const r = run(
@@ -650,22 +653,21 @@ describe('transforms', () => {
 describe('elements outside the map', () => {
     it('drops an unknown element with its subtree and one notice per element name', () => {
         const r = run(
-            '<foo><rect x="0" y="0" width="9" height="9" fill="#000"/></foo><foo/><use href="#x"/><rect x="0" y="0" width="9" height="9" fill="#000"/>',
+            '<foo><rect x="0" y="0" width="9" height="9" fill="#000"/></foo><foo/><use href="#x"/><symbol id="s"/><rect x="0" y="0" width="9" height="9" fill="#000"/>',
         );
         expect(attr(r.xml, 'name')).toEqual(['rect 2']);
         expect(r.notices).toEqual([
             'pptx: dropped 2 <foo> elements: no PowerPoint equivalent',
             'pptx: dropped 1 <use> element: no PowerPoint equivalent',
+            'pptx: dropped 1 <symbol> element: no PowerPoint equivalent',
         ]);
     });
 
-    it('skips the m2 elements silently and never draws defs', () => {
+    it('skips defs, titles and paint servers silently and never draws defs', () => {
         const r = run(
             '<defs><rect x="0" y="0" width="9" height="9" fill="#000"/><filter id="f"><feGaussianBlur/></filter><marker id="m"><path d="M0 0 L5 5"/></marker></defs>' +
                 '<title>t</title><desc>d</desc><pattern id="p"><line x1="0" y1="0" x2="4" y2="4" stroke="#000"/></pattern>' +
-                '<svg x="0" y="0" width="16" height="16" viewBox="0 0 24 24"><path d="M0 0 L5 5" stroke="#000"/></svg>' +
-                '<image href="x.png"/><ellipse cx="1" cy="1" rx="1" ry="1" fill="#000"/><polyline points="0,0 1,1" stroke="#000"/>' +
-                '<linearGradient id="g"><stop offset="0"/></linearGradient>',
+                '<linearGradient id="g"><stop offset="0"/></linearGradient><radialGradient id="r"><stop offset="0"/></radialGradient>',
         );
         expect(r.xml).toBe('');
         expect(r.notices).toEqual([]);
@@ -890,5 +892,336 @@ describe('mapping to the slide', () => {
         expect(() => translateSvg('<html/>', { emuPerPx: PX, offsetX: 0, offsetY: 0 })).toThrow(
             /no <svg> root/,
         );
+    });
+});
+
+// 1 x 1 PNG; the translator never decodes an image, it only carries its bytes.
+const PNG_B64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+describe('nested svg: icons', () => {
+    const icon = (
+        extra = '',
+        inner = '<path d="M0 0 L24 24" fill="none" stroke="currentColor" stroke-width="2"/>',
+    ) =>
+        `<g data-layer="wave-labels"><svg x="10" y="20" width="12" height="12" viewBox="0 0 24 24" style="color:#3b0764"${extra}>${inner}</svg></g>`;
+
+    it('is a group named <layer>:icon whose children go through the viewBox transform', () => {
+        const r = run(icon());
+        expect(attr(r.xml, 'name')).toEqual(['wave-labels:icon', 'path 3']);
+        expect(r.groupCount).toBe(1);
+        // (0,0)..(24,24) in a 12 px viewport at (10,20): scale 0.5.
+        expect(r.xml).toContain('<a:off x="95250" y="190500"/><a:ext cx="114300" cy="114300"/>');
+        // Stroke 2 px becomes 1 px; currentColor is the style's color.
+        expect(r.xml).toContain('<a:ln w="9525"><a:solidFill><a:srgbClr val="3B0764"/>');
+        expect(r.notices).toEqual([]);
+    });
+
+    it('has no alt text of its own and falls back to group:icon without a layer', () => {
+        const r = run(
+            '<svg x="0" y="0" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><rect x="0" y="0" width="24" height="24" fill="#000"/></svg>',
+        );
+        expect(attr(r.xml, 'name')[0]).toBe('group:icon');
+        expect(r.xml).not.toContain('descr=');
+    });
+
+    it('letterboxes with xMidYMid meet by default and honours slice and none', () => {
+        const rect = (par: string): string => {
+            const xml = run(
+                `<svg x="0" y="0" width="40" height="20" viewBox="0 0 10 10"${par}><rect x="0" y="0" width="10" height="10" fill="#000"/></svg>`,
+            ).xml;
+            return /name="rect \d+".*?<a:off x="(-?\d+)" y="(-?\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"/
+                .exec(xml)!
+                .slice(1)
+                .map((v) => Number(v) / PX)
+                .join(' ');
+        };
+        expect(rect('')).toBe('10 0 20 20'); // meet, centered
+        expect(rect(' preserveAspectRatio="xMinYMin meet"')).toBe('0 0 20 20');
+        expect(rect(' preserveAspectRatio="xMaxYMax meet"')).toBe('20 0 20 20');
+        expect(rect(' preserveAspectRatio="none"')).toBe('0 0 40 20');
+        expect(rect(' preserveAspectRatio="xMidYMid slice"')).toBe('0 -10 40 40');
+    });
+
+    it('draws without a viewBox in the viewport coordinates, and fills the parent with no size', () => {
+        const r = run(
+            '<svg x="5" y="6" width="50" height="50"><rect x="1" y="2" width="10" height="10" fill="#000"/></svg>',
+        );
+        expect(r.xml).toContain('<a:off x="57150" y="76200"/>');
+        const fill = run(
+            '<svg viewBox="0 0 100 50"><rect x="0" y="0" width="100" height="50" fill="#000"/></svg>',
+        );
+        // Fills the 200 x 100 root viewport: scale 2.
+        expect(fill.xml).toContain('<a:ext cx="1905000" cy="952500"/>');
+    });
+
+    it('flattens an svg inside an icon or logo into the same group', () => {
+        const r = run(
+            '<svg x="0" y="0" width="100" height="50" viewBox="0 0 100 50" data-layer="logo"><svg viewBox="0 0 200 100"><rect x="0" y="0" width="200" height="100" fill="#000"/></svg></svg>',
+        );
+        expect(attr(r.xml, 'name')).toEqual(['logo', 'rect 3']);
+        expect(r.groupCount).toBe(1);
+    });
+
+    it('resolves currentColor from the nearest color, a color attribute or style', () => {
+        const r = run(
+            '<svg x="0" y="0" width="10" height="10" style="color:#111111"><g color="#222222"><rect x="0" y="0" width="1" height="1" fill="currentColor"/></g>' +
+                '<rect x="0" y="0" width="1" height="1" fill="none" stroke="currentcolor"/>' +
+                '<g style="color:#333333;stroke-width:3"><circle cx="1" cy="1" r="1" fill="currentColor"/></g></svg>',
+        );
+        const colors = [...r.xml.matchAll(/<a:srgbClr val="([0-9A-F]{6})"/g)].map((m) => m[1]);
+        expect(colors).toEqual(['222222', '111111', '333333']);
+    });
+
+    it('runs the shapes in an icon through the same translator (rect, circle, polygon, line, round caps)', () => {
+        const r = run(
+            icon(
+                '',
+                '<rect x="2" y="2" width="20" height="20" rx="4" fill="none" stroke="currentColor" stroke-linecap="round"/>' +
+                    '<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor"/>' +
+                    '<polygon points="0,0 24,0 12,24" fill="none" stroke="currentColor"/>' +
+                    '<line x1="0" y1="0" x2="24" y2="0" stroke="currentColor"/>',
+            ),
+        );
+        expect(names(r.xml)).toEqual([
+            'wave-labels:icon',
+            'rect 3',
+            'circle 4',
+            'polygon 5',
+            'line 6',
+        ]);
+        expect(r.xml).toContain('prst="roundRect"');
+        expect(r.xml).toContain(' cap="rnd"');
+        expect(r.notices).toEqual([]);
+    });
+
+    it('carries a link onto the icon group and its shapes', () => {
+        const r = run(`<a href="https://example.com/x">${icon()}</a>`, {
+            linkRel: () => 'rId2',
+        });
+        expect(attr(r.xml, 'r:id')).toEqual(['rId2', 'rId2']);
+    });
+});
+
+describe('nested svg: logo content', () => {
+    const logo = (inner: string, attrs = 'viewBox="0 0 100 50"') =>
+        `<svg data-layer="logo" x="0" y="0" width="100" height="50" ${attrs}>${inner}</svg>`;
+
+    it('is a group named logo', () => {
+        const r = run(logo('<rect x="0" y="0" width="100" height="50" fill="#1e3a8a" rx="12"/>'));
+        expect(names(r.xml)).toEqual(['logo', 'rect 3']);
+        expect(r.xml).toContain('prst="roundRect"');
+    });
+
+    it('draws an ellipse as a box and a polyline as an open path', () => {
+        const r = run(
+            logo(
+                '<ellipse cx="50" cy="25" rx="20" ry="10" fill="#f59e0b"/><polyline points="0,0 10,10 20,0" fill="none" stroke="#000"/>',
+            ),
+        );
+        expect(attr(r.xml, 'name')).toEqual(['logo', 'ellipse 3', 'polyline 4']);
+        expect(r.xml).toContain(
+            '<a:off x="285750" y="142875"/><a:ext cx="381000" cy="190500"/></a:xfrm><a:prstGeom prst="ellipse">',
+        );
+        const poly = r.xml.slice(r.xml.indexOf('name="polyline 4"'));
+        expect(poly).toContain('<a:moveTo>');
+        expect(poly).toContain('<a:lnTo>');
+        expect(poly).not.toContain('<a:close/>');
+    });
+
+    it('maps a rotated rect and circle through the full affine as custom geometry', () => {
+        const r = run(
+            logo(
+                '<rect x="0" y="0" width="10" height="10" fill="#000" transform="translate(50 25) rotate(90)"/>' +
+                    '<circle cx="0" cy="0" r="5" fill="#000" transform="rotate(30) translate(40 0)"/>' +
+                    '<rect x="0" y="0" width="10" height="10" rx="2" fill="#000" transform="skewX(45)"/>',
+            ),
+        );
+        expect(r.notices).toEqual([]);
+        expect(r.xml).not.toContain('prst="ellipse"');
+        expect(r.xml).not.toContain('prst="rect"');
+        expect(r.xml).not.toContain('prst="roundRect"');
+        expect(r.xml.match(/<a:custGeom>/g)).toHaveLength(3);
+        // rotate(90) about (50,25): the 10 x 10 square lands at x 40..50, y 25..35 (EMU at 1 px = 9525).
+        const first = r.xml.slice(r.xml.indexOf('name="rect 3"'));
+        expect(first).toContain(
+            `<a:off x="${40 * PX}" y="${25 * PX}"/><a:ext cx="${10 * PX}" cy="${10 * PX}"/>`,
+        );
+        expect(first.slice(0, first.indexOf('</p:sp>'))).not.toContain('cubicBezTo');
+        // The circle is four cubic arcs.
+        const circle = r.xml.slice(r.xml.indexOf('name="circle 4"'));
+        expect(circle.slice(0, circle.indexOf('</p:sp>')).match(/<a:cubicBezTo>/g)).toHaveLength(4);
+    });
+
+    it('applies matrix() and rotate() about a point', () => {
+        const r = run(
+            logo(
+                '<line x1="0" y1="0" x2="10" y2="0" stroke="#000" transform="matrix(0 1 -1 0 30 0)"/>' +
+                    '<line x1="0" y1="0" x2="10" y2="0" stroke="#000" transform="rotate(90 5 5)"/>',
+            ),
+        );
+        expect(r.notices).toEqual([]);
+        // matrix(0 1 -1 0 30 0) turns (10,0) into (30,10): a vertical line at x = 30.
+        expect(r.xml).toContain(`<a:off x="${30 * PX}" y="0"/><a:ext cx="0" cy="${10 * PX}"/>`);
+        // rotate(90 5 5): (0,0) to (10,0), (10,0) to (10,10): a vertical line at x = 10.
+        expect(r.xml).toContain(`<a:off x="${10 * PX}" y="0"/><a:ext cx="0" cy="${10 * PX}"/>`);
+    });
+
+    it('still drops rotation outside nested svg content, with its notice', () => {
+        const r = run(
+            '<rect x="0" y="0" width="9" height="9" fill="#000" transform="rotate(10)"/>',
+        );
+        expect(r.xml).toBe('');
+        expect(r.notices).toEqual(['pptx: dropped 1 element with transform rotate()']);
+    });
+
+    it('drops text under rotation or skew with one notice, and keeps unrotated text', () => {
+        const r = run(
+            logo(
+                '<text x="1" y="9" font-size="8" fill="#fff" transform="rotate(10)">a</text>' +
+                    '<text x="1" y="9" font-size="8" fill="#fff" transform="skewX(10)">b</text>' +
+                    '<text x="1" y="9" font-size="8" fill="#fff" transform="scale(2)">c</text>',
+            ),
+        );
+        expect(r.xml.match(/<a:t>/g)).toHaveLength(1);
+        expect(r.xml).toContain('<a:t>c</a:t>');
+        expect(r.notices).toEqual([
+            'pptx: dropped 2 <text> elements under rotation or skew: no PowerPoint equivalent',
+        ]);
+    });
+
+    it('fills and strokes a gradient as its first stop, following href for stops', () => {
+        const r = run(
+            logo(
+                '<defs><linearGradient id="g"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient>' +
+                    '<radialGradient id="h" href="#g"/><linearGradient id="s"><stop offset="0" style="stop-color:#00ff00"/></linearGradient></defs>' +
+                    '<rect x="0" y="0" width="10" height="10" fill="url(#g)"/>' +
+                    '<rect x="0" y="0" width="10" height="10" fill="url(#h)"/>' +
+                    '<rect x="0" y="0" width="10" height="10" fill="none" stroke="url(#s)" stroke-width="2"/>',
+            ),
+        );
+        const colors = [...r.xml.matchAll(/<a:srgbClr val="([0-9A-F]{6})"/g)].map((m) => m[1]);
+        expect(colors).toEqual(['FF0000', 'FF0000', '00FF00']);
+        expect(r.notices).toEqual([]);
+    });
+
+    it('drops clipPath, mask, use, symbol and other filters with a notice', () => {
+        const r = run(
+            logo(
+                '<defs><clipPath id="c"><rect width="5" height="5"/></clipPath><mask id="m"><rect width="5" height="5" fill="#fff"/></mask>' +
+                    '<filter id="f"><feColorMatrix type="saturate" values="0"/></filter><symbol id="y"><rect width="1" height="1"/></symbol></defs>' +
+                    '<rect x="0" y="0" width="10" height="10" fill="#000" clip-path="url(#c)"/>' +
+                    '<rect x="0" y="0" width="10" height="10" fill="#000" mask="url(#m)"/>' +
+                    '<rect x="0" y="0" width="10" height="10" fill="#000" filter="url(#f)"/>' +
+                    '<use href="#y"/><clipPath id="d"/>',
+            ),
+        );
+        expect(attr(r.xml, 'name')).toEqual(['logo', 'rect 3', 'rect 4', 'rect 5']);
+        expect(r.xml).not.toContain('effectLst');
+        expect(r.notices).toEqual([
+            'pptx: ignored 1 clipPath reference: no PowerPoint equivalent',
+            'pptx: ignored 1 mask reference: no PowerPoint equivalent',
+            'pptx: dropped 1 filter other than the shadow: no PowerPoint equivalent',
+            'pptx: dropped 1 <use> element: no PowerPoint equivalent',
+            'pptx: dropped 1 <clipPath> element: no PowerPoint equivalent',
+        ]);
+    });
+
+    it('does not mistake the renderer shadow filter for a logo filter', () => {
+        const r = run(
+            '<defs><filter id="s"><feGaussianBlur stdDeviation="2"/><feOffset dx="0" dy="1"/><feComponentTransfer><feFuncA type="linear" slope="0.3"/></feComponentTransfer></filter></defs>' +
+                '<rect x="0" y="0" width="9" height="9" fill="#000" filter="url(#s)"/>',
+        );
+        expect(r.xml).toContain('<a:outerShdw');
+        expect(r.notices).toEqual([]);
+    });
+});
+
+describe('image', () => {
+    const image = (href: string, extra = '') =>
+        `<image data-layer="logo" x="10" y="20" width="40" height="30" href="${href}" preserveAspectRatio="xMidYMid meet"${extra}/>`;
+
+    it('is a p:pic named logo with the bytes handed to imageRel', () => {
+        const got: Array<{ bytes: Uint8Array; ext: string }> = [];
+        const r = run(image(`data:image/png;base64,${PNG_B64}`), {
+            imageRel: (bytes, ext) => {
+                got.push({ bytes, ext });
+                return 'rId7';
+            },
+        });
+        expect(got).toHaveLength(1);
+        expect(got[0].ext).toBe('png');
+        expect([...got[0].bytes.slice(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+        expect(r.xml).toBe(
+            '<p:pic><p:nvPicPr><p:cNvPr id="2" name="logo"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>' +
+                '<p:blipFill><a:blip r:embed="rId7"></a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill>' +
+                `<p:spPr><a:xfrm><a:off x="${10 * PX}" y="${20 * PX}"/><a:ext cx="${40 * PX}" cy="${30 * PX}"/></a:xfrm>` +
+                '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>',
+        );
+        expect(r.notices).toEqual([]);
+    });
+
+    it('takes jpeg and jpg as jpeg and an unnamed image as image N', () => {
+        const exts: string[] = [];
+        const r = run(
+            '<image x="0" y="0" width="5" height="5" href="data:image/jpeg;base64,/9j/4AAQ"/>' +
+                '<image x="0" y="0" width="5" height="5" xlink:href="data:image/jpg;base64,/9j/4AAQ"/>',
+            {
+                imageRel: (_b, ext) => {
+                    exts.push(ext);
+                    return `rId${exts.length + 1}`;
+                },
+            },
+        );
+        expect(exts).toEqual(['jpeg', 'jpeg']);
+        expect(attr(r.xml, 'name')).toEqual(['image 2', 'image 3']);
+    });
+
+    it('drops WebP with a notice, and anything that is not embedded PNG or JPEG data', () => {
+        const calls: string[] = [];
+        const r = run(
+            image('data:image/webp;base64,UklGRg==') +
+                image('data:image/webp;base64,UklGRg==') +
+                image('https://example.com/a.png') +
+                image('data:image/svg+xml;base64,PHN2Zy8+') +
+                image('data:image/png;base64,'),
+            {
+                imageRel: () => {
+                    calls.push('x');
+                    return 'rId9';
+                },
+            },
+        );
+        expect(r.xml).toBe('');
+        expect(calls).toEqual([]);
+        expect(r.notices).toEqual([
+            'pptx: dropped 2 WebP images: PowerPoint and Google Slides do not all read WebP; use PNG or JPEG',
+            'pptx: dropped 3 images: only embedded PNG and JPEG data are drawn',
+        ]);
+    });
+
+    it('drops an image when no relationship handler is given, and under rotation', () => {
+        const none = run(image(`data:image/png;base64,${PNG_B64}`));
+        expect(none.xml).toBe('');
+        expect(none.notices).toHaveLength(1);
+        const turned = run(
+            `<svg data-layer="logo" width="100" height="50">${image(`data:image/png;base64,${PNG_B64}`, ' transform="rotate(10)"')}</svg>`,
+            { imageRel: () => 'rId2' },
+        );
+        expect(turned.xml).toBe('');
+        expect(turned.notices).toEqual([
+            'pptx: dropped 1 image under rotation or skew: no PowerPoint equivalent',
+        ]);
+    });
+
+    it('scales an image through the CTM and carries opacity as alphaModFix', () => {
+        const r = run(
+            `<g transform="scale(2)" opacity="0.5">${image(`data:image/png;base64,${PNG_B64}`)}</g>`,
+            { imageRel: () => 'rId2' },
+        );
+        expect(r.xml).toContain(
+            `<a:off x="${20 * PX}" y="${40 * PX}"/><a:ext cx="${80 * PX}" cy="${60 * PX}"/>`,
+        );
+        expect(r.xml).toContain('<a:blip r:embed="rId2"><a:alphaModFix amt="50000"/></a:blip>');
     });
 });

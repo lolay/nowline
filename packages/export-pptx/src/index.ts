@@ -176,6 +176,11 @@ export async function exportPptx(
     const slideRels: Relationship[] = [];
     const linkIds = new Map<string, string>();
 
+    // Media parts follow the 16 fixed parts, one per image, numbered in
+    // first-occurrence order; `mediaExts` drives the content-type Defaults.
+    const media: Array<{ path: string; bytes: Uint8Array }> = [];
+    const mediaExts = new Set<string>();
+
     const { shapesXml, background } = translateSvg(svg, {
         emuPerPx: layout.emuPerPx,
         offsetX: layout.offsetX,
@@ -189,12 +194,20 @@ export async function exportPptx(
             }
             return id;
         },
+        imageRel: (bytes, ext) => {
+            const n = media.length + 1;
+            const id = `rId${slideRels.length + 2}`;
+            media.push({ path: `ppt/media/image${n}.${ext}`, bytes });
+            mediaExts.add(ext);
+            slideRels.push({ id, type: REL_TYPE.image, target: `../media/image${n}.${ext}` });
+            return id;
+        },
         onWarning: options.onWarning ?? defaultSink,
     });
 
     // Insertion order is the zip's entry order (ooxml.ts PART_ORDER).
-    const parts: Record<string, string> = {
-        '[Content_Types].xml': contentTypesXml(),
+    const parts: Record<string, string | Uint8Array> = {
+        '[Content_Types].xml': contentTypesXml(mediaExts),
         '_rels/.rels': rootRelsXml(),
         'docProps/core.xml': coreXml({
             title: options.title ?? (header.title || 'Nowline Roadmap'),
@@ -215,5 +228,6 @@ export async function exportPptx(
         'ppt/viewProps.xml': viewPropsXml(),
         'ppt/tableStyles.xml': tableStylesXml(),
     };
+    for (const m of media) parts[m.path] = m.bytes;
     return zipParts(parts, generated);
 }
