@@ -14,9 +14,10 @@ nowline v1
 //     it joins the row and the items drop level with its bars, under the band
 //     that holds its title. "Handoff" spills its title past its bar, so the
 //     group after it drops a row.
-//   - "Models": tracks of a parallel do the same. "Pilot farm" ends before
-//     "Robotics" starts, so the two share a row. "Soil" starts with the
-//     parallel, so it opens its own row.
+//   - "Models": tracks of a parallel. "Robotics" starts once "Fruit" and
+//     "Pilot farm" have ended, so it joins the topmost of their rows, beside
+//     "Fruit". "Pilot farm" and "Soil" start with the parallel, so each
+//     opens its own row.
 
 roadmap orchard "Orchard sensors" start:2026-01-05 scale:1w calendar:full
 

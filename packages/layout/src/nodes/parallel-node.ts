@@ -265,10 +265,11 @@ const MAX_ROW_PLACEMENTS = 4;
 const BAR_LEVEL_TOLERANCE_PX = 0.01;
 
 /**
- * Lay a parallel's tracks out in rows, top to bottom in DSL order. A track
- * that starts at or past everything on the last row, its header text and
- * spill included, joins that row instead of opening its own, so a track
- * that only starts once an earlier one has ended reads beside it. On a
+ * Lay a parallel's tracks out in rows, in DSL order. A track that starts at
+ * or past everything on a row, its header text and spill included, joins
+ * the topmost such row instead of opening its own, so a track that only
+ * starts once an earlier one has ended reads beside it. Joining a row above
+ * the last places the rows below it again, under it. On a
  * shared row the bars are level and as tall as the row's tallest: a track
  * whose first bar sits higher (a bare item beside a titled group) moves
  * down to meet the lowest, so the row opens a header band where it needs
@@ -278,23 +279,31 @@ const BAR_LEVEL_TOLERANCE_PX = 0.01;
  */
 function packTracks(inputs: readonly TrackInput[], opts: PackTracksOptions): TrackRow[] {
     const { ctx } = opts;
-    const rows: TrackRow[] = [];
+    const start = snapshotSequencing(ctx);
+    let rows: TrackRow[] = [];
     inputs.forEach((input, order) => {
         const before = snapshotSequencing(ctx);
         const last = rows[rows.length - 1];
         if (last) {
             ctx.currentFlowKey = input.flowKey;
             const trial = opts.sequenceOne(input.child, newCursor(opts.startX, last.y), ctx, 0);
-            if (trial.box.x >= rowClearX(last.tracks)) {
-                const members = [...last.tracks, { order, input, offset: firstBarOffsetY(trial) }];
-                const joined = placeRow(last.y, last.before, last.floor, members, opts);
+            restoreSequencing(ctx, before);
+            const member = { order, input, offset: firstBarOffsetY(trial) };
+            for (let r = 0; r < rows.length; r++) {
+                if (trial.box.x < rowClearX(rows[r].tracks)) continue;
+                const plan = rows.map((row, i) => (i === r ? [...row.tracks, member] : row.tracks));
+                const laid = layoutRows(plan, start, opts);
+                const joined = laid[r].tracks;
                 const added = joined[joined.length - 1];
-                if (barsLevel(joined) && added.positioned.box.x >= rowClearX(joined.slice(0, -1))) {
-                    last.tracks = joined;
+                if (
+                    laid.every((row) => barsLevel(row.tracks)) &&
+                    added.positioned.box.x >= rowClearX(joined.slice(0, -1))
+                ) {
+                    rows = laid;
                     return;
                 }
             }
-            // The last row's tracks stand as first placed.
+            // The rows stand as first placed.
             restoreSequencing(ctx, before);
         }
         const y = last ? rowBottomY(last, ctx) : opts.firstTrackY;
@@ -305,6 +314,28 @@ function packTracks(inputs: readonly TrackInput[], opts: PackTracksOptions): Tra
             before,
             tracks: placeRow(y, before, floor, [{ order, input, offset: 0 }], opts),
         });
+    });
+    return rows;
+}
+
+/**
+ * Place every row of `plan` from the context state `start`, top to bottom,
+ * each row under the one above it.
+ */
+function layoutRows(
+    plan: readonly (readonly Pick<PlacedTrack, 'order' | 'input' | 'offset'>[])[],
+    start: SequencingSnapshot,
+    opts: PackTracksOptions,
+): TrackRow[] {
+    restoreSequencing(opts.ctx, start);
+    const rows: TrackRow[] = [];
+    let y = opts.firstTrackY;
+    plan.forEach((members, i) => {
+        const before = snapshotSequencing(opts.ctx);
+        const floor = i === 0 ? opts.firstRowBarFloor : 0;
+        const row = { y, floor, before, tracks: placeRow(y, before, floor, members, opts) };
+        rows.push(row);
+        y = rowBottomY(row, opts.ctx);
     });
     return rows;
 }
