@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:d6bba15a03225c916a558aff6200c37aa472dac327e300a452e92b10bd3f433b
+.\" translated-from: nowline.5 sha256:53f42b9cd927026ce8621cbc1eb0cc9834af9cb75b8e871c1d9df0ac38bccaec
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -1783,7 +1783,9 @@ Les deux formes sont rendues à l'identique.
 prime.
 Réservée aux éléments.
 .It Sy hide:
-Parties de la ligne de métadonnées à omettre\ ; voir
+Parties de la légende à omettre (la ligne de métadonnées, ou
+.Sy status
+pour la pastille de statut)\ ; voir
 .Sy hide
 sous
 .Sx PROPRIÉTÉS DE STYLE .
@@ -2317,6 +2319,9 @@ et
 (le jeton de taille ou de durée\ ; la largeur de la barre reste),
 .Sy owner ,
 .Sy capacity .
+Sur la barre d'un élément\ :
+.Sy status
+(la pastille de statut et la place qu'elle occupe\ ; le statut teinte toujours la barre).
 Sur l'onglet d'un couloir\ :
 .Sy owner
 et

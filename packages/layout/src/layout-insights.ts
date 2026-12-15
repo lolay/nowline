@@ -99,13 +99,14 @@ function collectItemInsights(item: PositionedItem, locale: string, out: LayoutIn
     if (item.chipsOutside) {
         out.push(makeInsight(locale, 'NL.I1001', 'info', { name }, name));
     }
-    // The status dot is always present, so a bar narrower than the dot's
-    // inset is genuinely too small to host its marker. The other cases are
+    // The status dot is present unless `hide:status` drops it, so a bar
+    // narrower than the dot's inset is genuinely too small to host its marker. The other cases are
     // already captured by the layout's actual spill flags — using those
     // avoids flagging "decorations spilled" on items that have no link or
     // footnote and nothing actually spilled.
     const tooNarrow =
-        (item.stretches?.[0].width ?? item.box.width) < MIN_BAR_WIDTH_FOR_DOT_PX ||
+        (!item.statusHidden &&
+            (item.stretches?.[0].width ?? item.box.width) < MIN_BAR_WIDTH_FOR_DOT_PX) ||
         item.dotSpills ||
         item.iconSpills ||
         item.footnoteSpills;

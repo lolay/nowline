@@ -155,3 +155,101 @@ describe('hide: on items', () => {
         expect(item(model, 'a').metaRuns).toBeUndefined();
     });
 });
+
+describe('hide:status', () => {
+    const narrow = (config: string, items: string) => `nowline v1
+
+config
+${config}
+roadmap plan start:2026-11-02 scale:1w length:8w
+
+swimlane s
+${items}
+`;
+    const lines = (i: PositionedItem) => i.titleLines ?? [i.title];
+
+    it('leaves the dot out and keeps the status tint', async () => {
+        const model = await lay(
+            narrow(
+                '',
+                '  item a duration:2w status:done\n  item b duration:2w status:done hide:status',
+            ),
+        );
+        const a = item(model, 'a');
+        const b = item(model, 'b');
+        expect(a.statusHidden).toBeUndefined();
+        expect(b.statusHidden).toBe(true);
+        expect(b.status).toBe('done');
+        expect(b.style.bg).toBe(a.style.bg);
+        expect(b.style.fg).toBe(a.style.fg);
+    });
+
+    it('does not spill a dot from a narrow bar', async () => {
+        const model = await lay(
+            narrow(
+                'default item hide:status',
+                '  item a "N" duration:1d status:at-risk\n  item b "N" duration:1d status:at-risk hide:none',
+            ),
+        );
+        expect(item(model, 'a').dotSpills).toBe(false);
+        expect(item(model, 'a').dotSpillCx).toBeNull();
+        expect(item(model, 'b').dotSpills).toBe(true);
+        expect(item(model, 'a').decorationsRightX).toBeLessThan(item(model, 'b').decorationsRightX);
+    });
+
+    it("gives the title's first line the dot's room", async () => {
+        const model = await lay(
+            narrow(
+                '',
+                '  item a "Done work" duration:12d status:done\n  item b "Done work" duration:12d status:done hide:status',
+            ),
+        );
+        expect(lines(item(model, 'a'))).toEqual(['Done', 'work']);
+        expect(lines(item(model, 'b'))).toEqual(['Done work']);
+    });
+
+    it("keeps a link tile in a bar that only lacked the dot's column", async () => {
+        const model = await lay(
+            narrow(
+                '',
+                '  item a "A" duration:4d link:https://example.com\n  item b "B" duration:4d link:https://example.com hide:status',
+            ),
+        );
+        expect(item(model, 'a').iconSpills).toBe(true);
+        expect(item(model, 'b').iconSpills).toBe(false);
+    });
+
+    it('moves a before: glyph into the corner the dot left', async () => {
+        const model = await lay(
+            narrow(
+                '',
+                '  item a duration:2w before:2026-12-31\n  item b duration:2w before:2026-12-31 hide:status',
+            ),
+        );
+        const right = (i: PositionedItem) => {
+            const pin = i.inlineDatePins?.find((p) => p.side === 'before');
+            if (!pin) throw new Error('no before pin');
+            return i.box.x + i.box.width - (pin.glyphTopLeft.x + pin.glyphSize);
+        };
+        expect(right(item(model, 'a'))).toBe(21);
+        expect(right(item(model, 'b'))).toBe(6);
+    });
+
+    it("keeps a before: glyph left of a footnote run that took the dot's place", async () => {
+        const model = await lay(
+            narrow(
+                '',
+                '  item a duration:2w before:2026-12-31\n  item b duration:2w before:2026-12-31 hide:status\nfootnote f1 "Note" on:[a, b]',
+            ),
+        );
+        const right = (i: PositionedItem) => {
+            const pin = i.inlineDatePins?.find((p) => p.side === 'before');
+            if (!pin) throw new Error('no before pin');
+            return i.box.x + i.box.width - (pin.glyphTopLeft.x + pin.glyphSize);
+        };
+        // Both glyphs sit 4 px left of the same run: it ends 22 px in
+        // beside the dot, 7 px in without it.
+        expect(item(model, 'b').footnoteSpills).toBe(false);
+        expect(right(item(model, 'a')) - 22).toBe(right(item(model, 'b')) - 7);
+    });
+});

@@ -15,7 +15,6 @@ import {
     ITEM_DECORATION_SPILL_GAP_PX,
     ITEM_FOOTNOTE_INDICATOR_BASELINE_OFFSET_PX,
     ITEM_FOOTNOTE_INDICATOR_FONT_SIZE_PX,
-    ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX,
     ITEM_LINK_ICON_INSET_PX,
     ITEM_LINK_ICON_TILE_SIZE_PX,
     ITEM_META_ICON_SIZE_PX,
@@ -26,6 +25,7 @@ import {
     ITEM_TITLE_ICON_SIZE_PX,
     itemCaptionInsetX,
     itemCaptionMetaBaselineOffset,
+    itemFootnoteInsetRightPx,
     LABEL_CHIP_ICON_GAP_PX,
     LABEL_CHIP_ICON_PX,
     META_SUFFIX_DX_EM,
@@ -647,8 +647,8 @@ function renderItemFootnoteIndicators(
     // One run of text (`"4,12"`, or `"1,2,+"` past three), as layout chose
     // it (`itemFootnoteRun`). Two render modes:
     //   - In-bar (default): right-anchored
-    //     `ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX` from the bar's right
-    //     edge, left of the status dot. It sits on the bar fill, so it
+    //     `itemFootnoteInsetRightPx` from the bar's right edge, left of the
+    //     status dot, or in its place with `hide:status`. It sits on the bar fill, so it
     //     uses the bar's resolved text color for contrast (a hardcoded red
     //     got lost on saturated mid-tone bars from `bg:blue` labels). The
     //     "footnote = red" attention cue lives on the footnote PANEL's red
@@ -667,7 +667,7 @@ function renderItemFootnoteIndicators(
             x: num(
                 spilled
                     ? (i.footnoteSpillStartX ?? 0)
-                    : captionBarRightX(i) - ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX,
+                    : captionBarRightX(i) - itemFootnoteInsetRightPx(!i.statusHidden),
             ),
             y: num(footnoteY),
             'font-family': fonts.sans,
@@ -811,7 +811,7 @@ export function renderItem(
     // The tail sits behind every decoration and the caption, so a late
     // item keeps its title, dot and footnotes readable.
     parts.push(renderItemOverflowTail(i, palette, fonts));
-    parts.push(renderItemStatusDot(i, fonts));
+    if (!i.statusHidden) parts.push(renderItemStatusDot(i, fonts));
     // Inline-date pins (after:DATE / before:DATE). Same z-order family as
     // the status dot and footnote indicators — small badge in the top
     // decoration row. Color matches the bar's resolved meta (`fg`) so the

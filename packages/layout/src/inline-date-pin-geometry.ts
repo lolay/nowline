@@ -50,6 +50,8 @@ export interface ItemInlineDatePinInputs {
     /** Width of the footnote run when it sits in the bar's top-RIGHT
      *  cluster (`itemFootnoteRunInsideWidth`); 0 when spilled or absent. */
     footnoteRunWidth: number;
+    /** False when `hide:status` leaves the dot out; omitted means it draws. */
+    hasStatusDot?: boolean;
 }
 
 /**
@@ -63,7 +65,7 @@ export interface ItemInlineDatePinInputs {
  * so the side semantics stay readable.
  */
 export function computeItemInlineDatePins(opts: ItemInlineDatePinInputs): InlineDatePin[] {
-    const { box, afterDate, beforeDate, hasLinkIcon, footnoteRunWidth } = opts;
+    const { box, afterDate, beforeDate, hasLinkIcon, footnoteRunWidth, hasStatusDot } = opts;
     if (!afterDate && !beforeDate) return [];
 
     const pins: InlineDatePin[] = [];
@@ -96,7 +98,11 @@ export function computeItemInlineDatePins(opts: ItemInlineDatePinInputs): Inline
         // shared with the title first-line clearance, see
         // `itemBeforeGlyphInsideLeftX`.
         const rightEdge = box.x + box.width;
-        const insideLeftX = itemBeforeGlyphInsideLeftX(rightEdge, footnoteRunWidth);
+        const insideLeftX = itemBeforeGlyphInsideLeftX(
+            rightEdge,
+            footnoteRunWidth,
+            hasStatusDot ?? true,
+        );
         const glyphLeft: Point = spilled
             ? {
                   x: rightEdge + ITEM_CAPTION_SPILL_GAP_PX,

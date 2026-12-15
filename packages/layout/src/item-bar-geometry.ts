@@ -148,6 +148,18 @@ export const ITEM_STATUS_DOT_RADIUS_PX = 5;
  */
 export const ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX = 22;
 
+/**
+ * Where the footnote run's right end sits, in px from the bar's right edge:
+ * `ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX`, left of the status dot, or, with
+ * `hide:status`, the dot's own right edge (7), so the run takes the dot's
+ * place. Layout and the renderer both place the run with it.
+ */
+export function itemFootnoteInsetRightPx(hasStatusDot = true): number {
+    return hasStatusDot
+        ? ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX
+        : ITEM_STATUS_DOT_INSET_RIGHT_PX - ITEM_STATUS_DOT_RADIUS_PX;
+}
+
 /** Baseline Y (px from bar's top) for footnote indicator digits. */
 export const ITEM_FOOTNOTE_INDICATOR_BASELINE_OFFSET_PX = 14;
 
@@ -260,9 +272,23 @@ export const MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX =
     ITEM_STATUS_DOT_RADIUS_PX;
 
 /**
- * Bar width (px) below which the footnote run always spills: its right
- * end sits `ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX` in, so a narrower bar
- * has no room left of it. A wider bar hosts the run only when it fits
+ * True when a bar of painted width `barWidth` is too narrow for the link
+ * tile inside: below `MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX` beside the dot, or
+ * with `hide:status` below the tile and its inset on both sides (26), so
+ * the tile spills (and the caption with it). The one threshold layout reads.
+ */
+export function itemLinkIconSpills(barWidth: number, hasStatusDot = true): boolean {
+    const min = hasStatusDot
+        ? MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX
+        : 2 * ITEM_LINK_ICON_INSET_PX + ITEM_LINK_ICON_TILE_SIZE_PX;
+    return barWidth < min;
+}
+
+/**
+ * Bar width (px) below which the footnote run always spills while the
+ * status dot draws: its right end sits `ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX`
+ * in, so a narrower bar has no room left of it. With `hide:status` the
+ * threshold is `itemFootnoteInsetRightPx(false) + 1` (8). A wider bar hosts the run only when it fits
  * (`itemFootnoteRun`).
  */
 export const MIN_BAR_WIDTH_FOR_FOOTNOTE_PX = ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX + 1;
@@ -278,6 +304,8 @@ export interface ItemFootnoteRunInputs {
     hasAfterGlyph: boolean;
     /** The item has an inline `before:DATE` glyph. */
     hasBeforeGlyph: boolean;
+    /** False when `hide:status` leaves the dot out; omitted means it draws. */
+    hasStatusDot?: boolean;
 }
 
 /** An item's footnote run, and whether it moved into the spill column. */
@@ -294,7 +322,7 @@ export interface ItemFootnoteRun extends FootnoteRun {
  */
 function itemFootnoteRunRoomPx(opts: ItemFootnoteRunInputs): number {
     const { barWidth } = opts;
-    const linkInside = opts.hasLinkIcon && barWidth >= MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX;
+    const linkInside = opts.hasLinkIcon && !itemLinkIconSpills(barWidth, opts.hasStatusDot);
     const glyphsInside = !inlineDateGlyphSpills(barWidth);
     let leftX = 0;
     if (linkInside) {
@@ -313,7 +341,7 @@ function itemFootnoteRunRoomPx(opts: ItemFootnoteRunInputs): number {
         opts.hasBeforeGlyph && glyphsInside
             ? INLINE_DATE_GLYPH_TILE_SIZE_PX + INLINE_DATE_GLYPH_GAP_PX
             : 0;
-    return barWidth - ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX - leftX - beforeReserve;
+    return barWidth - itemFootnoteInsetRightPx(opts.hasStatusDot) - leftX - beforeReserve;
 }
 
 /**
@@ -327,7 +355,8 @@ export function itemFootnoteRun(opts: ItemFootnoteRunInputs): ItemFootnoteRun | 
     const run = footnoteRun(opts.numbers, ITEM_FOOTNOTE_INDICATOR_FONT_SIZE_PX);
     if (!run) return undefined;
     const fitsInside =
-        opts.barWidth >= MIN_BAR_WIDTH_FOR_FOOTNOTE_PX && run.width <= itemFootnoteRunRoomPx(opts);
+        opts.barWidth >= itemFootnoteInsetRightPx(opts.hasStatusDot) + 1 &&
+        run.width <= itemFootnoteRunRoomPx(opts);
     return { ...run, spills: !fitsInside };
 }
 
@@ -494,6 +523,9 @@ export function itemAfterGlyphInsideLeftX(leftEdge: number, hasLinkIcon: boolean
  *   - the glyph sits one `INLINE_DATE_GLYPH_GAP_PX` further left than
  *     whichever of those is leftmost (the run wins when it is in the bar,
  *     since it is always left of the dot)
+ *   - with `hide:status` the run ends where the dot did
+ *     (`itemFootnoteInsetRightPx`), and with no run in the bar the glyph
+ *     takes the rightmost slot, `INLINE_DATE_GLYPH_INSET_RIGHT_PX` from the edge
  *
  * The one formula behind both the glyph placement
  * (`computeItemInlineDatePins`) and the title first-line clearance
@@ -502,16 +534,22 @@ export function itemAfterGlyphInsideLeftX(leftEdge: number, hasLinkIcon: boolean
  * (negative, inside the bar). `footnoteRunWidth` is the run's width when
  * it sits in the bar (`itemFootnoteRunInsideWidth`), 0 otherwise.
  */
-export function itemBeforeGlyphInsideLeftX(rightEdge: number, footnoteRunWidth: number): number {
-    let anchorRightX: number;
+export function itemBeforeGlyphInsideLeftX(
+    rightEdge: number,
+    footnoteRunWidth: number,
+    hasStatusDot = true,
+): number {
     if (footnoteRunWidth > 0) {
-        const runLeft = rightEdge - ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX - footnoteRunWidth;
-        anchorRightX = runLeft - INLINE_DATE_GLYPH_GAP_PX;
-    } else {
-        const dotLeftEdge = rightEdge - ITEM_STATUS_DOT_INSET_RIGHT_PX - ITEM_STATUS_DOT_RADIUS_PX;
-        anchorRightX = dotLeftEdge - INLINE_DATE_GLYPH_GAP_PX;
+        const runLeft = rightEdge - itemFootnoteInsetRightPx(hasStatusDot) - footnoteRunWidth;
+        return runLeft - INLINE_DATE_GLYPH_GAP_PX - INLINE_DATE_GLYPH_TILE_SIZE_PX;
     }
-    return anchorRightX - INLINE_DATE_GLYPH_TILE_SIZE_PX;
+    if (!hasStatusDot) {
+        // `hide:status`: nothing sits right of the glyph, so it takes the
+        // rightmost top-decoration slot.
+        return rightEdge - INLINE_DATE_GLYPH_INSET_RIGHT_PX - INLINE_DATE_GLYPH_TILE_SIZE_PX;
+    }
+    const dotLeftEdge = rightEdge - ITEM_STATUS_DOT_INSET_RIGHT_PX - ITEM_STATUS_DOT_RADIUS_PX;
+    return dotLeftEdge - INLINE_DATE_GLYPH_GAP_PX - INLINE_DATE_GLYPH_TILE_SIZE_PX;
 }
 
 // ---- Title first-line clearance (top-right decoration cluster) ---
@@ -530,6 +568,8 @@ export interface ItemTitleFirstLineReserveInputs {
     footnoteRun: ItemFootnoteRun | undefined;
     /** True when the item has an inline `before:DATE` glyph. */
     hasBeforeGlyph: boolean;
+    /** False when `hide:status` leaves the dot out; omitted means it draws. */
+    hasStatusDot?: boolean;
 }
 
 /**
@@ -543,8 +583,10 @@ export interface ItemTitleFirstLineReserveInputs {
  * right instead, where it can't touch the title):
  *
  *   - status dot: left edge at (right - 17); absent below
- *     `MIN_BAR_WIDTH_FOR_DOT_PX` (24). Dot only gives 21.
- *   - footnote run: its left edge at (right - 22 - its measured width);
+ *     `MIN_BAR_WIDTH_FOR_DOT_PX` (24) and with `hide:status`. Dot only
+ *     gives 21.
+ *   - footnote run: its left edge at (right - 22 - its measured width),
+ *     (right - 7 - width) with `hide:status`;
  *     absent when it spills (`itemFootnoteRun`).
  *   - `before:` glyph: its left x, from `itemBeforeGlyphInsideLeftX`;
  *     absent when it spills (`MIN_BAR_WIDTH_FOR_INLINE_DATE_PX`).
@@ -554,8 +596,9 @@ export interface ItemTitleFirstLineReserveInputs {
  */
 export function itemTitleFirstLineRightReservePx(opts: ItemTitleFirstLineReserveInputs): number {
     const { barWidth, footnoteRun, hasBeforeGlyph } = opts;
+    const hasStatusDot = opts.hasStatusDot ?? true;
     let clusterLeft = Number.POSITIVE_INFINITY;
-    if (barWidth >= MIN_BAR_WIDTH_FOR_DOT_PX) {
+    if (hasStatusDot && barWidth >= MIN_BAR_WIDTH_FOR_DOT_PX) {
         clusterLeft = Math.min(
             clusterLeft,
             -(ITEM_STATUS_DOT_INSET_RIGHT_PX + ITEM_STATUS_DOT_RADIUS_PX),
@@ -563,10 +606,13 @@ export function itemTitleFirstLineRightReservePx(opts: ItemTitleFirstLineReserve
     }
     const insideWidth = itemFootnoteRunInsideWidth(footnoteRun);
     if (insideWidth > 0) {
-        clusterLeft = Math.min(clusterLeft, -ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX - insideWidth);
+        clusterLeft = Math.min(clusterLeft, -itemFootnoteInsetRightPx(hasStatusDot) - insideWidth);
     }
     if (hasBeforeGlyph && barWidth >= MIN_BAR_WIDTH_FOR_INLINE_DATE_PX) {
-        clusterLeft = Math.min(clusterLeft, itemBeforeGlyphInsideLeftX(0, insideWidth));
+        clusterLeft = Math.min(
+            clusterLeft,
+            itemBeforeGlyphInsideLeftX(0, insideWidth, hasStatusDot),
+        );
     }
     return Math.max(ITEM_CAPTION_INSET_X_PX, -clusterLeft + ITEM_DECORATION_SPILL_GAP_PX);
 }

@@ -172,7 +172,14 @@ export const STYLE_PROP_KEYS: readonly string[] = [
  * (`hide:none`) hides nothing, so an entity can opt back out of a
  * `default <entity> hide:` list.
  */
-export const HIDE_PARTS: readonly string[] = ['remaining', 'duration', 'size', 'owner', 'capacity'];
+export const HIDE_PARTS: readonly string[] = [
+    'remaining',
+    'duration',
+    'size',
+    'owner',
+    'capacity',
+    'status',
+];
 
 /**
  * The `hide:` parts each entity draws: an item's meta line, a swimlane's frame

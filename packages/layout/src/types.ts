@@ -520,7 +520,7 @@ export interface PositionedItem {
     /**
      * The footnote run as painted: `"4,12"`, or `"1,2,+"` past three
      * numbers (`footnoteRunText`). In the bar it ends
-     * `ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX` from the right edge; spilled
+     * `itemFootnoteInsetRightPx(!statusHidden)` from the right edge; spilled
      * it starts at `footnoteSpillStartX`. Omitted without footnotes.
      */
     footnoteText?: string;
@@ -580,7 +580,7 @@ export interface PositionedItem {
     dotSpills: boolean;
     /** True when the bar is too narrow to host the link-icon tile
      *  inside without colliding with the status dot column
-     *  (`MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX`). The icon spills out and
+     *  (`itemLinkIconSpills`). The icon spills out and
      *  renders ahead of the (also-spilled) title so the icon stays
      *  visually attached to the title text. Implies `textSpills`. */
     iconSpills: boolean;
@@ -611,6 +611,11 @@ export interface PositionedItem {
     icon?: EntityIcon;
     /** The status's `icon:`, drawn in the status dot's place and colour; omitted without one. */
     statusIcon?: EntityIcon;
+    /**
+     * `hide:status`: the status dot (and a status `icon:`) is not drawn and
+     * reserves no room. The status still tints the bar. Omitted when the dot draws.
+     */
+    statusHidden?: true;
     /**
      * Capacity suffix data when the item declares `capacity:N`. Null when
      * the item has no capacity, the value is non-positive, or the resolved

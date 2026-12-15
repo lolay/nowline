@@ -46,6 +46,7 @@ import {
     type ItemFootnoteRun,
     itemCaptionLastBaselineOffset,
     itemFootnoteRun,
+    itemLinkIconSpills,
     itemTitleFirstLineRightReservePx,
     LABEL_CHIP_GAP_ABOVE_PROGRESS_STRIP_PX,
     LABEL_CHIP_GAP_BETWEEN_PX,
@@ -55,7 +56,6 @@ import {
     LABEL_CHIP_ROW_STEP_PX,
     layoutSpillCluster,
     MIN_BAR_WIDTH_FOR_DOT_PX,
-    MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX,
     packSpillChips,
     type SpillChipPack,
 } from '../item-bar-geometry.js';
@@ -212,6 +212,8 @@ export interface ItemMeasure extends ItemNodeGeometry {
     footnoteIndicators: number[];
     /** The status's `icon:`, drawn in the status dot's place; omitted without one. */
     statusIcon?: EntityIcon;
+    /** False when `hide:status` leaves the status dot (and its `icon:`) out. */
+    hasStatusDot: boolean;
     caption: ItemCaptionMeasure & {
         /** The title as declared (`title ?? name ?? ''`). */
         title: string;
@@ -628,6 +630,7 @@ export function resolveTitleFirstLineReserve(
     barWidth: number,
     footnoteIndicators: readonly number[],
     glyphs: { hasLinkIcon: boolean; afterRaw: readonly string[]; beforeRaw: readonly string[] },
+    hasStatusDot = true,
 ): number {
     const hasBeforeGlyph = pickInlineDate(glyphs.beforeRaw) !== undefined;
     return itemTitleFirstLineRightReservePx({
@@ -638,8 +641,10 @@ export function resolveTitleFirstLineReserve(
             hasLinkIcon: glyphs.hasLinkIcon,
             hasAfterGlyph: pickInlineDate(glyphs.afterRaw) !== undefined,
             hasBeforeGlyph,
+            hasStatusDot,
         }),
         hasBeforeGlyph,
+        hasStatusDot,
     });
 }
 
@@ -766,6 +771,8 @@ interface CaptionCapInput {
     /** The footnote run at the bar's visual width (`itemFootnoteRun`). */
     footnoteRun: ItemFootnoteRun | undefined;
     meta: ResolvedItemMeta;
+    /** False when `hide:status` leaves the dot out of the spill column. */
+    hasStatusDot: boolean;
 }
 
 /**
@@ -797,7 +804,7 @@ function capCaptionAtAxisEnd(
         iconSpills: input.iconSpills,
         captionWidth,
         footnoteWidth: input.footnoteRun?.spills ? input.footnoteRun.width : 0,
-        dotSpills: input.visualWidth < MIN_BAR_WIDTH_FOR_DOT_PX,
+        dotSpills: input.hasStatusDot && input.visualWidth < MIN_BAR_WIDTH_FOR_DOT_PX,
     });
     const capX = columns.captionCapX(input.barRightX);
     if (spill.rightX <= capX + CAPTION_CAP_TOLERANCE_PX || spill.captionX === null) {
@@ -949,6 +956,7 @@ export function measureItem(
     // The secondary line shown inside the item bar, plus the capacity
     // suffix that renders after it.
     const hide = entityHide(node.properties, resolvedStyle);
+    const hasStatusDot = !hide.has('status');
     const meta = resolveItemMeta(
         props,
         ctx,
@@ -976,12 +984,13 @@ export function measureItem(
             naturalVisualWidth,
             footnoteIndicators,
             { hasLinkIcon, afterRaw, beforeRaw },
+            hasStatusDot,
         ),
     });
 
     // A bar too narrow for the link icon spills it, and the caption with
     // it, so the icon and the title stay adjacent; see `sequenceItem`.
-    const iconSpills = hasLinkIcon && captionBarWidth < MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX;
+    const iconSpills = hasLinkIcon && itemLinkIconSpills(captionBarWidth, hasStatusDot);
     const textSpills = captionFit.fit.textSpills || iconSpills;
     // The lines the title paints on. A title that word-wrapped INSIDE the
     // bar paints on two lines; if a narrow-bar icon spill forces the caption
@@ -997,6 +1006,7 @@ export function measureItem(
         hasLinkIcon,
         hasAfterGlyph: pickInlineDate(afterRaw) !== undefined,
         hasBeforeGlyph: pickInlineDate(beforeRaw) !== undefined,
+        hasStatusDot,
     });
     const titleLines = resolveCaptionTitleLines(title, captionFit.fit, iconSpills);
     // A chip set that does not fit inside the bar moves to the spill column
@@ -1012,7 +1022,7 @@ export function measureItem(
     let spillBarRightX: number | undefined;
     if (stretches) {
         const firstRight = stretches[0].x + stretches[0].width;
-        const dotSpills = captionBarWidth < MIN_BAR_WIDTH_FOR_DOT_PX;
+        const dotSpills = hasStatusDot && captionBarWidth < MIN_BAR_WIDTH_FOR_DOT_PX;
         const anySpill =
             textSpills || chipsOutside || dotSpills || iconSpills || !!footnoteRun?.spills;
         if (!anySpill) {
@@ -1060,6 +1070,7 @@ export function measureItem(
                       visualWidth: captionBarWidth,
                       footnoteRun,
                       meta,
+                      hasStatusDot,
                   },
                   ctx,
               );
@@ -1109,6 +1120,7 @@ export function measureItem(
         },
         footnoteIndicators,
         ...(statusIcon ? { statusIcon } : {}),
+        hasStatusDot,
         caption: {
             ...captionFit,
             title,
