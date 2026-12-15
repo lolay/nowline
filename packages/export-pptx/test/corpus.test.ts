@@ -23,9 +23,19 @@ interface Counts {
     polygon: number;
     text: number;
     dataIds: number;
+    /** Effects, each counted from the SVG attributes of the shapes that are drawn. */
+    shadow: number;
+    tail: number;
+    hatch: number;
+    dash: number;
+    cap: number;
+    join: number;
 }
 
+const SHAPES = new Set(['rect', 'line', 'circle', 'path', 'polygon']);
 const HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+// The only `url()` fill the renderer draws outside logos is the wave hatch pattern.
+const PATTERN = /^url\(#[^)]*wave-hatch[^)]*\)$/;
 
 /**
  * What the SVG says should be drawn, counted independently of the translator
@@ -41,9 +51,15 @@ function expected(root: SvgElement): Counts {
         polygon: 0,
         text: 0,
         dataIds: 0,
+        shadow: 0,
+        tail: 0,
+        hatch: 0,
+        dash: 0,
+        cap: 0,
+        join: 0,
     };
     const fillVisible = (a: Record<string, string>): boolean =>
-        a.fill === undefined ? true : HEX.test(a.fill);
+        a.fill === undefined ? true : HEX.test(a.fill) || PATTERN.test(a.fill);
     const strokeVisible = (a: Record<string, string>): boolean =>
         a.stroke !== undefined &&
         HEX.test(a.stroke) &&
@@ -58,21 +74,23 @@ function expected(root: SvgElement): Counts {
             expect(a.fill, 'fill on a container').toBeUndefined();
             expect(a.stroke, 'stroke on a container').toBeUndefined();
             if (a['data-id'] !== undefined) counts.dataIds++;
-        } else if (el.name === 'rect') {
-            if (
-                Number.parseFloat(a.width) > 0 &&
-                Number.parseFloat(a.height) > 0 &&
-                (fillVisible(a) || strokeVisible(a))
-            )
-                counts.rect++;
-        } else if (el.name === 'line') {
-            if (strokeVisible(a)) counts.line++;
-        } else if (el.name === 'circle') {
-            if (fillVisible(a) || strokeVisible(a)) counts.circle++;
-        } else if (el.name === 'path') {
-            if (fillVisible(a) || strokeVisible(a)) counts.path++;
-        } else if (el.name === 'polygon') {
-            if (fillVisible(a) || strokeVisible(a)) counts.polygon++;
+        } else if (SHAPES.has(el.name)) {
+            const sized =
+                el.name !== 'rect' ||
+                (Number.parseFloat(a.width) > 0 && Number.parseFloat(a.height) > 0);
+            const stroked = strokeVisible(a);
+            const drawn = el.name === 'line' ? stroked : sized && (fillVisible(a) || stroked);
+            if (drawn) {
+                counts[el.name as 'rect']++;
+                if (a.filter?.includes('shadow')) counts.shadow++;
+                if (a.fill !== undefined && PATTERN.test(a.fill)) counts.hatch++;
+                if (stroked) {
+                    if (a['marker-end']) counts.tail++;
+                    if (a['stroke-dasharray'] && a['stroke-dasharray'] !== 'none') counts.dash++;
+                    if (a['stroke-linecap'] === 'round') counts.cap++;
+                    if (a['stroke-linejoin'] === 'round') counts.join++;
+                }
+            }
         } else if (el.name === 'text') {
             if (textOf(el).trim() !== '' && (a.fill === undefined || HEX.test(a.fill)))
                 counts.text++;
@@ -94,6 +112,12 @@ function actual(xml: string): Counts {
         polygon: n(/name="polygon \d+"/g),
         text: n(/name="text \d+"/g),
         dataIds: n(/<p:grpSp>/g),
+        shadow: n(/<a:outerShdw /g),
+        tail: n(/<a:tailEnd /g),
+        hatch: n(/<a:pattFill /g),
+        dash: n(/<a:(?:prstDash|custDash)[ >]/g),
+        cap: n(/ cap="rnd"/g),
+        join: n(/<a:round\/>/g),
     };
 }
 
@@ -136,6 +160,21 @@ describe('corpus', () => {
             assertWellFormed(`<r xmlns:a="a" xmlns:p="p">${r.shapesXml}</r>`, file);
         });
     }
+
+    it('draws the effects the corpus uses (shadows, arrowheads, hatching, dashes, round ends)', async () => {
+        const totals = { shadow: 0, tail: 0, hatch: 0, dash: 0, cap: 0, join: 0 };
+        for (const file of files) {
+            const svg = await renderFile(file, 'light');
+            const want = expected(parseSvg(svg));
+            for (const key of Object.keys(totals) as Array<keyof typeof totals>)
+                totals[key] += want[key];
+        }
+        // Each effect occurs somewhere in the corpus: a counter that never
+        // fires would make the per-file equality above vacuous.
+        for (const [key, total] of Object.entries(totals)) {
+            expect(total, key).toBeGreaterThan(0);
+        }
+    });
 
     it('gives the dark theme a dark slide background', async () => {
         const r = translateSvg(await renderFile('examples/platform-2026.nowline', 'dark'), {

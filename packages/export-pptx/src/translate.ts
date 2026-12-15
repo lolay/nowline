@@ -113,6 +113,11 @@ interface Style {
     strokeOpacity: number;
     fontSize: number;
     textAnchor: string;
+    /** Multiplied down the tree; applies to both fill and stroke alpha. */
+    opacity: number;
+    dash: string | undefined;
+    roundCap: boolean;
+    roundJoin: boolean;
 }
 
 const DEFAULT_STYLE: Style = {
@@ -123,6 +128,10 @@ const DEFAULT_STYLE: Style = {
     strokeOpacity: 1,
     fontSize: 16,
     textAnchor: 'start',
+    opacity: 1,
+    dash: undefined,
+    roundCap: false,
+    roundJoin: false,
 };
 
 function number(value: string | undefined): number | undefined {
@@ -147,6 +156,19 @@ function inherit(parent: Style, attrs: Record<string, string>): Style {
         strokeOpacity: opacity(attrs['stroke-opacity']) ?? parent.strokeOpacity,
         fontSize: number(attrs['font-size']) ?? parent.fontSize,
         textAnchor: str(attrs['text-anchor'], parent.textAnchor),
+        opacity: parent.opacity * (opacity(attrs.opacity) ?? 1),
+        dash:
+            attrs['stroke-dasharray'] === undefined
+                ? parent.dash
+                : attrs['stroke-dasharray'].trim(),
+        roundCap:
+            attrs['stroke-linecap'] === undefined
+                ? parent.roundCap
+                : attrs['stroke-linecap'].trim() === 'round',
+        roundJoin:
+            attrs['stroke-linejoin'] === undefined
+                ? parent.roundJoin
+                : attrs['stroke-linejoin'].trim() === 'round',
     };
 }
 
@@ -159,16 +181,26 @@ interface Box {
     cy: number;
 }
 
+/** What a shape's `p:cNvPr` carries besides id and name. */
+interface Meta {
+    /** Alt text, from the `title` of the `g` the shape sits in. */
+    descr?: string;
+    /** The slide relationship of the `a href` the shape sits inside. */
+    rid?: string;
+}
+
 interface ShapeNode {
     kind: 'shape';
     box: Box;
+    meta?: Meta;
     /** Serializes the shape with the id it is handed. */
-    xml: (id: number) => string;
+    xml: (id: number, meta: Meta) => string;
 }
 
 interface GroupNode {
     kind: 'group';
     name: string;
+    meta?: Meta;
     children: TreeNode[];
 }
 
@@ -181,7 +213,7 @@ interface Context {
     layer: string | undefined;
 }
 
-/** Elements the design assigns to m2: skipped silently in m1. */
+/** Elements the design never draws (`defs`, `title`, `desc`) or assigns to m2.s3: skipped silently. */
 const SILENT = new Set([
     'defs',
     'title',
@@ -239,9 +271,34 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
         return [X(px), Y(py)];
     };
 
+    // ---- Defs (read by id: filters, markers, patterns) ----
+
+    const byId = new Map<string, SvgElement>();
+    const indexIds = (el: SvgElement): void => {
+        if (el.attrs.id !== undefined && !byId.has(el.attrs.id)) byId.set(el.attrs.id, el);
+        for (const child of el.children) if (typeof child !== 'string') indexIds(child);
+    };
+    indexIds(root);
+
+    /** The element a `url(#id)` reference names, when it is one of `names`. */
+    const refOf = (value: string | undefined, names: string[]): SvgElement | undefined => {
+        const m = value ? /^\s*url\(\s*['"]?#([^)'"]+)['"]?\s*\)/.exec(value) : null;
+        const el = m ? byId.get(m[1]) : undefined;
+        return el && names.includes(el.name) ? el : undefined;
+    };
+    const find = (el: SvgElement, name: string): SvgElement | undefined => {
+        for (const child of el.children) {
+            if (typeof child === 'string') continue;
+            if (child.name === name) return child;
+            const inner = find(child, name);
+            if (inner) return inner;
+        }
+        return undefined;
+    };
+
     // ---- Paint ----
 
-    /** `RRGGBB`, or undefined for none, a `url()` (m2) or an unsupported value. */
+    /** `RRGGBB`, or undefined for none, a `url()` or an unsupported value. */
     const paint = (raw: string): string | undefined => {
         const v = raw.trim();
         if (v === 'none' || v === 'transparent') return undefined;
@@ -250,7 +307,7 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             const h = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join('') : hex[1];
             return h.toUpperCase();
         }
-        if (v.startsWith('url(')) return undefined; // pattern and gradient fills: m2
+        if (v.startsWith('url(')) return undefined; // gradients: m2.s3; patterns: patternOf
         notice(`paint:${v}`, () => `pptx: unsupported paint "${v}" drawn as none`);
         return undefined;
     };
@@ -260,24 +317,113 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             ? `<a:srgbClr val="${rgb}"><a:alpha val="${Math.round(alpha * 100000)}"/></a:srgbClr>`
             : `<a:srgbClr val="${rgb}"/>`;
 
+    /** A fill: a solid color, or the hatch pattern's line as foreground (`wdUpDiag`). */
+    type Fill = { solid: string } | { hatch: string; alpha: number };
+
+    const fillOf = (raw: string): Fill | undefined => {
+        const pattern = refOf(raw, ['pattern']);
+        if (pattern) {
+            const line = find(pattern, 'line');
+            const rgb = line?.attrs.stroke ? paint(line.attrs.stroke) : undefined;
+            if (!line || !rgb) return undefined;
+            const alpha =
+                (opacity(line.attrs.opacity) ?? 1) * (opacity(line.attrs['stroke-opacity']) ?? 1);
+            return { hatch: rgb, alpha };
+        }
+        const solid = paint(raw);
+        return solid ? { solid } : undefined;
+    };
+
     interface Paints {
-        fill: string | undefined;
+        fill: Fill | undefined;
         stroke: string | undefined;
     }
     const paintsOf = (style: Style): Paints => ({
-        fill: paint(style.fill),
+        fill: fillOf(style.fill),
         stroke: style.strokeWidth > 0 ? paint(style.stroke) : undefined,
     });
 
-    const fillXml = (style: Style, paints: Paints): string =>
-        paints.fill
-            ? `<a:solidFill>${color(paints.fill, style.fillOpacity)}</a:solidFill>`
-            : '<a:noFill/>';
+    const fillXml = (style: Style, paints: Paints): string => {
+        const f = paints.fill;
+        if (!f) return '<a:noFill/>';
+        const alpha = style.fillOpacity * style.opacity;
+        if ('solid' in f) return `<a:solidFill>${color(f.solid, alpha)}</a:solidFill>`;
+        return (
+            `<a:pattFill prst="wdUpDiag"><a:fgClr>${color(f.hatch, f.alpha * alpha)}</a:fgClr>` +
+            `<a:bgClr><a:srgbClr val="FFFFFF"><a:alpha val="0"/></a:srgbClr></a:bgClr></a:pattFill>`
+        );
+    };
 
-    const lineXml = (style: Style, paints: Paints, s: number): string => {
+    // `stroke-dasharray` over the stroke width: a preset when the ratios match.
+    const DASH_PRESETS: ReadonlyArray<readonly [number, number, string]> = [
+        [1, 1, 'sysDot'],
+        [3, 1, 'sysDash'],
+        [1, 3, 'dot'],
+        [4, 3, 'dash'],
+        [8, 3, 'lgDash'],
+    ];
+    const dashXml = (style: Style): string => {
+        if (!style.dash || style.dash === 'none' || !(style.strokeWidth > 0)) return '';
+        const nums = style.dash
+            .split(/[\s,]+/)
+            .filter(Boolean)
+            .map(Number);
+        if (nums.length === 0 || nums.some((n) => !Number.isFinite(n) || n < 0)) return '';
+        const list = nums.length % 2 === 1 ? [...nums, ...nums] : nums;
+        if (list.reduce((a, b) => a + b, 0) <= 0) return '';
+        const w = style.strokeWidth;
+        if (list.length === 2) {
+            const d = list[0] / w;
+            const g = list[1] / w;
+            const hit = DASH_PRESETS.find(
+                ([pd, pg]) => Math.abs(d - pd) < 0.01 && Math.abs(g - pg) < 0.01,
+            );
+            if (hit) return `<a:prstDash val="${hit[2]}"/>`;
+        }
+        let ds = '';
+        for (let i = 0; i < list.length; i += 2) {
+            ds += `<a:ds d="${Math.round((list[i] / w) * 100000)}" sp="${Math.round((list[i + 1] / w) * 100000)}"/>`;
+        }
+        return `<a:custDash>${ds}</a:custDash>`;
+    };
+
+    // `a:ln` children in schema order: fill, dash, join, headEnd, tailEnd.
+    const lineXml = (el: SvgElement, style: Style, paints: Paints, s: number): string => {
         if (!paints.stroke) return '<a:ln><a:noFill/></a:ln>';
         const w = Math.max(1, Math.round(style.strokeWidth * s * emuPerPx));
-        return `<a:ln w="${w}"><a:solidFill>${color(paints.stroke, style.strokeOpacity)}</a:solidFill></a:ln>`;
+        const cap = style.roundCap ? ' cap="rnd"' : '';
+        const join = style.roundJoin ? '<a:round/>' : '';
+        const tail = refOf(el.attrs['marker-end'], ['marker'])
+            ? '<a:tailEnd type="triangle" w="lg" len="lg"/>'
+            : '';
+        return (
+            `<a:ln w="${w}"${cap}><a:solidFill>${color(paints.stroke, style.strokeOpacity * style.opacity)}</a:solidFill>` +
+            `${dashXml(style)}${join}${tail}</a:ln>`
+        );
+    };
+
+    /** The renderer's shadow filter as `a:effectLst`: blur 2 sigma, offset as distance and angle, slope as alpha. */
+    const effectXml = (el: SvgElement, s: number): string => {
+        const filter = refOf(el.attrs.filter, ['filter']);
+        if (!filter) return '';
+        const blur = find(filter, 'feGaussianBlur');
+        const offset = find(filter, 'feOffset');
+        const func = find(filter, 'feFuncA');
+        const sigma = number(blur?.attrs.stdDeviation) ?? 0;
+        const dx = number(offset?.attrs.dx) ?? 0;
+        const dy = number(offset?.attrs.dy) ?? 0;
+        const slope = number(func?.attrs.slope) ?? 1;
+        const px = s * emuPerPx;
+        const blurRad = Math.round(2 * sigma * px);
+        const dist = Math.round(Math.hypot(dx, dy) * px);
+        let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+        if (deg < 0) deg += 360;
+        const dir = Math.round(deg * 60000) % 21600000;
+        const alpha = Math.max(0, Math.min(100000, Math.round(slope * 100000)));
+        return (
+            `<a:effectLst><a:outerShdw blurRad="${blurRad}" dist="${dist}" dir="${dir}" rotWithShape="0">` +
+            `<a:srgbClr val="000000"><a:alpha val="${alpha}"/></a:srgbClr></a:outerShdw></a:effectLst>`
+        );
     };
 
     // ---- Shapes ----
@@ -285,8 +431,15 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
     const xfrmXml = (b: Box, flip = ''): string =>
         `<a:xfrm${flip}><a:off x="${b.x}" y="${b.y}"/><a:ext cx="${b.cx}" cy="${b.cy}"/></a:xfrm>`;
 
-    const spXml = (id: number, name: string, spPr: string): string =>
-        `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${escapeAttr(name)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${spPr}</p:spPr></p:sp>`;
+    /** `p:cNvPr` with alt text and the hyperlink the shape sits inside. */
+    const cNvPr = (id: number, name: string, meta: Meta): string => {
+        const descr = meta.descr ? ` descr="${escapeAttr(meta.descr)}"` : '';
+        const open = `<p:cNvPr id="${id}" name="${escapeAttr(name)}"${descr}`;
+        return meta.rid ? `${open}><a:hlinkClick r:id="${meta.rid}"/></p:cNvPr>` : `${open}/>`;
+    };
+
+    const spXml = (id: number, name: string, spPr: string, meta: Meta): string =>
+        `<p:sp><p:nvSpPr>${cNvPr(id, name, meta)}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${spPr}</p:spPr></p:sp>`;
 
     /** A box from two corners in SVG space, through the CTM, endpoints rounded. */
     const boxOf = (m: Matrix, x0: number, y0: number, x1: number, y1: number): Box => {
@@ -298,6 +451,12 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             cx: Math.abs(bx - ax),
             cy: Math.abs(by - ay),
         };
+    };
+
+    /** Fill, line and effects: the tail of every drawn `p:spPr`. */
+    const paintXml = (el: SvgElement, ctx: Context, paints: Paints): string => {
+        const s = scaleOf(ctx.ctm);
+        return `${fillXml(ctx.style, paints)}${lineXml(el, ctx.style, paints, s)}${effectXml(el, s)}`;
     };
 
     const rectShape = (
@@ -321,11 +480,11 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             const adj = Math.round((Math.min(rx * s, minSide / 2) / minSide) * 100000);
             geometry = `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${adj}"/></a:avLst></a:prstGeom>`;
         }
-        const tail = `${fillXml(ctx.style, paints)}${lineXml(ctx.style, paints, s)}`;
+        const tail = paintXml(el, ctx, paints);
         return {
             kind: 'shape',
             box,
-            xml: (id) => spXml(id, nameOf(id), `${xfrmXml(box)}${geometry}${tail}`),
+            xml: (id, meta) => spXml(id, nameOf(id), `${xfrmXml(box)}${geometry}${tail}`, meta),
         };
     };
 
@@ -342,12 +501,13 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             cy: Math.abs(by - ay),
         };
         const flip = `${bx < ax ? ' flipH="1"' : ''}${by < ay ? ' flipV="1"' : ''}`;
-        const ln = lineXml(ctx.style, paints, scaleOf(ctx.ctm));
+        const s = scaleOf(ctx.ctm);
+        const ln = `${lineXml(el, ctx.style, paints, s)}${effectXml(el, s)}`;
         return {
             kind: 'shape',
             box,
-            xml: (id) =>
-                `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id}" name="line ${id}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>` +
+            xml: (id, meta) =>
+                `<p:cxnSp><p:nvCxnSpPr>${cNvPr(id, `line ${id}`, meta)}<p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>` +
                 `<p:spPr>${xfrmXml(box, flip)}<a:prstGeom prst="line"><a:avLst/></a:prstGeom>${ln}</p:spPr></p:cxnSp>`,
         };
     };
@@ -360,30 +520,37 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
         const cx = number(el.attrs.cx) ?? 0;
         const cy = number(el.attrs.cy) ?? 0;
         const box = boxOf(ctx.ctm, cx - r, cy - r, cx + r, cy + r);
-        const tail = `${fillXml(ctx.style, paints)}${lineXml(ctx.style, paints, scaleOf(ctx.ctm))}`;
+        const tail = paintXml(el, ctx, paints);
         return {
             kind: 'shape',
             box,
-            xml: (id) =>
+            xml: (id, meta) =>
                 spXml(
                     id,
                     `circle ${id}`,
                     `${xfrmXml(box)}<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>${tail}`,
+                    meta,
                 ),
         };
     };
 
-    const freeformShape = (label: string, segs: Seg[], ctx: Context): ShapeNode | undefined => {
+    const freeformShape = (
+        label: string,
+        el: SvgElement,
+        segs: Seg[],
+        ctx: Context,
+    ): ShapeNode | undefined => {
         const paints = paintsOf(ctx.style);
         if (!paints.fill && !paints.stroke) return undefined;
         const geom = customGeometry(segs, (x, y) => toEmu(ctx.ctm, x, y));
         if (!geom) return undefined;
         const box: Box = { x: geom.x, y: geom.y, cx: geom.cx, cy: geom.cy };
-        const tail = `${fillXml(ctx.style, paints)}${lineXml(ctx.style, paints, scaleOf(ctx.ctm))}`;
+        const tail = paintXml(el, ctx, paints);
         return {
             kind: 'shape',
             box,
-            xml: (id) => spXml(id, `${label} ${id}`, `${xfrmXml(box)}${geom.xml}${tail}`),
+            xml: (id, meta) =>
+                spXml(id, `${label} ${id}`, `${xfrmXml(box)}${geom.xml}${tail}`, meta),
         };
     };
 
@@ -433,17 +600,22 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             clampedHigh++;
         }
         const run =
-            `<a:r><a:rPr sz="${sz}"><a:solidFill>${color(fill, ctx.style.fillOpacity)}</a:solidFill>` +
+            `<a:r><a:rPr sz="${sz}"><a:solidFill>${color(fill, ctx.style.fillOpacity * ctx.style.opacity)}</a:solidFill>` +
             `<a:latin typeface="Arial"/></a:rPr><a:t>${escapeXml(content)}</a:t></a:r>`;
         return {
             kind: 'shape',
             box,
-            xml: (id) =>
-                `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="text ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
+            xml: (id, meta) =>
+                `<p:sp><p:nvSpPr>${cNvPr(id, `text ${id}`, meta)}<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
                 `<p:spPr>${xfrmXml(box)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>` +
                 '<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t" rtlCol="0"><a:noAutofit/></a:bodyPr>' +
                 `<a:lstStyle/><a:p><a:pPr algn="${algn}"/>${run}</a:p></p:txBody></p:sp>`,
         };
+    };
+
+    const textShapes = (el: SvgElement, ctx: Context): ShapeNode[] => {
+        const node = textShape(el, ctx);
+        return node ? [node] : [];
     };
 
     // ---- The walk ----
@@ -472,10 +644,10 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             layer: el.attrs['data-layer'] ?? parent.layer,
         };
 
-        let node: TreeNode | undefined;
+        let nodes: TreeNode[] = [];
         switch (name) {
-            case 'g':
-            case 'a': {
+            case 'a':
+            case 'g': {
                 const dataId = name === 'g' ? el.attrs['data-id'] : undefined;
                 if (dataId === undefined) {
                     for (const child of el.children) {
@@ -494,30 +666,41 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
                 }
                 return;
             }
-            case 'rect':
-                node = rectShape(el, ctx, (id) => `rect ${id}`);
+            case 'rect': {
+                const node = rectShape(el, ctx, (id) => `rect ${id}`);
+                if (node) nodes = [node];
                 break;
-            case 'line':
-                node = lineShape(el, ctx);
+            }
+            case 'line': {
+                const node = lineShape(el, ctx);
+                if (node) nodes = [node];
                 break;
-            case 'circle':
-                node = circleShape(el, ctx);
+            }
+            case 'circle': {
+                const node = circleShape(el, ctx);
+                if (node) nodes = [node];
                 break;
-            case 'path':
-                node = freeformShape('path', parsePathData(el.attrs.d ?? ''), ctx);
+            }
+            case 'path': {
+                const node = freeformShape('path', el, parsePathData(el.attrs.d ?? ''), ctx);
+                if (node) nodes = [node];
                 break;
-            case 'polygon':
-                node = freeformShape(
+            }
+            case 'polygon': {
+                const node = freeformShape(
                     'polygon',
+                    el,
                     pointsToSegments(parsePoints(el.attrs.points ?? ''), true),
                     ctx,
                 );
+                if (node) nodes = [node];
                 break;
+            }
             case 'text':
-                node = textShape(el, ctx);
+                nodes = textShapes(el, ctx);
                 break;
             case 'tspan':
-                return; // only meaningful inside a text, where textOf reads it
+                return; // only meaningful inside a text, where segmentsOf reads it
             default:
                 notice(
                     `element:${name}`,
@@ -526,7 +709,9 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
                 );
                 return;
         }
-        if (node) out.push(node);
+        for (const node of nodes) {
+            out.push(node);
+        }
     };
 
     // The root: viewBox to viewport (identity for the renderer's own output),
@@ -610,13 +795,13 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
     let nextId = options.firstId ?? 2;
     let groupCount = 0;
     const serialize = (node: TreeNode): string => {
-        if (node.kind === 'shape') return node.xml(nextId++);
+        if (node.kind === 'shape') return node.xml(nextId++, node.meta ?? {});
         const id = nextId++;
         groupCount++;
         const inner = node.children.map(serialize).join('');
         const b = boxOfNode(node);
         return (
-            `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${id}" name="${escapeAttr(node.name)}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>` +
+            `<p:grpSp><p:nvGrpSpPr>${cNvPr(id, node.name, node.meta ?? {})}<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>` +
             `<p:grpSpPr><a:xfrm><a:off x="${b.x}" y="${b.y}"/><a:ext cx="${b.cx}" cy="${b.cy}"/>` +
             `<a:chOff x="${b.x}" y="${b.y}"/><a:chExt cx="${b.cx}" cy="${b.cy}"/></a:xfrm></p:grpSpPr>${inner}</p:grpSp>`
         );

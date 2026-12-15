@@ -455,11 +455,13 @@ describe('elements outside the map', () => {
         expect(r.notices).toEqual([]);
     });
 
-    it('ignores filter, marker-end and opacity attributes in m1 without a notice', () => {
+    it('ignores a filter or marker-end that names nothing, without a notice', () => {
         const r = run(
-            '<rect x="0" y="0" width="9" height="9" fill="#000" filter="url(#f)" opacity="0.5" stroke-dasharray="4 2"/>',
+            '<path d="M0 0 H9" fill="none" stroke="#000" filter="url(#f)" marker-end="url(#m)"/>',
         );
-        expect(r.xml).toContain('name="rect 2"');
+        expect(r.xml).toContain('name="path 2"');
+        expect(r.xml).not.toContain('effectLst');
+        expect(r.xml).not.toContain('tailEnd');
         expect(r.notices).toEqual([]);
     });
 });
@@ -490,6 +492,161 @@ describe('paint', () => {
         expect(run('<rect x="0" y="0" width="9" height="9" fill="#f0a"/>').xml).toContain(
             'val="FF00AA"',
         );
+    });
+});
+
+describe('shadows', () => {
+    const SHADOW =
+        '<defs><filter id="sh"><feGaussianBlur in="SourceAlpha" stdDeviation="1.5"/><feOffset dx="0" dy="1" result="o"/>' +
+        '<feComponentTransfer><feFuncA type="linear" slope="0.2"/></feComponentTransfer>' +
+        '<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
+        '<filter id="hard"><feGaussianBlur stdDeviation="0"/><feOffset dx="-2" dy="-2"/><feComponentTransfer><feFuncA type="linear" slope="0.45"/></feComponentTransfer></filter></defs>';
+
+    it('turns the referenced filter into an outer shadow after the line', () => {
+        const xml = run(
+            `${SHADOW}<rect x="0" y="0" width="9" height="9" fill="#000" stroke="#111" filter="url(#sh)"/>`,
+        ).xml;
+        // blur = 2 sigma = 3 px, dist = 1 px, dir = 90 degrees, alpha = slope
+        expect(xml).toContain(
+            `</a:ln><a:effectLst><a:outerShdw blurRad="${3 * PX}" dist="${PX}" dir="5400000" rotWithShape="0">` +
+                '<a:srgbClr val="000000"><a:alpha val="20000"/></a:srgbClr></a:outerShdw></a:effectLst></p:spPr>',
+        );
+    });
+
+    it('scales blur and distance with the slide, and wraps a negative angle', () => {
+        const xml = run(
+            `${SHADOW}<rect x="0" y="0" width="9" height="9" fill="#000" filter="url(#hard)"/>`,
+            { emuPerPx: PX * 2 },
+        ).xml;
+        const d = Math.round(Math.hypot(2, 2) * PX * 2);
+        expect(xml).toContain(`blurRad="0" dist="${d}" dir="${225 * 60000}"`);
+        expect(xml).toContain('<a:alpha val="45000"/>');
+    });
+
+    it('puts the shadow on paths and lines too, and on none of the text', () => {
+        const xml = run(
+            `${SHADOW}<path d="M0 0 H9 V9 Z" fill="#000" filter="url(#sh)"/><line x1="0" y1="0" x2="9" y2="0" stroke="#000" filter="url(#sh)"/>` +
+                '<text x="0" y="9" font-size="9" fill="#000" filter="url(#sh)">a</text>',
+        ).xml;
+        expect((xml.match(/<a:effectLst>/g) ?? []).length).toBe(2);
+    });
+});
+
+describe('dashes', () => {
+    const dash = (value: string, width = 1, el = 'line'): string =>
+        run(
+            el === 'line'
+                ? `<line x1="0" y1="0" x2="9" y2="0" stroke="#000" stroke-width="${width}" stroke-dasharray="${value}"/>`
+                : `<rect x="0" y="0" width="9" height="9" fill="none" stroke="#000" stroke-width="${width}" stroke-dasharray="${value}"/>`,
+        ).xml;
+
+    it('uses a preset when dash and gap over the stroke width match one', () => {
+        expect(dash('1 1')).toContain('<a:prstDash val="sysDot"/>');
+        expect(dash('3 1')).toContain('<a:prstDash val="sysDash"/>');
+        expect(dash('1 3')).toContain('<a:prstDash val="dot"/>');
+        expect(dash('4 3')).toContain('<a:prstDash val="dash"/>');
+        expect(dash('16 6', 2)).toContain('<a:prstDash val="lgDash"/>');
+        expect(dash('2,2', 2, 'rect')).toContain('<a:prstDash val="sysDot"/>');
+    });
+
+    it('writes a custom dash in 1/1000 of a percent of the stroke width otherwise', () => {
+        expect(dash('3 3', 1.1)).toContain(
+            '<a:custDash><a:ds d="272727" sp="272727"/></a:custDash>',
+        );
+        expect(dash('6 4', 2)).toContain('<a:custDash><a:ds d="300000" sp="200000"/></a:custDash>');
+    });
+
+    it('repeats an odd list, and ignores none, zero and malformed lists', () => {
+        expect(dash('5')).toContain('<a:custDash><a:ds d="500000" sp="500000"/></a:custDash>');
+        expect(dash('2 1 3')).toContain(
+            '<a:custDash><a:ds d="200000" sp="100000"/><a:ds d="300000" sp="200000"/><a:ds d="100000" sp="300000"/></a:custDash>',
+        );
+        for (const bad of ['none', '0 0', 'a b', '-1 2']) expect(dash(bad)).not.toMatch(/Dash/);
+    });
+});
+
+describe('line ends and joins', () => {
+    const DEFS =
+        '<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#000"/></marker></defs>';
+
+    it('turns marker-end into a large triangle tail end', () => {
+        const xml = run(
+            `${DEFS}<path d="M0 0 H9" fill="none" stroke="#000" marker-end="url(#arrow)"/>`,
+        ).xml;
+        expect(xml).toContain('<a:tailEnd type="triangle" w="lg" len="lg"/></a:ln>');
+        expect(xml).not.toContain('headEnd');
+        // The marker's own path is in defs and is not drawn.
+        expect((xml.match(/<p:sp>/g) ?? []).length).toBe(1);
+    });
+
+    it('keeps a:ln children in schema order: fill, dash, join, tail end', () => {
+        const xml = run(
+            `${DEFS}<path d="M0 0 H9" fill="none" stroke="#000" stroke-dasharray="3 1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>`,
+        ).xml;
+        expect(xml).toMatch(
+            /<a:ln w="\d+" cap="rnd"><a:solidFill>.*<\/a:solidFill><a:prstDash val="sysDash"\/><a:round\/><a:tailEnd /,
+        );
+    });
+
+    it('writes cap and join only when round', () => {
+        const xml = run(
+            '<path d="M0 0 H9" fill="none" stroke="#000" stroke-linecap="butt" stroke-linejoin="miter"/>',
+        ).xml;
+        expect(xml).not.toContain('cap=');
+        expect(xml).not.toContain('a:round');
+    });
+
+    it('inherits cap, join and dashes from a parent g', () => {
+        const xml = run(
+            '<g stroke-linecap="round" stroke-dasharray="1 1"><line x1="0" y1="0" x2="9" y2="0" stroke="#000"/></g>',
+        ).xml;
+        expect(xml).toContain('cap="rnd"');
+        expect(xml).toContain('sysDot');
+    });
+});
+
+describe('hatching', () => {
+    const PATTERN =
+        '<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="3" y1="0" x2="3" y2="6" stroke="#0f172a" stroke-width="2" opacity="0.13"/></pattern></defs>';
+
+    it('draws a pattern fill as wdUpDiag with the line color and opacity as foreground', () => {
+        const r = run(`${PATTERN}<path d="M0 0 H9 V9 Z" fill="url(#hatch)"/>`);
+        expect(r.xml).toContain(
+            '<a:pattFill prst="wdUpDiag"><a:fgClr><a:srgbClr val="0F172A"><a:alpha val="13000"/></a:srgbClr></a:fgClr>' +
+                '<a:bgClr><a:srgbClr val="FFFFFF"><a:alpha val="0"/></a:srgbClr></a:bgClr></a:pattFill>',
+        );
+        expect(r.xml).toContain('<a:ln><a:noFill/></a:ln>');
+        expect(r.notices).toEqual([]);
+    });
+
+    it('multiplies fill-opacity and opacity into the foreground alpha', () => {
+        const xml = run(
+            `${PATTERN}<rect x="0" y="0" width="9" height="9" fill="url(#hatch)" fill-opacity="0.5" opacity="0.5"/>`,
+        ).xml;
+        expect(xml).toContain('<a:alpha val="3250"/>');
+    });
+
+    it('draws a url() that names no pattern as none', () => {
+        expect(
+            run(`${PATTERN}<rect x="0" y="0" width="9" height="9" fill="url(#nope)"/>`).xml,
+        ).toBe('');
+    });
+});
+
+describe('opacity', () => {
+    it('multiplies into fill and stroke alpha', () => {
+        const xml = run(
+            '<rect x="0" y="0" width="9" height="9" fill="#000" fill-opacity="0.5" stroke="#fff" stroke-opacity="0.5" opacity="0.5"/>',
+        ).xml;
+        expect(xml).toContain('<a:srgbClr val="000000"><a:alpha val="25000"/></a:srgbClr>');
+        expect(xml).toContain('<a:srgbClr val="FFFFFF"><a:alpha val="25000"/></a:srgbClr>');
+    });
+
+    it('applies the opacity of a parent g, and to text runs', () => {
+        const xml = run(
+            '<g opacity="0.55"><rect x="0" y="0" width="9" height="9" fill="#10b981"/><text x="0" y="9" font-size="9" fill="#000">a</text></g>',
+        ).xml;
+        expect((xml.match(/<a:alpha val="55000"\/>/g) ?? []).length).toBe(2);
     });
 });
 
