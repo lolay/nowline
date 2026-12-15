@@ -13,5 +13,6 @@ export type {
     FontFamilies,
     RenderOptions,
 } from './svg/render.js';
+export { PAGE_BREAK_DASH, renderPageSvgs } from './svg/page.js';
 export { renderSvg } from './svg/render.js';
 export { sanitizeSvg, svgIntrinsicSize } from './svg/sanitize.js';

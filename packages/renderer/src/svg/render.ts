@@ -87,9 +87,34 @@ export interface RenderOptions {
     fontFamilies?: FontFamilies;
 }
 
+/**
+ * The layers a paged export draws itself (`page.ts`), each in its place in the
+ * stack: the page's slice of the lanes, regions, edges and crossings, moved to
+ * the page's lane area, and its foot band. Absent: `renderSvg`'s own.
+ */
+export interface PageLayers {
+    laneBackgrounds: string;
+    edges: string;
+    lanes: string;
+    includes: string;
+    crossings: string;
+    /** The footnote panel (or the page's part of it) and the wave legend. */
+    footnotes: string;
+    attribution: string;
+}
+
 export async function renderSvg(
     model: PositionedRoadmap,
     options: RenderOptions = {},
+): Promise<string> {
+    return renderSvgLayers(model, options);
+}
+
+/** `renderSvg`, with a paged export's own layers in place of the model's. */
+export async function renderSvgLayers(
+    model: PositionedRoadmap,
+    options: RenderOptions,
+    page?: PageLayers,
 ): Promise<string> {
     const ids = new IdGenerator(options.idPrefix ?? 'nl');
     const idPrefix = ids.next('root');
@@ -145,7 +170,8 @@ export async function renderSvg(
     // Swimlane backgrounds — emitted as their own pass so the grid
     // lines can be drawn on top of them, then the swimlane content
     // (frame tab + items) sits on top of the grid.
-    for (const s of model.swimlanes) parts.push(renderSwimlaneBg(s, palette));
+    if (page) parts.push(page.laneBackgrounds);
+    else for (const s of model.swimlanes) parts.push(renderSwimlaneBg(s, palette));
 
     // Non-working bands under `show`, over the lane rows and under the
     // wave tints and the grid; nothing under `hide`.
@@ -169,19 +195,24 @@ export async function renderSvg(
     // Dependency arrows go BEFORE swimlane / item content: their legs
     // pass behind the bars they cross (specs/true-width-layout.md §3.4).
     // Each lands in a gap between rows, so its head stays in view.
-    for (const e of model.edges) parts.push(renderEdge(e, palette));
+    if (page) parts.push(page.edges);
+    else for (const e of model.edges) parts.push(renderEdge(e, palette));
 
     // Swimlane content (frame tabs + items) on top of the grid lines.
-    for (const s of model.swimlanes)
-        parts.push(renderSwimlane(s, options, idPrefix, palette, fonts, inks));
+    if (page) parts.push(page.lanes);
+    else
+        for (const s of model.swimlanes)
+            parts.push(renderSwimlane(s, options, idPrefix, palette, fonts, inks));
 
     // Include regions (drawn after own swimlanes so the dashed border + tab
     // overlay the chart, with their own nested swimlanes inside).
-    for (const r of model.includes)
-        parts.push(renderIncludeRegion(r, options, idPrefix, palette, fonts, inks, model));
+    if (page) parts.push(page.includes);
+    else
+        for (const r of model.includes)
+            parts.push(renderIncludeRegion(r, options, idPrefix, palette, fonts, inks, model));
 
     // Wave crossings over the main lanes' background bars.
-    parts.push(renderWaveCrossings(model.waveCrossings));
+    parts.push(page ? page.crossings : renderWaveCrossings(model.waveCrossings));
 
     // Anchor + milestone cut lines drawn AFTER items so they overlay the
     // swimlane fills.
@@ -202,10 +233,13 @@ export async function renderSvg(
     parts.push(renderNowline(model.nowline, palette, fonts));
 
     // Footnotes + header last (always on top)
-    parts.push(renderFootnotes(model.footnotes, idPrefix, palette, fonts, options));
-    parts.push(renderWaveLegend(model.waveLegend, idPrefix, palette, fonts));
+    if (page) parts.push(page.footnotes);
+    else {
+        parts.push(renderFootnotes(model.footnotes, idPrefix, palette, fonts, options));
+        parts.push(renderWaveLegend(model.waveLegend, idPrefix, palette, fonts));
+    }
     parts.push(renderHeader(model.header, idPrefix, palette, fonts, options));
-    parts.push(renderAttributionMark(model, fonts));
+    parts.push(page ? page.attribution : renderAttributionMark(model, fonts));
 
     // Logo (if header carries one)
     if (model.header.logo && (options.logo || options.assetResolver)) {

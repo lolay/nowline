@@ -20,6 +20,14 @@ export { _clearBrowserFontsCache, loadBundledFontsForBrowser } from './fonts/bro
 export { BUNDLED_MONO_FAMILY, BUNDLED_SANS_FAMILY } from './fonts/families.js';
 export { isVariableFontBytes } from './fonts/sfns.js';
 export {
+    LABEL_PX,
+    PAGE_FLOOR_PT,
+    type PagedFormat,
+    type PagePlanResult,
+    type PlanPagesInput,
+    planPages,
+} from './page-plan.js';
+export {
     type ContentScale,
     fitContent,
     isPdfPresetName,

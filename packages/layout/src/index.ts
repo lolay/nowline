@@ -165,6 +165,23 @@ export {
 export type { LayoutOptions, LayoutResult } from './layout.js';
 export { layoutRoadmap } from './layout.js';
 export {
+    type ContinuedHost,
+    continuedHosts,
+    footnoteEntryTop,
+    hostTabSpan,
+    itemSpan,
+    LEVEL_PREFERENCE_FILL,
+    PAGE_TAB_GAP_PX,
+    PAGE_TAB_TOP_PX,
+    type PageBands,
+    type PagePlan,
+    type PageSlice,
+    type PaginateOptions,
+    pageBands,
+    pageBody,
+    paginate,
+} from './paginate.js';
+export {
     collectLayoutInsights,
     type LayoutInsight,
     type LayoutInsightContext,
