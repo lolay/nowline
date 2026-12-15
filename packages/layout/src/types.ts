@@ -520,7 +520,7 @@ export interface PositionedItem {
     /**
      * The footnote run as painted: `"4,12"`, or `"1,2,+"` past three
      * numbers (`footnoteRunText`). In the bar it ends
-     * `ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX` from the right edge; spilled
+     * `itemFootnoteInsetRightPx(!statusHidden)` from the right edge; spilled
      * it starts at `footnoteSpillStartX`. Omitted without footnotes.
      */
     footnoteText?: string;
@@ -580,7 +580,7 @@ export interface PositionedItem {
     dotSpills: boolean;
     /** True when the bar is too narrow to host the link-icon tile
      *  inside without colliding with the status dot column
-     *  (`MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX`). The icon spills out and
+     *  (`itemLinkIconSpills`). The icon spills out and
      *  renders ahead of the (also-spilled) title so the icon stays
      *  visually attached to the title text. Implies `textSpills`. */
     iconSpills: boolean;

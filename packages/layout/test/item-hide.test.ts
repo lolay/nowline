@@ -208,6 +208,17 @@ ${items}
         expect(lines(item(model, 'b'))).toEqual(['Done work']);
     });
 
+    it("keeps a link tile in a bar that only lacked the dot's column", async () => {
+        const model = await lay(
+            narrow(
+                '',
+                '  item a "A" duration:4d link:https://example.com\n  item b "B" duration:4d link:https://example.com hide:status',
+            ),
+        );
+        expect(item(model, 'a').iconSpills).toBe(true);
+        expect(item(model, 'b').iconSpills).toBe(false);
+    });
+
     it('moves a before: glyph into the corner the dot left', async () => {
         const model = await lay(
             narrow(

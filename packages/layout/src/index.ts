@@ -151,6 +151,7 @@ export {
     itemFootnoteInsetRightPx,
     itemFootnoteRun,
     itemFootnoteRunInsideWidth,
+    itemLinkIconSpills,
     itemTitleFirstLineRightReservePx,
     LABEL_CHIP_GAP_ABOVE_PROGRESS_STRIP_PX,
     LABEL_CHIP_GAP_BETWEEN_PX,

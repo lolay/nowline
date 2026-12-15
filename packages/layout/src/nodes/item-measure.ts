@@ -46,6 +46,7 @@ import {
     type ItemFootnoteRun,
     itemCaptionLastBaselineOffset,
     itemFootnoteRun,
+    itemLinkIconSpills,
     itemTitleFirstLineRightReservePx,
     LABEL_CHIP_GAP_ABOVE_PROGRESS_STRIP_PX,
     LABEL_CHIP_GAP_BETWEEN_PX,
@@ -55,7 +56,6 @@ import {
     LABEL_CHIP_ROW_STEP_PX,
     layoutSpillCluster,
     MIN_BAR_WIDTH_FOR_DOT_PX,
-    MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX,
     packSpillChips,
     type SpillChipPack,
 } from '../item-bar-geometry.js';
@@ -990,7 +990,7 @@ export function measureItem(
 
     // A bar too narrow for the link icon spills it, and the caption with
     // it, so the icon and the title stay adjacent; see `sequenceItem`.
-    const iconSpills = hasLinkIcon && captionBarWidth < MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX;
+    const iconSpills = hasLinkIcon && itemLinkIconSpills(captionBarWidth, hasStatusDot);
     const textSpills = captionFit.fit.textSpills || iconSpills;
     // The lines the title paints on. A title that word-wrapped INSIDE the
     // bar paints on two lines; if a narrow-bar icon spill forces the caption

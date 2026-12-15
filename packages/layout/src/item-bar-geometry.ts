@@ -272,9 +272,23 @@ export const MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX =
     ITEM_STATUS_DOT_RADIUS_PX;
 
 /**
- * Bar width (px) below which the footnote run always spills: its right
- * end sits `ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX` in, so a narrower bar
- * has no room left of it. A wider bar hosts the run only when it fits
+ * True when a bar of painted width `barWidth` is too narrow for the link
+ * tile inside: below `MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX` beside the dot, or
+ * with `hide:status` below the tile and its inset on both sides (26), so
+ * the tile spills (and the caption with it). The one threshold layout reads.
+ */
+export function itemLinkIconSpills(barWidth: number, hasStatusDot = true): boolean {
+    const min = hasStatusDot
+        ? MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX
+        : 2 * ITEM_LINK_ICON_INSET_PX + ITEM_LINK_ICON_TILE_SIZE_PX;
+    return barWidth < min;
+}
+
+/**
+ * Bar width (px) below which the footnote run always spills while the
+ * status dot draws: its right end sits `ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX`
+ * in, so a narrower bar has no room left of it. With `hide:status` the
+ * threshold is `itemFootnoteInsetRightPx(false) + 1` (8). A wider bar hosts the run only when it fits
  * (`itemFootnoteRun`).
  */
 export const MIN_BAR_WIDTH_FOR_FOOTNOTE_PX = ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX + 1;
@@ -308,7 +322,7 @@ export interface ItemFootnoteRun extends FootnoteRun {
  */
 function itemFootnoteRunRoomPx(opts: ItemFootnoteRunInputs): number {
     const { barWidth } = opts;
-    const linkInside = opts.hasLinkIcon && barWidth >= MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX;
+    const linkInside = opts.hasLinkIcon && !itemLinkIconSpills(barWidth, opts.hasStatusDot);
     const glyphsInside = !inlineDateGlyphSpills(barWidth);
     let leftX = 0;
     if (linkInside) {
