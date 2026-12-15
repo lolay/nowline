@@ -624,6 +624,12 @@ export interface PositionedItem {
      */
     capacity: PositionedCapacity | null;
     /**
+     * The item's capacity when `hide:capacity` leaves its suffix out
+     * (`capacity` is then null). Lane utilization still counts it. Omitted
+     * otherwise.
+     */
+    hiddenCapacity?: number;
+    /**
      * Resolved size when the item declared `size:NAME`. Null when the item
      * sized itself with a literal `duration:` or didn't declare a size at
      * all. Used by the renderer for the size chip on the meta line (m6) and

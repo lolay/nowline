@@ -19,6 +19,13 @@ async function lay(source: string): Promise<PositionedRoadmap> {
     return layoutRoadmap(file, resolved, {});
 }
 
+// For sources whose warnings are the point (an empty list, a key a person
+// does not draw): lays out without asserting a clean file.
+async function layWithWarnings(source: string): Promise<PositionedRoadmap> {
+    const { file, resolved } = await parseAndResolve(source);
+    return layoutRoadmap(file, resolved, {});
+}
+
 function item(model: PositionedRoadmap, id: string): PositionedItem {
     const lane = model.swimlanes[0] as PositionedSwimlane;
     const found = lane.children.find((c) => c.kind === 'item' && c.id === id);
@@ -113,5 +120,38 @@ describe('hide: on items', () => {
             source('style quiet\n  hide: owner\n\ndefault item style:quiet\n', `  item a ${ITEM}`),
         );
         expect(item(model, 'a').metaText).toBe('3w — 25% left');
+    });
+
+    it('still counts a hidden capacity toward the lane utilization', async () => {
+        const lane = (hide: string) =>
+            layWithWarnings(
+                `nowline v1\n\nroadmap r start:2026-01-05\n\nswimlane s capacity:2\n  item a duration:2w capacity:3${hide}\n`,
+            );
+        const shown = (await lane('')).swimlanes[0];
+        const hidden = (await lane(' hide:capacity')).swimlanes[0];
+        expect(item(await lane(' hide:capacity'), 'a').capacity).toBeNull();
+        expect(hidden.utilization).not.toBeNull();
+        expect(hidden.utilization).toEqual(shown.utilization);
+    });
+
+    it('treats an empty list as unset, so the next layer applies', async () => {
+        const model = await layWithWarnings(
+            source(
+                'default item hide:owner\n\nstyle empty\n  hide: []\n',
+                [`  item ownEmpty ${ITEM} hide:[]`, `  item styleEmpty ${ITEM} style:empty`].join(
+                    '\n',
+                ),
+            ),
+        );
+        expect(item(model, 'ownEmpty').metaText).toBe('3w — 25% left');
+        expect(item(model, 'styleEmpty').metaText).toBe('3w — 25% left');
+    });
+
+    it('does not make a person style authored when it sets only hide:', async () => {
+        const model = await layWithWarnings(
+            `nowline v1\n\nconfig\n\nstyle quiet\n  hide: duration\n\nroadmap r start:2026-01-05\n\nperson sam "Sam" style:quiet\n\nswimlane s\n  item a duration:2w owner:sam\n`,
+        );
+        expect(item(model, 'a').metaText).toBe('2w Sam');
+        expect(item(model, 'a').metaRuns).toBeUndefined();
     });
 });

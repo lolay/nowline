@@ -348,7 +348,9 @@ function renderBlockProperty(prop: JsonAstNode): string {
     const key = propKey({ key: getString(prop, 'key') });
     const values = asStringArray(prop.values);
     const value = prop.value as string | undefined;
-    if (values.length >= 2) {
+    // `[none]` keeps its brackets, as in `renderProperty`: printed bare it
+    // would turn NL.E0415 into a valid unset.
+    if (values.length >= 2 || (values.length === 1 && values[0] === UNSET_VALUE)) {
         return `${key}: [${values.map(formatAtom).join(', ')}]`;
     }
     if (values.length === 1) {
@@ -357,6 +359,8 @@ function renderBlockProperty(prop: JsonAstNode): string {
     if (value !== undefined && value !== '') {
         return `${key}: ${formatAtom(value)}`;
     }
+    // An empty list (`hide: []`) prints as one, so it parses back.
+    if (value === undefined && Array.isArray(prop.values)) return `${key}: []`;
     return `${key}:`;
 }
 

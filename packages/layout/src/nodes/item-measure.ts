@@ -100,6 +100,8 @@ export interface ResolvedItemMeta {
     metaText: string | undefined;
     ownerDisplay: string | undefined;
     capacity: PositionedCapacity | null;
+    /** The item's capacity when `hide:capacity` leaves its suffix out (`PositionedItem.hiddenCapacity`). */
+    hiddenCapacity: number | undefined;
     /** Estimated px width of the capacity suffix (incl. its separator). */
     capacityTrailingWidth: number;
     /**
@@ -462,7 +464,12 @@ export function resolveItemMeta(
     // spill detection accounts for `2w 5×` rather than just `2w`. The
     // suffix disappears entirely when capacity is missing or non-positive.
     const capacityRaw = propValue(props, 'capacity');
-    const capacityValue = hidden.has('capacity') ? null : parseCapacityValue(capacityRaw);
+    const parsedCapacity = parseCapacityValue(capacityRaw);
+    // `hide:capacity` drops the suffix only: the value still counts toward
+    // the lane's utilization (`hiddenCapacity`).
+    const capacityValue = hidden.has('capacity') ? null : parsedCapacity;
+    const hiddenCapacity =
+        hidden.has('capacity') && parsedCapacity !== null ? parsedCapacity : undefined;
     let capacity: PositionedCapacity | null = null;
     let capacityTrailingWidth = 0;
     if (capacityValue !== null) {
@@ -508,6 +515,7 @@ export function resolveItemMeta(
         metaText,
         ownerDisplay,
         capacity,
+        hiddenCapacity,
         capacityTrailingWidth,
         metaRuns,
         metaStyleExtraWidth,
