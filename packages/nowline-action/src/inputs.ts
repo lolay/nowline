@@ -1,7 +1,10 @@
+import * as path from 'node:path';
+
 import * as core from '@actions/core';
 import { normalizeThemeName, resolveToday, THEME_NAMES, type ThemeName } from '@nowline/layout';
 
-import type { RenderOptions } from './cli.js';
+import type { FlagValues, RenderOptions } from './cli.js';
+import { FLAG_INPUTS } from './flags.js';
 import { splitArgs } from './split-args.js';
 
 export type Mode = 'file' | 'markdown';
@@ -23,6 +26,11 @@ export interface ActionInputs {
     nonWorking?: NonWorking;
     /** `-` or a date for `--now`; undefined leaves the CLI default (today). */
     now?: string;
+    /**
+     * The other flag inputs that are set (`width`, `no-links`, ...), by input
+     * name; path inputs already resolved against the repo root.
+     */
+    flags: FlagValues;
     /** Extra CLI arguments, appended after every flag the Action sets. */
     extraArgs: readonly string[];
     cliVersion?: string;
@@ -83,6 +91,48 @@ function readNow(): string | undefined {
     );
 }
 
+// Read and checked by their own readers above, then passed as typed fields.
+const TYPED_INPUTS = new Set(['theme', 'non-working', 'now']);
+
+// The CLI's own test for "a font path, not an alias" (export-core's font
+// resolver), so an alias such as `dejavu` is passed as written.
+function looksLikeFontPath(raw: string): boolean {
+    return (
+        path.isAbsolute(raw) ||
+        raw.startsWith('.') ||
+        raw.includes('/') ||
+        raw.includes('\\') ||
+        /\.(ttf|otf|ttc)$/i.test(raw)
+    );
+}
+
+/**
+ * Read every flag input in the table that has no reader of its own. Values
+ * are left to the CLI to check, so its error lands in the log; a switch must
+ * be `true` or `false`. A relative path resolves against `repoRoot`, because
+ * markdown-mode renders run from each markdown file's directory.
+ */
+export function readFlagInputs(repoRoot: string): FlagValues {
+    const flags: Record<string, string | true> = {};
+    for (const { input, kind } of FLAG_INPUTS) {
+        if (TYPED_INPUTS.has(input)) continue;
+        const raw = core.getInput(input);
+        if (raw === '') continue;
+        if (kind === 'switch') {
+            const lower = raw.toLowerCase();
+            if (lower === 'true') flags[input] = true;
+            else if (lower !== 'false') {
+                throw new Error(`${input} must be "true" or "false" (got "${raw}")`);
+            }
+        } else if (kind === 'path' || (kind === 'font' && looksLikeFontPath(raw))) {
+            flags[input] = path.resolve(repoRoot, raw);
+        } else {
+            flags[input] = raw;
+        }
+    }
+    return flags;
+}
+
 /** The render options every CLI call in a run shares. */
 export function renderOptions(inputs: ActionInputs): RenderOptions {
     return {
@@ -90,6 +140,7 @@ export function renderOptions(inputs: ActionInputs): RenderOptions {
         theme: inputs.theme,
         nonWorking: inputs.nonWorking,
         now: inputs.now,
+        flags: inputs.flags,
         extraArgs: inputs.extraArgs,
     };
 }
@@ -117,6 +168,7 @@ export function parseInputs(): ActionInputs {
         theme: readTheme(),
         nonWorking: readNonWorking(),
         now: readNow(),
+        flags: readFlagInputs(process.cwd()),
         extraArgs: splitArgs(core.getInput('args')),
         cliVersion,
     };

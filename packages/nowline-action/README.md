@@ -181,9 +181,24 @@ Things that bite:
 | `format`       | `svg` or `png`                                                                             | `svg`              |
 | `theme`        | `light`, `dark`, or `grayscale` (`greyscale` alias). Empty follows the repo's `.nowlinerc` theme, then the CLI's own default, `light`; a value overrides the rc. | (empty)            |
 | `now`          | `-` hides the now-line; a date pins it (`YYYY-MM-DD` or an ISO 8601 instant). Empty draws today, so the image changes daily. | (empty)            |
-| `args`         | Extra arguments appended to every `nowline` call, for options without an input here (e.g. `--width 1600`). Whitespace-split, quotes group; appended last, so they override (but leave `-o` alone: the action renders to a temp file and compares it with `output`). In markdown mode a relative path resolves against the markdown file's directory. | (empty)            |
+| `args`         | Extra arguments appended to every `nowline` call, for options without an input here (e.g. `--verbose`). Whitespace-split, quotes group; appended last, so they override (but leave `-o` alone: the action renders to a temp file and compares it with `output`). In markdown mode a relative path resolves against the markdown file's directory. | (empty)            |
 | `non-working`  | `hide` or `show`: how a business calendar's non-working days appear. Empty follows the roadmap's own `default roadmap non-working:` key, then `hide`. | (empty)            |
 | `cli-version`  | Version of `@nowline/cli` to install on the runner. Defaults to the action version.        | (action version)   |
+| `width`        | Maximum canvas width in pixels, an integer of at least 320 (`--width`). Empty fits the content. | (empty) |
+| `scale`        | PNG pixel-density multiplier (`--scale`). Empty uses the CLI default, 1. | (empty) |
+| `locale`       | BCP-47 locale for the drawing (`--locale`), used only when the roadmap declares none. Empty follows the runner's `LANG`, then `en-US`. | (empty) |
+| `timezone`     | Zone for the default "today" (`--timezone`): an IANA name, `UTC`, or an offset. Ignored when `now` is set. Empty uses the runner zone (UTC on GitHub-hosted runners). | (empty) |
+| `no-links`     | `true` omits link icons (`--no-links`). | (empty) |
+| `strict`       | `true` fails a render on asset and sanitizer warnings (`--strict`). | (empty) |
+| `no-includes`  | `true` reads no includes, so every `include` is an error (`--no-includes`). For untrusted source; not with `include-root`. | (empty) |
+| `use-system-fonts` | `true` lets PNG use the runner's installed fonts (`--use-system-fonts`); output then depends on the runner image. | (empty) |
+| `headless`     | `true` forces the bundled DejaVu fonts (`--headless`), byte-stable across runners. | (empty) |
+| `asset-root`   | Directory logo and image assets may be read from (`--asset-root`), relative to the repo root. | (empty) |
+| `include-root` | Read includes only from inside this directory (`--include-root`), relative to the repo root. | (empty) |
+| `font-sans`    | Sans font for PNG (`--font-sans`): a TTF/OTF path relative to the repo root, or an alias such as `dejavu`. | (empty) |
+| `font-mono`    | Mono font for PNG (`--font-mono`): a path relative to the repo root, or an alias. | (empty) |
+
+Every render flag of the CLI is an input here, named exactly as the flag, except the ones that don't apply to an action that renders SVG and PNG (`--page-size`, `--orientation`, `--margin`, `--start`) or belong to another mode (`--serve`, `--mcp`, `--init` and their options, `--help`, `--dry-run`, logging). `make lint` checks that against the CLI's flag list, so a new render flag can't ship without an input or a stated reason. Each input is passed only when set, so an older `cli-version` never sees a flag it doesn't know. Path inputs resolve against the repo root even in markdown mode, where the CLI runs from the markdown file's directory.
 
 ## Outputs
 
