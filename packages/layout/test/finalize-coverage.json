@@ -8,7 +8,7 @@
     ],
     "steps": {
         "growCanvasForSpill": {
-            "count": 26,
+            "count": 25,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -28,7 +28,6 @@
                 "tests/inline-date-corners.nowline",
                 "tests/isolate-include-multi.nowline",
                 "tests/item-bumps-up.nowline",
-                "tests/item-hide.nowline",
                 "tests/non-working-hide.nowline",
                 "tests/parallel-in-parallel.nowline",
                 "tests/partner-multi.nowline",
@@ -39,7 +38,7 @@
             ]
         },
         "extendTimeline": {
-            "count": 37,
+            "count": 36,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/dependencies.nowline",
@@ -65,7 +64,6 @@
                 "tests/inline-date-corners.nowline",
                 "tests/isolate-include-multi.nowline",
                 "tests/item-bumps-up.nowline",
-                "tests/item-hide.nowline",
                 "tests/late-row-shifts.nowline",
                 "tests/marker-predecessor-arrows.nowline",
                 "tests/marker-predecessor-partner.nowline",
@@ -94,7 +92,7 @@
             ]
         },
         "fitWidths": {
-            "count": 41,
+            "count": 40,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/dependencies.nowline",
@@ -121,7 +119,6 @@
                 "tests/inline-date-corners.nowline",
                 "tests/isolate-include-multi.nowline",
                 "tests/item-bumps-up.nowline",
-                "tests/item-hide.nowline",
                 "tests/late-row-shifts.nowline",
                 "tests/marker-left-overflow.nowline",
                 "tests/marker-predecessor-arrows.nowline",
