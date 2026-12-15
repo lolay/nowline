@@ -44,7 +44,7 @@ The Nowline mark appears on every MCP surface that supports icons (MCP spec `202
 |---------|-------|--------|-------|
 | **Runtime server** | `serverInfo.icons` in the `initialize` response (2025); `_meta['io.modelcontextprotocol/serverInfo']` (name, version, `icons`) on every response and in `server/discover` (`2026-07-28`, which has no `initialize`) | Inline `data:` URIs (128×128 PNG + SVG) | No network dependency for stdio/local clients. The SDK stamps the `_meta` entry itself; the server only supplies the info. Source: `packages/mcp/src/branding.ts`, generated from `branding/marketplace-publisher-icon.png` and `branding/favicon.svg`. |
 | **Claude Desktop `.mcpb`** | `manifest.json` `"icon": "icon.png"` | Local PNG in the bundle (`packages/mcp/icon.png`) | Rendered by Claude Desktop today. Copied into the bundle by `make pack-mcpb`. |
-| **MCP registry** | `packages/mcp/server.json` `icons` | HTTPS `https://nowline.io/branding/icon-128.png` | Registry schema requires HTTPS URLs (no data URIs). Hosted by the `site/` component of [`lolay/nowline-commercial`](https://github.com/lolay/nowline-commercial/tree/main/site). |
+| **MCP registry** | `packages/mcp/server.json` `icons` | HTTPS `https://nowline.io/branding/icon-128.png` | Registry schema requires HTTPS URLs (no data URIs). Hosted on the nowline.io website. |
 | **Claude.ai web custom connector** | Connector URL registrable domain | Root favicon at `https://nowline.io/favicon.ico` | Claude.ai currently ignores `serverInfo.icons` for custom connectors and derives the icon from the root-domain favicon. |
 | **Connectors Directory / ChatGPT App** | Submission metadata | Uploaded PNG at publish time | Same brand asset; not wired through the protocol. |
 

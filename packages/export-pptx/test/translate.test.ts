@@ -256,12 +256,38 @@ describe('polygon', () => {
 describe('text', () => {
     const t = (attrs: string, content = 'Hello', style = 'font-size="10" fill="#0f172a"'): string =>
         run(`<text x="100" y="50" ${style} ${attrs}>${content}</text>`).xml;
+    // "Hello" in Arial at 10 px: (1479 + 1139 + 455 + 455 + 1139) / 2048 em, plus 5 % slack.
+    const HELLO_PX = (4667 / 2048) * 10 * 1.05;
+    const boxWidthPx = (xml: string): number => Number(attr(xml, 'cx')[0]) / PX;
+
+    it('sizes the box to the real Arial width so Google Slides does not wrap it', () => {
+        // Slides ignores wrap="none". "now" in Arial Bold is 2.0 em; the layout's
+        // flat 0.58 em estimate (1.74 em) broke it onto two lines ("no" / "w").
+        const bold = boxWidthPx(t('font-weight="700"', 'now', 'font-size="40" fill="#000"'));
+        expect(bold).toBeGreaterThanOrEqual((4095 / 2048) * 40);
+        expect(bold).toBeGreaterThan(3 * 40 * 0.58);
+        const regular = boxWidthPx(t('', 'now', 'font-size="40" fill="#000"'));
+        expect(regular).toBeGreaterThanOrEqual((3757 / 2048) * 40);
+        expect(regular).toBeLessThan(bold);
+    });
+
+    it('sizes a wide all-caps bold label past the flat estimate', () => {
+        // "MVP" in Arial Bold: (1706 + 1366 + 1366) / 2048 = 2.17 em.
+        const w = boxWidthPx(t('font-weight="600"', 'MVP'));
+        expect(w).toBeGreaterThanOrEqual((4438 / 2048) * 10);
+        expect(w).toBeGreaterThan(3 * 10 * 0.58);
+    });
+
+    it('sizes monospace text at 0.6 em a character', () => {
+        const w = boxWidthPx(t('font-family="monospace"', 'abcd'));
+        expect(w).toBeCloseTo(4 * 10 * 0.6 * 1.05, 3);
+    });
 
     it('writes a text box placed from the baseline', () => {
-        // w = 5 * 10 * 0.58 = 29 px; top = 50 - 9.05; height = 11.5
+        // w = HELLO_PX; top = 50 - 9.05; height = 11.5
         expect(t('')).toBe(
             '<p:sp><p:nvSpPr><p:cNvPr id="2" name="text 2"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>' +
-                `<a:xfrm><a:off x="${100 * PX}" y="${Math.round(40.95 * PX)}"/><a:ext cx="${29 * PX}" cy="${Math.round((40.95 + 11.5) * PX) - Math.round(40.95 * PX)}"/></a:xfrm>` +
+                `<a:xfrm><a:off x="${100 * PX}" y="${Math.round(40.95 * PX)}"/><a:ext cx="${Math.round((100 + HELLO_PX) * PX) - 100 * PX}" cy="${Math.round((40.95 + 11.5) * PX) - Math.round(40.95 * PX)}"/></a:xfrm>` +
                 '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>' +
                 '<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t" rtlCol="0"><a:noAutofit/></a:bodyPr>' +
                 '<a:lstStyle/><a:p><a:pPr algn="l"/><a:r><a:rPr sz="750"><a:solidFill><a:srgbClr val="0F172A"/></a:solidFill>' +
@@ -272,8 +298,8 @@ describe('text', () => {
     it('anchors the box by text-anchor', () => {
         const left = (xml: string): number => Number(attr(xml, 'x')[0]);
         expect(left(t('text-anchor="start"'))).toBe(100 * PX);
-        expect(left(t('text-anchor="middle"'))).toBe(Math.round(85.5 * PX));
-        expect(left(t('text-anchor="end"'))).toBe(71 * PX);
+        expect(left(t('text-anchor="middle"'))).toBe(Math.round((100 - HELLO_PX / 2) * PX));
+        expect(left(t('text-anchor="end"'))).toBe(Math.round((100 - HELLO_PX) * PX));
         expect(t('text-anchor="middle"')).toContain('algn="ctr"');
         expect(t('text-anchor="end"')).toContain('algn="r"');
     });
@@ -429,10 +455,30 @@ describe('styled text', () => {
         expect((xml.match(/<p:sp>/g) ?? []).length).toBe(1);
     });
 
+    it('sizes a footnote superscript at the size it is written', () => {
+        // The shifted run is written at 1.6x; measuring it at 10 px let Slides wrap it.
+        const xml = run(
+            '<text x="0" y="9" font-size="10" fill="#000">Go<tspan dy="-5">1</tspan></text>',
+        ).xml;
+        const w = ((1593 + 1139) / 2048) * 10 + (1139 / 2048) * 10 * 1.6;
+        expect(Number(attr(xml, 'cx')[0]) / PX).toBeGreaterThanOrEqual(w * 1.05 - 0.001);
+    });
+
+    it('sizes text clamped up to 1 pt at the clamped size', () => {
+        const xml = run('<text x="0" y="9" font-size="1" fill="#000">Hello</text>', {
+            emuPerPx: PX * 0.05,
+        }).xml;
+        // 1 pt is 12700 EMU; the box is in slide EMU, so compare there.
+        expect(Number(attr(xml, 'cx')[0])).toBeGreaterThanOrEqual(
+            Math.floor((4667 / 2048) * 12700 * 1.05),
+        );
+    });
+
     it('sizes a mixed-size paragraph by the sum of its runs', () => {
         const xml = t('', 'abcd<tspan font-size="20">efgh</tspan>');
-        const w = (4 * 10 + 4 * 20) * 0.58;
-        expect(Number(attr(xml, 'cx')[0])).toBe(Math.round(w * PX));
+        // abcd at 10 px (4441 / 2048 em) and efgh at 20 px (3986 / 2048 em), plus 5 % slack.
+        const w = ((4441 / 2048) * 10 + (3986 / 2048) * 20) * 1.05;
+        expect(Number(attr(xml, 'cx')[0])).toBe(Math.round((100 + w) * PX) - 100 * PX);
     });
 });
 

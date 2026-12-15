@@ -33,11 +33,11 @@
     },
     "dependencies": {
         "@nowline/export-core": "workspace:*",
-        "@nowline/layout": "workspace:*",
         "fflate": "0.8.3"
     },
     "devDependencies": {
         "@nowline/core": "workspace:*",
+        "@nowline/layout": "workspace:*",
         "@nowline/renderer": "workspace:*",
         "@types/node": "^26.6.11",
         "langium": "~4.4.2",
