@@ -109,7 +109,7 @@ include resolution around it is ~10k lines.
 ## Browser via WASM
 
 Yes. But in the browser WASM is bigger, not smaller: the embed IIFE is
-~195 KB gzipped under a 200 KB budget, and a Rust kernel (parser, layout,
+~200 KB gzipped under a 202 KB budget, and a Rust kernel (parser, layout,
 SVG) would likely land at 300 to 700 KB gzipped. Faster on large files,
 heavier on first load. Where it pays off is one kernel everywhere.
 

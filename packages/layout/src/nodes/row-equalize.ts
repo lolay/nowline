@@ -56,11 +56,11 @@ export function firstBarOffsetY(child: PositionedTrackChild): number {
  * first-row bar among the children on that row. `rowOf[i]` is the row
  * `children[i]` landed on.
  */
-export function rowBarTargets(
+export function rowBarTargets<K>(
     children: readonly PositionedTrackChild[],
-    rowOf: readonly number[],
-): Map<number, number> {
-    const targets = new Map<number, number>();
+    rowOf: readonly K[],
+): Map<K, number> {
+    const targets = new Map<K, number>();
     children.forEach((child, i) => {
         for (const bar of firstRowBars(child)) {
             const row = rowOf[i];
@@ -71,10 +71,10 @@ export function rowBarTargets(
 }
 
 /** True when some first-row bar on a row is shorter than the row's target. */
-export function hasUnevenRow(
+export function hasUnevenRow<K>(
     children: readonly PositionedTrackChild[],
-    rowOf: readonly number[],
-    targets: ReadonlyMap<number, number>,
+    rowOf: readonly K[],
+    targets: ReadonlyMap<K, number>,
 ): boolean {
     return children.some((child, i) => {
         const target = targets.get(rowOf[i]) ?? 0;

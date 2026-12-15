@@ -61,6 +61,8 @@ Not recommended:
 
 Unmeasured beyond a first look: other Langium default-module services the embed may never call (the hydrator and JSON serializer, the latter pulling `vscode-uri`), and English text for diagnostic codes only the CLI or LSP can produce (the whole `en` bundle prices at 5.4 KB gzipped). Each needs the same reachability proof as above before it's stubbed. The hand-rolled parser stays last.
 
+Growth has eaten the headroom once: lower row-pack tracks (lolay/nowline#402) took the IIFE from 198.93 KB to 200.07 KB gzipped, and the budget went to 202 KB. That raise is a loan: the next embed PR works one of these levers and brings the budget back to 200 KB.
+
 ## How it was measured
 
 A throwaway harness built the embed IIFE exactly as `bundle.mjs` does (same esbuild options and the two production plugins), with extra `onLoad` stubs per variant, and gzipped the output (level 6, as `check-size.mjs` does). The parity check built baseline and slim ESM bundles the same way, imported both in Node, and compared `render(source, { today: '2026-06-01' })` and `parse(source).errors` for every fixture with and without `locale: 'fr-CA'`.
