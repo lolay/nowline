@@ -182,7 +182,7 @@ ParallelBlock:
     INDENT content+=ParallelContent+ DEDENT;
 
 ParallelContent:
-    DescriptionDirective | ItemDeclaration | GroupBlock;
+    DescriptionDirective | ItemDeclaration | ParallelBlock | GroupBlock;
 
 GroupBlock:
     'group' (name=EntityName)? (title=STRING)?

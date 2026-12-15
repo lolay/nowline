@@ -188,7 +188,7 @@ footnote capacity-risk "Team capacity risk" on:[mobile, platform]
 | `item`      | Work item inside a swimlane        | `[id] ["title"]`. Indented under a swimlane. May hold an indented `description` and `break` lines. |
 | `break`     | Pause in one item's work           | No id, no title. A line nested under an `item`, after its optional `description`. Exactly two of `after:`, `before:` and `duration:`. See "Item breaks" below. |
 | `parallel`  | Parallel execution block           | `[id] ["title"]`. Children run in parallel. Implicit join on dedent.                     |
-| `group`     | Sequential item bundle             | `[id] ["title"]`. Children run sequentially. Works inside swimlanes and parallel blocks. |
+| `group`     | Sequential item bundle             | `[id] ["title"]`. Children run sequentially. Works inside swimlanes, parallel blocks and groups. |
 | `footnote`  | Attachable annotation              | `[id] ["title"] on:id` or `on:[id1, id2]`. Attaches to one or more entities. Optional `owner:id`. |
 
 
@@ -215,7 +215,7 @@ swimlane platform
 
 #### `parallel` — parallel execution
 
-`parallel` is a block inside a swimlane (or group) that runs its children in parallel. Children can be bare items or groups.
+`parallel` is a block inside a swimlane, group or parallel that runs its children in parallel. Children can be bare items, groups or parallel blocks.
 
 ```nowline
 swimlane platform
@@ -292,7 +292,7 @@ Both `parallel` and `group` support universal properties (`labels`, `style`, `li
 
 #### Nesting Rules
 
-- `parallel` is valid inside: swimlane, group.
+- `parallel` is valid inside: swimlane, group, parallel (nesting allowed). A parallel directly inside a parallel is one more track of the outer block: its tracks open where the outer block's do, and its header, `owner:`, `after:`, `before:` and `wave:` apply to its tracks alone.
 - `group` is valid inside: swimlane, parallel, group (nesting allowed).
 - `item` is valid inside: swimlane, parallel, group.
 - Bare items inside a parallel block are each their own parallel track (single-item groups, effectively).
@@ -1522,10 +1522,10 @@ Every include error is coded and reported on the path of the `include` line that
 
 ### Parallel and group rules
 
-1. `parallel` must contain at least 2 children (items or groups). A single-child parallel is a warning.
+1. `parallel` must contain at least 2 children (items, groups or parallel blocks). A single-child parallel is a warning.
 2. `group` must contain at least 1 child (item, parallel, or nested group).
 3. `size`, `duration`, and `remaining` are not valid on `parallel` or `group` (computed from children); each is a warning and the key is ignored.
-4. `parallel` is valid inside swimlane or group. `group` is valid inside swimlane, parallel, or group.
+4. `parallel` and `group` are each valid inside swimlane, parallel, or group.
 
 ### Wave rules
 
