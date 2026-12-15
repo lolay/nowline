@@ -20,7 +20,16 @@ import { isInsideRoots, type WorkspaceRoots } from './workspace-roots.js';
 export const NOWLINE_EXTENSIONS = ['.nowline'] as const;
 
 /** The extensions `render_roadmap` / `export_roadmap` may write: one per export format. */
-export const OUTPUT_EXTENSIONS = ['.svg', '.png', '.pdf', '.html', '.md', '.xml', '.xlsx'] as const;
+export const OUTPUT_EXTENSIONS = [
+    '.svg',
+    '.png',
+    '.pdf',
+    '.html',
+    '.md',
+    '.xml',
+    '.xlsx',
+    '.pptx',
+] as const;
 
 export interface GuardedPath {
     /** The path as requested, resolved against the primary root. Reported back to the client. */

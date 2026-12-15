@@ -951,7 +951,7 @@ for (const era of ERAS) {
                 expect(structured.themes).toContain('grayscale');
             });
 
-            it('formats includes all eight export formats', async () => {
+            it('formats includes all nine export formats', async () => {
                 const result = await client.callTool({ name: 'get_capabilities', arguments: {} });
                 const structured = result.structuredContent as { formats: string[] };
                 for (const fmt of [
@@ -961,6 +961,7 @@ for (const era of ERAS) {
                     'html',
                     'mermaid',
                     'xlsx',
+                    'pptx',
                     'msproj',
                     'json',
                 ]) {
@@ -1294,6 +1295,27 @@ for (const era of ERAS) {
                 });
             });
 
+            it('export pptx returns a resource block holding a zip package', async () => {
+                const result = await client.callTool({
+                    name: 'export_roadmap',
+                    arguments: { source: MINIMAL, format: 'pptx', now: '2025-01-15' },
+                });
+                expect(result.isError).toBeFalsy();
+                const block = result.content.find((c) => c.type === 'resource');
+                expect(block).toMatchObject({
+                    type: 'resource',
+                    resource: expect.objectContaining({
+                        mimeType:
+                            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                    }),
+                });
+                const blob = (block as { resource: { blob: string } }).resource.blob;
+                // A .pptx is a zip: it opens with the local-file-header magic "PK\x03\x04".
+                expect([...Buffer.from(blob, 'base64').subarray(0, 4)]).toEqual([
+                    0x50, 0x4b, 0x03, 0x04,
+                ]);
+            });
+
             it('capabilities structuredContent has 5 array fields', async () => {
                 const result = await client.callTool({ name: 'get_capabilities', arguments: {} });
                 const sc = result.structuredContent as Record<string, unknown>;
@@ -1372,6 +1394,33 @@ for (const era of ERAS) {
                     (c) => c.type === 'text' && 'text' in c && c.text.includes('Saved to'),
                 );
                 expect(saved).toBeDefined();
+            });
+
+            it('smart default with rootConfigured:true writes pptx under the root', async () => {
+                const result = await deliveryClient.callTool({
+                    name: 'export_roadmap',
+                    arguments: { source: MINIMAL, format: 'pptx', now: '2025-01-15' },
+                });
+                expect(result.isError).toBeFalsy();
+                expect(result.content.find((c) => c.type === 'resource')).toBeUndefined();
+                const sc = result.structuredContent as { path: string; bytes: number };
+                expect(sc.path.endsWith('.pptx')).toBe(true);
+                expect(path.relative(deliveryTmpDir, sc.path).startsWith('..')).toBe(false);
+                const written = readFileSync(sc.path);
+                expect(written.length).toBe(sc.bytes);
+                expect([...written.subarray(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
+            });
+
+            it('rejects a pptx output named for another format', async () => {
+                const result = await deliveryClient.callTool({
+                    name: 'export_roadmap',
+                    arguments: {
+                        source: MINIMAL,
+                        format: 'pptx',
+                        output: path.join(deliveryTmpDir, 'deck.pdf'),
+                    },
+                });
+                expect(result.isError).toBe(true);
             });
 
             it('delivery:"both" writes pdf to disk and attaches inline resource block', async () => {

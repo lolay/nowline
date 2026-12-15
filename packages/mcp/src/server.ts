@@ -190,6 +190,7 @@ const FORMAT_EXT: Record<string, string> = {
     svg: '.svg',
     pdf: '.pdf',
     xlsx: '.xlsx',
+    pptx: '.pptx',
     png: '.png',
     html: '.html',
     mermaid: '.md',
@@ -341,8 +342,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 'call `render_roadmap` with `review:true` for a final visual check. JSON in `convert_roadmap` is AST conversion only. ' +
                 'Presenting output: default to `render_roadmap` (in-chat preview / inline image) — the primary presentation. ' +
                 'The in-chat preview is view-only (no download/export button). Use `export_roadmap` to produce a file. ' +
-                'Export files: binary formats (pdf, xlsx, png) are auto-saved to the configured folder — omit `delivery` ' +
-                'and omit `output` to let the server save the file; never use `delivery:"inline"` for pdf/xlsx on Claude ' +
+                'Export files: binary formats (pdf, xlsx, pptx, png) are auto-saved to the configured folder — omit `delivery` ' +
+                'and omit `output` to let the server save the file; never use `delivery:"inline"` for pdf/xlsx/pptx on Claude ' +
                 'Desktop (the host cannot display inline documents, so nothing appears). For svg/html/mermaid exports, ' +
                 'present the returned text to the user as a downloadable artifact of the matching type ' +
                 '(.svg / .html / .mermaid) so they can save it. ' +
@@ -960,7 +961,16 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
     // ---- export_roadmap -----------------------------------------------------
 
-    const EXPORT_FORMATS = ['svg', 'pdf', 'html', 'mermaid', 'xlsx', 'msproj', 'png'] as const;
+    const EXPORT_FORMATS = [
+        'svg',
+        'pdf',
+        'html',
+        'mermaid',
+        'xlsx',
+        'pptx',
+        'msproj',
+        'png',
+    ] as const;
     type NonRenderFormat = (typeof EXPORT_FORMATS)[number];
 
     server.registerTool(
@@ -968,7 +978,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         {
             description:
                 'Export a .nowline roadmap to any of the eight canonical formats. Byte-identical to `nowline -f <format>` for the same source and inputs. ' +
-                'For pdf/xlsx/png: omit `delivery` and omit `output` — the server auto-saves to the configured folder and returns the path. ' +
+                'For pdf/xlsx/pptx/png: omit `delivery` and omit `output` — the server auto-saves to the configured folder and returns the path. ' +
                 'Never use `delivery:"inline"` for binary formats on Claude Desktop (inline binary cannot be displayed). ' +
                 'For svg/html/mermaid: the text is returned inline — present it to the user as a downloadable artifact of the matching type.',
             inputSchema: z.object({
@@ -983,12 +993,14 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     ),
                 format: z
                     .enum(EXPORT_FORMATS)
-                    .describe('Export format: svg, pdf, html, mermaid, xlsx, msproj, or png.'),
+                    .describe(
+                        'Export format: svg, pdf, html, mermaid, xlsx, pptx, msproj, or png.',
+                    ),
                 output: z
                     .string()
                     .optional()
                     .describe(
-                        'Optional path to write the output file. Omit for binary formats (pdf, xlsx, png) — ' +
+                        'Optional path to write the output file. Omit for binary formats (pdf, xlsx, pptx, png) — ' +
                             'the server auto-saves to the configured folder as <roadmap-id>.<ext>. ' +
                             'To choose a filename, pass a bare filename (e.g. "roadmap.pdf") — it is saved into the configured folder. ' +
                             'Never pass a virtual or sandbox path such as /home/claude/…, /mnt/user-data/…, or any path ' +
@@ -1022,11 +1034,11 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     .optional()
                     .describe(
                         '"file" — write to disk and return the path (no inline bytes). ' +
-                            '"inline" — return bytes in the response (embedded resource for pdf/xlsx, image for png, text for other formats). ' +
+                            '"inline" — return bytes in the response (embedded resource for pdf/xlsx/pptx, image for png, text for other formats). ' +
                             '"both" — write to disk and also attach inline bytes. ' +
-                            'Default is smart per format: pdf/xlsx/png write to disk when a root folder is configured, else return inline; text formats (svg/html/mermaid/msproj) always return inline. ' +
-                            'IMPORTANT — for pdf/xlsx/png on Claude Desktop, prefer omitting `delivery` entirely (smart default saves the file). ' +
-                            'Do NOT use delivery:"inline" for pdf/xlsx — Claude Desktop silently drops inline documents, so nothing appears to the user.',
+                            'Default is smart per format: pdf/xlsx/pptx/png write to disk when a root folder is configured, else return inline; text formats (svg/html/mermaid/msproj) always return inline. ' +
+                            'IMPORTANT — for pdf/xlsx/pptx/png on Claude Desktop, prefer omitting `delivery` entirely (smart default saves the file). ' +
+                            'Do NOT use delivery:"inline" for pdf/xlsx/pptx — Claude Desktop silently drops inline documents, so nothing appears to the user.',
                     ),
             }),
             outputSchema: ExportOutputSchema,
@@ -1099,7 +1111,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 );
             }
 
-            const BINARY_FORMATS = new Set<ExportFormat>(['png', 'pdf', 'xlsx']);
+            const BINARY_FORMATS = new Set<ExportFormat>(['png', 'pdf', 'xlsx', 'pptx']);
             const isBinary = BINARY_FORMATS.has(format);
 
             // Default filename: <roadmap-id>.<ext>, used when no output path is given.
@@ -1127,11 +1139,16 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 doWrite = true;
                 doInline = true;
             } else {
-                // Smart default: binary formats (pdf/xlsx/png) write to the configured root
+                // Smart default: binary formats (pdf/xlsx/pptx/png) write to the configured root
                 // (return a reference, not bytes — the idiomatic MCP pattern). Text formats
                 // (svg/html/mermaid/msproj) always return inline so Claude can surface them
                 // as downloadable artifacts.
-                if (format === 'pdf' || format === 'xlsx' || format === 'png') {
+                if (
+                    format === 'pdf' ||
+                    format === 'xlsx' ||
+                    format === 'pptx' ||
+                    format === 'png'
+                ) {
                     doWrite = rootConfigured;
                     doInline = !rootConfigured;
                 } else {
@@ -1439,7 +1456,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         'list_formats',
         {
             description:
-                'List all supported export formats (svg, png, pdf, html, mermaid, xlsx, msproj, json).',
+                'List all supported export formats (svg, png, pdf, html, mermaid, xlsx, pptx, msproj, json).',
             inputSchema: z.object({}),
             outputSchema: ListItemsOutputSchema,
             annotations: readOnlyTool('List Export Formats'),
@@ -1600,7 +1617,7 @@ const EXPORT_BINARY_SHARE_HINT_NO_ROOT =
 
 const EXPORT_BINARY_SHARE_HINT_ROOT_CONFIGURED =
     'No file was written because `delivery:"inline"` was requested. ' +
-    'Claude Desktop cannot display inline pdf/xlsx documents, so nothing appeared. ' +
+    'Claude Desktop cannot display inline pdf/xlsx/pptx documents, so nothing appeared. ' +
     'Omit `delivery` (or use `delivery:"file"`) to let the server save the file to the configured output folder — ' +
     'then share that local path with the user. Alternatively call the `share_roadmap` tool for an openable link.';
 
@@ -1614,6 +1631,7 @@ function buildExportInlineContentBlocks(
         png: 'image/png',
         pdf: 'application/pdf',
         xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     };
     const mimeType = mimeMap[format] ?? 'application/octet-stream';
     const base64 = Buffer.from(bytes).toString('base64');
@@ -1623,7 +1641,7 @@ function buildExportInlineContentBlocks(
         return [{ type: 'image', data: base64, mimeType }];
     }
 
-    // pdf/xlsx: embedded resource block, and optionally a hint pointing the agent
+    // pdf/xlsx/pptx: embedded resource block, and optionally a hint pointing the agent
     // at output:/delivery:'file' when no file was also written.
     const blocks: ContentBlock[] = [
         {
