@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import * as core from '@actions/core';
 import * as exec from '@actions/exec';
 
+import { FLAG_INPUTS } from './flags.js';
 import type { Theme } from './inputs.js';
 import { ACTION_VERSION } from './version.js';
 
@@ -96,29 +97,49 @@ export interface RenderArgs {
      */
     cwd?: string;
     format: 'svg' | 'png';
-    /** Undefined leaves `-t` off, so an `.nowlinerc` or file theme applies, then the CLI's own `light`. */
+    /** Undefined leaves `--theme` off, so an `.nowlinerc` or file theme applies, then the CLI's own `light`. */
     theme?: Theme;
     /** Undefined leaves `--non-working` off, so the file's own key applies. */
     nonWorking?: 'hide' | 'show';
     /** `-` or a date; undefined leaves `--now` off, so the CLI draws today. */
     now?: string;
+    /**
+     * The other flag inputs by input name (`width`, `no-links`, ...): a string
+     * for a value, `true` for a switch that is on. Paths are already absolute.
+     * Read in {@link FLAG_INPUTS} order.
+     */
+    flags?: FlagValues;
     /** Appended last, so a repeated flag here wins (the CLI keeps the last value). */
     extraArgs?: readonly string[];
 }
 
+/** Flag inputs by input name: a value, or `true` for a switch that is on. */
+export type FlagValues = Readonly<Record<string, string | true | undefined>>;
+
 /**
- * The argument list for `nowline <input> -o <output> -f <format>`, plus
- * `-t <theme>`, `--non-working <mode>` and `--now <date>` only when set, then
- * any extra arguments. A CLI older than the display option rejects an unknown
- * flag, so an unset input must not mention it, and an unset theme must not
- * override the roadmap's own. Pure, so it is unit-testable
- * without running the CLI.
+ * The argument list for `nowline <input> -o <output> -f <format>`, then each
+ * flag input that is set, in {@link FLAG_INPUTS} order, as the flag of the same
+ * name, then any extra arguments. A CLI older than an option rejects an
+ * unknown flag, so an unset input must not mention it, and an unset theme must
+ * not override the roadmap's own. Pure, so it is unit-testable without
+ * running the CLI.
  */
 export function buildRenderArgs(args: RenderArgs): string[] {
     const argv = [args.input, '-o', args.output, '-f', args.format];
-    if (args.theme) argv.push('-t', args.theme);
-    if (args.nonWorking) argv.push('--non-working', args.nonWorking);
-    if (args.now) argv.push('--now', args.now);
+    const values: FlagValues = {
+        ...args.flags,
+        theme: args.theme,
+        'non-working': args.nonWorking,
+        now: args.now,
+    };
+    for (const { input, kind } of FLAG_INPUTS) {
+        const value = values[input];
+        if (kind === 'switch') {
+            if (value === true) argv.push(`--${input}`);
+        } else if (typeof value === 'string' && value !== '') {
+            argv.push(`--${input}`, value);
+        }
+    }
     if (args.extraArgs) argv.push(...args.extraArgs);
     return argv;
 }

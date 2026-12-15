@@ -28,19 +28,19 @@ describe('buildRenderArgs', () => {
             'roadmap.svg',
             '-f',
             'svg',
-            '-t',
+            '--theme',
             'light',
         ]);
     });
 
-    it('never mentions -t when the theme is unset, so an .nowlinerc theme applies', () => {
+    it('never mentions --theme when the theme is unset, so an .nowlinerc theme applies', () => {
         const args = buildRenderArgs({ ...BASE, theme: undefined });
-        expect(args).not.toContain('-t');
+        expect(args).not.toContain('--theme');
         expect(args).toEqual(['roadmap.nowline', '-o', 'roadmap.svg', '-f', 'svg']);
     });
 
-    it('passes -t when the theme is given, so it overrides an .nowlinerc theme', () => {
-        expect(buildRenderArgs({ ...BASE, theme: 'dark' }).slice(-2)).toEqual(['-t', 'dark']);
+    it('passes --theme when the theme is given, so it overrides an .nowlinerc theme', () => {
+        expect(buildRenderArgs({ ...BASE, theme: 'dark' }).slice(-2)).toEqual(['--theme', 'dark']);
     });
 
     it('never mentions --non-working when it is unset', () => {
@@ -54,7 +54,7 @@ describe('buildRenderArgs', () => {
             'roadmap.svg',
             '-f',
             'svg',
-            '-t',
+            '--theme',
             'light',
             '--non-working',
             'show',

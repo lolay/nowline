@@ -1,7 +1,7 @@
 # Paged export, config files and action flag parity
 
-Status: planned 2026-12-15. No PR open. Owner: answer the open questions and approve the plan. Next: the r4 review of `main`, then PR 1.
-Review: r4 pending. The Owner chose to plan first (2026-12-15): r4, an incremental review of `6a3c9d2..main` (m4.17 and m4.18 and everything else since r3), runs before PR 1 starts. Its high findings in `config`, `export-core`, `export-pdf`, `export-pptx`, `layout`, `renderer`, `mcp`, the VS Code export or the action fold into this plan as steps before the PR they touch.
+Status: in progress 2026-12-15. PR 1 open. Owner: open questions answered 2026-12-15. Next: PR 1, then PR 2.
+Review: waived for now by the Owner (2026-12-15). r4, an incremental review of `6a3c9d2..main`, runs after all four PRs have merged, at the Owner's call.
 Run branch: none yet.
 Budget: not set.
 
@@ -60,7 +60,7 @@ Chosen: not yet.
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/m4.19-action-flag-parity` | `main` | pr1.s1-s2 | `[check]` | planned | - |
+| 1 | - | `feature/m4.19-action-flag-parity` | `main` | pr1.s1-s2 | `[check]` | open | root |
 | 2 | - | `feature/m4.19-config-keys` | `main` | pr2.s1-s4 | `[study]`: renames every config key and the MCP page arguments | planned | - |
 | 3 | - | `feature/m4.19-config-files` | `feature/m4.19-config-keys` | pr3.s1-s4 | `[study]`: removes `.nowlinerc` | planned | - |
 | 4 | - | `feature/m4.19-paged-export` | `main` after PR 3 | pr4.s1-s7 | `[study]`: visual, changes pptx goldens | planned | - |
@@ -104,7 +104,7 @@ Every key is kebab-case and named exactly as its flag. Shared keys stay at the t
 - **A page key at the top level is an error** naming both blocks (`page-size`, `orientation`, `margin` and `pages` belong under `pdf:` or `pptx:`).
 - **Unknown keys:** ignored at the top level, as today. Inside `pdf:` and `pptx:` they're an error: the blocks are new, so nothing depends on leniency there, and `pptx: orientation:` (which doesn't exist) should fail loudly.
 - **`format`** was an unused field of the old rc type; it now means the default format. A file that carried a stray `format:` key would start applying it. No known file does; the changelog says so.
-- **Flags per format.** The flag layer feeds `--page-size` and `--margin` to the spec of the format `-f` or `-o` resolved (format resolution runs first, as it already does for `defaultFormat`), so `pdf.page-size` and `pptx.page-size` are two specs with one flag. `--orientation` (and `--pages` from PR 4) with pptx is a usage error. For other formats the page flags keep today's rule: a value that parses as either format's grammar is accepted and ignored, and one that parses as neither is a usage error.
+- **Flags per format.** The flag layer feeds `--page-size` and `--margin` to the spec of the format `-f` or `-o` resolved (format resolution runs first, as it already does for `defaultFormat`), so `pdf.page-size` and `pptx.page-size` are two specs with one flag. `--orientation` (and `--pages` from PR 4) with pptx is a usage error. With a format that doesn't page (svg, png, html, mermaid, xlsx, msproj, json, nowline), any page flag is a usage error naming the formats it applies to (Q3, answered (b)). Today such a flag is accepted and ignored when valid. Config keys under `pdf:` and `pptx:` are simply not read for other formats.
 - **Precedence** is unchanged: flag, then config file, then built-in default. Fonts keep their order (flag, explicit headless, `NOWLINE_FONT_*`, config, probe).
 
 ### D2. Config files (PR 3)
@@ -168,10 +168,10 @@ Both are mode flags (mutually exclusive with `--serve`, `--init` and the MCP mod
 
 ### D4. Action flag parity (PR 1, extended by PR 3 and PR 4)
 
-- **The table** (`packages/nowline-action/src/flags.ts`, no imports) lists every input that becomes a flag: `{ input, flag, kind }`, where `kind` is `value` (passed as `--flag <v>` when non-empty), `switch` (`--flag` when the input is `true`; `false` or empty passes nothing) or `path` (a value resolved against `GITHUB_WORKSPACE` before it's passed, because markdown-mode renders run from the markdown file's directory). The table also holds the exceptions: `{ flag, reason }`. `buildRenderArgs` builds its arguments from the table, so an input without an entry has no effect and the lint catches it.
-- **Inputs that aren't flags** (`mode`, `input`, `files`, `output-dir`, `args`, `cli-version`) are listed in the table as `action-only` with a reason, so the lint can also check every `action.yml` input appears in the table.
-- **The lint** (`check-flag-parity.mjs`) loads `argv-options.ts` with Node's built-in type stripping (the module has no imports, so its `.ts` path loads directly) and `flags.ts` the same way, reads `action.yml`'s inputs with `js-yaml` (already in the lockfile; added as the action's devDependency), and fails when: a long flag is neither an input with the same name nor an exception; an exception names a flag that's gone or now has an input; an `action.yml` input isn't in the table; a table input isn't in `action.yml`. It runs from `make lint` after `pnpm check`, so in `pre-push` and CI, and needs no build.
-- **Inputs added in PR 1** (all default `''`, passed only when set, so an older `cli-version` never sees an unknown flag): `width`, `scale`, `locale`, `timezone` (value); `no-links`, `strict`, `no-includes`, `use-system-fonts`, `headless` (switch); `asset-root`, `include-root`, `font-sans`, `font-mono` (path). The action validates switches (`true`, `false` or empty) and leaves values to the CLI, whose error lands in the log.
+- **The table** (`packages/nowline-action/src/flags.ts`, no runtime imports) lists every input that becomes a flag as `{ input, kind }`; the flag is `--<input>`, so the name rule is the wiring. `kind` is `value` (`--flag <v>` when non-empty), `switch` (`--flag` when the input is `true`; `false` or empty passes nothing), `path` (resolved against the repo root, the action's working directory, before it's passed, because markdown-mode renders run from the markdown file's directory) or `font` (like `path`, but only when the value looks like a file path by the CLI's own test, so an alias such as `dejavu` passes as written). The module also holds the inputs the action passes itself (`output`, `format`), the inputs that aren't flags, and the exceptions, each with a reason. `buildRenderArgs` builds its arguments from the table in table order, so an input without an entry has no effect and the lint catches it.
+- **Inputs that aren't flags** (`mode`, `input`, `files`, `output-dir`, `args`, `cli-version`) are listed with a reason, so the lint can also check every `action.yml` input appears in the module.
+- **The lint** (`check-flag-parity.mjs`) loads `argv-options.ts` with Node's built-in type stripping (the module has no imports, so its `.ts` path loads directly) and `flags.ts` the same way, reads the input names under `action.yml`'s `inputs:` with a line parser (four-space keys, as the file is written; no new dependency), and fails when: a long flag is neither an input with the same name nor an exception; an exception names a flag that's gone or now has an input; an `action.yml` input isn't in the table; a table input isn't in `action.yml`. It runs from `make lint` after `pnpm check`, so in `pre-push` and CI, and needs no build.
+- **Inputs added in PR 1** (all default `''`, passed only when set, so an older `cli-version` never sees an unknown flag): `width`, `scale`, `locale`, `timezone` (value); `no-links`, `strict`, `no-includes`, `use-system-fonts`, `headless` (switch); `asset-root`, `include-root` (path); `font-sans`, `font-mono` (font). The action validates switches (`true`, `false` or empty) and leaves values to the CLI, whose error lands in the log.
 - **Exceptions in PR 1:** `--page-size`, `--orientation`, `--margin`, `--start`: "the action renders svg and png only"; `--help`, `--version`, `--verbose`, `--quiet`, `--dry-run`, `--diagnostic-format`, `--input-format`, `--serve`, `--host`, `--port`, `--open`, `--mcp`, `--mcp-install`, `--mcp-uninstall`, `--root`, `--no-skills`, `--scope`, `--server`, `--init`, `--template`: each with a one-line reason (another mode, or the action owns it: it always passes `-o` and `-f`, and reads stdin itself). PR 3 adds `--print-config` and `--init-config`; PR 4 adds `--pages`.
 - **`output` and `format`** are inputs named as their flags, so they satisfy the rule; the table marks them `value` and `buildRenderArgs` keeps passing them first, as today.
 
@@ -190,7 +190,14 @@ One length grammar everywhere: a number with a unit `pt`, `in`, `mm`, `cm` or th
   | `title-and-content` | 1,825,625 EMU (26.62 % of height; 2.00 in at 7.5 in) | 838,200 EMU (6.875 % of width; 0.92 in) | 681,037 EMU (9.93 %; 0.74 in) | "Title and Content" body placeholder |
   | `title-only` | 1,690,688 EMU (24.65 %; 1.85 in) | 6.875 % (0.92 in) | 501,650 EMU (7.31 %; 0.55 in) | below "Title Only"'s title, down to the footer placeholders' top |
 
-  PowerPoint's 4:3 Office Theme layouts are the same fractions (its body is 628,650 EMU from each side of 9,144,000), so fractions resolve every size; `google` uses Google Slides' own default layouts instead. **These EMU values are from memory**, as the handoff's were; pr4.s1 checks them against the `slideLayout` parts of a deck saved from PowerPoint's Blank Presentation and of a new Google Slides deck downloaded as pptx (the Owner attaches both; Q2), and records the read values here, including Google's.
+  **Read from PowerPoint** (2026-12-15): a 16:9 deck the Owner saved from PowerPoint for Mac 16.0 (Office Theme, Aptos fonts) has exactly these values. Its slide master's title placeholder is at (838,200, 365,125) with extent 10,515,600 × 1,325,563, its body at (838,200, 1,825,625) with extent 10,515,600 × 4,351,338, and its date, footer and slide-number placeholders at y 6,356,350, height 365,125. The "Title and Content" and "Title Only" layouts inherit those positions. So `title-and-content` fits the roadmap in the content box, `title-only` may use the content box's space and down to the footers, and `blank` uses the whole slide less 0.5 in. PowerPoint's 4:3 Office Theme layouts are the same fractions (its body is 628,650 EMU from each side of 9,144,000), so fractions resolve every size. `google` uses Google Slides' own default layouts instead, read the same day from a new deck in the Simple Light theme (9,144,000 × 5,143,500 EMU) through the Slides API:
+
+  | Name, `google` | Top | Sides | Bottom | From |
+  |---|---|---|---|---|
+  | `title-and-content` | 1,152,475 EMU (22.41 %; 1.26 in) | 311,700 EMU (3.41 %; 0.34 in) | 574,625 EMU (11.17 %; 0.63 in) | "Title and body" body placeholder, 8,520,600 × 3,416,400 |
+  | `title-only` | 1,017,725 EMU (19.79 %; 1.11 in) | 3.41 % (0.34 in) | 480,283 EMU (9.34 %; 0.53 in) | below "Title only"'s title (445,025 + 572,700) down to the slide-number placeholder's top (4,663,217); Google's master has no date or footer placeholders |
+
+  `blank` is 0.5 in on every side at every size.
 - **The margin is validated after resolving,** as today: margins that leave no printable width or height are exit 2 naming `--margin`.
 
 ### D6. Pagination (PR 4)
@@ -277,6 +284,7 @@ Exit 2 (`InputError`) unless stated. `<file>` is the absolute path.
 | Page key at top level | `nowline: <file>: page-size goes under pdf: or pptx:.` | 2 |
 | Unknown key in a format block | `nowline: <file>: unknown key pptx: orientation. Keys under pptx: are page-size, margin.` | 2 |
 | `--orientation` with pptx | `nowline: --orientation applies to pdf only; a PowerPoint slide's shape comes from --page-size.` | 2 |
+| A page flag with a format that doesn't page | `nowline: --page-size applies to pdf and pptx output, not svg.` (`--orientation`: `applies to pdf output`) | 2 |
 | `.nowlinerc` found | `nowline: <file> is no longer read. Move its settings to .config/nowline.yaml with kebab-case keys (nowline --print-config shows them all), then delete it.` | 3 |
 | `.yml` found | `nowline: <file>: rename it to <same path>.yaml; only .yaml is read.` | 3 |
 | `--init-config` target exists | `nowline: <file> already exists; not overwriting it.` (exit 3) | 3 |
@@ -287,7 +295,7 @@ Exit 2 (`InputError`) unless stated. `<file>` is the absolute path.
 In PR 2 the old-key error says `.nowlinerc` where `<file>` is; PR 3 makes it the new file. Changelog fragments:
 
 - PR 1: `added` (the 13 action inputs).
-- PR 2: `changed` (config keys are kebab-case and named as their flags, page keys nest under `pdf:`/`pptx:`, `defaultFormat` is `format`; MCP page arguments nest under `pdf`/`pptx` and `margin` replaces `marginPt`; `--orientation` with pptx is an error), `removed` (the camelCase keys), and an extension fragment (`added` pptx settings, `changed` PDF setting descriptions).
+- PR 2: `changed` (config keys are kebab-case and named as their flags, page keys nest under `pdf:`/`pptx:`, `defaultFormat` is `format`; MCP page arguments nest under `pdf`/`pptx` and `margin` replaces `marginPt`; `--orientation` with pptx, and any page flag with a format that doesn't page, is an error), `removed` (the camelCase keys), and an extension fragment (`added` pptx settings, `changed` PDF setting descriptions).
 - PR 3: `changed` (config is read from `.config/` in the working directory, not found by walking up from the input; relative paths resolve against the project root), `removed` (`.nowlinerc` and `~/.nowlinerc`), `added` (`--config`, `--print-config`, `--init-config`, the action's `config` input), and an extension fragment (`changed` lookup, setting renamed).
 - PR 4: `added` (`--pages`, paged PDF, multi-slide pptx, pptx size names and ratios, named margins, 1-to-4-value margins, `px`), `changed` (pptx splits tall roadmaps; pptx `--page-size` no longer takes PDF presets; `@nowline/export` `marginPt` is `margin`), and an extension fragment (`added` `nowline.export.pdf.pages`).
 
@@ -383,7 +391,7 @@ then the precedence sentence, the relative-path rule, the migration errors from 
 
 #### pr1.s1 - [exec] The table, the inputs and the lint
 
-Move `ARGV_OPTIONS` to `packages/cli/src/cli/argv-options.ts` (no imports; `args.ts` and the help/man test import it from there). Add `packages/nowline-action/src/flags.ts` per D4, rewrite `buildRenderArgs` over it (keeping `-o`, `-f` first and `args` last), and read the 13 new inputs in `inputs.ts` (switch validation; path inputs resolved against `GITHUB_WORKSPACE`). Add the inputs to `action.yml` with descriptions in the style of the existing ones (empty means "leave the flag off"). Write `scripts/check-flag-parity.mjs` and call it from the `Makefile`'s `lint` target after `pnpm check`.
+Move `ARGV_OPTIONS` to `packages/cli/src/cli/argv-options.ts` (no imports; `args.ts` and the help/man test import it from there). Add `packages/nowline-action/src/flags.ts` per D4, rewrite `buildRenderArgs` over it (keeping `-o`, `-f` first and `args` last), and read the 13 new inputs in `inputs.ts` (switch validation; path inputs resolved against the repo root). Add the inputs to `action.yml` with descriptions in the style of the existing ones (empty means "leave the flag off"). Write `scripts/check-flag-parity.mjs` and call it from the `Makefile`'s `lint` target after `pnpm check`.
 
 Checks: `flags.test.ts` (each kind builds the right argv; empty inputs add nothing; a path input in markdown mode resolves against the workspace, not the markdown directory); the lint run against a copy with a flag added to `argv-options.ts`, with a stale exception, and with an unwired `action.yml` input, each failing with a message naming the item; `make pre-push` green.
 
@@ -403,9 +411,9 @@ Checks: unit tests per renamed key, the top-level page key, an unknown key in a 
 
 #### pr2.s2 - [exec] CLI
 
-`options.ts`, `formats.ts` and `render.ts`/`serve.ts`: the flag layer feeds `--page-size` and `--margin` to the resolved format's spec; `--orientation` with pptx is exit 2 (D11); other formats keep today's accept-and-ignore rule. Help, `nowline.1` and its French page, `specs/cli.md` (§ Configuration key table and format resolution), `packages/cli/README.md`, `specs/surface-options.md` (rc key names), the `changed` and `removed` fragment.
+`options.ts`, `formats.ts` and `render.ts`/`serve.ts`: the flag layer feeds `--page-size` and `--margin` to the resolved format's spec; `--orientation` with pptx, and any page flag with a format that doesn't page, is exit 2 (D11). Help, `nowline.1` and its French page, `specs/cli.md` (§ Configuration key table and format resolution), `packages/cli/README.md`, `specs/surface-options.md` (rc key names), the `changed` and `removed` fragment.
 
-Checks: integration cases for `-f pptx --orientation landscape` (exit 2), `-f pptx --page-size 10x7.5in` (sizes the slide), `-f svg --page-size bogus` (exit 2, as today), a `.nowlinerc` with `pdf: page-size: a4` (used) and with `pdfPageSize` (exit 2 with the D11 text). The help/man coverage test passes.
+Checks: integration cases for `-f pptx --orientation landscape` (exit 2), `-f pptx --page-size 10x7.5in` (sizes the slide), `-f svg --page-size letter` (exit 2, new), `-f png --margin 1in` (exit 2, new), a `.nowlinerc` with `pdf: page-size: a4` (used) and with `pdfPageSize` (exit 2 with the D11 text). The help/man coverage test passes.
 
 #### pr2.s3 - [exec] MCP
 
@@ -441,7 +449,7 @@ Checks: extension tests for a workspace `.config/nowline.yaml` theme reaching th
 
 #### pr3.s4 - [exec] Action `config` input and the docs sweep
 
-The action resolves the config once at `GITHUB_WORKSPACE` with `find-config.ts` (project steps only; bundled), and passes `--config <abs path>` to every render; a `config` input (path, relative to the repo root) overrides discovery, and a missing file fails the run. When the repo root has no file, nothing is passed, so a markdown file's own directory's `.config/` or the runner's user file can apply; the README says so. `action.yml`, `README.md`, `flags.ts` (`config` as a `path` input). Then every README and spec that names `.nowlinerc` (the list in Shape), `specs/localization.md`, `specs/architecture.md`; the fragments.
+The action resolves the config once at the repo root (its working directory) with `find-config.ts` (project steps only; bundled), and passes `--config <abs path>` to every render; a `config` input (path, relative to the repo root) overrides discovery, and a missing file fails the run. When the repo root has no file, nothing is passed, so a markdown file's own directory's `.config/` or the runner's user file can apply; the README says so. `action.yml`, `README.md`, `flags.ts` (`config` as a `path` input). Then every README and spec that names `.nowlinerc` (the list in Shape), `specs/localization.md`, `specs/architecture.md`; the fragments.
 
 Checks: action test that markdown-mode renders get `--config <repo>/.config/nowline.yaml` while running in a subdirectory; `make lint` (parity) green; `rg -n nowlinerc` outside `CHANGELOG.md`, `specs/handoffs/`, `specs/reviews/` and the migration code and tests finds nothing; `make pre-push` green.
 
@@ -449,7 +457,7 @@ Checks: action test that markdown-mode renders get `--config <repo>/.config/nowl
 
 #### pr4.s1 - [deep] Design check and the visual gate
 
-Confirm D6's cut rules against real layouts: which child boxes the cut test reads (captions, inline-date pins, utilization underline), how the head band's bottom is found when the timeline is at the bottom only, and what the corpus's tallest row is. Read the named-margin values from the two decks (D5, Q2) and record them. Then follow `AGENTS.md` "Visual changes": render `examples/platform-2026.nowline` as PDF at `letter` with `--pages auto`, and `tests/size-and-capacity.nowline` as pptx at 16:9 with `--margin title-and-content`, before (today) and after (a hand-cut mockup), combined into one image each with their `.nowline` excerpts, and **stop until the Owner agrees**. Record any change to D6 in a Decision log.
+Confirm D6's cut rules against real layouts: which child boxes the cut test reads (captions, inline-date pins, utilization underline), how the head band's bottom is found when the timeline is at the bottom only, and what the corpus's tallest row is. Both decks' layout values are recorded in D5. Then follow `AGENTS.md` "Visual changes": render `examples/platform-2026.nowline` as PDF at `letter` with `--pages auto`, and `tests/size-and-capacity.nowline` as pptx at 16:9 with `--margin title-and-content`, before (today) and after (a hand-cut mockup), combined into one image each with their `.nowline` excerpts, and **stop until the Owner agrees**. Record any change to D6 in a Decision log.
 
 Done when the Owner has agreed to the mockups and this spec reflects any change.
 
@@ -502,6 +510,6 @@ Checks: `make ci` green on the canonical cell (the determinism legs run there).
 
 ## Open questions
 
-- **Q1. Floors.** (a) PDF 6 pt, pptx 8 pt for a 10 px label (Recommended): PDF splits 6 of 82 fixtures, pptx 35, with a median of 2 pages each. (b) PDF 7 pt, pptx 8 pt: PDF splits 9. (c) pptx 7 pt: matches m4.18's threshold and splits about 30. Answer before pr4.s1.
-- **Q2. The named-margin values.** No session here can run PowerPoint or download a fresh Google Slides deck. (a) Attach a deck saved from PowerPoint's Blank Presentation (16:9) and a new Google Slides deck downloaded as pptx to PR 4, and pr4.s1 reads the layouts (Recommended). (b) Ship the from-memory values in D5 and correct them if a user reports a mismatch.
-- **Q3. Page flags with non-paged formats.** (a) Keep today's rule: accepted and ignored if they parse as either format's grammar, exit 2 otherwise (Recommended): no script that passes page flags for every format breaks. (b) Exit 2 for any page flag with a format that doesn't page: consistent with `--orientation` on pptx, but breaks such scripts.
+- **Q1. Floors.** (a) PDF 6 pt, pptx 8 pt for a 10 px label (Recommended): PDF splits 6 of 82 fixtures, pptx 35, with a median of 2 pages each. (b) PDF 7 pt, pptx 8 pt: PDF splits 9. (c) pptx 7 pt: matches m4.18's threshold and splits about 30. Answer before pr4.s1. Answered: (a), 2026-12-15.
+- **Q2. The named-margin values.** No session here can run PowerPoint or download a fresh Google Slides deck. (a) Attach a deck saved from PowerPoint's Blank Presentation (16:9) and a new Google Slides deck downloaded as pptx to PR 4, and pr4.s1 reads the layouts (Recommended). (b) Ship the from-memory values in D5 and correct them if a user reports a mismatch. Answered: (a), 2026-12-15. Both decks came the same day: the PowerPoint one confirmed D5's values, and the Google one gave the `google` rows.
+- **Q3. Page flags with non-paged formats.** (a) Keep today's rule: accepted and ignored if they parse as either format's grammar, exit 2 otherwise (Recommended): no script that passes page flags for every format breaks. (b) Exit 2 for any page flag with a format that doesn't page: consistent with `--orientation` on pptx, but breaks such scripts. Answered: (b), 2026-12-15. D1, D11 and pr2.s2 follow it.
