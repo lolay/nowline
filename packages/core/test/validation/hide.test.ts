@@ -10,8 +10,8 @@ const roadmap = (item = 'item x duration:1w') => `roadmap r\nswimlane s\n  ${ite
 describe('hide:', () => {
     it('accepts every hideable part in a style block, a default line and an item line', async () => {
         const r = await parse(
-            `config\ndefault item hide:remaining\nstyle quiet\n  hide: [owner, duration, size, capacity]\n${roadmap(
-                'item x duration:1w style:quiet hide:[remaining, owner]',
+            `config\ndefault item hide:remaining\nstyle quiet\n  hide: [owner, duration, size, capacity, status]\n${roadmap(
+                'item x duration:1w style:quiet hide:[remaining, owner, status]',
             )}`,
         );
         expect(errorMessages(r.diagnostics)).toEqual([]);
@@ -28,11 +28,11 @@ describe('hide:', () => {
 
     it('rejects a name that is not a hideable part, keywords included', async () => {
         const r = await parse(
-            `config\nstyle quiet\n  hide: [remaining, bogus]\n${roadmap('item x duration:1w hide:status')}`,
+            `config\nstyle quiet\n  hide: [remaining, bogus]\n${roadmap('item x duration:1w hide:link')}`,
         );
         expect(errorMessages(r.diagnostics)).toEqual([
-            'Invalid value "bogus" for "hide". Allowed: none, remaining, duration, size, owner, capacity.',
-            'Invalid value "status" for "hide". Allowed: none, remaining, duration, size, owner, capacity.',
+            'Invalid value "bogus" for "hide". Allowed: none, remaining, duration, size, owner, capacity, status.',
+            'Invalid value "link" for "hide". Allowed: none, remaining, duration, size, owner, capacity, status.',
         ]);
     });
 
@@ -77,6 +77,16 @@ describe('hide:', () => {
             '"duration" in "hide:" on "default group" is ignored: groups draw no duration. They can hide owner.',
             '"size" in "hide:" on swimlane "s" is ignored: swimlanes draw no size. They can hide owner and capacity.',
             '"remaining" in "hide:" on parallel "p" is ignored: parallels draw no remaining. They can hide owner.',
+        ]);
+    });
+
+    it('warns on hide:status on a container, which draws no status dot', async () => {
+        const r = await parse(
+            `config\nroadmap r\nswimlane s hide:status\n  group g hide:status\n    item y duration:1w\n`,
+        );
+        expect(warningMessages(r.diagnostics)).toEqual([
+            '"status" in "hide:" on swimlane "s" is ignored: swimlanes draw no status. They can hide owner and capacity.',
+            '"status" in "hide:" on group "g" is ignored: groups draw no status. They can hide owner.',
         ]);
     });
 

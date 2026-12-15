@@ -21,7 +21,7 @@ async function completionItems(source: string) {
 const enumMembers = (items: { kind?: number; label: string }[]) =>
     items.filter((i) => i.kind === CompletionItemKind.EnumMember).map((i) => i.label);
 
-const ALL = ['remaining', 'duration', 'size', 'owner', 'capacity'];
+const ALL = ['remaining', 'duration', 'size', 'owner', 'capacity', 'status'];
 
 describe('hide: completion', () => {
     it('offers every part and none on an item line', async () => {

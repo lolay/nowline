@@ -1,0 +1,3 @@
+```release-note:added
+`hide:status` leaves an item's status dot (or its status's `icon:`) out and frees the room it held: the title's first line can run to the edge, a narrow bar spills no dot, and a `before:` glyph takes the corner. The status still tints the bar and colours its border.
+```
