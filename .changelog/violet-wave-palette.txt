@@ -1,0 +1,3 @@
+```release-note:changed
+Waves are drawn in violet instead of teal in the light and dark themes (strip cells, labels and boundary lines; purple boundaries in dark), so they no longer read like the green `done` status. Grayscale is unchanged.
+```

@@ -640,19 +640,27 @@ swimlane a
         });
     });
 
-    it('bg tints the column; a label that drops below 4.5:1 picks dark or light text', async () => {
-        // Dark theme, odd cell (#134e4a) under a 0.25 white overlay: the
-        // light `wave.labelText` falls to about 3.9:1, so white is picked.
+    it('bg tints the column; a label that still reads keeps wave.labelText', async () => {
+        // Dark theme, odd cell under a 0.25 white overlay, the lightest a
+        // tint can make it: the light `wave.labelText` keeps about 5.2:1.
         const [w1, w2] = wavesOf(await styled('  bg: #ffffff', 'dark'));
         expect(w1.style.text).toBe(darkTheme.wave.labelText);
         expect('tint' in w1.style).toBe(false);
         expect(w2.style.tint).toBe('#ffffff');
         expect(w2.style.stripFill).toBe(darkTheme.wave.stripFillAlt);
-        expect(w2.style.text).toBe(darkTheme.wave.hatchOnDark);
+        expect(w2.style.text).toBe(darkTheme.wave.labelText);
+    });
+
+    it('the light candidate wins on a mid cell where wave.labelText fails', () => {
+        // The built-in strip fills keep their label above 4.5:1 under any
+        // 0.25 overlay, so the picker's light branch is exercised directly.
+        const fill = '#7c5cb0';
+        expect(contrastRatio(darkTheme.wave.labelText, fill)).toBeLessThan(4.5);
+        expect(readableLabelText(darkTheme.wave, fill)).toBe(darkTheme.wave.hatchOnDark);
     });
 
     it('the dark candidate wins on a light cell where wave.labelText fails', () => {
-        // Dark-theme light text (#99f6e4) on a light cell is below 4.5:1, and
+        // Dark-theme light text (#ddd6fe) on a light cell is below 4.5:1, and
         // the dark candidate beats the light one. Layout cannot reach this
         // (a 0.25 overlay never lightens a dark theme's strip cell), so the
         // picker is exercised directly.

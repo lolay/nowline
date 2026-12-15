@@ -10,8 +10,10 @@ nowline v1
 //   - "Lab": "Calibrate" overruns its before: cap, so its right-aligned
 //     "past" caption sits where "Deploy"'s title would start: "Deploy" drops
 //     a row rather than run its title into the caption.
-//   - "Ops": an item before a titled group. The group's bars would sit a
-//     header band below the item's, so the group drops a row.
+//   - "Ops": items before a titled group. The group fits after "Kickoff", so
+//     it joins the row and the items drop level with its bars, under the band
+//     that holds its title. "Handoff" spills its title past its bar, so the
+//     group after it drops a row.
 //   - "Models": tracks of a parallel. "Robotics" starts once "Fruit" and
 //     "Pilot farm" have ended, so it joins the topmost of their rows, beside
 //     "Fruit". "Pilot farm" and "Soil" start with the parallel, so each
@@ -47,9 +49,12 @@ swimlane lab "Lab"
     item pilot "Pilot sites" duration:4w
 
 swimlane ops "Ops"
-  item kickoff "Kickoff" duration:2w
+  item kickoff "Kickoff" duration:4w
   group support "Support"
     item runbook "Runbook" duration:4w
+  item handoff "Handoff to the operations team" duration:2w
+  group review "Review"
+    item retro "Retro" duration:2w
 
 swimlane models "Models"
   parallel
