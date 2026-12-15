@@ -498,6 +498,19 @@ Regenerate the pptx entries in `hashes.json` and add the D10 cells; list every c
 
 Checks: `make ci` green on the canonical cell (the determinism legs run there).
 
+## Decision log
+
+- **2026-12-15, pr4.s1, the visual gate (Owner agreed).** Fixtures swapped from the step text: `examples/platform-2026.nowline` doesn't split as a letter PDF at the 6 pt floor, so the gate showed `tests/size-and-capacity.nowline` as PDF (1 page at 5.4 pt becomes 2 at 9.5 pt) and `platform-2026` as pptx with `title-and-content` (1 slide at 5.1 pt becomes several at 8.3 pt). The Owner asked for the continued lane's label to repeat, flagged as continued without taking room that would bump a bar.
+- **The continuation flag is a line style, not text.** A continued lane repeats its frame tab at the top of the slice at exactly its first-page size, with its owner, capacity badge and footnote numbers. What says "continued" is that the tab's outline is dashed, as is the lane band's edge at the break on both pages (`PAGE_BREAK_DASH`). The localized ` (continued)` / ` (suite)` goes in the tab's accessible name (a `<title>`, which pptx keeps as the shape's alt text), not in the drawing. This replaces D6's "the title followed by a localized ` (continued)`", which would widen the tab. A small notch on the tab was tried first and dropped: at slide size it read as a speech-bubble pointer.
+- **Repeated tabs take vertical room only when they would land on content.** A continuation slice moves down by just enough for the stacked tabs (outermost lane first) to clear the first bar under their x-range; usually that is zero, because bars start right of the tab column.
+- **Cut level preference fills half a page.** Inside a block, a cut that breaks less (between nested lanes, then outside containers) wins only when it fills at least half the space left on the page (`LEVEL_PREFERENCE_FILL`); otherwise the lowest cut of any level does. Strict preference left most of a page empty: platform-2026's first slide would hold only "Auth refactor" because the only cut outside the parallel sits just below it.
+- **The gap above the footnote panel is drawn only on a page with footnotes.** Other pages close up to the attribution.
+- **The approved mockup's slide count was off by one.** Its third slide ran about 30 px into the bottom margin, hidden by `title-and-content`'s deep bottom inset. The implementation measures it: platform-2026 at 16:9 `title-and-content` is 3 lane slides at 8.2 pt plus a footnotes slide.
+- **`paginate(model, { pageHeightPx, locale })`,** not a body height: layout owns the head and foot band heights (`pageBands`), so the caller passes the page height at the chosen scale.
+- **Include regions, as built:** a region taller than a page breaks like a lane; its chrome (label tab and badge) draws at the slice's top on the continuation; its marker row stays on its first slice rather than repeating (D6 asked for a repeat; no fixture has a region taller than a page, so this waits for one); its dashed border closes at the cut.
+- **A footnote panel taller than a page** splits between entries, each part repeating the panel's "Footnotes" header, with a notice.
+- **pptx media is shared by bytes:** the N-slide packaging gives one media part per distinct image (extension and bytes), referenced from each slide that draws it; within one slide, two draws of the same bytes now share a part too. No fixture changes.
+
 ## Defer
 
 - **Splitting along the time axis** for wide roadmaps. Trigger: a user report of a width-limited notice they can't fix with page size, or the Owner's ask. The page plan already carries a y-range per page; an x-range joins it.
