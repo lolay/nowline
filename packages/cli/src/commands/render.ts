@@ -40,7 +40,7 @@ import {
     readDirectiveLocale,
     resolveLocaleOverride,
 } from '../i18n/locale.js';
-import { type LoadConfigResult, loadConfig } from '../io/config.js';
+import { checkConfigKeys, type LoadConfigResult, loadConfig } from '../io/config.js';
 import { CliError, ExitCode } from '../io/exit-codes.js';
 import { createLog, type Log } from '../io/log.js';
 import { readInput } from '../io/read.js';
@@ -139,12 +139,11 @@ export async function renderHandler(options: RenderHandlerOptions): Promise<void
         noLinks: args.noLinks,
         strict: args.strict,
         assetRoot: cliOptions.assetRoot,
-        // m2c format-specific options. The PDF settings and `--start` are
-        // checked in `produce`, after validation, for every format.
-        pageSize: cliOptions.surface.pageSize,
-        orientation: cliOptions.orientation,
-        marginPt: cliOptions.margin,
-        assertExportSettingsValid: () => cliOptions.assertExportSettingsValid(),
+        // Format-specific options: the format's page options and `--start`,
+        // checked in `produce`, after validation (a page flag with a format
+        // that doesn't page is an error there too).
+        ...cliOptions.page(format),
+        assertExportSettingsValid: () => cliOptions.assertExportSettingsValid(format),
         fontSans: cliOptions.fontSans,
         fontMono: cliOptions.fontMono,
         rcFontSans: cliOptions.rcFontSans,
@@ -237,7 +236,7 @@ interface ProduceArgs {
     orientation?: PdfOrientation;
     /** Page margin in points. */
     marginPt?: number;
-    /** Reports a bad PDF setting or `--start`; run after validation so its error follows any diagnostics. */
+    /** Reports a bad or misplaced page setting, or a bad `--start`; run after validation so its error follows any diagnostics. */
     assertExportSettingsValid: () => void;
     fontSans?: string;
     fontMono?: string;
@@ -578,18 +577,31 @@ function routedDiagnostics(stage: StageResult): ResolveDiagnostic[] {
 // No rc file is not an error. One that exists but cannot be read or parsed is
 // a usage error (specs/cli.md, `.nowlinerc`): silently ignoring it would
 // render with settings the user believes they changed. The loader's reason
-// already names the file, so it is passed through. `--serve` shares this.
+// already names the file, so it is passed through. A removed or misplaced key
+// is the same usage error, one line per problem, naming the file
+// (specs/paged-export.md D11). `--serve` shares this.
 export async function loadConfigFor(inputArg: string, cwd: string): Promise<LoadConfigResult> {
+    let loaded: LoadConfigResult;
     try {
-        if (inputArg === '-') return await loadConfig(cwd);
-        const abs = path.resolve(cwd, inputArg);
-        return await loadConfig(path.dirname(abs));
+        loaded =
+            inputArg === '-'
+                ? await loadConfig(cwd)
+                : await loadConfig(path.dirname(path.resolve(cwd, inputArg)));
     } catch (err) {
         throw new CliError(
             ExitCode.InputError,
             `nowline: invalid .nowlinerc: ${err instanceof Error ? err.message : String(err)}`,
         );
     }
+    const problems = checkConfigKeys(loaded.config);
+    if (problems.length > 0) {
+        const file = loaded.path ?? '.nowlinerc';
+        throw new CliError(
+            ExitCode.InputError,
+            problems.map((problem) => `nowline: ${file}: ${problem}`).join('\n'),
+        );
+    }
+    return loaded;
 }
 
 function parseScale(raw: string | undefined): number | undefined {

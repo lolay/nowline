@@ -1659,6 +1659,122 @@ for (const era of ERAS) {
             });
         });
 
+        // ---- Page options (specs/paged-export.md D8) ---------------------------------
+
+        // `export_roadmap`'s page options nest under the format they size:
+        // `pdf: { pageSize, orientation, margin }` and `pptx: { pageSize, margin }`.
+        describe('@nowline/mcp — page options', () => {
+            type ToolResult = Awaited<ReturnType<Client['callTool']>>;
+
+            function textOf(result: ToolResult): string {
+                return result.content
+                    .filter((c) => c.type === 'text')
+                    .map((c) => (c as { text: string }).text)
+                    .join('\n');
+            }
+
+            /** A schema rejection's text. */
+            function errorMessage(result: ToolResult): string {
+                expect(result.isError).toBe(true);
+                return textOf(result);
+            }
+
+            /** A tool input error's structured payload. */
+            function inputError(result: ToolResult): { code: string; message: string } {
+                return (
+                    JSON.parse(errorMessage(result)) as { error: { code: string; message: string } }
+                ).error;
+            }
+
+            async function exportBytes(args: Record<string, unknown>): Promise<Buffer> {
+                const result = await client.callTool({
+                    name: 'export_roadmap',
+                    arguments: { source: MINIMAL, now: '2025-01-15', ...args },
+                });
+                expect(result.isError, textOf(result)).toBeFalsy();
+                const block = result.content.find((c) => c.type === 'resource') as
+                    | { resource: { blob: string } }
+                    | undefined;
+                expect(block).toBeDefined();
+                return Buffer.from(block!.resource.blob, 'base64');
+            }
+
+            it('exports pdf with pdf.margin as a length string', async () => {
+                const inch = await exportBytes({ format: 'pdf', pdf: { margin: '1in' } });
+                expect(inch.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+                // 1in is 72 pt: the same page as the number form.
+                const points = await exportBytes({ format: 'pdf', pdf: { margin: 72 } });
+                expect(inch.equals(points)).toBe(true);
+                // The small roadmap fits inside 1in margins unscaled, so a margin
+                // wide enough to shrink it shows the argument took effect.
+                const wide = await exportBytes({ format: 'pdf', pdf: { margin: '3in' } });
+                expect(wide.equals(await exportBytes({ format: 'pdf' }))).toBe(false);
+            });
+
+            it('exports pptx with pptx.pageSize sizing the slide', async () => {
+                const standard = await exportBytes({
+                    format: 'pptx',
+                    pptx: { pageSize: '10x7.5in' },
+                });
+                expect([...standard.subarray(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
+                expect(standard.equals(await exportBytes({ format: 'pptx' }))).toBe(false);
+            });
+
+            it('reads only the block matching the format', async () => {
+                // A pdf block, even a bad one, is not read for pptx (nor pptx's for pdf).
+                const pptx = await exportBytes({ format: 'pptx', pdf: { pageSize: 'bogus' } });
+                expect(pptx.equals(await exportBytes({ format: 'pptx' }))).toBe(true);
+                const pdf = await exportBytes({ format: 'pdf', pptx: { margin: '2in' } });
+                expect(pdf.equals(await exportBytes({ format: 'pdf' }))).toBe(true);
+            });
+
+            it('rejects the flat pageSize, orientation and marginPt arguments', async () => {
+                for (const [name, value] of [
+                    ['pageSize', 'a4'],
+                    ['orientation', 'landscape'],
+                    ['marginPt', 36],
+                ] as const) {
+                    const result = await client.callTool({
+                        name: 'export_roadmap',
+                        arguments: { source: MINIMAL, format: 'pdf', [name]: value },
+                    });
+                    expect(errorMessage(result)).toContain(`\`${name}\` is no longer an argument`);
+                }
+            });
+
+            it('rejects a key a block does not take', async () => {
+                const result = await client.callTool({
+                    name: 'export_roadmap',
+                    arguments: {
+                        source: MINIMAL,
+                        format: 'pptx',
+                        pptx: { orientation: 'portrait' },
+                    },
+                });
+                expect(errorMessage(result)).toContain('orientation');
+            });
+
+            it('names pdf.pageSize in the input error for a bad page size', async () => {
+                const result = await client.callTool({
+                    name: 'export_roadmap',
+                    arguments: { source: MINIMAL, format: 'pdf', pdf: { pageSize: 'bogus' } },
+                });
+                const error = inputError(result);
+                expect(error.code).toBe('NL.MCP.INPUT');
+                expect(error.message).toMatch(/^Invalid pdf\.pageSize "bogus": /);
+            });
+
+            it('names pptx.margin in the input error for a bad margin', async () => {
+                const result = await client.callTool({
+                    name: 'export_roadmap',
+                    arguments: { source: MINIMAL, format: 'pptx', pptx: { margin: 'wide' } },
+                });
+                const error = inputError(result);
+                expect(error.code).toBe('NL.MCP.INPUT');
+                expect(error.message).toMatch(/^Invalid pptx\.margin "wide": /);
+            });
+        });
+
         // ---- Non-working display (m2p phase 4) --------------------------------------
 
         // `nonWorking` on `render_roadmap` and `export_roadmap` is the render-time option of the

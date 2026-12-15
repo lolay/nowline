@@ -717,11 +717,11 @@ describeBuilt('--serve shares render options (requires `pnpm build`)', () => {
         expect(strict.first.data).toContain('logo.svg');
     }, 30000);
 
-    it('an rc assetRoot is where the logo is read from', async () => {
+    it('an rc asset-root is where the logo is read from', async () => {
         const project = {
             'main.nowline': WITH_LOGO,
             'brand/logo.svg': LOGO,
-            '.nowlinerc': 'assetRoot: brand\n',
+            '.nowlinerc': 'asset-root: brand\n',
         };
         const served = await serve(project, FIXED);
         expect(served.svg).toContain('data-layer="logo"');

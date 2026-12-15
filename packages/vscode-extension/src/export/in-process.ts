@@ -25,7 +25,11 @@ import {
 import { readAssetUnder } from '@nowline/export/node';
 import { resolveFonts } from '@nowline/export-core/fonts/node';
 import { resolveExportWidth } from '../preview/option-resolver.js';
-import type { ExportSettings, ResolvedExportOptions } from './export-options.js';
+import {
+    type ExportSettings,
+    pageOptionsFor,
+    type ResolvedExportOptions,
+} from './export-options.js';
 import type { ExportSource } from './export-source.js';
 
 // ---- WASM path registration -------------------------------------------------
@@ -100,6 +104,9 @@ export async function exportInProcess(
     exportOptions: ResolvedExportOptions,
 ): Promise<InProcessExportResult> {
     const { sourcePath, options } = source;
+    // The export's own format's page block: pdf settings and `pdf:` for PDF,
+    // pptx settings and `pptx:` for PowerPoint, nothing for the rest.
+    const page = pageOptionsFor(exportOptions, format);
     const inputs: RenderInputs = {
         sourcePath,
         // `null` suppresses the now-line (the kernel's "omitted").
@@ -118,9 +125,9 @@ export async function exportInProcess(
             settings.pngScale !== undefined && settings.pngScale > 0
                 ? settings.pngScale
                 : undefined,
-        pageSize: exportOptions.pageSize,
-        orientation: exportOptions.orientation,
-        marginPt: exportOptions.marginPt,
+        pageSize: page.pageSize,
+        orientation: page.orientation,
+        marginPt: page.marginPt,
         msprojStart: settings.msprojStart || undefined,
     };
 

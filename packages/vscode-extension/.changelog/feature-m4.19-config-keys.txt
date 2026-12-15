@@ -1,0 +1,7 @@
+```release-note:added
+`nowline.export.pptx.pageSize` (default `13.333x7.5in`; a PDF-style preset, `content`, or `WxHunit`, 1 to 56 in each way) and `nowline.export.pptx.margin` (default `36pt`) size the PowerPoint slide, in-process and through `nowline.export.cliPath` (as `--page-size` and `--margin`; never `--orientation`). Left at their defaults they defer to the `.nowlinerc` `pptx: page-size` and `pptx: margin` keys.
+```
+
+```release-note:changed
+The `nowline.export.pdf.pageSize`, `.orientation` and `.margin` settings size the PDF page only, and their descriptions say so; PowerPoint reads its own settings. The `.nowlinerc` keys the extension reads are kebab-case and named as their CLI flags, with page keys under the format: `pdf: page-size`, `pdf: orientation`, `pdf: margin`, `pptx: page-size`, `pptx: margin`, `format` (was `defaultFormat`), `font-sans`, `font-mono`, `headless` (was `headlessFonts`), `use-system-fonts` and `asset-root`. The old camelCase keys are no longer read, and a bad value is reported by its new key (`Invalid .nowlinerc pdf.margin "wide": …`). With `nowline.export.cliPath` set, page flags are passed only for PDF and PowerPoint.
+```

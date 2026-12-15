@@ -85,7 +85,7 @@ Locale, strict, width, and asset-root stay settings-only — they aren't things 
 
 `Nowline: Export…` (palette, editor title bar, editor right-click, tab right-click, Explorer right-click) shells out to the bundled `nowline` CLI to produce PDF, pixel-strict PNG, SVG, HTML, Markdown+Mermaid, XLSX, or MS Project XML. The flow:
 
-1. Pick the format from a quickPick (it opens on the `defaultFormat` of your `.nowlinerc`, when it has one).
+1. Pick the format from a quickPick (it opens on the `format` of your `.nowlinerc`, when it has one).
 2. Choose a destination via the standard save dialog.
 3. The extension spawns `nowline <source> -f <fmt> -o <path>` with the `nowline.export.*` settings you set (the CLI reads the rest from `.nowlinerc` itself), streaming stderr to the *Nowline Export* output channel.
 
@@ -135,19 +135,21 @@ Locale uses two chains, mirroring the CLI:
 | `nowline.preview.showLinks` | `true` | inverse of `--no-links` | Show link icons inside item bars. |
 | `nowline.preview.nonWorking` | `file` | `--non-working` | How a business calendar's non-working days appear: `file` follows the roadmap's `default roadmap non-working:` key (then `hide`); `hide` collapses them; `show` draws shaded bands. Settings-only: there is no `.nowlinerc` key. Applies to the preview and to every export. |
 | `nowline.preview.width` | `0` | `--width` | Maximum canvas width in px: an integer of at least 320, as for `--width`. `0` leaves it unset, fitting the content (preview has zoom anyway). A smaller value, here or as `width` in `.nowlinerc`, shows a warning in the preview's problems table and fits the content instead. |
-| `nowline.preview.assetRoot` | `""` | `--asset-root` | Asset-resolver root. Empty falls through to the `assetRoot` key of `.nowlinerc` (relative to that file), then the source file's directory. |
+| `nowline.preview.assetRoot` | `""` | `--asset-root` | Asset-resolver root. Empty falls through to the `asset-root` key of `.nowlinerc` (relative to that file), then the source file's directory. |
 
 ### Export
 
 | Setting | Default | CLI flag | Description |
 | --- | --- | --- | --- |
 | `nowline.export.cliPath` | `nowline` | — | Path to the `nowline` binary. `${workspaceFolder}` substitution supported. |
-| `nowline.export.pdf.pageSize` | `letter` | `--page-size` | Preset (`letter`, `a4`, `tabloid`, …), `content`, or `WxHunit`. Left at the default, `.nowlinerc` `pdfPageSize` applies. |
-| `nowline.export.pdf.orientation` | `auto` | `--orientation` | `auto` / `portrait` / `landscape`. Left at the default, `.nowlinerc` `pdfOrientation` applies. |
-| `nowline.export.pdf.margin` | `36pt` | `--margin` | PDF page margin (e.g. `36pt`, `0.5in`, `12mm`). Left at the default, `.nowlinerc` `pdfMargin` applies. |
-| `nowline.export.fonts.sans` | `""` | `--font-sans` | Sans font for PDF/PNG (path or alias). Empty falls through to `NOWLINE_FONT_SANS`, then `.nowlinerc` `fontSans`, then the bundled DejaVu. |
-| `nowline.export.fonts.mono` | `""` | `--font-mono` | Mono font for PDF/PNG. Empty falls through to `NOWLINE_FONT_MONO`, then `.nowlinerc` `fontMono`, then the bundled DejaVu. |
-| `nowline.export.fonts.headless` | `false` | `--headless` | Force the bundled DejaVu fonts for byte-stable output, ignoring `NOWLINE_FONT_*` and the rc fonts. Off falls through to `.nowlinerc` `headlessFonts`. |
+| `nowline.export.pdf.pageSize` | `letter` | `--page-size` | PDF page size: a preset (`letter`, `a4`, `tabloid`, …), `content`, or `WxHunit`. Left at the default, `.nowlinerc` `pdf: page-size` applies. |
+| `nowline.export.pdf.orientation` | `auto` | `--orientation` | PDF orientation: `auto` / `portrait` / `landscape`. Left at the default, `.nowlinerc` `pdf: orientation` applies. |
+| `nowline.export.pdf.margin` | `36pt` | `--margin` | PDF page margin (e.g. `36pt`, `0.5in`, `12mm`). Left at the default, `.nowlinerc` `pdf: margin` applies. |
+| `nowline.export.pptx.pageSize` | `13.333x7.5in` | `--page-size` | PowerPoint slide size: a PDF-style preset, `content`, or `WxHunit`; 1 to 56 in each way. Left at the default, `.nowlinerc` `pptx: page-size` applies. |
+| `nowline.export.pptx.margin` | `36pt` | `--margin` | PowerPoint slide margin (e.g. `36pt`, `0.5in`, `12mm`). Left at the default, `.nowlinerc` `pptx: margin` applies. |
+| `nowline.export.fonts.sans` | `""` | `--font-sans` | Sans font for PDF/PNG (path or alias). Empty falls through to `NOWLINE_FONT_SANS`, then `.nowlinerc` `font-sans`, then the bundled DejaVu. |
+| `nowline.export.fonts.mono` | `""` | `--font-mono` | Mono font for PDF/PNG. Empty falls through to `NOWLINE_FONT_MONO`, then `.nowlinerc` `font-mono`, then the bundled DejaVu. |
+| `nowline.export.fonts.headless` | `false` | `--headless` | Force the bundled DejaVu fonts for byte-stable output, ignoring `NOWLINE_FONT_*` and the rc fonts. Off falls through to `.nowlinerc` `headless`. |
 | `nowline.export.png.scale` | `1` | `--scale` | Raster scale factor for PNG export; 1 is the SVG's own pixel size. |
 | `nowline.export.msproj.start` | `""` | `--start` | MS Project export start date. Empty uses the roadmap's `start:`, else today. |
 

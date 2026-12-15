@@ -48,7 +48,7 @@ I/O options
   -f, --format <fmt>     Output format: svg, png, pdf, html, mermaid, xlsx, pptx,
                          msproj, json, nowline
                          Default: inferred from -o extension, else .nowlinerc
-                         `defaultFormat`, else svg
+                         `format`, else svg
   -o, --output <path>    Output file path. Use `-` for stdout (Unix dash convention)
                          Default: <cwd>/<input-base>.<format>
                          Overwrites existing files without prompting.
@@ -116,7 +116,7 @@ Render options
                          or show.` Mermaid, MS Project, and XLSX output is the
                          same in both views. `--serve` takes it too.
   --asset-root <dir>     Directory from which logo / image assets may be loaded
-                         (default: the `.nowlinerc` `assetRoot` key, then the
+                         (default: the `.nowlinerc` `asset-root` key, then the
                          input file's directory). A relative flag resolves
                          against the working directory. `--serve` takes it too.
   --include-root <dir>   Read includes only from inside <dir> (see Include
@@ -124,21 +124,23 @@ Render options
   --no-includes          Read no includes: every `include` is NL.E0209 (see
                          Include policy). `--serve` takes it too.
 
-Format-specific options
+Format-specific options (apply to the format -f or -o picks; a page option
+with any other format exits 2)
   --page-size <size>     PDF page size and PowerPoint slide size: preset
                          (letter | legal | tabloid | ledger | a1..a5 |
                          b3..b5), `content` for auto-fit, or `WxHunit` for
                          custom (e.g. 8.5x11in, 210x297mm).
                          Default: letter for PDF; 13.333x7.5in for pptx.
                          A pptx slide must be 1 to 56 in each way, else
-                         exit 2. Like --orientation and --margin, an
-                         invalid value is a usage error (exit 2) for every
-                         output format, not only PDF and pptx.
-  --orientation <name>   PDF and pptx orientation: portrait | landscape | auto.
-                         Default: auto for PDF; landscape for pptx.
+                         exit 2. .nowlinerc: `pdf: page-size`,
+                         `pptx: page-size`.
+  --orientation <name>   PDF only: portrait | landscape | auto. Default: auto.
+                         With pptx it exits 2: a slide takes its shape from
+                         --page-size. .nowlinerc: `pdf: orientation`.
   --margin <length>      PDF and pptx page margin. Bare numbers are points;
                          length suffixes (in, mm, cm) are accepted.
-                         Default: 36pt (½ inch).
+                         Default: 36pt (½ inch). .nowlinerc: `pdf: margin`,
+                         `pptx: margin`.
   --font-sans <ref>      Sans font for PNG/PDF: TTF/OTF path, or alias
                          (sf, helvetica, dejavu, etc.). Default: the bundled
                          DejaVu pair. See "Font resolution" below.
@@ -217,7 +219,7 @@ Options:
 | `-w, --width <px>` | `.nowlinerc` `width`, else fit the content | Same rule as for render: an integer ≥ 320. |
 | `--no-links` | off | Drop the link icons from the served SVG, as for render. |
 | `--strict` | off | A render warning, such as a missing logo, is shown as an error instead of a chart, as for render. |
-| `--now`, `--timezone`, `--locale`, `--asset-root` | as for render | Same meaning and validation as for render. `--asset-root` defaults to the `.nowlinerc` `assetRoot`. |
+| `--now`, `--timezone`, `--locale`, `--asset-root` | as for render | Same meaning and validation as for render. `--asset-root` defaults to the `.nowlinerc` `asset-root`. |
 | `--include-root <dir>`, `--no-includes` | off | Same meaning and validation as for render (see Include policy). |
 
 `--serve` resolves these options exactly as render does (flag, then `.nowlinerc`, then the built-in default) and stages the roadmap through the same function, so the served SVG is the SVG `nowline <input>` writes for the same flags. A bad value is the same usage error (exit 2) at start-up. Page size, orientation, margin, fonts and `--format` do not apply: `--serve` shows SVG only.
@@ -351,7 +353,7 @@ Precedence chain (first hit wins):
 
 1. **`-f` / `--format` flag** — explicit always wins.
 2. **`-o <path>` extension** — recognized output extension.
-3. **`.nowlinerc` `defaultFormat`** — project-level default.
+3. **`.nowlinerc` `format`** — project-level default.
 4. **`svg`** — built-in fallback.
 
 Recognized extension → format map (also the canonical-extension table for auto-add):
@@ -487,33 +489,47 @@ nowline roadmap.json -f nowline -o roadmap.nowline
 
 ## Configuration
 
-The CLI reads an optional `.nowlinerc` file (JSON or YAML) from the input file's directory or the nearest parent that has one (from the current directory when the input is stdin):
+The CLI reads an optional `.nowlinerc` file (JSON or YAML) from the input file's directory or the nearest parent that has one (from the current directory when the input is stdin). Keys are kebab-case and named exactly as their flags. Shared keys sit at the top level; the page options go under the format they apply to, and a block is read only for its own format:
 
-```json
-{
-  "theme": "dark",
-  "defaultFormat": "svg",
-  "width": 1200
-}
+```yaml
+format: pdf
+theme: dark
+width: 1200
+asset-root: assets
+pdf:
+  page-size: a4
+  orientation: auto
+  margin: 0.5in
+pptx:
+  page-size: 13.333x7.5in
+  margin: 36pt
 ```
 
 Each recognized key is the default for one flag, resolved flag > `.nowlinerc` > built-in default:
 
 | Key | Flag | Notes |
 |---|---|---|
+| `format` | `-f, --format` | Step 3 of the format-resolution chain: used when neither `-f` nor a recognized `-o` extension is present. |
 | `theme` | `-t, --theme` | Same names and `greyscale` alias as the flag. Also read by `--serve`. |
-| `defaultFormat` | `-f, --format` | Step 3 of the format-resolution chain: used when neither `-f` nor a recognized `-o` extension is present. |
 | `width` | `-w, --width` | Integer ≥ 320. Best-effort maximum canvas width, passed to `LayoutOptions.width` (see [`rendering.md` § Canvas width](./rendering.md#canvas-width)). Also read by `--serve`. |
-| `pdfPageSize` | `--page-size` | Validated for every output format, like `pdfOrientation` and `pdfMargin`. Sizes pptx slides too (as do `pdfOrientation` and `pdfMargin`). |
-| `pdfOrientation` | `--orientation` | |
-| `pdfMargin` | `--margin` | A bare number (YAML/JSON number or string) is points. |
-| `fontSans` / `fontMono` | `--font-sans` / `--font-mono` | Rank below `NOWLINE_FONT_SANS` / `NOWLINE_FONT_MONO` (see [Font resolution](#font-resolution)), not just below the flag. |
-| `headlessFonts` | `--headless` | Boolean; either source turns it on. |
-| `useSystemFonts` | `--use-system-fonts` | Boolean; either source turns it on. |
-| `assetRoot` | `--asset-root` | A directory path. A relative value resolves against the directory of the `.nowlinerc` that holds it (a relative flag resolves against the working directory), so a checked-in `assetRoot: assets` means the same directory wherever `nowline` is run from. Must be a string: any other type is a usage error. Also read by `--serve` and the VS Code preview. |
 | `locale` | `--locale` | Ranks below the locale environment variables (see below). Also read by `--serve`. |
+| `asset-root` | `--asset-root` | A directory path. A relative value resolves against the directory of the `.nowlinerc` that holds it (a relative flag resolves against the working directory), so a checked-in `asset-root: assets` means the same directory wherever `nowline` is run from. Must be a string: any other type is a usage error. Also read by `--serve` and the VS Code preview. |
+| `font-sans` / `font-mono` | `--font-sans` / `--font-mono` | Rank below `NOWLINE_FONT_SANS` / `NOWLINE_FONT_MONO` (see [Font resolution](#font-resolution)), not just below the flag. |
+| `headless` | `--headless` | Boolean; either source turns it on. |
+| `use-system-fonts` | `--use-system-fonts` | Boolean; either source turns it on. |
+| `pdf: page-size` | `--page-size` | PDF output only. |
+| `pdf: orientation` | `--orientation` | PDF output only. |
+| `pdf: margin` | `--margin` | PDF output only. A bare number (YAML/JSON number or string) is points. |
+| `pptx: page-size` | `--page-size` | PowerPoint output only. |
+| `pptx: margin` | `--margin` | PowerPoint output only. A bare number is points. |
 
-An invalid rc value is a usage error (exit 2) that names the key, for example `nowline: invalid .nowlinerc theme "sepia". Expected light, dark, or grayscale.`, rather than a flag the user never passed. A valid flag still wins over an invalid key. Unknown keys are ignored. A `.nowlinerc` that cannot be parsed (malformed YAML or JSON, or a top level that is not a mapping) is the same usage error, `nowline: invalid .nowlinerc: <reason>`, with the file path in the reason; no `.nowlinerc` at all is not an error.
+An invalid value is a usage error (exit 2) that names the key, for example `nowline: invalid .nowlinerc theme "sepia". Expected light, dark, or grayscale.` or `nowline: invalid .nowlinerc pdf.page-size "huge": ...`, rather than a flag the user never passed. A valid flag still wins over an invalid key. A page block's values are checked only when that format is exported. Unknown top-level keys are ignored. A `.nowlinerc` that cannot be parsed (malformed YAML or JSON, or a top level that is not a mapping) is the same usage error, `nowline: invalid .nowlinerc: <reason>`, with the file path in the reason; no `.nowlinerc` at all is not an error.
+
+Removed and misplaced keys are usage errors (exit 2), one line each, naming the file:
+
+- The camelCase keys of earlier releases: `nowline: <file>: renamed keys: defaultFormat is now format; pdfPageSize is now pdf: page-size.` lists every one found, in file order. The full map: `defaultFormat` → `format`, `pdfPageSize` → `pdf: page-size`, `pdfOrientation` → `pdf: orientation`, `pdfMargin` → `pdf: margin`, `fontSans` → `font-sans`, `fontMono` → `font-mono`, `headlessFonts` → `headless`, `useSystemFonts` → `use-system-fonts`, `assetRoot` → `asset-root`.
+- A page key at the top level: `nowline: <file>: page-size goes under pdf: or pptx:.`
+- An unknown key in a block: `nowline: <file>: unknown key pptx: orientation. Keys under pptx: are page-size, margin.`
 
 The environment inputs are locale (see below) and the font variables in [Font resolution](#font-resolution). Nowline honors `LC_ALL` / `LC_MESSAGES` / `LANG` because every Unix tool author's `man` page reader, terminal, and OS already does. Other environment variables are not supported in m2: keep it simple.
 
@@ -522,12 +538,12 @@ The environment inputs are locale (see below) and the font variables in [Font re
 PNG and PDF export pick a sans and a mono font, each role on its own. The first source that is set wins:
 
 1. `--font-sans` / `--font-mono` (the VS Code `nowline.export.fonts.*` settings rank here too).
-2. An explicit headless request: `--headless`, `NOWLINE_HEADLESS=1` (or `true`), the rc `headlessFonts`, or MCP's `headless: true`. It forces the bundled DejaVu pair and ignores steps 3 and 4, so a canonical export is byte-stable whatever the operator's environment holds ([`export-determinism.md`](./export-determinism.md)).
+2. An explicit headless request: `--headless`, `NOWLINE_HEADLESS=1` (or `true`), the rc `headless`, or MCP's `headless: true`. It forces the bundled DejaVu pair and ignores steps 3 and 4, so a canonical export is byte-stable whatever the operator's environment holds ([`export-determinism.md`](./export-determinism.md)).
 3. `NOWLINE_FONT_SANS` / `NOWLINE_FONT_MONO`: a TTF/OTF path or alias, as for the flag.
-4. The rc `fontSans` / `fontMono`.
-5. With `--use-system-fonts` (or the rc `useSystemFonts`), the platform probe: the first static installed font, variable fonts skipped. Otherwise, and when the probe finds nothing, the bundled DejaVu pair.
+4. The rc `font-sans` / `font-mono`.
+5. With `--use-system-fonts` (or the rc `use-system-fonts`), the platform probe: the first static installed font, variable fonts skipped. Otherwise, and when the probe finds nothing, the bundled DejaVu pair.
 
-So the order is flag, then environment, then rc, with an explicit headless request outranking the environment and the rc, but not a font flag. `CI=true` (or `1`) with stdout not a terminal is a weaker signal: it skips the platform probe, as headless does, but it never overrides a font that `NOWLINE_FONT_*` or the rc names, so a CI job that sets `NOWLINE_FONT_SANS` on purpose keeps it. A relative font path resolves against the working directory, including one from an rc key (unlike `assetRoot`, which resolves against the rc file). A variable font named at steps 1, 3 or 4 cannot be rasterized and is replaced by the bundled pair with a warning (an error under `--strict`). The same order applies to the VS Code export, in process or through the CLI, and to MCP, which always asks for headless.
+So the order is flag, then environment, then rc, with an explicit headless request outranking the environment and the rc, but not a font flag. `CI=true` (or `1`) with stdout not a terminal is a weaker signal: it skips the platform probe, as headless does, but it never overrides a font that `NOWLINE_FONT_*` or the rc names, so a CI job that sets `NOWLINE_FONT_SANS` on purpose keeps it. A relative font path resolves against the working directory, including one from an rc key (unlike `asset-root`, which resolves against the rc file). A variable font named at steps 1, 3 or 4 cannot be rasterized and is replaced by the bundled pair with a warning (an error under `--strict`). The same order applies to the VS Code export, in process or through the CLI, and to MCP, which always asks for headless.
 
 ## Localization
 

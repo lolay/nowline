@@ -223,19 +223,23 @@ describe('resolvePreviewOptions: the other options', () => {
     });
 
     it('takes the asset root from the setting, then the rc', () => {
-        expect(resolve({ rc: { assetRoot: '/rc' } }).assetRoot).toBe('/rc');
+        expect(resolve({ rc: { 'asset-root': '/rc' } }).assetRoot).toBe('/rc');
         expect(
-            resolve({ settings: { assetRoot: '/set' }, rc: { assetRoot: '/rc' } }).assetRoot,
+            resolve({ settings: { assetRoot: '/set' }, rc: { 'asset-root': '/rc' } }).assetRoot,
         ).toBe('/set');
     });
 
     it('resolves a relative rc asset root against the .nowlinerc directory', () => {
-        const options = resolve({ rc: { assetRoot: 'assets' }, rcPath: '/repo/.nowlinerc' });
+        const options = resolve({ rc: { 'asset-root': 'assets' }, rcPath: '/repo/.nowlinerc' });
         expect(options.assetRoot).toBe(path.resolve('/repo', 'assets'));
     });
 
+    it('does not read the old camelCase assetRoot key', () => {
+        expect(resolve({ rc: { assetRoot: '/rc' } }).assetRoot).toBeUndefined();
+    });
+
     it('ignores an rc asset root that is not a path, without a problem row', () => {
-        const options = resolve({ rc: { assetRoot: 5 } });
+        const options = resolve({ rc: { 'asset-root': 5 } });
         expect(options.assetRoot).toBeUndefined();
         expect(options.problems).toEqual([]);
     });

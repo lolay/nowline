@@ -30,7 +30,7 @@ function variableFontStub(): Uint8Array {
 }
 
 const VF_MESSAGE = 'requested variable font(s) for sans cannot be rasterized';
-const RC_VF = '{"fontSans": "vf.ttf"}';
+const RC_VF = '{"font-sans": "vf.ttf"}';
 
 // `CI` is cleared so the host's own CI setting cannot move the heuristic.
 const BASE_ENV = {
@@ -55,13 +55,13 @@ async function run(args: string[], env: NodeJS.ProcessEnv = {}, rc: string = RC_
 }
 
 describeBuilt('font precedence: flag, env, rc (requires `pnpm build`)', () => {
-    it('applies the rc fontSans when nothing above it is set', async () => {
+    it('applies the rc font-sans when nothing above it is set', async () => {
         const r = await run([]);
         expect(r.exitCode).toBe(0);
         expect(r.stderr).toContain(VF_MESSAGE);
     });
 
-    it('NOWLINE_FONT_SANS beats the rc fontSans', async () => {
+    it('NOWLINE_FONT_SANS beats the rc font-sans', async () => {
         const r = await run([], { NOWLINE_FONT_SANS: BUNDLED_SANS_PATH });
         expect(r.exitCode).toBe(0);
         expect(r.stderr).not.toContain(VF_MESSAGE);
@@ -72,7 +72,7 @@ describeBuilt('font precedence: flag, env, rc (requires `pnpm build`)', () => {
         expect(r.stderr).toContain(VF_MESSAGE);
     });
 
-    it('--headless beats NOWLINE_FONT_SANS and the rc fontSans', async () => {
+    it('--headless beats NOWLINE_FONT_SANS and the rc font-sans', async () => {
         const r = await run(['--headless'], { NOWLINE_FONT_SANS: 'vf.ttf' });
         expect(r.exitCode).toBe(0);
         expect(r.stderr).not.toContain(VF_MESSAGE);
@@ -90,7 +90,7 @@ describeBuilt('font precedence: flag, env, rc (requires `pnpm build`)', () => {
         expect(r.stderr).toContain(VF_MESSAGE);
     });
 
-    it('CI without a TTY does not beat the rc fontSans', async () => {
+    it('CI without a TTY does not beat the rc font-sans', async () => {
         const r = await run([], { CI: 'true' });
         expect(r.stderr).toContain(VF_MESSAGE);
     });

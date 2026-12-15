@@ -1,6 +1,6 @@
 # Paged export, config files and action flag parity
 
-Status: in progress 2026-12-15. PR 1 open. Owner: open questions answered 2026-12-15. Next: PR 1, then PR 2.
+Status: in progress 2026-12-15. PR 1 merged (#413); PR 2 open. Owner: open questions answered 2026-12-15. Next: PR 2, then PR 3.
 Review: waived for now by the Owner (2026-12-15). r4, an incremental review of `6a3c9d2..main`, runs after all four PRs have merged, at the Owner's call.
 Run branch: none yet.
 Budget: not set.
@@ -60,8 +60,8 @@ Chosen: not yet.
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/m4.19-action-flag-parity` | `main` | pr1.s1-s2 | `[check]` | open | root |
-| 2 | - | `feature/m4.19-config-keys` | `main` | pr2.s1-s4 | `[study]`: renames every config key and the MCP page arguments | planned | - |
+| 1 | #413 | `feature/m4.19-action-flag-parity` | `main` | pr1.s1-s2 | `[check]` | merged 2026-12-15 | root |
+| 2 | - | `feature/m4.19-config-keys` | `main` | pr2.s1-s4 | `[study]`: renames every config key and the MCP page arguments | open | root |
 | 3 | - | `feature/m4.19-config-files` | `feature/m4.19-config-keys` | pr3.s1-s4 | `[study]`: removes `.nowlinerc` | planned | - |
 | 4 | - | `feature/m4.19-paged-export` | `main` after PR 3 | pr4.s1-s7 | `[study]`: visual, changes pptx goldens | planned | - |
 
@@ -254,7 +254,7 @@ Single pages keep today's vertical centering. On a multi-page export every page 
 
 ### D8. MCP `export_roadmap` (PR 2, widened in PR 4)
 
-- **One structure, camelCase:** the flat `pageSize`, `orientation` and `marginPt` arguments are replaced by `pdf: { pageSize, orientation, margin, pages }` and `pptx: { pageSize, margin }`, matching the config file's `pdf: page-size` and VS Code's `nowline.export.pdf.pageSize`. A flat argument is a schema error. Pre-1.0 and m4.17's precedent: no alias; `changed` changelog entry; the skill and `specs/mcp.md` are updated.
+- **One structure, camelCase:** the flat `pageSize`, `orientation` and `marginPt` arguments are replaced by `pdf: { pageSize, orientation, margin, pages }` and `pptx: { pageSize, margin }` (only the block matching `format` is read; the other is ignored, because the structure already says which format each value is for), matching the config file's `pdf: page-size` and VS Code's `nowline.export.pdf.pageSize`. A flat argument is a schema error. Pre-1.0 and m4.17's precedent: no alias; `changed` changelog entry; the skill and `specs/mcp.md` are updated.
 - **`margin`** is a string in the CLI grammar (`"0.5in"`, `"1in,0.5in"`, `"title-and-content"`) or a number of points. The number keeps today's `marginPt` meaning, so an agent that sent points still has a one-key change. Rejected: four numeric fields (`marginTop` ...), which named margins can't express.
 - **`pages`** (PR 4) is `"auto"` or `1` under `pdf`; default `1`, as the CLI.
 - **The OSS/Pro contract** (`mcp-tool-names.md`): `export_roadmap` is "same", Pro conforms to the released OSS schema, and OSS may change its own schema pre-1.0. The Pro side picks this up from the release; nothing here touches `nowline-commercial`. Per the contract, Pro returns bytes inline and ignores file delivery.
@@ -280,7 +280,7 @@ Exit 2 (`InputError`) unless stated. `<file>` is the absolute path.
 
 | Case | Message | PR |
 |---|---|---|
-| Old keys | `nowline: <file>: renamed keys: defaultFormat is now format; pdfPageSize is now pdf: page-size. Run nowline --print-config to see every key.` (all found, in file order) | 2 |
+| Old keys | `nowline: <file>: renamed keys: defaultFormat is now format; pdfPageSize is now pdf: page-size. Run nowline --print-config to see every key.` (all found, in file order; PR 2 ships it without the last sentence, and PR 3 adds it with `--print-config`) | 2 |
 | Page key at top level | `nowline: <file>: page-size goes under pdf: or pptx:.` | 2 |
 | Unknown key in a format block | `nowline: <file>: unknown key pptx: orientation. Keys under pptx: are page-size, margin.` | 2 |
 | `--orientation` with pptx | `nowline: --orientation applies to pdf only; a PowerPoint slide's shape comes from --page-size.` | 2 |

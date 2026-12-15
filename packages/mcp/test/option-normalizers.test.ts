@@ -1,6 +1,7 @@
 // MCP tool options go through the shared normalizers (`parsePageSize`,
-// `normalizeThemeName`) the CLI uses, so a bad value fails the same way on
-// every export format and the theme spellings match `nowline --theme`.
+// `normalizeThemeName`) the CLI uses, so a bad value fails as it does on the
+// CLI and the theme spellings match `nowline --theme`. A page block is read
+// only for its own format (specs/paged-export.md D8).
 
 import { mkdtempSync, rmSync } from 'node:fs';
 import * as os from 'node:os';
@@ -65,30 +66,35 @@ function renderSvg(theme?: string): Promise<ToolResult> {
     });
 }
 
-describe('@nowline/mcp: pageSize validation', () => {
-    it('rejects an invalid pageSize on a non-PDF export with the parser detail', async () => {
+describe('@nowline/mcp: page size validation', () => {
+    it('rejects an invalid pdf.pageSize with the parser detail', async () => {
         const result = await client.callTool({
             name: 'export_roadmap',
-            arguments: { source: SOURCE, format: 'svg', pageSize: 'bogus' },
+            arguments: { source: SOURCE, format: 'pdf', pdf: { pageSize: 'bogus' } },
         });
         const error = errorOf(result);
         expect(error.code).toBe('NL.MCP.INPUT');
-        expect(error.message).toContain('Invalid pageSize "bogus"');
+        expect(error.message).toContain('Invalid pdf.pageSize "bogus"');
         expect(error.message).toContain('expected preset');
     });
 
-    it('rejects mixed-unit page sizes on html with the parser detail', async () => {
+    it('rejects a mixed-unit pptx.pageSize with the parser detail', async () => {
         const result = await client.callTool({
             name: 'export_roadmap',
-            arguments: { source: SOURCE, format: 'html', pageSize: '8inx11cm' },
+            arguments: { source: SOURCE, format: 'pptx', pptx: { pageSize: '8inx11cm' } },
         });
         expect(errorOf(result).message).toContain('mixed units');
     });
 
-    it('accepts a valid pageSize on a non-PDF export', async () => {
+    it('ignores a page block on a format that does not page', async () => {
         const result = await client.callTool({
             name: 'export_roadmap',
-            arguments: { source: SOURCE, format: 'svg', now: '2025-01-08', pageSize: 'A4' },
+            arguments: {
+                source: SOURCE,
+                format: 'svg',
+                now: '2025-01-08',
+                pdf: { pageSize: 'bogus' },
+            },
         });
         expect(result.isError).toBeFalsy();
     });

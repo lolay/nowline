@@ -2,6 +2,8 @@
 
 **Status: Accepted, implemented as m4.13 (migration milestones m1 and m2; `stageRoadmap` also builds R1's wave plan and schedule, §7 decision 1).** Milestone **m4.13** in [`milestones.md`](./milestones.md); decisions in the last section. This is refactor R4 from [`review-since-v086.md`](./review-since-v086.md): one options schema in `@nowline/config` that every render surface reads, and one staging function (parse, resolve includes, load assets, lay out) that every pipeline calls. Every `file:line` below was checked at the commit that adds this spec (source identical to 0062df3 plus the m2 fixes of the same review).
 
+**Keys renamed in m4.19** ([`paged-export.md`](./paged-export.md) D1): the rc keys this spec names in camelCase (`pdfPageSize`, `pdfOrientation`, `pdfMargin`, `defaultFormat`, `fontSans`, `fontMono`, `headlessFonts`, `useSystemFonts`, `assetRoot`) are now kebab-case and named as their flags, with the page options under `pdf:` and `pptx:` (`pageOptionSpecs`). The text below keeps the m4.13 names as a record.
+
 ## 1. Problem
 
 [`architecture.md`](./architecture.md) says every surface reaches artifacts through `@nowline/export`, and [`export-determinism.md`](./export-determinism.md) makes byte-identical output across surfaces a hard precedent. Both hold for the export kernel's own inputs. They do not hold for how a surface turns flags, settings and `.nowlinerc` into those inputs, or for the four pipelines that stage a roadmap outside the kernel.

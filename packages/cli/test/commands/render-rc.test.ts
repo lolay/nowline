@@ -66,8 +66,11 @@ describe('render: .nowlinerc reaches LayoutOptions', () => {
         expect(layoutCalls[0].width).toBeUndefined();
     });
 
-    it('rc pdfPageSize, pdfOrientation and a bare-number pdfMargin reach the export kernel', async () => {
-        await dryRunWithRc('pdfPageSize: a4\npdfOrientation: Landscape\npdfMargin: 36\n');
+    it('rc pdf: page-size, orientation and a bare-number margin reach the export kernel', async () => {
+        await dryRunWithRc('pdf:\n  page-size: a4\n  orientation: Landscape\n  margin: 36\n', [
+            '-f',
+            'pdf',
+        ]);
         expect(exportCalls[0]).toMatchObject({
             pageSize: { kind: 'preset', name: 'a4' },
             orientation: 'landscape',
@@ -76,7 +79,9 @@ describe('render: .nowlinerc reaches LayoutOptions', () => {
     });
 
     it('--page-size and --orientation override the rc', async () => {
-        await dryRunWithRc('pdfPageSize: a4\npdfOrientation: landscape\n', [
+        await dryRunWithRc('pdf:\n  page-size: a4\n  orientation: landscape\n', [
+            '-f',
+            'pdf',
             '--page-size',
             'letter',
             '--orientation',

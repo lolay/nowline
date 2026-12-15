@@ -7,7 +7,7 @@ const CHECKED_KEYS: ReadonlyArray<{ rcKey: string; settingPath: string; label: s
     { rcKey: 'theme', settingPath: 'nowline.preview.theme', label: 'theme' },
     { rcKey: 'locale', settingPath: 'nowline.preview.locale', label: 'locale' },
     { rcKey: 'width', settingPath: 'nowline.preview.width', label: 'width' },
-    { rcKey: 'assetRoot', settingPath: 'nowline.preview.assetRoot', label: 'asset-root' },
+    { rcKey: 'asset-root', settingPath: 'nowline.preview.assetRoot', label: 'asset-root' },
 ];
 
 /**

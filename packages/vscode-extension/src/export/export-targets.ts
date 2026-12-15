@@ -85,7 +85,7 @@ export const EXPORT_TARGETS: ExportTarget[] = [
 ];
 
 // The CLI's shorthands for a format (`normalizeFormatAlias` in
-// `packages/cli/src/cli/formats.ts`), so an rc `defaultFormat: md` picks the
+// `packages/cli/src/cli/formats.ts`), so an rc `format: md` picks the
 // same target here as it does there.
 const FORMAT_ALIASES: Readonly<Record<string, ExportTarget['format']>> = {
     'ms-project': 'msproj',
@@ -100,7 +100,7 @@ const FORMAT_ALIASES: Readonly<Record<string, ExportTarget['format']>> = {
 };
 
 /**
- * The target the picker pre-selects for an rc `defaultFormat`, or `undefined`
+ * The target the picker pre-selects for an rc `format`, or `undefined`
  * when there is none or it names no target this command offers (`nowline` is
  * a CLI output format the picker has no row for).
  */
@@ -149,11 +149,15 @@ export function buildCliArgs(
     if (width !== undefined) args.push('--width', String(width));
     if (assetRoot) args.push('--asset-root', assetRoot);
 
-    // The deck's slide size follows the same page settings as the PDF's page.
-    if (target.format === 'pdf' || target.format === 'pptx') {
+    // Each paged format takes its own settings; the CLI rejects --orientation
+    // for pptx and any page flag for a format that doesn't page.
+    if (target.format === 'pdf') {
         if (settings.pdfPageSize) args.push('--page-size', settings.pdfPageSize);
         if (settings.pdfOrientation) args.push('--orientation', settings.pdfOrientation);
         if (settings.pdfMargin) args.push('--margin', settings.pdfMargin);
+    } else if (target.format === 'pptx') {
+        if (settings.pptxPageSize) args.push('--page-size', settings.pptxPageSize);
+        if (settings.pptxMargin) args.push('--margin', settings.pptxMargin);
     }
 
     if (target.format === 'pdf' || target.format === 'png') {

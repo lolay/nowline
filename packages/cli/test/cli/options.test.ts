@@ -42,14 +42,13 @@ describe('resolveCliOptions', () => {
 
     it('reads the CLI-only rc keys and ignores values of the wrong type', () => {
         const options = resolve([], {
-            defaultFormat: 'png',
-            fontSans: 'Inter',
-            fontMono: 7,
-            headlessFonts: true,
-            useSystemFonts: 'yes',
+            format: 'png',
+            'font-sans': 'Inter',
+            'font-mono': 7,
+            headless: true,
+            'use-system-fonts': 'yes',
             locale: 'fr',
-            pdfOrientation: 'Landscape',
-            pdfMargin: '1in',
+            pdf: { orientation: 'Landscape', margin: '1in' },
         });
         expect(options).toMatchObject({
             defaultFormat: 'png',
@@ -59,18 +58,42 @@ describe('resolveCliOptions', () => {
             headless: true,
             useSystemFonts: false,
             rcLocale: 'fr',
-            orientation: 'landscape',
-            margin: 72,
         });
+        expect(options.page('pdf')).toEqual({ orientation: 'landscape', marginPt: 72 });
+    });
+
+    it("reads each paged format's own rc block, and nothing for other formats", () => {
+        const rc = {
+            pdf: { 'page-size': 'a4', margin: 18 },
+            pptx: { 'page-size': '10x7.5in', margin: '1in' },
+        };
+        expect(resolve([], rc).page('pdf')).toEqual({
+            pageSize: { kind: 'preset', name: 'a4' },
+            marginPt: 18,
+        });
+        expect(resolve([], rc).page('pptx')).toEqual({
+            pageSize: {
+                kind: 'custom',
+                width: { value: 10, unit: 'in' },
+                height: { value: 7.5, unit: 'in' },
+            },
+            marginPt: 72,
+        });
+        expect(resolve([], rc).page('svg')).toEqual({});
+        // The flags apply to whichever format is exported.
+        expect(resolve(['--margin', '0.25in'], rc).page('pptx').marginPt).toBe(18);
     });
 
     it('lets a flag override a CLI-only rc key', () => {
-        const options = resolve(['--font-sans', 'Lato', '--headless'], { fontSans: 'Inter' });
+        const options = resolve(['--font-sans', 'Lato', '--headless'], { 'font-sans': 'Inter' });
         expect(options).toMatchObject({ fontSans: 'Lato', rcFontSans: 'Inter', headless: true });
     });
 
     it('keeps the rc fonts out of the flag fonts, so the env can rank between them', () => {
-        const options = resolve(['--font-mono', 'Fira'], { fontSans: 'Inter', fontMono: 'Hack' });
+        const options = resolve(['--font-mono', 'Fira'], {
+            'font-sans': 'Inter',
+            'font-mono': 'Hack',
+        });
         expect(options).toMatchObject({
             fontSans: undefined,
             fontMono: 'Fira',
@@ -134,25 +157,55 @@ describe('resolveCliOptions errors', () => {
     it('holds a bad --start back until assertExportSettingsValid', () => {
         const options = resolve(['--start', 'notadate']);
         expect(() => options.assertValid()).not.toThrow();
-        expect(failure(() => options.assertExportSettingsValid())).toBe(
+        expect(failure(() => options.assertExportSettingsValid('svg'))).toBe(
             'nowline: invalid --start "notadate". Expected YYYY-MM-DD, a real calendar date.',
         );
-        expect(() => resolve(['--start', '2026-02-30']).assertExportSettingsValid()).toThrow(
-            expect.objectContaining({ exitCode: ExitCode.InputError }),
-        );
+        expect(() =>
+            resolve(['--start', '2026-02-30']).assertExportSettingsValid('msproj'),
+        ).toThrow(expect.objectContaining({ exitCode: ExitCode.InputError }));
         expect(resolve(['--start', '2027-03-01']).start).toBe('2027-03-01');
     });
 
-    it('holds the PDF settings back until assertExportSettingsValid', () => {
-        const options = resolve(['--orientation', 'sideways'], { pdfMargin: 'wide' });
+    it('holds the page settings back until assertExportSettingsValid', () => {
+        const options = resolve(['--orientation', 'sideways'], { pdf: { margin: 'wide' } });
         expect(() => options.assertValid()).not.toThrow();
-        expect(failure(() => options.assertExportSettingsValid())).toBe(
+        expect(failure(() => options.assertExportSettingsValid('pdf'))).toBe(
             'nowline: invalid --orientation "sideways". Expected portrait, landscape, or auto.',
         );
-        const margin = resolve([], { pdfMargin: 'wide' });
-        expect(failure(() => margin.assertExportSettingsValid())).toMatch(
-            /^nowline: invalid \.nowlinerc pdfMargin "wide": /,
+        const margin = resolve([], { pdf: { margin: 'wide' } });
+        expect(failure(() => margin.assertExportSettingsValid('pdf'))).toMatch(
+            /^nowline: invalid \.nowlinerc pdf\.margin "wide": /,
         );
+        // Another format's block is not read, so its bad value is not reported.
+        expect(() => margin.assertExportSettingsValid('pptx')).not.toThrow();
+        expect(() => margin.assertExportSettingsValid('svg')).not.toThrow();
+    });
+
+    it('rejects a page flag with a format that does not page (specs/paged-export.md Q3)', () => {
+        expect(
+            failure(() => resolve(['--page-size', 'letter']).assertExportSettingsValid('svg')),
+        ).toBe('nowline: --page-size applies to pdf and pptx output, not svg.');
+        expect(failure(() => resolve(['--margin', '1in']).assertExportSettingsValid('png'))).toBe(
+            'nowline: --margin applies to pdf and pptx output, not png.',
+        );
+        expect(
+            failure(() => resolve(['--orientation', 'auto']).assertExportSettingsValid('json')),
+        ).toBe('nowline: --orientation applies to pdf output, not json.');
+        // An empty value counts as not given.
+        expect(() => resolve(['--page-size', '']).assertExportSettingsValid('svg')).not.toThrow();
+    });
+
+    it('rejects --orientation with pptx', () => {
+        expect(
+            failure(() => resolve(['--orientation', 'portrait']).assertExportSettingsValid('pptx')),
+        ).toBe(
+            "nowline: --orientation applies to pdf only; a PowerPoint slide's shape comes from --page-size.",
+        );
+        expect(() =>
+            resolve(['--page-size', '10x7.5in', '--margin', '1in']).assertExportSettingsValid(
+                'pptx',
+            ),
+        ).not.toThrow();
     });
 });
 
@@ -160,11 +213,11 @@ describe('formatOptionError', () => {
     it('joins a page-size detail after a colon', () => {
         const message = formatOptionError({
             key: 'pageSize',
-            source: { kind: 'rc', key: 'pdfPageSize' },
+            source: { kind: 'rc', key: 'pdf.page-size' },
             raw: 'huge',
             detail: 'unknown preset',
         });
-        expect(message).toBe('nowline: invalid .nowlinerc pdfPageSize "huge": unknown preset');
+        expect(message).toBe('nowline: invalid .nowlinerc pdf.page-size "huge": unknown preset');
     });
 });
 
@@ -192,36 +245,36 @@ describe('asset root', () => {
     it('is unset when neither the flag nor the rc sets it', () => {
         expect(resolve([], {}, rcPath).assetRoot).toBeUndefined();
         expect(
-            resolve(['--asset-root', ''], { assetRoot: 'assets' }, rcPath).assetRoot,
+            resolve(['--asset-root', ''], { 'asset-root': 'assets' }, rcPath).assetRoot,
         ).toBeUndefined();
     });
 
     it('resolves a relative rc value against the .nowlinerc directory', () => {
-        expect(resolve([], { assetRoot: 'assets' }, rcPath).assetRoot).toBe(
+        expect(resolve([], { 'asset-root': 'assets' }, rcPath).assetRoot).toBe(
             path.join(repo, 'assets'),
         );
-        expect(resolve([], { assetRoot: '../shared' }, rcPath).assetRoot).toBe(
+        expect(resolve([], { 'asset-root': '../shared' }, rcPath).assetRoot).toBe(
             path.resolve('/shared'),
         );
     });
 
     it('keeps an absolute rc value', () => {
         const abs = path.resolve('/srv/assets');
-        expect(resolve([], { assetRoot: abs }, rcPath).assetRoot).toBe(abs);
+        expect(resolve([], { 'asset-root': abs }, rcPath).assetRoot).toBe(abs);
     });
 
     it('resolves a flag against the working directory and lets it win', () => {
-        const options = resolve(['--asset-root', 'flagged'], { assetRoot: 'assets' }, rcPath);
+        const options = resolve(['--asset-root', 'flagged'], { 'asset-root': 'assets' }, rcPath);
         expect(options.assetRoot).toBe(path.resolve('flagged'));
     });
 
     it('rejects a non-string rc value, naming the key, unless a flag wins', () => {
-        const bad = resolve([], { assetRoot: 5 }, rcPath);
+        const bad = resolve([], { 'asset-root': 5 }, rcPath);
         expect(failure(() => bad.assertValid())).toBe(
-            'nowline: invalid .nowlinerc assetRoot "5". Must be a directory path.',
+            'nowline: invalid .nowlinerc asset-root "5". Must be a directory path.',
         );
         expect(() =>
-            resolve(['--asset-root', 'x'], { assetRoot: 5 }, rcPath).assertValid(),
+            resolve(['--asset-root', 'x'], { 'asset-root': 5 }, rcPath).assertValid(),
         ).not.toThrow();
     });
 
@@ -229,13 +282,13 @@ describe('asset root', () => {
         const cwd = path.resolve('/work');
         const options = resolveCliOptions(
             parseArgv(['in.nowline', '--asset-root', 'flagged']),
-            { assetRoot: 'assets' },
+            { 'asset-root': 'assets' },
             { rcPath, cwd },
         );
         expect(options.assetRoot).toBe(path.join(cwd, 'flagged'));
         const fromRc = resolveCliOptions(
             parseArgv(['in.nowline']),
-            { assetRoot: 'assets' },
+            { 'asset-root': 'assets' },
             { rcPath, cwd },
         );
         expect(fromRc.assetRoot).toBe(path.join(repo, 'assets'));

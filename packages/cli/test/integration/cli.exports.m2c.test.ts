@@ -313,22 +313,50 @@ describeBuilt('m2c — flags', () => {
         expect(r.stderr).toMatch(/margin/i);
     });
 
-    for (const format of ['svg', 'pdf']) {
-        it(`rejects invalid --page-size as an input error (-f ${format})`, async () => {
-            const r = await runCliBuilt([
-                sampleInput,
-                '-f',
-                format,
-                '-o',
-                '-',
-                '--page-size',
-                'huge',
-                '--headless',
-            ]);
+    it('rejects invalid --page-size as an input error (-f pdf)', async () => {
+        const r = await runCliBuilt([
+            sampleInput,
+            '-f',
+            'pdf',
+            '-o',
+            '-',
+            '--page-size',
+            'huge',
+            '--headless',
+        ]);
+        expect(r.exitCode).toBe(2);
+        expect(r.stderr).toContain('nowline: invalid --page-size "huge": expected preset');
+    });
+
+    // specs/paged-export.md Q3: a page flag with a format that doesn't page is
+    // an error, even when its value is valid.
+    for (const [flag, value, formats] of [
+        ['--page-size', 'letter', 'pdf and pptx'],
+        ['--margin', '1in', 'pdf and pptx'],
+        ['--orientation', 'auto', 'pdf'],
+    ] as const) {
+        it(`rejects ${flag} with -f svg`, async () => {
+            const r = await runCliBuilt([sampleInput, '-f', 'svg', '-o', '-', flag, value]);
             expect(r.exitCode).toBe(2);
-            expect(r.stderr).toContain('nowline: invalid --page-size "huge": expected preset');
+            expect(r.stderr).toBe(`nowline: ${flag} applies to ${formats} output, not svg.\n`);
         });
     }
+
+    it('rejects --orientation with -f pptx', async () => {
+        const r = await runCliBuilt([
+            sampleInput,
+            '-f',
+            'pptx',
+            '-o',
+            '-',
+            '--orientation',
+            'landscape',
+        ]);
+        expect(r.exitCode).toBe(2);
+        expect(r.stderr).toContain(
+            "nowline: --orientation applies to pdf only; a PowerPoint slide's shape comes from --page-size.",
+        );
+    });
 
     it('rejects invalid --scale', async () => {
         const r = await runCliBuilt([

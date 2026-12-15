@@ -1,10 +1,16 @@
-// The options the export paths read beyond the preview's: PDF page size,
-// orientation and margin, the font pair, the headless switch and the format
-// the picker pre-selects. Each resolves over two layers through the specs in
+// The options the export paths read beyond the preview's: the page options of
+// each paged format (PDF page size, orientation and margin; PowerPoint slide
+// size and margin), the font pair, the headless switch and the format the
+// picker pre-selects. Each resolves over two layers through the specs in
 // `@nowline/config`, so a value means here what it means to `nowline <file>`:
 //
 //   1. the `nowline.export.*` setting, when the user set it
 //   2. the `.nowlinerc` key, unless `nowline.ignoreRcFile` is on
+//
+// Page options are format-specific (specs/paged-export.md D1): the
+// `nowline.export.pdf.*` settings sit over the rc's `pdf:` block and the
+// `nowline.export.pptx.*` settings over its `pptx:` block, and an export reads
+// only its own format's (see {@link pageOptionsFor}).
 //
 // then the built-in default, which is the kernel's. A setting left at its
 // default is not a layer: VS Code reports a default through `get` exactly as
@@ -18,9 +24,9 @@ import {
     type NowlineRc,
     type OptionError,
     type OptionLayer,
+    pageOptionSpecs,
     rcLayer,
     resolveOptions,
-    SURFACE_OPTION_SPECS,
 } from '@nowline/config';
 import type { PdfOrientation, PdfPageSize } from '@nowline/export-core';
 
@@ -37,6 +43,8 @@ export interface ExportSettings {
     pdfPageSize?: string;
     pdfOrientation?: string;
     pdfMargin?: string;
+    pptxPageSize?: string;
+    pptxMargin?: string;
     fontSans?: string;
     fontMono?: string;
     headlessFonts?: boolean;
@@ -85,6 +93,8 @@ export function readExportSettings(inspect: SettingInspector): ExportSettings {
         pdfPageSize: explicit<string>('pdf.pageSize'),
         pdfOrientation: explicit<string>('pdf.orientation'),
         pdfMargin: explicit<string>('pdf.margin'),
+        pptxPageSize: explicit<string>('pptx.pageSize'),
+        pptxMargin: explicit<string>('pptx.margin'),
         fontSans: explicit<string>('fonts.sans'),
         fontMono: explicit<string>('fonts.mono'),
         headlessFonts: explicit<boolean>('fonts.headless'),
@@ -103,11 +113,20 @@ export interface ExportOptionProblem {
     file?: string;
 }
 
-export interface ResolvedExportOptions {
+/** The page options of one paged format, as the kernel takes them. */
+export interface ResolvedPageOptions {
     pageSize?: PdfPageSize;
+    /** PDF only: a PowerPoint slide's shape comes from its size. */
     orientation?: PdfOrientation;
     /** Page margin in points. */
     marginPt?: number;
+}
+
+export interface ResolvedExportOptions {
+    /** The `nowline.export.pdf.*` settings over the rc's `pdf:` block. */
+    pdf: ResolvedPageOptions;
+    /** The `nowline.export.pptx.*` settings over the rc's `pptx:` block. */
+    pptx: Omit<ResolvedPageOptions, 'orientation'>;
     /** The `nowline.export.fonts.*` settings only; they rank as a flag does. */
     fontSans?: string;
     fontMono?: string;
@@ -116,7 +135,7 @@ export interface ResolvedExportOptions {
     rcFontMono?: string;
     headless: boolean;
     useSystemFonts: boolean;
-    /** The rc `defaultFormat`, as written; the format picker pre-selects it. */
+    /** The rc `format`, as written; the format picker pre-selects it. */
     defaultFormat?: string;
     /** Values that were rejected and replaced by the default; the export still runs. */
     problems: ExportOptionProblem[];
@@ -130,15 +149,23 @@ export interface ResolveExportContext {
     rcPath?: string;
 }
 
+const PDF_SPECS = pageOptionSpecs('pdf');
+const PPTX_SPECS = pageOptionSpecs('pptx');
+
+// Every page option is read for both formats up front (the format is picked
+// after), so each format's keys are their own options here.
 const EXPORT_SPECS = {
-    pageSize: SURFACE_OPTION_SPECS.pageSize,
-    orientation: EXPORT_OPTION_SPECS.orientation,
-    margin: EXPORT_OPTION_SPECS.margin,
+    pdfPageSize: PDF_SPECS.pageSize,
+    // `pageOptionSpecs('pdf')` always carries one; the type is shared with pptx.
+    pdfOrientation: PDF_SPECS.orientation as NonNullable<typeof PDF_SPECS.orientation>,
+    pdfMargin: PDF_SPECS.margin,
+    pptxPageSize: PPTX_SPECS.pageSize,
+    pptxMargin: PPTX_SPECS.margin,
     fontSans: EXPORT_OPTION_SPECS.fontSans,
     fontMono: EXPORT_OPTION_SPECS.fontMono,
     headless: EXPORT_OPTION_SPECS.headless,
     useSystemFonts: EXPORT_OPTION_SPECS.useSystemFonts,
-    defaultFormat: EXPORT_OPTION_SPECS.defaultFormat,
+    format: EXPORT_OPTION_SPECS.format,
 };
 type ExportKey = keyof typeof EXPORT_SPECS;
 
@@ -146,14 +173,16 @@ const FONT_SPECS = { fontSans: EXPORT_SPECS.fontSans, fontMono: EXPORT_SPECS.fon
 
 /** The setting each option reads; `undefined` for an rc-only key. */
 const SETTING_NAMES: Readonly<Record<ExportKey, string | undefined>> = {
-    pageSize: 'nowline.export.pdf.pageSize',
-    orientation: 'nowline.export.pdf.orientation',
-    margin: 'nowline.export.pdf.margin',
+    pdfPageSize: 'nowline.export.pdf.pageSize',
+    pdfOrientation: 'nowline.export.pdf.orientation',
+    pdfMargin: 'nowline.export.pdf.margin',
+    pptxPageSize: 'nowline.export.pptx.pageSize',
+    pptxMargin: 'nowline.export.pptx.margin',
     fontSans: 'nowline.export.fonts.sans',
     fontMono: 'nowline.export.fonts.mono',
     headless: 'nowline.export.fonts.headless',
     useSystemFonts: undefined,
-    defaultFormat: undefined,
+    format: undefined,
 };
 
 /** An empty string is the setting's "unset", as it is for the CLI's flags. */
@@ -165,9 +194,11 @@ function settingLayer(settings: ExportSettings): OptionLayer<ExportKey> {
     return {
         source: (key) => ({ kind: 'setting', name: SETTING_NAMES[key] ?? key }),
         values: {
-            pageSize: filled(settings.pdfPageSize),
-            orientation: filled(settings.pdfOrientation),
-            margin: filled(settings.pdfMargin),
+            pdfPageSize: filled(settings.pdfPageSize),
+            pdfOrientation: filled(settings.pdfOrientation),
+            pdfMargin: filled(settings.pdfMargin),
+            pptxPageSize: filled(settings.pptxPageSize),
+            pptxMargin: filled(settings.pptxMargin),
             fontSans: filled(settings.fontSans),
             fontMono: filled(settings.fontMono),
             // A switch is on or left to the rc, as a flag is.
@@ -208,16 +239,38 @@ export function resolveExportOptions(ctx: ResolveExportContext): ResolvedExportO
     const settingFonts = resolveOptions(FONT_SPECS, layers.slice(0, 1)).values;
     const rcFonts = resolveOptions(FONT_SPECS, layers.slice(1)).values;
     return {
-        pageSize: values.pageSize,
-        orientation: values.orientation,
-        marginPt: values.margin,
+        pdf: {
+            pageSize: values.pdfPageSize,
+            orientation: values.pdfOrientation,
+            marginPt: values.pdfMargin,
+        },
+        pptx: {
+            pageSize: values.pptxPageSize,
+            marginPt: values.pptxMargin,
+        },
         fontSans: settingFonts.fontSans,
         fontMono: settingFonts.fontMono,
         rcFontSans: rcFonts.fontSans,
         rcFontMono: rcFonts.fontMono,
         headless: values.headless ?? false,
         useSystemFonts: values.useSystemFonts ?? false,
-        defaultFormat: values.defaultFormat,
+        defaultFormat: values.format,
         problems: errors.map((error) => problemFor(error, ctx.rcPath)),
     };
+}
+
+/**
+ * The page options an export to `format` hands the kernel: the pdf block for
+ * PDF, the pptx block for PowerPoint (never an orientation), and none for a
+ * format that doesn't page, as the CLI reads no page key for it.
+ */
+export function pageOptionsFor(
+    options: Pick<ResolvedExportOptions, 'pdf' | 'pptx'>,
+    format: string,
+): ResolvedPageOptions {
+    if (format === 'pdf') return options.pdf;
+    if (format === 'pptx') {
+        return { pageSize: options.pptx.pageSize, marginPt: options.pptx.marginPt };
+    }
+    return {};
 }

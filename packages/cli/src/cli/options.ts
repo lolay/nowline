@@ -1,21 +1,27 @@
-// How the CLI turns flags and `.nowlinerc` keys into render options. The five
-// shared options (theme, width, now, page size, non-working display) come from
+// How the CLI turns flags and `.nowlinerc` keys into render options. The shared
+// options (theme, width, now, non-working display) come from
 // `@nowline/config`'s schema, and so do the export-only keys the VS Code
 // extension reads too (`EXPORT_OPTION_SPECS`); the CLI-only keys are registered
 // here as option specs over the same two layers, so adding an rc key is one
 // entry in `CLI_OPTION_SPECS` rather than a hand-written merge in each command
-// (specs/surface-options.md §3.1).
+// (specs/surface-options.md §3.1). Page options are per format: `--page-size`,
+// `--orientation` and `--margin` apply to the format `-f` or `-o` picked, read
+// against that format's config block (`pageOptionSpecs`; specs/paged-export.md
+// D1), and are an error with any other format.
 
 import * as path from 'node:path';
 import {
     ASSET_ROOT_SPEC,
     EXPORT_OPTION_SPECS,
+    isPageFormat,
     type NowlineRc,
     type OptionError,
     type OptionLayer,
     type OptionParse,
     type OptionSpec,
+    type PageFormat,
     type PdfOrientation,
+    pageOptionSpecs,
     rcLayer,
     resolveOptions,
     resolveSurfaceOptions,
@@ -23,6 +29,7 @@ import {
     type SurfaceOptions,
 } from '@nowline/config';
 import { isRealIsoDate } from '@nowline/core/internal';
+import type { PdfPageSize } from '@nowline/export-core';
 import { type NormalizedZone, normalizeZone, TimezoneError } from '@nowline/layout';
 import { CliError, ExitCode } from '../io/exit-codes.js';
 import type { ParsedArgs } from './args.js';
@@ -62,10 +69,7 @@ const FLAG_NAMES: Readonly<Partial<Record<CliOptionKey, string>>> = {
     theme: '--theme',
     width: '--width',
     now: '--now',
-    pageSize: '--page-size',
     nonWorking: '--non-working',
-    orientation: '--orientation',
-    margin: '--margin',
     fontSans: '--font-sans',
     fontMono: '--font-mono',
     headless: '--headless',
@@ -81,13 +85,18 @@ const FONT_SPECS = {
 
 // ---- Resolution -------------------------------------------------------------
 
-export interface CliOptions {
-    /** Theme, width, now-line date and non-working display; page size when set. */
-    surface: SurfaceOptions;
+/** The page options of one paged format, as the kernel takes them. */
+export interface PageSettings {
+    pageSize?: PdfPageSize;
     orientation?: PdfOrientation;
     /** Page margin in points. */
-    margin?: number;
-    /** The rc `defaultFormat`; the `--format` flag is resolved by `resolveFormat`. */
+    marginPt?: number;
+}
+
+export interface CliOptions {
+    /** Theme, width, now-line date and non-working display. */
+    surface: SurfaceOptions;
+    /** The rc `format`; the `--format` flag is resolved by `resolveFormat`. */
     defaultFormat?: string;
     /** `--font-sans` / `--font-mono` only; the rc fonts are `rcFontSans` / `rcFontMono`. */
     fontSans?: string;
@@ -115,11 +124,17 @@ export interface CliOptions {
      */
     assertValid(): void;
     /**
-     * Throw the first invalid format-specific setting (page size, orientation,
-     * margin, start date), whatever the output format. Run after validation, so
-     * these errors follow any diagnostics.
+     * The page options for `format`: the flags, then that format's rc block.
+     * Empty for a format that doesn't page.
      */
-    assertExportSettingsValid(): void;
+    page(format: string): PageSettings;
+    /**
+     * Throw the first bad format-specific setting for `format`: a page flag
+     * with a format that doesn't page, `--orientation` with pptx, a bad page
+     * option of `format` (flag or its rc block), or a bad `--start`. Run after
+     * validation, so these errors follow any diagnostics.
+     */
+    assertExportSettingsValid(format: string): void;
 }
 
 /**
@@ -155,12 +170,21 @@ export function resolveCliOptions(
         const error = failures.get(key);
         return error && new CliError(ExitCode.InputError, formatOptionError(error));
     };
+    // The page options are resolved per format, against that format's block.
+    const pageFlags = pageFlagLayer(args);
+    const pages = new Map<PageFormat, ReturnType<typeof resolvePage>>();
+    const pageFor = (format: PageFormat) => {
+        let resolved = pages.get(format);
+        if (!resolved) {
+            resolved = resolvePage(format, pageFlags, config ?? {});
+            pages.set(format, resolved);
+        }
+        return resolved;
+    };
 
     return {
         surface: options,
-        orientation: values.orientation,
-        margin: values.margin,
-        defaultFormat: values.defaultFormat,
+        defaultFormat: values.format,
         fontSans: flagFonts.fontSans,
         fontMono: flagFonts.fontMono,
         rcFontSans: rcFonts.fontSans,
@@ -179,14 +203,74 @@ export function resolveCliOptions(
                 failure('nonWorking'),
                 failure('assetRoot'),
             ]),
-        assertExportSettingsValid: () =>
-            throwFirst([
-                failure('pageSize'),
-                failure('orientation'),
-                failure('margin'),
-                failure('start'),
-            ]),
+        page: (format) => {
+            if (!isPageFormat(format)) return {};
+            const { values: page } = pageFor(format);
+            return {
+                pageSize: page.pageSize,
+                orientation: page.orientation,
+                marginPt: page.margin,
+            };
+        },
+        assertExportSettingsValid: (format) => {
+            throwFirst([misplacedPageFlag(args, format)]);
+            if (isPageFormat(format)) {
+                const { errors } = pageFor(format);
+                throwFirst(
+                    errors.map(
+                        (error) => new CliError(ExitCode.InputError, formatOptionError(error)),
+                    ),
+                );
+            }
+            throwFirst([failure('start')]);
+        },
     };
+}
+
+/** The page flags under the page specs' keys, each naming its flag. */
+function pageFlagLayer(args: ParsedArgs): OptionLayer<'pageSize' | 'orientation' | 'margin'> {
+    const names = { pageSize: '--page-size', orientation: '--orientation', margin: '--margin' };
+    return {
+        source: (key) => ({ kind: 'flag', name: names[key] }),
+        values: { pageSize: args.pageSize, orientation: args.orientation, margin: args.margin },
+    };
+}
+
+function resolvePage(
+    format: PageFormat,
+    flags: OptionLayer<'pageSize' | 'orientation' | 'margin'>,
+    config: NowlineRc,
+) {
+    const specs = pageOptionSpecs(format);
+    return resolveOptions(specs, [flags, rcLayer(config, specs)]);
+}
+
+/**
+ * A page flag the format can't use (specs/paged-export.md D1, Q3): any of
+ * them with a format that doesn't page, and `--orientation` with pptx, whose
+ * slide takes its shape from `--page-size`. An empty value counts as not given.
+ */
+function misplacedPageFlag(args: ParsedArgs, format: string): CliError | undefined {
+    const given = (value: string | undefined) => value !== undefined && value !== '';
+    if (format === 'pptx' && given(args.orientation)) {
+        return new CliError(
+            ExitCode.InputError,
+            "nowline: --orientation applies to pdf only; a PowerPoint slide's shape comes from --page-size.",
+        );
+    }
+    if (isPageFormat(format)) return undefined;
+    const flags: [string, string | undefined, string][] = [
+        ['--page-size', args.pageSize, 'pdf and pptx'],
+        ['--orientation', args.orientation, 'pdf'],
+        ['--margin', args.margin, 'pdf and pptx'],
+    ];
+    const misplaced = flags.find(([, value]) => given(value));
+    if (!misplaced) return undefined;
+    const [flag, , formats] = misplaced;
+    return new CliError(
+        ExitCode.InputError,
+        `nowline: ${flag} applies to ${formats} output, not ${format}.`,
+    );
 }
 
 function throwFirst(candidates: readonly (CliError | undefined)[]): void {
@@ -203,10 +287,7 @@ function flagLayer(args: ParsedArgs): OptionLayer<CliOptionKey> {
             theme: args.theme || undefined,
             width: args.width,
             now: args.now,
-            pageSize: args.pageSize,
             nonWorking: args.nonWorking,
-            orientation: args.orientation,
-            margin: args.margin,
             fontSans: args.fontSans,
             fontMono: args.fontMono,
             assetRoot: args.assetRoot,

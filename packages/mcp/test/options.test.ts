@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { InputRequiredError } from '../src/diagnostics.js';
-import { resolveMcpOptions } from '../src/options.js';
+import { resolveMcpOptions, resolveMcpPageOptions } from '../src/options.js';
 
 describe('resolveMcpOptions', () => {
     it('defaults to light and keeps an omitted theme out of the preview payload', () => {
@@ -66,11 +66,6 @@ describe('resolveMcpOptions', () => {
         );
     });
 
-    it('parses pageSize and treats an empty string as unset', () => {
-        expect(resolveMcpOptions({ pageSize: 'A4' }).options.pageSize).toBeDefined();
-        expect(resolveMcpOptions({ pageSize: '' }).options.pageSize).toBeUndefined();
-    });
-
     it('passes nonWorking through and leaves it unset when omitted', () => {
         expect(resolveMcpOptions({ nonWorking: 'show' }).options.nonWorking).toBe('show');
         expect(resolveMcpOptions({}).options.nonWorking).toBeUndefined();
@@ -80,12 +75,6 @@ describe('resolveMcpOptions', () => {
         expect(() => resolveMcpOptions({ theme: 'neon' })).toThrow(InputRequiredError);
         expect(() => resolveMcpOptions({ theme: 'neon' })).toThrow(
             'Unknown theme "neon". Expected one of: light, dark, grayscale.',
-        );
-    });
-
-    it('throws an input error with the parser detail for a bad pageSize', () => {
-        expect(() => resolveMcpOptions({ pageSize: 'bogus' })).toThrow(
-            /^Invalid pageSize "bogus": .*expected preset/,
         );
     });
 
@@ -107,6 +96,57 @@ describe('resolveMcpOptions', () => {
         }
         expect(() => resolveMcpOptions({ width: 100 })).toThrow(
             'Invalid width "100": must be an integer ≥ 320',
+        );
+    });
+});
+
+describe('resolveMcpPageOptions', () => {
+    it('reads the pdf block for pdf: page size, orientation and margin in points', () => {
+        const page = resolveMcpPageOptions('pdf', {
+            pdf: { pageSize: 'A4', orientation: 'Landscape', margin: '1in' },
+        });
+        expect(page.pageSize).toBeDefined();
+        expect(page.orientation).toBe('landscape');
+        expect(page.marginPt).toBe(72);
+    });
+
+    it('reads a numeric margin as points, as marginPt did', () => {
+        expect(resolveMcpPageOptions('pdf', { pdf: { margin: 18 } }).marginPt).toBe(18);
+        expect(resolveMcpPageOptions('pptx', { pptx: { margin: '12mm' } }).marginPt).toBeCloseTo(
+            34.016,
+            3,
+        );
+    });
+
+    it('reads the pptx block for pptx, with no orientation', () => {
+        const page = resolveMcpPageOptions('pptx', { pptx: { pageSize: '10x7.5in' } });
+        expect(page.pageSize).toBeDefined();
+        expect(page.orientation).toBeUndefined();
+        expect(page.marginPt).toBeUndefined();
+    });
+
+    it('reads only the block of the format, so another block is never parsed', () => {
+        expect(resolveMcpPageOptions('pptx', { pdf: { pageSize: 'bogus' } })).toEqual({});
+        expect(resolveMcpPageOptions('pdf', { pptx: { margin: 'wide' } })).toEqual({});
+        expect(resolveMcpPageOptions('svg', { pdf: { pageSize: 'bogus' } })).toEqual({});
+    });
+
+    it('treats an empty string as unset', () => {
+        expect(resolveMcpPageOptions('pdf', { pdf: { pageSize: '', margin: '' } })).toEqual({});
+    });
+
+    it('throws an input error naming the argument in its block', () => {
+        expect(() => resolveMcpPageOptions('pdf', { pdf: { pageSize: 'bogus' } })).toThrow(
+            InputRequiredError,
+        );
+        expect(() => resolveMcpPageOptions('pdf', { pdf: { pageSize: 'bogus' } })).toThrow(
+            /^Invalid pdf\.pageSize "bogus": .*expected preset/,
+        );
+        expect(() => resolveMcpPageOptions('pptx', { pptx: { margin: 'wide' } })).toThrow(
+            /^Invalid pptx\.margin "wide": /,
+        );
+        expect(() => resolveMcpPageOptions('pdf', { pdf: { orientation: 'sideways' } })).toThrow(
+            'Invalid pdf.orientation "sideways". Expected one of: portrait, landscape, auto.',
         );
     });
 });

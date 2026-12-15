@@ -74,19 +74,19 @@ a render. Each role resolves on its own; the first source that is set wins
    `'helvetica'`, `'dejavu'`). The VS Code `nowline.export.fonts.*` settings
    arrive here too.
 2. **Explicit headless** — `headless: true` (`--headless`, an MCP render, the
-   rc `headlessFonts`) or `NOWLINE_HEADLESS=1`: the bundled DejaVu pair,
+   rc `headless`) or `NOWLINE_HEADLESS=1`: the bundled DejaVu pair,
    ignoring steps 3 and 4. This is why a server with `NOWLINE_FONT_SANS` set
    still renders canonical exports on bundled fonts.
 3. **Environment** — `NOWLINE_FONT_SANS`, `NOWLINE_FONT_MONO`.
-4. **rc** — `rcFontSans` / `rcFontMono`, the `fontSans` / `fontMono` keys of
+4. **rc** — `rcFontSans` / `rcFontMono`, the `font-sans` / `font-mono` keys of
    `.nowlinerc`. Pass the flag as `fontSans` and the rc value here, not one
    merged value, or the environment cannot sit between them.
 5. **Default** — the bundled DejaVu pair on every OS. `CI=true` (or `1`) with
    stdout not a terminal selects it too (`source: 'headless'`), but only
    when steps 3 and 4 named nothing, so a CI job that sets a font keeps it.
    `disableAutoHeadless` turns the CI rule off.
-6. **Platform probe** — opt-in with `useSystemFonts: true`. macOS: SF Pro →
-   Helvetica → Geneva. Windows: Segoe UI → Arial → Tahoma. Linux: DejaVu Sans
+6. **Platform probe** — opt-in with `useSystemFonts: true` (the rc
+   `use-system-fonts`). macOS: SF Pro → Helvetica → Geneva. Windows: Segoe UI → Arial → Tahoma. Linux: DejaVu Sans
    (Debian, Fedora, Arch paths) → Liberation Sans. The first *static* font
    wins; variable fonts are skipped. If none is found the bundled pair is
    used and `sansFellBackToBundled` is set.

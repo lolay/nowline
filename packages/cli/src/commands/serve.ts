@@ -88,7 +88,7 @@ export async function serveHandler(options: ServeHandlerOptions): Promise<void> 
     // root is compared against.
     const { policy: includePolicy, inputPath } = await resolveIncludeSetup(args, givenPath, cwd);
 
-    // `--asset-root`, else the rc `assetRoot` (relative to the `.nowlinerc`), else
+    // `--asset-root`, else the rc `asset-root` (relative to the `.nowlinerc`), else
     // the input's directory.
     const assetRoot = cliOptions.assetRoot ?? path.dirname(inputPath);
 

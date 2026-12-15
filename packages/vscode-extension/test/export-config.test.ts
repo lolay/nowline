@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
     type ExportSettings,
     explicitValue,
+    pageOptionsFor,
     readExportSettings,
     resolveExportOptions,
     type SettingInspection,
@@ -61,6 +62,8 @@ describe('readExportSettings', () => {
             pdfPageSize: undefined,
             pdfOrientation: undefined,
             pdfMargin: undefined,
+            pptxPageSize: undefined,
+            pptxMargin: undefined,
             fontSans: undefined,
             fontMono: undefined,
             headlessFonts: undefined,
@@ -74,6 +77,8 @@ describe('readExportSettings', () => {
         const settings = readExportSettings(
             inspectWith({
                 'pdf.pageSize': 'letter',
+                'pptx.pageSize': '13.333x7.5in',
+                'pptx.margin': '36pt',
                 'png.scale': 1,
                 'fonts.headless': false,
                 width: 900,
@@ -81,6 +86,8 @@ describe('readExportSettings', () => {
             }),
         );
         expect(settings.pdfPageSize).toBe('letter');
+        expect(settings.pptxPageSize).toBe('13.333x7.5in');
+        expect(settings.pptxMargin).toBe('36pt');
         expect(settings.pngScale).toBe(1);
         expect(settings.headlessFonts).toBe(false);
         expect(settings.width).toBe(900);
@@ -91,9 +98,8 @@ describe('readExportSettings', () => {
 describe('resolveExportOptions', () => {
     it('leaves everything unset with no setting and no rc', () => {
         expect(resolveExportOptions({ settings: UNSET, rc: {} })).toStrictEqual({
-            pageSize: undefined,
-            orientation: undefined,
-            marginPt: undefined,
+            pdf: { pageSize: undefined, orientation: undefined, marginPt: undefined },
+            pptx: { pageSize: undefined, marginPt: undefined },
             fontSans: undefined,
             fontMono: undefined,
             rcFontSans: undefined,
@@ -109,19 +115,24 @@ describe('resolveExportOptions', () => {
         const options = resolveExportOptions({
             settings: UNSET,
             rc: {
-                pdfPageSize: 'a4',
-                pdfOrientation: 'Landscape',
-                pdfMargin: '0.5in',
-                fontSans: '/fonts/sans.ttf',
-                fontMono: '/fonts/mono.ttf',
-                headlessFonts: true,
-                useSystemFonts: true,
-                defaultFormat: 'pdf',
+                pdf: { 'page-size': 'a4', orientation: 'Landscape', margin: '0.5in' },
+                pptx: { 'page-size': '10x7.5in', margin: '1in' },
+                'font-sans': '/fonts/sans.ttf',
+                'font-mono': '/fonts/mono.ttf',
+                headless: true,
+                'use-system-fonts': true,
+                format: 'pdf',
             },
         });
-        expect(options.pageSize).toEqual({ kind: 'preset', name: 'a4' });
-        expect(options.orientation).toBe('landscape');
-        expect(options.marginPt).toBe(36);
+        expect(options.pdf.pageSize).toEqual({ kind: 'preset', name: 'a4' });
+        expect(options.pdf.orientation).toBe('landscape');
+        expect(options.pdf.marginPt).toBe(36);
+        expect(options.pptx.pageSize).toEqual({
+            kind: 'custom',
+            width: { value: 10, unit: 'in' },
+            height: { value: 7.5, unit: 'in' },
+        });
+        expect(options.pptx.marginPt).toBe(72);
         // The rc fonts stay apart from the settings, so NOWLINE_FONT_* ranks between.
         expect(options.fontSans).toBeUndefined();
         expect(options.rcFontSans).toBe('/fonts/sans.ttf');
@@ -134,46 +145,121 @@ describe('resolveExportOptions', () => {
 
     it('lets a setting win over the rc, option by option', () => {
         const options = resolveExportOptions({
-            settings: { ...UNSET, pdfPageSize: 'legal', fontSans: '/set.ttf', headlessFonts: true },
-            rc: { pdfPageSize: 'a4', pdfOrientation: 'portrait', fontSans: '/rc.ttf' },
+            settings: {
+                ...UNSET,
+                pdfPageSize: 'legal',
+                pptxMargin: '0.25in',
+                fontSans: '/set.ttf',
+                headlessFonts: true,
+            },
+            rc: {
+                pdf: { 'page-size': 'a4', orientation: 'portrait' },
+                pptx: { 'page-size': 'a4', margin: '1in' },
+                'font-sans': '/rc.ttf',
+            },
         });
-        expect(options.pageSize).toEqual({ kind: 'preset', name: 'legal' });
+        expect(options.pdf.pageSize).toEqual({ kind: 'preset', name: 'legal' });
         expect(options.fontSans).toBe('/set.ttf');
         expect(options.rcFontSans).toBe('/rc.ttf');
-        expect(options.orientation).toBe('portrait');
+        expect(options.pdf.orientation).toBe('portrait');
+        expect(options.pptx.pageSize).toEqual({ kind: 'preset', name: 'a4' });
+        expect(options.pptx.marginPt).toBe(18);
         expect(options.headless).toBe(true);
     });
 
     it('reads an empty string setting as unset, so the rc applies', () => {
         const options = resolveExportOptions({
-            settings: { ...UNSET, pdfPageSize: '', pdfMargin: '', fontSans: '' },
-            rc: { pdfPageSize: 'a4', pdfMargin: 20, fontSans: '/rc.ttf' },
+            settings: { ...UNSET, pdfPageSize: '', pdfMargin: '', pptxPageSize: '', fontSans: '' },
+            rc: {
+                pdf: { 'page-size': 'a4', margin: 20 },
+                pptx: { 'page-size': 'a5' },
+                'font-sans': '/rc.ttf',
+            },
         });
-        expect(options.pageSize).toEqual({ kind: 'preset', name: 'a4' });
-        expect(options.marginPt).toBe(20);
+        expect(options.pdf.pageSize).toEqual({ kind: 'preset', name: 'a4' });
+        expect(options.pdf.marginPt).toBe(20);
+        expect(options.pptx.pageSize).toEqual({ kind: 'preset', name: 'a5' });
         expect(options.fontSans).toBeUndefined();
         expect(options.rcFontSans).toBe('/rc.ttf');
     });
 
     it('ignores the rc when the caller passes none (nowline.ignoreRcFile)', () => {
         const options = resolveExportOptions({ settings: UNSET, rc: {} });
-        expect(options.pageSize).toBeUndefined();
+        expect(options.pdf.pageSize).toBeUndefined();
         expect(options.defaultFormat).toBeUndefined();
+    });
+
+    it('reads neither the old camelCase keys nor a page key at the top level', () => {
+        const options = resolveExportOptions({
+            settings: UNSET,
+            rc: {
+                pdfPageSize: 'a4',
+                pdfMargin: '1in',
+                defaultFormat: 'pdf',
+                fontSans: '/rc.ttf',
+                headlessFonts: true,
+                'page-size': 'a4',
+            },
+        });
+        expect(options.pdf).toEqual({
+            pageSize: undefined,
+            orientation: undefined,
+            marginPt: undefined,
+        });
+        expect(options.pptx.pageSize).toBeUndefined();
+        expect(options.defaultFormat).toBeUndefined();
+        expect(options.rcFontSans).toBeUndefined();
+        expect(options.headless).toBe(false);
+    });
+
+    it('keeps the pdf: and pptx: blocks apart', () => {
+        const fromPdf = resolveExportOptions({
+            settings: UNSET,
+            rc: { pdf: { 'page-size': 'a4', margin: '1in' } },
+        });
+        expect(fromPdf.pdf.pageSize).toEqual({ kind: 'preset', name: 'a4' });
+        expect(fromPdf.pptx).toEqual({ pageSize: undefined, marginPt: undefined });
+
+        const fromPptx = resolveExportOptions({
+            settings: UNSET,
+            rc: { pptx: { 'page-size': 'a4', margin: '1in' } },
+        });
+        expect(fromPptx.pptx.pageSize).toEqual({ kind: 'preset', name: 'a4' });
+        expect(fromPptx.pdf.pageSize).toBeUndefined();
+        expect(fromPptx.pdf.marginPt).toBeUndefined();
+    });
+
+    it('keeps the pdf and pptx settings apart', () => {
+        const options = resolveExportOptions({
+            settings: { ...UNSET, pdfPageSize: 'a4', pptxMargin: '1in' },
+            rc: {},
+        });
+        expect(options.pdf.pageSize).toEqual({ kind: 'preset', name: 'a4' });
+        expect(options.pdf.marginPt).toBeUndefined();
+        expect(options.pptx.pageSize).toBeUndefined();
+        expect(options.pptx.marginPt).toBe(72);
     });
 
     describe('a bad value', () => {
         it('in the rc is reported by its key with the file, and the option falls back', () => {
             const options = resolveExportOptions({
                 settings: UNSET,
-                rc: { pdfOrientation: 'sideways', pdfMargin: 'wide' },
+                rc: {
+                    pdf: { orientation: 'sideways', margin: 'wide' },
+                    pptx: { 'page-size': 'huge' },
+                },
                 rcPath: '/work/.nowlinerc',
             });
-            expect(options.orientation).toBeUndefined();
-            expect(options.marginPt).toBeUndefined();
+            expect(options.pdf.orientation).toBeUndefined();
+            expect(options.pdf.marginPt).toBeUndefined();
+            expect(options.pptx.pageSize).toBeUndefined();
             expect(options.problems.map((p) => p.message)).toEqual([
-                'Invalid .nowlinerc pdfOrientation "sideways": must be an orientation (portrait, landscape, auto). Using the built-in default instead.',
+                'Invalid .nowlinerc pdf.orientation "sideways": must be an orientation (portrait, landscape, auto). Using the built-in default instead.',
                 expect.stringMatching(
-                    /^Invalid \.nowlinerc pdfMargin "wide": .*Using the built-in default instead\.$/,
+                    /^Invalid \.nowlinerc pdf\.margin "wide": .*Using the built-in default instead\.$/,
+                ),
+                expect.stringMatching(
+                    /^Invalid \.nowlinerc pptx\.page-size "huge": .*Using the built-in default instead\.$/,
                 ),
             ]);
             expect(options.problems.every((p) => p.file === '/work/.nowlinerc')).toBe(true);
@@ -182,11 +268,11 @@ describe('resolveExportOptions', () => {
         it('in a setting is reported by the setting, with no file to open', () => {
             const options = resolveExportOptions({
                 settings: { ...UNSET, pdfPageSize: 'a7' },
-                rc: { pdfPageSize: 'a4' },
+                rc: { pdf: { 'page-size': 'a4' } },
                 rcPath: '/work/.nowlinerc',
             });
             // A bad setting hides the rc value, as a bad width setting does for the preview.
-            expect(options.pageSize).toBeUndefined();
+            expect(options.pdf.pageSize).toBeUndefined();
             expect(options.problems).toHaveLength(1);
             expect(options.problems[0]?.message).toMatch(
                 /^Invalid nowline\.export\.pdf\.pageSize "a7": /,
@@ -197,16 +283,53 @@ describe('resolveExportOptions', () => {
         it('does not hide a valid setting behind a bad rc value', () => {
             const options = resolveExportOptions({
                 settings: { ...UNSET, pdfOrientation: 'landscape' },
-                rc: { pdfOrientation: 'sideways' },
+                rc: { pdf: { orientation: 'sideways' } },
             });
-            expect(options.orientation).toBe('landscape');
+            expect(options.pdf.orientation).toBe('landscape');
             expect(options.problems).toEqual([]);
         });
     });
 });
 
+describe('pageOptionsFor', () => {
+    const options = resolveExportOptions({
+        settings: UNSET,
+        rc: {
+            pdf: { 'page-size': 'a4', orientation: 'portrait', margin: '1in' },
+            pptx: { 'page-size': '10x7.5in', margin: '0.25in' },
+        },
+    });
+
+    it('hands PDF the pdf block', () => {
+        expect(pageOptionsFor(options, 'pdf')).toEqual({
+            pageSize: { kind: 'preset', name: 'a4' },
+            orientation: 'portrait',
+            marginPt: 72,
+        });
+    });
+
+    it('hands PowerPoint the pptx block and never an orientation', () => {
+        const page = pageOptionsFor(options, 'pptx');
+        expect(page).toEqual({
+            pageSize: {
+                kind: 'custom',
+                width: { value: 10, unit: 'in' },
+                height: { value: 7.5, unit: 'in' },
+            },
+            marginPt: 18,
+        });
+        expect(page.orientation).toBeUndefined();
+    });
+
+    it('hands a format that does not page nothing', () => {
+        for (const format of ['svg', 'png', 'xlsx', 'msproj']) {
+            expect(pageOptionsFor(options, format)).toEqual({});
+        }
+    });
+});
+
 describe('defaultExportTarget', () => {
-    it('picks the target an rc defaultFormat names, case-insensitively', () => {
+    it('picks the target an rc format names, case-insensitively', () => {
         expect(defaultExportTarget('pdf')).toBe(target('pdf'));
         expect(defaultExportTarget('PNG')).toBe(target('png'));
         expect(defaultExportTarget(' svg ')).toBe(target('svg'));
@@ -255,11 +378,45 @@ describe('buildCliArgs', () => {
         }
     });
 
-    it('passes the page settings to pptx as to pdf, and nothing else for it', () => {
-        const flags = args('pptx', { ...UNSET, pdfPageSize: 'a4', pdfMargin: '10' });
-        expect(flags).toEqual(expect.arrayContaining(['-f', 'pptx', '--page-size', 'a4']));
+    it('passes the pptx settings to pptx, and nothing else for it', () => {
+        const flags = args('pptx', { ...UNSET, pptxPageSize: '10x7.5in', pptxMargin: '10' });
+        expect(flags).toEqual(expect.arrayContaining(['-f', 'pptx', '--page-size', '10x7.5in']));
         expect(flags).toEqual(expect.arrayContaining(['--margin', '10']));
         expect(flags.join(' ')).not.toMatch(/--(font-sans|font-mono|headless|scale|start)\b/);
+    });
+
+    it('never passes the pdf settings or --orientation to pptx', () => {
+        const flags = args('pptx', {
+            ...UNSET,
+            pdfPageSize: 'a4',
+            pdfOrientation: 'portrait',
+            pdfMargin: '1in',
+        });
+        expect(flags.join(' ')).not.toMatch(/--(page-size|orientation|margin)\b/);
+        const both = args('pptx', { ...UNSET, pdfOrientation: 'portrait', pptxPageSize: 'a4' });
+        expect(both).not.toContain('--orientation');
+        expect(both).toEqual(expect.arrayContaining(['--page-size', 'a4']));
+    });
+
+    it('never passes the pptx settings to pdf', () => {
+        const flags = args('pdf', { ...UNSET, pptxPageSize: '10x7.5in', pptxMargin: '1in' });
+        expect(flags.join(' ')).not.toMatch(/--(page-size|orientation|margin)\b/);
+    });
+
+    it('passes no page flag for a format that does not page', () => {
+        const settings = {
+            ...UNSET,
+            pdfPageSize: 'a4',
+            pdfOrientation: 'portrait',
+            pdfMargin: '1in',
+            pptxPageSize: '10x7.5in',
+            pptxMargin: '1in',
+        };
+        for (const format of ['svg', 'png', 'xlsx', 'msproj', 'mermaid', 'html', 'json'] as const) {
+            expect(args(format, settings).join(' ')).not.toMatch(
+                /--(page-size|orientation|margin)\b/,
+            );
+        }
     });
 
     it('passes a setting the user set, and only that one', () => {

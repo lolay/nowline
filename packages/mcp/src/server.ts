@@ -58,7 +58,12 @@ import {
 } from './diagnostics.js';
 import { EXAMPLES, type ExampleFile, REFERENCE_MAN_PAGE } from './generated/resources.js';
 import { MCP_VERSION } from './generated/version.js';
-import { type McpResolvedOptions, resolveMcpOptions } from './options.js';
+import {
+    type McpPageOptions,
+    type McpResolvedOptions,
+    resolveMcpOptions,
+    resolveMcpPageOptions,
+} from './options.js';
 import {
     type GuardedPath,
     guardPath,
@@ -232,6 +237,24 @@ function mutatingTool(title: string, opts: { destructiveHint: boolean; idempoten
  * it. Assets resolve against the roadmap's directory and must stay in it,
  * symlinks resolved.
  */
+/** The flat page arguments `export_roadmap` took before its `pdf` and `pptx` blocks. */
+const FLAT_PAGE_ARGUMENTS: Readonly<Record<string, string>> = {
+    pageSize: '`pdf.pageSize` or `pptx.pageSize`',
+    orientation: '`pdf.orientation`',
+    marginPt: '`pdf.margin` or `pptx.margin`',
+};
+
+function rejectFlatPageArguments(value: Record<string, unknown>, ctx: z.RefinementCtx): void {
+    for (const [name, replacement] of Object.entries(FLAT_PAGE_ARGUMENTS)) {
+        if (value[name] === undefined) continue;
+        ctx.addIssue({
+            code: 'custom',
+            path: [name],
+            message: `\`${name}\` is no longer an argument; use ${replacement}.`,
+        });
+    }
+}
+
 function createNodeHostEnv(target: GuardedPath, localFiles: boolean): HostEnv {
     const assetRoot = path.dirname(target.real);
     return {
@@ -400,6 +423,21 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
     const toolInput = <T extends z.ZodRawShape>(shape: T): z.ZodObject<T> =>
         localFiles ? z.object(shape) : (z.strictObject(shape) as unknown as z.ZodObject<T>);
 
+    // `export_roadmap`'s page arguments moved into its `pdf` and `pptx` blocks
+    // (specs/paged-export.md D8). Hosted mode's strict input already rejects
+    // the old flat names; local mode ignores unknown keys, so it rejects these
+    // by name, telling an agent that still sends one where it went. A loose
+    // object keeps them for the check to see; the `meta` drops the
+    // `additionalProperties: {}` that adds, so the listed schema stays as
+    // `z.object` lists it (unknown keys were always allowed here).
+    const exportInput = <T extends z.ZodRawShape>(shape: T): z.ZodObject<T> =>
+        localFiles
+            ? (z
+                  .looseObject(shape)
+                  .superRefine(rejectFlatPageArguments)
+                  .meta({ additionalProperties: undefined }) as unknown as z.ZodObject<T>)
+            : toolInput(shape);
+
     /** Input fields that exist only when the server touches local files: `path`, `output`. */
     const localOnly = <T extends z.ZodRawShape>(shape: T): T => (localFiles ? shape : ({} as T));
 
@@ -495,6 +533,14 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         .optional()
         .describe(
             `Color theme: ${THEME_NAMES.join(', ')} ("greyscale" is accepted). Defaults to light.`,
+        );
+
+    // `pdf.margin` and `pptx.margin`: the CLI's `--margin`, or today's `marginPt` as a number.
+    const pageMarginSchema = z
+        .union([z.string(), z.number()])
+        .optional()
+        .describe(
+            'Margin on every side: a length string ("0.5in", "36pt", "12mm", "1cm") or a number of points. Default 0.5in (36 pt).',
         );
 
     const nowSchema = z
@@ -1040,7 +1086,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                       'Never use `delivery:"inline"` for binary formats on Claude Desktop (inline binary cannot be displayed). '
                     : 'Every format is returned in the response: pdf, xlsx and pptx as embedded documents, png as an image. ') +
                 'For svg/html/mermaid: the text is returned inline — present it to the user as a downloadable artifact of the matching type.',
-            inputSchema: toolInput({
+            inputSchema: exportInput({
                 source: z.string().optional().describe('Inline .nowline source text.'),
                 ...pathField(LOCAL_PATH_DESCRIPTION),
                 format: z
@@ -1068,19 +1114,38 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     .number()
                     .optional()
                     .describe('PNG pixel-density multiplier. Defaults to 2.'),
-                pageSize: z
-                    .string()
+                pdf: z
+                    .strictObject({
+                        pageSize: z
+                            .string()
+                            .optional()
+                            .describe(
+                                'PDF page size. Default letter. A preset (letter, legal, tabloid, ledger, a1-a5, b3-b5), "content" (the page fits the roadmap), or <W>x<H> with a unit (e.g. 8.5x11in, 210mmx297mm).',
+                            ),
+                        orientation: z
+                            .enum(['portrait', 'landscape', 'auto'])
+                            .optional()
+                            .describe('PDF page orientation. Default auto.'),
+                        margin: pageMarginSchema,
+                    })
                     .optional()
                     .describe(
-                        'PDF page size and pptx slide size: a preset name, "content", or <W>x<H><unit> (e.g. 8.5x11in). Defaults: letter for PDF, 13.333x7.5in for pptx. Validated for every format.',
+                        "PDF page options, the config file's `pdf:` block. Read only when `format` is pdf; ignored for every other format.",
                     ),
-                orientation: z
-                    .enum(['portrait', 'landscape', 'auto'])
+                pptx: z
+                    .strictObject({
+                        pageSize: z
+                            .string()
+                            .optional()
+                            .describe(
+                                'PowerPoint slide size: <W>x<H> with a unit (e.g. 10x7.5in) or "content" (the slide fits the roadmap). Default 13.333x7.5in (16:9).',
+                            ),
+                        margin: pageMarginSchema,
+                    })
                     .optional()
                     .describe(
-                        'PDF and pptx orientation. Defaults: auto for PDF, landscape for pptx.',
+                        "PowerPoint slide options, the config file's `pptx:` block. Read only when `format` is pptx; ignored for every other format. A slide has no orientation: its shape comes from `pageSize`.",
                     ),
-                marginPt: z.number().optional().describe('PDF and pptx margin in points.'),
                 msprojStart: z
                     .string()
                     .optional()
@@ -1118,8 +1183,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             // output) map to structured NL.MCP.* errors; a kernel export fault
             // bubbles unchanged so it is never mislabeled as a path/IO failure.
             let options: SurfaceOptions;
+            let page: McpPageOptions;
             try {
                 ({ options } = resolveMcpOptions(args));
+                page = resolveMcpPageOptions(args.format, args);
             } catch (err) {
                 return handleToolError(err);
             }
@@ -1143,9 +1210,9 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 theme: options.theme,
                 nonWorking: options.nonWorking,
                 pngScale: args.scale ?? MCP_PNG_SCALE,
-                pageSize: options.pageSize,
-                orientation: args.orientation,
-                marginPt: args.marginPt,
+                pageSize: page.pageSize,
+                orientation: page.orientation,
+                marginPt: page.marginPt,
                 msprojStart: args.msprojStart,
             };
             if (format === 'png' || format === 'pdf') {
