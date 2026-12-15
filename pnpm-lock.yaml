@@ -416,9 +416,6 @@ importers:
       '@nowline/export-core':
         specifier: workspace:*
         version: link:../export-core
-      '@nowline/layout':
-        specifier: workspace:*
-        version: link:../layout
       fflate:
         specifier: 0.8.3
         version: 0.8.3
@@ -426,6 +423,9 @@ importers:
       '@nowline/core':
         specifier: workspace:*
         version: link:../core
+      '@nowline/layout':
+        specifier: workspace:*
+        version: link:../layout
       '@nowline/renderer':
         specifier: workspace:*
         version: link:../renderer

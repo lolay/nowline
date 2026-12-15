@@ -32,7 +32,7 @@
             "icu": true
         },
         "capacity:pptx": {
-            "node": "df6356088844c334ec40832163f0e7a8be1799376cac97b267289fdc749b46de",
+            "node": "ba89f763a945d564125d569faa1611aad5d83642fe1b6459f0c300641d5506ea",
             "icu": true
         },
         "capacity:svg": {
@@ -69,7 +69,7 @@
             "icu": false
         },
         "clean-quarters:pptx": {
-            "node": "6f0b33445adf77a4b26af6180ac5e514b657074dcef9c08d9a3db5e6f96559bd",
+            "node": "2d04e7672d0be783d2358ceb676a34fa0e613cfaba36b248fdda4a0c52c7d077",
             "icu": false
         },
         "clean-quarters:svg": {
@@ -106,7 +106,7 @@
             "icu": true
         },
         "dependencies:pptx": {
-            "node": "5e58058050eb774cc0ad0e63326bbbe2f412d059a96fe1f2ab3dcea219bacc98",
+            "node": "8e2fe35bd9fccdc07696f34e9cf6104823c1817aa9a8ddb0f82e7c0aa229e018",
             "icu": true
         },
         "dependencies:svg": {
@@ -143,7 +143,7 @@
             "icu": true
         },
         "isolate-include:pptx": {
-            "node": "433aa3619b07f27fbff88afda03d27b87dc0287a973f749827ea79fed4486ce9",
+            "node": "8a89b4b0d5f7731eae2a22f77e3c59e1683a3dfc7fddceab27a144d3564fdfbd",
             "icu": true
         },
         "isolate-include:svg": {
@@ -180,7 +180,7 @@
             "icu": true
         },
         "minimal-fr:pptx": {
-            "node": "00a10b211540d56b8d60f9f7aeef9f744100dca041c84addeac24d105711d61f",
+            "node": "cf5bcaa63ba7aead086509d335c1b122688441b941916d098f5a096299b34ae7",
             "icu": true
         },
         "minimal-fr:svg": {
@@ -217,7 +217,7 @@
             "icu": true
         },
         "minimal:pptx": {
-            "node": "0e232d7205370cac8fef71f7e2fd8b8e2e3916697978665b02b31d2a97a7e9e5",
+            "node": "821c5fca5855adee40156895f3bbd5e1850f8def418495918ce3c67f3b94558f",
             "icu": true
         },
         "minimal:svg": {
@@ -254,7 +254,7 @@
             "icu": true
         },
         "nested-both-headers:pptx": {
-            "node": "86fa7cb07e608bd5f6bec211da0339bd0d14345b458ef600a31b3e860b433230",
+            "node": "0a7607e76d4c1d447220df52c2b0712bef507964ce10c8ce47f64151bcabbd10",
             "icu": true
         },
         "nested-both-headers:svg": {
@@ -291,7 +291,7 @@
             "icu": true
         },
         "platform-2026-dark:pptx": {
-            "node": "35d9f2e5047a0699b0beb9f823b810873e13d94861c6324e32600681506c3c69",
+            "node": "8103b74edc95dacffd90b6db50439efbeb1ce70876559234dfb94210d95a579b",
             "icu": true
         },
         "platform-2026-dark:svg": {
@@ -328,7 +328,7 @@
             "icu": true
         },
         "platform-2026:pptx": {
-            "node": "0cd6b4db66fe86fd7cae11ae520becb7440edaa9fa844eaa891d79b739cb6375",
+            "node": "d10144a358382a1074fd23a25f28a4614b12d6401e90c14f83ee47c11fb4fc17",
             "icu": true
         },
         "platform-2026:svg": {
@@ -365,7 +365,7 @@
             "icu": true
         },
         "sizing:pptx": {
-            "node": "7fd63f87bf53ca90b90629a207155d81b52f6111092767d6fbb5e645d7b3e6fc",
+            "node": "14c62cfa9c655c4e3432b2cc362dc11f67ee8c66c6e1f11d88ba183cd2cfe775",
             "icu": true
         },
         "sizing:svg": {
@@ -402,7 +402,7 @@
             "icu": true
         },
         "waves:pptx": {
-            "node": "9ce9ffe7e2efff66487471cb1d73e38dd515e83e3223c8c80748df7509f6f826",
+            "node": "8952c5b7a1bf0a2eea471d0738ea889be9dae64e51f7c3d3462e8a2ea30646ce",
             "icu": true
         },
         "waves:svg": {
@@ -439,7 +439,7 @@
             "icu": true
         },
         "weekends-show:pptx": {
-            "node": "4bf09afb1c6941c6505205e24d39e08e2eda96d8dd37cddf2c944192021ab7d0",
+            "node": "13cd6426d9cf5571bd4b2be146cecb2947754a6731110d6f5b8511956220f47a",
             "icu": true
         },
         "weekends-show:svg": {
@@ -476,7 +476,7 @@
             "icu": true
         },
         "working-calendar:pptx": {
-            "node": "8e5266b61210249c0a75c8cf056610f8ba70419cad58f327dc7a172ac51df173",
+            "node": "92e80216de1cd8bd7da558ad121fd83feefcb45d79c29e1395a847b2aaf4bdf4",
             "icu": true
         },
         "working-calendar:svg": {
