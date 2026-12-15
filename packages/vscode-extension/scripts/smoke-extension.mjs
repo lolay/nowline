@@ -295,7 +295,15 @@ try {
         throw new Error('PDF export is truncated (no %%EOF trailer)');
     }
 
-    console.log(`export ok — svg ${svgWidth}px, png ${pngWidth}px, pdf ${pdf.byteLength} bytes`);
+    // A .pptx is a zip: its first entry starts with the "PK\x03\x04" local-file header.
+    const pptx = await exportThroughCommand('pptx');
+    if (!startsWith(pptx, [0x50, 0x4b, 0x03, 0x04])) {
+        throw new Error('PPTX export is not a zip package');
+    }
+
+    console.log(
+        `export ok — svg ${svgWidth}px, png ${pngWidth}px, pdf ${pdf.byteLength} bytes, pptx ${pptx.byteLength} bytes`,
+    );
 } catch (err) {
     console.error('bundled export command failed:');
     console.error(err?.stack ?? err);
