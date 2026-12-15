@@ -19,9 +19,16 @@ import type { ExportSource } from './export/export-source.js';
 import { exportInProcess, initExportRuntime } from './export/in-process.js';
 import { renderExportBytes, renderSvgForClipboard } from './export/kernel-render.js';
 import { runNewRoadmapCommand } from './export/new-roadmap.js';
+import {
+    type ConfigNotice,
+    IGNORE_CONFIG_FILE_SETTING,
+    NoticeOnce,
+    OLD_IGNORE_SETTING,
+    readIgnoreConfigFile,
+} from './io/config-lookup.js';
 import { DisagreementTracker } from './io/disagreement-check.js';
 import { readDocumentText } from './io/document-text.js';
-import { RcConfigCache } from './io/rc-config.js';
+import { RcConfigCache, type RcResolution } from './io/rc-config.js';
 import { resolvePreviewOptions } from './preview/option-resolver.js';
 import { PreviewManager } from './preview/preview-manager.js';
 import {
@@ -40,6 +47,9 @@ let previewManager: PreviewManager | undefined;
 let rcCache: RcConfigCache | undefined;
 let disagreementTracker: DisagreementTracker | undefined;
 let exportOutputChannel: vscode.OutputChannel | undefined;
+// Config file problems and the setting-rename warning, each shown once per
+// session (one activation) however often the file is read.
+const configNotices = new NoticeOnce(showConfigNotice);
 // Drives the `nowline.previewMaximized` when-context that swaps the preview
 // tab's expand/collapse title-bar icon. See togglePreviewFullscreen.
 let previewMaximized = false;
@@ -51,8 +61,8 @@ const URL_RE = /https?:\/\/[^\s[\],]+/g;
 export function activate(context: vscode.ExtensionContext): void {
     startLanguageClient(context);
 
-    rcCache = new RcConfigCache();
-    rcCache.setDisabled(readIgnoreRcFile());
+    rcCache = new RcConfigCache((notices) => configNotices.report(notices));
+    rcCache.setDisabled(readIgnoreConfigFileSetting());
     disagreementTracker = new DisagreementTracker();
     exportOutputChannel = vscode.window.createOutputChannel('Nowline Export');
 
@@ -122,14 +132,14 @@ export function activate(context: vscode.ExtensionContext): void {
             previewManager?.propagateSettings(readPreviewSettings());
         }),
         vscode.workspace.onDidChangeConfiguration((e) => {
-            if (e.affectsConfiguration('nowline.ignoreRcFile')) {
-                rcCache?.setDisabled(readIgnoreRcFile());
+            const ignoreChanged =
+                e.affectsConfiguration(IGNORE_CONFIG_FILE_SETTING) ||
+                e.affectsConfiguration(OLD_IGNORE_SETTING);
+            if (ignoreChanged) {
+                rcCache?.setDisabled(readIgnoreConfigFileSetting());
                 disagreementTracker?.reset();
             }
-            if (
-                e.affectsConfiguration('nowline.preview') ||
-                e.affectsConfiguration('nowline.ignoreRcFile')
-            ) {
+            if (e.affectsConfiguration('nowline.preview') || ignoreChanged) {
                 disagreementTracker?.reset();
                 previewManager?.propagateSettings(readPreviewSettings());
             }
@@ -188,8 +198,7 @@ async function openPreview(
     // Fire-and-forget shadow-warning check; rcCache hit is cached after the
     // first preview render, so this is a cheap second lookup.
     if (rcCache && disagreementTracker) {
-        const dir = path.dirname(target.fsPath);
-        const rc = await rcCache.resolveFor(dir);
+        const rc = await rcCache.resolveFor(target.fsPath);
         disagreementTracker.check(rc.config, rc.rcPath, target);
     }
 }
@@ -252,8 +261,48 @@ function activeNowlineUri(): vscode.Uri | undefined {
     return open?.uri;
 }
 
-function readIgnoreRcFile(): boolean {
-    return vscode.workspace.getConfiguration('nowline').get<boolean>('ignoreRcFile') ?? false;
+/**
+ * `nowline.ignoreConfigFile`, or the old `nowline.ignoreRcFile` while the new
+ * one is unset, with a one-time warning to rename the old one.
+ */
+function readIgnoreConfigFileSetting(): boolean {
+    const cfg = vscode.workspace.getConfiguration('nowline');
+    const setting = readIgnoreConfigFile(
+        cfg.inspect<boolean>('ignoreConfigFile'),
+        cfg.inspect<unknown>('ignoreRcFile'),
+    );
+    if (setting.renameWarning) {
+        configNotices.report([
+            { message: setting.renameWarning, settingScope: setting.oldSettingScope },
+        ]);
+    }
+    return setting.ignore;
+}
+
+/**
+ * A config file problem (or the rename warning) as a warning notification and
+ * a line in the export output channel. Open shows the file (or the settings
+ * file holding the old key).
+ */
+function showConfigNotice(notice: ConfigNotice): void {
+    const message = `Nowline: ${notice.message}`;
+    exportOutputChannel?.appendLine(`Nowline: warning: ${notice.message}`);
+    const open = 'Open';
+    const canOpen = notice.file !== undefined || notice.settingScope !== undefined;
+    void Promise.resolve(
+        vscode.window.showWarningMessage(message, ...(canOpen ? [open] : [])),
+    ).then((choice) => {
+        if (choice !== open) return;
+        if (notice.file) {
+            void vscode.window.showTextDocument(vscode.Uri.file(notice.file));
+        } else if (notice.settingScope === 'global') {
+            void vscode.commands.executeCommand('workbench.action.openSettingsJson');
+        } else if (notice.settingScope === 'workspace') {
+            void vscode.commands.executeCommand('workbench.action.openWorkspaceSettingsFile');
+        } else {
+            void vscode.commands.executeCommand('workbench.action.openFolderSettingsFile');
+        }
+    });
 }
 
 function readPreviewSettings(): PreviewSettings {
@@ -293,14 +342,12 @@ function readPreviewSettings(): PreviewSettings {
  * options of its last render, so Save, Copy SVG, the copy-PNG fallback and Export… write
  * the diagram the preview drew. With none open (or before its first render),
  * the editor's text, or the file when it isn't open, through the preview's
- * own chain: settings, then `.nowlinerc`, then the editor.
+ * own chain: settings, then the config file, then the editor.
  */
 async function exportSourceFor(sourceUri: vscode.Uri): Promise<ExportSource> {
     const shown = previewManager?.getForSource(sourceUri)?.lastRender();
     if (shown) return shown;
-    const rc = rcCache
-        ? await rcCache.resolveFor(path.dirname(sourceUri.fsPath))
-        : { config: {}, rcPath: undefined };
+    const rc = await resolveConfigFor(sourceUri);
     return {
         text: await readDocumentText(sourceUri),
         sourcePath: sourceUri.fsPath,
@@ -308,6 +355,7 @@ async function exportSourceFor(sourceUri: vscode.Uri): Promise<ExportSource> {
             settings: readPreviewSettings(),
             rc: rc.config,
             rcPath: rc.rcPath,
+            configRoot: rc.root,
             vscodeLanguage: vscode.env.language,
             isDarkTheme: isDarkColorTheme(),
         }),
@@ -327,25 +375,35 @@ interface ExportConfig {
 
 /**
  * The export-only options for `sourceUri`: the settings the user set over the
- * `.nowlinerc` found above the file (nothing when `nowline.ignoreRcFile` is on,
- * which the rc cache honors), then the kernel's defaults. A value that fails
- * its parser is reported and replaced by the default, the way the preview
- * reports a bad width, and the export still runs.
+ * config file for it (nothing when `nowline.ignoreConfigFile` is on, which the
+ * cache honors), then the kernel's defaults. A value that fails its parser is
+ * reported and replaced by the default, the way the preview reports a bad
+ * width, and the export still runs.
  */
 async function exportConfigFor(sourceUri: vscode.Uri): Promise<ExportConfig> {
     const settings = readExportSettings();
-    const rc = rcCache
-        ? await rcCache.resolveFor(path.dirname(sourceUri.fsPath))
-        : { config: {}, rcPath: undefined };
-    const options = resolveExportOptions({ settings, rc: rc.config, rcPath: rc.rcPath });
+    const rc = await resolveConfigFor(sourceUri);
+    const options = resolveExportOptions({
+        settings,
+        rc: rc.config,
+        rcPath: rc.rcPath,
+        rcRoot: rc.root,
+    });
     for (const problem of options.problems) reportExportProblem(problem);
     return { settings, options };
+}
+
+/** The config file for `sourceUri`, or none without the cache. */
+async function resolveConfigFor(sourceUri: vscode.Uri): Promise<RcResolution> {
+    return rcCache
+        ? rcCache.resolveFor(sourceUri.fsPath)
+        : { config: {}, rcPath: undefined, root: undefined };
 }
 
 function reportExportProblem(problem: ExportOptionProblem): void {
     exportOutputChannel?.appendLine(`Nowline: warning: ${problem.message}`);
     const { file } = problem;
-    const open = 'Open .nowlinerc';
+    const open = 'Open';
     void vscode.window
         .showWarningMessage(`Nowline: ${problem.message}`, ...(file ? [open] : []))
         .then((choice) => {

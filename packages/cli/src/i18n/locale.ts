@@ -2,7 +2,7 @@ import type { NowlineFile } from '@nowline/core';
 import { findProp, usableLocale } from '@nowline/core/internal';
 
 // Resolve the operator-locale override from CLI flag, environment, and
-// `.nowlinerc`. See `specs/localization.md` for the two-chain model.
+// the config file. See `specs/localization.md` for the two-chain model.
 //
 // Operator locale governs CLI message output: validator diagnostics on
 // stderr, `--help`, format errors, verbose logs. It is independent from
@@ -30,14 +30,14 @@ export interface ResolveLocaleInputs {
     flag: string | undefined;
     /** Process environment, parameterized for testability. */
     env: NodeJS.ProcessEnv;
-    /** Optional `.nowlinerc` `locale` key. Slots below env vars. */
+    /** Optional config `locale` key. Slots below env vars. */
     rc?: string | undefined;
 }
 
 /**
  * Resolve the operator's locale override.
  *
- * Precedence (highest wins): `--locale` flag > env vars > `.nowlinerc`.
+ * Precedence (highest wins): `--locale` flag > env vars > config file.
  * POSIX `C` / `POSIX` env values mean "no localization" and are skipped.
  *
  * Returns `{ tag: undefined, source: undefined }` when nothing is set —
@@ -75,7 +75,7 @@ export function operatorLocale(resolved: ResolvedLocale): string {
  * see at a glance whether the file or the operator chain is winning.
  *
  * Precedence mirrors the layout's `resolveLocale`:
- *   file directive > CLI flag > env > `.nowlinerc` > en-US (default).
+ *   file directive > CLI flag > env > config file > en-US (default).
  */
 export function describeContentLocaleSource(
     directive: string | undefined,
@@ -89,7 +89,7 @@ export function describeContentLocaleSource(
         case 'env':
             return { tag: resolved.tag, source: `from ${resolved.envVar} env var` };
         case 'rc':
-            return { tag: resolved.tag, source: 'from .nowlinerc' };
+            return { tag: resolved.tag, source: 'from config' };
         default:
             return { tag: resolved.tag, source: 'from operator chain' };
     }

@@ -4,8 +4,8 @@ import { parseArgv } from '../../src/cli/args.js';
 import { formatOptionError, resolveCliOptions } from '../../src/cli/options.js';
 import { CliError, ExitCode } from '../../src/io/exit-codes.js';
 
-function resolve(argv: string[], rc: Record<string, unknown> | null = null, rcPath?: string) {
-    return resolveCliOptions(parseArgv(['in.nowline', ...argv]), rc, { rcPath });
+function resolve(argv: string[], rc: Record<string, unknown> | null = null, configRoot?: string) {
+    return resolveCliOptions(parseArgv(['in.nowline', ...argv]), rc, { configRoot });
 }
 
 function failure(fn: () => void): string {
@@ -134,7 +134,7 @@ describe('resolveCliOptions errors', () => {
             'nowline: invalid --width "abc". Must be an integer ≥ 320.',
         );
         expect(failure(() => resolve([], { theme: 'sepia' }).assertValid())).toBe(
-            'nowline: invalid .nowlinerc theme "sepia". Expected light, dark, or grayscale.',
+            'nowline: invalid config theme "sepia". Expected light, dark, or grayscale.',
         );
         expect(failure(() => resolve(['--now', 'soon']).assertValid())).toBe(
             'nowline: invalid --now "soon". Expected YYYY-MM-DD, YYYY-MM-DDTHH:MM:SS[Z|±HH:MM], or "-".',
@@ -174,7 +174,7 @@ describe('resolveCliOptions errors', () => {
         );
         const margin = resolve([], { pdf: { margin: 'wide' } });
         expect(failure(() => margin.assertExportSettingsValid('pdf'))).toMatch(
-            /^nowline: invalid \.nowlinerc pdf\.margin "wide": /,
+            /^nowline: invalid config pdf\.margin "wide": /,
         );
         // Another format's block is not read, so its bad value is not reported.
         expect(() => margin.assertExportSettingsValid('pptx')).not.toThrow();
@@ -217,7 +217,7 @@ describe('formatOptionError', () => {
             raw: 'huge',
             detail: 'unknown preset',
         });
-        expect(message).toBe('nowline: invalid .nowlinerc pdf.page-size "huge": unknown preset');
+        expect(message).toBe('nowline: invalid config pdf.page-size "huge": unknown preset');
     });
 });
 
@@ -233,14 +233,14 @@ describe('theme', () => {
             'nowline: invalid --theme "x". Expected light, dark, or grayscale.',
         );
         expect(failure(() => resolve([], { theme: 'x' }).assertValid())).toBe(
-            'nowline: invalid .nowlinerc theme "x". Expected light, dark, or grayscale.',
+            'nowline: invalid config theme "x". Expected light, dark, or grayscale.',
         );
     });
 });
 
 describe('asset root', () => {
     const repo = path.resolve('/repo');
-    const rcPath = path.join(repo, '.nowlinerc');
+    const rcPath = repo; // the config root: the directory holding .config
 
     it('is unset when neither the flag nor the rc sets it', () => {
         expect(resolve([], {}, rcPath).assetRoot).toBeUndefined();
@@ -249,7 +249,7 @@ describe('asset root', () => {
         ).toBeUndefined();
     });
 
-    it('resolves a relative rc value against the .nowlinerc directory', () => {
+    it('resolves a relative config value against the config root', () => {
         expect(resolve([], { 'asset-root': 'assets' }, rcPath).assetRoot).toBe(
             path.join(repo, 'assets'),
         );
@@ -271,7 +271,7 @@ describe('asset root', () => {
     it('rejects a non-string rc value, naming the key, unless a flag wins', () => {
         const bad = resolve([], { 'asset-root': 5 }, rcPath);
         expect(failure(() => bad.assertValid())).toBe(
-            'nowline: invalid .nowlinerc asset-root "5". Must be a directory path.',
+            'nowline: invalid config asset-root "5". Must be a directory path.',
         );
         expect(() =>
             resolve(['--asset-root', 'x'], { 'asset-root': 5 }, rcPath).assertValid(),
@@ -283,13 +283,13 @@ describe('asset root', () => {
         const options = resolveCliOptions(
             parseArgv(['in.nowline', '--asset-root', 'flagged']),
             { 'asset-root': 'assets' },
-            { rcPath, cwd },
+            { configRoot: rcPath, cwd },
         );
         expect(options.assetRoot).toBe(path.join(cwd, 'flagged'));
         const fromRc = resolveCliOptions(
             parseArgv(['in.nowline']),
             { 'asset-root': 'assets' },
-            { rcPath, cwd },
+            { configRoot: rcPath, cwd },
         );
         expect(fromRc.assetRoot).toBe(path.join(repo, 'assets'));
     });

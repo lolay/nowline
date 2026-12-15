@@ -1,4 +1,4 @@
-// The preview's option chain is toolbar, then setting, then `.nowlinerc`, then
+// The preview's option chain is toolbar, then setting, then the config file, then
 // the editor's own theme. The rc values read through the shared options
 // schema, and a value it rejects is ignored rather than reported.
 
@@ -35,6 +35,7 @@ function resolve(
         isDarkTheme?: boolean;
         toolbar?: Parameters<typeof resolvePreviewOptions>[0]['toolbarOverrides'];
         rcPath?: string;
+        configRoot?: string;
     } = {},
 ) {
     return resolvePreviewOptions({
@@ -44,6 +45,7 @@ function resolve(
         isDarkTheme: overrides.isDarkTheme ?? false,
         toolbarOverrides: overrides.toolbar,
         rcPath: overrides.rcPath,
+        configRoot: overrides.configRoot,
     });
 }
 
@@ -131,14 +133,14 @@ describe('resolvePreviewOptions: width', () => {
 
     it('falls back to fit-content and reports an rc width the rule rejects, pointing at the rc file', () => {
         for (const width of [300, 'wide', true]) {
-            const options = resolve({ rc: { width }, rcPath: '/repo/.nowlinerc' });
+            const options = resolve({ rc: { width }, rcPath: '/repo/.config/nowline.yaml' });
             expect(options.width).toBeUndefined();
             expect(options.problems).toHaveLength(1);
             expect(options.problems[0]).toMatchObject({
                 severity: 'warning',
-                file: '/repo/.nowlinerc',
+                file: '/repo/.config/nowline.yaml',
             });
-            expect(options.problems[0]?.message).toContain(`Invalid .nowlinerc width "${width}"`);
+            expect(options.problems[0]?.message).toContain(`Invalid config width "${width}"`);
         }
     });
 
@@ -229,8 +231,12 @@ describe('resolvePreviewOptions: the other options', () => {
         ).toBe('/set');
     });
 
-    it('resolves a relative rc asset root against the .nowlinerc directory', () => {
-        const options = resolve({ rc: { 'asset-root': 'assets' }, rcPath: '/repo/.nowlinerc' });
+    it('resolves a relative config asset root against the project root, not the file', () => {
+        const options = resolve({
+            rc: { 'asset-root': 'assets' },
+            rcPath: '/repo/.config/nowline/config.yaml',
+            configRoot: '/repo',
+        });
         expect(options.assetRoot).toBe(path.resolve('/repo', 'assets'));
     });
 

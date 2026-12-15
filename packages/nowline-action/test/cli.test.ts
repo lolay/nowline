@@ -33,13 +33,13 @@ describe('buildRenderArgs', () => {
         ]);
     });
 
-    it('never mentions --theme when the theme is unset, so an .nowlinerc theme applies', () => {
+    it('never mentions --theme when the theme is unset, so a config file theme applies', () => {
         const args = buildRenderArgs({ ...BASE, theme: undefined });
         expect(args).not.toContain('--theme');
         expect(args).toEqual(['roadmap.nowline', '-o', 'roadmap.svg', '-f', 'svg']);
     });
 
-    it('passes --theme when the theme is given, so it overrides an .nowlinerc theme', () => {
+    it('passes --theme when the theme is given, so it overrides a config file theme', () => {
         expect(buildRenderArgs({ ...BASE, theme: 'dark' }).slice(-2)).toEqual(['--theme', 'dark']);
     });
 

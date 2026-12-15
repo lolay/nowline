@@ -1,5 +1,5 @@
 ```release-note:changed
-`.nowlinerc` keys are kebab-case and named exactly as their flags, and the page options go under the format they apply to: `format` (was `defaultFormat`), `font-sans`, `font-mono`, `headless` (was `headlessFonts`), `use-system-fonts` and `asset-root`, with `pdf:` holding `page-size`, `orientation` and `margin`, and `pptx:` holding `page-size` and `margin`. A block is read only when its format is exported. A page key at the top level, or an unknown key inside `pdf:` or `pptx:`, is a usage error. A stray `format:` key, which earlier releases ignored, now sets the default format.
+Config file keys are kebab-case and named exactly as their flags, and the page options go under the format they apply to: `format` (was `defaultFormat`), `font-sans`, `font-mono`, `headless` (was `headlessFonts`), `use-system-fonts` and `asset-root`, with `pdf:` holding `page-size`, `orientation` and `margin`, and `pptx:` holding `page-size` and `margin`. A block is read only when its format is exported. A page key at the top level, or an unknown key inside `pdf:` or `pptx:`, is a usage error. A stray `format:` key, which earlier releases ignored, now sets the default format.
 ```
 
 ```release-note:changed
@@ -11,5 +11,5 @@ The MCP `export_roadmap` tool takes its page options per format: `pdf: { pageSiz
 ```
 
 ```release-note:removed
-The camelCase `.nowlinerc` keys `defaultFormat`, `pdfPageSize`, `pdfOrientation`, `pdfMargin`, `fontSans`, `fontMono`, `headlessFonts`, `useSystemFonts` and `assetRoot`. Each is now a usage error that names its replacement, all of them listed in one message.
+The camelCase config keys `defaultFormat`, `pdfPageSize`, `pdfOrientation`, `pdfMargin`, `fontSans`, `fontMono`, `headlessFonts`, `useSystemFonts` and `assetRoot`. Each is now a usage error that names its replacement, all of them listed in one message.
 ```

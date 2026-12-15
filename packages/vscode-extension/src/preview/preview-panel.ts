@@ -37,7 +37,7 @@ export interface PreviewSettings {
     /**
      * Non-working days display: `'file'` (default) follows the roadmap's own
      * key; `'hide'` / `'show'` override it. The toolbar override wins over
-     * this; there is no `.nowlinerc` key.
+     * this; there is no config file key.
      */
     nonWorking: NonWorkingMode;
     strict: boolean;
@@ -50,7 +50,7 @@ export interface PreviewSettings {
 
 /**
  * Per-panel ad-hoc overrides applied on top of `PreviewSettings`. Live in
- * panel state only; never persisted back to settings or `.nowlinerc`. The
+ * panel state only; never persisted back to settings or the config file. The
  * webview owns the toolbar UI and posts these via `viewOptions` messages.
  */
 export interface ToolbarOverrides {
@@ -95,7 +95,7 @@ export interface NowlinePreviewOptions {
     extensionUri: vscode.Uri;
     settings: PreviewSettings;
     /**
-     * Cache for `.nowlinerc` discovery. The panel calls into it on every
+     * Cache for config file lookup. The panel calls into it on every
      * render; the cache itself owns the file watcher + invalidation.
      */
     rcCache: RcConfigCache;
@@ -197,8 +197,7 @@ export class NowlinePreview {
         const seq = ++this.renderSeq;
         try {
             const text = await readDocumentText(this.sourceUri);
-            const sourceDir = path.dirname(this.sourceUri.fsPath);
-            const rc = await this.rcCache.resolveFor(sourceDir);
+            const rc = await this.rcCache.resolveFor(this.sourceUri.fsPath);
             const resolved = resolvePreviewOptions({
                 settings: this.settings,
                 rc: rc.config,
@@ -206,6 +205,7 @@ export class NowlinePreview {
                 isDarkTheme: isDarkColorTheme(),
                 toolbarOverrides: this.toolbarOverrides,
                 rcPath: rc.rcPath,
+                configRoot: rc.root,
             });
             // Recorded before rendering, so an export taken while the render
             // runs writes this text and not an older one. A newer refresh that

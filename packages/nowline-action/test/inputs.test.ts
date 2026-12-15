@@ -14,6 +14,7 @@ const INPUT_KEYS = [
     'INPUT_NOW',
     'INPUT_ARGS',
     'INPUT_CLI-VERSION',
+    'INPUT_CONFIG',
     'INPUT_WIDTH',
     'INPUT_SCALE',
     'INPUT_LOCALE',
@@ -79,7 +80,7 @@ describe('parseInputs', () => {
         expect(parsed.outputDir).toBe('.nowline/');
         expect(parsed.format).toBe('svg');
         // Unset, not 'light': the Action passes --theme only when it is given, so
-        // a .nowlinerc theme applies and the CLI supplies its own default.
+        // a config file theme applies and the CLI supplies its own default.
         expect(parsed.theme).toBeUndefined();
     });
 

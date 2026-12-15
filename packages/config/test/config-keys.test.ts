@@ -35,7 +35,7 @@ describe('checkConfigKeys', () => {
                 pdfPageSize: 'a4',
             }),
         ).toEqual([
-            'renamed keys: pdfMargin is now pdf: margin; defaultFormat is now format; headlessFonts is now headless; assetRoot is now asset-root; pdfPageSize is now pdf: page-size.',
+            'renamed keys: pdfMargin is now pdf: margin; defaultFormat is now format; headlessFonts is now headless; assetRoot is now asset-root; pdfPageSize is now pdf: page-size. Run nowline --print-config to see every key.',
         ]);
     });
 

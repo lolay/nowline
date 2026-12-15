@@ -45,7 +45,7 @@ export interface RenderInputs {
     /**
      * BCP-47 tag for the operator chain (axis labels / now-pill / quarter
      * prefix when there's no `nowline v1 locale:` directive). Caller is
-     * responsible for resolving setting → `.nowlinerc` → `vscode.env.language`
+     * responsible for resolving setting → config file → `vscode.env.language`
      * before passing it in.
      */
     locale?: string;

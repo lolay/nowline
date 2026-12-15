@@ -49,7 +49,7 @@ export interface ResolvedRenderOptions {
     /**
      * Options whose value was rejected and replaced by the default, as rows
      * for the preview's diagnostic table (specs/surface-options.md §7,
-     * decision 4). Today only `width`; a theme from `.nowlinerc` that the
+     * decision 4). Today only `width`; a theme from the config file that the
      * schema rejects is still ignored without a row.
      */
     problems: DiagnosticRow[];
@@ -64,8 +64,13 @@ export interface ResolveContext {
     isDarkTheme: boolean;
     /** Per-panel toolbar overrides; not persisted. */
     toolbarOverrides?: ToolbarOverrides;
-    /** The `.nowlinerc` the config came from, so a bad rc value's row can open it. */
+    /** The config file `rc` came from, so a bad value's row can open it. */
     rcPath?: string;
+    /**
+     * What a relative path in the config file resolves against: the
+     * directory holding its `.config` directory (`FoundConfig.root`).
+     */
+    configRoot?: string;
 }
 
 // The options the preview reads through the shared schema, so a value reads
@@ -94,12 +99,12 @@ function settingLayer(settings: PreviewSettings): OptionLayer<SchemaKey> {
 
 /** A row for the diagnostic table; the preview still renders, so it is a warning. */
 function widthProblemRow(error: OptionError<SchemaKey>, rcPath: string | undefined): DiagnosticRow {
-    const name = error.source.kind === 'rc' ? '.nowlinerc width' : WIDTH_SETTING;
+    const name = error.source.kind === 'rc' ? 'config width' : WIDTH_SETTING;
     return {
         severity: 'warning',
         code: 'invalid-option',
         message: `Invalid ${name} "${String(error.raw)}": ${error.detail}. The preview fits its content instead.`,
-        // A bad rc value opens the rc file; a setting has no file to open.
+        // A bad config value opens the config file; a setting has no file to open.
         file: error.source.kind === 'rc' ? (rcPath ?? '') : '',
         line: 1,
         column: 1,
@@ -258,7 +263,7 @@ function resolveLocale(ctx: ResolveContext): string | undefined {
  * `undefined` result), then `hide`. The toolbar's `'file'` is an explicit
  * choice to follow the file, so it beats a `show` or `hide` setting, the way
  * the theme toolbar's `'auto'` beats a forced theme setting. There is no
- * `.nowlinerc` key.
+ * config file key.
  */
 function resolveNonWorkingDisplay(
     toolbar: ToolbarOverrides['nonWorking'],
@@ -275,9 +280,11 @@ function resolveShowLinks(ctx: ResolveContext): boolean {
 }
 
 /**
- * The asset root: the setting, else the rc `asset-root`. A relative rc value is
- * relative to the `.nowlinerc` that holds it, as for `nowline --asset-root`'s
- * default, so it means the same directory for every source file below it.
+ * The asset root: the setting, else the config file's `asset-root`. A
+ * relative config value resolves against the project root (the directory
+ * holding the file's `.config` directory), as the CLI resolves it
+ * (specs/paged-export.md D2), so it means the same directory for every
+ * roadmap in the project.
  */
 function resolveAssetRoot(
     ctx: ResolveContext,
@@ -285,7 +292,7 @@ function resolveAssetRoot(
 ): string | undefined {
     if (nonEmpty(ctx.settings.assetRoot)) return ctx.settings.assetRoot;
     if (rcAssetRoot === undefined) return undefined;
-    return ctx.rcPath ? path.resolve(path.dirname(ctx.rcPath), rcAssetRoot) : rcAssetRoot;
+    return ctx.configRoot ? path.resolve(ctx.configRoot, rcAssetRoot) : rcAssetRoot;
 }
 
 const EXPORT_WIDTH_SETTING = 'nowline.export.width';

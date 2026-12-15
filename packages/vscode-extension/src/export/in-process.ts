@@ -95,7 +95,7 @@ const TEXT_DECODER = new TextDecoder('utf-8');
  * @param format    Target export format.
  * @param settings  The nowline.export.* settings the user set.
  * @param exportOptions The export-only options resolved over those settings and
- *                  the `.nowlinerc` (`resolveExportOptions`).
+ *                  the config file (`resolveExportOptions`).
  */
 export async function exportInProcess(
     source: ExportSource,

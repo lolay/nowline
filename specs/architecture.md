@@ -44,7 +44,7 @@ nowline/
     export-xlsx/                 # @nowline/export-xlsx — Five-sheet workbook via ExcelJS
     export-msproj/               # @nowline/export-msproj — MS Project import XML
     export-pptx/                 # @nowline/export-pptx — One-slide PowerPoint deck of native, editable shapes; OOXML zipped by fflate
-    config/                      # @nowline/config — `.nowlinerc` loader and the option schema the surfaces share (see surface-options.md)
+    config/                      # @nowline/config — config file lookup and loader, and the option schema the surfaces share (see surface-options.md)
     cli/                         # @nowline/cli — `nowline` CLI, every export format, ~95 to ~120 MB standalone binary
     lsp/                         # @nowline/lsp — Language server (validation, completion, navigation)
     vscode-extension/            # VS Code / Cursor extension wrapping @nowline/lsp
@@ -106,10 +106,10 @@ graph TD
 To keep the pictures small, they leave out an edge to `core`, `layout` or `export-core` from a package that already reaches it through a drawn edge: `browser`, the exporters, `mcp`, `cli`, `embed` and `vscode-extension` all import those three directly for types, theme names and date helpers. `share-link` has no dependencies. The private `integration-tests` package depends on the engine for its suites and is never published.
 
 - **@nowline/export** (the shared kernel) imports core, layout and renderer, and loads each `@nowline/export-*` adapter by dynamic `import()` when its format is asked for. It is the single export code path; `@nowline/cli`, `@nowline/mcp`, `vscode-extension` and the downstream web apps all call it rather than each re-implementing parse → layout → render → format. See [`export-determinism.md`](./export-determinism.md).
-- **@nowline/config** holds the `.nowlinerc` loader and the option schema the CLI, `--serve`, MCP and the extension share ([`surface-options.md`](./surface-options.md)).
+- **@nowline/config** holds the config file lookup and loader (`.config/nowline.yaml` or `.config/nowline/config.yaml` in the working directory, else the same names in the user config directory; `--config <file>` overrides) and the option schema the CLI, `--serve`, MCP and the extension share ([`surface-options.md`](./surface-options.md)).
 - **@nowline/preview-shell** imports `@nowline/browser` and `@nowline/layout` for types only, so a shell-only bundle carries no engine code. `@nowline/preview` adds the runtime render loop on top.
 - **@nowline/mcp** (m4.8) runs `validate_roadmap`, `read_roadmap`, `create_roadmap`, `update_roadmap`, `delete_roadmap` and `list_roadmaps` on `@nowline/core`, and `render_roadmap` and `export_roadmap` in-process through `@nowline/export`, with no `nowline` CLI shell-out on the canonical `npx @nowline/mcp` path, so its bytes match the CLI's and the extension's per `export-determinism.md`. It also depends on `@nowline/config` (options), `@nowline/share-link` (the `share_roadmap` tool) and `@nowline/preview` (bundled into the MCP Apps UI, with `browser` and `preview-shell` under it). These are hard dependencies; only showing the UI is up to the host. No cloud deps; local only.
-- **@nowline/cli** depends on `@nowline/export` for every format, `@nowline/mcp` for `--mcp`, `@nowline/config` for `.nowlinerc`, and `@nowline/renderer` for `--serve`. It imports no `@nowline/export-*` adapter directly.
+- **@nowline/cli** depends on `@nowline/export` for every format, `@nowline/mcp` for `--mcp`, `@nowline/config` for the config file, and `@nowline/renderer` for `--serve`. It imports no `@nowline/export-*` adapter directly.
 
 pnpm's strict linking is what's enforced: a package can import only what its `package.json` declares, so an undeclared import fails to resolve. The reverse isn't checked, and some declared dependencies go unused (the CLI declares every `@nowline/export-*` adapter but reaches them only through `@nowline/export`), so read the graph from the imports, not the manifests. Dependencies flow downward only; nothing imports upward or sideways.
 
@@ -133,7 +133,7 @@ pnpm's strict linking is what's enforced: a package can import only what its `pa
 
 ### Surfaces
 
-- **@nowline/cli** — Command-line entry point. Renders and exports through `@nowline/export`, hosts `@nowline/mcp` for `--mcp`, and reads `.nowlinerc` through `@nowline/config`. Compiled to standalone binaries via `bun compile`. See [`cli.md`](./cli.md) and [`cli-distribution.md`](./cli-distribution.md).
+- **@nowline/cli** — Command-line entry point. Renders and exports through `@nowline/export`, hosts `@nowline/mcp` for `--mcp`, and reads the config file through `@nowline/config`. Compiled to standalone binaries via `bun compile`. See [`cli.md`](./cli.md) and [`cli-distribution.md`](./cli-distribution.md).
 - **@nowline/lsp** — Language server. Reuses core's parser/validator behind the LSP wire protocol so editors get the same diagnostics as the CLI. See [`ide.md`](./ide.md) and [`lsp.md`](./lsp.md).
 - **vscode-extension** — VS Code / Cursor extension that boots `@nowline/lsp` and registers commands. Lives in this monorepo at `packages/vscode-extension/`. Published as `nowline.vscode-nowline` on both the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=nowline.vscode-nowline) and [Open VSX](https://open-vsx.org/extension/nowline/vscode-nowline) from monorepo CI (`release.yml`) via `vsce publish` and `ovsx publish`. No standalone `lolay/nowline-vscode` repo is planned: both marketplaces publish from a built package directory and impose no repo-root constraint. After m4.7, the webview's render pipeline is a thin shim over `@nowline/browser` and the inline shell template is replaced by `@nowline/preview-shell`.
 - **@nowline/embed** — Browser bundle (esbuild IIFE) that finds ` ```nowline ` fenced code blocks in a page and renders them client-side. Mirrors [Mermaid's](https://mermaid.js.org) embed surface (`initialize` / `render` / `parse` / `init`). Renders through `@nowline/browser` (its `render` / `parse` are re-exports) and builds share links with `@nowline/share-link`. See [`embed.md`](./embed.md).

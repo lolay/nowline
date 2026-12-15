@@ -77,10 +77,10 @@
                     "default": "off",
                     "description": "Trace LSP communication between VS Code and the bundled Nowline language server."
                 },
-                "nowline.ignoreRcFile": {
+                "nowline.ignoreConfigFile": {
                     "type": "boolean",
                     "default": false,
-                    "description": "When true, skip the .nowlinerc baseline lookup. The preview and Export… command then resolve options purely from VS Code settings + DSL directives + built-in defaults. An external CLI set in `nowline.export.cliPath` reads `.nowlinerc` itself, so it still applies to the keys the extension does not pass."
+                    "description": "When true, skip the Nowline config file (`.config/nowline.yaml` or `.config/nowline/config.yaml` in the workspace folder, else the same names in the user config directory). The preview and Export… command then resolve options purely from VS Code settings + DSL directives + built-in defaults. An external CLI set in `nowline.export.cliPath` reads the config file itself, so it still applies to the keys the extension does not pass. Replaces `nowline.ignoreRcFile`."
                 },
                 "nowline.preview.refreshOn": {
                     "type": "string",
@@ -134,7 +134,7 @@
                     "default": "",
                     "pattern": "^$|^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
                     "patternErrorMessage": "Must be a BCP-47 language tag (e.g. 'fr', 'fr-CA') or empty.",
-                    "description": "BCP-47 locale used to render the preview and validator messages. Empty falls through to .nowlinerc → vscode.env.language → 'en-US'. The file's `nowline v1 locale:` directive overrides this for the rendered SVG."
+                    "description": "BCP-47 locale used to render the preview and validator messages. Empty falls through to the config file's `locale` → vscode.env.language → 'en-US'. The file's `nowline v1 locale:` directive overrides this for the rendered SVG."
                 },
                 "nowline.preview.now": {
                     "type": "string",
@@ -175,12 +175,12 @@
                         "Draw a business calendar's non-working days as shaded bands."
                     ],
                     "default": "file",
-                    "description": "How the preview shows a calendar's non-working days. 'file' follows the roadmap's own `default roadmap non-working:` key (then hide); 'hide' and 'show' override it. The preview toolbar's Non-working days menu overrides this per panel; exports made from an open preview match its choice. There is no .nowlinerc key."
+                    "description": "How the preview shows a calendar's non-working days. 'file' follows the roadmap's own `default roadmap non-working:` key (then hide); 'hide' and 'show' override it. The preview toolbar's Non-working days menu overrides this per panel; exports made from an open preview match its choice. There is no config file key."
                 },
                 "nowline.preview.assetRoot": {
                     "type": "string",
                     "default": "",
-                    "description": "Directory from which logo / image assets may be loaded. Empty falls through to the `asset-root` key of `.nowlinerc` (relative to that file), then the source file's directory (the same default the CLI uses without --asset-root)."
+                    "description": "Directory from which logo / image assets may be loaded. Empty falls through to the `asset-root` key of the config file (a relative value resolves against the folder holding its `.config` directory), then the source file's directory (the same default the CLI uses without --asset-root)."
                 },
                 "nowline.export.cliPath": {
                     "type": "string",
@@ -190,7 +190,7 @@
                 "nowline.export.pdf.pageSize": {
                     "type": "string",
                     "default": "letter",
-                    "description": "PDF page size: a preset (letter, legal, tabloid, ledger, a1..a5, b3..b5), 'content' for auto-fit, or WxHunit for custom (e.g. 8.5x11in). Only a value you set counts: left at its default, Export defers to the `pdf: page-size` key of `.nowlinerc`, then letter."
+                    "description": "PDF page size: a preset (letter, legal, tabloid, ledger, a1..a5, b3..b5), 'content' for auto-fit, or WxHunit for custom (e.g. 8.5x11in). Only a value you set counts: left at its default, Export defers to the `pdf: page-size` key of the config file, then letter."
                 },
                 "nowline.export.pdf.orientation": {
                     "type": "string",
@@ -200,37 +200,37 @@
                         "landscape"
                     ],
                     "default": "auto",
-                    "description": "PDF page orientation. Only a value you set counts: left at its default, Export defers to the `pdf: orientation` key of `.nowlinerc`, then auto."
+                    "description": "PDF page orientation. Only a value you set counts: left at its default, Export defers to the `pdf: orientation` key of the config file, then auto."
                 },
                 "nowline.export.pdf.margin": {
                     "type": "string",
                     "default": "36pt",
-                    "description": "PDF page margin. Bare numbers are points; length suffixes (in, mm, cm) are accepted (e.g. 36pt, 0.5in, 12mm). Only a value you set counts: left at its default, Export defers to the `pdf: margin` key of `.nowlinerc`, then 36pt."
+                    "description": "PDF page margin. Bare numbers are points; length suffixes (in, mm, cm) are accepted (e.g. 36pt, 0.5in, 12mm). Only a value you set counts: left at its default, Export defers to the `pdf: margin` key of the config file, then 36pt."
                 },
                 "nowline.export.pptx.pageSize": {
                     "type": "string",
                     "default": "13.333x7.5in",
-                    "description": "PowerPoint slide size: a PDF-style preset (letter, legal, tabloid, ledger, a1..a5, b3..b5), 'content' for auto-fit, or WxHunit for custom (e.g. 10x7.5in). A slide must be 1 to 56 in each way. Only a value you set counts: left at its default, Export defers to the `pptx: page-size` key of `.nowlinerc`, then 13.333x7.5in."
+                    "description": "PowerPoint slide size: a PDF-style preset (letter, legal, tabloid, ledger, a1..a5, b3..b5), 'content' for auto-fit, or WxHunit for custom (e.g. 10x7.5in). A slide must be 1 to 56 in each way. Only a value you set counts: left at its default, Export defers to the `pptx: page-size` key of the config file, then 13.333x7.5in."
                 },
                 "nowline.export.pptx.margin": {
                     "type": "string",
                     "default": "36pt",
-                    "description": "PowerPoint slide margin. Bare numbers are points; length suffixes (in, mm, cm) are accepted (e.g. 36pt, 0.5in, 12mm). Only a value you set counts: left at its default, Export defers to the `pptx: margin` key of `.nowlinerc`, then 36pt."
+                    "description": "PowerPoint slide margin. Bare numbers are points; length suffixes (in, mm, cm) are accepted (e.g. 36pt, 0.5in, 12mm). Only a value you set counts: left at its default, Export defers to the `pptx: margin` key of the config file, then 36pt."
                 },
                 "nowline.export.fonts.sans": {
                     "type": "string",
                     "default": "",
-                    "description": "Sans font for PNG/PDF export: a TTF/OTF path or alias (sf, helvetica, dejavu, …). Empty uses the bundled DejaVu pair (or an installed system font, if `use-system-fonts: true` is set in `.nowlinerc`). Left empty, Export defers to the `NOWLINE_FONT_SANS` environment variable, then the `font-sans` key of `.nowlinerc`. Turn on `nowline.export.fonts.headless` to ignore both."
+                    "description": "Sans font for PNG/PDF export: a TTF/OTF path or alias (sf, helvetica, dejavu, …). Empty uses the bundled DejaVu pair (or an installed system font, if `use-system-fonts: true` is set in the config file). Left empty, Export defers to the `NOWLINE_FONT_SANS` environment variable, then the `font-sans` key of the config file. Turn on `nowline.export.fonts.headless` to ignore both."
                 },
                 "nowline.export.fonts.mono": {
                     "type": "string",
                     "default": "",
-                    "description": "Mono font for PNG/PDF export. Empty uses the bundled DejaVu Sans Mono (or an installed system font, if `use-system-fonts: true` is set in `.nowlinerc`). Left empty, Export defers to the `NOWLINE_FONT_MONO` environment variable, then the `font-mono` key of `.nowlinerc`. Turn on `nowline.export.fonts.headless` to ignore both."
+                    "description": "Mono font for PNG/PDF export. Empty uses the bundled DejaVu Sans Mono (or an installed system font, if `use-system-fonts: true` is set in the config file). Left empty, Export defers to the `NOWLINE_FONT_MONO` environment variable, then the `font-mono` key of the config file. Turn on `nowline.export.fonts.headless` to ignore both."
                 },
                 "nowline.export.fonts.headless": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Force the bundled DejaVu pair, ignoring `NOWLINE_FONT_SANS`, `NOWLINE_FONT_MONO` and the `font-sans` / `font-mono` keys of `.nowlinerc` (a font set in the settings above still applies). Yields byte-stable PNG/PDF output across machines. Left off, Export defers to the `headless` key of `.nowlinerc`."
+                    "description": "Force the bundled DejaVu pair, ignoring `NOWLINE_FONT_SANS`, `NOWLINE_FONT_MONO` and the `font-sans` / `font-mono` keys of the config file (a font set in the settings above still applies). Yields byte-stable PNG/PDF output across machines. Left off, Export defers to the `headless` key of the config file."
                 },
                 "nowline.export.png.scale": {
                     "type": "number",

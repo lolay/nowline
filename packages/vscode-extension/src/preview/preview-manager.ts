@@ -12,7 +12,7 @@ const VIEW_TYPE = 'nowline.preview';
 export interface PreviewManagerDeps {
     /** Read the current `nowline.preview.*` settings as a snapshot. */
     readSettings(): PreviewSettings;
-    /** `.nowlinerc` cache shared across all panels. */
+    /** Config file cache shared across all panels. */
     rcCache: RcConfigCache;
     /** `vscode.env.language` snapshot — refreshed via `readSettings` callers if it ever changes. */
     vscodeLanguage(): string | undefined;

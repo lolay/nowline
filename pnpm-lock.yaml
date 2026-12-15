@@ -696,6 +696,9 @@ importers:
       '@nowline/cli':
         specifier: workspace:*
         version: link:../cli
+      '@nowline/config':
+        specifier: workspace:*
+        version: link:../config
       '@nowline/layout':
         specifier: workspace:*
         version: link:../layout

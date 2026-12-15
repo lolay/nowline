@@ -20,9 +20,10 @@ import {
     readDirectiveLocale,
     resolveLocaleOverride,
 } from '../i18n/locale.js';
+import { legacyStartDir, loadCliConfig } from '../io/config.js';
 import { CliError, ExitCode } from '../io/exit-codes.js';
 import { createLog, type Log } from '../io/log.js';
-import { errorsOnlyWhenQuiet, loadConfigFor } from './render.js';
+import { errorsOnlyWhenQuiet } from './render.js';
 
 export interface ServeHandlerOptions {
     args: ParsedArgs;
@@ -64,10 +65,15 @@ export async function serveHandler(options: ServeHandlerOptions): Promise<void> 
     const log = createLog(args.logLevel);
     const port = parsePort(args.port);
     const host = args.host ?? '127.0.0.1';
-    const { config, path: rcPath } = await loadConfigFor(args.positional, cwd);
-    // The same resolution as render: flag > .nowlinerc > default, so --width,
-    // the rc width, --no-links and --strict apply here too.
-    const cliOptions = resolveCliOptions(args, config, { rcPath, cwd });
+    const { config, root: configRoot } = await loadCliConfig({
+        explicit: args.config,
+        cwd,
+        legacyStartDir: legacyStartDir(args.positional, cwd),
+        log,
+    });
+    // The same resolution as render: flag > config file > default, so --width,
+    // the config width, --no-links and --strict apply here too.
+    const cliOptions = resolveCliOptions(args, config, { configRoot, cwd });
     cliOptions.assertValid();
     const { theme, today, width, nonWorking } = cliOptions.surface;
     const resolvedLocale = resolveLocaleOverride({
@@ -88,7 +94,7 @@ export async function serveHandler(options: ServeHandlerOptions): Promise<void> 
     // root is compared against.
     const { policy: includePolicy, inputPath } = await resolveIncludeSetup(args, givenPath, cwd);
 
-    // `--asset-root`, else the rc `asset-root` (relative to the `.nowlinerc`), else
+    // `--asset-root`, else the config `asset-root` (relative to the config's root), else
     // the input's directory.
     const assetRoot = cliOptions.assetRoot ?? path.dirname(inputPath);
 

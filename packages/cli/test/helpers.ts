@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { closeSync, promises as fs, openSync } from 'node:fs';
+import { closeSync, promises as fs, openSync, realpathSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -85,7 +85,10 @@ export function runCliBuilt(args: string[], options: RunOptions = {}): Promise<R
 }
 
 export async function withTempDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-cli-'));
+    // Under the real tmpdir: on macOS it is a symlink (/var -> /private/var),
+    // and a CLI run there reports paths from its resolved working directory.
+    // The JS realpathSync, not .native, so Windows 8.3 names stay as given.
+    const dir = await fs.mkdtemp(path.join(realpathSync(os.tmpdir()), 'nowline-cli-'));
     try {
         return await fn(dir);
     } finally {

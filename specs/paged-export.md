@@ -1,6 +1,6 @@
 # Paged export, config files and action flag parity
 
-Status: in progress 2026-12-15. PR 1 merged (#413); PR 2 open. Owner: open questions answered 2026-12-15. Next: PR 2, then PR 3.
+Status: in progress 2026-12-15. PR 1 (#413) and PR 2 (#416) merged; PR 3 open. Owner: open questions answered 2026-12-15. Next: PR 3, then PR 4.
 Review: waived for now by the Owner (2026-12-15). r4, an incremental review of `6a3c9d2..main`, runs after all four PRs have merged, at the Owner's call.
 Run branch: none yet.
 Budget: not set.
@@ -61,8 +61,8 @@ Chosen: not yet.
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | #413 | `feature/m4.19-action-flag-parity` | `main` | pr1.s1-s2 | `[check]` | merged 2026-12-15 | root |
-| 2 | - | `feature/m4.19-config-keys` | `main` | pr2.s1-s4 | `[study]`: renames every config key and the MCP page arguments | open | root |
-| 3 | - | `feature/m4.19-config-files` | `feature/m4.19-config-keys` | pr3.s1-s4 | `[study]`: removes `.nowlinerc` | planned | - |
+| 2 | #416 | `feature/m4.19-config-keys` | `main` | pr2.s1-s4 | `[study]`: renames every config key and the MCP page arguments | merged 2026-12-15 | root |
+| 3 | - | `feature/m4.19-config-files` | `main` (after PR 2 merged) | pr3.s1-s4 | `[study]`: removes `.nowlinerc` | open | root |
 | 4 | - | `feature/m4.19-paged-export` | `main` after PR 3 | pr4.s1-s7 | `[study]`: visual, changes pptx goldens | planned | - |
 
 PRs 2 and 3 ship in the same release, so users migrate their config once; the release cut checks both are merged before tagging. PR 3 stacks on PR 2: merge `main` into PR 3 after PR 2's squash and get CI green on the retargeted base before offering it (the m4.18 lockfile gotcha). PR 1's lint lists `--config`, `--print-config` and `--init-config` nowhere, so PR 3 must add the `config` input and the two exceptions or `make lint` fails; that is the lint doing its job. PR 4 adds the `--pages` exception the same way.
@@ -117,8 +117,9 @@ Every key is kebab-case and named exactly as its flag. Shared keys stay at the t
 - **Both names in one directory:** `nowline/config.yaml` is used, with `warning: <dir>/nowline.yaml is ignored; using <dir>/nowline/config.yaml.` (dropped under `-q`).
 - **Relative paths in a config file** (`asset-root`, `font-sans`, `font-mono` when they look like a path) resolve against the directory that holds the file's `.config` directory, so `<repo>/.config/nowline.yaml` with `asset-root: assets` means `<repo>/assets` whichever subdirectory `nowline` runs in, and whether the file was found or passed with `--config`. A file outside any `.config` directory (Windows `%APPDATA%`, or `--config ./ci.yaml`) resolves against its own directory. Today's rc resolved `assetRoot` against the rc's directory but fonts against the cwd; one rule for every path is simpler, and the action needs it (markdown-mode renders run from subdirectories).
 - **Removed, no deprecation period:** `.nowlinerc` (and `~/.nowlinerc`). To catch an un-migrated project, render, `--serve`, `--dry-run` and `--print-config effective` look where the old walk did (the input file's directory up to the filesystem root, or the cwd's for stdin, plus `~`) and fail with exit 2 when they find one, even if a new file also exists. `--print-config` and `--init-config` don't check: they're the migration tools. The check is removed later (see Defer).
-- **`.yml`:** a `nowline.yml` or `nowline/config.yml` at a searched place is exit 2 naming the `.yaml` path, even if the `.yaml` also exists. JSON content still parses (JSON is YAML).
-- **`-v`/`--verbose`** prints `config: <path>` or `config: none`, then `config: shadowed <path>` for each file found later in the lookup and not used. Nothing prints without `-v`.
+- **`.yml`:** a `nowline.yml` or `nowline/config.yml` at a searched place is exit 2 naming the `.yaml` path, even if the `.yaml` also exists. JSON content still parses (JSON is YAML). A file named with `--config` may have any name. A file that holds only comments (what `--init-config` writes) loads as no settings; js-yaml 5 would otherwise reject it as an empty document.
+- **As built (PR 3):** a bad value now names the key as `config <key>` (`nowline: invalid config pdf.page-size "huge": ...`), since the file may be the project's or the user's, and an unparseable file reads `nowline: Invalid YAML in <file>: ...`. `findConfig` takes `project: false` for VS Code with no workspace folder (the user file only). MCP reads the config from its primary root (`--root`, else the client's first root, else its cwd), where it already resolves relative paths, rather than strictly the cwd; hosted mode reads none. With `nowline.export.cliPath` set, VS Code runs the CLI in the workspace folder so it finds the same file.
+- **`-v`/`--verbose`** prints `nowline: config=<path>` or `nowline: config=none`, then `nowline: config-shadowed=<path>` for each file found later in the lookup and not used, in the style of the CLI's other verbose lines (`nowline: format=svg (resolved)`). Nothing prints without `-v`.
 
 ### D3. `--print-config` and `--init-config` (PR 3)
 

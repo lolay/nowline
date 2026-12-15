@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:d9f3903a3caa1bac0cad199ca1d4a41defaec352c9884c7986e14d42f5d45ca4
+.\" translated-from: nowline.1 sha256:ad6844cab3a0c7f51a4304d8ea0a5ae5990703ca17b63476e729bcb049c47dfc
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -47,6 +47,13 @@
 .Fl -dry-run
 .Op Ar options
 .Ar entrée
+.Nm
+.Fl -print-config
+.Op Cm effective
+.Op Ar options
+.Nm
+.Fl -init-config
+.Op Ar chemin
 .Nm
 .Op Fl V | Fl -version
 .Nm
@@ -214,6 +221,27 @@ Voir
 .Sx OPTIONS MCP .
 .It Fl -mcp-uninstall Op Ar client
 Retire le serveur des mêmes configurations.
+.It Fl -print-config Op Cm effective
+Affiche sur la sortie standard un fichier de configuration où chaque clé est
+commentée à sa valeur par défaut, précédée de lignes de commentaire qui disent
+ce qu'elle fait, ses valeurs, sa valeur par défaut et son indicateur.
+Avec
+.Cm effective \ :
+les valeurs que donne cette ligne de commande, le fichier de configuration
+utilisé et l'origine de chaque valeur (un indicateur, une variable
+d'environnement, le fichier ou la valeur par défaut).
+Elle fait les mêmes vérifications qu'un rendu, et dit donc aussi si la
+configuration est valide.
+.It Fl -init-config Op Ar chemin
+Écrit le fichier par défaut de
+.Fl -print-config
+dans
+.Ar chemin ,
+par défaut le fichier de configuration de l'utilisateur (voir
+.Sx FICHIERS ) ,
+en créant son dossier, puis affiche
+.Dq wrote Ar chemin .
+Un fichier existant n'est jamais écrasé\ : code de sortie 3.
 .It Fl n , -dry-run
 Exécute la totalité du pipeline (analyse + validation + mise en page +
 format) sans écrire de fichier.
@@ -253,8 +281,7 @@ Format de sortie\ :
 .Sy svg , png , pdf , html , mermaid , xlsx , pptx , msproj , json , nowline .
 Par défaut\ : déduit de l'extension de
 .Fl o ,
-sinon
-.Pa .nowlinerc
+sinon la clé du fichier de configuration
 .Sy format ,
 sinon
 .Sy svg .
@@ -283,6 +310,13 @@ Force le format d'entrée\ :
 Par défaut\ : déduit de l'extension\ ; l'entrée standard est traitée
 comme
 .Sy nowline .
+.It Fl -config Ar fichier
+Lit les réglages dans
+.Ar fichier
+seulement, au lieu de chercher le fichier de configuration (voir
+.Sx FICHIERS ) .
+Un chemin relatif est résolu par rapport au dossier de travail.
+Un fichier absent donne le code de sortie 2.
 .El
 .Sh OPTIONS DE PRODUCTION
 .Bl -tag -width Fl
@@ -290,8 +324,7 @@ comme
 .Sy light | dark | grayscale ;
 .Sy greyscale
 est accepté comme alias.
-Par défaut\ :
-.Pa .nowlinerc
+Par défaut\ : la clé du fichier de configuration
 .Sy theme ,
 sinon
 .Sy light .
@@ -396,8 +429,7 @@ Facteur d'échelle pour le rendu raster (PNG uniquement\ ; 1 par défaut).
 Promeut les avertissements (assets, sanitiseur) en erreurs.
 .It Fl w , -width Ar px
 Largeur maximale du canevas en pixels.
-Par défaut\ :
-.Pa .nowlinerc
+Par défaut\ : la clé du fichier de configuration
 .Sy width ,
 sinon aucune, et le canevas s'ajuste au contenu.
 Une feuille de route plus large resserre sa frise pour tenir, jusqu'à un pixel
@@ -421,9 +453,7 @@ MS Project et XLSX ne changent pas.
 Dossier à partir duquel les ressources logo / image peuvent être
 chargées (par défaut\ : la clé
 .Sy asset-root
-de
-.Pa .nowlinerc ,
-puis le dossier du fichier d'entrée).
+du fichier de configuration, puis le dossier du fichier d'entrée).
 .It Fl -include-root Ar dossier
 Ne lire les inclusions qu'à l'intérieur de
 .Ar dossier .
@@ -450,8 +480,7 @@ Les diagnostics d'un fichier inclus le nomment relativement à
 Un
 .Ar dossier
 inexistant ou qui n'est pas un dossier termine avec le code 2.
-Indicateur seulement\ : il n'y a pas de clé
-.Pa .nowlinerc .
+Indicateur seulement\ : il n'y a pas de clé de configuration.
 .It Fl -no-includes
 Ne lire aucune inclusion\ : chaque
 .Cm include
@@ -508,8 +537,7 @@ cette option,
 .Ev NOWLINE_FONT_SANS ,
 la clé
 .Sy font-sans
-de
-.Pa .nowlinerc ,
+du fichier de configuration,
 puis la paire intégrée.
 Une demande explicite de mode sans interface
 .Po
@@ -518,21 +546,21 @@ Une demande explicite de mode sans interface
 ou
 .Sy headless
 .Pc
-l'emporte sur la variable d'environnement et sur la clé du fichier rc,
+l'emporte sur la variable d'environnement et sur la clé de configuration,
 mais pas sur cette option.
 .It Fl -font-mono Ar réf
 Police monospace pour PNG/PDF\ ; même chaîne de résolution que
 .Fl -font-sans ,
 avec
 .Ev NOWLINE_FONT_MONO
-et la clé rc
+et la clé de configuration
 .Sy font-mono .
 .It Fl -use-system-fonts
 Active le sondage des polices de la plateforme\ : la première police
 statique installée l'emporte (les polices variables sont ignorées), sinon la
 paire intégrée.
 La sortie varie alors d'une machine à l'autre.
-Seules les polices qu'aucune option, variable d'environnement ou clé rc ne
+Seules les polices qu'aucune option, variable d'environnement ou clé de configuration ne
 nomme sont sondées.
 .It Fl -headless
 Force la paire DejaVu intégrée, sans tenir compte des polices du système, de
@@ -541,7 +569,7 @@ de
 .Ev NOWLINE_FONT_SANS ,
 de
 .Ev NOWLINE_FONT_MONO
-ni des clés rc de police.
+ni des clés de police de la configuration.
 Une option
 .Fl -font-sans
 ou
@@ -554,7 +582,7 @@ saute seulement le sondage des polices du système\ : elle ne remplace jamais
 une police que
 .Ev NOWLINE_FONT_SANS ,
 .Ev NOWLINE_FONT_MONO
-ou le fichier rc nomment.
+ou le fichier de configuration nomment.
 .It Fl -start Ar date
 MS Project\ : date de début du projet
 .Pq Pa AAAA-MM-JJ .
@@ -632,9 +660,12 @@ qui suit npm indépendamment de la CLI.
 Les indicateurs de journalisation sont mutuellement exclusifs.
 .Bl -tag -width Fl
 .It Fl v , -verbose
-Affiche des diagnostics supplémentaires sur la sortie d'erreur standard
-(chemin de configuration, durées du pipeline, résolution des polices,
-décisions de repli).
+Affiche des diagnostics supplémentaires sur la sortie d'erreur standard\ :
+le fichier de configuration utilisé
+.Pq Dq nowline: config= Ns Ar chemin No ou Dq nowline: config=none ,
+chaque fichier trouvé mais non utilisé
+.Pq Dq nowline: config-shadowed= Ns Ar chemin ,
+les durées du pipeline, la résolution des polices et les décisions de repli.
 .It Fl q , -quiet
 Supprime les messages non liés aux erreurs sur la sortie d'erreur
 standard : avertissements, notices et avertissements du rapport de
@@ -669,7 +700,7 @@ Elles passent après
 .Fl -font-sans
 et
 .Fl -font-mono ,
-et avant les clés rc
+et avant les clés de configuration
 .Sy font-sans
 et
 .Sy font-mono .
@@ -691,7 +722,7 @@ sans terminal sur la sortie standard saute le sondage des polices du système.
 Cette variable ne remplace pas
 .Ev NOWLINE_FONT_SANS ,
 .Ev NOWLINE_FONT_MONO
-ni les clés rc de police.
+ni les clés de police de la configuration.
 .It Ev LC_ALL , LC_MESSAGES , LANG
 Locale de repli pour l'opérateur lorsque
 .Fl -locale
@@ -714,10 +745,33 @@ pour la matrice de résolution.
 .El
 .Sh FICHIERS
 .Bl -tag -width Pa
-.It Pa .nowlinerc
-Fichier de configuration JSON ou YAML facultatif.
-Recherché en remontant depuis le dossier du fichier d'entrée\ ; le plus
-proche l'emporte.
+.It Pa .config/nowline/config.yaml , .config/nowline.yaml
+Fichier de configuration YAML facultatif (un contenu JSON fonctionne aussi).
+Le premier trouvé l'emporte, sans fusion\ :
+.Fl -config Ar fichier \ ;
+puis
+.Pa .config/nowline/config.yaml
+et ensuite
+.Pa .config/nowline.yaml
+dans le dossier de travail (pas dans le dossier du fichier d'entrée, et aucun
+dossier parent n'est parcouru)\ ;
+puis les deux mêmes noms dans le dossier de configuration de l'utilisateur,
+.Ev XDG_CONFIG_HOME
+(par défaut
+.Pa ~/.config )
+ou, sous Windows,
+.Ev APPDATA .
+Si les deux noms existent dans un même dossier,
+.Pa nowline/config.yaml
+est utilisé et un avertissement nomme le fichier ignoré.
+Un fichier
+.Pa .yml
+à un nom recherché donne le code de sortie 2 en nommant le chemin
+.Pa .yaml .
+.Fl -print-config
+affiche un fichier commenté avec toutes les clés, et
+.Fl -init-config
+l'écrit.
 Les clés sont en kebab-case et portent le nom de leur indicateur.
 Chaque clé reconnue sert de valeur par défaut à un indicateur\ :
 l'indicateur l'emporte s'il est fourni, puis la clé, puis la valeur
@@ -759,11 +813,12 @@ ne s'applique que si l'extension de
 n'est pas reconnue\ ;
 .Sy locale
 passe après les variables d'environnement de langue.
-Une clé
-.Sy asset-root
-relative est résolue par rapport au dossier du
-.Pa .nowlinerc
-qui la contient, alors qu'une valeur relative de
+Un chemin relatif dans le fichier
+.Pq Sy asset-root , font-sans , font-mono
+est résolu par rapport au dossier qui contient le dossier
+.Pa .config
+du fichier (le dossier du fichier lui-même s'il n'est pas dans un tel
+dossier), alors qu'une valeur relative de
 .Fl -asset-root
 est résolue par rapport au dossier de travail.
 .Fl -serve
@@ -782,6 +837,12 @@ clé de page au premier niveau et qu'une clé inconnue sous
 .Sy pdf :
 ou
 .Sy pptx : .
+L'ancien
+.Pa .nowlinerc
+n'est plus lu\ : s'il s'en trouve un dans le dossier du fichier d'entrée, dans
+un de ses parents ou dans le dossier personnel, la commande termine avec le
+code 2 en nommant
+.Pa .config/nowline.yaml .
 Une valeur invalide est une erreur d'utilisation qui nomme la clé.
 Les clés inconnues de premier niveau sont ignorées.
 Il n'y a pas de clé de journalisation\ :

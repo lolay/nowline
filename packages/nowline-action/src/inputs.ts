@@ -20,7 +20,7 @@ export interface ActionInputs {
     files: string;
     outputDir: string;
     format: Format;
-    /** Undefined when the input is empty, so `.nowlinerc` or the CLI's own `light` applies. */
+    /** Undefined when the input is empty, so the config file's theme or the CLI's own `light` applies. */
     theme?: Theme;
     /** Undefined when the input is empty, so the file's own key still applies. */
     nonWorking?: NonWorking;
@@ -28,7 +28,9 @@ export interface ActionInputs {
     now?: string;
     /**
      * The other flag inputs that are set (`width`, `no-links`, ...), by input
-     * name; path inputs already resolved against the repo root.
+     * name; path inputs already resolved against the repo root. `config` is
+     * also set when the run setup finds a config file at the repo root
+     * (`resolveConfigInput`).
      */
     flags: FlagValues;
     /** Extra CLI arguments, appended after every flag the Action sets. */

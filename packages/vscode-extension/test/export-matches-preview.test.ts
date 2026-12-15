@@ -7,7 +7,6 @@ import { promises as fs } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { loadConfig } from '@nowline/config';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
     type ExportSettings,
@@ -16,6 +15,7 @@ import {
 } from '../src/export/export-options.js';
 import type { ExportSource } from '../src/export/export-source.js';
 import { _resetWasmInit, exportInProcess, initExportRuntime } from '../src/export/in-process.js';
+import { lookUpConfig } from '../src/io/config-lookup.js';
 import { type ResolveContext, resolvePreviewOptions } from '../src/preview/option-resolver.js';
 import type { PreviewSettings } from '../src/preview/preview-panel.js';
 
@@ -134,13 +134,54 @@ describe('export matches the preview: the default now-line date', () => {
     });
 });
 
+/**
+ * The config file for a roadmap in `workspaceFolder`, as the extension finds
+ * it, with the user directory and home pointed at an empty directory.
+ */
+function lookUp(sourcePath: string, workspaceFolder: string) {
+    const home = path.join(dir, 'home');
+    return lookUpConfig({
+        sourcePath,
+        workspaceFolder,
+        homedir: home,
+        env: { XDG_CONFIG_HOME: path.join(home, '.config') },
+    });
+}
+
+describe('export matches the preview: workspace config file', () => {
+    it('applies a workspace .config/nowline.yaml theme to the preview and the export', async () => {
+        const project = path.join(dir, 'themed');
+        await fs.mkdir(path.join(project, '.config'), { recursive: true });
+        await fs.mkdir(path.join(project, 'plans'), { recursive: true });
+        await fs.writeFile(path.join(project, '.config', 'nowline.yaml'), 'theme: dark\n');
+        const sourcePath = path.join(project, 'plans', 'plan.nowline');
+
+        const found = await lookUp(sourcePath, project);
+        expect(found.notices).toEqual([]);
+        const options = resolve({ rc: found.config, rcPath: found.configPath });
+        expect(options.theme).toBe('dark');
+
+        const fromFile = await exportAs('svg', { sourcePath, options });
+        const fromSetting = await exportAs('svg', {
+            sourcePath,
+            options: resolve({ settings: { theme: 'dark' } }),
+        });
+        const plain = await exportAs('svg', { sourcePath, options: resolve({}) });
+        expect(fromFile).toBe(fromSetting);
+        expect(fromFile).not.toBe(plain);
+    });
+});
+
 describe('export matches the preview: asset root', () => {
-    it('finds a logo under the rc asset-root in a PNG (Save, copy fallback)', async () => {
+    it('finds a logo under the config asset-root in a PNG (Save, copy fallback)', async () => {
         const project = path.join(dir, 'project');
         const brand = path.join(project, 'brand');
         await fs.mkdir(path.join(project, 'plans'), { recursive: true });
+        await fs.mkdir(path.join(project, '.config'), { recursive: true });
         await fs.mkdir(brand, { recursive: true });
-        await fs.writeFile(path.join(project, '.nowlinerc'), 'asset-root: brand\n');
+        // Relative to the project root (the folder holding `.config`), not
+        // to `.config` or the roadmap's directory.
+        await fs.writeFile(path.join(project, '.config', 'nowline.yaml'), 'asset-root: brand\n');
         await fs.writeFile(
             path.join(brand, 'logo.svg'),
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10"><rect width="40" height="10" fill="#c00"/></svg>',
@@ -148,8 +189,12 @@ describe('export matches the preview: asset root', () => {
         const sourcePath = path.join(project, 'plans', 'plan.nowline');
         const text = ROADMAP.replace('scale:1w', 'scale:1w logo:"logo.svg"');
 
-        const rc = await loadConfig(path.dirname(sourcePath));
-        const options = resolve({ rc: rc.config, rcPath: rc.path });
+        const found = await lookUp(sourcePath, project);
+        const options = resolve({
+            rc: found.config,
+            rcPath: found.configPath,
+            configRoot: found.root,
+        });
         expect(options.assetRoot).toBe(brand);
 
         const fallback = await exportAs('png', { text, sourcePath, options });
@@ -204,7 +249,7 @@ describe('export matches the CLI: PNG scale', () => {
     });
 });
 
-describe('export reads the export-only .nowlinerc keys', () => {
+describe('export reads the export-only config file keys', () => {
     it('applies an rc pdf: page-size that no setting overrides, as `--page-size` does', async () => {
         const options = resolve({});
         const letter = (await exportAs('pdf', { options })) as Uint8Array;

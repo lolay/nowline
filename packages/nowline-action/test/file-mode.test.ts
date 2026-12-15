@@ -63,7 +63,7 @@ describe('runFileMode: non-working', () => {
 });
 
 describe('runFileMode: theme', () => {
-    it('passes an unset theme through, so the CLI applies the .nowlinerc theme', async () => {
+    it('passes an unset theme through, so the CLI applies the config file theme', async () => {
         await runFileMode({ ...BASE, theme: undefined });
         expect(calls).toHaveLength(1);
         expect(calls[0].theme).toBeUndefined();

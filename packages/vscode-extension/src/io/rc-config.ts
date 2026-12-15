@@ -1,42 +1,57 @@
+import * as os from 'node:os';
 import * as path from 'node:path';
-import { loadConfig, type NowlineRc } from '@nowline/config';
+import { type NowlineRc, userConfigDir } from '@nowline/config';
 import * as vscode from 'vscode';
+import { type ConfigNotice, lookUpConfig } from './config-lookup.js';
 
 /**
- * Per-directory cache around `@nowline/config`'s `loadConfig`. Each entry
- * remembers the discovered config (or empty when nothing was found) plus
- * the absolute rc-file path so the watcher can invalidate matching
- * entries when the file changes.
+ * Cache around {@link lookUpConfig}: the config file for a roadmap is the one
+ * in the workspace folder that holds it (`.config/nowline/config.yaml`, then
+ * `.config/nowline.yaml`), else the user's (specs/paged-export.md D2, D9). A
+ * roadmap outside every workspace folder reads the user file only. Entries
+ * are keyed by the source directory and its workspace folder: the folder
+ * decides the file, and the directory decides which `.nowlinerc` the
+ * migration check finds.
  *
  * The cache is invalidated wholesale when:
- *  - a `.nowlinerc` anywhere under the workspace is created / changed /
- *    deleted (we drop everything; rc files cascade up so any change can
- *    affect any descendant directory);
- *  - the `nowline.ignoreRcFile` setting flips (handled by the manager,
+ *  - a config file (either name, or a `.yml` at either name) under the
+ *    workspace or in the user config directory, or a `.nowlinerc` anywhere
+ *    under the workspace or in the home directory, is created / changed /
+ *    deleted;
+ *  - the `nowline.ignoreConfigFile` setting flips (handled by the manager,
  *    not by this cache);
  *  - the cache is disposed.
  *
- * Wholesale invalidation is intentional: the only correctness story for
- * cascade-style config is "drop everything when in doubt." The render
- * loop is debounced anyway, so even a flurry of edits stays cheap.
+ * A problem with the file is shown once per session by `onNotices` and the
+ * roadmap renders from settings and defaults; it is cached like a good
+ * file, so a keystroke doesn't re-read the disk.
  */
 export class RcConfigCache implements vscode.Disposable {
-    private readonly entries = new Map<string, CacheEntry>();
-    private readonly watcher: vscode.FileSystemWatcher;
+    private readonly entries = new Map<string, Promise<CacheEntry>>();
+    private readonly watchers: vscode.FileSystemWatcher[];
     private readonly emitter = new vscode.EventEmitter<RcChangeEvent>();
     private disabled = false;
 
-    /** Fires whenever the cache is invalidated by a `.nowlinerc` change. */
+    /** Fires whenever the cache is invalidated by a config file change. */
     readonly onDidChange: vscode.Event<RcChangeEvent> = this.emitter.event;
 
-    constructor() {
-        this.watcher = vscode.workspace.createFileSystemWatcher('**/.nowlinerc');
-        this.watcher.onDidCreate((uri) => this.handleChange(uri, 'created'));
-        this.watcher.onDidChange((uri) => this.handleChange(uri, 'changed'));
-        this.watcher.onDidDelete((uri) => this.handleChange(uri, 'deleted'));
+    constructor(private readonly onNotices: (notices: readonly ConfigNotice[]) => void) {
+        const userDir = vscode.Uri.file(userConfigDir());
+        const patterns: vscode.GlobPattern[] = [
+            ...WORKSPACE_PATTERNS,
+            ...USER_NAMES.map((name) => new vscode.RelativePattern(userDir, name)),
+            new vscode.RelativePattern(vscode.Uri.file(os.homedir()), '.nowlinerc'),
+        ];
+        this.watchers = patterns.map((pattern) => {
+            const watcher = vscode.workspace.createFileSystemWatcher(pattern);
+            watcher.onDidCreate((uri) => this.handleChange(uri, 'created'));
+            watcher.onDidChange((uri) => this.handleChange(uri, 'changed'));
+            watcher.onDidDelete((uri) => this.handleChange(uri, 'deleted'));
+            return watcher;
+        });
     }
 
-    /** Toggle the rc lookup off or on (driven by `nowline.ignoreRcFile`). */
+    /** Toggle the lookup off or on (driven by `nowline.ignoreConfigFile`). */
     setDisabled(disabled: boolean): void {
         if (this.disabled === disabled) return;
         this.disabled = disabled;
@@ -45,36 +60,40 @@ export class RcConfigCache implements vscode.Disposable {
     }
 
     /**
-     * Resolve the rc file reachable from `sourceDir`. Returns an empty
-     * config when the cache is disabled or no rc file is discovered.
-     * Cached by directory so repeated previews from the same source skip
-     * the disk walk.
+     * Resolve the config file for the roadmap at `sourcePath`. Returns an
+     * empty config when the cache is disabled, no file is found, or the file
+     * has a problem (shown once as a notification).
      */
-    async resolveFor(sourceDir: string): Promise<RcResolution> {
-        if (this.disabled) return { config: {}, rcPath: undefined };
-        const dir = path.resolve(sourceDir);
-        const cached = this.entries.get(dir);
-        if (cached) return { config: cached.config, rcPath: cached.rcPath };
-
-        try {
-            const result = await loadConfig(dir);
-            const entry: CacheEntry = { config: result.config, rcPath: result.path };
-            this.entries.set(dir, entry);
-            return { config: entry.config, rcPath: entry.rcPath };
-        } catch (err) {
-            // A malformed `.nowlinerc` shouldn't crash the preview. Cache
-            // an empty result so we don't re-throw on every keystroke,
-            // and surface the error once.
-            const message = err instanceof Error ? err.message : String(err);
-            vscode.window.showErrorMessage(`Nowline: failed to read .nowlinerc: ${message}`);
-            const entry: CacheEntry = { config: {}, rcPath: undefined };
-            this.entries.set(dir, entry);
-            return { config: entry.config, rcPath: entry.rcPath };
+    async resolveFor(sourcePath: string): Promise<RcResolution> {
+        if (this.disabled) return { config: {}, rcPath: undefined, root: undefined };
+        const source = path.resolve(sourcePath);
+        const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(source))?.uri.fsPath;
+        const key = `${path.dirname(source)}\u0000${folder ?? ''}`;
+        let entry = this.entries.get(key);
+        if (!entry) {
+            entry = lookUpConfig({ sourcePath: source, workspaceFolder: folder }).then(
+                (found) => ({
+                    config: found.config,
+                    rcPath: found.configPath,
+                    root: found.root,
+                    notices: found.notices,
+                }),
+                (err: unknown) => ({
+                    config: {},
+                    rcPath: undefined,
+                    root: undefined,
+                    notices: [{ message: err instanceof Error ? err.message : String(err) }],
+                }),
+            );
+            this.entries.set(key, entry);
         }
+        const resolved = await entry;
+        this.onNotices(resolved.notices);
+        return { config: resolved.config, rcPath: resolved.rcPath, root: resolved.root };
     }
 
     dispose(): void {
-        this.watcher.dispose();
+        for (const watcher of this.watchers) watcher.dispose();
         this.emitter.dispose();
         this.entries.clear();
     }
@@ -85,15 +104,24 @@ export class RcConfigCache implements vscode.Disposable {
     }
 }
 
-interface CacheEntry {
-    config: NowlineRc;
-    rcPath: string | undefined;
+/** Each searched name, plus its `.yml` (an error the user should see go away). */
+const USER_NAMES = ['nowline/config.yaml', 'nowline.yaml', 'nowline/config.yml', 'nowline.yml'];
+const WORKSPACE_PATTERNS = [
+    ...USER_NAMES.map((name) => `**/.config/${name}`),
+    // A `.nowlinerc` blocks the config until it is deleted.
+    '**/.nowlinerc',
+];
+
+interface CacheEntry extends RcResolution {
+    notices: readonly ConfigNotice[];
 }
 
 export interface RcResolution {
     config: NowlineRc;
-    /** Absolute path of the discovered rc file, or undefined when none. */
+    /** Absolute path of the config file, or undefined when none applies. */
     rcPath: string | undefined;
+    /** What a relative path in the file resolves against; undefined with no file. */
+    root: string | undefined;
 }
 
 export type RcWatcherKind = 'created' | 'changed' | 'deleted';

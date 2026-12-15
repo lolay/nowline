@@ -10,6 +10,8 @@ USAGE
   nowline --serve <input> [options]
   nowline --init [--template <name>] [<name>]
   nowline --mcp-install [<client>] [options]
+  nowline --print-config [effective] [options]
+  nowline --init-config [<path>]
   nowline --version
   nowline --help
 
@@ -20,14 +22,26 @@ INPUT
 I/O OPTIONS
   -f, --format <fmt>      Output format: svg, png, pdf, html, mermaid, xlsx,
                           pptx, msproj, json, nowline. Default: inferred from -o
-                          extension, else .nowlinerc 'format', else svg.
+                          extension, else the config 'format' key, else svg.
   -o, --output <path>     Output file path. Use '-' for stdout (Unix dash).
                           Default: <cwd>/<input-base>.<format>.
                           Existing files are silently overwritten.
       --input-format <f>  Force input format: nowline | json. Default: by
                           extension; stdin defaults to nowline.
+      --config <file>     Read settings from <file> only. Default: the first of
+                          ./.config/nowline/config.yaml, ./.config/nowline.yaml,
+                          then the same two in the user config directory.
+                          See CONFIGURATION.
 
 MODE FLAGS (mutually exclusive)
+      --print-config [effective]
+                          Print a config file to stdout with every key
+                          commented out at its default and explained. With
+                          'effective': the values this command line resolves
+                          to, the file used, and where each value came from.
+      --init-config [<path>]
+                          Write that defaults file to <path>, default the user
+                          config file. Never overwrites; prints the path.
       --serve             Live HTTP preview server. -o opt-in writes the
                           rendered output to disk on each rebuild.
       --init [<name>]     Scaffold a starter .nowline file in cwd. Positional
@@ -88,7 +102,7 @@ RENDER OPTIONS
                           the key apply. Mermaid, MS Project, and XLSX output
                           is the same in both views.
       --asset-root <dir>  Root for logo / image assets (default: the
-                          .nowlinerc asset-root key, then the input dir).
+                          config 'asset-root' key, then the input dir).
       --include-root <dir>
                           Read includes only from inside <dir>. An absolute
                           path, a '..' or a symlink that leaves it is error
@@ -110,13 +124,13 @@ FORMAT OPTIONS (apply to the format -f or -o picks; exit 2 if invalid)
                           default), legal, tabloid, ledger, a1-a5, b3-b5,
                           content, or WxHunit (e.g. 8.5x11in, 210x297mm).
                           PowerPoint default: 13.333x7.5in; a slide must be
-                          1 to 56 in each way. .nowlinerc: pdf: page-size,
+                          1 to 56 in each way. Config: pdf: page-size,
                           pptx: page-size.
       --orientation <o>   PDF only: portrait | landscape | auto (default).
                           An error with pptx, whose slide shape comes from
-                          --page-size. .nowlinerc: pdf: orientation.
+                          --page-size. Config: pdf: orientation.
       --margin <length>   PDF and PowerPoint page margin: points, or in /
-                          mm / cm. Default: 36pt. .nowlinerc: pdf: margin,
+                          mm / cm. Default: 36pt. Config: pdf: margin,
                           pptx: margin.
                           A page flag with any other format is an error.
       --start <date>      MS Project start date (YYYY-MM-DD). Default: the
@@ -130,16 +144,16 @@ FONT OPTIONS (png, pdf)
       --font-sans <ref>   Override the sans font: a .ttf/.otf/.ttc path or a
                           known alias. A variable font is not rasterizable and
                           is replaced by bundled DejaVu (error under --strict).
-                          Order: this flag, NOWLINE_FONT_SANS, rc font-sans.
+                          Order: this flag, NOWLINE_FONT_SANS, config font-sans.
       --font-mono <ref>   Override the mono font (path or alias; same rules,
-                          NOWLINE_FONT_MONO, rc font-mono).
+                          NOWLINE_FONT_MONO, config font-mono).
       --use-system-fonts  Opt in to the platform font probe; the first static
                           installed font wins (variable fonts skipped), bundled
                           if none. Output then varies by machine.
       --headless          Force the bundled DejaVu pair, ignoring system fonts,
-                          --use-system-fonts, NOWLINE_FONT_* and the rc fonts.
+                          --use-system-fonts, NOWLINE_FONT_* and the config fonts.
                           Also NOWLINE_HEADLESS=1. CI without a TTY only skips
-                          the system probe; a font set by env or rc is kept.
+                          the system probe; a font set by env or config is kept.
 
 SERVE OPTIONS
   -p, --port <n>          Port (default: 4318).
@@ -163,12 +177,22 @@ MCP OPTIONS
                           (npx -y @nowline/mcp, tracks npm).
 
 LOGGING (mutually exclusive)
-  -v, --verbose           Print extra diagnostics to stderr.
+  -v, --verbose           Extra diagnostics on stderr: the config file used
+                          (nowline: config=<path>, or =none), timings, font
+                          resolution, fallbacks.
   -q, --quiet             Suppress non-error stderr.
 
 STANDARD
   -h, --help              Print this help and exit 0.
   -V, --version           Print version and exit 0.
+
+CONFIGURATION
+  Settings come from flags, then one config file, then built-in defaults.
+  The file is --config <file>, else ./.config/nowline/config.yaml or
+  ./.config/nowline.yaml, else the same names under $XDG_CONFIG_HOME
+  (~/.config; %APPDATA% on Windows). Keys are kebab-case, named as their
+  flags; page keys go under pdf: and pptx:. nowline --print-config lists
+  every key; nowline --init-config writes that list to start from.
 
 EXAMPLES
   nowline roadmap.nowline                   # writes ./roadmap.svg

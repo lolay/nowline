@@ -1,0 +1,7 @@
+```release-note:changed
+The preview and exports read the Nowline config file the CLI reads: `.config/nowline/config.yaml`, then `.config/nowline.yaml`, in the workspace folder that holds the roadmap, else the same names in the user config directory (`$XDG_CONFIG_HOME` or `~/.config`; `%APPDATA%` on Windows). A roadmap outside every workspace folder reads only the user file. A `.nowlinerc` is no longer found by walking up from the roadmap: when one is there (or in the home directory), or the config file has a `.yml` name, doesn't parse or uses a removed key, a warning shows the CLI's message once per session with an Open action, and the preview and exports use the settings and defaults until it is fixed. A relative `asset-root` (and a relative `font-sans` or `font-mono` path) resolves against the folder holding `.config`, not the file's own directory. With `nowline.export.cliPath` set, the CLI runs in the workspace folder, so it reads the same file.
+```
+
+```release-note:changed
+`nowline.ignoreRcFile` is now `nowline.ignoreConfigFile`. The old setting still applies while the new one is unset, and a one-time warning asks you to rename it.
+```

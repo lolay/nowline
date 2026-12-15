@@ -19,7 +19,7 @@
 //                          canonical exports are byte-stable on every surface
 //                          (specs/export-determinism.md).
 //   3. Environment      — NOWLINE_FONT_SANS / NOWLINE_FONT_MONO
-//   4. rc               — `font-sans` / `font-mono` from `.nowlinerc`
+//   4. rc               — `font-sans` / `font-mono` from the config file
 //   5. Auto headless / default — CI without a TTY (never beats steps 3 and 4,
 //                          so a CI job that sets a font on purpose keeps it),
 //                          OR the plain default (no `use-system-fonts`):
@@ -53,12 +53,12 @@ export interface ResolveOptions {
     /** Path or alias for the mono role. */
     fontMono?: string;
     /**
-     * `font-sans` from a `.nowlinerc`: the lowest explicit choice, below the
+     * `font-sans` from the config file: the lowest explicit choice, below the
      * flag and `NOWLINE_FONT_SANS`. Pass the flag as `fontSans` and the rc
      * value here, not one merged value, so the order stays flag, env, rc.
      */
     rcFontSans?: string;
-    /** `fontMono` from a `.nowlinerc`; see `rcFontSans`. */
+    /** `font-mono` from the config file; see `rcFontSans`. */
     rcFontMono?: string;
     /**
      * Opt in to the platform font probe (step 6). Off by default: the

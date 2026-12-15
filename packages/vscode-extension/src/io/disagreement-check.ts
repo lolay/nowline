@@ -2,7 +2,7 @@ import * as path from 'node:path';
 import type { NowlineRc } from '@nowline/config';
 import * as vscode from 'vscode';
 
-/** Settings keys we cross-check against `.nowlinerc`. */
+/** Settings keys we cross-check against the config file. */
 const CHECKED_KEYS: ReadonlyArray<{ rcKey: string; settingPath: string; label: string }> = [
     { rcKey: 'theme', settingPath: 'nowline.preview.theme', label: 'theme' },
     { rcKey: 'locale', settingPath: 'nowline.preview.locale', label: 'locale' },
@@ -18,18 +18,16 @@ export class DisagreementTracker {
     private readonly notified = new Set<string>();
 
     /**
-     * Compare rc-file values against the user's explicit VS Code settings.
-     * For each key where both sides have a value and they differ, fire a
-     * one-time info notification with a "Open Settings" / "Edit
-     * .nowlinerc" pair of actions.
+     * Compare config file values against the user's explicit VS Code
+     * settings. For each key where both sides have a value and they differ,
+     * fire a one-time info notification with a "Open Settings" / "Edit
+     * <file>" pair of actions.
      *
-     * Suppressed entirely when `nowline.ignoreRcFile` is `true` (rc not
-     * being read in the first place).
+     * Suppressed entirely when no config file applies, which includes
+     * `nowline.ignoreConfigFile` being on (the cache then reports no file).
      */
     check(rc: NowlineRc, rcPath: string | undefined, sourceUri: vscode.Uri): void {
         if (!rcPath) return;
-        const ignore = vscode.workspace.getConfiguration('nowline').get<boolean>('ignoreRcFile');
-        if (ignore) return;
 
         for (const entry of CHECKED_KEYS) {
             const rcValue = rc[entry.rcKey];

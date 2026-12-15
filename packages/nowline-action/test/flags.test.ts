@@ -102,8 +102,13 @@ describe('readFlagInputs', () => {
     });
 
     it('resolves path inputs against the repo root, not the markdown directory', () => {
-        set({ 'asset-root': 'docs/assets', 'include-root': '/abs/includes' });
+        set({
+            config: 'ci/nowline.yaml',
+            'asset-root': 'docs/assets',
+            'include-root': '/abs/includes',
+        });
         expect(readFlagInputs(ROOT)).toEqual({
+            config: path.join(ROOT, 'ci', 'nowline.yaml'),
             'asset-root': path.join(ROOT, 'docs', 'assets'),
             'include-root': path.resolve('/abs/includes'),
         });

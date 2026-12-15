@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 /**
- * Lay out a project: `<dir>/.nowlinerc`, the roadmap in `<dir>/roadmaps/`, and
+ * Lay out a project: `<dir>/.config/nowline.yaml`, the roadmap in `<dir>/roadmaps/`, and
  * a marker file in each directory an asset root could name. Renders from
  * `<dir>` and returns what the kernel's host reads for `marker.txt`, which
  * names the directory it resolved to.
@@ -48,7 +48,8 @@ async function assetRootUsed(options: {
         }
         await fs.writeFile(path.join(dir, 'roadmaps', 'sample.nowline'), SAMPLE);
         if (options.rc !== undefined) {
-            await fs.writeFile(path.join(dir, '.nowlinerc'), options.rc);
+            await fs.mkdir(path.join(dir, '.config'), { recursive: true });
+            await fs.writeFile(path.join(dir, '.config', 'nowline.yaml'), options.rc);
         }
         const flags = options.flags?.(dir) ?? [];
         const args = parseArgv([path.join('roadmaps', 'sample.nowline'), '--dry-run', ...flags]);
@@ -64,7 +65,7 @@ describe('render: rc asset-root', () => {
         expect(await assetRootUsed({ rc: 'theme: dark\n' })).toBe('roadmaps');
     });
 
-    it('resolves a relative rc value against the .nowlinerc directory', async () => {
+    it('resolves a relative config value against the config root', async () => {
         // The rc is in <dir>, the input in <dir>/roadmaps, `assets` is <dir>/assets.
         expect(await assetRootUsed({ rc: 'asset-root: assets\n' })).toBe('assets');
     });
@@ -74,8 +75,9 @@ describe('render: rc asset-root', () => {
             await fs.mkdir(path.join(dir, 'abs'), { recursive: true });
             await fs.writeFile(path.join(dir, 'abs', 'marker.txt'), 'abs');
             await fs.writeFile(path.join(dir, 'sample.nowline'), SAMPLE);
+            await fs.mkdir(path.join(dir, '.config'), { recursive: true });
             await fs.writeFile(
-                path.join(dir, '.nowlinerc'),
+                path.join(dir, '.config', 'nowline.yaml'),
                 `asset-root: ${JSON.stringify(path.join(dir, 'abs'))}\n`,
             );
             const args = parseArgv(['sample.nowline', '--dry-run']);
@@ -120,7 +122,7 @@ describe('render: rc asset-root', () => {
         expect(failure).toBeInstanceOf(CliError);
         expect((failure as CliError).exitCode).toBe(ExitCode.InputError);
         expect((failure as CliError).message).toBe(
-            'nowline: invalid .nowlinerc asset-root "5". Must be a directory path.',
+            'nowline: invalid config asset-root "5". Must be a directory path.',
         );
     });
 });

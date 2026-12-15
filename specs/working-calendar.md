@@ -154,7 +154,7 @@ The setting never affects the schedule, so it can also be chosen at render time.
 2. the file's `default roadmap non-working:`;
 3. `hide`.
 
-"Unset" is `undefined` on every surface and falls through to the file's key; no surface defaults the option to `hide`. In the VS Code preview the toolbar choice comes before the setting, and the toolbar's "File" entry means unset, so it also overrides a `hide` or `show` setting. There is no `.nowlinerc` key. A value other than `hide` or `show` in the file is `NL.E0800` (the shipped code for NW6); an invalid CLI value exits 2.
+"Unset" is `undefined` on every surface and falls through to the file's key; no surface defaults the option to `hide`. In the VS Code preview the toolbar choice comes before the setting, and the toolbar's "File" entry means unset, so it also overrides a `hide` or `show` setting. There is no config file key. A value other than `hide` or `show` in the file is `NL.E0800` (the shipped code for NW6); an invalid CLI value exits 2.
 
 ### 4.3 Includes
 

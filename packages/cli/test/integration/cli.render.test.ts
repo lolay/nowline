@@ -956,7 +956,7 @@ describeBuilt('render: include diagnostics', () => {
                 });
                 expect(verbose.exitCode).toBe(0);
                 expect(verbose.stderr).toBe(
-                    `nowline: format=svg (resolved)\n${ok.stderr}nowline: locale=en-US (default)\n`,
+                    `nowline: config=none\nnowline: format=svg (resolved)\n${ok.stderr}nowline: locale=en-US (default)\n`,
                 );
             });
         });

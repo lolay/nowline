@@ -92,12 +92,12 @@ export interface RenderArgs {
     stdin?: string;
     /**
      * The CLI's working directory. For a stdin input it is the base for
-     * `.nowlinerc`, relative `include` and `logo:` paths; undefined keeps the
-     * Action's own.
+     * relative `include` and `logo:` paths, and for the config lookup when no
+     * `--config` is passed; undefined keeps the Action's own.
      */
     cwd?: string;
     format: 'svg' | 'png';
-    /** Undefined leaves `--theme` off, so an `.nowlinerc` or file theme applies, then the CLI's own `light`. */
+    /** Undefined leaves `--theme` off, so a config file or roadmap theme applies, then the CLI's own `light`. */
     theme?: Theme;
     /** Undefined leaves `--non-working` off, so the file's own key applies. */
     nonWorking?: 'hide' | 'show';

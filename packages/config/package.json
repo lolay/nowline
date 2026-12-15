@@ -1,7 +1,7 @@
 {
     "name": "@nowline/config",
     "version": "0.15.0",
-    "description": "Loads Nowline project settings (the .nowlinerc file) for the CLI and editor integrations.",
+    "description": "Nowline config file lookup, key rules and shared option schema (.config/nowline.yaml), used by the CLI, the MCP server and the VS Code extension.",
     "license": "Apache-2.0",
     "repository": {
         "type": "git",

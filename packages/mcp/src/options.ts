@@ -1,6 +1,7 @@
 // How an MCP tool call's arguments become render options: the shared schema
-// from `@nowline/config`, over one `argument` layer (specs/surface-options.md
-// §3.2). MCP keeps its own wording for a bad value.
+// from `@nowline/config`, over an `argument` layer and, below it, the config
+// file under the server's root (specs/surface-options.md §3.2,
+// specs/paged-export.md D8). MCP keeps its own wording for a bad value.
 
 import {
     isPageFormat,
@@ -8,12 +9,16 @@ import {
     type OptionLayer,
     type PdfOrientation,
     pageOptionSpecs,
+    rcLayer,
+    readConfigKey,
     resolveOptions,
     resolveSurfaceOptions,
+    SURFACE_OPTION_SPECS,
     type SurfaceOptions,
 } from '@nowline/config';
 import type { PdfPageSize } from '@nowline/export-core';
 import { type NormalizedZone, normalizeZone, type ThemeName, TimezoneError } from '@nowline/layout';
+import { type McpConfigFile, NO_CONFIG_FILE } from './config-file.js';
 import { InputRequiredError } from './diagnostics.js';
 
 /** The option arguments a tool takes; each tool offers the subset it needs. */
@@ -28,20 +33,37 @@ export interface McpOptionArguments {
 
 export interface McpResolvedOptions {
     options: SurfaceOptions;
-    /** The theme argument, when the caller passed one; the preview picks its own otherwise. */
+    /**
+     * The theme the caller chose, by argument or config file; the preview
+     * picks its own otherwise.
+     */
     theme?: ThemeName;
 }
 
+// The config keys a tool reads: MCP always asks for headless fonts, so the
+// font keys don't apply, and it takes no asset root.
+const FILE_SPECS = { theme: SURFACE_OPTION_SPECS.theme, width: SURFACE_OPTION_SPECS.width };
+
+function fileLayer(file: McpConfigFile): OptionLayer {
+    const { values } = rcLayer(file.config, FILE_SPECS);
+    return {
+        source: (key) => ({ kind: 'rc', key: SURFACE_OPTION_SPECS[key].rcKey ?? key }),
+        values,
+    };
+}
+
 /**
- * Resolve a tool's option arguments. Throws `InputRequiredError` (the tool's
- * input-error result) for the first bad value. An omitted `now` draws the
- * now-line at today's civil date in the `timezone` argument's zone, or the
- * server's local zone without one, as on every other surface. `clock` is a
- * test seam.
+ * Resolve a tool's option arguments over the config file (`file`, from
+ * {@link readMcpConfig}; none by default). Throws `InputRequiredError` (the
+ * tool's input-error result) for the first bad value. An omitted `now` draws
+ * the now-line at today's civil date in the `timezone` argument's zone, or
+ * the server's local zone without one, as on every other surface. `clock` is
+ * a test seam.
  */
 export function resolveMcpOptions(
     args: McpOptionArguments,
     clock?: () => Date,
+    file: McpConfigFile = NO_CONFIG_FILE,
 ): McpResolvedOptions {
     const zone = readZone(args.timezone);
     const layer: OptionLayer = {
@@ -53,10 +75,15 @@ export function resolveMcpOptions(
             nonWorking: args.nonWorking,
         },
     };
-    const { options, errors } = resolveSurfaceOptions([layer], { theme: 'light' }, { zone, clock });
+    const { options, errors } = resolveSurfaceOptions(
+        [layer, fileLayer(file)],
+        { theme: 'light' },
+        { zone, clock },
+    );
     const [first] = errors;
-    if (first) throw new InputRequiredError(describeOptionError(first));
-    return { options, theme: args.theme === undefined ? undefined : options.theme };
+    if (first) throw new InputRequiredError(describeOptionError(first, file.path));
+    const chosen = args.theme !== undefined || readConfigKey(file.config, 'theme') != null;
+    return { options, theme: chosen ? options.theme : undefined };
 }
 
 /** `export_roadmap`'s `pdf` block. */
@@ -89,12 +116,17 @@ export interface McpPageOptions {
 /**
  * Resolve the page block of the export format (specs/paged-export.md D8)
  * through the parsers the CLI's `--page-size`, `--orientation` and `--margin`
- * use. Only the block matching `format` is read: a `pdf` block on a pptx
- * export, or either block on a format that doesn't page, is ignored. Throws
- * `InputRequiredError` naming the argument (`pdf.pageSize`) for the first bad
- * value.
+ * use, over the same format's block of the config file (`pdf: page-size`).
+ * Only the block matching `format` is read: a `pdf` block on a pptx export,
+ * or either block on a format that doesn't page, is ignored. Throws
+ * `InputRequiredError` naming the argument (`pdf.pageSize`) or the config key
+ * (`pdf.page-size`) for the first bad value.
  */
-export function resolveMcpPageOptions(format: string, args: McpPageArguments): McpPageOptions {
+export function resolveMcpPageOptions(
+    format: string,
+    args: McpPageArguments,
+    file: McpConfigFile = NO_CONFIG_FILE,
+): McpPageOptions {
     if (!isPageFormat(format)) return {};
     const block: McpPdfArguments = args[format] ?? {};
     const specs = pageOptionSpecs(format);
@@ -102,9 +134,9 @@ export function resolveMcpPageOptions(format: string, args: McpPageArguments): M
         source: (key) => ({ kind: 'argument', name: `${format}.${key}` }),
         values: { pageSize: block.pageSize, orientation: block.orientation, margin: block.margin },
     };
-    const { values, errors } = resolveOptions(specs, [layer]);
+    const { values, errors } = resolveOptions(specs, [layer, rcLayer(file.config, specs)]);
     const [first] = errors;
-    if (first) throw new InputRequiredError(describeOptionError(first));
+    if (first) throw new InputRequiredError(describeOptionError(first, file.path));
     const resolved: McpPageOptions = {};
     if (values.pageSize !== undefined) resolved.pageSize = values.pageSize;
     if (values.orientation !== undefined) resolved.orientation = values.orientation;
@@ -123,15 +155,26 @@ function readZone(raw: string | undefined): NormalizedZone | undefined {
     }
 }
 
-// Names the argument as the caller wrote it: `width`, or `pdf.pageSize` in a block.
-function describeOptionError<K extends string>(error: OptionError<K>): string {
-    const raw = String(error.raw);
-    const name = error.source.kind === 'argument' ? error.source.name : error.key;
-    if (error.key === 'theme' && error.expected) {
-        return `Unknown theme "${raw}". Expected one of: ${error.expected.join(', ')}.`;
+// Names the argument as the caller wrote it (`width`, or `pdf.pageSize` in a
+// block), or the config key and its file: `Invalid config pdf.page-size
+// "huge" in /repo/.config/nowline.yaml: ...`.
+function describeOptionError<K extends string>(
+    error: OptionError<K>,
+    configPath: string | undefined,
+): string {
+    const fromFile = error.source.kind === 'rc';
+    const raw = `"${String(error.raw)}"${fromFile && configPath ? ` in ${configPath}` : ''}`;
+    const name =
+        error.source.kind === 'argument'
+            ? error.source.name
+            : error.source.kind === 'rc'
+              ? `config ${error.source.key}`
+              : error.key;
+    if (error.key === 'theme' && error.expected && !fromFile) {
+        return `Unknown theme ${raw}. Expected one of: ${error.expected.join(', ')}.`;
     }
     if (error.expected) {
-        return `Invalid ${name} "${raw}". Expected one of: ${error.expected.join(', ')}.`;
+        return `Invalid ${name} ${raw}. Expected one of: ${error.expected.join(', ')}.`;
     }
-    return `Invalid ${name} "${raw}": ${error.detail}`;
+    return `Invalid ${name} ${raw}: ${error.detail}`;
 }
