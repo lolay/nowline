@@ -1,7 +1,7 @@
 ```release-note:changed
-The local MCP server's display name is now "Nowline Local" in MCP clients and in the MCP registry and extension manifests. Its ids are unchanged (`io.nowline/nowline`, the `nowline` plugin and the npm package `@nowline/mcp`), so existing installs keep working.
+The local MCP server's display name is now "Nowline Local" in the Claude Desktop extension, the plugin and the MCP registry. Its ids are unchanged (`io.nowline/nowline`, the `nowline` plugin and the npm package `@nowline/mcp`), so existing installs keep working.
 ```
 
 ```release-note:added
-`nowline --mcp --no-local-files` and `npx @nowline/mcp --no-local-files` run the MCP server without local file access, as the hosted server does: no file tools, no `path` or `output` arguments, and every export is returned inline.
+`nowline --mcp --no-local-files` and `npx @nowline/mcp --no-local-files` run the MCP server without local file access, as the hosted server does: no file tools, no `path` or `output` arguments, every export is returned inline, and the Agent Skill is not served.
 ```

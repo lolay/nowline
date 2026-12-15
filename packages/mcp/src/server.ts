@@ -299,6 +299,9 @@ async function sourceAndPath(
     throw new InputRequiredError('At least one of `source` or `path` is required.');
 }
 
+/** The root hosted mode reports paths under. Nothing is read from it. */
+const HOSTED_ROOT = '/nowline';
+
 const LOCAL_PATH_DESCRIPTION =
     'Real local filesystem path to the .nowline file (e.g. /Users/name/Desktop/foo.nowline). ' +
     'Never pass a virtual or sandbox path such as /mnt/user-data/… — ' +
@@ -363,8 +366,8 @@ export interface McpServerOptions {
     /**
      * Whether the server may touch the local filesystem. Defaults to true. `false` is the hosted
      * mode (`--no-local-files`): no file tools, no `path` or `output` arguments, no `delivery:"file"`,
-     * every export comes back inline, includes and asset files are refused, and the client is
-     * never asked for roots.
+     * every export comes back inline, includes and asset files are refused, the bundled skill is
+     * not served, and the client is never asked for roots.
      */
     localFiles?: boolean;
 }
@@ -383,7 +386,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         },
     );
 
-    if (opts.skills ?? true) skillCatalog.attach(server);
+    // The bundled skill teaches the file tools and `delivery:"file"`, which hosted mode removes.
+    if ((opts.skills ?? true) && localFiles) skillCatalog.attach(server);
 
     // Hosted mode reads no include at all: every `include` is NL.E0209.
     const includePolicy = (target: GuardedPath): IncludePolicy =>
@@ -402,10 +406,16 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
     const pathField = (description: string) =>
         localOnly({ path: z.string().optional().describe(description) });
 
-    const workspaceRoots = createWorkspaceRoots(server, opts.allowedRoot, {
-        // The hosted mode has no filesystem to ask a client about.
-        askClient: localFiles && (opts.clientRoots ?? true),
-    });
+    // Hosted mode has no real root: a made-up one keeps the server's own
+    // working directory out of the paths that diagnostics and the AST report.
+    const workspaceRoots = createWorkspaceRoots(
+        server,
+        localFiles ? opts.allowedRoot : HOSTED_ROOT,
+        {
+            // The hosted mode has no filesystem to ask a client about.
+            askClient: localFiles && (opts.clientRoots ?? true),
+        },
+    );
 
     // ---- Resources ----------------------------------------------------------
 

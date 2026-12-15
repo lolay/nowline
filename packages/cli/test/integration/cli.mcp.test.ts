@@ -304,6 +304,7 @@ describeBuilt('CLI --mcp flag (requires `pnpm build`)', () => {
     it.each([
         [[], true],
         [['--no-skills'], false],
+        [['--no-local-files'], false],
     ])('nowline --mcp %j declares the Skills extension: %s', async (flags, declared) => {
         const [init] = (await mcpSession(
             ['--mcp', ...flags],

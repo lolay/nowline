@@ -214,7 +214,9 @@ No remote transport, no OAuth, no network calls to Lolay infrastructure. The ser
 - **No file arguments.** `validate_roadmap`, `render_roadmap`, `export_roadmap`, `convert_roadmap` and `share_roadmap` lose `path`; `render_roadmap` and `export_roadmap` lose `output`; `export_roadmap`'s `delivery` accepts only `"inline"`. The input schemas are strict, so a call that still passes one is an input error rather than silently ignored.
 - **Inline delivery.** Every binary export comes back in the response ([Structured output](#structured-output) § export delivery). `rootConfigured` is never true.
 - **No roots.** The server never asks the client for roots, and `--root` has no effect on what tools may read.
+- **No real paths.** Paths in diagnostics and in the AST's `uri` are under a made-up root (`/nowline`), so the server's own working directory is never reported.
 - **No file reads from source.** An `include` is refused (`NL.E0209`) and a `logo:` file is not read, because inline `source` would otherwise resolve them against the server's working directory.
+- **No skill.** The `roadmap` Agent Skill is not served ([Skills](#skills)): it teaches the file tools and `delivery: "file"`, which this mode removes. `--no-local-files` implies `--no-skills`.
 - **`instructions`.** The server `instructions` text carries no file-delivery guidance: no auto-save, no configured folder, no `output`.
 
 Everything else is unchanged: the same results and structured errors, resources, prompts, and the MCP Apps preview (`ui://nowline/preview-v2`). The Streamable HTTP guard in [Transport](#transport) is unchanged too: a hosted deployment starts the server with `--port` on loopback and puts its own front door (limits, logging, sign-in) in front, so `Host` and `Origin` are rewritten there, not relaxed here. Hosted mode adds no network, auth or cloud code to this package; the front door is not part of it ([Open core](#open-core-boundary)).

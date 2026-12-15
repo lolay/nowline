@@ -152,7 +152,7 @@ nowline roadmap.nowline --headless               # bundled DejaVu fonts (determi
 |----------------------|---------|---------|
 | `--root <dir>`       | cwd     | Folder the MCP file tools may use; with `--mcp-install`, written into the registered command. |
 | `--no-skills`        | off     | `--mcp` only: don't serve the `roadmap` Agent Skill through MCP. The Nowline plugin passes it; `--mcp-install` doesn't write it. |
-| `--no-local-files`   | off     | `--mcp` only: run without local file access, as the hosted server does. No file tools, no `path` or `output`, every export inline. |
+| `--no-local-files`   | off     | `--mcp` only: run without local file access, as the hosted server does. No file tools, no `path` or `output`, every export inline, no Agent Skill. |
 | `--scope <s>`        | `user`  | `user` (every project) or `project` (config files in cwd, for committing). |
 | `--server <s>`       | `self`  | `self` registers this `nowline` binary, so a Homebrew install needs no Node; `npx` registers `npx -y @nowline/mcp`. |
 

@@ -289,7 +289,7 @@ The server exposes snake_case tools named by the OSS/hosted contract in [`specs/
 
 `--mcp --no-skills` leaves the MCP [Skills extension](./agent-skill.md#skill-over-mcp) off, so the server doesn't serve the `roadmap` skill (same flag as `npx @nowline/mcp --no-skills`). The Nowline plugin's MCP config passes it, because the plugin already ships the skill; `--mcp-install` doesn't write it.
 
-`--mcp --no-local-files` runs the server in [hosted mode](./mcp.md#hosted-mode) (same flag as `npx @nowline/mcp --no-local-files`): it registers no file tools (`read_roadmap`, `create_roadmap`, `update_roadmap`, `delete_roadmap`, `list_roadmaps`), drops `path` and `output` (and `delivery: "file"`) from the tool schemas, returns every export inline, refuses `include` and `logo:` files, and never asks the client for roots. The hosted Nowline server starts the released CLI this way (with `--port` on loopback); `--mcp-install` doesn't write it, and `--root` has no effect with it.
+`--mcp --no-local-files` runs the server in [hosted mode](./mcp.md#hosted-mode) (same flag as `npx @nowline/mcp --no-local-files`): it registers no file tools (`read_roadmap`, `create_roadmap`, `update_roadmap`, `delete_roadmap`, `list_roadmaps`), drops `path` and `output` (and `delivery: "file"`) from the tool schemas, returns every export inline, refuses `include` and `logo:` files, serves no Agent Skill, and never asks the client for roots. The hosted Nowline server starts the released CLI this way (with `--port` on loopback); `--mcp-install` doesn't write it, and `--root` has no effect with it.
 
 `--mcp` rejects `--serve`, `--init`, and `--dry-run`.
 

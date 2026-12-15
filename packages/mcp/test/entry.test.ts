@@ -53,6 +53,7 @@ describeBuilt('npx @nowline/mcp flags (requires a build)', () => {
     it.each([
         [[], true],
         [['--no-skills'], false],
+        [['--no-local-files'], false],
     ])('%j declares the Skills extension: %s', async (flags, declared) => {
         const reply = (await firstReply(flags, initialize)) as {
             result: { capabilities: { extensions?: Record<string, unknown> } };

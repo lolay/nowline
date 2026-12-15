@@ -213,13 +213,31 @@ describe.each(ERAS)('@nowline/mcp hosted mode (%s)', (era) => {
             'roadmap hosted-test "Hosted Test"',
             'roadmap hosted-test "Hosted Test" logo:"./logo.svg"',
         );
-        const result = await client
-            .callTool({
-                name: 'render_roadmap',
-                arguments: { source: withLogo, now: '2025-01-15', preview: false },
-            })
-            .catch((err: unknown) => ({ content: [{ type: 'text', text: String(err) }] }));
-        expect(JSON.stringify(result)).not.toContain('HOST-FILE-MARKER');
+        const result = await client.callTool({
+            name: 'render_roadmap',
+            arguments: { source: withLogo, now: '2025-01-15', preview: false },
+        });
+        // The roadmap still draws, without the logo.
+        expect(result.isError).toBeFalsy();
+        const text = JSON.stringify(result.content);
+        expect(text).toContain('<svg');
+        expect(text).not.toContain('HOST-FILE-MARKER');
+        expect(text).not.toContain('<image');
+    });
+
+    it('reports paths under a made-up root, never the working directory', async () => {
+        const result = await client.callTool({
+            name: 'validate_roadmap',
+            arguments: { source: 'nowline v1\n\n@@@@' },
+        });
+        const text = JSON.stringify(result);
+        expect(text).toContain('unnamed.nowline');
+        expect(text).not.toContain(cwd);
+        const json = await client.callTool({
+            name: 'convert_roadmap',
+            arguments: { source: MINIMAL, to: 'json' },
+        });
+        expect(JSON.stringify(json)).not.toContain(cwd);
     });
 });
 
