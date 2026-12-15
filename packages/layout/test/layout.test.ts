@@ -525,6 +525,40 @@ swimlane lane "Lane"
         expect(ship?.slackArrows?.length ?? 0).toBe(1);
     });
 
+    it('lays out a parallel nested directly in a parallel as one more track', async () => {
+        // `inner` is a track of `outer`: its own tracks open where `outer`'s
+        // do, and `join` waits for the latest end of every track, however
+        // deep (`c`, 3w, inside `inner`).
+        const src = `nowline v1
+
+roadmap r "R" start:2026-01-05
+
+swimlane lane "Lane"
+  item kickoff "Kickoff" duration:1w
+  parallel outer
+    item a "A" duration:1w
+    parallel inner "Inner"
+      item b "B" duration:2w
+      item c "C" duration:3w
+  item join "Join" duration:1w
+`;
+        const { file, resolved } = await parseAndResolve(src);
+        const model = layoutRoadmap(file, resolved, { theme: 'light' });
+        const [kickoff, outer, join] = model.swimlanes[0].children;
+        if (outer.kind !== 'parallel') throw new Error('expected outer parallel');
+        const [a, inner] = outer.children;
+        if (inner.kind !== 'parallel') throw new Error('expected inner parallel');
+        expect(inner.title).toBe('Inner');
+        const [b, c] = inner.children;
+        const right = (n: PositionedTrackChild) => n.box.x + n.box.width;
+        // Every track, however deep, opens at the outer block's start.
+        for (const bar of [b, c]) expect(bar.box.x).toBeCloseTo(a.box.x);
+        expect(inner.box.x).toBeCloseTo(outer.box.x);
+        expect(right(outer)).toBeCloseTo(right(inner));
+        // `join` sits after `c` by the same seam `a` keeps after `kickoff`.
+        expect(join.box.x - right(c)).toBeCloseTo(a.box.x - right(kickoff));
+    });
+
     it('draws a dependency arrow into a title-only item carrying after:', async () => {
         // The `after:` source `api` is explicit; the item that carries the
         // `after:` is title-only. The arrow must still draw — an id-less item

@@ -187,6 +187,7 @@ export const TESTS = [
     { slug: 'before-overruns', theme: 'light', now: NOW },
     { slug: 'waves-empty', theme: 'light', now: NOW },
     { slug: 'waves-parallel-group', theme: 'light', now: NOW },
+    { slug: 'parallel-in-parallel', theme: 'light', now: NOW },
     { slug: 'waves-gap-deadline', theme: 'light', now: NOW },
     { slug: 'waves-isolate', theme: 'light', now: NOW },
     { slug: 'waves-coarse', theme: 'light', now: NOW },

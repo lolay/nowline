@@ -393,8 +393,8 @@ function collectFromSwimlane(
 
 /**
  * Emit one Items row per item under `child`, however deep. Groups and
- * parallels nest in any order (`GroupContent` allows both, `ParallelContent`
- * allows groups), so this recurses instead of unrolling a fixed depth.
+ * parallels nest in any order (`GroupContent` and `ParallelContent` allow
+ * both), so this recurses instead of unrolling a fixed depth.
  * A nested group extends the dotted Group path; a parallel replaces the
  * Parallel column and keeps the enclosing group.
  */

@@ -5,7 +5,7 @@ import {
     isParallelBlock,
     isSwimlaneDeclaration,
 } from '../../src/generated/ast.js';
-import { parse } from '../helpers.js';
+import { errorMessages, parse } from '../helpers.js';
 
 describe('parallel and group', () => {
     it('parses groups inside parallel', async () => {
@@ -27,6 +27,22 @@ describe('parallel and group', () => {
             { validate: false },
         );
         expect(r.parserErrors).toEqual([]);
+    });
+
+    it('parses parallel inside parallel', async () => {
+        const r = await parse(
+            `roadmap r\nswimlane s\n  parallel outer\n    item a duration:1w\n    parallel inner "Inner"\n      item b duration:1w\n      item c duration:1w\n`,
+        );
+        expect(r.parserErrors).toEqual([]);
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        const swimlane = r.ast.roadmapEntries[0];
+        if (!isSwimlaneDeclaration(swimlane)) throw new Error('expected swimlane');
+        const outer = swimlane.content[0];
+        if (!isParallelBlock(outer)) throw new Error('expected parallel');
+        const inner = outer.content[1];
+        if (!isParallelBlock(inner)) throw new Error('expected nested parallel');
+        expect(inner.name).toBe('inner');
+        expect(inner.content.filter(isItemDeclaration)).toHaveLength(2);
     });
 
     it('parses group inside group', async () => {

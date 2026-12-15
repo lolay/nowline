@@ -680,7 +680,7 @@ A group or a parallel is drawn **above and around its content, never beside it**
 
 #### Parallel
 
-Items and groups inside a `parallel` block render as parallel tracks stacked vertically inside its body. All tracks align to the same start x-position (the point where the preceding sequential item ends, or the parallel's own `after:`).
+Items, groups and nested parallel blocks inside a `parallel` block render as parallel tracks stacked vertically inside its body. All tracks align to the same start x-position (the point where the preceding sequential item ends, or the parallel's own `after:`).
 
 - **Track stacking**: each direct child (item or group) occupies its own track, an item one row and a group as many rows as it packs, top to bottom in declaration order.
 - **Join**: the parallel ends on its latest track end in time, and the next sibling starts there. A caption or a header one of its tracks paints past that end is footprint the parent row keeps, so the next sibling drops a row rather than landing on it. A sibling that joins the block's row sits level with the block's first bar, not with its header band: it is offset down by the header plus the body pad, and by a nested first child's header and pad too, when the first track is a titled group (a block that reserves no chrome, a wave-only group, has offset 0). The sibling and the block's first-row bars then share a height (see "Row bar heights" under [Item Bars](#item-bars)). An untitled parallel keeps its bracket-only band, so the sibling after it is still lower than the block's top (by the band plus the body pad, 12 px).
