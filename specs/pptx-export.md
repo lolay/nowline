@@ -1,6 +1,6 @@
 # PowerPoint export
 
-Status: running m2 and m3 at once; m1 is in PRs #405 and #406 for the Owner. Owner: needed to merge #405 then #406 (check-in queue). Next: PR 3 (m2) and PR 4 (m3).
+Status: running m2.s3-s4; m1 is in #405 and #406, m3 in #407, all for the Owner. Owner: needed to merge #405, #406, then #407 (check-in queue). Next: PR 3 (m2) and the m2 check-in in PowerPoint and Google Slides.
 Run branch: `run/pptx-export`
 Root: [heron](https://claude.ai/code/session_01U87if5KxnRwcnh6nmAh1kc)
 Handle: heron
@@ -85,8 +85,8 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-15)
 |---|---|---|---|---|---|---|---|
 | 1 | #405 | `feature/m1-pptx-package` | `main` | m1.s2-s3 | `[check]` | draft, CI green | root |
 | 2 | #406 | `feature/m1-pptx-wiring` | `feature/m1-pptx-package` | m1.s4 | `[check]` | draft, gate green | root |
-| 3 | - | `feature/m2-pptx-fidelity` | `feature/m1-pptx-wiring` | m2.s1-s4 | `[check]` | - | |
-| 4 | - | `feature/m3-pptx-surfaces` | `feature/m1-pptx-wiring` | m3.s1-s3 | `[check]` | - | |
+| 3 | - | `feature/m2-pptx-fidelity` | `feature/m1-pptx-wiring` | m2.s1-s4 | `[check]` | s1-s2 committed, s3-s4 running | |
+| 4 | #407 | `feature/m3-pptx-surfaces` | `feature/m1-pptx-wiring` | m3.s1-s3 | `[check]` | draft, gate green | root |
 
 PR 1 adds a direct dependency (`fflate`, already in the lockfile through `@nowline/share-link`), so it sits on the dependency floor. PR 1 is inert: nothing imports the package until PR 2. PR 3 changes the pptx determinism hashes PR 2 adds, on purpose: they are new in this plan, and PR 3's body names the bump. PR 3 and PR 4 are independent chains on top of PR 2.
 
@@ -101,13 +101,16 @@ PR 1 adds a direct dependency (`fflate`, already in the lockfile through `@nowli
 
 ## Deviations
 
+- 2026-12-15, m2.s2: a baseline-shifted run (the footnote superscript) is drawn at 1.6× its size, because LibreOffice draws shifted runs at about 58 % and the numbers were unreadable. PowerPoint shrinks to about two thirds, so there they may come out slightly large; the m2 check-in decides (one constant, `SHIFTED_RUN_SCALE`). A `g[data-id]` inside an `a` carries `hlinkClick` on the group as well as its shapes.
+- 2026-12-15, m3.s2: VS Code's `buildCliArgs` passes `--page-size`, `--orientation` and `--margin` for pptx as well as pdf, so a `cliPath` override sizes slides like the in-process path; the PDF settings' descriptions (and MCP's `pageSize`/`orientation`/`marginPt`) now say they size slides too. m3.s3's m4.18 entry depends on m2c, m3e, m4.8, m4.16 and m4.17.
 - 2026-12-15, m1.s4: `PageSizeParseError` maps to `InputError` (exit 2) for pptx only; PDF keeps exit 3 for an oversized margin, which an existing test pins. The worker also found format lists the step text missed (`specs/principles.md`, `specs/cli-distribution.md`, `specs/releasing.md`, `packages/renderer/README.md`, `packages/cli/man/nowline.5` and its French page, `scripts/smoke-binary.sh`) and updated them. The `added` fragment says shadows, arrowheads, hatching, links and logos aren't drawn yet; m2 edits that sentence in the same fragment rather than adding a new one.
 - 2026-12-15, m1.s2: `fflate` pinned exactly at 0.8.3 (share-link takes `^0.8.3`), because byte determinism depends on the deflate implementation; `src/path.ts` split out of `translate.ts` for size. PR 1 carries no changelog fragment and the `no-changelog` label: nothing is user-observable until PR 2.
 - 2026-12-15, root: the `personal-plan-orchestrate` playbook isn't installed in the root's cloud session, so the root runs the plan from this spec alone. Workers are in-session subagents by tier: [deep] on Opus, [exec] on Sonnet, [fast] on Haiku; the root reviews every worker's diff, runs `make pre-push` itself, and owns this spec.
 
 ## Check-in queue
 
-- m1 (2026-12-15): PRs #405 (package) and #406 (CLI wiring, review images in its body) are done: CI gate and Changelog green, no conflict. Merge #405, then #406. They stay drafts until you mark them ready, which adds the macOS and Windows cells.
+- m1 (2026-12-15): PRs #405 (package) and #406 (CLI wiring, review images in its body) are done: CI gate and Changelog green, no conflict. Merge #405, then #406. Both marked ready by the Owner 2026-12-15. #405's Windows cell failed once on `perf.test.ts` (layout of a dense roadmap, fastest of 15 samples 105 ms against a 100 ms budget; the PR touches neither layout nor the renderer); its one re-run is in flight.
+- m3 (2026-12-15): #407 (MCP and VS Code) is done locally, gate green, CI running. Merge after #406.
 
 ## Design
 
@@ -354,11 +357,11 @@ Checks: `make pre-push` green; `make ci` green on the canonical cell (the determ
 
 The effects, line ends, hatching, styled text, links, icons and logos m1 skipped, so a deck and the PNG export of one roadmap read the same. At the m2 check-in the Owner opens the three review decks in PowerPoint (Mac or Windows) and uploads one to Google Slides: a workstation check nothing here can run.
 
-#### ⬜ s1 - [exec] Effects, dashes, arrowheads and hatching
+#### ✅ s1 - [exec] Effects, dashes, arrowheads and hatching
 
 In `translate.ts`: the renderer's shadow filters become `a:effectLst` `a:outerShdw` (blur, offset and alpha read from the filter's `feGaussianBlur`, `feOffset` and `feFuncA`); `stroke-dasharray` becomes `a:prstDash` where one matches, else `a:custDash`; `marker-end` becomes `a:tailEnd type="triangle" w="lg" len="lg"`; the wave-hatch `pattern` becomes `a:pattFill prst="wdUpDiag"` ( the pattern's colors as foreground and background); `opacity`, `stroke-linecap` and `stroke-linejoin` map to their DrawingML attributes. Checks: a unit test per effect; the corpus test's m2 skip list shrinks by these elements.
 
-#### ⬜ s2 - [exec] Styled text, links and alt text
+#### ✅ s2 - [exec] Styled text, links and alt text
 
 Multi-run text (`tspan` with `dx`/`dy`, footnote superscripts, the `×` glyph) as runs or separate boxes per s1's rule; `font-weight`, `font-style` and the mono family; `<a href>` as `a:hlinkClick` on every shape of the linked group, with an external relationship in the slide's rels (`--no-links` leaves only the attribution link, which the deck keeps as the SVG does); `<title>` as the group's `descr` (alt text), or each shape's `descr` when the titled `g` has no `data-id` (the `inline-date-pin` titles). Checks: unit tests per case; a fixture with links (`tests/entity-links.nowline`) exports with its relationships and resolves.
 
@@ -370,19 +373,19 @@ Nested `<svg>` (entity icons, inline SVG logos) as a group (`<layer>:icon` / `lo
 
 `make pptx-preview FILE=<path>` renders a `.nowline` file to pptx and then to PNG with `soffice --headless`, for reviewers. A Vitest smoke test in `packages/export-pptx/test/` converts three fixtures with `soffice` and checks each opens and comes out at the slide's aspect ratio; it skips when `soffice` is missing, as the CLI integration tests skip without `dist/`. Regenerate the pptx entries in `hashes.json` and name the bump in the PR body. Checks: `make pre-push` green; the review images from m1.s4 re-rendered for PR 3's body.
 
-### ⬜ m3 - Every surface exports pptx
+### ✅ m3 - Every surface exports pptx
 
 MCP and the VS Code extension offer pptx like xlsx, and the specs and the milestone register say so.
 
-#### ⬜ s1 - [exec] MCP `export_roadmap`
+#### ✅ s1 - [exec] MCP `export_roadmap`
 
 `packages/mcp/src/capabilities.ts` (formats), `src/server.ts` (`EXPORT_FORMATS`, the extension map, the MIME map with `application/vnd.openxmlformats-officedocument.presentationml.presentation`, the binary set and its smart file delivery, every description that lists formats), `src/path-guard.ts` (`OUTPUT_EXTENSIONS` gains `.pptx`); `plugins/nowline/skills/roadmap/SKILL.md` and `specs/agent-skill.md` where they list binary formats, then `src/generated/skills.ts`, which the mcp package's build regenerates (`make build-fast`); `specs/mcp.md`. The Pro server serves a superset of these schemas (`specs/mcp-tool-names.md`), so it picks pptx up when it takes the release from npm; nothing here touches `nowline-commercial`. Checks: `packages/mcp/test/mcp.smoke.test.ts` exports pptx inline and to a file under the root.
 
-#### ⬜ s2 - [exec] VS Code Export…
+#### ✅ s2 - [exec] VS Code Export…
 
 `packages/vscode-extension/src/export/export-targets.ts` (a PowerPoint target, its file filter, the aliases), `src/export/in-process.ts` (its binary set), `packages/vscode-extension/package.json` (the dependency), `test/export-config.test.ts`; `specs/ide.md`; a fragment in `packages/vscode-extension/.changelog/`. Checks: the extension's tests and its bundle build in `make pre-push`.
 
-#### ⬜ s3 - [fast] Architecture and the milestone register
+#### ✅ s3 - [fast] Architecture and the milestone register
 
 `specs/architecture.md` (the package list and graph, the export-kernel line's format count), `specs/milestones.md` (an `m4.18 — PowerPoint export` entry pointing at this spec, and the dependency chain), `packages/renderer/README.md` (its exporter list). Checks: `make pre-push` green.
 
