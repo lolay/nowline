@@ -9,7 +9,7 @@ Nowline's [Model Context Protocol](https://modelcontextprotocol.io) server: lets
 ## Use
 
 ```bash
-npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills]
+npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills] [--no-local-files]
 ```
 
 | Flag | Meaning |
@@ -17,6 +17,7 @@ npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills]
 | `--root <path>` | The one folder the file tools may read and write, and where binary exports are saved. Default: the client's MCP roots, else the working directory. |
 | `--port <N>` | Serve Streamable HTTP on `127.0.0.1:<N>` instead of stdio. |
 | `--no-skills` | Don't serve the `roadmap` Agent Skill through the MCP Skills extension. |
+| `--no-local-files` | Hosted mode: no file tools, no `path` or `output` arguments, every export returned inline. The hosted Nowline server runs this way ([`specs/mcp.md`](../../specs/mcp.md#hosted-mode)). |
 | `--version`, `--help` | Print the version, or the usage. |
 
 `nowline --mcp` is the same server from the `nowline` CLI, with the same flags. To register it with an agent, run `nowline --mcp-install`, or install the [Nowline plugin](../../plugins/nowline/README.md). Clients list the server as **Nowline Local**; its id, `io.nowline/nowline`, is unchanged.
