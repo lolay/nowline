@@ -90,15 +90,25 @@ export function sequenceRowTrack(
     // a header band below theirs. The pass asks for that row's bars to sit
     // lower (`wantRowOffsets`, keyed by the child that opens the row), and
     // the track is placed again with them there, so the block joins level.
+    // A lowered row that no block joins level on that pass (a taller row
+    // can meet a slack corridor and move what follows) is put back and not
+    // lowered again, so items never sit a header band low beside nothing.
     const snapshot = snapshotSequencing(ctx);
     const parentFloor = (row: number) => (row === 0 ? firstRowBarFloor : 0);
     const childFloors: number[] = [];
     const rowOffsets = new Map<number, number>();
+    const refused = new Set<number>();
     const floorOf: BarFloor = (child, row) => Math.max(childFloors[child] ?? 0, parentFloor(row));
     let pass = placeRowTrack(container, origin, ctx, helpers, floorOf, rowOffsets);
     for (let placed = 1; placed < MAX_TRACK_PLACEMENTS; placed++) {
         let lowered = false;
+        for (const opener of pass.unmetOpeners) {
+            rowOffsets.delete(opener);
+            refused.add(opener);
+            lowered = true;
+        }
         for (const [opener, offset] of pass.wantRowOffsets) {
+            if (refused.has(opener)) continue;
             if (offset > (rowOffsets.get(opener) ?? 0) + BAR_LEVEL_TOLERANCE_PX) {
                 rowOffsets.set(opener, offset);
                 lowered = true;
@@ -142,6 +152,8 @@ interface RowTrackPass {
      * offset, to use as the row's `contentOffsetY`.
      */
     wantRowOffsets: Map<number, number>;
+    /** Children whose row was lowered (`rowOffsets`) but no block joined it level. */
+    unmetOpeners: number[];
 }
 
 /** One placement of a track, each child's first-row bars at least `floorOf` tall. */
@@ -178,6 +190,8 @@ function placeRowTrack(
     // The child that opened each row, and rows to lower next pass.
     const rowOpener: number[] = [];
     const wantRowOffsets = new Map<number, number>();
+    // Rows a block joined level without being shifted: what lowering one is for.
+    const metRows = new Set<number>();
     for (const child of trackChildren(container)) {
         for (const id of itemIdsUnder(child)) pendingIds.delete(id);
         const childIndex = children.length;
@@ -231,6 +245,7 @@ function placeRowTrack(
                 }
             }
             const rowIndex = placement.rowIndex;
+            if (placement.joined && shift === 0) metRows.add(rowIndex);
             rowOpener[rowIndex] ??= childIndex;
             children.push(positioned);
             rowOf.push(rowIndex);
@@ -318,11 +333,15 @@ function placeRowTrack(
     }
 
     if (timeStartX === Number.POSITIVE_INFINITY) timeStartX = ctx.scale.startX(leftX);
+    const unmetOpeners = rowOpener.filter(
+        (opener, row) => (rowOffsets.get(opener) ?? 0) > 0 && !metRows.has(row),
+    );
     return {
         result: { children, timeCursorX, timeStartX, packer },
         children,
         rowOf,
         wantRowOffsets,
+        unmetOpeners,
     };
 }
 
