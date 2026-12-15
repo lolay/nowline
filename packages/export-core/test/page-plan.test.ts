@@ -50,9 +50,14 @@ describe('planPages', () => {
         expect(LABEL_PX * r.scale).toBeGreaterThanOrEqual(PAGE_FLOOR_PT.pdf);
     });
 
-    it("never enlarges a PDF page past 1, and grows pptx text past it", () => {
+    it('never enlarges a PDF page past 1, and grows pptx text past it', () => {
         const pdf = planPages(
-            pdfLetter({ contentHeightPx: 3000, countPages: evenPacker(2900, 100), maxScale: 1, contentWidthPx: 200 }),
+            pdfLetter({
+                contentHeightPx: 3000,
+                countPages: evenPacker(2900, 100),
+                maxScale: 1,
+                contentWidthPx: 200,
+            }),
         );
         expect(pdf.scale).toBeLessThanOrEqual(1);
         const pptx = planPages({

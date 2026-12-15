@@ -140,7 +140,17 @@ async function renderPageSvg(
             lanes
                 .map((s) => renderSwimlane(s.lane, options, idPrefix, palette, fonts, inks))
                 .join(''),
-        ) + continuationTabs(continued, laneTop, plan.continuedLabel, options, idPrefix, palette, fonts, inks);
+        ) +
+        continuationTabs(
+            continued,
+            laneTop,
+            plan.continuedLabel,
+            options,
+            idPrefix,
+            palette,
+            fonts,
+            inks,
+        );
     const includes = moved(
         dy,
         regions

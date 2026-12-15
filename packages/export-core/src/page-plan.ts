@@ -52,7 +52,10 @@ export interface PagePlanResult {
  */
 export function planPages(input: PlanPagesInput): PagePlanResult {
     const maxScale = input.maxScale ?? Number.POSITIVE_INFINITY;
-    const widthFit = Math.min(maxScale, input.printableWidthPt / (input.contentWidthPx * input.ptPerPx));
+    const widthFit = Math.min(
+        maxScale,
+        input.printableWidthPt / (input.contentWidthPx * input.ptPerPx),
+    );
     const heightFit = input.printableHeightPt / (input.contentHeightPx * input.ptPerPx);
     const k1 = Math.min(widthFit, heightFit);
     const floorPt = PAGE_FLOOR_PT[input.format];

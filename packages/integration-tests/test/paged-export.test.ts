@@ -75,9 +75,10 @@ function checkPlan(model: PositionedRoadmap, plan: PagePlan, label: string): voi
         for (const p of plan.pages.slice(0, -1)) {
             for (const item of items) {
                 const s = itemSpan(item);
-                expect(s.top < p.y1 && p.y1 < s.bottom, `${label}: cut ${p.y1} through ${item.id}`).toBe(
-                    false,
-                );
+                expect(
+                    s.top < p.y1 && p.y1 < s.bottom,
+                    `${label}: cut ${p.y1} through ${item.id}`,
+                ).toBe(false);
             }
         }
         // Every item lands on exactly one page.
@@ -95,7 +96,10 @@ function checkPlan(model: PositionedRoadmap, plan: PagePlan, label: string): voi
         if (!p.footnotes) continue;
         for (let i = p.footnotes.from; i < p.footnotes.to; i++) seen[i]++;
     }
-    expect(seen.every((c) => c === 1), `${label}: footnotes ${seen.join(',')}`).toBe(true);
+    expect(
+        seen.every((c) => c === 1),
+        `${label}: footnotes ${seen.join(',')}`,
+    ).toBe(true);
 }
 
 describe('paginate over the fixture corpus', () => {
@@ -154,7 +158,10 @@ describe('page SVGs', () => {
         }
         // The page after the cut inside Platform repeats its tab, dashed, and names it continued.
         const cut = plan.pages.findIndex(
-            (p, i) => i > 0 && p.y0 > model.swimlanes[0].box.y && p.y0 < model.swimlanes[0].box.y + model.swimlanes[0].box.height,
+            (p, i) =>
+                i > 0 &&
+                p.y0 > model.swimlanes[0].box.y &&
+                p.y0 < model.swimlanes[0].box.y + model.swimlanes[0].box.height,
         );
         expect(cut).toBeGreaterThan(0);
         expect(svgs[cut]).toContain('data-layer="continued-tab"');
