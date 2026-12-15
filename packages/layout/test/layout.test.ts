@@ -976,7 +976,7 @@ swimlane "Platform"
     });
 
     it('regression guard: a title whose meta line is too wide still spills and does not over-reserve the row', async () => {
-        // The meta "2w Lead Person - 40% remaining"-style line is wider than the
+        // The meta "2w Lead Person - 40% left"-style line is wider than the
         // 124px text area, so the caption spills even though the title alone
         // would wrap. The row predictor must see that (it resolves the real meta
         // line); assuming the meta fits would reserve a taller row for a bar

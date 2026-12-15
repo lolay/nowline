@@ -186,7 +186,7 @@ describe('capacity icon offset', () => {
             const icon = { kind: 'builtin', name } as const;
             for (const [num, meta] of [
                 ['8', '4w'],
-                ['40', '2w — 1w remaining'],
+                ['40', '2w — 1w left'],
             ]) {
                 const terms = capacityIconDxTerms(num, icon, 11, meta) ?? [];
                 const iconRight = terms.reduce((sum, t) => sum + t, 0) + 11;

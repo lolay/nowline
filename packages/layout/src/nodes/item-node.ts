@@ -84,7 +84,7 @@ export interface ItemCaptionInput {
     title: string;
     /** Width of the visible bar box (the logical width less the insets). */
     visualWidth: number;
-    /** Caption text shown under the title (e.g. "1w - 50% remaining"). */
+    /** Caption text shown under the title (e.g. "1w - 50% left"). */
     metaText?: string;
     /**
      * Extra horizontal width (px) appended to the meta line for spill

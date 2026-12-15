@@ -212,6 +212,6 @@ describe('m6 — size chip on the meta line (driver-only)', () => {
         const item = await firstItem(
             `nowline v1\n\nconfig\nsize lg "L" effort:2w\n\nroadmap r start:2026-01-05\n\nswimlane s\n  item a size:lg capacity:2 status:in-progress remaining:1w\n`,
         );
-        expect(item.metaText).toBe('L — 1w remaining');
+        expect(item.metaText).toBe('L — 1w left');
     });
 });
