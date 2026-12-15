@@ -119,7 +119,8 @@ export interface ItemCaptionInput {
      * glyph in the upper-right. Layout computes it with
      * `itemTitleFirstLineRightReservePx` once it knows the item's
      * footnotes and `before:` date. Defaults to the status-dot-only
-     * reserve for the bar width, because the dot is always present.
+     * reserve for the bar width, for a caller that has no item to read
+     * `hide:status` from.
      */
     titleFirstLineRightReservePx?: number;
     /**

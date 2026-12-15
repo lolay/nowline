@@ -192,7 +192,8 @@ export function sequenceItem(
     // title visually adjacent — otherwise a spilled icon would
     // float at `bar.right + 6` while the title stayed inside the
     // bar, breaking the icon→title affordance.
-    const dotSpills = capBox.width < MIN_BAR_WIDTH_FOR_DOT_PX;
+    // `hide:status` leaves the dot out, so it never spills.
+    const dotSpills = measure.hasStatusDot && capBox.width < MIN_BAR_WIDTH_FOR_DOT_PX;
     // Measured on the same box width as the other two.
     const iconSpills = caption.iconSpills;
     // The footnote run: in the bar's top row when it fits, else in the
@@ -414,6 +415,7 @@ export function sequenceItem(
         beforeDate: pickInlineDate(beforeRaw),
         hasLinkIcon,
         footnoteRunWidth: itemFootnoteRunInsideWidth(footnoteRun),
+        hasStatusDot: measure.hasStatusDot,
     });
 
     const overflowLabel =
@@ -488,6 +490,7 @@ export function sequenceItem(
     // icon-free models keep their exact shape).
     if (caption.icon) result.icon = caption.icon;
     if (measure.statusIcon) result.statusIcon = measure.statusIcon;
+    if (!measure.hasStatusDot) result.statusHidden = true;
     if (hiddenCapacity !== undefined) result.hiddenCapacity = hiddenCapacity;
     // Wave fields exist only in a roadmap with waves (omitted, never
     // undefined, so wave-free models keep their exact shape).

@@ -494,6 +494,8 @@ export function itemAfterGlyphInsideLeftX(leftEdge: number, hasLinkIcon: boolean
  *   - the glyph sits one `INLINE_DATE_GLYPH_GAP_PX` further left than
  *     whichever of those is leftmost (the run wins when it is in the bar,
  *     since it is always left of the dot)
+ *   - with `hide:status` and no run in the bar, the glyph takes the
+ *     rightmost slot, `INLINE_DATE_GLYPH_INSET_RIGHT_PX` from the edge
  *
  * The one formula behind both the glyph placement
  * (`computeItemInlineDatePins`) and the title first-line clearance
@@ -502,16 +504,22 @@ export function itemAfterGlyphInsideLeftX(leftEdge: number, hasLinkIcon: boolean
  * (negative, inside the bar). `footnoteRunWidth` is the run's width when
  * it sits in the bar (`itemFootnoteRunInsideWidth`), 0 otherwise.
  */
-export function itemBeforeGlyphInsideLeftX(rightEdge: number, footnoteRunWidth: number): number {
-    let anchorRightX: number;
+export function itemBeforeGlyphInsideLeftX(
+    rightEdge: number,
+    footnoteRunWidth: number,
+    hasStatusDot = true,
+): number {
     if (footnoteRunWidth > 0) {
         const runLeft = rightEdge - ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX - footnoteRunWidth;
-        anchorRightX = runLeft - INLINE_DATE_GLYPH_GAP_PX;
-    } else {
-        const dotLeftEdge = rightEdge - ITEM_STATUS_DOT_INSET_RIGHT_PX - ITEM_STATUS_DOT_RADIUS_PX;
-        anchorRightX = dotLeftEdge - INLINE_DATE_GLYPH_GAP_PX;
+        return runLeft - INLINE_DATE_GLYPH_GAP_PX - INLINE_DATE_GLYPH_TILE_SIZE_PX;
     }
-    return anchorRightX - INLINE_DATE_GLYPH_TILE_SIZE_PX;
+    if (!hasStatusDot) {
+        // `hide:status`: nothing sits right of the glyph, so it takes the
+        // rightmost top-decoration slot.
+        return rightEdge - INLINE_DATE_GLYPH_INSET_RIGHT_PX - INLINE_DATE_GLYPH_TILE_SIZE_PX;
+    }
+    const dotLeftEdge = rightEdge - ITEM_STATUS_DOT_INSET_RIGHT_PX - ITEM_STATUS_DOT_RADIUS_PX;
+    return dotLeftEdge - INLINE_DATE_GLYPH_GAP_PX - INLINE_DATE_GLYPH_TILE_SIZE_PX;
 }
 
 // ---- Title first-line clearance (top-right decoration cluster) ---
@@ -530,6 +538,8 @@ export interface ItemTitleFirstLineReserveInputs {
     footnoteRun: ItemFootnoteRun | undefined;
     /** True when the item has an inline `before:DATE` glyph. */
     hasBeforeGlyph: boolean;
+    /** False when `hide:status` leaves the dot out; omitted means it draws. */
+    hasStatusDot?: boolean;
 }
 
 /**
@@ -543,7 +553,8 @@ export interface ItemTitleFirstLineReserveInputs {
  * right instead, where it can't touch the title):
  *
  *   - status dot: left edge at (right - 17); absent below
- *     `MIN_BAR_WIDTH_FOR_DOT_PX` (24). Dot only gives 21.
+ *     `MIN_BAR_WIDTH_FOR_DOT_PX` (24) and with `hide:status`. Dot only
+ *     gives 21.
  *   - footnote run: its left edge at (right - 22 - its measured width);
  *     absent when it spills (`itemFootnoteRun`).
  *   - `before:` glyph: its left x, from `itemBeforeGlyphInsideLeftX`;
@@ -554,8 +565,9 @@ export interface ItemTitleFirstLineReserveInputs {
  */
 export function itemTitleFirstLineRightReservePx(opts: ItemTitleFirstLineReserveInputs): number {
     const { barWidth, footnoteRun, hasBeforeGlyph } = opts;
+    const hasStatusDot = opts.hasStatusDot ?? true;
     let clusterLeft = Number.POSITIVE_INFINITY;
-    if (barWidth >= MIN_BAR_WIDTH_FOR_DOT_PX) {
+    if (hasStatusDot && barWidth >= MIN_BAR_WIDTH_FOR_DOT_PX) {
         clusterLeft = Math.min(
             clusterLeft,
             -(ITEM_STATUS_DOT_INSET_RIGHT_PX + ITEM_STATUS_DOT_RADIUS_PX),
@@ -566,7 +578,10 @@ export function itemTitleFirstLineRightReservePx(opts: ItemTitleFirstLineReserve
         clusterLeft = Math.min(clusterLeft, -ITEM_FOOTNOTE_INDICATOR_INSET_RIGHT_PX - insideWidth);
     }
     if (hasBeforeGlyph && barWidth >= MIN_BAR_WIDTH_FOR_INLINE_DATE_PX) {
-        clusterLeft = Math.min(clusterLeft, itemBeforeGlyphInsideLeftX(0, insideWidth));
+        clusterLeft = Math.min(
+            clusterLeft,
+            itemBeforeGlyphInsideLeftX(0, insideWidth, hasStatusDot),
+        );
     }
     return Math.max(ITEM_CAPTION_INSET_X_PX, -clusterLeft + ITEM_DECORATION_SPILL_GAP_PX);
 }

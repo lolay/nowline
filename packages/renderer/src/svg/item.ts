@@ -811,7 +811,7 @@ export function renderItem(
     // The tail sits behind every decoration and the caption, so a late
     // item keeps its title, dot and footnotes readable.
     parts.push(renderItemOverflowTail(i, palette, fonts));
-    parts.push(renderItemStatusDot(i, fonts));
+    if (!i.statusHidden) parts.push(renderItemStatusDot(i, fonts));
     // Inline-date pins (after:DATE / before:DATE). Same z-order family as
     // the status dot and footnote indicators — small badge in the top
     // decoration row. Color matches the bar's resolved meta (`fg`) so the

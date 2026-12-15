@@ -612,6 +612,11 @@ export interface PositionedItem {
     /** The status's `icon:`, drawn in the status dot's place and colour; omitted without one. */
     statusIcon?: EntityIcon;
     /**
+     * `hide:status`: the status dot (and a status `icon:`) is not drawn and
+     * reserves no room. The status still tints the bar. Omitted when the dot draws.
+     */
+    statusHidden?: true;
+    /**
      * Capacity suffix data when the item declares `capacity:N`. Null when
      * the item has no capacity, the value is non-positive, or the resolved
      * `capacity-icon` is `none` and no number should render either way.
