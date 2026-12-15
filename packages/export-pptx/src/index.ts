@@ -18,26 +18,7 @@ import {
     resolvePage,
     validateMargin,
 } from '@nowline/export-core';
-import {
-    appXml,
-    contentTypesXml,
-    coreXml,
-    presentationRelsXml,
-    presentationXml,
-    presPropsXml,
-    REL_TYPE,
-    type Relationship,
-    rootRelsXml,
-    slideLayoutRelsXml,
-    slideLayoutXml,
-    slideMasterRelsXml,
-    slideMasterXml,
-    slideRelsXml,
-    slideXml,
-    tableStylesXml,
-    themeXml,
-    viewPropsXml,
-} from './ooxml.js';
+import { createMediaStore, createSlideRels, deckParts } from './ooxml.js';
 import { parseSvg, svgContentSize } from './svg-parse.js';
 import { translateSvg } from './translate.js';
 import { zipParts } from './zip.js';
@@ -171,63 +152,33 @@ export async function exportPptx(
     const header = inputs.model.header;
     const author = options.author ?? header.author;
 
-    // Slide relationships from rId2 up, one per distinct hyperlink URL, in
-    // first-occurrence document order (the translator walks in that order).
-    const slideRels: Relationship[] = [];
-    const linkIds = new Map<string, string>();
-
-    // Media parts follow the 16 fixed parts, one per image, numbered in
-    // first-occurrence order; `mediaExts` drives the content-type Defaults.
-    const media: Array<{ path: string; bytes: Uint8Array }> = [];
-    const mediaExts = new Set<string>();
-
+    // Media parts follow the fixed parts, numbered in first-occurrence order
+    // and shared by every slide that shows the same bytes.
+    const media = createMediaStore();
+    // Slide relationships from rId2 up, one per distinct hyperlink URL or
+    // image, in first-occurrence document order (the translator walks in
+    // that order).
+    const rels = createSlideRels(media);
     const { shapesXml, background } = translateSvg(svg, {
         emuPerPx: layout.emuPerPx,
         offsetX: layout.offsetX,
         offsetY: layout.offsetY,
-        linkRel: (url) => {
-            let id = linkIds.get(url);
-            if (id === undefined) {
-                id = `rId${slideRels.length + 2}`;
-                linkIds.set(url, id);
-                slideRels.push({ id, type: REL_TYPE.hyperlink, target: url, mode: 'External' });
-            }
-            return id;
-        },
-        imageRel: (bytes, ext) => {
-            const n = media.length + 1;
-            const id = `rId${slideRels.length + 2}`;
-            media.push({ path: `ppt/media/image${n}.${ext}`, bytes });
-            mediaExts.add(ext);
-            slideRels.push({ id, type: REL_TYPE.image, target: `../media/image${n}.${ext}` });
-            return id;
-        },
+        linkRel: rels.link,
+        imageRel: rels.image,
         onWarning: options.onWarning ?? defaultSink,
     });
 
-    // Insertion order is the zip's entry order (ooxml.ts PART_ORDER).
-    const parts: Record<string, string | Uint8Array> = {
-        '[Content_Types].xml': contentTypesXml(mediaExts),
-        '_rels/.rels': rootRelsXml(),
-        'docProps/core.xml': coreXml({
+    // Insertion order is the zip's entry order (ooxml.ts partOrder).
+    const parts = deckParts({
+        core: {
             title: options.title ?? (header.title || 'Nowline Roadmap'),
             author: author || undefined,
             date: isoDate(generated),
-        }),
-        'docProps/app.xml': appXml(),
-        'ppt/presentation.xml': presentationXml(layout.slideWidthEmu, layout.slideHeightEmu),
-        'ppt/_rels/presentation.xml.rels': presentationRelsXml(),
-        'ppt/slideMasters/slideMaster1.xml': slideMasterXml(),
-        'ppt/slideMasters/_rels/slideMaster1.xml.rels': slideMasterRelsXml(),
-        'ppt/slideLayouts/slideLayout1.xml': slideLayoutXml(),
-        'ppt/slideLayouts/_rels/slideLayout1.xml.rels': slideLayoutRelsXml(),
-        'ppt/slides/slide1.xml': slideXml(shapesXml, background),
-        'ppt/slides/_rels/slide1.xml.rels': slideRelsXml(slideRels),
-        'ppt/theme/theme1.xml': themeXml(),
-        'ppt/presProps.xml': presPropsXml(),
-        'ppt/viewProps.xml': viewPropsXml(),
-        'ppt/tableStyles.xml': tableStylesXml(),
-    };
-    for (const m of media) parts[m.path] = m.bytes;
+        },
+        slideWidthEmu: layout.slideWidthEmu,
+        slideHeightEmu: layout.slideHeightEmu,
+        slides: [{ shapesXml, background, rels: rels.items }],
+        media,
+    });
     return zipParts(parts, generated);
 }
