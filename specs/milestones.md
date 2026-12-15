@@ -531,7 +531,7 @@ MCP server milestone. Ships one TypeScript package (`@nowline/mcp`, `packages/mc
 
 Why this exists: today an agent calling the CLI passes untyped arguments and parses unstructured text output. `@nowline/mcp` exposes a typed, discoverable tool surface so harnesses get IDE-quality type hints on inputs, machine-readable structured output (every tool declares an `outputSchema`), behavior hints via standard tool annotations (`readOnlyHint` / `idempotentHint` / `destructiveHint`), and an optional in-chat rendered preview instead of raw SVG text. Three resources prime models to emit valid `.nowline` unprompted, and three prompts script the common create / fix / convert workflows.
 
-**Tool surface** (names as renamed in m4.17; the OSS/Pro contract is [`specs/mcp-tool-names.md`](./mcp-tool-names.md). Pro adds `search_roadmaps` + push/pull):
+**Tool surface** (names as renamed in m4.17; the OSS/hosted contract is [`specs/mcp-tool-names.md`](./mcp-tool-names.md). The hosted server adds sign-in-gated Pro tools such as `search_roadmaps`):
 
 | Tool | Input | Output |
 |------|-------|--------|
@@ -563,7 +563,7 @@ Why this exists: today an agent calling the CLI passes untyped arguments and par
 
 **CLI integration (`--mcp` mode flag):** the `nowline` binary adds `--mcp` as a mode flag alongside `--serve` and `--init` to start the MCP server in stdio mode. `npx @nowline/mcp` is the canonical harness-install path; `nowline --mcp` is the power-user equivalent that reuses the installed binary without a separate package.
 
-**Open-core boundary:** `@nowline/mcp` is purely local — no network, no auth, no cloud endpoints. At most a docs-only "upgrade to Nowline Pro" text pointer. Pro `search` + push/pull and OAuth-gated access to cloud-stored roadmaps live in the proprietary Nowline Pro MCP server (`api/services/mcp` in `lolay/nowline-commercial`, Go, OAuth).
+**Open-core boundary:** `@nowline/mcp` is purely local code: no network, no auth, no cloud endpoints. At most a docs-only pointer to the hosted server. The hosted Nowline server runs this package's CLI with `--no-local-files` ([`specs/mcp.md`](./mcp.md) § Hosted mode); its front door, sign-in, `search` and cloud save live on the proprietary side, which pulls a released CLI and is never pushed to from here.
 
 **Distribution (marketplace-first, from `lolay/nowline` via `release.yml`, independent of the `.vsix`):**
 
@@ -577,7 +577,7 @@ Why this exists: today an agent calling the CLI passes untyped arguments and par
 
 Harnesses with no marketplace (Claude Code, Codex CLI) use the MCP CLI form via `claude mcp add` / `~/.codex/config.toml`. See [`specs/mcp.md`](./mcp.md) and [`specs/cli-distribution.md`](./cli-distribution.md) § MCP distribution.
 
-**Branding:** display name "Nowline" (local OSS, no account); publishing id `nowline` (bare, no `-oss` suffix); registry id `io.nowline/nowline`; `.mcpb` manifest `name: nowline`. The display name stays "Nowline" after the hosted server ships; that server is "Nowline Pro" (id `nowline-pro`). See [`specs/mcp.md`](./mcp.md) and [`specs/releasing.md`](./releasing.md) for the full naming/publishing-id convention.
+**Branding:** display name "Nowline Local" (local OSS, no account); publishing id `nowline` (bare, no `-oss` suffix); registry id `io.nowline/nowline`; `.mcpb` manifest `name: nowline`. The ids did not change when the display name did. The hosted server is "Nowline" (listing id `nowline-cloud`, registry id `io.nowline/nowline-cloud`). See [`specs/mcp.md`](./mcp.md) and [`specs/releasing.md`](./releasing.md) for the full naming/publishing-id convention.
 
 Depends on: m1 (DSL + parser + validator), m2a (CLI binary for `--mcp` flag), m2b (layout + renderer — `render_roadmap` + `export_roadmap` tools), m3a (LSP — optional, enables richer navigation tools via LSP-backed results), m4.7 (`@nowline/browser` + `@nowline/preview-shell` — required only for the optional MCP Apps UI variant; basic stdio operation is independent of m4.7).
 
@@ -717,7 +717,7 @@ Depends on: m4.8, m4.9. Spec: [`specs/agent-skill.md`](./agent-skill.md).
 
 ### ~~m4.17 — MCP tool names and the OSS/Pro contract~~
 
-Rename the `@nowline/mcp` tools to snake_case `verb_noun` names that say what they act on (`render` becomes `render_roadmap`, `list-themes` becomes `list_themes`), with no alias release: the old names were never kept, because there were no users of them. Write down the contract with the hosted Nowline Pro server, owned here: Pro is a superset, serving every source-only tool under the same name and the same schemas, and redefining the local-file tools for cloud roadmaps by `id`. From the r1 estate review (r1.f5, lolay/nowline#245). Status: **implemented** (s1, the rename, in lolay/nowline#385; s2, removing the aliases, in lolay/nowline#388).
+Rename the `@nowline/mcp` tools to snake_case `verb_noun` names that say what they act on (`render` becomes `render_roadmap`, `list-themes` becomes `list_themes`), with no alias release: the old names were never kept, because there were no users of them. Write down the contract with the hosted Nowline server, owned here: it is a superset, serving every source-only tool (including `share_roadmap`) under the same name and the same schemas anonymously, and redefining the local-file tools for cloud roadmaps by `id` only behind sign-in. From the r1 estate review (r1.f5, lolay/nowline#245). Status: **implemented** (s1, the rename, in lolay/nowline#385; s2, removing the aliases, in lolay/nowline#388).
 
 Depends on: m4.8, m4.16. Spec: [`specs/mcp-tool-names.md`](./mcp-tool-names.md).
 
