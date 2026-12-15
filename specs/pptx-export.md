@@ -1,6 +1,6 @@
 # PowerPoint export
 
-Status: draft, 2026-12-15. Next: the Owner's review. Owner: needed, approval.
+Status: approved 2026-12-15, not started. Owner: not needed. Next: the spec PR merges, then the run starts on `run/pptx-export`, cut from `main`.
 Run branch: `run/pptx-export`
 Root: none yet
 Handle: heron
@@ -77,6 +77,7 @@ Modifies:
 
 Recommended: personal-plan-orchestrate, Opus high. One repo, 11 steps (1 deep, 9 exec, 1 fast) in about 6 prospective waves, no [xdeep]; it lands as 4 PRs of roughly 1,500 changed lines in all, and after m1 the m2 and m3 chains run at once (rule 2). m1 runs in order: s2 and s3 share `src/index.ts`, and s4 needs both.
 Runner-up: Execute, one session on Opus high (m1.s1 is the highest tier) landing one PR, if you'd rather review one large PR than four; it is past the 400-line line for one review, so I wouldn't.
+Chosen: personal-plan-orchestrate, Opus high (2026-12-15)
 
 ## PRs
 
