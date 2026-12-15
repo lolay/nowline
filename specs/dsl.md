@@ -1474,7 +1474,7 @@ Non-rules (intentionally not validated):
 
 21. The first positional argument after `default` must be one of the supported entity types: `item`, `label`, `swimlane`, `roadmap`, `parallel`, `group`, `milestone`, `footnote`, `anchor`.
 22. Duplicate `default <entity>` declarations for the same entity type within a single file are an error. On include with `config:merge`, the parent's `default <entity>` wins over the child (existing merge semantics apply).
-23. A `default <entity>` declaration that sets a banned property (see the "Banned on `default`" table, which bans `after` and `before` on every default whose entity takes them) is a warning, and the property is ignored. The warning names the banned property, the entity type, and points to the table. `wave` is banned on every `default <entity>` line when the roadmap has waves; when it has none, the key draws the warning `NL.W0702` instead (WV8 and WV9).
+23. A `default <entity>` declaration that sets a banned property (see the "Banned on `default`" table, which bans `after` and `before` on every default whose entity takes them) is a warning, and the property is ignored. The warning names the banned property, the entity type, and points to the table. the `wave:` key is banned on every `default <entity>` line, `default wave` included, when the roadmap has waves; when it has none, the key draws the warning `NL.W0702` instead (WV8 and WV9).
 23a. `none` (or `[]`) on `owner:`, `status:`, `capacity:` or `labels:` on a `default <entity>` line, or on `length:` on `default wave`, sets nothing and draws the warning `NL.W0708`. On an entity it unsets the key; written inside a list with other values, or alone in brackets (`owner:[sam, none]`, `labels:[none]`), it is `NL.E0415` (Config Section, Defaults, "Unsetting a key").
 
 **Dependencies**
@@ -1540,14 +1540,14 @@ These rules apply to files that use `wave` or `wave:`, except WV12, which runs i
 | WV5 | `wave:` appears only on `item`, `group`, and `parallel`. | warning | `NL.E1104` |
 | WV6 | A `wave:` value is exactly one wave declared earlier (Value Rule 15): not a list of two or more, not undeclared, not declared below the referencing entry, not an id of another kind. | error | `NL.E1101` |
 | WV7 | A descendant's `wave:` equals its container's `wave:`. | error | `NL.E1102` |
-| WV8 | When the roadmap has waves, `wave` is banned on every `default <entity>` line. | error | Rule 23 message |
+| WV8 | When the roadmap has waves, the `wave:` key is banned on every `default <entity>` line, `default wave` included. | error | Rule 23 message |
 | WV9 | When the roadmap has no waves, every `wave:` key is ignored. This replaces WV5–WV8 for the file. | warning | `NL.W0702` |
 | WV10 | The wave order can be realized: no member is forced to start at or after the end of its own wave. In every lane or group flow, assigned waves must not decrease, a block's successor must not be in an earlier wave than any of its tracks, and no `after:` may name the item's own wave, a later wave, or work in a later wave, directly or through a chain of other work. | error | `NL.E1103` |
 | WV11 | A `before:` that the wave structure guarantees can never be met (for example, work in wave 2 with `before:` an item in wave 1). Misses that depend on durations or dates stay the layout-time `NL.I1003`. | warning | `NL.W1100` |
 | WV12 | In every roadmap, with waves or without, an `after:` or `before:` on an item, group, parallel or swimlane that layout ignores: a reference to a floating milestone. A forward reference is honoured (see "Dependencies and Anchoring"), a reference that closes a loop is left to rule 25, and a milestone's own `after:` is not checked (layout resolves milestones in declaration order, so it reads a floating milestone declared before it). The term is dropped from the exports too (Mermaid, MS Project; each counts it as lossy). | warning | `NL.W1101` |
 | WV13 | Include wave agreement (Include Rule 12). | error | `NL.E0202` |
 | WV14 | An included wave's presentation (title, `style:`, `labels:`, `link:`, `description`) differs from the parent's. | warning | `NL.W0701` |
-| WV19 | A `length:` on a wave or on `default wave` is one positive duration literal (`\d+(\.\d+)?[dwmqy]`, not zero). Otherwise the key is ignored, and a wave falls back to `default wave length:`. | warning | `NL.W1102` |
+| WV19 | A `length:` on a wave or on `default wave` is one positive duration literal (`\d+(\.\d+)?[dwmqy]`, not zero), or `none`. Otherwise the key is ignored, and a wave falls back to `default wave length:`. `none` is not checked here: on a wave it unsets the default, and on `default wave` it is `NL.W0708` (rule 23a). | warning | `NL.W1102` |
 
 WV10 reports one diagnostic per root cause, in one of five forms: `sequence` (a run of items placed after work in a later wave), `join` (an item after a `parallel` block with a track in a later wave), `after-item`, `after-wave`, and `chain` (a hidden route through background work, which the cycle check in rule 25 cannot see). An item with no wave never produces a diagnostic.
 

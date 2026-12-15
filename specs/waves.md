@@ -375,7 +375,7 @@ S_{k+1} = max(E_k, A_{k+1})                     // a gap [E_k, S_{k+1}) exists i
 F(x)    = S_{ew(x)} if ew(x) ≠ ⊥, else none    // the item's floor
 ```
 
-**Length end.** `span(len, s)` is the span an item with `duration:<len>` that starts at `s` would have, in the same engine and on the same calendar: working time under `calendar:business`, so non-working days stretch it, and calendar time under `calendar:full`. A 5w wave and a 5w item that opens with it end at the same instant, which is why a placeholder item was the workaround before `length:`. `S_k + span(len, S_k)` never decreases as `S_k` grows, so the barrier stays monotone (§8.3). An empty wave with no length still has zero width.
+**Length end.** `span(len, s)` is the span an item with `duration:<len>` that starts at `s` would have, in the same engine and under the same calendar rules (the roadmap's `calendar:` and its `non-working` and `working` declarations), so non-working days stretch it exactly as they stretch the item. A 5w wave and a 5w item that opens with it end at the same instant, which is why a placeholder item was the workaround before `length:`. `S_k + span(len, S_k)` never decreases as `S_k` grows, so the barrier stays monotone (§8.3). An empty wave with no length still has zero width.
 
 **Lead wave of a container.** A container that has no effective wave must not open its box in a column earlier than its first piece of work.
 
@@ -521,7 +521,7 @@ The layout emits L (WV15–WV18).
 | WV5 | `wave:` appears only on `item`, `group` and `parallel`. `wave:` elsewhere is ignored. | warning | **NL.E1104** | P |
 | WV6 | A `wave:` value is exactly one wave declared earlier. | error | **NL.E1101** | P |
 | WV7 | A descendant's `wave:` equals its container's `wave:`. | error | **NL.E1102** | P |
-| WV8 | When the roadmap has waves, `wave` is banned on every `default <entity>` line. | warning | existing rule-23 message | P |
+| WV8 | When the roadmap has waves, the `wave:` key is banned on every `default <entity>` line, `default wave` included. | warning | existing rule-23 message | P |
 | WV9 | When the roadmap has no waves, every `wave:` key is ignored. This replaces WV5–WV8 for the file. | warning | **NL.W0702** | P |
 | WV10 | The wave order can be realized: no member is forced to start after its own wave ends (§6.3). | error | **NL.E1103** | G |
 | WV11 | A `before:` can never be met (§6.3). | warning | **NL.W1100** | G |
@@ -532,7 +532,7 @@ The layout emits L (WV15–WV18).
 | WV16 | The barrier driver hit its pass cap. This is defensive and unreachable for valid input. | warning | **NL.W1002** | L |
 | WV17 | One or more waves have no members and no length, so they are not drawn. Reported once per roadmap, naming them all. | info | **NL.I1006** | L |
 | WV18 | A wave overruns a dated milestone whose `after:` includes it. | info | **NL.I1007** | L |
-| WV19 | A `length:` on a wave or on `default wave` is one positive duration literal (`\d+(\.\d+)?[dwmqy]`, not zero). Otherwise the key is ignored. | warning | **NL.W1102** | S |
+| WV19 | A `length:` on a wave or on `default wave` is one positive duration literal (`\d+(\.\d+)?[dwmqy]`, not zero), or `none`. Otherwise the key is ignored. `none` is not checked here: on a wave it unsets the default, and on `default wave` it is NL.W0708 (§4.5). | warning | **NL.W1102** | S |
 
 **Code ranges.**
 
@@ -1198,7 +1198,7 @@ All wave output is gated on waves existing. Exporters read waves from `inputs.re
 | Grammar and AST | `DefaultEntityType` gains `'wave'`; `default wave` is a `DefaultDeclaration` with `entityType: "wave"`, and `length:` a plain `EntityProperty`. Additive, so `NOWLINE_SCHEMA_VERSION` stays `'1'`. |
 | Validator | `WAVE_BANNED_KEYS` drops `length`; WV19 (NL.W1102); `DEFAULT_BANNED.wave = {after, link, description}`; `default wave` applies `length:`, `owner:` and `status:` (§4.5); rule 23a covers `length:none`; σ and NL.E0202 `length` (§7). |
 | Core helpers | `waveLength(wave, content)` returns the resolved length (§4.5), beside `waveFloorDate`; `buildWavePlan` carries it, so layout and exporters read one value. |
-| Printer | `length` is already in `KEY_ORDER` (the roadmap's), and a `default wave` line prints like any default line. Round-trips cover both. |
+| Printer | No change: `length` is not in `KEY_ORDER`, so it prints after the listed keys, as the roadmap's `length:` does, and a `default wave` line prints like any default line. Round-trips cover both. |
 | XLSX | Waves sheet: `End (exclusive)` includes the length; `Held by` reads `(minimum length)` when the length sets the end; a `Length` column is appended after the sheet's last column, holding the resolved length as written, blank when none. |
 | MS Project | For each wave with a length, one task `{title} (minimum length)` with that duration, at outline level 1, appended after the wave-end tasks in declaration order, so no existing UID or ID renumbers. Its predecessors are the previous wave's end task (none for the first wave) and the wave's floor predecessors; it is a finish-to-start predecessor of its own wave's end task. Wave k+1's barrier links already run through that end task. |
 | Mermaid | No change in form: the wave-end milestone is dated from engine C's `E_k`, which includes the length. |
