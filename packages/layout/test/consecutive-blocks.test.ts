@@ -111,10 +111,10 @@ milestone m "M" after:[a1, long]`);
         expect(children[1].box.y).toBeGreaterThan(children[0].box.y);
     });
 
-    it('a titled group after an item: its bars would sit a header band lower', async () => {
+    it('a titled group after an item whose title spills past its bar', async () => {
         const children = await lane(`  item k "Kickoff" duration:2w
   group g "Support"
-    item r "Runbook" duration:4w`);
+    item rb "Runbook" duration:4w`);
         expect(children[1].box.y).toBeGreaterThan(children[0].box.y);
     });
 
@@ -127,6 +127,26 @@ milestone m "M" after:[a1, long]`);
         );
         const integrate = children.flatMap(bars).find((b) => b.id === 'i');
         expect(integrate?.box.y).toBe(children[0].box.y);
+    });
+});
+
+describe('bare items lower to meet a titled block', () => {
+    it('a titled group after an item joins its row; the item drops to the group bars', async () => {
+        const [k, g] = await lane(`  item k "Kickoff" duration:4w
+  group g "Support"
+    item rb "Runbook" duration:4w`);
+        expect(g.box.y).toBeLessThan(k.box.y);
+        expect(bars(g)[0].box.y).toBe(k.box.y);
+    });
+
+    it('every item already on the row drops, and one after the group sits level too', async () => {
+        const [a, b, g, c] = await lane(`  item a "Alpha" duration:4w
+  item b "Bravo" duration:4w
+  group g "Support"
+    item rb "Runbook" duration:4w
+  item c "Charlie" duration:4w`);
+        const level = bars(g)[0].box.y;
+        expect([a.box.y, b.box.y, c.box.y]).toEqual([level, level, level]);
     });
 });
 

@@ -10,12 +10,13 @@ nowline v1
 //   - "Lab": "Calibrate" overruns its before: cap, so its right-aligned
 //     "past" caption sits where "Deploy"'s title would start: "Deploy" drops
 //     a row rather than run its title into the caption.
-//   - "Ops": an item before a titled group. The group's bars would sit a
-//     header band below the item's, so the group drops a row.
-//   - "Models": tracks of a parallel. "Pilot farm" ends before "Robotics"
-//     starts, so the two share a row: "Pilot farm" moves down level with
-//     the "Robotics" bars, under the band that holds its title. "Soil"
-//     starts with the parallel, so it opens its own row.
+//   - "Ops": items before a titled group. The group fits after "Kickoff", so
+//     it joins the row and the items drop level with its bars, under the band
+//     that holds its title. "Handoff" spills its title past its bar, so the
+//     group after it drops a row.
+//   - "Models": tracks of a parallel do the same. "Pilot farm" ends before
+//     "Robotics" starts, so the two share a row. "Soil" starts with the
+//     parallel, so it opens its own row.
 
 roadmap orchard "Orchard sensors" start:2026-01-05 scale:1w calendar:full
 
@@ -47,9 +48,12 @@ swimlane lab "Lab"
     item pilot "Pilot sites" duration:4w
 
 swimlane ops "Ops"
-  item kickoff "Kickoff" duration:2w
+  item kickoff "Kickoff" duration:4w
   group support "Support"
     item runbook "Runbook" duration:4w
+  item handoff "Handoff to the operations team" duration:2w
+  group review "Review"
+    item retro "Retro" duration:2w
 
 swimlane models "Models"
   parallel
