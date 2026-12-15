@@ -18,6 +18,13 @@ describe('fontTextWidth', () => {
         expect(fontTextWidth('😀', 10, false, false)).toBe(10);
     });
 
+    it('counts combining marks, joiners and variation selectors as 0', () => {
+        // e + combining acute; man ZWJ woman ZWJ girl; heart + VS16
+        expect(fontTextWidth('e\u0301', 2048, false, false)).toBe(1139);
+        expect(fontTextWidth('\u{1F468}\u200D\u{1F469}\u200D\u{1F467}', 10, false, false)).toBe(30);
+        expect(fontTextWidth('\u2764\uFE0F', 10, false, false)).toBe(10);
+    });
+
     it('measures monospace at 0.6 em whatever the weight', () => {
         expect(fontTextWidth('Wi', 10, true, true)).toBeCloseTo(12, 10);
     });

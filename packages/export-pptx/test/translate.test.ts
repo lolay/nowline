@@ -455,6 +455,25 @@ describe('styled text', () => {
         expect((xml.match(/<p:sp>/g) ?? []).length).toBe(1);
     });
 
+    it('sizes a footnote superscript at the size it is written', () => {
+        // The shifted run is written at 1.6x; measuring it at 10 px let Slides wrap it.
+        const xml = run(
+            '<text x="0" y="9" font-size="10" fill="#000">Go<tspan dy="-5">1</tspan></text>',
+        ).xml;
+        const w = ((1593 + 1139) / 2048) * 10 + (1139 / 2048) * 10 * 1.6;
+        expect(Number(attr(xml, 'cx')[0]) / PX).toBeGreaterThanOrEqual(w * 1.05 - 0.001);
+    });
+
+    it('sizes text clamped up to 1 pt at the clamped size', () => {
+        const xml = run('<text x="0" y="9" font-size="1" fill="#000">Hello</text>', {
+            emuPerPx: PX * 0.05,
+        }).xml;
+        // 1 pt is 12700 EMU; the box is in slide EMU, so compare there.
+        expect(Number(attr(xml, 'cx')[0])).toBeGreaterThanOrEqual(
+            Math.floor((4667 / 2048) * 12700 * 1.05),
+        );
+    });
+
     it('sizes a mixed-size paragraph by the sum of its runs', () => {
         const xml = t('', 'abcd<tspan font-size="20">efgh</tspan>');
         // abcd at 10 px (4441 / 2048 em) and efgh at 20 px (3986 / 2048 em), plus 5 % slack.

@@ -67,13 +67,25 @@ const MONO_EM = 0.6;
 /** A character the tables lack: as wide as a CJK ideograph, so the box errs wide. */
 const UNKNOWN_EM = 1;
 
+/** Code points that draw nothing on their own: combining marks, zero-width joiners and spaces, variation selectors. */
+function isZeroWidth(cp: number): boolean {
+    return (
+        (cp >= 0x0300 && cp <= 0x036f) ||
+        (cp >= 0x200b && cp <= 0x200f) ||
+        (cp >= 0x20d0 && cp <= 0x20ff) ||
+        (cp >= 0xfe00 && cp <= 0xfe0f) ||
+        cp === 0xfeff ||
+        (cp >= 0xe0100 && cp <= 0xe01ef)
+    );
+}
+
 function advance(cp: number, bold: boolean): number {
     const table = bold ? BOLD : REGULAR;
     if (cp >= 0x20 && cp <= 0x7e) return (table[cp - 0x20] ?? 0) / UNITS_PER_EM;
     if (cp >= 0xa0 && cp <= 0xff) return (table[cp - 0xa0 + 0x5f] ?? 0) / UNITS_PER_EM;
     const extra = EXTRA.get(cp);
     if (extra) return extra[bold ? 1 : 0] / UNITS_PER_EM;
-    return UNKNOWN_EM;
+    return isZeroWidth(cp) ? 0 : UNKNOWN_EM;
 }
 
 /** The width in px of `text` at `fontSize` px in Arial (or Courier New when `mono`). */

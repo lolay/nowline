@@ -904,6 +904,25 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             return out;
         }
         const s = scaleOf(ctx.ctm);
+        /** A run's `sz` in hundredths of a point, clamped, and which bound clamped it. */
+        const runSz = (run: Run): { sz: number; clamp?: 'low' | 'high' } => {
+            let sz = Math.round((run.style.fontSize * s * emuPerPx) / 127);
+            let clamp: 'low' | 'high' | undefined;
+            if (sz < MIN_FONT_HUNDREDTHS) {
+                sz = MIN_FONT_HUNDREDTHS;
+                clamp = 'low';
+            } else if (sz > MAX_FONT_HUNDREDTHS) {
+                sz = MAX_FONT_HUNDREDTHS;
+                clamp = 'high';
+            }
+            // Office apps draw a shifted run at about 60 % of its size
+            // (LibreOffice 58 %, PowerPoint about two thirds), so a bare
+            // 8 px footnote number came out unreadable; scale it back up.
+            if (run.baseline !== 0) {
+                sz = Math.min(MAX_FONT_HUNDREDTHS, Math.round(sz * SHIFTED_RUN_SCALE));
+            }
+            return { sz, clamp };
+        };
         for (const seg of segmentsOf(el, ctx.style)) {
             // SVG's default whitespace: tabs and newlines to spaces, runs of
             // spaces collapse (across run boundaries), the ends are trimmed.
@@ -931,15 +950,17 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
 
             const fs = seg.style.fontSize * s;
             if (!(fs > 0)) continue;
-            // The real width in the font the run names, with slack: Google
-            // Slides wraps at the box edge whatever `wrap` says.
+            // The real width in the font the run names, at the size it is
+            // written (clamped, and a shifted run unshrunk so the box errs
+            // wide), with slack: Google Slides wraps at the box edge whatever
+            // `wrap` says.
             const width =
                 runs.reduce(
                     (w, r) =>
                         w +
                         fontTextWidth(
                             r.text,
-                            r.style.fontSize * s,
+                            (runSz(r).sz * 127) / emuPerPx,
                             r.style.fontWeight >= 600,
                             r.style.mono,
                         ),
@@ -963,20 +984,9 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             for (const run of runs) {
                 const fill = paint(run.style.fill);
                 if (!fill) continue;
-                let sz = Math.round((run.style.fontSize * s * emuPerPx) / 127);
-                if (sz < MIN_FONT_HUNDREDTHS) {
-                    sz = MIN_FONT_HUNDREDTHS;
-                    low = true;
-                } else if (sz > MAX_FONT_HUNDREDTHS) {
-                    sz = MAX_FONT_HUNDREDTHS;
-                    high = true;
-                }
-                // Office apps draw a shifted run at about 60 % of its size
-                // (LibreOffice 58 %, PowerPoint about two thirds), so a bare
-                // 8 px footnote number came out unreadable; scale it back up.
-                if (run.baseline !== 0) {
-                    sz = Math.min(MAX_FONT_HUNDREDTHS, Math.round(sz * SHIFTED_RUN_SCALE));
-                }
+                const { sz, clamp } = runSz(run);
+                if (clamp === 'low') low = true;
+                if (clamp === 'high') high = true;
                 const attrs =
                     `sz="${sz}"${run.style.fontWeight >= 600 ? ' b="1"' : ''}` +
                     `${run.style.italic ? ' i="1"' : ''}` +
