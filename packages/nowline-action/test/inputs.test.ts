@@ -14,6 +14,19 @@ const INPUT_KEYS = [
     'INPUT_NOW',
     'INPUT_ARGS',
     'INPUT_CLI-VERSION',
+    'INPUT_WIDTH',
+    'INPUT_SCALE',
+    'INPUT_LOCALE',
+    'INPUT_TIMEZONE',
+    'INPUT_NO-LINKS',
+    'INPUT_STRICT',
+    'INPUT_NO-INCLUDES',
+    'INPUT_USE-SYSTEM-FONTS',
+    'INPUT_HEADLESS',
+    'INPUT_ASSET-ROOT',
+    'INPUT_INCLUDE-ROOT',
+    'INPUT_FONT-SANS',
+    'INPUT_FONT-MONO',
 ];
 
 function setInputs(values: Record<string, string>): void {
@@ -65,7 +78,7 @@ describe('parseInputs', () => {
         expect(parsed.files).toBe('**/*.md');
         expect(parsed.outputDir).toBe('.nowline/');
         expect(parsed.format).toBe('svg');
-        // Unset, not 'light': the Action passes -t only when it is given, so
+        // Unset, not 'light': the Action passes --theme only when it is given, so
         // a .nowlinerc theme applies and the CLI supplies its own default.
         expect(parsed.theme).toBeUndefined();
     });

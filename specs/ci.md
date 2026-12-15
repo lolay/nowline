@@ -32,7 +32,7 @@ On a PR, a docs-only change skips every job in that table except `changes`, the 
 
 `changelog.yml` reads the PR's labels from the API, not the event payload, and has no concurrency group. A PR opened and labelled within a second starts two runs; cancelling one left a cancelled run as the latest `Changelog` result, and the required check then blocked the merge.
 
-`make ci` is lint, build, typecheck and test, and equals `make pre-commit`, so a local gate run matches the canonical cell exactly. `make ci-platform` is `build-fast` plus the Vitest suites, with no lint, typecheck or render.
+`make ci` is lint (Biome, then the GitHub Action's flag-parity check, which needs no build), build, typecheck and test, and equals `make pre-commit`, so a local gate run matches the canonical cell exactly. `make ci-platform` is `build-fast` plus the Vitest suites, with no lint, typecheck or render.
 
 Before a push, an agent runs `make pre-push`, not `make ci`: lint, `build-fast`, typecheck, and the Vitest suites of the packages the branch changed plus their dependents (`scripts/test-affected.sh`, which runs every suite when a change outside `packages/` could feed a test). CI runs the full gate on every push anyway, so running all of it locally first only doubled the wait; the checks kept are the ones that fail a push most often and cost seconds.
 

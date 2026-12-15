@@ -106,8 +106,9 @@ build: ## Build every package and render examples/ + tests/ to SVG
 build-fast: ## Build every package but skip rendering examples/ + tests/ (inner dev loop)
 	NOWLINE_SKIP_RENDER=1 pnpm build
 
-lint: ## Static check: biome lint + format-drift + import organization (no writes)
+lint: ## Static check: biome lint + format-drift + import organization (no writes), then action flag parity
 	pnpm check
+	node packages/nowline-action/scripts/check-flag-parity.mjs
 
 format: ## Auto-fix formatting, lint, and import order (biome check --write)
 	pnpm check:fix

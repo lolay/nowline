@@ -79,7 +79,7 @@ pipeline that artifact is built in a separate CI job and handed over — see
 | `init` | Install workspace dependencies from the frozen lockfile (`pnpm install --frozen-lockfile`) |
 | `build` | Build every package and render `examples/` + `tests/` to SVG (`pnpm build`) |
 | `build-fast` | Build every package but skip rendering `examples/` + `tests/` — the inner dev loop (`NOWLINE_SKIP_RENDER=1 pnpm build`) |
-| `lint` | Static check: biome lint + format-drift + import organization, no writes (`pnpm check`) |
+| `lint` | Static check: biome lint + format-drift + import organization, no writes (`pnpm check`), then the GitHub Action's flag-parity check (`packages/nowline-action/scripts/check-flag-parity.mjs`: every long CLI flag is an action input of the same name or a listed exception; needs no build) |
 | `format` | Auto-fix formatting, lint, and import order (`pnpm check:fix`) |
 | `typecheck` | Type-check the packages that opt in (`pnpm typecheck`). Needs a prior `build`: several packages resolve sibling `@nowline/*` types from `dist/` |
 | `test` | Run every package's Vitest suite (`pnpm -r test`) and the `node:test` specs under `scripts/gallery/test/` and `scripts/test/` (the latter guards the `engines` floors); depends on `build` |
