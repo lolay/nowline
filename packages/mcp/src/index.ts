@@ -7,7 +7,7 @@
 //   http   (--port <N>)               Streamable HTTP transport on localhost:<N>
 //
 // Usage:
-//   npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills] [--version]
+//   npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills] [--no-local-files] [--version]
 //
 // Spec: specs/mcp.md.
 
@@ -18,6 +18,7 @@ function parseArgs(argv: string[]): {
     root?: string;
     port?: string;
     skills: boolean;
+    localFiles: boolean;
     help: boolean;
     version: boolean;
 } {
@@ -25,6 +26,7 @@ function parseArgs(argv: string[]): {
     let root: string | undefined;
     let port: string | undefined;
     let skills = true;
+    let localFiles = true;
     let help = false;
     let version = false;
     for (let i = 0; i < args.length; i++) {
@@ -34,16 +36,18 @@ function parseArgs(argv: string[]): {
             port = args[++i];
         } else if (args[i] === '--no-skills') {
             skills = false;
+        } else if (args[i] === '--no-local-files') {
+            localFiles = false;
         } else if (args[i] === '-h' || args[i] === '--help') {
             help = true;
         } else if (args[i] === '--version' || args[i] === '-v') {
             version = true;
         }
     }
-    return { root, port, skills, help, version };
+    return { root, port, skills, localFiles, help, version };
 }
 
-const { root, port, skills, help, version } = parseArgs(process.argv);
+const { root, port, skills, localFiles, help, version } = parseArgs(process.argv);
 
 if (version) {
     process.stdout.write(`${MCP_VERSION}\n`);
@@ -64,6 +68,9 @@ if (help) {
             '                  When omitted, uses stdio transport (default).',
             '  --no-skills     Do not serve the roadmap Agent Skill through MCP. The',
             '                  Nowline plugin passes this; it has its own copy.',
+            '  --no-local-files',
+            '                  Hosted mode: no file tools, no path or output arguments,',
+            '                  every export returned inline, no Agent Skill.',
             '  --version, -v   Print version and exit.',
             '  --help, -h      Show this help.',
             '',
@@ -73,7 +80,7 @@ if (help) {
 }
 
 try {
-    await startMcpServer({ root, port, skills });
+    await startMcpServer({ root, port, skills, localFiles });
 } catch (err) {
     if (!(err instanceof InvalidPortError)) throw err;
     process.stderr.write(`nowline-mcp: ${err.message}\n`);

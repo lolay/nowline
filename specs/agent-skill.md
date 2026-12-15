@@ -131,7 +131,7 @@ Runs in one session on Sonnet high, after m1 and m2 merge.
 - More than one skill, until the one description demonstrably mis-triggers.
 - Scripts or executables in the skill.
 - Replacing the MCP prompts, resources or `instructions`: clients without skills still need them.
-- Serving the skill from anywhere but this repo and `@nowline/mcp` (the [OSS boundary](../AGENTS.md#oss-boundary-invariant) holds; Nowline Pro may serve its own).
+- Serving the skill from anywhere but this repo and `@nowline/mcp` (the [OSS boundary](../AGENTS.md#oss-boundary-invariant) holds; the hosted Nowline server may serve its own).
 
 ## Open questions
 

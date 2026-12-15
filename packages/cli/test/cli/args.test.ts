@@ -223,6 +223,11 @@ describe('parseArgv — MCP install', () => {
         expect(parseArgv(['--mcp', '--no-skills']).noSkills).toBe(true);
     });
 
+    it('--no-local-files is off unless given', () => {
+        expect(parseArgv(['--mcp']).noLocalFiles).toBe(false);
+        expect(parseArgv(['--mcp', '--no-local-files']).noLocalFiles).toBe(true);
+    });
+
     it('leaves --scope and --server undefined when omitted', () => {
         const r = parseArgv(['--mcp-install']);
         expect(r.scope).toBeUndefined();

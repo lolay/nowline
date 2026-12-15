@@ -114,7 +114,7 @@ Deviating on any row forfeits the byte-identity guarantee for that export.
 | `@nowline/mcp` (OSS) | Node (`npx`) | Imports `@nowline/export` directly, fully in-process — **no CLI shell-out** (see [`mcp.md`](./mcp.md)). Same runtime, same `HostEnv` as the CLI. |
 | `vscode-extension` | Node (extension host) | Imports `@nowline/export`; `in-process.ts` is its thin `HostEnv`. The preview "Save PNG" path delegates to the kernel so it matches "Export…". |
 | Free / Pro web apps | Browser | Import `@nowline/export`; browser `HostEnv` fetches `resvg.wasm` + bundled fonts. Canonical export uses `@resvg/resvg-wasm`, not `<canvas>`. Owned by [`app/specs/export-determinism.md`](https://github.com/lolay/nowline-commercial/blob/main/app/specs/export-determinism.md) in `lolay/nowline-commercial`. |
-| Nowline Pro MCP / REST API | Go (`api/` in `lolay/nowline-commercial`) | Cannot import the JS kernel (Go-only, single sanctioned subprocess). Achieves byte-identity structurally by shelling out to the **same pinned `nowline` CLI binary** that uses the kernel. Owned by [`api/specs/mcp.md`](https://github.com/lolay/nowline-commercial/blob/main/api/specs/mcp.md) in `lolay/nowline-commercial`. |
+| Hosted Nowline MCP server (`https://mcp.nowline.io/mcp`) and the Pro REST API | Go (proprietary side) | Cannot import the JS kernel (Go-only). Achieves byte-identity structurally by running the **same pinned `nowline` CLI binary** that uses the kernel: for the anonymous MCP tools, that binary's own `--mcp --no-local-files` server ([`mcp.md`](./mcp.md) § Hosted mode). Owned on the proprietary side. |
 
 Eight of the nine formats run in the browser: `json`, `svg`, `html`, `mermaid`,
 `msproj`, `xlsx`, `pptx` and `png`. `pdf` is Node-only by decision (PDFKit, `node:stream`
@@ -275,4 +275,4 @@ and it is clearly labelled as such in [`specs/ide.md`](./ide.md).
 - OSS MCP in-process surface: [`mcp.md`](./mcp.md)
 - Font resolution chain: `packages/export-core/src/fonts/resolve.ts`
 - Web app surfaces: [`app/specs/export-determinism.md`](https://github.com/lolay/nowline-commercial/blob/main/app/specs/export-determinism.md) in `lolay/nowline-commercial`
-- Nowline Pro MCP / API surfaces: [`api/specs/mcp.md`](https://github.com/lolay/nowline-commercial/blob/main/api/specs/mcp.md) in `lolay/nowline-commercial`
+- The hosted Nowline MCP server: [`mcp.md`](./mcp.md) § Hosted mode and § Hosted server; the Pro API is specified on the proprietary side

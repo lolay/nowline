@@ -24,6 +24,12 @@ export interface StartMcpServerOptions {
     port?: string;
     /** Serve the bundled skill through the Skills extension. Defaults to true; `--no-skills` passes false. */
     skills?: boolean;
+    /**
+     * Run without local file access (the hosted mode). Defaults to true; `--no-local-files` passes false.
+     * Registers no file tools, takes no `path` or `output`, returns every export inline, and never asks
+     * the client for roots.
+     */
+    localFiles?: boolean;
     /** `serverInfo.version`. Defaults to the @nowline/mcp package version. */
     version?: string;
     /** The streams stdio serves over. Defaults to the process's own; tests pass a pair. */
@@ -50,11 +56,12 @@ export function parsePort(raw: string): number {
     return port;
 }
 
-/** The {@link createMcpServer} options for a given `--root`, version and `--no-skills`. */
+/** The {@link createMcpServer} options for a given `--root`, version, `--no-skills` and `--no-local-files`. */
 export function mcpServerOptions(
     root: string | undefined,
     version?: string,
     skills?: boolean,
+    localFiles?: boolean,
 ): McpServerOptions {
     // Expand mcpb tokens (${HOME}, ~, env vars) so a literal default from the
     // .mcpb directory picker resolves to a real path.
@@ -64,6 +71,7 @@ export function mcpServerOptions(
         rootConfigured: allowedRoot !== undefined,
         version: version ?? MCP_VERSION,
         ...(skills === false ? { skills: false } : {}),
+        ...(localFiles === false ? { localFiles: false } : {}),
     };
 }
 
@@ -102,7 +110,7 @@ class ClosingStdioTransport extends StdioServerTransport {
  */
 export async function startMcpServer(opts: StartMcpServerOptions = {}): Promise<void> {
     const port = opts.port === undefined ? undefined : parsePort(opts.port);
-    const serverOptions = mcpServerOptions(opts.root, opts.version, opts.skills);
+    const serverOptions = mcpServerOptions(opts.root, opts.version, opts.skills, opts.localFiles);
 
     // One factory per transport. Nothing it builds differs by protocol era (the
     // tool handlers read the era from each request); the two differ in one

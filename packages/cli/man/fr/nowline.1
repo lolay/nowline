@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:1a57e72bd7cae80335f46f63d160adc960502716fa5d3f86b0924266f78bce25
+.\" translated-from: nowline.1 sha256:48baadd7039ef97ade375132175a24057fa825fd26374506abe8f52030dd93b9
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -34,6 +34,7 @@
 .Fl -mcp
 .Op Fl -root Ar rép
 .Op Fl -no-skills
+.Op Fl -no-local-files
 .Nm
 .Fl -mcp-install
 .Op Ar client
@@ -589,6 +590,18 @@ Ne sert pas l'Agent Skill
 .Sy roadmap
 par MCP.
 Le plugin Nowline passe cette option, car il embarque sa propre copie de l'Agent Skill.
+.It Fl -no-local-files
+Exécute le serveur MCP sans accès aux fichiers locaux, comme le fait le serveur hébergé.
+Il n'enregistre aucun outil de fichiers, n'accepte ni l'argument
+.Sy path
+ni l'argument
+.Sy output ,
+refuse les fichiers
+.Sy include
+et les ressources, et renvoie chaque export dans la réponse.
+Il ne sert pas l'Agent Skill
+.Sy roadmap .
+Le serveur ne demande jamais ses racines au client.
 .It Fl -scope Ar portée
 Où
 .Fl -mcp-install

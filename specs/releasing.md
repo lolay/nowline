@@ -268,31 +268,32 @@ This section is the canonical record for how Nowline MCP artifacts are named and
 
 **Two independent levers:**
 
-- **Publishing id (stable):** every OSS MCP artifact uses the bare `nowline` id, never suffixed (no `-oss`). The hosted server uses `nowline-pro` on every channel.
-- **Display name:** "Nowline" for OSS, permanently (no "OSS" suffix, before or after Pro ships); "Nowline Pro" for the hosted server, matching the `pro.nowline.io` web app. Enterprise naming is deferred.
+- **Publishing id (stable):** every OSS MCP artifact uses the bare `nowline` id, never suffixed (no `-oss`). The hosted server uses `nowline-cloud` on every channel. The OSS display name changed to "Nowline Local" and its ids did not, so existing installs keep working.
+- **Display name:** "Nowline Local" for the OSS server (no "OSS" suffix); "Nowline" for the hosted server at `https://mcp.nowline.io/mcp`, which is free to add with no account and signs in lazily for its Pro tools. Enterprise naming is deferred.
 
 **Concrete ids per channel:**
 
-| Channel | OSS id | Pro id | Notes |
+| Channel | OSS id (Nowline Local) | Hosted id (Nowline) | Notes |
 |---------|--------|--------|-------|
-| npm | `@nowline/mcp` | n/a (Go server) | OSS package; Pro is remote-only |
-| Public MCP registry | `io.nowline/nowline` | `io.nowline/nowline-pro` | |
-| Claude Desktop Extensions | `name: nowline` (`.mcpb` manifest) | n/a | Pro is remote; no `.mcpb` |
-| Anthropic's directory (plugins and connectors) | n/a | `nowline-pro` | OSS isn't submitted; it lists only in this repo's marketplace |
-| Cursor Marketplace | `nowline` (local) | `nowline-pro` (remote OAuth) | One store, two listings |
-| VS Code MCP gallery | `nowline` (local) | `nowline-pro` (remote OAuth) | Sourced from public MCP registry |
-| Gemini CLI extension | `name: nowline` | `name: nowline-pro` | Separate extension, shipped from the proprietary side |
-| Agent plugin | `nowline` (`nowline@nowline`, repo marketplace) | `nowline-pro` (proprietary side only) | Plugins sharing a name can't be installed side by side; see [`specs/mcp.md`](./mcp.md) § Plugin bundle |
+| npm | `@nowline/mcp` | n/a (Go server) | OSS package; the hosted server is remote-only |
+| Public MCP registry | `io.nowline/nowline` | `io.nowline/nowline-cloud` | |
+| Claude Desktop Extensions | `name: nowline` (`.mcpb` manifest, display name "Nowline Local") | n/a | The hosted server is remote; no `.mcpb` |
+| Anthropic's directory (plugins and connectors) | n/a | `nowline-cloud` | OSS isn't submitted; it lists only in this repo's marketplace |
+| Cursor Marketplace | `nowline` (local) | `nowline-cloud` (remote) | One store, two listings |
+| VS Code MCP gallery | `nowline` (local) | `nowline-cloud` (remote) | Sourced from public MCP registry |
+| Gemini CLI extension | `name: nowline` | `name: nowline-cloud` | Separate extension, shipped from the proprietary side |
+| Agent plugin | `nowline` (`nowline@nowline`, repo marketplace) | `nowline-cloud` (proprietary side only) | Plugins sharing a name can't be installed side by side; see [`specs/mcp.md`](./mcp.md) § Plugin bundle |
 
 **Hard rules:**
 - OSS stays `@nowline/mcp` (Apache-2.0) on npm + public MCP registry (`io.nowline/nowline`) + `.mcpb` (`name: nowline`).
-- The Pro artifact and any bundle that wires it are proprietary "Nowline Pro" artifacts shipped only from the proprietary side — never from `lolay/nowline`, and never listed in this repo's plugin marketplace.
-- The OSS/Pro tool contract is [`specs/mcp-tool-names.md`](./mcp-tool-names.md): the names, which tools match across the two servers, and which Pro redefines. Only the server display name + id differ.
+- The hosted artifact and any bundle that wires it are proprietary artifacts shipped only from the proprietary side, never from `lolay/nowline`, and never listed in this repo's plugin marketplace. The listing ids (`nowline-cloud`, `io.nowline/nowline-cloud`) stay changeable until a listing is first published.
+- The OSS/hosted tool contract is [`specs/mcp-tool-names.md`](./mcp-tool-names.md): the names, which tools the hosted server serves anonymously ("same") and which only behind sign-in ("redefined"). Only the server display name + id differ.
+- The hosted server runs a released CLI in `--no-local-files` mode ([`specs/mcp.md`](./mcp.md) § Hosted mode), so a CLI release is what ships a new hosted tool surface. The hosted side pulls that release; this repo never pushes to it.
 - Do NOT re-publish or rename the already-published `.vsix` (`nowline.vscode-nowline`) or Cursor extension to apply this convention. It is a going-forward-only change.
 
 **Operand-first descriptions on every listing (regardless of phase):**
 - OSS: "Create and edit your roadmaps in a plain-text format."
-- Pro: "Reads/writes your Nowline roadmaps in the cloud. Requires a Nowline Pro account."
+- Hosted: "Validates, renders and exports your Nowline roadmaps in chat, with no account. Sign in to save and search them in the cloud."
 
 See [`specs/mcp.md`](./mcp.md) and [`specs/cli-distribution.md`](./cli-distribution.md) § MCP distribution for the full harness coverage matrix.
 

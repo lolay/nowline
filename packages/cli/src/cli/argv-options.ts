@@ -56,6 +56,7 @@ export const ARGV_OPTIONS = {
     // MCP
     root: { type: 'string' },
     'no-skills': { type: 'boolean' },
+    'no-local-files': { type: 'boolean' },
     scope: { type: 'string' },
     server: { type: 'string' },
 
