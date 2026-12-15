@@ -1,5 +1,5 @@
 // Integration tests for the m2c export formats: html, mermaid, msproj,
-// png, pdf, xlsx. Each spins up the built CLI from `dist/` and asserts the
+// png, pdf, xlsx, pptx. Each spins up the built CLI from `dist/` and asserts the
 // resulting bytes carry the format's magic / shape, the file is written
 // where requested, and exit code is 0.
 
@@ -222,6 +222,62 @@ describeBuilt('m2c — XLSX', () => {
             const r = await runCliBuilt([sampleInput, '-o', 'report.xlsx'], { cwd: dir });
             expect(r.exitCode).toBe(0);
             expect(existsSync(path.join(dir, 'report.xlsx'))).toBe(true);
+        });
+    });
+});
+
+describeBuilt('m2c — PPTX', () => {
+    it('-f pptx writes a one-slide zip package (PK signature)', async () => {
+        await withTempDir(async (dir) => {
+            const r = await runCliBuilt([sampleInput, '-f', 'pptx', '-o', 'deck.pptx'], {
+                cwd: dir,
+            });
+            expect(r.exitCode).toBe(0);
+            const bytes = await fs.readFile(path.join(dir, 'deck.pptx'));
+            expect(bytes[0]).toBe(0x50); // P
+            expect(bytes[1]).toBe(0x4b); // K
+            expect(bytes[2]).toBe(0x03);
+            expect(bytes[3]).toBe(0x04);
+            expect(Buffer.from(bytes).includes('ppt/slides/slide1.xml')).toBe(true);
+        });
+    });
+
+    it('-o deck.pptx infers pptx format, and -f powerpoint names it', async () => {
+        await withTempDir(async (dir) => {
+            const inferred = await runCliBuilt([sampleInput, '-o', 'deck.pptx'], { cwd: dir });
+            expect(inferred.exitCode).toBe(0);
+            expect(existsSync(path.join(dir, 'deck.pptx'))).toBe(true);
+            const aliased = await runCliBuilt([sampleInput, '-f', 'powerpoint', '-o', 'a'], {
+                cwd: dir,
+            });
+            expect(aliased.exitCode).toBe(0);
+            expect(existsSync(path.join(dir, 'a.pptx'))).toBe(true);
+        });
+    });
+
+    it('--page-size changes the slide', async () => {
+        await withTempDir(async (dir) => {
+            const def = await runCliBuilt([sampleInput, '-o', 'def.pptx'], { cwd: dir });
+            const a4 = await runCliBuilt([sampleInput, '-o', 'a4.pptx', '--page-size', 'a4'], {
+                cwd: dir,
+            });
+            expect(def.exitCode).toBe(0);
+            expect(a4.exitCode).toBe(0);
+            const defBytes = await fs.readFile(path.join(dir, 'def.pptx'));
+            const a4Bytes = await fs.readFile(path.join(dir, 'a4.pptx'));
+            expect(a4Bytes.equals(defBytes)).toBe(false);
+        });
+    });
+
+    it('a slide outside 1 to 56 in is an input error (exit 2), not an output error', async () => {
+        await withTempDir(async (dir) => {
+            const r = await runCliBuilt(
+                [sampleInput, '-f', 'pptx', '-o', 'huge.pptx', '--page-size', '60x10in'],
+                { cwd: dir },
+            );
+            expect(r.exitCode).toBe(2);
+            expect(r.stderr).toMatch(/PowerPoint's limits/);
+            expect(existsSync(path.join(dir, 'huge.pptx'))).toBe(false);
         });
     });
 });

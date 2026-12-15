@@ -7,6 +7,7 @@ export type OutputFormat =
     | 'html'
     | 'mermaid'
     | 'xlsx'
+    | 'pptx'
     | 'msproj'
     | 'json'
     | 'nowline';
@@ -22,7 +23,7 @@ const TEXT_FORMATS: ReadonlySet<OutputFormat> = new Set([
     'nowline',
 ]);
 
-const BINARY_FORMATS: ReadonlySet<OutputFormat> = new Set(['png', 'pdf', 'xlsx']);
+const BINARY_FORMATS: ReadonlySet<OutputFormat> = new Set(['png', 'pdf', 'xlsx', 'pptx']);
 
 export const ALL_OUTPUT_FORMATS: readonly OutputFormat[] = [
     'svg',
@@ -31,6 +32,7 @@ export const ALL_OUTPUT_FORMATS: readonly OutputFormat[] = [
     'html',
     'mermaid',
     'xlsx',
+    'pptx',
     'msproj',
     'json',
     'nowline',
@@ -53,6 +55,8 @@ const FORMAT_ALIASES: Readonly<Record<string, OutputFormat>> = {
     markdown: 'mermaid',
     excel: 'xlsx',
     'ms-excel': 'xlsx',
+    powerpoint: 'pptx',
+    'ms-powerpoint': 'pptx',
 };
 
 export function normalizeFormatAlias(raw: string): string {
@@ -81,6 +85,7 @@ const EXTENSION_MAP: ReadonlyMap<string, OutputFormat> = new Map<string, OutputF
     ['.md', 'mermaid'],
     ['.markdown', 'mermaid'],
     ['.xlsx', 'xlsx'],
+    ['.pptx', 'pptx'],
     ['.json', 'json'],
     ['.nowline', 'nowline'],
 ]);
@@ -92,6 +97,7 @@ const CANONICAL_EXTENSION: Readonly<Record<OutputFormat, string>> = {
     html: '.html',
     mermaid: '.md',
     xlsx: '.xlsx',
+    pptx: '.pptx',
     msproj: '.xml',
     json: '.json',
     nowline: '.nowline',

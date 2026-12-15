@@ -48,8 +48,8 @@ is a CLI that processes simple human readable
 .Pa .nowline
 files that define a roadmap, not a Gantt chart.
 The primary artifact is an SVG, but it also generates many other
-artifacts including PNG, PDF, HTML, Markdown+Mermaid, XLSX, MS Project
-XML.
+artifacts including PNG, PDF, HTML, Markdown+Mermaid, XLSX, PowerPoint,
+MS Project XML.
 .Pp
 This page documents the CLI.
 For the file format, see
@@ -232,7 +232,7 @@ Any other value exits with status 2.
 .Bl -tag -width Fl
 .It Fl f , -format Ar fmt
 Output format:
-.Sy svg , png , pdf , html , mermaid , xlsx , msproj , json , nowline .
+.Sy svg , png , pdf , html , mermaid , xlsx , pptx , msproj , json , nowline .
 Default: inferred from
 .Fl o
 extension, else
@@ -442,7 +442,7 @@ Cannot be combined with
 .Sh FORMAT-SPECIFIC OPTIONS
 .Bl -tag -width Fl
 .It Fl -page-size Ar size
-PDF page size: preset
+PDF page size and PowerPoint slide size: preset
 .Pq Sy letter , legal , tabloid , ledger , a1 No \(en Sy a5 , b3 No \(en Sy b5 ,
 .Sy content
 for auto-fit, or
@@ -450,14 +450,21 @@ for auto-fit, or
 for custom (e.g.
 .Sy 8.5x11in , 210x297mm ) .
 Default:
-.Sy letter .
+.Sy letter
+for PDF,
+.Sy 13.333x7.5in
+for PowerPoint, whose slides must be 1 to 56 inches each way
+(exit 2 otherwise).
 .It Fl -orientation Ar name
-PDF orientation:
+PDF and PowerPoint orientation:
 .Sy portrait | landscape | auto .
 Default:
-.Sy auto .
+.Sy auto
+for PDF,
+.Sy landscape
+for PowerPoint.
 .It Fl -margin Ar length
-PDF page margin.
+PDF and PowerPoint page margin.
 Bare numbers are points; length suffixes
 .Pq Sy in , mm , cm
 are accepted.

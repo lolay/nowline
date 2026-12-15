@@ -84,6 +84,9 @@ importers:
       '@nowline/export-png':
         specifier: workspace:*
         version: link:../export-png
+      '@nowline/export-pptx':
+        specifier: workspace:*
+        version: link:../export-pptx
       '@nowline/export-xlsx':
         specifier: workspace:*
         version: link:../export-xlsx
@@ -214,6 +217,9 @@ importers:
       '@nowline/export-png':
         specifier: workspace:*
         version: link:../export-png
+      '@nowline/export-pptx':
+        specifier: workspace:*
+        version: link:../export-pptx
       '@nowline/export-xlsx':
         specifier: workspace:*
         version: link:../export-xlsx

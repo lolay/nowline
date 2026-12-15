@@ -7,7 +7,7 @@ output for the same source, the same render inputs, and the same pinned
 toolchain version.** A `.nowline` file exported to PDF from the CLI, the VS
 Code extension, the `@nowline/mcp` server, the Free web app, or the Pro web
 app yields the same bytes — same SHA-256. The same holds for SVG, PNG, HTML,
-Mermaid, XLSX, MS Project XML, and canonical JSON.
+Mermaid, XLSX, PowerPoint, MS Project XML, and canonical JSON.
 
 This is a hard design precedent, not an aspiration. New surfaces inherit it;
 they do not get to re-implement export.
@@ -54,7 +54,7 @@ out* is a determinism leak and a precedent violation.
 
 ## The shared kernel: `@nowline/export`
 
-All eight formats are produced by one package, `@nowline/export`
+All nine formats are produced by one package, `@nowline/export`
 (`packages/export/`). It owns the full pipeline — parse → resolve includes →
 layout → `renderSvg` → format exporter — and is the **only** code path to an
 exported artifact. No surface re-implements any stage.
@@ -116,8 +116,8 @@ Deviating on any row forfeits the byte-identity guarantee for that export.
 | Free / Pro web apps | Browser | Import `@nowline/export`; browser `HostEnv` fetches `resvg.wasm` + bundled fonts. Canonical export uses `@resvg/resvg-wasm`, not `<canvas>`. Owned by [`app/specs/export-determinism.md`](https://github.com/lolay/nowline-commercial/blob/main/app/specs/export-determinism.md) in `lolay/nowline-commercial`. |
 | Nowline Pro MCP / REST API | Go (`api/` in `lolay/nowline-commercial`) | Cannot import the JS kernel (Go-only, single sanctioned subprocess). Achieves byte-identity structurally by shelling out to the **same pinned `nowline` CLI binary** that uses the kernel. Owned by [`api/specs/mcp.md`](https://github.com/lolay/nowline-commercial/blob/main/api/specs/mcp.md) in `lolay/nowline-commercial`. |
 
-Seven of the eight formats run in the browser: `json`, `svg`, `html`, `mermaid`,
-`msproj`, `xlsx` and `png`. `pdf` is Node-only by decision (PDFKit, `node:stream`
+Eight of the nine formats run in the browser: `json`, `svg`, `html`, `mermaid`,
+`msproj`, `xlsx`, `pptx` and `png`. `pdf` is Node-only by decision (PDFKit, `node:stream`
 and the Node font resolver), so a web app that needs a PDF has to get it from a
 Node surface. The Node-only pieces of `@nowline/export-core` (the font resolver,
 `resolveFonts`) sit behind the `@nowline/export-core/fonts/node` subpath, so
