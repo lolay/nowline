@@ -39,6 +39,7 @@ export async function nowlineFiles(dir: string): Promise<string[]> {
 export async function renderFile(
     relPath: string,
     theme: 'light' | 'dark' | 'grayscale' = 'light',
+    renderOptions: { noLinks?: boolean } = {},
 ): Promise<string> {
     services ??= createNowlineServices();
     const sourcePath = path.join(REPO_ROOT, relPath);
@@ -56,5 +57,33 @@ export async function renderFile(
         layout: { theme, today: FIXED_TODAY },
     });
     if (stage.kind !== 'staged') throw new Error(`${relPath} did not stage (${stage.kind})`);
+    return renderSvg(stage.model, { assetResolver, logo: stage.logo, ...renderOptions });
+}
+
+/**
+ * Renders `source` (a `.nowline` text) with `assets` served by reference
+ * (`logo:"./logo.png"` finds `logo.png`): for inputs the corpus has none of,
+ * such as a raster logo.
+ */
+export async function renderSource(
+    source: string,
+    assets: Record<string, { bytes: Uint8Array; mime: string }>,
+): Promise<string> {
+    services ??= createNowlineServices();
+    const sourcePath = path.join(REPO_ROOT, 'tests', 'virtual.nowline');
+    const assetResolver: AssetResolver = async (ref) => {
+        const asset = assets[path.basename(ref)];
+        if (!asset) throw new Error(`no asset ${ref}`);
+        return asset;
+    };
+    const stage = await stageRoadmap({
+        source,
+        sourcePath,
+        services,
+        readSource: (p) => fs.readFile(p, 'utf-8'),
+        assetResolver,
+        layout: { theme: 'light', today: FIXED_TODAY },
+    });
+    if (stage.kind !== 'staged') throw new Error(`virtual source did not stage (${stage.kind})`);
     return renderSvg(stage.model, { assetResolver, logo: stage.logo });
 }

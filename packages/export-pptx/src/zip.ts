@@ -9,11 +9,16 @@
 
 import { zipSync } from 'fflate';
 
-export function zipParts(parts: Readonly<Record<string, string>>, generated: Date): Uint8Array {
+export function zipParts(
+    parts: Readonly<Record<string, string | Uint8Array>>,
+    generated: Date,
+): Uint8Array {
     const encoder = new TextEncoder();
     // Entry order is insertion order into the object `zipSync` receives.
     const entries: Record<string, Uint8Array> = {};
-    for (const [path, text] of Object.entries(parts)) entries[path] = encoder.encode(text);
+    for (const [path, data] of Object.entries(parts)) {
+        entries[path] = typeof data === 'string' ? encoder.encode(data) : data;
+    }
     const mtime = new Date(
         generated.getUTCFullYear(),
         generated.getUTCMonth(),

@@ -25,15 +25,27 @@ export function escapeAttr(text: string): string {
     return escapeXml(text).replace(/"/g, '&quot;');
 }
 
-interface Relationship {
+export interface Relationship {
     id: string;
     type: string;
     target: string;
+    /** `External` for a target outside the package (a hyperlink). */
+    mode?: 'External';
 }
+
+/** Relationship type URIs: `R` of the design's relationships table. */
+export const REL_TYPE = {
+    hyperlink: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink',
+    image: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image',
+} as const;
 
 function relationships(items: readonly Relationship[]): string {
     const body = items
-        .map((r) => `<Relationship Id="${r.id}" Type="${r.type}" Target="${r.target}"/>`)
+        .map(
+            (r) =>
+                `<Relationship Id="${r.id}" Type="${r.type}" Target="${escapeAttr(r.target)}"` +
+                `${r.mode ? ` TargetMode="${r.mode}"` : ''}/>`,
+        )
         .join('');
     return `${DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${body}</Relationships>`;
 }
@@ -72,14 +84,23 @@ const OVERRIDES: ReadonlyArray<readonly [string, string]> = [
     ['/ppt/tableStyles.xml', `${CT}tableStyles+xml`],
 ];
 
-export function contentTypesXml(): string {
+/** `Default` content types for the media extensions a deck uses, in this fixed order. */
+const MEDIA_TYPES: ReadonlyArray<readonly [string, string]> = [
+    ['png', 'image/png'],
+    ['jpeg', 'image/jpeg'],
+];
+
+export function contentTypesXml(mediaExtensions: ReadonlySet<string> = new Set()): string {
+    const media = MEDIA_TYPES.filter(([ext]) => mediaExtensions.has(ext))
+        .map(([ext, type]) => `<Default Extension="${ext}" ContentType="${type}"/>`)
+        .join('');
     const overrides = OVERRIDES.map(
         ([part, type]) => `<Override PartName="${part}" ContentType="${type}"/>`,
     ).join('');
     return (
         `${DECL}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
-        '<Default Extension="xml" ContentType="application/xml"/>' +
+        `<Default Extension="xml" ContentType="application/xml"/>${media}` +
         `${overrides}</Types>`
     );
 }
@@ -242,9 +263,13 @@ export function presPropsXml(): string {
     return `${DECL}<p:presentationPr ${NS_ALL}/>`;
 }
 
+// `p:normalViewPr` must hold `p:restoredLeft` and `p:restoredTop` (ECMA-376
+// pml.xsd); an empty one makes PowerPoint offer to repair the deck.
 export function viewPropsXml(): string {
     return (
-        `${DECL}<p:viewPr ${NS_ALL}><p:normalViewPr/><p:slideViewPr><p:cSldViewPr><p:cViewPr>` +
+        `${DECL}<p:viewPr ${NS_ALL}><p:normalViewPr>` +
+        '<p:restoredLeft sz="15620"/><p:restoredTop sz="94660"/></p:normalViewPr>' +
+        '<p:slideViewPr><p:cSldViewPr><p:cViewPr>' +
         '<p:scale><a:sx n="100" d="100"/><a:sy n="100" d="100"/></p:scale><p:origin x="0" y="0"/>' +
         '</p:cViewPr></p:cSldViewPr></p:slideViewPr><p:gridSpacing cx="76200" cy="76200"/></p:viewPr>'
     );

@@ -164,6 +164,24 @@ describe.each(ERAS)('@nowline/mcp hosted mode (%s)', (era) => {
         expect(readdirSync(process.cwd())).toEqual(['secret.nowline']);
     });
 
+    it('returns a pptx inline', async () => {
+        const result = await client.callTool({
+            name: 'export_roadmap',
+            arguments: { source: MINIMAL, format: 'pptx', now: '2025-01-15' },
+        });
+        expect(result.isError).toBeFalsy();
+        const resource = result.content.find((c) => c.type === 'resource') as
+            | { resource: { mimeType: string; blob: string } }
+            | undefined;
+        expect(resource?.resource.mimeType).toContain('presentationml');
+        expect(
+            Buffer.from(resource?.resource.blob ?? '', 'base64')
+                .subarray(0, 2)
+                .toString(),
+        ).toBe('PK');
+        expect(readdirSync(process.cwd())).not.toContain('hosted-test.pptx');
+    });
+
     it('returns a share link for `source`', async () => {
         const result = await client.callTool({
             name: 'share_roadmap',

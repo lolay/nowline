@@ -28,7 +28,7 @@ SHELL := bash
 .PHONY: help init build build-fast test lint format typecheck ci ci-platform pre-commit pre-push test-affected doctor clean \
         gallery gallery-collect gallery-publish gallery-serve gallery-e2e \
         lint-workflows lint-man bundle-size gh-runs-list gh-runs-watch gh-runs-status \
-        determinism determinism-browser determinism-update mcp-app-e2e mcp-inspector-smoke mcp-claude-e2e \
+        determinism determinism-browser determinism-update pptx-preview mcp-app-e2e mcp-inspector-smoke mcp-claude-e2e \
         compile smoke smoke-action deb pack vsix pack-mcpb install-mcp-publisher bump snapshot-version release-changelog release-commit release-notes \
         changelog-check changelog-preview release-check audit \
         publish-npm publish-vscode publish-mcp-registry
@@ -172,6 +172,21 @@ gallery-publish: ## CI: add $(GALLERY_DIR)/raw to the history in $(GALLERY_DIR)/
 
 gallery-serve: ## Serve the local review gallery over http on every interface (phone/iPad on the same network)
 	node scripts/gallery/serve.mjs $(GALLERY_DIR)/site $(GALLERY_PORT)
+
+# pptx-preview: the deck as LibreOffice draws it, for a reviewer. soffice gets
+# its own profile directory so it neither waits on nor disturbs a LibreOffice
+# that is already open, and `--now` pins the date line like the review images.
+PPTX_PREVIEW_DIR ?= .scratch/pptx-preview
+NOW ?= 2026-01-05
+
+pptx-preview: ## [dev] Render a .nowline file to pptx, then to PNG with soffice --headless (FILE=<path>, optional NOW=<date>, PPTX_PREVIEW_DIR=<dir>; needs a prior build and LibreOffice)
+	@[ -n "$(FILE)" ] || { printf 'pptx-preview: set FILE=<path to a .nowline file>\n' >&2; exit 2; }
+	@command -v soffice >/dev/null 2>&1 || { printf 'soffice not found - install LibreOffice (apt-get install libreoffice-impress, brew install --cask libreoffice)\n' >&2; exit 1; }
+	@[ -f packages/cli/dist/index.js ] || { printf 'pptx-preview: packages/cli/dist/index.js is missing - run make build-fast first\n' >&2; exit 1; }
+	mkdir -p "$(PPTX_PREVIEW_DIR)"
+	node packages/cli/dist/index.js "$(FILE)" -f pptx --now "$(NOW)" -o "$(PPTX_PREVIEW_DIR)/$(basename $(notdir $(FILE))).pptx"
+	soffice -env:UserInstallation="file://$(abspath $(PPTX_PREVIEW_DIR))/.profile" --headless --convert-to png --outdir "$(PPTX_PREVIEW_DIR)" "$(PPTX_PREVIEW_DIR)/$(basename $(notdir $(FILE))).pptx"
+	@printf 'pptx-preview: %s/%s.pptx and %s/%s.png\n' "$(PPTX_PREVIEW_DIR)" "$(basename $(notdir $(FILE)))" "$(PPTX_PREVIEW_DIR)" "$(basename $(notdir $(FILE)))"
 
 doctor: ## Check required tools for this repo (read-only). MODE=default|release|ci|lint STRICT=1
 	@command -v triage >/dev/null 2>&1 || { printf 'triage not found - install: brew install lolay/tap/triage\n' >&2; exit 1; }

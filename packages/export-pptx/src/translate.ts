@@ -13,7 +13,14 @@
 
 import { estimateTextWidth } from '@nowline/layout';
 import { escapeAttr, escapeXml } from './ooxml.js';
-import { customGeometry, parsePathData, parsePoints, pointsToSegments, type Seg } from './path.js';
+import {
+    arcToSegments,
+    customGeometry,
+    parsePathData,
+    parsePoints,
+    pointsToSegments,
+    type Seg,
+} from './path.js';
 import { parseSvg, parseViewBox, type SvgElement, svgContentSize } from './svg-parse.js';
 
 export interface TranslateOptions {
@@ -71,8 +78,12 @@ function scaleOf(m: Matrix): number {
 
 type ParsedTransform = { matrix: Matrix } | { unsupported: string };
 
-/** `translate` and `scale` compose into a matrix; any other function is unsupported. */
-function parseTransform(value: string): ParsedTransform {
+/**
+ * `translate` and `scale` compose into a matrix; `rotate`, `skewX`, `skewY` and
+ * `matrix` do too when `affine` is set (nested svg content: icons and logos),
+ * and are unsupported otherwise. Any other function is unsupported.
+ */
+function parseTransform(value: string, affine: boolean): ParsedTransform {
     const call = /\s*([a-zA-Z]+)\s*\(([^)]*)\)\s*,?/y;
     let matrix: Matrix = IDENTITY;
     let i = 0;
@@ -96,6 +107,19 @@ function parseTransform(value: string): ParsedTransform {
             matrix = multiply(matrix, [1, 0, 0, 1, args[0], args[1] ?? 0]);
         } else if (fn === 'scale' && (args.length === 1 || args.length === 2)) {
             matrix = multiply(matrix, [args[0], 0, 0, args[1] ?? args[0], 0, 0]);
+        } else if (affine && fn === 'rotate' && (args.length === 1 || args.length === 3)) {
+            const a = (args[0] * Math.PI) / 180;
+            const [cx, cy] = [args[1] ?? 0, args[2] ?? 0];
+            const [cos, sin] = [Math.cos(a), Math.sin(a)];
+            matrix = multiply(matrix, [1, 0, 0, 1, cx, cy]);
+            matrix = multiply(matrix, [cos, sin, -sin, cos, 0, 0]);
+            matrix = multiply(matrix, [1, 0, 0, 1, -cx, -cy]);
+        } else if (affine && fn === 'skewX' && args.length === 1) {
+            matrix = multiply(matrix, [1, 0, Math.tan((args[0] * Math.PI) / 180), 1, 0, 0]);
+        } else if (affine && fn === 'skewY' && args.length === 1) {
+            matrix = multiply(matrix, [1, Math.tan((args[0] * Math.PI) / 180), 0, 1, 0, 0]);
+        } else if (affine && fn === 'matrix' && args.length === 6) {
+            matrix = multiply(matrix, args as unknown as Matrix);
         } else {
             return { unsupported: fn };
         }
@@ -113,6 +137,16 @@ interface Style {
     strokeOpacity: number;
     fontSize: number;
     textAnchor: string;
+    /** Multiplied down the tree; applies to both fill and stroke alpha. */
+    opacity: number;
+    fontWeight: number;
+    italic: boolean;
+    mono: boolean;
+    dash: string | undefined;
+    roundCap: boolean;
+    roundJoin: boolean;
+    /** The `color` property `currentColor` resolves to. */
+    color: string;
 }
 
 const DEFAULT_STYLE: Style = {
@@ -123,7 +157,25 @@ const DEFAULT_STYLE: Style = {
     strokeOpacity: 1,
     fontSize: 16,
     textAnchor: 'start',
+    opacity: 1,
+    fontWeight: 400,
+    italic: false,
+    mono: false,
+    dash: undefined,
+    roundCap: false,
+    roundJoin: false,
+    color: '#000000',
 };
+
+function fontWeightOf(value: string | undefined, fallback: number): number {
+    if (value === undefined) return fallback;
+    const v = value.trim();
+    if (v === 'bold') return 700;
+    if (v === 'normal') return 400;
+    if (v === 'bolder') return Math.min(900, fallback + 300);
+    if (v === 'lighter') return Math.max(100, fallback - 300);
+    return number(v) ?? fallback;
+}
 
 function number(value: string | undefined): number | undefined {
     if (value === undefined) return undefined;
@@ -136,17 +188,60 @@ function opacity(value: string | undefined): number | undefined {
     return n === undefined ? undefined : Math.max(0, Math.min(1, n));
 }
 
-function inherit(parent: Style, attrs: Record<string, string>): Style {
+/** The element's attributes with its `style="prop:value;..."` declarations laid over them. */
+function withStyleAttr(attrs: Record<string, string>): Record<string, string> {
+    if (attrs.style === undefined) return attrs;
+    const merged = { ...attrs };
+    for (const decl of attrs.style.split(';')) {
+        const at = decl.indexOf(':');
+        if (at < 0) continue;
+        const key = decl.slice(0, at).trim();
+        const value = decl.slice(at + 1).trim();
+        if (key && value) merged[key] = value;
+    }
+    return merged;
+}
+
+function inherit(parent: Style, raw: Record<string, string>): Style {
+    const attrs = withStyleAttr(raw);
     const str = (v: string | undefined, fallback: string): string =>
         v === undefined || v === 'inherit' ? fallback : v.trim();
+    const color = str(attrs.color, parent.color);
+    const paintOf = (v: string | undefined, fallback: string): string => {
+        const p = str(v, fallback);
+        return p.toLowerCase() === 'currentcolor' ? color : p;
+    };
     return {
-        fill: str(attrs.fill, parent.fill),
-        stroke: str(attrs.stroke, parent.stroke),
+        color,
+        fill: paintOf(attrs.fill, parent.fill),
+        stroke: paintOf(attrs.stroke, parent.stroke),
         strokeWidth: number(attrs['stroke-width']) ?? parent.strokeWidth,
         fillOpacity: opacity(attrs['fill-opacity']) ?? parent.fillOpacity,
         strokeOpacity: opacity(attrs['stroke-opacity']) ?? parent.strokeOpacity,
         fontSize: number(attrs['font-size']) ?? parent.fontSize,
         textAnchor: str(attrs['text-anchor'], parent.textAnchor),
+        opacity: parent.opacity * (opacity(attrs.opacity) ?? 1),
+        fontWeight: fontWeightOf(attrs['font-weight'], parent.fontWeight),
+        italic:
+            attrs['font-style'] === undefined
+                ? parent.italic
+                : /^(italic|oblique)/.test(attrs['font-style'].trim()),
+        mono:
+            attrs['font-family'] === undefined
+                ? parent.mono
+                : /monospace|\bmono\b|courier|consolas|menlo/i.test(attrs['font-family']),
+        dash:
+            attrs['stroke-dasharray'] === undefined
+                ? parent.dash
+                : attrs['stroke-dasharray'].trim(),
+        roundCap:
+            attrs['stroke-linecap'] === undefined
+                ? parent.roundCap
+                : attrs['stroke-linecap'].trim() === 'round',
+        roundJoin:
+            attrs['stroke-linejoin'] === undefined
+                ? parent.roundJoin
+                : attrs['stroke-linejoin'].trim() === 'round',
     };
 }
 
@@ -159,16 +254,26 @@ interface Box {
     cy: number;
 }
 
+/** What a shape's `p:cNvPr` carries besides id and name. */
+interface Meta {
+    /** Alt text, from the `title` of the `g` the shape sits in. */
+    descr?: string;
+    /** The slide relationship of the `a href` the shape sits inside. */
+    rid?: string;
+}
+
 interface ShapeNode {
     kind: 'shape';
     box: Box;
+    meta?: Meta;
     /** Serializes the shape with the id it is handed. */
-    xml: (id: number) => string;
+    xml: (id: number, meta: Meta) => string;
 }
 
 interface GroupNode {
     kind: 'group';
     name: string;
+    meta?: Meta;
     children: TreeNode[];
 }
 
@@ -179,9 +284,17 @@ interface Context {
     style: Style;
     /** `data-layer` of the nearest ancestor that has one. */
     layer: string | undefined;
+    /** The `a href` the element sits inside; `rid` is handed out on first use. */
+    link?: { url: string; rid?: string };
+    /** Alt text of a titled `g` without `data-id`: every shape it yields carries it. */
+    descr?: string;
+    /** The size, in the current user units, a nested `svg` without a size fills. */
+    viewport: { width: number; height: number };
+    /** Inside an icon or logo group: further `svg`s flatten and general affine transforms apply. */
+    nested?: boolean;
 }
 
-/** Elements the design assigns to m2: skipped silently in m1. */
+/** Elements the design never draws, only reads by id (`defs`, `title`, `desc`, paint servers): skipped silently. */
 const SILENT = new Set([
     'defs',
     'title',
@@ -189,17 +302,92 @@ const SILENT = new Set([
     'filter',
     'marker',
     'pattern',
-    'svg',
-    'image',
-    'ellipse',
-    'polyline',
     'linearGradient',
     'radialGradient',
     'stop',
 ]);
 
+/** A length attribute in user units: a number, or a percentage of `reference`. */
+function lengthOf(value: string | undefined, reference: number): number | undefined {
+    const n = number(value);
+    if (n === undefined) return undefined;
+    return value?.trim().endsWith('%') ? (n / 100) * reference : n;
+}
+
+/** The viewBox-to-viewport matrix of SVG 1.1 section 7.8: align, then meet or slice. */
+function viewBoxMatrix(
+    vb: { x: number; y: number; width: number; height: number },
+    width: number,
+    height: number,
+    preserveAspectRatio: string | undefined,
+): Matrix {
+    const parts = (preserveAspectRatio ?? '').trim().split(/\s+/).filter(Boolean);
+    if (parts[0] === 'defer') parts.shift();
+    const align = parts[0] ?? 'xMidYMid';
+    let kx = width / vb.width;
+    let ky = height / vb.height;
+    let tx = 0;
+    let ty = 0;
+    if (align !== 'none') {
+        const k = parts[1] === 'slice' ? Math.max(kx, ky) : Math.min(kx, ky);
+        kx = k;
+        ky = k;
+        const frac = (a: string): number => (a === 'Min' ? 0 : a === 'Max' ? 1 : 0.5);
+        const m = /^x(Min|Mid|Max)Y(Min|Mid|Max)$/.exec(align);
+        tx = (width - vb.width * k) * frac(m?.[1] ?? 'Mid');
+        ty = (height - vb.height * k) * frac(m?.[2] ?? 'Mid');
+    }
+    return [kx, 0, 0, ky, tx - vb.x * kx, ty - vb.y * ky];
+}
+
+/** Rotation or skew: the matrix no longer maps a box to a box. */
+function turned(m: Matrix): boolean {
+    return Math.abs(m[1]) > 1e-9 || Math.abs(m[2]) > 1e-9;
+}
+
+/** A rect's outline in its own space: four corners, or four arcs and lines when rounded. */
+function rectSegments(x: number, y: number, w: number, h: number, r: number): Seg[] {
+    if (!(r > 0)) {
+        return pointsToSegments(
+            [
+                [x, y],
+                [x + w, y],
+                [x + w, y + h],
+                [x, y + h],
+            ],
+            true,
+        );
+    }
+    return [
+        { t: 'M', x: x + r, y },
+        { t: 'L', x: x + w - r, y },
+        ...arcToSegments(x + w - r, y, r, r, 0, 0, 1, x + w, y + r),
+        { t: 'L', x: x + w, y: y + h - r },
+        ...arcToSegments(x + w, y + h - r, r, r, 0, 0, 1, x + w - r, y + h),
+        { t: 'L', x: x + r, y: y + h },
+        ...arcToSegments(x + r, y + h, r, r, 0, 0, 1, x, y + h - r),
+        { t: 'L', x, y: y + r },
+        ...arcToSegments(x, y + r, r, r, 0, 0, 1, x + r, y),
+        { t: 'Z' },
+    ];
+}
+
+/** An ellipse's outline in its own space: four quarter arcs. */
+function ellipseSegments(cx: number, cy: number, rx: number, ry: number): Seg[] {
+    return [
+        { t: 'M', x: cx + rx, y: cy },
+        ...arcToSegments(cx + rx, cy, rx, ry, 0, 0, 1, cx, cy + ry),
+        ...arcToSegments(cx, cy + ry, rx, ry, 0, 0, 1, cx - rx, cy),
+        ...arcToSegments(cx - rx, cy, rx, ry, 0, 0, 1, cx, cy - ry),
+        ...arcToSegments(cx, cy - ry, rx, ry, 0, 0, 1, cx + rx, cy),
+        { t: 'Z' },
+    ];
+}
+
 const MIN_FONT_HUNDREDTHS = 100;
 const MAX_FONT_HUNDREDTHS = 400000;
+/** Offsets the Office apps' automatic shrink of superscript and subscript runs. */
+const SHIFTED_RUN_SCALE = 1.6;
 // Arial: ascender 1854/2048 em; hhea line height (1854 + 434 + 67)/2048 em.
 const ASCENT_EM = 0.905;
 const LINE_HEIGHT_EM = 1.15;
@@ -216,6 +404,11 @@ function stripIllegalXml(text: string): string {
         if (legal) out += ch;
     }
     return out;
+}
+
+/** The characters under an element, tags dropped. */
+function plainText(el: SvgElement): string {
+    return el.children.map((c) => (typeof c === 'string' ? c : plainText(c))).join('');
 }
 
 export function translateSvg(svg: string, options: TranslateOptions): TranslateResult {
@@ -239,9 +432,55 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
         return [X(px), Y(py)];
     };
 
+    // ---- Defs (read by id: filters, markers, patterns) ----
+
+    const byId = new Map<string, SvgElement>();
+    const indexIds = (el: SvgElement): void => {
+        if (el.attrs.id !== undefined && !byId.has(el.attrs.id)) byId.set(el.attrs.id, el);
+        for (const child of el.children) if (typeof child !== 'string') indexIds(child);
+    };
+    indexIds(root);
+
+    /** The element a `url(#id)` reference names, when it is one of `names`. */
+    const refOf = (value: string | undefined, names: string[]): SvgElement | undefined => {
+        const m = value ? /^\s*url\(\s*['"]?#([^)'"]+)['"]?\s*\)/.exec(value) : null;
+        const el = m ? byId.get(m[1]) : undefined;
+        return el && names.includes(el.name) ? el : undefined;
+    };
+    const find = (el: SvgElement, name: string): SvgElement | undefined => {
+        for (const child of el.children) {
+            if (typeof child === 'string') continue;
+            if (child.name === name) return child;
+            const inner = find(child, name);
+            if (inner) return inner;
+        }
+        return undefined;
+    };
+
     // ---- Paint ----
 
-    /** `RRGGBB`, or undefined for none, a `url()` (m2) or an unsupported value. */
+    /** A gradient's first `stop` color as `RRGGBB`, following `href` chains for stops. */
+    const gradientColor = (gradient: SvgElement): string | undefined => {
+        const seen = new Set<SvgElement>();
+        for (let g: SvgElement | undefined = gradient; g && !seen.has(g); ) {
+            seen.add(g);
+            const stop = g.children.find(
+                (c): c is SvgElement => typeof c !== 'string' && c.name === 'stop',
+            );
+            if (stop) return paint(withStyleAttr(stop.attrs)['stop-color'] ?? '#000000');
+            const href: string | undefined = g.attrs.href ?? g.attrs['xlink:href'];
+            const next: SvgElement | undefined = href?.startsWith('#')
+                ? byId.get(href.slice(1))
+                : undefined;
+            g =
+                next && (next.name === 'linearGradient' || next.name === 'radialGradient')
+                    ? next
+                    : undefined;
+        }
+        return undefined;
+    };
+
+    /** `RRGGBB`, or undefined for none, a pattern or an unsupported value. A gradient is its first stop. */
     const paint = (raw: string): string | undefined => {
         const v = raw.trim();
         if (v === 'none' || v === 'transparent') return undefined;
@@ -250,7 +489,10 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             const h = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join('') : hex[1];
             return h.toUpperCase();
         }
-        if (v.startsWith('url(')) return undefined; // pattern and gradient fills: m2
+        if (v.startsWith('url(')) {
+            const gradient = refOf(v, ['linearGradient', 'radialGradient']);
+            return gradient ? gradientColor(gradient) : undefined; // patterns: fillOf
+        }
         notice(`paint:${v}`, () => `pptx: unsupported paint "${v}" drawn as none`);
         return undefined;
     };
@@ -260,24 +502,122 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             ? `<a:srgbClr val="${rgb}"><a:alpha val="${Math.round(alpha * 100000)}"/></a:srgbClr>`
             : `<a:srgbClr val="${rgb}"/>`;
 
+    /** A fill: a solid color, or the hatch pattern's line as foreground (`wdUpDiag`). */
+    type Fill = { solid: string } | { hatch: string; alpha: number };
+
+    const fillOf = (raw: string): Fill | undefined => {
+        const pattern = refOf(raw, ['pattern']);
+        if (pattern) {
+            const line = find(pattern, 'line');
+            const rgb = line?.attrs.stroke ? paint(line.attrs.stroke) : undefined;
+            if (!line || !rgb) return undefined;
+            const alpha =
+                (opacity(line.attrs.opacity) ?? 1) * (opacity(line.attrs['stroke-opacity']) ?? 1);
+            return { hatch: rgb, alpha };
+        }
+        const solid = paint(raw);
+        return solid ? { solid } : undefined;
+    };
+
     interface Paints {
-        fill: string | undefined;
+        fill: Fill | undefined;
         stroke: string | undefined;
     }
     const paintsOf = (style: Style): Paints => ({
-        fill: paint(style.fill),
+        fill: fillOf(style.fill),
         stroke: style.strokeWidth > 0 ? paint(style.stroke) : undefined,
     });
 
-    const fillXml = (style: Style, paints: Paints): string =>
-        paints.fill
-            ? `<a:solidFill>${color(paints.fill, style.fillOpacity)}</a:solidFill>`
-            : '<a:noFill/>';
+    const fillXml = (style: Style, paints: Paints): string => {
+        const f = paints.fill;
+        if (!f) return '<a:noFill/>';
+        const alpha = style.fillOpacity * style.opacity;
+        if ('solid' in f) return `<a:solidFill>${color(f.solid, alpha)}</a:solidFill>`;
+        return (
+            `<a:pattFill prst="wdUpDiag"><a:fgClr>${color(f.hatch, f.alpha * alpha)}</a:fgClr>` +
+            `<a:bgClr><a:srgbClr val="FFFFFF"><a:alpha val="0"/></a:srgbClr></a:bgClr></a:pattFill>`
+        );
+    };
 
-    const lineXml = (style: Style, paints: Paints, s: number): string => {
+    // `stroke-dasharray` over the stroke width: a preset when the ratios match.
+    const DASH_PRESETS: ReadonlyArray<readonly [number, number, string]> = [
+        [1, 1, 'sysDot'],
+        [3, 1, 'sysDash'],
+        [1, 3, 'dot'],
+        [4, 3, 'dash'],
+        [8, 3, 'lgDash'],
+    ];
+    const dashXml = (style: Style): string => {
+        if (!style.dash || style.dash === 'none' || !(style.strokeWidth > 0)) return '';
+        const nums = style.dash
+            .split(/[\s,]+/)
+            .filter(Boolean)
+            .map(Number);
+        if (nums.length === 0 || nums.some((n) => !Number.isFinite(n) || n < 0)) return '';
+        const list = nums.length % 2 === 1 ? [...nums, ...nums] : nums;
+        if (list.reduce((a, b) => a + b, 0) <= 0) return '';
+        const w = style.strokeWidth;
+        if (list.length === 2) {
+            const d = list[0] / w;
+            const g = list[1] / w;
+            const hit = DASH_PRESETS.find(
+                ([pd, pg]) => Math.abs(d - pd) < 0.01 && Math.abs(g - pg) < 0.01,
+            );
+            if (hit) return `<a:prstDash val="${hit[2]}"/>`;
+        }
+        let ds = '';
+        for (let i = 0; i < list.length; i += 2) {
+            ds += `<a:ds d="${Math.round((list[i] / w) * 100000)}" sp="${Math.round((list[i + 1] / w) * 100000)}"/>`;
+        }
+        return `<a:custDash>${ds}</a:custDash>`;
+    };
+
+    // `a:ln` children in schema order: fill, dash, join, headEnd, tailEnd.
+    const lineXml = (el: SvgElement, style: Style, paints: Paints, s: number): string => {
         if (!paints.stroke) return '<a:ln><a:noFill/></a:ln>';
         const w = Math.max(1, Math.round(style.strokeWidth * s * emuPerPx));
-        return `<a:ln w="${w}"><a:solidFill>${color(paints.stroke, style.strokeOpacity)}</a:solidFill></a:ln>`;
+        const cap = style.roundCap ? ' cap="rnd"' : '';
+        const join = style.roundJoin ? '<a:round/>' : '';
+        const tail = refOf(el.attrs['marker-end'], ['marker'])
+            ? '<a:tailEnd type="triangle" w="lg" len="lg"/>'
+            : '';
+        return (
+            `<a:ln w="${w}"${cap}><a:solidFill>${color(paints.stroke, style.strokeOpacity * style.opacity)}</a:solidFill>` +
+            `${dashXml(style)}${join}${tail}</a:ln>`
+        );
+    };
+
+    /** The renderer's shadow filter as `a:effectLst`: blur 2 sigma, offset as distance and angle, slope as alpha. */
+    const effectXml = (el: SvgElement, s: number): string => {
+        const filter = refOf(el.attrs.filter, ['filter']);
+        if (!filter) return '';
+        const blur = find(filter, 'feGaussianBlur');
+        const offset = find(filter, 'feOffset');
+        const func = find(filter, 'feFuncA');
+        if (!blur || !offset || !func) {
+            // A logo's own filter: only the renderer's shadow has a DrawingML form.
+            notice(
+                'filter',
+                (n) =>
+                    `pptx: dropped ${n} ${plural(n, 'filter', 'filters')} other than the shadow: no PowerPoint equivalent`,
+            );
+            return '';
+        }
+        const sigma = number(blur?.attrs.stdDeviation) ?? 0;
+        const dx = number(offset?.attrs.dx) ?? 0;
+        const dy = number(offset?.attrs.dy) ?? 0;
+        const slope = number(func?.attrs.slope) ?? 1;
+        const px = s * emuPerPx;
+        const blurRad = Math.round(2 * sigma * px);
+        const dist = Math.round(Math.hypot(dx, dy) * px);
+        let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+        if (deg < 0) deg += 360;
+        const dir = Math.round(deg * 60000) % 21600000;
+        const alpha = Math.max(0, Math.min(100000, Math.round(slope * 100000)));
+        return (
+            `<a:effectLst><a:outerShdw blurRad="${blurRad}" dist="${dist}" dir="${dir}" rotWithShape="0">` +
+            `<a:srgbClr val="000000"><a:alpha val="${alpha}"/></a:srgbClr></a:outerShdw></a:effectLst>`
+        );
     };
 
     // ---- Shapes ----
@@ -285,8 +625,15 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
     const xfrmXml = (b: Box, flip = ''): string =>
         `<a:xfrm${flip}><a:off x="${b.x}" y="${b.y}"/><a:ext cx="${b.cx}" cy="${b.cy}"/></a:xfrm>`;
 
-    const spXml = (id: number, name: string, spPr: string): string =>
-        `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${escapeAttr(name)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${spPr}</p:spPr></p:sp>`;
+    /** `p:cNvPr` with alt text and the hyperlink the shape sits inside. */
+    const cNvPr = (id: number, name: string, meta: Meta): string => {
+        const descr = meta.descr ? ` descr="${escapeAttr(meta.descr)}"` : '';
+        const open = `<p:cNvPr id="${id}" name="${escapeAttr(name)}"${descr}`;
+        return meta.rid ? `${open}><a:hlinkClick r:id="${meta.rid}"/></p:cNvPr>` : `${open}/>`;
+    };
+
+    const spXml = (id: number, name: string, spPr: string, meta: Meta): string =>
+        `<p:sp><p:nvSpPr>${cNvPr(id, name, meta)}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${spPr}</p:spPr></p:sp>`;
 
     /** A box from two corners in SVG space, through the CTM, endpoints rounded. */
     const boxOf = (m: Matrix, x0: number, y0: number, x1: number, y1: number): Box => {
@@ -298,6 +645,12 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             cx: Math.abs(bx - ax),
             cy: Math.abs(by - ay),
         };
+    };
+
+    /** Fill, line and effects: the tail of every drawn `p:spPr`. */
+    const paintXml = (el: SvgElement, ctx: Context, paints: Paints): string => {
+        const s = scaleOf(ctx.ctm);
+        return `${fillXml(ctx.style, paints)}${lineXml(el, ctx.style, paints, s)}${effectXml(el, s)}`;
     };
 
     const rectShape = (
@@ -312,6 +665,11 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
         if (w === undefined || h === undefined || w <= 0 || h <= 0) return undefined;
         const paints = paintsOf(ctx.style);
         if (!paints.fill && !paints.stroke) return undefined;
+        if (turned(ctx.ctm)) {
+            // Under rotation or skew a rect is no longer a box: draw its outline.
+            const rx = Math.min(number(el.attrs.rx) ?? number(el.attrs.ry) ?? 0, w / 2, h / 2);
+            return freeformShape('rect', el, rectSegments(x, y, w, h, rx), ctx);
+        }
         const s = scaleOf(ctx.ctm);
         const box = boxOf(ctx.ctm, x, y, x + w, y + h);
         const rx = number(el.attrs.rx) ?? number(el.attrs.ry) ?? 0;
@@ -321,11 +679,11 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             const adj = Math.round((Math.min(rx * s, minSide / 2) / minSide) * 100000);
             geometry = `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${adj}"/></a:avLst></a:prstGeom>`;
         }
-        const tail = `${fillXml(ctx.style, paints)}${lineXml(ctx.style, paints, s)}`;
+        const tail = paintXml(el, ctx, paints);
         return {
             kind: 'shape',
             box,
-            xml: (id) => spXml(id, nameOf(id), `${xfrmXml(box)}${geometry}${tail}`),
+            xml: (id, meta) => spXml(id, nameOf(id), `${xfrmXml(box)}${geometry}${tail}`, meta),
         };
     };
 
@@ -342,108 +700,294 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             cy: Math.abs(by - ay),
         };
         const flip = `${bx < ax ? ' flipH="1"' : ''}${by < ay ? ' flipV="1"' : ''}`;
-        const ln = lineXml(ctx.style, paints, scaleOf(ctx.ctm));
+        const s = scaleOf(ctx.ctm);
+        const ln = `${lineXml(el, ctx.style, paints, s)}${effectXml(el, s)}`;
         return {
             kind: 'shape',
             box,
-            xml: (id) =>
-                `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id}" name="line ${id}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>` +
+            xml: (id, meta) =>
+                `<p:cxnSp><p:nvCxnSpPr>${cNvPr(id, `line ${id}`, meta)}<p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>` +
                 `<p:spPr>${xfrmXml(box, flip)}<a:prstGeom prst="line"><a:avLst/></a:prstGeom>${ln}</p:spPr></p:cxnSp>`,
         };
     };
 
-    const circleShape = (el: SvgElement, ctx: Context): ShapeNode | undefined => {
-        const r = number(el.attrs.r);
-        if (r === undefined || r <= 0) return undefined;
+    /** An ellipse (a `circle` has rx = ry): a preset box, or an outline once rotation or skew turns it. */
+    const ellipseShape = (el: SvgElement, ctx: Context): ShapeNode | undefined => {
+        const isCircle = el.name === 'circle';
+        const rx = number(isCircle ? el.attrs.r : el.attrs.rx);
+        const ry = isCircle ? rx : number(el.attrs.ry);
+        if (rx === undefined || ry === undefined || rx <= 0 || ry <= 0) return undefined;
         const paints = paintsOf(ctx.style);
         if (!paints.fill && !paints.stroke) return undefined;
         const cx = number(el.attrs.cx) ?? 0;
         const cy = number(el.attrs.cy) ?? 0;
-        const box = boxOf(ctx.ctm, cx - r, cy - r, cx + r, cy + r);
-        const tail = `${fillXml(ctx.style, paints)}${lineXml(ctx.style, paints, scaleOf(ctx.ctm))}`;
+        if (turned(ctx.ctm)) {
+            return freeformShape(el.name, el, ellipseSegments(cx, cy, rx, ry), ctx);
+        }
+        const box = boxOf(ctx.ctm, cx - rx, cy - ry, cx + rx, cy + ry);
+        const tail = paintXml(el, ctx, paints);
         return {
             kind: 'shape',
             box,
-            xml: (id) =>
+            xml: (id, meta) =>
                 spXml(
                     id,
-                    `circle ${id}`,
+                    `${el.name} ${id}`,
                     `${xfrmXml(box)}<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>${tail}`,
+                    meta,
                 ),
         };
     };
 
-    const freeformShape = (label: string, segs: Seg[], ctx: Context): ShapeNode | undefined => {
+    /** A raster `image` as `p:pic`: its bytes go to the slide through `imageRel`. */
+    const imageShape = (el: SvgElement, ctx: Context): ShapeNode | undefined => {
+        const href = (el.attrs.href ?? el.attrs['xlink:href'] ?? '').trim();
+        const m = /^data:image\/(png|jpe?g|webp);base64,([\s\S]*)$/i.exec(href);
+        const kind = m?.[1].toLowerCase();
+        if (kind === 'webp') {
+            notice(
+                'image:webp',
+                (n) =>
+                    `pptx: dropped ${n} WebP ${plural(n, 'image', 'images')}: PowerPoint and Google Slides do not all read WebP; use PNG or JPEG`,
+            );
+            return undefined;
+        }
+        let bytes: Uint8Array | undefined;
+        if (m && options.imageRel) {
+            try {
+                bytes = Uint8Array.from(atob(m[2].replace(/\s+/g, '')), (c) => c.charCodeAt(0));
+            } catch {
+                bytes = undefined;
+            }
+        }
+        if (!m || !bytes || bytes.length === 0 || !options.imageRel) {
+            notice(
+                'image:other',
+                (n) =>
+                    `pptx: dropped ${n} ${plural(n, 'image', 'images')}: only embedded PNG and JPEG data are drawn`,
+            );
+            return undefined;
+        }
+        const w = number(el.attrs.width);
+        const h = number(el.attrs.height);
+        if (w === undefined || h === undefined || w <= 0 || h <= 0) return undefined;
+        if (turned(ctx.ctm)) {
+            notice(
+                'image:turned',
+                (n) =>
+                    `pptx: dropped ${n} ${plural(n, 'image', 'images')} under rotation or skew: no PowerPoint equivalent`,
+            );
+            return undefined;
+        }
+        const x = number(el.attrs.x) ?? 0;
+        const y = number(el.attrs.y) ?? 0;
+        const box = boxOf(ctx.ctm, x, y, x + w, y + h);
+        const rid = options.imageRel(bytes, kind === 'png' ? 'png' : 'jpeg');
+        const alpha =
+            ctx.style.opacity < 1
+                ? `<a:alphaModFix amt="${Math.round(ctx.style.opacity * 100000)}"/>`
+                : '';
+        const name = el.attrs['data-layer'] === 'logo' ? 'logo' : undefined;
+        return {
+            kind: 'shape',
+            box,
+            xml: (id, meta) =>
+                `<p:pic><p:nvPicPr>${cNvPr(id, name ?? `image ${id}`, meta)}<p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>` +
+                `<p:blipFill><a:blip r:embed="${rid}">${alpha}</a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
+                `<p:spPr>${xfrmXml(box)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`,
+        };
+    };
+
+    const freeformShape = (
+        label: string,
+        el: SvgElement,
+        segs: Seg[],
+        ctx: Context,
+    ): ShapeNode | undefined => {
         const paints = paintsOf(ctx.style);
         if (!paints.fill && !paints.stroke) return undefined;
         const geom = customGeometry(segs, (x, y) => toEmu(ctx.ctm, x, y));
         if (!geom) return undefined;
         const box: Box = { x: geom.x, y: geom.y, cx: geom.cx, cy: geom.cy };
-        const tail = `${fillXml(ctx.style, paints)}${lineXml(ctx.style, paints, scaleOf(ctx.ctm))}`;
+        const tail = paintXml(el, ctx, paints);
         return {
             kind: 'shape',
             box,
-            xml: (id) => spXml(id, `${label} ${id}`, `${xfrmXml(box)}${geom.xml}${tail}`),
+            xml: (id, meta) =>
+                spXml(id, `${label} ${id}`, `${xfrmXml(box)}${geom.xml}${tail}`, meta),
         };
-    };
-
-    /** The characters of a `text`, its `tspan`s joined into one run (m1). */
-    const textOf = (el: SvgElement): string => {
-        let out = '';
-        for (const child of el.children) {
-            if (typeof child === 'string') out += child;
-            else if (child.name === 'tspan') out += textOf(child);
-        }
-        return out;
     };
 
     let clampedLow = 0;
     let clampedHigh = 0;
 
-    const textShape = (el: SvgElement, ctx: Context): ShapeNode | undefined => {
-        const content = stripIllegalXml(textOf(el))
-            .replace(/[\t\n\r]/g, ' ')
-            .replace(/ +/g, ' ')
-            .trim();
-        if (content === '') return undefined;
-        const fill = paint(ctx.style.fill);
-        if (!fill) return undefined;
-        const s = scaleOf(ctx.ctm);
-        const fs = ctx.style.fontSize * s;
-        if (!(fs > 0)) return undefined;
-        const first = (v: string | undefined): number => number(v?.trim().split(/[\s,]+/)[0]) ?? 0;
-        const [bx, by] = apply(ctx.ctm, first(el.attrs.x), first(el.attrs.y));
-        const width = estimateTextWidth(content, fs);
-        const anchor = ctx.style.textAnchor;
-        const left = anchor === 'middle' ? bx - width / 2 : anchor === 'end' ? bx - width : bx;
-        const algn = anchor === 'middle' ? 'ctr' : anchor === 'end' ? 'r' : 'l';
-        const top = by - ASCENT_EM * fs;
-        const box: Box = {
-            x: X(left),
-            y: Y(top),
-            cx: X(left + width) - X(left),
-            cy: Y(top + LINE_HEIGHT_EM * fs) - Y(top),
+    /** One styled stretch of a paragraph. */
+    interface Run {
+        text: string;
+        style: Style;
+        /** `dx` in px, turned into leading spaces. */
+        dx: number;
+        /** Superscript/subscript in hundred-thousandths of the font size, 0 for none. */
+        baseline: number;
+    }
+
+    /** A text box: runs that share a paragraph, anchored at one point. */
+    interface Segment {
+        x: number;
+        y: number;
+        style: Style;
+        runs: Run[];
+    }
+
+    const first = (v: string | undefined): number | undefined =>
+        number(v?.trim().split(/[\s,]+/)[0]);
+
+    /**
+     * A `text`'s segments. A `tspan` with an absolute `x` or `y` starts a new
+     * text box at its own anchor; every other `tspan` is a run in the current
+     * paragraph with its own style (Design: Styled runs).
+     */
+    const segmentsOf = (el: SvgElement, style: Style): Segment[] => {
+        const segments: Segment[] = [];
+        let cur: Segment = {
+            x: first(el.attrs.x) ?? 0,
+            y: first(el.attrs.y) ?? 0,
+            style,
+            runs: [],
         };
-        let sz = Math.round((ctx.style.fontSize * s * emuPerPx) / 127);
-        if (sz < MIN_FONT_HUNDREDTHS) {
-            sz = MIN_FONT_HUNDREDTHS;
-            clampedLow++;
-        } else if (sz > MAX_FONT_HUNDREDTHS) {
-            sz = MAX_FONT_HUNDREDTHS;
-            clampedHigh++;
+        segments.push(cur);
+        const visit = (node: SvgElement, st: Style, parentFs: number): void => {
+            for (const child of node.children) {
+                if (typeof child === 'string') {
+                    cur.runs.push({ text: child, style: st, dx: 0, baseline: 0 });
+                    continue;
+                }
+                if (child.name !== 'tspan') continue;
+                const sub = inherit(st, child.attrs);
+                if (child.attrs.x !== undefined || child.attrs.y !== undefined) {
+                    cur = {
+                        x: first(child.attrs.x) ?? cur.x,
+                        y: first(child.attrs.y) ?? cur.y,
+                        style: sub,
+                        runs: [],
+                    };
+                    segments.push(cur);
+                    visit(child, sub, sub.fontSize);
+                    continue;
+                }
+                const dy = first(child.attrs.dy) ?? 0;
+                const dx = first(child.attrs.dx) ?? 0;
+                const at = cur.runs.length;
+                visit(child, sub, sub.fontSize);
+                // dx and dy belong to the tspan's first run.
+                if (cur.runs.length > at) {
+                    cur.runs[at].dx = dx;
+                    cur.runs[at].baseline =
+                        dy !== 0 && parentFs > 0 ? Math.round((-dy / parentFs) * 100000) : 0;
+                }
+            }
+        };
+        visit(el, style, style.fontSize);
+        return segments;
+    };
+
+    const textShapes = (el: SvgElement, ctx: Context): ShapeNode[] => {
+        const out: ShapeNode[] = [];
+        if (turned(ctx.ctm)) {
+            notice(
+                'text:turned',
+                (n) =>
+                    `pptx: dropped ${n} <text> ${plural(n, 'element', 'elements')} under rotation or skew: no PowerPoint equivalent`,
+            );
+            return out;
         }
-        const run =
-            `<a:r><a:rPr sz="${sz}"><a:solidFill>${color(fill, ctx.style.fillOpacity)}</a:solidFill>` +
-            `<a:latin typeface="Arial"/></a:rPr><a:t>${escapeXml(content)}</a:t></a:r>`;
-        return {
-            kind: 'shape',
-            box,
-            xml: (id) =>
-                `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="text ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
-                `<p:spPr>${xfrmXml(box)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>` +
-                '<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t" rtlCol="0"><a:noAutofit/></a:bodyPr>' +
-                `<a:lstStyle/><a:p><a:pPr algn="${algn}"/>${run}</a:p></p:txBody></p:sp>`,
-        };
+        const s = scaleOf(ctx.ctm);
+        for (const seg of segmentsOf(el, ctx.style)) {
+            // SVG's default whitespace: tabs and newlines to spaces, runs of
+            // spaces collapse (across run boundaries), the ends are trimmed.
+            const runs: Run[] = [];
+            let prevSpace = true; // trims the start
+            for (const run of seg.runs) {
+                let t = stripIllegalXml(run.text)
+                    .replace(/[\t\n\r]/g, ' ')
+                    .replace(/ +/g, ' ');
+                if (prevSpace && t.startsWith(' ')) t = t.slice(1);
+                if (t === '') continue;
+                prevSpace = t.endsWith(' ');
+                runs.push({ ...run, text: t });
+            }
+            const last = runs[runs.length - 1];
+            if (last) last.text = last.text.replace(/ $/, '');
+            if (last && last.text === '') runs.pop();
+            if (runs.length === 0) continue;
+            for (const run of runs) {
+                if (run.dx > 0) {
+                    const n = Math.max(1, Math.round(run.dx / (0.278 * run.style.fontSize)));
+                    run.text = ' '.repeat(n) + run.text;
+                }
+            }
+
+            const fs = seg.style.fontSize * s;
+            if (!(fs > 0)) continue;
+            const width = runs.reduce(
+                (w, r) => w + estimateTextWidth(r.text, r.style.fontSize * s),
+                0,
+            );
+            const [bx, by] = apply(ctx.ctm, seg.x, seg.y);
+            const anchor = seg.style.textAnchor;
+            const left = anchor === 'middle' ? bx - width / 2 : anchor === 'end' ? bx - width : bx;
+            const algn = anchor === 'middle' ? 'ctr' : anchor === 'end' ? 'r' : 'l';
+            const top = by - ASCENT_EM * fs;
+            const box: Box = {
+                x: X(left),
+                y: Y(top),
+                cx: X(left + width) - X(left),
+                cy: Y(top + LINE_HEIGHT_EM * fs) - Y(top),
+            };
+
+            let runsXml = '';
+            let low = false;
+            let high = false;
+            for (const run of runs) {
+                const fill = paint(run.style.fill);
+                if (!fill) continue;
+                let sz = Math.round((run.style.fontSize * s * emuPerPx) / 127);
+                if (sz < MIN_FONT_HUNDREDTHS) {
+                    sz = MIN_FONT_HUNDREDTHS;
+                    low = true;
+                } else if (sz > MAX_FONT_HUNDREDTHS) {
+                    sz = MAX_FONT_HUNDREDTHS;
+                    high = true;
+                }
+                // Office apps draw a shifted run at about 60 % of its size
+                // (LibreOffice 58 %, PowerPoint about two thirds), so a bare
+                // 8 px footnote number came out unreadable; scale it back up.
+                if (run.baseline !== 0) {
+                    sz = Math.min(MAX_FONT_HUNDREDTHS, Math.round(sz * SHIFTED_RUN_SCALE));
+                }
+                const attrs =
+                    `sz="${sz}"${run.style.fontWeight >= 600 ? ' b="1"' : ''}` +
+                    `${run.style.italic ? ' i="1"' : ''}` +
+                    `${run.baseline !== 0 ? ` baseline="${run.baseline}"` : ''}`;
+                const face = run.style.mono ? 'Courier New' : 'Arial';
+                runsXml +=
+                    `<a:r><a:rPr ${attrs}><a:solidFill>${color(fill, run.style.fillOpacity * run.style.opacity)}</a:solidFill>` +
+                    `<a:latin typeface="${face}"/></a:rPr><a:t>${escapeXml(run.text)}</a:t></a:r>`;
+            }
+            if (runsXml === '') continue;
+            if (low) clampedLow++;
+            if (high) clampedHigh++;
+            out.push({
+                kind: 'shape',
+                box,
+                xml: (id, meta) =>
+                    `<p:sp><p:nvSpPr>${cNvPr(id, `text ${id}`, meta)}<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
+                    `<p:spPr>${xfrmXml(box)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>` +
+                    '<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t" rtlCol="0"><a:noAutofit/></a:bodyPr>' +
+                    `<a:lstStyle/><a:p><a:pPr algn="${algn}"/>${runsXml}</a:p></p:txBody></p:sp>`,
+            });
+        }
+        return out;
     };
 
     // ---- The walk ----
@@ -454,7 +998,7 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
 
         let ctm = parent.ctm;
         if (el.attrs.transform !== undefined) {
-            const t = parseTransform(el.attrs.transform);
+            const t = parseTransform(el.attrs.transform, parent.nested === true);
             if ('unsupported' in t) {
                 const fn = t.unsupported;
                 notice(
@@ -470,14 +1014,64 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             ctm,
             style: inherit(parent.style, el.attrs),
             layer: el.attrs['data-layer'] ?? parent.layer,
+            link: parent.link,
+            descr: parent.descr,
+            viewport: parent.viewport,
+            nested: parent.nested,
         };
 
-        let node: TreeNode | undefined;
+        // Clipping and masking have no DrawingML form; the content is drawn unclipped.
+        for (const [attr, label] of [
+            ['clip-path', 'clipPath'],
+            ['mask', 'mask'],
+        ] as const) {
+            if (/^\s*url\(/.test(el.attrs[attr] ?? '')) {
+                notice(
+                    label,
+                    (n) =>
+                        `pptx: ignored ${n} ${label} ${plural(n, 'reference', 'references')}: no PowerPoint equivalent`,
+                );
+            }
+        }
+
+        /** The cNvPr extras for a shape made under `ctx`; a link's rId is handed out on first use. */
+        const metaOf = (): Meta => {
+            const meta: Meta = {};
+            if (ctx.descr) meta.descr = ctx.descr;
+            if (ctx.link && options.linkRel) {
+                ctx.link.rid ??= options.linkRel(ctx.link.url);
+                meta.rid = ctx.link.rid;
+            }
+            return meta;
+        };
+
+        const titleOf = (): string | undefined => {
+            const title = el.children.find(
+                (c): c is SvgElement => typeof c !== 'string' && c.name === 'title',
+            );
+            if (!title) return undefined;
+            const text = stripIllegalXml(plainText(title)).replace(/\s+/g, ' ').trim();
+            return text === '' ? undefined : text;
+        };
+
+        let nodes: TreeNode[] = [];
         switch (name) {
-            case 'g':
             case 'a': {
-                const dataId = name === 'g' ? el.attrs['data-id'] : undefined;
+                const href = el.attrs.href ?? el.attrs['xlink:href'];
+                if (href !== undefined && href.trim() !== '') {
+                    // The same `a` element hands one rId to every shape inside it.
+                    ctx.link = { url: href.trim() };
+                }
+                for (const child of el.children) {
+                    if (typeof child !== 'string') walk(child, ctx, out);
+                }
+                return;
+            }
+            case 'g': {
+                const dataId = el.attrs['data-id'];
+                const title = titleOf();
                 if (dataId === undefined) {
+                    if (title !== undefined) ctx.descr = title;
                     for (const child of el.children) {
                         if (typeof child !== 'string') walk(child, ctx, out);
                     }
@@ -487,6 +1081,10 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
                         name: stripIllegalXml(`${ctx.layer ?? 'group'}:${dataId}`),
                         children: [],
                     };
+                    // The group carries the alt text; its children don't repeat it.
+                    ctx.descr = title ?? ctx.descr;
+                    group.meta = metaOf();
+                    ctx.descr = undefined;
                     for (const child of el.children) {
                         if (typeof child !== 'string') walk(child, ctx, group.children);
                     }
@@ -494,30 +1092,97 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
                 }
                 return;
             }
-            case 'rect':
-                node = rectShape(el, ctx, (id) => `rect ${id}`);
+            case 'svg': {
+                // A nested svg is a viewport: x/y/width/height place it, viewBox
+                // and preserveAspectRatio scale its content, baked into the CTM.
+                const vp = parent.viewport;
+                const x = lengthOf(el.attrs.x, vp.width) ?? 0;
+                const y = lengthOf(el.attrs.y, vp.height) ?? 0;
+                const w = lengthOf(el.attrs.width, vp.width) ?? vp.width;
+                const h = lengthOf(el.attrs.height, vp.height) ?? vp.height;
+                if (!(w > 0 && h > 0)) return;
+                let m: Matrix = [1, 0, 0, 1, x, y];
+                ctx.viewport = { width: w, height: h };
+                const vb = parseViewBox(el.attrs.viewBox);
+                if (vb) {
+                    m = multiply(m, viewBoxMatrix(vb, w, h, el.attrs.preserveAspectRatio));
+                    ctx.viewport = { width: vb.width, height: vb.height };
+                }
+                ctx.ctm = multiply(ctm, m);
+                if (parent.nested) {
+                    // An svg inside an icon or logo is only a coordinate system.
+                    for (const child of el.children) {
+                        if (typeof child !== 'string') walk(child, ctx, out);
+                    }
+                    return;
+                }
+                ctx.nested = true;
+                const isLogo = el.attrs['data-layer'] === 'logo';
+                const group: GroupNode = {
+                    kind: 'group',
+                    name: isLogo ? 'logo' : stripIllegalXml(`${ctx.layer ?? 'group'}:icon`),
+                    children: [],
+                };
+                // Icons are decorative (aria-hidden) and a logo is no titled group: no alt text.
+                ctx.descr = undefined;
+                group.meta = metaOf();
+                for (const child of el.children) {
+                    if (typeof child !== 'string') walk(child, ctx, group.children);
+                }
+                out.push(group);
+                return;
+            }
+            case 'image': {
+                const node = imageShape(el, ctx);
+                if (node) nodes = [node];
                 break;
-            case 'line':
-                node = lineShape(el, ctx);
+            }
+            case 'rect': {
+                const node = rectShape(el, ctx, (id) => `rect ${id}`);
+                if (node) nodes = [node];
                 break;
+            }
+            case 'line': {
+                const node = lineShape(el, ctx);
+                if (node) nodes = [node];
+                break;
+            }
             case 'circle':
-                node = circleShape(el, ctx);
+            case 'ellipse': {
+                const node = ellipseShape(el, ctx);
+                if (node) nodes = [node];
                 break;
-            case 'path':
-                node = freeformShape('path', parsePathData(el.attrs.d ?? ''), ctx);
+            }
+            case 'path': {
+                const node = freeformShape('path', el, parsePathData(el.attrs.d ?? ''), ctx);
+                if (node) nodes = [node];
                 break;
-            case 'polygon':
-                node = freeformShape(
+            }
+            case 'polygon': {
+                const node = freeformShape(
                     'polygon',
+                    el,
                     pointsToSegments(parsePoints(el.attrs.points ?? ''), true),
                     ctx,
                 );
+                if (node) nodes = [node];
                 break;
+            }
+            case 'polyline': {
+                const node = freeformShape(
+                    'polyline',
+                    el,
+                    pointsToSegments(parsePoints(el.attrs.points ?? ''), false),
+                    ctx,
+                );
+                if (node) nodes = [node];
+                break;
+            }
             case 'text':
-                node = textShape(el, ctx);
+                nodes = textShapes(el, ctx);
                 break;
             case 'tspan':
-                return; // only meaningful inside a text, where textOf reads it
+                return; // only meaningful inside a text, where segmentsOf reads it
             default:
                 notice(
                     `element:${name}`,
@@ -526,7 +1191,10 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
                 );
                 return;
         }
-        if (node) out.push(node);
+        for (const node of nodes) {
+            if (node.kind === 'shape') node.meta = metaOf();
+            out.push(node);
+        }
     };
 
     // The root: viewBox to viewport (identity for the renderer's own output),
@@ -551,6 +1219,7 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
         ctm: rootMatrix,
         style: inherit(DEFAULT_STYLE, root.attrs),
         layer: root.attrs['data-layer'],
+        viewport: viewBox ? { width: viewBox.width, height: viewBox.height } : size,
     };
 
     const tree: TreeNode[] = [];
@@ -610,13 +1279,13 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
     let nextId = options.firstId ?? 2;
     let groupCount = 0;
     const serialize = (node: TreeNode): string => {
-        if (node.kind === 'shape') return node.xml(nextId++);
+        if (node.kind === 'shape') return node.xml(nextId++, node.meta ?? {});
         const id = nextId++;
         groupCount++;
         const inner = node.children.map(serialize).join('');
         const b = boxOfNode(node);
         return (
-            `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${id}" name="${escapeAttr(node.name)}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>` +
+            `<p:grpSp><p:nvGrpSpPr>${cNvPr(id, node.name, node.meta ?? {})}<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>` +
             `<p:grpSpPr><a:xfrm><a:off x="${b.x}" y="${b.y}"/><a:ext cx="${b.cx}" cy="${b.cy}"/>` +
             `<a:chOff x="${b.x}" y="${b.y}"/><a:chExt cx="${b.cx}" cy="${b.cy}"/></a:xfrm></p:grpSpPr>${inner}</p:grpSp>`
         );
