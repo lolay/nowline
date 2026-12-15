@@ -1,6 +1,6 @@
 # PowerPoint export
 
-Status: running m1.s2 (package scaffold). Owner: not needed. Next: m1.s3 on the same branch, then PR 1.
+Status: running m1.s4 (wiring). Owner: not needed until the m1 check-in. Next: PR 2 (#405's child), then m2 and m3 at once.
 Run branch: `run/pptx-export`
 Root: [heron](https://claude.ai/code/session_01U87if5KxnRwcnh6nmAh1kc)
 Handle: heron
@@ -83,7 +83,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-15)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/m1-pptx-package` | `main` | m1.s2-s3 | `[check]` | - | |
+| 1 | #405 | `feature/m1-pptx-package` | `main` | m1.s2-s3 | `[check]` | draft, gate green | root |
 | 2 | - | `feature/m1-pptx-wiring` | `feature/m1-pptx-package` | m1.s4 | `[check]` | - | |
 | 3 | - | `feature/m2-pptx-fidelity` | `feature/m1-pptx-wiring` | m2.s1-s4 | `[check]` | - | |
 | 4 | - | `feature/m3-pptx-surfaces` | `feature/m1-pptx-wiring` | m3.s1-s3 | `[check]` | - | |
@@ -101,6 +101,7 @@ PR 1 adds a direct dependency (`fflate`, already in the lockfile through `@nowli
 
 ## Deviations
 
+- 2026-12-15, m1.s2: `fflate` pinned exactly at 0.8.3 (share-link takes `^0.8.3`), because byte determinism depends on the deflate implementation; `src/path.ts` split out of `translate.ts` for size. PR 1 carries no changelog fragment and the `no-changelog` label: nothing is user-observable until PR 2.
 - 2026-12-15, root: the `personal-plan-orchestrate` playbook isn't installed in the root's cloud session, so the root runs the plan from this spec alone. Workers are in-session subagents by tier: [deep] on Opus, [exec] on Sonnet, [fast] on Haiku; the root reviews every worker's diff, runs `make pre-push` itself, and owns this spec.
 
 ## Check-in queue
@@ -324,13 +325,13 @@ Write the design as a `## Design` section of this spec (the worker returns it; t
 
 Done when the section is in this spec and every later step's text still holds under it (the root fixes any that doesn't and logs it).
 
-#### ⬜ s2 - [exec] Package scaffold, OOXML parts and the deterministic zip
+#### ✅ s2 - [exec] Package scaffold, OOXML parts and the deterministic zip
 
 New package `packages/export-pptx`, modeled on `packages/export-xlsx`: `package.json` (`@nowline/export-pptx`, `repository.directory` set for npm provenance, deps `@nowline/export-core`, `@nowline/layout`, `fflate`), `tsconfig.json`, `vitest.config.ts`, `README.md`, `src/index.ts` exporting `exportPptx(inputs: ExportInputs, svg: string, options): Promise<Uint8Array>`, `src/ooxml.ts` (the parts, as string templates), `src/zip.ts`. Browser-safe: no `node:` imports. Add the package to the `pack` and `publish-npm` lists in `Makefile` and to `specs/releasing.md` (the package count and the `npm view` checklist).
 
 Checks, in `packages/export-pptx/test/`: the zip holds exactly the parts the design lists, every relationship target exists, `[Content_Types].xml` covers every part; two exports of one input are byte-identical; `core.xml` dates come from `options.generated` (the kernel passes `inputs.today`), then `inputs.today`, then the fixed 2026-01-05, never the clock (a test that fakes the clock to two values and gets one output); exports under `TZ=UTC` and `TZ=America/Santiago` are byte-identical (fflate's local-time `mtime` trap, see Design: Packaging).
 
-#### ⬜ s3 - [exec] The translator: shapes, lines, paths, text, groups
+#### ✅ s3 - [exec] The translator: shapes, lines, paths, text, groups
 
 `packages/export-pptx/src/svg-parse.ts` (a small parser for the renderer's own well-formed output, or the renderer's sanitizer tokenizer if it can be exported without widening the renderer's API) and `src/translate.ts`: `rect` (rounded by `rx` as `roundRect` with its adjust value), `line` (a straight connector), `circle` (`ellipse`), `path` and `polygon` (`a:custGeom`), `text` (a text box per s1), `g[data-id]` (a group), `transform` translate and scale. Fill and stroke from the renderer's hex colors, `transparent` and `none`; `stroke-width` in EMU; `fill-opacity` and `stroke-opacity` as alpha; a `tspan`'s characters join its text's single run (m1). `src/index.ts` places the translated tree on the slide at the s1 scale.
 
