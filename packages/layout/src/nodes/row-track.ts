@@ -33,6 +33,7 @@ import {
     itemBarsUnder,
     restoreSequencing,
     rowBarTargets,
+    type SequencingSnapshot,
     snapshotSequencing,
     withBarFloor,
 } from './row-equalize.js';
@@ -248,24 +249,28 @@ function placeRowTrack(
             // inner row opens a fresh row: its bars are a whole row down.
             const beforeBlock = snapshotSequencing(ctx);
             if (!packer.blockFitsLastRow(blockStart)) {
-                const lower = placeOnLowerLevel(packer, exemptIdsFor(child, pendingIds), (top) => {
-                    restoreSequencing(ctx, beforeBlock);
-                    const floor = floorOf(childIndex, LOWER_LEVEL_ROW);
-                    let cursor = newCursor(blockStart, top);
-                    let positioned = helpers.sequenceOne(child, cursor, ctx, floor);
-                    const offset = firstBarOffsetY(positioned);
-                    if (offset > BAR_LEVEL_TOLERANCE_PX) {
+                const lower = placeOnLowerLevel(
+                    packer,
+                    () => exemptIdsFor(child, pendingIds),
+                    (top) => {
                         restoreSequencing(ctx, beforeBlock);
-                        cursor = newCursor(blockStart, top - offset);
-                        positioned = helpers.sequenceOne(child, cursor, ctx, floor);
-                    }
-                    return {
-                        positioned,
-                        bottom: cursor.y + Math.max(step, cursor.height),
-                        startX: cursor.startX,
-                        timeEndX: cursor.x,
-                    };
-                });
+                        const floor = floorOf(childIndex, LOWER_LEVEL_ROW);
+                        let cursor = newCursor(blockStart, top);
+                        let positioned = helpers.sequenceOne(child, cursor, ctx, floor);
+                        const offset = firstBarOffsetY(positioned);
+                        if (offset > BAR_LEVEL_TOLERANCE_PX) {
+                            restoreSequencing(ctx, beforeBlock);
+                            cursor = newCursor(blockStart, top - offset);
+                            positioned = helpers.sequenceOne(child, cursor, ctx, floor);
+                        }
+                        return {
+                            positioned,
+                            bottom: cursor.y + Math.max(step, cursor.height),
+                            startX: cursor.startX,
+                            timeEndX: cursor.x,
+                        };
+                    },
+                );
                 if (lower) {
                     commitLower(lower);
                     continue;
@@ -366,28 +371,35 @@ function placeRowTrack(
                 ? measure.breaks.end
                 : predictedStart + itemSpanPx(ctx, predictedStart, measure.durationDays);
         if (!packer.itemFitsLastRow(itemPlacement)) {
-            const beforeItem = snapshotSequencing(ctx);
-            const lower = placeOnLowerLevel(packer, exemptIdsFor(item, pendingIds), (top) => {
-                restoreSequencing(ctx, beforeItem);
-                const measure = withBarFloor(
-                    natural,
-                    floorOf(childIndex, LOWER_LEVEL_ROW),
-                    bandwidth,
-                );
-                const cursor = newCursor(desiredStart, top);
-                const positioned = sequenceItem(item, cursor, ctx, measure);
-                return {
-                    positioned,
-                    bottom: top + Math.max(positioned.box.height, step + measure.barExtra),
-                    startX: cursor.startX,
-                    timeEndX: itemDurationEnd(measure),
-                };
-            });
+            // Snapshot only once a lower level is tried: most rows have none,
+            // and a snapshot copies every roadmap-wide sequencing map.
+            let beforeItem: SequencingSnapshot | undefined;
+            const lower = placeOnLowerLevel(
+                packer,
+                () => exemptIdsFor(item, pendingIds),
+                (top) => {
+                    if (beforeItem) restoreSequencing(ctx, beforeItem);
+                    else beforeItem = snapshotSequencing(ctx);
+                    const measure = withBarFloor(
+                        natural,
+                        floorOf(childIndex, LOWER_LEVEL_ROW),
+                        bandwidth,
+                    );
+                    const cursor = newCursor(desiredStart, top);
+                    const positioned = sequenceItem(item, cursor, ctx, measure);
+                    return {
+                        positioned,
+                        bottom: top + Math.max(positioned.box.height, step + measure.barExtra),
+                        startX: cursor.startX,
+                        timeEndX: itemDurationEnd(measure),
+                    };
+                },
+            );
             if (lower) {
                 commitLower(lower);
                 continue;
             }
-            restoreSequencing(ctx, beforeItem);
+            if (beforeItem) restoreSequencing(ctx, beforeItem);
         }
         const { rowIndex, y: rowY } = packer.placeItem(itemPlacement);
         rowOpener[rowIndex] ??= childIndex;
@@ -471,13 +483,15 @@ interface LowerPlacement extends LowerAttempt {
  */
 function placeOnLowerLevel(
     packer: RowPacker,
-    exemptIds: ReadonlySet<string>,
+    exemptIdsOf: () => ReadonlySet<string>,
     sequenceAt: (barTop: number) => LowerAttempt,
 ): LowerPlacement | undefined {
+    let exemptIds: ReadonlySet<string> | undefined;
     for (const top of packer.lowerLevelTops()) {
         const attempt = sequenceAt(top);
         const footprint = childFootprint(attempt.positioned);
         if (Math.abs(footprint.levelTop - top) > BAR_LEVEL_TOLERANCE_PX) continue;
+        exemptIds ??= exemptIdsOf();
         if (!packer.footprintFits(footprint.footprints, exemptIds)) continue;
         return { ...attempt, footprint, levelTop: top };
     }
