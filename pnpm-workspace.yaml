@@ -30,22 +30,10 @@ minimumReleaseAge: 20160
 audit:
   ignore: []
 
-# cross-spawn 7.0.6 carries three advisories (GHSA-ghv9-86vm-4v8m critical,
-# GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f high), all Windows-only, fixed
-# in 7.1.1. It enters only through @modelcontextprotocol/ext-apps >
-# @modelcontextprotocol/client. Force 7.1.2 (published 2026-11-29), which also
-# fixes a 7.1.1 regression that broke batch files relying on %~dp0, and let it
-# past minimumReleaseAge. Remove both entries after 2026-12-13, when 7.1.2
-# clears that age on its own; the lockfile keeps it, since the client's range
-# already accepts it.
-#
 # unzipper <=0.12.4 carries GHSA-2756-j7rr-9464 (high), fixed in 0.12.5. It
 # enters only through @nowline/export-xlsx > exceljs 4.4.0, whose range
 # (^0.10.11) stops short of the fix, and exceljs uses it only in its streaming
 # workbook reader, which nowline never calls (the exporter only writes). Force
 # 0.12.5 until an exceljs release accepts it, then drop this entry.
 overrides:
-  "cross-spawn@>=7.0.0 <7.1.2": 7.1.2
   "unzipper@<0.12.5": 0.12.5
-minimumReleaseAgeExclude:
-  - cross-spawn@7.1.2
