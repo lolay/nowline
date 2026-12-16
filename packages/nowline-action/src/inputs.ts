@@ -186,6 +186,10 @@ export function readFlagInputs(repoRoot: string): FlagValues {
     return flags;
 }
 
+/** The formats `until` applies to (the kernel's `UNTIL_FORMATS`: the ones that draw). */
+const UNTIL_FORMATS: readonly string[] = ['svg', 'png', 'pdf', 'pptx', 'html'];
+const UNTIL_FORMATS_TEXT = 'svg, png, pdf, pptx and html';
+
 const PAGE_INPUT_FORMATS: Readonly<Record<string, string>> = {
     'page-size': 'pdf and pptx',
     orientation: 'pdf',
@@ -206,6 +210,11 @@ export function checkPageInputs(format: Format, flags: FlagValues): void {
         const value = flags[input];
         return typeof value === 'string' && value !== '';
     };
+    // `until` draws: a date with a format that doesn't is an error, as in the
+    // CLI. `-` clears a cutoff, so it is not one. The date itself is the CLI's.
+    if (given('until') && flags.until !== '-' && !UNTIL_FORMATS.includes(format)) {
+        throw new Error(`until applies to ${UNTIL_FORMATS_TEXT}, not ${format}.`);
+    }
     if (format === 'pptx' && given('orientation')) {
         throw new Error(
             "orientation applies to pdf only; a PowerPoint slide's shape comes from page-size.",

@@ -17,6 +17,7 @@ export {
     type PdfOrientation,
     type PdfPages,
     pageOptionSpecs,
+    UNTIL_SPEC,
 } from './export-options.js';
 export {
     CONFIG_FILE_NAMES,

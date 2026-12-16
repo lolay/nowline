@@ -8,6 +8,7 @@ import {
     pageOptionSpecs,
     rcLayer,
     resolveOptions,
+    UNTIL_SPEC,
 } from '../src/index.js';
 
 type Key = keyof typeof EXPORT_OPTION_SPECS;
@@ -276,5 +277,44 @@ describe('the export-only option specs', () => {
             rcLayer(config, EXPORT_OPTION_SPECS),
         ]);
         expect(values).toEqual({ format: 'pdf', fontSans: 'dejavu', headless: true });
+    });
+});
+
+describe('UNTIL_SPEC', () => {
+    const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+    it('reads the `until` key', () => {
+        expect(UNTIL_SPEC.rcKey).toBe('until');
+    });
+
+    it('parses a real YYYY-MM-DD day, or the Date YAML makes of one, as UTC midnight', () => {
+        expect(UNTIL_SPEC.parse('2027-06-30')).toEqual({ ok: true, value: day('2027-06-30') });
+        expect(UNTIL_SPEC.parse(day('2027-06-30'))).toEqual({
+            ok: true,
+            value: day('2027-06-30'),
+        });
+        expect(UNTIL_SPEC.parse('2028-02-29')).toEqual({ ok: true, value: day('2028-02-29') });
+    });
+
+    it('reads `-` as unset (null) and empty as unset', () => {
+        expect(UNTIL_SPEC.parse('-')).toEqual({ ok: true, value: null });
+        expect(UNTIL_SPEC.parse('')).toEqual({ ok: true, value: undefined });
+    });
+
+    it('rejects anything but a real calendar day', () => {
+        for (const bad of [
+            'soon',
+            '2026-02-30',
+            '2027-02-29',
+            '2026-1-5',
+            '2026-01-15T09:00:00Z',
+            20260115,
+            true,
+        ]) {
+            expect(UNTIL_SPEC.parse(bad), String(bad)).toEqual({
+                ok: false,
+                detail: 'must be YYYY-MM-DD, a real calendar date',
+            });
+        }
     });
 });

@@ -130,6 +130,13 @@ would otherwise rewrite the source and drop its comments.
 format, and `orientation` or `pages` with `pptx`, as the CLI does. Left
 empty, the config file's `pdf:` and `pptx:` blocks apply.
 
+`until` applies to the formats that draw (`svg`, `png`, `pdf`, `pptx`,
+`html`) and is rejected with any other, as in the CLI. It stops the render
+at a date: the whole roadmap is scheduled first, so dates stay true, then
+the axis ends at the date, a bar that runs past it is cut off, and anything
+that starts later is left out. Pass it only when set, so an older
+`cli-version` never sees it.
+
 Dates in the output (a PDF's creation date, a workbook's `created`, a
 deck's core properties) come from the render's "today", the `now` input.
 Pin `now` to a date, or `-`, for any output you commit, whatever its
@@ -274,6 +281,7 @@ else the same names in the runner user's config directory
 | `config`       | Path to a config file, relative to the repo root (`--config`); a missing file fails the run. Empty finds `.config/nowline/config.yaml` or `.config/nowline.yaml` at the repo root and passes it to every render (see [Config file](#config-file)). | (empty) |
 | `theme`        | `light`, `dark`, or `grayscale` (`greyscale` alias). Empty follows the config file's theme, then the CLI's own default, `light`; a value overrides the config file. | (empty)            |
 | `now`          | `-` hides the now-line; a date pins it (`YYYY-MM-DD` or an ISO 8601 instant). Empty draws today, so the image changes daily. | (empty)            |
+| `until`        | Stop a drawn render at a date (`--until`), `YYYY-MM-DD`, inclusive: the axis ends there and anything later is left out. `svg`, `png`, `pdf`, `pptx` and `html` only; another format fails the run. `-` clears the config file's `until:`. Empty draws the whole roadmap, or follows the config file. | (empty)            |
 | `args`         | Extra arguments appended to every `nowline` call, for options without an input here (e.g. `--verbose`). Whitespace-split, quotes group; appended last, so they override (but leave `-o` alone: the action renders to a temp file and compares it with `output`). In markdown mode a relative path resolves against the markdown file's directory. | (empty)            |
 | `non-working`  | `hide` or `show`: how a business calendar's non-working days appear. Empty follows the roadmap's own `default roadmap non-working:` key, then `hide`. | (empty)            |
 | `cli-version`  | Version of `@nowline/cli` to install on the runner. Defaults to the action version.        | (action version)   |

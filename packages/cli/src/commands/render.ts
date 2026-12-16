@@ -3,6 +3,8 @@ import * as path from 'node:path';
 import type { IncludePolicy, ResolveDiagnostic } from '@nowline/core';
 import {
     acceptStagedRoadmap,
+    CutoffBeforeStartError,
+    describeCutoffBeforeStart,
     type ExportFormat,
     exportStaged,
     type HostEnv,
@@ -141,6 +143,7 @@ export async function renderHandler(options: RenderHandlerOptions): Promise<void
         today: cliOptions.surface.today,
         width: cliOptions.surface.width,
         nonWorking: cliOptions.surface.nonWorking,
+        until: cliOptions.untilFor(format),
         noLinks: args.noLinks,
         strict: args.strict,
         assetRoot: cliOptions.assetRoot,
@@ -233,6 +236,8 @@ interface ProduceArgs {
     today?: Date;
     width?: number;
     nonWorking?: NonWorkingDisplay;
+    /** `--until`, for a format that draws; the last day shown (UTC midnight). */
+    until?: Date;
     noLinks: boolean;
     strict: boolean;
     assetRoot?: string;
@@ -313,6 +318,7 @@ async function produce(args: ProduceArgs): Promise<ProduceResult> {
         theme: args.theme,
         width: args.width,
         nonWorking: args.nonWorking,
+        until: args.until,
     };
 
     // Parse and stage once. Validation diagnostics come out in the operator's
@@ -359,6 +365,10 @@ async function produce(args: ProduceArgs): Promise<ProduceResult> {
         return { rendered, isBinary };
     } catch (err) {
         if (err instanceof CliError) throw err;
+        // A cutoff before the roadmap's start is a bad --until: a usage error.
+        if (err instanceof CutoffBeforeStartError) {
+            throw new CliError(ExitCode.InputError, `nowline: ${describeCutoffBeforeStart(err)}`);
+        }
         const message = err instanceof Error ? err.message : String(err);
         // A slide outside PowerPoint's 1 to 56 in (or a margin that eats it) is
         // a bad --page-size / --margin, so an input error like the ones

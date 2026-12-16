@@ -429,7 +429,8 @@ export function acceptStagedRoadmap(stage: StageResult, inputs: RenderInputs): S
         );
     }
     for (const msg of stage.warnings) inputs.onWarning?.(msg);
-    noticeCutsEverything(stage, inputs);
+    const notice = cutsEverythingNotice(stage);
+    if (notice) inputs.onNotice?.(notice);
 
     return stage;
 }
@@ -444,21 +445,20 @@ function hasItemInLanes(lanes: PositionedRoadmap['swimlanes']): boolean {
 }
 
 /**
- * A cutoff on or after the roadmap's start but before every item's start
- * leaves only the axis and the lanes: say so through `onNotice`, which
- * `strict` leaves alone (specs/render-cutoff.md D6). Layout doesn't report
- * it, so it is derived here from the cut model: a cut, and no item drawn,
- * for a roadmap that has items.
+ * The notice for a cutoff on or after the roadmap's start but before every
+ * item's start, which leaves only the axis and the lanes
+ * (specs/render-cutoff.md D6); undefined otherwise. Layout doesn't report it,
+ * so it is derived from the cut model: a cut, and no item drawn, for a roadmap
+ * that has items. It is a notice, not a warning, so `strict` leaves it alone.
  */
-function noticeCutsEverything(stage: StagedRoadmap, inputs: RenderInputs): void {
+export function cutsEverythingNotice(stage: StagedRoadmap): string | undefined {
     const cut = stage.model.cut;
-    if (!cut || !inputs.onNotice) return;
-    if (stage.schedule.items.size === 0) return;
-    if (hasItemInLanes(stage.model.swimlanes)) return;
-    if (stage.model.includes.some((region) => hasItemInLanes(region.nestedSwimlanes))) return;
-    inputs.onNotice(
-        `--until ${isoDay(cut.date)} is before every item's start; only the axis and lanes are drawn.`,
-    );
+    if (!cut || stage.schedule.items.size === 0) return undefined;
+    if (hasItemInLanes(stage.model.swimlanes)) return undefined;
+    if (stage.model.includes.some((region) => hasItemInLanes(region.nestedSwimlanes))) {
+        return undefined;
+    }
+    return `--until ${isoDay(cut.date)} is before every item's start; only the axis and lanes are drawn.`;
 }
 
 /** Stage `source` and map the result to the kernel's contract. */

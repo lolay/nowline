@@ -141,6 +141,7 @@ async function effectiveConfig(
         format: ['--format', args.format],
         theme: ['--theme', args.theme || undefined],
         width: ['--width', args.width],
+        until: ['--until', args.until],
         locale: ['--locale', args.locale],
         'asset-root': ['--asset-root', args.assetRoot],
         'font-sans': ['--font-sans', args.fontSans],
@@ -170,7 +171,10 @@ async function effectiveConfig(
         const [flagName, flagValue] = flags[key] ?? ['', undefined];
         const fromFile = readConfigKey(config, key);
         let entry: EffectiveValue;
-        if (flagValue !== undefined && flagValue !== '') {
+        if (key === 'until' && flagValue === '-') {
+            // `--until -` clears the config value.
+            entry = { value: undefined, source: { kind: 'flag', name: flagName } };
+        } else if (flagValue !== undefined && flagValue !== '') {
             entry = { value: flagValue, source: { kind: 'flag', name: flagName } };
         } else if (key === 'locale') {
             entry = localeEntry(args, env, fromFile);
@@ -178,7 +182,9 @@ async function effectiveConfig(
             const name = envVars[key] as string;
             entry = { value: key === 'headless' ? true : env[name], source: { kind: 'env', name } };
         } else if (fromFile !== undefined && fromFile !== null && fromFile !== '') {
-            entry = { value: fromFile, source: { kind: 'file' } };
+            // YAML reads an unquoted date as a Date: print it as written.
+            const value = fromFile instanceof Date ? fromFile.toISOString().slice(0, 10) : fromFile;
+            entry = { value, source: { kind: 'file' } };
         } else {
             entry = { value: DEFAULT_VALUES[key], source: { kind: 'default' } };
         }

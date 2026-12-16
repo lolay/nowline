@@ -75,6 +75,36 @@ describe('buildRenderArgs: flag inputs', () => {
     });
 });
 
+describe('buildRenderArgs: until', () => {
+    it('passes --until <date> only when set', () => {
+        expect(buildRenderArgs({ ...BASE, flags: { until: '2027-06-30' } })).toEqual([
+            ...HEAD,
+            '--until',
+            '2027-06-30',
+        ]);
+        expect(buildRenderArgs({ ...BASE, flags: { until: '-' } })).toEqual([
+            ...HEAD,
+            '--until',
+            '-',
+        ]);
+        expect(buildRenderArgs({ ...BASE, flags: { until: '' } })).toEqual(HEAD);
+        expect(buildRenderArgs({ ...BASE, flags: {} })).toEqual(HEAD);
+    });
+
+    it('checkPageInputs refuses it with a format that does not draw, naming the ones that do', () => {
+        for (const format of ['svg', 'png', 'pdf', 'pptx', 'html'] as const) {
+            expect(() => checkPageInputs(format, { until: '2026-02-01' })).not.toThrow();
+        }
+        for (const format of ['xlsx', 'msproj', 'mermaid', 'json', 'nowline'] as const) {
+            expect(() => checkPageInputs(format, { until: '2026-02-01' })).toThrow(
+                `until applies to svg, png, pdf, pptx and html, not ${format}.`,
+            );
+        }
+        expect(() => checkPageInputs('xlsx', { until: '-' })).not.toThrow();
+        expect(() => checkPageInputs('xlsx', {})).not.toThrow();
+    });
+});
+
 describe('buildRenderArgs: page and start inputs', () => {
     const PAGE = {
         'page-size': 'a4',
@@ -157,7 +187,7 @@ describeBuilt('page inputs against the CLI', () => {
         await fs.rm(dir, { recursive: true, force: true });
     });
 
-    const FLAG_NAMES = ['page-size', 'orientation', 'margin', 'pages', 'min-text-size'];
+    const FLAG_NAMES = ['page-size', 'orientation', 'margin', 'pages', 'min-text-size', 'until'];
     const CASES: [Format, Record<string, string>][] = [
         ['svg', {}],
         ['svg', { 'page-size': 'letter' }],
@@ -186,6 +216,15 @@ describeBuilt('page inputs against the CLI', () => {
         ['pdf', { pages: 'auto', 'min-text-size': 'big' }],
         ['pptx', { 'min-text-size': '10' }],
         ['pptx', { 'min-text-size': '0' }],
+        ['svg', { until: '2026-02-01' }],
+        ['pdf', { until: '2026-02-01' }],
+        ['pptx', { until: '2026-02-01' }],
+        ['html', { until: '2026-02-01' }],
+        ['xlsx', { until: '2026-02-01' }],
+        ['msproj', { until: '2026-02-01' }],
+        ['mermaid', { until: '2026-02-01' }],
+        ['json', { until: '2026-02-01' }],
+        ['xlsx', { until: '-' }],
     ];
 
     it.each(CASES)('agrees with the CLI on %s %j', (format, flags) => {

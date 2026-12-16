@@ -126,6 +126,48 @@ function parsePptxPageSizeOption(raw: unknown): OptionParse<PptxPageSize> {
     }
 }
 
+const UNTIL_DETAIL = 'must be YYYY-MM-DD, a real calendar date';
+const UNTIL_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * The cutoff date (specs/render-cutoff.md D2): a real calendar day as
+ * `YYYY-MM-DD`, read as UTC midnight. A config file may write it unquoted,
+ * which YAML hands over as a Date. `-` is a parsed "unset", so a flag can
+ * clear a config value (`null`, as `--now -`); empty is unset too.
+ */
+function parseUntil(raw: unknown): OptionParse<Date | null> {
+    if (raw === '' || raw === undefined) return { ok: true, value: undefined };
+    if (raw === '-') return { ok: true, value: null };
+    if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
+        const day = new Date(raw);
+        day.setUTCHours(0, 0, 0, 0);
+        return { ok: true, value: day };
+    }
+    const match = typeof raw === 'string' ? UNTIL_DAY.exec(raw) : null;
+    if (match) {
+        const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+        const date = new Date(Date.UTC(2000, 0, 1));
+        date.setUTCFullYear(year, month - 1, day);
+        if (
+            date.getUTCFullYear() === year &&
+            date.getUTCMonth() === month - 1 &&
+            date.getUTCDate() === day
+        ) {
+            return { ok: true, value: date };
+        }
+    }
+    return { ok: false, detail: UNTIL_DETAIL };
+}
+
+/**
+ * How `--until` and the `until` key are read. Drawn formats only: a surface
+ * ignores the key for the others, and an explicit flag with one is its error.
+ */
+export const UNTIL_SPEC: Readonly<OptionSpec<Date | null>> = Object.freeze({
+    rcKey: 'until',
+    parse: parseUntil,
+});
+
 /** How `--orientation` and `pdf: orientation` are read. */
 export const ORIENTATION_PARSE = parseOrientation;
 /** How `--pages` and `pdf: pages` are read: `1` (a number or a string) or `auto`. */
