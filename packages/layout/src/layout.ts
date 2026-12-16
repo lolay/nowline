@@ -94,15 +94,17 @@ export function layoutRoadmap(
     resolved: ResolveResult,
     options: LayoutOptions = {},
 ): LayoutResult {
+    // The two bounds are checked against each other before anything is
+    // scheduled (specs/render-from.md D8).
+    if (options.from && options.until && utcDay(options.from) > utcDay(options.until)) {
+        throw new StartBoundAfterCutoffError(utcDay(options.from), utcDay(options.until));
+    }
     // The wave plan and the day schedule (engine C) are built once per
     // layout, unless the caller already built them for this very
     // `ResolveResult` (specs/scheduler-unification.md §3.6). The schedule
     // carries the plan (`schedule.plan`, undefined without waves); engine A
     // reads it for the barrier passes and the date window is a projection of
     // the schedule.
-    if (options.from && options.until && utcDay(options.from) > utcDay(options.until)) {
-        throw new StartBoundAfterCutoffError(utcDay(options.from), utcDay(options.until));
-    }
     const schedule =
         options.schedule?.resolved === resolved
             ? options.schedule

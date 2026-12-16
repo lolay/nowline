@@ -838,12 +838,6 @@ class Cutter {
     }
 
     /**
-     * Clip a bar that crosses the start bound: it starts at the cut, or at
-     * its first stretch after it, and what the bar placed against its left
-     * end (the in-bar caption, link tile and `after:` glyph, an in-bar chip
-     * row) moves to the visible part. `uncut` is the bar before any cut.
-     */
-    /**
      * How far right a sliver's spill column may reach at a left cut: up to the
      * first entity placed on its row to the right of it, less a gap. Rows are
      * not repacked, so a spill past that would run under it (Q1, as decided
@@ -862,6 +856,12 @@ class Cutter {
         return limit - ITEM_DECORATION_SPILL_GAP_PX;
     }
 
+    /**
+     * Clip a bar that crosses the start bound: it starts at the cut, or at
+     * its first stretch after it, and what the bar placed against its left
+     * end (the in-bar caption, link tile and `after:` glyph, an in-bar chip
+     * row) moves to the visible part. `uncut` is the bar before any cut.
+     */
     private clipItemLeft(
         item: PositionedItem,
         uncut: CutBar,
