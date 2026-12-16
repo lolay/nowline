@@ -41,7 +41,7 @@ import {
 import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import { hasAfterPin, renderCapacitySuffix, renderInlineDatePins, renderItem } from './item.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
-import { fontAttrs } from './primitives.js';
+import { fontAttrs, openRightRect } from './primitives.js';
 import type { FontFamilies, RenderOptions } from './render.js';
 import { num, tag, textTag } from './xml.js';
 
@@ -71,43 +71,73 @@ function renderContainer(
 ): string {
     const parts: string[] = [];
     const isDrawn = !(c.kind === 'group' && c.waveOnly);
+    // A render cut at a date opens the body and the bracket on the right.
+    const open = c.cutRight === true;
     if (isDrawn) {
         const bodyY = c.box.y + c.headerHeight;
         const bodyHeight = c.box.height - c.headerHeight;
         if (c.style.bg !== 'none') {
             const isFilled = depth <= CONTAINER_MAX_FILLED_DEPTH;
+            const fillOpacity = isFilled
+                ? depth === 1
+                    ? CONTAINER_BODY_FILL_OPACITY
+                    : CONTAINER_NESTED_BODY_FILL_OPACITY
+                : null;
             parts.push(
-                tag('rect', {
-                    x: num(c.box.x),
-                    y: num(bodyY),
-                    width: num(c.box.width),
-                    height: num(bodyHeight),
-                    fill: isFilled ? c.style.bg : 'none',
-                    'fill-opacity': isFilled
-                        ? depth === 1
-                            ? CONTAINER_BODY_FILL_OPACITY
-                            : CONTAINER_NESTED_BODY_FILL_OPACITY
-                        : null,
-                    stroke: isFilled ? null : c.style.bg,
-                    'stroke-opacity': isFilled ? null : 0.6,
-                    'stroke-width': isFilled ? null : 1,
-                }),
+                open
+                    ? openRightRect(
+                          c.box.x,
+                          bodyY,
+                          c.box.width,
+                          bodyHeight,
+                          {
+                              fill: isFilled ? c.style.bg : 'none',
+                              'fill-opacity': fillOpacity,
+                          },
+                          isFilled
+                              ? undefined
+                              : { stroke: c.style.bg, 'stroke-opacity': 0.6, 'stroke-width': 1 },
+                      )
+                    : tag('rect', {
+                          x: num(c.box.x),
+                          y: num(bodyY),
+                          width: num(c.box.width),
+                          height: num(bodyHeight),
+                          fill: isFilled ? c.style.bg : 'none',
+                          'fill-opacity': fillOpacity,
+                          stroke: isFilled ? null : c.style.bg,
+                          'stroke-opacity': isFilled ? null : 0.6,
+                          'stroke-width': isFilled ? null : 1,
+                      }),
             );
         }
         // A `before:` overrun fills the body from the cap to the end in the
         // item tail's colours, under the children so every bar stays
         // readable (specs/rendering.md "Before Constraints").
         if (c.overrun) {
+            const overrunWidth = c.box.x + c.box.width - c.overrun.x;
             parts.push(
-                tag('rect', {
-                    x: num(c.overrun.x),
-                    y: num(bodyY),
-                    width: num(c.box.x + c.box.width - c.overrun.x),
-                    height: num(bodyHeight),
-                    fill: palette.item.overflowTailFill,
-                    stroke: palette.item.overflowTailStroke,
-                    'stroke-width': 1,
-                }),
+                open
+                    ? openRightRect(
+                          c.overrun.x,
+                          bodyY,
+                          overrunWidth,
+                          bodyHeight,
+                          { fill: palette.item.overflowTailFill },
+                          {
+                              stroke: palette.item.overflowTailStroke,
+                              'stroke-width': 1,
+                          },
+                      )
+                    : tag('rect', {
+                          x: num(c.overrun.x),
+                          y: num(bodyY),
+                          width: num(overrunWidth),
+                          height: num(bodyHeight),
+                          fill: palette.item.overflowTailFill,
+                          stroke: palette.item.overflowTailStroke,
+                          'stroke-width': 1,
+                      }),
             );
         }
         // The title and the bracket share one ink, the header's: a group's
@@ -119,10 +149,14 @@ function renderContainer(
             const lineY = containerBracketLineY(c.box.y, c.headerHeight);
             // Each end sits a seam inside the dates, so two containers that
             // abut on a row show two brackets.
-            const { x0, x1 } = containerBracketEndsX(c.box);
+            const ends = containerBracketEndsX(c.box);
+            const { x0 } = ends;
+            // Open on the right, the bracket runs to the cut with no end tick.
+            const x1 = open ? c.box.x + c.box.width : ends.x1;
+            const rightTick = open ? '' : ` V${num(bodyY)}`;
             parts.push(
                 tag('path', {
-                    d: `M${num(x0)} ${num(bodyY)} V${num(lineY)} H${num(x1)} V${num(bodyY)}`,
+                    d: `M${num(x0)} ${num(bodyY)} V${num(lineY)} H${num(x1)}${rightTick}`,
                     fill: 'none',
                     stroke: ink,
                     'stroke-width': 1.2,
@@ -139,7 +173,7 @@ function renderContainer(
                     : `M${num(Math.max(c.overrun.x, x0))} ${num(lineY)}`;
                 parts.push(
                     tag('path', {
-                        d: `${lateStart} H${num(x1)} V${num(bodyY)}`,
+                        d: `${lateStart} H${num(x1)}${rightTick}`,
                         fill: 'none',
                         stroke: palette.item.overflowTailStroke,
                         'stroke-width': 1.2,
@@ -267,7 +301,11 @@ function renderContainer(
     for (const child of c.children) {
         parts.push(renderTrackChild(child, options, idPrefix, palette, fonts, inks, depth));
     }
-    return tag('g', { 'data-layer': c.kind, 'data-id': c.id ?? null }, parts.join(''));
+    return tag(
+        'g',
+        { 'data-layer': c.kind, 'data-id': c.id ?? null, 'data-cut': open ? 'right' : null },
+        parts.join(''),
+    );
 }
 
 function renderTrackChild(
@@ -338,18 +376,29 @@ function renderLaneUtilization(s: PositionedSwimlane, palette: Theme): string {
 export function renderSwimlaneBg(s: PositionedSwimlane, palette: Theme): string {
     const tint = s.bandIndex % 2 === 0 ? palette.swimlane.rowTintEven : palette.swimlane.rowTintOdd;
     const borderColor = palette.swimlane.border;
+    const open = s.cutRight === true;
     return tag(
         'g',
-        { 'data-layer': 'swimlane-bg', 'data-id': s.id ?? null },
-        tag('rect', {
-            x: num(s.box.x),
-            y: num(s.box.y),
-            width: num(s.box.width),
-            height: num(s.box.height),
-            fill: tint,
-            stroke: borderColor,
-            'stroke-width': 1,
-        }) + renderOverrunTint(s.overflowBox, palette),
+        { 'data-layer': 'swimlane-bg', 'data-id': s.id ?? null, 'data-cut': open ? 'right' : null },
+        (open
+            ? // A lane cut at a date has no right edge of its own: the cut line marks it.
+              openRightRect(
+                  s.box.x,
+                  s.box.y,
+                  s.box.width,
+                  s.box.height,
+                  { fill: tint },
+                  { stroke: borderColor, 'stroke-width': 1 },
+              )
+            : tag('rect', {
+                  x: num(s.box.x),
+                  y: num(s.box.y),
+                  width: num(s.box.width),
+                  height: num(s.box.height),
+                  fill: tint,
+                  stroke: borderColor,
+                  'stroke-width': 1,
+              })) + renderOverrunTint(s.overflowBox, palette, open),
     );
 }
 
@@ -359,8 +408,22 @@ export function renderSwimlaneBg(s: PositionedSwimlane, palette: Theme): string 
  * behind them, as a group's or parallel's overrun fills its body
  * (specs/rendering.md "Before Constraints"). Empty when there is no overrun.
  */
-export function renderOverrunTint(box: BoundingBox | undefined, palette: Theme): string {
+export function renderOverrunTint(
+    box: BoundingBox | undefined,
+    palette: Theme,
+    /** The lane is cut at a date: the tint's right edge is left open. */
+    openRight = false,
+): string {
     if (!box) return '';
+    if (openRight)
+        return openRightRect(
+            box.x,
+            box.y,
+            box.width,
+            box.height,
+            { fill: palette.item.overflowTailFill },
+            { stroke: palette.item.overflowTailStroke, 'stroke-width': 1 },
+        );
     return tag('rect', {
         x: num(box.x),
         y: num(box.y),

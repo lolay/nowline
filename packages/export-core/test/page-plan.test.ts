@@ -164,6 +164,22 @@ describe('planPages floorPt', () => {
         );
     });
 
+    it('splits a PDF at a floor above 10 pt like it does at 10 pt', () => {
+        // k1 = 720 / 800 = 0.9 (9 pt labels). The floor scale 1.2 is beyond maxScale 1:
+        // the split decision must cap it, or MIN_SPLIT_GAIN keeps one page (r4.f1).
+        const over = { contentHeightPx: 800, countPages: evenPacker(700, 100) };
+        const at10 = planPages(pdfLetter({ ...over, floorPt: 10 }));
+        const at12 = planPages(pdfLetter({ ...over, floorPt: 12 }));
+        expect(at10.split).toBe(true);
+        expect(at12.split).toBe(true);
+        expect(at12.scale).toBeCloseTo(at10.scale, 9);
+        expect(at12.pageHeightPx).toBeCloseTo(at10.pageHeightPx, 9);
+        expect(at10.notices).toEqual([]);
+        expect(at12.notices).toEqual([
+            'pdf: labels draw at 10.0 pt, below the 12 pt floor, because the roadmap is 500 px wide; try a wider --page-size, --orientation landscape, or --width',
+        ]);
+    });
+
     it('names the floor in use in the width notice', () => {
         const r = planPages(pdfLetter({ contentWidthPx: 2000, floorPt: 7.5 }));
         expect(r.notices).toEqual([

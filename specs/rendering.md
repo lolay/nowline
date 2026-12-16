@@ -761,6 +761,20 @@ A wave is a column that spans every swimlane (see [`specs/dsl.md`](./dsl.md) "Wa
 
 These values are starting points to be tuned in snapshot review; theme tests enforce contrast floors (boundary against grid lines and both lane tints, labels against both strip fills).
 
+### Stopping at a date<a id="stopping-at-a-date"></a>
+
+A render can stop at a date (`--until 2027-06-30`, `until:` in config, the `until` input of the action; m4.21). The design and its reasons are in [`render-cutoff.md`](./render-cutoff.md); this is what a reader sees. The roadmap is scheduled and placed whole, then cut, so every date is true and the `.nowline` file never changes. With no `until`, or one on or after the axis's natural end, the output is byte for byte the uncut render.
+
+- **The date is the last day drawn.** The axis ends where the next day starts, the canvas narrows to match (`--width` fits the visible window), and the last column may be partial. Under `calendar:business` with non-working days hidden, a Friday, Saturday or Sunday cutoff ends the axis at the same x, where Monday starts. `until` caps the axis and wins over `length:`; it never extends it.
+- **The cut line.** One dashed vertical line (`PAGE_BREAK_DASH`, `data-layer="cut"`) at the axis end, the full height of the chart, drawn only when a cut happens. Nothing else marks the cut: a bar's, a container's and a lane's right edge are not stroked.
+- **Open right ends.** An item bar that crosses the cutoff ends there with square right corners and no right stroke (`data-cut="right"`); its progress strip and overrun tail are clipped, and its caption may hang past the cut by up to 160 px (`CAPTION_OVERHANG_BUDGET_PX`) before it is ellipsized, where in-bar chips that would pass that are dropped. A group or parallel that crosses it opens its body the same way and keeps its header. A bar's own footnote numbers and `before:`/`after:` glyphs re-anchor to stay inside the cut.
+- **Dependency arrows.** An arrow whose source is kept and whose target lies past the cutoff is clipped at the cut as a stub with no head (`data-layer="edge-stub"`), on the route it takes uncut. An arrow whose source is past the cutoff, or ends past it, is left out.
+- **What is left out.** Whatever lies wholly past the cutoff, with what hangs on it: items, groups, parallels, their pins, chips and footnote numbers; milestones and anchors dated after the cutoff, with their cut lines, labels and slack arrows; waves that start past it, from the strip, the columns and the legend; non-working bands and working-exception labels past it. A milestone dated on the cutoff is drawn. The now-line is not drawn when today is past the cutoff.
+- **What is kept.** Every swimlane, even an empty one, with its tab, owner and badge, so the lane list does not change between views; rows are not repacked, so two cuts of one file line up row for row. A wave that crosses the cutoff keeps its column and strip cell, clipped, with no right boundary line. A footnote entry is left out when every entity it is on is left out; the others keep their numbers, gaps allowed, so two views of one file agree.
+- **Insights describe the roadmap, not the view.** Layout insights are computed before the cut, so the same ones are reported cut or not; the exception is `NL.W1000` (the now-line is out of range), which a cutoff before today does not raise.
+- **Formats.** svg, png, pdf, pptx and html (and `--serve`) draw the cut. xlsx, msproj, mermaid, json and `nowline` carry the schedule, not a view, and refuse `--until`. A paged export reads the narrower model like any other: the width-fit scale rises, so text draws larger. A cutoff before the roadmap's start is an error; one before every item draws the axis and the lanes with a notice.
+- **An include region** is kept as a lane is. One that crosses the cutoff draws its fill to the cut and its dashed border open on the right (`data-cut="right"` on its group): the top, left and bottom edges run to the cut, nothing strokes the cut edge, and the right corners are square. It is the same open border m4.20 draws at a page break (`openBorder` in `include-region.ts`), with a right side added, so a region cut by `--until` and split across pages is open on the right and at the page break. Its marker row, edges and nested lanes are clipped to the cut as the host's are.
+
 ## Output Formats
 
 | Format | How | Milestone |
@@ -783,7 +797,8 @@ A tall roadmap exports to several PDF pages (`--pages auto`) or PowerPoint slide
 - **Breaks fall between swimlanes.** A lane taller than a page breaks between its rows, never through a bar, its chips or its date pins; between nested lanes before inside one; through a group or parallel only when nothing else fits, its body then running to the page edge with no outline.
 - **A continued lane** repeats its frame tab at the top of the next page, the same size as on its first page, so it never pushes a bar aside. Its outline is dashed, as is the lane band's edge at the break on both pages: dashed means "continues on the next page". The tab's accessible name (a `<title>`, a pptx shape's alt text) adds a localized "(continued)".
 - **Dependency arrows across a break** draw from the source to the page edge on the source's page, and from the edge to the target, with the head, on the target's page.
-- **Footnotes** go after the last lane: on the last page when they fit, else on a page of their own.
+- **Footnotes** go after the last lane and flow entry by entry: the last lane page takes as many entries as fit, and each following page repeats the "Footnotes" header and takes what fits. Footnotes never change the text size or the page count.
+- **An include region taller than a page** repeats its label tab, badge and marker row (anchors and milestones) at the top of each slice, and its dashed border is open at the cut on both pages.
 - **Too wide to meet the floor:** every page draws at the width fit and a notice names the size and the fixes (a wider page size, `--orientation landscape` for PDF, `--width`). Splitting along the time axis is deferred.
 
 ### XLSX Export

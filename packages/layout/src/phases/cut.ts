@@ -23,6 +23,7 @@ import { CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX } from '../container-header-geom
 import { parseIsoDate, propValue, propValues } from '../dsl-utils.js';
 import { entityIconLeadPx } from '../entity-icon.js';
 import {
+    ITEM_CAPTION_INSET_X_PX,
     ITEM_CAPTION_META_FONT_SIZE_PX,
     ITEM_CAPTION_SPILL_GAP_PX,
     ITEM_CAPTION_TITLE_FONT_SIZE_PX,
@@ -30,6 +31,8 @@ import {
     ITEM_LINK_ICON_TILE_SIZE_PX,
     ITEM_TITLE_ICON_SIZE_PX,
     itemCaptionInsetX,
+    itemFootnoteRun,
+    itemTitleFirstLineRightReservePx,
 } from '../item-bar-geometry.js';
 import {
     collectChartInsightData,
@@ -40,9 +43,15 @@ import {
 import { trackChildPaintedRightX } from '../nodes/content-extent.js';
 import { buildFootnotePanel } from '../nodes/footnote-node.js';
 import { metaRunsExtraWidth } from '../nodes/item-measure.js';
-import { estimateItemTitleWidth } from '../nodes/item-node.js';
+import {
+    estimateItemTitleWidth,
+    measureItemCaption,
+    resolveCaptionTitleLines,
+    TEXT_INSET_PX,
+    titleBreakLines,
+} from '../nodes/item-node.js';
 import { OVERFLOW_LABEL_MIN_WIDTH_PX } from '../nodes/sequence-item.js';
-import { ellipsizeToWidth, estimateTextWidth } from '../text-measure.js';
+import { ellipsizeToWidth, estimateTextWidth, wrapText } from '../text-measure.js';
 import type {
     PositionedAnchor,
     PositionedDependencyEdge,
@@ -286,6 +295,7 @@ class Cutter {
     private clipItem(item: PositionedItem): void {
         const cutX = this.x;
         const oldRight = item.box.x + item.box.width;
+        const oldBarWidth = (item.stretches?.[0] ?? item.box).width;
         item.cutRight = {
             width: item.box.width,
             ...(item.stretches ? { stretches: item.stretches.map((s) => ({ ...s })) } : {}),
@@ -325,8 +335,15 @@ class Cutter {
         } else {
             // In-bar chips run from the left: one past the overhang budget is
             // left out whole.
+            // A chip row the uncut layout kept in the bar keeps clear of the
+            // bar's right inset, as it does there.
+            const bar = item.stretches?.[0] ?? item.box;
+            const chipLimit = Math.min(
+                this.captionCapX,
+                bar.x + bar.width - ITEM_CAPTION_INSET_X_PX,
+            );
             item.labelChips = item.labelChips.filter(
-                (chip) => chip.box.x + chip.box.width <= this.captionCapX + CUT_EPSILON_PX,
+                (chip) => chip.box.x + chip.box.width <= chipLimit + CUT_EPSILON_PX,
             );
             item.chipsRightX = Math.min(
                 item.chipsRightX,
@@ -339,6 +356,12 @@ class Cutter {
                 pin.glyphTopLeft = { ...pin.glyphTopLeft, x: pin.glyphTopLeft.x + delta };
         }
         this.itemOverrun(item);
+        if (
+            !item.textSpills &&
+            (item.stretches?.[0] ?? item.box).width < oldBarWidth - CUT_EPSILON_PX
+        ) {
+            refitInBarCaption(item);
+        }
     }
 
     /** The red `before:` tail: clipped, or left out with its label when wholly past. */
@@ -414,9 +437,9 @@ class Cutter {
             const trailing = item.decorationsRightX - (captionX + captionWidth);
             room = capX - captionX - trailing;
         } else {
-            // A caption in a bar the cut left whole ends inside it.
-            if (!item.cutRight || captionX + captionWidth <= capX + CUT_EPSILON_PX) return;
-            room = capX - captionX;
+            // An in-bar caption ends inside its bar: a clipped bar's was
+            // refitted to the visible width (`refitInBarCaption`).
+            return;
         }
         let truncated = false;
         const fitted = lines.map((line, n) => {
@@ -465,6 +488,88 @@ function dropContainer(c: PositionedGroup | PositionedParallel, dropped: Set<str
             dropContainer(child, dropped);
         }
     }
+}
+
+/**
+ * Refit the in-bar caption of a clipped bar to the bar's visible width. Only
+ * a spilled caption may overhang the cut; an in-bar one keeps clear of the
+ * status dot and footnote run the cut re-anchored to the new right end, by
+ * the same fit placement used (`measureItemCaption`: same metrics, wrap and
+ * line limit). Rows are not repacked and the bar keeps its height, so the
+ * refit never has more lines than the bar had: what does not fit ends in an
+ * ellipsis on the last line. The meta line is never wrapped or truncated, as
+ * in the uncut layout, and the chips are dealt with by `clipItem`.
+ */
+function refitInBarCaption(item: PositionedItem): void {
+    const oldLines = item.titleLines ?? [item.title];
+    const bar = item.stretches?.[0] ?? item.box;
+    const width = bar.width;
+    const lead = entityIconLeadPx(item.icon, ITEM_TITLE_ICON_SIZE_PX);
+    const hasLinkIcon = !!item.linkIcon && item.linkIcon !== 'none';
+    const hasAfterGlyph = item.inlineDatePins?.some((p) => p.side === 'after') ?? false;
+    const hasBeforeGlyph = item.inlineDatePins?.some((p) => p.side === 'before') ?? false;
+    const hasStatusDot = !item.statusHidden;
+    // The run stays where placement put it: in the bar unless it spilled.
+    const run = itemFootnoteRun({
+        numbers: item.footnoteIndicators,
+        barWidth: width,
+        hasLinkIcon: hasLinkIcon && !item.iconSpills,
+        hasAfterGlyph,
+        hasBeforeGlyph,
+        hasStatusDot,
+    });
+    const footnoteRun = run && { ...run, spills: item.footnoteSpillStartX !== null };
+    const reserve = itemTitleFirstLineRightReservePx({
+        barWidth: width,
+        footnoteRun,
+        hasBeforeGlyph,
+        hasStatusDot,
+    });
+    const measured = measureItemCaption({
+        title: item.title,
+        visualWidth: width,
+        hasLinkIcon: hasLinkIcon && !item.iconSpills,
+        hasAfterGlyph,
+        titleLeadPx: lead,
+        titleFirstLineRightReservePx: reserve,
+    });
+    // The first line stays clear of the cluster; the others use the inner width.
+    const inner = Math.max(0, width - measured.leftInset - TEXT_INSET_PX);
+    const first = Math.max(0, width - measured.leftInset - reserve);
+    let lines: string[];
+    let truncated = false;
+    const refit = resolveCaptionTitleLines(item.title, measured.fit, false);
+    if (!measured.fit.textSpills && refit.length <= oldLines.length) {
+        lines = refit;
+    } else {
+        const explicit = titleBreakLines(item.title);
+        let src: string[];
+        if ((explicit && explicit.length >= 2) || oldLines[0] === '') {
+            src = oldLines;
+        } else {
+            src = wrapText(item.title, inner, ITEM_CAPTION_TITLE_FONT_SIZE_PX, first - lead);
+            if (src.length > oldLines.length) {
+                // The lines past the bar's room fold into the last one, which
+                // the ellipsis then cuts.
+                src = [
+                    ...src.slice(0, oldLines.length - 1),
+                    src.slice(oldLines.length - 1).join(' '),
+                ];
+            }
+        }
+        lines = src.map((line, n) => {
+            const out = ellipsizeToWidth(
+                line,
+                n === 0 ? first - lead : inner,
+                ITEM_CAPTION_TITLE_FONT_SIZE_PX,
+            );
+            if (out !== line) truncated = true;
+            return out;
+        });
+    }
+    if (lines.length === oldLines.length && lines.every((line, n) => line === oldLines[n])) return;
+    item.titleLines = lines;
+    if (truncated) item.titleTruncated = true;
 }
 
 /**

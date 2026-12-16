@@ -36,7 +36,7 @@ import { type FootnoteInks, footnoteRunMarkup, metaTextMarkup } from './authored
 import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import { BUILTIN_ICON_SVG, CAPACITY_ICON_SVG } from './icons.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
-import { fontAttrs, rectFrame, stretchFrame } from './primitives.js';
+import { fontAttrs, openRightFrame, rectFrame, stretchFrame } from './primitives.js';
 import type { FontFamilies, RenderOptions } from './render.js';
 import { shadowFilterUrl } from './shadow.js';
 import { hatchOverlay } from './waves.js';
@@ -307,11 +307,17 @@ function renderStretchedBar(
     const last = stretches.length - 1;
     const bottom = i.box.y + i.box.height;
     stretches.forEach((s, k) => {
-        const ends = { left: k === 0, right: k === last };
+        // A render cut at a date opens the last stretch on the right.
+        const open = i.cutRight !== undefined && k === last;
+        const ends = { left: k === 0, right: k === last && !open };
         parts.push(
-            stretchFrame(s.x, i.box.y, s.width, i.box.height, i.style, ends, {
-                filter: shadow ?? null,
-            }),
+            open
+                ? openRightFrame(s.x, i.box.y, s.width, i.box.height, i.style, k === 0, {
+                      filter: shadow ?? null,
+                  })
+                : stretchFrame(s.x, i.box.y, s.width, i.box.height, i.style, ends, {
+                      filter: shadow ?? null,
+                  }),
         );
         if (hatched && i.waveHatch) {
             const box = { x: s.x, y: i.box.y, width: s.width, height: i.box.height };
@@ -340,16 +346,29 @@ function renderItemBar(i: PositionedItem, idPrefix: string): string {
     if (i.stretches) return renderStretchedBar(i, i.stretches, idPrefix);
     const parts: string[] = [];
     const shadow = shadowFilterUrl(idPrefix, i.style.shadow);
+    const open = i.cutRight !== undefined;
     parts.push(
-        rectFrame(i.box.x, i.box.y, i.box.width, i.box.height, i.style, {
-            filter: shadow ?? null,
-        }),
+        open
+            ? openRightFrame(i.box.x, i.box.y, i.box.width, i.box.height, i.style, true, {
+                  filter: shadow ?? null,
+              })
+            : rectFrame(i.box.x, i.box.y, i.box.width, i.box.height, i.style, {
+                  filter: shadow ?? null,
+              }),
     );
     // Background work's hatch overlay: a second rect right after the bar
     // rect (which stays the item group's first <rect>), under the progress
     // strip, the status dot and the text.
     if (i.waveRole === 'background' && i.waveHatch) {
-        parts.push(hatchOverlay(i.box, i.style, i.waveHatch, idPrefix));
+        parts.push(
+            hatchOverlay(
+                i.box,
+                i.style,
+                i.waveHatch,
+                idPrefix,
+                open ? { left: true, right: false } : undefined,
+            ),
+        );
     }
     return parts.join('');
 }
@@ -360,27 +379,34 @@ function renderItemBar(i: PositionedItem, idPrefix: string): string {
  * milestone slack-arrow attach Y stay in sync if it's ever bumped.
  */
 function renderItemProgress(i: PositionedItem): string {
-    if (i.stretches && i.progressFraction > 0) {
+    // A bar the cut clipped measures its progress against the bar it was
+    // before the cut, then clips the strip at the box.
+    const cutX = i.cutRight ? i.box.x + i.box.width : undefined;
+    const stretches = i.cutRight?.stretches ?? i.stretches;
+    if (stretches && i.progressFraction > 0) {
         // Progress is a share of the item's WORK. The fill runs through the
         // stretches in order, each by the share of its own work it covers, so
         // a stretch's painted width (a spanned weekend under `non-working:show`,
         // the 1 px minimum) never changes how far the fill reaches. A finished
         // item fills every stretch (specs/break.md §7).
         const y = i.box.y + i.box.height - PROGRESS_STRIP_HEIGHT_PX;
-        const totalWork = i.stretches.reduce((sum, s) => sum + s.work, 0);
+        const totalWork = stretches.reduce((sum, s) => sum + s.work, 0);
         const done = i.progressFraction >= 1;
         let left = done ? totalWork : Math.max(0, totalWork * i.progressFraction);
         const strips: string[] = [];
-        for (const s of i.stretches) {
+        for (const s of stretches) {
             if (!done && left <= 0) break;
             // A stretch with no work (zero-work item) fills whole only when done.
             const share = done || s.work <= 0 ? 1 : Math.min(1, left / s.work);
             left -= s.work;
+            const width =
+                cutX === undefined ? s.width * share : Math.min(s.width * share, cutX - s.x);
+            if (width <= 0) continue;
             strips.push(
                 tag('rect', {
                     x: num(s.x),
                     y: num(y),
-                    width: num(s.width * share),
+                    width: num(width),
                     height: PROGRESS_STRIP_HEIGHT_PX,
                     fill: i.style.fg,
                     opacity: 0.55,
@@ -390,7 +416,10 @@ function renderItemProgress(i: PositionedItem): string {
         return strips.join('');
     }
     if (i.progressFraction > 0) {
-        const pw = Math.max(0, Math.min(i.box.width, i.box.width * i.progressFraction));
+        const pw = Math.max(
+            0,
+            Math.min(i.box.width, (i.cutRight?.width ?? i.box.width) * i.progressFraction),
+        );
         return tag('rect', {
             x: num(i.box.x),
             y: num(i.box.y + i.box.height - PROGRESS_STRIP_HEIGHT_PX),
@@ -821,5 +850,9 @@ export function renderItem(
     parts.push(renderItemFootnoteIndicators(i, palette, fonts, inks));
     parts.push(renderItemLinkIcon(i, options, palette));
     parts.push(renderItemLabelChips(i, palette, fonts));
-    return tag('g', { 'data-layer': 'item', 'data-id': i.id ?? null }, parts.join(''));
+    return tag(
+        'g',
+        { 'data-layer': 'item', 'data-id': i.id ?? null, 'data-cut': i.cutRight ? 'right' : null },
+        parts.join(''),
+    );
 }

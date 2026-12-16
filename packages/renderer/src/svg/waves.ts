@@ -256,7 +256,7 @@ export function renderWaveStrip(model: PositionedRoadmap, palette: Theme): strin
         parts.push(
             tag(
                 'g',
-                { 'data-id': w.id },
+                { 'data-id': w.id, 'data-cut': w.cutRight ? 'right' : null },
                 `<title>${escText(w.strip.tooltip)}</title>${waveCellFill(w, box, waveCellCorners(box, t))}`,
             ),
         );

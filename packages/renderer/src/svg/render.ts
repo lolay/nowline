@@ -28,6 +28,7 @@ import {
     renderMilestoneCutLine,
 } from './markers.js';
 import { renderNowline } from './nowline.js';
+import { renderCutLine } from './page.js';
 import { allShadowDefs } from './shadow.js';
 import { renderSwimlane, renderSwimlaneBg } from './swimlanes.js';
 import {
@@ -192,6 +193,16 @@ export async function renderSvgLayers(
     parts.push(renderWaveBoundaries(model.waveBoundaries));
     parts.push(renderWaveLabels(model, palette, fonts, inks));
 
+    // The cut line of a render stopped at a date: over the lane bands, the
+    // grid and the wave boundaries, under the edges, the bars and their
+    // captions, so a caption that overhangs the cut is never struck through
+    // and a bar's open end meets the line. A paged export's page model has
+    // its own span, so each page gets its own segment.
+    if (model.cut) {
+        const t = model.timeline;
+        parts.push(renderCutLine(model.cut, t.tickPanelY, t.box.y + t.box.height, palette));
+    }
+
     // Dependency arrows go BEFORE swimlane / item content: their legs
     // pass behind the bars they cross (specs/true-width-layout.md §3.4).
     // Each lands in a gap between rows, so its head stays in view.
@@ -209,7 +220,13 @@ export async function renderSvgLayers(
     if (page) parts.push(page.includes);
     else
         for (const r of model.includes)
-            parts.push(renderIncludeRegion(r, options, idPrefix, palette, fonts, inks, model));
+            parts.push(
+                renderIncludeRegion(r, options, idPrefix, palette, fonts, inks, model, {
+                    top: false,
+                    bottom: false,
+                    right: r.cutRight === true,
+                }),
+            );
 
     // Wave crossings over the main lanes' background bars.
     parts.push(page ? page.crossings : renderWaveCrossings(model.waveCrossings));
