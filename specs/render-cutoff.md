@@ -1,8 +1,8 @@
 # Stop a render at a date
 
-Status: approved 2026-12-16, not started. Owner: not needed.
+Status: in progress 2026-12-16, m1.s1 (design check and the visual gate). Owner: not needed until the s1 gate.
 Run branch: `run/render-cutoff`
-Root: none yet
+Root: [godwit](https://claude.ai/code/session_01U87if84ed96WxK8TX1sdqY)
 Handle: godwit
 Budget: about $30 for the run (API-equivalent). Spent: none.
 
@@ -165,7 +165,7 @@ PR 1 is the feature end to end on the CLI: layout, renderer, kernel, the flag, t
 
 ## Decision log
 
-None yet.
+- 2026-12-16, root: the `personal-plan-orchestrate` playbook isn't installed in the root's cloud session, so the root runs the plan from this spec alone, as heron did for pptx-export. Workers are in-session subagents by tier: [deep] on Opus, [exec] on Sonnet, [fast] on Haiku; the root reviews every worker's diff, runs `make pre-push` itself, and owns this spec on `run/render-cutoff`.
 
 ## Deviations
 
