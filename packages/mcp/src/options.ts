@@ -4,6 +4,7 @@
 // specs/paged-export.md D8). MCP keeps its own wording for a bad value.
 
 import {
+    FROM_SPEC,
     isPageFormat,
     minTextSizeSpec,
     type OptionError,
@@ -19,7 +20,7 @@ import {
     type SurfaceOptions,
     UNTIL_SPEC,
 } from '@nowline/config';
-import { UNTIL_FORMATS, untilFormatMessage } from '@nowline/export';
+import { WINDOW_FORMATS, windowFormatMessage } from '@nowline/export';
 import type { PageMargin, PageSize } from '@nowline/export-core';
 import { type NormalizedZone, normalizeZone, type ThemeName, TimezoneError } from '@nowline/layout';
 import { type McpConfigFile, NO_CONFIG_FILE } from './config-file.js';
@@ -90,34 +91,59 @@ export function resolveMcpOptions(
     return { options, theme: chosen ? options.theme : undefined };
 }
 
+/** The bounds of a drawn render: the first and last day it shows. */
+export interface McpWindow {
+    from?: Date;
+    until?: Date;
+}
+
 /**
- * Resolve `until`, the cutoff of a drawn render (specs/render-cutoff.md D5,
- * D7): `argument` (`YYYY-MM-DD`; `-` clears the config value) over the config
- * file's `until:`. Only the drawn formats take it: an explicit date with
- * another format is an input error naming the drawn formats, and the config
- * key is not read for those formats. Returns undefined when unset.
+ * Resolve `from` and `until`, the bounds of a drawn render
+ * (specs/render-cutoff.md D5, D7; specs/render-from.md D3, D7, D8): each is
+ * its argument (`YYYY-MM-DD`; `-` clears the config value) over the config
+ * file's key of the same name. Only the drawn formats take them: an explicit
+ * date with another format is an input error naming the drawn formats, and
+ * the config keys are not read for those formats. A `from` after the `until`
+ * it is drawn with is an input error too, naming the config file's key when
+ * that is where a value came from. Unset bounds are undefined.
  */
-export function resolveMcpUntil(
+export function resolveMcpWindow(
     format: string,
-    argument: string | undefined,
+    args: { from?: string; until?: string },
     file: McpConfigFile = NO_CONFIG_FILE,
-): Date | undefined {
-    const drawn = (UNTIL_FORMATS as readonly string[]).includes(format);
+): McpWindow {
+    const drawn = (WINDOW_FORMATS as readonly string[]).includes(format);
     if (!drawn) {
-        if (argument !== undefined && argument !== '-') {
-            throw new InputRequiredError(untilFormatMessage(format));
+        for (const option of ['from', 'until'] as const) {
+            const argument = args[option];
+            if (argument !== undefined && argument !== '-') {
+                throw new InputRequiredError(windowFormatMessage(option, format));
+            }
         }
-        return undefined;
+        return {};
     }
-    const specs = { until: UNTIL_SPEC };
-    const layer: OptionLayer<'until'> = {
-        source: () => ({ kind: 'argument', name: 'until' }),
-        values: { until: argument },
+    const specs = { from: FROM_SPEC, until: UNTIL_SPEC };
+    const layer: OptionLayer<'from' | 'until'> = {
+        source: (key) => ({ kind: 'argument', name: key }),
+        values: { from: args.from, until: args.until },
     };
     const { values, errors } = resolveOptions(specs, [layer, rcLayer(file.config, specs)]);
     const [first] = errors;
     if (first) throw new InputRequiredError(describeOptionError(first, file.path));
-    return values.until ?? undefined;
+    const from = values.from ?? undefined;
+    const until = values.until ?? undefined;
+    if (from && until && from > until) {
+        const name = (key: 'from' | 'until') =>
+            args[key] !== undefined && args[key] !== '-' ? `--${key}` : `config ${key}`;
+        throw new InputRequiredError(
+            `${name('from')} ${isoDay(from)} is after ${name('until')} ${isoDay(until)}`,
+        );
+    }
+    return { from, until };
+}
+
+function isoDay(date: Date): string {
+    return date.toISOString().slice(0, 10);
 }
 
 /** `export_roadmap`'s `pdf` block. */

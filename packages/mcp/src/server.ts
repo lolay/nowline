@@ -27,12 +27,16 @@ import {
     CutoffBeforeStartError,
     cutsEverythingNotice,
     describeCutoffBeforeStart,
+    describeStartBoundAfterCutoff,
+    describeStartBoundAfterEnd,
     type ExportFormat,
     exportStaged,
     type HostEnv,
     IncludeResolveError,
     type RenderInputs,
-    UNTIL_FORMATS,
+    StartBoundAfterCutoffError,
+    StartBoundAfterEndError,
+    WINDOW_FORMATS,
 } from '@nowline/export';
 import { readAssetUnder } from '@nowline/export/node';
 import { resolveFonts } from '@nowline/export-core/fonts/node';
@@ -66,9 +70,10 @@ import { MCP_VERSION } from './generated/version.js';
 import {
     type McpPageOptions,
     type McpResolvedOptions,
+    type McpWindow,
     resolveMcpOptions,
     resolveMcpPageOptions,
-    resolveMcpUntil,
+    resolveMcpWindow,
 } from './options.js';
 import {
     type GuardedPath,
@@ -154,6 +159,8 @@ interface PreviewPayload {
     width?: number;
     nonWorking?: 'hide' | 'show';
     locale?: string;
+    /** The resolved start bound (argument, else the config file's `from:`), `YYYY-MM-DD`. */
+    from?: string;
     /** The resolved cutoff (argument, else the config file's `until:`), `YYYY-MM-DD`. */
     until?: string;
 }
@@ -183,6 +190,7 @@ function leanPreviewBlock(payload: PreviewPayload) {
             width: payload.width,
             nonWorking: payload.nonWorking,
             locale: payload.locale,
+            from: payload.from,
             until: payload.until,
         }),
     };
@@ -330,6 +338,18 @@ async function sourceAndPath(
         return { source, filePath: target.abs, target };
     }
     throw new InputRequiredError('At least one of `source` or `path` is required.');
+}
+
+/**
+ * The sentence for a window the kernel refused (a cutoff before the roadmap's
+ * start, a start bound after its end or after the cutoff), or undefined for
+ * any other error.
+ */
+function describeWindowError(err: unknown): string | undefined {
+    if (err instanceof CutoffBeforeStartError) return describeCutoffBeforeStart(err);
+    if (err instanceof StartBoundAfterEndError) return describeStartBoundAfterEnd(err);
+    if (err instanceof StartBoundAfterCutoffError) return describeStartBoundAfterCutoff(err);
+    return undefined;
 }
 
 /** The root hosted mode reports paths under. Nothing is read from it. */
@@ -598,9 +618,22 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         .describe(
             'Stop the drawing at this date as YYYY-MM-DD, inclusive: the whole roadmap is scheduled as usual, then the axis ends at the date, ' +
                 'a bar that runs past it ends there, and anything that starts later is left out. Dates never change. ' +
-                `Applies to ${UNTIL_FORMATS.join(', ')}; any other format is an error. ` +
+                `Applies to ${WINDOW_FORMATS.join(', ')}; any other format is an error. ` +
                 'Omit to use the config file\'s `until:` (if any); pass "-" to clear it. ' +
                 "An error when it is before the roadmap's start.",
+        );
+
+    const fromSchema = z
+        .string()
+        .regex(/^(\d{4}-\d{2}-\d{2}|-)$/, 'Expected YYYY-MM-DD or "-".')
+        .optional()
+        .describe(
+            'Start the drawing at this date as YYYY-MM-DD, inclusive: the whole roadmap is scheduled as usual, then the axis starts at the date, ' +
+                'a bar that began earlier starts there with an open left end, and anything that finished earlier is left out. Dates never change. ' +
+                'With `until` it draws a window, so a wide roadmap prints in pieces that agree on every date and row. ' +
+                `Applies to ${WINDOW_FORMATS.join(', ')}; any other format is an error. ` +
+                'Omit to use the config file\'s `from:` (if any); pass "-" to clear it. ' +
+                "A date on or before the roadmap's start changes nothing; one after its end, or after `until`, is an error.",
         );
 
     const timezoneSchema = z
@@ -887,6 +920,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     .describe('Output format. Defaults to svg.'),
                 theme: themeSchema,
                 now: nowSchema,
+                from: fromSchema,
                 until: untilSchema,
                 timezone: timezoneSchema,
                 width: z
@@ -941,11 +975,11 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             // output) map to structured NL.MCP.* errors; a kernel render fault
             // bubbles unchanged so it is never mislabeled as a path/IO failure.
             let resolved: McpResolvedOptions;
-            let until: Date | undefined;
+            let window: McpWindow;
             try {
                 const file = await configFile(roots);
                 resolved = resolveMcpOptions(args, undefined, file);
-                until = resolveMcpUntil(args.format ?? 'svg', args.until, file);
+                window = resolveMcpWindow(args.format ?? 'svg', args, file);
             } catch (err) {
                 return handleToolError(err);
             }
@@ -971,7 +1005,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 theme: options.theme,
                 width: options.width,
                 nonWorking: options.nonWorking,
-                until,
+                ...window,
                 pngScale: args.scale ?? MCP_PNG_SCALE,
             };
             const host = createNodeHostEnv(target, localFiles);
@@ -995,9 +1029,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     includePolicy(target),
                 );
             } catch (err) {
-                if (err instanceof CutoffBeforeStartError) {
-                    return handleToolError(new InputRequiredError(describeCutoffBeforeStart(err)));
-                }
+                const windowError = describeWindowError(err);
+                if (windowError) return handleToolError(new InputRequiredError(windowError));
                 throw err;
             }
             if (stage.kind === 'invalid') {
@@ -1029,7 +1062,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 width: options.width,
                 nonWorking: options.nonWorking,
                 locale: 'en-US',
-                ...(until ? { until: until.toISOString().slice(0, 10) } : {}),
+                ...(window.from ? { from: window.from.toISOString().slice(0, 10) } : {}),
+                ...(window.until ? { until: window.until.toISOString().slice(0, 10) } : {}),
             };
 
             const reviewBlocks =
@@ -1181,6 +1215,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                         ),
                 }),
                 now: nowSchema,
+                from: fromSchema,
                 until: untilSchema,
                 timezone: timezoneSchema,
                 theme: themeSchema,
@@ -1267,12 +1302,12 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             // bubbles unchanged so it is never mislabeled as a path/IO failure.
             let options: SurfaceOptions;
             let page: McpPageOptions;
-            let until: Date | undefined;
+            let window: McpWindow;
             try {
                 const file = await configFile(roots);
                 ({ options } = resolveMcpOptions(args, undefined, file));
                 page = resolveMcpPageOptions(args.format, args, file);
-                until = resolveMcpUntil(args.format, args.until, file);
+                window = resolveMcpWindow(args.format, args, file);
             } catch (err) {
                 return handleToolError(err);
             }
@@ -1295,7 +1330,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 locale: 'en-US',
                 theme: options.theme,
                 nonWorking: options.nonWorking,
-                until,
+                ...window,
                 pngScale: args.scale ?? MCP_PNG_SCALE,
                 pageSize: page.pageSize,
                 orientation: page.orientation,
@@ -1319,9 +1354,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 notice = cutsEverythingNotice(staged);
                 bytes = await exportStaged(staged, format, inputs, host);
             } catch (err) {
-                if (err instanceof CutoffBeforeStartError) {
-                    return handleToolError(new InputRequiredError(describeCutoffBeforeStart(err)));
-                }
+                const windowError = describeWindowError(err);
+                if (windowError) return handleToolError(new InputRequiredError(windowError));
                 if (!(err instanceof IncludeResolveError)) throw err;
                 return includeDiagnosticsResponse(
                     blocked.doc,
@@ -1592,7 +1626,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         'get_capabilities',
         {
             description:
-                'Return all supported themes, icons, locales, export formats, the formats `until` applies to, template names, page sizes (pdf and pptx), margins (pptx named margins), pdf page counts and the text-size floor (defaults and range) in a single response.',
+                'Return all supported themes, icons, locales, export formats, the formats `from` and `until` apply to, template names, page sizes (pdf and pptx), margins (pptx named margins), pdf page counts and the text-size floor (defaults and range) in a single response.',
             inputSchema: z.object({}),
             outputSchema: CapabilitiesOutputSchema,
             annotations: readOnlyTool('View Roadmap Capabilities'),
@@ -1604,6 +1638,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 locales: [...CAPABILITIES.locales],
                 formats: [...CAPABILITIES.formats],
                 untilFormats: [...CAPABILITIES.untilFormats],
+                fromFormats: [...CAPABILITIES.fromFormats],
                 templates: [...CAPABILITIES.templates],
                 pageSizes: {
                     pdf: [...CAPABILITIES.pageSizes.pdf],

@@ -1,4 +1,4 @@
-import { UNTIL_FORMATS } from '@nowline/export';
+import { WINDOW_FORMATS } from '@nowline/export';
 import {
     MIN_TEXT_SIZE_RANGE_PT,
     PAGE_FLOOR_PT,
@@ -15,7 +15,8 @@ import { THEME_NAMES } from '@nowline/layout';
 //   - locales: @nowline/core/src/i18n (message bundle files)
 //   - formats: @nowline/export ExportFormat union
 //   - templates: @nowline/core TEMPLATE_NAMES
-//   - untilFormats: UNTIL_FORMATS from @nowline/export (the drawn formats)
+//   - untilFormats, fromFormats: WINDOW_FORMATS from @nowline/export (the drawn
+//     formats; `from` and `until` share the list)
 //   - pageSizes, margins: @nowline/export-core's presets and named margins
 //     (specs/paged-export.md D5), with the free forms spelled as patterns
 //   - pages: @nowline/config's `pdf.pages` values (D8)
@@ -29,6 +30,8 @@ export interface ServerCapabilities {
     formats: readonly string[];
     /** The formats `until` (stop a render at a date) applies to; the others refuse it. */
     untilFormats: readonly string[];
+    /** The formats `from` (start a render at a date) applies to; the others refuse it. */
+    fromFormats: readonly string[];
     templates: readonly string[];
     /** `pdf.pageSize` and `pptx.pageSize`: the names, then the free forms as patterns. */
     pageSizes: { pdf: readonly string[]; pptx: readonly string[] };
@@ -55,7 +58,8 @@ export const CAPABILITIES: ServerCapabilities = {
     icons: ['person', 'people', 'points', 'time'],
     locales: ['en', 'fr', 'fr-CA', 'fr-FR'],
     formats: ['svg', 'png', 'pdf', 'html', 'mermaid', 'xlsx', 'pptx', 'msproj', 'json'],
-    untilFormats: UNTIL_FORMATS,
+    untilFormats: WINDOW_FORMATS,
+    fromFormats: WINDOW_FORMATS,
     templates: ['minimal', 'teams', 'product', 'showcase'],
     pageSizes: {
         pdf: [...presetNames(), 'content', '<W>x<H><unit>'],
