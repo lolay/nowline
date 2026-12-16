@@ -4,7 +4,13 @@ import * as vscode from 'vscode';
 import type { ExportSource } from '../export/export-source.js';
 import { readDocumentText } from '../io/document-text.js';
 import type { RcConfigCache } from '../io/rc-config.js';
-import { parseToolbarNow, resolvePreviewOptions, withOptionProblems } from './option-resolver.js';
+import {
+    parseToolbarBound,
+    parseToolbarNow,
+    resolvePreviewOptions,
+    resolveWindowBaseline,
+    withOptionProblems,
+} from './option-resolver.js';
 import { type RenderOutcome, renderDocument } from './render-pipeline.js';
 import { getShellHtml } from './shell-html.js';
 
@@ -70,6 +76,14 @@ export interface ToolbarOverrides {
     /** `'file'` is an explicit "follow the file", which beats the setting. */
     nonWorking?: NonWorkingMode;
     showLinks?: boolean;
+    /**
+     * The window's bounds. A `Date` pins one; `null` is the reader's Clear (no
+     * bound, even where `nowline.preview.from` or the config file sets one),
+     * which is not the same as absent (the settings apply). The panel's own,
+     * like Now: never written back to a setting.
+     */
+    from?: Date | null;
+    until?: Date | null;
 }
 
 /**
@@ -96,6 +110,9 @@ export interface ViewOptionsPayload {
     now?: 'today' | 'hide' | string;
     nonWorking?: NonWorkingMode;
     showLinks?: boolean;
+    /** `YYYY-MM-DD`, or `null` for Clear; absent means no override. */
+    from?: string | null;
+    until?: string | null;
 }
 
 export interface NowlinePreviewOptions {
@@ -142,6 +159,8 @@ export class NowlinePreview {
     private renderSeq = 0;
     /** The text and options of the latest render; what Save and Export… write. */
     private shown: ExportSource | undefined;
+    /** The window baseline last posted to the webview, so it is posted only when it changes. */
+    private postedWindowBaseline: string | undefined;
     private disposed = false;
 
     constructor(opts: NowlinePreviewOptions) {
@@ -217,6 +236,14 @@ export class NowlinePreview {
                 rcPath: rc.rcPath,
                 configRoot: rc.root,
             });
+            this.postWindowBaseline(
+                resolveWindowBaseline({
+                    settings: this.settings,
+                    rc: rc.config,
+                    vscodeLanguage: this.vscodeLanguage,
+                    isDarkTheme: isDarkColorTheme(),
+                }),
+            );
             // Recorded before rendering, so an export taken while the render
             // runs writes this text and not an older one. A newer refresh that
             // started meanwhile owns the record instead.
@@ -233,6 +260,9 @@ export class NowlinePreview {
                 nonWorking: resolved.nonWorking,
                 from: resolved.from,
                 until: resolved.until,
+                toolbarWindow:
+                    this.toolbarOverrides.from !== undefined ||
+                    this.toolbarOverrides.until !== undefined,
                 showLinks: resolved.showLinks,
                 strict: resolved.strict,
                 assetRoot: resolved.assetRoot,
@@ -306,6 +336,10 @@ export class NowlinePreview {
         }
         if (isNonWorkingMode(payload.nonWorking)) next.nonWorking = payload.nonWorking;
         if (payload.showLinks !== undefined) next.showLinks = payload.showLinks;
+        const from = parseToolbarBound(payload.from);
+        if (from !== undefined) next.from = from;
+        const until = parseToolbarBound(payload.until);
+        if (until !== undefined) next.until = until;
         this.toolbarOverrides = next;
         void this.refreshNow();
     }
@@ -323,6 +357,18 @@ export class NowlinePreview {
         } else {
             void this.panel.webview.postMessage({ type: 'diagnostics', rows: outcome.rows });
         }
+    }
+
+    /**
+     * Tell the webview what From and Until read before the reader chooses
+     * (the settings and the config file's window), so the rows show it and
+     * Reset has somewhere to return to. A choice the reader made stays.
+     */
+    private postWindowBaseline(baseline: { from: string | null; until: string | null }): void {
+        const key = `${baseline.from ?? ''}|${baseline.until ?? ''}`;
+        if (key === this.postedWindowBaseline) return;
+        this.postedWindowBaseline = key;
+        void this.panel.webview.postMessage({ type: 'windowBaseline', ...baseline });
     }
 
     private postInit(): void {

@@ -17,6 +17,7 @@ import {
 } from '@nowline/browser';
 import {
     type DiagnosticRow,
+    dateToWindowBound,
     applyRenderResult as defaultApply,
     type MountPreviewOptions,
     mountPreview,
@@ -29,9 +30,17 @@ import {
     themeOverrideToDiagramTheme,
     type ViewBaseline,
     type ViewOptionsOverrides,
+    type WindowBound,
+    windowBoundToDate,
 } from '@nowline/preview-shell';
 
-/** Options forwarded to every `renderSource` call (view-state fields managed internally). */
+/**
+ * Options forwarded to every `renderSource` call (view-state fields managed
+ * internally). `from` and `until` are the window's *baseline*: the preview
+ * toolbar's From and Until rows show them until the reader picks other dates,
+ * and a reader's choice replaces them in the renders it triggers (the host's
+ * own `renderOptions` are not rewritten).
+ */
 export type LiveRenderOptions = Omit<RenderOptions, 'theme' | 'today' | 'showLinks' | 'nonWorking'>;
 
 /** Signature for an injectable render function. */
@@ -55,7 +64,11 @@ export interface MountLivePreviewOptions
         nonWorking?: NonWorkingOverride;
         showLinks?: boolean;
     };
-    /** Static render options threaded into every render call. */
+    /**
+     * Static render options threaded into every render call. `from` and
+     * `until` seed the toolbar's From and Until rows; the reader's override
+     * wins over them (a cleared row draws with no bound).
+     */
     renderOptions?: LiveRenderOptions;
     /**
      * Custom render function. Default: `renderSource` from `@nowline/browser`.
@@ -87,7 +100,11 @@ export interface LivePreviewHandle {
     handle: PreviewHandle;
     /** Replace the rendered source and trigger a re-render. */
     setSource(source: string): void;
-    /** Update static render options (locale, width, etc.) and re-render. */
+    /**
+     * Update static render options (locale, width, the `from` and `until`
+     * baseline, etc.) and re-render. A From or Until the reader chose in the
+     * toolbar stays until the baseline is reset.
+     */
     setRenderOptions(opts: LiveRenderOptions): void;
     /** Dispose the controller and the underlying shell. */
     dispose(): void;
@@ -132,6 +149,10 @@ export function mountLivePreview(
         showLinks: initialView?.showLinks !== false,
     };
 
+    // The reader's From and Until, by field: absent means no override (the
+    // baseline in `renderOpts` applies), `null` means the reader cleared it.
+    const windowOverride: { from?: WindowBound; until?: WindowBound } = {};
+
     let renderOpts: LiveRenderOptions = initialRenderOpts;
     let currentSource: string = initialSource;
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -144,6 +165,8 @@ export function mountLivePreview(
         now: viewState.now,
         nonWorking: viewState.nonWorking,
         showLinks: viewState.showLinks,
+        from: dateToWindowBound(initialRenderOpts.from),
+        until: dateToWindowBound(initialRenderOpts.until),
     };
 
     const handle = mountPreview(rootEl, {
@@ -159,6 +182,12 @@ export function mountLivePreview(
             if (overrides.now !== undefined) viewState.now = overrides.now;
             if (overrides.nonWorking !== undefined) viewState.nonWorking = overrides.nonWorking;
             if (overrides.showLinks !== undefined) viewState.showLinks = overrides.showLinks;
+            // The shell posts every overridden field each time, so what it sends is the
+            // whole set: a field it no longer carries (after a reset) is no override.
+            delete windowOverride.from;
+            delete windowOverride.until;
+            if (overrides.from !== undefined) windowOverride.from = overrides.from;
+            if (overrides.until !== undefined) windowOverride.until = overrides.until;
             callerOnViewOptions?.(overrides);
             scheduleRender(false);
         },
@@ -171,6 +200,12 @@ export function mountLivePreview(
             ...renderOpts,
             theme: diagramTheme,
             today: nowOverrideToToday(viewState.now),
+            from:
+                'from' in windowOverride ? windowBoundToDate(windowOverride.from) : renderOpts.from,
+            until:
+                'until' in windowOverride
+                    ? windowBoundToDate(windowOverride.until)
+                    : renderOpts.until,
             nonWorking: nonWorkingOverrideToDisplay(viewState.nonWorking),
             showLinks: viewState.showLinks,
         };
@@ -224,6 +259,10 @@ export function mountLivePreview(
         },
         setRenderOptions(newOpts: LiveRenderOptions): void {
             renderOpts = newOpts;
+            handle.setViewBaseline(
+                { from: dateToWindowBound(newOpts.from), until: dateToWindowBound(newOpts.until) },
+                false,
+            );
             scheduleRender(false);
         },
         dispose(): void {
