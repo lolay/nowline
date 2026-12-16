@@ -269,6 +269,7 @@ export function buildHeaderTicks(
     preset: ViewPreset,
     calendar: WorkingCalendar,
     locale: string = DEFAULT_LOCALE,
+    options: HeaderTickOptions = {},
 ): PositionedTick[] {
     if (scale.calendar?.hasNonWorkingDays) {
         return buildHiddenDayTicks(scale, preset, scale.calendar, locale);
@@ -280,23 +281,54 @@ export function buildHeaderTicks(
     const stridePx = dayPerTick * scale.pixelsPerDay;
     const totalDays = Math.max(1, Math.round(scale.widthPx / scale.pixelsPerDay));
     const tickCount = Math.floor(totalDays / dayPerTick) + 1;
+    // A cut can end the axis mid-column: the partial last column gets a
+    // closing tick at the axis end, and its label when it fits.
+    const partialDays = options.closePartialColumn ? totalDays % dayPerTick : 0;
     const ticks: PositionedTick[] = [];
     for (let i = 0; i < tickCount; i++) {
         const days = i * dayPerTick;
         const x = scale.originX + days * scale.pixelsPerDay;
         const isMajor = i % preset.labelEvery === 0;
-        const isLast = i === tickCount - 1;
+        const isLast = i === tickCount - 1 && partialDays === 0;
+        const columnPx = i === tickCount - 1 ? partialDays * scale.pixelsPerDay : stridePx;
+        let label =
+            isMajor && !isLast
+                ? formatTickLabel(preset.unit, addDays(scale.domain[0], days), i, locale)
+                : undefined;
+        if (
+            label !== undefined &&
+            partialDays > 0 &&
+            i === tickCount - 1 &&
+            estimateTextWidth(label, TIMELINE_TICK_LABEL_FONT_SIZE_PX) > columnPx
+        ) {
+            label = undefined;
+        }
         ticks.push({
             x,
-            labelX: isLast ? undefined : x + stridePx / 2,
+            labelX: isLast ? undefined : x + columnPx / 2,
             major: isMajor,
-            label:
-                isMajor && !isLast
-                    ? formatTickLabel(preset.unit, addDays(scale.domain[0], days), i, locale)
-                    : undefined,
+            label,
+        });
+    }
+    if (partialDays > 0) {
+        ticks.push({
+            x: scale.originX + totalDays * scale.pixelsPerDay,
+            labelX: undefined,
+            major: tickCount % preset.labelEvery === 0,
+            label: undefined,
         });
     }
     return ticks;
+}
+
+/** How `buildHeaderTicks` closes the axis. */
+export interface HeaderTickOptions {
+    /**
+     * Close a partial last column with a tick at the axis end (on the
+     * fixed-stride path; the other paths always do). Set only for a cut
+     * axis, so an uncut one keeps its ticks.
+     */
+    closePartialColumn?: boolean;
 }
 
 /**

@@ -21,6 +21,7 @@ import {
     translateIncludeY,
     translateMilestoneChartY,
     translateSwimlaneY,
+    translateTrackChildY,
 } from '../chart-translation.js';
 import { localeStrings } from '../i18n.js';
 import type { LayoutOptions, LayoutResult } from '../layout.js';
@@ -31,6 +32,7 @@ import { buildDependencies, collectItems } from '../nodes/dependency-edges.js';
 import { buildFootnotePanel } from '../nodes/footnote-node.js';
 import type { PositionedHeaderParts } from '../nodes/header-node.js';
 import { fitIncludeRegionWidth, includeRegionWidth } from '../nodes/include-node.js';
+import type { DatePinnedMarker } from '../nodes/marker-band.js';
 import {
     calendarMarkerEntries,
     type MarkerBand,
@@ -75,6 +77,7 @@ import type {
     PositionedWaveLegend,
 } from '../types.js';
 import { buildHeaderTicks, tickBoundaryAtOrAfter } from '../view-preset.js';
+import { type CutPlan, cutModel, cutPlacement, planCut, routingLanes } from './cut.js';
 import type { DateWindow, RoadmapScope } from './date-window.js';
 import { headerRowsTimelineY, type MeasuredRoadmap, setCalendarRuns } from './measure.js';
 import type { PlacedChart } from './place.js';
@@ -197,6 +200,17 @@ export class FinalizeContext {
     readonly chartY: { top: number; swimlaneBottom: number; bottom: number };
     /** Pieces of the model the steps produce. */
     readonly draft: ModelDraft = {};
+    /**
+     * The cut (`LayoutOptions.until`), decided here from the placement:
+     * undefined when there is no cutoff, or when it falls on or after the
+     * end the uncut axis would have, so the model stays the uncut one.
+     */
+    readonly cut: CutPlan | undefined;
+    /**
+     * The date-pinned anchors and milestones with their x. The cut's first
+     * step (`cutPlacement`) leaves out those past the cutoff.
+     */
+    datePinned: ReadonlyArray<DatePinnedMarker>;
     private scaleIsFinal = false;
     private band: MarkerBand | undefined;
     private rowsTop: HeaderRowsTop | undefined;
@@ -212,7 +226,18 @@ export class FinalizeContext {
         readonly measured: MeasuredRoadmap,
         readonly chart: PlacedChart,
     ) {
-        this.canvas = new CanvasExtent(measured.naturalChartRightX);
+        this.datePinned = measured.markers.datePinned;
+        this.cut = window.cutoff
+            ? planCut(window, measured, uncutAxisEnd(window, measured, chart))
+            : undefined;
+        // A cut starts the canvas at the capped axis (the cutoff can't
+        // narrow it past the natural one: a cut past the natural window
+        // comes from what f2 would have extended the axis for).
+        this.canvas = new CanvasExtent(
+            this.cut
+                ? Math.min(measured.naturalChartRightX, this.cut.x + GUTTER_PX)
+                : measured.naturalChartRightX,
+        );
         // The chart extent lives on the placement context, which the node
         // builders (anchors, waves, the now-line) read; these accessors are
         // the finalize steps' view of it.
@@ -237,6 +262,15 @@ export class FinalizeContext {
                 ctx.chartBottomY = y;
             },
         };
+    }
+
+    /**
+     * `today` as the view draws it: undefined when the cut leaves the
+     * now-line out (today past the cutoff), else `options.today`.
+     */
+    get viewToday(): Date | undefined {
+        const today = this.options.today;
+        return this.cut && today && today > this.cut.until ? undefined : today;
     }
 
     /** The placement context of the kept pass. */
@@ -293,11 +327,7 @@ export class FinalizeContext {
      */
     headerRowsTop(): HeaderRowsTop {
         if (!this.rowsTop) {
-            this.rowsTop = resolveHeaderRowsTop(
-                this.measured,
-                this.options.today,
-                this.finalScale(),
-            );
+            this.rowsTop = resolveHeaderRowsTop(this.measured, this.viewToday, this.finalScale());
         }
         return this.rowsTop;
     }
@@ -401,7 +431,8 @@ export type FinalizeSlot =
     | 'legend'
     | 'footnotes'
     | 'header'
-    | 'attribution';
+    | 'attribution'
+    | 'cut';
 
 /**
  * The rule a slot follows:
@@ -410,16 +441,20 @@ export type FinalizeSlot =
  *   `finalAfter` itself may read it before then.
  * - `cursor`: only the `advancers` write it (each reads it as it advances
  *   it); every other reader comes after the last advancer.
- * - `product`: one step writes it; readers come after that step.
+ * - `product`: one step writes it; readers come after that step. With
+ *   `trimmedBy`, that step may also write it later, to trim it (the cut
+ *   leaving out what lies past the cutoff); it must come after the writer.
  */
 export type SlotRule =
     | { kind: 'input' }
     | { kind: 'final'; finalAfter: string }
     | { kind: 'cursor'; advancers: readonly string[] }
-    | { kind: 'product' };
+    | { kind: 'product'; trimmedBy?: string };
 
 export const SLOT_RULES: Readonly<Record<FinalizeSlot, SlotRule>> = {
-    placement: { kind: 'input' },
+    // The cut's first step leaves out and clips placed content; nothing
+    // writes it after.
+    placement: { kind: 'final', finalAfter: 'cutPlacement' },
     window: { kind: 'input' },
     headerBands: { kind: 'input' },
     canvas: { kind: 'final', finalAfter: 'growCanvasForMarkerLabels' },
@@ -440,17 +475,18 @@ export const SLOT_RULES: Readonly<Record<FinalizeSlot, SlotRule>> = {
     markerMidpoints: { kind: 'cursor', advancers: ['placeMarkers', 'anchors'] },
     calendarRuns: { kind: 'product' },
     markerEntries: { kind: 'product' },
-    laneWidths: { kind: 'product' },
+    laneWidths: { kind: 'product', trimmedBy: 'cutModel' },
     calendarLabels: { kind: 'product' },
     laneY: { kind: 'product' },
-    waves: { kind: 'product' },
-    anchors: { kind: 'product' },
-    edges: { kind: 'product' },
+    waves: { kind: 'product', trimmedBy: 'cutModel' },
+    anchors: { kind: 'product', trimmedBy: 'cutModel' },
+    edges: { kind: 'product', trimmedBy: 'cutModel' },
     nowline: { kind: 'product' },
     legend: { kind: 'product' },
-    footnotes: { kind: 'product' },
+    footnotes: { kind: 'product', trimmedBy: 'cutModel' },
     header: { kind: 'product' },
     attribution: { kind: 'product' },
+    cut: { kind: 'product' },
 };
 
 export interface FinalizeStep {
@@ -526,14 +562,23 @@ export function checkFinalizeOrder(
                 break;
             }
             case 'product': {
-                if (writers.length !== 1) {
-                    problems.push(`${slot} has ${writers.length} writers, not one`);
+                const trimmer = rule.trimmedBy;
+                const makers = writers.filter((w) => name(w) !== trimmer);
+                if (makers.length !== 1) {
+                    problems.push(`${slot} has ${makers.length} writers, not one`);
                     break;
                 }
-                for (const r of readers) {
-                    if (r < writers[0]) {
+                for (const w of writers) {
+                    if (name(w) === trimmer && w < makers[0]) {
                         problems.push(
-                            `${name(r)} reads ${slot} before ${name(writers[0])} writes it`,
+                            `${name(w)} trims ${slot} before ${name(makers[0])} writes it`,
+                        );
+                    }
+                }
+                for (const r of readers) {
+                    if (r < makers[0]) {
+                        problems.push(
+                            `${name(r)} reads ${slot} before ${name(makers[0])} writes it`,
                         );
                     }
                 }
@@ -571,77 +616,23 @@ function growCanvasForSpill(fx: FinalizeContext): boolean {
  * stay, so every placed x stays valid.
  */
 function extendTimeline(fx: FinalizeContext): boolean {
-    const { swimlanes, includes, milestones } = fx.chart;
+    if (fx.cut) {
+        capTimeline(fx, fx.cut);
+        fx.settleScale();
+        return true;
+    }
     const { calendar, preset: scale, startDate, spanDays, nonWorking } = fx.window;
     const { originX, ppd } = fx.measured.axis;
     const timeline = fx.measured.timeline;
-    let barRightX = maxLeafItemRightX(swimlanes);
-    for (const inc of includes) {
-        barRightX = Math.max(barRightX, maxLeafItemRightX(inc.nestedSwimlanes));
-    }
-    let datedRightX = 0;
-    for (const e of fx.measured.markers.datePinned) {
-        datedRightX = Math.max(datedRightX, e.centerX + e.radius);
-    }
-    let afterRightX = 0;
-    for (const m of milestones) {
-        if (m.fixed) datedRightX = Math.max(datedRightX, m.x + m.radius);
-        else afterRightX = Math.max(afterRightX, m.x + m.radius);
-    }
-    // An isolated region's own markers sit on the same axis: placement put
-    // them at their final centre, and the window already reaches their days.
-    for (const inc of includes) {
-        for (const a of inc.anchors ?? []) {
-            datedRightX = Math.max(datedRightX, a.center.x + a.radius);
-        }
-        for (const m of inc.milestones ?? []) {
-            if (m.fixed) datedRightX = Math.max(datedRightX, m.center.x + m.radius);
-            else afterRightX = Math.max(afterRightX, m.center.x + m.radius);
-        }
-    }
-    const maxContentRightX = Math.max(barRightX, datedRightX, afterRightX);
-    const tickDays = calendar.daysPerUnit(scale.unit);
-    // Working-day counts on both sides of the comparison: under `show` x
-    // is linear in calendar days, so the overflow is read back through
-    // the scale and the window keeps its working-day span.
-    const overflowDays = fx.scale.showsNonWorking
-        ? fx.scale.indexAtX(maxContentRightX)
-        : (maxContentRightX - originX) / ppd;
-    let paddedDays =
-        overflowDays > 0
-            ? tickBoundaryAtOrAfter(startDate, overflowDays, scale.unit, tickDays, calendar)
-            : 0;
-    // A spilled caption past the axis end grows it by the whole columns that
-    // hold it, up to `captionLimit`, the boundary the item measure capped the
-    // caption to; `label-every`, the default thinning and the narrow-column
-    // rules label them like any other column (specs/scheduler-unification.md
-    // §8 decision 12). Under an explicit `length:` that ends mid-column the
-    // columns are the full ones after the partial last column. A caption the
-    // cap could not bring inside (its meta line is never truncated) still
-    // grows the axis only to `captionLimit`.
-    let captionRightX = maxSpilledCaptionRightX(swimlanes);
-    for (const inc of includes) {
-        captionRightX = Math.max(captionRightX, maxSpilledCaptionRightX(inc.nestedSwimlanes));
-    }
-    const columns = new AxisColumns(fx.window, fx.scale);
-    if (captionRightX > 0) {
-        const axisDays = Math.max(spanDays, paddedDays);
-        if (columns.isPast(captionRightX, axisDays)) {
-            paddedDays = Math.max(
-                paddedDays,
-                Math.min(columns.boundaryAtOrAfterX(captionRightX), columns.captionLimit(axisDays)),
-            );
-        }
-    }
+    const { paddedDays, rightX, columns } = axisExtension(
+        fx.window,
+        fx.measured,
+        fx.chart,
+        fx.datePinned,
+    );
     let extended = false;
     if (paddedDays > spanDays) {
         // For the trace: every kind of content past the natural window.
-        const rightX: Record<TimelineExtensionCause, number> = {
-            bar: barRightX,
-            caption: captionRightX,
-            datedMarker: datedRightX,
-            afterMilestone: afterRightX,
-        };
         fx.explain(
             (Object.keys(rightX) as TimelineExtensionCause[]).filter(
                 (cause) => rightX[cause] > 0 && columns.isPast(rightX[cause], spanDays),
@@ -670,6 +661,149 @@ function extendTimeline(fx: FinalizeContext): boolean {
 }
 
 /**
+ * What f2 reads off the placement: the working-day index the axis must
+ * reach for the content past the natural window (0 when none passes it),
+ * each kind of content's rightmost x, and the natural axis's columns.
+ */
+interface AxisExtension {
+    paddedDays: number;
+    rightX: Record<TimelineExtensionCause, number>;
+    columns: AxisColumns;
+}
+
+function axisExtension(
+    window: DateWindow,
+    measured: MeasuredRoadmap,
+    chart: PlacedChart,
+    datePinned: ReadonlyArray<DatePinnedMarker>,
+): AxisExtension {
+    const { swimlanes, includes, milestones } = chart;
+    const { calendar, preset: scale, startDate, spanDays } = window;
+    const { originX, ppd, scale: naturalScale } = measured.axis;
+    let barRightX = maxLeafItemRightX(swimlanes);
+    for (const inc of includes) {
+        barRightX = Math.max(barRightX, maxLeafItemRightX(inc.nestedSwimlanes));
+    }
+    let datedRightX = 0;
+    for (const e of datePinned) {
+        datedRightX = Math.max(datedRightX, e.centerX + e.radius);
+    }
+    let afterRightX = 0;
+    for (const m of milestones) {
+        if (m.fixed) datedRightX = Math.max(datedRightX, m.x + m.radius);
+        else afterRightX = Math.max(afterRightX, m.x + m.radius);
+    }
+    // An isolated region's own markers sit on the same axis: placement put
+    // them at their final centre, and the window already reaches their days.
+    for (const inc of includes) {
+        for (const a of inc.anchors ?? []) {
+            datedRightX = Math.max(datedRightX, a.center.x + a.radius);
+        }
+        for (const m of inc.milestones ?? []) {
+            if (m.fixed) datedRightX = Math.max(datedRightX, m.center.x + m.radius);
+            else afterRightX = Math.max(afterRightX, m.center.x + m.radius);
+        }
+    }
+    const maxContentRightX = Math.max(barRightX, datedRightX, afterRightX);
+    const tickDays = calendar.daysPerUnit(scale.unit);
+    // Working-day counts on both sides of the comparison: under `show` x
+    // is linear in calendar days, so the overflow is read back through
+    // the scale and the window keeps its working-day span.
+    const overflowDays = naturalScale.showsNonWorking
+        ? naturalScale.indexAtX(maxContentRightX)
+        : (maxContentRightX - originX) / ppd;
+    let paddedDays =
+        overflowDays > 0
+            ? tickBoundaryAtOrAfter(startDate, overflowDays, scale.unit, tickDays, calendar)
+            : 0;
+    // A spilled caption past the axis end grows it by the whole columns that
+    // hold it, up to `captionLimit`, the boundary the item measure capped the
+    // caption to; `label-every`, the default thinning and the narrow-column
+    // rules label them like any other column (specs/scheduler-unification.md
+    // §8 decision 12). Under an explicit `length:` that ends mid-column the
+    // columns are the full ones after the partial last column. A caption the
+    // cap could not bring inside (its meta line is never truncated) still
+    // grows the axis only to `captionLimit`.
+    let captionRightX = maxSpilledCaptionRightX(swimlanes);
+    for (const inc of includes) {
+        captionRightX = Math.max(captionRightX, maxSpilledCaptionRightX(inc.nestedSwimlanes));
+    }
+    const columns = new AxisColumns(window, naturalScale);
+    if (captionRightX > 0) {
+        const axisDays = Math.max(spanDays, paddedDays);
+        if (columns.isPast(captionRightX, axisDays)) {
+            paddedDays = Math.max(
+                paddedDays,
+                Math.min(columns.boundaryAtOrAfterX(captionRightX), columns.captionLimit(axisDays)),
+            );
+        }
+    }
+    return {
+        paddedDays,
+        rightX: {
+            bar: barRightX,
+            caption: captionRightX,
+            datedMarker: datedRightX,
+            afterMilestone: afterRightX,
+        },
+        columns,
+    };
+}
+
+/**
+ * Where the uncut axis ends: the natural window's end, or the boundary f2
+ * extends it to. The cut compares the cutoff with it, so a cutoff on or
+ * after it leaves the model uncut.
+ */
+function uncutAxisEnd(
+    window: DateWindow,
+    measured: MeasuredRoadmap,
+    chart: PlacedChart,
+): { endDate: Date; timelineDays: number } {
+    const { paddedDays } = axisExtension(window, measured, chart, measured.markers.datePinned);
+    if (paddedDays <= window.spanDays) {
+        return { endDate: window.naturalEndDate, timelineDays: window.timelineDays };
+    }
+    const endDate = window.calendar.dateAtWorkingIndex(window.startDate, paddedDays);
+    return {
+        endDate,
+        timelineDays: measured.axis.scale.showsNonWorking
+            ? daysBetween(window.startDate, endDate)
+            : paddedDays,
+    };
+}
+
+/**
+ * f2 under a cut: the axis ends at the cutoff, whatever the content, a
+ * `length:` or `today` would extend it to (specs/render-cutoff.md D3). Origin
+ * and pixels per day stay, so every placed x left of the cut stays valid.
+ * The ticks close a partial last column, and the calendar runs and working
+ * exceptions are rebuilt for the capped window, so those past it go.
+ */
+function capTimeline(fx: FinalizeContext, cut: CutPlan): void {
+    const { calendar, preset: scale, startDate, nonWorking } = fx.window;
+    const { originX } = fx.measured.axis;
+    const timeline = fx.measured.timeline;
+    const capped = new TimeScale({
+        domain: [startDate, cut.endDate],
+        range: [originX, cut.x],
+        calendar,
+        nonWorking,
+    });
+    fx.extendScale(capped);
+    timeline.endDate = cut.endDate;
+    timeline.box.width = cut.x - originX;
+    timeline.ticks = buildHeaderTicks(capped, scale, calendar, fx.scope.locale, {
+        closePartialColumn: true,
+    });
+    delete timeline.nonWorkingDisplay;
+    delete timeline.nonWorking;
+    delete timeline.workingExceptions;
+    setCalendarRuns(timeline, capped, scale.unit);
+    fx.canvas.grow(cut.x + GUTTER_PX);
+}
+
+/**
  * f3 (was P8): every marker (date-pinned anchor, date-pinned milestone,
  * after-only milestone, titled run, working exception) with its final
  * centerX. Calendar labels come from the final runs and exceptions: f2
@@ -685,7 +819,7 @@ function growCanvasForMarkerLabels(fx: FinalizeContext): boolean {
     for (const m of fx.chart.milestones) {
         if (m.slipX !== undefined) slips.set(m.id, m.slipX);
     }
-    const all: MarkerEntity[] = fx.measured.markers.datePinned.map((e) => {
+    const all: MarkerEntity[] = fx.datePinned.map((e) => {
         const slipX = e.isMilestone ? slips.get(e.id) : undefined;
         return {
             id: e.id,
@@ -772,7 +906,8 @@ function diagramContentRightX(
             rightX = Math.max(rightX, e.centerX + e.radius + MARKER_LABEL_GAP_PX + labelWidth);
         }
     }
-    const nowX = fx.options.today ? fx.scale.forwardWithinDomain(fx.options.today) : null;
+    const today = fx.viewToday;
+    const nowX = today ? fx.scale.forwardWithinDomain(today) : null;
     if (nowX !== null) rightX = Math.max(rightX, nowX);
     return rightX;
 }
@@ -870,7 +1005,7 @@ function placeMarkers(fx: FinalizeContext): boolean {
         exception.labelBox = placement.labelBox;
         exception.labelSide = placement.labelSide;
     }
-    for (const e of fx.measured.markers.datePinned) {
+    for (const e of fx.datePinned) {
         const p = band.placements.get(e.id);
         if (!p) continue;
         ctx.entityMidpoints.set(e.id, { x: e.centerX, y: p.centerY });
@@ -933,6 +1068,10 @@ function growHeaderRows(fx: FinalizeContext): boolean {
     // header too, on the row f6 gave it, so only its item arrows move.
     for (const lane of fx.chart.swimlanes) translateSwimlaneY(lane, topY);
     for (const inc of fx.chart.includes) translateIncludeY(inc, topY);
+    // The uncut lanes the cut keeps for routing the edges move with them.
+    for (const lane of fx.cut?.routing?.swimlanes ?? []) translateSwimlaneY(lane, topY);
+    for (const inc of fx.cut?.routing?.includes ?? []) translateIncludeY(inc, topY);
+    for (const child of fx.cut?.droppedChildren ?? []) translateTrackChildY(child, topY);
     const placements = fx.chart.milestones;
     const milestones = need(fx.draft.milestones, 'the milestones');
     for (let i = 0; i < milestones.length; i++) {
@@ -1002,7 +1141,12 @@ function anchors(fx: FinalizeContext): boolean {
  */
 function dependencyEdges(fx: FinalizeContext): boolean {
     const itemsMap = collectItems(fx.chart.laneEntries);
-    const edges = buildDependencies(itemsMap, fx.chart.swimlanes, fx.chart.includes, fx.ctx);
+    // Under a cut the edges route around the uncut lanes, so a route left
+    // of the cut is the uncut one; the cut clips them after (cutModel).
+    const routing = fx.cut
+        ? routingLanes(fx, fx.cut)
+        : { swimlanes: fx.chart.swimlanes, includes: fx.chart.includes };
+    const edges = buildDependencies(itemsMap, routing.swimlanes, routing.includes, fx.ctx);
     fx.draft.edges = edges;
     let regionEdgeCount = 0;
     fx.resolved.content.isolatedRegions.forEach((region, i) => {
@@ -1011,7 +1155,7 @@ function dependencyEdges(fx: FinalizeContext): boolean {
         if (!inc || !regionCtx) return;
         const regionEdges = buildDependencies(
             collectItems([...region.content.swimlanes.values()]),
-            inc.nestedSwimlanes,
+            routing.includes[i]?.nestedSwimlanes ?? inc.nestedSwimlanes,
             [],
             regionCtx,
         );
@@ -1028,7 +1172,7 @@ function dependencyEdges(fx: FinalizeContext): boolean {
  */
 function nowline(fx: FinalizeContext): boolean {
     fx.finalScale();
-    const line = buildNowline(fx.options.today, fx.ctx, fx.scope.locale, fx.canvas.final);
+    const line = buildNowline(fx.viewToday, fx.ctx, fx.scope.locale, fx.canvas.final);
     fx.draft.nowline = line;
     return line !== null;
 }
@@ -1122,6 +1266,14 @@ function attribution(fx: FinalizeContext): boolean {
 
 /** The finalize pass, in order (specs/layout-phases.md §3.5). */
 export const FINALIZE_STEPS: readonly FinalizeStep[] = [
+    {
+        // The cut, part a (specs/render-cutoff.md): leave out and clip the
+        // placed content at the cutoff before anything reads its extent.
+        name: 'cutPlacement',
+        reads: ['placement', 'window'],
+        writes: ['placement'],
+        run: cutPlacement,
+    },
     {
         name: 'growCanvasForSpill',
         reads: ['placement'],
@@ -1223,6 +1375,14 @@ export const FINALIZE_STEPS: readonly FinalizeStep[] = [
         run: footnotePanel,
     },
     {
+        // The cut, part b: what the steps above built from the final scale
+        // and geometry (waves, anchors, edges, region boxes, footnotes).
+        name: 'cutModel',
+        reads: ['waves', 'anchors', 'edges', 'footnotes', 'laneWidths', 'chartBottom', 'canvas'],
+        writes: ['waves', 'anchors', 'edges', 'footnotes', 'laneWidths', 'cut'],
+        run: cutModel,
+    },
+    {
         name: 'header',
         reads: ['chartBottom', 'canvas', 'rowsBottom'],
         writes: ['header'],
@@ -1288,6 +1448,17 @@ function assembleModel(fx: FinalizeContext): PositionedRoadmap {
             ? { waveCrossings: builtWaves.crossings }
             : {}),
         ...(waveLegend ? { waveLegend } : {}),
+        ...(fx.cut
+            ? {
+                  cut: {
+                      side: 'right' as const,
+                      x: fx.cut.x,
+                      date: fx.cut.until,
+                      naturalEndDate: fx.cut.naturalEndDate,
+                      insights: fx.cut.insights,
+                  },
+              }
+            : {}),
     };
 }
 

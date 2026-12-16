@@ -584,7 +584,7 @@ function pauseTooltips(
 }
 
 /** A `past <cap>` label is painted only on a tail wider than this. */
-const OVERFLOW_LABEL_MIN_WIDTH_PX = 60;
+export const OVERFLOW_LABEL_MIN_WIDTH_PX = 60;
 /** Clearance between an in-bar caption and the `past <cap>` label. */
 const OVERFLOW_LABEL_CAPTION_GAP_PX = 4;
 

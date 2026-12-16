@@ -6,9 +6,11 @@ import { type I1006Args, type MessageCode, tr } from '@nowline/core';
 import { MIN_BAR_WIDTH_FOR_DOT_PX } from './item-bar-geometry.js';
 import type {
     PositionedItem,
+    PositionedMilestone,
     PositionedRoadmap,
     PositionedSwimlane,
     PositionedTrackChild,
+    PositionedWave,
 } from './types.js';
 
 export type LayoutInsightSeverity = 'info' | 'warning';
@@ -26,6 +28,19 @@ export interface LayoutInsight {
 export interface LayoutInsightContext {
     today?: Date;
     locale?: string;
+}
+
+/**
+ * An insight before its message is formatted: what `collectLayoutInsights`
+ * turns into a `LayoutInsight` in the caller's locale. A cut model
+ * (`PositionedRoadmap.cut`) carries the uncut roadmap's as `cut.insights`,
+ * so insights describe the roadmap, not the view (specs/render-cutoff.md D3).
+ */
+export interface LayoutInsightData {
+    code: MessageCode;
+    severity: LayoutInsightSeverity;
+    args: Record<string, unknown>;
+    entityId?: string;
 }
 
 function formatIsoDate(d: Date): string {
@@ -66,16 +81,14 @@ function walkTrackChildren(
  */
 function collectContainerOverruns(
     children: PositionedTrackChild[],
-    locale: string,
-    out: LayoutInsight[],
+    out: LayoutInsightData[],
 ): void {
     for (const child of children) {
         if (child.kind === 'item') continue;
         if (child.overrun) {
             const name = child.id ?? (child.title ? oneLine(child.title) : child.kind);
             out.push(
-                makeInsight(
-                    locale,
+                insightData(
                     'NL.I1003',
                     'info',
                     { name, anchor: child.overrun.anchorId, kind: child.kind },
@@ -83,21 +96,21 @@ function collectContainerOverruns(
                 ),
             );
         }
-        collectContainerOverruns(child.children, locale, out);
+        collectContainerOverruns(child.children, out);
     }
 }
 
-function collectItemInsights(item: PositionedItem, locale: string, out: LayoutInsight[]): void {
+function collectItemInsights(item: PositionedItem, out: LayoutInsightData[]): void {
     const name = itemLabel(item);
 
     // A caption spilled into the first gap of an item with breaks fits where
     // it is: only a spill right of the last stretch is the insight
     // (specs/break.md §6).
     if (item.textSpills && item.captionPlacement !== 'gap') {
-        out.push(makeInsight(locale, 'NL.I1000', 'info', { name }, name));
+        out.push(insightData('NL.I1000', 'info', { name }, name));
     }
     if (item.chipsOutside) {
-        out.push(makeInsight(locale, 'NL.I1001', 'info', { name }, name));
+        out.push(insightData('NL.I1001', 'info', { name }, name));
     }
     // The status dot is present unless `hide:status` drops it, so a bar
     // narrower than the dot's inset is genuinely too small to host its marker. The other cases are
@@ -111,28 +124,21 @@ function collectItemInsights(item: PositionedItem, locale: string, out: LayoutIn
         item.iconSpills ||
         item.footnoteSpills;
     if (tooNarrow) {
-        out.push(makeInsight(locale, 'NL.I1002', 'info', { name }, name));
+        out.push(insightData('NL.I1002', 'info', { name }, name));
     }
     if (item.hasOverflow) {
-        out.push(
-            makeInsight(locale, 'NL.I1003', 'info', { name, anchor: item.overflowAnchorId }, name),
-        );
+        out.push(insightData('NL.I1003', 'info', { name, anchor: item.overflowAnchorId }, name));
     }
-    collectNonWorkingPinInsight(item, locale, out);
+    collectNonWorkingPinInsight(item, out);
 }
 
 /** NL.I1008 (specs/working-calendar.md §6): an `after:` date on a non-working day set the start. */
-function collectNonWorkingPinInsight(
-    item: PositionedItem,
-    locale: string,
-    out: LayoutInsight[],
-): void {
+function collectNonWorkingPinInsight(item: PositionedItem, out: LayoutInsightData[]): void {
     const pin = item.nonWorkingPin;
     if (!pin) return;
     const name = itemLabel(item);
     out.push(
-        makeInsight(
-            locale,
+        insightData(
             'NL.I1008',
             'info',
             { name, pin: pin.pin, key: pin.key, start: pin.start },
@@ -141,52 +147,49 @@ function collectNonWorkingPinInsight(
     );
 }
 
-function makeInsight(
-    locale: string,
+function insightData(
     code: MessageCode,
     severity: LayoutInsightSeverity,
     args: Record<string, unknown>,
     entityId?: string,
-): LayoutInsight {
+): LayoutInsightData {
+    return entityId === undefined ? { code, severity, args } : { code, severity, args, entityId };
+}
+
+function formatInsight(locale: string, d: LayoutInsightData): LayoutInsight {
     return {
-        message: tr(locale, code, args as never),
-        severity,
-        code,
-        entityId,
-        lspSeverity: severity === 'warning' ? 2 : 3,
-        data: { code, args },
+        message: tr(locale, d.code, d.args as never),
+        severity: d.severity,
+        code: d.code,
+        entityId: d.entityId,
+        lspSeverity: d.severity === 'warning' ? 2 : 3,
+        data: { code: d.code, args: d.args },
     };
 }
 
-function collectSwimlaneInsights(
-    lane: PositionedSwimlane,
-    locale: string,
-    out: LayoutInsight[],
-): void {
+function collectSwimlaneInsights(lane: PositionedSwimlane, out: LayoutInsightData[]): void {
     const laneName = lane.id ?? lane.title;
     const items: PositionedItem[] = [];
     walkTrackChildren(lane.children, (item) => items.push(item));
 
     for (const item of items) {
-        collectItemInsights(item, locale, out);
+        collectItemInsights(item, out);
     }
-    collectLaneOverrun(lane, locale, out);
-    collectContainerOverruns(lane.children, locale, out);
+    collectLaneOverrun(lane, out);
+    collectContainerOverruns(lane.children, out);
 
     const rowYs = new Set(items.map((i) => i.box.y));
     if (rowYs.size > 1) {
-        out.push(
-            makeInsight(locale, 'NL.I1004', 'info', { lane: laneName, rows: rowYs.size }, laneName),
-        );
+        out.push(insightData('NL.I1004', 'info', { lane: laneName, rows: rowYs.size }, laneName));
     }
 
     const hasRed = lane.utilization?.segments.some((s) => s.classification === 'red') ?? false;
     if (hasRed) {
-        out.push(makeInsight(locale, 'NL.I1005', 'info', { lane: laneName }, laneName));
+        out.push(insightData('NL.I1005', 'info', { lane: laneName }, laneName));
     }
 
     for (const nested of lane.nested) {
-        collectSwimlaneInsights(nested, locale, out);
+        collectSwimlaneInsights(nested, out);
     }
 }
 
@@ -195,12 +198,11 @@ function collectSwimlaneInsights(
  * (specs/rendering.md "Before Constraints"), named by id, else title.
  * Its groups and parallels report in `collectContainerOverruns`.
  */
-function collectLaneOverrun(lane: PositionedSwimlane, locale: string, out: LayoutInsight[]): void {
+function collectLaneOverrun(lane: PositionedSwimlane, out: LayoutInsightData[]): void {
     if (!lane.overflowBox) return;
     const name = lane.id ?? lane.title;
     out.push(
-        makeInsight(
-            locale,
+        insightData(
             'NL.I1003',
             'info',
             { name, anchor: lane.overflowAnchorId, kind: 'swimlane' },
@@ -214,48 +216,42 @@ function collectLaneOverrun(lane: PositionedSwimlane, locale: string, out: Layou
  * carry only the non-working pin (NL.I1008) here; the other item and lane
  * insights stay main-lane only.
  */
-function collectRegionItemInsights(
-    lane: PositionedSwimlane,
-    locale: string,
-    out: LayoutInsight[],
-): void {
+function collectRegionItemInsights(lane: PositionedSwimlane, out: LayoutInsightData[]): void {
     walkTrackChildren(lane.children, (item) => {
-        collectNonWorkingPinInsight(item, locale, out);
+        collectNonWorkingPinInsight(item, out);
     });
     for (const nested of lane.nested) {
-        collectRegionItemInsights(nested, locale, out);
+        collectRegionItemInsights(nested, out);
     }
 }
+
+/** A milestone as the wave insights read it. */
+export type InsightMilestone = Pick<
+    PositionedMilestone,
+    'id' | 'title' | 'overrunByWave' | 'overrunDate'
+>;
 
 /**
  * Roadmap-level wave insights (specs/waves.md WV16-WV18): the barrier
  * driver's pass cap, empty waves (once per roadmap), and dated milestones a
  * wave overruns. No-ops without waves.
  */
-function collectWaveInsights(
-    layout: PositionedRoadmap,
-    locale: string,
-    out: LayoutInsight[],
+export function collectWaveInsightData(
+    waveSolve: PositionedRoadmap['waveSolve'],
+    waves: readonly PositionedWave[],
+    milestones: readonly InsightMilestone[],
+    out: LayoutInsightData[],
 ): void {
-    if (layout.waveSolve?.capped) {
-        out.push(makeInsight(locale, 'NL.W1002', 'warning', { passes: layout.waveSolve.passes }));
+    if (waveSolve?.capped) {
+        out.push(insightData('NL.W1002', 'warning', { passes: waveSolve.passes }));
     }
-    const waves = layout.waves ?? [];
     const empty = waves.filter((w) => w.empty).map((w) => w.id);
     if (empty.length > 0) {
         // One consolidated message: the empty waves are not drawn (§9.1).
         const args: I1006Args = { names: empty };
-        out.push(
-            makeInsight(
-                locale,
-                'NL.I1006',
-                'info',
-                args,
-                empty.length === 1 ? empty[0] : undefined,
-            ),
-        );
+        out.push(insightData('NL.I1006', 'info', args, empty.length === 1 ? empty[0] : undefined));
     }
-    for (const m of layout.milestones) {
+    for (const m of milestones) {
         // Only dated milestones get `overrunByWave`, and each carries its
         // own date as `overrunDate`: x cannot give it back, since a hidden
         // day shares the next working day's x.
@@ -264,8 +260,7 @@ function collectWaveInsights(
         if (!wave) continue;
         const name = m.id ?? m.title;
         out.push(
-            makeInsight(
-                locale,
+            insightData(
                 'NL.I1007',
                 'info',
                 {
@@ -281,34 +276,56 @@ function collectWaveInsights(
 }
 
 /**
+ * The lane insights of the main lanes and the pin insights of every isolated
+ * region's lanes, in the order `collectLayoutInsights` reports them, before
+ * the wave insights.
+ */
+export function collectChartInsightData(
+    swimlanes: readonly PositionedSwimlane[],
+    includes: ReadonlyArray<{ nestedSwimlanes: PositionedSwimlane[] }>,
+    out: LayoutInsightData[],
+): void {
+    for (const lane of swimlanes) {
+        collectSwimlaneInsights(lane, out);
+    }
+    for (const region of includes) {
+        for (const lane of region.nestedSwimlanes) {
+            collectRegionItemInsights(lane, out);
+        }
+    }
+}
+
+/**
  * Collect layout-derived insights from a positioned roadmap. These describe
  * observable reflow consequences (caption spill, lane packing, etc.), not
  * parse/validation errors.
+ *
+ * A cut model (`layout.cut`, a render stopped at a date) reports the
+ * insights of the whole roadmap, which the cut kept as `cut.insights`, and
+ * reads NL.W1000's window end as the uncut axis end: a now-line the cutoff
+ * leaves out is not out of range.
  */
 export function collectLayoutInsights(
     layout: PositionedRoadmap,
     context: LayoutInsightContext = {},
 ): LayoutInsight[] {
     const locale = context.locale ?? 'en-US';
-    const out: LayoutInsight[] = [];
-
-    for (const lane of layout.swimlanes) {
-        collectSwimlaneInsights(lane, locale, out);
+    let data: LayoutInsightData[];
+    if (layout.cut) {
+        data = [...layout.cut.insights];
+    } else {
+        data = [];
+        collectChartInsightData(layout.swimlanes, layout.includes, data);
+        collectWaveInsightData(layout.waveSolve, layout.waves ?? [], layout.milestones, data);
     }
-    for (const region of layout.includes) {
-        for (const lane of region.nestedSwimlanes) {
-            collectRegionItemInsights(lane, locale, out);
-        }
-    }
-    collectWaveInsights(layout, locale, out);
 
     if (context.today) {
         const today = context.today;
         const start = layout.timeline.startDate;
-        const end = layout.timeline.endDate;
+        const end = layout.cut?.naturalEndDate ?? layout.timeline.endDate;
         if (today < start || today > end) {
-            out.push(
-                makeInsight(locale, 'NL.W1000', 'warning', {
+            data.push(
+                insightData('NL.W1000', 'warning', {
                     date: formatIsoDate(today),
                     start: formatIsoDate(start),
                     end: formatIsoDate(end),
@@ -317,5 +334,5 @@ export function collectLayoutInsights(
         }
     }
 
-    return out;
+    return data.map((d) => formatInsight(locale, d));
 }
