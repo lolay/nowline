@@ -74,6 +74,14 @@ function groupTag(svg: string, layer: string, id: string): string {
     return m![0];
 }
 
+/** The include layer's own region paths: what precedes its first nested group. */
+function includeHead(svg: string): string {
+    const at = svg.indexOf('<g data-cut="right" data-layer="include">');
+    expect(at).toBeGreaterThanOrEqual(0);
+    const body = svg.slice(at);
+    return body.slice(0, body.indexOf('<g ', 5) > 0 ? body.indexOf('<g ', 5) : body.length);
+}
+
 describe('the cut line', () => {
     it('is one dashed line at cut.x, the full chart height', async () => {
         const model = await parseToModel(SOURCE, { today: TODAY, until: day(UNTIL) });
@@ -221,6 +229,25 @@ describe('edges', () => {
     });
 });
 
+const REGION_FILES = {
+    'ios.nowline': `nowline v1
+
+roadmap ios-app "iOS" start:2026-01-05 scale:1w
+
+swimlane ios
+  item ios-offline duration:8w
+`,
+    'portfolio.nowline': `nowline v1
+
+include "./ios.nowline" roadmap:isolate
+
+roadmap portfolio "Portfolio" start:2026-01-05 scale:1w
+
+swimlane platform
+  item pf-api duration:10w
+`,
+};
+
 describe('waves and regions', () => {
     const WAVES = `nowline v1
 
@@ -250,33 +277,40 @@ swimlane s "S"
         expect(svg).toContain(`data-cut="right" data-id="${cut.id}"`);
     });
 
-    it('a cut include region carries data-cut (its open border waits for m4.20)', async () => {
-        const model = await parseFilesToModel(
-            {
-                'ios.nowline': `nowline v1
-
-roadmap ios-app "iOS" start:2026-01-05 scale:1w
-
-swimlane ios
-  item ios-offline duration:8w
-`,
-                'portfolio.nowline': `nowline v1
-
-include "./ios.nowline" roadmap:isolate
-
-roadmap portfolio "Portfolio" start:2026-01-05 scale:1w
-
-swimlane platform
-  item pf-api duration:10w
-`,
-            },
-            'portfolio.nowline',
-            { today: TODAY, until: day('2026-02-01') },
-        );
+    it('a cut include region is open on the right: square corners, no right stroke', async () => {
+        const model = await parseFilesToModel(REGION_FILES, 'portfolio.nowline', {
+            today: TODAY,
+            until: day('2026-02-01'),
+        });
         const region = model.includes[0];
         expect(region.cutRight).toBe(true);
         const svg = await renderSvg(model);
         expect(svg).toContain('<g data-cut="right" data-layer="include">');
+        const inner = includeHead(svg);
+        const paths = elements(inner, 'path');
+        // The fill: one closed path with the right corners square, ending at the cut.
+        const fill = paths.find((p) => p.fill !== 'none' && p.d?.endsWith('Z') && !p.stroke);
+        const border = paths.find((p) => p['stroke-dasharray'] && p.fill === 'none');
+        expect(fill).toBeDefined();
+        expect(border).toBeDefined();
+        const right = Math.round((region.box.x + region.box.width - 8) * 100) / 100;
+        const arcs = (d: string): string[] => d.match(/A[^A-Z]*/g) ?? [];
+        // Two arcs left (the left corners), none on the right.
+        expect(arcs(fill!.d)).toHaveLength(2);
+        expect(fill!.d).toContain(`H${right}`);
+        expect(fill!.d).toContain(`V${Math.round((region.box.y + region.box.height) * 100) / 100}`);
+        // The border strokes top, left and bottom only: it starts and ends on the cut x.
+        expect(arcs(border!.d)).toHaveLength(2);
+        expect(border!.d).toMatch(new RegExp(`^M${right} `));
+        expect(border!.d).toMatch(new RegExp(`H${right}$`));
+        expect(border!.d).not.toContain('Z');
+        expect(border!['data-page-break']).toBeUndefined();
+        // A closed region, uncut, still draws its one rounded rect.
+        const whole = await renderSvg(
+            await parseFilesToModel(REGION_FILES, 'portfolio.nowline', { today: TODAY }),
+        );
+        expect(whole).toContain('<g data-layer="include">');
+        expect(whole).not.toMatch(/data-layer="include">.*?<path[^>]*data-page-break/s);
     });
 });
 
@@ -315,5 +349,42 @@ describe('paged export', () => {
         const plan = paginate(model, { pageHeightPx: 300 });
         const svgs = await renderPageSvgs(model, plan);
         for (const svg of svgs) expect(svg).not.toMatch(/data-cut|data-layer="cut"/);
+    });
+
+    it('a cut region split across pages is open on the right and at the page break', async () => {
+        const lanes = ['a', 'b', 'c', 'd', 'e', 'f']
+            .map((l) => `swimlane ${l}\n  item ${l}1 duration:8w\n`)
+            .join('\n');
+        const files = {
+            ...REGION_FILES,
+            'ios.nowline': `nowline v1\n\nroadmap ios-app "iOS" start:2026-01-05 scale:1w\n\n${lanes}`,
+        };
+        const model = await parseFilesToModel(files, 'portfolio.nowline', {
+            today: TODAY,
+            until: day('2026-02-01'),
+        });
+        const region = model.includes[0];
+        expect(region.cutRight).toBe(true);
+        const plan = paginate(model, { pageHeightPx: region.box.y + region.box.height / 2 });
+        const svgs = await renderPageSvgs(model, plan);
+        const right = Math.round((region.box.x + region.box.width - 8) * 100) / 100;
+        const seen = new Set<string>();
+        for (const svg of svgs) {
+            if (!svg.includes('<g data-cut="right" data-layer="include">')) continue;
+            const inner = includeHead(svg);
+            const border = elements(inner, 'path').find((p) => p['stroke-dasharray']);
+            expect(border).toBeDefined();
+            seen.add(border!['data-page-break'] ?? 'none');
+            const open = border!['data-page-break'];
+            const runs = (border!.d.match(/H/g) ?? []).length;
+            // Open at the page break: that edge has no H run of its own.
+            if (open === 'both') expect(runs).toBe(0);
+            else if (open) expect(runs).toBe(1);
+            else expect(runs).toBe(2);
+            // No vertical run at the cut x: the right side is never stroked.
+            expect(border!.d).not.toMatch(new RegExp(`(?:M${right} [\\d.]+ |^.*H${right} )V`));
+        }
+        // The region spans pages: at least one page-break side was open.
+        expect([...seen].some((v) => v !== 'none')).toBe(true);
     });
 });

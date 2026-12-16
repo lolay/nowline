@@ -190,6 +190,7 @@ async function renderPageSvg(
                     renderIncludeRegion(r.region, options, idPrefix, palette, fonts, inks, model, {
                         top: r.openTop,
                         bottom: r.openBottom,
+                        right: r.region.cutRight === true,
                     }),
                 )
                 .join(''),

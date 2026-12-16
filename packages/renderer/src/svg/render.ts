@@ -220,7 +220,13 @@ export async function renderSvgLayers(
     if (page) parts.push(page.includes);
     else
         for (const r of model.includes)
-            parts.push(renderIncludeRegion(r, options, idPrefix, palette, fonts, inks, model));
+            parts.push(
+                renderIncludeRegion(r, options, idPrefix, palette, fonts, inks, model, {
+                    top: false,
+                    bottom: false,
+                    right: r.cutRight === true,
+                }),
+            );
 
     // Wave crossings over the main lanes' background bars.
     parts.push(page ? page.crossings : renderWaveCrossings(model.waveCrossings));
