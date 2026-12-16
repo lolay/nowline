@@ -350,6 +350,24 @@ describe('include regions across pages', () => {
         expect(svg).toContain('rx="8" ry="8"');
     });
 
+    it('ends on a page too short for a region\'s repeated head, and draws it without the head', async () => {
+        // At 85 to 200 px the head (chrome plus marker row, 40 px) is more than half
+        // the body: it used to leave no room to advance, and `paginate` never returned.
+        const model = await layoutSample({
+            name: 'paged-include',
+            sourceFile: 'paged-include.nowline',
+            dir: 'tests',
+            theme: 'light',
+        });
+        const bands = pageBands(model);
+        for (let h = 85; h <= 200; h += 5) {
+            const plan = paginate(model, { pageHeightPx: h });
+            const body = pageBody(bands, h);
+            expect(plan.pages.length, `height ${h}`).toBeGreaterThanOrEqual(1);
+            for (const p of plan.pages) expect(p.inset, `height ${h}`).toBeLessThanOrEqual(body / 2);
+        }
+    });
+
     it('draws the repeated head on every slide of tests/paged-include.nowline', async () => {
         const file = path.join(REPO_ROOT, 'tests', 'paged-include.nowline');
         const source = await fs.readFile(file, 'utf-8');

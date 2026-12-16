@@ -173,7 +173,9 @@ function topLevelBlocks(model: PositionedRoadmap): Block[] {
  * top-level lanes and include regions in document order; a block that doesn't
  * fit starts the next page; a block alone taller than a page breaks inside,
  * between nested lanes first, then between rows, then through a container.
- * Footnotes go on the last page when they fit, else on pages of their own.
+ * Footnotes flow entry by entry from the last lane page on (or, with
+ * `footnotes: 'block'`, go on the last page when they fit as one block, else on
+ * pages of their own).
  */
 export function paginate(model: PositionedRoadmap, options: PaginateOptions): PagePlan {
     const bands = pageBands(model);
@@ -225,6 +227,10 @@ export function paginate(model: PositionedRoadmap, options: PaginateOptions): Pa
         pages.push({ y0, y1: cut, inset });
         y0 = cut;
         inset = continuationInset(model, cut);
+        // A repeated head that takes more than half the body leaves too little to
+        // advance by (none at all when it is the whole body, and the loop would
+        // never end): draw such a page without it.
+        if (inset > body / 2) inset = 0;
     }
     pages.push({ y0, y1: laneBottom, inset });
 
