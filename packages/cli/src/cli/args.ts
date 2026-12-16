@@ -49,6 +49,12 @@ export interface ParsedArgs {
      *  full ISO 8601 instant with Z/offset; parsed downstream by resolveToday. */
     now?: string;
     /**
+     * Raw `--until` value: the last day a drawn render shows, `YYYY-MM-DD`.
+     * `"-"` clears the config file's `until:`. Validated against the format
+     * by `assertExportSettingsValid`.
+     */
+    until?: string;
+    /**
      * IANA timezone name, ISO 8601 offset, `"UTC"`, `"Z"`, or `"local"`.
      * Governs which civil date is "today" when `--now` is omitted.
      * Defaults to the host's local zone when absent.
@@ -287,6 +293,7 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
         config: stringOrUndefined(values.config),
         theme: stringOrUndefined(values.theme),
         now: stringOrUndefined(values.now),
+        until: stringOrUndefined(values.until),
         timezone: stringOrUndefined(values.timezone),
         noLinks: values['no-links'] === true,
         scale: stringOrUndefined(values.scale),

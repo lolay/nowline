@@ -68,8 +68,9 @@ function moved(name: string, index: number): FinalizeStep[] {
 }
 
 describe('the finalize step table', () => {
-    it('runs f1 to f16 in the order of specs/layout-phases.md §3.5', () => {
+    it('runs f1 to f16 in the order of specs/layout-phases.md §3.5, the cut around them', () => {
         expect(FINALIZE_STEPS.map((s) => s.name)).toEqual([
+            'cutPlacement',
             'growCanvasForSpill',
             'extendTimeline',
             'growCanvasForMarkerLabels',
@@ -84,6 +85,7 @@ describe('the finalize step table', () => {
             'nowline',
             'waveLegend',
             'footnotePanel',
+            'cutModel',
             'header',
             'attribution',
         ]);
@@ -100,11 +102,26 @@ describe('the finalize step table', () => {
     });
 
     it('fails when the timeline extension moves after the marker labels', () => {
-        expect(checkFinalizeOrder(moved('extendTimeline', 2))).toEqual(
+        expect(checkFinalizeOrder(moved('extendTimeline', 3))).toEqual(
             expect.arrayContaining([
                 'extendTimeline writes canvas after growCanvasForMarkerLabels made it final',
                 'growCanvasForMarkerLabels reads calendarRuns before extendTimeline writes it',
             ]),
+        );
+    });
+
+    it('fails when the cut trims a product before its step builds it', () => {
+        expect(checkFinalizeOrder(moved('cutModel', 9))).toEqual(
+            expect.arrayContaining([
+                'cutModel trims waves before waves writes it',
+                'cutModel reads edges before dependencyEdges writes it',
+            ]),
+        );
+    });
+
+    it('fails when the placement is cut after a step read it', () => {
+        expect(checkFinalizeOrder(moved('cutPlacement', 1))).toContain(
+            'growCanvasForSpill reads placement before cutPlacement makes it final',
         );
     });
 

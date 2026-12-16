@@ -68,7 +68,7 @@ import type { BoundingBox, PositionedItem } from '../types.js';
  * or spills past the bar when either the title or the meta line
  * exceeds that area.
  */
-const TEXT_INSET_PX = 12;
+export const TEXT_INSET_PX = 12;
 
 /**
  * Gap (px) between the bar's right edge and overflow text. Smaller

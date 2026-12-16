@@ -10,6 +10,7 @@
 .Op Fl o Ar path
 .Op Fl t Ar theme
 .Op Fl -now Ar date
+.Op Fl -until Ar date
 .Op Fl -timezone Ar zone
 .Op Ar options
 .Ar input
@@ -332,6 +333,26 @@ if given).
 Pass
 .Fl -now Sq -
 to suppress the now-line entirely.
+.It Fl -until Ar date
+Stop a drawn render at a date
+.Pq Pa YYYY-MM-DD ,
+inclusive: the date is the last day drawn.
+The whole roadmap is scheduled first, so dates stay true; then the axis ends
+at the date, a bar that runs past it is cut off, and anything that starts
+later is left out.
+Applies to
+.Sy svg , png , pdf , pptx
+and
+.Sy html ;
+with any other format the flag exits with status 2.
+A config file's
+.Sy until
+key is not read for those formats.
+A value that is not a real calendar date, or that falls before the roadmap's
+start, exits with status 2.
+Pass
+.Fl -until Sq -
+to clear a value from the config file.
 .It Fl -timezone Ar zone
 Timezone used for the clock-based
 .Dq today
@@ -814,6 +835,8 @@ given, then the key, then the built-in default.
 .Pq Fl f ,
 .Sy width
 .Pq Fl w ,
+.Sy until
+.Pq Fl -until ,
 .Sy font-sans
 .Pq Fl -font-sans ,
 .Sy font-mono
@@ -859,6 +882,7 @@ is resolved against the working directory.
 reads
 .Sy theme ,
 .Sy width ,
+.Sy until ,
 .Sy asset-root
 and
 .Sy locale .

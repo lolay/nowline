@@ -29,8 +29,10 @@ import {
     resolveSurfaceOptions,
     SURFACE_OPTION_SPECS,
     type SurfaceOptions,
+    UNTIL_SPEC,
 } from '@nowline/config';
 import { isRealIsoDate } from '@nowline/core/internal';
+import { UNTIL_FORMATS, untilFormatMessage } from '@nowline/export';
 import type { PageMargin, PageSize } from '@nowline/export-core';
 import { type NormalizedZone, normalizeZone, TimezoneError } from '@nowline/layout';
 import { CliError, ExitCode } from '../io/exit-codes.js';
@@ -61,6 +63,7 @@ export const CLI_OPTION_SPECS = Object.freeze({
     locale: { rcKey: 'locale', parse: lenientString } as OptionSpec<string>,
     assetRoot: ASSET_ROOT_SPEC as OptionSpec<string>,
     start: { parse: parseStart } as OptionSpec<string>,
+    until: UNTIL_SPEC as OptionSpec<Date | null>,
 });
 
 type CliSpecs = typeof CLI_OPTION_SPECS;
@@ -78,6 +81,7 @@ const FLAG_NAMES: Readonly<Partial<Record<CliOptionKey, string>>> = {
     useSystemFonts: '--use-system-fonts',
     assetRoot: '--asset-root',
     start: '--start',
+    until: '--until',
 };
 
 const FONT_SPECS = {
@@ -125,6 +129,14 @@ export interface CliOptions {
     rcLocale?: string;
     /** `--start`, the MS Project start date (`YYYY-MM-DD`). */
     start?: string;
+    /**
+     * The date a render of `format` stops at (UTC midnight; the last day drawn):
+     * `--until`, else the config's `until:`. Undefined for a format that doesn't
+     * draw, which never reads the config key, and for `--until -`.
+     */
+    untilFor(format: string): Date | undefined;
+    /** Throw a bad `--until` (or config `until:`) for a format that draws; other formats never read it. */
+    assertUntilValid(format: string): void;
     /**
      * Throw the first invalid option as a usage error, in the order the CLI
      * has always reported them: theme, timezone, now, width, non-working.
@@ -206,6 +218,11 @@ export function resolveCliOptions(
         ),
         rcLocale: values.locale,
         start: values.start,
+        untilFor: (format) =>
+            isUntilFormat(format) && values.until instanceof Date ? values.until : undefined,
+        assertUntilValid: (format) => {
+            if (isUntilFormat(format)) throwFirst([failure('until')]);
+        },
         assertValid: () =>
             throwFirst([
                 failure('theme'),
@@ -227,7 +244,9 @@ export function resolveCliOptions(
             };
         },
         assertExportSettingsValid: (format) => {
-            throwFirst([misplacedPageFlag(args, format)]);
+            throwFirst([misplacedUntilFlag(args, format), misplacedPageFlag(args, format)]);
+            // The config's `until:` is read only for a drawn format.
+            if (isUntilFormat(format)) throwFirst([failure('until')]);
             if (isPageFormat(format)) {
                 const { errors, values: page } = pageFor(format);
                 throwFirst(
@@ -280,6 +299,19 @@ function resolvePage(format: PageFormat, flags: OptionLayer<PageFlagKey>, config
 }
 
 const given = (value: string | undefined) => value !== undefined && value !== '';
+
+const isUntilFormat = (format: string): boolean =>
+    (UNTIL_FORMATS as readonly string[]).includes(format);
+
+/**
+ * `--until` with a format that doesn't draw (specs/render-cutoff.md D5). `-`
+ * clears a cutoff, so it is not a cutoff to refuse; a config file's `until:`
+ * is never an error here, it is not read.
+ */
+function misplacedUntilFlag(args: ParsedArgs, format: string): CliError | undefined {
+    if (!given(args.until) || args.until === '-' || isUntilFormat(format)) return undefined;
+    return new CliError(ExitCode.InputError, `nowline: ${untilFormatMessage(format)}`);
+}
 
 /**
  * A page flag the format can't use (specs/paged-export.md D1, D11, Q3): any of
@@ -336,6 +368,7 @@ function flagLayer(args: ParsedArgs): OptionLayer<CliOptionKey> {
             fontMono: args.fontMono,
             assetRoot: args.assetRoot,
             start: args.start,
+            until: args.until,
             // A switch flag is absent or on; absent leaves the rc to decide.
             headless: args.headless || undefined,
             useSystemFonts: args.useSystemFonts || undefined,
@@ -412,6 +445,9 @@ export function formatOptionError(error: OptionError<string>): string {
     }
     if (error.expected) return `${lead}. Expected ${formatChoices(error.expected)}.`;
     switch (error.key) {
+        // `nowline: --until must be YYYY-MM-DD, a real calendar date`.
+        case 'until':
+            return `nowline: ${describeSource(error.source)} ${error.detail}`;
         // Detail reads "must be YYYY-MM-DD, ...": the CLI says "Expected".
         case 'now':
         case 'start':

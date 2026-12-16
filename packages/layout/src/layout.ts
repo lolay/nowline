@@ -4,6 +4,7 @@
 
 import type { NowlineFile, ResolveResult } from '@nowline/core';
 import { buildWavePlan } from '@nowline/core';
+import { utcDay } from './calendar.js';
 import type { LogoDimensions } from './header-logo.js';
 import { RoadmapNode } from './nodes/roadmap-node.js';
 import type { NonWorkingDisplay } from './non-working-display.js';
@@ -54,6 +55,38 @@ export interface LayoutOptions {
      * the default start date come from it.
      */
     schedule?: RoadmapSchedule;
+    /**
+     * Stop the render at this date, inclusive: the last day drawn (UTC
+     * midnight; specs/render-cutoff.md). The whole roadmap is scheduled and
+     * placed as usual, then what lies past the date is left out and what
+     * crosses it is clipped (`PositionedRoadmap.cut`). It only caps the
+     * axis: on or after the natural end there is no cut, and the model is
+     * the uncut one. Before the roadmap's start (`start:`, else `today`)
+     * `layoutRoadmap` throws `CutoffBeforeStartError`.
+     */
+    until?: Date;
+}
+
+/**
+ * `LayoutOptions.until` falls before the roadmap's start (`start:`, else the
+ * now-line date). It carries both dates so a surface can word its own
+ * message (the CLI: `nowline: --until 2026-01-01 is before the roadmap's
+ * start, 2026-03-02`).
+ */
+export class CutoffBeforeStartError extends Error {
+    constructor(
+        /** The cutoff as given (UTC midnight). */
+        readonly until: Date,
+        /** The roadmap's start (UTC midnight). */
+        readonly start: Date,
+    ) {
+        super(`the cutoff ${isoDay(until)} is before the roadmap's start, ${isoDay(start)}`);
+        this.name = 'CutoffBeforeStartError';
+    }
+}
+
+function isoDay(date: Date): string {
+    return date.toISOString().slice(0, 10);
 }
 
 export type LayoutResult = PositionedRoadmap;
@@ -76,5 +109,10 @@ export function layoutRoadmap(
                   today: options.today,
                   plan: buildWavePlan(resolved) ?? null,
               });
+    // The cutoff is checked after scheduling: the start can come from
+    // `today` (specs/render-cutoff.md D6).
+    if (options.until && utcDay(options.until) < schedule.startDate) {
+        throw new CutoffBeforeStartError(utcDay(options.until), schedule.startDate);
+    }
     return new RoadmapNode().place(file, resolved, options, schedule);
 }

@@ -132,6 +132,81 @@ describe('runFileMode: changed-files', () => {
     });
 });
 
+describe('runFileMode: formats', () => {
+    it('renders a pdf through the CLI and lists it in changed-files', async () => {
+        const result = await runFileMode({ ...BASE, output: 'docs-roadmap.pdf', format: 'pdf' });
+
+        expect(calls).toHaveLength(1);
+        expect(calls[0].format).toBe('pdf');
+        expect(result).toEqual({ rendered: 1, failed: 0, changedFiles: ['docs-roadmap.pdf'] });
+        expect(buildOutputs(result)['changed-files']).toBe('docs-roadmap.pdf');
+    });
+
+    it('passes the format and page flags to the CLI call', async () => {
+        await runFileMode({
+            ...BASE,
+            output: 'r.pdf',
+            format: 'pdf',
+            flags: { 'page-size': 'letter', pages: 'auto' },
+        });
+        expect(calls[0].format).toBe('pdf');
+        expect(calls[0].flags).toEqual({ 'page-size': 'letter', pages: 'auto' });
+    });
+});
+
+describe('runFileMode: the output is never the input', () => {
+    const SOURCE = '# a comment the printer would drop\nnowline v1\n';
+
+    beforeEach(async () => {
+        await fs.writeFile('roadmap.nowline', SOURCE, 'utf-8');
+    });
+
+    async function expectRefused(output: string, format: ActionInputs['format'] = 'nowline') {
+        const { ensureCli } = await import('../src/cli.js');
+        vi.mocked(ensureCli).mockClear();
+        await expect(runFileMode({ ...BASE, output, format })).rejects.toThrow(
+            "output resolves to the input file roadmap.nowline; the action won't overwrite its own source. Choose another output path.",
+        );
+        expect(calls).toHaveLength(0);
+        expect(ensureCli).not.toHaveBeenCalled();
+        expect(await fs.readFile('roadmap.nowline', 'utf-8')).toBe(SOURCE);
+    }
+
+    it('refuses an output equal to the input, whatever the format', async () => {
+        await expectRefused('roadmap.nowline', 'nowline');
+        await expectRefused('roadmap.nowline', 'svg');
+        await expectRefused('./roadmap.nowline', 'json');
+    });
+
+    it('refuses a symlink to the input', async () => {
+        await fs.symlink('roadmap.nowline', 'link.nowline');
+        await expectRefused('link.nowline');
+    });
+
+    it('refuses a hard link to the input', async () => {
+        await fs.link('roadmap.nowline', 'hard.nowline');
+        await expectRefused('hard.nowline');
+    });
+
+    it('renders a json input to a new .nowline output', async () => {
+        await fs.writeFile('roadmap.json', '{}', 'utf-8');
+        const result = await runFileMode({
+            ...BASE,
+            input: 'roadmap.json',
+            output: 'converted.nowline',
+            format: 'nowline',
+        });
+        expect(result).toEqual({ rendered: 1, failed: 0, changedFiles: ['converted.nowline'] });
+        expect(calls[0].format).toBe('nowline');
+        expect(await fs.readFile('roadmap.nowline', 'utf-8')).toBe(SOURCE);
+    });
+
+    it('lets an output that does not exist yet through', async () => {
+        const result = await runFileMode({ ...BASE, output: 'other.svg' });
+        expect(result.failed).toBe(0);
+    });
+});
+
 describe('runFileMode: now and args', () => {
     it('passes now and extra args through to the CLI call', async () => {
         await runFileMode({ ...BASE, now: '-', extraArgs: ['--width', '1200'] });

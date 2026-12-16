@@ -27,6 +27,7 @@ import {
     type RawDiagnostic,
 } from '@nowline/core';
 import {
+    CutoffBeforeStartError,
     collectLayoutInsights,
     type NonWorkingDisplay,
     type NormalizedZone,
@@ -146,6 +147,15 @@ export interface RenderOptions extends ParseOptions {
      */
     nonWorking?: NonWorkingDisplay;
     /**
+     * Stop the render at this date (UTC midnight; inclusive: the last day
+     * drawn). The whole roadmap is scheduled and laid out, then what falls
+     * past it is left out and what crosses it is clipped
+     * (specs/render-cutoff.md). A date before the roadmap's start returns a
+     * `cutoff-before-start` error row. The embed's `initialize()` does not
+     * offer it; the VS Code preview passes it.
+     */
+    until?: Date;
+    /**
      * Override the deterministic id prefix used for in-SVG `<style>`
      * scoping. Multi-block surfaces (auto-scan) supply a fresh prefix
      * per block so two roadmaps cannot bleed styles into each other.
@@ -255,23 +265,42 @@ export async function renderSource(
     // local today (or zone), a string is parsed, a Date is used directly.
     const today = zoneError ? undefined : resolveToday({ now: options.today, zone });
 
-    const stage = await stageRoadmap({
-        source,
-        sourcePath: filePath,
-        services,
-        readSource: options.readFile ?? noOpIncludeReadFile,
-        assetResolver: options.assetResolver,
-        // The no-op reader's skipped includes are not errors in single-file
-        // mode: they are reported through `onSkippedInclude` instead.
-        isToleratedIncludeError: (d) => isNoOpIncludeDiagnosticMessage(d.message),
-        layout: {
-            theme: options.theme,
-            today,
-            locale: options.locale,
-            width: options.width,
-            nonWorking: options.nonWorking,
-        },
-    });
+    let stage: Awaited<ReturnType<typeof stageRoadmap>>;
+    try {
+        stage = await stageRoadmap({
+            source,
+            sourcePath: filePath,
+            services,
+            readSource: options.readFile ?? noOpIncludeReadFile,
+            assetResolver: options.assetResolver,
+            // The no-op reader's skipped includes are not errors in single-file
+            // mode: they are reported through `onSkippedInclude` instead.
+            isToleratedIncludeError: (d) => isNoOpIncludeDiagnosticMessage(d.message),
+            layout: {
+                theme: options.theme,
+                today,
+                locale: options.locale,
+                width: options.width,
+                nonWorking: options.nonWorking,
+                until: options.until,
+            },
+        });
+    } catch (err) {
+        if (!(err instanceof CutoffBeforeStartError)) throw err;
+        return {
+            kind: 'diagnostics',
+            diagnostics: [
+                {
+                    severity: 'error',
+                    code: 'cutoff-before-start',
+                    message: err.message,
+                    file: filePath,
+                    line: 1,
+                    column: 1,
+                },
+            ],
+        };
+    }
     if (stage.kind === 'invalid') {
         return { kind: 'diagnostics', diagnostics: rawRows(stage.diagnostics, filePath) };
     }

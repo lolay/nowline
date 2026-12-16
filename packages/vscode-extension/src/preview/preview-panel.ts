@@ -44,6 +44,11 @@ export interface PreviewSettings {
     showLinks: boolean;
     /** Maximum canvas width in px; `0` leaves it unset (fit content). */
     width: number;
+    /**
+     * `YYYY-MM-DD` to stop the preview and the drawn exports at that date
+     * (inclusive); empty leaves it unset, so the config file's `until:` applies.
+     */
+    until: string;
     /** Override asset-resolver root; empty uses source-file directory. */
     assetRoot: string;
 }
@@ -221,6 +226,7 @@ export class NowlinePreview {
                 locale: resolved.locale,
                 width: resolved.width,
                 nonWorking: resolved.nonWorking,
+                until: resolved.until,
                 showLinks: resolved.showLinks,
                 strict: resolved.strict,
                 assetRoot: resolved.assetRoot,

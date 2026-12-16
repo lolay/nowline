@@ -26,9 +26,9 @@ inputs:
         required: false
         default: '.nowline/'
     format:
-        description: 'svg or png'
+        description: 'Output format. File mode: svg, png, pdf, pptx, xlsx, msproj, html, mermaid, json or nowline. Markdown mode: svg or png (each block is embedded as an image). Leave empty to infer it from the output path extension (.svg, .png, .pdf, .pptx, .xlsx, .html, .md, .json, .nowline) in file mode, then svg.'
         required: false
-        default: 'svg'
+        default: ''
     config:
         description: 'Path to a config file, relative to the repo root (--config). A missing file fails the run. Leave empty to find .config/nowline/config.yaml or .config/nowline.yaml at the repo root and pass it to every render; when neither exists, nothing is passed.'
         required: false
@@ -43,6 +43,10 @@ inputs:
         default: ''
     now:
         description: "Date for the now-line: `-` hides it, a date pins it (YYYY-MM-DD, or a full ISO 8601 instant like 2026-01-15T09:00:00Z). Leave empty to draw today, which changes the image every day. Use `-` or a fixed date for images you commit, so an unchanged roadmap renders byte-identical output."
+        required: false
+        default: ''
+    until:
+        description: "Stop a drawn render at a date (--until), YYYY-MM-DD, inclusive: the axis ends there, a bar that runs past it is cut off, and anything that starts later is left out. svg, png, pdf, pptx and html only; any other format fails the run. `-` clears the config file's `until:`. Leave empty to draw the whole roadmap, or follow the config file."
         required: false
         default: ''
     width:
@@ -95,6 +99,30 @@ inputs:
         default: ''
     font-mono:
         description: 'Mono font for PNG (--font-mono): a TTF/OTF path relative to the repo root, or an alias.'
+        required: false
+        default: ''
+    page-size:
+        description: "Page or slide size (--page-size; pdf and pptx only): a PDF paper name such as letter or a4, or a PowerPoint slide size such as 16:9. Leave empty for the format's default; the config file's `pdf:` or `pptx:` block applies when empty."
+        required: false
+        default: ''
+    orientation:
+        description: "portrait, landscape or auto (--orientation; pdf only). Leave empty to follow the config file's `pdf:` block, then the CLI default."
+        required: false
+        default: ''
+    margin:
+        description: "Page margin (--margin; pdf and pptx only): one to four lengths in points, or a named PowerPoint margin. Leave empty to follow the config file's `pdf:` or `pptx:` block, then the CLI default."
+        required: false
+        default: ''
+    pages:
+        description: "1 or auto (--pages; pdf only): 1 fits the roadmap on one page, auto splits across pages. Leave empty to follow the config file's `pdf:` block, then the CLI default."
+        required: false
+        default: ''
+    min-text-size:
+        description: "Text-size floor in points, 1 to 24 (--min-text-size; pdf with `pages: auto`, and pptx): the smallest regular text the export prints before it splits across pages or slides. Leave empty to follow the config file's `pdf:` or `pptx:` block, then the CLI default (6 pt for pdf, 8 pt for pptx)."
+        required: false
+        default: ''
+    start:
+        description: "Project start date (--start; MS Project output only), YYYY-MM-DD. Leave empty for the CLI default."
         required: false
         default: ''
     args:

@@ -125,8 +125,12 @@ export function planPages(input: PlanPagesInput): PagePlanResult {
         return { ...single, notices: widthNotice(input, widthFit, floorPt, floorScale) };
     }
 
-    const kF = Math.min(floorScale, widthFit);
-    if (kF < floorScale && kF < k1 * MIN_SPLIT_GAIN) {
+    // The split decision never asks for more than the format can draw: a PDF
+    // floor above 10 pt is capped at maxScale here, while the notice keeps the
+    // uncapped floor so it can say the floor is unreachable.
+    const splitFloorScale = Math.min(floorScale, maxScale);
+    const kF = Math.min(splitFloorScale, widthFit);
+    if (kF < splitFloorScale && kF < k1 * MIN_SPLIT_GAIN) {
         return { ...single, notices: widthNotice(input, widthFit, floorPt, floorScale) };
     }
     const n = input.countPages(heightAt(kF));

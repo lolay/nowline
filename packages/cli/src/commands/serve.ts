@@ -2,6 +2,11 @@ import { type FSWatcher, promises as fs, watch as fsWatch } from 'node:fs';
 import * as http from 'node:http';
 import * as path from 'node:path';
 import { isRoutedResolveDiagnostic } from '@nowline/core';
+import {
+    CutoffBeforeStartError,
+    cutsEverythingNotice,
+    describeCutoffBeforeStart,
+} from '@nowline/export';
 import { createAssetResolver } from '@nowline/export/node';
 import type { ThemeName } from '@nowline/layout';
 import { renderSvg, stageRoadmap } from '@nowline/renderer';
@@ -75,6 +80,9 @@ export async function serveHandler(options: ServeHandlerOptions): Promise<void> 
     // the config width, --no-links and --strict apply here too.
     const cliOptions = resolveCliOptions(args, config, { configRoot, cwd });
     cliOptions.assertValid();
+    // The preview is an SVG, a drawn format: it takes the cutoff.
+    cliOptions.assertUntilValid('svg');
+    const until = cliOptions.untilFor('svg');
     const { theme, today, width, nonWorking } = cliOptions.surface;
     const resolvedLocale = resolveLocaleOverride({
         flag: args.locale,
@@ -141,7 +149,7 @@ export async function serveHandler(options: ServeHandlerOptions): Promise<void> 
                 },
                 assetResolver,
                 document: parse.document,
-                layout: { theme, today, locale, width, nonWorking },
+                layout: { theme, today, locale, width, nonWorking, until },
                 includePolicy,
             });
             if (stage.kind === 'invalid') {
@@ -182,6 +190,8 @@ export async function serveHandler(options: ServeHandlerOptions): Promise<void> 
                 broadcast(clients, 'error', msg);
                 return;
             }
+            const cutNotice = cutsEverythingNotice(stage);
+            if (cutNotice) log.notice(cutNotice);
             // The logo's load warnings, then the renderer's; `--strict` makes
             // any of them an error, as in render.
             const warnings = [...stage.warnings];
@@ -208,7 +218,12 @@ export async function serveHandler(options: ServeHandlerOptions): Promise<void> 
             }
             broadcast(clients, 'update', svg);
         } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
+            const msg =
+                err instanceof CutoffBeforeStartError
+                    ? `nowline: ${describeCutoffBeforeStart(err)}`
+                    : err instanceof Error
+                      ? err.message
+                      : String(err);
             lastPayload = { kind: 'error', body: msg };
             process.stderr.write(`error: ${msg}\n`);
             broadcast(clients, 'error', msg);

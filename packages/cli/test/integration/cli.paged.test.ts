@@ -6,6 +6,7 @@
 
 import { existsSync, promises as fs } from 'node:fs';
 import * as path from 'node:path';
+import { inflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { examplesDir, packageRoot, repoRoot, runCliBuilt, withTempDir } from '../helpers.js';
 
@@ -41,6 +42,52 @@ function pdfPageCount(bytes: Buffer): number {
 function slideCount(bytes: Buffer): number {
     const names = bytes.toString('latin1').matchAll(/ppt\/slides\/slide(\d+)\.xml/g);
     return new Set([...names].map((match) => match[1])).size;
+}
+
+/** The text of the pptx's slide parts, in slide order (the zip's entries are deflated). */
+function slideTexts(bytes: Buffer): string[] {
+    const end = bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    const count = bytes.readUInt16LE(end + 10);
+    let at = bytes.readUInt32LE(end + 16);
+    const found: Array<{ n: number; text: string }> = [];
+    for (let i = 0; i < count; i++) {
+        const method = bytes.readUInt16LE(at + 10);
+        const size = bytes.readUInt32LE(at + 20);
+        const nameLen = bytes.readUInt16LE(at + 28);
+        const extraLen = bytes.readUInt16LE(at + 30);
+        const commentLen = bytes.readUInt16LE(at + 32);
+        const local = bytes.readUInt32LE(at + 42);
+        const name = bytes.toString('utf8', at + 46, at + 46 + nameLen);
+        at += 46 + nameLen + extraLen + commentLen;
+        const m = /^ppt\/slides\/slide(\d+)\.xml$/.exec(name);
+        if (!m) continue;
+        const start = local + 30 + bytes.readUInt16LE(local + 26) + bytes.readUInt16LE(local + 28);
+        const data = bytes.subarray(start, start + size);
+        found.push({
+            n: Number(m[1]),
+            text: (method === 8 ? inflateRawSync(data) : data).toString('utf8'),
+        });
+    }
+    return found.sort((a, b) => a.n - b.n).map((f) => f.text);
+}
+
+/** The footnote numbers each slide draws ("Note N" titles), in slide order. */
+function footnotesPerSlide(slides: string[]): number[][] {
+    return slides.map((xml) =>
+        [...xml.matchAll(/<a:t>Note (\d+)<\/a:t>/g)].map((m) => Number(m[1])),
+    );
+}
+
+/** The most common font size on the slides, in points: the 10 px label's. */
+function labelSizePt(slides: string[]): number {
+    const counts = new Map<string, number>();
+    for (const xml of slides) {
+        for (const m of xml.matchAll(/ sz="(\d+)"/g)) {
+            counts.set(m[1], (counts.get(m[1]) ?? 0) + 1);
+        }
+    }
+    const [size] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    return Number(size) / 100;
 }
 
 async function render(
@@ -317,5 +364,45 @@ describeBuilt('--min-text-size (requires `pnpm build`)', () => {
         const unpinned = await run(['effective', '--min-text-size', '9']);
         expect(unpinned.exitCode, unpinned.stderr).toBe(0);
         expect(unpinned.stdout).toContain('  min-text-size: 9  # flag --min-text-size\n');
+    });
+});
+
+describeBuilt('footnotes across slides (requires `pnpm build`)', () => {
+    const PPTX_NOW = ['--now', '2026-01-05'];
+    const FOOTNOTE_RUNS = path.join(repoRoot, 'tests', 'footnote-runs.nowline');
+    const PLATFORM = path.join(examplesDir, 'platform-2026.nowline');
+
+    it('flows footnote-runs entries 1-7 onto slide 2 and 8-13 onto slide 3, at the same text size', async () => {
+        const r = await render(
+            [FOOTNOTE_RUNS, ...PPTX_NOW, '-f', 'pptx', '--margin', 'title-and-content'],
+            'deck.pptx',
+        );
+        expect(r.exitCode, r.stderr).toBe(0);
+        const slides = slideTexts(r.bytes as Buffer);
+        expect(slides).toHaveLength(3);
+        expect(footnotesPerSlide(slides)).toEqual([
+            [],
+            [1, 2, 3, 4, 5, 6, 7],
+            [8, 9, 10, 11, 12, 13],
+        ]);
+        // Footnotes place entries after the scale is chosen; they never move the text size.
+        expect(labelSizePt(slides)).toBe(8.33);
+    });
+
+    it('keeps platform-2026 at 4 slides and its text size', async () => {
+        const r = await render(
+            [PLATFORM, ...PPTX_NOW, '-f', 'pptx', '--margin', 'title-and-content'],
+            'deck.pptx',
+        );
+        expect(r.exitCode, r.stderr).toBe(0);
+        const slides = slideTexts(r.bytes as Buffer);
+        expect(slides).toHaveLength(4);
+        // Measured on the commit before the flow (8.25 pt, 4 slides).
+        expect(labelSizePt(slides)).toBe(8.25);
+        // At that size footnote 1 does not fit beside the last lane slide, so both stay on slide 4.
+        const titles = slides.map((xml) =>
+            ['Vendor dependency', 'Team capacity risk'].filter((t) => xml.includes(t)),
+        );
+        expect(titles).toEqual([[], [], [], ['Vendor dependency', 'Team capacity risk']]);
     });
 });

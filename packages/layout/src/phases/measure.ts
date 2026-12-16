@@ -164,9 +164,13 @@ export function measureRoadmap(
     // but caption spills and run labels can still grow the canvas
     // past it in finalize. The two `GUTTER_PX` insets keep the header
     // card and attribution wordmark from butting against the canvas edges.
+    // A cutoff inside the natural window fits the width to the visible
+    // window, so a cut render still uses the width it was given
+    // (specs/render-cutoff.md D3 step 3). Placement keeps the natural window.
+    const cutoff = window.cutoff?.insideWindow ? window.cutoff : undefined;
     const ppd = cappedPixelsPerDay({
         naturalPixelsPerDay: scale.pixelsPerUnit / calendar.daysPerUnit(scale.unit),
-        dayCount: timelineDays,
+        dayCount: cutoff ? cutoff.timelineDays : timelineDays,
         chromeWidth: chartLeftX + 2 * GUTTER_PX,
         maxWidth: options.width,
     });
@@ -181,8 +185,12 @@ export function measureRoadmap(
     //   3. Wave strip      (20 px) — only when the roadmap declares waves
     //   4. Marker row       (≥26 px) — sized to the packed row count
     //   5. 8 px gap, then the chart begins
+    // A now-line past a cutoff inside the window is left out of the view.
     const willHaveNowline =
-        options.today !== undefined && options.today >= startDate && options.today <= endDate;
+        options.today !== undefined &&
+        options.today >= startDate &&
+        options.today <= endDate &&
+        !(cutoff && options.today > cutoff.until);
     const pillRowHeight = willHaveNowline ? NOW_PILL_HEIGHT_PX : 0;
     // When `timeline-position:bottom` or `header-height:none` is set,
     // the top tick panel collapses to height 0 — the now-pill and

@@ -25,7 +25,7 @@ SHELL := bash
 
 .DEFAULT_GOAL := help
 
-.PHONY: help init build build-fast test perf lint format typecheck ci ci-platform pre-commit pre-push test-affected doctor clean \
+.PHONY: help init build build-fast test perf lint format typecheck ci ci-platform pre-commit pre-push test-affected bundle-size-affected doctor clean \
         gallery gallery-collect gallery-publish gallery-serve gallery-e2e \
         lint-workflows lint-man bundle-size gh-runs-list gh-runs-watch gh-runs-status \
         determinism determinism-browser determinism-update pptx-preview mcp-app-e2e mcp-inspector-smoke mcp-claude-e2e \
@@ -146,12 +146,17 @@ pre-commit: ci ## Run the full local gate (alias of ci)
 # the build, typecheck, and the Vitest suites of the packages the branch
 # changed plus their dependents. It skips the examples/ + tests/ render and
 # the suites of untouched packages; scripts/test-affected.sh falls back to
-# every suite when a change outside packages/ could feed a test.
-pre-push: lint build-fast typecheck test-affected ## Fast gate before each push: lint, build-fast, typecheck, tests of changed packages + dependents
+# every suite when a change outside packages/ could feed a test. The embed
+# bundle-size gate runs only when a package the embed bundles (or the
+# lockfile) changed: it escaped to CI once (m4.21) when pre-push skipped it.
+pre-push: lint build-fast typecheck test-affected bundle-size-affected ## Fast gate before each push: lint, build-fast, typecheck, tests of changed packages + dependents, embed bundle size if it could change
 	$(SCRIPT_TESTS)
 
 test-affected: build-fast ## Vitest suites of packages changed since origin/main (BASE=<ref>) and their dependents
 	bash scripts/test-affected.sh
+
+bundle-size-affected: build-fast ## Embed bundle-size gate, when a package the embed bundles changed since origin/main (BASE=<ref>)
+	EMBED_PACKAGES="$(EMBED_PACKAGES)" bash scripts/bundle-size-affected.sh
 
 # Slim gate for the non-canonical CI cells (ubuntu/node 22, macOS, Windows).
 # Only the ubuntu/node 26 cell runs the full `ci`. Lint (Biome, native),
@@ -226,8 +231,12 @@ lint-man: ## mandoc -T lint every man page, warnings included (needs mandoc on P
 	if [ -n "$$out" ]; then printf '%s\n' "$$out" >&2; exit 1; fi; \
 	printf 'mandoc lint clean: %s\n' "$(MAN_PAGES)"
 
+# The packages the embed bundles: what `bundle-size` builds, and what
+# `bundle-size-affected` (part of pre-push) watches for changes.
+EMBED_PACKAGES := core share-link layout renderer browser embed
+
 bundle-size: ## Build the embed graph and run the CDN bundle-size + node:* leak gate
-	pnpm -r --filter @nowline/core --filter @nowline/share-link --filter @nowline/layout --filter @nowline/renderer --filter @nowline/browser --filter @nowline/embed run build
+	pnpm -r $(addprefix --filter @nowline/,$(EMBED_PACKAGES)) run build
 	pnpm --filter @nowline/embed check-size --print-attribution
 
 ##@ Determinism

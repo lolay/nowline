@@ -78,6 +78,12 @@ RENDER OPTIONS
                           treated as floating (written date part used, --timezone
                           ignored). An embedded Z or ±offset overrides --timezone.
                           Use --now - to suppress the now-line entirely.
+      --until <date>      Stop a drawn render at a date (YYYY-MM-DD, inclusive):
+                          the axis ends there, a bar that runs past it is cut
+                          off, and anything that starts later is left out. The
+                          whole roadmap is scheduled first, so dates stay true.
+                          svg, png, pdf, pptx and html only; any other format
+                          is an error. Config: until. Use --until - to clear it.
       --timezone <zone>   Timezone for the clock-based "today" default.
                           Only consulted when --now is omitted; ignored when --now
                           carries an explicit date or embedded ISO offset.

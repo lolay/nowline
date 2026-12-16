@@ -5,7 +5,7 @@ import * as core from '@actions/core';
 import * as exec from '@actions/exec';
 
 import { FLAG_INPUTS } from './flags.js';
-import type { Theme } from './inputs.js';
+import type { Format, Theme } from './inputs.js';
 import { ACTION_VERSION } from './version.js';
 
 /**
@@ -96,7 +96,7 @@ export interface RenderArgs {
      * `--config` is passed; undefined keeps the Action's own.
      */
     cwd?: string;
-    format: 'svg' | 'png';
+    format: Format;
     /** Undefined leaves `--theme` off, so a config file or roadmap theme applies, then the CLI's own `light`. */
     theme?: Theme;
     /** Undefined leaves `--non-working` off, so the file's own key applies. */

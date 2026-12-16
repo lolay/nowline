@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:d295b3331048cd963b58b958bd845372d192137fbf8f43d002a5d2d435f04404
+.\" translated-from: nowline.1 sha256:86ec1de1c055f0b65d1f039316b2dd1e0841507d345b83b8a2b6e763a5248257
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -18,6 +18,7 @@
 .Op Fl o Ar chemin
 .Op Fl t Ar thème
 .Op Fl -now Ar date
+.Op Fl -until Ar date
 .Op Fl -timezone Ar fuseau
 .Op Ar options
 .Ar entrée
@@ -353,6 +354,26 @@ s'il est indiqué).
 Indiquez
 .Fl -now Sq -
 pour supprimer entièrement la ligne de temps présent.
+.It Fl -until Ar date
+Arrête un rendu dessiné à une date
+.Pq Pa AAAA-MM-JJ ,
+incluse\ : la date est le dernier jour dessiné.
+La feuille de route entière est d'abord planifiée, si bien que les dates
+restent justes\ ; l'axe s'arrête ensuite à la date, une barre qui la dépasse
+est coupée, et tout ce qui commence plus tard est omis.
+S'applique à
+.Sy svg , png , pdf , pptx
+et
+.Sy html\ ;
+avec tout autre format, l'option se termine par le code 2.
+La clé
+.Sy until
+d'un fichier de configuration n'est pas lue pour ces formats.
+Une valeur qui n'est pas une vraie date du calendrier, ou qui précède le début
+de la feuille de route, se termine par le code 2.
+Indiquez
+.Fl -until Sq -
+pour effacer une valeur du fichier de configuration.
 .It Fl -timezone Ar fuseau
 Fuseau horaire utilisé pour la valeur par défaut «\ aujourd'hui\ »
 fondée sur l'horloge\ ; consulté uniquement lorsque
@@ -848,6 +869,8 @@ par défaut intégrée.
 .Pq Fl f ,
 .Sy width
 .Pq Fl w ,
+.Sy until
+.Pq Fl -until ,
 .Sy font-sans
 .Pq Fl -font-sans ,
 .Sy font-mono
@@ -894,6 +917,7 @@ est résolue par rapport au dossier de travail.
 lit
 .Sy theme ,
 .Sy width ,
+.Sy until ,
 .Sy asset-root
 et
 .Sy locale .

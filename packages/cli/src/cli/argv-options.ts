@@ -36,6 +36,9 @@ export const ARGV_OPTIONS = {
     // suppress the now-line entirely (Unix-`-` sentinel; same idea
     // as `-o -` for stdout).
     now: { type: 'string' },
+    // `--until <date>` stops a drawn render at a date (inclusive); `--until -`
+    // clears a config file's `until:`.
+    until: { type: 'string' },
     // `--timezone` controls which civil date is "today" when --now is
     // omitted. Accepts IANA names, ISO offsets, "UTC", "Z", or "local".
     timezone: { type: 'string' },

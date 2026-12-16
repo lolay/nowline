@@ -418,3 +418,79 @@ describe('asset root', () => {
         expect(fromRc.assetRoot).toBe(path.join(repo, 'assets'));
     });
 });
+
+describe('--until', () => {
+    const DRAWN = ['svg', 'png', 'pdf', 'pptx', 'html'];
+    const NOT_DRAWN = ['xlsx', 'msproj', 'mermaid', 'json', 'nowline'];
+    const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+    it('reads a flag date as UTC midnight, for every drawn format', () => {
+        const options = resolve(['--until', '2027-06-30']);
+        for (const format of DRAWN) expect(options.untilFor(format)).toEqual(day('2027-06-30'));
+        expect(() => options.assertUntilValid('svg')).not.toThrow();
+    });
+
+    it('is unset by default, and `-` clears a config value', () => {
+        expect(resolve([]).untilFor('svg')).toBeUndefined();
+        expect(resolve(['--until', '-'], { until: '2027-06-30' }).untilFor('svg')).toBeUndefined();
+    });
+
+    it('reads the config key, quoted or as the Date YAML makes of a bare date', () => {
+        expect(resolve([], { until: '2027-06-30' }).untilFor('pdf')).toEqual(day('2027-06-30'));
+        expect(resolve([], { until: day('2027-06-30') }).untilFor('pdf')).toEqual(
+            day('2027-06-30'),
+        );
+    });
+
+    it('lets the flag win over the config key', () => {
+        const options = resolve(['--until', '2026-12-31'], { until: '2027-06-30' });
+        expect(options.untilFor('svg')).toEqual(day('2026-12-31'));
+    });
+
+    it('is a usage error for anything but a real YYYY-MM-DD day', () => {
+        for (const bad of ['soon', '2026-02-30', '2026-2-3', '2026-01-15T09:00:00Z']) {
+            const options = resolve(['--until', bad]);
+            // Held back, like --start, until the format is known.
+            expect(() => options.assertValid()).not.toThrow();
+            expect(
+                failure(() => options.assertExportSettingsValid('svg')),
+                bad,
+            ).toBe('nowline: --until must be YYYY-MM-DD, a real calendar date');
+            expect(() => options.assertExportSettingsValid('svg')).toThrow(
+                expect.objectContaining({ exitCode: ExitCode.InputError }),
+            );
+        }
+    });
+
+    it('names the config key when the file holds the bad value', () => {
+        expect(
+            failure(() => resolve([], { until: 'later' }).assertExportSettingsValid('pdf')),
+        ).toBe('nowline: config until must be YYYY-MM-DD, a real calendar date');
+    });
+
+    it.each(NOT_DRAWN)(
+        'refuses an explicit --until with %s, naming the drawn formats',
+        (format) => {
+            const options = resolve(['--until', '2027-06-30']);
+            expect(failure(() => options.assertExportSettingsValid(format))).toBe(
+                `nowline: --until applies to svg, png, pdf, pptx and html, not ${format}.`,
+            );
+            expect(() => options.assertExportSettingsValid(format)).toThrow(
+                expect.objectContaining({ exitCode: ExitCode.InputError }),
+            );
+            expect(options.untilFor(format)).toBeUndefined();
+        },
+    );
+
+    it.each(NOT_DRAWN)('does not read the config key for %s, bad or not', (format) => {
+        for (const until of ['2027-06-30', 'later']) {
+            const options = resolve([], { until });
+            expect(() => options.assertExportSettingsValid(format)).not.toThrow();
+            expect(options.untilFor(format)).toBeUndefined();
+        }
+    });
+
+    it('lets `--until -` through with a format that does not draw', () => {
+        expect(() => resolve(['--until', '-']).assertExportSettingsValid('xlsx')).not.toThrow();
+    });
+});

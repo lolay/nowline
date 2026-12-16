@@ -31,9 +31,12 @@ export function assertCliBuilt({ repoRoot, cliPath }) {
 }
 
 // One render: `source` and `out` are repo-relative.
-export function renderJob({ cliPath, slug, source, out, theme, now }) {
+// An entry may carry `until` (a YYYY-MM-DD date), so a fixture that is about
+// the cut shows up cut in the build and in the review gallery.
+export function renderJob({ cliPath, slug, source, out, theme, now, until }) {
     const args = [cliPath, source, '-o', out, '--theme', theme];
     if (now) args.push('--now', now);
+    if (until) args.push('--until', until);
     return { slug, source, label: `render ${slug} (${theme}) -> ${out}`, args };
 }
 

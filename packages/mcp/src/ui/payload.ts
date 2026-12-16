@@ -16,6 +16,11 @@ export interface PreviewPayload {
     /** The render-time non-working display; absent lets the file's own key apply. */
     nonWorking?: 'hide' | 'show';
     locale?: string;
+    /**
+     * The cutoff, `YYYY-MM-DD` (specs/render-cutoff.md): the server resolves it
+     * from the argument and the config file's `until:`.
+     */
+    until?: string;
     showLinks?: boolean;
     showMinimap?: boolean;
     initialFit?: 'fitPage' | 'fitWidth' | 'actual';
@@ -66,7 +71,23 @@ export function parsePreviewFromArguments(
         nonWorking:
             args.nonWorking === 'hide' || args.nonWorking === 'show' ? args.nonWorking : undefined,
         locale: 'en-US',
+        // A date only; `-` (clear the config value) and an omitted argument
+        // leave it unset here, and the result payload carries the config's.
+        until:
+            typeof args.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(args.until)
+                ? args.until
+                : undefined,
     };
+}
+
+/**
+ * The cutoff a payload asks the preview to render with (UTC midnight), or
+ * undefined when it has none.
+ */
+export function toUntilDate(until: unknown): Date | undefined {
+    if (typeof until !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(until)) return undefined;
+    const date = new Date(`${until}T00:00:00Z`);
+    return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
 /**

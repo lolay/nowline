@@ -164,6 +164,7 @@ describe('stageRoadmap', () => {
             width: 1200,
             locale: undefined,
             nonWorking: undefined,
+            until: undefined,
         });
     });
 
@@ -185,6 +186,7 @@ describe('stageRoadmap', () => {
             width: undefined,
             locale: 'fr-FR',
             nonWorking: 'show',
+            until: undefined,
         });
     });
 

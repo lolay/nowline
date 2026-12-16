@@ -29,6 +29,7 @@ const SETTINGS: PreviewSettings = {
     strict: false,
     showLinks: true,
     width: 0,
+    until: '',
     assetRoot: '',
 };
 const EXPORT_SETTINGS: ExportSettings = { cliPath: 'nowline', width: 0 };

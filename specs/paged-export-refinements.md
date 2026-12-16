@@ -1,10 +1,10 @@
 # Paged export refinements: include regions, footnote flow, a text-size floor
 
-Status: approved 2026-12-16, not started. Owner: not needed. Branch: `run/paged-export-refinements`, cut from `main` once this spec merges.
+Status: finished, 2026-12-16 07:20 UTC. m1 (#425) and m2 (#423) merged by the Owner; the closing PR (row 3) brings this file, its history and the r4 register to `main`. Spent ~$41 before the closing PR (C8: finish, about $46). Owner: needed, to merge the closing PR when its driver reports.
 Run branch: `run/paged-export-refinements`
-Root: none yet
+Root: session_01U87if8SBRziWcpL7wqmeNg https://claude.ai/code/session_01U87if8SBRziWcpL7wqmeNg
 Handle: kestrel
-Budget: about $15 for the run (API-equivalent). Spent: none.
+Budget: about $40 for the run (API-equivalent), raised from $15 by the Owner at the m2 check-in (C3). Spent ~$41 as of 07:10 UTC, over (C8): root $16.3 with the m1.s1 subagent, PR 1's driver $9.0, PR 2's driver $8.8, the r4 review $6.8; both drivers' subagents unknown (PR 1's s2+s3 subagent used about 330k tokens).
 
 ## Goal
 
@@ -86,88 +86,47 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/m4.20-paged-regions-footnotes` | `main` | m1.s1-s4 | `[study]`: changes paged renders and possibly pptx goldens | - | |
-| 2 | - | `feature/m4.20-min-text-size` | `main` | m2.s1-s4 | `[study]`: new public flag, config keys, MCP fields | - | |
+| 1 | [#425](https://github.com/lolay/nowline/pull/425) | `feature/m4.20-paged-regions-footnotes` | `main` | m1.s1-s5 | `[study]`: changes paged renders and possibly pptx goldens | merged, `a315199` by the Owner 2026-12-16 07:08 UTC | session_01U87if7c2jiB2mTEEzk4Wb9 |
+| 2 | [#423](https://github.com/lolay/nowline/pull/423) | `feature/m4.20-min-text-size` | `main` | m2.s1-s4 | `[study]`: new public flag, config keys, MCP fields | merged, `c675b0c` by the Owner 2026-12-16 05:04 UTC | session_01U87if5cCbDLPXHwdeBnoWs |
+| 3 | - | `run/paged-export-refinements` | `main` | closing | `[skim]`: this spec, its history, the r4 register (D8) | - | - |
 
 PR 1 and PR 2 touch different code and share only `specs/paged-export.md`. They can be built at once; whichever merges second merges `main` in and resolves that file, then reruns its checks. PR 2's `make lint` fails until the action's `FLAG_EXCEPTIONS` names `min-text-size` (D4's lint doing its job).
 
 ## Decision log
 
-None yet.
+- **D8, reversible: the r4 register ships in the run's closing PR.** It is two Markdown files under `specs/reviews/`, on `review/m4.20-min-text-size` at `45270f0`; a PR of its own costs a driver, and PR 1 is a `[study]` visual change. Undo: open a PR from that branch. Closing PR.
 
 ## Deviations
 
-None yet.
+1. **env: the playbook wasn't in the root's container.** Plan: `personal-plan-orchestrate`, Opus high. Reality: the skill isn't installed in this cloud session; the Owner had the root clone `GaryRudolph/public` read-only, and the root runs from `plugins/personal/skills/personal-plan-orchestrate` there. The plugin isn't loaded, so `personal:plan-worker` and its worker guard don't exist: workers run as `general-purpose` subagents with the tier's model set on the call, and the brief's Limits carry the guard's rules.
+2. **env: Node 22, not 26.** The container has Node 22.23; `.nvmrc` pins 26.14. `make init` installs cleanly on 22. CI's canonical cell (Node 26) stays the gate.
+6. **The main review's register stays on its branch.** Plan (checkin.md): the register ships through a driver like any PR. Did: the review session commits it on `review/m4.20-min-text-size` and opens no PR (D8). It reviewed d3821b9..9d9fa9b as briefed, not from r3's anchor 6a3c9d2 as the skill would, so it added no log row (C5). Findings: r4.f1 medium, a fix in this run's code, is m1.s5; r4.f2 (stale `make ci` wording from #422, not this run's code) and r4.f3 (the PDF `pages: auto` gate restated on five surfaces, D5's calls stand) are declined for this run and stay open in the register.
+
 
 ## Check-in queue
 
-None yet.
+Empty.
 
 ## Steps
 
-### ⬜ m1 - Include regions and footnotes across pages
+### ✅ m1 - Include regions and footnotes across pages (done)
 
-A paged PDF or pptx repeats a broken include region's markers and leaves its border open at the cut, and fills the last lane page with footnotes before starting another.
+Folded into [`paged-export-refinements-history.md`](paged-export-refinements-history.md).
 
-#### ⬜ s1 - [exec] Design check and the visual gate
+- ✅ s1 - [exec] Design check and the visual gate: `0e973ff`, PR 1 ([#425](https://github.com/lolay/nowline/pull/425))
+- ✅ s2 - [exec] Include regions across pages: `5450563`, PR 1 ([#425](https://github.com/lolay/nowline/pull/425))
+- ✅ s3 - [exec] Footnotes flow entry by entry: `1782796`, PR 1 ([#425](https://github.com/lolay/nowline/pull/425))
+- ✅ s4 - [exec] Goldens, docs and the after images: `6029835`, PR 1 ([#425](https://github.com/lolay/nowline/pull/425))
+- ✅ s5 - [exec] Cap the PDF floor for the split decision (r4.f1): `1fd5198`, PR 1 ([#425](https://github.com/lolay/nowline/pull/425))
 
-Confirm against real layouts, then record any change to D6 in the Decision log:
+### ✅ m2 - A text-size floor setting (done)
 
-- **Region continuation geometry.** On a continued slice the region's chrome (label tab and badge, `includeChromeGeometry`) draws at the slice top, straddling it by half a tab as on its first slice; the marker row follows (its height is the region's first nested lane top less `region.box.y`, measured as 40 px in `tests/paged-include.nowline`); then the lanes. `continuationInset` must reserve that band for a continued region (it reserves only tab rows today, and measures 0 for every `paged-include` slice), plus any nested lane tabs below it. Check the half-tab overhang doesn't touch the head band's bottom ticks.
-- **Marker cut lines.** A repeated anchor or milestone draws its diamond and label in the repeated row and its cut line from there to the slice's bottom (or the region's last lane, whichever is higher), using the existing `cutTopY`/`cutBottomY` fields shifted.
-- **Open border.** Today's border is one dashed `rect` with `rx 8`. Open at a cut means a dashed path: the two sides run to the cut, there is no stroke along it, and the corners at that end are square. Both pages: bottom open on the first, top open on the continuation, both on a middle slice. Same dash (`ACCENT_DASH_PATTERN`); `data-page-break` as lane bands carry it.
-- **Footnotes** (Q1 answered (b)): placement only, never the scale. `planPages` still picks the scale from the page count, and the flow then puts whatever fits on the last lane page; when not even the first entry fits there, all of them move on.
-- **The fixture.** `tests/paged-include.nowline` already breaks at real sizes (its region is 1,284 px tall: 2 slices as letter PDF, 3 as 16:9 pptx, 5 as `title-and-content`), so it stays this height. Its child has one anchor and no milestone: add a dated milestone to `tests/paged-include-child.nowline` so both marker kinds repeat, and re-check the slice counts.
+Folded into [`paged-export-refinements-history.md`](paged-export-refinements-history.md).
 
-Then follow `AGENTS.md` "Visual changes": before (today) and after (a mockup or quick hack, reverted after) for `tests/paged-include.nowline` as pptx 16:9 `title-and-content` (slides 2 and 3, the continuation), `examples/platform-2026.nowline` as pptx `title-and-content` (all slides), and `tests/footnote-runs.nowline` as pptx `title-and-content`, each as one combined image with its `.nowline` excerpt. **Stop until the Owner agrees** (a check-in item; the run holds m1 there and goes on with m2).
-
-Done when the Owner has agreed to the mockups and this spec records any change.
-
-#### ⬜ s2 - [exec] Include regions across pages
-
-`paginate.ts`: `continuationInset` reserves a continued region's chrome and marker band (s1's geometry). `page.ts` `sliceRegion`: on a continuation the region keeps its anchors and milestones, moved to the repeated row, with cut lines clipped to the slice; the region is drawn with open edges at each cut. `include-region.ts`: the border takes `openTop`/`openBottom` and draws the dashed path from s1 when either is set; with neither, today's `rect` byte for byte. Update `PositionedIncludeRegion` only if a flag must ride the model; prefer passing it as an argument.
-
-Checks (each fails on `main`): in `paged-export.test.ts`, for every fixture with an include region and every page height in the corpus loop, each page whose slice starts inside a region draws every region anchor and milestone once (by `data-id`), and the region's border on a cut page carries `data-page-break` with no stroke on the cut edge; a render test on `tests/paged-include.nowline` at a pptx `title-and-content` page height; the one-page path still byte-identical to `renderSvg` (the existing test).
-
-#### ⬜ s3 - [exec] Footnotes flow entry by entry
-
-`paginate.ts` `placeFootnotes`: from the last lane page on, each page takes entries while its lane slice, inset, the panel gap and header, and the entries so far fit the body; the rest go on the next page, which repeats the header; an entry taller than a page goes alone with a notice (today's "taller than a page" notice is kept only for that case). `footnoteEntryTop` already includes a region heading, so a heading moves with its first entry; keep it that way. `page.ts` `footnotePart` already draws a part; check the last part on a lane page closes the panel the same way. The scale choice (`page-plan.ts`) doesn't change (Q1).
-
-Checks (each fails on `main`): corpus properties at the three page heights: no page's slice, inset and footnote part exceed the page body; each page's footnote part is maximal (the next entry would not have fit), so no page starts footnotes whose first entry fitted on the page before; every entry with a region heading starts its part or follows an entry of the same region. Unit tests in `packages/layout/test/` for 0, 1 and all entries fitting the last lane page. In `cli.paged.test.ts`: `tests/footnote-runs.nowline` as 16:9 `title-and-content` puts entry 1 on the last lane slide and the rest on the next, with the slide count unchanged; `examples/platform-2026.nowline` the same way stays 4 slides at today's text size.
-
-#### ⬜ s4 - [exec] Goldens, docs and the after images
-
-Add `paged-include` as a pptx determinism cell (`packages/integration-tests/determinism/spec.ts`, Node and browser legs) and regenerate any paged hash that moves; list every changed key in the PR body. `specs/paged-export.md`: D6's include and footnote paragraphs as built, the "Include regions, as built" and "A footnote panel taller than a page" entries replaced by pointers here. `specs/rendering.md` § Paged Export. `.changelog/feature-m4.20-paged-regions-footnotes.txt` (`changed`: footnotes fill the last lane page entry by entry; a broken include region repeats its markers and opens its border at the cut). The after images per `AGENTS.md`, under `specs/handoffs/paged-export-refinements-review/`, deleted in the PR's last commit.
-
-Checks: `make pre-push` green; `make ci` green on the canonical cell (the determinism legs).
-
-### ⬜ m2 - A text-size floor setting
-
-Every surface sets the smallest size a paged export's text may print at, per format, with today's floors as defaults.
-
-#### ⬜ s1 - [exec] The floor as an input
-
-`page-plan.ts`: `PlanPagesInput.floorPt` (default `PAGE_FLOOR_PT[format]`, which stays as the defaults table); the width notice and every message that names 6 pt or 8 pt names the floor in use. `export-core`: `parseMinTextSize` per Q2's grammar (a bare number or `<n>pt`, decimals allowed, 1 to 24 pt; anything else is `invalid --min-text-size "x". Expected a size in points from 1 to 24, like 8 or 7.5pt.`). `@nowline/export` `RenderInputs.minTextSize?: number` (points), passed to `planPages` for the format being exported.
-
-Checks: `page-plan.test.ts` for a raised floor (more pages), a lowered one (fewer), and the notice text; a parse table test; a kernel test that `minTextSize` changes a pptx export's slide count for `tests/paged-tall.nowline`.
-
-#### ⬜ s2 - [exec] Config and CLI
-
-`@nowline/config`: `pdf.min-text-size` and `pptx.min-text-size` specs with full `option-docs.ts` metadata (so `--print-config` documents them), `PAGE_KEYS`. CLI: `--min-text-size <pt>` in `argv-options.ts`, fed to the resolved format's spec like `--margin`; with a format that doesn't page, D11's page-flag error; with PDF and `--pages` resolved to `1`, Q3's rule. Help (FORMAT OPTIONS, after `--pages`), `nowline.1` and `man/fr/nowline.1` with the translation stamp (the steward skill's man-page rule), `specs/cli.md` (CLI Surface block, the key table, D11 rows), `packages/cli/README.md`. Action: `min-text-size` in `FLAG_EXCEPTIONS` as svg/png-only. Update the `--pages` help, the `--pages`-with-pptx error and the `pdf.pages` description so they say "the floor (`--min-text-size`, default 6 pt / 8 pt)".
-
-Checks: integration tests in `cli.paged.test.ts`: `-f pptx --min-text-size 10` gives more slides than the default for `tests/paged-tall.nowline`; `-f pdf --pages auto --min-text-size 4` fewer pages; `-f svg --min-text-size 8` exit 2; `--min-text-size 30` exit 2 with the parse message; Q3's case; a config file with `pptx: min-text-size: 10` used, `min-text-size` at the top level exit 2 naming both blocks. The help/man coverage test and `make lint` (parity) pass.
-
-#### ⬜ s3 - [exec] MCP and VS Code
-
-MCP `export_roadmap`: `minTextSize` (number, points) in the `pdf` and `pptx` blocks, described with its default and range; Q3's rule for PDF; `get_capabilities` gains `minTextSize: { pdf: { default: 6 }, pptx: { default: 8 }, range: [1, 24] }`; `plugins/nowline/skills/roadmap/SKILL.md` and its references, regenerated `src/generated/skills.ts`; `specs/mcp.md`, `specs/agent-skill.md`. VS Code: `nowline.export.pdf.minTextSize` and `nowline.export.pptx.minTextSize` (number, no default value so an untouched setting defers to the config file, as D9's other page settings), `export-options.ts`, `buildCliArgs` passes `--min-text-size` for the matching format; `specs/ide.md`, `packages/vscode-extension/README.md`, `packages/vscode-extension/.changelog/feature-m4.20-min-text-size.txt` (`added`).
-
-Checks: `mcp.smoke.test.ts` exports pptx with `pptx.minTextSize: 10` (more slides) and rejects `minTextSize: 0`; the `tools/list` schema snapshot changes only in these fields; extension tests for `buildCliArgs` and the in-process export reading the setting.
-
-#### ⬜ s4 - [fast] Docs sweep and changelog
-
-`rg -n "6 pt|8 pt|PAGE_FLOOR_PT"` across `specs/`, `packages/*/README.md`, help, skills and man pages: each mention names the setting where it states a default. `specs/paged-export.md`: D6's floor table gains the setting, the Defer list drops "a readability-floor flag", D1's key table and D8's MCP block gain the field. `specs/milestones.md`: m4.20 with a pointer here, marked implemented once both PRs merge. `.changelog/feature-m4.20-min-text-size.txt` (`added`: `--min-text-size`, the config keys, the MCP fields).
-
-Checks: `make pre-push` green.
+- ✅ s1 - [exec] The floor as an input: `52ebb39`, PR 2 ([#423](https://github.com/lolay/nowline/pull/423))
+- ✅ s2 - [exec] Config and CLI: `235a26a`, PR 2 ([#423](https://github.com/lolay/nowline/pull/423))
+- ✅ s3 - [exec] MCP and VS Code: `1c86a4e`, PR 2 ([#423](https://github.com/lolay/nowline/pull/423))
+- ✅ s4 - [fast] Docs sweep and changelog: `b8155ce`, PR 2 ([#423](https://github.com/lolay/nowline/pull/423))
 
 ## Open questions
 

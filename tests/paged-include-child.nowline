@@ -5,6 +5,7 @@ nowline v1
 roadmap partner "Partner program" start:2026-01-05 scale:1w
 
 anchor partner-kickoff date:2026-01-05
+milestone partner-beta "Partner beta" date:2026-01-26
 
 swimlane onboarding "Onboarding"
   item onboarding-1 "Onboarding 1" duration:2w after:partner-kickoff

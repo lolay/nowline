@@ -380,3 +380,30 @@ describe('runMarkdownMode', () => {
         expect(baseCalls.map((c) => c.theme)).toEqual(['dark', 'dark']);
     });
 });
+
+describe('markdown mode: format', () => {
+    afterEach(() => {
+        delete process.env.INPUT_MODE;
+        delete process.env.INPUT_FORMAT;
+    });
+
+    it('rejects pdf at input parsing, before the CLI is installed', async () => {
+        const { ensureCli } = await import('../src/cli.js');
+        const { parseInputs } = await import('../src/inputs.js');
+        vi.mocked(ensureCli).mockClear();
+        process.env.INPUT_MODE = 'markdown';
+        process.env.INPUT_FORMAT = 'pdf';
+
+        expect(() => parseInputs()).toThrow(
+            'markdown mode embeds each block as an image, so format must be "svg" or "png" (got "pdf"). Render pdf from a .nowline file in file mode.',
+        );
+        expect(ensureCli).not.toHaveBeenCalled();
+    });
+
+    it('accepts png', async () => {
+        const { parseInputs } = await import('../src/inputs.js');
+        process.env.INPUT_MODE = 'markdown';
+        process.env.INPUT_FORMAT = 'png';
+        expect(parseInputs().format).toBe('png');
+    });
+});
