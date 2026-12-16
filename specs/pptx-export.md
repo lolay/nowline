@@ -17,10 +17,10 @@ Every merge is the Owner's: `AGENTS.md` reserves them for a maintainer, so the r
 ## End state
 
 Known: partial
-Where this goes: pptx stays one slide per roadmap. A later ask might be a multi-slide deck (one slide per swimlane, or a title slide), or an Office add-in that inserts the deck's shapes into the open presentation (`specs/embed.md` already lists a PowerPoint add-in as a separate host-side integration).
+Where this goes: a roadmap is one slide unless one slide would print its labels below 8 pt; then m4.19's paged export ([`paged-export.md`](./paged-export.md) D6, D7) splits it between swimlanes onto as many slides as readability needs, every slide repeating the header and timeline. A later ask might be other multi-slide layouts (one slide per swimlane, or a title slide), or an Office add-in that inserts the deck's shapes into the open presentation (`specs/embed.md` already lists a PowerPoint add-in as a separate host-side integration).
 Reuse goals: the SVG to DrawingML translator should serve a future Keynote or ODP export, or a PowerPoint add-in that inserts shapes, without rework.
 Built for it now (under ~10% extra): the translator takes an SVG string and returns DrawingML shape XML with no knowledge of slides, parts or zips (`translate.ts` apart from `ooxml.ts`), so an add-in or another slide format reuses it as is.
-Deferred, with trigger: multi-slide layouts (an Owner or user ask for one); round-tripping edits back to `.nowline` (never, by principles.md).
+Deferred, with trigger: multi-slide layouts beyond paging (an Owner or user ask for one); round-tripping edits back to `.nowline` (never, by principles.md).
 
 ## Shape
 
@@ -218,7 +218,7 @@ Every number written to XML is an integer, so the output never depends on float 
 
 ### Packaging
 
-The zip holds 16 parts, in this order (entry order = insertion order into the object passed to `zipSync`):
+With one slide the zip holds 16 parts, in this order (entry order = insertion order into the object passed to `zipSync`):
 
 | # | Part | Content type (Override unless noted) |
 |---|---|---|
@@ -245,10 +245,10 @@ The zip holds 16 parts, in this order (entry order = insertion order into the ob
 | Rels part | Ids |
 |---|---|
 | `_rels/.rels` | rId1 `R officeDocument` → `ppt/presentation.xml`; rId2 `http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties` → `docProps/core.xml`; rId3 `R extended-properties` → `docProps/app.xml` |
-| `presentation.xml.rels` | rId1 `slideMaster` → `slideMasters/slideMaster1.xml`; rId2 `slide` → `slides/slide1.xml`; rId3 `presProps`; rId4 `viewProps`; rId5 `theme` → `theme/theme1.xml`; rId6 `tableStyles` |
+| `presentation.xml.rels` | rId1 `slideMaster` → `slideMasters/slideMaster1.xml`; rId2 `slide` → `slides/slide1.xml`; rId3 `presProps`; rId4 `viewProps`; rId5 `theme` → `theme/theme1.xml`; rId6 `tableStyles`. With N slides (m4.19), rId2 to rId(N+1) are the slides and the four after them shift up; `sldIdLst` ids run 256 upward, `app.xml` says `<Slides>N</Slides>`, and each `slide<n>.xml` and its rels follow the layout parts in order (`ooxml.ts` `partOrder`) |
 | `slideMaster1.xml.rels` | rId1 `slideLayout` → `../slideLayouts/slideLayout1.xml`; rId2 `theme` → `../theme/theme1.xml` |
 | `slideLayout1.xml.rels` | rId1 `slideMaster` → `../slideMasters/slideMaster1.xml` |
-| `slide1.xml.rels` | rId1 `slideLayout` → `../slideLayouts/slideLayout1.xml`. From m2, rId2 upward go to each distinct hyperlink URL (`R hyperlink`, `TargetMode="External"`) and each image (`R image` → `../media/image<N>.<ext>`), in first-occurrence document order, handed out by the callbacks `index.ts` passes to translate |
+| `slide1.xml.rels` | rId1 `slideLayout` → `../slideLayouts/slideLayout1.xml`. From m2, rId2 upward go to each distinct hyperlink URL (`R hyperlink`, `TargetMode="External"`) and each distinct image (`R image` → `../media/image<N>.<ext>`; one media part per distinct bytes, shared by every slide that draws it), in first-occurrence document order, handed out by the callbacks `index.ts` passes to translate |
 
 **Part contents.** Each part starts with `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` and a newline and is UTF-8 encoded. The namespaces are `a`, `r` and `p` on every PresentationML root.
 
@@ -286,8 +286,12 @@ export interface PptxOptions {
     title?: string;                   // then model.header.title, then 'Nowline Roadmap'
     author?: string;                  // then model.header.author; omitted if none
     onWarning?: (message: string) => void; // lossy-translation notices; default: stderr, else console.warn (msproj's sink)
+    pagedScale?: number;              // m4.19: a paged deck's shared scale (planPages); slides top-aligned
 }
-export function exportPptx(inputs: ExportInputs, svg: string, options?: PptxOptions): Promise<Uint8Array>;
+// One SVG: one slide, today's bytes. Several: one slide per SVG (m4.19 paged export).
+export function exportPptx(inputs: ExportInputs, svgs: string | readonly string[], options?: PptxOptions): Promise<Uint8Array>;
+// The fixed slide's printable area, for planPages; null for a `content` slide (never splits).
+export function slideGeometry(options?: Pick<PptxOptions, 'pageSize' | 'margin'>): SlideGeometry | null;
 
 // packages/export-pptx/src/translate.ts — no slide, part or zip knowledge
 export interface TranslateOptions {
