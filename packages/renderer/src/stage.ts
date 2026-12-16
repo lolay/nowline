@@ -34,7 +34,7 @@ import type { AssetResolver } from './svg/render.js';
 /** The layout options a stage reads; a staged roadmap records the values it used. */
 export type StageLayout = Pick<
     LayoutOptions,
-    'theme' | 'today' | 'width' | 'locale' | 'nonWorking'
+    'theme' | 'today' | 'width' | 'locale' | 'nonWorking' | 'until'
 >;
 
 /** Langium's `DiagnosticSeverity.Error`. */
@@ -164,8 +164,8 @@ export async function stageRoadmap(inputs: StageInputs): Promise<StageResult> {
         warnings.push(message),
     );
     // Named keys, not a spread: a caller may pass a wider options object.
-    const { theme, today, width, locale, nonWorking } = inputs.layout;
-    const layout: StageLayout = { theme, today, width, locale, nonWorking };
+    const { theme, today, width, locale, nonWorking, until } = inputs.layout;
+    const layout: StageLayout = { theme, today, width, locale, nonWorking, until };
     // One wave plan and one day schedule per staging: layout reuses the
     // schedule and the exporters read it from `ExportInputs`
     // (specs/scheduler-unification.md §3.6).
