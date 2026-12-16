@@ -26,9 +26,9 @@ inputs:
         required: false
         default: '.nowline/'
     format:
-        description: 'svg or png'
+        description: 'Output format. File mode: svg, png, pdf, pptx, xlsx, msproj, html, mermaid, json or nowline. Markdown mode: svg or png (each block is embedded as an image). Leave empty to infer it from the output path extension (.svg, .png, .pdf, .pptx, .xlsx, .html, .md, .json, .nowline) in file mode, then svg.'
         required: false
-        default: 'svg'
+        default: ''
     config:
         description: 'Path to a config file, relative to the repo root (--config). A missing file fails the run. Leave empty to find .config/nowline/config.yaml or .config/nowline.yaml at the repo root and pass it to every render; when neither exists, nothing is passed.'
         required: false
@@ -95,6 +95,26 @@ inputs:
         default: ''
     font-mono:
         description: 'Mono font for PNG (--font-mono): a TTF/OTF path relative to the repo root, or an alias.'
+        required: false
+        default: ''
+    page-size:
+        description: "Page or slide size (--page-size; pdf and pptx only): a PDF paper name such as letter or a4, or a PowerPoint slide size such as 16:9. Leave empty for the format's default; the config file's `pdf:` or `pptx:` block applies when empty."
+        required: false
+        default: ''
+    orientation:
+        description: "portrait, landscape or auto (--orientation; pdf only). Leave empty to follow the config file's `pdf:` block, then the CLI default."
+        required: false
+        default: ''
+    margin:
+        description: "Page margin (--margin; pdf and pptx only): one to four lengths in points, or a named PowerPoint margin. Leave empty to follow the config file's `pdf:` or `pptx:` block, then the CLI default."
+        required: false
+        default: ''
+    pages:
+        description: "1 or auto (--pages; pdf only): 1 fits the roadmap on one page, auto splits across pages. Leave empty to follow the config file's `pdf:` block, then the CLI default."
+        required: false
+        default: ''
+    start:
+        description: "Project start date (--start; MS Project output only), YYYY-MM-DD. Leave empty for the CLI default."
         required: false
         default: ''
     args:

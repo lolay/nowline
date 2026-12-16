@@ -32,7 +32,7 @@ On a PR, a docs-only change skips every job in that table except `changes`, the 
 
 `changelog.yml` reads the PR's labels from the API, not the event payload, and has no concurrency group. A PR opened and labelled within a second starts two runs; cancelling one left a cancelled run as the latest `Changelog` result, and the required check then blocked the merge.
 
-`make ci` is lint (Biome, then the GitHub Action's flag-parity check, which needs no build), build, typecheck and test, and equals `make pre-commit`, so a local gate run matches the canonical cell exactly. `make ci-platform` is `build-fast` plus the Vitest suites, with no lint, typecheck or render.
+`make ci` is lint (Biome, then the GitHub Action's parity check of CLI flags against its inputs and of CLI output formats against the formats it renders, which needs no build), build, typecheck and test, and equals `make pre-commit`, so a local gate run matches the canonical cell exactly. `make ci-platform` is `build-fast` plus the Vitest suites, with no lint, typecheck or render.
 
 Before a push, an agent runs `make pre-push`, not `make ci`: lint, `build-fast`, typecheck, and the Vitest suites of the packages the branch changed plus their dependents (`scripts/test-affected.sh`, which runs every suite when a change outside `packages/` could feed a test). CI runs the full gate on every push anyway, so running all of it locally first only doubled the wait; the checks kept are the ones that fail a push most often and cost seconds.
 
@@ -105,7 +105,7 @@ When a test or build step starts reading a Markdown file outside `packages/`, ad
 Two bundles are built from ESM-only dependencies into CommonJS, and a unit test of their `src/` cannot see what that build breaks, so each is run from `dist/`.
 
 - The VS Code extension: `packages/vscode-extension/scripts/smoke-extension.mjs` loads `dist/extension.cjs` with a stubbed `vscode`, activates it, then runs the registered `nowline.export` command for SVG, PNG and PDF and checks what it writes: the PNG signature, the PNG width against the SVG's (the default scale of 1), and `%PDF` with its `%%EOF` trailer. It runs inside the extension's `pnpm test`, so `make test` and every Vitest cell run it. PNG needs `dist/resvg.wasm` and PDF needs pdfkit loaded through `bundle.mjs`, so a missing copy or a pdfkit change fails here.
-- The GitHub Action: `make smoke-action` runs `node packages/nowline-action/dist/index.cjs` with `INPUT_*` set and the built CLI on `PATH` behind a `nowline` shim, in file mode and in markdown mode with a relative `include`. The `pack-action` cell of `build.yml` runs it after `pnpm -r build`. It needs `sh`, so it is not part of `make test` or the Windows cell.
+- The GitHub Action: `make smoke-action` runs `node packages/nowline-action/dist/index.cjs` with `INPUT_*` set and the built CLI on `PATH` behind a `nowline` shim, in file mode (an SVG, then a PDF with `page-size: letter` whose `%PDF-` header it checks) and in markdown mode with a relative `include`, and checks that markdown mode refuses `format: pdf` with its message. The `pack-action` cell of `build.yml` runs it after `pnpm -r build`. It needs `sh`, so it is not part of `make test` or the Windows cell.
 
 ## Binary smoke tests
 

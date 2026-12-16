@@ -28,6 +28,11 @@ const INPUT_KEYS = [
     'INPUT_INCLUDE-ROOT',
     'INPUT_FONT-SANS',
     'INPUT_FONT-MONO',
+    'INPUT_PAGE-SIZE',
+    'INPUT_ORIENTATION',
+    'INPUT_MARGIN',
+    'INPUT_PAGES',
+    'INPUT_START',
 ];
 
 function setInputs(values: Record<string, string>): void {
@@ -92,6 +97,18 @@ describe('parseInputs', () => {
     it('rejects an unknown format', () => {
         setInputs({ mode: 'markdown', format: 'gif' });
         expect(() => parseInputs()).toThrow(/format must be/);
+    });
+
+    it('accepts png in markdown mode', () => {
+        setInputs({ mode: 'markdown', format: 'png' });
+        expect(parseInputs().format).toBe('png');
+    });
+
+    it('rejects a document format in markdown mode with a pointer to file mode', () => {
+        setInputs({ mode: 'markdown', format: 'pdf' });
+        expect(() => parseInputs()).toThrow(
+            'markdown mode embeds each block as an image, so format must be "svg" or "png" (got "pdf"). Render pdf from a .nowline file in file mode.',
+        );
     });
 
     it('accepts the grayscale theme', () => {
@@ -205,5 +222,175 @@ describe('parseInputs: args', () => {
     it('rejects an unclosed quote', () => {
         setInputs({ mode: 'markdown', args: '--x "oops' });
         expect(() => parseInputs()).toThrow(/unclosed " quote/);
+    });
+});
+
+describe('parseInputs: format', () => {
+    beforeEach(() => {
+        for (const key of INPUT_KEYS) delete process.env[key];
+    });
+
+    afterEach(() => {
+        for (const key of INPUT_KEYS) delete process.env[key];
+    });
+
+    // Each case starts from a clean environment, since a table row sets inputs the next one must not see.
+    const file = (values: Record<string, string>) => {
+        for (const key of INPUT_KEYS) delete process.env[key];
+        setInputs({ mode: 'file', input: 'roadmap.nowline', ...values });
+    };
+
+    it.each(['svg', 'png', 'pdf', 'html', 'mermaid', 'xlsx', 'pptx', 'msproj', 'json', 'nowline'])(
+        'accepts %s in file mode',
+        (format) => {
+            file({ output: 'out', format });
+            expect(parseInputs().format).toBe(format);
+        },
+    );
+
+    it('rejects an unknown name and lists the accepted ones', () => {
+        file({ output: 'roadmap.svg', format: 'gif' });
+        expect(() => parseInputs()).toThrow(
+            'format must be one of "svg", "png", "pdf", "html", "mermaid", "xlsx", "pptx", "msproj", "json", "nowline" (got "gif")',
+        );
+    });
+
+    it('takes canonical names only, not the CLI aliases', () => {
+        file({ output: 'roadmap.xml', format: 'ms-project' });
+        expect(() => parseInputs()).toThrow(/format must be one of .* \(got "ms-project"\)/);
+    });
+
+    it.each([
+        ['roadmap.svg', 'svg'],
+        ['roadmap.png', 'png'],
+        ['docs/roadmap.pdf', 'pdf'],
+        ['roadmap.html', 'html'],
+        ['roadmap.htm', 'html'],
+        ['roadmap.md', 'mermaid'],
+        ['roadmap.markdown', 'mermaid'],
+        ['roadmap.xlsx', 'xlsx'],
+        ['roadmap.pptx', 'pptx'],
+        ['roadmap.json', 'json'],
+        ['roadmap.nowline.out.nowline', 'nowline'],
+        ['ROADMAP.PDF', 'pdf'],
+    ])('infers the format of %s from its extension', (output, expected) => {
+        file({ output });
+        expect(parseInputs().format).toBe(expected);
+    });
+
+    it('does not infer msproj from .xml, as the CLI does not', () => {
+        file({ output: 'roadmap.xml' });
+        expect(parseInputs().format).toBe('svg');
+    });
+
+    it('falls back to svg for an unknown or missing extension', () => {
+        file({ output: 'roadmap.out' });
+        expect(parseInputs().format).toBe('svg');
+        file({ output: 'roadmap' });
+        expect(parseInputs().format).toBe('svg');
+    });
+
+    it('lets an explicit format beat the extension', () => {
+        file({ output: 'roadmap.pdf', format: 'png' });
+        expect(parseInputs().format).toBe('png');
+    });
+
+    it('does not infer a format from output in markdown mode', () => {
+        setInputs({ mode: 'markdown', output: 'roadmap.pdf' });
+        expect(parseInputs().format).toBe('svg');
+    });
+});
+
+describe('parseInputs: page inputs', () => {
+    beforeEach(() => {
+        for (const key of INPUT_KEYS) delete process.env[key];
+    });
+
+    afterEach(() => {
+        for (const key of INPUT_KEYS) delete process.env[key];
+    });
+
+    const file = (format: string, values: Record<string, string>) => {
+        for (const key of INPUT_KEYS) delete process.env[key];
+        setInputs({
+            mode: 'file',
+            input: 'roadmap.nowline',
+            output: `roadmap.${format}`,
+            format,
+            ...values,
+        });
+    };
+
+    it('passes each page input through as a flag value when it is good', () => {
+        file('pdf', { 'page-size': 'a4', orientation: 'landscape', margin: '36', pages: 'auto' });
+        expect(parseInputs().flags).toEqual({
+            'page-size': 'a4',
+            orientation: 'landscape',
+            margin: '36',
+            pages: 'auto',
+        });
+        file('pptx', { 'page-size': '16:9', margin: 'blank' });
+        expect(parseInputs().flags).toMatchObject({ 'page-size': '16:9', margin: 'blank' });
+    });
+
+    it.each([
+        ['page-size', 'letter', 'pdf and pptx'],
+        ['orientation', 'landscape', 'pdf'],
+        ['margin', '36', 'pdf and pptx'],
+        ['pages', 'auto', 'pdf'],
+    ])('rejects %s with svg', (input, value, formats) => {
+        file('svg', { [input]: value });
+        expect(() => parseInputs()).toThrow(`${input} applies to ${formats} output, not svg.`);
+    });
+
+    it('rejects a page input with a format that does not page, in either mode', () => {
+        file('xlsx', { margin: '36' });
+        expect(() => parseInputs()).toThrow('margin applies to pdf and pptx output, not xlsx.');
+        for (const key of INPUT_KEYS) delete process.env[key];
+        setInputs({ mode: 'markdown', 'page-size': 'letter' });
+        expect(() => parseInputs()).toThrow('page-size applies to pdf and pptx output, not svg.');
+    });
+
+    it('rejects orientation and pages with pptx', () => {
+        file('pptx', { orientation: 'landscape' });
+        expect(() => parseInputs()).toThrow(
+            "orientation applies to pdf only; a PowerPoint slide's shape comes from page-size.",
+        );
+        file('pptx', { pages: 'auto' });
+        expect(() => parseInputs()).toThrow(/^pages applies to pdf only; PowerPoint export/);
+    });
+
+    it('treats an empty page input as not given', () => {
+        file('svg', { 'page-size': '', margin: '' });
+        expect(parseInputs().flags).toEqual({});
+    });
+
+    it('rejects a bad value for each pdf page input, naming the input', () => {
+        file('pdf', { 'page-size': 'huge' });
+        expect(() => parseInputs()).toThrow(/^invalid page-size "huge" for pdf\. Expected letter/);
+        file('pdf', { orientation: 'sideways' });
+        expect(() => parseInputs()).toThrow(
+            'invalid orientation "sideways". Expected portrait, landscape, or auto.',
+        );
+        file('pdf', { margin: 'wide' });
+        expect(() => parseInputs()).toThrow(/^invalid margin "wide": /);
+        file('pdf', { pages: '2' });
+        expect(() => parseInputs()).toThrow('invalid pages "2". Expected 1 or auto.');
+    });
+
+    it('rejects a bad value for each pptx page input', () => {
+        file('pptx', { 'page-size': 'letter' });
+        expect(() => parseInputs()).toThrow(
+            /^invalid page-size "letter" for pptx\. Expected widescreen/,
+        );
+        file('pptx', { margin: 'wide' });
+        expect(() => parseInputs()).toThrow(/^invalid margin "wide": /);
+    });
+
+    it('leaves start to the CLI, for every format', () => {
+        file('msproj', { start: 'soon' });
+        expect(parseInputs().flags).toEqual({ start: 'soon' });
+        file('svg', { start: '2026-01-05' });
+        expect(parseInputs().flags).toEqual({ start: '2026-01-05' });
     });
 });

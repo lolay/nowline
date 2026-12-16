@@ -1,9 +1,9 @@
 # Action output formats
 
-Status: approved 2026-12-16, not started. Owner: not needed.
+Status: done 2026-12-16 (PR pending). Owner: not needed.
 Branch: `claude/pensive-keller-k0c4vr`
 Handle: kestrel
-Budget: about $3 for the run (API-equivalent). Spent: none.
+Budget: about $3 for the run (API-equivalent). Spent: not measured.
 
 ## Goal
 
@@ -118,31 +118,34 @@ Chosen: this session (Execute), Sonnet high (2026-12-16)
 
 ## Decision log
 
-None yet.
+- 2026-12-16, s2: value parsing stays in the action. Bundling `pageOptionSpecs` and `isPageFormat` from `@nowline/config` grew `dist/index.cjs` from 1,433,247 to 1,436,803 bytes (+3.5 KB, and most of that is the action's own messages and tables, not the parsers), with no fonts pulled in, so F3's fallback of leaving values to the CLI isn't needed. `PAGE_KEYS` went unused: the checks need only `isPageFormat` and the per-format specs.
+- 2026-12-16, s2: the CLI-parity test covers the four page inputs, not `start`. The CLI validates `start` for every format and the action leaves it to the CLI (F3), so `--start soon` exits 2 in the CLI and passes the action by design.
+- 2026-12-16, s3: changelog. The five new inputs go into the pending `feature-m4.19-action-flag-parity.txt` (the inputs feature is unreleased, so the README rule says edit it); the formats, the extension inference and the output-is-input guard go in a new `action-formats.txt`, with a `changed` entry for the `format` default moving from `svg` to empty.
+- 2026-12-16, s3: error wording for a bad page value follows the CLI's `formatOptionError` templates with the input's name for the flag, so a workflow author sees the same text with `page-size` in place of `--page-size`.
 
 ## Deviations
 
-None yet.
+None. s1 also edited `action.yml` and the `FLAG_INPUTS` table for the five page inputs, which the plan lists under s2, because the parity lint fails a table entry that `action.yml` lacks and `make lint` has to stay green at each step.
 
 ## Steps
 
-### ⬜ m4.20 - The action renders every output format
+### ✅ m4.20 - The action renders every output format
 
 One PR, branch `claude/pensive-keller-k0c4vr` (the harness's), tier `[check]`, no risk tag: it adds inputs and widens one validator in a package with unit tests, a smoke test and a lint, and changes no render.
 
-#### ⬜ s1 - [exec] Formats by mode
+#### ✅ s1 - [exec] Formats by mode
 
 `src/flags.ts`: `FILE_MODE_FORMATS` (every CLI format), `MARKDOWN_FORMATS` (`svg`, `png`), `FORMAT_EXCEPTIONS` (empty), and the extension map of F2 (plus `.json` and `.nowline`, as the CLI maps them), all import-free. `src/inputs.ts`: `Format` widens to the file-mode list; `readFormat` resolves per F2 after the mode is read and rejects a markdown-mode format outside `MARKDOWN_FORMATS` with F1's message; `action.yml`'s `format` default becomes `''`. `src/cli.ts`: `RenderArgs.format` takes the wider type. `scripts/check-flag-parity.mjs`: F5. `src/file-mode.ts`: F6's guard, a ported `isSameFile` with a comment naming the original.
 
 Done when: tests in `test/inputs.test.ts` cover each file-mode format accepted, an unknown name rejected with the list, inference from each mapped extension, `.xml` and an unknown extension falling back to `svg`, an explicit `format` beating the extension, markdown mode rejecting `pdf` (and accepting `png`) before `ensureCli` runs; `test/file-mode.test.ts` renders a `pdf` through the mocked CLI and lists it in `changed-files`; `test/file-mode.test.ts` also covers F6: `output` equal to `input`, a symlink to it and a hard link to it are each refused before the CLI runs, with the input untouched; a `json` input rendered to a new `.nowline` output passes; the lint passes, and fails on a scratch copy of `flags.ts` with `xlsx` removed (run by hand, as PR 1 did).
 
-#### ⬜ s2 - [exec] Page and start inputs
+#### ✅ s2 - [exec] Page and start inputs
 
 `src/flags.ts`: `page-size`, `orientation`, `margin`, `pages`, `start` as `value` entries in `FLAG_INPUTS`, removed from `FLAG_EXCEPTIONS` with `SVG_PNG_ONLY`. `action.yml`: the five inputs, in the style of the others (empty leaves the flag off, so the config file's `pdf:` or `pptx:` block applies). `src/inputs.ts`: F3's checks, run once after the format resolves, reusing `isPageFormat`, `PAGE_KEYS` and `pageOptionSpecs` from `@nowline/config`. Measure `dist/index.cjs` before and after (`make build-fast`); if the parsers drag in more than a few KB, drop value parsing per F3 and log it.
 
 Done when: `test/inputs.test.ts` covers every exit-2 case in `misplacedPageFlag` (each page input with `svg`; `orientation` and `pages` with `pptx`), a bad `page-size`, `margin` and `pages` value for each paged format (or, if value parsing was dropped, a test that they pass through untouched), and good values passing; `test/flags.test.ts` shows the five inputs passed after the existing flags only when set, and none passed when empty (so a config block applies); a CLI-parity test in `test/flags.test.ts` (skipped when `packages/cli/dist/index.js` is missing, like the other CLI tests) runs each case through `nowline --dry-run` and asserts the action rejects exactly the cases the CLI exits 2 on.
 
-#### ⬜ s3 - [exec] Docs, smoke and changelog
+#### ✅ s3 - [exec] Docs, smoke and changelog
 
 `README.md`: a Formats section with F1's table (file mode, markdown mode, why) and F6's rule, a file-mode PDF quick start (`output: docs/roadmap.pdf`, `pages: auto`, `now: '-'`), the five input rows, the F2 inference rule, F4's sentence on dates. `action.yml` descriptions reviewed against the README. `scripts/smoke-action.mjs`: a file-mode `pdf` render with `page-size: letter`, checked for a `%PDF-` header, and a markdown-mode `pdf` run that must fail with F1's message. `specs/ci.md`: the smoke line names the pdf case; the `make lint` line names the format check. `specs/paged-export.md`: the Defer entry gains "Done in `specs/action-formats.md`". `specs/milestones.md`: an m4.20 entry and its chain line. The changelog fragment (Shape). This spec: markers, Status, and a closing Decision log entry. `make pre-push`, then `make smoke-action`.
 
