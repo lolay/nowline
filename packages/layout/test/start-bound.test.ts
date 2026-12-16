@@ -430,6 +430,47 @@ swimlane s "S"
         expect(cut.width).toBeGreaterThanOrEqual(sliver.decorationsRightX);
     });
 
+    it('items: a sliver at the bound keeps its caption in the bar when the next bar on its row is in the way', async () => {
+        // Build ends Mar 20: a bound on Mar 16 leaves a week (40 px), and
+        // Pilot starts on its row a week later.
+        const cut = await layout(CROSSINGS, { today: day('2026-01-12'), from: day('2026-03-16') });
+        const build = item(cut, 'build');
+        const pilot = item(cut, 'pilot');
+        expect(build.cutLeft).toBeDefined();
+        expect(pilot.box.y).toBe(build.box.y);
+        expect(build.textSpills).toBe(false);
+        expect(build.dotSpillCx).toBeNull();
+        expect(build.titleTruncated).toBe(true);
+        for (const line of build.titleLines ?? []) expect(line.endsWith('…')).toBe(true);
+        expect(build.box.x + build.box.width).toBeLessThan(pilot.box.x);
+    });
+
+    it('items: a sliver at the bound spills when its column clears the next bar on its row', async () => {
+        const source = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+swimlane s "S"
+  item b "Backend integration" duration:4w status:in-progress
+  item later "Later" duration:1w after:2026-03-16
+  item c "Close" duration:4w status:in-progress
+  item next "Next" duration:1w
+`;
+        // b ends Feb 2, `later` sits 6 weeks past it; c ends Apr 20, `next` right after.
+        const cut = await layout(source, { from: day('2026-01-31') });
+        const b = item(cut, 'b');
+        const later = item(cut, 'later');
+        expect(later.box.y).toBe(b.box.y);
+        expect(b.textSpills).toBe(true);
+        expect(b.decorationsRightX).toBeLessThan(later.box.x);
+        const tight = await layout(source, { from: day('2026-04-18') });
+        const c = item(tight, 'c');
+        expect(item(tight, 'next').box.y).toBe(c.box.y);
+        expect(c.textSpills).toBe(false);
+        expect(c.dotSpillCx).toBeNull();
+        expect(c.titleTruncated).toBe(true);
+    });
+
     it('items: a sliver at the cutoff spills its caption past the cut line (Q1)', async () => {
         const source = `nowline v1
 

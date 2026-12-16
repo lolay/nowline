@@ -64,6 +64,7 @@ import { ellipsizeToWidth, estimateTextWidth, wrapText } from '../text-measure.j
 import { GUTTER_PX, TIMELINE_TICK_LABEL_FONT_SIZE_PX } from '../themes/shared.js';
 import { TimeScale } from '../time-scale.js';
 import type {
+    BoundingBox,
     CutBar,
     PositionedAnchor,
     PositionedDependencyEdge,
@@ -594,6 +595,8 @@ class Cutter {
     private readonly left: number | undefined;
     private readonly captionCapX: number;
     private readonly droppedChildren: PositionedTrackChild[];
+    /** The lane being cut, its track children as placed: what a sliver's spill must clear. */
+    private rowNeighbours: Array<{ child: PositionedTrackChild; box: BoundingBox }> = [];
 
     constructor(cut: CutPlan) {
         this.x = cut.right?.x;
@@ -613,6 +616,7 @@ class Cutter {
         before: Set<string>,
     ): void {
         for (const lane of lanes) {
+            this.rowNeighbours = laneNeighbours(lane);
             lane.children = this.children(lane.children, dropped, clipped, before);
             this.lanes(lane.nested, dropped, clipped, before);
             this.laneOverrun(lane);
@@ -681,7 +685,7 @@ class Cutter {
                     l !== undefined &&
                     Math.min(child.dateSpan.startX, child.box.x) < l - CUT_EPSILON_PX
                 ) {
-                    this.clipItemLeft(child, uncut, l);
+                    this.clipItemLeft(child, uncut, l, this.spillLimitX(child));
                 }
                 if (r !== undefined && rightEnd > r) {
                     this.clipItem(child, uncut, r);
@@ -814,7 +818,31 @@ class Cutter {
      * end (the in-bar caption, link tile and `after:` glyph, an in-bar chip
      * row) moves to the visible part. `uncut` is the bar before any cut.
      */
-    private clipItemLeft(item: PositionedItem, uncut: CutBar, cutX: number): void {
+    /**
+     * How far right a sliver's spill column may reach at a left cut: up to the
+     * first entity placed on its row to the right of it, less a gap. Rows are
+     * not repacked, so a spill past that would run under it (Q1, as decided
+     * for m4.23: otherwise the caption stays in the bar, ellipsized).
+     */
+    private spillLimitX(item: PositionedItem): number {
+        const right = item.box.x + item.box.width;
+        const top = item.box.y;
+        const bottom = top + item.box.height;
+        let limit = Number.POSITIVE_INFINITY;
+        for (const { child, box } of this.rowNeighbours) {
+            if (child === item || box.x < right - CUT_EPSILON_PX) continue;
+            if (box.y >= bottom || box.y + box.height <= top) continue;
+            limit = Math.min(limit, box.x);
+        }
+        return limit - ITEM_DECORATION_SPILL_GAP_PX;
+    }
+
+    private clipItemLeft(
+        item: PositionedItem,
+        uncut: CutBar,
+        cutX: number,
+        spillLimitX: number,
+    ): void {
         const oldX = item.box.x;
         const right = item.box.x + item.box.width;
         const oldBarWidth = (item.stretches?.[0] ?? item.box).width;
@@ -884,7 +912,7 @@ class Cutter {
             item.iconSpills ||
             item.footnoteSpillStartX !== null;
         if (respill === 'plain' && spilled) {
-            recaptionPlainBar(item);
+            recaptionPlainBar(item, spillLimitX);
             return;
         }
         if (respill === 'gap' && spilled && item.stretches) {
@@ -905,7 +933,7 @@ class Cutter {
             !item.textSpills &&
             (item.stretches?.[0] ?? item.box).width < oldBarWidth - CUT_EPSILON_PX
         ) {
-            refitInBarCaption(item);
+            refitInBarCaption(item, spillLimitX);
         }
     }
 
@@ -1076,7 +1104,7 @@ function dropContainer(c: PositionedGroup | PositionedParallel, dropped: Set<str
  * instead (`spillCutCaption`, specs/render-from.md Q1). The meta line is never wrapped or truncated, as
  * in the uncut layout, and the chips are dealt with by `clipItem`.
  */
-function refitInBarCaption(item: PositionedItem): void {
+function refitInBarCaption(item: PositionedItem, spillLimitX = Number.POSITIVE_INFINITY): void {
     const oldLines = item.titleLines ?? [item.title];
     const bar = item.stretches?.[0] ?? item.box;
     const width = bar.width;
@@ -1117,8 +1145,7 @@ function refitInBarCaption(item: PositionedItem): void {
     if (measured.fit.textSpills && !item.stretches) {
         const firstWord = (titleBreakLines(item.title)?.[0] ?? item.title).trim().split(/\s+/)[0];
         if (estimateTextWidth(firstWord, ITEM_CAPTION_TITLE_FONT_SIZE_PX) + lead > first) {
-            spillCutCaption(item);
-            return;
+            if (spillCutCaption(item, false, spillLimitX)) return;
         }
     }
     let lines: string[];
@@ -1167,7 +1194,11 @@ function refitInBarCaption(item: PositionedItem): void {
  * and `fitCaption` ellipsizes it past the overhang budget. The renderer
  * draws it as any spilled caption (`textSpills`).
  */
-function spillCutCaption(item: PositionedItem, fresh = false): void {
+function spillCutCaption(
+    item: PositionedItem,
+    fresh = false,
+    spillLimitX = Number.POSITIVE_INFINITY,
+): boolean {
     const width = item.box.width;
     const barRightX = item.box.x + width;
     const lead = entityIconLeadPx(item.icon, ITEM_TITLE_ICON_SIZE_PX);
@@ -1200,6 +1231,8 @@ function spillCutCaption(item: PositionedItem, fresh = false): void {
         footnoteWidth: footnoteSpills && run ? run.width : 0,
         dotSpills,
     });
+    // At a left cut the column must clear the next entity on the row.
+    if (spill.rightX > spillLimitX + CUT_EPSILON_PX) return false;
     item.textSpills = true;
     item.iconSpills = iconSpills;
     item.dotSpills = dotSpills;
@@ -1210,6 +1243,7 @@ function spillCutCaption(item: PositionedItem, fresh = false): void {
     item.decorationsRightX = Math.max(barRightX, spill.rightX);
     item.titleLines = lines;
     delete item.titleTruncated;
+    return true;
 }
 
 /**
@@ -1220,7 +1254,7 @@ function spillCutCaption(item: PositionedItem, fresh = false): void {
  * lines than it had (rows are not repacked); otherwise it spills right of
  * the bar, with what the bar can't hold (`spillCutCaption`).
  */
-function recaptionPlainBar(item: PositionedItem): void {
+function recaptionPlainBar(item: PositionedItem, spillLimitX: number): void {
     const width = item.box.width;
     const lead = entityIconLeadPx(item.icon, ITEM_TITLE_ICON_SIZE_PX);
     const hasStatusDot = !item.statusHidden;
@@ -1253,7 +1287,12 @@ function recaptionPlainBar(item: PositionedItem): void {
     const lines = resolveCaptionTitleLines(item.title, measured.fit, iconSpills);
     const oldLines = item.titleLines ?? [item.title];
     if (measured.fit.textSpills || iconSpills || lines.length > oldLines.length) {
-        spillCutCaption(item, true);
+        if (spillCutCaption(item, true, spillLimitX)) return;
+        // No room on the row: everything stays in the bar, the caption
+        // ellipsized to it.
+        keepInBar(item);
+        item.titleLines = oldLines;
+        refitInBarCaption(item, Number.NEGATIVE_INFINITY);
         return;
     }
     const footnoteSpills = run?.spills ?? false;
@@ -1264,6 +1303,14 @@ function recaptionPlainBar(item: PositionedItem): void {
         footnoteWidth: footnoteSpills && run ? run.width : 0,
         dotSpills,
     });
+    if (spill.rightX > spillLimitX + CUT_EPSILON_PX) {
+        // A dot or footnote run spilled from a narrow bar would run under
+        // the next entity on the row: they stay in the bar.
+        keepInBar(item);
+        item.titleLines = lines;
+        delete item.titleTruncated;
+        return;
+    }
     item.textSpills = false;
     item.iconSpills = false;
     item.dotSpills = dotSpills;
@@ -1274,6 +1321,34 @@ function recaptionPlainBar(item: PositionedItem): void {
     item.decorationsRightX = Math.max(item.box.x + width, spill.rightX);
     item.titleLines = lines;
     delete item.titleTruncated;
+}
+
+/** Every part of an item in its bar: nothing in a spill column. */
+function keepInBar(item: PositionedItem): void {
+    item.textSpills = false;
+    item.iconSpills = false;
+    item.dotSpills = false;
+    item.footnoteSpills = false;
+    item.iconSpillX = null;
+    item.footnoteSpillStartX = null;
+    item.dotSpillCx = null;
+    item.decorationsRightX = item.box.x + item.box.width;
+}
+
+/** The track children of `lane` (its nested lanes' too), with their boxes as placed. */
+function laneNeighbours(
+    lane: PositionedSwimlane,
+): Array<{ child: PositionedTrackChild; box: BoundingBox }> {
+    const out: Array<{ child: PositionedTrackChild; box: BoundingBox }> = [];
+    const walk = (list: PositionedTrackChild[]): void => {
+        for (const child of list) {
+            out.push({ child, box: { ...child.box } });
+            if (child.kind !== 'item') walk(child.children);
+        }
+    };
+    walk(lane.children);
+    for (const nested of lane.nested) out.push(...laneNeighbours(nested));
+    return out;
 }
 
 /** Where an item's spill column starts: its first part's left edge. */
