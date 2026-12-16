@@ -57,6 +57,28 @@ export interface DateWindow {
      * the capped axis (specs/render-cutoff.md, Deviations).
      */
     cutoff?: Cutoff;
+    /**
+     * The start bound (`LayoutOptions.from`), when one falls after the
+     * natural start. Placement reads it only through the measured scale,
+     * whose origin it moves (specs/render-from.md D4 (a)); measure reads it
+     * for the `--width` day count and the now-pill row, finalize for the
+     * window's final scale and the left cut.
+     */
+    startBound?: StartBound;
+}
+
+/** A render's start bound, read against the natural window. */
+export interface StartBound {
+    /** The first day drawn, as given (UTC midnight). */
+    from: Date;
+    /**
+     * Where the windowed axis starts: `from`, moved on to the next working
+     * day when the axis hides non-working days, so a weekend `from` starts
+     * where Monday starts.
+     */
+    startDate: Date;
+    /** Days from the natural start to `startDate`, counted as `DateWindow.timelineDays` counts them. */
+    timelineDays: number;
 }
 
 /** A render's cutoff, read against the natural window. */
@@ -133,6 +155,9 @@ export function resolveDateWindow(
     const cutoff = options.until
         ? resolveCutoff(options.until, startDate, calendar, showsNonWorking, timelineDays)
         : undefined;
+    const startBound = options.from
+        ? resolveStartBound(options.from, startDate, calendar, showsNonWorking)
+        : undefined;
     return {
         cal,
         calendar,
@@ -144,7 +169,34 @@ export function resolveDateWindow(
         timelineDays,
         nonWorking,
         ...(cutoff ? { cutoff } : {}),
+        ...(startBound ? { startBound } : {}),
     };
+}
+
+/**
+ * The start bound against the natural window, or undefined when it falls
+ * on or before the natural start: `from` only trims the axis, never extends
+ * it, so the model is then the unbounded one.
+ */
+function resolveStartBound(
+    fromRaw: Date,
+    naturalStart: Date,
+    calendar: WorkingCalendar,
+    showsNonWorking: boolean,
+): StartBound | undefined {
+    const from = utcDay(fromRaw);
+    if (from <= naturalStart) return undefined;
+    let startDate: Date;
+    let timelineDays: number;
+    if (showsNonWorking) {
+        startDate = from;
+        timelineDays = daysBetween(naturalStart, from);
+    } else {
+        timelineDays = calendar.workingIndexOf(naturalStart, from);
+        startDate = calendar.dateAtWorkingIndex(naturalStart, timelineDays);
+    }
+    if (timelineDays <= 0) return undefined;
+    return { from, startDate, timelineDays };
 }
 
 /**

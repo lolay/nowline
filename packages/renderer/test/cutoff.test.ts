@@ -49,7 +49,7 @@ swimlane s "S"
 async function cutSvg(source = SOURCE, until = UNTIL): Promise<{ svg: string; x: number }> {
     const model = await parseToModel(source, { today: TODAY, until: day(until) });
     expect(model.cut).toBeDefined();
-    return { svg: await renderSvg(model), x: model.cut!.x };
+    return { svg: await renderSvg(model), x: model.cut!.right!.x };
 }
 
 type Attrs = Record<string, string>;
@@ -90,7 +90,7 @@ describe('the cut line', () => {
         expect(lines).toHaveLength(1);
         const [line] = lines;
         const t = model.timeline;
-        expect(Number(line.x1)).toBeCloseTo(model.cut!.x, 1);
+        expect(Number(line.x1)).toBeCloseTo(model.cut!.right!.x, 1);
         expect(line.x2).toBe(line.x1);
         expect(line['stroke-dasharray']).toBe(PAGE_BREAK_DASH);
         expect(Number(line.y1)).toBeCloseTo(t.tickPanelY, 1);
@@ -267,7 +267,7 @@ swimlane s "S"
         const model = await parseToModel(WAVES, { today: TODAY, until: day('2026-02-04') });
         expect(model.waves?.some((w) => w.cutRight)).toBe(true);
         const svg = await renderSvg(model);
-        const cutX = model.cut!.x;
+        const cutX = model.cut!.right!.x;
         const boundaryLines = svg.match(/<g data-layer="wave-boundary">(.*?)<\/g>/s)?.[1] ?? '';
         for (const l of elements(boundaryLines, 'line')) {
             expect(Number(l.x1)).toBeLessThan(cutX - 0.5);
@@ -336,7 +336,7 @@ describe('paged export', () => {
         for (const svg of svgs) {
             const lines = elements(svg, 'line').filter((l) => l['data-layer'] === 'cut');
             expect(lines).toHaveLength(1);
-            expect(Number(lines[0].x1)).toBeCloseTo(model.cut!.x, 1);
+            expect(Number(lines[0].x1)).toBeCloseTo(model.cut!.right!.x, 1);
             expect(lines[0]['stroke-dasharray']).toBe(PAGE_BREAK_DASH);
             const height = Number(/<svg [^>]*height="([\d.]+)"/.exec(svg)![1]);
             expect(Number(lines[0].y2)).toBeLessThanOrEqual(height);

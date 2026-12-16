@@ -151,6 +151,14 @@ export interface LayoutContext {
      * cap no caption.
      */
     axisColumns?: AxisColumns;
+    /**
+     * How far left of the uncut render placement lays everything out: the
+     * start bound's shift (`MeasuredRoadmap.axis.shiftX`, specs/render-from.md
+     * D4 (a)), 0 without one. The few placement rules that compare a
+     * time-axis x with chrome fixed to the canvas (a lane's title tab) add
+     * it back, so the layout stays the uncut one translated.
+     */
+    axisShiftX: number;
     bandScale: BandScale;
     entityLeftEdges: Map<string, number>;
     entityRightEdges: Map<string, number>;
@@ -351,6 +359,7 @@ export function createLayoutContext(
         scale: TimeScale;
         calendar: WorkingCalendar;
         axisColumns?: AxisColumns;
+        axisShiftX?: number;
         bandScale: BandScale;
         waves?: WaveLayoutState;
         breakPaused?: string;
@@ -389,6 +398,7 @@ export function createLayoutContext(
         scale: shared.scale,
         calendar: shared.calendar,
         ...(shared.axisColumns ? { axisColumns: shared.axisColumns } : {}),
+        axisShiftX: shared.axisShiftX ?? 0,
         bandScale: shared.bandScale,
         entityLeftEdges: new Map(),
         entityRightEdges: new Map(),

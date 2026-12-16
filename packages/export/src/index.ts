@@ -452,7 +452,7 @@ function hasItemInLanes(lanes: PositionedRoadmap['swimlanes']): boolean {
  * that has items. It is a notice, not a warning, so `strict` leaves it alone.
  */
 export function cutsEverythingNotice(stage: StagedRoadmap): string | undefined {
-    const cut = stage.model.cut;
+    const cut = stage.model.cut?.right;
     if (!cut || stage.schedule.items.size === 0) return undefined;
     if (hasItemInLanes(stage.model.swimlanes)) return undefined;
     if (stage.model.includes.some((region) => hasItemInLanes(region.nestedSwimlanes))) {

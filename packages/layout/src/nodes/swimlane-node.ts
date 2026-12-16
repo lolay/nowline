@@ -226,12 +226,14 @@ export class SwimlaneNode {
         const tabRightX = tab?.rightX ?? 0;
         // First-row Y: when the first child's desired x is past the title
         // tab, top-align with the tab and reclaim ~28 px per lane.
-        // Otherwise drop below the tab.
+        // Otherwise drop below the tab. The tab is fixed to the canvas, so
+        // under a start bound the child's x is read back in the uncut
+        // render's frame (`axisShiftX`): the rows stay the uncut ones.
         const firstChildDesiredX = firstChildStartX(lane, laneLeftX, ctx);
         const canAlignFirstRowWithTab =
             !lane.title ||
             firstChildDesiredX === undefined ||
-            firstChildDesiredX >= tabRightX + TAB_GUTTER_PX;
+            firstChildDesiredX + ctx.axisShiftX >= tabRightX + TAB_GUTTER_PX;
         const startY = origin.y + (canAlignFirstRowWithTab ? TAB_TOP_Y : TAB_BOTTOM_Y);
 
         // The shared row-track loop (row-track.ts) packs the lane's

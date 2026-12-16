@@ -13,9 +13,10 @@
 //
 // Samples are laid out the way `nowline <file> --now 2026-02-09` lays them
 // out in the light theme, as the G1 gate renders them. The cut's two steps
-// (specs/render-cutoff.md) change something only on a render stopped at a
-// date, so for them each sample is laid out a second time, with `until` at
-// the midpoint of its axis, and only their trace is kept from that pass.
+// (specs/render-cutoff.md, specs/render-from.md) change something only on a
+// windowed render, so for them each sample is laid out twice more, with
+// `until` and then with `from` at the midpoint of its axis, and a cut step
+// counts on a sample only when it changes something in both passes.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -75,15 +76,22 @@ async function stepsThatFire(rel: string): Promise<Set<string>> {
     }
     const { startDate, endDate } = model.timeline;
     const days = Math.round((endDate.getTime() - startDate.getTime()) / DAY_MS);
-    const until = new Date(startDate.getTime() + Math.floor(days / 2) * DAY_MS);
-    setFinalizeTrace((step, changed) => {
-        if (changed && CUT_STEPS.has(step)) fired.add(step);
-    });
-    try {
-        layoutRoadmap(file, resolved, { today: TODAY, until });
-    } finally {
-        setFinalizeTrace(undefined);
-    }
+    const midpoint = new Date(startDate.getTime() + Math.floor(days / 2) * DAY_MS);
+    const cutPass = (bound: { until?: Date; from?: Date }): Set<string> => {
+        const cutFired = new Set<string>();
+        setFinalizeTrace((step, changed) => {
+            if (changed && CUT_STEPS.has(step)) cutFired.add(step);
+        });
+        try {
+            layoutRoadmap(file, resolved, { today: TODAY, ...bound });
+        } finally {
+            setFinalizeTrace(undefined);
+        }
+        return cutFired;
+    };
+    const right = cutPass({ until: midpoint });
+    const left = cutPass({ from: midpoint });
+    for (const step of right) if (left.has(step)) fired.add(step);
     return fired;
 }
 

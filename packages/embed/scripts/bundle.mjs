@@ -266,10 +266,11 @@ const stubHydrator = {
 };
 
 // Replaces `@nowline/layout`'s cut (`phases/cut.js`, specs/render-cutoff.md)
-// with pass-throughs. A cut needs `LayoutOptions.until`, and the embed never
-// sets it: `@nowline/browser`'s pipeline builds the layout options from
-// theme, today, locale, width and nonWorking only, so the date window has
-// no `cutoff`, `FinalizeContext.cut` stays undefined, and finalize only ever
+// with pass-throughs. A cut needs `LayoutOptions.until` or `from`, and the
+// embed never sets them: `@nowline/browser`'s pipeline builds the layout
+// options from theme, today, locale, width and nonWorking only, so the date
+// window has no `cutoff` or `startBound`, `FinalizeContext.cut` stays
+// undefined, and finalize only ever
 // calls `cutPlacement` and `cutModel` on their no-cut path, which returns
 // `false` and touches nothing (`planCut` and `routingLanes` are called only
 // under a cutoff). The stub keeps that path and throws on any other, so a
@@ -290,11 +291,12 @@ const stubLayoutCut = {
             contents: [
                 'function unavailable() { throw new Error(' +
                     '"nowline: a render cutoff (until) is unavailable in the browser embed"); }',
-                'export function planCut(window) { if (!window.cutoff) return undefined; unavailable(); }',
+                'export function planCut(window) { if (!window.cutoff && !window.startBound) return undefined; unavailable(); }',
                 'export function cutPlacement(fx) { if (!fx.cut) return false; unavailable(); }',
                 'export function cutModel(fx) { if (!fx.cut) return false; unavailable(); }',
                 'export function routingLanes() { unavailable(); }',
                 'export function cutEdges() { unavailable(); }',
+                'export function clipTicksLeft() { unavailable(); }',
             ].join('\n'),
             loader: 'js',
         }));

@@ -1,8 +1,12 @@
-// The cut (specs/render-cutoff.md): a render stopped at a date. The whole
-// roadmap is scheduled and placed on its natural window, so every date stays
-// true and two cuts of one file line up row for row; the cut then leaves out
-// what lies wholly past the cutoff and clips what crosses it, flagging each
-// clipped entity `cutRight`. Rows are not repacked.
+// The cut (specs/render-cutoff.md, specs/render-from.md): a render windowed
+// by dates. The whole roadmap is scheduled and placed, so every date stays
+// true and two views of one file line up row for row; the cut then leaves
+// out what lies wholly outside the window and clips what crosses a bound,
+// flagging each clipped entity `cutRight` (past `until`) or `cutLeft`
+// (before `from`). Rows are not repacked. Under a start bound placement ran
+// on a scale whose origin is the bound (`MeasuredRoadmap.axis.shiftX`), so
+// the left cut works at the axis origin, the mirror of the right cut at the
+// axis end; both sides run in one pass.
 //
 // It is two finalize steps. `cutPlacement` runs first, on the placement:
 // lanes, items, groups, parallels, isolated regions and their own markers,
@@ -13,11 +17,12 @@
 // f2 (`extendTimeline`) caps the axis at the cutoff in between.
 //
 // `planCut` decides whether there is a cut at all: only when the cutoff
-// falls before the end the uncut axis would have. Otherwise the model is the
-// uncut one, byte for byte.
+// falls before the end the uncut axis would have, or the start bound after
+// its start. Otherwise the model is the uncut one, byte for byte.
 
 import type { FootnoteDeclaration } from '@nowline/core';
 import { CAPTION_OVERHANG_BUDGET_PX } from '../axis-columns.js';
+import { addDays } from '../calendar.js';
 import { estimateCapacitySuffixWidth, META_SUFFIX_DX_EM } from '../capacity.js';
 import { CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX } from '../container-header-geometry.js';
 import { parseIsoDate, propValue, propValues } from '../dsl-utils.js';
@@ -32,8 +37,12 @@ import {
     ITEM_TITLE_ICON_SIZE_PX,
     itemCaptionInsetX,
     itemFootnoteRun,
+    itemLinkIconSpills,
     itemTitleFirstLineRightReservePx,
+    layoutSpillCluster,
+    MIN_BAR_WIDTH_FOR_DOT_PX,
 } from '../item-bar-geometry.js';
+import { StartBoundAfterEndError } from '../layout.js';
 import {
     collectChartInsightData,
     collectWaveInsightData,
@@ -52,7 +61,10 @@ import {
 } from '../nodes/item-node.js';
 import { OVERFLOW_LABEL_MIN_WIDTH_PX } from '../nodes/sequence-item.js';
 import { ellipsizeToWidth, estimateTextWidth, wrapText } from '../text-measure.js';
+import { TIMELINE_TICK_LABEL_FONT_SIZE_PX } from '../themes/shared.js';
+import type { TimeScale } from '../time-scale.js';
 import type {
+    CutBar,
     PositionedAnchor,
     PositionedDependencyEdge,
     PositionedGroup,
@@ -61,6 +73,7 @@ import type {
     PositionedMilestone,
     PositionedParallel,
     PositionedSwimlane,
+    PositionedTick,
     PositionedTrackChild,
 } from '../types.js';
 import { WAVE_EDGE_TOLERANCE_PX } from '../wave-layout.js';
@@ -71,25 +84,48 @@ import type { MeasuredRoadmap } from './measure.js';
 /** Pixel float noise the cut ignores. */
 const CUT_EPSILON_PX = 1e-6;
 
-/** A cut the render makes, decided when finalize starts. */
-export interface CutPlan {
+/** The right bound of a cut (`until`). */
+export interface CutRightPlan {
     /** The last day drawn (UTC midnight). */
     until: Date;
     /** Where the capped axis ends (`Cutoff.endDate`). */
     endDate: Date;
-    /** The x of `endDate` on the natural scale: the cut line, and the capped axis's end. */
+    /** The x of `endDate` on the placement scale: the cut line, and the capped axis's end. */
     x: number;
     /** Where the uncut axis would end. */
     naturalEndDate: Date;
+}
+
+/** The left bound of a cut (`from`). */
+export interface CutLeftPlan {
+    /** The first day drawn, as given (UTC midnight). */
+    from: Date;
+    /** Where the windowed axis starts (`StartBound.startDate`). */
+    startDate: Date;
+    /** The x of `startDate`: the axis origin, and the left cut line. */
+    x: number;
+    /** Where the uncut axis starts. */
+    naturalStartDate: Date;
+}
+
+/** A cut the render makes, decided when finalize starts. */
+export interface CutPlan {
+    /** The right bound, when `until` falls before the uncut axis's end. */
+    right?: CutRightPlan;
+    /** The left bound, when `from` falls after the uncut axis's start. */
+    left?: CutLeftPlan;
     /** Ids of the entities left out: the main chart's, then each region's. */
     dropped: { main: Set<string>; regions: Set<string>[] };
-    /** Ids of the items, groups and parallels clipped at the cut, as `dropped`. */
+    /**
+     * Ids of the items, groups and parallels clipped at the right bound, as
+     * `dropped`: an edge from one is left out (its source runs past the view).
+     */
     clipped: { main: Set<string>; regions: Set<string>[] };
     /**
      * The main lanes and the regions as placed, before the cut: the
-     * dependency edges are routed around them (f11), so an edge left of the
-     * cut takes the route it takes in the uncut render. f7 translates them
-     * with the chart.
+     * dependency edges are routed around them (f11), so an edge inside the
+     * window takes the route it takes in the uncut render. f7 translates
+     * them with the chart.
      */
     routing?: { swimlanes: PositionedSwimlane[]; includes: PositionedIncludeRegion[] };
     /**
@@ -105,9 +141,10 @@ export interface CutPlan {
 }
 
 /**
- * The cut for `window.cutoff`, or undefined when the cutoff falls on or
- * after `uncut`, the end the uncut axis would have (f2's extension
- * included): `until` only caps the axis, never extends it.
+ * The cut for the window's bounds, or undefined when neither cuts: the
+ * cutoff falls on or after `uncut`, the end the uncut axis would have (f2's
+ * extension included), and there is no start bound after the natural start.
+ * Throws `StartBoundAfterEndError` for a start bound on or after `uncut`.
  */
 export function planCut(
     window: DateWindow,
@@ -115,12 +152,35 @@ export function planCut(
     uncut: { endDate: Date; timelineDays: number },
 ): CutPlan | undefined {
     const cutoff = window.cutoff;
-    if (!cutoff || cutoff.timelineDays >= uncut.timelineDays) return undefined;
+    const right: CutRightPlan | undefined =
+        cutoff && cutoff.timelineDays < uncut.timelineDays
+            ? {
+                  until: cutoff.until,
+                  endDate: cutoff.endDate,
+                  x: measured.axis.scale.forward(cutoff.endDate),
+                  naturalEndDate: uncut.endDate,
+              }
+            : undefined;
+    const bound = window.startBound;
+    let left: CutLeftPlan | undefined;
+    if (bound) {
+        if (bound.timelineDays >= uncut.timelineDays) {
+            throw new StartBoundAfterEndError(
+                bound.from,
+                lastDayBefore(uncut.endDate, window, measured.axis.scale),
+            );
+        }
+        left = {
+            from: bound.from,
+            startDate: bound.startDate,
+            x: measured.axis.originX,
+            naturalStartDate: window.startDate,
+        };
+    }
+    if (!right && !left) return undefined;
     return {
-        until: cutoff.until,
-        endDate: cutoff.endDate,
-        x: measured.axis.scale.forward(cutoff.endDate),
-        naturalEndDate: uncut.endDate,
+        ...(right ? { right } : {}),
+        ...(left ? { left } : {}),
         dropped: { main: new Set(), regions: [] },
         clipped: { main: new Set(), regions: [] },
         droppedChildren: [],
@@ -129,16 +189,58 @@ export function planCut(
     };
 }
 
+/** The last day an axis ending at `endDate` draws: the day before, or the working day before when non-working days are hidden. */
+function lastDayBefore(endDate: Date, window: DateWindow, scale: TimeScale): Date {
+    if (scale.showsNonWorking || !window.calendar.hasNonWorkingDays) return addDays(endDate, -1);
+    const days = window.calendar.workingIndexOf(window.startDate, endDate);
+    return days > 0
+        ? window.calendar.dateAtWorkingIndex(window.startDate, days - 1)
+        : addDays(endDate, -1);
+}
+
+/**
+ * The ticks of a window that starts at `leftX`, from `ticks`, the uncut
+ * axis's (built from the natural start, so the columns and their labels are
+ * the uncut render's): the columns that end at or before it go, and a column
+ * it falls inside becomes a partial first column starting at `leftX`, its
+ * label centred in what is left when it fits, dropped otherwise
+ * (specs/render-from.md D6, the axis).
+ */
+export function clipTicksLeft(ticks: PositionedTick[], leftX: number): PositionedTick[] {
+    let k = -1;
+    for (let i = 0; i < ticks.length; i++) {
+        if (ticks[i].x <= leftX + CUT_EPSILON_PX) k = i;
+    }
+    if (k < 0) return ticks;
+    const kept = ticks.slice(k);
+    const first = kept[0];
+    if (first.x >= leftX - CUT_EPSILON_PX) return kept;
+    const next = kept[1];
+    if (!next) return [{ ...first, x: leftX }];
+    const columnPx = next.x - leftX;
+    const fits =
+        first.label !== undefined &&
+        estimateTextWidth(first.label, TIMELINE_TICK_LABEL_FONT_SIZE_PX) <= columnPx;
+    const partial: PositionedTick = {
+        x: leftX,
+        major: first.major,
+        ...(first.labelX !== undefined ? { labelX: leftX + columnPx / 2 } : {}),
+        ...(fits ? { label: first.label } : {}),
+    };
+    return [partial, ...kept.slice(1)];
+}
+
 // ---- Part a: the placement -------------------------------------------------
 
 /**
  * The cut's first step, after placement and before f1: leave out the items,
- * groups and parallels that start past the cutoff, the milestones and
- * date-pinned markers dated past it (an after-only milestone by its x), and
- * an isolated region's own markers the same way; clip what crosses it; fit
- * the captions that would run past the overhang budget; and narrow the
- * extent f1 grows the canvas to. The insights of the uncut lanes are taken
- * first.
+ * groups and parallels wholly outside the window (starting past the cutoff,
+ * ending before the start bound), the milestones and date-pinned markers
+ * dated outside it (an after-only milestone by its x), and an isolated
+ * region's own markers the same way; clip what crosses a bound; fit the
+ * captions that would run past the overhang budget; and, under a right
+ * cut, narrow the extent f1 grows the canvas to. The insights of the uncut
+ * lanes are taken first.
  */
 export function cutPlacement(fx: FinalizeContext): boolean {
     const cut = fx.cut;
@@ -171,7 +273,7 @@ export function cutPlacement(fx: FinalizeContext): boolean {
             const kept = inc.anchors.filter((a) =>
                 keepDatedMarker(a.id, content?.anchors, cut, dropped),
             );
-            for (const a of kept) cutPredecessorPoints(a, cut.x);
+            for (const a of kept) cutPredecessorPoints(a, cut);
             setOrDelete(inc, 'anchors', kept);
         }
         if (inc.milestones) {
@@ -180,7 +282,7 @@ export function cutPlacement(fx: FinalizeContext): boolean {
                     ? keepDatedMarker(m.id, content?.milestones, cut, dropped)
                     : keepPoint(m.center.x, m.id, cut, dropped),
             );
-            for (const m of kept) cutPositionedMilestone(m, cut.x);
+            for (const m of kept) cutPositionedMilestone(m, cut);
             setOrDelete(inc, 'milestones', kept);
         }
     });
@@ -192,12 +294,16 @@ export function cutPlacement(fx: FinalizeContext): boolean {
             ? keepDatedMarker(m.id, milestones, cut, cut.dropped.main)
             : keepPoint(m.x, m.id, cut, cut.dropped.main),
     );
+    const rightX = cut.right?.x;
+    const leftX = cut.left?.x;
     for (const m of chart.milestones) {
         // The slipped diamond past the cut is left out; the milestone then
         // draws at its planned date, in the overrun colour.
-        if (m.slipX !== undefined && m.slipX > cut.x + CUT_EPSILON_PX) delete m.slipX;
+        if (rightX !== undefined && m.slipX !== undefined && m.slipX > rightX + CUT_EPSILON_PX) {
+            delete m.slipX;
+        }
         if (m.slackArrows) {
-            const arrows = m.slackArrows.filter((a) => a.x <= cut.x + CUT_EPSILON_PX);
+            const arrows = m.slackArrows.filter((a) => insideX(a.x, cut));
             m.slackArrows = arrows.length > 0 ? arrows : undefined;
         }
     }
@@ -205,24 +311,51 @@ export function cutPlacement(fx: FinalizeContext): boolean {
         keepDatedMarker(e.id, e.isMilestone ? milestones : anchors, cut, cut.dropped.main),
     );
 
-    // f1 grows the canvas to what the kept lanes paint, overhanging captions
-    // included; the canvas starts at the cut line.
-    let rightX = fx.measured.axis.originX;
-    for (const lane of chart.swimlanes) rightX = Math.max(rightX, lanePaintedRightX(lane));
-    chart.maxRightX = rightX;
+    // Under a right cut f1 grows the canvas to what the kept lanes paint,
+    // overhanging captions included; the canvas starts at the cut line. A
+    // left cut alone keeps the placement's extent, which it doesn't move,
+    // grown for a caption a sliver spilled (Q1).
+    let maxRightX = rightX !== undefined ? (leftX ?? fx.measured.axis.originX) : chart.maxRightX;
+    for (const lane of chart.swimlanes) {
+        maxRightX = Math.max(maxRightX, lanePaintedRightX(lane));
+    }
+    chart.maxRightX = maxRightX;
     return true;
 }
 
-/** Leaves out and clips the placed lanes' content at `cut.x`. */
+/** Whether `x` lies inside the window, float noise aside. */
+function insideX(x: number, cut: CutPlan): boolean {
+    if (cut.right && x > cut.right.x + CUT_EPSILON_PX) return false;
+    if (cut.left && x < cut.left.x - CUT_EPSILON_PX) return false;
+    return true;
+}
+
+/** The bar an item had before the cut, which `cutLeft` and `cutRight` keep. */
+function uncutBar(item: PositionedItem): Required<Pick<CutBar, 'x' | 'width'>> & CutBar {
+    return {
+        x: item.box.x,
+        width: item.box.width,
+        ...(item.stretches ? { stretches: item.stretches.map((s) => ({ ...s })) } : {}),
+    };
+}
+
+/** Leaves out and clips the placed lanes' content at the window's bounds. */
 class Cutter {
-    private readonly x: number;
+    /** The right cut line, when `until` cuts. */
+    private readonly x: number | undefined;
+    /** The left cut line (the axis origin), when `from` cuts. */
+    private readonly left: number | undefined;
     private readonly captionCapX: number;
     private readonly droppedChildren: PositionedTrackChild[];
 
     constructor(cut: CutPlan) {
-        this.x = cut.x;
+        this.x = cut.right?.x;
+        this.left = cut.left?.x;
         this.droppedChildren = cut.droppedChildren;
-        this.captionCapX = cut.x + CAPTION_OVERHANG_BUDGET_PX;
+        this.captionCapX =
+            cut.right !== undefined
+                ? cut.right.x + CAPTION_OVERHANG_BUDGET_PX
+                : Number.POSITIVE_INFINITY;
     }
 
     /** Every lane is kept, even when empty, so the lane list never changes between views. */
@@ -232,23 +365,44 @@ class Cutter {
             this.lanes(lane.nested, dropped, clipped);
             this.laneOverrun(lane);
             if (lane.utilization) {
+                const r = this.x;
+                const l = this.left;
                 lane.utilization.segments = lane.utilization.segments
-                    .filter((s) => s.startX < this.x - CUT_EPSILON_PX)
-                    .map((s) => (s.endX > this.x ? { ...s, endX: this.x } : s));
+                    .filter(
+                        (s) =>
+                            (r === undefined || s.startX < r - CUT_EPSILON_PX) &&
+                            (l === undefined || s.endX > l + CUT_EPSILON_PX),
+                    )
+                    .map((s) => {
+                        let out = s;
+                        if (r !== undefined && out.endX > r) out = { ...out, endX: r };
+                        if (l !== undefined && out.startX < l) out = { ...out, startX: l };
+                        return out;
+                    });
             }
-            lane.cutRight = true;
+            if (this.x !== undefined) lane.cutRight = true;
+            if (this.left !== undefined) lane.cutLeft = true;
         }
     }
 
     private laneOverrun(lane: PositionedSwimlane): void {
         const box = lane.overflowBox;
         if (!box) return;
-        if (box.x >= this.x - CUT_EPSILON_PX) {
+        const r = this.x;
+        const l = this.left;
+        if (
+            (r !== undefined && box.x >= r - CUT_EPSILON_PX) ||
+            (l !== undefined && box.x + box.width <= l + CUT_EPSILON_PX)
+        ) {
             delete lane.overflowBox;
             delete lane.overflowAnchorId;
-        } else if (box.x + box.width > this.x) {
-            box.width = this.x - box.x;
+            return;
         }
+        if (l !== undefined && box.x < l) {
+            box.width = box.x + box.width - l;
+            box.x = l;
+        }
+        if (r !== undefined && box.x + box.width > r) box.width = r - box.x;
     }
 
     private children(
@@ -256,30 +410,49 @@ class Cutter {
         dropped: Set<string>,
         clipped: Set<string>,
     ): PositionedTrackChild[] {
+        const r = this.x;
+        const l = this.left;
         const kept: PositionedTrackChild[] = [];
         for (const child of children) {
             if (child.kind === 'item') {
-                if (child.dateSpan.startX >= this.x - CUT_EPSILON_PX) {
+                const rightEnd = Math.max(child.dateSpan.endX, child.box.x + child.box.width);
+                if (
+                    (r !== undefined && child.dateSpan.startX >= r - CUT_EPSILON_PX) ||
+                    (l !== undefined && rightEnd <= l + CUT_EPSILON_PX)
+                ) {
                     if (child.id) dropped.add(child.id);
                     this.droppedChildren.push(child);
                     continue;
                 }
-                if (Math.max(child.dateSpan.endX, child.box.x + child.box.width) > this.x) {
-                    this.clipItem(child);
+                const uncut = uncutBar(child);
+                if (
+                    l !== undefined &&
+                    Math.min(child.dateSpan.startX, child.box.x) < l - CUT_EPSILON_PX
+                ) {
+                    this.clipItemLeft(child, uncut, l);
+                }
+                if (r !== undefined && rightEnd > r) {
+                    this.clipItem(child, uncut, r);
                     if (child.id) clipped.add(child.id);
                 }
-                this.fitCaption(child);
+                if (r !== undefined) this.fitCaption(child);
                 kept.push(child);
                 continue;
             }
-            if (child.box.x >= this.x - CUT_EPSILON_PX) {
+            if (
+                (r !== undefined && child.box.x >= r - CUT_EPSILON_PX) ||
+                (l !== undefined && child.box.x + child.box.width <= l + CUT_EPSILON_PX)
+            ) {
                 dropContainer(child, dropped);
                 this.droppedChildren.push(child);
                 continue;
             }
             child.children = this.children(child.children, dropped, clipped);
-            if (child.box.x + child.box.width > this.x + CUT_EPSILON_PX) {
-                this.clipContainer(child);
+            if (l !== undefined && child.box.x < l - CUT_EPSILON_PX) {
+                this.clipContainerLeft(child, l);
+            }
+            if (r !== undefined && child.box.x + child.box.width > r + CUT_EPSILON_PX) {
+                this.clipContainer(child, r);
                 if (child.id) clipped.add(child.id);
             }
             kept.push(child);
@@ -292,13 +465,12 @@ class Cutter {
      * stretch before it, and what the bar placed against its right end (the
      * spill column, an outside chip row, a `before:` glyph) moves with it.
      */
-    private clipItem(item: PositionedItem): void {
-        const cutX = this.x;
+    private clipItem(item: PositionedItem, uncut: CutBar, cutX: number): void {
         const oldRight = item.box.x + item.box.width;
         const oldBarWidth = (item.stretches?.[0] ?? item.box).width;
         item.cutRight = {
-            width: item.box.width,
-            ...(item.stretches ? { stretches: item.stretches.map((s) => ({ ...s })) } : {}),
+            width: uncut.width,
+            ...(uncut.stretches ? { stretches: uncut.stretches.map((s) => ({ ...s })) } : {}),
         };
         let newRight = cutX;
         if (item.stretches) {
@@ -355,7 +527,7 @@ class Cutter {
             if (pin.side === 'before')
                 pin.glyphTopLeft = { ...pin.glyphTopLeft, x: pin.glyphTopLeft.x + delta };
         }
-        this.itemOverrun(item);
+        this.itemOverrun(item, cutX);
         if (
             !item.textSpills &&
             (item.stretches?.[0] ?? item.box).width < oldBarWidth - CUT_EPSILON_PX
@@ -365,23 +537,143 @@ class Cutter {
     }
 
     /** The red `before:` tail: clipped, or left out with its label when wholly past. */
-    private itemOverrun(item: PositionedItem): void {
+    private itemOverrun(item: PositionedItem, cutX: number): void {
         const tail = item.overflowBox;
         if (!tail) return;
-        if (tail.x >= this.x - CUT_EPSILON_PX) {
+        if (tail.x >= cutX - CUT_EPSILON_PX) {
             delete item.overflowBox;
             delete item.overflowLabel;
             return;
         }
         const oldRight = tail.x + tail.width;
-        if (oldRight <= this.x) return;
-        tail.width = this.x - tail.x;
+        if (oldRight <= cutX) return;
+        tail.width = cutX - tail.x;
         const label = item.overflowLabel;
         if (!label) return;
         // The label is centred between its own left bound and the tail's end.
         const left = 2 * label.x - oldRight;
-        if (this.x - left <= OVERFLOW_LABEL_MIN_WIDTH_PX) delete item.overflowLabel;
-        else item.overflowLabel = { ...label, x: (left + this.x) / 2 };
+        if (cutX - left <= OVERFLOW_LABEL_MIN_WIDTH_PX) delete item.overflowLabel;
+        else item.overflowLabel = { ...label, x: (left + cutX) / 2 };
+    }
+
+    /**
+     * Clip a bar that crosses the start bound: it starts at the cut, or at
+     * its first stretch after it, and what the bar placed against its left
+     * end (the in-bar caption, link tile and `after:` glyph, an in-bar chip
+     * row) moves to the visible part. `uncut` is the bar before any cut.
+     */
+    private clipItemLeft(item: PositionedItem, uncut: CutBar, cutX: number): void {
+        const oldX = item.box.x;
+        const right = item.box.x + item.box.width;
+        const oldBarWidth = (item.stretches?.[0] ?? item.box).width;
+        item.cutLeft = {
+            x: uncut.x ?? oldX,
+            width: uncut.width,
+            ...(uncut.stretches ? { stretches: uncut.stretches.map((s) => ({ ...s })) } : {}),
+        };
+        let newLeft = cutX;
+        if (item.stretches) {
+            const kept = item.stretches
+                .filter((s) => s.x + s.width > cutX + CUT_EPSILON_PX)
+                .map((s) => (s.x < cutX ? { ...s, x: cutX, width: s.x + s.width - cutX } : s));
+            const first = kept[0];
+            newLeft = first ? Math.max(cutX, first.x) : right;
+            if (kept.length >= 2) {
+                item.stretches = kept;
+            } else {
+                delete item.stretches;
+                delete item.captionPlacement;
+                delete item.pauseTooltips;
+            }
+        }
+        newLeft = Math.min(Math.max(newLeft, oldX), right);
+        item.box.x = newLeft;
+        item.box.width = right - newLeft;
+        item.dateSpan.startX = Math.max(item.dateSpan.startX, cutX);
+        const delta = newLeft - oldX;
+
+        // An `after:` glyph sits at the bar's left: in the bar it moves with
+        // it; spilled left of it, it goes with the hidden part.
+        if (item.inlineDatePins) {
+            const pins = item.inlineDatePins
+                .filter((p) => !(p.side === 'after' && p.spilled && p.glyphTopLeft.x < cutX))
+                .map((p) =>
+                    p.side === 'after' && !p.spilled
+                        ? { ...p, glyphTopLeft: { ...p.glyphTopLeft, x: p.glyphTopLeft.x + delta } }
+                        : p,
+                );
+            if (pins.length > 0) item.inlineDatePins = pins;
+            else delete item.inlineDatePins;
+        }
+        if (!item.chipsOutside && item.labelChips.length > 0) {
+            // In-bar chips run from the caption inset: they move with the
+            // bar's start, and one that no longer fits is left out whole.
+            const bar = item.stretches?.[0] ?? item.box;
+            const limit = bar.x + bar.width - ITEM_CAPTION_INSET_X_PX;
+            item.labelChips = item.labelChips
+                .map((chip) => ({ ...chip, box: { ...chip.box, x: chip.box.x + delta } }))
+                .filter((chip) => chip.box.x + chip.box.width <= limit + CUT_EPSILON_PX);
+            item.chipsRightX = Math.max(
+                newLeft,
+                ...item.labelChips.map((c) => c.box.x + c.box.width),
+            );
+        }
+        this.itemOverrunLeft(item, cutX);
+        if (
+            !item.textSpills &&
+            (item.stretches?.[0] ?? item.box).width < oldBarWidth - CUT_EPSILON_PX
+        ) {
+            refitInBarCaption(item);
+        }
+    }
+
+    /** The red `before:` tail at the start bound: clipped, or left out when wholly before it. */
+    private itemOverrunLeft(item: PositionedItem, cutX: number): void {
+        const tail = item.overflowBox;
+        if (!tail) return;
+        const tailRight = tail.x + tail.width;
+        if (tailRight <= cutX + CUT_EPSILON_PX) {
+            delete item.overflowBox;
+            delete item.overflowLabel;
+            return;
+        }
+        if (tail.x >= cutX) return;
+        const label = item.overflowLabel;
+        // The label is centred between its own left bound and the tail's end.
+        const labelLeft = label ? 2 * label.x - tailRight : tailRight;
+        tail.width = tailRight - cutX;
+        tail.x = cutX;
+        if (!label || labelLeft >= cutX) return;
+        if (tailRight - cutX <= OVERFLOW_LABEL_MIN_WIDTH_PX) delete item.overflowLabel;
+        else item.overflowLabel = { ...label, x: (cutX + tailRight) / 2 };
+    }
+
+    /**
+     * A group or parallel that crosses the start bound: its box starts at
+     * the cut, open on the left, and its header (title, `after:` glyph)
+     * starts there with it; an overrun that started before the cut is
+     * clipped to it.
+     */
+    private clipContainerLeft(c: PositionedGroup | PositionedParallel, cutX: number): void {
+        const delta = cutX - c.box.x;
+        c.box.width -= delta;
+        c.box.x = cutX;
+        c.cutLeft = true;
+        for (const pin of c.inlineDatePins ?? []) {
+            if (pin.side === 'after')
+                pin.glyphTopLeft = { ...pin.glyphTopLeft, x: pin.glyphTopLeft.x + delta };
+        }
+        if (c.overrun) {
+            if (c.overrun.x < cutX) c.overrun.x = cutX;
+            const caption = c.overrun.caption;
+            if (caption) {
+                const textWidth = estimateTextWidth(
+                    caption.text,
+                    CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX,
+                );
+                if (caption.rightX - textWidth < c.box.x) delete c.overrun.caption;
+            }
+        }
     }
 
     /**
@@ -390,10 +682,10 @@ class Cutter {
      * footnote run, the `before:` glyph, the overrun caption) move left with
      * it; its overrun goes when it starts past the cut.
      */
-    private clipContainer(c: PositionedGroup | PositionedParallel): void {
+    private clipContainer(c: PositionedGroup | PositionedParallel, cutX: number): void {
         const oldRight = c.box.x + c.box.width;
-        const delta = this.x - oldRight;
-        c.box.width = this.x - c.box.x;
+        const delta = cutX - oldRight;
+        c.box.width = cutX - c.box.x;
         c.cutRight = true;
         if (c.headerFootnotes) c.headerFootnotes.rightX += delta;
         for (const pin of c.inlineDatePins ?? []) {
@@ -401,7 +693,7 @@ class Cutter {
                 pin.glyphTopLeft = { ...pin.glyphTopLeft, x: pin.glyphTopLeft.x + delta };
         }
         if (c.overrun) {
-            if (c.overrun.x >= this.x - CUT_EPSILON_PX) {
+            if (c.overrun.x >= cutX - CUT_EPSILON_PX) {
                 delete c.overrun;
             } else if (c.overrun.caption) {
                 const caption = { ...c.overrun.caption, rightX: c.overrun.caption.rightX + delta };
@@ -497,7 +789,9 @@ function dropContainer(c: PositionedGroup | PositionedParallel, dropped: Set<str
  * the same fit placement used (`measureItemCaption`: same metrics, wrap and
  * line limit). Rows are not repacked and the bar keeps its height, so the
  * refit never has more lines than the bar had: what does not fit ends in an
- * ellipsis on the last line. The meta line is never wrapped or truncated, as
+ * ellipsis on the last line. A sliver, a visible part the fit would spill
+ * the caption of and too narrow for even the title's first word, spills it
+ * instead (`spillCutCaption`, specs/render-from.md Q1). The meta line is never wrapped or truncated, as
  * in the uncut layout, and the chips are dealt with by `clipItem`.
  */
 function refitInBarCaption(item: PositionedItem): void {
@@ -536,6 +830,15 @@ function refitInBarCaption(item: PositionedItem): void {
     // The first line stays clear of the cluster; the others use the inner width.
     const inner = Math.max(0, width - measured.leftInset - TEXT_INSET_PX);
     const first = Math.max(0, width - measured.leftInset - reserve);
+    // A sliver (Q1): the fit spills the caption and the visible part can't
+    // hold even its first word, so an ellipsis would leave a letter or two.
+    if (measured.fit.textSpills && !item.stretches) {
+        const firstWord = (titleBreakLines(item.title)?.[0] ?? item.title).trim().split(/\s+/)[0];
+        if (estimateTextWidth(firstWord, ITEM_CAPTION_TITLE_FONT_SIZE_PX) + lead > first) {
+            spillCutCaption(item);
+            return;
+        }
+    }
     let lines: string[];
     let truncated = false;
     const refit = resolveCaptionTitleLines(item.title, measured.fit, false);
@@ -570,6 +873,58 @@ function refitInBarCaption(item: PositionedItem): void {
     if (lines.length === oldLines.length && lines.every((line, n) => line === oldLines[n])) return;
     item.titleLines = lines;
     if (truncated) item.titleTruncated = true;
+}
+
+/**
+ * A sliver at a cut (specs/render-from.md Q1): the visible part of a clipped
+ * bar is narrower than its caption needs, so the caption leaves the bar the
+ * way a short bar's does, into a spill column right of the visible part,
+ * with the decorations the bar can no longer hold (the link tile, the
+ * footnote run, the status dot), laid out by placement's own
+ * `layoutSpillCluster`. On a right cut that column runs past the cut line,
+ * and `fitCaption` ellipsizes it past the overhang budget. The renderer
+ * draws it as any spilled caption (`textSpills`).
+ */
+function spillCutCaption(item: PositionedItem): void {
+    const width = item.box.width;
+    const barRightX = item.box.x + width;
+    const lead = entityIconLeadPx(item.icon, ITEM_TITLE_ICON_SIZE_PX);
+    const hasStatusDot = !item.statusHidden;
+    const hasLinkIcon = !!item.linkIcon && item.linkIcon !== 'none';
+    const iconSpills = hasLinkIcon && (item.iconSpills || itemLinkIconSpills(width, hasStatusDot));
+    const lines = resolveCaptionTitleLines(
+        item.title,
+        { textSpills: true, titleLines: [item.title] },
+        true,
+    );
+    const captionWidth = Math.max(estimateItemTitleWidth(lines, lead), itemMetaWidth(item));
+    const run = itemFootnoteRun({
+        numbers: item.footnoteIndicators,
+        barWidth: width,
+        hasLinkIcon: hasLinkIcon && !iconSpills,
+        hasAfterGlyph: item.inlineDatePins?.some((p) => p.side === 'after') ?? false,
+        hasBeforeGlyph: item.inlineDatePins?.some((p) => p.side === 'before') ?? false,
+        hasStatusDot,
+    });
+    const footnoteSpills = run !== undefined && (item.footnoteSpillStartX !== null || run.spills);
+    const dotSpills = hasStatusDot && (item.dotSpills || width < MIN_BAR_WIDTH_FOR_DOT_PX);
+    const spill = layoutSpillCluster({
+        barRightX,
+        iconSpills,
+        captionWidth,
+        footnoteWidth: footnoteSpills && run ? run.width : 0,
+        dotSpills,
+    });
+    item.textSpills = true;
+    item.iconSpills = iconSpills;
+    item.dotSpills = dotSpills;
+    item.footnoteSpills = footnoteSpills;
+    item.iconSpillX = spill.iconSpillX;
+    item.footnoteSpillStartX = spill.footnoteSpillStartX;
+    item.dotSpillCx = spill.dotSpillCx;
+    item.decorationsRightX = Math.max(barRightX, spill.rightX);
+    item.titleLines = lines;
+    delete item.titleTruncated;
 }
 
 /**
@@ -660,34 +1015,42 @@ function keepDatedMarker(
 ): boolean {
     if (id === undefined) return true;
     const date = parseIsoDate(propValue(decls?.get(id)?.properties ?? [], 'date'));
-    if (!date || date <= cut.until) return true;
+    if (!date) return true;
+    // On the start bound's side the axis's first day decides: a hidden
+    // weekend day before a Monday start has no day of its own to draw on.
+    const outside =
+        (cut.right !== undefined && date > cut.right.until) ||
+        (cut.left !== undefined && date < cut.left.startDate);
+    if (!outside) return true;
     dropped.add(id);
     return false;
 }
 
-/** Whether to keep an after-only milestone at `x`: on or before the cut line. */
+/** Whether to keep an after-only milestone at `x`: inside the cut lines. */
 function keepPoint(x: number, id: string | undefined, cut: CutPlan, dropped: Set<string>): boolean {
-    if (x <= cut.x + CUT_EPSILON_PX) return true;
+    if (insideX(x, cut)) return true;
     if (id !== undefined) dropped.add(id);
     return false;
 }
 
-function cutPredecessorPoints(a: PositionedAnchor, cutX: number): void {
-    a.predecessorPoints = a.predecessorPoints.filter((p) => p.x <= cutX + CUT_EPSILON_PX);
+function cutPredecessorPoints(a: PositionedAnchor, cut: CutPlan): void {
+    a.predecessorPoints = a.predecessorPoints.filter((p) => insideX(p.x, cut));
 }
 
 /**
- * A region milestone kept: its slack arrows past the cut go, and a slipped
- * diamond past it too, its label moving back with it to the planned diamond.
+ * A region milestone kept: its slack arrows outside the window go, and a
+ * slipped diamond past the right cut too, its label moving back with it to
+ * the planned diamond.
  */
-function cutPositionedMilestone(m: PositionedMilestone, cutX: number): void {
-    if (m.slip && m.slip.x > cutX + CUT_EPSILON_PX) {
+function cutPositionedMilestone(m: PositionedMilestone, cut: CutPlan): void {
+    const cutX = cut.right?.x;
+    if (cutX !== undefined && m.slip && m.slip.x > cutX + CUT_EPSILON_PX) {
         const back = m.center.x - m.slip.x;
         delete m.slip;
         m.labelBox = { ...m.labelBox, x: m.labelBox.x + back };
     }
     if (m.slackArrows) {
-        const arrows = m.slackArrows.filter((a) => a.x <= cutX + CUT_EPSILON_PX);
+        const arrows = m.slackArrows.filter((a) => insideX(a.x, cut));
         if (arrows.length > 0) m.slackArrows = arrows;
         else delete m.slackArrows;
     }
@@ -709,19 +1072,20 @@ function setOrDelete<K extends 'anchors' | 'milestones' | 'edges'>(
 // ---- Part b: what finalize built ------------------------------------------
 
 /**
- * The cut's second step, after the footnote panel: the waves left out past
- * the cutoff and clipped across it (columns, strip boxes, boundaries,
- * crossings), the anchors dated past it, the dependency edges whose source
- * is past it (an edge to a target past it ends at the cut as a stub with no
- * head), isolated region boxes ended at the cut, and the footnote entries
- * whose every host was left out (the others keep their numbers). The uncut
+ * The cut's second step, after the footnote panel: the waves left out
+ * outside the window and clipped across a bound (columns, strip boxes,
+ * boundaries, crossings), the anchors dated outside it, the dependency
+ * edges cut at the bounds (`cutEdges`), isolated region boxes ended at the
+ * right cut and started at the left one, and the footnote entries whose
+ * every host was left out (the others keep their numbers). The uncut
  * waves' insights are taken first.
  */
 export function cutModel(fx: FinalizeContext): boolean {
     const cut = fx.cut;
     if (!cut) return false;
     const { draft, resolved, chart } = fx;
-    const cutX = cut.x;
+    const r = cut.right?.x;
+    const l = cut.left?.x;
     collectWaveInsightData(
         chart.waveSolve,
         draft.waves?.waves ?? [],
@@ -732,21 +1096,40 @@ export function cutModel(fx: FinalizeContext): boolean {
     const built = draft.waves;
     if (built) {
         built.waves = built.waves.filter((w) => {
-            if (w.startX < cutX - CUT_EPSILON_PX) return true;
-            cut.dropped.main.add(w.id);
-            return false;
+            const inside =
+                (r === undefined || w.startX < r - CUT_EPSILON_PX) &&
+                (l === undefined || w.endX > l + CUT_EPSILON_PX);
+            if (!inside) cut.dropped.main.add(w.id);
+            return inside;
         });
         for (const w of built.waves) {
-            if (w.empty || w.endX <= cutX + CUT_EPSILON_PX) continue;
-            w.columnBox.width = cutX - w.columnBox.x;
-            w.strip.box.width = cutX - w.strip.box.x;
-            w.cutRight = true;
+            if (w.empty) continue;
+            if (r !== undefined && w.endX > r + CUT_EPSILON_PX) {
+                w.columnBox.width = r - w.columnBox.x;
+                w.strip.box.width = r - w.strip.box.x;
+                w.cutRight = true;
+            }
+            if (l !== undefined && w.startX < l - CUT_EPSILON_PX) {
+                for (const box of [w.columnBox, w.strip.box]) {
+                    if (box.x >= l) continue;
+                    box.width = box.x + box.width - l;
+                    box.x = l;
+                }
+                w.cutLeft = true;
+            }
         }
-        built.boundaries = built.boundaries.filter((b) => b.x < cutX - WAVE_EDGE_TOLERANCE_PX);
-        built.crossings = built.crossings.filter((c) => c.x < cutX - CUT_EPSILON_PX);
+        built.boundaries = built.boundaries.filter(
+            (b) =>
+                (r === undefined || b.x < r - WAVE_EDGE_TOLERANCE_PX) &&
+                (l === undefined || b.x > l + WAVE_EDGE_TOLERANCE_PX),
+        );
+        const crossingInside = (c: { x: number }): boolean =>
+            (r === undefined || c.x < r - CUT_EPSILON_PX) &&
+            (l === undefined || c.x > l + CUT_EPSILON_PX);
+        built.crossings = built.crossings.filter(crossingInside);
         for (const inc of chart.includes) {
             if (!inc.waveCrossings) continue;
-            const kept = inc.waveCrossings.filter((c) => c.x < cutX - CUT_EPSILON_PX);
+            const kept = inc.waveCrossings.filter(crossingInside);
             if (kept.length > 0) inc.waveCrossings = kept;
             else delete inc.waveCrossings;
         }
@@ -756,17 +1139,28 @@ export function cutModel(fx: FinalizeContext): boolean {
     draft.anchors = anchors.filter((a) =>
         keepDatedMarker(a.id, resolved.content.anchors, cut, cut.dropped.main),
     );
-    for (const a of draft.anchors) cutPredecessorPoints(a, cutX);
+    for (const a of draft.anchors) cutPredecessorPoints(a, cut);
 
-    draft.edges = cutEdges(draft.edges ?? [], cutX, cut.clipped.main);
+    draft.edges = cutEdges(draft.edges ?? [], cut, cut.clipped.main, cut.dropped.main);
     chart.includes.forEach((inc, i) => {
         if (inc.edges) {
-            setOrDelete(inc, 'edges', cutEdges(inc.edges, cutX, cut.clipped.regions[i]));
+            setOrDelete(
+                inc,
+                'edges',
+                cutEdges(inc.edges, cut, cut.clipped.regions[i], cut.dropped.regions[i]),
+            );
         }
-        if (inc.box.x + inc.box.width > cutX + CUT_EPSILON_PX) {
-            inc.box.width = Math.max(0, cutX - inc.box.x);
+        if (r !== undefined && inc.box.x + inc.box.width > r + CUT_EPSILON_PX) {
+            inc.box.width = Math.max(0, r - inc.box.x);
             for (const lane of inc.nestedSwimlanes) lane.box.width = inc.box.width;
             inc.cutRight = true;
+        }
+        // The region's border opens at the left cut and its label tab moves
+        // there; its lanes keep their tabs left of the axis, as a main lane does.
+        if (l !== undefined && inc.box.x < l - CUT_EPSILON_PX) {
+            inc.box.width = Math.max(0, inc.box.x + inc.box.width - l);
+            inc.box.x = l;
+            inc.cutLeft = true;
         }
     });
 
@@ -775,37 +1169,62 @@ export function cutModel(fx: FinalizeContext): boolean {
 }
 
 /**
- * The edges kept at the cut: an edge whose source is at or past it, or ends
- * past it (`clipped`, a bar or container the cut clipped), is left out; one
- * that crosses it ends there, a stub with no head.
+ * The edges kept at the cut. At the right bound an edge whose source is at
+ * or past it, or ends past it (`clipped`, a bar or container the right cut
+ * clipped), is left out; one that crosses it ends there, a stub with no
+ * head. At the left bound an edge whose target is left out (`dropped`) or
+ * ends before it is left out; one from before it enters at the cut on its
+ * uncut route, keeping its head.
  */
 export function cutEdges(
     edges: PositionedDependencyEdge[],
-    cutX: number,
+    cut: CutPlan,
     clipped: ReadonlySet<string> = new Set(),
+    dropped: ReadonlySet<string> = new Set(),
 ): PositionedDependencyEdge[] {
     const out: PositionedDependencyEdge[] = [];
+    const leftX = cut.left?.x;
+    const cutX = cut.right?.x;
     for (const edge of edges) {
-        const pts = edge.waypoints;
-        if (clipped.has(edge.fromId)) continue;
-        if (pts.length === 0 || pts[0].x >= cutX - CUT_EPSILON_PX) continue;
-        const kept = [pts[0]];
-        let crosses = false;
-        for (let i = 1; i < pts.length; i++) {
-            const a = pts[i - 1];
-            const b = pts[i];
-            if (b.x <= cutX + CUT_EPSILON_PX) {
-                kept.push(b);
-                continue;
+        if (leftX !== undefined) {
+            if (dropped.has(edge.toId)) continue;
+            const pts = edge.waypoints;
+            const last = pts[pts.length - 1];
+            if (!last || last.x <= leftX + CUT_EPSILON_PX) continue;
+            // From the last point before the cut, the edge enters at it.
+            let k = -1;
+            for (let i = 0; i < pts.length; i++) {
+                if (pts[i].x < leftX - CUT_EPSILON_PX) k = i;
             }
-            const t = (cutX - a.x) / (b.x - a.x);
-            kept.push({ x: cutX, y: a.y + (b.y - a.y) * t });
-            crosses = true;
-            break;
+            if (k >= 0) {
+                const a = pts[k];
+                const b = pts[k + 1];
+                const t = (leftX - a.x) / (b.x - a.x);
+                edge.waypoints = [{ x: leftX, y: a.y + (b.y - a.y) * t }, ...pts.slice(k + 1)];
+            }
         }
-        if (crosses) {
-            edge.waypoints = kept;
-            edge.head = 'none';
+        if (cutX !== undefined) {
+            const pts = edge.waypoints;
+            if (clipped.has(edge.fromId)) continue;
+            if (pts.length === 0 || pts[0].x >= cutX - CUT_EPSILON_PX) continue;
+            const kept = [pts[0]];
+            let crosses = false;
+            for (let i = 1; i < pts.length; i++) {
+                const a = pts[i - 1];
+                const b = pts[i];
+                if (b.x <= cutX + CUT_EPSILON_PX) {
+                    kept.push(b);
+                    continue;
+                }
+                const t = (cutX - a.x) / (b.x - a.x);
+                kept.push({ x: cutX, y: a.y + (b.y - a.y) * t });
+                crosses = true;
+                break;
+            }
+            if (crosses) {
+                edge.waypoints = kept;
+                edge.head = 'none';
+            }
         }
         out.push(edge);
     }
@@ -855,7 +1274,9 @@ function cutFootnotes(fx: FinalizeContext, cut: CutPlan): void {
  * The lanes and regions the dependency edges route around under a cut: the
  * uncut ones (`CutPlan.routing`), with the widths f4 gave the kept ones (a
  * lane band spans the canvas, a region is fitted to it), so the routes left
- * of the cut are the uncut render's.
+ * of the cut are the uncut render's. Under a left cut the lanes and regions
+ * reach left by the start bound's shift, as they do in the uncut render,
+ * which placement translated left by it.
  */
 export function routingLanes(
     fx: FinalizeContext,
@@ -863,11 +1284,13 @@ export function routingLanes(
 ): { swimlanes: PositionedSwimlane[]; includes: PositionedIncludeRegion[] } {
     const routing = cut.routing;
     if (!routing) return { swimlanes: fx.chart.swimlanes, includes: fx.chart.includes };
+    const shift = cut.left ? fx.measured.axis.shiftX : 0;
     const widths = (uncut: PositionedSwimlane[], kept: PositionedSwimlane[]): void => {
         uncut.forEach((lane, i) => {
             const k = kept[i];
             if (!k) return;
-            lane.box.width = k.box.width;
+            lane.box.x = k.box.x - shift;
+            lane.box.width = k.box.width + shift;
             widths(lane.nested, k.nested);
         });
     };
@@ -875,7 +1298,7 @@ export function routingLanes(
     routing.includes.forEach((inc, i) => {
         const k = fx.chart.includes[i];
         if (!k) return;
-        inc.box = { ...k.box };
+        inc.box = { ...k.box, x: k.box.x - shift, width: k.box.width + shift };
         widths(inc.nestedSwimlanes, k.nestedSwimlanes);
     });
     return routing;

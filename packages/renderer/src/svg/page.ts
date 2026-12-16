@@ -21,7 +21,7 @@ import type {
     PageSlice,
     Point,
     PositionedAnchor,
-    PositionedCut,
+    PositionedCutRight,
     PositionedDependencyEdge,
     PositionedFootnoteArea,
     PositionedIncludeRegion,
@@ -66,7 +66,7 @@ export const PAGE_BREAK_DASH = '4 3';
  * the page's own span, so each slice has its own segment.
  */
 export function renderCutLine(
-    cut: PositionedCut,
+    cut: Pick<PositionedCutRight, 'x'>,
     topY: number,
     bottomY: number,
     palette: Theme,

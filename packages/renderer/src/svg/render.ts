@@ -198,9 +198,9 @@ export async function renderSvgLayers(
     // captions, so a caption that overhangs the cut is never struck through
     // and a bar's open end meets the line. A paged export's page model has
     // its own span, so each page gets its own segment.
-    if (model.cut) {
+    if (model.cut?.right) {
         const t = model.timeline;
-        parts.push(renderCutLine(model.cut, t.tickPanelY, t.box.y + t.box.height, palette));
+        parts.push(renderCutLine(model.cut.right, t.tickPanelY, t.box.y + t.box.height, palette));
     }
 
     // Dependency arrows go BEFORE swimlane / item content: their legs

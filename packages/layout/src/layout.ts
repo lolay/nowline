@@ -65,6 +65,17 @@ export interface LayoutOptions {
      * `layoutRoadmap` throws `CutoffBeforeStartError`.
      */
     until?: Date;
+    /**
+     * Start the render at this date, inclusive: the first day drawn (UTC
+     * midnight; specs/render-from.md). The whole roadmap is scheduled and
+     * placed as usual, on a scale whose origin is the start bound, then
+     * what lies wholly before it is left out and what crosses it is clipped
+     * (`PositionedRoadmap.cut.left`). It only trims the axis: on or before
+     * the natural start there is no cut, and the model is the uncut one.
+     * After `until` `layoutRoadmap` throws `StartBoundAfterCutoffError`;
+     * after the axis's end, `StartBoundAfterEndError`.
+     */
+    from?: Date;
 }
 
 /**
@@ -85,6 +96,42 @@ export class CutoffBeforeStartError extends Error {
     }
 }
 
+/**
+ * `LayoutOptions.from` falls after the end of the uncut axis (its natural
+ * end, or where finalize extends it for a spilled caption or a diamond on
+ * the last day). It carries both dates so a surface can word its own
+ * message (the CLI: `nowline: --from 2028-03-01 is after the roadmap's end,
+ * 2027-12-31`).
+ */
+export class StartBoundAfterEndError extends Error {
+    constructor(
+        /** The start bound as given (UTC midnight). */
+        readonly from: Date,
+        /** The last day of the uncut axis (UTC midnight, inclusive). */
+        readonly end: Date,
+    ) {
+        super(`the start bound ${isoDay(from)} is after the roadmap's end, ${isoDay(end)}`);
+        this.name = 'StartBoundAfterEndError';
+    }
+}
+
+/**
+ * `LayoutOptions.from` falls after `LayoutOptions.until`: the window would
+ * hold no day. Surfaces check this before layout as well, to name the
+ * config file a value came from; layout checks it as the last line.
+ */
+export class StartBoundAfterCutoffError extends Error {
+    constructor(
+        /** The start bound as given (UTC midnight). */
+        readonly from: Date,
+        /** The cutoff as given (UTC midnight). */
+        readonly until: Date,
+    ) {
+        super(`the start bound ${isoDay(from)} is after the cutoff ${isoDay(until)}`);
+        this.name = 'StartBoundAfterCutoffError';
+    }
+}
+
 function isoDay(date: Date): string {
     return date.toISOString().slice(0, 10);
 }
@@ -102,6 +149,9 @@ export function layoutRoadmap(
     // carries the plan (`schedule.plan`, undefined without waves); engine A
     // reads it for the barrier passes and the date window is a projection of
     // the schedule.
+    if (options.from && options.until && utcDay(options.from) > utcDay(options.until)) {
+        throw new StartBoundAfterCutoffError(utcDay(options.from), utcDay(options.until));
+    }
     const schedule =
         options.schedule?.resolved === resolved
             ? options.schedule

@@ -359,8 +359,8 @@ describe('render cutoff over the fixture corpus', () => {
             const until = midpoint(full);
             const cut = await layoutSample(spec, { today, until });
             expect(cut.cut, 'the midpoint cutoff cuts').toBeDefined();
-            if (!cut.cut) return;
-            const cutX = cut.cut.x;
+            if (!cut.cut?.right) return;
+            const cutX = cut.cut.right.x;
             const cutSvg = await renderSvg(cut);
 
             // Nothing drawn passes the canvas.
