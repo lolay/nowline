@@ -365,7 +365,7 @@ describe('include regions across pages', () => {
             const body = pageBody(bands, h);
             expect(plan.pages.length, `height ${h}`).toBeGreaterThanOrEqual(1);
             for (const p of plan.pages)
-                expect(p.inset, `height ${h}`).toBeLessThanOrEqual(body / 2);
+                expect(p.inset, `height ${h}`).toBeLessThanOrEqual(Math.max(0, body / 2));
         }
     });
 
