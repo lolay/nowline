@@ -1,6 +1,6 @@
 # Paged export refinements: include regions, footnote flow, a text-size floor
 
-Status: draft, 2026-12-16. Next: the Owner's review. Owner: needed, approval.
+Status: approved 2026-12-16, not started. Owner: not needed. Branch: `run/paged-export-refinements`, cut from `main` once this spec merges.
 Run branch: `run/paged-export-refinements`
 Root: none yet
 Handle: kestrel
@@ -80,6 +80,7 @@ Modifies:
 
 Recommended: personal-plan-orchestrate, Opus high. One repo, 2 PRs (one per milestone: PR 1 is a visual change with its own gate, PR 2 a public-surface change), 8 steps (7 exec, 1 fast), no [deep] or [xdeep]. The two PRs share only `specs/paged-export.md`, so they build at once; m1 stops at s1 for the visual gate while m2 goes on (rule 2).
 Runner-up: two Execute sessions on Sonnet high, one per PR, started by hand in order (PR 2 after PR 1 merges). About half the cost (no root), but serial, and the visual-gate stop then idles its session.
+Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 
 ## PRs
 
