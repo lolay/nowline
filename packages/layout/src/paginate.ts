@@ -358,24 +358,47 @@ function rank(y: number, shape: BlockShape): Cut {
 
 // ---- Continuations --------------------------------------------------------
 
-/** The lanes (with a tab) and regions a cut at `y` passes through, outermost first. */
+/**
+ * The lanes (with a tab) and regions a cut at `y` passes through, outermost
+ * first. A lane inside a region with nothing left below the cut (the cut fell
+ * in its bottom padding) is no host: its tab would sit over nothing (m4.20 D4).
+ */
 export function continuedHosts(model: PositionedRoadmap, y: number): ContinuedHost[] {
     const inside = (b: BoundingBox): boolean => b.y < y && y < bottomOf(b);
     const hosts: ContinuedHost[] = [];
-    const walk = (lanes: PositionedSwimlane[]): void => {
+    const walk = (lanes: PositionedSwimlane[], inRegion: boolean): void => {
         for (const lane of lanes) {
             if (!inside(lane.box)) continue;
-            if (lane.tab) hosts.push({ kind: 'lane', lane });
-            walk(lane.nested);
+            if (lane.tab && !(inRegion && !hasContentBelow(lane, y))) {
+                hosts.push({ kind: 'lane', lane });
+            }
+            walk(lane.nested, inRegion);
         }
     };
-    walk(model.swimlanes);
+    walk(model.swimlanes, false);
     for (const region of model.includes) {
         if (!inside(region.box)) continue;
         hosts.push({ kind: 'region', region });
-        walk(region.nestedSwimlanes);
+        walk(region.nestedSwimlanes, true);
     }
     return hosts;
+}
+
+/** True when a lane, or a lane nested in it, has an item or container reaching below `y`. */
+function hasContentBelow(lane: PositionedSwimlane, y: number): boolean {
+    const below = (c: PositionedTrackChild): boolean =>
+        c.kind === 'item' ? itemSpan(c).bottom > y : bottomOf(c.box) > y;
+    return lane.children.some(below) || lane.nested.some((n) => hasContentBelow(n, y));
+}
+
+/**
+ * The height of a region's repeated head on a continuation: its chrome and
+ * marker row, down to the first nested lane's top (m4.20 D2).
+ */
+export function regionContinuationBand(region: PositionedIncludeRegion): number {
+    const lanes = region.nestedSwimlanes;
+    if (lanes.length === 0) return 0;
+    return Math.max(0, Math.min(...lanes.map((l) => l.box.y)) - region.box.y);
 }
 
 /** The model x-range of a continued host's repeated tab. */
@@ -390,15 +413,22 @@ export function hostTabSpan(host: ContinuedHost): { x0: number; x1: number } {
 }
 
 /**
- * How far the slice starting at `cut` moves down so the repeated tabs (stacked,
- * outermost first) clear the first content under them.
+ * How far the slice starting at `cut` moves down. A continued region reserves
+ * its head band (chrome and marker row, `regionContinuationBand`), and the
+ * repeated lane tabs (stacked, outermost first, below the band) clear the
+ * first content under them. The region's own tab is part of the band, so it
+ * is not counted among the lane tabs.
  */
 function continuationInset(model: PositionedRoadmap, cut: number): number {
     const hosts = continuedHosts(model, cut);
     if (hosts.length === 0) return 0;
-    const need = PAGE_TAB_TOP_PX + hosts.length * (FRAME_TAB_HEIGHT_PX + PAGE_TAB_GAP_PX);
-    const x0 = Math.min(...hosts.map((h) => hostTabSpan(h).x0));
-    const x1 = Math.max(...hosts.map((h) => hostTabSpan(h).x1));
+    const region = hosts.find((h) => h.kind === 'region');
+    const band = region ? regionContinuationBand(region.region) : 0;
+    const laneHosts = hosts.filter((h) => h.kind === 'lane');
+    if (laneHosts.length === 0) return Math.ceil(band);
+    const need = PAGE_TAB_TOP_PX + laneHosts.length * (FRAME_TAB_HEIGHT_PX + PAGE_TAB_GAP_PX);
+    const x0 = Math.min(...laneHosts.map((h) => hostTabSpan(h).x0));
+    const x1 = Math.max(...laneHosts.map((h) => hostTabSpan(h).x1));
     let firstTop = Number.POSITIVE_INFINITY;
     const visit = (c: PositionedTrackChild): void => {
         if (c.kind === 'item') {
@@ -420,7 +450,7 @@ function continuationInset(model: PositionedRoadmap, cut: number): number {
     };
     lanes(model.swimlanes);
     for (const r of model.includes) lanes(r.nestedSwimlanes);
-    return Math.max(0, Math.ceil(need - (firstTop - cut)));
+    return Math.ceil(band + Math.max(0, need - (firstTop - cut)));
 }
 
 // ---- Footnotes ------------------------------------------------------------

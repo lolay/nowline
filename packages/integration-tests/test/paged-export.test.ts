@@ -4,8 +4,10 @@
 // every item lands on exactly one page, every footnote on exactly one page;
 // and a plan of one page renders byte for byte as `renderSvg`.
 
-import { readdirSync } from 'node:fs';
+import { promises as fs, readdirSync } from 'node:fs';
 import * as path from 'node:path';
+import { inflateRawSync } from 'node:zlib';
+import { exportDocument } from '@nowline/export';
 import {
     itemSpan,
     type PagePlan,
@@ -18,6 +20,7 @@ import {
 } from '@nowline/layout';
 import { renderPageSvgs, renderSvg } from '@nowline/renderer';
 import { describe, expect, it } from 'vitest';
+import { buildInputs, createNodeHost } from '../determinism/node-surface.js';
 import { layoutSample, type SampleSpec } from './snapshot.helpers.js';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
@@ -222,3 +225,179 @@ describe('page SVGs', () => {
         expect(svgs.some((s) => s.includes('<title>Platform (suite)</title>'))).toBe(true);
     });
 });
+
+// ---- Include regions across pages (m4.20 D2 to D4) --------------------------
+
+/** The `d` of every region border a page break opens, with its `data-page-break` value. */
+function openBorders(svg: string): Array<{ d: string; open: string }> {
+    const out: Array<{ d: string; open: string }> = [];
+    for (const m of svg.matchAll(/<path ([^>]*?)data-page-break="(top|bottom|both)"[^>]*>/g)) {
+        const d = /d="([^"]*)"/.exec(m[1])?.[1];
+        if (d) out.push({ d, open: m[2] });
+    }
+    return out;
+}
+
+/** The y of each horizontal run (`H`) in a border path, and the lowest and highest y it reaches. */
+function borderRuns(d: string): { hs: number[]; minY: number; maxY: number } {
+    const tokens = d.match(/[MHVAZ]|-?\d+(?:\.\d+)?/g) ?? [];
+    const hs: number[] = [];
+    const ys: number[] = [];
+    let y = 0;
+    for (let i = 0; i < tokens.length; i++) {
+        const t = tokens[i];
+        if (t === 'M') {
+            y = Number(tokens[i + 2]);
+            ys.push(y);
+        } else if (t === 'V') {
+            y = Number(tokens[i + 1]);
+            ys.push(y);
+        } else if (t === 'H') {
+            hs.push(y);
+        } else if (t === 'A') {
+            y = Number(tokens[i + 7]);
+            ys.push(y);
+        }
+    }
+    return { hs, minY: Math.min(...ys), maxY: Math.max(...ys) };
+}
+
+describe('include regions across pages', () => {
+    it('repeats the markers and opens the border at every cut, over the corpus', async () => {
+        let regionPages = 0;
+        for (const spec of fixtures()) {
+            const model = await tryLayout(spec);
+            if (!model || model.includes.length === 0) continue;
+            const { laneTop } = pageBands(model);
+            const tall = model.height - laneTop;
+            for (const share of [0.3, 0.5, 0.8]) {
+                const label = `${spec.sourceFile} @${share}`;
+                const plan = paginate(model, { pageHeightPx: laneTop + 60 + tall * share });
+                const svgs = await renderPageSvgs(model, plan);
+                for (const [i, page] of plan.pages.entries()) {
+                    const borders = openBorders(svgs[i]);
+                    let cutRegions = 0;
+                    for (const r of model.includes) {
+                        const bottom = r.box.y + r.box.height;
+                        const overlaps = page.y0 < bottom && page.y1 > r.box.y;
+                        if (!overlaps) continue;
+                        const openTop = r.box.y < page.y0;
+                        const openBottom = bottom > page.y1;
+                        if (openTop || openBottom) cutRegions++;
+                        if (!openTop) continue;
+                        // The slice starts inside the region: every marker is drawn once.
+                        regionPages++;
+                        for (const kind of ['anchor', 'milestone'] as const) {
+                            const markersOf = (m: {
+                                anchors?: Array<{ id?: string }>;
+                                milestones?: Array<{ id?: string }>;
+                            }): Array<{ id?: string }> =>
+                                (kind === 'anchor' ? m.anchors : m.milestones) ?? [];
+                            for (const m of markersOf(r)) {
+                                if (m.id === undefined) continue;
+                                // The host's own marker of that id is on every page, and so is
+                                // every other region's that the page shows.
+                                const drawn =
+                                    markersOf(model).filter((h) => h.id === m.id).length +
+                                    model.includes
+                                        .filter(
+                                            (o) =>
+                                                page.y0 < o.box.y + o.box.height &&
+                                                page.y1 > o.box.y,
+                                        )
+                                        .flatMap(markersOf)
+                                        .filter((o) => o.id === m.id).length;
+                                const tag = `data-id="${m.id}" data-layer="${kind}"`;
+                                const n = svgs[i].split(tag).length - 1;
+                                expect(n, `${label} page ${i}: ${kind} ${m.id}`).toBe(drawn);
+                            }
+                        }
+                    }
+                    // Every cut region has a border path that says which sides are open.
+                    expect(borders.length, `${label} page ${i}: open borders`).toBe(cutRegions);
+                    for (const b of borders) {
+                        const { hs, minY, maxY } = borderRuns(b.d);
+                        if (b.open === 'both') expect(hs, `${label} page ${i}`).toHaveLength(0);
+                        if (b.open === 'top') expect(hs, `${label} page ${i}`).not.toContain(minY);
+                        if (b.open === 'bottom') {
+                            expect(hs, `${label} page ${i}`).not.toContain(maxY);
+                        }
+                        expect(hs.length, `${label} page ${i}`).toBe(b.open === 'both' ? 0 : 1);
+                    }
+                }
+            }
+        }
+        expect(regionPages).toBeGreaterThan(0);
+    }, 120_000);
+
+    it('keeps a region that fits a page whole, with its plain border', async () => {
+        const model = await layoutSample({
+            name: 'paged-isolate',
+            sourceFile: 'isolate-include.nowline',
+            dir: 'examples',
+            theme: 'light',
+        });
+        const plan = paginate(model, { pageHeightPx: model.height * 2 });
+        const [svg] = await renderPageSvgs(model, plan);
+        expect(openBorders(svg)).toHaveLength(0);
+        expect(svg).toContain('rx="8" ry="8"');
+    });
+
+    it('draws the repeated head on every slide of tests/paged-include.nowline', async () => {
+        const file = path.join(REPO_ROOT, 'tests', 'paged-include.nowline');
+        const source = await fs.readFile(file, 'utf-8');
+        const inputs = {
+            ...(await buildInputs({
+                id: 'paged-include',
+                sourceFile: 'paged-include.nowline',
+                dir: 'tests',
+                theme: 'light',
+                browser: false,
+            })),
+            today: new Date(Date.UTC(2026, 0, 5)),
+            margin: 'title-and-content',
+        };
+        const bytes = await exportDocument(
+            source,
+            'pptx',
+            inputs,
+            createNodeHost(path.dirname(file)),
+        );
+        const slides = unzipText(bytes, /^ppt\/slides\/slide(\d+)\.xml$/);
+        // The Core lane's slide, then the region over six slides (m4.20 D2).
+        expect(slides).toHaveLength(7);
+        expect(slides[0]).not.toContain('Partner beta');
+        slides.slice(1).forEach((xml, i) => {
+            expect(xml.split('Partner beta').length - 1, `slide ${i + 2}`).toBe(1);
+            expect(xml, `slide ${i + 2}`).toContain('Partner program');
+        });
+    }, 60_000);
+});
+
+/** The text of the zip entries whose names match `re`, in slide number order. */
+function unzipText(bytes: Uint8Array, re: RegExp): string[] {
+    const buf = Buffer.from(bytes);
+    const end = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    const count = buf.readUInt16LE(end + 10);
+    let at = buf.readUInt32LE(end + 16);
+    const found: Array<{ n: number; text: string }> = [];
+    for (let i = 0; i < count; i++) {
+        const method = buf.readUInt16LE(at + 10);
+        const size = buf.readUInt32LE(at + 20);
+        const nameLen = buf.readUInt16LE(at + 28);
+        const extraLen = buf.readUInt16LE(at + 30);
+        const commentLen = buf.readUInt16LE(at + 32);
+        const local = buf.readUInt32LE(at + 42);
+        const name = buf.toString('utf8', at + 46, at + 46 + nameLen);
+        at += 46 + nameLen + extraLen + commentLen;
+        const m = re.exec(name);
+        if (!m) continue;
+        const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+        const data = buf.subarray(start, start + size);
+        found.push({
+            n: Number(m[1]),
+            text: (method === 8 ? inflateRawSync(data) : data).toString('utf8'),
+        });
+    }
+    return found.sort((a, b) => a.n - b.n).map((f) => f.text);
+}
