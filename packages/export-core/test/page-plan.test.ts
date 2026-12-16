@@ -1,7 +1,14 @@
 // The scale and page count of a paged export (specs/paged-export.md D6 steps 1 to 4).
 
 import { describe, expect, it } from 'vitest';
-import { LABEL_PX, PAGE_FLOOR_PT, type PlanPagesInput, planPages } from '../src/page-plan.js';
+import {
+    LABEL_PX,
+    MinTextSizeParseError,
+    PAGE_FLOOR_PT,
+    type PlanPagesInput,
+    parseMinTextSize,
+    planPages,
+} from '../src/page-plan.js';
 
 /** Pages for a roadmap whose lanes pack evenly: `lanesPx` of lanes at `headPx` per page overhead. */
 function evenPacker(lanesPx: number, headPx: number): (pageHeightPx: number) => number {
@@ -121,4 +128,64 @@ describe('planPages', () => {
             /^pptx: labels draw at 4\.1 pt, below the 8 pt floor, because the roadmap is 2,180 px wide; try a wider --page-size, or --width$/,
         );
     });
+});
+
+describe('planPages floorPt', () => {
+    const tall = (over: Partial<PlanPagesInput> = {}): PlanPagesInput =>
+        pdfLetter({ contentHeightPx: 3000, countPages: evenPacker(2900, 100), ...over });
+
+    it('defaults to the format floor', () => {
+        expect(planPages(tall({ floorPt: PAGE_FLOOR_PT.pdf }))).toEqual(planPages(tall()));
+    });
+
+    it('splits into more pages at a raised floor', () => {
+        const base = planPages(tall());
+        const raised = planPages(tall({ floorPt: 9 }));
+        const pages = (r: ReturnType<typeof planPages>) => evenPacker(2900, 100)(r.pageHeightPx);
+        expect(pages(raised)).toBeGreaterThan(pages(base));
+        expect(LABEL_PX * raised.scale).toBeGreaterThanOrEqual(9 - 1e-9);
+    });
+
+    it('splits into fewer pages at a lowered floor', () => {
+        const base = planPages(tall());
+        const lowered = planPages(tall({ floorPt: 3 }));
+        const pages = (r: ReturnType<typeof planPages>) => evenPacker(2900, 100)(r.pageHeightPx);
+        expect(pages(lowered)).toBeLessThan(pages(base));
+    });
+
+    it('names the floor in use in the width notice', () => {
+        const r = planPages(pdfLetter({ contentWidthPx: 2000, floorPt: 7.5 }));
+        expect(r.notices).toEqual([
+            'pdf: labels draw at 2.7 pt, below the 7.5 pt floor, because the roadmap is 2,000 px wide; try a wider --page-size, --orientation landscape, or --width',
+        ]);
+    });
+});
+
+describe('parseMinTextSize', () => {
+    it.each([
+        ['8', 8],
+        ['7.5', 7.5],
+        ['7.5pt', 7.5],
+        ['8PT', 8],
+        [' 6 ', 6],
+        ['.5pt', undefined],
+        ['1', 1],
+        ['24', 24],
+        ['24pt', 24],
+    ])('accepts %s', (input, want) => {
+        if (want === undefined) {
+            expect(() => parseMinTextSize(input)).toThrow(MinTextSizeParseError);
+        } else {
+            expect(parseMinTextSize(input)).toBe(want);
+        }
+    });
+
+    it.each(['', 'x', '0', '0.9', '24.1', '30', '-8', '8px', '8 pt', '1e1', 'NaN', '8pt8'])(
+        'rejects %j with the documented message',
+        (input) => {
+            expect(() => parseMinTextSize(input)).toThrow(
+                `invalid --min-text-size "${input}". Expected a size in points from 1 to 24, like 8 or 7.5pt.`,
+            );
+        },
+    );
 });
