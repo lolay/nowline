@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: running, 2026-12-16 23:11 UTC. PR 1 (#431) reviewed at `14a77c0`, going to ready with its driver. PR 2's driver session_01U87if5zKNVfJWMy32Mafx4 started 23:11 UTC, PENDING (fallback wake in 10 min), for m2.s1, s2, s4 on `feature/m4.23-from-surfaces` (cut from `1bae11c`); m2.s3 (embed) parked on its size budget (C2). PRs 3 and 4 stack on PR 2 once it is built. Next: `PR 2 built`. Owner: not needed until the check-in (C2 parks one step).
+Status: running, 2026-12-16 23:21 UTC. PR 1 (#431) reviewed at `14a77c0`, going to ready with its driver. PR 2's driver session_01U87if5zKNVfJWMy32Mafx4 builds m2.s1, s2, s4 on `feature/m4.23-from-surfaces`; m2.s3 (embed) dropped by the Owner (C2, D5). PRs 3 and 4 stack on PR 2 once it is built. Next: `PR 2 built`. Owner: not needed.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
@@ -234,6 +234,7 @@ Built in m1, used by one window until m4's `split` passes several. The kernel's 
 - **Extending the axis left of the roadmap's start** (aligned windows across files): `from` only trims. Trigger: a request for aligned windows.
 - **Automatic split dates** (one piece per quarter, or as many as the page needs): computes the `split` list. Trigger: a request to split automatically.
 - **Repacking rows** after a cut. Trigger as render-cutoff.md's.
+- **The embed's window** (`from` and `until` in `initialize()`, `render()` and `data-from`/`data-until`, m2.s3): taking the cut out of the bundle's stub list costs about 6 KB gzipped against about 2 KB of headroom (D5). Trigger: an embed user who can't work around it with a smaller roadmap; then raise the budget or load the cut as a lazy chunk.
 - **Relative and period forms** (`2027-Q3`, `-3m`). Trigger: a request; the preview's picker would then grow quarter presets.
 
 ## Shape
@@ -293,6 +294,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 - **D2, reversible (PR 1's driver): the embed bundle brought back under budget by moving cut code behind stubs and dropping text.** PR 1 took the embed to 202.43 KB gzipped, over the unchanged 202 KB budget. `6aa78dd` moves the cut's layout helpers into `phases/cut.ts` (behind `stub-layout-cut`), the open-side shapes into a new `renderer/src/svg/cut-shapes.ts` behind a new `stub-renderer-cut-shapes`, and drops the English text of 25 warning and info codes the embed never surfaces (-1.74 KB); 199.84 KB now. m2.s3 un-stubs the cut for the embed and weighs it against this headroom. Undo: revert `6aa78dd`. PR 1. C1.
 - **D3, reversible: PR 4 stacks on PR 2, not PR 1.** m4.s3 edits the same files as m2.s1 and s2 (`packages/mcp/src/{server,schemas,options,capabilities}.ts`, `packages/vscode-extension/{package.json,src/export/*}`, `specs/{mcp,ide}.md`), so the two can't run side by side; PR 4 cuts from PR 2's built head instead of waiting for PR 2 to merge. Merge order stays 1, 2, 3, 4. Undo: cut PR 4 from PR 1's branch and resolve the MCP and VS Code files at restack.
 - **D4, reversible: PR 1's D4 choice is (a), the shifted scale.** s1 found five absolute-x reads (the lane-tab clamp in `swimlane-node.ts`, the marker estimate pack in `measure.ts`, the wave state origin in `place.ts`, f2's axis extension and `capTimeline`, the edge-routing lanes in `dependency-edges.ts`) and handled each; a corpus check holds every kept element at its full-render x minus one constant. Undo: none needed. PR 1.
+- **D5, reversible (Owner, 2026-12-16): the embed's `from` and `until` are deferred; m2.s3 is dropped from this run.** The answer to C2: the cut would cost about 6 KB against 2 KB of headroom, and an embed user who needs a window can author a smaller roadmap. PR 2 ships MCP, VS Code and the browser pipeline; the embed keeps its cut stubbed. Added to Defer with its trigger. Undo: run m2.s3 as a follow-up with a raised budget or a lazy chunk.
 
 ## Deviations
 
@@ -310,8 +312,8 @@ Note:
 ### C2 The embed's window costs about 6 KB against 2 KB of headroom
 Kind: decision
 Rec: (a) defer the embed's `from` and `until` (m2.s3) to the Defer list, trigger: a request from an embed user; PR 2 ships MCP, VS Code and the browser pipeline (b) raise the embed budget to about 206 KB and run m2.s3 as planned (c) a new step to load the cut as a separate lazy chunk, then m2.s3
-Outcome: pending
-Note:
+Outcome: (a), 2026-12-16; D5
+Note: "C2: a, that's fine, likely they would create a small roadmap with less if they need that. Or can revisit it then."
 
 ## Steps
 
@@ -364,7 +366,7 @@ State: running session_01U87if5zKNVfJWMy32Mafx4 (PR 2's driver), since 2026-12-1
 `from` in `@nowline/browser`'s `renderSource` options; `nowline.preview.from` in `package.json`, `option-resolver.ts`, the preview payload (`preview-panel.ts`, `render-pipeline.ts`) and the export path (`export-targets.ts`, `in-process.ts`), drawn formats only, an untouched setting deferring to the config file; the errors as the preview's error over the last good render. Docs: `specs/ide.md`, `packages/vscode-extension/README.md`, its changelog fragment. Checks: `packages/vscode-extension/test/from.test.ts`, option-resolver and export-config tests, `packages/browser/test/pipeline.test.ts`.
 
 #### ⬜ s3 - [exec] Embed
-State: parked C2. Taking the cut out of the stub list measures about +6.0 KB gzipped against 2.14 KB of headroom after PR 1 (199.86 of 202 KB): about 3.9 KB over.
+State: parked C2 (answered). Dropped by the Owner's answer to C2 (D5): the embed's window is deferred; the measurement was: taking the cut out of the stub list costs about +6.0 KB gzipped against 2.14 KB of headroom after PR 1 (199.86 of 202 KB), about 3.9 KB over. Before: parked C2. Taking the cut out of the stub list measures about +6.0 KB gzipped against 2.14 KB of headroom after PR 1 (199.86 of 202 KB): about 3.9 KB over.
 
 Take the cut out of the bundle's stub list (`scripts/bundle.mjs`, `stub-layout-cut`) and measure the cost against `check-size.mjs`'s budget, recording it in `specs/handoffs/embed-bundle-size-review.md`; `from` and `until` in `initialize()` and `render()` (`index.ts`, `pipeline.ts`); `data-from` and `data-until` read by the auto-scan, winning over `initialize()`, with a `MutationObserver` re-rendering a diagram when either changes (`auto-scan.ts`); the errors shown as the embed's error block. Docs: `packages/embed/README.md`, `specs/embed.md`. Checks: `packages/embed/test/window.test.ts` (options, attributes, attribute change re-renders, the errors), the bundle-size gate. If the cut costs more than the budget's headroom, stop and park it for the Owner with the measured number.
 
