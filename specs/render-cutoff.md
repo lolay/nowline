@@ -1,0 +1,227 @@
+# Stop a render at a date
+
+Status: approved 2026-12-16, not started. Owner: not needed.
+Run branch: `run/render-cutoff`
+Root: none yet
+Handle: godwit
+Budget: about $30 for the run (API-equivalent). Spent: none.
+
+Milestone **m4.21** in [`milestones.md`](./milestones.md). Depends on m4.20 ([`paged-export-refinements.md`](./paged-export-refinements.md), run `kestrel`): its open dashed include-region border at a cut is the drawing this plan's right cut reuses, and both runs edit `renderer/src/svg/{page,include-region}.ts`, the CLI options and the man pages. The m4.19 review (r4, [`paged-export.md`](./paged-export.md) header) is at the Owner's call and doesn't gate this plan.
+
+## Goal
+
+A drawn render can stop at a date. `nowline roadmap.nowline --until 2027-06-30 -o h1.svg` schedules and lays out the whole roadmap as usual, then draws only what falls on or before June 30: the axis ends there, the canvas narrows, a bar that runs past the date ends at it with a dashed right edge, and anything that starts later is left out. Dates stay true, because the full schedule runs before anything is cut, and the `.nowline` file never changes (principles.md: the file is the product, this is a view of it).
+
+It's a render option beside `--now`, `--width`, `--theme` and `--pages`, so it reaches every surface in the same shape, the way m4.19 did ([`paged-export.md`](./paged-export.md) D1, D8, D9): a CLI flag, a config key, MCP arguments, a VS Code setting and a GitHub Action input. The drawn formats (svg, png, pdf, pptx, html) honour it; the formats that carry schedule data (xlsx, msproj, mermaid) and `json` refuse it.
+
+Every merge is the Owner's (`AGENTS.md`).
+
+## End state
+
+Known: partial
+Where this goes: a drawn view can be bounded on the time axis by a date the reader picks. The likely next steps are a start bound (`--from`, to hide finished work) and time-axis paging (one page per quarter), which m4.19 deferred.
+Reuse goals: the cut is a finalize phase over the positioned model, given a date and returning the model with the past-the-cut parts dropped or clipped and their cut edges flagged. `--from` reuses it with a left cut; time-axis paging reuses the clip and the cut-edge drawing per page.
+Built for it now (under ~10% extra): the cut descriptor on the model carries a side (`right` now), so a left cut adds a value, not a shape. The renderer's dashed cut edge is one helper shared with paged export's `PAGE_BREAK_DASH`.
+Deferred, with trigger: see [Defer](#defer).
+
+## Shape of the change
+
+| Surface | Before | After |
+|---|---|---|
+| CLI | the axis runs to the content's end (or `length:`, a floor) | `--until <YYYY-MM-DD>` caps it; `--until -` clears a config value |
+| Config file | no key | top-level `until:` (drawn formats only) |
+| MCP | `render_roadmap`, `export_roadmap` take `now`, `width`, ... | both also take `until` |
+| VS Code | `nowline.preview.now` | also `nowline.preview.until`, read by the preview and by Export... for drawn formats |
+| Action | `now`, `width`, ... inputs | also `until` |
+| Layout | `LayoutOptions` has `today`, `width`, ... | also `until?: Date`; the model gains `cut?: { side: 'right', x, date }` and `cutRight` flags on clipped entities |
+| Export kernel | `RenderInputs` | also `until?: Date` |
+
+With `until` unset, or on or after the natural end, every render stays byte-identical. That is the run's main invariant, and a corpus test checks it.
+
+## Design
+
+### D1. A render option, not DSL
+
+`until` changes what is drawn, never what is scheduled. Truncation is a view of the same roadmap, like `--now` or paging, and two decks from one file (H1 and the full year) must agree on every date. The DSL already has the other half: `roadmap ... length:<duration>` is a **floor** on the axis (`computeDateWindow`, `packages/layout/src/phases/date-window.ts:138-185`; content past it still grows the window). `until` is a **cap**, and it wins over `length:`. Specs call this "the cutoff".
+
+### D2. The name and the date (Q1)
+
+`--until <YYYY-MM-DD>`, **inclusive**: the date is the last day drawn, and the axis ends where the next day starts.
+
+- `--end` reads as the pair of `--start`, which only sets MS Project's start date ([`cli.md`](./cli.md)), so a reader would expect it to affect msproj. Rejected.
+- `--through` says inclusive outright but reads oddly outside US English.
+- A `--from`/`--until` pair is the end state; `--from` is deferred, and `--until` already reads as half of it.
+- Inclusive, because a milestone or anchor dated on the cutoff must be drawn: `--until 2027-06-30` keeps a June 30 launch milestone. An exclusive cutoff would put it on the edge or cut it.
+- The value is a real calendar day, `YYYY-MM-DD`, the check `--start` uses (`isRealIsoDate`). No instants and no relative forms (Defer). `-` means unset, so a flag can clear a config value, like `--now -`.
+- Under `calendar:business` with non-working days hidden, a weekend cutoff ends the axis where the next working day starts, at the same x as Friday's end. Under `non-working:show` the weekend draws.
+
+### D3. Schedule first, cut second
+
+1. `scheduleRoadmap` is unchanged: every date comes from the full roadmap.
+2. `computeDateWindow` caps the window's end at `until + 1 day`. `length:` and `today` can't extend the window past it. The cap can end the axis mid-column; the last column is then partial, labelled by the rule an explicit `length:` already follows (`axis-columns.ts`).
+3. `measureRoadmap` fits `--width` to the visible window, so a cut render still uses the width it was given, and paged export gets the same benefit (D6).
+4. Finalize f2 (`extendTimeline`) never grows the axis past the cutoff. A spilled caption that would have extended the axis is truncated at the cutoff with an ellipsis instead. f3 (marker labels) keeps growing the canvas as today, so a label near the edge still fits; the axis stays put.
+5. A new finalize phase, **the cut**, runs after placement and before f4 (`fitWidths`): it drops what is wholly past the cutoff, clips what crosses it, and flags each clipped edge (D4). Rows are **not repacked** ("laid out as usual, then truncated"): lanes and regions keep their heights, so two cuts of one file line up row for row. Repacking is deferred.
+6. Without `--width`, every element left of the cutoff keeps the x it has in the full render. A corpus property test checks this.
+
+Layout insights (`layout-insights.ts`) describe the roadmap, not the view: they read the model before the cut. The one exception is `NL.W1000` (the now-line is out of range), which isn't raised when the cutoff is the reason.
+
+### D4. What draws at the cut
+
+Visual change: s1 shows mockups of this table and stops for the Owner's agreement before any of it is built (`AGENTS.md` "Visual changes"). The table is the recommendation going into that gate.
+
+| Element | Wholly past the cutoff | Crossing it |
+|---|---|---|
+| Item bar | left out, with its pins, chips and footnote numbers | fill ends at the cutoff; right edge dashed (`PAGE_BREAK_DASH`, `data-cut="right"`); progress strip and overrun tail clipped; an in-bar caption is truncated to the visible part, a spilled one at the cutoff |
+| Group, parallel | left out | body open on the right with a dashed edge, as at a page break; header kept |
+| Milestone, anchor | left out with its cut line, label and slack arrows | n/a (a point); one dated on the cutoff is drawn |
+| Dependency arrow | left out when its source is past | clipped at the cutoff as a stub with no head (`data-layer="edge-stub"`, as paged export draws one) |
+| Now-line | not drawn when today is past the cutoff | n/a |
+| Wave | left out of the strip, the columns and the legend | column and strip cell clipped; no right boundary line |
+| Non-working band, working-exception label | left out | clipped |
+| Top and bottom timeline | ticks end at the cutoff | the last column may be partial |
+| Swimlane | kept, even when empty, with its tab, owner and badge, so the lane list doesn't change between views | utilization segments clipped; the band's right edge dashed |
+| Include region | kept, as a lane is | right border dashed |
+| Footnote entry | left out when every entity it is on is left out; the others keep their numbers (gaps allowed, so two views of one file agree) | kept |
+
+### D5. Formats
+
+| Format | `until` |
+|---|---|
+| svg, png, pdf, pptx, html, `--serve` | cut |
+| xlsx, msproj, mermaid | usage error: they carry the schedule, not a view, and a partial schedule would mislead whoever imports it |
+| json (the AST), `nowline` | usage error |
+
+The error names the formats it applies to, as a page flag with a format that doesn't page does ([`paged-export.md`](./paged-export.md) D1): `nowline: --until applies to svg, png, pdf, pptx and html, not xlsx.` A config file's `until:` is simply not read for those formats, so a project can set it and still export xlsx.
+
+### D6. Validation, messages and interactions
+
+- **A malformed date**: exit 2, `nowline: --until must be YYYY-MM-DD, a real calendar date`.
+- **Before the roadmap's start** (`start:`, else the now-line date): exit 2, `nowline: --until 2026-01-01 is before the roadmap's start, 2026-03-02`. It is checked after scheduling, because the start can come from `--now`. MCP returns it as a tool error; VS Code shows it as the preview's error and falls back to the uncut preview.
+- **On or after the natural end**: no cut, no message, byte-identical output. `until` never extends the axis (Defer).
+- **Cuts every item** (the cutoff is on or after the start but before any item): a notice through `onNotice`, so `--strict` doesn't fail on it: `--until 2026-01-15 is before every item's start; only the axis and lanes are drawn.`
+- **`--now`**: sets today, and the start when there is no `start:`. `--now -` and `--until` combine freely.
+- **`--width`**: fits the visible window (D3 step 3).
+- **Paging**: `planPages` and `paginate` read the narrower model as they read any model. The width fit `k` rises, so paged PDF and pptx draw larger text and hit the width-limited notice less. The corpus test checks `k(cut) >= k(full)`.
+
+### D7. Surfaces
+
+| Surface | Name | Notes |
+|---|---|---|
+| CLI | `--until <date>`, `--until -` | render and `--serve`; checked by `assertExportSettingsValid` with the format |
+| Config file | `until:` (top level) | a quoted or unquoted date; `--print-config` documents it from its option spec |
+| MCP | `until` on `render_roadmap` and `export_roadmap` | a string, as `now`; a drawn-only error on other formats; `get_capabilities` lists the formats that take it; the agent skill says when to use it |
+| VS Code | `nowline.preview.until` | empty means unset; read by the preview and by Export... for drawn formats, as `nowline.preview.now` is; an untouched setting defers to the config file |
+| GitHub Action | `until` input (`value`) | passed only when set, so an older `cli-version` never sees it |
+| Browser pipeline | `until` in `renderSource`'s options | what the VS Code preview webview passes; the embed's `initialize()` doesn't offer it yet (Defer) |
+| Export kernel | `RenderInputs.until?: Date` | in `STAGE_LAYOUT_KEYS` and `StageLayout`, so a stage made without it isn't reused with it |
+
+The OSS/Pro contract ([`mcp-tool-names.md`](./mcp-tool-names.md)) allows an additive argument pre-1.0; Pro picks it up from the release.
+
+## Defer
+
+- **`--from`**, a left cut: hides finished work. Trigger: a request to hide history. The cut phase takes a side already (End state).
+- **Extending the axis to the cutoff** (a fixed window, so every roadmap in a deck ends on the same date): `until` only caps. Trigger: a request for aligned windows across files.
+- **Repacking rows** after the cut. Trigger: complaints about empty rows in cut views.
+- **Relative and period forms** (`+6m`, `2027-Q2`, `end-of-quarter`). Trigger: a request.
+- **The embed's `initialize({ until })`**: adds bytes under `check-size.mjs` for no known user. Trigger: an embed user asks.
+- **Time-axis paging**: still deferred from m4.19.
+
+## Shape
+
+Creates:
+- `packages/layout/src/phases/cut.ts` (m1.s2): the cut phase; finalize.ts is already 1,300 lines
+- `packages/layout/test/cutoff.test.ts` (m1.s2)
+- `packages/renderer/test/cutoff.test.ts` (m1.s3)
+- `packages/integration-tests/test/cutoff.test.ts` (m1.s6): the corpus property test
+- `tests/cutoff-crossings.nowline` (m1.s6): one fixture that stresses the cut
+- `.changelog/feature-m4.21-render-cutoff.txt` (m1.s6), `.changelog/feature-m4.21-cutoff-surfaces.txt` (m2.s3), `packages/vscode-extension/.changelog/feature-m4.21-cutoff-surfaces.txt` (m2.s2)
+- `specs/handoffs/render-cutoff-review/` (m1.s1, m1.s6): review images, deleted in PR 1's last commit
+
+Modifies:
+- m1.s2: `packages/layout/src/{layout,types,index,layout-insights}.ts`, `packages/layout/src/phases/{date-window,measure,finalize}.ts`, `packages/layout/test/finalize-coverage.json`
+- m1.s3: `packages/renderer/src/svg/{item,swimlanes,include-region,edges,page,waves,timeline}.ts`
+- m1.s4: `packages/export/src/index.ts`, `packages/renderer/src/stage.ts`, `packages/export-core/src/page-plan.ts` (guess: tests only)
+- m1.s5: `packages/cli/src/cli/{argv-options,args,options,help}.ts`, `packages/cli/src/commands/{render,serve}.ts`, `packages/config/src/{option-docs,index}.ts`, `packages/nowline-action/{action.yml,README.md,src/flags.ts}`, `packages/cli/man/{nowline.1,nowline.5}`, `packages/cli/man/fr/{nowline.1,nowline.5}`, `packages/cli/README.md`, `specs/cli.md`
+- m1.s6: `specs/{rendering,paged-export,milestones,render-cutoff}.md`
+- m2.s1: `packages/mcp/src/{server,capabilities}.ts`, `plugins/nowline/skills/roadmap/SKILL.md`, `packages/mcp/src/generated/skills.ts`, `packages/mcp/README.md`, `specs/mcp.md`
+- m2.s2: `packages/browser/src/pipeline.ts`, `packages/vscode-extension/{package.json,README.md}`, `packages/vscode-extension/src/preview/{option-resolver,preview-panel}.ts`, `packages/vscode-extension/src/export/{export-options,in-process,cli-runner}.ts`, `specs/ide.md`
+- m2.s3: `specs/{milestones,render-cutoff}.md`
+
+## Execution
+
+Recommended: personal-plan-orchestrate, Opus high. One repo, 2 PRs (PR 1 well past 400 changed lines, and `[study]` against PR 2's `[check]`), 9 steps in 3 prospective waves (2 deep, 6 exec, 1 fast), no [xdeep] (rule 2). s1 stops for the visual gate before anything is built; PR 2 stacks on PR 1 once it's built.
+Runner-up: this session (Execute), Opus high, as one PR, if one review of a large `[study]` PR beats two smaller ones for you. Saves the root's overhead (about $10).
+Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
+
+## PRs
+
+| # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
+|---|---|---|---|---|---|---|---|
+| 1 | - | `feature/m4.21-render-cutoff` | `main` | m1.s1-s6 | `[study]` | - | |
+| 2 | - | `feature/m4.21-cutoff-surfaces` | `feature/m4.21-render-cutoff` | m2.s1-s3 | `[check]` | - | |
+
+PR 1 is the feature end to end on the CLI: layout, renderer, kernel, the flag, the config key and the action input (the action rides here because the flag-parity lint in `make lint` fails a new flag without an input or an exception). PR 2 adds MCP and VS Code. PR 1 is `[study]`: new geometry over every positioned entity, and a visual change.
+
+## Decision log
+
+None yet.
+
+## Deviations
+
+None yet.
+
+## Check-in queue
+
+None yet.
+
+## Steps
+
+### ⬜ m1 - Cut a render at a date on the CLI
+
+`nowline <file> --until <date>` (or the config's `until:`) draws svg, png, pdf, pptx and html cut at the date, in CLI, `--serve` and the action.
+
+#### ⬜ s1 - [deep] Design check and the visual gate
+
+Read the D3 and D4 code paths (`date-window.ts`, `measure.ts`, `finalize.ts` f2 to f4, `paginate.ts` and `renderer/src/svg/page.ts` for the page-break drawing to reuse) and confirm D3 and D4 hold, recording any change in Deviations. Then the gate, as `AGENTS.md` "Visual changes" says: render three fixtures on `main` and pair each with an `After (mockup)` (a hand-edited SVG or a throwaway hack, reverted after), one cut each through bars, groups, arrows, waves and a footnote: `examples/showcase.nowline`, `tests/waves-parallel-group.nowline`, and a fixture with dependency arrows and footnotes (`tests/container-footnotes.nowline` or similar). Each pair goes in one PNG via `montage`, laid out by the iPhone Duo score, committed under `specs/handoffs/render-cutoff-review/`, with its `.nowline` excerpt. **Stop for the Owner's agreement**: the root parks s2 to s6 and checks in with the images. Checkpoint: D4's table as agreed is the shape s2 and s3 build.
+
+#### ⬜ s2 - [deep] Layout: the cap and the cut
+
+`LayoutOptions.until?: Date` (`packages/layout/src/layout.ts`); the window cap in `computeDateWindow`; f2 capped at the cutoff with caption truncation; the cut phase as a new `packages/layout/src/phases/cut.ts`, called from `finalize.ts` before f4, over every entity in D4's table (the explorer's list: items, groups, parallels, swimlanes, anchors, milestones, edges, footnote entries, include regions and their own markers and edges, waves and their strip, boundaries, crossings and legend, non-working runs, working exceptions, ticks, now-line, pins, utilization segments); `PositionedRoadmap.cut` and the `cutRight` flags in `types.ts`, set only when a cut happens; insights read before the cut, `NL.W1000` suppressed for a cutoff (`layout-insights.ts`); the before-start check as a typed layout error the kernel maps. Checks: `packages/layout/test/cutoff.test.ts` with one case per D4 row, the window cap under `weeks` and `months` scales and `calendar:business`, `length:` past the cutoff, today past the cutoff, `--width` fitting the visible window, a cutoff on or after the natural end giving a deep-equal model, and the before-start error; `finalize-coverage.json` updated for the new phase.
+
+#### ⬜ s3 - [exec] Renderer: the cut edges
+
+Waits for m4.20's PR 1 (kestrel) to merge, then merges `main` in first, so the region border's open-at-a-cut path exists to reuse; s1 and s2 don't wait. If kestrel's PR 1 hasn't merged when s2 is done, the root parks s3 and logs it. Draw each `cutRight` flag: the dashed right edge of a bar, a container body, a lane band and an include region, with one shared helper beside `PAGE_BREAK_DASH` (`renderer/src/svg/{item,swimlanes,include-region,page}.ts`); edge stubs through `edges.ts`'s existing stub path, keyed on x; `data-cut` attributes for tests. With no `cut` on the model the output is byte-identical. Checks: `packages/renderer/test/cutoff.test.ts` (one assertion per drawn edge kind, and no-cut identity on a few fixtures); `pptx` translation of the dashed edges checked as paged export's are.
+
+#### ⬜ s4 - [exec] Kernel: the input and the format gate
+
+`RenderInputs.until` (`packages/export/src/index.ts`), its key in `STAGE_LAYOUT_KEYS` and `StageLayout` (`renderer/src/stage.ts`); the drawn-formats gate; the before-start error and the cuts-everything notice through `onNotice`; paged export reading the cut model unchanged. Checks: kernel tests for each format (cut for drawn ones, the error for the others), a stage made without `until` not reused with it, and `planPages` on a cut model giving `k` at least the full model's.
+
+#### ⬜ s5 - [exec] CLI, config file and action
+
+`--until` in `argv-options.ts`, `args.ts` and `options.ts` (a `CLI_OPTION_SPECS` entry with `rcKey: 'until'` and the `-` sentinel; `FLAG_NAMES`); the format check in `assertExportSettingsValid`; `render.ts` and `serve.ts` passing it; the config key's docs entry so `--print-config` lists it (`packages/config/src/option-docs.ts`); `help.ts`; the action's `until` input (`flags.ts`, `action.yml`, `README.md`). Docs: `specs/cli.md`, `specs/ci.md` if it lists inputs, `packages/cli/man/nowline.1` and `nowline.5` with `fr/` carried over and restamped (`translation-parity.test.ts`), `packages/cli/README.md`. Checks: CLI tests for parsing, `-`, the config key, flag over config, every error message above, the format gate, and `--serve`; `packages/nowline-action/test/flags.test.ts`; `make lint` (flag parity, man lint).
+
+#### ⬜ s6 - [exec] Corpus test, specs, changelog and the after images
+
+`packages/integration-tests/test/cutoff.test.ts` over every `examples/` and `tests/` fixture: (1) `until` on the natural end date is byte-identical to no `until`; (2) at the window's midpoint no drawn x passes the canvas, nothing past the cutoff is drawn, and every item starting on or before it is; (3) without `--width`, every kept element left of the cutoff has its full-render x; (4) paged pptx `k(cut) >= k(full)`. A new fixture `tests/cutoff-crossings.nowline` stressing the cut (bars, a group and a parallel across it, an arrow to an item past it, a wave across it, a footnote only on a dropped item, a milestone on the cutoff date). Specs: `rendering.md` gets a "Stopping at a date" section (D3 to D5), `paged-export.md` a line under D6 on the interaction, `milestones.md` an m4.21 entry, this spec's Status. `.changelog/feature-m4.21-render-cutoff.txt` (`added`). Before and after from the real build for s1's fixtures and every other diagram whose render changed (none expected without `until`), embedded in the PR description by commit SHA; the review folder is deleted in the PR's last commit.
+
+### ⬜ m2 - Every surface
+
+MCP and VS Code take `until` in the same shape as the CLI.
+
+#### ⬜ s1 - [exec] MCP
+
+`until` on `render_roadmap` and `export_roadmap` (`packages/mcp/src/server.ts`), passed to the kernel; the drawn-only error; `get_capabilities` (`capabilities.ts`); the agent skill (`plugins/nowline/skills/roadmap/SKILL.md`, regenerated `packages/mcp/src/generated/skills.ts`); `specs/mcp.md`, `packages/mcp/README.md`. Checks: MCP tests for both tools, the error, and config `until:` read from `--root`.
+
+#### ⬜ s2 - [exec] VS Code and the browser pipeline
+
+`until` in `@nowline/browser`'s `renderSource` options; `nowline.preview.until` in `packages/vscode-extension/package.json`, `option-resolver.ts`, the preview payload and the export path (`export-options.ts`, `in-process.ts`, `cli-runner.ts`), drawn formats only, an untouched setting deferring to the config file; the before-start error shown as the preview's error with the uncut preview. Docs: `specs/ide.md`, `packages/vscode-extension/README.md`, `packages/vscode-extension/.changelog/feature-m4.21-cutoff-surfaces.txt`. Checks: option-resolver and export-args tests.
+
+#### ⬜ s3 - [fast] Changelog and milestone
+
+`.changelog/feature-m4.21-cutoff-surfaces.txt` (`added`, MCP); `milestones.md` m4.21 marked implemented; this spec's Status.
+
+## Open questions
+
+- **Q1. The flag's name and whether the date is drawn.** (a) `--until`, inclusive (Recommended): reads as half of a future `--from`/`--until`, doesn't pair with msproj's `--start`, and keeps a milestone dated on the cutoff. (b) `--through`, inclusive: unambiguous, but odd outside US English. (c) `--end`, inclusive: reads as `--start`'s pair, so people expect it to change msproj. (d) `--until`, exclusive: clean at period starts (`--until 2027-07-01` ends on Q3's first day), but drops a milestone dated on the cutoff to the edge.
+  Answered: (a), 2026-12-16.

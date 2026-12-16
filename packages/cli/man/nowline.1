@@ -541,9 +541,30 @@ PDF page count:
 (the default) fits the roadmap on one page;
 .Sy auto
 splits a tall roadmap between swimlanes when its text would print below
-6\ pt, every page repeating the date axis.
-PowerPoint output always splits when a slide's text would fall below 8\ pt,
+the floor
+.Pq Fl -min-text-size ;
+every page repeats the date axis.
+PowerPoint output always splits when a slide's text would fall below the floor,
 so with it this flag exits with status 2.
+.It Fl -min-text-size Ar pt
+The size the smallest regular text (a 10\ px label) prints at, in points:
+.Sy 8
+or
+.Sy 7.5pt ,
+from 1 to 24.
+A roadmap whose text would print smaller splits onto more pages or slides, so a
+lower value allows smaller text and fewer of them.
+Default:
+.Sy 6
+for PDF,
+.Sy 8
+for PowerPoint.
+With PDF it applies only with
+.Fl -pages Cm auto ;
+given with
+.Fl -pages Cm 1
+it exits with status 2.
+A format that doesn't page also exits with status 2.
 .It Fl -font-sans Ar ref
 Sans font for PNG/PDF: TTF/OTF path, or alias
 .Pq Sy sf , helvetica , dejavu , ... .
@@ -813,12 +834,14 @@ with
 .Sy margin
 and
 .Sy pages ,
+.Sy min-text-size ,
 and
 .Sy pptx :
 with
-.Sy page-size
+.Sy page-size ,
+.Sy margin
 and
-.Sy margin .
+.Sy min-text-size .
 .Sy format
 applies only when
 .Fl o

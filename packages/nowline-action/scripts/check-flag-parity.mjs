@@ -7,11 +7,16 @@
 // an `action.yml` input. A stale exception (the flag is gone, or now has an
 // input) fails too.
 //
+// Output formats get the same treatment (specs/action-formats.md F5): every CLI
+// output format must be in FILE_MODE_FORMATS or FORMAT_EXCEPTIONS (with a
+// reason), neither list may name a format the CLI lacks, and MARKDOWN_FORMATS
+// must be a subset of FILE_MODE_FORMATS.
+//
 // Runs in `make lint`, with no build: both TypeScript modules are import-free
 // and load through Node's built-in type stripping. Not a Vitest test, because
 // test-affected would skip it when only packages/cli changes.
 //
-// Usage: node check-flag-parity.mjs [--argv <argv-options.ts>] [--flags <flags.ts>] [--action <action.yml>]
+// Usage: node check-flag-parity.mjs [--argv <argv-options.ts>] [--formats <formats.ts>] [--flags <flags.ts>] [--action <action.yml>]
 
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
@@ -22,6 +27,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { values: opts } = parseArgs({
     options: {
         argv: { type: 'string', default: path.join(here, '../../cli/src/cli/argv-options.ts') },
+        formats: { type: 'string', default: path.join(here, '../../cli/src/cli/formats.ts') },
         flags: { type: 'string', default: path.join(here, '../src/flags.ts') },
         action: { type: 'string', default: path.join(here, '../action.yml') },
     },
@@ -36,9 +42,16 @@ process.emitWarning = (warning, ...rest) => {
 };
 
 const { ARGV_OPTIONS } = await import(pathToFileURL(path.resolve(opts.argv)).href);
-const { FLAG_INPUTS, FIXED_FLAG_INPUTS, ACTION_ONLY_INPUTS, FLAG_EXCEPTIONS } = await import(
-    pathToFileURL(path.resolve(opts.flags)).href
-);
+const { ALL_OUTPUT_FORMATS } = await import(pathToFileURL(path.resolve(opts.formats)).href);
+const {
+    FLAG_INPUTS,
+    FIXED_FLAG_INPUTS,
+    ACTION_ONLY_INPUTS,
+    FLAG_EXCEPTIONS,
+    FILE_MODE_FORMATS,
+    MARKDOWN_FORMATS,
+    FORMAT_EXCEPTIONS,
+} = await import(pathToFileURL(path.resolve(opts.flags)).href);
 
 /** The input names under `inputs:` in action.yml (4-space keys, as the file is written). */
 function actionInputs(file) {
@@ -95,10 +108,40 @@ for (const input of tableInputs) {
         errors.push(`src/flags.ts lists "${input}", but action.yml has no such input.`);
 }
 
+const cliFormats = new Set(ALL_OUTPUT_FORMATS);
+const fileFormats = new Set(FILE_MODE_FORMATS);
+for (const format of cliFormats) {
+    if (fileFormats.has(format) || format in FORMAT_EXCEPTIONS) continue;
+    errors.push(
+        `format "${format}" is neither rendered nor excepted. Add it to FILE_MODE_FORMATS in src/flags.ts, or to FORMAT_EXCEPTIONS with a reason.`,
+    );
+}
+for (const format of fileFormats) {
+    if (!cliFormats.has(format)) {
+        errors.push(`FILE_MODE_FORMATS lists "${format}", which the CLI doesn't write.`);
+    }
+    if (format in FORMAT_EXCEPTIONS) {
+        errors.push(`format "${format}" is both in FILE_MODE_FORMATS and in FORMAT_EXCEPTIONS.`);
+    }
+}
+for (const [format, reason] of Object.entries(FORMAT_EXCEPTIONS)) {
+    if (!cliFormats.has(format)) {
+        errors.push(`format exception "${format}" is stale: the CLI doesn't write it.`);
+    }
+    if (typeof reason !== 'string' || reason.trim() === '') {
+        errors.push(`format exception "${format}" needs a one-line reason.`);
+    }
+}
+for (const format of MARKDOWN_FORMATS) {
+    if (!fileFormats.has(format)) {
+        errors.push(`MARKDOWN_FORMATS lists "${format}", which file mode doesn't render.`);
+    }
+}
+
 if (errors.length > 0) {
     for (const message of errors) console.error(`flag parity: ${message}`);
     process.exit(1);
 }
 console.log(
-    `flag parity: ${cliFlags.size} CLI flags, ${flagInputs.size} as inputs, ${Object.keys(FLAG_EXCEPTIONS).length} exceptions; ${ymlInputs.size} action inputs`,
+    `flag parity: ${cliFlags.size} CLI flags, ${flagInputs.size} as inputs, ${Object.keys(FLAG_EXCEPTIONS).length} exceptions; ${ymlInputs.size} action inputs; ${cliFormats.size} CLI formats, ${fileFormats.size} in file mode, ${MARKDOWN_FORMATS.length} in markdown mode, ${Object.keys(FORMAT_EXCEPTIONS).length} exceptions`,
 );

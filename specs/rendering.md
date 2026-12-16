@@ -777,13 +777,14 @@ These values are starting points to be tuned in snapshot review; theme tests enf
 
 A tall roadmap exports to several PDF pages (`--pages auto`) or PowerPoint slides (always, when one slide would be unreadable) instead of one page shrunk until its labels fall to a few points. The design and its reasons are in [`paged-export.md` D6](./paged-export.md#d6-pagination-pr-4); this is what a reader sees.
 
-- **Readability floors.** A 10 px label (item meta, marker labels) prints at no less than 6 pt in a PDF and 8 pt on a slide. When one page already meets the floor, the export is one page, drawn exactly as before.
+- **Readability floors.** A 10 px label (item meta, marker labels) prints at no less than the floor: 6 pt in a PDF and 8 pt on a slide by default, set per format with `--min-text-size` (m4.20). When one page already meets the floor, the export is one page, drawn exactly as before.
 - **One scale for every page,** so a date sits at the same x on every page. The page count is the fewest that keep labels at the floor; then the text grows as large as that count allows.
 - **Every page repeats the head band** (the header card, the timeline, the marker rows, the now-pill, the wave strip) and the foot band (bottom ticks, the wave legend, the attribution mark). A page taken out of the deck still says which roadmap it is and when.
 - **Breaks fall between swimlanes.** A lane taller than a page breaks between its rows, never through a bar, its chips or its date pins; between nested lanes before inside one; through a group or parallel only when nothing else fits, its body then running to the page edge with no outline.
 - **A continued lane** repeats its frame tab at the top of the next page, the same size as on its first page, so it never pushes a bar aside. Its outline is dashed, as is the lane band's edge at the break on both pages: dashed means "continues on the next page". The tab's accessible name (a `<title>`, a pptx shape's alt text) adds a localized "(continued)".
 - **Dependency arrows across a break** draw from the source to the page edge on the source's page, and from the edge to the target, with the head, on the target's page.
-- **Footnotes** go after the last lane: on the last page when they fit, else on a page of their own.
+- **Footnotes** go after the last lane and flow entry by entry: the last lane page takes as many entries as fit, and each following page repeats the "Footnotes" header and takes what fits. Footnotes never change the text size or the page count.
+- **An include region taller than a page** repeats its label tab, badge and marker row (anchors and milestones) at the top of each slice, and its dashed border is open at the cut on both pages.
 - **Too wide to meet the floor:** every page draws at the width fit and a notice names the size and the fixes (a wider page size, `--orientation landscape` for PDF, `--width`). Splitting along the time axis is deferred.
 
 ### XLSX Export

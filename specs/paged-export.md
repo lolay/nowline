@@ -98,8 +98,10 @@ Every key is kebab-case and named exactly as its flag. Shared keys stay at the t
 | `pdf.pages` | `--pages` (PR 4) | `1`, `auto` | `1` |
 | `pptx.page-size` | `--page-size` | see D5 | `widescreen` (PR 2: `13.333x7.5in`) |
 | `pptx.margin` | `--margin` | see D5 | `blank` (PR 2: `0.5in`) |
+| `pdf.min-text-size` | `--min-text-size` (m4.20) | `1` to `24` pt: a bare number or `<n>pt` | `6` pt |
+| `pptx.min-text-size` | `--min-text-size` (m4.20) | `1` to `24` pt: a bare number or `<n>pt` | `8` pt |
 
-- **No new keys** beyond the format blocks and `pdf.pages`. `now`, `timezone`, `non-working`, `scale`, `strict`, `no-links`, the include flags and `start` stay flag-only, as today.
+- **No new keys** beyond the format blocks, `pdf.pages` and the two `min-text-size` keys (m4.20; see D6). `now`, `timezone`, `non-working`, `scale`, `strict`, `no-links`, the include flags and `start` stay flag-only, as today.
 - **Old keys are errors, all reported at once,** so one run lists everything to change. The map: `defaultFormat` → `format`; `pdfPageSize` → `pdf: page-size`; `pdfOrientation` → `pdf: orientation`; `pdfMargin` → `pdf: margin`; `fontSans` → `font-sans`; `fontMono` → `font-mono`; `headlessFonts` → `headless`; `useSystemFonts` → `use-system-fonts`; `assetRoot` → `asset-root`. `theme`, `width` and `locale` keep their names.
 - **A page key at the top level is an error** naming both blocks (`page-size`, `orientation`, `margin` and `pages` belong under `pdf:` or `pptx:`).
 - **Unknown keys:** ignored at the top level, as today. Inside `pdf:` and `pptx:` they're an error: the blocks are new, so nothing depends on leniency there, and `pptx: orientation:` (which doesn't exist) should fail loudly.
@@ -173,7 +175,7 @@ Both are mode flags (mutually exclusive with `--serve`, `--init` and the MCP mod
 - **Inputs that aren't flags** (`mode`, `input`, `files`, `output-dir`, `args`, `cli-version`) are listed with a reason, so the lint can also check every `action.yml` input appears in the module.
 - **The lint** (`check-flag-parity.mjs`) loads `argv-options.ts` with Node's built-in type stripping (the module has no imports, so its `.ts` path loads directly) and `flags.ts` the same way, reads the input names under `action.yml`'s `inputs:` with a line parser (four-space keys, as the file is written; no new dependency), and fails when: a long flag is neither an input with the same name nor an exception; an exception names a flag that's gone or now has an input; an `action.yml` input isn't in the table; a table input isn't in `action.yml`. It runs from `make lint` after `pnpm check`, so in `pre-push` and CI, and needs no build.
 - **Inputs added in PR 1** (all default `''`, passed only when set, so an older `cli-version` never sees an unknown flag): `width`, `scale`, `locale`, `timezone` (value); `no-links`, `strict`, `no-includes`, `use-system-fonts`, `headless` (switch); `asset-root`, `include-root` (path); `font-sans`, `font-mono` (font). The action validates switches (`true`, `false` or empty) and leaves values to the CLI, whose error lands in the log.
-- **Exceptions in PR 1:** `--page-size`, `--orientation`, `--margin`, `--start`: "the action renders svg and png only"; `--help`, `--version`, `--verbose`, `--quiet`, `--dry-run`, `--diagnostic-format`, `--input-format`, `--serve`, `--host`, `--port`, `--open`, `--mcp`, `--mcp-install`, `--mcp-uninstall`, `--root`, `--no-skills`, `--scope`, `--server`, `--init`, `--template`: each with a one-line reason (another mode, or the action owns it: it always passes `-o` and `-f`, and reads stdin itself). PR 3 adds `--print-config` and `--init-config`; PR 4 adds `--pages`.
+- **Exceptions in PR 1:** `--page-size`, `--orientation`, `--margin`, `--start`: "the action renders svg and png only"; `--help`, `--version`, `--verbose`, `--quiet`, `--dry-run`, `--diagnostic-format`, `--input-format`, `--serve`, `--host`, `--port`, `--open`, `--mcp`, `--mcp-install`, `--mcp-uninstall`, `--root`, `--no-skills`, `--scope`, `--server`, `--init`, `--template`: each with a one-line reason (another mode, or the action owns it: it always passes `-o` and `-f`, and reads stdin itself). PR 3 adds `--print-config` and `--init-config`; PR 4 adds `--pages`. Since m4.22 ([`specs/action-formats.md`](./action-formats.md)) the page flags and `--start` are inputs and the exception list no longer holds them.
 - **`output` and `format`** are inputs named as their flags, so they satisfy the rule; the table marks them `value` and `buildRenderArgs` keeps passing them first, as today.
 
 ### D5. Lengths, sizes and margins (PR 4; PR 2 keeps today's grammar)
@@ -210,10 +212,10 @@ One length grammar everywhere: a number with a unit `pt`, `in`, `mm`, `cm` or th
 
 | Format | Floor | Scale that meets it |
 |---|---|---|
-| PDF | 6 pt | k ≥ 0.6 (1 px prints as 1 pt) |
-| PPTX | 8 pt | k ≥ 1.067 (1 px is 0.75 pt) |
+| PDF | 6 pt (`--min-text-size`, `pdf.min-text-size`) | k ≥ 0.6 (1 px prints as 1 pt) |
+| PPTX | 8 pt (`--min-text-size`, `pptx.min-text-size`) | k ≥ 1.067 (1 px is 0.75 pt) |
 
-Slides get the higher floor because they're read across a room and pasted into decks at their export size. Measured over the 82 fixtures: PDF letter (0.5 in margins, `auto` orientation) splits 6, median 2 pages, max 4; pptx 16:9 `blank` splits 35, median 2 slides, max 16 (`examples/long.nowline`), with a median split-page label of 9.1 pt; `title-and-content` splits 45, median 3. The floors aren't flags (Defer).
+Slides get the higher floor because they're read across a room and pasted into decks at their export size. Measured over the 82 fixtures: PDF letter (0.5 in margins, `auto` orientation) splits 6, median 2 pages, max 4; pptx 16:9 `blank` splits 35, median 2 slides, max 16 (`examples/long.nowline`), with a median split-page label of 9.1 pt; `title-and-content` splits 45, median 3. The floors are per-format settings (m4.20, `--min-text-size`; D1, D8, D9), not flags of their own: a higher one splits more, a lower one fewer.
 
 **The scale and page count:**
 
@@ -241,9 +243,9 @@ Single pages keep today's vertical centering. On a multi-page export every page 
 - A row taller than a page (not seen in the corpus) is cut at the page edge with a notice.
 - **The continuation names the lane:** the lane's frame tab is repeated at the top of the continuation with its owner, capacity badge and footnote numbers, and the title followed by a localized ` (continued)` (`fr`: ` (suite)`, from layout's message bundle). The lane's band tint and utilization underline continue on every slice.
 
-**Isolated includes** (`roadmap:isolate`) are packing blocks like lanes: kept whole when they fit a page, else moved to the next page, and broken only when alone taller than a page. Then they break between their nested lanes first, then inside a lane as above. The dashed border is open at the cut on both sides, the label tab is repeated on the continuation with ` (continued)`, and the region's own marker row repeats at the top of each of its slices so its anchors and milestones stay readable. A region's edges never cross its border, so only its internal edges can cross a break (below).
+**Isolated includes** (`roadmap:isolate`) are packing blocks like lanes: kept whole when they fit a page, else moved to the next page, and broken only when alone taller than a page. Then they break between their nested lanes first, then inside a lane as above. The dashed border is open at the cut on both sides, the label tab is repeated on the continuation (the open border is what says it continues; unlike a lane's tab, the region's keeps its plain label), and the region's own marker row repeats at the top of each of its slices so its anchors and milestones stay readable (built in m4.20; see "Include regions across pages, as built" in the Decision log). A region's edges never cross its border, so only its internal edges can cross a break (below).
 
-**Footnotes** go after the last lane: on the last page if they fit, else on a final page of their own (with the head band, so it still reads as the same roadmap). A footnote panel taller than a page breaks between entries; a region heading stays with its first entry.
+**Footnotes** go after the last lane and flow entry by entry: the last lane page takes as many entries as fit under the panel's "Footnotes" header, and each following page (with the head band, so it still reads as the same roadmap) repeats the header and takes what fits. When not even the first entry fits beside the last lane, all of them move on. A region heading stays with its first entry. An entry taller than a page goes alone, with a notice. The flow only places entries: the scale search counts the panel as one block, so footnotes never change the text size or the page count (m4.20, D7 of [`paged-export-refinements.md`](./paged-export-refinements.md)).
 
 **Dependency arrows across a break:** the edge's routed polyline is clipped to the page body on the source's page and on the target's page. The source page shows the route from the source to the body's bottom edge; the target page shows it from the body's top edge to the target, with the arrowhead. Pages the edge only passes through draw nothing. Stubs carry no label and never cross the head or foot band.
 
@@ -256,12 +258,13 @@ Single pages keep today's vertical centering. On a multi-page export every page 
 
 ### D8. MCP `export_roadmap` (PR 2, widened in PR 4)
 
-- **One structure, camelCase:** the flat `pageSize`, `orientation` and `marginPt` arguments are replaced by `pdf: { pageSize, orientation, margin, pages }` and `pptx: { pageSize, margin }` (only the block matching `format` is read; the other is ignored, because the structure already says which format each value is for), matching the config file's `pdf: page-size` and VS Code's `nowline.export.pdf.pageSize`. A flat argument is a schema error. Pre-1.0 and m4.17's precedent: no alias; `changed` changelog entry; the skill and `specs/mcp.md` are updated.
+- **One structure, camelCase:** the flat `pageSize`, `orientation` and `marginPt` arguments are replaced by `pdf: { pageSize, orientation, margin, pages, minTextSize }` and `pptx: { pageSize, margin, minTextSize }` (only the block matching `format` is read; the other is ignored, because the structure already says which format each value is for), matching the config file's `pdf: page-size` and VS Code's `nowline.export.pdf.pageSize`. A flat argument is a schema error. Pre-1.0 and m4.17's precedent: no alias; `changed` changelog entry; the skill and `specs/mcp.md` are updated.
 - **`margin`** is a string in the CLI grammar (`"0.5in"`, `"1in,0.5in"`, `"title-and-content"`) or a number of points. The number keeps today's `marginPt` meaning, so an agent that sent points still has a one-key change. Rejected: four numeric fields (`marginTop` ...), which named margins can't express.
 - **`pages`** (PR 4) is `"auto"` or `1` under `pdf`; default `1`, as the CLI.
+- **`minTextSize`** (m4.20) is the floor in points, a number from 1 to 24, under `pdf` (default 6) and `pptx` (default 8). With PDF and `pages` resolving to `1` it is an input error, as the CLI's flag is (Q3 of m4.20, [`paged-export-refinements.md`](./paged-export-refinements.md)).
 - **The OSS/Pro contract** (`mcp-tool-names.md`): `export_roadmap` is "same", Pro conforms to the released OSS schema, and OSS may change its own schema pre-1.0. The Pro side picks this up from the release; nothing here touches the hosted service. Per the contract, Pro returns bytes inline and ignores file delivery.
 - **Config:** MCP reads the config file from `--root` (D2) on every call, so a project's `pdf.page-size` applies to agent exports too. Precedence: tool arguments, then the file, then defaults. MCP still always asks for headless fonts.
-- `get_capabilities` lists the pptx sizes, the named margins and `pages` alongside the PDF presets.
+- `get_capabilities` lists the pptx sizes, the named margins and `pages` alongside the PDF presets, and `minTextSize: { pdf: { default: 6 }, pptx: { default: 8 }, range: [1, 24] }`.
 
 ### D9. VS Code (PR 2, PR 3, PR 4)
 
@@ -284,14 +287,14 @@ Exit 2 (`InputError`) unless stated. `<file>` is the absolute path.
 |---|---|---|
 | Old keys | `nowline: <file>: renamed keys: defaultFormat is now format; pdfPageSize is now pdf: page-size. Run nowline --print-config to see every key.` (all found, in file order; PR 2 ships it without the last sentence, and PR 3 adds it with `--print-config`) | 2 |
 | Page key at top level | `nowline: <file>: page-size goes under pdf: or pptx:.` | 2 |
-| Unknown key in a format block | `nowline: <file>: unknown key pptx: orientation. Keys under pptx: are page-size, margin.` | 2 |
+| Unknown key in a format block | `nowline: <file>: unknown key pptx: orientation. Keys under pptx: are page-size, margin, min-text-size.` | 2 |
 | `--orientation` with pptx | `nowline: --orientation applies to pdf only; a PowerPoint slide's shape comes from --page-size.` | 2 |
 | A page flag with a format that doesn't page | `nowline: --page-size applies to pdf and pptx output, not svg.` (`--orientation`: `applies to pdf output`) | 2 |
 | `.nowlinerc` found | `nowline: <file> is no longer read. Move its settings to .config/nowline.yaml with kebab-case keys (nowline --print-config shows them all), then delete it.` | 3 |
 | `.yml` found | `nowline: <file>: rename it to <same path>.yaml; only .yaml is read.` | 3 |
 | `--init-config` target exists | `nowline: <file> already exists; not overwriting it.` (exit 3) | 3 |
 | `--config` file missing | `nowline: --config <file>: no such file.` | 3 |
-| `--pages` with pptx | `nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below 8 pt.` | 4 |
+| `--pages` with pptx | `nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below the floor (--min-text-size, default 8 pt).` | 4 |
 | pptx size given a PDF preset, or the reverse | `nowline: invalid --page-size "letter" for pptx. Expected widescreen (16:9), standard (4:3), 16:10, google, a ratio like 3:2, WxH with a unit, or content.` | 4 |
 
 In PR 2 the old-key error says `.nowlinerc` where `<file>` is; PR 3 makes it the new file. Changelog fragments:
@@ -345,8 +348,9 @@ FORMAT OPTIONS (apply to the format -f or -o picks; exit 2 if invalid)
                           (default; 0.5in), title-and-content or title-only:
                           the body area of PowerPoint's default layouts.
       --pages <n>         PDF only: 1 (default) fits one page; auto splits
-                          between swimlanes when text would print below 6 pt.
-                          PowerPoint always splits below 8 pt.
+                          between swimlanes when text would print below the
+                          floor (--min-text-size, default 6 pt / 8 pt).
+                          PowerPoint always splits below the floor.
 
 FONT OPTIONS (png, pdf)
       --font-sans <ref>   ... Order: this flag, NOWLINE_FONT_SANS, config
@@ -510,8 +514,8 @@ Checks: `make ci` green on the canonical cell (the determinism legs run there).
 - **The gap above the footnote panel is drawn only on a page with footnotes.** Other pages close up to the attribution.
 - **The approved mockup's slide count was off by one.** Its third slide ran about 30 px into the bottom margin, hidden by `title-and-content`'s deep bottom inset. The implementation measures it: platform-2026 at 16:9 `title-and-content` is 3 lane slides at 8.2 pt plus a footnotes slide.
 - **`paginate(model, { pageHeightPx, locale })`,** not a body height: layout owns the head and foot band heights (`pageBands`), so the caller passes the page height at the chosen scale.
-- **Include regions, as built:** a region taller than a page breaks like a lane; its chrome (label tab and badge) draws at the slice's top on the continuation; its marker row stays on its first slice rather than repeating (D6 asked for a repeat; no fixture has a region taller than a page, so this waits for one); its dashed border closes at the cut.
-- **A footnote panel taller than a page** splits between entries, each part repeating the panel's "Footnotes" header, with a notice.
+- **Include regions across pages, as built (m4.20; this replaces the m4.19 entry, where the marker row stayed on the first slice and the border closed at the cut).** A region taller than a page breaks like a lane. On each continuation slice the region draws its chrome (label tab and badge) straddling the slice top, then its marker row (its anchors and milestones, with cut lines clipped to the slice), then its lanes. `continuationInset` reserves that band: the first nested lane's top less the region's top (40 px in `tests/paged-include.nowline`; 14 px for a region without markers), plus any nested lane tabs that need more room below it. A continuation draws no predecessor points or slack arrows. The border is a dashed path with square corners and no stroke along the cut, open at the bottom on a first slice, at the top on a continuation and at both on a middle slice (`data-page-break` says which); a region that doesn't break draws today's `rect` byte for byte. Nested lane continuation tabs draw above the region's fill, so they show (before, they sat under it). A nested lane with nothing below the cut gets no continuation tab. The band costs a slice: `tests/paged-include.nowline` is 4 region slices as pptx 16:9 `blank` (5 slides with Core's), 6 as `title-and-content` (7 slides) and 2 as letter PDF.
+- **Footnote flow, as built (m4.20; this replaces the m4.19 entry on a panel taller than a page).** `placeFootnotes` fills the last lane page entry by entry and continues on later pages, each part repeating the "Footnotes" header; the panel closes at the next entry's top on a lane page. `paginate`'s `footnotes: 'block'` option keeps the old one-block placement for the scale search (`planPages` counts with it), so `footnote-runs` as pptx `title-and-content` stays 8.33 pt on 3 slides, with entries 1 to 7 on slide 2 and 8 to 13 on slide 3. A region's later entries can start a part without repeating its heading: the heading stays with the region's first entry only.
 - **pptx media is shared by bytes:** the N-slide packaging gives one media part per distinct image (extension and bytes), referenced from each slide that draws it; within one slide, two draws of the same bytes now share a part too. No fixture changes.
 - **pr4.s6, `pages` on each surface.** The CLI and the config parse `1` from the number (YAML) or the string (the flag) and `auto` in any case; anything else is `nowline: invalid --pages "2". Expected 1 or auto.` MCP's schema takes exactly `1` or `"auto"` (a string `"1"` is a schema error), and `get_capabilities` lists them as `pages: { pdf: [1, "auto"] }`, with no pptx key because pptx has no such option. VS Code's `nowline.export.pdf.pages` is a string enum (`"1"`, `"auto"`) so the settings UI shows a dropdown; it parses through the same spec. A top-level `pages:` gets D1's message naming both blocks, though only `pdf:` takes it; `pptx: pages` is the unknown-key error listing `page-size, margin`.
 
@@ -519,10 +523,9 @@ Checks: `make ci` green on the canonical cell (the determinism legs run there).
 
 - **Splitting along the time axis** for wide roadmaps. Trigger: a user report of a width-limited notice they can't fix with page size, or the Owner's ask. The page plan already carries a y-range per page; an x-range joins it.
 - **Per-page footnotes.** Trigger: a request to keep a footnote beside its item.
-- **A readability-floor flag.** Trigger: a user who needs a different floor than 6 pt (PDF) or 8 pt (pptx).
 - **More named margins** (`two-content`, `section-header`). Trigger: an ask naming a layout.
 - **More config file names** (`nowline.config.yaml`, `.nowlinerc.yaml`). Trigger: a user ask.
-- **pdf and pptx in nowline-action.** Trigger: an ask; then `--page-size`, `--orientation`, `--margin` and `--pages` become inputs and leave the exception list.
+- **pdf and pptx in nowline-action.** Trigger: an ask; then `--page-size`, `--orientation`, `--margin` and `--pages` become inputs and leave the exception list. Done in [`specs/action-formats.md`](./action-formats.md) (m4.22), which also adds `start` and every other output format.
 - **Removing the `.nowlinerc` detection.** Trigger: two minor releases after PR 3 ships.
 - **Warning on unknown top-level config keys.** Trigger: a user tripping over a typo; `--print-config effective` already shows what took effect.
 

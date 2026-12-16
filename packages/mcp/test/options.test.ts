@@ -167,6 +167,46 @@ describe('resolveMcpPageOptions', () => {
         );
     });
 
+    it('reads minTextSize for pptx, and for pdf with pages "auto"', () => {
+        expect(resolveMcpPageOptions('pptx', { pptx: { minTextSize: 7.5 } })).toEqual({
+            minTextSize: 7.5,
+        });
+        expect(resolveMcpPageOptions('pdf', { pdf: { pages: 'auto', minTextSize: 4 } })).toEqual({
+            pages: 'auto',
+            minTextSize: 4,
+        });
+        expect(resolveMcpPageOptions('pptx', { pdf: { minTextSize: 0 } })).toEqual({});
+    });
+
+    it('rejects a pdf.minTextSize argument when pages is 1, but not a config default', () => {
+        const message = 'pdf.minTextSize applies to pdf with pdf.pages "auto", and to pptx.';
+        expect(() => resolveMcpPageOptions('pdf', { pdf: { minTextSize: 8 } })).toThrow(message);
+        expect(() => resolveMcpPageOptions('pdf', { pdf: { pages: 1, minTextSize: 8 } })).toThrow(
+            message,
+        );
+        // The config file's own key is a preference, unused with one page.
+        const file = {
+            path: '/repo/.config/nowline.yaml',
+            config: { pdf: { 'min-text-size': 9 } },
+        };
+        expect(resolveMcpPageOptions('pdf', {}, file)).toEqual({ minTextSize: 9 });
+        // pages from the file counts when the argument gives the floor.
+        const auto = { path: file.path, config: { pdf: { pages: 'auto' } } };
+        expect(resolveMcpPageOptions('pdf', { pdf: { minTextSize: 8 } }, auto)).toEqual({
+            pages: 'auto',
+            minTextSize: 8,
+        });
+    });
+
+    it('names pdf.minTextSize in the input error for a value outside 1 to 24', () => {
+        expect(() => resolveMcpPageOptions('pptx', { pptx: { minTextSize: 0 } })).toThrow(
+            'Invalid pptx.minTextSize "0". Expected a size in points from 1 to 24, like 8 or 7.5pt.',
+        );
+        expect(() =>
+            resolveMcpPageOptions('pdf', { pdf: { pages: 'auto', minTextSize: 25 } }),
+        ).toThrow(/^Invalid pdf\.minTextSize "25"\. Expected a size in points from 1 to 24/);
+    });
+
     it('treats an empty string as unset', () => {
         expect(resolveMcpPageOptions('pdf', { pdf: { pageSize: '', margin: '' } })).toEqual({});
     });

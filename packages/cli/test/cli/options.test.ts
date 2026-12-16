@@ -261,7 +261,7 @@ describe('resolveCliOptions errors', () => {
 
     it('rejects --pages with pptx, which always splits, and with a format that does not page', () => {
         expect(failure(() => resolve(['--pages', 'auto']).assertExportSettingsValid('pptx'))).toBe(
-            'nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below 8 pt.',
+            'nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below the floor (--min-text-size, default 8 pt).',
         );
         expect(failure(() => resolve(['--pages', '1']).assertExportSettingsValid('svg'))).toBe(
             'nowline: --pages applies to pdf output, not svg.',
@@ -269,6 +269,66 @@ describe('resolveCliOptions errors', () => {
         // The rc key is simply not read for pptx.
         expect(() =>
             resolve([], { pdf: { pages: 'auto' } }).assertExportSettingsValid('pptx'),
+        ).not.toThrow();
+    });
+
+    it('reads --min-text-size over the rc block of the format, in points', () => {
+        expect(resolve(['--min-text-size', '7.5pt']).page('pptx').minTextSize).toBe(7.5);
+        expect(resolve([], { pptx: { 'min-text-size': 10 } }).page('pptx').minTextSize).toBe(10);
+        expect(
+            resolve(['--min-text-size', '9'], { pptx: { 'min-text-size': 10 } }).page('pptx')
+                .minTextSize,
+        ).toBe(9);
+        // Each format reads its own block.
+        const rc = { pdf: { 'min-text-size': 5 }, pptx: { 'min-text-size': 10 } };
+        expect(resolve([], rc).page('pdf').minTextSize).toBe(5);
+        expect(resolve([], rc).page('pptx').minTextSize).toBe(10);
+        expect(resolve([]).page('pptx').minTextSize).toBeUndefined();
+        expect(resolve(['--min-text-size', '9']).page('svg')).toEqual({});
+    });
+
+    it('rejects a bad --min-text-size, naming the flag or the config key', () => {
+        const message = 'Expected a size in points from 1 to 24, like 8 or 7.5pt.';
+        expect(
+            failure(() => resolve(['--min-text-size', '30']).assertExportSettingsValid('pptx')),
+        ).toBe(`nowline: invalid --min-text-size "30". ${message}`);
+        expect(
+            failure(() =>
+                resolve([], { pptx: { 'min-text-size': 0 } }).assertExportSettingsValid('pptx'),
+            ),
+        ).toBe(`nowline: invalid config pptx.min-text-size "0". ${message}`);
+    });
+
+    it('rejects --min-text-size with a format that does not page', () => {
+        expect(
+            failure(() => resolve(['--min-text-size', '8']).assertExportSettingsValid('svg')),
+        ).toBe('nowline: --min-text-size applies to pdf and pptx output, not svg.');
+        expect(() =>
+            resolve(['--min-text-size', '8']).assertExportSettingsValid('pptx'),
+        ).not.toThrow();
+    });
+
+    it('rejects --min-text-size with PDF unless --pages resolves to auto, but not the rc key', () => {
+        const q3 = 'nowline: --min-text-size applies to pdf with --pages auto, and to pptx.';
+        expect(
+            failure(() => resolve(['--min-text-size', '8']).assertExportSettingsValid('pdf')),
+        ).toBe(q3);
+        expect(
+            failure(() =>
+                resolve(['--min-text-size', '8', '--pages', '1']).assertExportSettingsValid('pdf'),
+            ),
+        ).toBe(q3);
+        expect(() =>
+            resolve(['--min-text-size', '8', '--pages', 'auto']).assertExportSettingsValid('pdf'),
+        ).not.toThrow();
+        expect(() =>
+            resolve(['--min-text-size', '8'], { pdf: { pages: 'auto' } }).assertExportSettingsValid(
+                'pdf',
+            ),
+        ).not.toThrow();
+        // A stored preference is simply unused with one page.
+        expect(() =>
+            resolve([], { pdf: { 'min-text-size': 8 } }).assertExportSettingsValid('pdf'),
         ).not.toThrow();
     });
 });

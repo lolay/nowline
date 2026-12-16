@@ -4,20 +4,28 @@
 // every item lands on exactly one page, every footnote on exactly one page;
 // and a plan of one page renders byte for byte as `renderSvg`.
 
-import { readdirSync } from 'node:fs';
+import { promises as fs, readdirSync } from 'node:fs';
 import * as path from 'node:path';
+import { inflateRawSync } from 'node:zlib';
+import { createNowlineServices, type NowlineFile, resolveIncludes } from '@nowline/core';
+import { exportDocument } from '@nowline/export';
 import {
+    footnoteEntryTop,
     itemSpan,
+    layoutRoadmap,
     type PagePlan,
     type PositionedItem,
     type PositionedRoadmap,
     type PositionedSwimlane,
     type PositionedTrackChild,
     pageBands,
+    pageBody,
     paginate,
 } from '@nowline/layout';
 import { renderPageSvgs, renderSvg } from '@nowline/renderer';
+import { URI } from 'langium';
 import { describe, expect, it } from 'vitest';
+import { buildInputs, createNodeHost } from '../determinism/node-surface.js';
 import { layoutSample, type SampleSpec } from './snapshot.helpers.js';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
@@ -209,9 +217,11 @@ describe('page SVGs', () => {
         expect(svgs[cut]).toContain('<title>Platform (continued)</title>');
         expect(svgs[cut]).toContain('data-page-break="top"');
         expect(svgs[cut - 1]).toContain('data-page-break="bottom"');
-        // The footnote panel appears once, on the last page.
+        // The footnote panel starts on the last lane page and runs on to the last page, its
+        // header repeated on each (m4.20: entries flow page by page).
         const withFootnotes = svgs.filter((s) => s.includes('>Footnotes<'));
-        expect(withFootnotes).toHaveLength(1);
+        expect(withFootnotes).toHaveLength(plan.pages.filter((p) => p.footnotes).length);
+        expect(withFootnotes.length).toBeGreaterThan(0);
         expect(svgs[svgs.length - 1]).toContain('>Footnotes<');
     });
 
@@ -221,4 +231,338 @@ describe('page SVGs', () => {
         const svgs = await renderPageSvgs(model, plan);
         expect(svgs.some((s) => s.includes('<title>Platform (suite)</title>'))).toBe(true);
     });
+});
+
+// ---- Include regions across pages (m4.20 D2 to D4) --------------------------
+
+/** The `d` of every region border a page break opens, with its `data-page-break` value. */
+function openBorders(svg: string): Array<{ d: string; open: string }> {
+    const out: Array<{ d: string; open: string }> = [];
+    for (const m of svg.matchAll(/<path ([^>]*?)data-page-break="(top|bottom|both)"[^>]*>/g)) {
+        const d = /d="([^"]*)"/.exec(m[1])?.[1];
+        if (d) out.push({ d, open: m[2] });
+    }
+    return out;
+}
+
+/** The y of each horizontal run (`H`) in a border path, and the lowest and highest y it reaches. */
+function borderRuns(d: string): { hs: number[]; minY: number; maxY: number } {
+    const tokens = d.match(/[MHVAZ]|-?\d+(?:\.\d+)?/g) ?? [];
+    const hs: number[] = [];
+    const ys: number[] = [];
+    let y = 0;
+    for (let i = 0; i < tokens.length; i++) {
+        const t = tokens[i];
+        if (t === 'M') {
+            y = Number(tokens[i + 2]);
+            ys.push(y);
+        } else if (t === 'V') {
+            y = Number(tokens[i + 1]);
+            ys.push(y);
+        } else if (t === 'H') {
+            hs.push(y);
+        } else if (t === 'A') {
+            y = Number(tokens[i + 7]);
+            ys.push(y);
+        }
+    }
+    return { hs, minY: Math.min(...ys), maxY: Math.max(...ys) };
+}
+
+describe('include regions across pages', () => {
+    it('repeats the markers and opens the border at every cut, over the corpus', async () => {
+        let regionPages = 0;
+        for (const spec of fixtures()) {
+            const model = await tryLayout(spec);
+            if (!model || model.includes.length === 0) continue;
+            const { laneTop } = pageBands(model);
+            const tall = model.height - laneTop;
+            for (const share of [0.3, 0.5, 0.8]) {
+                const label = `${spec.sourceFile} @${share}`;
+                const plan = paginate(model, { pageHeightPx: laneTop + 60 + tall * share });
+                const svgs = await renderPageSvgs(model, plan);
+                for (const [i, page] of plan.pages.entries()) {
+                    const borders = openBorders(svgs[i]);
+                    let cutRegions = 0;
+                    for (const r of model.includes) {
+                        const bottom = r.box.y + r.box.height;
+                        const overlaps = page.y0 < bottom && page.y1 > r.box.y;
+                        if (!overlaps) continue;
+                        const openTop = r.box.y < page.y0;
+                        const openBottom = bottom > page.y1;
+                        if (openTop || openBottom) cutRegions++;
+                        if (!openTop) continue;
+                        // The slice starts inside the region: every marker is drawn once.
+                        regionPages++;
+                        for (const kind of ['anchor', 'milestone'] as const) {
+                            const markersOf = (m: {
+                                anchors?: Array<{ id?: string }>;
+                                milestones?: Array<{ id?: string }>;
+                            }): Array<{ id?: string }> =>
+                                (kind === 'anchor' ? m.anchors : m.milestones) ?? [];
+                            for (const m of markersOf(r)) {
+                                if (m.id === undefined) continue;
+                                // The host's own marker of that id is on every page, and so is
+                                // every other region's that the page shows.
+                                const drawn =
+                                    markersOf(model).filter((h) => h.id === m.id).length +
+                                    model.includes
+                                        .filter(
+                                            (o) =>
+                                                page.y0 < o.box.y + o.box.height &&
+                                                page.y1 > o.box.y,
+                                        )
+                                        .flatMap(markersOf)
+                                        .filter((o) => o.id === m.id).length;
+                                const tag = `data-id="${m.id}" data-layer="${kind}"`;
+                                const n = svgs[i].split(tag).length - 1;
+                                expect(n, `${label} page ${i}: ${kind} ${m.id}`).toBe(drawn);
+                            }
+                        }
+                    }
+                    // Every cut region has a border path that says which sides are open.
+                    expect(borders.length, `${label} page ${i}: open borders`).toBe(cutRegions);
+                    for (const b of borders) {
+                        const { hs, minY, maxY } = borderRuns(b.d);
+                        if (b.open === 'both') expect(hs, `${label} page ${i}`).toHaveLength(0);
+                        if (b.open === 'top') expect(hs, `${label} page ${i}`).not.toContain(minY);
+                        if (b.open === 'bottom') {
+                            expect(hs, `${label} page ${i}`).not.toContain(maxY);
+                        }
+                        expect(hs.length, `${label} page ${i}`).toBe(b.open === 'both' ? 0 : 1);
+                    }
+                }
+            }
+        }
+        expect(regionPages).toBeGreaterThan(0);
+    }, 120_000);
+
+    it('keeps a region that fits a page whole, with its plain border', async () => {
+        const model = await layoutSample({
+            name: 'paged-isolate',
+            sourceFile: 'isolate-include.nowline',
+            dir: 'examples',
+            theme: 'light',
+        });
+        const plan = paginate(model, { pageHeightPx: model.height * 2 });
+        const [svg] = await renderPageSvgs(model, plan);
+        expect(openBorders(svg)).toHaveLength(0);
+        expect(svg).toContain('rx="8" ry="8"');
+    });
+
+    it("ends on a page too short for a region's repeated head, and draws it without the head", async () => {
+        // At 85 to 200 px the head (chrome plus marker row, 40 px) is more than half
+        // the body: it used to leave no room to advance, and `paginate` never returned.
+        const model = await layoutSample({
+            name: 'paged-include',
+            sourceFile: 'paged-include.nowline',
+            dir: 'tests',
+            theme: 'light',
+        });
+        const bands = pageBands(model);
+        for (let h = 85; h <= 200; h += 5) {
+            const plan = paginate(model, { pageHeightPx: h });
+            const body = pageBody(bands, h);
+            expect(plan.pages.length, `height ${h}`).toBeGreaterThanOrEqual(1);
+            for (const p of plan.pages)
+                expect(p.inset, `height ${h}`).toBeLessThanOrEqual(Math.max(0, body / 2));
+        }
+    });
+
+    it('draws the repeated head on every slide of tests/paged-include.nowline', async () => {
+        const file = path.join(REPO_ROOT, 'tests', 'paged-include.nowline');
+        const source = await fs.readFile(file, 'utf-8');
+        const inputs = {
+            ...(await buildInputs({
+                id: 'paged-include',
+                sourceFile: 'paged-include.nowline',
+                dir: 'tests',
+                theme: 'light',
+                browser: false,
+            })),
+            today: new Date(Date.UTC(2026, 0, 5)),
+            margin: 'title-and-content',
+        };
+        const bytes = await exportDocument(
+            source,
+            'pptx',
+            inputs,
+            createNodeHost(path.dirname(file)),
+        );
+        const slides = unzipText(bytes, /^ppt\/slides\/slide(\d+)\.xml$/);
+        // The Core lane's slide, then the region over six slides (m4.20 D2).
+        expect(slides).toHaveLength(7);
+        expect(slides[0]).not.toContain('Partner beta');
+        slides.slice(1).forEach((xml, i) => {
+            expect(xml.split('Partner beta').length - 1, `slide ${i + 2}`).toBe(1);
+            expect(xml, `slide ${i + 2}`).toContain('Partner program');
+        });
+    }, 60_000);
+});
+
+/** The text of the zip entries whose names match `re`, in slide number order. */
+function unzipText(bytes: Uint8Array, re: RegExp): string[] {
+    const buf = Buffer.from(bytes);
+    const end = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    const count = buf.readUInt16LE(end + 10);
+    let at = buf.readUInt32LE(end + 16);
+    const found: Array<{ n: number; text: string }> = [];
+    for (let i = 0; i < count; i++) {
+        const method = buf.readUInt16LE(at + 10);
+        const size = buf.readUInt32LE(at + 20);
+        const nameLen = buf.readUInt16LE(at + 28);
+        const extraLen = buf.readUInt16LE(at + 30);
+        const commentLen = buf.readUInt16LE(at + 32);
+        const local = buf.readUInt32LE(at + 42);
+        const name = buf.toString('utf8', at + 46, at + 46 + nameLen);
+        at += 46 + nameLen + extraLen + commentLen;
+        const m = re.exec(name);
+        if (!m) continue;
+        const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+        const data = buf.subarray(start, start + size);
+        found.push({
+            n: Number(m[1]),
+            text: (method === 8 ? inflateRawSync(data) : data).toString('utf8'),
+        });
+    }
+    return found.sort((a, b) => a.n - b.n).map((f) => f.text);
+}
+
+// ---- Footnotes flow entry by entry (m4.20 D7) --------------------------------
+
+describe('footnotes across pages', () => {
+    it('fill each page from the last lane page on, and no page overflows', async () => {
+        let parts = 0;
+        for (const spec of fixtures()) {
+            const model = await tryLayout(spec);
+            const entries = model?.footnotes.entries ?? [];
+            if (!model || entries.length === 0) continue;
+            const bands = pageBands(model);
+            const panel = bands.footnotes;
+            if (!panel) continue;
+            const tops = entries.map(footnoteEntryTop);
+            const header = bands.footnoteGap + tops[0] - panel.y0;
+            /** The room the entries `[from, to)` take on a page, with the gap and header. */
+            const span = (from: number, to: number): number =>
+                header + (to < entries.length ? tops[to] : panel.y1) - tops[from];
+            const { laneTop } = bands;
+            const tall = model.height - laneTop;
+            for (const share of [0.3, 0.5, 0.8]) {
+                const label = `${spec.sourceFile} @${share}`;
+                const pageHeightPx = laneTop + 60 + tall * share;
+                const plan = paginate(model, { pageHeightPx });
+                const body = pageBody(bands, pageHeightPx);
+                const oversize = plan.notices.some((n) =>
+                    n.includes('is taller than a page; it goes'),
+                );
+                // The footnote pages, in order, from the last lane page on.
+                const lanePages = plan.pages.filter((p) => p.y1 > p.y0);
+                const chain = plan.pages.slice(plan.pages.indexOf(lanePages[lanePages.length - 1]));
+                let placed = 0;
+                for (const [k, page] of chain.entries()) {
+                    const slice = page.y1 - page.y0 + page.inset;
+                    const part = page.footnotes;
+                    if (part) {
+                        parts++;
+                        expect(part.from, `${label}: page ${k} starts where the last ended`).toBe(
+                            placed,
+                        );
+                        // No page's slice, inset and footnote part exceed the page body
+                        // (an entry taller than a page is the noticed exception).
+                        if (!(oversize && part.to - part.from === 1)) {
+                            expect(
+                                slice + span(part.from, part.to),
+                                `${label}: page ${k}`,
+                            ).toBeLessThanOrEqual(body + 1e-6);
+                        }
+                        placed = part.to;
+                    }
+                    // Maximal: the next entry would not have fit this page.
+                    if (placed < entries.length) {
+                        expect(
+                            slice + span(part?.from ?? placed, placed + 1),
+                            `${label}: page ${k} stops early`,
+                        ).toBeGreaterThan(body);
+                    }
+                }
+                expect(placed, label).toBe(entries.length);
+            }
+        }
+        expect(parts).toBeGreaterThan(30);
+    }, 120_000);
+
+    it('keep a region heading with its first entry', async () => {
+        // No fixture has footnotes in an isolated region, so lay one out in memory.
+        const files: Record<string, string> = {
+            '/virtual/child.nowline': [
+                'nowline v1',
+                'roadmap c "Child" start:2026-01-05 scale:1w',
+                'swimlane cs "Child lane"',
+                '  item b "B" duration:2w',
+                'footnote c1 "Child note 1" on:b',
+                'footnote c2 "Child note 2" on:b',
+                'footnote c3 "Child note 3" on:b',
+            ].join('\n'),
+        };
+        const text = [
+            'nowline v1',
+            'include "./child.nowline" roadmap:isolate',
+            'roadmap r "Host" start:2026-01-05 scale:1w',
+            'swimlane s "Lane"',
+            '  item a "A" duration:2w',
+            'footnote h1 "Host note 1" on:a',
+            'footnote h2 "Host note 2" on:a',
+        ].join('\n');
+        const { shared, Nowline } = createNowlineServices();
+        const doc = shared.workspace.LangiumDocumentFactory.fromString<NowlineFile>(
+            text,
+            URI.parse('memory:///virtual/host.nowline'),
+        );
+        await shared.workspace.DocumentBuilder.build([doc], { validation: true });
+        const resolved = await resolveIncludes(doc.parseResult.value, '/virtual/host.nowline', {
+            services: Nowline,
+            readFile: async (abs) => files[abs.replaceAll('\\', '/')] ?? '',
+        });
+        const model = await layoutRoadmap(doc.parseResult.value, resolved, {
+            theme: 'light',
+            today: new Date(Date.UTC(2026, 0, 5)),
+        });
+        const entries = model.footnotes.entries;
+        expect(entries.map((e) => e.number)).toEqual([1, 2, 3, 4, 5]);
+        const headed = entries.findIndex((e) => e.regionHeadingY !== undefined);
+        expect(headed).toBe(2);
+
+        const bands = pageBands(model);
+        const panel = bands.footnotes;
+        if (!panel) throw new Error('no footnote panel');
+        const tops = entries.map(footnoteEntryTop);
+        const laneHeight = bands.laneBottom - bands.laneTop;
+        const frame = bands.laneTop + (bands.footA.y1 - bands.footA.y0);
+        const footB = bands.footB ? bands.footB.y1 - bands.footB.y0 : 0;
+        // Every room from "not even the first entry" to "the whole panel" beside the lane,
+        // so the cut lands before, on and after the headed entry.
+        const header = bands.footnoteGap + tops[0] - panel.y0;
+        let sawHeadedFirstOnPage = false;
+        for (let k = 0; k <= entries.length; k++) {
+            const room = header + (k < entries.length ? tops[k] : panel.y1) - tops[0];
+            for (const extra of [room - 1, room]) {
+                const plan = paginate(model, { pageHeightPx: frame + footB + laneHeight + extra });
+                const svgs = await renderPageSvgs(model, plan);
+                for (const [i, page] of plan.pages.entries()) {
+                    if (!page.footnotes) continue;
+                    const { from, to } = page.footnotes;
+                    // The panel's heading is bold 10 px text; the region's tab label is 11 px.
+                    const drawsHeading = /font-size="10" font-weight="700"[^>]*>Child<\/text>/.test(
+                        svgs[i],
+                    );
+                    // The heading is drawn exactly with the entry it sits above.
+                    expect(drawsHeading, `room ${extra}: page ${i} [${from}, ${to})`).toBe(
+                        from <= headed && headed < to,
+                    );
+                    if (from === headed) sawHeadedFirstOnPage = true;
+                }
+            }
+        }
+        expect(sawHeadedFirstOnPage).toBe(true);
+    }, 60_000);
 });

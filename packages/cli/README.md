@@ -131,7 +131,8 @@ Each applies only to the formats listed; with any other format it is a usage err
 | `--page-size <size>`       | `letter` (pdf), `widescreen` (pptx) | pdf, pptx | PDF: a preset (`letter`, `legal`, `tabloid`, `ledger`, `a1`–`a5`, `b3`–`b5`), `content` for auto-fit, or `WxH` with a unit (`8.5x11in`, `210x297mm`). PowerPoint: `widescreen` or `16:9`, `standard` or `4:3`, `16:10`, `google`, any `W:H` or decimal ratio at 7.5 in tall, `WxH` with a unit, or `content`; a slide must be 1 to 56 in each way. |
 | `--orientation <name>`     | `auto`       | pdf        | `portrait` \| `landscape` \| `auto`. An error with pptx, whose slide shape comes from `--page-size`. |
 | `--margin <m>`             | `0.5in` (pdf), `blank` (pptx) | pdf, pptx  | 1 to 4 lengths in CSS order, comma-separated (`0.5in`, `1in,0.5in`); units `pt`, `in`, `mm`, `cm`, `px`, and a bare number is points. PowerPoint also takes `blank`, `title-and-content` or `title-only`, the body area of its default layouts. |
-| `--pages <n>`              | `1`          | pdf        | `1` fits one page; `auto` splits a tall roadmap between swimlanes when its text would print below 6 pt, repeating the date axis on every page ([Paged Export](../../specs/rendering.md#paged-export)). An error with pptx, which always splits when a slide's text would fall below 8 pt. |
+| `--pages <n>`              | `1`          | pdf        | `1` fits one page; `auto` splits a tall roadmap between swimlanes when its text would print below the floor (`--min-text-size`, default 6 pt / 8 pt), repeating the date axis on every page ([Paged Export](../../specs/rendering.md#paged-export)). An error with pptx, which always splits when a slide's text would fall below the floor. |
+| `--min-text-size <pt>`     | `6` (pdf), `8` (pptx) | pdf, pptx | The size the smallest regular text (a 10 px label) prints at, in points: `8` or `7.5pt`, from 1 to 24. A lower value allows smaller text and fewer pages or slides. With PDF it applies only with `--pages auto` and is an error with `--pages 1`. |
 | `--font-sans <path\|alias>` | platform-resolved | png, pdf | TTF/OTF path, or alias `sf`, `helvetica`, `dejavu`, etc. |
 | `--font-mono <path\|alias>` | platform-resolved | png, pdf | TTF/OTF path or alias for monospace. |
 | `--headless`               | (off)        | png, pdf   | Skip platform font probe; use bundled DejaVu pair. Byte-stable across machines. |
@@ -247,9 +248,11 @@ pdf:                       # read only for PDF output
   orientation: landscape   # --orientation
   margin: 0.5in            # --margin
   pages: auto              # --pages (1 or auto)
+  min-text-size: 6         # --min-text-size (points)
 pptx:                      # read only for PowerPoint output
   page-size: 16:9          # --page-size
   margin: title-only       # --margin
+  min-text-size: 8         # --min-text-size (points)
 ```
 
 ```json

@@ -207,7 +207,8 @@ export const FIXTURES: readonly GateFixture[] = [
     // m4.19 paged export (specs/paged-export.md D10). `platform-2026` with
     // `--pages auto` stays one page (its labels meet the PDF floor), so it pins
     // the paged path's single-page case; `paged-tall` splits as PDF and pptx;
-    // `paged-lane-break` breaks a lane and repeats its tab on the next slide.
+    // `paged-lane-break` breaks a lane and repeats its tab on the next slide;
+    // `paged-include` (m4.20) breaks an include region.
     {
         id: 'platform-2026-paged',
         sourceFile: 'platform-2026.nowline',
@@ -232,6 +233,17 @@ export const FIXTURES: readonly GateFixture[] = [
         dir: 'tests',
         theme: 'light',
         browser: true,
+        formats: ['pptx'],
+    },
+    // m4.20: an isolated include region taller than a slide repeats its chrome and
+    // marker row on each slice and opens its border at the cut. Includes need the
+    // filesystem, so no browser leg.
+    {
+        id: 'paged-include',
+        sourceFile: 'paged-include.nowline',
+        dir: 'tests',
+        theme: 'light',
+        browser: false,
         formats: ['pptx'],
     },
 ] as const;
