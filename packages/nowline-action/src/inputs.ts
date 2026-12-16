@@ -94,6 +94,14 @@ function readFormat(mode: Mode, output: string | undefined): Format {
         return raw as Format;
     }
     const ext = output ? path.extname(output).toLowerCase() : '';
+    // The CLI refuses to guess here (MS Project XML or some other XML); the
+    // action always passes `-f`, so it has to refuse itself or write SVG bytes
+    // into a `.xml` file.
+    if (ext === '.xml') {
+        throw new Error(
+            'cannot infer the format from the .xml extension; set format: msproj for MS Project XML output.',
+        );
+    }
     return (Object.hasOwn(EXTENSION_FORMATS, ext) ? EXTENSION_FORMATS[ext] : 'svg') as Format;
 }
 

@@ -278,9 +278,11 @@ describe('parseInputs: format', () => {
         expect(parseInputs().format).toBe(expected);
     });
 
-    it('does not infer msproj from .xml, as the CLI does not', () => {
+    it('refuses to guess a format for .xml, as the CLI does', () => {
         file({ output: 'roadmap.xml' });
-        expect(parseInputs().format).toBe('svg');
+        expect(() => parseInputs()).toThrow(/set format: msproj/);
+        file({ output: 'roadmap.xml', format: 'msproj' });
+        expect(parseInputs().format).toBe('msproj');
     });
 
     it('falls back to svg for an unknown or missing extension', () => {

@@ -50,7 +50,7 @@ File mode takes every format, because the action adds nothing per format beyond 
 
 Today `format` defaults to `svg` in `action.yml`, so `output: roadmap.pdf` with no `format` writes SVG bytes into `roadmap.pdf` (the CLI's rule: `-f` wins, the name is kept). With pdf in reach that footgun gets likely. The `format` input's default becomes `''`, and:
 
-- File mode: the `format` input, else the output path's extension by the CLI's map (`.svg`, `.png`, `.pdf`, `.html`/`.htm`, `.md`/`.markdown` → mermaid, `.xlsx`, `.pptx`, `.json`; `.xml` is not inferred, as in the CLI), else `svg`. The action always passes the resolved `-f`, as today.
+- File mode: the `format` input, else the output path's extension by the CLI's map (`.svg`, `.png`, `.pdf`, `.html`/`.htm`, `.md`/`.markdown` → mermaid, `.xlsx`, `.pptx`, `.json`), else `svg`. An empty `format` with a `.xml` output fails, as in the CLI (`set format: msproj`), rather than writing SVG into it. The action always passes the resolved `-f`, as today.
 - Markdown mode: the `format` input, else `svg`.
 
 The action accepts canonical names only (`msproj`, not `ms-project`); the error lists them. The CLI's aliases can follow on an ask (Defer).
@@ -121,6 +121,7 @@ Chosen: this session (Execute), Sonnet high (2026-12-16)
 - 2026-12-16, s2: value parsing stays in the action. Bundling `pageOptionSpecs` and `isPageFormat` from `@nowline/config` grew `dist/index.cjs` from 1,433,247 to 1,436,803 bytes (+3.5 KB, and most of that is the action's own messages and tables, not the parsers), with no fonts pulled in, so F3's fallback of leaving values to the CLI isn't needed. `PAGE_KEYS` went unused: the checks need only `isPageFormat` and the per-format specs.
 - 2026-12-16, s2: the CLI-parity test covers the four page inputs, not `start`. The CLI validates `start` for every format and the action leaves it to the CLI (F3), so `--start soon` exits 2 in the CLI and passes the action by design.
 - 2026-12-16, s3: changelog. The five new inputs go into the pending `feature-m4.19-action-flag-parity.txt` (the inputs feature is unreleased, so the README rule says edit it); the formats, the extension inference and the output-is-input guard go in a new `action-formats.txt`, with a `changed` entry for the `format` default moving from `svg` to empty.
+- 2026-12-16, review: `/code-review` found that F2 as planned wrote SVG into `output: plan.xml` when `format` was empty, where the CLI refuses. The action now refuses too, with the CLI's pointer to `format: msproj`.
 - 2026-12-16, s3: error wording for a bad page value follows the CLI's `formatOptionError` templates with the input's name for the flag, so a workflow author sees the same text with `page-size` in place of `--page-size`.
 
 ## Deviations
@@ -137,7 +138,7 @@ One PR, branch `claude/pensive-keller-k0c4vr` (the harness's), tier `[check]`, n
 
 `src/flags.ts`: `FILE_MODE_FORMATS` (every CLI format), `MARKDOWN_FORMATS` (`svg`, `png`), `FORMAT_EXCEPTIONS` (empty), and the extension map of F2 (plus `.json` and `.nowline`, as the CLI maps them), all import-free. `src/inputs.ts`: `Format` widens to the file-mode list; `readFormat` resolves per F2 after the mode is read and rejects a markdown-mode format outside `MARKDOWN_FORMATS` with F1's message; `action.yml`'s `format` default becomes `''`. `src/cli.ts`: `RenderArgs.format` takes the wider type. `scripts/check-flag-parity.mjs`: F5. `src/file-mode.ts`: F6's guard, a ported `isSameFile` with a comment naming the original.
 
-Done when: tests in `test/inputs.test.ts` cover each file-mode format accepted, an unknown name rejected with the list, inference from each mapped extension, `.xml` and an unknown extension falling back to `svg`, an explicit `format` beating the extension, markdown mode rejecting `pdf` (and accepting `png`) before `ensureCli` runs; `test/file-mode.test.ts` renders a `pdf` through the mocked CLI and lists it in `changed-files`; `test/file-mode.test.ts` also covers F6: `output` equal to `input`, a symlink to it and a hard link to it are each refused before the CLI runs, with the input untouched; a `json` input rendered to a new `.nowline` output passes; the lint passes, and fails on a scratch copy of `flags.ts` with `xlsx` removed (run by hand, as PR 1 did).
+Done when: tests in `test/inputs.test.ts` cover each file-mode format accepted, an unknown name rejected with the list, inference from each mapped extension, `.xml` refused and an unknown extension falling back to `svg`, an explicit `format` beating the extension, markdown mode rejecting `pdf` (and accepting `png`) before `ensureCli` runs; `test/file-mode.test.ts` renders a `pdf` through the mocked CLI and lists it in `changed-files`; `test/file-mode.test.ts` also covers F6: `output` equal to `input`, a symlink to it and a hard link to it are each refused before the CLI runs, with the input untouched; a `json` input rendered to a new `.nowline` output passes; the lint passes, and fails on a scratch copy of `flags.ts` with `xlsx` removed (run by hand, as PR 1 did).
 
 #### ✅ s2 - [exec] Page and start inputs
 

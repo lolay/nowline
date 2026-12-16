@@ -1,5 +1,5 @@
 ```release-note:added
-The GitHub Action's file mode renders every format the CLI writes: `pdf`, `pptx`, `xlsx`, `msproj`, `html`, `mermaid`, `json` and `nowline`, as well as `svg` and `png`. Leave `format` empty and it follows the output path's extension (`output: docs/roadmap.pdf` writes a PDF), then `svg`. Markdown mode still embeds images and now rejects any format but `svg` or `png` before installing the CLI. File mode also refuses an `output` that is the same file as `input`, so `nowline` and `json` output can't overwrite the source.
+The GitHub Action's file mode renders every format the CLI writes: `pdf`, `pptx`, `xlsx`, `msproj`, `html`, `mermaid`, `json` and `nowline`, as well as `svg` and `png`. Leave `format` empty and it follows the output path's extension (`output: docs/roadmap.pdf` writes a PDF), then `svg`; a `.xml` output needs `format: msproj`, as in the CLI. Markdown mode still embeds images and now rejects any format but `svg` or `png` before installing the CLI. File mode also refuses an `output` that is the same file as `input`, so `nowline` and `json` output can't overwrite the source.
 ```
 
 ```release-note:changed

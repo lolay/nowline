@@ -114,8 +114,9 @@ block as an image, so it renders `svg` and `png` only.
 Names are the canonical ones: `msproj`, not `ms-project`. When `format`
 is empty, file mode takes it from the `output` extension as the CLI does
 (`.svg`, `.png`, `.pdf`, `.html` or `.htm`, `.md` or `.markdown` for
-mermaid, `.xlsx`, `.pptx`, `.json`, `.nowline`), else `svg`. `.xml` is
-not inferred: MS Project output needs `format: msproj`. Markdown mode with
+mermaid, `.xlsx`, `.pptx`, `.json`, `.nowline`), else `svg`. An
+`output` ending in `.xml` with no `format` fails the run, as in the CLI:
+MS Project output needs `format: msproj`. Markdown mode with
 no `format` renders `svg`, and any other format fails the run before the
 CLI is installed, with a pointer to file mode.
 
