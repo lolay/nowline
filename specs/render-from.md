@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: check-in, 2026-12-16 23:52 UTC. PR 1 (#431) merged as `45d5dcd`. Running: PR 2's driver (#432, restacking onto `main`, review round), PR 3's driver (m3 on `feature/m4.23-window-controls`), PR 4's driver (m4 on `feature/m4.23-split`). Next: the rest of the walk (C5 open). Owner: needed, 5 items to walk.
+Status: check-in, 2026-12-16 23:57 UTC. PR 1 (#431) merged. PR 2 (#432) ready at `d4558ff`, waits for the Owner (C10). PRs 3 and 4 merging PR 2's branch in, building. Next: the rest of the walk (C5 open). Owner: needed, 7 items to walk.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
@@ -284,7 +284,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | merged, `45d5dcd` (squash by the Owner, C3) | session_01U87if6wNYhZABX72Loj7nq, archived |
-| 2 | [#432](https://github.com/lolay/nowline/pull/432) | `feature/m4.23-from-surfaces` | `main` (was PR 1's branch) | m2.s1-s4 | `[check]` | draft, built at `8d72200`; restacking onto `main` | session_01U87if5zKNVfJWMy32Mafx4 |
+| 2 | [#432](https://github.com/lolay/nowline/pull/432) | `feature/m4.23-from-surfaces` | `main` (was PR 1's branch) | m2.s1-s4 | `[check]` | ready, `d4558ff` (restacked onto `main`, clean), waits for the Owner (C10) | session_01U87if5zKNVfJWMy32Mafx4 |
 | 3 | - | `feature/m4.23-window-controls` | `feature/m4.23-from-surfaces` | m3.s1-s3 | `[check]` | - | session_01U87if7povqhiCyNT5TZBUm |
 | 4 | - | `feature/m4.23-split` | `feature/m4.23-from-surfaces` (was PR 1's branch, D3) | m4.s1-s4 | `[check]` | - | session_01U87if793We1G6LTh561VPA |
 
@@ -300,6 +300,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 - **D8, reversible (PR 1's driver): Q1 on the left spills only where the row has room.** Rows aren't repacked, so a left-cut sliver's caption spills right of the bar only when nothing sits there; otherwise it keeps the in-bar ellipsis, as the mockup drew it. The progress dot is dropped when it can't spill, and the first word must fit before a caption spills. Undo: always spill and accept overlaps. PR 1. C5.
 - **D9, reversible (PR 1's driver): a bar the start bound cuts inside a gap starts at its first visible stretch,** drawn closed, not open at the bound. Undo: draw it open at the bound. PR 1. C6.
 - **D10, reversible (PR 1's driver): smaller calls in PR 1.** One combined notice when both bounds leave out every item; a config-sourced from-after-until message names `config from`; the kernel's window type is `RenderWindow`; several windows on a content-sized page throw (pdf and pptx size pages per window only on fixed sizes); the widest window picks the orientation; the pieces-agree corpus check compares y within the lane, since head bands differ per piece. Undo: each is local to its file in #431. PR 1. C7.
+- **D11, reversible (PR 2's driver): calls in PR 2.** VS Code shows `from` after the roadmap's end or after `until` as an error row over the last good render (D10), not `until`'s before-start warning with a whole-roadmap fallback, so a bad setting shows no diagram until fixed; the in-chat MCP preview takes the resolved `from` (arguments and result payload) as `until` does; the agent skill's `until` paragraph is shorter so `from` fits its 5120-byte lint; error codes `start-bound-after-end` and `start-bound-after-cutoff`. Undo: map the two codes like `cutoff-before-start` in `packages/vscode-extension/src/preview/render-pipeline.ts`; the others are local. PR 2. C11.
 
 ## Deviations
 
@@ -315,6 +316,12 @@ Kind: merge
 Rec: (a) merge #431 now: `[study]`, ready at `1bae11c`, CI green, review round done; PRs 2 to 4 sit on it (b) hold for changes (name them)
 Outcome: decided: merge #431 now; merged by the Owner as `45d5dcd`
 Note: "a". AGENTS.md reserves the merge for the maintainer (never `gh pr merge` from an agent), so the Owner merges it on GitHub; the root restacks PR 2 after.
+
+### C10 Merge PR 2 (#432)
+Kind: merge
+Rec: (a) merge #432 now: `[check]`, ready at `d4558ff` on `main`, CI green (24 passed), `/code-review` 3 nits declined, no threads; PRs 3 and 4 sit on it (b) hold for changes (name them)
+Outcome: pending
+Note:
 
 ### C1 The embed drops 25 diagnostic texts to stay under its size budget
 Kind: decision
@@ -364,6 +371,12 @@ Rec: (a) raise the budget to about $120 and finish as planned; the drivers are t
 Outcome: pending
 Note: ~$56 spent: PR 1's driver alone was $43.9 (its Opus subagent for s1 and s2, and the 91-fixture corpus work). PRs 2 to 4 are smaller.
 
+### C11 PR 2's calls
+Kind: decision
+Rec: (a) confirm D11 as a set (b) name the one to change (the likeliest: a bad `nowline.preview.from` falls back to the whole roadmap with a warning, as `until` does, instead of an error row)
+Outcome: pending
+Note:
+
 ## Steps
 
 ### ✅ m1 - Start a render at a date on the CLI
@@ -400,17 +413,17 @@ State: done `7ae4c3e`, PR 1. Corpus test over 91 fixtures (found and fixed three
 
 Extend `packages/integration-tests/test/cutoff.test.ts` over every `examples/` and `tests/` fixture: (1) `from` on the natural start is byte-identical to no `from`; (2) at the window's third points no drawn x leaves the canvas, nothing before the bound is drawn, and every item ending on or after it is; (3) without `--width`, every kept element's x is its full-render x minus one constant per fixture; (4) the three pieces of Goal agree on every kept item's row y; (5) paged pptx `k(window) >= k(full)`. New fixture `tests/start-bound-crossings.nowline` (bars, a group and a parallel across the bound, an arrow from an item before it, a wave across it, a footnote only on a dropped item, a milestone on the bound, a progress bar whose done part is hidden, a sliver for Q1). Specs: `rendering.md` "Stopping at a date" becomes "Windowing the time axis", `render-cutoff.md`'s End state and Defer point here, `milestones.md` an m4.23 entry. `.changelog/feature-m4.23-render-from.txt` (`added`, CLI and action). Before and after from the real build for s1's fixtures and every other diagram whose render changed (none without `from`, unless Q1 changes `until`'s slivers), embedded in the PR description by commit SHA; the review folder is deleted in the PR's last commit.
 
-### ⬜ m2 - Every surface
+### ✅ m2 - Every surface
 
 MCP, VS Code settings, the browser pipeline and the embed take `from` in the shape the CLI does.
 
-#### ⬜ s1 - [exec] MCP
-State: running session_01U87if5zKNVfJWMy32Mafx4 (PR 2's driver), since 2026-12-16 23:11 UTC.
+#### ✅ s1 - [exec] MCP (done)
+State: done `6340607`, PR 2. `from` on both MCP tools, the drawn-only error, `fromFormats`, the skill's example; also `310f2e5`.
 
 `from` on `render_roadmap` and `export_roadmap` (`server.ts`, `schemas.ts`, `options.ts`), passed to the kernel; the drawn-only error; `fromFormats` in `get_capabilities`; the agent skill's three-piece example (`plugins/nowline/skills/roadmap/SKILL.md`, regenerated `packages/mcp/src/generated/skills.ts`); `specs/mcp.md`, `packages/mcp/README.md`. Checks: `packages/mcp/test/render-from.test.ts` (both tools, both bounds, the errors, config `from:` read from `--root`), `mcp.smoke.test.ts`.
 
-#### ⬜ s2 - [exec] VS Code settings and the browser pipeline
-State: running session_01U87if5zKNVfJWMy32Mafx4 (PR 2's driver), since 2026-12-16 23:11 UTC.
+#### ✅ s2 - [exec] VS Code settings and the browser pipeline (done)
+State: done `fd16685`, PR 2. `from` in `renderSource`, `nowline.preview.from`, export, and the in-chat MCP preview payload (D11).
 
 `from` in `@nowline/browser`'s `renderSource` options; `nowline.preview.from` in `package.json`, `option-resolver.ts`, the preview payload (`preview-panel.ts`, `render-pipeline.ts`) and the export path (`export-targets.ts`, `in-process.ts`), drawn formats only, an untouched setting deferring to the config file; the errors as the preview's error over the last good render. Docs: `specs/ide.md`, `packages/vscode-extension/README.md`, its changelog fragment. Checks: `packages/vscode-extension/test/from.test.ts`, option-resolver and export-config tests, `packages/browser/test/pipeline.test.ts`.
 
@@ -419,8 +432,8 @@ State: done `461a043` (the run-branch commit recording the drop; no code), PR 2.
 
 Take the cut out of the bundle's stub list (`scripts/bundle.mjs`, `stub-layout-cut`) and measure the cost against `check-size.mjs`'s budget, recording it in `specs/handoffs/embed-bundle-size-review.md`; `from` and `until` in `initialize()` and `render()` (`index.ts`, `pipeline.ts`); `data-from` and `data-until` read by the auto-scan, winning over `initialize()`, with a `MutationObserver` re-rendering a diagram when either changes (`auto-scan.ts`); the errors shown as the embed's error block. Docs: `packages/embed/README.md`, `specs/embed.md`. Checks: `packages/embed/test/window.test.ts` (options, attributes, attribute change re-renders, the errors), the bundle-size gate. If the cut costs more than the budget's headroom, stop and park it for the Owner with the measured number.
 
-#### ⬜ s4 - [fast] Changelog and milestone
-State: running session_01U87if5zKNVfJWMy32Mafx4 (PR 2's driver), since 2026-12-16 23:11 UTC.
+#### ✅ s4 - [fast] Changelog and milestone (done)
+State: done `8d72200`, PR 2. MCP fragment, milestones entry, and `specs/embed.md`'s use case (D6); also `e77d06c`.
 
 `.changelog/feature-m4.23-from-surfaces.txt` (`added`: MCP and embed); `milestones.md` m4.23 updated; this spec's Status. Changed by D5 and D6: the fragment covers MCP only; `specs/embed.md` states the embed's use case (one `.nowline` file, no includes, shown on the page), makes the future HTTP-fetch include resolver out of scope by intent, and says view options such as `from` and `until` stay off the embed (D5).
 
