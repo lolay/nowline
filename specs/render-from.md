@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: check-in, 2026-12-16 23:42 UTC. PR 1 (#431) merged as `45d5dcd`; its driver archived. PR 2 (#432) restacking onto `main`, in its review round. PR 3's driver building m3 on `feature/m4.23-window-controls`. PR 4's driver session_01U87if793We1G6LTh561VPA started 23:43 UTC on `feature/m4.23-split` (cut from `8d72200`), PENDING. Next: the rest of the walk (C5 open). Owner: needed, 5 items to walk.
+Status: check-in, 2026-12-16 23:52 UTC. PR 1 (#431) merged as `45d5dcd`. Running: PR 2's driver (#432, restacking onto `main`, review round), PR 3's driver (m3 on `feature/m4.23-window-controls`), PR 4's driver (m4 on `feature/m4.23-split`). Next: the rest of the walk (C5 open). Owner: needed, 5 items to walk.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
