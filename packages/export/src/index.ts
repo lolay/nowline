@@ -32,14 +32,14 @@ import {
     type ResolvedFontPair,
 } from '@nowline/export-core';
 import {
-    type CutoffBeforeStartError,
+    CutoffBeforeStartError,
     type NonWorkingDisplay,
     type PagePlan,
     type PositionedRoadmap,
     type PositionedTrackChild,
     paginate,
     StartBoundAfterCutoffError,
-    type StartBoundAfterEndError,
+    StartBoundAfterEndError,
     type ThemeName,
 } from '@nowline/layout';
 import {
@@ -155,6 +155,28 @@ export function untilFormatMessage(format: string): string {
 /** The formats whose pages can hold several windows (specs/render-from.md D11). */
 const PAGED_WINDOW_FORMATS: readonly ExportFormat[] = ['pdf', 'pptx'];
 
+/** The formats `RenderInputs.split` applies to: the ones that hold pages (specs/render-from.md D12). */
+export const SPLIT_FORMATS: readonly ExportFormat[] = PAGED_WINDOW_FORMATS;
+
+/** `--split` is for the formats that hold pages; `format` isn't one. */
+export function splitFormatMessage(format: string): string {
+    return `--split applies to pdf and pptx, not ${format}.`;
+}
+
+/**
+ * A `split` that cannot make its pieces (specs/render-from.md D12): dates out of
+ * order, a `from` or `until` that leaves a piece empty, a date outside the
+ * axis. `sentence` is the message without a lead (`--split dates must be
+ * ascending with no repeats; 2027-05-01 follows 2027-09-01`): each surface
+ * adds its own.
+ */
+export class SplitError extends Error {
+    constructor(readonly sentence: string) {
+        super(`@nowline/export: ${sentence}`);
+        this.name = 'SplitError';
+    }
+}
+
 function checkWindowFormat(
     format: ExportFormat,
     inputs: RenderInputs,
@@ -167,6 +189,9 @@ function checkWindowFormat(
             throw new TypeError(`@nowline/export: ${windowFormatMessage(option, format)}`);
         }
     }
+    if (inputs.split?.length && !SPLIT_FORMATS.includes(format)) {
+        throw new TypeError(`@nowline/export: ${splitFormatMessage(format)}`);
+    }
     if (windows && windows.length > 1 && !PAGED_WINDOW_FORMATS.includes(format)) {
         throw new TypeError(
             `@nowline/export: several windows fill the pages of pdf and pptx, not ${format}.`,
@@ -176,6 +201,61 @@ function checkWindowFormat(
 
 function utcDayMs(date: Date): number {
     return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The pieces of a `split`, as windows (specs/render-from.md D12). Each date
+ * is the first day of a new piece, so the pieces are `[from, s1 - 1]`,
+ * `[s1, s2 - 1]`, ..., `[sN, until]`; an unset `from` or `until` is the
+ * axis's natural start or end. The dates are not validated here
+ * ({@link checkSplit} does that).
+ */
+export function splitWindows(split: readonly Date[], bounds: RenderWindow = {}): RenderWindow[] {
+    const dayBefore = (date: Date): Date => new Date(utcDayMs(date) - DAY_MS);
+    const starts = [bounds.from, ...split.map((date) => new Date(utcDayMs(date)))];
+    return starts.map((from, i) => ({
+        ...(from ? { from } : {}),
+        ...(i < split.length
+            ? { until: dayBefore(split[i]) }
+            : bounds.until
+              ? { until: bounds.until }
+              : {}),
+    }));
+}
+
+/**
+ * The checks on `split` that need no layout (specs/render-from.md D12): the
+ * dates ascend with no repeats, `from` is before the first and `until` on or
+ * after the last, so no piece is empty. Throws {@link SplitError}.
+ */
+function checkSplit(inputs: RenderInputs): void {
+    const split = inputs.split;
+    if (!split?.length) return;
+    for (const date of split) {
+        if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+            throw new TypeError('@nowline/export: inputs.split must hold Dates.');
+        }
+    }
+    for (let i = 1; i < split.length; i++) {
+        if (utcDayMs(split[i]) <= utcDayMs(split[i - 1])) {
+            throw new SplitError(
+                `--split dates must be ascending with no repeats; ${isoDay(split[i])} follows ${isoDay(split[i - 1])}`,
+            );
+        }
+    }
+    if (inputs.from && utcDayMs(inputs.from) >= utcDayMs(split[0])) {
+        throw new SplitError(
+            `--from ${isoDay(inputs.from)} must be before the first --split date, ${isoDay(split[0])}`,
+        );
+    }
+    const last = split[split.length - 1];
+    if (inputs.until && utcDayMs(inputs.until) < utcDayMs(last)) {
+        throw new SplitError(
+            `--until ${isoDay(inputs.until)} must be on or after the last --split date, ${isoDay(last)}`,
+        );
+    }
 }
 
 /**
@@ -263,6 +343,18 @@ export interface RenderInputs {
      * start it changes nothing.
      */
     from?: Date;
+    /**
+     * Split a pdf or pptx render into pieces in one file
+     * (specs/render-from.md D12): each date is the first day of a new piece,
+     * so `[2027-05-01, 2027-09-01]` makes the pieces up to April 30, May 1 to
+     * August 31, and September 1 on, each starting a new page or slide at one
+     * shared scale. `from` and `until` bound the whole set. The dates ascend
+     * with no repeats, `from` is before the first and `until` on or after the
+     * last; one that breaks a rule, or lies outside the axis, throws
+     * {@link SplitError}. Only `exportDocument` takes it (staging is per
+     * piece), and only pdf and pptx; the others throw. Not with `windows`.
+     */
+    split?: readonly Date[];
     /** Drop `<a>` links from the rendered SVG. */
     noLinks?: boolean;
     /** Treat render warnings (e.g. missing assets) as hard errors. */
@@ -338,6 +430,12 @@ export interface RenderWindow {
     from?: Date;
     /** The last day drawn (UTC midnight); unset: the axis's natural end. */
     until?: Date;
+    /**
+     * Lay this window out at this density, in px per day, instead of fitting
+     * it to `width`. The pieces of a `split` share one, so a week is as wide in
+     * every piece. Unset: the natural density, shrunk to fit `width`.
+     */
+    pixelsPerDay?: number;
 }
 
 // ---- Langium services singleton -----------------------------------------------
@@ -408,6 +506,7 @@ function checkHostAndInputs(host: HostEnv, inputs: RenderInputs): void {
         );
     }
     checkWindowOrder(inputs);
+    checkSplit(inputs);
 }
 
 const STAGE_LAYOUT_KEYS = [
@@ -418,7 +517,11 @@ const STAGE_LAYOUT_KEYS = [
     'nonWorking',
     'until',
     'from',
+    'pixelsPerDay',
 ] as const;
+
+/** `RenderInputs` as one window's layout takes them: with the window's own density. */
+type WindowInputs = RenderInputs & { pixelsPerDay?: number };
 
 function sameLayoutValue(a: StageLayout[keyof StageLayout], b: unknown): boolean {
     if (a instanceof Date || b instanceof Date) {
@@ -428,7 +531,7 @@ function sameLayoutValue(a: StageLayout[keyof StageLayout], b: unknown): boolean
 }
 
 /** A stage laid out with other options would export a different chart than `inputs` asks for. */
-function checkStageMatches(stage: StagedRoadmap, inputs: RenderInputs): void {
+function checkStageMatches(stage: StagedRoadmap, inputs: WindowInputs): void {
     for (const key of STAGE_LAYOUT_KEYS) {
         if (!sameLayoutValue(stage.layout[key], inputs[key])) {
             throw new Error(
@@ -497,6 +600,15 @@ export function stageForExport(
  * reach `onWarning` (or throw under `strict`). Returns the staged roadmap.
  */
 export function acceptStagedRoadmap(stage: StageResult, inputs: RenderInputs): StagedRoadmap {
+    return acceptStaged(stage, inputs, cutsEverythingNotice);
+}
+
+/** {@link acceptStagedRoadmap} with its own notice about the stage (a split's piece words its own). */
+function acceptStaged(
+    stage: StageResult,
+    inputs: RenderInputs,
+    noticeOf: (stage: StagedRoadmap) => string | undefined,
+): StagedRoadmap {
     if (stage.kind === 'invalid') {
         throw new Error(
             `@nowline/export: validation errors in ${inputs.sourcePath}: ${errorMessages(stage.diagnostics).join('; ')}`,
@@ -522,7 +634,7 @@ export function acceptStagedRoadmap(stage: StageResult, inputs: RenderInputs): S
         );
     }
     for (const msg of stage.warnings) inputs.onWarning?.(msg);
-    const notice = cutsEverythingNotice(stage);
+    const notice = noticeOf(stage);
     if (notice) inputs.onNotice?.(notice);
 
     return stage;
@@ -535,6 +647,13 @@ function hasItem(children: readonly PositionedTrackChild[]): boolean {
 
 function hasItemInLanes(lanes: PositionedRoadmap['swimlanes']): boolean {
     return lanes.some((lane) => hasItem(lane.children) || hasItemInLanes(lane.nested));
+}
+
+/** A roadmap that has items, of which the stage draws none. */
+function drawsNoItem(stage: StagedRoadmap): boolean {
+    if (stage.schedule.items.size === 0) return false;
+    if (hasItemInLanes(stage.model.swimlanes)) return false;
+    return !stage.model.includes.some((region) => hasItemInLanes(region.nestedSwimlanes));
 }
 
 /**
@@ -551,11 +670,7 @@ export function cutsEverythingNotice(stage: StagedRoadmap): string | undefined {
     const left = stage.model.cut?.left;
     const right = stage.model.cut?.right;
     if (!left && !right) return undefined;
-    if (stage.schedule.items.size === 0) return undefined;
-    if (hasItemInLanes(stage.model.swimlanes)) return undefined;
-    if (stage.model.includes.some((region) => hasItemInLanes(region.nestedSwimlanes))) {
-        return undefined;
-    }
+    if (!drawsNoItem(stage)) return undefined;
     if (left && right) {
         return `--from ${isoDay(left.date)} and --until ${isoDay(right.date)} leave out every item; only the axis and lanes are drawn.`;
     }
@@ -754,6 +869,15 @@ export async function exportDocument(
     }
     checkHostAndInputs(host, inputs);
     checkWindowFormat(format, inputs, windows);
+    if (inputs.split?.length) {
+        if (windows) {
+            throw new TypeError(
+                '@nowline/export: inputs.split and windows both say how to cut the pieces; give one.',
+            );
+        }
+        const pieces = await stageSplitPieces(source, inputs, host);
+        return exportStagedWindows(pieces.stages, format, inputs, host, pieces.windows);
+    }
     if (!windows) {
         const stage = await stageDocument(source, inputs, host);
         return exportStaged(stage, format, inputs, host);
@@ -779,8 +903,104 @@ export async function exportDocument(
     return exportStagedWindows(stages, format, inputs, host, windows);
 }
 
-function windowInputs(inputs: RenderInputs, window: RenderWindow): RenderInputs {
-    return { ...inputs, from: window.from, until: window.until };
+/**
+ * Stage the pieces of `inputs.split` (specs/render-from.md D12): one stage per
+ * piece, all at one pixels-per-day, the one the longest piece needs to fit
+ * `width` (the natural density without it), so a week is as wide in every
+ * piece. Without `width` every piece's natural density is the same and each is
+ * staged once; with it the pieces are staged to measure, and those wider than
+ * the smallest are staged again at it. Layout's typed errors that name a split
+ * date come back as {@link SplitError}; a piece with no items is a notice.
+ */
+async function stageSplitPieces(
+    source: string,
+    inputs: RenderInputs,
+    host: HostEnv,
+): Promise<{ stages: StagedRoadmap[]; windows: RenderWindow[] }> {
+    const split = inputs.split ?? [];
+    const windows = splitWindows(split, { from: inputs.from, until: inputs.until });
+    // One logo, one warning: every piece stages the same source.
+    const seen = new Set<string>();
+    const staging: RenderInputs = {
+        ...inputs,
+        onWarning: (message) => {
+            if (seen.has(message)) return;
+            seen.add(message);
+            inputs.onWarning?.(message);
+        },
+    };
+    const stageAt = async (index: number, pixelsPerDay?: number): Promise<StageResult> => {
+        try {
+            return await stageForExport(
+                source,
+                windowInputs(staging, { ...windows[index], pixelsPerDay }),
+                host,
+            );
+        } catch (err) {
+            throw pieceError(err, index, split);
+        }
+    };
+    const measured: StageResult[] = [];
+    for (let i = 0; i < windows.length; i++) measured.push(await stageAt(i));
+
+    // A piece that doesn't stage (a source error) throws here as it does unsplit.
+    const staged = measured.map((result) =>
+        result.kind === 'staged' ? result : acceptStagedRoadmap(result, staging),
+    );
+    const shared = Math.min(...staged.map((stage) => stage.model.timeline.pixelsPerDay));
+    const finals: StageResult[] = [];
+    for (let i = 0; i < staged.length; i++) {
+        const density = staged[i].model.timeline.pixelsPerDay;
+        if (density === shared) {
+            finals.push(staged[i]);
+        } else {
+            finals.push(await stageAt(i, shared));
+        }
+    }
+    const stages = finals.map((result, i) =>
+        acceptStaged(result, staging, (stage) => pieceNotice(stage, windows[i])),
+    );
+    return {
+        stages,
+        windows: windows.map((window, i) =>
+            stages[i].layout.pixelsPerDay === undefined
+                ? window
+                : { ...window, pixelsPerDay: stages[i].layout.pixelsPerDay },
+        ),
+    };
+}
+
+/** A typed layout error on a piece's bound, in the words of the `split` date that made it. */
+function pieceError(err: unknown, index: number, split: readonly Date[]): unknown {
+    if (err instanceof StartBoundAfterEndError && index > 0) {
+        return new SplitError(
+            `--split ${isoDay(err.from)} is after the roadmap's end, ${isoDay(err.end)}`,
+        );
+    }
+    if (err instanceof CutoffBeforeStartError && index === 0) {
+        return new SplitError(
+            `--split ${isoDay(split[0])} is on or before the roadmap's start, ${isoDay(err.start)}`,
+        );
+    }
+    return err;
+}
+
+/** The notice for a piece that draws no item: its window, as `--split` named it. */
+function pieceNotice(stage: StagedRoadmap, window: RenderWindow): string | undefined {
+    if (!drawsNoItem(stage)) return undefined;
+    const first = window.from ?? stage.model.timeline.startDate;
+    // The axis's end is exclusive; an unset `until` names the day before it.
+    const last = window.until ?? new Date(utcDayMs(stage.model.timeline.endDate) - DAY_MS);
+    return `--split piece ${isoDay(first)} to ${isoDay(last)} has no items; only the axis and lanes are drawn.`;
+}
+
+function windowInputs(inputs: RenderInputs, window: RenderWindow): WindowInputs {
+    return {
+        ...inputs,
+        from: window.from,
+        until: window.until,
+        pixelsPerDay: window.pixelsPerDay,
+    };
 }
 
 /**

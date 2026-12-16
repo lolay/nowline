@@ -186,15 +186,18 @@ export function measureRoadmap(
     // (specs/render-from.md D4 step 3).
     const cutoff = window.cutoff?.insideWindow ? window.cutoff : undefined;
     const bound = window.startBound;
-    const ppd = cappedPixelsPerDay({
-        naturalPixelsPerDay: scale.pixelsPerUnit / calendar.daysPerUnit(scale.unit),
-        dayCount: Math.max(
-            1,
-            (cutoff ? cutoff.timelineDays : timelineDays) - (bound?.timelineDays ?? 0),
-        ),
-        chromeWidth: chartLeftX + 2 * GUTTER_PX,
-        maxWidth: options.width,
-    });
+    // A caller-fixed density (the pieces of a `split` share one) wins over the fit.
+    const ppd =
+        options.pixelsPerDay ??
+        cappedPixelsPerDay({
+            naturalPixelsPerDay: scale.pixelsPerUnit / calendar.daysPerUnit(scale.unit),
+            dayCount: Math.max(
+                1,
+                (cutoff ? cutoff.timelineDays : timelineDays) - (bound?.timelineDays ?? 0),
+            ),
+            chromeWidth: chartLeftX + 2 * GUTTER_PX,
+            maxWidth: options.width,
+        });
     const naturalWidth = timelineDays * ppd;
     const originX = chartLeftX + GUTTER_PX;
     // Under a start bound the scale's origin moves left by the days before
