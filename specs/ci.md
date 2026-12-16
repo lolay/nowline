@@ -34,7 +34,7 @@ On a PR, a docs-only change skips every job in that table except `changes`, the 
 
 `make ci` is lint (Biome, then the GitHub Action's parity check of CLI flags against its inputs and of CLI output formats against the formats it renders, which needs no build), build, typecheck, test and the wall-clock perf check (see [Performance checks](#performance-checks)), and equals `make pre-commit`, so a local gate run matches the canonical cell exactly. `make ci-platform` is `build-fast` plus the Vitest suites, with no lint, typecheck or render.
 
-Before a push, an agent runs `make pre-push`, not `make ci`: lint, `build-fast`, typecheck, and the Vitest suites of the packages the branch changed plus their dependents (`scripts/test-affected.sh`, which runs every suite when a change outside `packages/` could feed a test). CI runs the full gate on every push anyway, so running all of it locally first only doubled the wait; the checks kept are the ones that fail a push most often and cost seconds.
+Before a push, an agent runs `make pre-push`, not `make ci`: lint, `build-fast`, typecheck, the Vitest suites of the packages the branch changed plus their dependents (`scripts/test-affected.sh`, which runs every suite when a change outside `packages/` could feed a test), and the embed bundle-size gate when the branch changed a package the embed bundles or the lockfile (`scripts/bundle-size-affected.sh`; m4.21's cut reached CI over budget when `pre-push` skipped it). CI runs the full gate on every push anyway, so running all of it locally first only doubled the wait; the checks kept are the ones that fail a push most often and cost seconds.
 
 ## Concurrency
 
