@@ -23,11 +23,11 @@ An unknown `--page-size` now names the format and lists the sizes it takes: `now
 ```
 
 ```release-note:added
-Paged PDF: `nowline roadmap.nowline -f pdf --pages auto` puts a tall roadmap on several pages instead of shrinking it until its labels print below 6 pt. Pages break between swimlanes, every page repeats the header and the date axis, and all pages share one horizontal scale, so a date sits at the same place on each. A lane cut across pages repeats its label at the top of the next page with a dashed outline. `--pages 1`, the default, keeps today's single page byte for byte. The `pdf: pages` config key and MCP's `pdf.pages` (`1` or `"auto"`, listed by `get_capabilities`) take the same values; `--pages` with pptx, or with a format that doesn't page, is a usage error (exit 2).
+Paged PDF: `nowline roadmap.nowline -f pdf --pages auto` puts a tall roadmap on several pages instead of shrinking it until its labels print below 6 pt (the default floor; `--min-text-size` sets it). Pages break between swimlanes, every page repeats the header and the date axis, and all pages share one horizontal scale, so a date sits at the same place on each. A lane cut across pages repeats its label at the top of the next page with a dashed outline. `--pages 1`, the default, keeps today's single page byte for byte. The `pdf: pages` config key and MCP's `pdf.pages` (`1` or `"auto"`, listed by `get_capabilities`) take the same values; `--pages` with pptx, or with a format that doesn't page, is a usage error (exit 2).
 ```
 
 ```release-note:added
-Multi-slide PowerPoint: a pptx export splits onto several slides when one slide would print its labels below 8 pt, using the fewest slides that keep them readable, with the same page breaks as paged PDF. The lane label repeats on the next slide with a dashed outline. A roadmap that reads on one slide, or a `--page-size content` slide, stays on one slide.
+Multi-slide PowerPoint: a pptx export splits onto several slides when one slide would print its labels below 8 pt (the default floor; `--min-text-size` sets it), using the fewest slides that keep them readable, with the same page breaks as paged PDF. The lane label repeats on the next slide with a dashed outline. A roadmap that reads on one slide, or a `--page-size content` slide, stays on one slide.
 ```
 
 ```release-note:added

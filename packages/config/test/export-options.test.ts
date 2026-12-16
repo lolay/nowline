@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     EXPORT_OPTION_SPECS,
+    minTextSizeSpec,
     type OptionLayer,
     PDF_ORIENTATIONS,
     PDF_PAGES,
@@ -94,6 +95,35 @@ describe('the export-only option specs', () => {
 
         it('is PDF only', () => {
             expect(PPTX.pages).toBeUndefined();
+        });
+    });
+
+    describe('min-text-size', () => {
+        const parse = (raw: unknown) => minTextSizeSpec('pptx').parse(raw);
+        const expected = 'a size in points from 1 to 24, like 8 or 7.5pt';
+
+        it('is read from the format block', () => {
+            expect(minTextSizeSpec('pdf').rcKey).toBe('pdf.min-text-size');
+            expect(minTextSizeSpec('pptx').rcKey).toBe('pptx.min-text-size');
+        });
+
+        it('takes points as a number (YAML, MCP) or a string, with or without pt', () => {
+            expect(parse(8)).toEqual({ ok: true, value: 8 });
+            expect(parse(7.5)).toEqual({ ok: true, value: 7.5 });
+            expect(parse('8')).toEqual({ ok: true, value: 8 });
+            expect(parse('7.5pt')).toEqual({ ok: true, value: 7.5 });
+            expect(parse('1')).toEqual({ ok: true, value: 1 });
+            expect(parse('24PT')).toEqual({ ok: true, value: 24 });
+        });
+
+        it('reads an empty value as unset', () => {
+            expect(parse('')).toEqual({ ok: true, value: undefined });
+        });
+
+        it('rejects a size outside 1 to 24 or no size at all', () => {
+            for (const raw of [0, 25, '0.5', '30', 'big', '8px', '-3', true, Number.NaN]) {
+                expect(parse(raw), String(raw)).toEqual({ ok: false, detail: expected });
+            }
         });
     });
 

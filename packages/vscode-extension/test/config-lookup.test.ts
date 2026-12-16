@@ -163,7 +163,7 @@ describe('lookUpConfig', () => {
                 },
                 { message: `${file}: page-size goes under pdf: or pptx:.`, file },
                 {
-                    message: `${file}: unknown key pptx: orientation. Keys under pptx: are page-size, margin.`,
+                    message: `${file}: unknown key pptx: orientation. Keys under pptx: are page-size, margin, min-text-size.`,
                     file,
                 },
             ]);

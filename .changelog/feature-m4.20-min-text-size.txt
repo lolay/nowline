@@ -1,0 +1,3 @@
+```release-note:added
+`--min-text-size <pt>` sets the smallest size a paged export's regular text may print at, in points: a bare number or `<n>pt`, from 1 to 24 (the size a 10 px label prints at). PDF with `--pages auto` and PowerPoint split onto another page or slide when text would print below it; the defaults stay 6 pt for PDF and 8 pt for PowerPoint. Config: `pdf: min-text-size` and `pptx: min-text-size`. MCP's `export_roadmap` takes `minTextSize` in its `pdf` and `pptx` blocks, and `get_capabilities` lists the defaults and range. With PDF and `--pages 1` the flag is a usage error (exit 2); a config key is unused then.
+```

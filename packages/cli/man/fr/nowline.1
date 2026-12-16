@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:0884f3477f991a6baa0a9159fdc5ef689196985226a9ef7a5421144918be220f
+.\" translated-from: nowline.1 sha256:d295b3331048cd963b58b958bd845372d192137fbf8f43d002a5d2d435f04404
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -567,10 +567,33 @@ Nombre de pages PDF\ :
 (par défaut) tient la feuille de route sur une page\ ;
 .Sy auto
 répartit une feuille de route haute sur plusieurs pages, entre les couloirs,
-quand son texte serait imprimé sous 6\ pt, chaque page répétant l'axe des dates.
+quand son texte serait imprimé sous le plancher
+.Pq Fl -min-text-size \ ;
+chaque page répète l'axe des dates.
 Une sortie PowerPoint se répartit toujours sur plusieurs diapositives quand le
-texte d'une diapositive tomberait sous 8\ pt\ ; avec elle, cette option donne
-le code de sortie 2.
+texte d'une diapositive tomberait sous le plancher\ ; avec elle, cette option
+donne le code de sortie 2.
+.It Fl -min-text-size Ar pt
+Taille à laquelle s'imprime le plus petit texte courant (une étiquette de
+10\ px), en points\ :
+.Sy 8
+ou
+.Sy 7.5pt ,
+de 1 à 24.
+Une feuille de route dont le texte serait imprimé plus petit se répartit sur
+davantage de pages ou de diapositives\ ; une valeur plus basse permet un texte
+plus petit et moins de pages ou de diapositives.
+Par défaut\ :
+.Sy 6
+pour PDF,
+.Sy 8
+pour PowerPoint.
+Avec PDF, elle ne s'applique qu'avec
+.Fl -pages Cm auto \ ;
+donnée avec
+.Fl -pages Cm 1 ,
+elle donne le code de sortie 2.
+Un format qui ne se répartit pas en pages donne aussi le code de sortie 2.
 .It Fl -font-sans Ar réf
 Police sans-serif pour PNG/PDF\ : chemin TTF/OTF, ou alias
 .Pq Sy sf , helvetica , dejavu , ... .
@@ -842,15 +865,17 @@ Les options de page se placent sous le format auquel elles s'appliquent, et ne s
 avec
 .Sy page-size ,
 .Sy orientation ,
-.Sy margin
+.Sy margin ,
+.Sy pages
 et
-.Sy pages ,
+.Sy min-text-size ,
 et
 .Sy pptx :
 avec
-.Sy page-size
+.Sy page-size ,
+.Sy margin
 et
-.Sy margin .
+.Sy min-text-size .
 .Sy format
 ne s'applique que si l'extension de
 .Fl o
