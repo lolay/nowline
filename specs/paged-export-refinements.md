@@ -1,6 +1,6 @@
 # Paged export refinements: include regions, footnote flow, a text-size floor
 
-Status: check-in, 2026-12-16 07:10 UTC. m1 built: PR 1 ([#425](https://github.com/lolay/nowline/pull/425)) is `ready` at `c32e08a`, every check green; m2 done and folded. The m1 boundary is the run's last check-in. Owner: needed, 3 items to walk.
+Status: check-in, 2026-12-16 07:10 UTC. m1 done: PR 1 ([#425](https://github.com/lolay/nowline/pull/425)) merged by the Owner at 07:08 UTC; m2 done and folded. The m1 boundary is the run's last check-in. Owner: needed, 2 items to walk.
 Run branch: `run/paged-export-refinements`
 Root: session_01U87if8SBRziWcpL7wqmeNg https://claude.ai/code/session_01U87if8SBRziWcpL7wqmeNg
 Handle: kestrel
@@ -86,7 +86,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | [#425](https://github.com/lolay/nowline/pull/425) | `feature/m4.20-paged-regions-footnotes` | `main` | m1.s1-s5 | `[study]`: changes paged renders and possibly pptx goldens | ready, head `c32e08a`, every check green 2026-12-16 06:58 UTC | session_01U87if7c2jiB2mTEEzk4Wb9 |
+| 1 | [#425](https://github.com/lolay/nowline/pull/425) | `feature/m4.20-paged-regions-footnotes` | `main` | m1.s1-s5 | `[study]`: changes paged renders and possibly pptx goldens | merged, `a315199` by the Owner 2026-12-16 07:08 UTC | session_01U87if7c2jiB2mTEEzk4Wb9 |
 | 2 | [#423](https://github.com/lolay/nowline/pull/423) | `feature/m4.20-min-text-size` | `main` | m2.s1-s4 | `[study]`: new public flag, config keys, MCP fields | merged, `c675b0c` by the Owner 2026-12-16 05:04 UTC | session_01U87if5cCbDLPXHwdeBnoWs |
 
 PR 1 and PR 2 touch different code and share only `specs/paged-export.md`. They can be built at once; whichever merges second merges `main` in and resolves that file, then reruns its checks. PR 2's `make lint` fails until the action's `FLAG_EXCEPTIONS` names `min-text-size` (D4's lint doing its job).
@@ -122,7 +122,7 @@ Note: r4 gets no log row. Its register still ships in the closing PR (D8); the g
 ### C6 Merge PR 1 (#425)
 Kind: merge
 Rec: (a) merge #425 as is: `[study]`, every check green including macOS and Windows, D9's calls in its body (b) hold it for a change named in your answer
-Outcome: pending
+Outcome: decided: merge, 2026-12-16 (the Owner merged #425 on GitHub, `a315199`, 07:08 UTC)
 Note: https://github.com/lolay/nowline/pull/425, head `c32e08a`. Merges are the Owner's (`AGENTS.md`).
 
 ### C7 PR 1's six calls (D9)
@@ -139,7 +139,7 @@ Note:
 
 ## Steps
 
-### ⬜ m1 - Include regions and footnotes across pages
+### ✅ m1 - Include regions and footnotes across pages (done)
 
 A paged PDF or pptx repeats a broken include region's markers and leaves its border open at the cut, and fills the last lane page with footnotes before starting another.
 
