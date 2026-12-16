@@ -1,10 +1,10 @@
 # Paged export refinements: include regions, footnote flow, a text-size floor
 
-Status: running, 2026-12-16 05:40 UTC. m2 done and folded (PR 2, #423, merged). PR 1's driver (session_01U87if7c2jiB2mTEEzk4Wb9) building m1.s2-s4; the main review of d3821b9..9d9fa9b8 (session_01U87if5nqJiXahqjwxyGXGX, Opus) running on `review/m4.20-min-text-size`. Next: PR 1 merge-ready. Owner: not needed.
+Status: running, 2026-12-16 05:40 UTC. m2 done and folded (PR 2, #423, merged). PR 1's driver (session_01U87if7c2jiB2mTEEzk4Wb9) building m1.s2-s4; the main review (r4) reported: one fix added as m1.s5. Next: PR 1 merge-ready. Owner: not needed (C5 waits for the next check-in).
 Run branch: `run/paged-export-refinements`
 Root: session_01U87if8SBRziWcpL7wqmeNg https://claude.ai/code/session_01U87if8SBRziWcpL7wqmeNg
 Handle: kestrel
-Budget: about $40 for the run (API-equivalent), raised from $15 by the Owner at the m2 check-in (C3). Spent ~$20 as of the m2 check-in, 05:15 UTC (root $11.6 with the m1.s1 subagent, PR 2's driver $8.8, from the harness; the driver's three subagents are not in that figure, unknown).
+Budget: about $40 for the run (API-equivalent), raised from $15 by the Owner at the m2 check-in (C3). Spent ~$29 as of 05:50 UTC (root $13 with the m1.s1 subagent, PR 2's driver $8.8, the r4 review $6.7; PR 2's driver's three subagents unknown).
 
 ## Goal
 
@@ -86,7 +86,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/m4.20-paged-regions-footnotes` | `main` | m1.s1-s4 | `[study]`: changes paged renders and possibly pptx goldens | - | session_01U87if7c2jiB2mTEEzk4Wb9 |
+| 1 | - | `feature/m4.20-paged-regions-footnotes` | `main` | m1.s1-s5 | `[study]`: changes paged renders and possibly pptx goldens | - | session_01U87if7c2jiB2mTEEzk4Wb9 |
 | 2 | [#423](https://github.com/lolay/nowline/pull/423) | `feature/m4.20-min-text-size` | `main` | m2.s1-s4 | `[study]`: new public flag, config keys, MCP fields | merged, `c675b0c` by the Owner 2026-12-16 05:04 UTC | session_01U87if5cCbDLPXHwdeBnoWs |
 
 PR 1 and PR 2 touch different code and share only `specs/paged-export.md`. They can be built at once; whichever merges second merges `main` in and resolves that file, then reruns its checks. PR 2's `make lint` fails until the action's `FLAG_EXCEPTIONS` names `min-text-size` (D4's lint doing its job).
@@ -98,6 +98,7 @@ PR 1 and PR 2 touch different code and share only `specs/paged-export.md`. They 
 - **D3, reversible: nested lane continuation tabs draw above the region fill.** Today they render in the lanes layer under the region's opaque fill, so a region's "(continued)" tab never shows; s2 moves them into the includes layer. Undo: move them back. PR 1. Confirmed by the Owner (C1).
 - **D4, reversible: no content-free continued tab inside a region.** Cuts can land in a nested lane's 12 px bottom padding, giving a continued tab with nothing under it that collides with the next lane's own tab (mockup slide 4). s2 skips a host whose remaining height is under a tab, or snaps the cut to the next lane top, whichever keeps today's non-region cuts unchanged. Undo: draw every host's tab. PR 1. Confirmed by the Owner (C1).
 - **D6, reversible: m1.s4 also brings `specs/milestones.md` up to date.** Line 5 still says "m1-m4.19", m4.20 has no Dependency Chain line, and the m4.20 entry is struck once PR 1 merges. PR 2's driver found it; it belongs to the milestone's last PR. Undo: drop it from s4. PR 1.
+- **D8, reversible: the r4 register ships in the run's closing PR.** It is two Markdown files under `specs/reviews/`, on `review/m4.20-min-text-size` at `45270f0`; a PR of its own costs a driver, and PR 1 is a `[study]` visual change. Undo: open a PR from that branch. Closing PR.
 - **D7, reversible (Owner, 2026-12-16, C2): the scale search keeps today's footnote-agnostic page count; the flow only places entries.** `paginate` keeps a counting mode that treats the footnote panel as one block, `planPages` counts with it, and the flow places entries after the scale is chosen. s3's `footnote-runs` check reads: text stays 8.33 pt, entries 1-7 on slide 2, 8-13 on slide 3, 3 slides. Undo: count through the flow-aware `paginate`. PR 1.
 
 ## Deviations
@@ -105,9 +106,15 @@ PR 1 and PR 2 touch different code and share only `specs/paged-export.md`. They 
 1. **env: the playbook wasn't in the root's container.** Plan: `personal-plan-orchestrate`, Opus high. Reality: the skill isn't installed in this cloud session; the Owner had the root clone `GaryRudolph/public` read-only, and the root runs from `plugins/personal/skills/personal-plan-orchestrate` there. The plugin isn't loaded, so `personal:plan-worker` and its worker guard don't exist: workers run as `general-purpose` subagents with the tier's model set on the call, and the brief's Limits carry the guard's rules.
 2. **env: Node 22, not 26.** The container has Node 22.23; `.nvmrc` pins 26.14. `make init` installs cleanly on 22. CI's canonical cell (Node 26) stays the gate.
 3. **The spec's footnote-runs and slice figures.** Plan: `footnote-runs` as `title-and-content` draws at 8.71 pt today, and `paged-include` is 2, 3 and 5 slices. Reality (m1.s1, `--now 2026-01-05`, the `pptx-preview` default; without it the fixtures render width-limited): `footnote-runs` draws at 8.33 pt today, and 8.71 pt is what a flow-aware page count gives; 2, 3 and 5 are the region's slices, 3, 4 and 6 the decks' pages with the Core lane's page. Did: C2 asks which count the scale search uses.
-6. **The main review's register stays on its branch.** Plan (checkin.md): the register ships through a driver like any PR. Did: the review session commits it on `review/m4.20-min-text-size` and opens no PR; the root decides at its report whether it rides PR 1, gets its own PR, or is folded into the run's closing PR, to keep spend down after C3.
+6. **The main review's register stays on its branch.** Plan (checkin.md): the register ships through a driver like any PR. Did: the review session commits it on `review/m4.20-min-text-size` and opens no PR (D8). It reviewed d3821b9..9d9fa9b as briefed, not from r3's anchor 6a3c9d2 as the skill would, so it added no log row (C5). Findings: r4.f1 medium, a fix in this run's code, is m1.s5; r4.f2 (stale `make ci` wording from #422, not this run's code) and r4.f3 (the PDF `pages: auto` gate restated on five surfaces, D5's calls stand) are declined for this run and stay open in the register.
 
 ## Check-in queue
+
+### C5 The r4 review's log row and the unreviewed gap
+Kind: decision
+Rec: (a) log r4 with a note that 6a3c9d2..d3821b9 (104 commits, ~52.5k lines) was not reviewed, and leave the gap to the next full review (b) run an incremental review of 6a3c9d2..d3821b9 (about $10 on Opus) before logging, outside this run (c) leave r4 unlogged
+Outcome: pending
+Note:
 
 ## Steps
 
@@ -150,6 +157,13 @@ State: running session_01U87if7c2jiB2mTEEzk4Wb9, since 2026-12-16 05:34 UTC; aft
 Add `paged-include` as a pptx determinism cell (`packages/integration-tests/determinism/spec.ts`, Node and browser legs) and regenerate any paged hash that moves; list every changed key in the PR body. `specs/paged-export.md`: D6's include and footnote paragraphs as built, the "Include regions, as built" and "A footnote panel taller than a page" entries replaced by pointers here. `specs/rendering.md` § Paged Export. `.changelog/feature-m4.20-paged-regions-footnotes.txt` (`changed`: footnotes fill the last lane page entry by entry; a broken include region repeats its markers and opens its border at the cut). The after images per `AGENTS.md`, under `specs/handoffs/paged-export-refinements-review/`, deleted in the PR's last commit.
 
 Checks: `make pre-push` green; `make ci` green on the canonical cell (the determinism legs).
+
+#### ⬜ s5 - [exec] Cap the PDF floor for the split decision (r4.f1)
+State: running session_01U87if7c2jiB2mTEEzk4Wb9, since 2026-12-16 05:50 UTC; after s4's code, before the PR opens.
+
+From the m2 check-in's main review (`specs/reviews/2026-12-16-r4-incremental-findings.md` r4.f1 on `review/m4.20-min-text-size`): in `page-plan.ts` a PDF floor above 10 pt isn't capped at `maxScale` (1), so the `MIN_SPLIT_GAIN` early return keeps one page whenever k1 > 0.83: `--min-text-size 12` gives 9 pt labels on 1 page where 10 gives 10 pt on 2, under a notice that says labels draw at 10 pt. Cap `floorScale` at `maxScale` for the split decision and keep the uncapped value for D5's PDF-above-10-pt notice.
+
+Checks (each fails on `main`): a `page-plan.test.ts` case with k1 between 0.84 and 1 and a floor of 12 pt that splits like a floor of 10 pt; the notice text unchanged.
 
 ### ✅ m2 - A text-size floor setting (done)
 
