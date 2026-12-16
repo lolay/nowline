@@ -261,7 +261,7 @@ describe('resolveCliOptions errors', () => {
 
     it('rejects --pages with pptx, which always splits, and with a format that does not page', () => {
         expect(failure(() => resolve(['--pages', 'auto']).assertExportSettingsValid('pptx'))).toBe(
-            'nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below the floor (--min-text-size, default 6 pt / 8 pt).',
+            'nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below the floor (--min-text-size, default 8 pt).',
         );
         expect(failure(() => resolve(['--pages', '1']).assertExportSettingsValid('svg'))).toBe(
             'nowline: --pages applies to pdf output, not svg.',

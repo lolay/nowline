@@ -167,10 +167,11 @@ export interface RenderInputs {
      */
     margin?: import('@nowline/export-core').PageMargin | string;
     /**
-     * PDF only: `auto` splits a roadmap whose labels would print below 6 pt
-     * onto several pages (specs/paged-export.md D6); `1` (the default) keeps
-     * one page. pptx always splits when one slide would print labels below
-     * 8 pt, and never on a `content` slide.
+     * PDF only: `auto` splits a roadmap whose labels would print below the
+     * floor (`minTextSize`; default 6 pt) onto several pages
+     * (specs/paged-export.md D6); `1` (the default) keeps one page. pptx
+     * always splits when one slide would print labels below its floor
+     * (default 8 pt), and never on a `content` slide.
      */
     pages?: 'auto' | 1;
     /**

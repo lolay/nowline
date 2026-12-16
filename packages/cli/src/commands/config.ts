@@ -18,7 +18,7 @@ import {
     userConfigFile,
     type ValueSource,
 } from '@nowline/config';
-import { MinTextSizeParseError, parseMinTextSize } from '@nowline/export-core';
+import { MinTextSizeParseError, PAGE_FLOOR_PT, parseMinTextSize } from '@nowline/export-core';
 import type { ParsedArgs } from '../cli/args.js';
 import { resolveCliOptions } from '../cli/options.js';
 import { resolveLocaleOverride } from '../i18n/locale.js';
@@ -95,10 +95,10 @@ const DEFAULT_VALUES: Readonly<Record<string, unknown>> = {
     'pdf.orientation': 'auto',
     'pdf.margin': '0.5in',
     'pdf.pages': 1,
-    'pdf.min-text-size': 6,
+    'pdf.min-text-size': PAGE_FLOOR_PT.pdf,
     'pptx.page-size': 'widescreen',
     'pptx.margin': 'blank',
-    'pptx.min-text-size': 8,
+    'pptx.min-text-size': PAGE_FLOOR_PT.pptx,
 };
 
 /**

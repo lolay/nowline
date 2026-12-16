@@ -294,7 +294,7 @@ Exit 2 (`InputError`) unless stated. `<file>` is the absolute path.
 | `.yml` found | `nowline: <file>: rename it to <same path>.yaml; only .yaml is read.` | 3 |
 | `--init-config` target exists | `nowline: <file> already exists; not overwriting it.` (exit 3) | 3 |
 | `--config` file missing | `nowline: --config <file>: no such file.` | 3 |
-| `--pages` with pptx | `nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below the floor (--min-text-size, default 6 pt / 8 pt).` | 4 |
+| `--pages` with pptx | `nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below the floor (--min-text-size, default 8 pt).` | 4 |
 | pptx size given a PDF preset, or the reverse | `nowline: invalid --page-size "letter" for pptx. Expected widescreen (16:9), standard (4:3), 16:10, google, a ratio like 3:2, WxH with a unit, or content.` | 4 |
 
 In PR 2 the old-key error says `.nowlinerc` where `<file>` is; PR 3 makes it the new file. Changelog fragments:

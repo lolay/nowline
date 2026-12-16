@@ -4,6 +4,8 @@
 // key has no entry here, or an entry names a key no spec reads, so the
 // generated file can't drift from what the surfaces parse.
 
+import { PAGE_FLOOR_PT } from '@nowline/export-core';
+
 export type ConfigSection = 'Output' | 'Fonts' | 'PDF' | 'PowerPoint';
 
 export interface ConfigKeyDoc {
@@ -173,8 +175,8 @@ export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
         description:
             'The size the smallest regular text (a 10 px label) prints at, in points. With pages: auto, a roadmap whose text would print smaller splits onto more pages; a lower value allows smaller text and fewer pages. It has no effect with pages: 1, and the --min-text-size flag is an error then.',
         values: MIN_TEXT_SIZE_FORMS,
-        default: '6',
-        sample: '6',
+        default: String(PAGE_FLOOR_PT.pdf),
+        sample: String(PAGE_FLOOR_PT.pdf),
         flag: '--min-text-size',
     },
     {
@@ -216,8 +218,8 @@ export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
         description:
             'The size the smallest regular text (a 10 px label) prints at, in points. A roadmap whose text would print smaller splits onto more slides; a lower value allows smaller text and fewer slides.',
         values: MIN_TEXT_SIZE_FORMS,
-        default: '8',
-        sample: '8',
+        default: String(PAGE_FLOOR_PT.pptx),
+        sample: String(PAGE_FLOOR_PT.pptx),
         flag: '--min-text-size',
     },
 ];

@@ -153,6 +153,17 @@ describe('planPages floorPt', () => {
         expect(pages(lowered)).toBeLessThan(pages(base));
     });
 
+    it('does not blame the width for a PDF floor above the 10 pt a PDF label can print at', () => {
+        const r = planPages(pdfLetter({ contentWidthPx: 400, contentHeightPx: 300, floorPt: 12 }));
+        expect(r.split).toBe(false);
+        expect(r.notices).toEqual([
+            'pdf: the 12 pt floor is above the 10 pt a label draws at, because PDF never enlarges text; labels draw at 10 pt',
+        ]);
+        expect(planPages(pdfLetter({ contentWidthPx: 400, contentHeightPx: 300 })).notices).toEqual(
+            [],
+        );
+    });
+
     it('names the floor in use in the width notice', () => {
         const r = planPages(pdfLetter({ contentWidthPx: 2000, floorPt: 7.5 }));
         expect(r.notices).toEqual([

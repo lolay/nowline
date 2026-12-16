@@ -297,7 +297,7 @@ function misplacedPageFlag(args: ParsedArgs, format: string): CliError | undefin
     if (format === 'pptx' && given(args.pages)) {
         return new CliError(
             ExitCode.InputError,
-            'nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below the floor (--min-text-size, default 6 pt / 8 pt).',
+            'nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below the floor (--min-text-size, default 8 pt).',
         );
     }
     if (isPageFormat(format)) return undefined;

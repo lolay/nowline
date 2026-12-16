@@ -131,7 +131,7 @@ describeBuilt('--pages with other formats (requires `pnpm build`)', () => {
         const r = await render([TALL, '-f', 'pptx', '--pages', 'auto'], 'deck.pptx');
         expect(r.exitCode).toBe(2);
         expect(r.stderr).toBe(
-            'nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below the floor (--min-text-size, default 6 pt / 8 pt).\n',
+            'nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below the floor (--min-text-size, default 8 pt).\n',
         );
         expect(r.bytes).toBeUndefined();
     });
