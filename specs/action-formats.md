@@ -1,6 +1,7 @@
 # Action output formats
 
-Status: draft, 2026-12-16. Next: the Owner's review. Owner: needed, approval.
+Status: approved 2026-12-16, not started. Owner: not needed.
+Branch: `claude/pensive-keller-k0c4vr`
 Handle: kestrel
 Budget: about $3 for the run (API-equivalent). Spent: none.
 
@@ -113,6 +114,7 @@ Modified:
 
 Recommended: this session, Sonnet high (every step is [exec]). One repo, one PR, 3 steps in 3 waves (s2 builds on s1's format resolution, s3 documents both), no [xdeep] (rule 1, direct-sized).
 Runner-up: this session with subagents, if s3's docs sweep grows past the code; not expected.
+Chosen: this session (Execute), Sonnet high (2026-12-16)
 
 ## Decision log
 
