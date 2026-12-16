@@ -535,6 +535,15 @@ or
 the body area of PowerPoint's default layouts, or Google Slides' on a
 .Sy google
 slide.
+.It Fl -pages Ar n
+PDF page count:
+.Sy 1
+(the default) fits the roadmap on one page;
+.Sy auto
+splits a tall roadmap between swimlanes when its text would print below
+6\ pt, every page repeating the date axis.
+PowerPoint output always splits when a slide's text would fall below 8\ pt,
+so with it this flag exits with status 2.
 .It Fl -font-sans Ar ref
 Sans font for PNG/PDF: TTF/OTF path, or alias
 .Pq Sy sf , helvetica , dejavu , ... .
@@ -800,9 +809,10 @@ The page options go under the format they apply to, read only for that format:
 .Sy pdf :
 with
 .Sy page-size ,
-.Sy orientation
+.Sy orientation ,
+.Sy margin
 and
-.Sy margin ,
+.Sy pages ,
 and
 .Sy pptx :
 with
@@ -927,6 +937,11 @@ PDF with explicit page geometry, byte-stable across machines:
 .Bd -literal -offset indent
 nowline roadmap.nowline -f pdf --page-size a4 \\
     --orientation landscape --margin 0.5in --headless
+.Ed
+.Pp
+A tall roadmap as a PDF of several readable pages:
+.Bd -literal -offset indent
+nowline roadmap.nowline -f pdf --pages auto
 .Ed
 .Pp
 Read errors and diagnostics in French while rendering whatever

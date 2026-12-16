@@ -511,6 +511,7 @@ Checks: `make ci` green on the canonical cell (the determinism legs run there).
 - **Include regions, as built:** a region taller than a page breaks like a lane; its chrome (label tab and badge) draws at the slice's top on the continuation; its marker row stays on its first slice rather than repeating (D6 asked for a repeat; no fixture has a region taller than a page, so this waits for one); its dashed border closes at the cut.
 - **A footnote panel taller than a page** splits between entries, each part repeating the panel's "Footnotes" header, with a notice.
 - **pptx media is shared by bytes:** the N-slide packaging gives one media part per distinct image (extension and bytes), referenced from each slide that draws it; within one slide, two draws of the same bytes now share a part too. No fixture changes.
+- **pr4.s6, `pages` on each surface.** The CLI and the config parse `1` from the number (YAML) or the string (the flag) and `auto` in any case; anything else is `nowline: invalid --pages "2". Expected 1 or auto.` MCP's schema takes exactly `1` or `"auto"` (a string `"1"` is a schema error), and `get_capabilities` lists them as `pages: { pdf: [1, "auto"] }`, with no pptx key because pptx has no such option. VS Code's `nowline.export.pdf.pages` is a string enum (`"1"`, `"auto"`) so the settings UI shows a dropdown; it parses through the same spec. A top-level `pages:` gets D1's message naming both blocks, though only `pdf:` takes it; `pptx: pages` is the unknown-key error listing `page-size, margin`.
 
 ## Defer
 

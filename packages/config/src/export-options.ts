@@ -39,7 +39,7 @@ export function isPageFormat(format: string): format is PageFormat {
 
 /** The keys each format's block takes, in the order they are documented. */
 export const PAGE_KEYS: Readonly<Record<PageFormat, readonly string[]>> = {
-    pdf: ['page-size', 'orientation', 'margin'],
+    pdf: ['page-size', 'orientation', 'margin', 'pages'],
     pptx: ['page-size', 'margin'],
 };
 
@@ -59,6 +59,18 @@ function parseOrientation(raw: unknown): OptionParse<PdfOrientation> {
     const found = PDF_ORIENTATIONS.find((orientation) => orientation === lower);
     if (found) return { ok: true, value: found };
     return { ok: false, detail: 'must be an orientation', expected: PDF_ORIENTATIONS };
+}
+
+/** What `--pages` and `pdf: pages` take: one page, or as many as the text needs. */
+export type PdfPages = 'auto' | 1;
+export const PDF_PAGES: readonly string[] = ['1', 'auto'];
+
+// `1` arrives as the number from YAML and MCP, and as the string from the flag.
+function parsePages(raw: unknown): OptionParse<PdfPages> {
+    if (raw === '' || raw === undefined) return { ok: true, value: undefined };
+    if (raw === 1 || raw === '1') return { ok: true, value: 1 };
+    if (typeof raw === 'string' && raw.toLowerCase() === 'auto') return { ok: true, value: 'auto' };
+    return { ok: false, detail: 'must be 1 or auto', expected: PDF_PAGES };
 }
 
 /**
@@ -91,17 +103,21 @@ function parsePptxPageSizeOption(raw: unknown): OptionParse<PptxPageSize> {
 
 /** How `--orientation` and `pdf: orientation` are read. */
 export const ORIENTATION_PARSE = parseOrientation;
+/** How `--pages` and `pdf: pages` are read: `1` (a number or a string) or `auto`. */
+export const PAGES_PARSE = parsePages;
 /** How `--margin` and a block's `margin` are read, per format: four sides in points, or a pptx name. */
 export const MARGIN_PARSE: Readonly<Record<PageFormat, (raw: unknown) => OptionParse<PageMargin>>> =
     Object.freeze({ pdf: marginParser('pdf'), pptx: marginParser('pptx') });
 
-/** The page options of one format. `orientation` is PDF's only. */
+/** The page options of one format. `orientation` and `pages` are PDF's only. */
 export interface PageOptionSpecs {
     /** A PDF page size for `pdf`, a PowerPoint slide size for `pptx`. */
     pageSize: OptionSpec<PageSize>;
     orientation?: OptionSpec<PdfOrientation>;
     /** Four sides in points; for pptx also a named margin. */
     margin: OptionSpec<PageMargin>;
+    /** PDF: one page (`1`), or `auto` to split; pptx always splits when it must. */
+    pages?: OptionSpec<PdfPages>;
 }
 
 const PAGE_OPTION_SPECS: Readonly<Record<PageFormat, Readonly<PageOptionSpecs>>> = {
@@ -109,6 +125,7 @@ const PAGE_OPTION_SPECS: Readonly<Record<PageFormat, Readonly<PageOptionSpecs>>>
         pageSize: { rcKey: 'pdf.page-size', parse: SURFACE_OPTION_SPECS.pageSize.parse },
         orientation: { rcKey: 'pdf.orientation', parse: parseOrientation },
         margin: { rcKey: 'pdf.margin', parse: MARGIN_PARSE.pdf },
+        pages: { rcKey: 'pdf.pages', parse: parsePages },
     }),
     pptx: Object.freeze({
         pageSize: { rcKey: 'pptx.page-size', parse: parsePptxPageSizeOption },
@@ -119,7 +136,8 @@ const PAGE_OPTION_SPECS: Readonly<Record<PageFormat, Readonly<PageOptionSpecs>>>
 /**
  * The page option specs of `format`, reading that format's config block. Pass
  * them to `resolveOptions` and `rcLayer` like any other table; the flag layer
- * supplies `--page-size`, `--orientation` and `--margin` under the same keys.
+ * supplies `--page-size`, `--orientation`, `--margin` and `--pages` under the
+ * same keys.
  */
 export function pageOptionSpecs(format: PageFormat): Readonly<PageOptionSpecs> {
     return PAGE_OPTION_SPECS[format];

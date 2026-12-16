@@ -221,7 +221,7 @@ else the same names in the runner user's config directory
 | `font-sans`    | Sans font for PNG (`--font-sans`): a TTF/OTF path relative to the repo root, or an alias such as `dejavu`. | (empty) |
 | `font-mono`    | Mono font for PNG (`--font-mono`): a path relative to the repo root, or an alias. | (empty) |
 
-Every render flag of the CLI is an input here, named exactly as the flag, except the ones that don't apply to an action that renders SVG and PNG (`--page-size`, `--orientation`, `--margin`, `--start`) or belong to another mode (`--serve`, `--mcp`, `--init` and their options, `--print-config`, `--init-config`, `--help`, `--dry-run`, logging). `make lint` checks that against the CLI's flag list, so a new render flag can't ship without an input or a stated reason. Each input is passed only when set, so an older `cli-version` never sees a flag it doesn't know. Path inputs resolve against the repo root even in markdown mode, where the CLI runs from the markdown file's directory.
+Every render flag of the CLI is an input here, named exactly as the flag, except the ones that don't apply to an action that renders SVG and PNG (`--page-size`, `--orientation`, `--margin`, `--pages`, `--start`) or belong to another mode (`--serve`, `--mcp`, `--init` and their options, `--print-config`, `--init-config`, `--help`, `--dry-run`, logging). `make lint` checks that against the CLI's flag list, so a new render flag can't ship without an input or a stated reason. Each input is passed only when set, so an older `cli-version` never sees a flag it doesn't know. Path inputs resolve against the repo root even in markdown mode, where the CLI runs from the markdown file's directory.
 
 ## Outputs
 

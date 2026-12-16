@@ -207,6 +207,19 @@
                     "default": "36pt",
                     "description": "PDF page margin: 1 to 4 lengths in CSS order (top, right, bottom, left), comma-separated (e.g. 0.5in, or 1in,0.5in). Units pt, in, mm, cm, px; a bare number is points. Only a value you set counts: left at its default, Export defers to the `pdf: margin` key of the config file, then 36pt."
                 },
+                "nowline.export.pdf.pages": {
+                    "type": "string",
+                    "enum": [
+                        "1",
+                        "auto"
+                    ],
+                    "enumDescriptions": [
+                        "Fit the roadmap on one page.",
+                        "Split a tall roadmap between swimlanes when its text would print below 6 pt; every page repeats the date axis."
+                    ],
+                    "default": "1",
+                    "description": "PDF page count: 1 fits the roadmap on one page; auto splits a tall roadmap onto as many pages as keep its text at 6 pt or more. PowerPoint export always splits when a slide's text would fall below 8 pt. Only a value you set counts: left at its default, Export defers to the `pdf: pages` key of the config file, then 1."
+                },
                 "nowline.export.pptx.pageSize": {
                     "type": "string",
                     "default": "widescreen",

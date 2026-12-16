@@ -139,6 +139,10 @@ FORMAT OPTIONS (apply to the format -f or -o picks; exit 2 if invalid)
                           (default; 0.5in), title-and-content or title-only:
                           the body area of PowerPoint's default layouts.
                           Config: pdf: margin, pptx: margin.
+      --pages <n>         PDF only: 1 (default) fits one page; auto splits
+                          between swimlanes when text would print below 6 pt.
+                          PowerPoint always splits below 8 pt.
+                          Config: pdf: pages.
                           A page flag with any other format is an error.
       --start <date>      MS Project start date (YYYY-MM-DD). Default: the
                           roadmap's start:, else --now.

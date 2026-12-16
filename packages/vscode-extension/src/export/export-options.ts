@@ -1,5 +1,5 @@
 // The options the export paths read beyond the preview's: the page options of
-// each paged format (PDF page size, orientation and margin; PowerPoint slide
+// each paged format (PDF page size, orientation, margin and page count; PowerPoint slide
 // size and margin), the font pair, the headless switch and the format the
 // picker pre-selects. Each resolves over two layers through the specs in
 // `@nowline/config`, so a value means here what it means to `nowline <file>`:
@@ -32,6 +32,9 @@ import {
 } from '@nowline/config';
 import type { PageMargin, PageSize, PdfOrientation } from '@nowline/export-core';
 
+/** `nowline.export.pdf.pages`: one page, or `auto` to split a tall roadmap. */
+export type PdfPages = 'auto' | 1;
+
 // ---- Settings ---------------------------------------------------------------
 
 /**
@@ -45,6 +48,8 @@ export interface ExportSettings {
     pdfPageSize?: string;
     pdfOrientation?: string;
     pdfMargin?: string;
+    /** `"1"` or `"auto"`. */
+    pdfPages?: string;
     pptxPageSize?: string;
     pptxMargin?: string;
     fontSans?: string;
@@ -95,6 +100,7 @@ export function readExportSettings(inspect: SettingInspector): ExportSettings {
         pdfPageSize: explicit<string>('pdf.pageSize'),
         pdfOrientation: explicit<string>('pdf.orientation'),
         pdfMargin: explicit<string>('pdf.margin'),
+        pdfPages: explicit<string>('pdf.pages'),
         pptxPageSize: explicit<string>('pptx.pageSize'),
         pptxMargin: explicit<string>('pptx.margin'),
         fontSans: explicit<string>('fonts.sans'),
@@ -123,13 +129,15 @@ export interface ResolvedPageOptions {
     orientation?: PdfOrientation;
     /** Four sides in points; for PowerPoint also a named margin. */
     margin?: PageMargin;
+    /** PDF only: PowerPoint always splits when one slide would be unreadable. */
+    pages?: PdfPages;
 }
 
 export interface ResolvedExportOptions {
     /** The `nowline.export.pdf.*` settings over the rc's `pdf:` block. */
     pdf: ResolvedPageOptions;
     /** The `nowline.export.pptx.*` settings over the rc's `pptx:` block. */
-    pptx: Omit<ResolvedPageOptions, 'orientation'>;
+    pptx: Omit<ResolvedPageOptions, 'orientation' | 'pages'>;
     /** The `nowline.export.fonts.*` settings only; they rank as a flag does. */
     fontSans?: string;
     fontMono?: string;
@@ -167,6 +175,7 @@ const EXPORT_SPECS = {
     // `pageOptionSpecs('pdf')` always carries one; the type is shared with pptx.
     pdfOrientation: PDF_SPECS.orientation as NonNullable<typeof PDF_SPECS.orientation>,
     pdfMargin: PDF_SPECS.margin,
+    pdfPages: PDF_SPECS.pages as NonNullable<typeof PDF_SPECS.pages>,
     pptxPageSize: PPTX_SPECS.pageSize,
     pptxMargin: PPTX_SPECS.margin,
     fontSans: EXPORT_OPTION_SPECS.fontSans,
@@ -184,6 +193,7 @@ const SETTING_NAMES: Readonly<Record<ExportKey, string | undefined>> = {
     pdfPageSize: 'nowline.export.pdf.pageSize',
     pdfOrientation: 'nowline.export.pdf.orientation',
     pdfMargin: 'nowline.export.pdf.margin',
+    pdfPages: 'nowline.export.pdf.pages',
     pptxPageSize: 'nowline.export.pptx.pageSize',
     pptxMargin: 'nowline.export.pptx.margin',
     fontSans: 'nowline.export.fonts.sans',
@@ -205,6 +215,7 @@ function settingLayer(settings: ExportSettings): OptionLayer<ExportKey> {
             pdfPageSize: filled(settings.pdfPageSize),
             pdfOrientation: filled(settings.pdfOrientation),
             pdfMargin: filled(settings.pdfMargin),
+            pdfPages: filled(settings.pdfPages),
             pptxPageSize: filled(settings.pptxPageSize),
             pptxMargin: filled(settings.pptxMargin),
             fontSans: filled(settings.fontSans),
@@ -268,6 +279,7 @@ export function resolveExportOptions(ctx: ResolveExportContext): ResolvedExportO
             pageSize: values.pdfPageSize,
             orientation: values.pdfOrientation,
             margin: values.pdfMargin,
+            pages: values.pdfPages,
         },
         pptx: {
             pageSize: values.pptxPageSize,
@@ -286,7 +298,7 @@ export function resolveExportOptions(ctx: ResolveExportContext): ResolvedExportO
 
 /**
  * The page options an export to `format` hands the kernel: the pdf block for
- * PDF, the pptx block for PowerPoint (never an orientation), and none for a
+ * PDF, the pptx block for PowerPoint (never an orientation or a page count), and none for a
  * format that doesn't page, as the CLI reads no page key for it.
  */
 export function pageOptionsFor(

@@ -128,6 +128,7 @@ export async function exportInProcess(
         pageSize: page.pageSize,
         orientation: page.orientation,
         margin: page.margin,
+        pages: page.pages,
         msprojStart: settings.msprojStart || undefined,
     };
 

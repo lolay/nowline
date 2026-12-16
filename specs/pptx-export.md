@@ -8,7 +8,7 @@ Budget: about $30 for the run (API-equivalent). Spent: none.
 
 ## Goal
 
-`nowline roadmap.nowline -f pptx` writes a one-slide PowerPoint deck whose roadmap is made of native, editable shapes: bars, lanes, milestones, arrows and labels you can click, recolor, retype and move in PowerPoint, and, after uploading the `.pptx` to Drive, in Google Slides. Today the only route to editable shapes is SVG into PowerPoint with Convert to Shape, which Google Slides can't do at all (it imports neither SVG nor PDF), and PNG and PDF are view-only in both. The format joins the other eight on every surface (CLI, `@nowline/export` kernel, MCP `export_roadmap`, VS Code Export…) and holds the export-determinism precedent: same source, same inputs, same bytes, on every surface.
+`nowline roadmap.nowline -f pptx` writes a PowerPoint deck whose roadmap is made of native, editable shapes: bars, lanes, milestones, arrows and labels you can click, recolor, retype and move in PowerPoint, and, after uploading the `.pptx` to Drive, in Google Slides. Today the only route to editable shapes is SVG into PowerPoint with Convert to Shape, which Google Slides can't do at all (it imports neither SVG nor PDF), and PNG and PDF are view-only in both. The format joins the other eight on every surface (CLI, `@nowline/export` kernel, MCP `export_roadmap`, VS Code Export…) and holds the export-determinism precedent: same source, same inputs, same bytes, on every surface.
 
 The deck is a view of the `.nowline` file like every other export. Edits made in PowerPoint or Slides don't flow back, and this plan doesn't try to make them (principles.md: the file is the product).
 
@@ -17,10 +17,10 @@ Every merge is the Owner's: `AGENTS.md` reserves them for a maintainer, so the r
 ## End state
 
 Known: partial
-Where this goes: pptx stays one slide per roadmap. A later ask might be a multi-slide deck (one slide per swimlane, or a title slide), or an Office add-in that inserts the deck's shapes into the open presentation (`specs/embed.md` already lists a PowerPoint add-in as a separate host-side integration).
+Where this goes: a roadmap that reads on one slide stays on one slide; since m4.19 a tall one splits onto several slides, between swimlanes, when one slide would print its labels below 8 pt ([`paged-export.md`](./paged-export.md) D6; what the reader sees is [`rendering.md` § Paged Export](./rendering.md#paged-export)). A later ask might be another multi-slide layout (one slide per swimlane, or a title slide), or an Office add-in that inserts the deck's shapes into the open presentation (`specs/embed.md` already lists a PowerPoint add-in as a separate host-side integration).
 Reuse goals: the SVG to DrawingML translator should serve a future Keynote or ODP export, or a PowerPoint add-in that inserts shapes, without rework.
 Built for it now (under ~10% extra): the translator takes an SVG string and returns DrawingML shape XML with no knowledge of slides, parts or zips (`translate.ts` apart from `ooxml.ts`), so an add-in or another slide format reuses it as is.
-Deferred, with trigger: multi-slide layouts (an Owner or user ask for one); round-tripping edits back to `.nowline` (never, by principles.md).
+Deferred, with trigger: multi-slide layouts beyond readability splits (an Owner or user ask for one); round-tripping edits back to `.nowline` (never, by principles.md).
 
 ## Shape
 
@@ -102,6 +102,7 @@ PR 1 adds a direct dependency (`fflate`, already in the lockfile through `@nowli
 
 ## Deviations
 
+- 2026-12-16, m4.19 PR 4 ([`paged-export.md`](./paged-export.md) D6, D7): the deck is no longer always one slide. A tall roadmap splits onto as many slides as keep its labels at 8 pt or more, one SVG per slide at a shared scale, with no flag (`--pages` is PDF's and an error with pptx). A one-slide deck is byte-identical to before.
 - 2026-12-15, m4.19 pr4.s2 ([`paged-export.md`](./paged-export.md) D5): `--page-size` for pptx takes the slide names and ratios (`widescreen`, `16:9`, `standard`, `4:3`, `16:10`, `google`, `W:H`) and no longer the PDF presets, and a slide has no orientation, so a portrait `WxH` such as `7.5x10in` is now a portrait slide where `layoutSlide` used to turn it landscape. `PptxOptions` lost `orientation`, and `marginPt` became `margin` (1 to 4 lengths or a named margin). Default output is byte-identical: `widescreen` is exactly 960 × 540 pt and `blank` 36 pt.
 - 2026-12-15, m2 check-in: PowerPoint for Mac opened `dependencies.pptx` with a repair prompt (it looked right after repair). Cause: `ppt/viewProps.xml` had an empty `<p:normalViewPr/>`, which ECMA-376 `pml.xsd` requires to hold `p:restoredLeft` and `p:restoredTop`; LibreOffice, the only consumer the run could execute, ignores it. The template came from m1, so decks from `main` prompt until #408 lands. #408 fixes it with a regression test, and all 89 fixtures' decks plus a PNG-logo deck pass the ECMA-376 transitional XSDs. Retrospective: no gate validates the parts against the schema; LibreOffice is too lenient to stand in for PowerPoint. Proposed follow-up (Owner's call, it adds the XSDs and an XSD validator as dev dependencies): a corpus test that validates every part of every fixture's deck.
 - 2026-12-15, m2.s3-s4: rotation and skew are allowed only inside a nested `svg` (icon or logo); raster logos stretch to their box (the renderer already sizes it to the image's aspect); gradient `stop-opacity` is ignored; `make pptx-preview` takes `FILE=`, `NOW=` and `PPTX_PREVIEW_DIR=`; `determinism/cli-surface.ts` gained the `pptx` extension (its CLI leg named temp files `.undefined`). #408 carries the same lockfile repair as #407 so it builds on its own.

@@ -21,7 +21,7 @@ import {
     resolveFormat,
 } from '../cli/formats.js';
 import { resolveIncludeSetup } from '../cli/include-policy.js';
-import { type PdfOrientation, resolveCliOptions } from '../cli/options.js';
+import { type PdfOrientation, type PdfPages, resolveCliOptions } from '../cli/options.js';
 import { isSameFile, resolveRenderOutputPath } from '../cli/output-path.js';
 import { parseNowlineJson } from '../convert/parse-json.js';
 import { printNowlineFile } from '../convert/printer.js';
@@ -241,6 +241,8 @@ interface ProduceArgs {
     orientation?: PdfOrientation;
     /** Four sides in points; for pptx also a named margin. */
     margin?: PageMargin;
+    /** PDF only: `auto` splits a tall roadmap onto several pages. */
+    pages?: PdfPages;
     /** Reports a bad or misplaced page setting, or a bad `--start`; run after validation so its error follows any diagnostics. */
     assertExportSettingsValid: () => void;
     fontSans?: string;
@@ -334,6 +336,7 @@ async function produce(args: ProduceArgs): Promise<ProduceResult> {
         pageSize: args.pageSize,
         orientation: args.orientation,
         margin: args.margin,
+        pages: args.pages,
         pngScale: parseScale(args.scale),
         msprojStart: args.start,
         onNotice: (message) => args.log.notice(message),

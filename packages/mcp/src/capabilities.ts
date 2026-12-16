@@ -11,6 +11,7 @@ import { THEME_NAMES } from '@nowline/layout';
 //   - templates: @nowline/core TEMPLATE_NAMES
 //   - pageSizes, margins: @nowline/export-core's presets and named margins
 //     (specs/paged-export.md D5), with the free forms spelled as patterns
+//   - pages: @nowline/config's `pdf.pages` values (D8)
 
 export interface ServerCapabilities {
     themes: readonly string[];
@@ -22,6 +23,8 @@ export interface ServerCapabilities {
     pageSizes: { pdf: readonly string[]; pptx: readonly string[] };
     /** `pdf.margin` and `pptx.margin`: the length form, and PowerPoint's named margins. */
     margins: { pdf: readonly string[]; pptx: readonly string[] };
+    /** `pdf.pages`: one page, or `auto`. pptx has none: it always splits when it must. */
+    pages: { pdf: readonly (1 | 'auto')[] };
 }
 
 const MARGIN_LENGTHS = '<length>[,<length>...] (1 to 4, CSS order; or a number of points)';
@@ -52,4 +55,5 @@ export const CAPABILITIES: ServerCapabilities = {
         pdf: [MARGIN_LENGTHS],
         pptx: [...PPTX_MARGIN_NAMES, MARGIN_LENGTHS],
     },
+    pages: { pdf: [1, 'auto'] },
 };

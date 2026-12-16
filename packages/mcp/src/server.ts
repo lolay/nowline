@@ -1139,6 +1139,12 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                             .optional()
                             .describe('PDF page orientation. Default auto.'),
                         margin: pdfMarginSchema,
+                        pages: z
+                            .union([z.literal(1), z.literal('auto')])
+                            .optional()
+                            .describe(
+                                'How many pages. 1 (default) fits the roadmap on one page; "auto" splits a tall roadmap between swimlanes when its text would print below 6 pt, repeating the date axis on every page. pptx needs no such option: it always splits when a slide would print text below 8 pt.',
+                            ),
                     })
                     .optional()
                     .describe(
@@ -1226,6 +1232,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 pageSize: page.pageSize,
                 orientation: page.orientation,
                 margin: page.margin,
+                pages: page.pages,
                 msprojStart: args.msprojStart,
             };
             if (format === 'png' || format === 'pdf') {
@@ -1507,7 +1514,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         'get_capabilities',
         {
             description:
-                'Return all supported themes, icons, locales, export formats, template names, page sizes (pdf and pptx) and margins (pptx named margins) in a single response.',
+                'Return all supported themes, icons, locales, export formats, template names, page sizes (pdf and pptx), margins (pptx named margins) and pdf page counts in a single response.',
             inputSchema: z.object({}),
             outputSchema: CapabilitiesOutputSchema,
             annotations: readOnlyTool('View Roadmap Capabilities'),
@@ -1527,6 +1534,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     pdf: [...CAPABILITIES.margins.pdf],
                     pptx: [...CAPABILITIES.margins.pptx],
                 },
+                pages: { pdf: [...CAPABILITIES.pages.pdf] },
             };
             return {
                 content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],

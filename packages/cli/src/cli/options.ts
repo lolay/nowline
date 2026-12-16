@@ -5,7 +5,7 @@
 // here as option specs over the same two layers, so adding an rc key is one
 // entry in `CLI_OPTION_SPECS` rather than a hand-written merge in each command
 // (specs/surface-options.md §3.1). Page options are per format: `--page-size`,
-// `--orientation` and `--margin` apply to the format `-f` or `-o` picked, read
+// `--orientation`, `--margin` and `--pages` apply to the format `-f` or `-o` picked, read
 // against that format's config block (`pageOptionSpecs`; specs/paged-export.md
 // D1), and are an error with any other format.
 
@@ -21,6 +21,7 @@ import {
     type OptionSpec,
     type PageFormat,
     type PdfOrientation,
+    type PdfPages,
     pageOptionSpecs,
     rcLayer,
     resolveOptions,
@@ -36,7 +37,7 @@ import type { ParsedArgs } from './args.js';
 
 // ---- CLI option specs -------------------------------------------------------
 
-export type { PdfOrientation };
+export type { PdfOrientation, PdfPages };
 
 /** An rc key the CLI reads as a string; any other type is ignored, as it always was. */
 function lenientString(raw: unknown): OptionParse<string> {
@@ -92,6 +93,8 @@ export interface PageSettings {
     orientation?: PdfOrientation;
     /** Four sides in points; for pptx also a named margin. */
     margin?: PageMargin;
+    /** PDF only: `auto` splits a tall roadmap onto several pages. */
+    pages?: PdfPages;
 }
 
 export interface CliOptions {
@@ -131,7 +134,7 @@ export interface CliOptions {
     page(format: string): PageSettings;
     /**
      * Throw the first bad format-specific setting for `format`: a page flag
-     * with a format that doesn't page, `--orientation` with pptx, a bad page
+     * with a format that doesn't page, `--orientation` or `--pages` with pptx, a bad page
      * option of `format` (flag or its rc block), or a bad `--start`. Run after
      * validation, so these errors follow any diagnostics.
      */
@@ -216,6 +219,7 @@ export function resolveCliOptions(
                 pageSize: page.pageSize,
                 orientation: page.orientation,
                 margin: page.margin,
+                pages: page.pages,
             };
         },
         assertExportSettingsValid: (format) => {
@@ -233,28 +237,37 @@ export function resolveCliOptions(
     };
 }
 
+type PageFlagKey = 'pageSize' | 'orientation' | 'margin' | 'pages';
+
 /** The page flags under the page specs' keys, each naming its flag. */
-function pageFlagLayer(args: ParsedArgs): OptionLayer<'pageSize' | 'orientation' | 'margin'> {
-    const names = { pageSize: '--page-size', orientation: '--orientation', margin: '--margin' };
+function pageFlagLayer(args: ParsedArgs): OptionLayer<PageFlagKey> {
+    const names = {
+        pageSize: '--page-size',
+        orientation: '--orientation',
+        margin: '--margin',
+        pages: '--pages',
+    };
     return {
         source: (key) => ({ kind: 'flag', name: names[key] }),
-        values: { pageSize: args.pageSize, orientation: args.orientation, margin: args.margin },
+        values: {
+            pageSize: args.pageSize,
+            orientation: args.orientation,
+            margin: args.margin,
+            pages: args.pages,
+        },
     };
 }
 
-function resolvePage(
-    format: PageFormat,
-    flags: OptionLayer<'pageSize' | 'orientation' | 'margin'>,
-    config: NowlineRc,
-) {
+function resolvePage(format: PageFormat, flags: OptionLayer<PageFlagKey>, config: NowlineRc) {
     const specs = pageOptionSpecs(format);
     return resolveOptions(specs, [flags, rcLayer(config, specs)]);
 }
 
 /**
- * A page flag the format can't use (specs/paged-export.md D1, Q3): any of
- * them with a format that doesn't page, and `--orientation` with pptx, whose
- * slide takes its shape from `--page-size`. An empty value counts as not given.
+ * A page flag the format can't use (specs/paged-export.md D1, D11, Q3): any of
+ * them with a format that doesn't page; `--orientation` with pptx, whose
+ * slide takes its shape from `--page-size`; and `--pages` with pptx, which
+ * always splits when it must. An empty value counts as not given.
  */
 function misplacedPageFlag(args: ParsedArgs, format: string): CliError | undefined {
     const given = (value: string | undefined) => value !== undefined && value !== '';
@@ -264,11 +277,18 @@ function misplacedPageFlag(args: ParsedArgs, format: string): CliError | undefin
             "nowline: --orientation applies to pdf only; a PowerPoint slide's shape comes from --page-size.",
         );
     }
+    if (format === 'pptx' && given(args.pages)) {
+        return new CliError(
+            ExitCode.InputError,
+            'nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below 8 pt.',
+        );
+    }
     if (isPageFormat(format)) return undefined;
     const flags: [string, string | undefined, string][] = [
         ['--page-size', args.pageSize, 'pdf and pptx'],
         ['--orientation', args.orientation, 'pdf'],
         ['--margin', args.margin, 'pdf and pptx'],
+        ['--pages', args.pages, 'pdf'],
     ];
     const misplaced = flags.find(([, value]) => given(value));
     if (!misplaced) return undefined;

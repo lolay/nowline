@@ -156,6 +156,10 @@ with any other format exits 2)
                          (default; 0.5in), title-and-content or title-only:
                          the body area of PowerPoint's default layouts.
                          Config: `pdf: margin`, `pptx: margin`.
+  --pages <n>            PDF only: 1 (default) fits one page; auto splits
+                         between swimlanes when text would print below 6 pt.
+                         PowerPoint always splits below 8 pt, so with pptx
+                         it exits 2. Config: `pdf: pages`.
   --font-sans <ref>      Sans font for PNG/PDF: TTF/OTF path, or alias
                          (sf, helvetica, dejavu, etc.). Default: the bundled
                          DejaVu pair. See "Font resolution" below.
@@ -459,6 +463,15 @@ One length grammar for `--page-size`, `--margin` and their config keys ([`paged-
 - **Named margins** (PowerPoint only; with PDF they are exit 2): `blank` (0.5 in on every side, the default), `title-and-content` (the body placeholder of PowerPoint's Title and Content layout: 26.62 % of the height at the top, 6.875 % of the width at each side, 9.93 % at the bottom) and `title-only` (below the Title Only layout's title, down to the footers: 24.65 %, 6.875 %, 7.31 %). They are fractions of the slide, so they fit any size; on a `google` slide they follow Google Slides' own layouts instead. On a `content` slide the fractions size the slide around the roadmap.
 - A margin that leaves no room between the sides or between top and bottom is an error naming `--margin`, as before (exit 2 for pptx, exit 3 for PDF).
 
+### Pages
+
+A tall roadmap can go on several PDF pages or PowerPoint slides instead of one page shrunk until its labels can't be read. How the pages are cut (between swimlanes, every page repeating the date axis, one horizontal scale for all of them, a continued lane's label repeated with a dashed outline) is in [`rendering.md` § Paged Export](./rendering.md#paged-export); this section is the flag.
+
+- **PDF:** `--pages 1` (the default) keeps one page, byte for byte as before. `--pages auto` splits when the labels would print below 6 pt on one page, using the fewest pages that keep them at 6 pt or more. Config: `pdf: pages`. Any other value is exit 2: `nowline: invalid --pages "2". Expected 1 or auto.`
+- **PowerPoint** has no flag: a pptx export always splits when one slide would print its labels below 8 pt. `--pages` with pptx is exit 2: `nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below 8 pt.`
+- With a format that doesn't page, `--pages` is exit 2 like the other page flags (`nowline: --pages applies to pdf output, not png.`).
+- Neither format splits on a `content` page, and neither splits when the width, not the height, keeps the labels small; a notice on stderr then names the cause and what to try (`pdf: labels draw at 2.4 pt, below the 6 pt floor, because the roadmap is 2,220 px wide; try a wider --page-size, --orientation landscape, or --width`).
+
 ## Diagnostics
 
 Default text format renders biome / oxc-style frames via `@babel/code-frame`:
@@ -549,6 +562,7 @@ pdf:
   page-size: a4
   orientation: auto
   margin: 0.5in
+  pages: auto
 pptx:
   page-size: 16:9
   margin: title-only
@@ -569,6 +583,7 @@ Each recognized key is the default for one flag, resolved flag > config file > b
 | `pdf: page-size` | `--page-size` | PDF output only. |
 | `pdf: orientation` | `--orientation` | PDF output only. |
 | `pdf: margin` | `--margin` | PDF output only. 1 to 4 lengths (see [Lengths, page sizes and margins](#lengths-page-sizes-and-margins)); a bare number (YAML/JSON number or string) is points. |
+| `pdf: pages` | `--pages` | PDF output only. `1` (the default; YAML's number or the string) or `auto` (see [Pages](#pages)). |
 | `pptx: page-size` | `--page-size` | PowerPoint output only. The slide forms below, not the PDF presets. |
 | `pptx: margin` | `--margin` | PowerPoint output only. 1 to 4 lengths, or `blank`, `title-and-content`, `title-only`. |
 

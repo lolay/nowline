@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:8afd3323ee4a6351540f2dd128e5c74cc4bdae9b2c1aa9a40529f38735487fd3
+.\" translated-from: nowline.1 sha256:0884f3477f991a6baa0a9159fdc5ef689196985226a9ef7a5421144918be220f
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -561,6 +561,16 @@ ou
 la zone de contenu des mises en page par défaut de PowerPoint, ou de Google
 Slides sur une diapositive
 .Sy google .
+.It Fl -pages Ar n
+Nombre de pages PDF\ :
+.Sy 1
+(par défaut) tient la feuille de route sur une page\ ;
+.Sy auto
+répartit une feuille de route haute sur plusieurs pages, entre les couloirs,
+quand son texte serait imprimé sous 6\ pt, chaque page répétant l'axe des dates.
+Une sortie PowerPoint se répartit toujours sur plusieurs diapositives quand le
+texte d'une diapositive tomberait sous 8\ pt\ ; avec elle, cette option donne
+le code de sortie 2.
 .It Fl -font-sans Ar réf
 Police sans-serif pour PNG/PDF\ : chemin TTF/OTF, ou alias
 .Pq Sy sf , helvetica , dejavu , ... .
@@ -831,9 +841,10 @@ Les options de page se placent sous le format auquel elles s'appliquent, et ne s
 .Sy pdf :
 avec
 .Sy page-size ,
-.Sy orientation
+.Sy orientation ,
+.Sy margin
 et
-.Sy margin ,
+.Sy pages ,
 et
 .Sy pptx :
 avec
@@ -963,6 +974,11 @@ machines\ :
 .Bd -literal -offset indent
 nowline feuille.nowline -f pdf --page-size a4 \\
     --orientation landscape --margin 0.5in --headless
+.Ed
+.Pp
+Une feuille de route haute en PDF de plusieurs pages lisibles\ :
+.Bd -literal -offset indent
+nowline feuille.nowline -f pdf --pages auto
 .Ed
 .Pp
 Lire les erreurs et diagnostics en français tout en produisant
