@@ -1337,8 +1337,9 @@ export interface PositionedIncludeRegion {
      */
     cutRight?: true;
     /**
-     * Set when the left cut (`PositionedRoadmap.cut.left`) crosses the
-     * region: its border is open on the left. Omitted otherwise.
+     * Reserved for a region open on the left at the start bound. Layout
+     * doesn't set it: a region is kept whole on the left, as a lane is, its
+     * tab and file chip left of the axis (specs/render-from.md, Deviations).
      */
     cutLeft?: true;
 }

@@ -493,65 +493,38 @@ describe('waves and regions', () => {
         expect(svg).toContain(`data-cut="both" data-id="${both!.id}"`);
     });
 
-    it('a cut include region is open on the left: square corners, no left stroke, starts at the cut', async () => {
+    it('an include region is kept whole on the left, as a lane is', async () => {
+        const full = await parseFilesToModel(REGION_FILES, 'portfolio.nowline', { today: TODAY });
         const model = await parseFilesToModel(REGION_FILES, 'portfolio.nowline', {
             today: TODAY,
             from: day('2026-02-02'),
         });
         const region = model.includes[0];
-        expect(region.cutLeft).toBe(true);
-        const x = model.cut!.left!.x;
-        expect(region.box.x).toBeCloseTo(x, 1);
+        expect(region.cutLeft).toBeUndefined();
+        expect(region.box.x).toBe(full.includes[0].box.x);
         const svg = await renderSvg(model);
-        expect(svg).toContain('<g data-cut="left" data-layer="include">');
-        const at = svg.indexOf('<g data-cut="left" data-layer="include">');
-        const body = svg.slice(at);
-        const inner = body.slice(
-            0,
-            body.indexOf('<g ', 5) > 0 ? body.indexOf('<g ', 5) : body.length,
-        );
-        const paths = elements(inner, 'path');
-        const fill = paths.find((p) => p.fill !== 'none' && p.d?.endsWith('Z') && !p.stroke);
-        const border = paths.find((p) => p['stroke-dasharray'] && p.fill === 'none');
-        expect(fill).toBeDefined();
-        expect(border).toBeDefined();
-        const arcs = (d: string): string[] => d.match(/A[^A-Z]*/g) ?? [];
-        // Two arcs (the right corners); the left ones are square at the cut.
-        expect(arcs(fill!.d)).toHaveLength(2);
-        expect(fill!.d.startsWith(`M${r2(x)} `)).toBe(true);
-        expect(arcs(border!.d)).toHaveLength(2);
-        expect(border!.d).toMatch(new RegExp(`^M${r2(x)} `));
-        expect(border!.d).toMatch(new RegExp(`H${r2(x)}$`));
-        expect(border!.d).not.toContain('Z');
-        // The label tab moved to the cut with the region.
-        const tab = elements(inner, 'rect').find((r) => r.rx === '4' && r.height === '22');
-        if (tab) expect(Number(tab.x)).toBeGreaterThanOrEqual(x - 0.01);
+        expect(svg).not.toContain('data-cut="left" data-layer="include"');
+        // Its tab and file chip stay left of the axis, inside the canvas.
+        const at = svg.indexOf('data-layer="include"');
+        expect(at).toBeGreaterThanOrEqual(0);
+        for (const r of elements(svg.slice(at), 'rect')) {
+            if (r.x === undefined || r.width === undefined) continue;
+            expect(Number(r.x) + Number(r.width)).toBeLessThanOrEqual(model.width + 0.01);
+        }
     });
 
-    it('a region across both bounds has only its top and bottom edges stroked', async () => {
+    it('a region across both bounds is open on the right only', async () => {
         const model = await parseFilesToModel(REGION_FILES, 'portfolio.nowline', {
             today: TODAY,
             from: day('2026-01-19'),
             until: day('2026-02-09'),
         });
         const region = model.includes[0];
-        expect(region.cutLeft).toBe(true);
+        expect(region.cutLeft).toBeUndefined();
         expect(region.cutRight).toBe(true);
         const svg = await renderSvg(model);
-        const at = svg.indexOf('<g data-cut="both" data-layer="include">');
-        expect(at).toBeGreaterThanOrEqual(0);
-        const body = svg.slice(at);
-        const inner = body.slice(
-            0,
-            body.indexOf('<g ', 5) > 0 ? body.indexOf('<g ', 5) : body.length,
-        );
-        const border = elements(inner, 'path').find(
-            (p) => p['stroke-dasharray'] && p.fill === 'none',
-        );
-        expect(border).toBeDefined();
-        expect(border!.d).not.toContain('V');
-        expect(border!.d).not.toContain('A');
-        expect((border!.d.match(/H/g) ?? []).length).toBe(2);
+        expect(svg).toContain('<g data-cut="right" data-layer="include">');
+        expect(svg).not.toContain('data-cut="both" data-layer="include"');
     });
 });
 
@@ -565,8 +538,11 @@ swimlane s "S"
 `;
 
     it('on a left cut the caption spills right of the sliver, in full', async () => {
-        // 3 days of a 6 week bar are left: too narrow for its caption.
-        const { model, svg } = await fromModel(SLIVER, '2026-02-13');
+        // 3 days of a 6 week bar are left: too narrow for its caption. The
+        // `length:` gives the row room past the bar: a left spill must end
+        // within the overhang budget past the uncut axis's end.
+        const roomy = SLIVER.replace('calendar:full', 'calendar:full length:12w');
+        const { model, svg } = await fromModel(roomy, '2026-02-13');
         const bar = item(model, 'big');
         expect(bar.cutLeft).toBeDefined();
         expect(bar.textSpills).toBe(true);

@@ -219,6 +219,14 @@ export interface CutLeftPlan {
     x: number;
     /** Where the uncut axis starts. */
     naturalStartDate: Date;
+    /**
+     * The working-day index the uncut axis ends at (f2's extension
+     * included, 0 when it doesn't extend): the window ends where the uncut
+     * render ends, whatever the cut changed in between (a sliver's spill).
+     */
+    uncutPaddedDays: number;
+    /** The x of the uncut axis's end on the placement scale. */
+    uncutEndX: number;
 }
 
 /** A cut the render makes, decided when finalize starts. */
@@ -271,7 +279,8 @@ export function planCut(
     /** `axisExtension`'s `paddedDays`: what f2 would extend the uncut axis to. */
     paddedDays: () => number,
 ): CutPlan | undefined {
-    const uncut = uncutAxisEnd(window, measured, paddedDays());
+    const padded = paddedDays();
+    const uncut = uncutAxisEnd(window, measured, padded);
     const cutoff = window.cutoff;
     const right: CutRightPlan | undefined =
         cutoff && cutoff.timelineDays < uncut.timelineDays
@@ -296,6 +305,8 @@ export function planCut(
             startDate: bound.startDate,
             x: measured.axis.originX,
             naturalStartDate: window.startDate,
+            uncutPaddedDays: padded,
+            uncutEndX: measured.axis.scale.forward(uncut.endDate),
         };
     }
     if (!right && !left) return undefined;
@@ -509,6 +520,10 @@ export function cutPlacement(fx: FinalizeContext): boolean {
     const cutter = new Cutter(cut);
     cutter.lanes(chart.swimlanes, cut.dropped.main, cut.clipped.main, cut.droppedBefore.main);
     chart.includes.forEach((inc, i) => {
+        // A region is kept whole on the left, as a lane is: its box, label
+        // tab and file chip stay at the canvas's left, left of the axis,
+        // where `until` keeps them too. Moving them to the cut ran the chip
+        // past a narrow window's canvas.
         const dropped = new Set<string>();
         const clipped = new Set<string>();
         const before = new Set<string>();
@@ -594,6 +609,12 @@ class Cutter {
     /** The left cut line (the axis origin), when `from` cuts. */
     private readonly left: number | undefined;
     private readonly captionCapX: number;
+    /**
+     * Under a left cut alone, how far a sliver's spill may reach: the uncut
+     * axis's end plus the overhang budget a caption gets past it. The canvas
+     * grows for it; the axis doesn't (it ends where the uncut one does).
+     */
+    private readonly spillEndX: number;
     private readonly droppedChildren: PositionedTrackChild[];
     /** The lane being cut, its track children as placed: what a sliver's spill must clear. */
     private rowNeighbours: Array<{ child: PositionedTrackChild; box: BoundingBox }> = [];
@@ -602,6 +623,10 @@ class Cutter {
         this.x = cut.right?.x;
         this.left = cut.left?.x;
         this.droppedChildren = cut.droppedChildren;
+        this.spillEndX =
+            cut.left && !cut.right
+                ? cut.left.uncutEndX + CAPTION_OVERHANG_BUDGET_PX
+                : Number.POSITIVE_INFINITY;
         this.captionCapX =
             cut.right !== undefined
                 ? cut.right.x + CAPTION_OVERHANG_BUDGET_PX
@@ -828,7 +853,7 @@ class Cutter {
         const right = item.box.x + item.box.width;
         const top = item.box.y;
         const bottom = top + item.box.height;
-        let limit = Number.POSITIVE_INFINITY;
+        let limit = this.spillEndX + ITEM_DECORATION_SPILL_GAP_PX;
         for (const { child, box } of this.rowNeighbours) {
             if (child === item || box.x < right - CUT_EPSILON_PX) continue;
             if (box.y >= bottom || box.y + box.height <= top) continue;
@@ -838,6 +863,16 @@ class Cutter {
     }
 
     private clipItemLeft(
+        item: PositionedItem,
+        uncut: CutBar,
+        cutX: number,
+        spillLimitX: number,
+    ): void {
+        this.clipItemLeftBar(item, uncut, cutX, spillLimitX);
+        fitLeftClippedDecorations(item, spillLimitX);
+    }
+
+    private clipItemLeftBar(
         item: PositionedItem,
         uncut: CutBar,
         cutX: number,
@@ -1323,6 +1358,59 @@ function recaptionPlainBar(item: PositionedItem, spillLimitX: number): void {
     delete item.titleTruncated;
 }
 
+/**
+ * The status dot and footnote run of a bar the left cut narrowed. In the
+ * bar both sit at its right end, inset from it, so on
+ * a visible part narrower than they need they would be drawn across the cut
+ * line, or before it. They spill right of the bar, as an uncut bar that
+ * narrow spills them, when the row has room (`spillLimitX`); otherwise the
+ * dot is left out (`statusHidden`) and the footnote run stays in the bar.
+ */
+function fitLeftClippedDecorations(item: PositionedItem, spillLimitX: number): void {
+    const width = item.box.width;
+    const hasStatusDot = !item.statusHidden;
+    const hasLinkIcon = !!item.linkIcon && item.linkIcon !== 'none';
+    const dotNeeds = hasStatusDot && !item.dotSpills && width < MIN_BAR_WIDTH_FOR_DOT_PX;
+    const run = itemFootnoteRun({
+        numbers: item.footnoteIndicators,
+        barWidth: width,
+        hasLinkIcon: hasLinkIcon && !item.iconSpills,
+        hasAfterGlyph: item.inlineDatePins?.some((p) => p.side === 'after') ?? false,
+        hasBeforeGlyph: item.inlineDatePins?.some((p) => p.side === 'before') ?? false,
+        hasStatusDot,
+    });
+    const footnoteNeeds = run !== undefined && item.footnoteSpillStartX === null && run.spills;
+    if (!dotNeeds && !footnoteNeeds) return;
+    const dotSpills = item.dotSpills || dotNeeds;
+    const footnoteSpills = item.footnoteSpillStartX !== null || footnoteNeeds;
+    const barRightX = item.box.x + width;
+    // A caption already spilled keeps its place at the head of the column.
+    const lead = entityIconLeadPx(item.icon, ITEM_TITLE_ICON_SIZE_PX);
+    const captionWidth = item.textSpills
+        ? Math.max(
+              estimateItemTitleWidth(item.titleLines ?? [item.title], lead),
+              itemMetaWidth(item),
+          )
+        : null;
+    const spill = layoutSpillCluster({
+        barRightX,
+        iconSpills: item.iconSpills,
+        captionWidth,
+        footnoteWidth: footnoteSpills && run ? run.width : 0,
+        dotSpills,
+    });
+    if (spill.rightX <= spillLimitX + CUT_EPSILON_PX) {
+        item.dotSpills = dotSpills;
+        item.footnoteSpills = footnoteSpills;
+        item.iconSpillX = spill.iconSpillX;
+        item.footnoteSpillStartX = spill.footnoteSpillStartX;
+        item.dotSpillCx = spill.dotSpillCx;
+        item.decorationsRightX = Math.max(barRightX, spill.rightX);
+        return;
+    }
+    if (dotNeeds) item.statusHidden = true;
+}
+
 /** Every part of an item in its bar: nothing in a spill column. */
 function keepInBar(item: PositionedItem): void {
     item.textSpills = false;
@@ -1587,15 +1675,11 @@ export function cutModel(fx: FinalizeContext): boolean {
         }
         if (r !== undefined && inc.box.x + inc.box.width > r + CUT_EPSILON_PX) {
             inc.box.width = Math.max(0, r - inc.box.x);
-            for (const lane of inc.nestedSwimlanes) lane.box.width = inc.box.width;
             inc.cutRight = true;
         }
-        // The region's border opens at the left cut and its label tab moves
-        // there; its lanes keep their tabs left of the axis, as a main lane does.
-        if (l !== undefined && inc.box.x < l - CUT_EPSILON_PX) {
-            inc.box.width = Math.max(0, inc.box.x + inc.box.width - l);
-            inc.box.x = l;
-            inc.cutLeft = true;
+        if (inc.cutRight) {
+            const regionRightX = inc.box.x + inc.box.width;
+            for (const lane of inc.nestedSwimlanes) lane.box.width = regionRightX - lane.box.x;
         }
     });
 

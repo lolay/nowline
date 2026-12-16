@@ -12,6 +12,7 @@ import { readFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { includeChromeGeometry } from '../src/include-chrome-geometry.js';
 import {
     type LayoutOptions,
     layoutRoadmap,
@@ -410,9 +411,11 @@ label x "X"
     });
 
     it('items: a sliver at the bound spills its caption right of the bar (Q1)', async () => {
+        // `length:` leaves the axis room past the bar: a sliver's spill never
+        // extends the axis (the window ends where the uncut one does).
         const source = `nowline v1
 
-roadmap r "R" start:2026-01-05 scale:1w calendar:full
+roadmap r "R" start:2026-01-05 scale:1w calendar:full length:12w
 
 swimlane s "S"
   item b "Backend integration" duration:4w status:in-progress
@@ -428,6 +431,15 @@ swimlane s "S"
         expect(sliver.titleTruncated).toBeUndefined();
         expect(sliver.decorationsRightX).toBeGreaterThan(sliver.box.x + sliver.box.width + 50);
         expect(cut.width).toBeGreaterThanOrEqual(sliver.decorationsRightX);
+        // Without the room the caption stays in the bar, and the dot, too
+        // wide for an 11 px visible part, is left out rather than drawn over the cut line.
+        const tight = await layout(source.replace(' length:12w', ''), { from: day('2026-01-31') });
+        const kept = item(tight, 'b');
+        expect(kept.textSpills).toBe(false);
+        expect(tight.timeline.endDate).toEqual(
+            (await layout(source.replace(' length:12w', ''))).timeline.endDate,
+        );
+        expect(kept.dotSpills || kept.statusHidden === true).toBe(true);
     });
 
     it('items: a sliver at the bound keeps its caption in the bar when the next bar on its row is in the way', async () => {
@@ -644,7 +656,7 @@ swimlane empty "Empty later"
         expect(tint?.x).toBeCloseTo(leftX(cut), 9);
     });
 
-    it('include regions: kept, the border open on the left at the bound', async () => {
+    it('include regions: kept whole on the left, as a lane is', async () => {
         const files = {
             'main.nowline': `nowline v1
 
@@ -672,8 +684,9 @@ swimlane plugin "Plugin"
         const cut = layoutRoadmap(file, resolved, { from: day('2026-01-26') });
         expect(cut.includes.length).toBe(1);
         const region = cut.includes[0];
-        expect(region.cutLeft).toBe(true);
-        expect(region.box.x).toBeCloseTo(leftX(cut), 9);
+        expect(region.cutLeft).toBeUndefined();
+        expect(region.box.x).toBe(full.includes[0].box.x);
+        expect(region.box.x + region.box.width).toBeLessThanOrEqual(cut.width);
         for (const lane of region.nestedSwimlanes) expect(lane.cutLeft).toBe(true);
         expect(children(region.nestedSwimlanes).map((c) => c.id)).toEqual(['beta']);
         expect(full.includes[0].anchors?.map((a) => a.id)).toEqual(['kickoff', 'late']);
@@ -723,6 +736,56 @@ function geometryXs(model: PositionedRoadmap): Map<string, number> {
     }
     return out;
 }
+
+describe('corpus regressions', () => {
+    async function fixture(rel: string) {
+        const abs = path.join(REPO, rel);
+        return parseAndResolve(await readFile(abs, 'utf8'), abs, (p) => readFile(p, 'utf8'));
+    }
+    const today = day('2026-02-09');
+
+    it('a sliver too narrow for its status dot never draws it across the cut line', async () => {
+        const { file, resolved } = await fixture('examples/minimal.nowline');
+        const cut = layoutRoadmap(file, resolved, { today, from: day('2026-01-23') });
+        const research = item(cut, 'research');
+        expect(research.cutLeft).toBeDefined();
+        expect(research.box.width).toBeLessThan(24);
+        if (research.statusHidden !== true) {
+            expect(research.dotSpills).toBe(true);
+            expect((research.dotSpillCx ?? 0) - 5).toBeGreaterThanOrEqual(
+                research.box.x + research.box.width,
+            );
+        }
+    });
+
+    it('an include region keeps its file chip inside a narrow window', async () => {
+        const { file, resolved } = await fixture('examples/isolate-include.nowline');
+        const cut = layoutRoadmap(file, resolved, { today, from: day('2026-02-18') });
+        for (const region of cut.includes) {
+            const chrome = includeChromeGeometry(region.box.x, region.label, region.sourcePath);
+            expect(chrome.sourceHaloX + chrome.sourceHaloWidth).toBeLessThanOrEqual(cut.width);
+        }
+    });
+
+    it('ends the window where the uncut axis ends', async () => {
+        for (const [rel, from] of [
+            ['tests/paged-lane-break.nowline', '2026-01-16'],
+            ['tests/break-waves.nowline', '2026-02-23'],
+        ] as const) {
+            const { file, resolved } = await fixture(rel);
+            const full = layoutRoadmap(file, resolved, { today });
+            const cut = layoutRoadmap(file, resolved, { today, from: day(from) });
+            expect(cut.timeline.endDate, rel).toEqual(full.timeline.endDate);
+            const shift = full.timeline.ticks.at(-1)!.x - cut.timeline.ticks.at(-1)!.x;
+            for (const t of cut.timeline.ticks.slice(1)) {
+                expect(
+                    full.timeline.ticks.some((q) => Math.abs(q.x - shift - t.x) < 1e-6),
+                    `${rel}: tick ${t.x}`,
+                ).toBe(true);
+            }
+        }
+    });
+});
 
 describe('the shift invariant (D4 step 6)', () => {
     const fixtures = [

@@ -649,12 +649,10 @@ function extendTimeline(fx: FinalizeContext): boolean {
     // under a start bound.
     const originX = fx.scale.originX;
     const timeline = fx.measured.timeline;
-    const { paddedDays, rightX, columns } = axisExtension(
-        fx.window,
-        fx.measured,
-        fx.chart,
-        fx.datePinned,
-    );
+    const extension = axisExtension(fx.window, fx.measured, fx.chart, fx.datePinned);
+    const { rightX, columns } = extension;
+    // A left cut ends the window where the uncut axis ends.
+    const paddedDays = fx.cut?.left?.uncutPaddedDays ?? extension.paddedDays;
     let extended = false;
     if (paddedDays > spanDays) {
         // For the trace: every kind of content past the natural window.
