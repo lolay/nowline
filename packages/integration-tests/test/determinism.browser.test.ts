@@ -23,6 +23,7 @@ import {
     cellKey,
     type DeterminismManifest,
     FIXTURES,
+    fixtureFormats,
 } from '../determinism/spec.js';
 
 declare module 'vitest' {
@@ -36,7 +37,11 @@ const manifest = manifestJson as unknown as DeterminismManifest;
 const update = inject('detUpdate');
 
 const cells = FIXTURES.filter((f) => f.browser).flatMap((fixture) =>
-    BROWSER_FORMATS.map((format) => ({ fixture, format, key: cellKey(fixture.id, format) })),
+    fixtureFormats(fixture, BROWSER_FORMATS).map((format) => ({
+        fixture,
+        format,
+        key: cellKey(fixture.id, format),
+    })),
 );
 
 const computed = new Map<string, string>();

@@ -205,6 +205,14 @@ For every fixture × format the gate computes a SHA-256 and asserts:
    recorded `browser` override where the deferred Intl leak makes them diverge
    (none today; see § The ICU caveat).
 
+**Paged cells** ([`paged-export.md` D10](./paged-export.md#d10-determinism-goldens-pr-4)).
+A fixture may carry `pages: 'auto'` (PDF's `--pages auto`; pptx splits on its
+own) and a `formats` list that limits it to some formats, so a paged cell's key
+stays `<id>:<format>`: `platform-2026-paged:pdf` (one page, which must equal
+`platform-2026:pdf` byte for byte), `paged-tall:pdf` and `paged-tall:pptx`
+(several pages), and `paged-lane-break:pptx` (a lane broken across slides).
+pptx runs in all three legs, PDF in the two Node legs.
+
 The goldens live in
 `packages/integration-tests/determinism/hashes.json`, checked in and bumped
 only as a deliberate, reviewed act on a toolchain-version change

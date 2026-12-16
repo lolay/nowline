@@ -49,6 +49,37 @@ function allItems(model: PositionedRoadmap): PositionedItem[] {
     return out;
 }
 
+/** Every group and parallel with a header, and the bottom of its first row of children. */
+function headedContainers(
+    model: PositionedRoadmap,
+): Array<{ id: string; top: number; firstRow: number }> {
+    const out: Array<{ id: string; top: number; firstRow: number }> = [];
+    const rowBottom = (cs: PositionedTrackChild[]): number => {
+        const top = (c: PositionedTrackChild): number =>
+            c.kind === 'item' ? itemSpan(c).top : c.box.y;
+        const first = Math.min(...cs.map(top));
+        return Math.max(
+            ...cs
+                .filter((c) => top(c) <= first + 1)
+                .map((c) => (c.kind === 'item' ? itemSpan(c).bottom : c.box.y + c.headerHeight)),
+        );
+    };
+    const child = (c: PositionedTrackChild): void => {
+        if (c.kind === 'item') return;
+        if (c.headerHeight > 0 && c.children.length > 0) {
+            out.push({ id: c.id ?? c.kind, top: c.box.y, firstRow: rowBottom(c.children) });
+        }
+        c.children.forEach(child);
+    };
+    const lane = (l: PositionedSwimlane): void => {
+        l.children.forEach(child);
+        l.nested.forEach(lane);
+    };
+    model.swimlanes.forEach(lane);
+    for (const r of model.includes) r.nestedSwimlanes.forEach(lane);
+    return out;
+}
+
 async function tryLayout(spec: SampleSpec): Promise<PositionedRoadmap | null> {
     try {
         return await layoutSample(spec);
@@ -78,6 +109,16 @@ function checkPlan(model: PositionedRoadmap, plan: PagePlan, label: string): voi
                 expect(
                     s.top < p.y1 && p.y1 < s.bottom,
                     `${label}: cut ${p.y1} through ${item.id}`,
+                ).toBe(false);
+            }
+        }
+        // A container's header stays with its first row.
+        const headed = headedContainers(model);
+        for (const p of plan.pages.slice(0, -1)) {
+            for (const c of headed) {
+                expect(
+                    c.top < p.y1 && p.y1 < c.firstRow,
+                    `${label}: cut ${p.y1} strands ${c.id}'s header`,
                 ).toBe(false);
             }
         }

@@ -293,9 +293,32 @@ function collectChild(c: PositionedTrackChild, shape: BlockShape): void {
         return;
     }
     shape.containers.push({ top: c.box.y, bottom: bottomOf(c.box) });
-    // A container's header row (its title, owner, footnotes) stays with its first row.
-    shape.solid.push({ top: c.box.y, bottom: c.box.y + Math.max(c.headerHeight, 1) });
+    // A container's header row (its title, owner, bracket, footnotes) stays
+    // with its first row of children.
+    shape.solid.push({
+        top: c.box.y,
+        bottom: Math.max(c.box.y + Math.max(c.headerHeight, 1), firstRowBottom(c.children)),
+    });
     for (const child of c.children) collectChild(child, shape);
+}
+
+/** The bottom of the first row of `children`, through nested containers' own first rows. */
+function firstRowBottom(children: PositionedTrackChild[]): number {
+    if (children.length === 0) return Number.NEGATIVE_INFINITY;
+    const top = (c: PositionedTrackChild): number =>
+        c.kind === 'item' ? itemSpan(c).top : c.box.y;
+    const first = Math.min(...children.map(top));
+    let bottom = Number.NEGATIVE_INFINITY;
+    for (const c of children) {
+        if (top(c) > first + 1) continue;
+        bottom = Math.max(
+            bottom,
+            c.kind === 'item'
+                ? itemSpan(c).bottom
+                : Math.max(c.box.y + c.headerHeight, firstRowBottom(c.children)),
+        );
+    }
+    return bottom;
 }
 
 /** An item's whole vertical footprint: its bar, chips outside it, inline-date pins, its overrun tail. */

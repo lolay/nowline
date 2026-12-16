@@ -269,3 +269,41 @@ describe('exportPdf — waves', () => {
         expect(pdf).not.toMatch(/\/PatternType/);
     });
 });
+
+describe('exportPdf — paged (specs/paged-export.md D7)', () => {
+    /** The page objects' MediaBoxes, in order. */
+    const pages = (pdf: Uint8Array): string[] =>
+        [
+            ...Buffer.from(pdf)
+                .toString('latin1')
+                .matchAll(/\/Type \/Page\n\/Parent[^]*?\/MediaBox \[([^\]]*)\]/g),
+        ].map((m) => m[1]);
+
+    it('one SVG in an array is byte-identical to the single-SVG call', async () => {
+        const { inputs, svg } = await svgFor(MINIMAL_FIXTURE);
+        const fonts = await bundledFonts();
+        const single = await exportPdf(inputs, svg, { fonts });
+        const array = await exportPdf(inputs, [svg], { fonts, pagedScale: 0.5 });
+        expect(sha256(array)).toBe(sha256(single));
+    });
+
+    it('writes one page per SVG, every page the same size', async () => {
+        const { inputs, svg } = await svgFor(MINIMAL_FIXTURE);
+        const fonts = await bundledFonts();
+        const pdf = await exportPdf(inputs, [svg, svg, svg], {
+            fonts,
+            pagedScale: 0.7,
+            compress: false,
+        });
+        const boxes = pages(pdf);
+        expect(boxes).toHaveLength(3);
+        expect(new Set(boxes).size).toBe(1);
+    });
+
+    it('rejects an empty page list', async () => {
+        const { inputs } = await svgFor(MINIMAL_FIXTURE);
+        await expect(exportPdf(inputs, [], { fonts: await bundledFonts() })).rejects.toThrow(
+            /no pages/,
+        );
+    });
+});

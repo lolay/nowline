@@ -245,3 +245,36 @@ swimlane build "Build"
         expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
     });
 });
+
+describe('exportPptx — paged (specs/paged-export.md D7)', () => {
+    it('one SVG in an array is byte-identical to the single-SVG call', async () => {
+        const { inputs, svg } = await minimal();
+        const single = await exportPptx(inputs, svg);
+        const array = await exportPptx(inputs, [svg], { pagedScale: 2 });
+        expect(Buffer.from(array).equals(Buffer.from(single))).toBe(true);
+    });
+
+    it('writes one slide per SVG at the shared scale, top-aligned in the margins', async () => {
+        const { inputs, svg } = await minimal();
+        const files = unzipSync(
+            await exportPptx(inputs, [svg, svg, svg], {
+                pagedScale: 1.2,
+                margin: 'title-and-content',
+            }),
+        );
+        const slides = Object.keys(files).filter((p) => /^ppt\/slides\/slide\d+\.xml$/.test(p));
+        expect(slides).toHaveLength(3);
+        expect(decode(files['docProps/app.xml'])).toContain('<Slides>3</Slides>');
+        // The background rect sits at the top margin (1,825,625 EMU) on every slide.
+        for (const s of slides) {
+            expect(decode(files[s])).toMatch(/name="background"[^]*?<a:off x="\d+" y="1825625"\/>/);
+        }
+    });
+
+    it('refuses to page a content-sized slide', async () => {
+        const { inputs, svg } = await minimal();
+        await expect(exportPptx(inputs, [svg, svg], { pageSize: 'content' })).rejects.toThrow(
+            /content-sized/,
+        );
+    });
+});

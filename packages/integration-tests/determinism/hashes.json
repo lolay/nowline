@@ -254,7 +254,7 @@
             "icu": true
         },
         "nested-both-headers:pptx": {
-            "node": "0a7607e76d4c1d447220df52c2b0712bef507964ce10c8ce47f64151bcabbd10",
+            "node": "c22895fd23fc8f57df58e7ffe745fdf1c9974c280702a6ecb158cafdfdddae75",
             "icu": true
         },
         "nested-both-headers:svg": {
@@ -264,6 +264,18 @@
         "nested-both-headers:xlsx": {
             "node": "1ddc889b79f4aac62e1e78e975da96725a63a1f6644ad8cc44b8b33b95055c0f",
             "icu": false
+        },
+        "paged-lane-break:pptx": {
+            "node": "b8805db431bc70dc37ad5e2870fab82c5b2298ffe5877b8a0dc74466605f2074",
+            "icu": true
+        },
+        "paged-tall:pdf": {
+            "node": "977a8b17997f9f09ae9d68a46742489747a0ee4c3fb5f6e3ffd89f61ef9a8a96",
+            "icu": true
+        },
+        "paged-tall:pptx": {
+            "node": "ae2d74b56f15256f0caafa0c3525623f42514ca36ac2adea8357937b7429136f",
+            "icu": true
         },
         "platform-2026-dark:html": {
             "node": "09577aba205ce7c4cd49c7e75129859ff00a682542d0eeb70b27b1bfdf4aac3b",
@@ -291,7 +303,7 @@
             "icu": true
         },
         "platform-2026-dark:pptx": {
-            "node": "8103b74edc95dacffd90b6db50439efbeb1ce70876559234dfb94210d95a579b",
+            "node": "ff585d0ea9e5bb72c2fc54bdee13e57088a8a47e27502bde965d1e45f70c996a",
             "icu": true
         },
         "platform-2026-dark:svg": {
@@ -301,6 +313,10 @@
         "platform-2026-dark:xlsx": {
             "node": "6bf971df1f8000e9628ac44fd182d7ae5a6da80c56883882b3112be65a0466e5",
             "icu": false
+        },
+        "platform-2026-paged:pdf": {
+            "node": "bf774d83856f437b5010a6e9c25de9e63b8f079f57dc74495be825a777f3b4bd",
+            "icu": true
         },
         "platform-2026:html": {
             "node": "2488a1f3edb88807fd013de33cc1171c40d9a58a1284f015598dad0513e7ea9d",
@@ -328,7 +344,7 @@
             "icu": true
         },
         "platform-2026:pptx": {
-            "node": "d10144a358382a1074fd23a25f28a4614b12d6401e90c14f83ee47c11fb4fc17",
+            "node": "11007e21e3d1c161a5b6a6ae0b4a1ae989b247835e2471249ff19d3f0a06c1c7",
             "icu": true
         },
         "platform-2026:svg": {
@@ -402,7 +418,7 @@
             "icu": true
         },
         "waves:pptx": {
-            "node": "8952c5b7a1bf0a2eea471d0738ea889be9dae64e51f7c3d3462e8a2ea30646ce",
+            "node": "cad799c6da5f57c86c04428056c71d7426f61b7e063bc3ba4615055182dca57f",
             "icu": true
         },
         "waves:svg": {
@@ -439,7 +455,7 @@
             "icu": true
         },
         "weekends-show:pptx": {
-            "node": "13cd6426d9cf5571bd4b2be146cecb2947754a6731110d6f5b8511956220f47a",
+            "node": "7c4a7e1e4b5a6a78ef1d4c7c1272ceff4502075b3f1731f4a97784567abea349",
             "icu": true
         },
         "weekends-show:svg": {
