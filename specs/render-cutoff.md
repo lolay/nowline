@@ -6,7 +6,7 @@ Root: none yet
 Handle: godwit
 Budget: about $30 for the run (API-equivalent). Spent: none.
 
-Milestone **m4.20** in [`milestones.md`](./milestones.md). The m4.19 review (r4, [`paged-export.md`](./paged-export.md) header) is at the Owner's call and doesn't gate this plan.
+Milestone **m4.21** in [`milestones.md`](./milestones.md). Depends on m4.20 ([`paged-export-refinements.md`](./paged-export-refinements.md), run `kestrel`): its open dashed include-region border at a cut is the drawing this plan's right cut reuses, and both runs edit `renderer/src/svg/{page,include-region}.ts`, the CLI options and the man pages. The m4.19 review (r4, [`paged-export.md`](./paged-export.md) header) is at the Owner's call and doesn't gate this plan.
 
 ## Goal
 
@@ -135,7 +135,7 @@ Creates:
 - `packages/renderer/test/cutoff.test.ts` (m1.s3)
 - `packages/integration-tests/test/cutoff.test.ts` (m1.s6): the corpus property test
 - `tests/cutoff-crossings.nowline` (m1.s6): one fixture that stresses the cut
-- `.changelog/feature-m4.20-render-cutoff.txt` (m1.s6), `.changelog/feature-m4.20-cutoff-surfaces.txt` (m2.s3), `packages/vscode-extension/.changelog/feature-m4.20-cutoff-surfaces.txt` (m2.s2)
+- `.changelog/feature-m4.21-render-cutoff.txt` (m1.s6), `.changelog/feature-m4.21-cutoff-surfaces.txt` (m2.s3), `packages/vscode-extension/.changelog/feature-m4.21-cutoff-surfaces.txt` (m2.s2)
 - `specs/handoffs/render-cutoff-review/` (m1.s1, m1.s6): review images, deleted in PR 1's last commit
 
 Modifies:
@@ -158,8 +158,8 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/m4.20-render-cutoff` | `main` | m1.s1-s6 | `[study]` | - | |
-| 2 | - | `feature/m4.20-cutoff-surfaces` | `feature/m4.20-render-cutoff` | m2.s1-s3 | `[check]` | - | |
+| 1 | - | `feature/m4.21-render-cutoff` | `main` | m1.s1-s6 | `[study]` | - | |
+| 2 | - | `feature/m4.21-cutoff-surfaces` | `feature/m4.21-render-cutoff` | m2.s1-s3 | `[check]` | - | |
 
 PR 1 is the feature end to end on the CLI: layout, renderer, kernel, the flag, the config key and the action input (the action rides here because the flag-parity lint in `make lint` fails a new flag without an input or an exception). PR 2 adds MCP and VS Code. PR 1 is `[study]`: new geometry over every positioned entity, and a visual change.
 
@@ -191,7 +191,7 @@ Read the D3 and D4 code paths (`date-window.ts`, `measure.ts`, `finalize.ts` f2 
 
 #### ⬜ s3 - [exec] Renderer: the cut edges
 
-Draw each `cutRight` flag: the dashed right edge of a bar, a container body, a lane band and an include region, with one shared helper beside `PAGE_BREAK_DASH` (`renderer/src/svg/{item,swimlanes,include-region,page}.ts`); edge stubs through `edges.ts`'s existing stub path, keyed on x; `data-cut` attributes for tests. With no `cut` on the model the output is byte-identical. Checks: `packages/renderer/test/cutoff.test.ts` (one assertion per drawn edge kind, and no-cut identity on a few fixtures); `pptx` translation of the dashed edges checked as paged export's are.
+Waits for m4.20's PR 1 (kestrel) to merge, then merges `main` in first, so the region border's open-at-a-cut path exists to reuse; s1 and s2 don't wait. If kestrel's PR 1 hasn't merged when s2 is done, the root parks s3 and logs it. Draw each `cutRight` flag: the dashed right edge of a bar, a container body, a lane band and an include region, with one shared helper beside `PAGE_BREAK_DASH` (`renderer/src/svg/{item,swimlanes,include-region,page}.ts`); edge stubs through `edges.ts`'s existing stub path, keyed on x; `data-cut` attributes for tests. With no `cut` on the model the output is byte-identical. Checks: `packages/renderer/test/cutoff.test.ts` (one assertion per drawn edge kind, and no-cut identity on a few fixtures); `pptx` translation of the dashed edges checked as paged export's are.
 
 #### ⬜ s4 - [exec] Kernel: the input and the format gate
 
@@ -203,7 +203,7 @@ Draw each `cutRight` flag: the dashed right edge of a bar, a container body, a l
 
 #### ⬜ s6 - [exec] Corpus test, specs, changelog and the after images
 
-`packages/integration-tests/test/cutoff.test.ts` over every `examples/` and `tests/` fixture: (1) `until` on the natural end date is byte-identical to no `until`; (2) at the window's midpoint no drawn x passes the canvas, nothing past the cutoff is drawn, and every item starting on or before it is; (3) without `--width`, every kept element left of the cutoff has its full-render x; (4) paged pptx `k(cut) >= k(full)`. A new fixture `tests/cutoff-crossings.nowline` stressing the cut (bars, a group and a parallel across it, an arrow to an item past it, a wave across it, a footnote only on a dropped item, a milestone on the cutoff date). Specs: `rendering.md` gets a "Stopping at a date" section (D3 to D5), `paged-export.md` a line under D6 on the interaction, `milestones.md` an m4.20 entry, this spec's Status. `.changelog/feature-m4.20-render-cutoff.txt` (`added`). Before and after from the real build for s1's fixtures and every other diagram whose render changed (none expected without `until`), embedded in the PR description by commit SHA; the review folder is deleted in the PR's last commit.
+`packages/integration-tests/test/cutoff.test.ts` over every `examples/` and `tests/` fixture: (1) `until` on the natural end date is byte-identical to no `until`; (2) at the window's midpoint no drawn x passes the canvas, nothing past the cutoff is drawn, and every item starting on or before it is; (3) without `--width`, every kept element left of the cutoff has its full-render x; (4) paged pptx `k(cut) >= k(full)`. A new fixture `tests/cutoff-crossings.nowline` stressing the cut (bars, a group and a parallel across it, an arrow to an item past it, a wave across it, a footnote only on a dropped item, a milestone on the cutoff date). Specs: `rendering.md` gets a "Stopping at a date" section (D3 to D5), `paged-export.md` a line under D6 on the interaction, `milestones.md` an m4.21 entry, this spec's Status. `.changelog/feature-m4.21-render-cutoff.txt` (`added`). Before and after from the real build for s1's fixtures and every other diagram whose render changed (none expected without `until`), embedded in the PR description by commit SHA; the review folder is deleted in the PR's last commit.
 
 ### ⬜ m2 - Every surface
 
@@ -215,11 +215,11 @@ MCP and VS Code take `until` in the same shape as the CLI.
 
 #### ⬜ s2 - [exec] VS Code and the browser pipeline
 
-`until` in `@nowline/browser`'s `renderSource` options; `nowline.preview.until` in `packages/vscode-extension/package.json`, `option-resolver.ts`, the preview payload and the export path (`export-options.ts`, `in-process.ts`, `cli-runner.ts`), drawn formats only, an untouched setting deferring to the config file; the before-start error shown as the preview's error with the uncut preview. Docs: `specs/ide.md`, `packages/vscode-extension/README.md`, `packages/vscode-extension/.changelog/feature-m4.20-cutoff-surfaces.txt`. Checks: option-resolver and export-args tests.
+`until` in `@nowline/browser`'s `renderSource` options; `nowline.preview.until` in `packages/vscode-extension/package.json`, `option-resolver.ts`, the preview payload and the export path (`export-options.ts`, `in-process.ts`, `cli-runner.ts`), drawn formats only, an untouched setting deferring to the config file; the before-start error shown as the preview's error with the uncut preview. Docs: `specs/ide.md`, `packages/vscode-extension/README.md`, `packages/vscode-extension/.changelog/feature-m4.21-cutoff-surfaces.txt`. Checks: option-resolver and export-args tests.
 
 #### ⬜ s3 - [fast] Changelog and milestone
 
-`.changelog/feature-m4.20-cutoff-surfaces.txt` (`added`, MCP); `milestones.md` m4.20 marked implemented; this spec's Status.
+`.changelog/feature-m4.21-cutoff-surfaces.txt` (`added`, MCP); `milestones.md` m4.21 marked implemented; this spec's Status.
 
 ## Open questions
 
