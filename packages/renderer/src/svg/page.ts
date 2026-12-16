@@ -203,7 +203,18 @@ async function renderPageSvg(
         },
         nowline: model.nowline ? { ...model.nowline, bottomY: mapY(model.nowline.bottomY) } : null,
         anchors: model.anchors.map((a) => cutTo<PositionedAnchor>(a, mapY)),
-        milestones: model.milestones.map((m) => cutTo<PositionedMilestone>(m, mapY)),
+        milestones: model.milestones.map((m) => {
+            const cut = cutTo<PositionedMilestone>(m, mapY);
+            if (!m.slackArrows) return cut;
+            // A slack arrow starts at a bar in the lanes: it moves with the
+            // slice, and leaves the page with its bar.
+            const slackArrows = empty
+                ? []
+                : m.slackArrows
+                      .filter((a) => a.y >= y0 && a.y <= y1)
+                      .map((a) => ({ ...a, y: a.y + dy }));
+            return { ...cut, slackArrows };
+        }),
         ...(model.waves
             ? {
                   waves: model.waves.map((w) => ({

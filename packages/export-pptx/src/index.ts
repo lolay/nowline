@@ -59,6 +59,57 @@ export interface PptxOptions {
     author?: string;
     /** Lossy-translation notices. Omitted: stderr, else `console.warn`. */
     onWarning?: (message: string) => void;
+    /**
+     * A paged export (specs/paged-export.md D6): the scale every slide draws
+     * at, from `planPages`. With it, each SVG is one slide, top-aligned in the
+     * area inside the margins and centered across it. Ignored for one SVG.
+     */
+    pagedScale?: number;
+}
+
+/** A fixed slide a paged export packs into: its size and the area inside the margins. */
+export interface SlideGeometry {
+    slideWidthPt: number;
+    slideHeightPt: number;
+    margin: MarginSides;
+    printableWidthPt: number;
+    printableHeightPt: number;
+}
+
+/**
+ * The fixed slide `exportPptx` draws on, for `planPages`; null for a
+ * `content` slide, which grows to its content and never splits. Throws on a
+ * size or margin `exportPptx` would reject.
+ */
+export function slideGeometry(
+    options: Pick<PptxOptions, 'pageSize' | 'margin'> = {},
+): SlideGeometry | null {
+    const pageSize = slidePageSize(options.pageSize);
+    if (pageSize.kind === 'content') return null;
+    const margin = slideMargin(options.margin);
+    const { widthPt, heightPt } = pptxSlideSize(pageSize);
+    if (!withinSlideLimits(widthPt, heightPt)) throw slideLimitError(widthPt, heightPt);
+    const sides = resolveMargin(margin, { widthPt, heightPt }, slideLayoutsFor(pageSize));
+    validateMargin(sides, { widthPt, heightPt });
+    return {
+        slideWidthPt: widthPt,
+        slideHeightPt: heightPt,
+        margin: sides,
+        printableWidthPt: widthPt - (sides.left + sides.right),
+        printableHeightPt: heightPt - (sides.top + sides.bottom),
+    };
+}
+
+function slidePageSize(pageSize: PptxOptions['pageSize']): PptxPageSize {
+    return typeof pageSize === 'string'
+        ? parsePptxPageSize(pageSize)
+        : pageSize
+          ? toPptxPageSize(pageSize)
+          : DEFAULT_PAGE;
+}
+
+function slideMargin(margin: PptxOptions['margin']): PageMargin {
+    return typeof margin === 'string' ? parseMargin(margin, 'pptx') : (margin ?? 'blank');
 }
 
 const PX_TO_PT = 0.75;
@@ -99,16 +150,8 @@ export function layoutSlide(
     contentPx: { width: number; height: number },
     options: Pick<PptxOptions, 'pageSize' | 'margin'> = {},
 ): SlideLayout {
-    const pageSize =
-        typeof options.pageSize === 'string'
-            ? parsePptxPageSize(options.pageSize)
-            : options.pageSize
-              ? toPptxPageSize(options.pageSize)
-              : DEFAULT_PAGE;
-    const margin: PageMargin =
-        typeof options.margin === 'string'
-            ? parseMargin(options.margin, 'pptx')
-            : (options.margin ?? 'blank');
+    const pageSize = slidePageSize(options.pageSize);
+    const margin = slideMargin(options.margin);
     const contentW = contentPx.width * PX_TO_PT;
     const contentH = contentPx.height * PX_TO_PT;
 
@@ -189,6 +232,36 @@ function contentSlide(
     };
 }
 
+/**
+ * One layout per slide of a paged export: one scale (`pagedScale`) for every
+ * slide, so a date sits at the same x on each, and top-aligned, so the axis
+ * sits at the same y.
+ */
+function pagedLayouts(pages: readonly string[], options: PptxOptions): SlideLayout[] {
+    const geometry = slideGeometry(options);
+    if (!geometry) {
+        throw new TypeError('@nowline/export-pptx: a content-sized slide holds the whole roadmap');
+    }
+    return pages.map((svg) => {
+        const size = svgContentSize(parseSvg(svg));
+        const k =
+            options.pagedScale ??
+            Math.min(
+                geometry.printableWidthPt / (size.width * PX_TO_PT),
+                geometry.printableHeightPt / (size.height * PX_TO_PT),
+            );
+        const left =
+            geometry.margin.left + (geometry.printableWidthPt - size.width * PX_TO_PT * k) / 2;
+        return {
+            slideWidthEmu: Math.round(geometry.slideWidthPt * EMU_PER_PT),
+            slideHeightEmu: Math.round(geometry.slideHeightPt * EMU_PER_PT),
+            emuPerPx: 9525 * k,
+            offsetX: Math.round(left * EMU_PER_PT),
+            offsetY: Math.round(geometry.margin.top * EMU_PER_PT),
+        };
+    });
+}
+
 function isoDate(d: Date): string {
     const pad = (n: number, w = 2): string => String(n).padStart(w, '0');
     return `${pad(d.getUTCFullYear(), 4)}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
@@ -196,10 +269,16 @@ function isoDate(d: Date): string {
 
 export async function exportPptx(
     inputs: ExportInputs,
-    svg: string,
+    svgs: string | readonly string[],
     options: PptxOptions = {},
 ): Promise<Uint8Array> {
-    const layout = layoutSlide(svgContentSize(parseSvg(svg)), options);
+    const pages = typeof svgs === 'string' ? [svgs] : svgs;
+    if (pages.length === 0) throw new TypeError('@nowline/export-pptx: no slides to export');
+    const layouts =
+        pages.length === 1
+            ? [layoutSlide(svgContentSize(parseSvg(pages[0])), options)]
+            : pagedLayouts(pages, options);
+    const layout = layouts[0];
     const generated = options.generated ?? inputs.today ?? DEFAULT_DATE;
     const header = inputs.model.header;
     const author = options.author ?? header.author;
@@ -210,14 +289,17 @@ export async function exportPptx(
     // Slide relationships from rId2 up, one per distinct hyperlink URL or
     // image, in first-occurrence document order (the translator walks in
     // that order).
-    const rels = createSlideRels(media);
-    const { shapesXml, background } = translateSvg(svg, {
-        emuPerPx: layout.emuPerPx,
-        offsetX: layout.offsetX,
-        offsetY: layout.offsetY,
-        linkRel: rels.link,
-        imageRel: rels.image,
-        onWarning: options.onWarning ?? defaultSink,
+    const slides = pages.map((svg, i) => {
+        const rels = createSlideRels(media);
+        const { shapesXml, background } = translateSvg(svg, {
+            emuPerPx: layouts[i].emuPerPx,
+            offsetX: layouts[i].offsetX,
+            offsetY: layouts[i].offsetY,
+            linkRel: rels.link,
+            imageRel: rels.image,
+            onWarning: options.onWarning ?? defaultSink,
+        });
+        return { shapesXml, background, rels: rels.items };
     });
 
     // Insertion order is the zip's entry order (ooxml.ts partOrder).
@@ -229,7 +311,7 @@ export async function exportPptx(
         },
         slideWidthEmu: layout.slideWidthEmu,
         slideHeightEmu: layout.slideHeightEmu,
-        slides: [{ shapesXml, background, rels: rels.items }],
+        slides,
         media,
     });
     return zipParts(parts, generated);
