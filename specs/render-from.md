@@ -1,10 +1,10 @@
 # Start a render at a date, and split one into pieces
 
-Status: running, 2026-12-16 23:22 UTC. PR 1 (#431) marked ready on GitHub at `1bae11c`, its merge-ready report pending. PR 2's driver session_01U87if5zKNVfJWMy32Mafx4 is running (left PENDING), building m2.s1, s2, s4, nothing pushed yet; m2.s3 dropped (D5). PRs 3 and 4 stack on PR 2 once it is built. Next: `PR 2 built`, `PR 1 merge-ready` (then the m1 check-in). Owner: not needed.
+Status: check-in, 2026-12-16 23:24 UTC. m1 done: PR 1 (#431) ready at `1bae11c`, waits for the Owner. PR 2's driver building m2.s1, s2, s4. Next: the walk, then PRs 3 and 4 at `PR 2 built`. Owner: needed, 6 items to walk.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
-Budget: about $85 for the run (API-equivalent). Spent ~$26 as of 2026-12-16 22:25 UTC (PR 1's driver $25.6 by the harness, its subagents possibly on top; root not tallied). PR 1 alone is on course for well over a third of the budget.
+Budget: about $85 for the run (API-equivalent). Spent ~$32 known as of the m1 check-in, 2026-12-16 23:24 UTC: root $6.7, PR 1's driver $25.6 (harness; its subagents' ~1.95M tokens not priced: Opus ~0.5M, Sonnet ~1.45M), PR 2's driver not yet read.
 
 Milestone **m4.23** in [`milestones.md`](./milestones.md). Depends on m4.21 ([`render-cutoff.md`](./render-cutoff.md), run `godwit`): `--from` is the left half of the cut `--until` made, and reuses its cut phase, its cut line, its open-edge drawing and every surface it threaded `until` through. Both m4.21 PRs are on `main` (lolay/nowline#427, lolay/nowline#428).
 
@@ -283,7 +283,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | draft, reviewed at `14a77c0` (/code-review high: 5 findings, 2 fixed, 3 declined); marked ready on GitHub at `1bae11c`, merge-ready report pending | session_01U87if6wNYhZABX72Loj7nq |
+| 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | ready, `1bae11c`, waits for the Owner (C3) | session_01U87if6wNYhZABX72Loj7nq |
 | 2 | - | `feature/m4.23-from-surfaces` | `feature/m4.23-render-from` | m2.s1-s4 | `[check]` | - | session_01U87if5zKNVfJWMy32Mafx4 |
 | 3 | - | `feature/m4.23-window-controls` | `feature/m4.23-from-surfaces` | m3.s1-s3 | `[check]` | - | |
 | 4 | - | `feature/m4.23-split` | `feature/m4.23-from-surfaces` (was PR 1's branch, D3) | m4.s1-s4 | `[check]` | - | |
@@ -296,14 +296,25 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 - **D4, reversible: PR 1's D4 choice is (a), the shifted scale.** s1 found five absolute-x reads (the lane-tab clamp in `swimlane-node.ts`, the marker estimate pack in `measure.ts`, the wave state origin in `place.ts`, f2's axis extension and `capTimeline`, the edge-routing lanes in `dependency-edges.ts`) and handled each; a corpus check holds every kept element at its full-render x minus one constant. Undo: none needed. PR 1.
 - **D5, reversible (Owner, 2026-12-16): the embed's `from` and `until` are deferred; m2.s3 is dropped from this run.** The answer to C2: the cut would cost about 6 KB against 2 KB of headroom, and an embed user who needs a window can author a smaller roadmap. PR 2 ships MCP, VS Code and the browser pipeline; the embed keeps its cut stubbed. Added to Defer with its trigger. Undo: run m2.s3 as a follow-up with a raised budget or a lazy chunk.
 - **D6, reversible (Owner, 2026-12-16): the embed's use case is one `.nowline` file, no includes, shown on the page.** The Owner, after C2: "As a principle / intent we can update the embed use case to be able to just point to a single nowline file, no includes, and be able to show it on the screen." m2.s4 gains a `specs/embed.md` edit that says so in its Overview, turns "Single-File Mode"'s future HTTP-fetch include resolver from deferred into out of scope by intent, and cites D5 (view options such as `from` and `until` stay off the embed). Undo: revert that paragraph. PR 2.
+- **D7, reversible (PR 1's driver): an include region crossing the start bound is kept whole, not opened on the left with its tab moved to the cut.** Departs D6's include-region row. Opening it put the file chip past the canvas and broke `k(window) >= k(full)`; the agreed mockups had no region. Render in #431's description (`examples/isolate-include.nowline --from 2026-02-18`). Undo: open the left border as D6 says and keep the chip inside the canvas. PR 1. C4.
+- **D8, reversible (PR 1's driver): Q1 on the left spills only where the row has room.** Rows aren't repacked, so a left-cut sliver's caption spills right of the bar only when nothing sits there; otherwise it keeps the in-bar ellipsis, as the mockup drew it. The progress dot is dropped when it can't spill, and the first word must fit before a caption spills. Undo: always spill and accept overlaps. PR 1. C5.
+- **D9, reversible (PR 1's driver): a bar the start bound cuts inside a gap starts at its first visible stretch,** drawn closed, not open at the bound. Undo: draw it open at the bound. PR 1. C6.
+- **D10, reversible (PR 1's driver): smaller calls in PR 1.** One combined notice when both bounds leave out every item; a config-sourced from-after-until message names `config from`; the kernel's window type is `RenderWindow`; several windows on a content-sized page throw (pdf and pptx size pages per window only on fixed sizes); the widest window picks the orientation; the pieces-agree corpus check compares y within the lane, since head bands differ per piece. Undo: each is local to its file in #431. PR 1. C7.
 
 ## Deviations
 
 1. **env: the playbook isn't installed in the root's container.** Plan: `personal-plan-orchestrate`. Reality: as in kestrel and godwit, the root reads it from `GaryRudolph/public` cloned read-only (`plugins/personal/skills/personal-plan-orchestrate`). The plugin isn't loaded, so `personal:plan-worker` and its worker guard don't exist: workers run as `general-purpose` subagents with the tier's model, and each brief's Limits carry the guard's rules. Drivers read the briefs from the same clone.
 2. **env: git identity.** Setting this checkout's git author to the Owner's was refused by the session's permission classifier, so the run branch's commits carry the container's default author. Code PRs are squash-merged by the Owner, so this touches only the run branch.
 3. **The embed's scope narrowed mid-run.** Plan: the embed takes `from` and `until` (Goal, D9, D10, m2.s3). Reality: the Owner deferred that (C2, D5) and set the embed's use case as one file, no includes, shown on the page (D6); m2.s4 records it in `specs/embed.md`. Goal, D9 and D10's embed rows stand as the approved text and are superseded by D5 and D6.
+4. **PR 1 against the plan.** D6's include-region row departed (D7); Q1's left rule needed a room test (D8); the embed went 0.43 KB over and `6aa78dd` (an unplanned `m1.fix`) brought it back (D2); the seam's type is `RenderWindow`. Dropped follow-up: a window lying wholly on hidden weekend days draws a thin strip; no caller produces one (clamp it as `until` does if one ever does).
 
 ## Check-in queue
+
+### C3 Merge PR 1 (#431)
+Kind: merge
+Rec: (a) merge #431 now: `[study]`, ready at `1bae11c`, CI green, review round done; PRs 2 to 4 sit on it (b) hold for changes (name them)
+Outcome: pending
+Note:
 
 ### C1 The embed drops 25 diagnostic texts to stay under its size budget
 Kind: decision
@@ -314,42 +325,67 @@ Note:
 ### C2 The embed's window costs about 6 KB against 2 KB of headroom
 Kind: decision
 Rec: (a) defer the embed's `from` and `until` (m2.s3) to the Defer list, trigger: a request from an embed user; PR 2 ships MCP, VS Code and the browser pipeline (b) raise the embed budget to about 206 KB and run m2.s3 as planned (c) a new step to load the cut as a separate lazy chunk, then m2.s3
-Outcome: (a), 2026-12-16; D5
+Outcome: decided: (a) defer the embed's window, 2026-12-16; D5
 Note: "C2: a, that's fine, likely they would create a small roadmap with less if they need that. Or can revisit it then."
+
+### C4 Include region kept whole at the start bound
+Kind: decision
+Rec: (a) keep D7: whole region, chip inside the canvas, paging invariant holds (b) open it on the left as D6 says, with the chip moved inside the canvas, in a follow-up step
+Outcome: pending
+Note:
+
+### C5 A left-cut sliver spills only where the row has room
+Kind: decision
+Rec: (a) keep D8 (b) always spill and accept overlaps with the next bar
+Outcome: pending
+Note:
+
+### C6 A bar cut inside a gap starts closed at its first visible stretch
+Kind: decision
+Rec: (a) keep D9 (b) draw it open at the bound
+Outcome: pending
+Note:
+
+### C7 PR 1's smaller calls
+Kind: decision
+Rec: (a) confirm D10 as a set (b) name the one to change
+Outcome: pending
+Note:
+
 
 ## Steps
 
-### ⬜ m1 - Start a render at a date on the CLI
+### ✅ m1 - Start a render at a date on the CLI
 
 `nowline <file> --from <date>` (or the config's `from:`), alone or with `--until`, draws svg, png, pdf, pptx and html windowed, in the CLI, `--serve` and the action.
 
-#### ⬜ s1 - [deep] Design check and the visual gate
-State: running session_01U87if6wNYhZABX72Loj7nq (PR 1's driver), since 2026-12-16 20:42 UTC.
+#### ✅ s1 - [deep] Design check and the visual gate (done)
+State: done `7f32425`, PR 1. Decision only (D4): the shifted scale held; s2's first commit carries it. Real renders checked against the mockups; the include region departs (D7).
 
 Read placement for every read of the chart's origin or an absolute x (`phases/place.ts`, `nodes/`, `item-bar-geometry.ts`, `axis-columns.ts`, lane-tab geometry) and decide D4's (a) or (b), recording the choice and every clamp found in Deviations; confirm D5 against every reader of `cut`. The Owner agreed [the mockups](https://github.com/lolay/nowline/tree/83f586ace3dd213e1c7103f7e9c3c5130a0150e3/specs/handoffs/render-from-review) on 2026-12-16 (the dashed left cut line spanning what the right one spans, bars cut square with no stroke on the cut side, captions moved into the visible part, Q1's sliver spill): once s2 and s3 draw the real thing, re-render the same fixtures (`tests/cutoff-crossings.nowline` with `--from 2026-02-16`, its three pieces, `examples/showcase.nowline` with `--from 2026-02-15`, and the one-bar close-up) and check them against the mockups. Checkpoint: D6 as agreed is the shape s2 and s3 build.
 
-#### ⬜ s2 - [deep] Layout: the start bound and the window
-State: running session_01U87if6wNYhZABX72Loj7nq (PR 1's driver), since 2026-12-16 20:42 UTC.
+#### ✅ s2 - [deep] Layout: the start bound and the window (done)
+State: done `cfa9133`, PR 1. Start bound, `PositionedCut` as a window, the left cut over every D6 row, Q1 on both sides (D8); also `63d5d7e`, `42cfdd4`, `7f32425`.
 
 `LayoutOptions.from?: Date` (`layout.ts`) and its errors (after the natural end, after `until`) as typed layout errors; the start bound in `resolveDateWindow` beside `resolveCutoff`; `measure.ts` fitting the width to the visible window; the shift by D4's chosen way; the left cut in `cut.ts` (part a and part b) over every entity in D6, sharing one pass with the right cut; `PositionedCut` as D5's window and `cutLeft` flags in `types.ts`, with the right cut's readers moved to `cut.right`; the partial first column (`axis-columns.ts`); the now-pill row not reserved for a hidden now-line; insights before the cut and `NL.W1000` suppressed for the bound; Q1's sliver rule on both sides. Checks: `packages/layout/test/start-bound.test.ts`, one case per D6 row, under `weeks` and `months` scales and `calendar:business` (a weekend `--from`), both bounds on one render, a bound on or before the natural start giving a deep-equal model, the two errors, the every-item notice, the shift invariant on a few fixtures; `cutoff.test.ts` green against `cut.right`; `finalize-coverage.json` updated.
 
-#### ⬜ s3 - [exec] Renderer: the left cut line and open left ends
-State: running session_01U87if6wNYhZABX72Loj7nq (PR 1's driver), since 2026-12-16 20:42 UTC.
+#### ✅ s3 - [exec] Renderer: the left cut line and open left ends (done)
+State: done `2b36498`, PR 1. Left cut line, open left ends, `data-cut="left"`/`"both"`.
 
 The cut line at the axis start (`page.ts`, beside the right one); open left ends on bars with the progress strip from the true start (`item.ts`), container bodies and their header brackets, lane utilization, include-region borders (`openBorder` gains a left side); edge stubs entering at the cut with their head (`edges.ts`); wave columns with no left boundary (`waves.ts`); `data-cut="left"` and `"both"`. No `cut` gives byte-identical output; `cut.right` alone gives m4.21's output. Checks: `packages/renderer/test/start-bound.test.ts` (one assertion per drawn edge kind), `renderer/test/cutoff.test.ts` green; pptx translation of the left dashed edges checked as the right ones are.
 
-#### ⬜ s4 - [exec] Kernel: the input, the windows seam and the messages
-State: running session_01U87if6wNYhZABX72Loj7nq (PR 1's driver), since 2026-12-16 20:42 UTC.
+#### ✅ s4 - [exec] Kernel: the input, the windows seam and the messages (done)
+State: done `b056a19`, PR 1. `RenderInputs.from`, `WINDOW_FORMATS`, the messages, and the windows seam (`RenderWindow`, D10); also `d100704`, `ca7118c`.
 
 `RenderInputs.from` (`packages/export/src/index.ts`), its key in `STAGE_LAYOUT_KEYS` and `StageLayout` (`renderer/src/stage.ts`); `WINDOW_FORMATS` with the `UNTIL_FORMATS` alias and a message helper taking the option name; the after-end and after-until errors and the every-item notice through `onNotice`; D11's seam: `planPagedExport` over a list of windows with one shared scale, the pdf and pptx branches staging each and concatenating pages, a list of one from `from` and `until`. Checks: `packages/integration-tests/test/export-from.test.ts` (each format, both bounds, the errors, the notice; a hand-built three-window list into one pdf and one pptx with one scale across pages and the pages in order; one window byte-identical to before), a stage made without `from` not reused with it, `planPages` on a windowed model giving `k` at least the full model's.
 
-#### ⬜ s5 - [exec] CLI, config file and action
-State: running session_01U87if6wNYhZABX72Loj7nq (PR 1's driver), since 2026-12-16 20:42 UTC.
+#### ✅ s5 - [exec] CLI, config file and action (done)
+State: done `1740b26`, PR 1. `--from`, config `from:`, the action input, man pages with `fr/`.
 
 `--from` in `argv-options.ts`, `args.ts`, `options.ts` (`CLI_OPTION_SPECS` with `rcKey: 'from'` and the `-` sentinel, `FLAG_NAMES`), the format check and the from-after-until check in `assertExportSettingsValid`; `render.ts`, `serve.ts` and `config.ts` passing it; `option-docs.ts`, `export-options.ts`, `load-config.ts`; `help.ts` with D2's wording beside `--start`; the action's `from` input (`flags.ts`, `inputs.ts`, `action.yml`, `README.md`). Docs: `specs/cli.md`, `packages/cli/man/nowline.1` and `nowline.5` with `fr/` carried over and restamped (`translation-parity.test.ts`), `packages/cli/README.md`. Checks: `packages/cli/test/integration/cli.from.test.ts` (parsing, `-`, the config key, flag over config, every message in D8, the format gate, `--serve`, `--from` with `--start`: refused on msproj, the bound applied on svg), `options.test.ts`, `flags.test.ts`, `make lint` (flag parity, man lint).
 
-#### ⬜ s6 - [exec] Corpus test, fixture, specs and the after images
-State: running session_01U87if6wNYhZABX72Loj7nq (PR 1's driver), since 2026-12-16 20:42 UTC.
+#### ✅ s6 - [exec] Corpus test, fixture, specs and the after images (done)
+State: done `7ae4c3e`, PR 1. Corpus test over 91 fixtures (found and fixed three layout bugs), `tests/start-bound-crossings.nowline`, specs, changelog; also `464963b`, `d6c3a41`, `eac9d16`, `2ac1ea6`, `212d518`; images at `0cb3b83`, removed in `1bae11c`.
 
 Extend `packages/integration-tests/test/cutoff.test.ts` over every `examples/` and `tests/` fixture: (1) `from` on the natural start is byte-identical to no `from`; (2) at the window's third points no drawn x leaves the canvas, nothing before the bound is drawn, and every item ending on or after it is; (3) without `--width`, every kept element's x is its full-render x minus one constant per fixture; (4) the three pieces of Goal agree on every kept item's row y; (5) paged pptx `k(window) >= k(full)`. New fixture `tests/start-bound-crossings.nowline` (bars, a group and a parallel across the bound, an arrow from an item before it, a wave across it, a footnote only on a dropped item, a milestone on the bound, a progress bar whose done part is hidden, a sliver for Q1). Specs: `rendering.md` "Stopping at a date" becomes "Windowing the time axis", `render-cutoff.md`'s End state and Defer point here, `milestones.md` an m4.23 entry. `.changelog/feature-m4.23-render-from.txt` (`added`, CLI and action). Before and after from the real build for s1's fixtures and every other diagram whose render changed (none without `from`, unless Q1 changes `until`'s slivers), embedded in the PR description by commit SHA; the review folder is deleted in the PR's last commit.
 
