@@ -154,6 +154,8 @@ interface PreviewPayload {
     width?: number;
     nonWorking?: 'hide' | 'show';
     locale?: string;
+    /** The resolved cutoff (argument, else the config file's `until:`), `YYYY-MM-DD`. */
+    until?: string;
 }
 
 /**
@@ -181,6 +183,7 @@ function leanPreviewBlock(payload: PreviewPayload) {
             width: payload.width,
             nonWorking: payload.nonWorking,
             locale: payload.locale,
+            until: payload.until,
         }),
     };
 }
@@ -1026,6 +1029,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 width: options.width,
                 nonWorking: options.nonWorking,
                 locale: 'en-US',
+                ...(until ? { until: until.toISOString().slice(0, 10) } : {}),
             };
 
             const reviewBlocks =

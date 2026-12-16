@@ -209,6 +209,21 @@ describe('@nowline/mcp: until from the config file under --root', () => {
         expect(other).not.toBe(textOf(await render()));
     });
 
+    it('carries the resolved cutoff in the in-chat preview payload', async () => {
+        const payloadOf = (result: ToolResult) =>
+            JSON.parse(
+                textOf(result)
+                    .split('\n')
+                    .find((line) => line.includes('"kind":"nowline.preview"')) ?? '{}',
+            ) as { kind?: string; until?: string };
+        const fromArg = payloadOf(await render({ preview: true, until: '2025-02-14' }));
+        expect(fromArg.kind).toBe('nowline.preview');
+        expect(fromArg.until).toBe('2025-02-14');
+        writeConfig('until: 2025-03-14\n');
+        expect(payloadOf(await render({ preview: true })).until).toBe('2025-03-14');
+        expect(payloadOf(await render({ preview: true, until: '-' })).until).toBeUndefined();
+    });
+
     it('does not read the key for a format that is not drawn', async () => {
         writeConfig('until: 2025-02-14\n');
         expect((await exportRoadmap('xlsx')).isError).toBeFalsy();

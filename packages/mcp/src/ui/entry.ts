@@ -34,6 +34,7 @@ import {
     parsePreviewFromContent,
     toNonWorkingOverride,
     toNowOverride,
+    toUntilDate,
 } from './payload.js';
 
 function readPayload(): PreviewPayload | undefined {
@@ -53,6 +54,7 @@ function toThemeOverride(theme: string | undefined): ThemeOverride {
 
 let mounted = false;
 let mountedSource: string | undefined;
+let mountedUntil: string | undefined;
 let live: LivePreviewHandle | undefined;
 
 function hostTheme(app: App): 'light' | 'dark' | undefined {
@@ -70,7 +72,9 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
     // so skip it. A genuinely different `source` (e.g. path resolution, or a
     // re-invocation on the same iframe) tears down the prior mount first.
     if (mounted) {
-        if (payload.source === mountedSource) return;
+        // The result payload can add a cutoff from the config file that the
+        // arguments didn't carry, so a changed `until` remounts too.
+        if (payload.source === mountedSource && payload.until === mountedUntil) return;
         live?.dispose();
         live = undefined;
         (root as HTMLElement).replaceChildren();
@@ -88,6 +92,7 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
         renderOptions: {
             width: payload.width,
             locale: payload.locale,
+            until: toUntilDate(payload.until),
         },
         themeControl: 'show',
         exportControls: 'hide',
@@ -100,6 +105,7 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
     });
     mounted = true;
     mountedSource = payload.source;
+    mountedUntil = payload.until;
 }
 
 // Sizing for a size-to-content host (Claude Desktop), which sizes the iframe
