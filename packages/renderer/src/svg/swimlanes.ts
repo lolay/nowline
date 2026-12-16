@@ -41,7 +41,7 @@ import {
 import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import { hasAfterPin, renderCapacitySuffix, renderInlineDatePins, renderItem } from './item.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
-import { fontAttrs, openRightRect } from './primitives.js';
+import { cutAttr, fontAttrs, type OpenSides, openRect, openRightRect } from './primitives.js';
 import type { FontFamilies, RenderOptions } from './render.js';
 import { num, tag, textTag } from './xml.js';
 
@@ -71,8 +71,10 @@ function renderContainer(
 ): string {
     const parts: string[] = [];
     const isDrawn = !(c.kind === 'group' && c.waveOnly);
-    // A render cut at a date opens the body and the bracket on the right.
-    const open = c.cutRight === true;
+    // A render cut at a date opens the body and the bracket on the right, and
+    // on the left when it starts at one.
+    const open: OpenSides = { left: c.cutLeft === true, right: c.cutRight === true };
+    const isOpen = open.left || open.right;
     if (isDrawn) {
         const bodyY = c.box.y + c.headerHeight;
         const bodyHeight = c.box.height - c.headerHeight;
@@ -84,8 +86,8 @@ function renderContainer(
                     : CONTAINER_NESTED_BODY_FILL_OPACITY
                 : null;
             parts.push(
-                open
-                    ? openRightRect(
+                isOpen
+                    ? openRect(
                           c.box.x,
                           bodyY,
                           c.box.width,
@@ -97,6 +99,7 @@ function renderContainer(
                           isFilled
                               ? undefined
                               : { stroke: c.style.bg, 'stroke-opacity': 0.6, 'stroke-width': 1 },
+                          open,
                       )
                     : tag('rect', {
                           x: num(c.box.x),
@@ -117,8 +120,8 @@ function renderContainer(
         if (c.overrun) {
             const overrunWidth = c.box.x + c.box.width - c.overrun.x;
             parts.push(
-                open
-                    ? openRightRect(
+                isOpen
+                    ? openRect(
                           c.overrun.x,
                           bodyY,
                           overrunWidth,
@@ -128,6 +131,7 @@ function renderContainer(
                               stroke: palette.item.overflowTailStroke,
                               'stroke-width': 1,
                           },
+                          { left: open.left && c.overrun.x <= c.box.x, right: open.right },
                       )
                     : tag('rect', {
                           x: num(c.overrun.x),
@@ -151,12 +155,16 @@ function renderContainer(
             // abut on a row show two brackets.
             const ends = containerBracketEndsX(c.box);
             const { x0 } = ends;
-            // Open on the right, the bracket runs to the cut with no end tick.
-            const x1 = open ? c.box.x + c.box.width : ends.x1;
-            const rightTick = open ? '' : ` V${num(bodyY)}`;
+            // Open on the right, the bracket runs to the cut with no end tick;
+            // open on the left, it starts at the cut with no hook.
+            const x1 = open.right ? c.box.x + c.box.width : ends.x1;
+            const rightTick = open.right ? '' : ` V${num(bodyY)}`;
+            const leftHook = open.left
+                ? `M${num(c.box.x)} ${num(lineY)}`
+                : `M${num(x0)} ${num(bodyY)} V${num(lineY)}`;
             parts.push(
                 tag('path', {
-                    d: `M${num(x0)} ${num(bodyY)} V${num(lineY)} H${num(x1)}${rightTick}`,
+                    d: `${leftHook} H${num(x1)}${rightTick}`,
                     fill: 'none',
                     stroke: ink,
                     'stroke-width': 1.2,
@@ -169,8 +177,8 @@ function renderContainer(
             if (c.overrun) {
                 const lateFromStart = c.overrun.x <= c.box.x;
                 const lateStart = lateFromStart
-                    ? `M${num(x0)} ${num(bodyY)} V${num(lineY)}`
-                    : `M${num(Math.max(c.overrun.x, x0))} ${num(lineY)}`;
+                    ? leftHook
+                    : `M${num(Math.max(c.overrun.x, open.left ? c.box.x : x0))} ${num(lineY)}`;
                 parts.push(
                     tag('path', {
                         d: `${lateStart} H${num(x1)}${rightTick}`,
@@ -303,7 +311,7 @@ function renderContainer(
     }
     return tag(
         'g',
-        { 'data-layer': c.kind, 'data-id': c.id ?? null, 'data-cut': open ? 'right' : null },
+        { 'data-layer': c.kind, 'data-id': c.id ?? null, 'data-cut': cutAttr(open) },
         parts.join(''),
     );
 }
@@ -373,7 +381,12 @@ function renderLaneUtilization(s: PositionedSwimlane, palette: Theme): string {
     );
 }
 
-export function renderSwimlaneBg(s: PositionedSwimlane, palette: Theme): string {
+export function renderSwimlaneBg(
+    s: PositionedSwimlane,
+    palette: Theme,
+    /** The left cut line's x, when the render starts at a date: an overrun tint that starts there is open on the left. */
+    cutLeftX?: number,
+): string {
     const tint = s.bandIndex % 2 === 0 ? palette.swimlane.rowTintEven : palette.swimlane.rowTintOdd;
     const borderColor = palette.swimlane.border;
     const open = s.cutRight === true;
@@ -398,7 +411,7 @@ export function renderSwimlaneBg(s: PositionedSwimlane, palette: Theme): string 
                   fill: tint,
                   stroke: borderColor,
                   'stroke-width': 1,
-              })) + renderOverrunTint(s.overflowBox, palette, open),
+              })) + renderOverrunTint(s.overflowBox, palette, open, cutLeftX),
     );
 }
 
@@ -413,16 +426,20 @@ export function renderOverrunTint(
     palette: Theme,
     /** The lane is cut at a date: the tint's right edge is left open. */
     openRight = false,
+    /** The left cut line's x: a tint that starts there has no left edge of its own. */
+    cutLeftX?: number,
 ): string {
     if (!box) return '';
-    if (openRight)
-        return openRightRect(
+    const openLeft = cutLeftX !== undefined && box.x <= cutLeftX + 1e-6;
+    if (openRight || openLeft)
+        return openRect(
             box.x,
             box.y,
             box.width,
             box.height,
             { fill: palette.item.overflowTailFill },
             { stroke: palette.item.overflowTailStroke, 'stroke-width': 1 },
+            { left: openLeft, right: openRight },
         );
     return tag('rect', {
         x: num(box.x),

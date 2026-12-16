@@ -1,7 +1,7 @@
 // The dependency-edge layer: the arrows that join one item to another, their
 // solid and dotted slack legs, and the rounded orthogonal paths they follow.
 
-import type { Point, PositionedDependencyEdge, Theme } from '@nowline/layout';
+import type { Point, PositionedCut, PositionedDependencyEdge, Theme } from '@nowline/layout';
 import { ARROW_HEAD_LENGTH_PX, ARROW_HEAD_WIDTH_PX, EDGE_CORNER_RADIUS } from '@nowline/layout';
 import { num, tag } from './xml.js';
 
@@ -13,14 +13,31 @@ const SLACK_DASH = '3 3';
 // it. Vertical legs are solid; the horizontal leg is dotted when the target
 // waits. The head is drawn, not a marker, so it can shrink to a narrow
 // target and become a dot (§8 O6).
-export function renderEdge(e: PositionedDependencyEdge, palette: Theme): string {
+//
+// A render that starts at a date keeps an edge from before it that lands
+// after it: it enters at the cut on the route it takes uncut, and keeps its
+// head (specs/render-from.md D6). It starts on the cut line, which marks it
+// `data-cut="left"` (`both` when the right cut also ends it as a stub).
+export function renderEdge(
+    e: PositionedDependencyEdge,
+    palette: Theme,
+    cut?: PositionedCut,
+): string {
     const points = e.waypoints;
     if (points.length < 2) return '';
     const color = palette.dependency.edgeStroke;
+    const enters = cut?.left !== undefined && points[0].x <= cut.left.x + 1e-6;
     // An edge the cut clipped (or paged export cut at a page break) is a
     // stub: its route to the cut, with no head.
     if (e.head === 'none') {
-        return tag('g', { 'data-layer': 'edge-stub' }, legPaths(points, e.slack, color));
+        return tag(
+            'g',
+            {
+                'data-layer': 'edge-stub',
+                'data-cut': enters ? (cut?.right !== undefined ? 'both' : 'left') : null,
+            },
+            legPaths(points, e.slack, color),
+        );
     }
     const tip = points[points.length - 1];
     const prev = points[points.length - 2];
@@ -62,7 +79,11 @@ export function renderEdge(e: PositionedDependencyEdge, palette: Theme): string 
             }),
         );
     }
-    return tag('g', { 'data-layer': 'dependency' }, parts.join(''));
+    return tag(
+        'g',
+        { 'data-layer': 'dependency', 'data-cut': enters ? 'left' : null },
+        parts.join(''),
+    );
 }
 
 // An arrow's legs: one rounded path, or for a slack arrow its solid

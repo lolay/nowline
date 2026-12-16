@@ -232,3 +232,120 @@ export function openRightRect(
         (stroke ? tag('path', { d, fill: 'none', ...stroke }) : '')
     );
 }
+
+/** Which sides of a windowed box the cut leaves open (`data-cut`'s left, right or both). */
+export interface OpenSides {
+    left: boolean;
+    right: boolean;
+}
+
+/** `data-cut` for a shape open on `open`'s sides: `left`, `right` or `both`; null for neither. */
+export function cutAttr(open: OpenSides): 'left' | 'right' | 'both' | null {
+    if (open.left && open.right) return 'both';
+    if (open.left) return 'left';
+    if (open.right) return 'right';
+    return null;
+}
+
+/**
+ * The open stroke of a box cut on the left or on both sides
+ * (specs/render-from.md D6): the mirror of `openRightPath`. Cut on the left
+ * only it runs from the top-left corner along the top, round the right side
+ * (its corners rounded to `r` when `rightRound`) and back along the bottom to
+ * the cut. Cut on both it is the top and the bottom edge, two separate lines.
+ */
+export function openLeftPath(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number,
+    open: OpenSides,
+    rightRound = true,
+): string {
+    if (open.right)
+        return `M${num(x)} ${num(y)} H${num(x + w)} M${num(x)} ${num(y + h)} H${num(x + w)}`;
+    const rr = rightRound ? r : 0;
+    const arc = (ex: number, ey: number): string =>
+        rr > 0 ? ` A${num(rr)} ${num(rr)} 0 0 1 ${num(ex)} ${num(ey)}` : '';
+    return (
+        `M${num(x)} ${num(y)}` +
+        ` H${num(x + w - rr)}` +
+        arc(x + w, y + rr) +
+        ` V${num(y + h - rr)}` +
+        arc(x + w - rr, y + h) +
+        ` H${num(x)}`
+    );
+}
+
+/**
+ * A plain rectangle open on `open`'s sides (a container body, a lane band, a
+ * region's tint): the generalisation of `openRightRect` to the left and to
+ * both. Open on the right alone it is `openRightRect` byte for byte.
+ */
+export function openRect(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    fill: Record<string, string | number | null>,
+    stroke: Record<string, string | number | null> | undefined,
+    open: OpenSides,
+): string {
+    if (!open.left && !open.right) {
+        return tag('rect', {
+            x: num(x),
+            y: num(y),
+            width: num(w),
+            height: num(h),
+            ...fill,
+            ...(stroke ?? {}),
+        });
+    }
+    if (!open.left) return openRightRect(x, y, w, h, fill, stroke);
+    const d = openLeftPath(x, y, w, h, 0, open);
+    return (
+        tag('path', {
+            d: `M${num(x)} ${num(y)} H${num(x + w)} V${num(y + h)} H${num(x)} Z`,
+            ...fill,
+            stroke: 'none',
+        }) + (stroke ? tag('path', { d, fill: 'none', ...stroke }) : '')
+    );
+}
+
+/**
+ * A bar cut on the left or on both sides, as `openRightFrame` draws one cut
+ * on the right: the fill with square corners on every open side and no
+ * stroke, then the open stroke over it. `round` says which of the bar's own
+ * ends are rounded (a stretch that faces a gap is square). Open on the right
+ * alone it is `openRightFrame`.
+ */
+export function openFrame(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    style: ResolvedStyle,
+    open: OpenSides,
+    round: OpenSides,
+    extra: Record<string, string | number | undefined | null | boolean> = {},
+): string {
+    if (!open.left) return openRightFrame(x, y, w, h, style, round.left, extra);
+    const r = Math.min(CORNER_RADIUS_PX[style.cornerRadius] ?? 4, h / 2, w / 2);
+    const rightRound = round.right && !open.right;
+    return (
+        tag('path', {
+            d: endsPath(x, y, w, h, r, { left: false, right: rightRound }),
+            fill: style.bg === 'none' ? 'transparent' : style.bg,
+            stroke: 'none',
+            ...extra,
+        }) +
+        tag('path', {
+            d: openLeftPath(x, y, w, h, r, open, rightRound),
+            fill: 'none',
+            stroke: style.fg,
+            'stroke-width': 1,
+            'stroke-dasharray': strokeDash(style) ?? null,
+        })
+    );
+}

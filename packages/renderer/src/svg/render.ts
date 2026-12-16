@@ -172,7 +172,9 @@ export async function renderSvgLayers(
     // lines can be drawn on top of them, then the swimlane content
     // (frame tab + items) sits on top of the grid.
     if (page) parts.push(page.laneBackgrounds);
-    else for (const s of model.swimlanes) parts.push(renderSwimlaneBg(s, palette));
+    else
+        for (const s of model.swimlanes)
+            parts.push(renderSwimlaneBg(s, palette, model.cut?.left?.x));
 
     // Non-working bands under `show`, over the lane rows and under the
     // wave tints and the grid; nothing under `hide`.
@@ -198,16 +200,24 @@ export async function renderSvgLayers(
     // captions, so a caption that overhangs the cut is never struck through
     // and a bar's open end meets the line. A paged export's page model has
     // its own span, so each page gets its own segment.
-    if (model.cut?.right) {
+    // One line at each bound the render has, both from `renderCutLine` over
+    // the same span, so the two start and end at the same y.
+    if (model.cut) {
         const t = model.timeline;
-        parts.push(renderCutLine(model.cut.right, t.tickPanelY, t.box.y + t.box.height, palette));
+        const bottomY = t.box.y + t.box.height;
+        if (model.cut.left) {
+            parts.push(renderCutLine(model.cut.left, t.tickPanelY, bottomY, palette, 'left'));
+        }
+        if (model.cut.right) {
+            parts.push(renderCutLine(model.cut.right, t.tickPanelY, bottomY, palette));
+        }
     }
 
     // Dependency arrows go BEFORE swimlane / item content: their legs
     // pass behind the bars they cross (specs/true-width-layout.md §3.4).
     // Each lands in a gap between rows, so its head stays in view.
     if (page) parts.push(page.edges);
-    else for (const e of model.edges) parts.push(renderEdge(e, palette));
+    else for (const e of model.edges) parts.push(renderEdge(e, palette, model.cut));
 
     // Swimlane content (frame tabs + items) on top of the grid lines.
     if (page) parts.push(page.lanes);
@@ -225,6 +235,7 @@ export async function renderSvgLayers(
                     top: false,
                     bottom: false,
                     right: r.cutRight === true,
+                    left: r.cutLeft === true,
                 }),
             );
 
