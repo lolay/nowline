@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: running, 2026-12-16 20:42 UTC. PR 1's driver session_01U87if6wNYhZABX72Loj7nq started 20:42 UTC, PENDING on its runner (fallback wake in 10 min); it builds m1.s1-s6 on `feature/m4.23-render-from`. PRs 2 and 4 stack on PR 1 once its review round finishes, PR 3 on PR 2. Next: `PR 1 reviewed`. Owner: not needed.
+Status: running, 2026-12-16 20:53 UTC. PR 1's driver session_01U87if6wNYhZABX72Loj7nq is running (left PENDING by 20:44): m1.s1 and s2 with its Opus subagent, nothing pushed yet. PRs 2 and 4 stack on PR 1 once its review round finishes, PR 3 on PR 2. Next: `PR 1 reviewed`. Owner: not needed.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
