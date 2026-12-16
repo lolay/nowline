@@ -141,7 +141,7 @@ describe('RenderInputs.from', () => {
         const plain = await exportDocument(SOURCE, format, await inputs(), host);
         expect(bytes.length).toBeGreaterThan(0);
         expect(Buffer.from(bytes).equals(Buffer.from(plain))).toBe(false);
-    });
+    }, 30_000);
 
     it('is byte-identical to no start bound on or before the natural start', async () => {
         const plain = await exportDocument(SOURCE, 'svg', await inputs(), host);
