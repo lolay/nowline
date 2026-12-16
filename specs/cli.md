@@ -100,6 +100,13 @@ Render options
                          Default: today's local civil date (or --timezone if set).
                          Pass `--now -` to suppress the now-line entirely
                          (Unix-`-` sentinel; same convention as `-o -`).
+  --until <date>         Stop a drawn render at a date (YYYY-MM-DD, inclusive:
+                         the last day drawn). The whole roadmap is scheduled
+                         first, so dates stay true; then the axis ends at the
+                         date, a bar that runs past it is cut off, and anything
+                         that starts later is left out. svg, png, pdf, pptx and
+                         html only. Config: `until`. Pass `--until -` to clear
+                         a config value. See "Stopping at a date" below.
   --timezone <zone>      Timezone for the clock-based "today" default. Only
                          consulted when --now is omitted; ignored when --now
                          carries an explicit date or embedded ISO offset.
@@ -198,6 +205,16 @@ Standard
 
 `-V` (uppercase) is `--version`; lowercase `-v` is `--verbose`. Matches curl / ssh / wget / gpg convention.
 
+### Stopping at a date
+
+`--until <YYYY-MM-DD>` (config `until`) draws a roadmap up to a date, inclusive: the date is the last day drawn and the axis ends where the next day starts ([`render-cutoff.md`](./render-cutoff.md)). The roadmap is scheduled and laid out whole, then what falls past the date is left out and what crosses it is clipped, so every date stays true and the `.nowline` file never changes. With the flag unset, or on or after the roadmap's natural end, the output is byte-identical to a render without it.
+
+- **Formats:** svg, png, pdf, pptx, html and `--serve` take it. xlsx, msproj, mermaid, json and nowline carry the schedule or the source, not a view, and an explicit `--until` with one is exit 2: `nowline: --until applies to svg, png, pdf, pptx and html, not xlsx.` A config file's `until:` is not read for those formats, so a project can set it and still export xlsx.
+- **The value:** a real calendar day. Anything else is exit 2: `nowline: --until must be YYYY-MM-DD, a real calendar date` (a config key reads `nowline: config until must be ...`). `--until -` is "unset" and clears a config value, as `--now -` does for the now-line. The key may be quoted or not in YAML.
+- **Before the roadmap's start** (`start:`, else the now-line date, so `--now` moves it): exit 2, `nowline: --until 2026-01-01 is before the roadmap's start, 2026-03-02`. It is checked after scheduling.
+- **Before every item** (on or after the start): the render draws the axis and the lanes, and a notice says so, `--until 2026-01-15 is before every item's start; only the axis and lanes are drawn.` It is a notice, not a warning, so `--strict` doesn't fail on it.
+- `--width` fits the visible window, so a cut render still uses the width it was given. Paged pdf and pptx read the narrower model as any other.
+
 `-q` drops every stderr line that is not an error: `warning:` lines (font substitution, renderer asset warnings under `--serve`), the MS Project lossy-feature summary, the `--mcp --port` listening banner, and warning-severity diagnostics from the text report. It never changes the exit code. Errors still print, and so does machine output: the `--diagnostic-format json` document (including `--dry-run --format=json`) prints whole, warnings included, because a script asked for it. `--serve` still prints its URL to stdout. `-q` and `-v` are command-line only; the config file has no logging key (a `quiet` key is ignored like any unknown key), so a project file cannot silence warnings for everyone who runs it.
 
 ## Examples
@@ -247,7 +264,7 @@ Options:
 | `-w, --width <px>` | the config `width`, else fit the content | Same rule as for render: an integer ≥ 320. |
 | `--no-links` | off | Drop the link icons from the served SVG, as for render. |
 | `--strict` | off | A render warning, such as a missing logo, is shown as an error instead of a chart, as for render. |
-| `--now`, `--timezone`, `--locale`, `--asset-root` | as for render | Same meaning and validation as for render. `--asset-root` defaults to the config `asset-root`. |
+| `--now`, `--timezone`, `--until`, `--locale`, `--asset-root` | as for render | Same meaning and validation as for render. `--asset-root` defaults to the config `asset-root`. |
 | `--include-root <dir>`, `--no-includes` | off | Same meaning and validation as for render (see Include policy). |
 
 `--serve` resolves these options exactly as render does (flag, then the config file, then the built-in default) and stages the roadmap through the same function, so the served SVG is the SVG `nowline <input>` writes for the same flags. A bad value is the same usage error (exit 2) at start-up. Page size, orientation, margin, fonts and `--format` do not apply: `--serve` shows SVG only.

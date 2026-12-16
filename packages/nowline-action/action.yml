@@ -45,6 +45,10 @@ inputs:
         description: "Date for the now-line: `-` hides it, a date pins it (YYYY-MM-DD, or a full ISO 8601 instant like 2026-01-15T09:00:00Z). Leave empty to draw today, which changes the image every day. Use `-` or a fixed date for images you commit, so an unchanged roadmap renders byte-identical output."
         required: false
         default: ''
+    until:
+        description: "Stop a drawn render at a date (--until), YYYY-MM-DD, inclusive: the axis ends there, a bar that runs past it is cut off, and anything that starts later is left out. svg, png, pdf, pptx and html only; any other format fails the run. `-` clears the config file's `until:`. Leave empty to draw the whole roadmap, or follow the config file."
+        required: false
+        default: ''
     width:
         description: "Maximum canvas width in pixels, an integer of at least 320 (--width). Leave empty to fit the content."
         required: false

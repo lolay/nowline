@@ -609,7 +609,7 @@ function placeMetaIcons(runs: MetaRun[]): void {
     }
 }
 
-function metaRunsExtraWidth(runs: readonly MetaRun[] | undefined): number {
+export function metaRunsExtraWidth(runs: readonly MetaRun[] | undefined): number {
     let extra = 0;
     for (const run of runs ?? []) {
         if (run.style?.weight === 'bold' || run.style?.font === 'mono') {

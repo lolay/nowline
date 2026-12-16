@@ -12,7 +12,10 @@
 // sample, add a fixture that keeps it covered.
 //
 // Samples are laid out the way `nowline <file> --now 2026-02-09` lays them
-// out in the light theme, as the G1 gate renders them.
+// out in the light theme, as the G1 gate renders them. The cut's two steps
+// (specs/render-cutoff.md) change something only on a render stopped at a
+// date, so for them each sample is laid out a second time, with `until` at
+// the midpoint of its axis, and only their trace is kept from that pass.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -29,6 +32,11 @@ const REGISTER_PATH = path.join(HERE, 'finalize-coverage.json');
 
 /** The `--now` every sample is laid out with (the G1 gate's date). */
 const TODAY = new Date(Date.UTC(2026, 1, 9));
+
+/** The steps recorded from the pass with a cutoff. */
+const CUT_STEPS = new Set(['cutPlacement', 'cutModel']);
+
+const DAY_MS = 86_400_000;
 
 interface Register {
     /** Step name → the samples it changes something on (repo-relative, `/`, sorted) and their count. */
@@ -56,11 +64,23 @@ async function stepsThatFire(rel: string): Promise<Set<string>> {
     const abs = path.join(REPO, rel);
     const source = await readFile(abs, 'utf8');
     const { file, resolved } = await parseAndResolve(source, abs, (p) => readFile(p, 'utf8'));
+    let model: ReturnType<typeof layoutRoadmap>;
     setFinalizeTrace((step, changed) => {
-        if (changed) fired.add(step);
+        if (changed && !CUT_STEPS.has(step)) fired.add(step);
     });
     try {
-        layoutRoadmap(file, resolved, { today: TODAY });
+        model = layoutRoadmap(file, resolved, { today: TODAY });
+    } finally {
+        setFinalizeTrace(undefined);
+    }
+    const { startDate, endDate } = model.timeline;
+    const days = Math.round((endDate.getTime() - startDate.getTime()) / DAY_MS);
+    const until = new Date(startDate.getTime() + Math.floor(days / 2) * DAY_MS);
+    setFinalizeTrace((step, changed) => {
+        if (changed && CUT_STEPS.has(step)) fired.add(step);
+    });
+    try {
+        layoutRoadmap(file, resolved, { today: TODAY, until });
     } finally {
         setFinalizeTrace(undefined);
     }

@@ -34,6 +34,7 @@ export const FLAG_INPUTS: readonly FlagInput[] = [
     { input: 'theme', kind: 'value' },
     { input: 'non-working', kind: 'value' },
     { input: 'now', kind: 'value' },
+    { input: 'until', kind: 'value' },
     { input: 'width', kind: 'value' },
     { input: 'scale', kind: 'value' },
     { input: 'locale', kind: 'value' },

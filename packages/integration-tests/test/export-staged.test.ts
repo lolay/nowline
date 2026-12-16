@@ -92,6 +92,7 @@ describe('exportStaged', () => {
         ['locale', { locale: 'fr-FR' }],
         ['nonWorking', { nonWorking: 'hide' }],
         ['nonWorking', { nonWorking: undefined }],
+        ['until', { until: new Date(Date.UTC(2026, 1, 1)) }],
     ];
     for (const [key, change] of mismatches) {
         it(`throws when inputs.${key} differs from the stage's (${JSON.stringify(change)})`, async () => {

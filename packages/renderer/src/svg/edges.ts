@@ -17,6 +17,11 @@ export function renderEdge(e: PositionedDependencyEdge, palette: Theme): string 
     const points = e.waypoints;
     if (points.length < 2) return '';
     const color = palette.dependency.edgeStroke;
+    // An edge the cut clipped (or paged export cut at a page break) is a
+    // stub: its route to the cut, with no head.
+    if (e.head === 'none') {
+        return tag('g', { 'data-layer': 'edge-stub' }, legPaths(points, e.slack, color));
+    }
     const tip = points[points.length - 1];
     const prev = points[points.length - 2];
     const len = Math.hypot(tip.x - prev.x, tip.y - prev.y);

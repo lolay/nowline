@@ -217,6 +217,9 @@ export const TESTS = [
     { slug: 'container-before-caps', theme: 'light', now: NOW },
     // Starts 2026-01-05; `now` sits inside M1, the first group's in-progress item.
     { slug: 'consecutive-groups', theme: 'light', now: '2026-02-16' },
+    // A render stopped at a date (specs/render-cutoff.md): `until` is the CLI's
+    // `--until`, so the build and the review gallery draw this one cut.
+    { slug: 'cutoff-crossings', theme: 'light', now: NOW, until: '2026-03-06' },
     // Paged export (specs/paged-export.md D6): one paging axis each. The SVG is
     // one page; `-f pdf --pages auto` or `-f pptx` shows the pages.
     { slug: 'paged-tall', theme: 'light', now: NOW },

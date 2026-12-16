@@ -163,11 +163,12 @@ export {
     MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX,
 } from './item-bar-geometry.js';
 export type { LayoutOptions, LayoutResult } from './layout.js';
-export { layoutRoadmap } from './layout.js';
+export { CutoffBeforeStartError, layoutRoadmap } from './layout.js';
 export {
     collectLayoutInsights,
     type LayoutInsight,
     type LayoutInsightContext,
+    type LayoutInsightData,
     type LayoutInsightSeverity,
 } from './layout-insights.js';
 export { FOOTNOTE_OWNER_GLYPH_PX } from './nodes/footnote-node.js';

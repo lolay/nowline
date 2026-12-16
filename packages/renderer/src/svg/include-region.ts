@@ -36,8 +36,11 @@ export function renderIncludeRegion(
     fonts: FontFamilies,
     inks: FootnoteInks,
     model?: PositionedRoadmap,
-    /** The edges a page break opens (a paged export); none: the whole border. */
-    open?: { top: boolean; bottom: boolean },
+    /**
+     * The edges left open: top and bottom at a page break (a paged export),
+     * right at a render cutoff (the region's `cutRight`). None: the whole border.
+     */
+    open?: { top: boolean; bottom: boolean; right?: boolean },
 ): string {
     const border = palette.includeRegion.border;
     const fill = palette.includeRegion.fill;
@@ -54,7 +57,7 @@ export function renderIncludeRegion(
     const rh = r.box.height;
 
     const region =
-        open && (open.top || open.bottom)
+        open && (open.top || open.bottom || open.right)
             ? openBorder(rx, ry, rw, rh, open, fill, border)
             : tag('rect', {
                   x: num(rx),
@@ -176,7 +179,7 @@ export function renderIncludeRegion(
     // background), so its `before:` overrun is painted here, under its
     // children, as `renderSwimlaneBg` paints a host lane's.
     const laneOverruns = r.nestedSwimlanes
-        .map((s) => renderOverrunTint(s.overflowBox, palette))
+        .map((s) => renderOverrunTint(s.overflowBox, palette, s.cutRight === true))
         .join('');
     // Nested swimlanes (laid out by buildIncludeRegions against the parent's timeline).
     const nested = r.nestedSwimlanes
@@ -196,7 +199,7 @@ export function renderIncludeRegion(
 
     return tag(
         'g',
-        { 'data-layer': 'include' },
+        { 'data-layer': 'include', 'data-cut': r.cutRight ? 'right' : null },
         region +
             bandsUnder +
             waveUnder +
@@ -217,9 +220,9 @@ export function renderIncludeRegion(
 const REGION_CORNER_PX = 8;
 
 /**
- * The region's fill and its dashed border cut at a page break: the sides run
- * to the cut, nothing strokes the cut edge, and the corners at that end are
- * square. The fill is its own path so the stroke can stay open; the border
+ * The region's fill and its dashed border cut at a page break (top, bottom)
+ * or at a render cutoff (right): the sides run to the cut, nothing strokes the
+ * cut edge, and the corners at that end are square. The fill is its own path so the stroke can stay open; the border
  * carries `data-page-break` as a lane band's does.
  */
 function openBorder(
@@ -227,31 +230,47 @@ function openBorder(
     y: number,
     w: number,
     h: number,
-    open: { top: boolean; bottom: boolean },
+    open: { top: boolean; bottom: boolean; right?: boolean },
     fill: string,
     stroke: string,
 ): string {
     const r = REGION_CORNER_PX;
     const right = x + w;
     const bot = y + h;
-    const tr = open.top ? 0 : r;
-    const br = open.bottom ? 0 : r;
+    const cutRight = open.right === true;
+    // Left corners square at a page break; right ones also at a cutoff.
+    const tl = open.top ? 0 : r;
+    const bl = open.bottom ? 0 : r;
+    const tr = open.top || cutRight ? 0 : r;
+    const br = open.bottom || cutRight ? 0 : r;
     const p = (px: number, py: number): string => `${num(px)} ${num(py)}`;
     const arc = (sweep: 0 | 1, px: number, py: number): string =>
         `A${r} ${r} 0 0 ${sweep} ${p(px, py)}`;
     // Clockwise from the top-left corner; a square end has no arc.
     const body =
-        `M${p(x, y + tr)}` +
-        (tr ? ` ${arc(1, x + r, y)}` : '') +
+        `M${p(x, y + tl)}` +
+        (tl ? ` ${arc(1, x + r, y)}` : '') +
         ` H${num(right - tr)}` +
         (tr ? ` ${arc(1, right, y + r)}` : '') +
         ` V${num(bot - br)}` +
         (br ? ` ${arc(1, right - r, bot)}` : '') +
-        ` H${num(x + br)}` +
-        (br ? ` ${arc(1, x, bot - r)}` : '') +
+        ` H${num(x + bl)}` +
+        (bl ? ` ${arc(1, x, bot - r)}` : '') +
         ' Z';
     let line: string;
-    if (open.top && open.bottom) {
+    if (cutRight) {
+        // The right side is the cut: stroke the left side, with the top and
+        // bottom edges the page break leaves closed.
+        if (open.top && open.bottom) {
+            line = `M${p(x, y)} V${num(bot)}`;
+        } else if (open.bottom) {
+            line = `M${p(right, y)} H${num(x + r)} ${arc(0, x, y + r)} V${num(bot)}`;
+        } else if (open.top) {
+            line = `M${p(right, bot)} H${num(x + r)} ${arc(1, x, bot - r)} V${num(y)}`;
+        } else {
+            line = `M${p(right, y)} H${num(x + r)} ${arc(0, x, y + r)} V${num(bot - r)} ${arc(0, x + r, bot)} H${num(right)}`;
+        }
+    } else if (open.top && open.bottom) {
         line = `M${p(x, y)} V${num(bot)} M${p(right, y)} V${num(bot)}`;
     } else if (open.bottom) {
         line = `M${p(x, bot)} V${num(y + r)} ${arc(1, x + r, y)} H${num(right - r)} ${arc(1, right, y + r)} V${num(bot)}`;
@@ -266,7 +285,8 @@ function openBorder(
             stroke,
             'stroke-width': 1,
             'stroke-dasharray': ACCENT_DASH_PATTERN,
-            'data-page-break': open.top && open.bottom ? 'both' : open.top ? 'top' : 'bottom',
+            'data-page-break':
+                open.top && open.bottom ? 'both' : open.top ? 'top' : open.bottom ? 'bottom' : null,
         })
     );
 }

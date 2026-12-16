@@ -4,6 +4,7 @@
 // in by style-resolution; the renderer is palette-dumb.
 
 import type { FrameTabGeometry } from './frame-tab-geometry.js';
+import type { LayoutInsightData } from './layout-insights.js';
 import type { NonWorkingDisplay } from './non-working-display.js';
 
 export type SizeBucket = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
@@ -668,6 +669,20 @@ export interface PositionedItem {
      * lane cursor or a wave floor set the start.
      */
     nonWorkingPin?: { key: 'after'; pin: string; start: string };
+    /**
+     * Set when a render stopped at a date (`PositionedRoadmap.cut`) clipped
+     * the bar at the cutoff: `box` (and the last of `stretches`) ends at
+     * `cut.x`, open on the right. It keeps the bar as it was before the cut,
+     * `width` and `stretches`, which the progress strip is measured against
+     * before it is clipped too. Omitted on a bar the cut left whole.
+     */
+    cutRight?: CutBar;
+}
+
+/** A bar the cut clipped, as it was before the cut (`PositionedItem.cutRight`). */
+export interface CutBar {
+    width: number;
+    stretches?: Array<{ x: number; width: number; work: number }>;
 }
 
 /**
@@ -814,6 +829,11 @@ export interface PositionedGroup {
     waveOnly?: true;
     /** The `before:` overrun; omitted when the group meets its caps. */
     overrun?: ContainerOverrun;
+    /**
+     * Set when the cut (`PositionedRoadmap.cut`) clipped the box at the
+     * cutoff: its body is open on the right. Omitted otherwise.
+     */
+    cutRight?: true;
 }
 
 export interface PositionedParallel {
@@ -843,6 +863,8 @@ export interface PositionedParallel {
     style: ResolvedStyle;
     /** The `before:` overrun, as `PositionedGroup.overrun`. */
     overrun?: ContainerOverrun;
+    /** As `PositionedGroup.cutRight`. */
+    cutRight?: true;
 }
 
 export type PositionedTrackChild = PositionedItem | PositionedParallel | PositionedGroup;
@@ -936,6 +958,12 @@ export interface PositionedSwimlane {
     overflowBox?: BoundingBox;
     /** The `before:` element that set the overrun's cap (`NL.I1003`). */
     overflowAnchorId?: string;
+    /**
+     * Set on every lane of a cut model (`PositionedRoadmap.cut`): a lane
+     * spans the whole axis, so the cut always crosses it, and the cut line
+     * marks its right end. Omitted otherwise.
+     */
+    cutRight?: true;
 }
 
 /**
@@ -1148,10 +1176,12 @@ export interface PositionedDependencyEdge {
     /**
      * Arrowhead width across its leg, scaled down to the target's width;
      * a target narrower than `ARROW_HEAD_MIN_PX` gets a dot that wide
-     * (`head: 'dot'`) instead (§8 O6).
+     * (`head: 'dot'`) instead (§8 O6). An edge the cut clipped
+     * (`PositionedRoadmap.cut`) ends at the cutoff as a stub with no head
+     * (`head: 'none'`).
      */
     headWidth: number;
-    head: 'arrow' | 'dot';
+    head: 'arrow' | 'dot' | 'none';
     style: ResolvedStyle;
 }
 
@@ -1273,6 +1303,11 @@ export interface PositionedIncludeRegion {
      * when it has none.
      */
     edges?: PositionedDependencyEdge[];
+    /**
+     * Set when the cut (`PositionedRoadmap.cut`) ended the region's box at
+     * the cutoff: its border is open on the right. Omitted otherwise.
+     */
+    cutRight?: true;
 }
 
 /**
@@ -1318,6 +1353,12 @@ export interface PositionedWave {
     style: PositionedWaveStyle;
     /** 1-based numbers of the footnotes whose `on:` names this wave, ascending. */
     footnoteIndicators: number[];
+    /**
+     * Set when the cut (`PositionedRoadmap.cut`) clipped the wave's column
+     * and strip box at the cutoff: no boundary line closes it on the right.
+     * `endX` and `endDate` stay the wave's own. Omitted otherwise.
+     */
+    cutRight?: true;
 }
 
 /** One wave's strip cell (specs/waves.md §9.1). */
@@ -1492,4 +1533,34 @@ export interface PositionedRoadmap {
     waveCrossings?: PositionedWaveCrossing[];
     /** The wave legend; present only when one of its triggers holds (§9.5). */
     waveLegend?: PositionedWaveLegend;
+    /**
+     * Present when the render stopped at a date (`LayoutOptions.until`) and
+     * the cutoff fell before the axis's natural end; omitted otherwise, and
+     * the model is then the uncut one. See `PositionedCut`.
+     */
+    cut?: PositionedCut;
+}
+
+/**
+ * A render stopped at a date (specs/render-cutoff.md): the whole roadmap was
+ * scheduled and placed, then what lies past the cutoff was left out and what
+ * crosses it was clipped, each clipped entity flagged `cutRight`. The axis
+ * ends at `x`, where the renderer draws the one cut line.
+ */
+export interface PositionedCut {
+    /** The side the view is cut on; `right` is the only one so far. */
+    side: 'right';
+    /** Where the axis ends: the start of the day after `date`. */
+    x: number;
+    /** The cutoff: the last day drawn (UTC midnight). */
+    date: Date;
+    /** Where the uncut axis would end (exclusive, UTC midnight). */
+    naturalEndDate: Date;
+    /**
+     * The layout insights of the uncut roadmap, before their messages are
+     * formatted (`collectLayoutInsights` reads them, so insights describe
+     * the roadmap, not the view). NL.W1000 is not among them: it depends on
+     * the caller's `today`.
+     */
+    insights: LayoutInsightData[];
 }

@@ -21,6 +21,7 @@ import type {
     PageSlice,
     Point,
     PositionedAnchor,
+    PositionedCut,
     PositionedDependencyEdge,
     PositionedFootnoteArea,
     PositionedIncludeRegion,
@@ -50,12 +51,38 @@ import { IdGenerator } from './ids.js';
 import { renderIncludeRegion } from './include-region.js';
 import type { FontFamilies, PageLayers, RenderOptions } from './render.js';
 import { renderSvg, renderSvgLayers } from './render.js';
-import { renderOverrunTint, renderSwimlane } from './swimlanes.js';
+import { renderOverrunTint, renderSwimlane, renderSwimlaneBg } from './swimlanes.js';
 import { renderWaveCrossings, renderWaveLegend } from './waves.js';
 import { escText, num, tag } from './xml.js';
 
 /** The dash of a lane band's edge at a page break. */
 export const PAGE_BREAK_DASH = '4 3';
+
+/**
+ * The cut line of a render stopped at a date (specs/render-cutoff.md D4): one
+ * dashed vertical line at the cutoff, from `topY` to `bottomY`, in the
+ * pattern of a page break. `renderSvgLayers` draws it for the single-page
+ * path and for every page of a paged export, where `topY` and `bottomY` are
+ * the page's own span, so each slice has its own segment.
+ */
+export function renderCutLine(
+    cut: PositionedCut,
+    topY: number,
+    bottomY: number,
+    palette: Theme,
+): string {
+    if (bottomY <= topY) return '';
+    return tag('line', {
+        x1: num(cut.x),
+        y1: num(topY),
+        x2: num(cut.x),
+        y2: num(bottomY),
+        stroke: palette.includeRegion.border,
+        'stroke-width': 1,
+        'stroke-dasharray': PAGE_BREAK_DASH,
+        'data-layer': 'cut',
+    });
+}
 
 const bottomOf = (b: BoundingBox): number => b.y + b.height;
 
@@ -163,6 +190,7 @@ async function renderPageSvg(
                     renderIncludeRegion(r.region, options, idPrefix, palette, fonts, inks, model, {
                         top: r.openTop,
                         bottom: r.openBottom,
+                        right: r.region.cutRight === true,
                     }),
                 )
                 .join(''),
@@ -424,20 +452,10 @@ function laneBand(
     const tint = s.bandIndex % 2 === 0 ? palette.swimlane.rowTintEven : palette.swimlane.rowTintOdd;
     const stroke = palette.swimlane.border;
     const { x, y, width, height } = s.box;
+    // A lane of a render cut at a date has no right edge of its own.
+    const cutRight = s.cutRight === true;
     if (!openTop && !openBottom) {
-        return tag(
-            'g',
-            { 'data-layer': 'swimlane-bg', 'data-id': s.id ?? null },
-            tag('rect', {
-                x: num(x),
-                y: num(y),
-                width: num(width),
-                height: num(height),
-                fill: tint,
-                stroke,
-                'stroke-width': 1,
-            }) + renderOverrunTint(s.overflowBox, palette),
-        );
+        return renderSwimlaneBg(s, palette);
     }
     const edge = (x1: number, y1: number, x2: number, y2: number, open: boolean): string =>
         tag('line', {
@@ -457,13 +475,14 @@ function laneBand(
             'data-layer': 'swimlane-bg',
             'data-id': s.id ?? null,
             'data-page-break': openTop && openBottom ? 'both' : openTop ? 'top' : 'bottom',
+            'data-cut': cutRight ? 'right' : null,
         },
         tag('rect', { x: num(x), y: num(y), width: num(width), height: num(height), fill: tint }) +
             edge(x, y, right, y, openTop) +
             edge(x, bot, right, bot, openBottom) +
             edge(x, y, x, bot, false) +
-            edge(right, y, right, bot, false) +
-            renderOverrunTint(s.overflowBox, palette),
+            (cutRight ? '' : edge(right, y, right, bot, false)) +
+            renderOverrunTint(s.overflowBox, palette, cutRight),
     );
 }
 

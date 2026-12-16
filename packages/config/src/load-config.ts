@@ -12,6 +12,8 @@ import type { SurfaceRcValues } from './surface-options.js';
 export interface NowlineRc extends SurfaceRcValues {
     format?: string;
     locale?: string;
+    /** The last day a drawn render shows, `YYYY-MM-DD` (YAML may hand over a Date). */
+    until?: string | Date;
     'font-sans'?: string;
     'font-mono'?: string;
     headless?: boolean;

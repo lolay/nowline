@@ -31,7 +31,15 @@ import {
     planPages,
     type ResolvedFontPair,
 } from '@nowline/export-core';
-import { type NonWorkingDisplay, type PagePlan, paginate, type ThemeName } from '@nowline/layout';
+import {
+    type CutoffBeforeStartError,
+    type NonWorkingDisplay,
+    type PagePlan,
+    type PositionedRoadmap,
+    type PositionedTrackChild,
+    paginate,
+    type ThemeName,
+} from '@nowline/layout';
 import {
     type AssetResolver,
     type FontFamilies,
@@ -49,6 +57,7 @@ import { guessMime } from './mime.js';
 export type { PdfOrientation, ResolvedFontPair } from '@nowline/export-core';
 export type { NonWorkingDisplay, ThemeName } from '@nowline/layout';
 export {
+    CutoffBeforeStartError,
     civilDateInZone,
     type NormalizedZone,
     normalizeZone,
@@ -89,6 +98,38 @@ export type ExportFormat =
     | 'msproj'
     | 'json'
     | 'pptx';
+
+/**
+ * The formats that draw the chart, so the ones `RenderInputs.until` applies
+ * to (specs/render-cutoff.md D5). The others carry the schedule or the
+ * source, not a view, and refuse it.
+ */
+export const UNTIL_FORMATS: readonly ExportFormat[] = ['svg', 'png', 'pdf', 'pptx', 'html'];
+
+/** The cutoff-before-start error as a sentence without a lead: each surface adds its own. */
+export function describeCutoffBeforeStart(err: CutoffBeforeStartError): string {
+    return `--until ${isoDay(err.until)} is before the roadmap's start, ${isoDay(err.start)}`;
+}
+
+function isoDay(date: Date): string {
+    return date.toISOString().slice(0, 10);
+}
+
+/** `svg, png, pdf, pptx and html`: the drawn formats as prose. */
+function untilFormatList(): string {
+    return `${UNTIL_FORMATS.slice(0, -1).join(', ')} and ${UNTIL_FORMATS[UNTIL_FORMATS.length - 1]}`;
+}
+
+/** `--until` is for the drawn formats; `format` isn't one. */
+export function untilFormatMessage(format: string): string {
+    return `--until applies to ${untilFormatList()}, not ${format}.`;
+}
+
+function checkUntilFormat(format: ExportFormat, inputs: RenderInputs): void {
+    if (inputs.until !== undefined && !UNTIL_FORMATS.includes(format)) {
+        throw new TypeError(`@nowline/export: ${untilFormatMessage(format)}`);
+    }
+}
 
 /**
  * The only environment-specific seam in the kernel. The host supplies I/O —
@@ -144,6 +185,15 @@ export interface RenderInputs {
      * take no display input, so their bytes are the same in both views.
      */
     nonWorking?: NonWorkingDisplay;
+    /**
+     * Stop a drawn render at this date (UTC midnight; inclusive: the last day
+     * drawn). The whole roadmap is scheduled and laid out, then what falls
+     * past the date is left out and what crosses it is clipped
+     * (specs/render-cutoff.md). Only the drawn formats take it
+     * ({@link UNTIL_FORMATS}); the others throw. A date before the roadmap's
+     * start throws `CutoffBeforeStartError`.
+     */
+    until?: Date;
     /** Drop `<a>` links from the rendered SVG. */
     noLinks?: boolean;
     /** Treat render warnings (e.g. missing assets) as hard errors. */
@@ -276,7 +326,7 @@ function checkHostAndInputs(host: HostEnv, inputs: RenderInputs): void {
     }
 }
 
-const STAGE_LAYOUT_KEYS = ['theme', 'today', 'width', 'locale', 'nonWorking'] as const;
+const STAGE_LAYOUT_KEYS = ['theme', 'today', 'width', 'locale', 'nonWorking', 'until'] as const;
 
 function sameLayoutValue(a: StageLayout[keyof StageLayout], b: unknown): boolean {
     if (a instanceof Date || b instanceof Date) {
@@ -379,8 +429,36 @@ export function acceptStagedRoadmap(stage: StageResult, inputs: RenderInputs): S
         );
     }
     for (const msg of stage.warnings) inputs.onWarning?.(msg);
+    const notice = cutsEverythingNotice(stage);
+    if (notice) inputs.onNotice?.(notice);
 
     return stage;
+}
+
+/** Whether `children` (or what they hold) include an item. */
+function hasItem(children: readonly PositionedTrackChild[]): boolean {
+    return children.some((child) => child.kind === 'item' || hasItem(child.children));
+}
+
+function hasItemInLanes(lanes: PositionedRoadmap['swimlanes']): boolean {
+    return lanes.some((lane) => hasItem(lane.children) || hasItemInLanes(lane.nested));
+}
+
+/**
+ * The notice for a cutoff on or after the roadmap's start but before every
+ * item's start, which leaves only the axis and the lanes
+ * (specs/render-cutoff.md D6); undefined otherwise. Layout doesn't report it,
+ * so it is derived from the cut model: a cut, and no item drawn, for a roadmap
+ * that has items. It is a notice, not a warning, so `strict` leaves it alone.
+ */
+export function cutsEverythingNotice(stage: StagedRoadmap): string | undefined {
+    const cut = stage.model.cut;
+    if (!cut || stage.schedule.items.size === 0) return undefined;
+    if (hasItemInLanes(stage.model.swimlanes)) return undefined;
+    if (stage.model.includes.some((region) => hasItemInLanes(region.nestedSwimlanes))) {
+        return undefined;
+    }
+    return `--until ${isoDay(cut.date)} is before every item's start; only the axis and lanes are drawn.`;
 }
 
 /** Stage `source` and map the result to the kernel's contract. */
@@ -523,6 +601,7 @@ export async function exportDocument(
         throw new TypeError('@nowline/export: source must be a string.');
     }
     checkHostAndInputs(host, inputs);
+    checkUntilFormat(format, inputs);
     const stage = await stageDocument(source, inputs, host);
     return exportStaged(stage, format, inputs, host);
 }
@@ -545,6 +624,7 @@ export async function exportStaged(
     host: HostEnv,
 ): Promise<Uint8Array> {
     checkHostAndInputs(host, inputs);
+    checkUntilFormat(format, inputs);
     checkStageMatches(stage, inputs);
 
     const assetResolver = hostAssetResolver(host);

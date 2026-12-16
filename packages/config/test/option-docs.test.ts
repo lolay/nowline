@@ -13,6 +13,7 @@ import {
     renderDefaultConfig,
     renderEffectiveConfig,
     SURFACE_OPTION_SPECS,
+    UNTIL_SPEC,
 } from '../src/index.js';
 
 // specs/paged-export.md D3: one generator, driven by one docs table that must
@@ -23,6 +24,7 @@ const SPECS: OptionSpec<unknown>[] = [
     ...Object.values(EXPORT_OPTION_SPECS),
     ASSET_ROOT_SPEC,
     LOCALE_SPEC,
+    UNTIL_SPEC,
     ...Object.values(pageOptionSpecs('pdf')),
     ...Object.values(pageOptionSpecs('pptx')),
     minTextSizeSpec('pdf'),

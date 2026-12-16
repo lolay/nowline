@@ -5,7 +5,7 @@
 
 import type { NowlineFile, ResolveResult } from '@nowline/core';
 import { findProp, usableLocale } from '@nowline/core/internal';
-import { type CalendarConfig, daysBetween, literalToDays } from '../calendar.js';
+import { addDays, type CalendarConfig, daysBetween, literalToDays, utcDay } from '../calendar.js';
 import { resolveWorkingCalendar } from '../calendar-resolver.js';
 import { propValue } from '../dsl-utils.js';
 import { resolveLocale } from '../i18n.js';
@@ -49,6 +49,35 @@ export interface DateWindow {
     timelineDays: number;
     /** How non-working days are drawn: the surface option, then `default roadmap`. */
     nonWorking: NonWorkingDisplay;
+    /**
+     * The cutoff (`LayoutOptions.until`), when one is set. Placement never
+     * reads it: it places on the natural window, so every date stays true
+     * and two cuts of one file line up. Measure reads it for the `--width`
+     * day count and the now-pill row, finalize for the starting canvas and
+     * the capped axis (specs/render-cutoff.md, Deviations).
+     */
+    cutoff?: Cutoff;
+}
+
+/** A render's cutoff, read against the natural window. */
+export interface Cutoff {
+    /** The last day drawn (UTC midnight). */
+    until: Date;
+    /**
+     * Where the capped axis ends: the day after `until`, moved on to the
+     * next working day when the axis hides non-working days, so a weekend
+     * cutoff ends where Monday starts, at Friday's end.
+     */
+    endDate: Date;
+    /** Days from the start to `endDate`, counted as `DateWindow.timelineDays` counts them. */
+    timelineDays: number;
+    /**
+     * True when the cutoff falls before the natural window's end, so the
+     * render is certainly cut. A cutoff past it can still cut, when f2 would
+     * have extended the axis further (a spilled caption, a diamond on the
+     * last day); finalize decides that.
+     */
+    insideWindow: boolean;
 }
 
 export function resolveScope(
@@ -101,6 +130,9 @@ export function resolveDateWindow(
     // Under `show` every calendar day takes a pixel width of its own, so
     // the chart widens by the non-working days in the window.
     const timelineDays = showsNonWorking ? Math.max(1, daysBetween(startDate, endDate)) : spanDays;
+    const cutoff = options.until
+        ? resolveCutoff(options.until, startDate, calendar, showsNonWorking, timelineDays)
+        : undefined;
     return {
         cal,
         calendar,
@@ -111,7 +143,33 @@ export function resolveDateWindow(
         spanDays,
         timelineDays,
         nonWorking,
+        ...(cutoff ? { cutoff } : {}),
     };
+}
+
+/**
+ * The cutoff against the natural window. The axis keeps at least one day,
+ * so a cutoff on a hidden first day still draws the first working day.
+ */
+function resolveCutoff(
+    untilRaw: Date,
+    startDate: Date,
+    calendar: WorkingCalendar,
+    showsNonWorking: boolean,
+    naturalTimelineDays: number,
+): Cutoff {
+    const until = utcDay(untilRaw);
+    const dayAfter = addDays(until, 1);
+    let endDate: Date;
+    let timelineDays: number;
+    if (showsNonWorking) {
+        timelineDays = Math.max(1, daysBetween(startDate, dayAfter));
+        endDate = addDays(startDate, timelineDays);
+    } else {
+        timelineDays = Math.max(1, calendar.workingIndexOf(startDate, dayAfter));
+        endDate = calendar.dateAtWorkingIndex(startDate, timelineDays);
+    }
+    return { until, endDate, timelineDays, insideWindow: timelineDays < naturalTimelineDays };
 }
 
 // Compute a sensible [startDate, endDate] window from the roadmap's day

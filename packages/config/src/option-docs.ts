@@ -78,6 +78,16 @@ export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
         flag: '--locale',
     },
     {
+        key: 'until',
+        section: 'Output',
+        description:
+            'Stop a drawn render at this date: the axis ends there and anything later is left out. The date itself is drawn. Applies to svg, png, pdf, pptx and html; the other formats ignore it. --until - clears it.',
+        values: ['a date, YYYY-MM-DD (quoted or not)'],
+        default: 'the whole roadmap',
+        sample: '"2027-06-30"',
+        flag: '--until',
+    },
+    {
         key: 'asset-root',
         section: 'Output',
         description:

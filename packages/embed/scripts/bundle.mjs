@@ -117,6 +117,14 @@ const stubNodeReadFile = {
 // the installed package at build time rather than hard-coding it. If a
 // Langium upgrade imports another name, the build fails with esbuild's
 // "No matching export" error; add the name here.
+//
+// ResponseError is the exception: the shim defines one that throws when
+// constructed instead of re-exporting `vscode-jsonrpc`'s `messages.js`, a
+// CommonJS module esbuild keeps whole (~1 KB gzipped) for that one class.
+// Outside `langium/lib/lsp/`, only `DocumentBuilder.awaitDocumentState`
+// constructs it, and only `DocumentBuilder.waitUntil(state, uri)` calls
+// that: an LSP request waiting on a document. Nothing in core, browser or
+// embed calls `waitUntil`, and no non-LSP Langium module does either.
 const narrowLspProtocol = {
     name: 'narrow-lsp-protocol',
     setup(build) {
@@ -147,7 +155,8 @@ const narrowLspProtocol = {
                 contents: [
                     `export { CancellationToken, CancellationTokenSource } from ${from('cancellation.js')};`,
                     `export { Emitter } from ${from('events.js')};`,
-                    `export { ResponseError } from ${from('messages.js')};`,
+                    'export class ResponseError extends Error { constructor() { super(); throw new Error(' +
+                        '"nowline: LSP request errors are unavailable in the browser embed"); } }',
                     `export const LSPErrorCodes = ${JSON.stringify(LSPErrorCodes)};`,
                 ].join('\n'),
                 loader: 'js',
@@ -236,6 +245,62 @@ const compactGrammar = {
     },
 };
 
+// Replaces Langium's AST hydrator with a class that throws when
+// constructed. Langium's DI builds a service on first access, and outside
+// `langium/lib/lsp/` the only reader of `serializer.Hydrator` is
+// `AbstractThreadedAsyncParser` (worker-thread parsing). `@nowline/core`
+// keeps Langium's default `DefaultAsyncParser`, which never reads it, and
+// the LSP's `eagerLoad` of every service never runs in the embed. (The
+// JSON serializer next to it stays: `loadGrammarFromJson` deserializes the
+// grammar with it.) Saves ~1 KB gzipped.
+const stubHydrator = {
+    name: 'stub-hydrator',
+    setup(build) {
+        build.onLoad({ filter: /[\\/]langium[\\/]lib[\\/]serializer[\\/]hydrator\.js$/ }, () => ({
+            contents:
+                'export class DefaultHydrator { constructor() { ' +
+                'throw new Error("nowline: threaded parsing is unavailable in the browser embed"); } }',
+            loader: 'js',
+        }));
+    },
+};
+
+// Replaces `@nowline/layout`'s cut (`phases/cut.js`, specs/render-cutoff.md)
+// with pass-throughs. A cut needs `LayoutOptions.until`, and the embed never
+// sets it: `@nowline/browser`'s pipeline builds the layout options from
+// theme, today, locale, width and nonWorking only, so the date window has
+// no `cutoff`, `FinalizeContext.cut` stays undefined, and finalize only ever
+// calls `cutPlacement` and `cutModel` on their no-cut path, which returns
+// `false` and touches nothing (`planCut` and `routingLanes` are called only
+// under a cutoff). The stub keeps that path and throws on any other, so a
+// future embed `until` fails `test/bundle-parity.test.ts` instead of
+// rendering uncut. The module resolves into its own namespace, so the real
+// file is not a metafile input and `check-size.mjs` can assert the stub
+// held. If finalize imports a name the stub lacks, the build fails with
+// esbuild's "No matching export"; add it here, throwing.
+const LAYOUT_CUT_MODULE = /[\\/]layout[\\/]dist[\\/]phases[\\/]cut\.js$/;
+const stubLayoutCut = {
+    name: 'stub-layout-cut',
+    setup(build) {
+        build.onResolve({ filter: /^\.\/cut\.js$/ }, (args) => {
+            if (!LAYOUT_CUT_MODULE.test(resolve(args.resolveDir, args.path))) return undefined;
+            return { path: 'layout/dist/phases/cut.js', namespace: 'stub-layout-cut' };
+        });
+        build.onLoad({ filter: /.*/, namespace: 'stub-layout-cut' }, () => ({
+            contents: [
+                'function unavailable() { throw new Error(' +
+                    '"nowline: a render cutoff (until) is unavailable in the browser embed"); }',
+                'export function planCut(window) { if (!window.cutoff) return undefined; unavailable(); }',
+                'export function cutPlacement(fx) { if (!fx.cut) return false; unavailable(); }',
+                'export function cutModel(fx) { if (!fx.cut) return false; unavailable(); }',
+                'export function routingLanes() { unavailable(); }',
+                'export function cutEdges() { unavailable(); }',
+            ].join('\n'),
+            loader: 'js',
+        }));
+    },
+};
+
 const shared = {
     bundle: true,
     sourcemap: true,
@@ -254,6 +319,8 @@ const shared = {
         stubDocumentationProvider,
         englishOnlyDiagnostics,
         compactGrammar,
+        stubLayoutCut,
+        stubHydrator,
     ],
     logLevel: 'info',
 };

@@ -196,6 +196,11 @@ export function daysBetween(from: Date, to: Date): number {
     return Math.round((to.getTime() - from.getTime()) / ONE_DAY);
 }
 
+/** `date`'s UTC calendar day, at midnight. */
+export function utcDay(date: Date): Date {
+    return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+}
+
 export function addDays(base: Date, days: number): Date {
     const out = new Date(base.getTime());
     out.setUTCDate(out.getUTCDate() + days);
