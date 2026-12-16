@@ -7,18 +7,23 @@
 import { promises as fs, readdirSync } from 'node:fs';
 import * as path from 'node:path';
 import { inflateRawSync } from 'node:zlib';
+import { createNowlineServices, type NowlineFile, resolveIncludes } from '@nowline/core';
 import { exportDocument } from '@nowline/export';
 import {
+    footnoteEntryTop,
     itemSpan,
+    layoutRoadmap,
     type PagePlan,
     type PositionedItem,
     type PositionedRoadmap,
     type PositionedSwimlane,
     type PositionedTrackChild,
     pageBands,
+    pageBody,
     paginate,
 } from '@nowline/layout';
 import { renderPageSvgs, renderSvg } from '@nowline/renderer';
+import { URI } from 'langium';
 import { describe, expect, it } from 'vitest';
 import { buildInputs, createNodeHost } from '../determinism/node-surface.js';
 import { layoutSample, type SampleSpec } from './snapshot.helpers.js';
@@ -212,9 +217,11 @@ describe('page SVGs', () => {
         expect(svgs[cut]).toContain('<title>Platform (continued)</title>');
         expect(svgs[cut]).toContain('data-page-break="top"');
         expect(svgs[cut - 1]).toContain('data-page-break="bottom"');
-        // The footnote panel appears once, on the last page.
+        // The footnote panel starts on the last lane page and runs on to the last page, its
+        // header repeated on each (m4.20: entries flow page by page).
         const withFootnotes = svgs.filter((s) => s.includes('>Footnotes<'));
-        expect(withFootnotes).toHaveLength(1);
+        expect(withFootnotes).toHaveLength(plan.pages.filter((p) => p.footnotes).length);
+        expect(withFootnotes.length).toBeGreaterThan(0);
         expect(svgs[svgs.length - 1]).toContain('>Footnotes<');
     });
 
@@ -401,3 +408,142 @@ function unzipText(bytes: Uint8Array, re: RegExp): string[] {
     }
     return found.sort((a, b) => a.n - b.n).map((f) => f.text);
 }
+
+// ---- Footnotes flow entry by entry (m4.20 D7) --------------------------------
+
+describe('footnotes across pages', () => {
+    it('fill each page from the last lane page on, and no page overflows', async () => {
+        let parts = 0;
+        for (const spec of fixtures()) {
+            const model = await tryLayout(spec);
+            const entries = model?.footnotes.entries ?? [];
+            if (!model || entries.length === 0) continue;
+            const bands = pageBands(model);
+            const panel = bands.footnotes;
+            if (!panel) continue;
+            const tops = entries.map(footnoteEntryTop);
+            const header = bands.footnoteGap + tops[0] - panel.y0;
+            /** The room the entries `[from, to)` take on a page, with the gap and header. */
+            const span = (from: number, to: number): number =>
+                header + (to < entries.length ? tops[to] : panel.y1) - tops[from];
+            const { laneTop } = bands;
+            const tall = model.height - laneTop;
+            for (const share of [0.3, 0.5, 0.8]) {
+                const label = `${spec.sourceFile} @${share}`;
+                const pageHeightPx = laneTop + 60 + tall * share;
+                const plan = paginate(model, { pageHeightPx });
+                const body = pageBody(bands, pageHeightPx);
+                const oversize = plan.notices.some((n) =>
+                    n.includes('is taller than a page; it goes'),
+                );
+                // The footnote pages, in order, from the last lane page on.
+                const lanePages = plan.pages.filter((p) => p.y1 > p.y0);
+                const chain = plan.pages.slice(plan.pages.indexOf(lanePages[lanePages.length - 1]));
+                let placed = 0;
+                for (const [k, page] of chain.entries()) {
+                    const slice = page.y1 - page.y0 + page.inset;
+                    const part = page.footnotes;
+                    if (part) {
+                        parts++;
+                        expect(part.from, `${label}: page ${k} starts where the last ended`).toBe(
+                            placed,
+                        );
+                        // No page's slice, inset and footnote part exceed the page body
+                        // (an entry taller than a page is the noticed exception).
+                        if (!(oversize && part.to - part.from === 1)) {
+                            expect(
+                                slice + span(part.from, part.to),
+                                `${label}: page ${k}`,
+                            ).toBeLessThanOrEqual(body + 1e-6);
+                        }
+                        placed = part.to;
+                    }
+                    // Maximal: the next entry would not have fit this page.
+                    if (placed < entries.length) {
+                        expect(
+                            slice + span(part?.from ?? placed, placed + 1),
+                            `${label}: page ${k} stops early`,
+                        ).toBeGreaterThan(body);
+                    }
+                }
+                expect(placed, label).toBe(entries.length);
+            }
+        }
+        expect(parts).toBeGreaterThan(30);
+    }, 120_000);
+
+    it('keep a region heading with its first entry', async () => {
+        // No fixture has footnotes in an isolated region, so lay one out in memory.
+        const files: Record<string, string> = {
+            '/virtual/child.nowline': [
+                'nowline v1',
+                'roadmap c "Child" start:2026-01-05 scale:1w',
+                'swimlane cs "Child lane"',
+                '  item b "B" duration:2w',
+                'footnote c1 "Child note 1" on:b',
+                'footnote c2 "Child note 2" on:b',
+                'footnote c3 "Child note 3" on:b',
+            ].join('\n'),
+        };
+        const text = [
+            'nowline v1',
+            'include "./child.nowline" roadmap:isolate',
+            'roadmap r "Host" start:2026-01-05 scale:1w',
+            'swimlane s "Lane"',
+            '  item a "A" duration:2w',
+            'footnote h1 "Host note 1" on:a',
+            'footnote h2 "Host note 2" on:a',
+        ].join('\n');
+        const { shared, Nowline } = createNowlineServices();
+        const doc = shared.workspace.LangiumDocumentFactory.fromString<NowlineFile>(
+            text,
+            URI.parse('memory:///virtual/host.nowline'),
+        );
+        await shared.workspace.DocumentBuilder.build([doc], { validation: true });
+        const resolved = await resolveIncludes(doc.parseResult.value, '/virtual/host.nowline', {
+            services: Nowline,
+            readFile: async (abs) => files[abs.replaceAll('\\', '/')] ?? '',
+        });
+        const model = await layoutRoadmap(doc.parseResult.value, resolved, {
+            theme: 'light',
+            today: new Date(Date.UTC(2026, 0, 5)),
+        });
+        const entries = model.footnotes.entries;
+        expect(entries.map((e) => e.number)).toEqual([1, 2, 3, 4, 5]);
+        const headed = entries.findIndex((e) => e.regionHeadingY !== undefined);
+        expect(headed).toBe(2);
+
+        const bands = pageBands(model);
+        const panel = bands.footnotes;
+        if (!panel) throw new Error('no footnote panel');
+        const tops = entries.map(footnoteEntryTop);
+        const laneHeight = bands.laneBottom - bands.laneTop;
+        const frame = bands.laneTop + (bands.footA.y1 - bands.footA.y0);
+        const footB = bands.footB ? bands.footB.y1 - bands.footB.y0 : 0;
+        // Every room from "not even the first entry" to "the whole panel" beside the lane,
+        // so the cut lands before, on and after the headed entry.
+        const header = bands.footnoteGap + tops[0] - panel.y0;
+        let sawHeadedFirstOnPage = false;
+        for (let k = 0; k <= entries.length; k++) {
+            const room = header + (k < entries.length ? tops[k] : panel.y1) - tops[0];
+            for (const extra of [room - 1, room]) {
+                const plan = paginate(model, { pageHeightPx: frame + footB + laneHeight + extra });
+                const svgs = await renderPageSvgs(model, plan);
+                for (const [i, page] of plan.pages.entries()) {
+                    if (!page.footnotes) continue;
+                    const { from, to } = page.footnotes;
+                    // The panel's heading is bold 10 px text; the region's tab label is 11 px.
+                    const drawsHeading = /font-size="10" font-weight="700"[^>]*>Child<\/text>/.test(
+                        svgs[i],
+                    );
+                    // The heading is drawn exactly with the entry it sits above.
+                    expect(drawsHeading, `room ${extra}: page ${i} [${from}, ${to})`).toBe(
+                        from <= headed && headed < to,
+                    );
+                    if (from === headed) sawHeadedFirstOnPage = true;
+                }
+            }
+        }
+        expect(sawHeadedFirstOnPage).toBe(true);
+    }, 60_000);
+});

@@ -64,6 +64,13 @@ export interface PaginateOptions {
     pageHeightPx: number;
     /** BCP-47 locale for the continuation label. Default `en-US`. */
     locale?: string;
+    /**
+     * How the footnote panel is placed (m4.20 D7). `flow` (default): entry by
+     * entry, from the last lane page on. `block`: the panel counts as one
+     * block (whole on the last lane page, else on pages of its own); the page
+     * planner counts with it so footnotes never move the scale.
+     */
+    footnotes?: 'flow' | 'block';
 }
 
 /** The vertical bands a page repeats, from the model. */
@@ -221,7 +228,8 @@ export function paginate(model: PositionedRoadmap, options: PaginateOptions): Pa
     }
     pages.push({ y0, y1: laneBottom, inset });
 
-    placeFootnotes(model, bands, body, pages, notices);
+    if (options.footnotes === 'block') placeFootnotesAsBlock(model, bands, body, pages, notices);
+    else placeFootnotes(model, bands, body, pages, notices);
     return plan(pages);
 }
 
@@ -460,7 +468,58 @@ export function footnoteEntryTop(e: PositionedFootnoteEntry): number {
     return (e.regionHeadingY ?? e.titleLines[0]?.y ?? e.y) - 12;
 }
 
+/**
+ * Flow the footnote entries from the last lane page on (m4.20 D7, the final
+ * plan; `block` counts instead). Each page takes entries while its lane slice,
+ * inset, the panel's gap and header, and the entries so far fit the body; the
+ * rest continue on the next page, which repeats the header. An entry taller
+ * than a page goes alone, with a notice. A region's heading stays with its
+ * first entry (`footnoteEntryTop` starts at the heading).
+ */
 function placeFootnotes(
+    model: PositionedRoadmap,
+    bands: PageBands,
+    body: number,
+    pages: PageSlice[],
+    notices: string[],
+): void {
+    const entries = model.footnotes.entries;
+    if (!bands.footnotes || entries.length === 0) return;
+    const tops = entries.map(footnoteEntryTop);
+    const header = bands.footnoteGap + tops[0] - bands.footnotes.y0;
+    const panelBottom = bands.footnotes.y1;
+    /** The height of the part `[from, to)`: the gap and header, then the entries to the next one's top (or the panel's bottom). */
+    const partHeight = (from: number, to: number): number =>
+        header + (to < entries.length ? tops[to] : panelBottom) - tops[from];
+    const take = (from: number, room: number): number => {
+        let to = from;
+        while (to < entries.length && partHeight(from, to + 1) <= room) to++;
+        return to;
+    };
+
+    const last = pages[pages.length - 1];
+    let from = take(0, body - (last.y1 - last.y0 + last.inset));
+    if (from > 0) last.footnotes = { from: 0, to: from };
+    const at = last.y1;
+    while (from < entries.length) {
+        let to = take(from, body);
+        if (to === from) {
+            to = from + 1;
+            notices.push(
+                `footnote ${entries[from].number} is taller than a page; it goes alone on a page of its own`,
+            );
+        }
+        pages.push({ y0: at, y1: at, inset: 0, footnotes: { from, to } });
+        from = to;
+    }
+}
+
+/**
+ * The counting mode (`footnotes: 'block'`): the panel is one block, whole on
+ * the last lane page when it fits, else on a page of its own, or in parts when
+ * taller than a page. This is the page count the scale search has always used.
+ */
+function placeFootnotesAsBlock(
     model: PositionedRoadmap,
     bands: PageBands,
     body: number,
