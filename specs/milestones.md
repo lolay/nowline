@@ -739,6 +739,12 @@ Follow-ups to m4.19's paged export. An include region taller than a page repeats
 
 Depends on: m4.19. Spec: [`specs/paged-export-refinements.md`](./paged-export-refinements.md).
 
+### m4.21 — Stop a render at a date
+
+A drawn render can stop at a date. `nowline roadmap.nowline --until 2027-06-30 -o h1.svg` schedules and lays out the whole roadmap as usual, then draws only what falls on or before June 30: the axis ends there with one dashed cut line, the canvas narrows, a bar that runs past the date ends at it open on the right, a dependency arrow to something later stops at the cut as a stub, and anything that starts later is left out. Dates stay true, and the `.nowline` file never changes. It is a render option beside `--now` and `--width`: `--until` on the CLI, `until:` in config, `until` on MCP `render_roadmap` and `export_roadmap`, `nowline.preview.until` in VS Code and an `until` input on the GitHub Action. svg, png, pdf, pptx and html honour it; xlsx, msproj, mermaid and json refuse it. Paged export reads the narrower model, so its text draws larger. Status: **in progress** (two PRs: the CLI, config, action and renderer; then MCP and VS Code).
+
+Depends on: m4.19 and m4.20 (the open include-region border). Spec: [`specs/render-cutoff.md`](./render-cutoff.md).
+
 ### m4.22 — The action renders every output format
 
 File mode of the GitHub Action takes every format the CLI writes (`svg`, `png`, `pdf`, `pptx`, `xlsx`, `msproj`, `html`, `mermaid`, `json`, `nowline`), inferred from the output's extension when `format` is empty. Markdown mode stays images only and rejects any other format with a pointer to file mode. `page-size`, `orientation`, `margin`, `pages` and `start` become inputs with the CLI's validation, and `make lint` fails when the CLI gains an output format the action hasn't placed. File mode refuses an `output` that resolves to its `input`, so `nowline` and `json` output can't rewrite the source. Status: **in progress** (one PR).

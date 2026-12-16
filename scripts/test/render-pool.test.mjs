@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { runRenders } from '../lib/render-pool.mjs';
+import { renderJob, runRenders } from '../lib/render-pool.mjs';
 
 // scripts/lib/render-pool.mjs runs `pnpm build`'s renders one per CPU. Each
 // job here is a tiny node script in place of the CLI, so the tests check the
@@ -58,4 +58,27 @@ test('skips a job whose source is missing', async () => {
     const { lines, out } = sink();
     await runRenders(root, [job('gone', 'process.exit(1)', 'missing.nowline')], out);
     assert.deepEqual(lines, ['skip gone: missing source missing.nowline']);
+});
+
+test('an entry with `until` passes --until to the render, and one without does not', () => {
+    const entry = {
+        cliPath: 'cli.js',
+        slug: 's',
+        source: 's.nowline',
+        out: 's.svg',
+        theme: 'light',
+    };
+    assert.deepEqual(renderJob({ ...entry, now: '2026-02-09', until: '2026-02-13' }).args, [
+        'cli.js',
+        's.nowline',
+        '-o',
+        's.svg',
+        '--theme',
+        'light',
+        '--now',
+        '2026-02-09',
+        '--until',
+        '2026-02-13',
+    ]);
+    assert.ok(!renderJob(entry).args.includes('--until'));
 });

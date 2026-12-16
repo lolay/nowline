@@ -224,6 +224,8 @@ Slides get the higher floor because they're read across a room and pasted into d
 3. Otherwise split. N = the page count at k_F = min(floor scale, width fit). The final k is the largest scale ≤ min(width fit, PDF's cap of 1) that still fits in N pages (bisection; packing is monotone in k). So the fewest pages that keep text at the floor, then the largest text that keeps that count.
 4. **Width-limited:** when the width fit is below the floor scale, every page draws at the width fit and a notice says so: `pptx: labels draw at 5.6 pt, below the 8 pt floor, because the roadmap is 2,180 px wide; try a wider --page-size, or --width`. PDF's adds `or --orientation landscape`. Notices go through `onNotice`, so `--strict` doesn't fail on them. Time-axis splitting is deferred.
 
+**With `--until`** (m4.21, [`render-cutoff.md`](./render-cutoff.md) D6): `planPages` and `paginate` read the cut model as they read any model, so nothing here changes. A narrower model raises the width fit k, so paged PDF and pptx draw larger text and reach the width-limited notice less often; the corpus test checks that k never falls. Each page draws the cut line over its own slice of the chart, and a break inside a bar's row never meets the cut, since the cut is vertical and the breaks are horizontal.
+
 One k for every page, so dates line up. Pages share the model's x coordinates; only y differs.
 
 **What repeats on every page** (the head band is everything above the first lane, the foot band everything below the last lane that isn't footnotes):

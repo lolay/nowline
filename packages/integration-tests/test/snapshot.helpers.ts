@@ -20,7 +20,12 @@ import {
     type NowlineServices,
     resolveIncludes,
 } from '@nowline/core';
-import { layoutRoadmap, type PositionedRoadmap, type ThemeName } from '@nowline/layout';
+import {
+    type LayoutOptions,
+    layoutRoadmap,
+    type PositionedRoadmap,
+    type ThemeName,
+} from '@nowline/layout';
 import { renderSvg } from '@nowline/renderer';
 import { URI } from 'langium';
 
@@ -159,7 +164,10 @@ export async function renderSampleSvg(spec: SampleSpec): Promise<string> {
 }
 
 /** Parse → resolve → layout, stopping before render (for model invariants). */
-export async function layoutSample(spec: SampleSpec): Promise<PositionedRoadmap> {
+export async function layoutSample(
+    spec: SampleSpec,
+    options: Partial<LayoutOptions> = {},
+): Promise<PositionedRoadmap> {
     const { shared, Nowline } = getServices();
     const absSource = path.join(sourceRoot(spec), spec.sourceFile);
     const text = await fs.readFile(absSource, 'utf-8');
@@ -174,6 +182,7 @@ export async function layoutSample(spec: SampleSpec): Promise<PositionedRoadmap>
         theme: spec.theme,
         today: FIXED_TODAY,
         locale: spec.locale,
+        ...options,
     });
 }
 
