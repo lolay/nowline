@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: check-in, 2026-12-16 23:24 UTC. m1 done: PR 1 (#431) ready at `1bae11c`, waits for the Owner. PR 2's driver building m2.s1, s2, s4. Next: the walk, then PRs 3 and 4 at `PR 2 built`. Owner: needed, 6 items to walk.
+Status: check-in, 2026-12-16 23:40 UTC. m1 done: PR 1 (#431) ready, the Owner merges it (C3). PR 2 (#432) built at `8d72200`, in its review round. Starting PR 3's driver on `feature/m4.23-window-controls` cut from `8d72200`; PR 4 waits for a free child slot (three live), i.e. #431's merge. Next: the rest of the walk. Owner: needed, 4 items to walk.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
@@ -284,8 +284,8 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | ready, `1bae11c`, waits for the Owner (C3) | session_01U87if6wNYhZABX72Loj7nq |
-| 2 | - | `feature/m4.23-from-surfaces` | `feature/m4.23-render-from` | m2.s1-s4 | `[check]` | - | session_01U87if5zKNVfJWMy32Mafx4 |
-| 3 | - | `feature/m4.23-window-controls` | `feature/m4.23-from-surfaces` | m3.s1-s3 | `[check]` | - | |
+| 2 | [#432](https://github.com/lolay/nowline/pull/432) | `feature/m4.23-from-surfaces` | `feature/m4.23-render-from` | m2.s1-s4 | `[check]` | draft, built at `8d72200` | session_01U87if5zKNVfJWMy32Mafx4 |
+| 3 | - | `feature/m4.23-window-controls` | `feature/m4.23-from-surfaces` | m3.s1-s3 | `[check]` | - | starting |
 | 4 | - | `feature/m4.23-split` | `feature/m4.23-from-surfaces` (was PR 1's branch, D3) | m4.s1-s4 | `[check]` | - | |
 
 ## Decision log
