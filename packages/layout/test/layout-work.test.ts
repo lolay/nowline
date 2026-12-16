@@ -41,16 +41,20 @@ const { parseAndResolve } = await import('./helpers.js');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const LONG = path.resolve(HERE, '../../../examples/long.nowline');
 
-// Today's count for examples/long.nowline is 4,848; the ceiling leaves 20% for
+// Today's count for examples/long.nowline is 4,849; the ceiling leaves 20% for
 // layout to grow. A change that legitimately adds measurements raises this
 // constant in the same PR, as a deliberate decision, like a snapshot bump.
-const MAX_TEXT_MEASURES = 5_818;
+const MAX_TEXT_MEASURES = 5_819;
+
+// Pinned so the count doesn't move with the calendar: whether the today line
+// falls in the roadmap's window changes what layout measures.
+const TODAY = new Date(Date.UTC(2026, 0, 5));
 
 async function measuresForOneLayout(): Promise<number> {
     const source = await readFile(LONG, 'utf8');
     const { file, resolved } = await parseAndResolve(source, LONG, (p) => readFile(p, 'utf8'));
     counter.calls = 0;
-    layoutRoadmap(file, resolved, { theme: 'light' });
+    layoutRoadmap(file, resolved, { theme: 'light', today: TODAY });
     return counter.calls;
 }
 

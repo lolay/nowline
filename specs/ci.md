@@ -144,7 +144,7 @@ Every OS runs Node 26, the dev and CI major pinned in `.nvmrc`. One extra Linux 
 
 Two checks guard layout speed, split by what a shared runner can measure reliably.
 
-- **Work count, every cell.** `packages/layout/test/layout-work.test.ts` counts the text measurements one layout of `examples/long.nowline` makes and fails over a ceiling (today's count plus 20%). The count depends only on the input, so it is the same on every OS, Node version and load, and repeated work (a second layout pass, a measurement moved inside a loop) raises it in proportion. A change that legitimately adds measurements raises the ceiling in the same PR.
+- **Work count, every cell.** `packages/layout/test/layout-work.test.ts` counts the text measurements one layout of `examples/long.nowline` makes and fails over a ceiling (today's count plus 20%, with `today` pinned so the calendar can't move it). The count depends only on the input, so it is the same on every OS, Node version and load, and repeated work (a second layout pass, a measurement moved inside a loop) raises it in proportion. A change that legitimately adds measurements raises the ceiling in the same PR.
 - **Wall-clock budget, canonical cell only.** `make perf` times layout and render against a 100 ms budget, fastest of 15 warm samples, as the last step of `make ci`. It used to run inside `pnpm -r test`, where every package's suite shares the runner's cores: on #416 all 15 layout samples on both Linux cells came in over budget for a layout that takes about 12 ms on a quiet machine. Run alone, it catches a gross slowdown that makes no extra calls (a slow regex, a deep clone per node). It is too loose to catch a 2x change; the work count is what catches that. `ci-platform` and `pre-push` don't run it.
 
 ## Cost
