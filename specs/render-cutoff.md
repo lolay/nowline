@@ -1,6 +1,6 @@
 # Stop a render at a date
 
-Status: #427 merged 2026-12-16; #428 green on every cell (`2211bcc`), no conflict. Owner: needed to merge #428, which ends the run.
+Status: done 2026-12-16. #427 and #428 merged. Owner: not needed. Next: none in this run; the Defer list holds the follow-ups (`--from`, time-axis paging, the embed's `until`), plus two small VS Code gaps in the Deviations (the cuts-everything notice in the preview, `until` in the disagreement toast) and the embed bundle's owed 1.15 KB (`specs/handoffs/embed-bundle-size-review.md`).
 Run branch: `run/render-cutoff`
 Root: [godwit](https://claude.ai/code/session_01U87if84ed96WxK8TX1sdqY)
 Handle: godwit
@@ -160,7 +160,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | #427 | `feature/m4.21-render-cutoff` | `main` | m1.s1-s6 | `[study]` | merged 2026-12-16 | godwit root |
-| 2 | #428 | `feature/m4.21-cutoff-surfaces` | `main` (was PR 1's branch) | m2.s1-s3 | `[check]` | ready, CI green | godwit root |
+| 2 | #428 | `feature/m4.21-cutoff-surfaces` | `main` (was PR 1's branch) | m2.s1-s3 | `[check]` | merged 2026-12-16 | godwit root |
 
 PR 1 is the feature end to end on the CLI: layout, renderer, kernel, the flag, the config key and the action input (the action rides here because the flag-parity lint in `make lint` fails a new flag without an input or an exception). PR 2 adds MCP and VS Code. PR 1 is `[study]`: new geometry over every positioned entity, and a visual change.
 
@@ -205,7 +205,7 @@ Found by m1.s1's design check (2026-12-16), against the code at `9d9fa9b`. They 
 
 ## Check-in queue
 
-- #428 (2026-12-16): ready to merge. `main` is merged in (one conflict, m4.21's status sentence in `milestones.md`, kept as implemented); CI gate, Changelog, embed size and the macOS and Windows cells are green on `2211bcc`. Merging it ends the run. Until it merges, `main`'s `export-until.test.ts` "cuts every drawn format" can time out on macOS (5.18 s against 5 s); #428 splits it per format.
+None open.
 
 ## Steps
 
