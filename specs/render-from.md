@@ -6,7 +6,7 @@ Root: none yet
 Handle: curlew
 Budget: about $70 for the run (API-equivalent). Spent: none.
 
-Milestone **m4.23** in [`milestones.md`](./milestones.md). Depends on m4.21 ([`render-cutoff.md`](./render-cutoff.md), run `godwit`): `--from` is the left half of the cut `--until` made, and reuses its cut phase, its cut line, its open-edge drawing and every surface it threaded `until` through. It builds on `feature/m4.21-cutoff-surfaces` (lolay/nowline#428), open against `main`.
+Milestone **m4.23** in [`milestones.md`](./milestones.md). Depends on m4.21 ([`render-cutoff.md`](./render-cutoff.md), run `godwit`): `--from` is the left half of the cut `--until` made, and reuses its cut phase, its cut line, its open-edge drawing and every surface it threaded `until` through. Both m4.21 PRs are on `main` (lolay/nowline#427, lolay/nowline#428).
 
 ## Goal
 
@@ -137,7 +137,7 @@ An entity crossing both bounds is cut on both sides: a bar spanning the window i
 
 ### D7. Formats
 
-The same as `until` (render-cutoff.md D5), from one list: svg, png, pdf, pptx, html and `--serve` draw the window; xlsx, msproj, mermaid, json and `nowline` refuse `--from` with `nowline: --from applies to svg, png, pdf, pptx and html, not xlsx.` A config file's `from:` is not read for those formats. `UNTIL_FORMATS` becomes the shared `WINDOW_FORMATS` (the old name kept as an alias while #428's readers move), and the message helper takes the option name.
+The same as `until` (render-cutoff.md D5), from one list: svg, png, pdf, pptx, html and `--serve` draw the window; xlsx, msproj, mermaid, json and `nowline` refuse `--from` with `nowline: --from applies to svg, png, pdf, pptx and html, not xlsx.` A config file's `from:` is not read for those formats. `UNTIL_FORMATS` becomes the shared `WINDOW_FORMATS` (the old name kept as an alias while its readers move), and the message helper takes the option name.
 
 ### D8. Validation, messages and interactions
 
@@ -228,14 +228,14 @@ Modifies:
 
 ## Execution
 
-Recommended: personal-plan-orchestrate, Opus high, three PRs: m1 `[study]` (layout, renderer, kernel seam, CLI), m2 `[check]` (MCP, VS Code settings, browser pipeline, embed), m3 `[check]` (the live controls). 13 steps (2 deep, 9 exec, 2 fast), no [xdeep]. Rule 2: well past 400 lines and a `[study]` area beside `[check]` ones. The run branch is cut from `feature/m4.21-cutoff-surfaces` and PR 1 bases on it until #428 merges, then retargets to `main` (a deviation from the plan standard's cut-from-`main`, logged by the root). The spec PR alone goes to `main`. s1 stops for the visual gate once the real build replaces the mockups.
-Runner-up: this session (Execute), Opus high, as one PR stacked on #428. Saves the root's overhead (about $10) but makes one very large review.
+Recommended: personal-plan-orchestrate, Opus high, three PRs: m1 `[study]` (layout, renderer, kernel seam, CLI), m2 `[check]` (MCP, VS Code settings, browser pipeline, embed), m3 `[check]` (the live controls). 13 steps (2 deep, 9 exec, 2 fast), no [xdeep]. Rule 2: well past 400 lines and a `[study]` area beside `[check]` ones. s1 stops for the visual gate once the real build replaces the mockups.
+Runner-up: this session (Execute), Opus high, as one PR off `main`. Saves the root's overhead (about $10) but makes one very large review.
 
 ## PRs
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/m4.23-render-from` | `feature/m4.21-cutoff-surfaces`, then `main` | m1.s1-s6 | `[study]` | - | |
+| 1 | - | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | - | |
 | 2 | - | `feature/m4.23-from-surfaces` | `feature/m4.23-render-from` | m2.s1-s4 | `[check]` | - | |
 | 3 | - | `feature/m4.23-window-controls` | `feature/m4.23-from-surfaces` | m3.s1-s3 | `[check]` | - | |
 
@@ -267,7 +267,7 @@ Read placement for every read of the chart's origin or an absolute x (`phases/pl
 
 #### ⬜ s3 - [exec] Renderer: the left cut line and open left ends
 
-The cut line at the axis start (`page.ts`, beside the right one); open left ends on bars with the progress strip from the true start (`item.ts`), container bodies and their header brackets, lane utilization, include-region borders (`openBorder` gains a left side); edge stubs entering at the cut with their head (`edges.ts`); wave columns with no left boundary (`waves.ts`); `data-cut="left"` and `"both"`. No `cut` gives byte-identical output; `cut.right` alone gives #428's output. Checks: `packages/renderer/test/start-bound.test.ts` (one assertion per drawn edge kind), `renderer/test/cutoff.test.ts` green; pptx translation of the left dashed edges checked as the right ones are.
+The cut line at the axis start (`page.ts`, beside the right one); open left ends on bars with the progress strip from the true start (`item.ts`), container bodies and their header brackets, lane utilization, include-region borders (`openBorder` gains a left side); edge stubs entering at the cut with their head (`edges.ts`); wave columns with no left boundary (`waves.ts`); `data-cut="left"` and `"both"`. No `cut` gives byte-identical output; `cut.right` alone gives m4.21's output. Checks: `packages/renderer/test/start-bound.test.ts` (one assertion per drawn edge kind), `renderer/test/cutoff.test.ts` green; pptx translation of the left dashed edges checked as the right ones are.
 
 #### ⬜ s4 - [exec] Kernel: the input, the windows seam and the messages
 
