@@ -98,8 +98,10 @@ Every key is kebab-case and named exactly as its flag. Shared keys stay at the t
 | `pdf.pages` | `--pages` (PR 4) | `1`, `auto` | `1` |
 | `pptx.page-size` | `--page-size` | see D5 | `widescreen` (PR 2: `13.333x7.5in`) |
 | `pptx.margin` | `--margin` | see D5 | `blank` (PR 2: `0.5in`) |
+| `pdf.min-text-size` | `--min-text-size` (m4.20) | `1` to `24` pt: a bare number or `<n>pt` | `6` pt |
+| `pptx.min-text-size` | `--min-text-size` (m4.20) | `1` to `24` pt: a bare number or `<n>pt` | `8` pt |
 
-- **No new keys** beyond the format blocks and `pdf.pages`. `now`, `timezone`, `non-working`, `scale`, `strict`, `no-links`, the include flags and `start` stay flag-only, as today.
+- **No new keys** beyond the format blocks, `pdf.pages` and the two `min-text-size` keys (m4.20; see D6). `now`, `timezone`, `non-working`, `scale`, `strict`, `no-links`, the include flags and `start` stay flag-only, as today.
 - **Old keys are errors, all reported at once,** so one run lists everything to change. The map: `defaultFormat` → `format`; `pdfPageSize` → `pdf: page-size`; `pdfOrientation` → `pdf: orientation`; `pdfMargin` → `pdf: margin`; `fontSans` → `font-sans`; `fontMono` → `font-mono`; `headlessFonts` → `headless`; `useSystemFonts` → `use-system-fonts`; `assetRoot` → `asset-root`. `theme`, `width` and `locale` keep their names.
 - **A page key at the top level is an error** naming both blocks (`page-size`, `orientation`, `margin` and `pages` belong under `pdf:` or `pptx:`).
 - **Unknown keys:** ignored at the top level, as today. Inside `pdf:` and `pptx:` they're an error: the blocks are new, so nothing depends on leniency there, and `pptx: orientation:` (which doesn't exist) should fail loudly.
@@ -210,10 +212,10 @@ One length grammar everywhere: a number with a unit `pt`, `in`, `mm`, `cm` or th
 
 | Format | Floor | Scale that meets it |
 |---|---|---|
-| PDF | 6 pt | k ≥ 0.6 (1 px prints as 1 pt) |
-| PPTX | 8 pt | k ≥ 1.067 (1 px is 0.75 pt) |
+| PDF | 6 pt (`--min-text-size`, `pdf.min-text-size`) | k ≥ 0.6 (1 px prints as 1 pt) |
+| PPTX | 8 pt (`--min-text-size`, `pptx.min-text-size`) | k ≥ 1.067 (1 px is 0.75 pt) |
 
-Slides get the higher floor because they're read across a room and pasted into decks at their export size. Measured over the 82 fixtures: PDF letter (0.5 in margins, `auto` orientation) splits 6, median 2 pages, max 4; pptx 16:9 `blank` splits 35, median 2 slides, max 16 (`examples/long.nowline`), with a median split-page label of 9.1 pt; `title-and-content` splits 45, median 3. The floors aren't flags (Defer).
+Slides get the higher floor because they're read across a room and pasted into decks at their export size. Measured over the 82 fixtures: PDF letter (0.5 in margins, `auto` orientation) splits 6, median 2 pages, max 4; pptx 16:9 `blank` splits 35, median 2 slides, max 16 (`examples/long.nowline`), with a median split-page label of 9.1 pt; `title-and-content` splits 45, median 3. The floors are per-format settings (m4.20, `--min-text-size`; D1, D8, D9), not flags of their own: a higher one splits more, a lower one fewer.
 
 **The scale and page count:**
 
@@ -256,12 +258,13 @@ Single pages keep today's vertical centering. On a multi-page export every page 
 
 ### D8. MCP `export_roadmap` (PR 2, widened in PR 4)
 
-- **One structure, camelCase:** the flat `pageSize`, `orientation` and `marginPt` arguments are replaced by `pdf: { pageSize, orientation, margin, pages }` and `pptx: { pageSize, margin }` (only the block matching `format` is read; the other is ignored, because the structure already says which format each value is for), matching the config file's `pdf: page-size` and VS Code's `nowline.export.pdf.pageSize`. A flat argument is a schema error. Pre-1.0 and m4.17's precedent: no alias; `changed` changelog entry; the skill and `specs/mcp.md` are updated.
+- **One structure, camelCase:** the flat `pageSize`, `orientation` and `marginPt` arguments are replaced by `pdf: { pageSize, orientation, margin, pages, minTextSize }` and `pptx: { pageSize, margin, minTextSize }` (only the block matching `format` is read; the other is ignored, because the structure already says which format each value is for), matching the config file's `pdf: page-size` and VS Code's `nowline.export.pdf.pageSize`. A flat argument is a schema error. Pre-1.0 and m4.17's precedent: no alias; `changed` changelog entry; the skill and `specs/mcp.md` are updated.
 - **`margin`** is a string in the CLI grammar (`"0.5in"`, `"1in,0.5in"`, `"title-and-content"`) or a number of points. The number keeps today's `marginPt` meaning, so an agent that sent points still has a one-key change. Rejected: four numeric fields (`marginTop` ...), which named margins can't express.
 - **`pages`** (PR 4) is `"auto"` or `1` under `pdf`; default `1`, as the CLI.
+- **`minTextSize`** (m4.20) is the floor in points, a number from 1 to 24, under `pdf` (default 6) and `pptx` (default 8). With PDF and `pages` resolving to `1` it is an input error, as the CLI's flag is (Q3 of m4.20, [`paged-export-refinements.md`](./paged-export-refinements.md)).
 - **The OSS/Pro contract** (`mcp-tool-names.md`): `export_roadmap` is "same", Pro conforms to the released OSS schema, and OSS may change its own schema pre-1.0. The Pro side picks this up from the release; nothing here touches the hosted service. Per the contract, Pro returns bytes inline and ignores file delivery.
 - **Config:** MCP reads the config file from `--root` (D2) on every call, so a project's `pdf.page-size` applies to agent exports too. Precedence: tool arguments, then the file, then defaults. MCP still always asks for headless fonts.
-- `get_capabilities` lists the pptx sizes, the named margins and `pages` alongside the PDF presets.
+- `get_capabilities` lists the pptx sizes, the named margins and `pages` alongside the PDF presets, and `minTextSize: { pdf: { default: 6 }, pptx: { default: 8 }, range: [1, 24] }`.
 
 ### D9. VS Code (PR 2, PR 3, PR 4)
 
@@ -284,14 +287,14 @@ Exit 2 (`InputError`) unless stated. `<file>` is the absolute path.
 |---|---|---|
 | Old keys | `nowline: <file>: renamed keys: defaultFormat is now format; pdfPageSize is now pdf: page-size. Run nowline --print-config to see every key.` (all found, in file order; PR 2 ships it without the last sentence, and PR 3 adds it with `--print-config`) | 2 |
 | Page key at top level | `nowline: <file>: page-size goes under pdf: or pptx:.` | 2 |
-| Unknown key in a format block | `nowline: <file>: unknown key pptx: orientation. Keys under pptx: are page-size, margin.` | 2 |
+| Unknown key in a format block | `nowline: <file>: unknown key pptx: orientation. Keys under pptx: are page-size, margin, min-text-size.` | 2 |
 | `--orientation` with pptx | `nowline: --orientation applies to pdf only; a PowerPoint slide's shape comes from --page-size.` | 2 |
 | A page flag with a format that doesn't page | `nowline: --page-size applies to pdf and pptx output, not svg.` (`--orientation`: `applies to pdf output`) | 2 |
 | `.nowlinerc` found | `nowline: <file> is no longer read. Move its settings to .config/nowline.yaml with kebab-case keys (nowline --print-config shows them all), then delete it.` | 3 |
 | `.yml` found | `nowline: <file>: rename it to <same path>.yaml; only .yaml is read.` | 3 |
 | `--init-config` target exists | `nowline: <file> already exists; not overwriting it.` (exit 3) | 3 |
 | `--config` file missing | `nowline: --config <file>: no such file.` | 3 |
-| `--pages` with pptx | `nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below 8 pt.` | 4 |
+| `--pages` with pptx | `nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below the floor (--min-text-size, default 6 pt / 8 pt).` | 4 |
 | pptx size given a PDF preset, or the reverse | `nowline: invalid --page-size "letter" for pptx. Expected widescreen (16:9), standard (4:3), 16:10, google, a ratio like 3:2, WxH with a unit, or content.` | 4 |
 
 In PR 2 the old-key error says `.nowlinerc` where `<file>` is; PR 3 makes it the new file. Changelog fragments:
@@ -345,8 +348,9 @@ FORMAT OPTIONS (apply to the format -f or -o picks; exit 2 if invalid)
                           (default; 0.5in), title-and-content or title-only:
                           the body area of PowerPoint's default layouts.
       --pages <n>         PDF only: 1 (default) fits one page; auto splits
-                          between swimlanes when text would print below 6 pt.
-                          PowerPoint always splits below 8 pt.
+                          between swimlanes when text would print below the
+                          floor (--min-text-size, default 6 pt / 8 pt).
+                          PowerPoint always splits below the floor.
 
 FONT OPTIONS (png, pdf)
       --font-sans <ref>   ... Order: this flag, NOWLINE_FONT_SANS, config
@@ -519,7 +523,6 @@ Checks: `make ci` green on the canonical cell (the determinism legs run there).
 
 - **Splitting along the time axis** for wide roadmaps. Trigger: a user report of a width-limited notice they can't fix with page size, or the Owner's ask. The page plan already carries a y-range per page; an x-range joins it.
 - **Per-page footnotes.** Trigger: a request to keep a footnote beside its item.
-- **A readability-floor flag.** Trigger: a user who needs a different floor than 6 pt (PDF) or 8 pt (pptx).
 - **More named margins** (`two-content`, `section-header`). Trigger: an ask naming a layout.
 - **More config file names** (`nowline.config.yaml`, `.nowlinerc.yaml`). Trigger: a user ask.
 - **pdf and pptx in nowline-action.** Trigger: an ask; then `--page-size`, `--orientation`, `--margin` and `--pages` become inputs and leave the exception list.

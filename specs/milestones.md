@@ -729,9 +729,15 @@ Depends on: m2c, m3e, m4.8, m4.16, m4.17. Spec: [`specs/pptx-export.md`](./pptx-
 
 ### ~~m4.19 — Paged export, config files and action flag parity~~
 
-A tall roadmap exports to several PDF pages (`--pages auto`) or PowerPoint slides (always, when needed) that break between swimlanes, repeat the header and date axis on every page, and share one horizontal scale, so text stays at or above a readability floor (6 pt for PDF, 8 pt for pptx) instead of shrinking to fit one page. pptx gains slide-size names and ratios (`widescreen`, `16:9`, `google`) and named margins after PowerPoint's layouts (`title-and-content`). Before that: config keys become kebab-case and match their flags, with page keys nested under `pdf:` and `pptx:`; the config file moves from a walked-up `.nowlinerc` to `.config/nowline.yaml` in the working directory, with `--config`, `--print-config` and `--init-config`; and a `make lint` check makes the GitHub Action expose every render flag as an input or list it as an exception. Status: **planned** (four PRs; the r4 review of `main` runs first).
+A tall roadmap exports to several PDF pages (`--pages auto`) or PowerPoint slides (always, when needed) that break between swimlanes, repeat the header and date axis on every page, and share one horizontal scale, so text stays at or above a readability floor (6 pt for PDF, 8 pt for pptx by default; `--min-text-size` sets it per format since m4.20) instead of shrinking to fit one page. pptx gains slide-size names and ratios (`widescreen`, `16:9`, `google`) and named margins after PowerPoint's layouts (`title-and-content`). Before that: config keys become kebab-case and match their flags, with page keys nested under `pdf:` and `pptx:`; the config file moves from a walked-up `.nowlinerc` to `.config/nowline.yaml` in the working directory, with `--config`, `--print-config` and `--init-config`; and a `make lint` check makes the GitHub Action expose every render flag as an input or list it as an exception. Status: **planned** (four PRs; the r4 review of `main` runs first).
 
 Depends on: m3.5, m4.13, m4.18. Spec: [`specs/paged-export.md`](./paged-export.md).
+
+### m4.20 — Paged export refinements: include regions, footnote flow, a text-size floor
+
+Follow-ups to m4.19's paged export. An include region taller than a page repeats its marker row at the top of each slice and keeps its dashed border open at the cut; footnotes flow entry by entry onto the next page, each part under the panel's "Footnotes" header, instead of moving as one block; and the text-size floor becomes a per-format setting on every surface, with today's values as defaults: `--min-text-size <pt>` on the CLI, `pdf:` and `pptx:` `min-text-size` in config, `minTextSize` on MCP `export_roadmap`, and `nowline.export.pdf.minTextSize` and `nowline.export.pptx.minTextSize` in VS Code.
+
+Depends on: m4.19. Spec: [`specs/paged-export-refinements.md`](./paged-export-refinements.md).
 
 ## Dependency Chain
 
