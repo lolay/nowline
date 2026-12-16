@@ -31,6 +31,8 @@ const MARGIN_FORMS = [
     'units pt, in, mm, cm or px, and a bare number is points (36); sides may mix units, and 0 is allowed',
 ];
 
+const MIN_TEXT_SIZE_FORMS = ['a size in points, from 1 to 24 (7.5), or with the unit (7.5pt)'];
+
 /** Every config key, in the order the generated file lists them. */
 export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
     {
@@ -159,11 +161,21 @@ export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
         key: 'pdf.pages',
         section: 'PDF',
         description:
-            'How many pages. auto splits a tall roadmap between swimlanes when its text would print below 6 pt; every page repeats the date axis. PowerPoint always splits below 8 pt.',
+            'How many pages. auto splits a tall roadmap between swimlanes when its text would print below the floor (min-text-size, default 6 pt / 8 pt); every page repeats the date axis. PowerPoint always splits below the floor.',
         values: ['1: everything on one page', 'auto: as many pages as the text needs'],
         default: '1',
         sample: '1',
         flag: '--pages',
+    },
+    {
+        key: 'pdf.min-text-size',
+        section: 'PDF',
+        description:
+            'The size the smallest regular text (a 10 px label) prints at, in points. With pages: auto, a roadmap whose text would print smaller splits onto more pages; a lower value allows smaller text and fewer pages. It has no effect with pages: 1, and the --min-text-size flag is an error then.',
+        values: MIN_TEXT_SIZE_FORMS,
+        default: '6',
+        sample: '6',
+        flag: '--min-text-size',
     },
     {
         key: 'pptx.page-size',
@@ -197,5 +209,15 @@ export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
         default: 'blank (0.5in on every side)',
         sample: 'blank',
         flag: '--margin',
+    },
+    {
+        key: 'pptx.min-text-size',
+        section: 'PowerPoint',
+        description:
+            'The size the smallest regular text (a 10 px label) prints at, in points. A roadmap whose text would print smaller splits onto more slides; a lower value allows smaller text and fewer slides.',
+        values: MIN_TEXT_SIZE_FORMS,
+        default: '8',
+        sample: '8',
+        flag: '--min-text-size',
     },
 ];

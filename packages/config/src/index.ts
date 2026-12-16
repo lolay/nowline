@@ -5,6 +5,7 @@ export {
     isPageFormat,
     LOCALE_SPEC,
     MARGIN_PARSE,
+    minTextSizeSpec,
     ORIENTATION_PARSE,
     PAGE_FORMATS,
     PAGE_KEYS,

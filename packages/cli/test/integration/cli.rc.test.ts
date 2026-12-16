@@ -109,7 +109,7 @@ describeBuilt('config file render keys (requires `pnpm build`)', () => {
         expect(lines).toHaveLength(2);
         expect(lines[0]).toMatch(/nowline\.yaml: margin goes under pdf: or pptx:\.$/);
         expect(lines[1]).toMatch(
-            /nowline\.yaml: unknown key pptx: orientation\. Keys under pptx: are page-size, margin\.$/,
+            /nowline\.yaml: unknown key pptx: orientation\. Keys under pptx: are page-size, margin, min-text-size\.$/,
         );
     });
 

@@ -9,13 +9,17 @@
 // a surface reads the block of the format it exports with `pageOptionSpecs`.
 
 import {
+    isMinTextSize,
     MarginParseError,
+    MIN_TEXT_SIZE_RANGE_PT,
+    MinTextSizeParseError,
     type PageMargin,
     type PageSize,
     PageSizeParseError,
     type PdfOrientation,
     type PptxPageSize,
     parseMargin,
+    parseMinTextSize,
     parsePptxPageSize,
 } from '@nowline/export-core';
 import {
@@ -39,8 +43,8 @@ export function isPageFormat(format: string): format is PageFormat {
 
 /** The keys each format's block takes, in the order they are documented. */
 export const PAGE_KEYS: Readonly<Record<PageFormat, readonly string[]>> = {
-    pdf: ['page-size', 'orientation', 'margin', 'pages'],
-    pptx: ['page-size', 'margin'],
+    pdf: ['page-size', 'orientation', 'margin', 'pages', 'min-text-size'],
+    pptx: ['page-size', 'margin', 'min-text-size'],
 };
 
 /** An rc key read as a string; any other type is ignored, as it always was. */
@@ -91,6 +95,27 @@ function marginParser(format: PageFormat): (raw: unknown) => OptionParse<PageMar
     };
 }
 
+/**
+ * A text-size floor in points (specs/paged-export-refinements.md Q2): a bare
+ * number or `<n>pt`, 1 to 24. YAML and MCP hand the config a number; the flag
+ * a string. The failure's detail completes "Expected ...".
+ */
+function parseMinTextSizeOption(raw: unknown): OptionParse<number> {
+    if (raw === '' || raw === undefined) return { ok: true, value: undefined };
+    if (typeof raw === 'number' && isMinTextSize(raw)) return { ok: true, value: raw };
+    if (typeof raw === 'string') {
+        try {
+            return { ok: true, value: parseMinTextSize(raw) };
+        } catch (err) {
+            if (!(err instanceof MinTextSizeParseError)) throw err;
+        }
+    }
+    return {
+        ok: false,
+        detail: `a size in points from ${MIN_TEXT_SIZE_RANGE_PT.min} to ${MIN_TEXT_SIZE_RANGE_PT.max}, like 8 or 7.5pt`,
+    };
+}
+
 function parsePptxPageSizeOption(raw: unknown): OptionParse<PptxPageSize> {
     if (raw === '') return { ok: true, value: undefined };
     try {
@@ -133,6 +158,11 @@ const PAGE_OPTION_SPECS: Readonly<Record<PageFormat, Readonly<PageOptionSpecs>>>
     }),
 };
 
+const MIN_TEXT_SIZE_SPECS: Readonly<Record<PageFormat, Readonly<OptionSpec<number>>>> = {
+    pdf: Object.freeze({ rcKey: 'pdf.min-text-size', parse: parseMinTextSizeOption }),
+    pptx: Object.freeze({ rcKey: 'pptx.min-text-size', parse: parseMinTextSizeOption }),
+};
+
 /**
  * The page option specs of `format`, reading that format's config block. Pass
  * them to `resolveOptions` and `rcLayer` like any other table; the flag layer
@@ -141,6 +171,17 @@ const PAGE_OPTION_SPECS: Readonly<Record<PageFormat, Readonly<PageOptionSpecs>>>
  */
 export function pageOptionSpecs(format: PageFormat): Readonly<PageOptionSpecs> {
     return PAGE_OPTION_SPECS[format];
+}
+
+/**
+ * The text-size floor spec of `format`, reading that format's `min-text-size`
+ * key (specs/paged-export-refinements.md Q2): the size in points the smallest
+ * regular text may print at before the export splits. pptx uses it, and PDF
+ * with `pages: auto`. Kept apart from {@link pageOptionSpecs} so a surface
+ * adds it to its table when it takes the option (`--min-text-size`).
+ */
+export function minTextSizeSpec(format: PageFormat): Readonly<OptionSpec<number>> {
+    return MIN_TEXT_SIZE_SPECS[format];
 }
 
 /** How the `locale` key is read: a BCP-47 tag as written (the CLI and `--serve` read it). */

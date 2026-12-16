@@ -8,6 +8,7 @@ import {
     CONFIG_KEY_DOCS,
     type EffectiveValue,
     isPageFormat,
+    type NowlineRc,
     PAGE_FORMATS,
     type PageFormat,
     pageOptionSpecs,
@@ -17,6 +18,7 @@ import {
     userConfigFile,
     type ValueSource,
 } from '@nowline/config';
+import { MinTextSizeParseError, parseMinTextSize } from '@nowline/export-core';
 import type { ParsedArgs } from '../cli/args.js';
 import { resolveCliOptions } from '../cli/options.js';
 import { resolveLocaleOverride } from '../i18n/locale.js';
@@ -93,8 +95,10 @@ const DEFAULT_VALUES: Readonly<Record<string, unknown>> = {
     'pdf.orientation': 'auto',
     'pdf.margin': '0.5in',
     'pdf.pages': 1,
+    'pdf.min-text-size': 6,
     'pptx.page-size': 'widescreen',
     'pptx.margin': 'blank',
+    'pptx.min-text-size': 8,
 };
 
 /**
@@ -120,7 +124,12 @@ async function effectiveConfig(
     resolveCliOptions(args, config, context).assertValid();
     const pinned = args.format && isPageFormat(args.format) ? args.format : undefined;
     const pageArgs = {
-        pdf: pinned === 'pptx' ? withoutPageFlags(args) : pinned ? args : pageFlagsFor(args, 'pdf'),
+        pdf:
+            pinned === 'pptx'
+                ? withoutPageFlags(args)
+                : pinned
+                  ? args
+                  : pageFlagsFor(args, 'pdf', pdfSplits(args, config, context)),
         pptx:
             pinned === 'pdf' ? withoutPageFlags(args) : pinned ? args : pageFlagsFor(args, 'pptx'),
     };
@@ -142,8 +151,10 @@ async function effectiveConfig(
         'pdf.orientation': ['--orientation', pageArgs.pdf.orientation],
         'pdf.margin': ['--margin', pageArgs.pdf.margin],
         'pdf.pages': ['--pages', pageArgs.pdf.pages],
+        'pdf.min-text-size': ['--min-text-size', points(pageArgs.pdf.minTextSize)],
         'pptx.page-size': ['--page-size', pageArgs.pptx.pageSize],
         'pptx.margin': ['--margin', pageArgs.pptx.margin],
+        'pptx.min-text-size': ['--min-text-size', points(pageArgs.pptx.minTextSize)],
     };
     const envVars: Record<string, string | undefined> = {
         'font-sans': env.NOWLINE_FONT_SANS ? 'NOWLINE_FONT_SANS' : undefined,
@@ -181,6 +192,17 @@ async function effectiveConfig(
     });
 }
 
+/** A `--min-text-size` flag as the number of points a config file writes (`7.5pt` is 7.5). */
+function points(raw: string | undefined): number | string | undefined {
+    if (raw === undefined || raw === '') return raw;
+    try {
+        return parseMinTextSize(raw);
+    } catch (err) {
+        if (err instanceof MinTextSizeParseError) return raw;
+        throw err;
+    }
+}
+
 /** `args` with no page flags: the ones a format other than -f's never reads. */
 function withoutPageFlags(args: ParsedArgs): ParsedArgs {
     return {
@@ -189,16 +211,18 @@ function withoutPageFlags(args: ParsedArgs): ParsedArgs {
         orientation: undefined,
         margin: undefined,
         pages: undefined,
+        minTextSize: undefined,
     };
 }
 
 /**
  * `args` with the page flags `format` reads when no -f names a paged format:
- * `--orientation` and `--pages` for PDF only, and `--page-size` or `--margin` unless the
+ * `--orientation` and `--pages` for PDF only, `--min-text-size` for PDF only when it
+ * splits, and `--page-size` or `--margin` unless the
  * value is the other format's alone (a value neither takes stays, so its
  * error is reported).
  */
-function pageFlagsFor(args: ParsedArgs, format: PageFormat): ParsedArgs {
+function pageFlagsFor(args: ParsedArgs, format: PageFormat, splits = true): ParsedArgs {
     const other: PageFormat = format === 'pdf' ? 'pptx' : 'pdf';
     const takes = (target: PageFormat, key: 'pageSize' | 'margin', value: string) =>
         pageOptionSpecs(target)[key].parse(value).ok;
@@ -213,7 +237,19 @@ function pageFlagsFor(args: ParsedArgs, format: PageFormat): ParsedArgs {
         margin: keep('margin'),
         orientation: format === 'pdf' ? args.orientation : undefined,
         pages: format === 'pdf' ? args.pages : undefined,
+        // A floor given on the command line is an error for a PDF that stays
+        // one page, and with no -f the PDF block is only a candidate.
+        minTextSize: format === 'pdf' && !splits ? undefined : args.minTextSize,
     };
+}
+
+/** Whether PDF would split for these flags and config: `--pages` or `pdf: pages` is `auto`. */
+function pdfSplits(
+    args: ParsedArgs,
+    config: NowlineRc | null,
+    context: { configRoot?: string; cwd?: string },
+): boolean {
+    return resolveCliOptions(args, config, context).page('pdf').pages === 'auto';
 }
 
 /** The locale's value and source: the flag, then LC_ALL / LC_MESSAGES / LANG, then the file. */

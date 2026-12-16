@@ -5,6 +5,7 @@ import {
     CONFIG_KEY_DOCS,
     EXPORT_OPTION_SPECS,
     LOCALE_SPEC,
+    minTextSizeSpec,
     type OptionSpec,
     pageOptionSpecs,
     parseConfig,
@@ -24,6 +25,8 @@ const SPECS: OptionSpec<unknown>[] = [
     LOCALE_SPEC,
     ...Object.values(pageOptionSpecs('pdf')),
     ...Object.values(pageOptionSpecs('pptx')),
+    minTextSizeSpec('pdf'),
+    minTextSizeSpec('pptx'),
 ] as OptionSpec<unknown>[];
 
 const specByKey = new Map(

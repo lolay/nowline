@@ -157,9 +157,15 @@ with any other format exits 2)
                          the body area of PowerPoint's default layouts.
                          Config: `pdf: margin`, `pptx: margin`.
   --pages <n>            PDF only: 1 (default) fits one page; auto splits
-                         between swimlanes when text would print below 6 pt.
-                         PowerPoint always splits below 8 pt, so with pptx
-                         it exits 2. Config: `pdf: pages`.
+                         between swimlanes when text would print below the
+                         floor (--min-text-size, default 6 pt / 8 pt).
+                         PowerPoint always splits below the floor, so with
+                         pptx it exits 2. Config: `pdf: pages`.
+  --min-text-size <pt>   The size the smallest regular text (a 10 px label)
+                         prints at, in points: 8 or 7.5pt, from 1 to 24.
+                         Default: 6 for PDF, 8 for PowerPoint. PDF: with
+                         --pages auto only (an error with --pages 1).
+                         Config: `pdf: min-text-size`, `pptx: min-text-size`.
   --font-sans <ref>      Sans font for PNG/PDF: TTF/OTF path, or alias
                          (sf, helvetica, dejavu, etc.). Default: the bundled
                          DejaVu pair. See "Font resolution" below.
@@ -467,9 +473,11 @@ One length grammar for `--page-size`, `--margin` and their config keys ([`paged-
 
 A tall roadmap can go on several PDF pages or PowerPoint slides instead of one page shrunk until its labels can't be read. How the pages are cut (between swimlanes, every page repeating the date axis, one horizontal scale for all of them, a continued lane's label repeated with a dashed outline) is in [`rendering.md` § Paged Export](./rendering.md#paged-export); this section is the flag.
 
-- **PDF:** `--pages 1` (the default) keeps one page, byte for byte as before. `--pages auto` splits when the labels would print below 6 pt on one page, using the fewest pages that keep them at 6 pt or more. Config: `pdf: pages`. Any other value is exit 2: `nowline: invalid --pages "2". Expected 1 or auto.`
-- **PowerPoint** has no flag: a pptx export always splits when one slide would print its labels below 8 pt. `--pages` with pptx is exit 2: `nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below 8 pt.`
+- **PDF:** `--pages 1` (the default) keeps one page, byte for byte as before. `--pages auto` splits when the labels would print below the floor (6 pt by default, see `--min-text-size` below) on one page, using the fewest pages that keep them at the floor or more. Config: `pdf: pages`. Any other value is exit 2: `nowline: invalid --pages "2". Expected 1 or auto.`
+- **PowerPoint** has no `--pages`: a pptx export always splits when one slide would print its labels below the floor (8 pt by default). `--pages` with pptx is exit 2: `nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below the floor (--min-text-size, default 6 pt / 8 pt).`
 - With a format that doesn't page, `--pages` is exit 2 like the other page flags (`nowline: --pages applies to pdf output, not png.`).
+- **`--min-text-size <pt>`** sets the floor: the size the smallest regular text (a 10 px label) prints at, in points, as a bare number or `<n>pt` (decimals allowed), from 1 to 24. The defaults are 6 pt for PDF and 8 pt for PowerPoint. A lower value allows smaller text and fewer pages; a higher one gives larger text and more. Config: `pdf: min-text-size` and `pptx: min-text-size`. Any other value is exit 2: `nowline: invalid --min-text-size "x". Expected a size in points from 1 to 24, like 8 or 7.5pt.` (a config key names itself: `invalid config pptx.min-text-size "x"`).
+- **`--min-text-size` with PDF** applies only when the PDF splits. On the command line with `--pages` resolving to `1` it is exit 2: `nowline: --min-text-size applies to pdf with --pages auto, and to pptx.` The config key is a stored preference and is simply unused then, with no error. With a format that doesn't page it is exit 2 like the other page flags (`nowline: --min-text-size applies to pdf and pptx output, not png.`).
 - Neither format splits on a `content` page, and neither splits when the width, not the height, keeps the labels small; a notice on stderr then names the cause and what to try (`pdf: labels draw at 2.4 pt, below the 6 pt floor, because the roadmap is 2,220 px wide; try a wider --page-size, --orientation landscape, or --width`).
 
 ## Diagnostics
@@ -584,8 +592,10 @@ Each recognized key is the default for one flag, resolved flag > config file > b
 | `pdf: orientation` | `--orientation` | PDF output only. |
 | `pdf: margin` | `--margin` | PDF output only. 1 to 4 lengths (see [Lengths, page sizes and margins](#lengths-page-sizes-and-margins)); a bare number (YAML/JSON number or string) is points. |
 | `pdf: pages` | `--pages` | PDF output only. `1` (the default; YAML's number or the string) or `auto` (see [Pages](#pages)). |
+| `pdf: min-text-size` | `--min-text-size` | PDF output only, and only with `--pages auto`. Points as a number or `7.5pt`, 1 to 24; the default is 6 (see [Pages](#pages)). |
 | `pptx: page-size` | `--page-size` | PowerPoint output only. The slide forms below, not the PDF presets. |
 | `pptx: margin` | `--margin` | PowerPoint output only. 1 to 4 lengths, or `blank`, `title-and-content`, `title-only`. |
+| `pptx: min-text-size` | `--min-text-size` | PowerPoint output only. Points as a number or `7.5pt`, 1 to 24; the default is 8 (see [Pages](#pages)). |
 
 An invalid value is a usage error (exit 2) that names the key, for example `nowline: invalid config theme "sepia". Expected light, dark, or grayscale.` or `nowline: invalid config pptx.page-size "letter" for pptx. Expected ...`, rather than a flag the user never passed. A valid flag still wins over an invalid key. A page block's values are checked only when that format is exported. Unknown top-level keys are ignored. A config file that cannot be parsed (malformed YAML or JSON, or a top level that is not a mapping) is the same usage error, naming the file and the reason; no config file at all is not an error.
 
@@ -593,7 +603,7 @@ Removed and misplaced keys are usage errors (exit 2), one line each, naming the 
 
 - The camelCase keys of earlier releases: `nowline: <file>: renamed keys: defaultFormat is now format; pdfPageSize is now pdf: page-size. Run nowline --print-config to see every key.` lists every one found, in file order. The full map: `defaultFormat` → `format`, `pdfPageSize` → `pdf: page-size`, `pdfOrientation` → `pdf: orientation`, `pdfMargin` → `pdf: margin`, `fontSans` → `font-sans`, `fontMono` → `font-mono`, `headlessFonts` → `headless`, `useSystemFonts` → `use-system-fonts`, `assetRoot` → `asset-root`.
 - A page key at the top level: `nowline: <file>: page-size goes under pdf: or pptx:.`
-- An unknown key in a block: `nowline: <file>: unknown key pptx: orientation. Keys under pptx: are page-size, margin.`
+- An unknown key in a block: `nowline: <file>: unknown key pptx: orientation. Keys under pptx: are page-size, margin, min-text-size.`
 
 The environment inputs are locale (see below) and the font variables in [Font resolution](#font-resolution). Nowline honors `LC_ALL` / `LC_MESSAGES` / `LANG` because every Unix tool author's `man` page reader, terminal, and OS already does. Other environment variables are not supported in m2: keep it simple.
 

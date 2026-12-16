@@ -140,9 +140,16 @@ FORMAT OPTIONS (apply to the format -f or -o picks; exit 2 if invalid)
                           the body area of PowerPoint's default layouts.
                           Config: pdf: margin, pptx: margin.
       --pages <n>         PDF only: 1 (default) fits one page; auto splits
-                          between swimlanes when text would print below 6 pt.
-                          PowerPoint always splits below 8 pt.
+                          between swimlanes when text would print below the
+                          floor (--min-text-size, default 6 pt / 8 pt).
+                          PowerPoint always splits below the floor.
                           Config: pdf: pages.
+      --min-text-size <pt>
+                          The size the smallest regular text (a 10 px label)
+                          prints at, in points: 8 or 7.5pt, from 1 to 24.
+                          Default: 6 for PDF, 8 for PowerPoint. PDF: with
+                          --pages auto only (an error with --pages 1).
+                          Config: pdf: min-text-size, pptx: min-text-size.
                           A page flag with any other format is an error.
       --start <date>      MS Project start date (YYYY-MM-DD). Default: the
                           roadmap's start:, else --now.
