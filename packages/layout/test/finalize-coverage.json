@@ -10,7 +10,7 @@
     ],
     "steps": {
         "cutPlacement": {
-            "count": 95,
+            "count": 96,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -89,6 +89,7 @@
                 "tests/partner-multi.nowline",
                 "tests/row-equal-heights.nowline",
                 "tests/size-and-capacity.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/style-on-vocab.nowline",
                 "tests/swimlane-after.nowline",
@@ -110,7 +111,7 @@
             ]
         },
         "growCanvasForSpill": {
-            "count": 29,
+            "count": 30,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -137,6 +138,7 @@
                 "tests/paged-tall.nowline",
                 "tests/parallel-in-parallel.nowline",
                 "tests/partner-multi.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/waves-gap-deadline.nowline",
                 "tests/waves-isolate-team.nowline",
                 "tests/waves-parallel-group.nowline",
@@ -144,7 +146,7 @@
             ]
         },
         "extendTimeline": {
-            "count": 41,
+            "count": 42,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/dependencies.nowline",
@@ -182,6 +184,7 @@
                 "tests/paged-tall.nowline",
                 "tests/parallel-in-parallel.nowline",
                 "tests/partner-multi.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/text-wraps-inside-bars.nowline",
                 "tests/waves-gap-deadline.nowline",
                 "tests/waves-isolate-team.nowline",
@@ -204,7 +207,7 @@
             ]
         },
         "fitWidths": {
-            "count": 45,
+            "count": 46,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/dependencies.nowline",
@@ -245,6 +248,7 @@
                 "tests/paged-tall.nowline",
                 "tests/parallel-in-parallel.nowline",
                 "tests/partner-multi.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/text-wraps-inside-bars.nowline",
                 "tests/waves-gap-deadline.nowline",
                 "tests/waves-isolate-team.nowline",
@@ -306,7 +310,7 @@
             ]
         },
         "waves": {
-            "count": 20,
+            "count": 21,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/waves-program.nowline",
@@ -320,6 +324,7 @@
                 "tests/cutoff-crossings.nowline",
                 "tests/header-height-none.nowline",
                 "tests/header-height-xl.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/waves-all-empty.nowline",
                 "tests/waves-coarse.nowline",
@@ -331,7 +336,7 @@
             ]
         },
         "anchors": {
-            "count": 44,
+            "count": 45,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/continuation.nowline",
@@ -373,6 +378,7 @@
                 "tests/paged-lane-break.nowline",
                 "tests/paged-tall.nowline",
                 "tests/partner-multi.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/style-on-vocab.nowline",
                 "tests/waves-coarse.nowline",
@@ -380,7 +386,7 @@
             ]
         },
         "dependencyEdges": {
-            "count": 24,
+            "count": 25,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -403,13 +409,14 @@
                 "tests/paged-lane-break.nowline",
                 "tests/paged-tall.nowline",
                 "tests/partner-multi.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-on-vocab.nowline",
                 "tests/swimlane-after.nowline",
                 "tests/text-wraps-inside-bars.nowline"
             ]
         },
         "nowline": {
-            "count": 87,
+            "count": 88,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -483,6 +490,7 @@
                 "tests/parallel-in-parallel.nowline",
                 "tests/partner-multi.nowline",
                 "tests/size-and-capacity.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/style-on-vocab.nowline",
                 "tests/swimlane-after.nowline",
@@ -501,7 +509,7 @@
             ]
         },
         "waveLegend": {
-            "count": 9,
+            "count": 10,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/waves-program.nowline",
@@ -510,12 +518,13 @@
                 "tests/break-stress.nowline",
                 "tests/break-waves.nowline",
                 "tests/consecutive-groups.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/waves-coarse.nowline"
             ]
         },
         "footnotePanel": {
-            "count": 17,
+            "count": 18,
             "samples": [
                 "examples/long.nowline",
                 "examples/nested.nowline",
@@ -531,13 +540,14 @@
                 "tests/grammar-properties.nowline",
                 "tests/inline-date-corners.nowline",
                 "tests/paged-tall.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/style-on-vocab.nowline",
                 "tests/title-line-breaks.nowline"
             ]
         },
         "cutModel": {
-            "count": 95,
+            "count": 96,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -616,6 +626,7 @@
                 "tests/partner-multi.nowline",
                 "tests/row-equal-heights.nowline",
                 "tests/size-and-capacity.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/style-on-vocab.nowline",
                 "tests/swimlane-after.nowline",
@@ -637,7 +648,7 @@
             ]
         },
         "header": {
-            "count": 94,
+            "count": 95,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -715,6 +726,7 @@
                 "tests/partner-multi.nowline",
                 "tests/row-equal-heights.nowline",
                 "tests/size-and-capacity.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/style-on-vocab.nowline",
                 "tests/swimlane-after.nowline",
@@ -736,7 +748,7 @@
             ]
         },
         "attribution": {
-            "count": 95,
+            "count": 96,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -815,6 +827,7 @@
                 "tests/partner-multi.nowline",
                 "tests/row-equal-heights.nowline",
                 "tests/size-and-capacity.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/style-on-vocab.nowline",
                 "tests/swimlane-after.nowline",
