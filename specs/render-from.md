@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: check-in, 2026-12-16 23:40 UTC. m1 done: PR 1 (#431) ready, the Owner merges it (C3). PR 2 (#432) built at `8d72200`, in its review round. PR 3's driver session_01U87if7povqhiCyNT5TZBUm started 23:41 UTC on `feature/m4.23-window-controls` (cut from `8d72200`), PENDING; PR 4 waits for a free child slot (three live), i.e. #431's merge. Next: the rest of the walk. Owner: needed, 4 items to walk.
+Status: check-in, 2026-12-16 23:42 UTC. PR 1 (#431) merged as `45d5dcd`; its driver archived. PR 2 (#432) restacking onto `main`, in its review round. PR 3's driver building m3 on `feature/m4.23-window-controls`. Starting PR 4's driver on `feature/m4.23-split` cut from `8d72200`. Next: the rest of the walk (C5 open). Owner: needed, 4 items to walk.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
@@ -283,8 +283,8 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | ready, `1bae11c`, waits for the Owner (C3) | session_01U87if6wNYhZABX72Loj7nq |
-| 2 | [#432](https://github.com/lolay/nowline/pull/432) | `feature/m4.23-from-surfaces` | `feature/m4.23-render-from` | m2.s1-s4 | `[check]` | draft, built at `8d72200` | session_01U87if5zKNVfJWMy32Mafx4 |
+| 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | merged, `45d5dcd` (squash by the Owner, C3) | session_01U87if6wNYhZABX72Loj7nq, archived |
+| 2 | [#432](https://github.com/lolay/nowline/pull/432) | `feature/m4.23-from-surfaces` | `main` (was PR 1's branch) | m2.s1-s4 | `[check]` | draft, built at `8d72200`; restacking onto `main` | session_01U87if5zKNVfJWMy32Mafx4 |
 | 3 | - | `feature/m4.23-window-controls` | `feature/m4.23-from-surfaces` | m3.s1-s3 | `[check]` | - | session_01U87if7povqhiCyNT5TZBUm |
 | 4 | - | `feature/m4.23-split` | `feature/m4.23-from-surfaces` (was PR 1's branch, D3) | m4.s1-s4 | `[check]` | - | |
 
@@ -313,7 +313,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 ### C3 Merge PR 1 (#431)
 Kind: merge
 Rec: (a) merge #431 now: `[study]`, ready at `1bae11c`, CI green, review round done; PRs 2 to 4 sit on it (b) hold for changes (name them)
-Outcome: decided: merge #431 now
+Outcome: decided: merge #431 now; merged by the Owner as `45d5dcd`
 Note: "a". AGENTS.md reserves the merge for the maintainer (never `gh pr merge` from an agent), so the Owner merges it on GitHub; the root restacks PR 2 after.
 
 ### C1 The embed drops 25 diagnostic texts to stay under its size budget
@@ -442,7 +442,6 @@ State: running session_01U87if7povqhiCyNT5TZBUm (PR 3's driver), since 2026-12-1
 `nowline <file> --split <date>[,<date>...] -f pdf` (or pptx), with or without `--from` and `--until`, writes one file with each piece on its own pages, on every surface that exports pdf or pptx.
 
 #### ⬜ s1 - [exec] Kernel: pieces from split, one scale, validation
-State: todo, waits for a free child slot (three live: PR 1's, PR 2's and PR 3's drivers); PR 4 cuts from PR 2's built head `8d72200` (D3).
 
 `RenderInputs.split?: Date[]`, turned with `from` and `until` into D11's windows (`packages/export/src/index.ts`); every D12 validation that needs no layout there, the inside-the-axis check and the empty-piece notice after scheduling; one pixels-per-day across pieces (the longest piece's fit to `--width`; a shared input to layout if `width` alone can't carry it, s1's call, logged) and one page scale (D11); the refusal for formats other than pdf and pptx. Checks: `packages/integration-tests/test/export-split.test.ts`: pieces in order with a new page or slide at each, one scale across pages, a week the same width in every piece, `from` and `until` with `split`, every D12 message, the notice, a split equal to `until` drawing a one-day piece, and the pieces' content equal to the same `--from`/`--until` renders made separately.
 
