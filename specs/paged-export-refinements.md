@@ -1,6 +1,6 @@
 # Paged export refinements: include regions, footnote flow, a text-size floor
 
-Status: check-in, 2026-12-16 07:10 UTC. m1 done: PR 1 ([#425](https://github.com/lolay/nowline/pull/425)) merged by the Owner at 07:08 UTC; m2 done and folded. The m1 boundary is the run's last check-in. Owner: needed, 2 items to walk.
+Status: check-in, 2026-12-16 07:10 UTC. m1 done: PR 1 ([#425](https://github.com/lolay/nowline/pull/425)) merged by the Owner at 07:08 UTC; m2 done and folded. The m1 boundary is the run's last check-in. Owner: needed, 1 item to walk.
 Run branch: `run/paged-export-refinements`
 Root: session_01U87if8SBRziWcpL7wqmeNg https://claude.ai/code/session_01U87if8SBRziWcpL7wqmeNg
 Handle: kestrel
@@ -99,7 +99,7 @@ PR 1 and PR 2 touch different code and share only `specs/paged-export.md`. They 
 - **D4, reversible: no content-free continued tab inside a region.** Cuts can land in a nested lane's 12 px bottom padding, giving a continued tab with nothing under it that collides with the next lane's own tab (mockup slide 4). s2 skips a host whose remaining height is under a tab, or snaps the cut to the next lane top, whichever keeps today's non-region cuts unchanged. Undo: draw every host's tab. PR 1. Confirmed by the Owner (C1).
 - **D6, reversible: m1.s4 also brings `specs/milestones.md` up to date.** Line 5 still says "m1-m4.19", m4.20 has no Dependency Chain line, and the m4.20 entry is struck once PR 1 merges. PR 2's driver found it; it belongs to the milestone's last PR. Undo: drop it from s4. PR 1.
 - **D8, reversible: the r4 register ships in the run's closing PR.** It is two Markdown files under `specs/reviews/`, on `review/m4.20-min-text-size` at `45270f0`; a PR of its own costs a driver, and PR 1 is a `[study]` visual change. Undo: open a PR from that branch. Closing PR.
-- **D9, reversible: PR 1's driver's six calls.** (1) The scale search counts footnotes as one block (D7) through `footnotes: 'block'` passed from `packages/export/src/index.ts`, one hunk outside the spec's file list, because `page-plan.ts` has no layout types. (2) The continuation band is the region's real first-lane top less its top (40 px in the fixture, 14 px with no markers), not a fixed 40 px (D2). (3) D4 by skipping a nested lane's tab when nothing is left below the cut, not by snapping the cut. (4) A region heading stays with that region's first footnote only, not repeated when a later entry of the region starts a new part. (5) One existing assertion in `paged-export.test.ts` changed: `platform-2026` at 430 px drew "Footnotes" once and now draws it once per page with footnotes, since the header repeats. (6) On a page so short that a continued region's head band is over half the body, the band is dropped (the fix for the `paginate` hang its review found). Undo: each as #425's body says, in a follow-up step. PR 1.
+- **D9, reversible: PR 1's driver's six calls.** (1) The scale search counts footnotes as one block (D7) through `footnotes: 'block'` passed from `packages/export/src/index.ts`, one hunk outside the spec's file list, because `page-plan.ts` has no layout types. (2) The continuation band is the region's real first-lane top less its top (40 px in the fixture, 14 px with no markers), not a fixed 40 px (D2). (3) D4 by skipping a nested lane's tab when nothing is left below the cut, not by snapping the cut. (4) A region heading stays with that region's first footnote only, not repeated when a later entry of the region starts a new part. (5) One existing assertion in `paged-export.test.ts` changed: `platform-2026` at 430 px drew "Footnotes" once and now draws it once per page with footnotes, since the header repeats. (6) On a page so short that a continued region's head band is over half the body, the band is dropped (the fix for the `paginate` hang its review found). Undo: each as #425's body says, in a follow-up step. PR 1. Confirmed by the Owner (C7).
 - **D7, reversible (Owner, 2026-12-16, C2): the scale search keeps today's footnote-agnostic page count; the flow only places entries.** `paginate` keeps a counting mode that treats the footnote panel as one block, `planPages` counts with it, and the flow places entries after the scale is chosen. s3's `footnote-runs` check reads: text stays 8.33 pt, entries 1-7 on slide 2, 8-13 on slide 3, 3 slides. Undo: count through the flow-aware `paginate`. PR 1.
 
 ## Deviations
@@ -128,7 +128,7 @@ Note: https://github.com/lolay/nowline/pull/425, head `c32e08a`. Merges are the 
 ### C7 PR 1's six calls (D9)
 Kind: decision
 Rec: (a) confirm all six (b) change one or more, named in your answer; each becomes a follow-up step
-Outcome: pending
+Outcome: decided (a), 2026-12-16, confirm all six
 Note:
 
 ### C8 The budget is crossed
