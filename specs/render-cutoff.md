@@ -1,6 +1,6 @@
 # Stop a render at a date
 
-Status: in progress 2026-12-16, m1.s1 (design check and the visual gate). Owner: not needed until the s1 gate.
+Status: in progress 2026-12-16, parked at the m1.s1 visual gate. Owner: needed, see Check-in queue. s2 to s6 wait for the Owner's agreement.
 Run branch: `run/render-cutoff`
 Root: [godwit](https://claude.ai/code/session_01U87if84ed96WxK8TX1sdqY)
 Handle: godwit
@@ -169,19 +169,27 @@ PR 1 is the feature end to end on the CLI: layout, renderer, kernel, the flag, t
 
 ## Deviations
 
-None yet.
+Found by m1.s1's design check (2026-12-16), against the code at `9d9fa9b`. They change how s2 and s3 build D3 and D4, not what the reader sees, except where the Check-in queue asks the Owner.
+
+- **D3 step 2: placement stays on the natural window.** Capping `computeDateWindow` would make the capped end the placement scale's domain (`measure.ts:199-204`), and `forwardWithinDomain` returns null past it (`time-scale.ts:103-106`). Dated anchors and milestones past the cut would then never seed `after:` edges (`marker-band.ts:66-67`, `place.ts:125-130`), inline `after:`/`before:` dates past it would be ignored (`start-rules.ts:72-73`, `:127-129`), and an item dated after the cut could be placed before it. Caption fitting also reads the window (`place.ts:95`, `item-measure.ts:809`), which would change row packing and break steps 5 and 6. s2 instead keeps the natural window for placement, carries the cutoff on `DateWindow` for the `--width` day count (`measure.ts:167-172`) and the starting canvas only, and swaps in a capped scale at f2. The window cap D3 step 2 describes is then the final timeline's, not placement's.
+- **D3 step 5: the cut is two finalize steps, not one before f4.** f1 grows the canvas to the whole placement (`finalize.ts:554`) and f3 grows it for every marker label (`finalize.ts:680-743`), and milestones (f6), waves (f9), anchors (f10), edges (f11), the now-line (f12), the wave legend (f13) and the footnote panel (f14) don't exist before f4. So cut-a runs after placement and before f1 (lanes, items, containers, regions, placement milestones, date-pinned marker entries, `maxRightX`), and cut-b after f14 (edges, anchors, milestone slack and slip, waves with their boundaries, crossings and legend, footnote entries, region markers and edges). Both join `FINALIZE_STEPS`, `SLOT_RULES` and `finalize-coverage.json`. Both live in `phases/cut.ts`.
+- **D3, insights.** Callers run `collectLayoutInsights` on the returned model (`browser/src/pipeline.ts:323`, `mcp/src/diagnostics.ts:225`), which is already cut, and NL.W1000 reads `timeline.endDate`. `cut` gains `naturalEndDate`, and the insights get the pre-cut inputs they need (s2 picks: precomputed pre-cut insights on the model, or the dropped entities' inputs); NL.W1000 compares against the natural end when `cut` is set.
+- **D3 step 2, the partial last column.** The label rule is in `view-preset.ts` (`:373-381`, `:643-650`), not `axis-columns.ts`. The fixed-stride tick path (`:279-297`) draws no closing tick at a mid-column end; s2 adds one only when there is a cut.
+- **D3 step 6 holds for geometry, not labels.** Bars, containers, diamonds and waypoints keep their x; marker labels can flip side against the narrower canvas (`finalize.ts:823`), the now-pill can switch to flag mode, the partial tick's and wave label's x move, regions refit (`finalize.ts:807`), and `ppd` is recomputed (`time-scale.ts:54-60`). The corpus property (s6 check 3) compares entity geometry only, with a float tolerance.
+- **D4, entities the table and s2's list missed:** break stretches and connectors (the last stretch's rounded right end, `item.ts:307-310`); the overrun label, chips, link tile and status dot; `inlineDatePins`; milestone `slip` when the cut falls between planned and slipped; anchor `predecessorPoints`; wave strip `superscripts` and `gapLabel`; the lane `overflowBox` tint; run and exception labels (dropped or kept whole, never clipped); region `waveCrossings`. Right-aligned decorations on a crossing host (item and container footnote runs, `before:`/`after:` glyphs) re-anchor to `min(x, cutX - pad)`, so a kept footnote entry keeps a visible number.
+- **s3, edge stubs.** The stub path isn't in `edges.ts` or keyed on x: it is `page.ts` `pageEdge`/`clipPrefix`/`crossAt` (`:487-560`), clipping on y, and `renderEdge` always draws a head (`edges.ts:36-61`). s2 clips the waypoints and adds `head: 'none'` (`types.ts:1154`); s3 makes `renderEdge` skip the head in both the single-page and paged paths.
 
 ## Check-in queue
 
-None yet.
+- m1.s1 visual gate (2026-12-16): three mockups of D4 as written, in `specs/handoffs/render-cutoff-review/` on `feature/m4.21-render-cutoff` (`d778c3a`): `showcase.png` (`--until 2026-02-20`), `waves-parallel-group.png` (`--until 2026-02-18`), `break-stress.png` (`--until 2026-03-10`, cropped; `tests/container-footnotes.nowline` has no arrows). The mockups show two problems with D4 as written, so the Owner picks: (1) the cut edge: per-entity dashed right edges (as mocked; they land on the axis end and merge into the canvas edge, a lane band's edge falls half outside the viewBox, and a `border:dashed` bar already strokes `4 3`) or one dashed cut line at the axis end, full chart height, with crossing bars and containers open on the right (square corners, no right stroke) and `data-cut` flags kept; (2) captions: crossing bars lose a spilled title ("Web client", "UI", "Integrate") and bars ending just before the cut ellipsize to a few letters ("AP…", "Integ…"); the proposal lets kept captions overhang the cut by up to `CAPTION_OVERHANG_BUDGET_PX` (the canvas grows, the axis and the cut stay at the date) before ellipsizing. Not exercised by the three: a footnote entry left out (number gap) and a cutoff before the now-line.
 
 ## Steps
 
-### ⬜ m1 - Cut a render at a date on the CLI
+### 🔄 m1 - Cut a render at a date on the CLI
 
 `nowline <file> --until <date>` (or the config's `until:`) draws svg, png, pdf, pptx and html cut at the date, in CLI, `--serve` and the action.
 
-#### ⬜ s1 - [deep] Design check and the visual gate
+#### 🔄 s1 - [deep] Design check and the visual gate
 
 Read the D3 and D4 code paths (`date-window.ts`, `measure.ts`, `finalize.ts` f2 to f4, `paginate.ts` and `renderer/src/svg/page.ts` for the page-break drawing to reuse) and confirm D3 and D4 hold, recording any change in Deviations. Then the gate, as `AGENTS.md` "Visual changes" says: render three fixtures on `main` and pair each with an `After (mockup)` (a hand-edited SVG or a throwaway hack, reverted after), one cut each through bars, groups, arrows, waves and a footnote: `examples/showcase.nowline`, `tests/waves-parallel-group.nowline`, and a fixture with dependency arrows and footnotes (`tests/container-footnotes.nowline` or similar). Each pair goes in one PNG via `montage`, laid out by the iPhone Duo score, committed under `specs/handoffs/render-cutoff-review/`, with its `.nowline` excerpt. **Stop for the Owner's agreement**: the root parks s2 to s6 and checks in with the images. Checkpoint: D4's table as agreed is the shape s2 and s3 build.
 
