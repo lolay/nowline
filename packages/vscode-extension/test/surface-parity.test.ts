@@ -44,6 +44,7 @@ const BASE_SETTINGS: PreviewSettings = {
     strict: false,
     showLinks: true,
     width: 0,
+    from: '',
     until: '',
     assetRoot: '',
 };

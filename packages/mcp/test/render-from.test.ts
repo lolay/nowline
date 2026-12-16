@@ -226,6 +226,21 @@ describe('@nowline/mcp: from in the config file under --root', () => {
         expect(other).not.toBe(textOf(await render()));
     });
 
+    it('carries the resolved start bound in the in-chat preview payload', async () => {
+        const payloadOf = (result: ToolResult) =>
+            JSON.parse(
+                textOf(result)
+                    .split('\n')
+                    .find((line) => line.includes('"kind":"nowline.preview"')) ?? '{}',
+            ) as { kind?: string; from?: string };
+        const fromArg = payloadOf(await render({ preview: true, from: '2025-02-14' }));
+        expect(fromArg.kind).toBe('nowline.preview');
+        expect(fromArg.from).toBe('2025-02-14');
+        writeConfig('from: 2025-03-14\n');
+        expect(payloadOf(await render({ preview: true })).from).toBe('2025-03-14');
+        expect(payloadOf(await render({ preview: true, from: '-' })).from).toBeUndefined();
+    });
+
     it('does not read the key for a format that is not drawn', async () => {
         writeConfig('from: 2025-03-10\n');
         expect((await exportRoadmap('xlsx')).isError).toBeFalsy();

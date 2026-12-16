@@ -535,3 +535,82 @@ swimlane eng "Engineering"
         expect(result.diagnostics[0].message).toContain('2026-01-05');
     });
 });
+
+describe('renderSource: from', () => {
+    const LONG = `nowline v1
+
+roadmap long "Long" start:2026-01-05 scale:1w
+swimlane eng "Engineering"
+  item a "First" duration:4w
+  item b "Second" duration:4w after:a
+  item c "Third" duration:4w after:b
+`;
+
+    afterEach(() => {
+        __resetBrowserPipelineForTests();
+    });
+
+    async function svgOf(window: { from?: Date; until?: Date } = {}): Promise<string> {
+        const result = await renderSource(LONG, { today: null, ...window });
+        if (result.kind !== 'svg') throw new Error('expected an svg result');
+        return result.svg;
+    }
+
+    function widthOf(svg: string): number {
+        const match = /<svg[^>]*\swidth="([\d.]+)"/.exec(svg);
+        if (!match) throw new Error('no svg width');
+        return Number(match[1]);
+    }
+
+    it('starts the drawing at the date', async () => {
+        const full = await svgOf();
+        const cut = await svgOf({ from: new Date('2026-02-09T00:00:00Z') });
+        expect(cut).not.toBe(full);
+        expect(cut).toContain('data-cut="left"');
+        expect(widthOf(cut)).toBeLessThan(widthOf(full));
+        expect(cut).not.toContain('First');
+        expect(cut).toContain('Third');
+    });
+
+    it('draws a window with until', async () => {
+        const window = await svgOf({
+            from: new Date('2026-02-09T00:00:00Z'),
+            until: new Date('2026-03-06T00:00:00Z'),
+        });
+        expect(window).toContain('data-cut="left"');
+        expect(window).toContain('data-cut="right"');
+    });
+
+    it('changes nothing for a date on or before the start', async () => {
+        const full = await svgOf();
+        expect(await svgOf({ from: new Date('2026-01-05T00:00:00Z') })).toBe(full);
+        expect(await svgOf({ from: new Date('2020-01-01T00:00:00Z') })).toBe(full);
+    });
+
+    it('returns a start-bound-after-end error row for a date after the roadmaps end', async () => {
+        const result = await renderSource(LONG, {
+            today: null,
+            from: new Date('2030-01-01T00:00:00Z'),
+        });
+        expect(result.kind).toBe('diagnostics');
+        if (result.kind !== 'diagnostics') return;
+        expect(result.diagnostics).toHaveLength(1);
+        expect(result.diagnostics[0].code).toBe('start-bound-after-end');
+        expect(result.diagnostics[0].severity).toBe('error');
+        expect(result.diagnostics[0].message).toContain('2030-01-01');
+    });
+
+    it('returns a start-bound-after-cutoff error row for a date after until', async () => {
+        const result = await renderSource(LONG, {
+            today: null,
+            from: new Date('2026-03-02T00:00:00Z'),
+            until: new Date('2026-02-02T00:00:00Z'),
+        });
+        expect(result.kind).toBe('diagnostics');
+        if (result.kind !== 'diagnostics') return;
+        expect(result.diagnostics).toHaveLength(1);
+        expect(result.diagnostics[0].code).toBe('start-bound-after-cutoff');
+        expect(result.diagnostics[0].message).toContain('2026-03-02');
+        expect(result.diagnostics[0].message).toContain('2026-02-02');
+    });
+});
