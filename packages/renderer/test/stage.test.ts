@@ -165,6 +165,7 @@ describe('stageRoadmap', () => {
             locale: undefined,
             nonWorking: undefined,
             until: undefined,
+            from: undefined,
         });
     });
 
@@ -187,7 +188,26 @@ describe('stageRoadmap', () => {
             locale: 'fr-FR',
             nonWorking: 'show',
             until: undefined,
+            from: undefined,
         });
+    });
+
+    it('records the start bound it laid out with, so a stage made without one is told apart', async (): Promise<void> => {
+        const source =
+            'nowline v1\n\nroadmap r "R" start:2026-01-05\n\nswimlane a "A"\n  item x duration:12w\n';
+        const from = new Date(Date.UTC(2026, 1, 16));
+        const plain = await stage(source);
+        const windowed = await stage(source, {
+            layout: { theme: 'light', today: new Date(Date.UTC(2026, 1, 9)), from },
+        });
+        expect(plain.kind).toBe('staged');
+        expect(windowed.kind).toBe('staged');
+        if (plain.kind !== 'staged' || windowed.kind !== 'staged') return;
+        expect(plain.layout.from).toBeUndefined();
+        expect(plain.model.cut).toBeUndefined();
+        expect(windowed.layout.from).toEqual(from);
+        expect(windowed.model.cut?.left?.date).toEqual(from);
+        expect(windowed.model.width).toBeLessThan(plain.model.width);
     });
 
     it('reuses a document the caller already built', async (): Promise<void> => {
