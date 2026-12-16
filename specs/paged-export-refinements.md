@@ -1,6 +1,6 @@
 # Paged export refinements: include regions, footnote flow, a text-size floor
 
-Status: running, 2026-12-16 02:05 UTC. m1.s1 (design check and visual-gate mockups) building in a root subagent; PR 2's driver starting on `feature/m4.20-min-text-size`. Next: the visual gate (C1) when the mockups land. Owner: not needed.
+Status: running, 2026-12-16 02:05 UTC. m1.s1 (design check and visual-gate mockups) building in a root subagent; PR 2's driver (session_01U87if5cCbDLPXHwdeBnoWs) building m2 on `feature/m4.20-min-text-size`. Next: the visual gate (C1) when the mockups land. Owner: not needed.
 Run branch: `run/paged-export-refinements`
 Root: session_01U87if8SBRziWcpL7wqmeNg https://claude.ai/code/session_01U87if8SBRziWcpL7wqmeNg
 Handle: kestrel
@@ -87,7 +87,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | - | `feature/m4.20-paged-regions-footnotes` | `main` | m1.s1-s4 | `[study]`: changes paged renders and possibly pptx goldens | - | |
-| 2 | - | `feature/m4.20-min-text-size` | `main` | m2.s1-s4 | `[study]`: new public flag, config keys, MCP fields | - | |
+| 2 | - | `feature/m4.20-min-text-size` | `main` | m2.s1-s4 | `[study]`: new public flag, config keys, MCP fields | - | session_01U87if5cCbDLPXHwdeBnoWs |
 
 PR 1 and PR 2 touch different code and share only `specs/paged-export.md`. They can be built at once; whichever merges second merges `main` in and resolves that file, then reruns its checks. PR 2's `make lint` fails until the action's `FLAG_EXCEPTIONS` names `min-text-size` (D4's lint doing its job).
 
@@ -148,28 +148,28 @@ Checks: `make pre-push` green; `make ci` green on the canonical cell (the determ
 Every surface sets the smallest size a paged export's text may print at, per format, with today's floors as defaults.
 
 #### ⬜ s1 - [exec] The floor as an input
-State: running PR 2's driver, since 2026-12-16 02:05 UTC.
+State: running session_01U87if5cCbDLPXHwdeBnoWs, since 2026-12-16 02:05 UTC.
 
 `page-plan.ts`: `PlanPagesInput.floorPt` (default `PAGE_FLOOR_PT[format]`, which stays as the defaults table); the width notice and every message that names 6 pt or 8 pt names the floor in use. `export-core`: `parseMinTextSize` per Q2's grammar (a bare number or `<n>pt`, decimals allowed, 1 to 24 pt; anything else is `invalid --min-text-size "x". Expected a size in points from 1 to 24, like 8 or 7.5pt.`). `@nowline/export` `RenderInputs.minTextSize?: number` (points), passed to `planPages` for the format being exported.
 
 Checks: `page-plan.test.ts` for a raised floor (more pages), a lowered one (fewer), and the notice text; a parse table test; a kernel test that `minTextSize` changes a pptx export's slide count for `tests/paged-tall.nowline`.
 
 #### ⬜ s2 - [exec] Config and CLI
-State: running PR 2's driver, since 2026-12-16 02:05 UTC.
+State: running session_01U87if5cCbDLPXHwdeBnoWs, since 2026-12-16 02:05 UTC.
 
 `@nowline/config`: `pdf.min-text-size` and `pptx.min-text-size` specs with full `option-docs.ts` metadata (so `--print-config` documents them), `PAGE_KEYS`. CLI: `--min-text-size <pt>` in `argv-options.ts`, fed to the resolved format's spec like `--margin`; with a format that doesn't page, D11's page-flag error; with PDF and `--pages` resolved to `1`, Q3's rule. Help (FORMAT OPTIONS, after `--pages`), `nowline.1` and `man/fr/nowline.1` with the translation stamp (the steward skill's man-page rule), `specs/cli.md` (CLI Surface block, the key table, D11 rows), `packages/cli/README.md`. Action: `min-text-size` in `FLAG_EXCEPTIONS` as svg/png-only. Update the `--pages` help, the `--pages`-with-pptx error and the `pdf.pages` description so they say "the floor (`--min-text-size`, default 6 pt / 8 pt)".
 
 Checks: integration tests in `cli.paged.test.ts`: `-f pptx --min-text-size 10` gives more slides than the default for `tests/paged-tall.nowline`; `-f pdf --pages auto --min-text-size 4` fewer pages; `-f svg --min-text-size 8` exit 2; `--min-text-size 30` exit 2 with the parse message; Q3's case; a config file with `pptx: min-text-size: 10` used, `min-text-size` at the top level exit 2 naming both blocks. The help/man coverage test and `make lint` (parity) pass.
 
 #### ⬜ s3 - [exec] MCP and VS Code
-State: running PR 2's driver, since 2026-12-16 02:05 UTC.
+State: running session_01U87if5cCbDLPXHwdeBnoWs, since 2026-12-16 02:05 UTC.
 
 MCP `export_roadmap`: `minTextSize` (number, points) in the `pdf` and `pptx` blocks, described with its default and range; Q3's rule for PDF; `get_capabilities` gains `minTextSize: { pdf: { default: 6 }, pptx: { default: 8 }, range: [1, 24] }`; `plugins/nowline/skills/roadmap/SKILL.md` and its references, regenerated `src/generated/skills.ts`; `specs/mcp.md`, `specs/agent-skill.md`. VS Code: `nowline.export.pdf.minTextSize` and `nowline.export.pptx.minTextSize` (number, no default value so an untouched setting defers to the config file, as D9's other page settings), `export-options.ts`, `buildCliArgs` passes `--min-text-size` for the matching format; `specs/ide.md`, `packages/vscode-extension/README.md`, `packages/vscode-extension/.changelog/feature-m4.20-min-text-size.txt` (`added`).
 
 Checks: `mcp.smoke.test.ts` exports pptx with `pptx.minTextSize: 10` (more slides) and rejects `minTextSize: 0`; the `tools/list` schema snapshot changes only in these fields; extension tests for `buildCliArgs` and the in-process export reading the setting.
 
 #### ⬜ s4 - [fast] Docs sweep and changelog
-State: running PR 2's driver, since 2026-12-16 02:05 UTC.
+State: running session_01U87if5cCbDLPXHwdeBnoWs, since 2026-12-16 02:05 UTC.
 
 `rg -n "6 pt|8 pt|PAGE_FLOOR_PT"` across `specs/`, `packages/*/README.md`, help, skills and man pages: each mention names the setting where it states a default. `specs/paged-export.md`: D6's floor table gains the setting, the Defer list drops "a readability-floor flag", D1's key table and D8's MCP block gain the field. `specs/milestones.md`: m4.20 with a pointer here, marked implemented once both PRs merge. `.changelog/feature-m4.20-min-text-size.txt` (`added`: `--min-text-size`, the config keys, the MCP fields).
 
