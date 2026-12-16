@@ -1,10 +1,10 @@
 # Start a render at a date, and split one into pieces
 
-Status: check-in, 2026-12-16 23:42 UTC. PR 1 (#431) merged as `45d5dcd`; its driver archived. PR 2 (#432) restacking onto `main`, in its review round. PR 3's driver building m3 on `feature/m4.23-window-controls`. Starting PR 4's driver on `feature/m4.23-split` cut from `8d72200`. Next: the rest of the walk (C5 open). Owner: needed, 4 items to walk.
+Status: check-in, 2026-12-16 23:42 UTC. PR 1 (#431) merged as `45d5dcd`; its driver archived. PR 2 (#432) restacking onto `main`, in its review round. PR 3's driver building m3 on `feature/m4.23-window-controls`. PR 4's driver session_01U87if793We1G6LTh561VPA started 23:43 UTC on `feature/m4.23-split` (cut from `8d72200`), PENDING. Next: the rest of the walk (C5 open). Owner: needed, 5 items to walk.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
-Budget: about $85 for the run (API-equivalent). Spent ~$32 known as of the m1 check-in, 2026-12-16 23:24 UTC: root $6.7, PR 1's driver $25.6 (harness; its subagents' ~1.95M tokens not priced: Opus ~0.5M, Sonnet ~1.45M), PR 2's driver not yet read.
+Budget: about $85 for the run (API-equivalent). Spent ~$56 as of 2026-12-16 23:43 UTC: root ~$8, PR 1's driver $43.9 (final, by the harness), PR 2's driver $3.9 so far. Forecast ~$100 to $120 with PRs 2 to 4 and a C5 follow-up: over budget (C9).
 
 Milestone **m4.23** in [`milestones.md`](./milestones.md). Depends on m4.21 ([`render-cutoff.md`](./render-cutoff.md), run `godwit`): `--from` is the left half of the cut `--until` made, and reuses its cut phase, its cut line, its open-edge drawing and every surface it threaded `until` through. Both m4.21 PRs are on `main` (lolay/nowline#427, lolay/nowline#428).
 
@@ -286,7 +286,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 | 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | merged, `45d5dcd` (squash by the Owner, C3) | session_01U87if6wNYhZABX72Loj7nq, archived |
 | 2 | [#432](https://github.com/lolay/nowline/pull/432) | `feature/m4.23-from-surfaces` | `main` (was PR 1's branch) | m2.s1-s4 | `[check]` | draft, built at `8d72200`; restacking onto `main` | session_01U87if5zKNVfJWMy32Mafx4 |
 | 3 | - | `feature/m4.23-window-controls` | `feature/m4.23-from-surfaces` | m3.s1-s3 | `[check]` | - | session_01U87if7povqhiCyNT5TZBUm |
-| 4 | - | `feature/m4.23-split` | `feature/m4.23-from-surfaces` (was PR 1's branch, D3) | m4.s1-s4 | `[check]` | - | |
+| 4 | - | `feature/m4.23-split` | `feature/m4.23-from-surfaces` (was PR 1's branch, D3) | m4.s1-s4 | `[check]` | - | session_01U87if793We1G6LTh561VPA |
 
 ## Decision log
 
@@ -357,6 +357,12 @@ Kind: finding
 Rec: (a) fix: a new step on PR 2 (or its own small PR) to keep the dot right after the spilled caption, with a regression test on `examples/isolate-include.nowline --from 2026-02-18` (b) accept as is
 Outcome: pending
 Note: Seen in #431's own after image: "Partner bridge" spills its caption right of its left-cut sliver, and its dot sits near the canvas's right edge (by Mar 09), not beside the caption. Not yet confirmed in code.
+
+### C9 The run will cross its $85 budget
+Kind: decision
+Rec: (a) raise the budget to about $120 and finish as planned; the drivers are told to be frugal (b) hold PR 4 (`split`) for a later run and finish PRs 2 and 3, about $85 to $95 (c) finish PR 2 only
+Outcome: pending
+Note: ~$56 spent: PR 1's driver alone was $43.9 (its Opus subagent for s1 and s2, and the 91-fixture corpus work). PRs 2 to 4 are smaller.
 
 ## Steps
 
@@ -442,18 +448,22 @@ State: running session_01U87if7povqhiCyNT5TZBUm (PR 3's driver), since 2026-12-1
 `nowline <file> --split <date>[,<date>...] -f pdf` (or pptx), with or without `--from` and `--until`, writes one file with each piece on its own pages, on every surface that exports pdf or pptx.
 
 #### ⬜ s1 - [exec] Kernel: pieces from split, one scale, validation
+State: running session_01U87if793We1G6LTh561VPA (PR 4's driver), since 2026-12-16 23:43 UTC.
 
 `RenderInputs.split?: Date[]`, turned with `from` and `until` into D11's windows (`packages/export/src/index.ts`); every D12 validation that needs no layout there, the inside-the-axis check and the empty-piece notice after scheduling; one pixels-per-day across pieces (the longest piece's fit to `--width`; a shared input to layout if `width` alone can't carry it, s1's call, logged) and one page scale (D11); the refusal for formats other than pdf and pptx. Checks: `packages/integration-tests/test/export-split.test.ts`: pieces in order with a new page or slide at each, one scale across pages, a week the same width in every piece, `from` and `until` with `split`, every D12 message, the notice, a split equal to `until` drawing a one-day piece, and the pieces' content equal to the same `--from`/`--until` renders made separately.
 
 #### ⬜ s2 - [exec] CLI, config file and action
+State: running session_01U87if793We1G6LTh561VPA (PR 4's driver), since 2026-12-16 23:43 UTC.
 
 `--split` in `argv-options.ts`, `args.ts`, `options.ts` (a list-valued `CLI_OPTION_SPECS` entry, `rcKey: 'split'`, the `-` sentinel, a YAML list or a comma string), the format gate and the order, from and until checks in `assertExportSettingsValid`; `render.ts`, `config.ts`; `option-docs.ts`, `export-options.ts`, `load-config.ts`; `help.ts`; the action's `split` input. Docs: `specs/cli.md`, the man pages with `fr/` carried over, `packages/cli/README.md`. Checks: `packages/cli/test/integration/cli.split.test.ts` (parsing, `-`, the config key in both shapes, flag over config, every message, the format gate), `flags.test.ts`, `make lint`.
 
 #### ⬜ s3 - [exec] MCP and VS Code export
+State: running session_01U87if793We1G6LTh561VPA (PR 4's driver), since 2026-12-16 23:43 UTC.
 
 `split` on `export_roadmap` (an array of date strings) and in `get_capabilities` as `splitFormats`; the agent skill's example becomes one `export_roadmap` call with `split`; `nowline.export.split` read by Export... for PDF and PowerPoint. Docs: `specs/mcp.md`, `specs/ide.md`, `packages/mcp/README.md`, `packages/vscode-extension/README.md`, its changelog fragment. Checks: an MCP test for `split` with each format and each error, an export-config test for the setting.
 
 #### ⬜ s4 - [exec] Specs, changelog and the after images
+State: running session_01U87if793We1G6LTh561VPA (PR 4's driver), since 2026-12-16 23:43 UTC.
 
 `rendering.md` "Windowing the time axis" gains the split; `paged-export.md` a line on pieces and the shared scale; `milestones.md` m4.23 marked implemented; this spec's Status; `.changelog/feature-m4.23-split.txt` (`added`). Before and after: `tests/start-bound-crossings.nowline` split in three to pdf, its pages shown side by side, in the PR description.
 
