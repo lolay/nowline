@@ -1,6 +1,6 @@
 # Stop a render at a date
 
-Status: draft, 2026-12-16. Next: the Owner's review. Owner: needed, approval.
+Status: approved 2026-12-16, not started. Owner: not needed.
 Run branch: `run/render-cutoff`
 Root: none yet
 Handle: godwit
@@ -46,7 +46,7 @@ With `until` unset, or on or after the natural end, every render stays byte-iden
 
 ### D2. The name and the date (Q1)
 
-Recommended: `--until <YYYY-MM-DD>`, **inclusive**: the date is the last day drawn, and the axis ends where the next day starts.
+`--until <YYYY-MM-DD>`, **inclusive**: the date is the last day drawn, and the axis ends where the next day starts.
 
 - `--end` reads as the pair of `--start`, which only sets MS Project's start date ([`cli.md`](./cli.md)), so a reader would expect it to affect msproj. Rejected.
 - `--through` says inclusive outright but reads oddly outside US English.
@@ -152,6 +152,7 @@ Modifies:
 
 Recommended: personal-plan-orchestrate, Opus high. One repo, 2 PRs (PR 1 well past 400 changed lines, and `[study]` against PR 2's `[check]`), 9 steps in 3 prospective waves (2 deep, 6 exec, 1 fast), no [xdeep] (rule 2). s1 stops for the visual gate before anything is built; PR 2 stacks on PR 1 once it's built.
 Runner-up: this session (Execute), Opus high, as one PR, if one review of a large `[study]` PR beats two smaller ones for you. Saves the root's overhead (about $10).
+Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 
 ## PRs
 
@@ -223,3 +224,4 @@ MCP and VS Code take `until` in the same shape as the CLI.
 ## Open questions
 
 - **Q1. The flag's name and whether the date is drawn.** (a) `--until`, inclusive (Recommended): reads as half of a future `--from`/`--until`, doesn't pair with msproj's `--start`, and keeps a milestone dated on the cutoff. (b) `--through`, inclusive: unambiguous, but odd outside US English. (c) `--end`, inclusive: reads as `--start`'s pair, so people expect it to change msproj. (d) `--until`, exclusive: clean at period starts (`--until 2027-07-01` ends on Q3's first day), but drops a milestone dated on the cutoff to the edge.
+  Answered: (a), 2026-12-16.
