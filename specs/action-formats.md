@@ -6,7 +6,7 @@ Budget: about $3 for the run (API-equivalent). Spent: none.
 
 ## Goal
 
-The GitHub Action (`packages/nowline-action/`) renders only `svg` and `png`, so `--page-size`, `--orientation`, `--margin`, `--pages` and `--start` sit in its flag-parity exception list with the reason "the action renders svg and png only" (`SVG_PNG_ONLY` in `src/flags.ts`). The CLI writes ten formats. This plan decides, per format and per mode, what the action should render, then makes the action render it: file mode takes every output format but `nowline`, markdown mode stays images only and says so, and the page and MS Project flags become inputs with the CLI's validation. It closes `specs/paged-export.md`'s Defer entry "pdf and pptx in nowline-action".
+The GitHub Action (`packages/nowline-action/`) renders only `svg` and `png`, so `--page-size`, `--orientation`, `--margin`, `--pages` and `--start` sit in its flag-parity exception list with the reason "the action renders svg and png only" (`SVG_PNG_ONLY` in `src/flags.ts`). The CLI writes ten formats. This plan decides, per format and per mode, what the action should render, then makes the action render it: file mode takes every output format, guarded so it never writes over its own input; markdown mode stays images only and says so; and the page and MS Project flags become inputs with the CLI's validation. It closes `specs/paged-export.md`'s Defer entry "pdf and pptx in nowline-action".
 
 The action stays an OSS consumer of `@nowline/cli` and pushes nowhere (`AGENTS.md` "OSS boundary invariant"): nothing here adds a workflow, token or dispatch.
 
@@ -15,7 +15,7 @@ The action stays an OSS consumer of `@nowline/cli` and pushes nowhere (`AGENTS.m
 Known: yes
 Where this goes: the action renders whatever the CLI renders, in file mode; the parity lint fails when the CLI gains a format or flag the action hasn't placed, as it already does for flags.
 Reuse goals: the format lists live beside the flag table in `src/flags.ts` and the lint checks them, so a new CLI format is a one-line decision, not a forgotten gap.
-Built for it now (under ~10% extra): the format parity check in the existing lint (about 15 lines).
+Built for it now (under ~10% extra): the format parity check in the existing lint (about 15 lines), and an empty `FORMAT_EXCEPTIONS` table the check reads, so a future format the action shouldn't render has a place to say why.
 Deferred, with trigger: see [Defer](#defer).
 
 ## Design
@@ -35,9 +35,9 @@ Every CLI output format (`ALL_OUTPUT_FORMATS` in `packages/cli/src/cli/formats.t
 | `html` | **add** | no | A self-contained page to publish with GitHub Pages. |
 | `mermaid` | **add** | no | A `.md` holding a Mermaid gantt, which GitHub renders natively; a lossy but zero-dependency view. |
 | `json` | **add** | no | The AST for a downstream build (a docs site, a dashboard) that shouldn't parse the DSL. |
-| `nowline` | no | no | The canonical printer, a formatter rather than a render. An auto-formatting action is a different job (it rewrites the source it reads); excluded with that reason. |
+| `nowline` | **add** | no | Converts a generated JSON AST into a `.nowline` file to commit. The printer drops comments, so the output-is-input guard (F6) blocks the in-place rewrite that would delete them. |
 
-File mode takes every format but `nowline`, because the action adds nothing per format: it passes `-f` and the CLI does the work, every exporter is deterministic by contract (`specs/export-determinism.md`), and `render-if-changed.ts` compares bytes, which works for binary output as well as text. A curated subset would need a reason per excluded format, and "nobody asked yet" isn't one when the cost is a list entry.
+File mode takes every format, because the action adds nothing per format beyond F6's guard: it passes `-f` and the CLI does the work, every exporter is deterministic by contract (`specs/export-determinism.md`), and `render-if-changed.ts` compares bytes, which works for binary output as well as text. A curated subset would need a reason per excluded format, and "nobody asked yet" isn't one when the cost is a list entry.
 
 **Markdown mode renders images only** (`svg`, `png`) and rejects any other format at input parsing, before the CLI install, with: `markdown mode embeds each block as an image, so format must be "svg" or "png" (got "pdf"). Render pdf from a .nowline file in file mode.` Why reject rather than link:
 
@@ -76,7 +76,13 @@ Dates: PDF `CreationDate`, xlsx `created` and the pptx core properties come from
 
 ### F5. The lint
 
-`check-flag-parity.mjs` also loads `formats.ts` (its only import is `node:path`, which type stripping loads) and fails when a CLI output format is neither in `FILE_MODE_FORMATS` nor in `FORMAT_EXCEPTIONS` with a reason, or when either list names a format the CLI lacks. `MARKDOWN_FORMATS` must be a subset of `FILE_MODE_FORMATS`. It stays a lint, not a Vitest test, for the reason the script gives: `test-affected` would skip it when only `packages/cli` changes.
+`check-flag-parity.mjs` also loads `formats.ts` (its only import is `node:path`, which type stripping loads) and fails when a CLI output format is neither in `FILE_MODE_FORMATS` nor in `FORMAT_EXCEPTIONS` (empty today) with a reason, or when either list names a format the CLI lacks. `MARKDOWN_FORMATS` must be a subset of `FILE_MODE_FORMATS`. It stays a lint, not a Vitest test, for the reason the script gives: `test-affected` would skip it when only `packages/cli` changes.
+
+### F6. Output is never the input
+
+File mode refuses to render when `output` resolves to the same file as `input`, for every format, before the CLI install: `output resolves to the input file roadmap.nowline; the action won't overwrite its own source. Choose another output path.` The CLI's own guard (`packages/cli/src/commands/render.ts`) covers only its default output, since an explicit `-o` naming the input is the user's choice, and the action always passes `-o`. It couldn't fire anyway: `render-if-changed.ts` has the CLI write a temp file and copies it over `output` itself. The test is the CLI's `isSameFile` (`packages/cli/src/cli/output-path.ts`: same real path, or same device and inode for a hard link; a missing output is no collision; an unreadable one fails closed), ported into the action because the original throws the CLI's `CliError`. It matters most for `nowline` and `json`, which would otherwise rewrite the source in place and drop its comments, but `output: roadmap.nowline` with `format: svg` would destroy the source just as surely.
+
+Markdown mode needs no guard: it writes only under `output-dir`, with generated names, and rewrites the markdown file between its markers.
 
 ## Shape
 
@@ -88,6 +94,7 @@ Modified:
 
 - `packages/nowline-action/src/flags.ts`
 - `packages/nowline-action/src/inputs.ts`
+- `packages/nowline-action/src/file-mode.ts`
 - `packages/nowline-action/src/cli.ts`
 - `packages/nowline-action/scripts/check-flag-parity.mjs`
 - `packages/nowline-action/scripts/smoke-action.mjs`
@@ -123,9 +130,9 @@ One PR, branch `claude/pensive-keller-k0c4vr` (the harness's), tier `[check]`, n
 
 #### ⬜ s1 - [exec] Formats by mode
 
-`src/flags.ts`: `FILE_MODE_FORMATS` (every format but `nowline`), `MARKDOWN_FORMATS` (`svg`, `png`), `FORMAT_EXCEPTIONS` (`nowline`: the reason in F1), and the extension map of F2, all import-free. `src/inputs.ts`: `Format` widens to the file-mode list; `readFormat` resolves per F2 after the mode is read and rejects a markdown-mode format outside `MARKDOWN_FORMATS` with F1's message; `action.yml`'s `format` default becomes `''`. `src/cli.ts`: `RenderArgs.format` takes the wider type. `scripts/check-flag-parity.mjs`: F5.
+`src/flags.ts`: `FILE_MODE_FORMATS` (every CLI format), `MARKDOWN_FORMATS` (`svg`, `png`), `FORMAT_EXCEPTIONS` (empty), and the extension map of F2 (plus `.json` and `.nowline`, as the CLI maps them), all import-free. `src/inputs.ts`: `Format` widens to the file-mode list; `readFormat` resolves per F2 after the mode is read and rejects a markdown-mode format outside `MARKDOWN_FORMATS` with F1's message; `action.yml`'s `format` default becomes `''`. `src/cli.ts`: `RenderArgs.format` takes the wider type. `scripts/check-flag-parity.mjs`: F5. `src/file-mode.ts`: F6's guard, a ported `isSameFile` with a comment naming the original.
 
-Done when: tests in `test/inputs.test.ts` cover each file-mode format accepted, `nowline` and an unknown name rejected with the list, inference from each mapped extension, `.xml` and an unknown extension falling back to `svg`, an explicit `format` beating the extension, markdown mode rejecting `pdf` (and accepting `png`) before `ensureCli` runs; `test/file-mode.test.ts` renders a `pdf` through the mocked CLI and lists it in `changed-files`; the lint passes, and fails on a scratch copy of `flags.ts` with `xlsx` removed (run by hand, as PR 1 did).
+Done when: tests in `test/inputs.test.ts` cover each file-mode format accepted, an unknown name rejected with the list, inference from each mapped extension, `.xml` and an unknown extension falling back to `svg`, an explicit `format` beating the extension, markdown mode rejecting `pdf` (and accepting `png`) before `ensureCli` runs; `test/file-mode.test.ts` renders a `pdf` through the mocked CLI and lists it in `changed-files`; `test/file-mode.test.ts` also covers F6: `output` equal to `input`, a symlink to it and a hard link to it are each refused before the CLI runs, with the input untouched; a `json` input rendered to a new `.nowline` output passes; the lint passes, and fails on a scratch copy of `flags.ts` with `xlsx` removed (run by hand, as PR 1 did).
 
 #### ⬜ s2 - [exec] Page and start inputs
 
@@ -135,7 +142,7 @@ Done when: `test/inputs.test.ts` covers every exit-2 case in `misplacedPageFlag`
 
 #### ⬜ s3 - [exec] Docs, smoke and changelog
 
-`README.md`: a Formats section with F1's table (file mode, markdown mode, why), a file-mode PDF quick start (`output: docs/roadmap.pdf`, `pages: auto`, `now: '-'`), the five input rows, the F2 inference rule, F4's sentence on dates. `action.yml` descriptions reviewed against the README. `scripts/smoke-action.mjs`: a file-mode `pdf` render with `page-size: letter`, checked for a `%PDF-` header, and a markdown-mode `pdf` run that must fail with F1's message. `specs/ci.md`: the smoke line names the pdf case; the `make lint` line names the format check. `specs/paged-export.md`: the Defer entry gains "Done in `specs/action-formats.md`". `specs/milestones.md`: an m4.20 entry and its chain line. The changelog fragment (Shape). This spec: markers, Status, and a closing Decision log entry. `make pre-push`, then `make smoke-action`.
+`README.md`: a Formats section with F1's table (file mode, markdown mode, why) and F6's rule, a file-mode PDF quick start (`output: docs/roadmap.pdf`, `pages: auto`, `now: '-'`), the five input rows, the F2 inference rule, F4's sentence on dates. `action.yml` descriptions reviewed against the README. `scripts/smoke-action.mjs`: a file-mode `pdf` render with `page-size: letter`, checked for a `%PDF-` header, and a markdown-mode `pdf` run that must fail with F1's message. `specs/ci.md`: the smoke line names the pdf case; the `make lint` line names the format check. `specs/paged-export.md`: the Defer entry gains "Done in `specs/action-formats.md`". `specs/milestones.md`: an m4.20 entry and its chain line. The changelog fragment (Shape). This spec: markers, Status, and a closing Decision log entry. `make pre-push`, then `make smoke-action`.
 
 Done when: `make pre-push` and `make smoke-action` pass; `make lint` prints the new format count.
 
@@ -144,9 +151,9 @@ Done when: `make pre-push` and `make smoke-action` pass; `make lint` prints the 
 - **CLI format aliases** (`excel`, `powerpoint`, `ms-project`) in the `format` input. Trigger: an ask, or a workflow copied from CLI usage failing on one.
 - **The config file's `format` key in the action.** Trigger: an ask. It needs a rule for which wins between the key and the output extension, and markdown mode would need the key to name its images.
 - **A link mode for paged and binary formats in markdown mode** (each block gets a `[Download PDF](...)` line in its marker). Trigger: an ask naming the use.
-- **An auto-format mode** (`format: nowline` rewriting `.nowline` files to canonical form). Trigger: an ask; it belongs with a format-check story, not with rendering.
+- **In-place formatting** (`format: nowline` rewriting a `.nowline` file to canonical form, which F6 refuses). Trigger: the printer keeping comments, then an ask.
 
 ## Open questions
 
-- **Q1. Which formats file mode renders.** (a) Every CLI format but `nowline` (Recommended): the action adds nothing per format, every exporter is deterministic, and the lint keeps it in step with the CLI. (b) Documents only (`pdf`, `pptx`, `xlsx`, `msproj`), leaving `html`, `mermaid`, `json` as exceptions until asked: smaller README, but three exceptions whose only reason is "not asked". (c) `pdf` and `pptx` only, as the Defer entry said: `--start` stays an exception. Answered: (a), 2026-12-16.
-- **Q2. What markdown mode does with a non-image format.** (a) Reject it before the CLI install with a message pointing at file mode (Recommended): F1's reasons; reversible. (b) Render the file and write a link in the marker instead of an image: a new marker shape and a per-block document nobody has asked for. (c) Render SVG and warn: hides a misconfiguration.
+- **Q1. Which formats file mode renders.** (a) Every CLI format but `nowline` (Recommended): the action adds nothing per format, every exporter is deterministic, and the lint keeps it in step with the CLI. (b) Documents only (`pdf`, `pptx`, `xlsx`, `msproj`), leaving `html`, `mermaid`, `json` as exceptions until asked: smaller README, but three exceptions whose only reason is "not asked". (c) `pdf` and `pptx` only, as the Defer entry said: `--start` stays an exception. Answered: (a), 2026-12-16, then widened by the Owner the same day to every format, `nowline` included, behind an output-is-input guard (F6).
+- **Q2. What markdown mode does with a non-image format.** (a) Reject it before the CLI install with a message pointing at file mode (Recommended): F1's reasons; reversible. (b) Render the file and write a link in the marker instead of an image: a new marker shape and a per-block document nobody has asked for. (c) Render SVG and warn: hides a misconfiguration. Answered: (a), 2026-12-16.
