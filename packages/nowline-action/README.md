@@ -3,7 +3,9 @@
 GitHub Action that renders [Nowline](https://github.com/lolay/nowline)
 roadmap diagrams in CI. Two modes:
 
-- **File mode** — render a single `.nowline` file to SVG or PNG.
+- **File mode** — render a single `.nowline` file to any format the CLI
+  writes: SVG, PNG, PDF, PowerPoint, Excel, MS Project, HTML, Mermaid,
+  JSON or `.nowline`. See [Formats](#formats).
 - **Markdown mode** — scan markdown files for ` ```nowline ` fenced
   code blocks, render each one, and insert / refresh an image
   reference adjacent to the block.
@@ -47,6 +49,28 @@ Then in `README.md`:
 ![Roadmap](docs/roadmap.svg)
 ```
 
+## Quick start (PDF)
+
+```yaml
+- uses: lolay/nowline-action@v0
+  with:
+      mode: file
+      input: docs/roadmap.nowline
+      output: docs/roadmap.pdf
+      pages: auto
+      now: '-'
+
+- uses: stefanzweifel/git-auto-commit-action@v5
+  with:
+      commit_message: 'render roadmap pdf [skip ci]'
+      file_pattern: 'docs/roadmap.pdf'
+```
+
+The format comes from the output's extension (`.pdf`), so `format` is
+optional. `pages: auto` splits a roadmap too long for one page across
+pages; add `page-size`, `orientation` and `margin` to taste. The
+[Formats](#formats) section lists the rest.
+
 ## Quick start (markdown mode + auto-commit)
 
 ```yaml
@@ -68,6 +92,52 @@ file's directory; `./.nowline/nowline-<slug>.svg` for markdown at the
 repo root), and inserts an image reference below the block. Subsequent
 runs idempotently refresh the rendered image without duplicating the
 markdown.
+
+## Formats
+
+File mode renders every format the CLI writes. Markdown mode embeds each
+block as an image, so it renders `svg` and `png` only.
+
+| `format` | File mode | Markdown mode | What it is for |
+| -------- | --------- | ------------- | -------------- |
+| `svg`    | yes | yes | The default image; GitHub renders it inline. |
+| `png`    | yes | yes | For viewers that won't render SVG. |
+| `pdf`    | yes | no  | A printable or attachable report. Paged with `pages: auto`. |
+| `pptx`   | yes | no  | A deck kept current for a review meeting; opens in PowerPoint and Slides. |
+| `xlsx`   | yes | no  | The roadmap as rows for stakeholders who live in a spreadsheet. |
+| `msproj` | yes | no  | MS Project XML for a PMO import; set `start` to pin its start date. |
+| `html`   | yes | no  | A self-contained page to publish with GitHub Pages. |
+| `mermaid` | yes | no | A `.md` holding a Mermaid gantt, which GitHub renders natively; a lossy but dependency-free view. |
+| `json`   | yes | no  | The AST, for a downstream build (a docs site, a dashboard) that shouldn't parse the DSL. |
+| `nowline` | yes | no | Converts a JSON AST (`input` ending in `.json`) into a `.nowline` file to commit. |
+
+Names are the canonical ones: `msproj`, not `ms-project`. When `format`
+is empty, file mode takes it from the `output` extension as the CLI does
+(`.svg`, `.png`, `.pdf`, `.html` or `.htm`, `.md` or `.markdown` for
+mermaid, `.xlsx`, `.pptx`, `.json`, `.nowline`), else `svg`. An
+`output` ending in `.xml` with no `format` fails the run, as in the CLI:
+MS Project output needs `format: msproj`. Markdown mode with
+no `format` renders `svg`, and any other format fails the run before the
+CLI is installed, with a pointer to file mode.
+
+File mode never writes over its own input: if `output` resolves to the
+`input` file (the same path, a symlink to it or a hard link), the run fails
+before it renders. It matters most for `nowline` and `json` output, which
+would otherwise rewrite the source and drop its comments.
+
+`pages`, `orientation`, `page-size` and `margin` apply to `pdf` (and
+`page-size` and `margin` to `pptx`); the action rejects them with any other
+format, and `orientation` or `pages` with `pptx`, as the CLI does. Left
+empty, the config file's `pdf:` and `pptx:` blocks apply.
+
+Dates in the output (a PDF's creation date, a workbook's `created`, a
+deck's core properties) come from the render's "today", the `now` input.
+Pin `now` to a date, or `-`, for any output you commit, whatever its
+format.
+
+Fonts need no setting: PDF and PNG use the bundled DejaVu pair unless
+the workflow asks for another (`font-sans`, `use-system-fonts`, the config
+file). `headless: true` forces the bundled pair whatever the config says.
 
 ## Open a pull request instead of committing
 
@@ -196,11 +266,11 @@ else the same names in the runner user's config directory
 | Input          | Description                                                                                | Default            |
 | -------------- | ------------------------------------------------------------------------------------------ | ------------------ |
 | `mode`         | `file` or `markdown`                                                                       | `file`             |
-| `input`        | Path to the `.nowline` file (file mode only; required)                                     | —                  |
+| `input`        | Path to the `.nowline` file (file mode only; required). A `.json` AST is read too, to render as `nowline` | —                  |
 | `output`       | Output path for the rendered diagram (file mode only; required)                            | —                  |
 | `files`        | Glob pattern for markdown files to scan (markdown mode)                                    | `**/*.md`          |
 | `output-dir`   | Directory where markdown-mode rendered images are written, relative to the repo root       | `.nowline/`        |
-| `format`       | `svg` or `png`                                                                             | `svg`              |
+| `format`       | File mode: `svg`, `png`, `pdf`, `pptx`, `xlsx`, `msproj`, `html`, `mermaid`, `json` or `nowline`. Markdown mode: `svg` or `png`. Empty infers it from `output`'s extension in file mode, then `svg`. See [Formats](#formats). | (empty)            |
 | `config`       | Path to a config file, relative to the repo root (`--config`); a missing file fails the run. Empty finds `.config/nowline/config.yaml` or `.config/nowline.yaml` at the repo root and passes it to every render (see [Config file](#config-file)). | (empty) |
 | `theme`        | `light`, `dark`, or `grayscale` (`greyscale` alias). Empty follows the config file's theme, then the CLI's own default, `light`; a value overrides the config file. | (empty)            |
 | `now`          | `-` hides the now-line; a date pins it (`YYYY-MM-DD` or an ISO 8601 instant). Empty draws today, so the image changes daily. | (empty)            |
@@ -220,8 +290,14 @@ else the same names in the runner user's config directory
 | `include-root` | Read includes only from inside this directory (`--include-root`), relative to the repo root. | (empty) |
 | `font-sans`    | Sans font for PNG (`--font-sans`): a TTF/OTF path relative to the repo root, or an alias such as `dejavu`. | (empty) |
 | `font-mono`    | Mono font for PNG (`--font-mono`): a path relative to the repo root, or an alias. | (empty) |
+| `page-size`    | Page or slide size (`--page-size`; pdf and pptx): a PDF paper name such as `letter` or `a4`, or a slide size such as `16:9`. Empty follows the config file's `pdf:` or `pptx:` block, then the CLI default. | (empty) |
+| `orientation`  | `portrait`, `landscape` or `auto` (`--orientation`; pdf only). | (empty) |
+| `margin`       | Page margin (`--margin`; pdf and pptx): one to four lengths, or a named PowerPoint margin. | (empty) |
+| `pages`        | `1` or `auto` (`--pages`; pdf only): fit one page, or split across pages. | (empty) |
+| `min-text-size` | Text-size floor in points (`--min-text-size`; pdf with `pages: auto`, and pptx): the smallest regular text before the export splits across pages or slides. Empty follows the config file's `pdf:` or `pptx:` block, then the CLI default (6 pt, 8 pt). | (empty) |
+| `start`        | Project start date (`--start`; MS Project output only), `YYYY-MM-DD`. | (empty) |
 
-Every render flag of the CLI is an input here, named exactly as the flag, except the ones that don't apply to an action that renders SVG and PNG (`--page-size`, `--orientation`, `--margin`, `--pages`, `--min-text-size`, `--start`) or belong to another mode (`--serve`, `--mcp`, `--init` and their options, `--print-config`, `--init-config`, `--help`, `--dry-run`, logging). `make lint` checks that against the CLI's flag list, so a new render flag can't ship without an input or a stated reason. Each input is passed only when set, so an older `cli-version` never sees a flag it doesn't know. Path inputs resolve against the repo root even in markdown mode, where the CLI runs from the markdown file's directory.
+Every render flag of the CLI is an input here, named exactly as the flag, except the ones that belong to another mode (`--serve`, `--mcp`, `--init` and their options, `--print-config`, `--init-config`, `--help`, `--dry-run`, logging). `make lint` checks that against the CLI's flag list, and the format list against the CLI's output formats, so a new render flag or format can't ship without an input, a place in the table above, or a stated reason. Each input is passed only when set, so an older `cli-version` never sees a flag it doesn't know. Path inputs resolve against the repo root even in markdown mode, where the CLI runs from the markdown file's directory.
 
 ## Outputs
 
