@@ -468,6 +468,7 @@ describe('buildCliArgs', () => {
         locale: undefined,
         width: undefined,
         nonWorking: undefined,
+        until: undefined,
         showLinks: true,
         strict: false,
         assetRoot: undefined,
@@ -485,6 +486,32 @@ describe('buildCliArgs', () => {
                 /--(page-size|orientation|margin|font-sans|font-mono|headless|scale|start)\b/,
             );
         }
+    });
+
+    describe('--until', () => {
+        const withUntil = (format: ExportTarget['format']) =>
+            buildCliArgs(target(format), 'plan.nowline', `out.${format}`, UNSET, {
+                ...RESOLVED,
+                until: new Date(Date.UTC(2026, 5, 30)),
+            });
+
+        it('passes the resolved cutoff to every drawn format', () => {
+            for (const format of ['svg', 'png', 'pdf', 'pptx', 'html'] as const) {
+                expect(withUntil(format), format).toEqual(
+                    expect.arrayContaining(['--until', '2026-06-30']),
+                );
+            }
+        });
+
+        it('leaves it off the formats the CLI refuses it for', () => {
+            for (const format of ['xlsx', 'msproj', 'mermaid', 'json'] as const) {
+                expect(withUntil(format), format).not.toContain('--until');
+            }
+        });
+
+        it('passes nothing when no cutoff is set', () => {
+            expect(args('svg', UNSET)).not.toContain('--until');
+        });
     });
 
     it('passes the pptx settings to pptx, and nothing else for it', () => {

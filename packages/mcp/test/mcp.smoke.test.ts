@@ -22,6 +22,7 @@ import {
     parsePreviewFromContent,
     toNonWorkingOverride,
     toNowOverride,
+    toUntilDate,
 } from '../src/ui/payload.js';
 import { type Connected, connectEra, ERAS } from './support/connect.js';
 
@@ -2121,6 +2122,24 @@ for (const era of ERAS) {
                 } finally {
                     await cleanup();
                 }
+            });
+
+            it('parsePreviewFromArguments carries a date until and drops "-" or anything else', () => {
+                expect(
+                    parsePreviewFromArguments({ source: NW_PLAIN, until: '2026-02-20' })?.until,
+                ).toBe('2026-02-20');
+                expect(
+                    parsePreviewFromArguments({ source: NW_PLAIN, until: '-' })?.until,
+                ).toBeUndefined();
+                expect(
+                    parsePreviewFromArguments({ source: NW_PLAIN, until: 7 })?.until,
+                ).toBeUndefined();
+            });
+
+            it('toUntilDate reads a payload until as UTC midnight', () => {
+                expect(toUntilDate('2026-02-20')?.toISOString()).toBe('2026-02-20T00:00:00.000Z');
+                expect(toUntilDate(undefined)).toBeUndefined();
+                expect(toUntilDate('soon')).toBeUndefined();
             });
 
             it('parsePreviewFromArguments maps nonWorking and drops anything but hide or show', () => {

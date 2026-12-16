@@ -25,6 +25,7 @@ const SETTINGS: PreviewSettings = {
     strict: false,
     showLinks: true,
     width: 0,
+    until: '',
     assetRoot: '',
 };
 
@@ -152,6 +153,62 @@ describe('resolvePreviewOptions: width', () => {
 
     it('keeps ignoring a bad rc theme without a row', () => {
         expect(resolve({ rc: { theme: 'sepia' } }).problems).toEqual([]);
+    });
+});
+
+describe('resolvePreviewOptions: until', () => {
+    it('is unset by default, so the whole roadmap is drawn', () => {
+        expect(resolve().until).toBeUndefined();
+        expect(resolve({ settings: { until: '  ' } }).until).toBeUndefined();
+    });
+
+    it('takes the setting as a UTC midnight date', () => {
+        expect(resolve({ settings: { until: '2026-06-30' } }).until).toEqual(
+            new Date(Date.UTC(2026, 5, 30)),
+        );
+    });
+
+    it('defers to the config file when the setting is untouched, bare or quoted', () => {
+        expect(resolve({ rc: { until: '2026-06-30' } }).until).toEqual(
+            new Date(Date.UTC(2026, 5, 30)),
+        );
+        // js-yaml hands over an unquoted date as a Date.
+        expect(resolve({ rc: { until: new Date('2026-06-30T00:00:00Z') } }).until).toEqual(
+            new Date(Date.UTC(2026, 5, 30)),
+        );
+    });
+
+    it('lets the setting beat the config file, and "-" clear it', () => {
+        const rc = { until: '2026-06-30' };
+        expect(resolve({ settings: { until: '2026-03-31' }, rc }).until).toEqual(
+            new Date(Date.UTC(2026, 2, 31)),
+        );
+        expect(resolve({ settings: { until: '-' }, rc }).until).toBeUndefined();
+    });
+
+    it('reports a setting that is not a calendar date and shows the whole roadmap', () => {
+        for (const until of ['2026-02-30', 'June', '2026-6-30']) {
+            const options = resolve({ settings: { until } });
+            expect(options.until).toBeUndefined();
+            expect(options.problems).toHaveLength(1);
+            expect(options.problems[0]).toMatchObject({ severity: 'warning', file: '' });
+            expect(options.problems[0]?.message).toContain(
+                `Invalid nowline.preview.until "${until}"`,
+            );
+            expect(options.problems[0]?.message).toContain('The preview shows the whole roadmap');
+        }
+    });
+
+    it('reports a bad config file value, pointing at the file', () => {
+        const options = resolve({ rc: { until: 'soon' }, rcPath: '/repo/.config/nowline.yaml' });
+        expect(options.until).toBeUndefined();
+        expect(options.problems[0]).toMatchObject({ file: '/repo/.config/nowline.yaml' });
+        expect(options.problems[0]?.message).toContain('Invalid config until "soon"');
+    });
+
+    it('does not report a bad config value the setting overrides', () => {
+        const options = resolve({ settings: { until: '2026-06-30' }, rc: { until: 'soon' } });
+        expect(options.problems).toEqual([]);
     });
 });
 

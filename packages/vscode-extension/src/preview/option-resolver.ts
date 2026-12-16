@@ -5,9 +5,11 @@ import {
     type NowlineRc,
     type OptionError,
     type OptionLayer,
+    type OptionSpec,
     rcLayer,
     resolveOptions,
     SURFACE_OPTION_SPECS,
+    UNTIL_SPEC,
 } from '@nowline/config';
 import { parseIsoDate } from '@nowline/core/internal';
 import {
@@ -43,13 +45,19 @@ export interface ResolvedRenderOptions {
      * `'file'`.
      */
     nonWorking: NonWorkingDisplay | undefined;
+    /**
+     * The last day the preview and the drawn exports show (UTC midnight,
+     * inclusive), from `nowline.preview.until` over the config file's
+     * `until:`; `undefined` shows the whole roadmap (specs/render-cutoff.md).
+     */
+    until: Date | undefined;
     showLinks: boolean;
     strict: boolean;
     assetRoot: string | undefined;
     /**
      * Options whose value was rejected and replaced by the default, as rows
      * for the preview's diagnostic table (specs/surface-options.md §7,
-     * decision 4). Today only `width`; a theme from the config file that the
+     * decision 4). `width` and `until`; a theme from the config file that the
      * schema rejects is still ignored without a row.
      */
     problems: DiagnosticRow[];
@@ -79,31 +87,43 @@ export interface ResolveContext {
 const SCHEMA_SPECS = {
     theme: SURFACE_OPTION_SPECS.theme,
     width: SURFACE_OPTION_SPECS.width,
+    // `null` is the parsed `-`: no cutoff even where the config file sets one.
+    until: UNTIL_SPEC as OptionSpec<Date | null>,
     assetRoot: ASSET_ROOT_SPEC,
 };
 type SchemaKey = keyof typeof SCHEMA_SPECS;
 
-const WIDTH_SETTING = 'nowline.preview.width';
+/** The options whose rejected value is reported, with what the preview does instead. */
+const PROBLEM_FALLBACK: Partial<Record<SchemaKey, string>> = {
+    width: 'The preview fits its content instead.',
+    until: 'The preview shows the whole roadmap instead.',
+};
 
 /**
- * The width setting as a layer. `0` is the setting's "unset" (its default), so
- * it is left out and the rc width can apply; any other value goes through the
- * schema's rule, so `100` is an error rather than a silent ignore.
+ * The width and until settings as a layer. `0` is the width's "unset" (its
+ * default) and an empty string the until's, so each is left out and the rc
+ * value can apply; any other value goes through the schema's rule, so `100`
+ * is an error rather than a silent ignore.
  */
 function settingLayer(settings: PreviewSettings): OptionLayer<SchemaKey> {
     return {
         source: (key) => ({ kind: 'setting', name: `nowline.preview.${key}` }),
-        values: { width: settings.width === 0 ? undefined : settings.width },
+        values: {
+            width: settings.width === 0 ? undefined : settings.width,
+            until: settings.until.trim() === '' ? undefined : settings.until.trim(),
+        },
     };
 }
 
 /** A row for the diagnostic table; the preview still renders, so it is a warning. */
-function widthProblemRow(error: OptionError<SchemaKey>, rcPath: string | undefined): DiagnosticRow {
-    const name = error.source.kind === 'rc' ? 'config width' : WIDTH_SETTING;
+function problemRow(error: OptionError<SchemaKey>, rcPath: string | undefined): DiagnosticRow {
+    const name =
+        error.source.kind === 'rc' ? `config ${error.key}` : `nowline.preview.${error.key}`;
     return {
         severity: 'warning',
         code: 'invalid-option',
-        message: `Invalid ${name} "${String(error.raw)}": ${error.detail}. The preview fits its content instead.`,
+        message:
+            `Invalid ${name} "${String(error.raw)}": ${error.detail}. ${PROBLEM_FALLBACK[error.key] ?? ''}`.trimEnd(),
         // A bad config value opens the config file; a setting has no file to open.
         file: error.source.kind === 'rc' ? (rcPath ?? '') : '',
         line: 1,
@@ -144,12 +164,13 @@ export function resolvePreviewOptions(ctx: ResolveContext): ResolvedRenderOption
             ctx.toolbarOverrides?.nonWorking,
             ctx.settings.nonWorking,
         ),
+        until: values.until ?? undefined,
         showLinks: resolveShowLinks(ctx),
         strict: ctx.settings.strict,
         assetRoot: resolveAssetRoot(ctx, values.assetRoot),
         problems: errors
-            .filter((error) => error.key === 'width')
-            .map((error) => widthProblemRow(error, ctx.rcPath)),
+            .filter((error) => error.key === 'width' || error.key === 'until')
+            .map((error) => problemRow(error, ctx.rcPath)),
     };
 }
 
