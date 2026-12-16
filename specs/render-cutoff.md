@@ -1,6 +1,6 @@
 # Stop a render at a date
 
-Status: #427 merged 2026-12-16. #428 (MCP and VS Code) has `main` merged in (`1d9a4e7`), CI running. Owner: needed to merge #428 once it's green.
+Status: #427 merged 2026-12-16; #428 green on every cell (`2211bcc`), no conflict. Owner: needed to merge #428, which ends the run.
 Run branch: `run/render-cutoff`
 Root: [godwit](https://claude.ai/code/session_01U87if84ed96WxK8TX1sdqY)
 Handle: godwit
@@ -160,7 +160,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | #427 | `feature/m4.21-render-cutoff` | `main` | m1.s1-s6 | `[study]` | merged 2026-12-16 | godwit root |
-| 2 | #428 | `feature/m4.21-cutoff-surfaces` | `main` (was PR 1's branch) | m2.s1-s3 | `[check]` | ready, `main` merged in | godwit root |
+| 2 | #428 | `feature/m4.21-cutoff-surfaces` | `main` (was PR 1's branch) | m2.s1-s3 | `[check]` | ready, CI green | godwit root |
 
 PR 1 is the feature end to end on the CLI: layout, renderer, kernel, the flag, the config key and the action input (the action rides here because the flag-parity lint in `make lint` fails a new flag without an input or an exception). PR 2 adds MCP and VS Code. PR 1 is `[study]`: new geometry over every positioned entity, and a visual change.
 
@@ -200,11 +200,12 @@ Found by m1.s1's design check (2026-12-16), against the code at `9d9fa9b`. They 
 - **m1.s6, the corpus and the gallery.** The corpus test covers all 86 fixtures directly under `examples/` and `tests/`, about 4 s; the render manifest takes an `until` per entry (`render-pool.mjs` passes `--until`), so `tests/cutoff-crossings.nowline` builds and shows cut in the gallery.
 - **m1.s6 fix, in-bar captions on a clipped bar** (`50950b7`). The new fixture showed a clipped bar's in-bar caption keeping its full-width wrap and running under the status dot, which moves to the cut. An in-bar caption is now refitted to the visible width with the fitter placement uses (line 1 keeps the dot and footnote reserve), and ellipsized when the lines the bar has don't hold it; only a spilled caption overhangs the cut, as D3 step 4 says. The meta line isn't wrapped or truncated, as uncut. The corpus test asserts line 1 clears the dot for every clipped in-bar bar, skipping bars too narrow for one letter and an ellipsis.
 - **PR 1 CI, the embed's size.** PR 1's first push failed the embed bundle-size gate: 206.17 KB gzipped against 202 KB (`main` 201.42 KB). The embed doesn't offer `until` (Defer), so `bundle.mjs` gained an embed-only `stub-layout-cut` that passes the no-cut path through and throws on any cut, plus two Langium leftovers from the review doc's "Next levers" (the hydrator, vscode-jsonrpc's `ResponseError`); `check-size.mjs` asserts each stub held and `bundle-parity.test.ts` holds embed renders byte-identical. 201.15 KB after PR 1, 201.21 KB after PR 2; the 200 KB the review doc owes is still 1.15 KB away. Retrospective: `make pre-push` didn't run the gate, so it now runs `make bundle-size` when an embed-bundled package changes (`scripts/bundle-size-affected.sh`, `EMBED_PACKAGES` in the Makefile).
+- **#428 CI, a slow test.** `export-until.test.ts` "cuts every drawn format" (from m1.s4, merged in #427) made twelve renders in one test and timed out on macOS at 5.18 s against Vitest's 5 s default. #428 splits it into one test per format (`2211bcc`), assertions unchanged.
 - **s3, edge stubs.** The stub path isn't in `edges.ts` or keyed on x: it is `page.ts` `pageEdge`/`clipPrefix`/`crossAt` (`:487-560`), clipping on y, and `renderEdge` always draws a head (`edges.ts:36-61`). s2 clips the waypoints and adds `head: 'none'` (`types.ts:1154`); s3 makes `renderEdge` skip the head in both the single-page and paged paths.
 
 ## Check-in queue
 
-- #428 (2026-12-16): #427 merged; `main` is merged into #428 (one conflict, m4.21's status sentence in `milestones.md`, kept as implemented) and `make pre-push` is green. Merge #428 once its CI is green on `1d9a4e7`.
+- #428 (2026-12-16): ready to merge. `main` is merged in (one conflict, m4.21's status sentence in `milestones.md`, kept as implemented); CI gate, Changelog, embed size and the macOS and Windows cells are green on `2211bcc`. Merging it ends the run. Until it merges, `main`'s `export-until.test.ts` "cuts every drawn format" can time out on macOS (5.18 s against 5 s); #428 splits it per format.
 
 ## Steps
 
