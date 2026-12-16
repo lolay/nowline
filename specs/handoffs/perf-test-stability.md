@@ -1,6 +1,6 @@
 # Stable perf checks
 
-Status: approved 2026-12-16, not started. Owner: not needed. Branch: `claude/optimistic-lamport-vk53vb`.
+Status: done 2026-12-16, PR next. Owner: not needed. Branch: `claude/optimistic-lamport-vk53vb`.
 Handle: plover
 Budget: about $4 for the run (API-equivalent). Spent: none.
 
@@ -66,11 +66,11 @@ Chosen: this session (Execute), Opus high (2026-12-16)
 
 ## Steps
 
-### ⬜ m1 - Perf checks that don't flake
+### ✅ m1 - Perf checks that don't flake
 
 One PR, `[check]`, no risk tags, label `no-changelog`.
 
-#### ⬜ s1 - [exec] Work-count gate for layout
+#### ✅ s1 - [exec] Work-count gate for layout
 
 Add `packages/layout/test/layout-work.test.ts`: `vi.mock('../src/text-measure.js')`
 with `importOriginal`, wrapping `estimateTextWidth`, `ellipsizeToWidth` and
@@ -85,7 +85,7 @@ layouts (deterministic, no hidden cache making the second one cheaper). If
 from `text-measure.ts` and log it as a deviation. Done when the layout suite
 passes.
 
-#### ⬜ s2 - [exec] Wall-clock check runs alone
+#### ✅ s2 - [exec] Wall-clock check runs alone
 
 Exclude `**/perf.test.ts` from `vitest.config.ts` (same comment style as the
 determinism and e2e exclusions); add `vitest.perf.config.ts`; add `perf:` to
@@ -97,7 +97,7 @@ count covers them. Update the comment in `perf.test.ts` (why it runs alone,
 what it does and doesn't catch). Done when `make perf` passes and
 `make test` no longer runs `perf.test.ts`.
 
-#### ⬜ s3 - [exec] Prove it, document it
+#### ✅ s3 - [exec] Prove it, document it
 
 Deliberate slowdown: call `new RoadmapNode().place(...)` twice in
 `layoutRoadmap`, run the layout suite (expect s1 to fail with about 2x the

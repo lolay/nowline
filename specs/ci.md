@@ -32,7 +32,7 @@ On a PR, a docs-only change skips every job in that table except `changes`, the 
 
 `changelog.yml` reads the PR's labels from the API, not the event payload, and has no concurrency group. A PR opened and labelled within a second starts two runs; cancelling one left a cancelled run as the latest `Changelog` result, and the required check then blocked the merge.
 
-`make ci` is lint (Biome, then the GitHub Action's flag-parity check, which needs no build), build, typecheck and test, and equals `make pre-commit`, so a local gate run matches the canonical cell exactly. `make ci-platform` is `build-fast` plus the Vitest suites, with no lint, typecheck or render.
+`make ci` is lint (Biome, then the GitHub Action's flag-parity check, which needs no build), build, typecheck, test and the wall-clock perf check (see [Performance checks](#performance-checks)), and equals `make pre-commit`, so a local gate run matches the canonical cell exactly. `make ci-platform` is `build-fast` plus the Vitest suites, with no lint, typecheck or render.
 
 Before a push, an agent runs `make pre-push`, not `make ci`: lint, `build-fast`, typecheck, and the Vitest suites of the packages the branch changed plus their dependents (`scripts/test-affected.sh`, which runs every suite when a change outside `packages/` could feed a test). CI runs the full gate on every push anyway, so running all of it locally first only doubled the wait; the checks kept are the ones that fail a push most often and cost seconds.
 
@@ -139,6 +139,13 @@ Every push to `main` and every push to a same-repo PR publishes its rendered `ex
 ## Node versions
 
 Every OS runs Node 26, the dev and CI major pinned in `.nvmrc`. One extra Linux cell runs Node 22, the published consumer floor (`engines.node: ">=22"`). The floor cell exists only on Linux: the macOS and Windows cells are there to catch OS-specific issues, not Node regressions. The two-tier policy is in [`CONTRIBUTING.md` § Toolchain & Supported Versions](../CONTRIBUTING.md#toolchain--supported-versions).
+
+## Performance checks
+
+Two checks guard layout speed, split by what a shared runner can measure reliably.
+
+- **Work count, every cell.** `packages/layout/test/layout-work.test.ts` counts the text measurements one layout of `examples/long.nowline` makes and fails over a ceiling (today's count plus 20%). The count depends only on the input, so it is the same on every OS, Node version and load, and repeated work (a second layout pass, a measurement moved inside a loop) raises it in proportion. A change that legitimately adds measurements raises the ceiling in the same PR.
+- **Wall-clock budget, canonical cell only.** `make perf` times layout and render against a 100 ms budget, fastest of 15 warm samples, as the last step of `make ci`. It used to run inside `pnpm -r test`, where every package's suite shares the runner's cores: on #416 all 15 layout samples on both Linux cells came in over budget for a layout that takes about 12 ms on a quiet machine. Run alone, it catches a gross slowdown that makes no extra calls (a slow regex, a deep clone per node). It is too loose to catch a 2x change; the work count is what catches that. `ci-platform` and `pre-push` don't run it.
 
 ## Cost
 
