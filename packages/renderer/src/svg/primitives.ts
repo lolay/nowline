@@ -43,7 +43,7 @@ export function fontAttrs(
     };
 }
 
-function strokeDash(style: ResolvedStyle): string | undefined {
+export function strokeDash(style: ResolvedStyle): string | undefined {
     if (style.border === 'dashed') return '4 3';
     if (style.border === 'dotted') return '1 3';
     return undefined;
@@ -139,4 +139,96 @@ export function intersectBox(a: BoundingBox, b: BoundingBox): BoundingBox | unde
     const y2 = Math.min(a.y + a.height, b.y + b.height);
     if (x2 <= x1 || y2 <= y1) return undefined;
     return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
+}
+
+/**
+ * The open stroke of a box cut on the right (specs/render-cutoff.md D4): the
+ * top edge, the left side (its corners rounded to `r` when `leftRound`) and
+ * the bottom edge, with nothing on the right. It runs from the top-right
+ * corner round to the bottom-right one.
+ */
+export function openRightPath(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number,
+    leftRound = true,
+): string {
+    const rl = leftRound ? r : 0;
+    const arc = (ex: number, ey: number): string =>
+        rl > 0 ? ` A${num(rl)} ${num(rl)} 0 0 0 ${num(ex)} ${num(ey)}` : '';
+    return (
+        `M${num(x + w)} ${num(y)}` +
+        ` H${num(x + rl)}` +
+        arc(x, y + rl) +
+        ` V${num(y + h - rl)}` +
+        arc(x + rl, y + h) +
+        ` H${num(x + w)}`
+    );
+}
+
+/** A box's fill with the right corners square and no stroke at all. */
+export function openRightFillPath(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number,
+    leftRound = true,
+): string {
+    return `${openRightPath(x, y, w, h, r, leftRound)} Z`;
+}
+
+/**
+ * A bar cut on the right, as `rectFrame` draws a whole one: its fill with
+ * square right corners and no stroke, then the open stroke (top, left,
+ * bottom) over it. `leftRound` is false for a stretch that faces a gap on
+ * the left. The fill carries `extra` (the shadow filter).
+ */
+export function openRightFrame(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    style: ResolvedStyle,
+    leftRound: boolean,
+    extra: Record<string, string | number | undefined | null | boolean> = {},
+): string {
+    const r = Math.min(CORNER_RADIUS_PX[style.cornerRadius] ?? 4, h / 2, w / 2);
+    return (
+        tag('path', {
+            d: openRightFillPath(x, y, w, h, r, leftRound),
+            fill: style.bg === 'none' ? 'transparent' : style.bg,
+            stroke: 'none',
+            ...extra,
+        }) +
+        tag('path', {
+            d: openRightPath(x, y, w, h, r, leftRound),
+            fill: 'none',
+            stroke: style.fg,
+            'stroke-width': 1,
+            'stroke-dasharray': strokeDash(style) ?? null,
+        })
+    );
+}
+
+/**
+ * A plain rectangle cut on the right (a container body, a lane band, an
+ * overrun tint): `fill` attributes on a square-cornered closed path with no
+ * stroke, and when `stroke` is given its open stroke over it.
+ */
+export function openRightRect(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    fill: Record<string, string | number | null>,
+    stroke?: Record<string, string | number | null>,
+): string {
+    const d = openRightPath(x, y, w, h, 0);
+    return (
+        tag('path', { d: `${d} Z`, ...fill, stroke: 'none' }) +
+        (stroke ? tag('path', { d, fill: 'none', ...stroke }) : '')
+    );
 }

@@ -171,7 +171,7 @@ export function renderIncludeRegion(
     // background), so its `before:` overrun is painted here, under its
     // children, as `renderSwimlaneBg` paints a host lane's.
     const laneOverruns = r.nestedSwimlanes
-        .map((s) => renderOverrunTint(s.overflowBox, palette))
+        .map((s) => renderOverrunTint(s.overflowBox, palette, s.cutRight === true))
         .join('');
     // Nested swimlanes (laid out by buildIncludeRegions against the parent's timeline).
     const nested = r.nestedSwimlanes
@@ -191,7 +191,7 @@ export function renderIncludeRegion(
 
     return tag(
         'g',
-        { 'data-layer': 'include' },
+        { 'data-layer': 'include', 'data-cut': r.cutRight ? 'right' : null },
         region +
             bandsUnder +
             waveUnder +
