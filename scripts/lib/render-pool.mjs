@@ -31,11 +31,12 @@ export function assertCliBuilt({ repoRoot, cliPath }) {
 }
 
 // One render: `source` and `out` are repo-relative.
-// An entry may carry `until` (a YYYY-MM-DD date), so a fixture that is about
-// the cut shows up cut in the build and in the review gallery.
-export function renderJob({ cliPath, slug, source, out, theme, now, until }) {
+// An entry may carry `from` and `until` (YYYY-MM-DD dates), so a fixture that
+// is about the cut shows up cut in the build and in the review gallery.
+export function renderJob({ cliPath, slug, source, out, theme, now, from, until }) {
     const args = [cliPath, source, '-o', out, '--theme', theme];
     if (now) args.push('--now', now);
+    if (from) args.push('--from', from);
     if (until) args.push('--until', until);
     return { slug, source, label: `render ${slug} (${theme}) -> ${out}`, args };
 }
