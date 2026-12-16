@@ -1,6 +1,6 @@
 # Paged export refinements: include regions, footnote flow, a text-size floor
 
-Status: check-in, 2026-12-16 07:10 UTC. m1 built: PR 1 ([#425](https://github.com/lolay/nowline/pull/425)) is `ready` at `c32e08a`, every check green; m2 done and folded. The m1 boundary is the run's last check-in. Owner: needed, 4 items to walk.
+Status: check-in, 2026-12-16 07:10 UTC. m1 built: PR 1 ([#425](https://github.com/lolay/nowline/pull/425)) is `ready` at `c32e08a`, every check green; m2 done and folded. The m1 boundary is the run's last check-in. Owner: needed, 3 items to walk.
 Run branch: `run/paged-export-refinements`
 Root: session_01U87if8SBRziWcpL7wqmeNg https://claude.ai/code/session_01U87if8SBRziWcpL7wqmeNg
 Handle: kestrel
@@ -116,8 +116,8 @@ PR 1 and PR 2 touch different code and share only `specs/paged-export.md`. They 
 ### C5 The r4 review's log row and the unreviewed gap
 Kind: decision
 Rec: (a) log r4 with a note that 6a3c9d2..d3821b9 (104 commits, ~52.5k lines) was not reviewed, and leave the gap to the next full review (b) run an incremental review of 6a3c9d2..d3821b9 (about $10 on Opus) before logging, outside this run (c) leave r4 unlogged
-Outcome: pending
-Note:
+Outcome: decided (c), 2026-12-16
+Note: r4 gets no log row. Its register still ships in the closing PR (D8); the gap 6a3c9d2..d3821b9 stays for the next full review.
 
 ### C6 Merge PR 1 (#425)
 Kind: merge
