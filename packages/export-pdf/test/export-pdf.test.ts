@@ -276,7 +276,7 @@ describe('exportPdf — paged (specs/paged-export.md D7)', () => {
         [
             ...Buffer.from(pdf)
                 .toString('latin1')
-                .matchAll(/\/Type \/Page\n\/Parent[^]*?\/MediaBox \[([^\]]*)\]/g),
+                .matchAll(/\/Type \/Page\n\/Parent[\s\S]*?\/MediaBox \[([^\]]*)\]/g),
         ].map((m) => m[1]);
 
     it('one SVG in an array is byte-identical to the single-SVG call', async () => {

@@ -267,7 +267,7 @@ describe('exportPptx — paged (specs/paged-export.md D7)', () => {
         expect(decode(files['docProps/app.xml'])).toContain('<Slides>3</Slides>');
         // The background rect sits at the top margin (1,825,625 EMU) on every slide.
         for (const s of slides) {
-            expect(decode(files[s])).toMatch(/name="background"[^]*?<a:off x="\d+" y="1825625"\/>/);
+            expect(decode(files[s])).toMatch(/name="background"[\s\S]*?<a:off x="\d+" y="1825625"\/>/);
         }
     });
 
