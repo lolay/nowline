@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: running, 2026-12-16 22:25 UTC. PR 1's driver session_01U87if6wNYhZABX72Loj7nq has pushed m1.s2 to s6 (9 commits to `42cfdd4`, no PR yet) and is rendering the after images. PRs 2 and 4 stack on PR 1 once its review round finishes, PR 3 on PR 2. Next: `PR 1 reviewed`. Owner: not needed.
+Status: running, 2026-12-16 23:10 UTC. PR 1 (#431) reviewed at `14a77c0`, draft going to ready with its driver. Starting PR 2's driver (m2.s1, s2, s4) on `feature/m4.23-from-surfaces` cut from `1bae11c`; m2.s3 (embed) parked on its size budget (C2). PRs 3 and 4 stack on PR 2 once it is built. Next: `PR 2 built`. Owner: not needed until the check-in (C2 parks one step).
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
@@ -282,15 +282,17 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | - | session_01U87if6wNYhZABX72Loj7nq |
-| 2 | - | `feature/m4.23-from-surfaces` | `feature/m4.23-render-from` | m2.s1-s4 | `[check]` | - | |
+| 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | draft, reviewed at `14a77c0` (/code-review high: 5 findings, 2 fixed, 3 declined) | session_01U87if6wNYhZABX72Loj7nq |
+| 2 | - | `feature/m4.23-from-surfaces` | `feature/m4.23-render-from` | m2.s1-s4 | `[check]` | - | starting |
 | 3 | - | `feature/m4.23-window-controls` | `feature/m4.23-from-surfaces` | m3.s1-s3 | `[check]` | - | |
-| 4 | - | `feature/m4.23-split` | `feature/m4.23-render-from` | m4.s1-s4 | `[check]` | - | |
+| 4 | - | `feature/m4.23-split` | `feature/m4.23-from-surfaces` (was PR 1's branch, D3) | m4.s1-s4 | `[check]` | - | |
 
 ## Decision log
 
 - **D1, reversible: PR 1's driver reports `PR 1 reviewed` after its draft round's `/code-review`, not `built` before it.** PR 1 is `[study]`, so PRs 2 and 4 stack on it only once its review has finished (prs.md "Stacks" 1). Undo: none needed; the later PRs would just cut earlier.
 - **D2, reversible (PR 1's driver): the embed bundle brought back under budget by moving cut code behind stubs and dropping text.** PR 1 took the embed to 202.43 KB gzipped, over the unchanged 202 KB budget. `6aa78dd` moves the cut's layout helpers into `phases/cut.ts` (behind `stub-layout-cut`), the open-side shapes into a new `renderer/src/svg/cut-shapes.ts` behind a new `stub-renderer-cut-shapes`, and drops the English text of 25 warning and info codes the embed never surfaces (-1.74 KB); 199.84 KB now. m2.s3 un-stubs the cut for the embed and weighs it against this headroom. Undo: revert `6aa78dd`. PR 1. C1.
+- **D3, reversible: PR 4 stacks on PR 2, not PR 1.** m4.s3 edits the same files as m2.s1 and s2 (`packages/mcp/src/{server,schemas,options,capabilities}.ts`, `packages/vscode-extension/{package.json,src/export/*}`, `specs/{mcp,ide}.md`), so the two can't run side by side; PR 4 cuts from PR 2's built head instead of waiting for PR 2 to merge. Merge order stays 1, 2, 3, 4. Undo: cut PR 4 from PR 1's branch and resolve the MCP and VS Code files at restack.
+- **D4, reversible: PR 1's D4 choice is (a), the shifted scale.** s1 found five absolute-x reads (the lane-tab clamp in `swimlane-node.ts`, the marker estimate pack in `measure.ts`, the wave state origin in `place.ts`, f2's axis extension and `capTimeline`, the edge-routing lanes in `dependency-edges.ts`) and handled each; a corpus check holds every kept element at its full-render x minus one constant. Undo: none needed. PR 1.
 
 ## Deviations
 
@@ -302,6 +304,12 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 ### C1 The embed drops 25 diagnostic texts to stay under its size budget
 Kind: decision
 Rec: (a) keep D2: the embed never shows those codes' text, and the 2.16 KB it frees is what m2.s3 needs to un-stub the cut (b) restore the text and let m2.s3 park on the budget instead
+Outcome: pending
+Note:
+
+### C2 The embed's window costs about 6 KB against 2 KB of headroom
+Kind: decision
+Rec: (a) defer the embed's `from` and `until` (m2.s3) to the Defer list, trigger: a request from an embed user; PR 2 ships MCP, VS Code and the browser pipeline (b) raise the embed budget to about 206 KB and run m2.s3 as planned (c) a new step to load the cut as a separate lazy chunk, then m2.s3
 Outcome: pending
 Note:
 
@@ -354,6 +362,7 @@ MCP, VS Code settings, the browser pipeline and the embed take `from` in the sha
 `from` in `@nowline/browser`'s `renderSource` options; `nowline.preview.from` in `package.json`, `option-resolver.ts`, the preview payload (`preview-panel.ts`, `render-pipeline.ts`) and the export path (`export-targets.ts`, `in-process.ts`), drawn formats only, an untouched setting deferring to the config file; the errors as the preview's error over the last good render. Docs: `specs/ide.md`, `packages/vscode-extension/README.md`, its changelog fragment. Checks: `packages/vscode-extension/test/from.test.ts`, option-resolver and export-config tests, `packages/browser/test/pipeline.test.ts`.
 
 #### ⬜ s3 - [exec] Embed
+State: parked C2. Taking the cut out of the stub list measures about +6.0 KB gzipped against 2.14 KB of headroom after PR 1 (199.86 of 202 KB): about 3.9 KB over.
 
 Take the cut out of the bundle's stub list (`scripts/bundle.mjs`, `stub-layout-cut`) and measure the cost against `check-size.mjs`'s budget, recording it in `specs/handoffs/embed-bundle-size-review.md`; `from` and `until` in `initialize()` and `render()` (`index.ts`, `pipeline.ts`); `data-from` and `data-until` read by the auto-scan, winning over `initialize()`, with a `MutationObserver` re-rendering a diagram when either changes (`auto-scan.ts`); the errors shown as the embed's error block. Docs: `packages/embed/README.md`, `specs/embed.md`. Checks: `packages/embed/test/window.test.ts` (options, attributes, attribute change re-renders, the errors), the bundle-size gate. If the cut costs more than the budget's headroom, stop and park it for the Owner with the measured number.
 
