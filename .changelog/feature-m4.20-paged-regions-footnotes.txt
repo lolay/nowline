@@ -1,0 +1,3 @@
+```release-note:changed
+Paged PDF and pptx export fills the last lane page with footnotes entry by entry and continues on the next page under a repeated "Footnotes" header, instead of moving the whole panel; text size and the footnotes' own page count are unchanged (the repeated marker row of a broken region can add a slice). An include region broken across pages repeats its label tab and marker row (anchors and milestones) on each page and leaves its dashed border open at the cut.
+```
