@@ -42,6 +42,22 @@ export interface ViewportElements {
     nowLabel: HTMLElement;
     /** Calendar picker panel — populated by mount.ts on open. */
     nowPicker: HTMLElement;
+    /** From row (the start bound of the drawn window). */
+    fromRow: HTMLElement;
+    /** From sub-dropdown toggle. */
+    fromToggle: HTMLButtonElement;
+    /** Label span inside fromToggle — shows Start / formatted date. */
+    fromLabel: HTMLElement;
+    /** Calendar picker panel for From — populated by mount.ts on open. */
+    fromPicker: HTMLElement;
+    /** Until row (the end bound of the drawn window). */
+    untilRow: HTMLElement;
+    /** Until sub-dropdown toggle. */
+    untilToggle: HTMLButtonElement;
+    /** Label span inside untilToggle — shows End / formatted date. */
+    untilLabel: HTMLElement;
+    /** Calendar picker panel for Until — populated by mount.ts on open. */
+    untilPicker: HTMLElement;
     /** Non-working-days sub-dropdown toggle (File / Hide / Show). */
     nonWorkingToggle: HTMLButtonElement;
     /** Non-working-days sub-dropdown list. */
@@ -113,6 +129,20 @@ const TEMPLATE = `
                     <div class="dropdown">
                         <button class="btn more-sub-toggle now-toggle"><span class="now-label">Today</span> \u25be</button>
                         <div class="now-picker" hidden></div>
+                    </div>
+                </div>
+                <div class="more-row window-row from-row">
+                    <span class="more-label">From:</span>
+                    <div class="dropdown">
+                        <button class="btn more-sub-toggle from-toggle"><span class="from-label">Start</span> \u25be</button>
+                        <div class="now-picker from-picker" hidden></div>
+                    </div>
+                </div>
+                <div class="more-row window-row until-row">
+                    <span class="more-label">Until:</span>
+                    <div class="dropdown">
+                        <button class="btn more-sub-toggle until-toggle"><span class="until-label">End</span> \u25be</button>
+                        <div class="now-picker until-picker" hidden></div>
                     </div>
                 </div>
                 <div class="more-row nonworking-control-row">
@@ -190,6 +220,14 @@ export function buildViewport(rootEl: HTMLElement): ViewportElements {
         nowToggle: q<HTMLButtonElement>(rootEl, '.now-toggle'),
         nowLabel: q<HTMLElement>(rootEl, '.now-label'),
         nowPicker: q<HTMLElement>(rootEl, '.now-picker'),
+        fromRow: q<HTMLElement>(rootEl, '.from-row'),
+        fromToggle: q<HTMLButtonElement>(rootEl, '.from-toggle'),
+        fromLabel: q<HTMLElement>(rootEl, '.from-label'),
+        fromPicker: q<HTMLElement>(rootEl, '.from-picker'),
+        untilRow: q<HTMLElement>(rootEl, '.until-row'),
+        untilToggle: q<HTMLButtonElement>(rootEl, '.until-toggle'),
+        untilLabel: q<HTMLElement>(rootEl, '.until-label'),
+        untilPicker: q<HTMLElement>(rootEl, '.until-picker'),
         nonWorkingToggle: q<HTMLButtonElement>(rootEl, '.nonworking-toggle'),
         nonWorkingMenu: q<HTMLUListElement>(rootEl, '.nonworking-menu'),
         linksToggle: q<HTMLButtonElement>(rootEl, '.links-toggle'),

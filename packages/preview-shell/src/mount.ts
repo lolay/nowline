@@ -38,6 +38,14 @@ export type NowOverride = 'today' | 'hide' | (string & {});
  */
 export type NonWorkingOverride = 'file' | 'hide' | 'show';
 
+/**
+ * A bound of the drawn window (From or Until) as the shell carries it: a
+ * `'YYYY-MM-DD'` date, or `null` for "no bound" (the row reads Start or End).
+ * In an override, `null` is the reader's explicit Clear, which is not the same
+ * as an absent field ("no override": the baseline applies).
+ */
+export type WindowBound = string | null;
+
 export type InitialFit = 'fitPage' | 'fitWidth' | 'actual';
 
 /**
@@ -61,15 +69,19 @@ export interface ExportRequest {
 }
 
 /**
- * View-options overrides emitted when the user changes Theme, Now, or
- * Show-links in the more-menu. Only explicitly chosen fields are
- * present; consumers merge with their option-resolution chain.
+ * View-options overrides emitted when the user changes Theme, Now, From,
+ * Until, or Show-links in the more-menu. Only explicitly chosen fields are
+ * present; consumers merge with their option-resolution chain. `from` and
+ * `until` are `'YYYY-MM-DD'` dates, or `null` when the reader cleared the
+ * bound even though the baseline has one (an absent field means no override).
  */
 export interface ViewOptionsOverrides {
     theme?: ThemeOverride;
     now?: NowOverride;
     nonWorking?: NonWorkingOverride;
     showLinks?: boolean;
+    from?: WindowBound;
+    until?: WindowBound;
 }
 
 /**
@@ -83,6 +95,10 @@ export interface ViewBaseline {
     now?: NowOverride | 'auto' | 'none' | string;
     nonWorking?: NonWorkingOverride;
     showLinks?: boolean;
+    /** `'YYYY-MM-DD'`, or `null` for "no start bound"; shown as the From row's value. */
+    from?: WindowBound;
+    /** `'YYYY-MM-DD'`, or `null` for "no end bound"; shown as the Until row's value. */
+    until?: WindowBound;
 }
 
 export interface MountPreviewOptions {
@@ -117,7 +133,7 @@ export interface MountPreviewOptions {
      */
     availableThemes?: string[];
     /**
-     * Locale used for date formatting in the Now picker.
+     * Locale used for date formatting in the Now, From and Until pickers.
      * Defaults to `navigator.language`.
      */
     locale?: string;
@@ -182,7 +198,7 @@ export interface PreviewHandle {
      */
     setAvailableThemes(themes: string[]): void;
     /**
-     * Update the locale used for date formatting in the Now picker.
+     * Update the locale used for date formatting in the Now, From and Until pickers.
      */
     setLocale(locale: string): void;
     fitPage(): void;
@@ -221,9 +237,34 @@ interface InternalState {
         now: NowOverride;
         nonWorking: NonWorkingOverride;
         showLinks: boolean;
-        overridden: { theme: boolean; now: boolean; nonWorking: boolean; showLinks: boolean };
+        from: WindowBound;
+        until: WindowBound;
+        overridden: {
+            theme: boolean;
+            now: boolean;
+            nonWorking: boolean;
+            showLinks: boolean;
+            from: boolean;
+            until: boolean;
+        };
     };
 }
+
+/** The window rows of the More menu; From and Until share one picker and one rule. */
+type WindowKey = 'from' | 'until';
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The window row a diagnostic row marks, by its code (the browser pipeline's
+ * layout errors for a window it cannot draw). `after-cutoff` names both rows:
+ * the shell marks the one the reader changed last, or both when it can't tell.
+ */
+const WINDOW_ERROR_ROWS: Record<string, WindowKey | 'both'> = {
+    'start-bound-after-end': 'from',
+    'cutoff-before-start': 'until',
+    'start-bound-after-cutoff': 'both',
+};
 
 let stylesheetMounted = false;
 
@@ -282,7 +323,16 @@ export function mountPreview(
             now: 'today',
             nonWorking: 'file',
             showLinks: true,
-            overridden: { theme: false, now: false, nonWorking: false, showLinks: false },
+            from: null,
+            until: null,
+            overridden: {
+                theme: false,
+                now: false,
+                nonWorking: false,
+                showLinks: false,
+                from: false,
+                until: false,
+            },
         },
     };
 
@@ -600,6 +650,8 @@ export function mountPreview(
         const svgEl = els.canvas.querySelector('svg') as SVGSVGElement | null;
         if (!svgEl) return;
         extractNaturalSize(svgEl);
+        // A fresh diagram means the window drew: no row is in error any more.
+        markWindowRows([]);
         rebuildMinimap(svgString);
         if (state.firstRender) {
             applyDefaultFit();
@@ -633,6 +685,7 @@ export function mountPreview(
 
     function showDiagnosticsMode(rows: DiagnosticRow[]): void {
         els.empty.classList.add('hidden');
+        markWindowRows(rows);
         populateDiagnostics(rows);
         // Dim the (now stale) diagram only when an error blocked a fresh
         // render. Warnings accompany a valid diagram — setDiagnostics([])
@@ -936,6 +989,8 @@ export function mountPreview(
         els.formatMenu.hidden = true;
         els.themeMenu.hidden = true;
         els.nowPicker.hidden = true;
+        els.fromPicker.hidden = true;
+        els.untilPicker.hidden = true;
         els.nonWorkingMenu.hidden = true;
         els.linksMenu.hidden = true;
     }
@@ -1214,15 +1269,37 @@ export function mountPreview(
         }
     }
 
-    // ===== Now picker (calendar) =====
+    // ===== Calendar pickers (Now, From, Until) =====
+    // One calendar serves the three date rows. Now's footer offers Today and
+    // None; From's and Until's offer Clear (no bound). Each row owns its own
+    // flyout element so it opens beside its own toggle.
+    type PickerKey = 'now' | WindowKey;
+
+    const pickers: Record<PickerKey, HTMLElement> = {
+        now: els.nowPicker,
+        from: els.fromPicker,
+        until: els.untilPicker,
+    };
+
     let calendarYear = new Date().getFullYear();
     let calendarMonth = new Date().getMonth();
 
-    function buildCalendar(): void {
-        const picker = els.nowPicker;
+    function selectedDate(key: PickerKey): string | null {
+        const value = key === 'now' ? state.view.now : state.view[key];
+        return value !== null && ISO_DATE.test(value) ? value : null;
+    }
+
+    function buildCalendar(key: PickerKey): void {
+        const picker = pickers[key];
+        // Only the open flyout holds day buttons, so a lookup never lands on
+        // a hidden calendar's cells.
+        for (const other of Object.values(pickers)) {
+            if (other !== picker) other.innerHTML = '';
+        }
         picker.innerHTML = '';
         const year = calendarYear;
         const month = calendarMonth;
+        const selected = selectedDate(key);
 
         const nav = doc.createElement('div');
         nav.className = 'cal-nav';
@@ -1237,7 +1314,7 @@ export function mountPreview(
                 calendarMonth = 11;
                 calendarYear--;
             }
-            buildCalendar();
+            buildCalendar(key);
         });
 
         const heading = doc.createElement('span');
@@ -1257,7 +1334,7 @@ export function mountPreview(
                 calendarMonth = 0;
                 calendarYear++;
             }
-            buildCalendar();
+            buildCalendar(key);
         });
 
         nav.appendChild(prevBtn);
@@ -1293,10 +1370,11 @@ export function mountPreview(
             btn.className = 'btn cal-day';
             btn.textContent = String(d);
             if (dateStr === todayStr) btn.classList.add('is-today');
-            if (state.view.now === dateStr) btn.classList.add('is-selected');
+            if (selected === dateStr) btn.classList.add('is-selected');
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                applyNow(dateStr);
+                if (key === 'now') applyNow(dateStr);
+                else applyWindow(key, dateStr);
             });
             grid.appendChild(btn);
         }
@@ -1306,24 +1384,35 @@ export function mountPreview(
         const footer = doc.createElement('div');
         footer.className = 'cal-footer';
 
-        const todayBtnEl = doc.createElement('button');
-        todayBtnEl.className = 'btn cal-footer-btn';
-        todayBtnEl.textContent = 'Today';
-        todayBtnEl.addEventListener('click', (e) => {
-            e.stopPropagation();
-            applyNow('today');
-        });
+        if (key === 'now') {
+            const todayBtnEl = doc.createElement('button');
+            todayBtnEl.className = 'btn cal-footer-btn';
+            todayBtnEl.textContent = 'Today';
+            todayBtnEl.addEventListener('click', (e) => {
+                e.stopPropagation();
+                applyNow('today');
+            });
 
-        const noneBtnEl = doc.createElement('button');
-        noneBtnEl.className = 'btn cal-footer-btn';
-        noneBtnEl.textContent = 'None';
-        noneBtnEl.addEventListener('click', (e) => {
-            e.stopPropagation();
-            applyNow('hide');
-        });
+            const noneBtnEl = doc.createElement('button');
+            noneBtnEl.className = 'btn cal-footer-btn';
+            noneBtnEl.textContent = 'None';
+            noneBtnEl.addEventListener('click', (e) => {
+                e.stopPropagation();
+                applyNow('hide');
+            });
 
-        footer.appendChild(todayBtnEl);
-        footer.appendChild(noneBtnEl);
+            footer.appendChild(todayBtnEl);
+            footer.appendChild(noneBtnEl);
+        } else {
+            const clearBtnEl = doc.createElement('button');
+            clearBtnEl.className = 'btn cal-footer-btn cal-clear';
+            clearBtnEl.textContent = 'Clear';
+            clearBtnEl.addEventListener('click', (e) => {
+                e.stopPropagation();
+                applyWindow(key, null);
+            });
+            footer.appendChild(clearBtnEl);
+        }
         picker.appendChild(footer);
     }
 
@@ -1335,16 +1424,46 @@ export function mountPreview(
         postViewOverrides();
     }
 
+    /** Choose a bound (or Clear it, with `null`): the override the host re-renders with. */
+    function applyWindow(key: WindowKey, value: WindowBound): void {
+        state.view[key] = value;
+        state.view.overridden[key] = true;
+        lastWindowEdit = key;
+        refreshWindowToggles();
+        pickers[key].hidden = true;
+        postViewOverrides();
+    }
+
     on(els.nowToggle, 'click', (e: MouseEvent) => {
         e.stopPropagation();
         const opening = els.nowPicker.hidden;
         closeSubMenus();
         if (opening) {
-            buildCalendar();
+            buildCalendar('now');
             els.nowPicker.hidden = false;
             placeFlyout(els.nowPicker, 'left');
         }
     });
+
+    for (const key of ['from', 'until'] as const) {
+        const toggle = key === 'from' ? els.fromToggle : els.untilToggle;
+        on(toggle, 'click', (e: MouseEvent) => {
+            e.stopPropagation();
+            const opening = pickers[key].hidden;
+            closeSubMenus();
+            if (opening) {
+                // Open on the bound's own month so a chosen date is in view.
+                const current = selectedDate(key);
+                if (current) {
+                    calendarYear = Number(current.slice(0, 4));
+                    calendarMonth = Number(current.slice(5, 7)) - 1;
+                }
+                buildCalendar(key);
+                pickers[key].hidden = false;
+                placeFlyout(pickers[key], 'left');
+            }
+        });
+    }
 
     function refreshNowToggle(): void {
         let label: string;
@@ -1353,15 +1472,61 @@ export function mountPreview(
         } else if (state.view.now === 'hide') {
             label = 'None';
         } else {
-            try {
-                label = new Intl.DateTimeFormat(state.locale, { dateStyle: 'medium' }).format(
-                    new Date(`${state.view.now}T00:00:00`),
-                );
-            } catch {
-                label = state.view.now;
-            }
+            label = formatDay(state.view.now);
         }
         els.nowLabel.textContent = label;
+    }
+
+    function formatDay(value: string): string {
+        try {
+            return new Intl.DateTimeFormat(state.locale, { dateStyle: 'medium' }).format(
+                new Date(`${value}T00:00:00`),
+            );
+        } catch {
+            return value;
+        }
+    }
+
+    // ===== Window rows (From / Until) =====
+    // The row value is the baseline until the reader overrides it; an unset
+    // bound reads Start (From) or End (Until).
+    let lastWindowEdit: WindowKey | null = null;
+
+    function refreshWindowToggles(): void {
+        els.fromLabel.textContent = state.view.from === null ? 'Start' : formatDay(state.view.from);
+        els.untilLabel.textContent =
+            state.view.until === null ? 'End' : formatDay(state.view.until);
+    }
+
+    /**
+     * Mark the row a window error names, or clear every mark. The shell finds
+     * the row in the host's diagnostic rows (by their codes) rather than being
+     * told, so every host that applies a render result gets it for free; the
+     * stale diagram stays put and dimmed under the rows.
+     */
+    function markWindowRows(rows: DiagnosticRow[]): void {
+        const marked = new Set<WindowKey>();
+        for (const row of rows) {
+            const target = WINDOW_ERROR_ROWS[row.code];
+            if (target === 'from' || target === 'until') {
+                marked.add(target);
+            } else if (target === 'both') {
+                if (lastWindowEdit) marked.add(lastWindowEdit);
+                else {
+                    marked.add('from');
+                    marked.add('until');
+                }
+            }
+        }
+        for (const [key, row, toggle] of [
+            ['from', els.fromRow, els.fromToggle],
+            ['until', els.untilRow, els.untilToggle],
+        ] as const) {
+            const invalid = marked.has(key);
+            row.classList.toggle('invalid', invalid);
+            if (invalid) toggle.setAttribute('aria-invalid', 'true');
+            else toggle.removeAttribute('aria-invalid');
+        }
     }
 
     // ===== Non-working days dropdown =====
@@ -1446,12 +1611,15 @@ export function mountPreview(
         if (state.view.overridden.now) overrides.now = state.view.now;
         if (state.view.overridden.nonWorking) overrides.nonWorking = state.view.nonWorking;
         if (state.view.overridden.showLinks) overrides.showLinks = state.view.showLinks;
+        if (state.view.overridden.from) overrides.from = state.view.from;
+        if (state.view.overridden.until) overrides.until = state.view.until;
         options.onViewOptions?.(overrides);
     }
 
     function refreshAll(): void {
         refreshThemeToggle();
         refreshNowToggle();
+        refreshWindowToggles();
         refreshNonWorkingToggle();
         refreshLinksToggle();
         refreshFormatToggle();
@@ -1511,6 +1679,7 @@ export function mountPreview(
         setLocale(locale) {
             state.locale = locale;
             refreshNowToggle();
+            refreshWindowToggles();
         },
         fitPage,
         fitWidth,
@@ -1544,13 +1713,25 @@ function applyBaseline(
     baseline: ViewBaseline,
     resetOverrides: boolean,
 ): void {
+    // A reset gives every field back to the baseline first, so what follows
+    // applies to the fields the reader had overridden too.
+    if (resetOverrides) {
+        state.view.overridden = {
+            theme: false,
+            now: false,
+            nonWorking: false,
+            showLinks: false,
+            from: false,
+            until: false,
+        };
+    }
     if (baseline.theme && !state.view.overridden.theme) {
         state.view.theme = baseline.theme;
     }
     if (baseline.now !== undefined && !state.view.overridden.now) {
         if (baseline.now === 'none' || baseline.now === 'hide') {
             state.view.now = 'hide';
-        } else if (typeof baseline.now === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(baseline.now)) {
+        } else if (typeof baseline.now === 'string' && ISO_DATE.test(baseline.now)) {
             state.view.now = baseline.now;
         } else {
             state.view.now = 'today';
@@ -1562,8 +1743,12 @@ function applyBaseline(
     if (baseline.showLinks !== undefined && !state.view.overridden.showLinks) {
         state.view.showLinks = baseline.showLinks !== false;
     }
-    if (resetOverrides) {
-        state.view.overridden = { theme: false, now: false, nonWorking: false, showLinks: false };
+    // A bound is a date or nothing: `null`, and anything that isn't a date, is "no bound".
+    for (const key of ['from', 'until'] as const) {
+        const value = baseline[key];
+        if (value !== undefined && !state.view.overridden[key]) {
+            state.view[key] = typeof value === 'string' && ISO_DATE.test(value) ? value : null;
+        }
     }
 }
 
