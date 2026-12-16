@@ -296,7 +296,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 - **D4, reversible: PR 1's D4 choice is (a), the shifted scale.** s1 found five absolute-x reads (the lane-tab clamp in `swimlane-node.ts`, the marker estimate pack in `measure.ts`, the wave state origin in `place.ts`, f2's axis extension and `capTimeline`, the edge-routing lanes in `dependency-edges.ts`) and handled each; a corpus check holds every kept element at its full-render x minus one constant. Undo: none needed. PR 1.
 - **D5, reversible (Owner, 2026-12-16): the embed's `from` and `until` are deferred; m2.s3 is dropped from this run.** The answer to C2: the cut would cost about 6 KB against 2 KB of headroom, and an embed user who needs a window can author a smaller roadmap. PR 2 ships MCP, VS Code and the browser pipeline; the embed keeps its cut stubbed. Added to Defer with its trigger. Undo: run m2.s3 as a follow-up with a raised budget or a lazy chunk.
 - **D6, reversible (Owner, 2026-12-16): the embed's use case is one `.nowline` file, no includes, shown on the page.** The Owner, after C2: "As a principle / intent we can update the embed use case to be able to just point to a single nowline file, no includes, and be able to show it on the screen." m2.s4 gains a `specs/embed.md` edit that says so in its Overview, turns "Single-File Mode"'s future HTTP-fetch include resolver from deferred into out of scope by intent, and cites D5 (view options such as `from` and `until` stay off the embed). Undo: revert that paragraph. PR 2.
-- **D7, reversible (PR 1's driver): an include region crossing the start bound is kept whole, not opened on the left with its tab moved to the cut.** Departs D6's include-region row. Opening it put the file chip past the canvas and broke `k(window) >= k(full)`; the agreed mockups had no region. Render in #431's description (`examples/isolate-include.nowline --from 2026-02-18`). Undo: open the left border as D6 says and keep the chip inside the canvas. PR 1. C4.
+- **D7, reversible (PR 1's driver): an include region crossing the start bound is kept whole, not opened on the left with its tab moved to the cut.** Departs D6's include-region row. Opening it put the file chip past the canvas and broke `k(window) >= k(full)`; the agreed mockups had no region. Render in #431's description (`examples/isolate-include.nowline --from 2026-02-18`). Undo: open the left border as D6 says and keep the chip inside the canvas. PR 1. C4: confirmed by the Owner, who expects includes and swimlanes to stay where they are on the left.
 - **D8, reversible (PR 1's driver): Q1 on the left spills only where the row has room.** Rows aren't repacked, so a left-cut sliver's caption spills right of the bar only when nothing sits there; otherwise it keeps the in-bar ellipsis, as the mockup drew it. The progress dot is dropped when it can't spill, and the first word must fit before a caption spills. Undo: always spill and accept overlaps. PR 1. C5.
 - **D9, reversible (PR 1's driver): a bar the start bound cuts inside a gap starts at its first visible stretch,** drawn closed, not open at the bound. Undo: draw it open at the bound. PR 1. C6.
 - **D10, reversible (PR 1's driver): smaller calls in PR 1.** One combined notice when both bounds leave out every item; a config-sourced from-after-until message names `config from`; the kernel's window type is `RenderWindow`; several windows on a content-sized page throw (pdf and pptx size pages per window only on fixed sizes); the widest window picks the orientation; the pieces-agree corpus check compares y within the lane, since head bands differ per piece. Undo: each is local to its file in #431. PR 1. C7.
@@ -331,8 +331,8 @@ Note: "C2: a, that's fine, likely they would create a small roadmap with less if
 ### C4 Include region kept whole at the start bound
 Kind: decision
 Rec: (a) keep D7: whole region, chip inside the canvas, paging invariant holds (b) open it on the left as D6 says, with the chip moved inside the canvas, in a follow-up step
-Outcome: pending
-Note:
+Outcome: decided: keep the region whole (D7 confirmed)
+Note: "a, I would expect includes, swimlanes, to stay where they are on the left." Compared against a mockup of (b): the tab clipped and the chip lost past the narrowed canvas.
 
 ### C5 A left-cut sliver spills only where the row has room
 Kind: decision
@@ -352,6 +352,11 @@ Rec: (a) confirm D10 as a set (b) name the one to change
 Outcome: pending
 Note:
 
+### C8 A spilled sliver's status dot lands at the canvas's right edge
+Kind: finding
+Rec: (a) fix: a new step on PR 2 (or its own small PR) to keep the dot right after the spilled caption, with a regression test on `examples/isolate-include.nowline --from 2026-02-18` (b) accept as is
+Outcome: pending
+Note: Seen in #431's own after image: "Partner bridge" spills its caption right of its left-cut sliver, and its dot sits near the canvas's right edge (by Mar 09), not beside the caption. Not yet confirmed in code.
 
 ## Steps
 
