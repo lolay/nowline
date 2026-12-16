@@ -1,10 +1,10 @@
-# Start a render at a date
+# Start a render at a date, and split one into pieces
 
-Status: draft, 2026-12-16. Next: the Owner's review. Owner: needed, approval.
+Status: approved 2026-12-16, not started. Owner: not needed.
 Run branch: `run/render-from`
 Root: none yet
 Handle: curlew
-Budget: about $70 for the run (API-equivalent). Spent: none.
+Budget: about $85 for the run (API-equivalent). Spent: none.
 
 Milestone **m4.23** in [`milestones.md`](./milestones.md). Depends on m4.21 ([`render-cutoff.md`](./render-cutoff.md), run `godwit`): `--from` is the left half of the cut `--until` made, and reuses its cut phase, its cut line, its open-edge drawing and every surface it threaded `until` through. Both m4.21 PRs are on `main` (lolay/nowline#427, lolay/nowline#428).
 
@@ -20,17 +20,19 @@ nowline roadmap.nowline --from 2027-09-01                    -o part3.pdf
 
 The pieces agree on every date and every row, because the full schedule and the full row packing run before anything is cut. The `.nowline` file never changes (principles.md: the file is the product, this is a view of it). Breaks are explicit: the author knows where a wide roadmap should split, so nothing here pages the time axis automatically.
 
-It reaches every surface in the shape `until` has (a CLI flag, a config key, MCP arguments, a VS Code setting, an action input, the browser pipeline), and two places get it live: the preview toolbar that VS Code and the MCP in-chat app share gains From and Until rows that re-render as they change, and the embed takes both bounds in `initialize()`, `render()` and per-diagram attributes. The drawn formats (svg, png, pdf, pptx, html) honour it; xlsx, msproj, mermaid, json and `nowline` refuse it.
+Then `--split` puts the pieces in one file: `nowline roadmap.nowline --split 2027-05-01,2027-09-01 -o roadmap.pdf` writes the same three pieces as one PDF (or one deck), each piece on its own pages at one shared scale. A split date is the first day of a new piece, so `--split 2027-05-01` is `--until 2027-04-30` and `--from 2027-05-01` in one command. `--from` and `--until` still bound the whole set: `--from 2027-02-01 --split 2027-05-01 --until 2027-10-31` is two pieces, February to April and May to October.
+
+It reaches every surface in the shape `until` has (a CLI flag, a config key, MCP arguments, a VS Code setting, an action input, the browser pipeline), and two places get it live: the preview toolbar that VS Code and the MCP in-chat app share gains From and Until rows that re-render as they change, and the embed takes both bounds in `initialize()`, `render()` and per-diagram attributes. The drawn formats (svg, png, pdf, pptx, html) honour `from` and `until`; xlsx, msproj, mermaid, json and `nowline` refuse them. `split` makes one file of several pieces, so it is for the formats that hold pages, pdf and pptx, on the CLI, config, the action, MCP `export_roadmap` and VS Code's Export....
 
 Every merge is the Owner's (`AGENTS.md`).
 
 ## End state
 
 Known: partial
-Where this goes: a drawn view is bounded on both sides of the time axis by dates the reader picks, and a set of windows can go to one file: `--split-at 2027-05-01,2027-09-01` writes the three pieces of Goal as one PDF or one deck, each window on its own pages. Automatic time-axis paging (one page per quarter) may follow; it is a way to choose the split dates, on the same machinery.
-Reuse goals: the cut is one finalize phase that cuts either side or both. The kernel's paged path takes a list of windows and plans them with one shared scale, so a split export is a list of length three instead of one. The surfaces treat `from` and `until` as one window.
-Built for it now (under ~10% extra): `PositionedCut` becomes a two-sided window (D5), not a second `cut` field. The kernel's paged path (`planPagedExport` and the pdf and pptx branches of `exportRoadmap`) takes `windows: Window[]`, staging and planning each and concatenating their pages under one scale (D11); every surface passes a list of one. The format gate and messages take the option name, so `from` and `until` share one list of drawn formats.
-Deferred, with trigger: `--split-at` on the surfaces, unless Q2 brings it in as m4; see [Defer](#defer).
+Where this goes: a drawn view is bounded on both sides of the time axis by dates the reader picks, and split into pieces at dates the reader picks, in one file (this plan builds both). Later, optionally: a common head-band height across a split's pieces, automatic split dates (one piece per quarter), and pieces as separate files for the single-page formats.
+Reuse goals: the cut is one finalize phase that cuts either side or both. The kernel's paged path takes a list of windows and plans them with one shared scale, so `split` is a list of length three instead of one, and automatic split dates would only compute the list. The surfaces treat `from` and `until` as one window.
+Built for it now (under ~10% extra): `PositionedCut` becomes a two-sided window (D5), not a second `cut` field. The kernel's paged path (`planPagedExport` and the pdf and pptx branches of `exportRoadmap`) takes `windows: Window[]`, staging and planning each and concatenating their pages under one scale (D11); `from` and `until` pass a list of one; m4's `split` passes the pieces. The format gate and messages take the option name, so `from` and `until` share one list of drawn formats.
+Deferred, with trigger: see [Defer](#defer).
 
 ## Shape of the change
 
@@ -42,10 +44,11 @@ Deferred, with trigger: `--split-at` on the surfaces, unless Q2 brings it in as 
 | VS Code | `nowline.preview.until` | also `nowline.preview.from`; the preview's More menu edits both live |
 | MCP in-chat app | renders the tool's arguments | its More menu edits From and Until live |
 | Embed | neither bound (the cut is stubbed out of the bundle) | `from` and `until` in `initialize()` and `render()`, `data-from` and `data-until` per diagram |
-| Action | `until` input | also `from` |
+| Action | `until` input | also `from` and `split` |
+| Split (CLI, config, MCP `export_roadmap`, VS Code Export...) | none | `--split <date>[,<date>...]`, `split:`, `split`, `nowline.export.split`: pdf and pptx only |
 | Browser pipeline | `until` in `renderSource`'s options | also `from` |
 | Layout | `LayoutOptions.until`; model `cut?: { side: 'right', x, date, ... }`; `cutRight` flags | also `LayoutOptions.from`; `cut` becomes a window (D5); `cutLeft` flags beside `cutRight` |
-| Export kernel | `RenderInputs.until`; the paged path plans one stage | also `RenderInputs.from`; the paged path plans a list of windows under one scale |
+| Export kernel | `RenderInputs.until`; the paged path plans one stage | also `RenderInputs.from` and `RenderInputs.split`; the paged path plans a list of windows under one scale |
 
 With `from` unset, or on or before the axis's natural start, every render stays byte-identical. That is the run's main invariant, and the corpus test checks it beside `until`'s.
 
@@ -116,13 +119,13 @@ The positioned model isn't a published contract (the AST JSON is; architecture.m
 
 ### D6. What draws at the start bound
 
-Visual change, mocked in `specs/handoffs/render-from-review/` (s1 makes them from the real build once the shift is chosen; the Owner's agreement on these mockups is the gate, `AGENTS.md` "Visual changes"). It mirrors render-cutoff.md D4 and rendering.md "Stopping at a date".
+Visual change, mocked in [the review mockups](https://github.com/lolay/nowline/tree/83f586ace3dd213e1c7103f7e9c3c5130a0150e3/specs/handoffs/render-from-review) (s1 makes them from the real build once the shift is chosen; the Owner's agreement on these mockups is the gate, `AGENTS.md` "Visual changes"). It mirrors render-cutoff.md D4 and rendering.md "Stopping at a date".
 
 | Element | Wholly before the start bound | Crossing it |
 |---|---|---|
 | The axis | starts at the start bound; a partial first column keeps its label, centred in what is left, when it fits, and drops it otherwise | n/a |
 | The cut line | one dashed vertical line, the right cut line's stroke (`PAGE_BREAK_DASH`, `data-layer="cut"`, `data-cut="left"`), at the axis start, drawn only when a left cut happens. It spans exactly what the right cut line spans (the grid's extent, from the top of the timeline to the chart's foot), so with both bounds set the two lines start and end at the same y; the renderer draws both from one helper so they can't drift | n/a |
-| Item bar | left out, with its pins, chips and footnote numbers | cut straight through: square left corners and no left stroke, its top and bottom strokes running to the cut line (`data-cut="left"`); the progress strip is measured from the bar's true start, so a bar 70% done whose first weeks are hidden shows the rest; the caption, link icon and `after:` glyph move to the visible part, refitted to its width as a right-clipped bar's in-bar caption is (Q1 for a sliver) |
+| Item bar | left out, with its pins, chips and footnote numbers | cut straight through: square left corners and no left stroke, its top and bottom strokes running to the cut line (`data-cut="left"`); the progress strip is measured from the bar's true start, so a bar 70% done whose first weeks are hidden shows the rest; the caption, link icon and `after:` glyph move to the visible part, refitted to its width as a right-clipped bar's in-bar caption is; a visible part too narrow for the caption spills it right of the bar, as a short bar's does (Q1) |
 | Group, parallel | left out with everything in it | body open on the left (its header bracket loses its left hook); the title moves to start at the cut, so the reader sees whose body it is |
 | Milestone, anchor | left out with its cut line, label and slack arrows | n/a (a point); one dated on the start bound is drawn |
 | Dependency arrow | left out when its target is before the bound | one from before the bound to a target after it enters at the cut with its head, on the route it takes uncut, as a paged export draws an arrow on its target's page |
@@ -134,6 +137,8 @@ Visual change, mocked in `specs/handoffs/render-from-review/` (s1 makes them fro
 | Footnote entry | left out when every entity it is on is left out; the others keep their numbers | kept |
 
 An entity crossing both bounds is cut on both sides: a bar spanning the window is square and open at both ends (`data-cut="both"`).
+
+**A sliver at either cut (Q1, both sides).** When the visible part of a cut bar is narrower than its caption needs (the width below which placement spills a whole bar's caption), the caption leaves the bar the way a short bar's does: on a left cut it spills right of the bar; on a right cut it spills past the cut line into the 160 px overhang (`CAPTION_OVERHANG_BUDGET_PX`), ellipsized only past that. This changes `--until`'s drawing of such bars (today "B… t…"), so it is part of PR 1's visual change and its before and after.
 
 ### D7. Formats
 
@@ -168,7 +173,7 @@ The OSS/Pro contract ([`mcp-tool-names.md`](./mcp-tool-names.md)) allows an addi
 
 ### D10. Live window controls
 
-The preview shell (`@nowline/preview-shell`) is the toolbar VS Code's preview and the MCP in-chat app share. Its More menu gains two rows under Now, in the shape Now has (`specs/handoffs/render-from-review/5-ui-mock.png`):
+The preview shell (`@nowline/preview-shell`) is the toolbar VS Code's preview and the MCP in-chat app share. Its More menu gains two rows under Now, in the shape Now has ([`5-ui-mock.png`](https://github.com/lolay/nowline/tree/83f586ace3dd213e1c7103f7e9c3c5130a0150e3/specs/handoffs/render-from-review/5-ui-mock.png)):
 
 ```
 Now:    Today ▾
@@ -186,14 +191,48 @@ Until:  Mar 15, 2026 ▾
 
 ### D11. Several windows, one file (the seam)
 
-Built now, used by one window until `--split-at` arrives (End state, Q2). The kernel's pdf and pptx branches take `windows: Window[]` (default: the one window from `from` and `until`). Each window is staged and laid out; `planPagedExport` plans them together with **one** scale, the smallest any window needs, so a week is the same width on every page of the file and text never shrinks below the floor; their pages concatenate in window order into one `exportPdf` or `exportPptx` call, which already take a list of page SVGs. A one-window list gives today's output byte for byte.
+Built in m1, used by one window until m4's `split` passes several. The kernel's pdf and pptx branches take `windows: Window[]` (default: the one window from `from` and `until`). Each window is staged and laid out; `planPagedExport` plans them together with **one** scale, the smallest any window needs, so a week is the same width on every page of the file and text never shrinks below the floor; their pages concatenate in window order into one `exportPdf` or `exportPptx` call, which already take a list of page SVGs. A one-window list gives today's output byte for byte.
+
+### D12. `split`
+
+`--split <date>[,<date>...]`: each date is the first day of a new piece, inclusive, the convention `from` uses. With dates s1 < s2 < ... < sN, the pieces are `[from, s1 - 1]`, `[s1, s2 - 1]`, ..., `[sN, until]`, where an unset `from` or `until` is the axis's natural start or end. Each piece is laid out as that `from` and `until` would lay it out (D4 to D6), and D11 puts them in one file.
+
+- **Formats.** pdf and pptx: each piece starts a new page or slide, and a tall piece still pages between lanes within itself. The single-page formats refuse it (`nowline: --split applies to pdf and pptx, not svg.`), as do the schedule formats; writing pieces as numbered files is deferred. A config file's `split:` is not read for other formats, so a project can set it and still render svg.
+- **One scale.** Every piece uses one pixels-per-day, the one the longest piece needs to fit `--width` (or the natural one without it), and one page scale (D11), so a week is the same width on every page and the pieces butt together if laid side by side. Each piece's canvas is as wide as its own window.
+- **Head bands are per piece.** Each piece's header holds what falls in its window (its markers, waves, now-pill), so heights can differ between pieces. A common head-band height across pieces is an opt-in for later (Defer), not the default.
+
+**Validation** (all exit 2, checked before layout except where noted):
+
+- A malformed date: `nowline: --split must be dates YYYY-MM-DD, comma-separated`.
+- **Order.** The dates must be strictly ascending: `nowline: --split dates must be ascending with no repeats; 2027-05-01 follows 2027-09-01`. See "Must the splits be consecutive" below.
+- **`from` before the earliest split**: `nowline: --from 2027-05-01 must be before the first --split date, 2027-05-01`. Equal would leave the first piece empty.
+- **`until` on or after the latest split**: `nowline: --until 2027-08-31 must be on or after the last --split date, 2027-09-01`. Equal is allowed: the last piece is that one day, as `--from` equal to `--until` draws one day (D3). Before it would leave the last piece empty. This is the same rule as the one before, counted in days: every piece has at least one.
+- **Inside the axis** (after scheduling): a split on or before the natural start, or after the natural end, would leave an empty piece: `nowline: --split 2028-01-04 is after the roadmap's end, 2027-12-31`.
+- **A piece with no items** (only markers, or empty lanes): a notice, not an error, like `from`'s: `--split piece 2027-05-01 to 2027-08-31 has no items; only the axis and lanes are drawn.`
+
+**Must the splits be consecutive?** Three readings, and the answer for each:
+
+- *In order*: yes, required. The list is read left to right as the pieces' boundaries, and a list out of order is almost always a typo (a 2026 for a 2027). Sorting it silently would hide that; refusing names the date. Repeats are refused too: a repeat makes an empty piece.
+- *Contiguous, no gaps or overlaps between pieces*: yes, by construction. Boundaries can only describe pieces that meet, each ending the day before the next begins, which is the point: together the pieces are the whole window, every item drawn in exactly the pieces its dates touch. Skipping a range (Q1 and Q3 but not Q2) or overlapping pieces (each repeating the last week of the one before, for context) would need explicit ranges, not split dates. Deferred, with its trigger.
+- *Evenly spaced*: no. Uneven pieces are the reason to choose dates by hand; the pieces' pages differ in width, at one scale.
+
+| Surface | Name | Notes |
+|---|---|---|
+| CLI | `--split <date>[,<date>...]`, `--split -` | `-` clears a config value; pdf and pptx |
+| Config file | `split:` | a YAML list of dates or one comma-separated string |
+| GitHub Action | `split` input | a comma-separated string, passed only when set |
+| MCP | `split` on `export_roadmap` | an array of date strings; `render_roadmap` returns one svg, so it doesn't take it |
+| VS Code | `nowline.export.split` | read by Export... for PDF and PowerPoint; the live preview shows one window and doesn't take it (Defer) |
+| Export kernel | `RenderInputs.split?: Date[]` | turned into D11's windows with `from` and `until`, validated there for MCP and VS Code |
 
 ## Defer
 
-- **`--split-at <date>[,<date>...]` on the surfaces**: the End state's one-file export, on D11's seam. Trigger: Q2's answer, or a request.
+- **A common head-band height across a split's pieces**, as an opt-in (a flag or config key, off by default): pieces then line up at the chart top when laid side by side. Per-piece heights are the default and simpler; it isn't clear the option is wanted. Recorded in `milestones.md` "Rendering candidates (unscheduled)". Trigger: a request from someone laying pieces side by side.
+- **Gapped or overlapping pieces**: explicit ranges (`--pieces 2027-01-01..2027-03-31,2027-07-01..2027-09-30`) for skipping a range or repeating context. Trigger: a request.
+- **Split pieces as numbered files** for svg, png and html (`roadmap-1.svg`, `roadmap-2.svg`). Trigger: a request.
+- **Split in the live preview** (a piece selector beside From and Until). Trigger: a request.
 - **Extending the axis left of the roadmap's start** (aligned windows across files): `from` only trims. Trigger: a request for aligned windows.
-- **Equal head bands across a set of views.** Each view packs only its own markers, so a marker-heavy piece can have a taller head band and pages laid side by side step at the chart top. Trigger: a complaint from someone tiling views. D11's one-file export may want it first.
-- **Automatic time-axis paging** (one page per quarter): a way to pick split dates on D11. Trigger: a request to split automatically.
+- **Automatic split dates** (one piece per quarter, or as many as the page needs): computes the `split` list. Trigger: a request to split automatically.
 - **Repacking rows** after a cut. Trigger as render-cutoff.md's.
 - **Relative and period forms** (`2027-Q3`, `-3m`). Trigger: a request; the preview's picker would then grow quarter presets.
 
@@ -209,6 +248,9 @@ Creates:
 - `packages/vscode-extension/test/from.test.ts` (m2.s2)
 - `packages/embed/test/window.test.ts` (m2.s3)
 - `packages/preview-shell/test/window-controls.test.ts` (m3.s1)
+- `packages/integration-tests/test/export-split.test.ts` (m4.s1)
+- `packages/cli/test/integration/cli.split.test.ts` (m4.s2)
+- `.changelog/feature-m4.23-split.txt` (m4.s4), `packages/vscode-extension/.changelog/feature-m4.23-split.txt` (m4.s3)
 - `.changelog/feature-m4.23-render-from.txt` (m1.s6), `.changelog/feature-m4.23-from-surfaces.txt` (m2.s4), `packages/vscode-extension/.changelog/feature-m4.23-from-surfaces.txt` (m2.s2), `packages/vscode-extension/.changelog/feature-m4.23-window-controls.txt` (m3.s2)
 - `specs/handoffs/render-from-review/` (s1, s6, m3.s1): review images, deleted in each PR's last commit
 
@@ -217,7 +259,7 @@ Modifies:
 - m1.s3: `packages/renderer/src/svg/{item,swimlanes,include-region,edges,page,waves,timeline,render,primitives}.ts`, `packages/renderer/test/cutoff.test.ts`
 - m1.s4: `packages/export/src/index.ts`, `packages/renderer/src/stage.ts`, `packages/renderer/test/stage.test.ts`
 - m1.s5: `packages/cli/src/cli/{argv-options,args,options,help}.ts`, `packages/cli/src/commands/{render,serve,config}.ts`, `packages/config/src/{option-docs,export-options,load-config,index}.ts`, `packages/nowline-action/{action.yml,README.md}`, `packages/nowline-action/src/{flags,inputs}.ts`, `packages/nowline-action/test/flags.test.ts`, `packages/cli/man/{nowline.1,nowline.5}`, `packages/cli/man/fr/{nowline.1,nowline.5}`, `packages/cli/README.md`, `packages/cli/test/cli/options.test.ts`, `packages/config/test/{export-options,option-docs}.test.ts`, `specs/cli.md`
-- m1.s6: `packages/integration-tests/test/cutoff.test.ts`, `specs/{rendering,render-cutoff,milestones,render-from}.md`
+- m1.s6: `packages/integration-tests/test/cutoff.test.ts`, `specs/{rendering,render-cutoff,milestones,render-from}.md` (milestones also gets the deferred common head-band height under "Rendering candidates (unscheduled)")
 - m2.s1: `packages/mcp/src/{server,capabilities,schemas,options}.ts`, `plugins/nowline/skills/roadmap/SKILL.md`, `packages/mcp/src/generated/skills.ts`, `packages/mcp/README.md`, `packages/mcp/test/mcp.smoke.test.ts`, `specs/mcp.md`
 - m2.s2: `packages/browser/src/pipeline.ts`, `packages/browser/test/pipeline.test.ts`, `packages/vscode-extension/{package.json,README.md}`, `packages/vscode-extension/src/preview/{option-resolver,preview-panel,render-pipeline}.ts`, `packages/vscode-extension/src/export/{export-targets,in-process}.ts`, `packages/vscode-extension/src/extension.ts`, `packages/vscode-extension/test/{option-resolver,export-config}.test.ts`, `specs/ide.md`
 - m2.s3: `packages/embed/src/{index,pipeline,auto-scan}.ts`, `packages/embed/scripts/{bundle,check-size}.mjs`, `packages/embed/README.md`, `specs/embed.md`, `specs/handoffs/embed-bundle-size-review.md`
@@ -225,11 +267,16 @@ Modifies:
 - m3.s1: `packages/preview-shell/src/{markup,mount,styles,apply-result,index}.ts`, `packages/preview-shell/test/` (guess: the mount tests)
 - m3.s2: `packages/vscode-extension/src/preview/{preview-panel,webview/entry}.ts`, `packages/mcp/src/ui/{entry,payload}.ts`, `packages/preview/src/{controller,index}.ts` (guess), `specs/{ide,mcp}.md`
 - m3.s3: `specs/{milestones,render-from}.md`
+- m4.s1: `packages/export/src/index.ts`, `packages/export-core/src/page-plan.ts` (guess), `packages/layout/src/layout.ts` (guess: a shared pixels-per-day input)
+- m4.s2: `packages/cli/src/cli/{argv-options,args,options,help}.ts`, `packages/cli/src/commands/{render,config}.ts`, `packages/config/src/{option-docs,export-options,load-config}.ts`, `packages/nowline-action/{action.yml,README.md}`, `packages/nowline-action/src/{flags,inputs}.ts`, `packages/cli/man/{nowline.1,nowline.5}`, `packages/cli/man/fr/{nowline.1,nowline.5}`, `packages/cli/README.md`, `specs/cli.md`
+- m4.s3: `packages/mcp/src/{server,capabilities,schemas,options}.ts`, `packages/mcp/README.md`, `plugins/nowline/skills/roadmap/SKILL.md`, `packages/mcp/src/generated/skills.ts`, `packages/vscode-extension/{package.json,README.md}`, `packages/vscode-extension/src/export/{export-targets,in-process}.ts`, `specs/{mcp,ide}.md`
+- m4.s4: `specs/{rendering,paged-export,milestones,render-from}.md`
 
 ## Execution
 
-Recommended: personal-plan-orchestrate, Opus high, three PRs: m1 `[study]` (layout, renderer, kernel seam, CLI), m2 `[check]` (MCP, VS Code settings, browser pipeline, embed), m3 `[check]` (the live controls). 13 steps (2 deep, 9 exec, 2 fast), no [xdeep]. Rule 2: well past 400 lines and a `[study]` area beside `[check]` ones. s1 stops for the visual gate once the real build replaces the mockups.
+Recommended: personal-plan-orchestrate, Opus high, four PRs: m1 `[study]` (layout, renderer, kernel seam, CLI), m2 `[check]` (MCP, VS Code settings, browser pipeline, embed), m3 `[check]` (the live controls), m4 `[check]` (`split`). 17 steps (2 deep, 13 exec, 2 fast), no [xdeep]. Rule 2: well past 400 lines and a `[study]` area beside `[check]` ones. m4 needs only m1's seam, so it stacks on PR 1 and runs beside m2 and m3 when the root has the room. s1 stops for the visual gate once the real build replaces the mockups.
 Runner-up: this session (Execute), Opus high, as one PR off `main`. Saves the root's overhead (about $10) but makes one very large review.
+Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 
 ## PRs
 
@@ -238,6 +285,7 @@ Runner-up: this session (Execute), Opus high, as one PR off `main`. Saves the ro
 | 1 | - | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | - | |
 | 2 | - | `feature/m4.23-from-surfaces` | `feature/m4.23-render-from` | m2.s1-s4 | `[check]` | - | |
 | 3 | - | `feature/m4.23-window-controls` | `feature/m4.23-from-surfaces` | m3.s1-s3 | `[check]` | - | |
+| 4 | - | `feature/m4.23-split` | `feature/m4.23-render-from` | m4.s1-s4 | `[check]` | - | |
 
 ## Decision log
 
@@ -259,7 +307,7 @@ None yet.
 
 #### ⬜ s1 - [deep] Design check and the visual gate
 
-Read placement for every read of the chart's origin or an absolute x (`phases/place.ts`, `nodes/`, `item-bar-geometry.ts`, `axis-columns.ts`, lane-tab geometry) and decide D4's (a) or (b), recording the choice and every clamp found in Deviations; confirm D5 against every reader of `cut`. The Owner agreed the mockups in `specs/handoffs/render-from-review/` (or record what changed): once s2 and s3 draw the real thing, re-render the same fixtures (`tests/cutoff-crossings.nowline` with `--from 2026-02-16`, its three pieces, `examples/showcase.nowline` with `--from 2026-02-15`, and the one-bar close-up) and check them against the mockups. Checkpoint: D6 as agreed is the shape s2 and s3 build.
+Read placement for every read of the chart's origin or an absolute x (`phases/place.ts`, `nodes/`, `item-bar-geometry.ts`, `axis-columns.ts`, lane-tab geometry) and decide D4's (a) or (b), recording the choice and every clamp found in Deviations; confirm D5 against every reader of `cut`. The Owner agreed [the mockups](https://github.com/lolay/nowline/tree/83f586ace3dd213e1c7103f7e9c3c5130a0150e3/specs/handoffs/render-from-review) on 2026-12-16 (the dashed left cut line spanning what the right one spans, bars cut square with no stroke on the cut side, captions moved into the visible part, Q1's sliver spill): once s2 and s3 draw the real thing, re-render the same fixtures (`tests/cutoff-crossings.nowline` with `--from 2026-02-16`, its three pieces, `examples/showcase.nowline` with `--from 2026-02-15`, and the one-bar close-up) and check them against the mockups. Checkpoint: D6 as agreed is the shape s2 and s3 build.
 
 #### ⬜ s2 - [deep] Layout: the start bound and the window
 
@@ -317,7 +365,27 @@ VS Code's webview passes `nowline.preview.from` and `until` as the baseline and 
 
 `milestones.md` m4.23 marked implemented; this spec's Status.
 
+### ⬜ m4 - Split a render into pieces in one file
+
+`nowline <file> --split <date>[,<date>...] -f pdf` (or pptx), with or without `--from` and `--until`, writes one file with each piece on its own pages, on every surface that exports pdf or pptx.
+
+#### ⬜ s1 - [exec] Kernel: pieces from split, one scale, validation
+
+`RenderInputs.split?: Date[]`, turned with `from` and `until` into D11's windows (`packages/export/src/index.ts`); every D12 validation that needs no layout there, the inside-the-axis check and the empty-piece notice after scheduling; one pixels-per-day across pieces (the longest piece's fit to `--width`; a shared input to layout if `width` alone can't carry it, s1's call, logged) and one page scale (D11); the refusal for formats other than pdf and pptx. Checks: `packages/integration-tests/test/export-split.test.ts`: pieces in order with a new page or slide at each, one scale across pages, a week the same width in every piece, `from` and `until` with `split`, every D12 message, the notice, a split equal to `until` drawing a one-day piece, and the pieces' content equal to the same `--from`/`--until` renders made separately.
+
+#### ⬜ s2 - [exec] CLI, config file and action
+
+`--split` in `argv-options.ts`, `args.ts`, `options.ts` (a list-valued `CLI_OPTION_SPECS` entry, `rcKey: 'split'`, the `-` sentinel, a YAML list or a comma string), the format gate and the order, from and until checks in `assertExportSettingsValid`; `render.ts`, `config.ts`; `option-docs.ts`, `export-options.ts`, `load-config.ts`; `help.ts`; the action's `split` input. Docs: `specs/cli.md`, the man pages with `fr/` carried over, `packages/cli/README.md`. Checks: `packages/cli/test/integration/cli.split.test.ts` (parsing, `-`, the config key in both shapes, flag over config, every message, the format gate), `flags.test.ts`, `make lint`.
+
+#### ⬜ s3 - [exec] MCP and VS Code export
+
+`split` on `export_roadmap` (an array of date strings) and in `get_capabilities` as `splitFormats`; the agent skill's example becomes one `export_roadmap` call with `split`; `nowline.export.split` read by Export... for PDF and PowerPoint. Docs: `specs/mcp.md`, `specs/ide.md`, `packages/mcp/README.md`, `packages/vscode-extension/README.md`, its changelog fragment. Checks: an MCP test for `split` with each format and each error, an export-config test for the setting.
+
+#### ⬜ s4 - [exec] Specs, changelog and the after images
+
+`rendering.md` "Windowing the time axis" gains the split; `paged-export.md` a line on pieces and the shared scale; `milestones.md` m4.23 marked implemented; this spec's Status; `.changelog/feature-m4.23-split.txt` (`added`). Before and after: `tests/start-bound-crossings.nowline` split in three to pdf, its pages shown side by side, in the PR description.
+
 ## Open questions
 
-- **Q1. A cut bar too narrow for its caption.** The mockups show it on both sides: with `--until 2026-02-15` (as built in #427) a bar with a few days left before the cut draws "B… t…", and the left cut would do the same to a bar with a few days after it. (a) Spill it (Recommended): when the visible part is narrower than the caption's minimum (the width at which placement spills a whole bar's caption, `OVERFLOW_LABEL_MIN_WIDTH_PX` or kin), the caption spills as a short bar's does: right of the bar on a left cut, and past the cut line into the 160 px overhang on a right cut, the "labels extend over the cut" you described. Changes `--until`'s render of such bars, so it's a visual change in PR 1. (b) Keep the ellipsis on both sides, consistent with what shipped.
-- **Q2. `--split-at` now or later.** The seam (D11) is in m1 either way. (a) Later (Recommended): the pieces as separate files cover the need today, and the one-file export wants equal head bands, which is its own design. (b) Now, as m4: `--split-at <date>[,<date>...]` on the CLI, config (`split-at:`), action, MCP and VS Code export, pdf and pptx only, about $15 more and a fourth PR.
+- **Q1. A cut bar too narrow for its caption.** Answered: (a), 2026-12-16; D6 "A sliver at either cut". The mockups show it on both sides: with `--until 2026-02-15` (as built in #427) a bar with a few days left before the cut draws "B… t…", and the left cut would do the same to a bar with a few days after it. (a) Spill it (Recommended): when the visible part is narrower than the caption's minimum (the width at which placement spills a whole bar's caption, `OVERFLOW_LABEL_MIN_WIDTH_PX` or kin), the caption spills as a short bar's does: right of the bar on a left cut, and past the cut line into the 160 px overhang on a right cut, the "labels extend over the cut" you described. Changes `--until`'s render of such bars, so it's a visual change in PR 1. (b) Keep the ellipsis on both sides, consistent with what shipped.
+- **Q2. `--split-at` now or later.** Answered: now, named `split`, after `from` and `until` (m4), 2026-12-16; D12. The seam (D11) is in m1 either way. (a) Later (Recommended): the pieces as separate files cover the need today, and the one-file export wants equal head bands, which is its own design. (b) Now, as m4: `--split-at <date>[,<date>...]` on the CLI, config (`split-at:`), action, MCP and VS Code export, pdf and pptx only, about $15 more and a fourth PR.
