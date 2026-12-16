@@ -1,6 +1,6 @@
 # Stable perf checks
 
-Status: draft, 2026-12-16. Next: the Owner's review. Owner: needed, approval.
+Status: approved 2026-12-16, not started. Owner: not needed. Branch: `claude/optimistic-lamport-vk53vb`.
 Handle: plover
 Budget: about $4 for the run (API-equivalent). Spent: none.
 
@@ -62,7 +62,7 @@ Modified:
 
 Recommended: this session (Execute), Sonnet high; one PR, every step `[exec]`.
 Runner-up: none; nothing here needs a second session.
-Chosen: (on approval)
+Chosen: this session (Execute), Opus high (2026-12-16)
 
 ## Steps
 
