@@ -1,6 +1,6 @@
 # Stop a render at a date
 
-Status: in progress 2026-12-16, parked at the m1.s1 visual gate. Owner: needed, see Check-in queue. s2 to s6 wait for the Owner's agreement.
+Status: in progress 2026-12-16, m1.s2 (layout). Owner: not needed. s3 waits for kestrel's PR 1.
 Run branch: `run/render-cutoff`
 Root: [godwit](https://claude.ai/code/session_01U87if84ed96WxK8TX1sdqY)
 Handle: godwit
@@ -60,7 +60,7 @@ With `until` unset, or on or after the natural end, every render stays byte-iden
 1. `scheduleRoadmap` is unchanged: every date comes from the full roadmap.
 2. `computeDateWindow` caps the window's end at `until + 1 day`. `length:` and `today` can't extend the window past it. The cap can end the axis mid-column; the last column is then partial, labelled by the rule an explicit `length:` already follows (`axis-columns.ts`).
 3. `measureRoadmap` fits `--width` to the visible window, so a cut render still uses the width it was given, and paged export gets the same benefit (D6).
-4. Finalize f2 (`extendTimeline`) never grows the axis past the cutoff. A spilled caption that would have extended the axis is truncated at the cutoff with an ellipsis instead. f3 (marker labels) keeps growing the canvas as today, so a label near the edge still fits; the axis stays put.
+4. Finalize f2 (`extendTimeline`) never grows the axis past the cutoff. A kept caption, spilled or in-bar, may overhang the cutoff by up to `CAPTION_OVERHANG_BUDGET_PX` (the canvas grows, the axis doesn't) and is ellipsized past that; a crossing bar's spilled caption is placed the same way. f3 (marker labels) keeps growing the canvas as today, so a label near the edge still fits; the axis stays put.
 5. A new finalize phase, **the cut**, runs after placement and before f4 (`fitWidths`): it drops what is wholly past the cutoff, clips what crosses it, and flags each clipped edge (D4). Rows are **not repacked** ("laid out as usual, then truncated"): lanes and regions keep their heights, so two cuts of one file line up row for row. Repacking is deferred.
 6. Without `--width`, every element left of the cutoff keeps the x it has in the full render. A corpus property test checks this.
 
@@ -72,16 +72,17 @@ Visual change: s1 shows mockups of this table and stops for the Owner's agreemen
 
 | Element | Wholly past the cutoff | Crossing it |
 |---|---|---|
-| Item bar | left out, with its pins, chips and footnote numbers | fill ends at the cutoff; right edge dashed (`PAGE_BREAK_DASH`, `data-cut="right"`); progress strip and overrun tail clipped; an in-bar caption is truncated to the visible part, a spilled one at the cutoff |
-| Group, parallel | left out | body open on the right with a dashed edge, as at a page break; header kept |
+| Item bar | left out, with its pins, chips and footnote numbers | fill ends at the cutoff, open on the right (square corners, no right stroke, `data-cut="right"`); progress strip and overrun tail clipped; its caption overhangs the cut within the budget (D3 step 4), then ellipsized |
+| Group, parallel | left out | body open on the right (square corners, no right stroke, `data-cut="right"`); header kept |
 | Milestone, anchor | left out with its cut line, label and slack arrows | n/a (a point); one dated on the cutoff is drawn |
 | Dependency arrow | left out when its source is past | clipped at the cutoff as a stub with no head (`data-layer="edge-stub"`, as paged export draws one) |
 | Now-line | not drawn when today is past the cutoff | n/a |
 | Wave | left out of the strip, the columns and the legend | column and strip cell clipped; no right boundary line |
 | Non-working band, working-exception label | left out | clipped |
 | Top and bottom timeline | ticks end at the cutoff | the last column may be partial |
-| Swimlane | kept, even when empty, with its tab, owner and badge, so the lane list doesn't change between views | utilization segments clipped; the band's right edge dashed |
-| Include region | kept, as a lane is | right border dashed |
+| Swimlane | kept, even when empty, with its tab, owner and badge, so the lane list doesn't change between views | utilization segments clipped; no right edge of its own (the cut line marks it) |
+| Include region | kept, as a lane is | right border open (square corners), by m4.20's open-at-a-cut path |
+| The cut line | n/a | one dashed vertical line (`PAGE_BREAK_DASH`, `data-layer="cut"`) at the axis end, full chart height; drawn only when a cut happens |
 | Footnote entry | left out when every entity it is on is left out; the others keep their numbers (gaps allowed, so two views of one file agree) | kept |
 
 ### D5. Formats
@@ -166,6 +167,7 @@ PR 1 is the feature end to end on the CLI: layout, renderer, kernel, the flag, t
 ## Decision log
 
 - 2026-12-16, root: the `personal-plan-orchestrate` playbook isn't installed in the root's cloud session, so the root runs the plan from this spec alone, as heron did for pptx-export. Workers are in-session subagents by tier: [deep] on Opus, [exec] on Sonnet, [fast] on Haiku; the root reviews every worker's diff, runs `make pre-push` itself, and owns this spec on `run/render-cutoff`.
+- 2026-12-16, m1.s1 gate: the Owner agreed to D4 ("agree with D4"), read by the root as the recommended version from the check-in: one dashed cut line at the axis end, full chart height, instead of per-entity dashed edges; crossing bars, containers and include regions open on the right with square corners; kept captions overhang the cut by up to `CAPTION_OVERHANG_BUDGET_PX` before ellipsizing. D3 step 4 and D4's table now say so. Why: per-entity edges all land on the axis end and merge into the canvas edge, a lane band's edge falls half outside the viewBox, a `border:dashed` bar already strokes `4 3`, and spilled titles of crossing bars were lost.
 
 ## Deviations
 
@@ -181,7 +183,7 @@ Found by m1.s1's design check (2026-12-16), against the code at `9d9fa9b`. They 
 
 ## Check-in queue
 
-- m1.s1 visual gate (2026-12-16): three mockups of D4 as written, in `specs/handoffs/render-cutoff-review/` on `feature/m4.21-render-cutoff` (`d778c3a`): `showcase.png` (`--until 2026-02-20`), `waves-parallel-group.png` (`--until 2026-02-18`), `break-stress.png` (`--until 2026-03-10`, cropped; `tests/container-footnotes.nowline` has no arrows). The mockups show two problems with D4 as written, so the Owner picks: (1) the cut edge: per-entity dashed right edges (as mocked; they land on the axis end and merge into the canvas edge, a lane band's edge falls half outside the viewBox, and a `border:dashed` bar already strokes `4 3`) or one dashed cut line at the axis end, full chart height, with crossing bars and containers open on the right (square corners, no right stroke) and `data-cut` flags kept; (2) captions: crossing bars lose a spilled title ("Web client", "UI", "Integrate") and bars ending just before the cut ellipsize to a few letters ("AP…", "Integ…"); the proposal lets kept captions overhang the cut by up to `CAPTION_OVERHANG_BUDGET_PX` (the canvas grows, the axis and the cut stay at the date) before ellipsizing. Not exercised by the three: a footnote entry left out (number gap) and a cutoff before the now-line.
+None open. The m1.s1 gate was answered 2026-12-16 (Decision log).
 
 ## Steps
 
@@ -189,11 +191,11 @@ Found by m1.s1's design check (2026-12-16), against the code at `9d9fa9b`. They 
 
 `nowline <file> --until <date>` (or the config's `until:`) draws svg, png, pdf, pptx and html cut at the date, in CLI, `--serve` and the action.
 
-#### 🔄 s1 - [deep] Design check and the visual gate
+#### ✅ s1 - [deep] Design check and the visual gate
 
 Read the D3 and D4 code paths (`date-window.ts`, `measure.ts`, `finalize.ts` f2 to f4, `paginate.ts` and `renderer/src/svg/page.ts` for the page-break drawing to reuse) and confirm D3 and D4 hold, recording any change in Deviations. Then the gate, as `AGENTS.md` "Visual changes" says: render three fixtures on `main` and pair each with an `After (mockup)` (a hand-edited SVG or a throwaway hack, reverted after), one cut each through bars, groups, arrows, waves and a footnote: `examples/showcase.nowline`, `tests/waves-parallel-group.nowline`, and a fixture with dependency arrows and footnotes (`tests/container-footnotes.nowline` or similar). Each pair goes in one PNG via `montage`, laid out by the iPhone Duo score, committed under `specs/handoffs/render-cutoff-review/`, with its `.nowline` excerpt. **Stop for the Owner's agreement**: the root parks s2 to s6 and checks in with the images. Checkpoint: D4's table as agreed is the shape s2 and s3 build.
 
-#### ⬜ s2 - [deep] Layout: the cap and the cut
+#### 🔄 s2 - [deep] Layout: the cap and the cut
 
 `LayoutOptions.until?: Date` (`packages/layout/src/layout.ts`); the window cap in `computeDateWindow`; f2 capped at the cutoff with caption truncation; the cut phase as a new `packages/layout/src/phases/cut.ts`, called from `finalize.ts` before f4, over every entity in D4's table (the explorer's list: items, groups, parallels, swimlanes, anchors, milestones, edges, footnote entries, include regions and their own markers and edges, waves and their strip, boundaries, crossings and legend, non-working runs, working exceptions, ticks, now-line, pins, utilization segments); `PositionedRoadmap.cut` and the `cutRight` flags in `types.ts`, set only when a cut happens; insights read before the cut, `NL.W1000` suppressed for a cutoff (`layout-insights.ts`); the before-start check as a typed layout error the kernel maps. Checks: `packages/layout/test/cutoff.test.ts` with one case per D4 row, the window cap under `weeks` and `months` scales and `calendar:business`, `length:` past the cutoff, today past the cutoff, `--width` fitting the visible window, a cutoff on or after the natural end giving a deep-equal model, and the before-start error; `finalize-coverage.json` updated for the new phase.
 
