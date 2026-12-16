@@ -47,7 +47,57 @@ export const FLAG_INPUTS: readonly FlagInput[] = [
     { input: 'include-root', kind: 'path' },
     { input: 'font-sans', kind: 'font' },
     { input: 'font-mono', kind: 'font' },
+    { input: 'page-size', kind: 'value' },
+    { input: 'orientation', kind: 'value' },
+    { input: 'margin', kind: 'value' },
+    { input: 'pages', kind: 'value' },
+    { input: 'min-text-size', kind: 'value' },
+    { input: 'start', kind: 'value' },
 ];
+
+/**
+ * Output formats, by mode (specs/action-formats.md F1). `check-flag-parity.mjs`
+ * checks them against the CLI's `ALL_OUTPUT_FORMATS`.
+ */
+
+/** Formats file mode renders: every CLI output format, in the CLI's order. */
+export const FILE_MODE_FORMATS: readonly string[] = [
+    'svg',
+    'png',
+    'pdf',
+    'html',
+    'mermaid',
+    'xlsx',
+    'pptx',
+    'msproj',
+    'json',
+    'nowline',
+];
+
+/** Formats markdown mode renders: the ones that draw inline as an image. */
+export const MARKDOWN_FORMATS: readonly string[] = ['svg', 'png'];
+
+/** CLI output formats the action does not render, and why. Empty today. */
+export const FORMAT_EXCEPTIONS: Readonly<Record<string, string>> = {};
+
+/**
+ * Output extensions that name a format, as the CLI maps them
+ * (`formatFromExtension`). `.xml` is not inferred, as in the CLI: it needs
+ * `format: msproj`.
+ */
+export const EXTENSION_FORMATS: Readonly<Record<string, string>> = {
+    '.svg': 'svg',
+    '.png': 'png',
+    '.pdf': 'pdf',
+    '.html': 'html',
+    '.htm': 'html',
+    '.md': 'mermaid',
+    '.markdown': 'mermaid',
+    '.xlsx': 'xlsx',
+    '.pptx': 'pptx',
+    '.json': 'json',
+    '.nowline': 'nowline',
+};
 
 /** Inputs named as a flag that the action always passes itself, first. */
 export const FIXED_FLAG_INPUTS: Readonly<Record<string, string>> = {
@@ -65,17 +115,10 @@ export const ACTION_ONLY_INPUTS: Readonly<Record<string, string>> = {
     'cli-version': 'which @nowline/cli the action installs',
 };
 
-const SVG_PNG_ONLY = 'the action renders svg and png only';
 const OTHER_MODE = 'another CLI mode; the action only renders';
 
 /** Long CLI flags with no input, and why. */
 export const FLAG_EXCEPTIONS: Readonly<Record<string, string>> = {
-    'page-size': SVG_PNG_ONLY,
-    orientation: SVG_PNG_ONLY,
-    margin: SVG_PNG_ONLY,
-    pages: SVG_PNG_ONLY,
-    'min-text-size': SVG_PNG_ONLY,
-    start: `${SVG_PNG_ONLY} (MS Project start date)`,
     help: OTHER_MODE,
     version: OTHER_MODE,
     serve: OTHER_MODE,

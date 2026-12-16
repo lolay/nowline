@@ -2,7 +2,8 @@
 
 // Smoke test: run the bundled Action (dist/index.cjs) the way a runner does,
 // `node dist/index.cjs` with the inputs in INPUT_* variables and the CLI on
-// PATH, once in file mode and once in markdown mode with a relative `include`.
+// PATH: file mode (an svg, then a paged pdf), and markdown mode with a relative
+// `include`, plus markdown mode refusing a pdf.
 // The unit tests import src/ with the CLI mocked; this is the only check that
 // runs the CJS bundle built from ESM-only dependencies, so a dependency bump
 // that breaks it at load or at run time fails here and not on a user's runner.
@@ -166,6 +167,26 @@ function main() {
             `file mode reported changed=${fileRun.outputs.changed}`,
         );
 
+        // File mode, pdf: the format comes from the output extension, the page
+        // size from its input, and the bytes are a PDF.
+        const pdfRun = runAction(fileDir, shimDir, {
+            mode: 'file',
+            input: 'roadmap.nowline',
+            output: 'roadmap.pdf',
+            'page-size': 'letter',
+            now: '-',
+        });
+        expectSuccess(pdfRun, 'file mode pdf');
+        const pdf = readFileSync(path.join(fileDir, 'roadmap.pdf'));
+        check(
+            pdf.subarray(0, 5).toString('latin1') === '%PDF-',
+            'file mode pdf wrote a file with no %PDF- header',
+        );
+        check(
+            pdfRun.outputs['changed-files'] === 'roadmap.pdf',
+            `file mode pdf reported changed-files=${pdfRun.outputs['changed-files']}`,
+        );
+
         // Markdown mode: the block's relative include resolves from the
         // markdown file's directory, not the repo root the Action runs in.
         const mdDir = path.join(work, 'markdown');
@@ -200,6 +221,21 @@ function main() {
             readFileSync(path.join(docs, 'plan.md'), 'utf-8').includes('.nowline/'),
             'markdown mode did not link the image from the markdown file',
         );
+
+        // Markdown mode embeds images, so a pdf is refused, with a pointer to file mode.
+        const mdPdfRun = runAction(mdDir, shimDir, {
+            mode: 'markdown',
+            files: 'docs/*.md',
+            format: 'pdf',
+            now: '-',
+        });
+        check(mdPdfRun.status !== 0, `markdown mode with format pdf exited ${mdPdfRun.status}`);
+        check(
+            mdPdfRun.log.includes(
+                'markdown mode embeds each block as an image, so format must be "svg" or "png" (got "pdf"). Render pdf from a .nowline file in file mode.',
+            ),
+            `markdown mode with format pdf failed without the expected message\n${mdPdfRun.log}`,
+        );
     } finally {
         rmSync(work, { recursive: true, force: true });
     }
@@ -207,7 +243,9 @@ function main() {
 
 try {
     main();
-    console.log('action smoke ok: file and markdown modes render through dist/index.cjs');
+    console.log(
+        'action smoke ok: file (svg, pdf) and markdown modes render through dist/index.cjs',
+    );
 } catch (err) {
     fail(err instanceof Error ? err.message : String(err));
 }

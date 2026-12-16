@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -8,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { buildRenderArgs } from '../src/cli.js';
 import { FLAG_INPUTS } from '../src/flags.js';
-import { readFlagInputs } from '../src/inputs.js';
+import { checkPageInputs, type Format, readFlagInputs } from '../src/inputs.js';
 
 // The flag table drives both the CLI arguments and the parity lint
 // (specs/paged-export.md D4).
@@ -71,6 +72,133 @@ describe('buildRenderArgs: flag inputs', () => {
             if (input === 'theme' || input === 'non-working' || input === 'now') continue;
             expect(args).toContain(`--${input}`);
         }
+    });
+});
+
+describe('buildRenderArgs: page and start inputs', () => {
+    const PAGE = {
+        'page-size': 'a4',
+        orientation: 'landscape',
+        margin: '36',
+        pages: 'auto',
+        'min-text-size': '7',
+        start: '2026-01-05',
+    };
+
+    it('passes the five inputs after the existing flags, in table order', () => {
+        const args = buildRenderArgs({
+            ...BASE,
+            format: 'pdf',
+            flags: { ...PAGE, width: '900', headless: true },
+        });
+        expect(args).toEqual([
+            'roadmap.nowline',
+            '-o',
+            'roadmap.svg',
+            '-f',
+            'pdf',
+            '--width',
+            '900',
+            '--headless',
+            '--page-size',
+            'a4',
+            '--orientation',
+            'landscape',
+            '--margin',
+            '36',
+            '--pages',
+            'auto',
+            '--min-text-size',
+            '7',
+            '--start',
+            '2026-01-05',
+        ]);
+    });
+
+    it('passes none of them when empty, so the config file block applies', () => {
+        const args = buildRenderArgs({
+            ...BASE,
+            format: 'pdf',
+            flags: {
+                'page-size': '',
+                orientation: undefined,
+                margin: '',
+                pages: '',
+                'min-text-size': '',
+                start: '',
+            },
+        });
+        expect(args).toEqual(['roadmap.nowline', '-o', 'roadmap.svg', '-f', 'pdf']);
+    });
+});
+
+// The action's page checks against the CLI's own exit-2 cases, run through
+// `nowline --dry-run`. `start` is the CLI's to check, so it is not compared.
+const CLI = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '..',
+    '..',
+    'cli',
+    'dist',
+    'index.js',
+);
+const describeBuilt = existsSync(CLI) ? describe : describe.skip;
+
+describeBuilt('page inputs against the CLI', () => {
+    let dir: string;
+    beforeEach(async () => {
+        dir = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-page-parity-'));
+        await fs.writeFile(
+            path.join(dir, 'r.nowline'),
+            'nowline v1\n\nroadmap r "R" start:2026-01-05 scale:1w\n\nswimlane a "A"\n  item one "One" duration:2w\n',
+        );
+    });
+    afterEach(async () => {
+        await fs.rm(dir, { recursive: true, force: true });
+    });
+
+    const FLAG_NAMES = ['page-size', 'orientation', 'margin', 'pages', 'min-text-size'];
+    const CASES: [Format, Record<string, string>][] = [
+        ['svg', {}],
+        ['svg', { 'page-size': 'letter' }],
+        ['png', { orientation: 'landscape' }],
+        ['xlsx', { margin: '36' }],
+        ['html', { pages: 'auto' }],
+        ['pdf', {}],
+        ['pdf', { 'page-size': 'a4', orientation: 'landscape', margin: '36', pages: 'auto' }],
+        ['pdf', { 'page-size': 'huge' }],
+        ['pdf', { orientation: 'sideways' }],
+        ['pdf', { margin: 'wide' }],
+        ['pdf', { margin: '1in 2in' }],
+        ['pdf', { pages: '1' }],
+        ['pdf', { pages: '2' }],
+        ['pptx', {}],
+        ['pptx', { 'page-size': '16:9', margin: 'blank' }],
+        ['pptx', { 'page-size': 'letter' }],
+        ['pptx', { margin: 'wide' }],
+        ['pptx', { orientation: 'landscape' }],
+        ['pptx', { pages: 'auto' }],
+        ['svg', { 'min-text-size': '8' }],
+        ['xlsx', { 'min-text-size': '8' }],
+        ['pdf', { pages: 'auto', 'min-text-size': '7' }],
+        ['pdf', { pages: '1', 'min-text-size': '7' }],
+        ['pdf', { pages: 'auto', 'min-text-size': '30' }],
+        ['pdf', { pages: 'auto', 'min-text-size': 'big' }],
+        ['pptx', { 'min-text-size': '10' }],
+        ['pptx', { 'min-text-size': '0' }],
+    ];
+
+    it.each(CASES)('agrees with the CLI on %s %j', (format, flags) => {
+        const argv = [path.join(dir, 'r.nowline'), '--dry-run', '-f', format];
+        for (const name of FLAG_NAMES) if (flags[name]) argv.push(`--${name}`, flags[name]);
+        const cliRejects = spawnSync(process.execPath, [CLI, ...argv], { cwd: dir }).status === 2;
+        let actionRejects = false;
+        try {
+            checkPageInputs(format, flags);
+        } catch {
+            actionRejects = true;
+        }
+        expect(actionRejects).toBe(cliRejects);
     });
 });
 
@@ -139,6 +267,7 @@ describe('check-flag-parity.mjs', () => {
     const SCRIPT = path.resolve(HERE, '..', 'scripts', 'check-flag-parity.mjs');
     const SOURCES = {
         argv: path.resolve(HERE, '..', '..', 'cli', 'src', 'cli', 'argv-options.ts'),
+        formats: path.resolve(HERE, '..', '..', 'cli', 'src', 'cli', 'formats.ts'),
         flags: path.resolve(HERE, '..', 'src', 'flags.ts'),
         action: path.resolve(HERE, '..', 'action.yml'),
     };
@@ -181,10 +310,10 @@ describe('check-flag-parity.mjs', () => {
 
     it('fails on an exception for a flag the CLI no longer has', async () => {
         const result = await run({
-            argv: (text) => text.replace("    start: { type: 'string' },\n", ''),
+            argv: (text) => text.replace("    verbose: { type: 'boolean', short: 'v' },\n", ''),
         });
         expect(result.status).toBe(1);
-        expect(result.stderr).toContain('exception --start is stale: the CLI has no such flag.');
+        expect(result.stderr).toContain('exception --verbose is stale: the CLI has no such flag.');
     });
 
     it('fails on an exception for a flag that now has an input', async () => {
@@ -192,16 +321,16 @@ describe('check-flag-parity.mjs', () => {
             flags: (text) =>
                 text.replace(
                     "    { input: 'width', kind: 'value' },",
-                    "    { input: 'width', kind: 'value' },\n    { input: 'margin', kind: 'value' },",
+                    "    { input: 'width', kind: 'value' },\n    { input: 'quiet', kind: 'switch' },",
                 ),
             action: (text) =>
                 text.replace(
                     '    args:\n',
-                    "    margin:\n        description: 'x'\n        required: false\n    args:\n",
+                    "    quiet:\n        description: 'x'\n        required: false\n    args:\n",
                 ),
         });
         expect(result.status).toBe(1);
-        expect(result.stderr).toContain('exception --margin is stale: it has an input.');
+        expect(result.stderr).toContain('exception --quiet is stale: it has an input.');
     });
 
     it('fails on an action.yml input nothing wires', async () => {
@@ -214,6 +343,64 @@ describe('check-flag-parity.mjs', () => {
         });
         expect(result.status).toBe(1);
         expect(result.stderr).toContain('action.yml input "shiny" isn\'t in src/flags.ts');
+    });
+
+    it('fails when the CLI gains a format the action has not placed', async () => {
+        const result = await run({
+            formats: (text) =>
+                text.replace("    'nowline',\n];", "    'nowline',\n    'brand-new',\n];"),
+        });
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain('format "brand-new" is neither rendered nor excepted');
+    });
+
+    it('fails when the action lists a format the CLI does not write', async () => {
+        const result = await run({
+            flags: (text) => text.replace("    'xlsx',\n", ''),
+            formats: (text) => text.replace("    'xlsx',\n", ''),
+        });
+        expect(result.status, result.stderr).toBe(0);
+        const stale = await run({
+            formats: (text) => text.replace("    'xlsx',\n", ''),
+        });
+        expect(stale.status).toBe(1);
+        expect(stale.stderr).toContain(
+            'FILE_MODE_FORMATS lists "xlsx", which the CLI doesn\'t write.',
+        );
+    });
+
+    it('fails when a format is dropped from file mode without an exception', async () => {
+        const result = await run({ flags: (text) => text.replace("    'xlsx',\n", '') });
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain('format "xlsx" is neither rendered nor excepted');
+    });
+
+    it('accepts a format exception with a reason, and rejects one without', async () => {
+        const dropped = (reason: string) => (text: string) =>
+            text
+                .replace("    'xlsx',\n", '')
+                .replace(
+                    'FORMAT_EXCEPTIONS: Readonly<Record<string, string>> = {}',
+                    `FORMAT_EXCEPTIONS: Readonly<Record<string, string>> = { xlsx: '${reason}' }`,
+                );
+        expect((await run({ flags: dropped('no spreadsheet') })).status).toBe(0);
+        const blank = await run({ flags: dropped('') });
+        expect(blank.status).toBe(1);
+        expect(blank.stderr).toContain('format exception "xlsx" needs a one-line reason.');
+    });
+
+    it('fails when a markdown format is not a file-mode format', async () => {
+        const result = await run({
+            flags: (text) =>
+                text.replace(
+                    "MARKDOWN_FORMATS: readonly string[] = ['svg', 'png']",
+                    "MARKDOWN_FORMATS: readonly string[] = ['svg', 'gif']",
+                ),
+        });
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain(
+            'MARKDOWN_FORMATS lists "gif", which file mode doesn\'t render.',
+        );
     });
 
     it('fails on a table input action.yml lacks', async () => {
