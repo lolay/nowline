@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: running, 2026-12-16 21:05 UTC. Starting PR 1's driver (m1.s1-s6, `feature/m4.23-render-from` off `main`); PRs 2 and 4 stack on PR 1 once its review round finishes, PR 3 on PR 2. Next: PR 1 reviewed. Owner: not needed.
+Status: running, 2026-12-16 20:42 UTC. PR 1's driver session_01U87if6wNYhZABX72Loj7nq started 20:42 UTC, PENDING on its runner (fallback wake in 10 min); it builds m1.s1-s6 on `feature/m4.23-render-from`. PRs 2 and 4 stack on PR 1 once its review round finishes, PR 3 on PR 2. Next: `PR 1 reviewed`. Owner: not needed.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
@@ -282,7 +282,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | - | starting |
+| 1 | - | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | - | session_01U87if6wNYhZABX72Loj7nq |
 | 2 | - | `feature/m4.23-from-surfaces` | `feature/m4.23-render-from` | m2.s1-s4 | `[check]` | - | |
 | 3 | - | `feature/m4.23-window-controls` | `feature/m4.23-from-surfaces` | m3.s1-s3 | `[check]` | - | |
 | 4 | - | `feature/m4.23-split` | `feature/m4.23-render-from` | m4.s1-s4 | `[check]` | - | |
@@ -307,26 +307,32 @@ None yet.
 `nowline <file> --from <date>` (or the config's `from:`), alone or with `--until`, draws svg, png, pdf, pptx and html windowed, in the CLI, `--serve` and the action.
 
 #### ⬜ s1 - [deep] Design check and the visual gate
+State: running session_01U87if6wNYhZABX72Loj7nq (PR 1's driver), since 2026-12-16 20:42 UTC.
 
 Read placement for every read of the chart's origin or an absolute x (`phases/place.ts`, `nodes/`, `item-bar-geometry.ts`, `axis-columns.ts`, lane-tab geometry) and decide D4's (a) or (b), recording the choice and every clamp found in Deviations; confirm D5 against every reader of `cut`. The Owner agreed [the mockups](https://github.com/lolay/nowline/tree/83f586ace3dd213e1c7103f7e9c3c5130a0150e3/specs/handoffs/render-from-review) on 2026-12-16 (the dashed left cut line spanning what the right one spans, bars cut square with no stroke on the cut side, captions moved into the visible part, Q1's sliver spill): once s2 and s3 draw the real thing, re-render the same fixtures (`tests/cutoff-crossings.nowline` with `--from 2026-02-16`, its three pieces, `examples/showcase.nowline` with `--from 2026-02-15`, and the one-bar close-up) and check them against the mockups. Checkpoint: D6 as agreed is the shape s2 and s3 build.
 
 #### ⬜ s2 - [deep] Layout: the start bound and the window
+State: running session_01U87if6wNYhZABX72Loj7nq (PR 1's driver), since 2026-12-16 20:42 UTC.
 
 `LayoutOptions.from?: Date` (`layout.ts`) and its errors (after the natural end, after `until`) as typed layout errors; the start bound in `resolveDateWindow` beside `resolveCutoff`; `measure.ts` fitting the width to the visible window; the shift by D4's chosen way; the left cut in `cut.ts` (part a and part b) over every entity in D6, sharing one pass with the right cut; `PositionedCut` as D5's window and `cutLeft` flags in `types.ts`, with the right cut's readers moved to `cut.right`; the partial first column (`axis-columns.ts`); the now-pill row not reserved for a hidden now-line; insights before the cut and `NL.W1000` suppressed for the bound; Q1's sliver rule on both sides. Checks: `packages/layout/test/start-bound.test.ts`, one case per D6 row, under `weeks` and `months` scales and `calendar:business` (a weekend `--from`), both bounds on one render, a bound on or before the natural start giving a deep-equal model, the two errors, the every-item notice, the shift invariant on a few fixtures; `cutoff.test.ts` green against `cut.right`; `finalize-coverage.json` updated.
 
 #### ⬜ s3 - [exec] Renderer: the left cut line and open left ends
+State: running session_01U87if6wNYhZABX72Loj7nq (PR 1's driver), since 2026-12-16 20:42 UTC.
 
 The cut line at the axis start (`page.ts`, beside the right one); open left ends on bars with the progress strip from the true start (`item.ts`), container bodies and their header brackets, lane utilization, include-region borders (`openBorder` gains a left side); edge stubs entering at the cut with their head (`edges.ts`); wave columns with no left boundary (`waves.ts`); `data-cut="left"` and `"both"`. No `cut` gives byte-identical output; `cut.right` alone gives m4.21's output. Checks: `packages/renderer/test/start-bound.test.ts` (one assertion per drawn edge kind), `renderer/test/cutoff.test.ts` green; pptx translation of the left dashed edges checked as the right ones are.
 
 #### ⬜ s4 - [exec] Kernel: the input, the windows seam and the messages
+State: running session_01U87if6wNYhZABX72Loj7nq (PR 1's driver), since 2026-12-16 20:42 UTC.
 
 `RenderInputs.from` (`packages/export/src/index.ts`), its key in `STAGE_LAYOUT_KEYS` and `StageLayout` (`renderer/src/stage.ts`); `WINDOW_FORMATS` with the `UNTIL_FORMATS` alias and a message helper taking the option name; the after-end and after-until errors and the every-item notice through `onNotice`; D11's seam: `planPagedExport` over a list of windows with one shared scale, the pdf and pptx branches staging each and concatenating pages, a list of one from `from` and `until`. Checks: `packages/integration-tests/test/export-from.test.ts` (each format, both bounds, the errors, the notice; a hand-built three-window list into one pdf and one pptx with one scale across pages and the pages in order; one window byte-identical to before), a stage made without `from` not reused with it, `planPages` on a windowed model giving `k` at least the full model's.
 
 #### ⬜ s5 - [exec] CLI, config file and action
+State: running session_01U87if6wNYhZABX72Loj7nq (PR 1's driver), since 2026-12-16 20:42 UTC.
 
 `--from` in `argv-options.ts`, `args.ts`, `options.ts` (`CLI_OPTION_SPECS` with `rcKey: 'from'` and the `-` sentinel, `FLAG_NAMES`), the format check and the from-after-until check in `assertExportSettingsValid`; `render.ts`, `serve.ts` and `config.ts` passing it; `option-docs.ts`, `export-options.ts`, `load-config.ts`; `help.ts` with D2's wording beside `--start`; the action's `from` input (`flags.ts`, `inputs.ts`, `action.yml`, `README.md`). Docs: `specs/cli.md`, `packages/cli/man/nowline.1` and `nowline.5` with `fr/` carried over and restamped (`translation-parity.test.ts`), `packages/cli/README.md`. Checks: `packages/cli/test/integration/cli.from.test.ts` (parsing, `-`, the config key, flag over config, every message in D8, the format gate, `--serve`, `--from` with `--start`: refused on msproj, the bound applied on svg), `options.test.ts`, `flags.test.ts`, `make lint` (flag parity, man lint).
 
 #### ⬜ s6 - [exec] Corpus test, fixture, specs and the after images
+State: running session_01U87if6wNYhZABX72Loj7nq (PR 1's driver), since 2026-12-16 20:42 UTC.
 
 Extend `packages/integration-tests/test/cutoff.test.ts` over every `examples/` and `tests/` fixture: (1) `from` on the natural start is byte-identical to no `from`; (2) at the window's third points no drawn x leaves the canvas, nothing before the bound is drawn, and every item ending on or after it is; (3) without `--width`, every kept element's x is its full-render x minus one constant per fixture; (4) the three pieces of Goal agree on every kept item's row y; (5) paged pptx `k(window) >= k(full)`. New fixture `tests/start-bound-crossings.nowline` (bars, a group and a parallel across the bound, an arrow from an item before it, a wave across it, a footnote only on a dropped item, a milestone on the bound, a progress bar whose done part is hidden, a sliver for Q1). Specs: `rendering.md` "Stopping at a date" becomes "Windowing the time axis", `render-cutoff.md`'s End state and Defer point here, `milestones.md` an m4.23 entry. `.changelog/feature-m4.23-render-from.txt` (`added`, CLI and action). Before and after from the real build for s1's fixtures and every other diagram whose render changed (none without `from`, unless Q1 changes `until`'s slivers), embedded in the PR description by commit SHA; the review folder is deleted in the PR's last commit.
 
