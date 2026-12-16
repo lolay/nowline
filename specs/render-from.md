@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: running, 2026-12-16 23:22 UTC. PR 1 (#431) reviewed at `14a77c0`, going to ready with its driver. PR 2's driver session_01U87if5zKNVfJWMy32Mafx4 builds m2.s1, s2, s4 on `feature/m4.23-from-surfaces` (s4 now also writes the embed's use case, D6); m2.s3 dropped (D5). PRs 3 and 4 stack on PR 2 once it is built. Next: `PR 2 built`. Owner: not needed.
+Status: running, 2026-12-16 23:22 UTC. PR 1 (#431) marked ready on GitHub at `1bae11c`, its merge-ready report pending. PR 2's driver session_01U87if5zKNVfJWMy32Mafx4 is running (left PENDING), building m2.s1, s2, s4, nothing pushed yet; m2.s3 dropped (D5). PRs 3 and 4 stack on PR 2 once it is built. Next: `PR 2 built`, `PR 1 merge-ready` (then the m1 check-in). Owner: not needed.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
@@ -283,7 +283,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | draft, reviewed at `14a77c0` (/code-review high: 5 findings, 2 fixed, 3 declined) | session_01U87if6wNYhZABX72Loj7nq |
+| 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | draft, reviewed at `14a77c0` (/code-review high: 5 findings, 2 fixed, 3 declined); marked ready on GitHub at `1bae11c`, merge-ready report pending | session_01U87if6wNYhZABX72Loj7nq |
 | 2 | - | `feature/m4.23-from-surfaces` | `feature/m4.23-render-from` | m2.s1-s4 | `[check]` | - | session_01U87if5zKNVfJWMy32Mafx4 |
 | 3 | - | `feature/m4.23-window-controls` | `feature/m4.23-from-surfaces` | m3.s1-s3 | `[check]` | - | |
 | 4 | - | `feature/m4.23-split` | `feature/m4.23-from-surfaces` (was PR 1's branch, D3) | m4.s1-s4 | `[check]` | - | |
