@@ -1,6 +1,6 @@
 # Paged export, config files and action flag parity
 
-Status: in progress 2026-12-15. PR 1 (#413) and PR 2 (#416) merged; PR 3 open. Owner: open questions answered 2026-12-15. Next: PR 3, then PR 4.
+Status: implemented 2026-12-16. PRs 1 to 3 (#413, #416, #418) merged; PR 4 open. Owner: open questions answered 2026-12-15. Next: the Owner's merge of PR 4, then r4.
 Review: waived for now by the Owner (2026-12-15). r4, an incremental review of `6a3c9d2..main`, runs after all four PRs have merged, at the Owner's call.
 Run branch: none yet.
 Budget: not set.
@@ -62,8 +62,8 @@ Chosen: not yet.
 |---|---|---|---|---|---|---|---|
 | 1 | #413 | `feature/m4.19-action-flag-parity` | `main` | pr1.s1-s2 | `[check]` | merged 2026-12-15 | root |
 | 2 | #416 | `feature/m4.19-config-keys` | `main` | pr2.s1-s4 | `[study]`: renames every config key and the MCP page arguments | merged 2026-12-15 | root |
-| 3 | - | `feature/m4.19-config-files` | `main` (after PR 2 merged) | pr3.s1-s4 | `[study]`: removes `.nowlinerc` | open | root |
-| 4 | - | `feature/m4.19-paged-export` | `main` after PR 3 | pr4.s1-s7 | `[study]`: visual, changes pptx goldens | planned | - |
+| 3 | #418 | `feature/m4.19-config-files` | `main` (after PR 2 merged) | pr3.s1-s4 | `[study]`: removes `.nowlinerc` | merged 2026-12-15 | root |
+| 4 | - | `feature/m4.19-paged-export` | `main` after PR 3 | pr4.s1-s7 | `[study]`: visual, changes pptx goldens | open | root |
 
 PRs 2 and 3 ship in the same release, so users migrate their config once; the release cut checks both are merged before tagging. PR 3 stacks on PR 2: merge `main` into PR 3 after PR 2's squash and get CI green on the retargeted base before offering it (the m4.18 lockfile gotcha). PR 1's lint lists `--config`, `--print-config` and `--init-config` nowhere, so PR 3 must add the `config` input and the two exceptions or `make lint` fails; that is the lint doing its job. PR 4 adds the `--pages` exception the same way.
 
