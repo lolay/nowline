@@ -163,7 +163,7 @@ Before making a non-trivial change, skim the specs under [`specs/`](./specs) —
 
 ## Common tasks
 
-> **Use the Makefile.** Every build / test / lint / package / publish command is wrapped by a `make` target — run `make help` for the grouped list or see [`Makefile.md`](./Makefile.md). Always use the Makefile rather than calling `pnpm` / `npm` / `vsce` / `ovsx` / `firebase` / `gcloud` directly for build, test, lint, or deploy: the Makefile is the single source of truth (CI calls the same targets), and the guarded `publish-*` targets keep an accidental publish/deploy behind a `CONFIRM_*` variable. `make pre-push` is the fast gate to run before pushing (lint, build, typecheck, and the tests of the packages you changed); `make pre-commit` (alias of `make ci`) runs everything CI's canonical cell runs. The raw `pnpm` invocations below remain valid for ad-hoc use and document what each target wraps.
+> **Use the Makefile.** Every build / test / lint / package / publish command is wrapped by a `make` target — run `make help` for the grouped list or see [`Makefile.md`](./Makefile.md). Always use the Makefile rather than calling `pnpm` / `npm` / `vsce` / `ovsx` / `firebase` / `gcloud` directly for build, test, lint, or deploy: the Makefile is the single source of truth (CI calls the same targets), and the guarded `publish-*` targets keep an accidental publish/deploy behind a `CONFIRM_*` variable. `make pre-push` is the fast gate to run before pushing (lint, build, typecheck, the tests of the packages you changed, and the embed bundle-size gate when you changed a package the embed bundles); `make pre-commit` (alias of `make ci`) runs everything CI's canonical cell runs. The raw `pnpm` invocations below remain valid for ad-hoc use and document what each target wraps.
 
 Run these from the repo root. Most are simple pnpm re-runs across the workspace.
 
@@ -463,7 +463,7 @@ The release cut folds every fragment into a new `## [X.Y.Z] - YYYY-MM-DD` sectio
 
 1. **Fork** the repo (or branch, if you have write access) and create a feature branch: `git checkout -b feat/short-description`.
 2. Make your change. Keep the diff focused — one logical change per PR.
-3. **Run `make pre-push` locally** before pushing — lint, `build-fast`, typecheck, and the Vitest suites of the packages you changed and their dependents. CI runs the full gate on every push: `make ci` on the canonical cell (Linux, Node 26) and `make ci-platform` (build plus the Vitest suites) on the others. A draft PR runs only the two Linux cells; a ready PR adds macOS and Windows. Run `make pre-commit` (alias of `make ci`) to run the canonical cell's gate locally.
+3. **Run `make pre-push` locally** before pushing — lint, `build-fast`, typecheck, the Vitest suites of the packages you changed and their dependents, and the embed bundle-size gate when you changed a package the embed bundles or the lockfile. CI runs the full gate on every push: `make ci` on the canonical cell (Linux, Node 26) and `make ci-platform` (build plus the Vitest suites) on the others. A draft PR runs only the two Linux cells; a ready PR adds macOS and Windows. Run `make pre-commit` (alias of `make ci`) to run the canonical cell's gate locally.
 4. **Update documentation** — package READMEs, the top-level `README.md`, inline comments, plus a `.changelog/` fragment for any user-observable change (see [Changelog entries](#changelog-entries) above).
 5. **Open a PR** against `main` with:
     - A clear summary of the change.
