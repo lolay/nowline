@@ -30,6 +30,7 @@ export {
 } from './margins.js';
 export {
     LABEL_PX,
+    MIN_SPLIT_GAIN,
     PAGE_FLOOR_PT,
     type PagedFormat,
     type PagePlanResult,

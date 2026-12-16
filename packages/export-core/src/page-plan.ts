@@ -11,6 +11,13 @@ export const PAGE_FLOOR_PT = { pdf: 6, pptx: 8 } as const;
 
 export type PagedFormat = keyof typeof PAGE_FLOOR_PT;
 
+/**
+ * A width-limited roadmap (one too wide to reach the floor at any page count)
+ * splits only when that grows its text by at least this factor over one page:
+ * a split that leaves the text about the same size only costs pages.
+ */
+export const MIN_SPLIT_GAIN = 1.2;
+
 export interface PlanPagesInput {
     format: PagedFormat;
     /** The roadmap's size in model px. */
@@ -48,7 +55,8 @@ export interface PagePlanResult {
  * 3. Otherwise N is the page count at the floor scale (or the width fit, if
  *    smaller), and the scale is the largest that still packs into N pages.
  * 4. When the width fit is below the floor, every page draws at the width fit
- *    and a notice says so.
+ *    and a notice says so; when that wouldn't grow the text by
+ *    {@link MIN_SPLIT_GAIN} over one page, it stays one page (with the notice).
  */
 export function planPages(input: PlanPagesInput): PagePlanResult {
     const maxScale = input.maxScale ?? Number.POSITIVE_INFINITY;
@@ -74,6 +82,9 @@ export function planPages(input: PlanPagesInput): PagePlanResult {
     }
 
     const kF = Math.min(floorScale, widthFit);
+    if (kF < floorScale && kF < k1 * MIN_SPLIT_GAIN) {
+        return { ...single, notices: widthNotice(input, widthFit, floorPt, floorScale) };
+    }
     const n = input.countPages(heightAt(kF));
     // The largest scale <= the width fit that keeps n pages; packing is monotone in the scale.
     let lo = kF;

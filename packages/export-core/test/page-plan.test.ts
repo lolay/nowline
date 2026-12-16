@@ -85,6 +85,24 @@ describe('planPages', () => {
         ]);
     });
 
+    it('keeps one page when a width-limited split would barely grow the text', () => {
+        // Width fit 888 / (1700 * 0.75) = 0.696 is below the 1.067 floor; one
+        // page draws at 0.66 (height-bound), so splitting gains only 5 %.
+        const r = planPages({
+            format: 'pptx',
+            contentWidthPx: 1700,
+            contentHeightPx: 946,
+            printableWidthPt: 888,
+            printableHeightPt: 468,
+            ptPerPx: 0.75,
+            split: true,
+            countPages: evenPacker(860, 80),
+        });
+        expect(r.split).toBe(false);
+        expect(r.scale).toBeCloseTo(468 / (946 * 0.75));
+        expect(r.notices).toHaveLength(1);
+    });
+
     it('splits a tall, wide roadmap at the width fit, with the notice', () => {
         const r = planPages({
             format: 'pptx',
