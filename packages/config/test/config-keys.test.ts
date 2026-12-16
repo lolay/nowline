@@ -56,18 +56,26 @@ describe('checkConfigKeys', () => {
         ]);
     });
 
+    it('takes pages under pdf: only', () => {
+        expect(checkConfigKeys({ pdf: { pages: 'auto' } })).toEqual([]);
+        expect(checkConfigKeys({ pages: 'auto' })).toEqual(['pages goes under pdf: or pptx:.']);
+        expect(checkConfigKeys({ pptx: { pages: 'auto' } })).toEqual([
+            'unknown key pptx: pages. Keys under pptx: are page-size, margin.',
+        ]);
+    });
+
     it('rejects an unknown key in a block and lists the block keys', () => {
         expect(checkConfigKeys({ pptx: { orientation: 'portrait' } })).toEqual([
             'unknown key pptx: orientation. Keys under pptx: are page-size, margin.',
         ]);
         expect(checkConfigKeys({ pdf: { pageSize: 'a4' } })).toEqual([
-            'unknown key pdf: pageSize. Keys under pdf: are page-size, orientation, margin.',
+            'unknown key pdf: pageSize. Keys under pdf: are page-size, orientation, margin, pages.',
         ]);
     });
 
     it('rejects a block that is not a mapping, and accepts an empty one', () => {
         expect(checkConfigKeys({ pdf: 'a4' })).toEqual([
-            'pdf: must be a block of keys (page-size, orientation, margin).',
+            'pdf: must be a block of keys (page-size, orientation, margin, pages).',
         ]);
         expect(checkConfigKeys({ pdf: null, pptx: {} })).toEqual([]);
     });

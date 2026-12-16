@@ -150,11 +150,12 @@ export function buildCliArgs(
     if (assetRoot) args.push('--asset-root', assetRoot);
 
     // Each paged format takes its own settings; the CLI rejects --orientation
-    // for pptx and any page flag for a format that doesn't page.
+    // and --pages for pptx and any page flag for a format that doesn't page.
     if (target.format === 'pdf') {
         if (settings.pdfPageSize) args.push('--page-size', settings.pdfPageSize);
         if (settings.pdfOrientation) args.push('--orientation', settings.pdfOrientation);
         if (settings.pdfMargin) args.push('--margin', settings.pdfMargin);
+        if (settings.pdfPages) args.push('--pages', settings.pdfPages);
     } else if (target.format === 'pptx') {
         if (settings.pptxPageSize) args.push('--page-size', settings.pptxPageSize);
         if (settings.pptxMargin) args.push('--margin', settings.pptxMargin);

@@ -3,6 +3,7 @@ import {
     EXPORT_OPTION_SPECS,
     type OptionLayer,
     PDF_ORIENTATIONS,
+    PDF_PAGES,
     pageOptionSpecs,
     rcLayer,
     resolveOptions,
@@ -38,6 +39,7 @@ describe('the export-only option specs', () => {
             pageSize: 'pdf.page-size',
             orientation: 'pdf.orientation',
             margin: 'pdf.margin',
+            pages: 'pdf.pages',
         });
         expect(keys(PPTX)).toStrictEqual({ pageSize: 'pptx.page-size', margin: 'pptx.margin' });
     });
@@ -63,6 +65,35 @@ describe('the export-only option specs', () => {
                 expected: PDF_ORIENTATIONS,
             });
             expect(parsePage('orientation', 3).ok).toBe(false);
+        });
+    });
+
+    describe('pages', () => {
+        const parsePages = (raw: unknown) => PDF.pages?.parse(raw);
+
+        it('takes 1 as a number (YAML, MCP) or a string (the flag), and auto in any case', () => {
+            expect(parsePages(1)).toEqual({ ok: true, value: 1 });
+            expect(parsePages('1')).toEqual({ ok: true, value: 1 });
+            expect(parsePages('auto')).toEqual({ ok: true, value: 'auto' });
+            expect(parsePages('AUTO')).toEqual({ ok: true, value: 'auto' });
+        });
+
+        it('reads an empty value as unset', () => {
+            expect(parsePages('')).toEqual({ ok: true, value: undefined });
+        });
+
+        it('rejects any other count and lists the accepted values', () => {
+            for (const raw of [2, '2', 0, 'all', true]) {
+                expect(parsePages(raw), String(raw)).toEqual({
+                    ok: false,
+                    detail: 'must be 1 or auto',
+                    expected: PDF_PAGES,
+                });
+            }
+        });
+
+        it('is PDF only', () => {
+            expect(PPTX.pages).toBeUndefined();
         });
     });
 

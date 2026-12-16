@@ -969,6 +969,12 @@ for (const era of ERAS) {
                 }
             });
 
+            it('lists the pdf page counts', async () => {
+                const result = await client.callTool({ name: 'get_capabilities', arguments: {} });
+                const structured = result.structuredContent as { pages: { pdf: unknown[] } };
+                expect(structured.pages).toEqual({ pdf: [1, 'auto'] });
+            });
+
             it('formats includes all nine export formats', async () => {
                 const result = await client.callTool({ name: 'get_capabilities', arguments: {} });
                 const structured = result.structuredContent as { formats: string[] };
@@ -1680,7 +1686,7 @@ for (const era of ERAS) {
         // ---- Page options (specs/paged-export.md D8) ---------------------------------
 
         // `export_roadmap`'s page options nest under the format they size:
-        // `pdf: { pageSize, orientation, margin }` and `pptx: { pageSize, margin }`.
+        // `pdf: { pageSize, orientation, margin, pages }` and `pptx: { pageSize, margin }`.
         describe('@nowline/mcp — page options', () => {
             type ToolResult = Awaited<ReturnType<Client['callTool']>>;
 
@@ -1749,6 +1755,30 @@ for (const era of ERAS) {
                     pptx: { margin: 'title-and-content' },
                 });
                 expect(body.equals(defaults)).toBe(false);
+            });
+
+            it('splits a tall roadmap onto several pages for pdf.pages "auto"', async () => {
+                // Tall enough to split as a letter PDF at the 6 pt floor.
+                const tall = readFileSync(
+                    new URL('../../../tests/size-and-capacity.nowline', import.meta.url),
+                    'utf-8',
+                );
+                const pages = (pdf: Buffer) =>
+                    pdf.toString('latin1').match(/\/Type\s*\/Page(?![A-Za-z])/g)?.length;
+                const args = { source: tall, now: '2026-02-09', format: 'pdf' };
+                const paged = await exportBytes({ ...args, pdf: { pages: 'auto' } });
+                expect(pages(paged)).toBe(2);
+                const one = await exportBytes({ ...args, pdf: { pages: 1 } });
+                expect(pages(one)).toBe(1);
+                expect(one.equals(await exportBytes(args))).toBe(true);
+            });
+
+            it('rejects a pdf.pages other than 1 or "auto"', async () => {
+                const result = await client.callTool({
+                    name: 'export_roadmap',
+                    arguments: { source: MINIMAL, format: 'pdf', pdf: { pages: 2 } },
+                });
+                expect(errorMessage(result)).toContain('pages');
             });
 
             it('reads only the block matching the format', async () => {

@@ -157,6 +157,16 @@ describe('resolveMcpPageOptions', () => {
         expect(resolveMcpPageOptions('svg', { pdf: { pageSize: 'bogus' } })).toEqual({});
     });
 
+    it('reads pdf.pages as 1 or auto, and never for pptx', () => {
+        expect(resolveMcpPageOptions('pdf', { pdf: { pages: 'auto' } })).toEqual({ pages: 'auto' });
+        expect(resolveMcpPageOptions('pdf', { pdf: { pages: 1 } })).toEqual({ pages: 1 });
+        expect(resolveMcpPageOptions('pdf', {})).toEqual({});
+        expect(resolveMcpPageOptions('pptx', { pdf: { pages: 'auto' } })).toEqual({});
+        expect(() => resolveMcpPageOptions('pdf', { pdf: { pages: 2 } })).toThrow(
+            'Invalid pdf.pages "2". Expected one of: 1, auto.',
+        );
+    });
+
     it('treats an empty string as unset', () => {
         expect(resolveMcpPageOptions('pdf', { pdf: { pageSize: '', margin: '' } })).toEqual({});
     });

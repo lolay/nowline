@@ -92,6 +92,7 @@ const DEFAULT_VALUES: Readonly<Record<string, unknown>> = {
     'pdf.page-size': 'letter',
     'pdf.orientation': 'auto',
     'pdf.margin': '0.5in',
+    'pdf.pages': 1,
     'pptx.page-size': 'widescreen',
     'pptx.margin': 'blank',
 };
@@ -140,6 +141,7 @@ async function effectiveConfig(
         'pdf.page-size': ['--page-size', pageArgs.pdf.pageSize],
         'pdf.orientation': ['--orientation', pageArgs.pdf.orientation],
         'pdf.margin': ['--margin', pageArgs.pdf.margin],
+        'pdf.pages': ['--pages', pageArgs.pdf.pages],
         'pptx.page-size': ['--page-size', pageArgs.pptx.pageSize],
         'pptx.margin': ['--margin', pageArgs.pptx.margin],
     };
@@ -181,12 +183,18 @@ async function effectiveConfig(
 
 /** `args` with no page flags: the ones a format other than -f's never reads. */
 function withoutPageFlags(args: ParsedArgs): ParsedArgs {
-    return { ...args, pageSize: undefined, orientation: undefined, margin: undefined };
+    return {
+        ...args,
+        pageSize: undefined,
+        orientation: undefined,
+        margin: undefined,
+        pages: undefined,
+    };
 }
 
 /**
  * `args` with the page flags `format` reads when no -f names a paged format:
- * `--orientation` for PDF only, and `--page-size` or `--margin` unless the
+ * `--orientation` and `--pages` for PDF only, and `--page-size` or `--margin` unless the
  * value is the other format's alone (a value neither takes stays, so its
  * error is reported).
  */
@@ -204,6 +212,7 @@ function pageFlagsFor(args: ParsedArgs, format: PageFormat): ParsedArgs {
         pageSize: keep('pageSize'),
         margin: keep('margin'),
         orientation: format === 'pdf' ? args.orientation : undefined,
+        pages: format === 'pdf' ? args.pages : undefined,
     };
 }
 

@@ -246,6 +246,31 @@ describe('resolveCliOptions errors', () => {
             ),
         ).not.toThrow();
     });
+
+    it('reads --pages over the rc pdf: pages, for pdf only', () => {
+        expect(resolve(['--pages', 'auto']).page('pdf').pages).toBe('auto');
+        expect(resolve([], { pdf: { pages: 'auto' } }).page('pdf').pages).toBe('auto');
+        expect(resolve(['--pages', '1'], { pdf: { pages: 'auto' } }).page('pdf').pages).toBe(1);
+        expect(resolve([], { pdf: { pages: 1 } }).page('pdf').pages).toBe(1);
+        expect(resolve([]).page('pdf').pages).toBeUndefined();
+        expect(resolve(['--pages', 'auto']).page('pptx').pages).toBeUndefined();
+        expect(failure(() => resolve(['--pages', '3']).assertExportSettingsValid('pdf'))).toBe(
+            'nowline: invalid --pages "3". Expected 1 or auto.',
+        );
+    });
+
+    it('rejects --pages with pptx, which always splits, and with a format that does not page', () => {
+        expect(failure(() => resolve(['--pages', 'auto']).assertExportSettingsValid('pptx'))).toBe(
+            'nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below 8 pt.',
+        );
+        expect(failure(() => resolve(['--pages', '1']).assertExportSettingsValid('svg'))).toBe(
+            'nowline: --pages applies to pdf output, not svg.',
+        );
+        // The rc key is simply not read for pptx.
+        expect(() =>
+            resolve([], { pdf: { pages: 'auto' } }).assertExportSettingsValid('pptx'),
+        ).not.toThrow();
+    });
 });
 
 describe('formatOptionError', () => {

@@ -154,6 +154,22 @@ describe('resolveMcpOptions and resolveMcpPageOptions over a config file', () =>
         expect(resolveMcpPageOptions('pptx', {}, file)).toEqual({});
     });
 
+    it('takes pdf.pages from the file, under the argument', () => {
+        const paged = { config: { pdf: { pages: 'auto' } }, path: file.path };
+        expect(resolveMcpPageOptions('pdf', {}, paged)).toEqual({ pages: 'auto' });
+        expect(resolveMcpPageOptions('pdf', { pdf: { pages: 1 } }, paged)).toEqual({ pages: 1 });
+        // YAML gives 1 as a number.
+        const one = { config: { pdf: { pages: 1 } }, path: file.path };
+        expect(resolveMcpPageOptions('pdf', {}, one)).toEqual({ pages: 1 });
+        expect(() =>
+            resolveMcpPageOptions(
+                'pdf',
+                {},
+                { config: { pdf: { pages: 'all' } }, path: file.path },
+            ),
+        ).toThrow(`Invalid config pdf.pages "all" in ${file.path}`);
+    });
+
     it('names the config key and file for a bad value', () => {
         expect(() =>
             resolveMcpOptions({}, undefined, { config: { theme: 'neon' }, path: file.path }),

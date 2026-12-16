@@ -67,6 +67,7 @@ export const ARGV_OPTIONS = {
     'page-size': { type: 'string' },
     orientation: { type: 'string' },
     margin: { type: 'string' },
+    pages: { type: 'string' },
     'font-sans': { type: 'string' },
     'font-mono': { type: 'string' },
     headless: { type: 'boolean' },

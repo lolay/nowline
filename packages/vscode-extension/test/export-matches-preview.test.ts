@@ -296,6 +296,34 @@ describe('export reads the export-only config file keys', () => {
         expect(Buffer.from(fromPdf)).toEqual(Buffer.from(widescreen));
     });
 
+    it('splits a tall roadmap onto several PDF pages for pdf: pages: auto or the setting', async () => {
+        // Tall enough to split as a letter PDF at the 6 pt floor.
+        const text = await fs.readFile(
+            new URL('../../../tests/size-and-capacity.nowline', import.meta.url),
+            'utf-8',
+        );
+        const options = resolve({ settings: { now: '2026-02-09' } });
+        const pages = (pdf: string | Uint8Array) =>
+            Buffer.from(pdf)
+                .toString('latin1')
+                .match(/\/Type\s*\/Page(?![A-Za-z])/g)?.length;
+        const one = await exportAs('pdf', { options, text });
+        const fromRc = await exportAs('pdf', { options, text }, EXPORT_SETTINGS, {
+            pdf: { pages: 'auto' },
+        });
+        const fromSetting = await exportAs(
+            'pdf',
+            { options, text },
+            {
+                ...EXPORT_SETTINGS,
+                pdfPages: 'auto',
+            },
+        );
+        expect(pages(one)).toBe(1);
+        expect(pages(fromRc)).toBe(2);
+        expect(Buffer.from(fromSetting)).toEqual(Buffer.from(fromRc));
+    });
+
     it('sizes a PDF page from the pdf: block, never the pptx: block', async () => {
         const options = resolve({});
         const letter = (await exportAs('pdf', { options })) as Uint8Array;

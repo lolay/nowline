@@ -156,6 +156,16 @@ export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
         flag: '--margin',
     },
     {
+        key: 'pdf.pages',
+        section: 'PDF',
+        description:
+            'How many pages. auto splits a tall roadmap between swimlanes when its text would print below 6 pt; every page repeats the date axis. PowerPoint always splits below 8 pt.',
+        values: ['1: everything on one page', 'auto: as many pages as the text needs'],
+        default: '1',
+        sample: '1',
+        flag: '--pages',
+    },
+    {
         key: 'pptx.page-size',
         section: 'PowerPoint',
         description:
