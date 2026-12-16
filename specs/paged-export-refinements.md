@@ -1,6 +1,6 @@
 # Paged export refinements: include regions, footnote flow, a text-size floor
 
-Status: draft, 2026-12-16. Next: the Owner's review. Owner: needed, approval and Q1 to Q3.
+Status: draft, 2026-12-16. Next: the Owner's review. Owner: needed, approval and Q2, Q3.
 Run branch: `run/paged-export-refinements`
 Root: none yet
 Handle: kestrel
@@ -24,7 +24,7 @@ Three follow-ups to m4.19's paged export ([`paged-export.md`](./paged-export.md)
 | `footnote-runs`, `title-and-content` | 8.71 pt, 3 slides | 6.60 pt |
 | `footnote-runs`, `blank` | 9.01 pt, 2 slides | 5.75 pt |
 
-(`break-stress` also ends on one, but it is width-limited at 5.3 pt, so no rule here changes it.) So removing the near-empty page needs the text to go under the floor, which is Q1.
+(`break-stress` also ends on one, but it is width-limited at 5.3 pt, so no rule here changes it.) So removing the near-empty page would need the text to go under the floor. Q1 settled it: the text size doesn't move for footnotes, so those pages stay, and the setting (change 3) is how a user trades text size for pages.
 
 Every merge is the Owner's (`AGENTS.md`). Nothing here touches the DSL.
 
@@ -43,7 +43,7 @@ Expected tier: [study] (PR 1 changes paged renders; PR 2 adds a CLI flag, two co
 | Area | Tag | Change |
 |---|---|---|
 | `packages/layout/src/paginate.ts` | [study] | region continuation inset holds its marker row; footnotes placed entry by entry |
-| `packages/export-core/src/page-plan.ts` | [study] | the floor is an input; Q1's rule for a footnotes-only last page |
+| `packages/export-core/src/page-plan.ts` | [study] | the floor is an input |
 | `packages/renderer/src/svg/page.ts`, `svg/include-region.ts` | [check] | region marker row repeated per slice; border open at the cut |
 | `packages/integration-tests/test/paged-export.test.ts` | [check] | corpus properties for both |
 | `packages/config/src/export-options.ts`, `option-docs.ts` | [study] | `pdf.min-text-size`, `pptx.min-text-size` |
@@ -73,12 +73,12 @@ Creates:
 - `specs/handoffs/paged-export-refinements-review/` (m1.s4): review images, deleted in PR 1's last commit
 
 Modifies:
-- m1: `packages/layout/src/paginate.ts`, `packages/export-core/src/page-plan.ts`, `packages/export/src/index.ts` (guess: the fold's second count), `packages/renderer/src/svg/{page,include-region}.ts`, `tests/paged-include-child.nowline`, `packages/integration-tests/test/paged-export.test.ts`, `packages/export-core/test/page-plan.test.ts`, `packages/cli/test/integration/cli.paged.test.ts`, `packages/integration-tests/determinism/{spec.ts,hashes.json}`, `specs/{paged-export,rendering}.md`
+- m1: `packages/layout/src/paginate.ts`, `packages/renderer/src/svg/{page,include-region}.ts`, `tests/paged-include-child.nowline`, `packages/integration-tests/test/paged-export.test.ts`, `packages/cli/test/integration/cli.paged.test.ts`, `packages/integration-tests/determinism/{spec.ts,hashes.json}`, `specs/{paged-export,rendering}.md`
 - m2: `packages/export-core/src/{page-plan,index}.ts` and a parse module (guess: `page-grammar` or `units.ts`), `packages/export/src/index.ts`, `packages/config/src/{export-options,option-docs,index}.ts`, `packages/cli/src/cli/{argv-options,options,help}.ts`, `packages/cli/src/commands/render.ts`, `packages/cli/man/nowline.1`, `packages/cli/man/fr/nowline.1`, `packages/cli/README.md`, `packages/nowline-action/src/flags.ts`, `packages/mcp/src/{server,capabilities}.ts`, `packages/mcp/src/generated/skills.ts`, `plugins/nowline/skills/roadmap/SKILL.md`, `packages/vscode-extension/{package.json,README.md}`, `packages/vscode-extension/src/export/{export-options,export-targets,in-process}.ts`, their tests (`page-plan.test.ts`, `cli.paged.test.ts`, `mcp.smoke.test.ts`, `export-config.test.ts`, `export-options.test.ts`), `specs/{paged-export,cli,mcp,agent-skill,ide,milestones}.md`
 
 ## Execution
 
-Recommended: personal-plan-orchestrate, Opus high. One repo, 2 PRs (one per milestone: PR 1 is a visual change with its own gate, PR 2 a public-surface change), 8 steps (7 exec, 1 fast), no [deep] or [xdeep]. The two PRs share only `page-plan.ts` and `specs/paged-export.md`, so they build at once; m1 stops at s1 for the visual gate while m2 goes on (rule 2).
+Recommended: personal-plan-orchestrate, Opus high. One repo, 2 PRs (one per milestone: PR 1 is a visual change with its own gate, PR 2 a public-surface change), 8 steps (7 exec, 1 fast), no [deep] or [xdeep]. The two PRs share only `specs/paged-export.md`, so they build at once; m1 stops at s1 for the visual gate while m2 goes on (rule 2).
 Runner-up: two Execute sessions on Sonnet high, one per PR, started by hand in order (PR 2 after PR 1 merges). About half the cost (no root), but serial, and the visual-gate stop then idles its session.
 
 ## PRs
@@ -88,7 +88,7 @@ Runner-up: two Execute sessions on Sonnet high, one per PR, started by hand in o
 | 1 | - | `feature/m4.20-paged-regions-footnotes` | `main` | m1.s1-s4 | `[study]`: changes paged renders and possibly pptx goldens | - | |
 | 2 | - | `feature/m4.20-min-text-size` | `main` | m2.s1-s4 | `[study]`: new public flag, config keys, MCP fields | - | |
 
-PR 1 and PR 2 touch different code except `page-plan.ts` (PR 1 adds Q1's rule; PR 2 makes the floor an input) and `specs/paged-export.md`. They can be built at once; whichever merges second merges `main` in and resolves those two files, then reruns its checks. PR 2's `make lint` fails until the action's `FLAG_EXCEPTIONS` names `min-text-size` (D4's lint doing its job).
+PR 1 and PR 2 touch different code and share only `specs/paged-export.md`. They can be built at once; whichever merges second merges `main` in and resolves that file, then reruns its checks. PR 2's `make lint` fails until the action's `FLAG_EXCEPTIONS` names `min-text-size` (D4's lint doing its job).
 
 ## Decision log
 
@@ -115,7 +115,7 @@ Confirm against real layouts, then record any change to D6 in the Decision log:
 - **Region continuation geometry.** On a continued slice the region's chrome (label tab and badge, `includeChromeGeometry`) draws at the slice top, straddling it by half a tab as on its first slice; the marker row follows (its height is the region's first nested lane top less `region.box.y`, measured as 40 px in `tests/paged-include.nowline`); then the lanes. `continuationInset` must reserve that band for a continued region (it reserves only tab rows today, and measures 0 for every `paged-include` slice), plus any nested lane tabs below it. Check the half-tab overhang doesn't touch the head band's bottom ticks.
 - **Marker cut lines.** A repeated anchor or milestone draws its diamond and label in the repeated row and its cut line from there to the slice's bottom (or the region's last lane, whichever is higher), using the existing `cutTopY`/`cutBottomY` fields shifted.
 - **Open border.** Today's border is one dashed `rect` with `rx 8`. Open at a cut means a dashed path: the two sides run to the cut, there is no stroke along it, and the corners at that end are square. Both pages: bottom open on the first, top open on the continuation, both on a middle slice. Same dash (`ACCENT_DASH_PATTERN`); `data-page-break` as lane bands carry it.
-- **Footnotes,** per Q1's answer.
+- **Footnotes** (Q1 answered (b)): placement only, never the scale. `planPages` still picks the scale from the page count, and the flow then puts whatever fits on the last lane page; when not even the first entry fits there, all of them move on.
 - **The fixture.** `tests/paged-include.nowline` already breaks at real sizes (its region is 1,284 px tall: 2 slices as letter PDF, 3 as 16:9 pptx, 5 as `title-and-content`), so it stays this height. Its child has one anchor and no milestone: add a dated milestone to `tests/paged-include-child.nowline` so both marker kinds repeat, and re-check the slice counts.
 
 Then follow `AGENTS.md` "Visual changes": before (today) and after (a mockup or quick hack, reverted after) for `tests/paged-include.nowline` as pptx 16:9 `title-and-content` (slides 2 and 3, the continuation), `examples/platform-2026.nowline` as pptx `title-and-content` (all slides), and `tests/footnote-runs.nowline` as pptx `title-and-content`, each as one combined image with its `.nowline` excerpt. **Stop until the Owner agrees** (a check-in item; the run holds m1 there and goes on with m2).
@@ -130,9 +130,9 @@ Checks (each fails on `main`): in `paged-export.test.ts`, for every fixture with
 
 #### ⬜ s3 - [exec] Footnotes flow entry by entry
 
-`paginate.ts` `placeFootnotes`: from the last lane page on, each page takes entries while its lane slice, inset, the panel gap and header, and the entries so far fit the body; the rest go on the next page, which repeats the header; an entry taller than a page goes alone with a notice (today's "taller than a page" notice is kept only for that case). `footnoteEntryTop` already includes a region heading, so a heading moves with its first entry; keep it that way. `page.ts` `footnotePart` already draws a part; check the last part on a lane page closes the panel the same way. Then Q1's rule in `page-plan.ts` per the answer (with (a): `countPages` reports whether the last page holds only footnotes; when it does, try the floor scale times 0.95 and keep N - 1 pages if they fit, then the largest scale that keeps N - 1, never under that).
+`paginate.ts` `placeFootnotes`: from the last lane page on, each page takes entries while its lane slice, inset, the panel gap and header, and the entries so far fit the body; the rest go on the next page, which repeats the header; an entry taller than a page goes alone with a notice (today's "taller than a page" notice is kept only for that case). `footnoteEntryTop` already includes a region heading, so a heading moves with its first entry; keep it that way. `page.ts` `footnotePart` already draws a part; check the last part on a lane page closes the panel the same way. The scale choice (`page-plan.ts`) doesn't change (Q1).
 
-Checks (each fails on `main`): corpus properties at the three page heights: no page's slice, inset and footnote part exceed the page body; each page's footnote part is maximal (the next entry would not have fit), so no page starts footnotes whose first entry fitted on the page before; every entry with a region heading starts its part or follows an entry of the same region. Unit tests in `packages/layout/test/` for 0, 1 and all entries fitting the last lane page. With Q1 (a): `page-plan.test.ts` cases for a fold within 5 % (taken) and at 6 % (not taken), and `platform-2026` as 16:9 `title-and-content` in `cli.paged.test.ts` giving 3 slides.
+Checks (each fails on `main`): corpus properties at the three page heights: no page's slice, inset and footnote part exceed the page body; each page's footnote part is maximal (the next entry would not have fit), so no page starts footnotes whose first entry fitted on the page before; every entry with a region heading starts its part or follows an entry of the same region. Unit tests in `packages/layout/test/` for 0, 1 and all entries fitting the last lane page. In `cli.paged.test.ts`: `tests/footnote-runs.nowline` as 16:9 `title-and-content` puts entry 1 on the last lane slide and the rest on the next, with the slide count unchanged; `examples/platform-2026.nowline` the same way stays 4 slides at today's text size.
 
 #### ⬜ s4 - [exec] Goldens, docs and the after images
 
@@ -146,7 +146,7 @@ Every surface sets the smallest size a paged export's text may print at, per for
 
 #### ⬜ s1 - [exec] The floor as an input
 
-`page-plan.ts`: `PlanPagesInput.floorPt` (default `PAGE_FLOOR_PT[format]`, which stays as the defaults table); the width notice and every message that names 6 pt or 8 pt names the floor in use. `export-core`: `parseMinTextSize` per Q2's grammar (a bare number or `<n>pt`, decimals allowed, 1 to 24 pt; anything else is `invalid --min-text-size "x". Expected a size in points from 1 to 24, like 8 or 7.5pt.`). `@nowline/export` `RenderInputs.minTextSize?: number` (points), passed to `planPages` for the format being exported. With Q1 (a), the 5 % fold applies under whichever floor is in use.
+`page-plan.ts`: `PlanPagesInput.floorPt` (default `PAGE_FLOOR_PT[format]`, which stays as the defaults table); the width notice and every message that names 6 pt or 8 pt names the floor in use. `export-core`: `parseMinTextSize` per Q2's grammar (a bare number or `<n>pt`, decimals allowed, 1 to 24 pt; anything else is `invalid --min-text-size "x". Expected a size in points from 1 to 24, like 8 or 7.5pt.`). `@nowline/export` `RenderInputs.minTextSize?: number` (points), passed to `planPages` for the format being exported.
 
 Checks: `page-plan.test.ts` for a raised floor (more pages), a lowered one (fewer), and the notice text; a parse table test; a kernel test that `minTextSize` changes a pptx export's slide count for `tests/paged-tall.nowline`.
 
@@ -170,6 +170,6 @@ Checks: `make pre-push` green.
 
 ## Open questions
 
-- **Q1. A footnotes-only last page.** The flow (change 2) never saves a page by itself (Goal). (a) Flow, plus: when the last page would hold only footnotes, every page may draw up to 5 % under the floor to fold them onto the last lane page (Recommended): `platform-2026` as 16:9 `title-and-content` becomes 3 slides at 7.66 pt, `inline-date-corners` 7 slides at 7.98 pt; the other three keep their footnotes page. It mirrors `MIN_SPLIT_GAIN`, a page traded against a few percent of text size, and it bends the floor you set, so the floor's docs say "footnotes alone may pull text up to 5 % under it". (b) Flow only: the floor is strict; `platform-2026` keeps its 4th slide, which holds both footnotes, and a user who wants 3 slides sets the floor to 7.5 (change 3). (c) Flow, and on a footnotes-only last page hold the scale at the floor instead of growing it, so slide 3 keeps footnote 1 and slide 4 holds only footnote 2: smaller text for no fewer pages.
+- **Q1. A footnotes-only last page.** Answered: (b), 2026-12-16. The Owner's intent: footnotes never change the text size; they break between entries where the last lane page has room, and when not even the first fits, all of them move on. The flow (change 2) never saves a page by itself (Goal). (a) Flow, plus: when the last page would hold only footnotes, every page may draw up to 5 % under the floor to fold them onto the last lane page (Recommended): `platform-2026` as 16:9 `title-and-content` becomes 3 slides at 7.66 pt, `inline-date-corners` 7 slides at 7.98 pt; the other three keep their footnotes page. It mirrors `MIN_SPLIT_GAIN`, a page traded against a few percent of text size, and it bends the floor you set, so the floor's docs say "footnotes alone may pull text up to 5 % under it". (b) Flow only: the floor is strict; `platform-2026` keeps its 4th slide, which holds both footnotes, and a user who wants 3 slides sets the floor to 7.5 (change 3). (c) Flow, and on a footnotes-only last page hold the scale at the floor instead of growing it, so slide 3 keeps footnote 1 and slide 4 holds only footnote 2: smaller text for no fewer pages.
 - **Q2. The setting's name and grammar.** (a) `--min-text-size <pt>`, config `min-text-size` under `pdf:` and `pptx:`, MCP and VS Code `minTextSize`; the size the smallest regular text (a 10 px label) prints at, in points, as a bare number or `<n>pt`, 1 to 24 (Recommended): it says what the reader sees, the value reads the same in every format whatever its px-to-pt ratio, and it doesn't claim to be a font setting. (b) `--floor <pt>`: shorter, but means nothing without the docs. (c) A scale (`--min-scale 0.6`): exact, but the user must know PDF draws 1 px as 1 pt and pptx as 0.75 pt to pick one.
 - **Q3. The floor with PDF `--pages 1`.** (a) `--min-text-size` on the command line, or `pdf.minTextSize` in an MCP call, with PDF whose `--pages` resolves to `1` is exit 2 (`nowline: --min-text-size applies to pdf with --pages auto, and to pptx.`); a config key or VS Code setting is a stored preference and is simply unused then (Recommended): matches D1's answered Q3 (an explicit flag that can't apply is an error) and `--pages` with pptx. (b) Setting a floor implies `--pages auto`: one fewer flag, but two keys then decide whether PDF splits. (c) Accepted and ignored everywhere: silent.
