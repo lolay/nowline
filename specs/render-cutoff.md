@@ -1,6 +1,6 @@
 # Stop a render at a date
 
-Status: built 2026-12-16. #427 (PR 1) and #428 (PR 2, stacked on #427) open as drafts; CI and review next. Owner: needed to mark them ready and merge #427, then #428 (Check-in queue).
+Status: built 2026-12-16, CI green. #427 (`98255de`) and #428 (`06155eb`, stacked on #427) are drafts with the CI gate, Changelog and embed size gate green on their heads and no conflict. Owner: needed to mark them ready and merge #427, then #428 (Check-in queue).
 Run branch: `run/render-cutoff`
 Root: [godwit](https://claude.ai/code/session_01U87if84ed96WxK8TX1sdqY)
 Handle: godwit
@@ -159,8 +159,8 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | #427 | `feature/m4.21-render-cutoff` | `main` | m1.s1-s6 | `[study]` | draft, built | godwit root |
-| 2 | #428 | `feature/m4.21-cutoff-surfaces` | `feature/m4.21-render-cutoff` | m2.s1-s3 | `[check]` | draft, built | godwit root |
+| 1 | #427 | `feature/m4.21-render-cutoff` | `main` | m1.s1-s6 | `[study]` | draft, CI green | godwit root |
+| 2 | #428 | `feature/m4.21-cutoff-surfaces` | `feature/m4.21-render-cutoff` | m2.s1-s3 | `[check]` | draft, CI green | godwit root |
 
 PR 1 is the feature end to end on the CLI: layout, renderer, kernel, the flag, the config key and the action input (the action rides here because the flag-parity lint in `make lint` fails a new flag without an input or an exception). PR 2 adds MCP and VS Code. PR 1 is `[study]`: new geometry over every positioned entity, and a visual change.
 
@@ -204,7 +204,7 @@ Found by m1.s1's design check (2026-12-16), against the code at `9d9fa9b`. They 
 
 ## Check-in queue
 
-- PRs (2026-12-16): #427 (CLI, config, action, layout and renderer; `[study]`, review images in its body) and #428 (MCP and VS Code; `[check]`, stacked on #427) are drafts. Mark them ready, merge #427, then #428 (it retargets to `main`; the root merges `main` in and gets CI green before it's offered). One visual nit to judge in #427: on a very narrow clipped bar a two-word caption ellipsizes per line ("P… / b…", the include-region pair).
+- PRs (2026-12-16): #427 (CLI, config, action, layout and renderer; `[study]`, review images in its body) and #428 (MCP and VS Code; `[check]`, stacked on #427) are drafts, CI green on the Linux cells. Mark them ready (macOS and Windows run then; the root handles what they find), merge #427, then #428 (it retargets to `main`; the root merges `main` in and gets CI green before it's offered). One visual nit to judge in #427: on a very narrow clipped bar a two-word caption ellipsizes per line ("P… / b…", the include-region pair).
 
 ## Steps
 
