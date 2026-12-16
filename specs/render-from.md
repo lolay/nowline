@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: check-in, 2026-12-16 23:40 UTC. m1 done: PR 1 (#431) ready, the Owner merges it (C3). PR 2 (#432) built at `8d72200`, in its review round. Starting PR 3's driver on `feature/m4.23-window-controls` cut from `8d72200`; PR 4 waits for a free child slot (three live), i.e. #431's merge. Next: the rest of the walk. Owner: needed, 4 items to walk.
+Status: check-in, 2026-12-16 23:40 UTC. m1 done: PR 1 (#431) ready, the Owner merges it (C3). PR 2 (#432) built at `8d72200`, in its review round. PR 3's driver session_01U87if7povqhiCyNT5TZBUm started 23:41 UTC on `feature/m4.23-window-controls` (cut from `8d72200`), PENDING; PR 4 waits for a free child slot (three live), i.e. #431's merge. Next: the rest of the walk. Owner: needed, 4 items to walk.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
@@ -285,7 +285,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 |---|---|---|---|---|---|---|---|
 | 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | ready, `1bae11c`, waits for the Owner (C3) | session_01U87if6wNYhZABX72Loj7nq |
 | 2 | [#432](https://github.com/lolay/nowline/pull/432) | `feature/m4.23-from-surfaces` | `feature/m4.23-render-from` | m2.s1-s4 | `[check]` | draft, built at `8d72200` | session_01U87if5zKNVfJWMy32Mafx4 |
-| 3 | - | `feature/m4.23-window-controls` | `feature/m4.23-from-surfaces` | m3.s1-s3 | `[check]` | - | starting |
+| 3 | - | `feature/m4.23-window-controls` | `feature/m4.23-from-surfaces` | m3.s1-s3 | `[check]` | - | session_01U87if7povqhiCyNT5TZBUm |
 | 4 | - | `feature/m4.23-split` | `feature/m4.23-from-surfaces` (was PR 1's branch, D3) | m4.s1-s4 | `[check]` | - | |
 
 ## Decision log
@@ -423,14 +423,17 @@ State: running session_01U87if5zKNVfJWMy32Mafx4 (PR 2's driver), since 2026-12-1
 The preview's More menu edits From and Until and re-renders at once, in VS Code and in the MCP in-chat app.
 
 #### ⬜ s1 - [exec] Preview shell: the From and Until rows
+State: running session_01U87if7povqhiCyNT5TZBUm (PR 3's driver), since 2026-12-16 23:41 UTC.
 
 Two rows under Now in `markup.ts`, sharing Now's calendar picker with a Clear action (`mount.ts`); `from` and `until` in `ViewOptionsOverrides` and the baseline, through `apply-result.ts` to the render call; Reset back to the baseline; the error path keeping the last good render and marking the row (`styles.ts`); Export... using the window on screen. Before and after of the menu from the real build, as `5-ui-mock.png` shows it. Checks: `packages/preview-shell/test/window-controls.test.ts` (rows render with the baseline, choosing re-renders with the override, Clear and Reset, an invalid window keeps the last render).
 
 #### ⬜ s2 - [exec] Wire it in VS Code, the MCP app and the standalone preview
+State: running session_01U87if7povqhiCyNT5TZBUm (PR 3's driver), since 2026-12-16 23:41 UTC.
 
 VS Code's webview passes `nowline.preview.from` and `until` as the baseline and the overrides to the render (`preview-panel.ts`, `webview/entry.ts`); the MCP app passes the tool's arguments as the baseline (`ui/entry.ts`, `ui/payload.ts`); `@nowline/preview` if it mounts the shell (`controller.ts`). Docs: `specs/ide.md`, `specs/mcp.md`, the VS Code changelog fragment. Checks: the extension's preview tests and the MCP UI payload tests with an override set.
 
 #### ⬜ s3 - [fast] Milestone
+State: running session_01U87if7povqhiCyNT5TZBUm (PR 3's driver), since 2026-12-16 23:41 UTC.
 
 `milestones.md` m4.23 marked implemented; this spec's Status.
 
@@ -439,6 +442,7 @@ VS Code's webview passes `nowline.preview.from` and `until` as the baseline and 
 `nowline <file> --split <date>[,<date>...] -f pdf` (or pptx), with or without `--from` and `--until`, writes one file with each piece on its own pages, on every surface that exports pdf or pptx.
 
 #### ⬜ s1 - [exec] Kernel: pieces from split, one scale, validation
+State: todo, waits for a free child slot (three live: PR 1's, PR 2's and PR 3's drivers); PR 4 cuts from PR 2's built head `8d72200` (D3).
 
 `RenderInputs.split?: Date[]`, turned with `from` and `until` into D11's windows (`packages/export/src/index.ts`); every D12 validation that needs no layout there, the inside-the-axis check and the empty-piece notice after scheduling; one pixels-per-day across pieces (the longest piece's fit to `--width`; a shared input to layout if `width` alone can't carry it, s1's call, logged) and one page scale (D11); the refusal for formats other than pdf and pptx. Checks: `packages/integration-tests/test/export-split.test.ts`: pieces in order with a new page or slide at each, one scale across pages, a week the same width in every piece, `from` and `until` with `split`, every D12 message, the notice, a split equal to `until` drawing a one-day piece, and the pieces' content equal to the same `--from`/`--until` renders made separately.
 
