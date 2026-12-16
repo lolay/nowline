@@ -136,12 +136,16 @@ describe('RenderInputs.from', () => {
 
     // One test per format: a windowed and a plain render each, so a slow runner
     // (macOS CI) stays inside the per-test budget.
-    it.each([...WINDOW_FORMATS])('starts %s at the date', async (format) => {
-        const bytes = await exportDocument(SOURCE, format, await inputs({ from: FROM }), host);
-        const plain = await exportDocument(SOURCE, format, await inputs(), host);
-        expect(bytes.length).toBeGreaterThan(0);
-        expect(Buffer.from(bytes).equals(Buffer.from(plain))).toBe(false);
-    }, 30_000);
+    it.each([...WINDOW_FORMATS])(
+        'starts %s at the date',
+        async (format) => {
+            const bytes = await exportDocument(SOURCE, format, await inputs({ from: FROM }), host);
+            const plain = await exportDocument(SOURCE, format, await inputs(), host);
+            expect(bytes.length).toBeGreaterThan(0);
+            expect(Buffer.from(bytes).equals(Buffer.from(plain))).toBe(false);
+        },
+        30_000,
+    );
 
     it('is byte-identical to no start bound on or before the natural start', async () => {
         const plain = await exportDocument(SOURCE, 'svg', await inputs(), host);
