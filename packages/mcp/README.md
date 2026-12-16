@@ -32,6 +32,8 @@ Tool names are snake_case `verb_noun`. The names, the OSS/Pro contract and the r
 | Local files | `list_roadmaps`, `read_roadmap`, `create_roadmap`, `update_roadmap`, `delete_roadmap` |
 | Reference data | `get_capabilities`, `get_reference`, `get_examples`, `get_schema`, `list_themes`, `list_icons`, `list_locales`, `list_formats`, `list_templates` |
 
+**Stopping at a date.** `render_roadmap` and `export_roadmap` take `until` (`YYYY-MM-DD`, inclusive) for svg, png, pdf, pptx and html: the whole roadmap is scheduled, then the picture ends at that day. The config file's `until:` is read for those formats too, `-` clears it, and `get_capabilities` lists them as `untilFormats`. Details: [`specs/mcp.md`](../../specs/mcp.md).
+
 **Renamed.** Each tool used to have a bare or kebab-case name (`render`, `list-themes`). The old names are gone, with no alias release, so change prompts and allowlists such as `mcp__nowline__render` to `mcp__nowline__render_roadmap`.
 
 ## The roadmap skill

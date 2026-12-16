@@ -24,11 +24,15 @@ import {
 } from '@nowline/core';
 import {
     acceptStagedRoadmap,
+    CutoffBeforeStartError,
+    cutsEverythingNotice,
+    describeCutoffBeforeStart,
     type ExportFormat,
     exportStaged,
     type HostEnv,
     IncludeResolveError,
     type RenderInputs,
+    UNTIL_FORMATS,
 } from '@nowline/export';
 import { readAssetUnder } from '@nowline/export/node';
 import { resolveFonts } from '@nowline/export-core/fonts/node';
@@ -64,6 +68,7 @@ import {
     type McpResolvedOptions,
     resolveMcpOptions,
     resolveMcpPageOptions,
+    resolveMcpUntil,
 } from './options.js';
 import {
     type GuardedPath,
@@ -583,6 +588,18 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 'pass "-" to suppress the now-line (same as the CLI\'s `--now -`).',
         );
 
+    const untilSchema = z
+        .string()
+        .regex(/^(\d{4}-\d{2}-\d{2}|-)$/, 'Expected YYYY-MM-DD or "-".')
+        .optional()
+        .describe(
+            'Stop the drawing at this date as YYYY-MM-DD, inclusive: the whole roadmap is scheduled as usual, then the axis ends at the date, ' +
+                'a bar that runs past it ends there, and anything that starts later is left out. Dates never change. ' +
+                `Applies to ${UNTIL_FORMATS.join(', ')}; any other format is an error. ` +
+                'Omit to use the config file\'s `until:` (if any); pass "-" to clear it. ' +
+                "An error when it is before the roadmap's start.",
+        );
+
     const timezoneSchema = z
         .string()
         .optional()
@@ -867,6 +884,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     .describe('Output format. Defaults to svg.'),
                 theme: themeSchema,
                 now: nowSchema,
+                until: untilSchema,
                 timezone: timezoneSchema,
                 width: z
                     .number()
@@ -920,8 +938,11 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             // output) map to structured NL.MCP.* errors; a kernel render fault
             // bubbles unchanged so it is never mislabeled as a path/IO failure.
             let resolved: McpResolvedOptions;
+            let until: Date | undefined;
             try {
-                resolved = resolveMcpOptions(args, undefined, await configFile(roots));
+                const file = await configFile(roots);
+                resolved = resolveMcpOptions(args, undefined, file);
+                until = resolveMcpUntil(args.format ?? 'svg', args.until, file);
             } catch (err) {
                 return handleToolError(err);
             }
@@ -947,6 +968,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 theme: options.theme,
                 width: options.width,
                 nonWorking: options.nonWorking,
+                until,
                 pngScale: args.scale ?? MCP_PNG_SCALE,
             };
             const host = createNodeHostEnv(target, localFiles);
@@ -960,13 +982,21 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 inputs.fonts = { sans: result.sans, mono: result.mono };
             }
             // One stage serves the render, the insights and the include check.
-            const stage = await stageMcpRoadmap(
-                blocked.doc,
-                source,
-                inputs,
-                host,
-                includePolicy(target),
-            );
+            let stage: Awaited<ReturnType<typeof stageMcpRoadmap>>;
+            try {
+                stage = await stageMcpRoadmap(
+                    blocked.doc,
+                    source,
+                    inputs,
+                    host,
+                    includePolicy(target),
+                );
+            } catch (err) {
+                if (err instanceof CutoffBeforeStartError) {
+                    return handleToolError(new InputRequiredError(describeCutoffBeforeStart(err)));
+                }
+                throw err;
+            }
             if (stage.kind === 'invalid') {
                 return diagnosticsErrorResponse(
                     filePath,
@@ -1017,6 +1047,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             const insightHintBlocks =
                 insights.length > 0 ? [{ type: 'text' as const, text: LAYOUT_INSIGHT_HINT }] : [];
             const insightsField = insights.length > 0 ? { insights } : {};
+            // A cutoff before every item's start draws an empty chart: say so.
+            const notice = staged ? cutsEverythingNotice(staged) : undefined;
+            const noticesField = notice ? { notices: [notice] } : {};
+            const noticeBlocks = notice ? [{ type: 'text' as const, text: notice }] : [];
 
             if (args.output) {
                 try {
@@ -1030,11 +1064,13 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                         path: outAbs,
                         bytes: bytes.byteLength,
                         ...insightsField,
+                        ...noticesField,
                     };
                     return {
                         content: [
                             ...(appActive ? [leanPreviewBlock(previewPayload)] : []),
                             { type: 'text' as const, text: JSON.stringify(structured, null, 2) },
+                            ...noticeBlocks,
                             ...insightHintBlocks,
                             ...reviewBlocks,
                         ],
@@ -1049,10 +1085,12 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 const structured = {
                     format,
                     ...insightsField,
+                    ...noticesField,
                 };
                 return {
                     content: [
                         leanPreviewBlock(previewPayload),
+                        ...noticeBlocks,
                         ...insightHintBlocks,
                         ...reviewBlocks,
                     ],
@@ -1065,6 +1103,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     format,
                     bytes: bytes.byteLength,
                     ...insightsField,
+                    ...noticesField,
                 };
                 return {
                     content: [
@@ -1080,10 +1119,11 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 };
             }
             const svgText = new TextDecoder('utf-8').decode(bytes);
-            const structured = { format, ...insightsField };
+            const structured = { format, ...insightsField, ...noticesField };
             return {
                 content: [
                     { type: 'text', text: svgText, mimeType: 'image/svg+xml' },
+                    ...noticeBlocks,
                     ...insightHintBlocks,
                     ...reviewBlocks,
                 ],
@@ -1137,6 +1177,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                         ),
                 }),
                 now: nowSchema,
+                until: untilSchema,
                 timezone: timezoneSchema,
                 theme: themeSchema,
                 nonWorking: nonWorkingSchema,
@@ -1222,10 +1263,12 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             // bubbles unchanged so it is never mislabeled as a path/IO failure.
             let options: SurfaceOptions;
             let page: McpPageOptions;
+            let until: Date | undefined;
             try {
                 const file = await configFile(roots);
                 ({ options } = resolveMcpOptions(args, undefined, file));
                 page = resolveMcpPageOptions(args.format, args, file);
+                until = resolveMcpUntil(args.format, args.until, file);
             } catch (err) {
                 return handleToolError(err);
             }
@@ -1248,6 +1291,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 locale: 'en-US',
                 theme: options.theme,
                 nonWorking: options.nonWorking,
+                until,
                 pngScale: args.scale ?? MCP_PNG_SCALE,
                 pageSize: page.pageSize,
                 orientation: page.orientation,
@@ -1262,13 +1306,18 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             }
             const host = createNodeHostEnv(target, localFiles);
             let bytes: Uint8Array;
+            let notice: string | undefined;
             try {
                 const staged = acceptStagedRoadmap(
                     await stageMcpRoadmap(blocked.doc, source, inputs, host, includePolicy(target)),
                     inputs,
                 );
+                notice = cutsEverythingNotice(staged);
                 bytes = await exportStaged(staged, format, inputs, host);
             } catch (err) {
+                if (err instanceof CutoffBeforeStartError) {
+                    return handleToolError(new InputRequiredError(describeCutoffBeforeStart(err)));
+                }
                 if (!(err instanceof IncludeResolveError)) throw err;
                 return includeDiagnosticsResponse(
                     blocked.doc,
@@ -1372,7 +1421,11 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 }
             }
 
+            // A cutoff before every item's start draws an empty chart: say so.
+            if (notice) contentBlocks.push({ type: 'text', text: notice });
+
             const structured: Record<string, unknown> = { format };
+            if (notice) structured.notices = [notice];
             if (writtenPath !== undefined) {
                 structured.path = writtenPath;
                 structured.bytes = bytes.byteLength;
@@ -1535,7 +1588,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         'get_capabilities',
         {
             description:
-                'Return all supported themes, icons, locales, export formats, template names, page sizes (pdf and pptx), margins (pptx named margins), pdf page counts and the text-size floor (defaults and range) in a single response.',
+                'Return all supported themes, icons, locales, export formats, the formats `until` applies to, template names, page sizes (pdf and pptx), margins (pptx named margins), pdf page counts and the text-size floor (defaults and range) in a single response.',
             inputSchema: z.object({}),
             outputSchema: CapabilitiesOutputSchema,
             annotations: readOnlyTool('View Roadmap Capabilities'),
@@ -1546,6 +1599,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 icons: [...CAPABILITIES.icons],
                 locales: [...CAPABILITIES.locales],
                 formats: [...CAPABILITIES.formats],
+                untilFormats: [...CAPABILITIES.untilFormats],
                 templates: [...CAPABILITIES.templates],
                 pageSizes: {
                     pdf: [...CAPABILITIES.pageSizes.pdf],

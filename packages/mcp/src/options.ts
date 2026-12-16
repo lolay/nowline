@@ -17,7 +17,9 @@ import {
     resolveSurfaceOptions,
     SURFACE_OPTION_SPECS,
     type SurfaceOptions,
+    UNTIL_SPEC,
 } from '@nowline/config';
+import { UNTIL_FORMATS, untilFormatMessage } from '@nowline/export';
 import type { PageMargin, PageSize } from '@nowline/export-core';
 import { type NormalizedZone, normalizeZone, type ThemeName, TimezoneError } from '@nowline/layout';
 import { type McpConfigFile, NO_CONFIG_FILE } from './config-file.js';
@@ -86,6 +88,36 @@ export function resolveMcpOptions(
     if (first) throw new InputRequiredError(describeOptionError(first, file.path));
     const chosen = args.theme !== undefined || readConfigKey(file.config, 'theme') != null;
     return { options, theme: chosen ? options.theme : undefined };
+}
+
+/**
+ * Resolve `until`, the cutoff of a drawn render (specs/render-cutoff.md D5,
+ * D7): `argument` (`YYYY-MM-DD`; `-` clears the config value) over the config
+ * file's `until:`. Only the drawn formats take it: an explicit date with
+ * another format is an input error naming the drawn formats, and the config
+ * key is not read for those formats. Returns undefined when unset.
+ */
+export function resolveMcpUntil(
+    format: string,
+    argument: string | undefined,
+    file: McpConfigFile = NO_CONFIG_FILE,
+): Date | undefined {
+    const drawn = (UNTIL_FORMATS as readonly string[]).includes(format);
+    if (!drawn) {
+        if (argument !== undefined && argument !== '-') {
+            throw new InputRequiredError(untilFormatMessage(format));
+        }
+        return undefined;
+    }
+    const specs = { until: UNTIL_SPEC };
+    const layer: OptionLayer<'until'> = {
+        source: () => ({ kind: 'argument', name: 'until' }),
+        values: { until: argument },
+    };
+    const { values, errors } = resolveOptions(specs, [layer, rcLayer(file.config, specs)]);
+    const [first] = errors;
+    if (first) throw new InputRequiredError(describeOptionError(first, file.path));
+    return values.until ?? undefined;
 }
 
 /** `export_roadmap`'s `pdf` block. */
