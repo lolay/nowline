@@ -1,6 +1,6 @@
 # Paged export refinements: include regions, footnote flow, a text-size floor
 
-Status: check-in, 2026-12-16 05:15 UTC. m2 done: PR 2 ([#423](https://github.com/lolay/nowline/pull/423)) merged by the Owner. m1.s1 done, the visual gate agreed (C1); m1.s2-s4 wait on C2 and C3. Next: m1.s2-s4 to PR 1's driver once C1 and C2 are answered. Owner: needed, C2 and C3 open.
+Status: check-in, 2026-12-16 05:15 UTC. m2 done: PR 2 ([#423](https://github.com/lolay/nowline/pull/423)) merged by the Owner. m1.s1 done, the visual gate agreed (C1); C2 answered (D7); m1.s2-s4 wait on C3. Next: m1.s2-s4 to PR 1's driver once C1 and C2 are answered. Owner: needed, C3 (the budget).
 Run branch: `run/paged-export-refinements`
 Root: session_01U87if8SBRziWcpL7wqmeNg https://claude.ai/code/session_01U87if8SBRziWcpL7wqmeNg
 Handle: kestrel
@@ -98,6 +98,7 @@ PR 1 and PR 2 touch different code and share only `specs/paged-export.md`. They 
 - **D3, reversible: nested lane continuation tabs draw above the region fill.** Today they render in the lanes layer under the region's opaque fill, so a region's "(continued)" tab never shows; s2 moves them into the includes layer. Undo: move them back. PR 1. Confirmed by the Owner (C1).
 - **D4, reversible: no content-free continued tab inside a region.** Cuts can land in a nested lane's 12 px bottom padding, giving a continued tab with nothing under it that collides with the next lane's own tab (mockup slide 4). s2 skips a host whose remaining height is under a tab, or snaps the cut to the next lane top, whichever keeps today's non-region cuts unchanged. Undo: draw every host's tab. PR 1. Confirmed by the Owner (C1).
 - **D5, reversible: PR 2's nine calls the spec left open**, as its body lists them under "Decisions to confirm", each with its undo: the floor as its own `minTextSizeSpec(format)`; VS Code passes the PDF floor only when `pages` resolves to `auto`; MCP validates the range in zod and in the resolver; the parse error before Q3's; `--print-config` behaviour; the misplaced-flag message reuses the `--page-size` template; the m4.19 fragments edited, not contradicted; a sentence in the roadmap skill and `specs/agent-skill.md`; a PDF floor above 10 pt accepted with its own notice. Undo: each as #423 says, in a follow-up step. PR 2. Confirmed by the Owner (C4).
+- **D7, reversible (Owner, 2026-12-16, C2): the scale search keeps today's footnote-agnostic page count; the flow only places entries.** `paginate` keeps a counting mode that treats the footnote panel as one block, `planPages` counts with it, and the flow places entries after the scale is chosen. s3's `footnote-runs` check reads: text stays 8.33 pt, entries 1-7 on slide 2, 8-13 on slide 3, 3 slides. Undo: count through the flow-aware `paginate`. PR 1.
 - **D6, reversible: m1.s4 also brings `specs/milestones.md` up to date.** Line 5 still says "m1-m4.19", m4.20 has no Dependency Chain line, and the m4.20 entry is struck once PR 1 merges. PR 2's driver found it; it belongs to the milestone's last PR. Undo: drop it from s4. PR 1.
 
 ## Deviations
@@ -119,8 +120,8 @@ Note: "c1: a"
 ### C2 Footnote flow: which page count picks the scale
 Kind: decision
 Rec: (a) the scale search keeps today's footnote-agnostic count and the flow only places entries: `footnote-runs` stays 8.33 pt, entries 1-7 on slide 2, 8-13 on slide 3, same slide count; s3's check reads that way (b) the search counts through the flow-aware paginate, as the spec's s3 check reads: entry 1 on slide 2, the rest on slide 3, but text grows 8.33 to 8.71 pt, so footnotes do change the text size
-Outcome: pending
-Note:
+Outcome: decided: (a), the scale search keeps today's count (Owner, 2026-12-16)
+Note: "a"
 
 ## Steps
 
@@ -151,7 +152,7 @@ State: todo, waits on C3 (the budget) before PR 1's driver starts.
 Checks (each fails on `main`): in `paged-export.test.ts`, for every fixture with an include region and every page height in the corpus loop, each page whose slice starts inside a region draws every region anchor and milestone once (by `data-id`), and the region's border on a cut page carries `data-page-break` with no stroke on the cut edge; a render test on `tests/paged-include.nowline` at a pptx `title-and-content` page height; the one-page path still byte-identical to `renderSvg` (the existing test).
 
 #### ⬜ s3 - [exec] Footnotes flow entry by entry
-State: todo, waits on C2.
+State: todo, waits on C3 (the budget). Build per D7.
 
 `paginate.ts` `placeFootnotes`: from the last lane page on, each page takes entries while its lane slice, inset, the panel gap and header, and the entries so far fit the body; the rest go on the next page, which repeats the header; an entry taller than a page goes alone with a notice (today's "taller than a page" notice is kept only for that case). `footnoteEntryTop` already includes a region heading, so a heading moves with its first entry; keep it that way. `page.ts` `footnotePart` already draws a part; check the last part on a lane page closes the panel the same way. The scale choice (`page-plan.ts`) doesn't change (Q1).
 
