@@ -22,6 +22,7 @@ import type {
     Point,
     PositionedAnchor,
     PositionedCut,
+    PositionedCutRight,
     PositionedDependencyEdge,
     PositionedFootnoteArea,
     PositionedIncludeRegion,
@@ -63,13 +64,17 @@ export const PAGE_BREAK_DASH = '4 3';
  * dashed vertical line at the cutoff, from `topY` to `bottomY`, in the
  * pattern of a page break. `renderSvgLayers` draws it for the single-page
  * path and for every page of a paged export, where `topY` and `bottomY` are
- * the page's own span, so each slice has its own segment.
+ * the page's own span, so each slice has its own segment. A render that
+ * starts at a date has a second one at the axis start (`side: 'left'`,
+ * `data-cut="left"`, specs/render-from.md D6), drawn by this same helper over
+ * the same span, so the two can't drift.
  */
 export function renderCutLine(
-    cut: PositionedCut,
+    cut: Pick<PositionedCutRight, 'x'>,
     topY: number,
     bottomY: number,
     palette: Theme,
+    side: 'left' | 'right' = 'right',
 ): string {
     if (bottomY <= topY) return '';
     return tag('line', {
@@ -81,6 +86,7 @@ export function renderCutLine(
         'stroke-width': 1,
         'stroke-dasharray': PAGE_BREAK_DASH,
         'data-layer': 'cut',
+        ...(side === 'left' ? { 'data-cut': 'left' } : {}),
     });
 }
 
@@ -159,7 +165,9 @@ async function renderPageSvg(
 
     const laneBackgrounds = moved(
         dy,
-        lanes.map((s) => laneBand(s.lane, s.openTop, s.openBottom, palette)).join(''),
+        lanes
+            .map((s) => laneBand(s.lane, s.openTop, s.openBottom, palette, model.cut?.left?.x))
+            .join(''),
     );
     const continued = !empty && y0 > laneTop ? continuedHosts(model, y0) : [];
     // A continued region reserves a head band under its repeated chrome: the
@@ -191,13 +199,14 @@ async function renderPageSvg(
                         top: r.openTop,
                         bottom: r.openBottom,
                         right: r.region.cutRight === true,
+                        left: r.region.cutLeft === true,
                     }),
                 )
                 .join(''),
         ) + (regionHost ? tabs : '');
     const edges = moved(
         dy,
-        (empty ? [] : model.edges).map((e) => pageEdge(e, y0, y1, palette)).join(''),
+        (empty ? [] : model.edges).map((e) => pageEdge(e, y0, y1, palette, model.cut)).join(''),
     );
     const crossings = moved(
         dy,
@@ -448,6 +457,7 @@ function laneBand(
     openTop: boolean,
     openBottom: boolean,
     palette: Theme,
+    cutLeftX?: number,
 ): string {
     const tint = s.bandIndex % 2 === 0 ? palette.swimlane.rowTintEven : palette.swimlane.rowTintOdd;
     const stroke = palette.swimlane.border;
@@ -455,7 +465,7 @@ function laneBand(
     // A lane of a render cut at a date has no right edge of its own.
     const cutRight = s.cutRight === true;
     if (!openTop && !openBottom) {
-        return renderSwimlaneBg(s, palette);
+        return renderSwimlaneBg(s, palette, cutLeftX);
     }
     const edge = (x1: number, y1: number, x2: number, y2: number, open: boolean): string =>
         tag('line', {
@@ -482,7 +492,7 @@ function laneBand(
             edge(x, bot, right, bot, openBottom) +
             edge(x, y, x, bot, false) +
             (cutRight ? '' : edge(right, y, right, bot, false)) +
-            renderOverrunTint(s.overflowBox, palette, cutRight),
+            renderOverrunTint(s.overflowBox, palette, cutRight, cutLeftX),
     );
 }
 
@@ -554,16 +564,22 @@ function isEdge(e: PositionedDependencyEdge | null): e is PositionedDependencyEd
  * break on the source's page, with no head; from the break to the target, with
  * its head, on the target's page; nothing on a page it only passes through.
  */
-function pageEdge(e: PositionedDependencyEdge, y0: number, y1: number, palette: Theme): string {
+function pageEdge(
+    e: PositionedDependencyEdge,
+    y0: number,
+    y1: number,
+    palette: Theme,
+    cut?: PositionedCut,
+): string {
     const pts = e.waypoints;
     if (pts.length < 2) return '';
     const inside = (p: Point): boolean => p.y >= y0 && p.y <= y1;
     const srcIn = inside(pts[0]);
     const tgtIn = inside(pts[pts.length - 1]);
-    if (srcIn && tgtIn) return renderEdge(e, palette);
+    if (srcIn && tgtIn) return renderEdge(e, palette, cut);
     if (tgtIn) {
         const suffix = clipSuffix(pts, y0, y1);
-        return suffix.length >= 2 ? renderEdge({ ...e, waypoints: suffix }, palette) : '';
+        return suffix.length >= 2 ? renderEdge({ ...e, waypoints: suffix }, palette, cut) : '';
     }
     if (srcIn) {
         const prefix = clipPrefix(pts, y0, y1);

@@ -36,8 +36,10 @@ export const ARGV_OPTIONS = {
     // suppress the now-line entirely (Unix-`-` sentinel; same idea
     // as `-o -` for stdout).
     now: { type: 'string' },
-    // `--until <date>` stops a drawn render at a date (inclusive); `--until -`
-    // clears a config file's `until:`.
+    // `--from <date>` starts a drawn render at a date (inclusive: the first day
+    // drawn) and `--until <date>` stops it at one; `-` clears a config file's
+    // `from:` or `until:`. `--from` is not `--start`, the MS Project start date.
+    from: { type: 'string' },
     until: { type: 'string' },
     // `--timezone` controls which civil date is "today" when --now is
     // omitted. Accepts IANA names, ISO offsets, "UTC", "Z", or "local".

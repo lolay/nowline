@@ -61,6 +61,7 @@ export function buildIncludeRegions(
                 scale: ctx.scale,
                 calendar: ctx.calendar,
                 axisColumns: ctx.axisColumns,
+                axisShiftX: ctx.axisShiftX,
                 bandScale: ctx.bandScale,
                 waves: ctx.waves,
                 breakPaused: ctx.breakPaused,

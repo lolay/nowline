@@ -17,6 +17,13 @@
 // documentation reachable from the embed, this fails rather than the
 // bundle quietly showing English or dropping it.
 //
+// The same holds for the trims that followed the render cutoff: the layout's
+// cut and the renderer's open-side shapes are stubbed to throw
+// (`stub-layout-cut`, `stub-renderer-cut-shapes`), so a render the embed
+// makes must never reach them, and the English text of warning and info
+// codes is dropped (`hidden-diagnostic-text`), which only a page that could
+// see those rows would notice.
+//
 // Needs the built bundle; `make test` builds first. Skipped when
 // `dist/nowline.esm.js` is missing, like the CLI's integration tests.
 

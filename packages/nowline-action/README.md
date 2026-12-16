@@ -130,11 +130,16 @@ would otherwise rewrite the source and drop its comments.
 format, and `orientation` or `pages` with `pptx`, as the CLI does. Left
 empty, the config file's `pdf:` and `pptx:` blocks apply.
 
-`until` applies to the formats that draw (`svg`, `png`, `pdf`, `pptx`,
-`html`) and is rejected with any other, as in the CLI. It stops the render
-at a date: the whole roadmap is scheduled first, so dates stay true, then
-the axis ends at the date, a bar that runs past it is cut off, and anything
-that starts later is left out. Pass it only when set, so an older
+`from` and `until` apply to the formats that draw (`svg`, `png`, `pdf`,
+`pptx`, `html`) and are rejected with any other, as in the CLI. They bound
+the render to a window of dates: the whole roadmap is scheduled first, so
+dates stay true. `from` is the first day drawn: the axis starts there, a bar
+that began earlier is cut off, and anything that ended earlier is left out.
+`until` is the last day drawn: the axis ends there, a bar that runs past it
+is cut off, and anything that starts later is left out. Both are inclusive,
+so `until: 2027-06-30` and `from: 2027-07-01` split a roadmap with no day
+shared or skipped. `from` is not `start`, the MS Project start date, and not
+the roadmap's own `start:`. Pass each only when set, so an older
 `cli-version` never sees it.
 
 Dates in the output (a PDF's creation date, a workbook's `created`, a
@@ -281,6 +286,7 @@ else the same names in the runner user's config directory
 | `config`       | Path to a config file, relative to the repo root (`--config`); a missing file fails the run. Empty finds `.config/nowline/config.yaml` or `.config/nowline.yaml` at the repo root and passes it to every render (see [Config file](#config-file)). | (empty) |
 | `theme`        | `light`, `dark`, or `grayscale` (`greyscale` alias). Empty follows the config file's theme, then the CLI's own default, `light`; a value overrides the config file. | (empty)            |
 | `now`          | `-` hides the now-line; a date pins it (`YYYY-MM-DD` or an ISO 8601 instant). Empty draws today, so the image changes daily. | (empty)            |
+| `from`         | Start a drawn render at a date (`--from`), `YYYY-MM-DD`, inclusive: the first day drawn. The axis starts there, a bar that began earlier is cut off, and what ended earlier is left out. Not `start`. `svg`, `png`, `pdf`, `pptx` and `html` only; another format fails the run. `-` clears the config file's `from:`. Empty draws from the roadmap's own start, or follows the config file. | (empty)            |
 | `until`        | Stop a drawn render at a date (`--until`), `YYYY-MM-DD`, inclusive: the axis ends there and anything later is left out. `svg`, `png`, `pdf`, `pptx` and `html` only; another format fails the run. `-` clears the config file's `until:`. Empty draws the whole roadmap, or follows the config file. | (empty)            |
 | `args`         | Extra arguments appended to every `nowline` call, for options without an input here (e.g. `--verbose`). Whitespace-split, quotes group; appended last, so they override (but leave `-o` alone: the action renders to a temp file and compares it with `output`). In markdown mode a relative path resolves against the markdown file's directory. | (empty)            |
 | `non-working`  | `hide` or `show`: how a business calendar's non-working days appear. Empty follows the roadmap's own `default roadmap non-working:` key, then `hide`. | (empty)            |
@@ -303,7 +309,7 @@ else the same names in the runner user's config directory
 | `margin`       | Page margin (`--margin`; pdf and pptx): one to four lengths, or a named PowerPoint margin. | (empty) |
 | `pages`        | `1` or `auto` (`--pages`; pdf only): fit one page, or split across pages. | (empty) |
 | `min-text-size` | Text-size floor in points (`--min-text-size`; pdf with `pages: auto`, and pptx): the smallest regular text before the export splits across pages or slides. Empty follows the config file's `pdf:` or `pptx:` block, then the CLI default (6 pt, 8 pt). | (empty) |
-| `start`        | Project start date (`--start`; MS Project output only), `YYYY-MM-DD`. | (empty) |
+| `start`        | MS Project start date (`--start`; MS Project output only), `YYYY-MM-DD`. Not the first day a drawn render shows: that is `from`. | (empty) |
 
 Every render flag of the CLI is an input here, named exactly as the flag, except the ones that belong to another mode (`--serve`, `--mcp`, `--init` and their options, `--print-config`, `--init-config`, `--help`, `--dry-run`, logging). `make lint` checks that against the CLI's flag list, and the format list against the CLI's output formats, so a new render flag or format can't ship without an input, a place in the table above, or a stated reason. Each input is passed only when set, so an older `cli-version` never sees a flag it doesn't know. Path inputs resolve against the repo root even in markdown mode, where the CLI runs from the markdown file's directory.
 

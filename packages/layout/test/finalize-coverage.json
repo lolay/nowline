@@ -5,11 +5,12 @@
         "Seeded from the trace at m5.s4 and reconciled with the Corpus column of spec §1.2: the counts differ only where R1's F1 changed examples/showcase, examples/sizing and tests/late-row-shifts (growCanvasForSpill and fitWidths +3, extendTimeline +1) and in placeMarkers, which counts a moved marker row (7) where §1.2 also counted a moved label box (9).",
         "F7 (specs/scheduler-unification.md §8 decision 12) made extendTimeline fire on every sample whose spilled caption ends past the axis end (6 to 28), and so on tests/working-exceptions, whose extra column also moves a marker (packMarkers, placeMarkers).",
         "m4.21 (specs/render-cutoff.md) added the cut's two steps, cutPlacement before growCanvasForSpill and cutModel after footnotePanel. They change something only on a render stopped at a date, so the register lays every sample out a second time with `until` at the midpoint of its axis and records only them from that pass: every sample cuts there.",
+        "m4.23 (specs/render-from.md) cuts on the left in the same two steps, so the register lays every sample out a third time with `from` at the midpoint of its axis; a cut step counts on a sample only when it changes something in both the `until` and the `from` pass.",
         "A sample edit that changes which samples a step fires on updates this file; a step that loses its last sample needs a fixture that keeps it covered."
     ],
     "steps": {
         "cutPlacement": {
-            "count": 95,
+            "count": 96,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -88,6 +89,7 @@
                 "tests/partner-multi.nowline",
                 "tests/row-equal-heights.nowline",
                 "tests/size-and-capacity.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/style-on-vocab.nowline",
                 "tests/swimlane-after.nowline",
@@ -109,7 +111,7 @@
             ]
         },
         "growCanvasForSpill": {
-            "count": 29,
+            "count": 30,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -136,6 +138,7 @@
                 "tests/paged-tall.nowline",
                 "tests/parallel-in-parallel.nowline",
                 "tests/partner-multi.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/waves-gap-deadline.nowline",
                 "tests/waves-isolate-team.nowline",
                 "tests/waves-parallel-group.nowline",
@@ -143,7 +146,7 @@
             ]
         },
         "extendTimeline": {
-            "count": 41,
+            "count": 42,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/dependencies.nowline",
@@ -181,6 +184,7 @@
                 "tests/paged-tall.nowline",
                 "tests/parallel-in-parallel.nowline",
                 "tests/partner-multi.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/text-wraps-inside-bars.nowline",
                 "tests/waves-gap-deadline.nowline",
                 "tests/waves-isolate-team.nowline",
@@ -203,7 +207,7 @@
             ]
         },
         "fitWidths": {
-            "count": 45,
+            "count": 46,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/dependencies.nowline",
@@ -244,6 +248,7 @@
                 "tests/paged-tall.nowline",
                 "tests/parallel-in-parallel.nowline",
                 "tests/partner-multi.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/text-wraps-inside-bars.nowline",
                 "tests/waves-gap-deadline.nowline",
                 "tests/waves-isolate-team.nowline",
@@ -305,7 +310,7 @@
             ]
         },
         "waves": {
-            "count": 20,
+            "count": 21,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/waves-program.nowline",
@@ -319,6 +324,7 @@
                 "tests/cutoff-crossings.nowline",
                 "tests/header-height-none.nowline",
                 "tests/header-height-xl.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/waves-all-empty.nowline",
                 "tests/waves-coarse.nowline",
@@ -330,7 +336,7 @@
             ]
         },
         "anchors": {
-            "count": 44,
+            "count": 45,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/continuation.nowline",
@@ -372,6 +378,7 @@
                 "tests/paged-lane-break.nowline",
                 "tests/paged-tall.nowline",
                 "tests/partner-multi.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/style-on-vocab.nowline",
                 "tests/waves-coarse.nowline",
@@ -379,7 +386,7 @@
             ]
         },
         "dependencyEdges": {
-            "count": 24,
+            "count": 25,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -402,13 +409,14 @@
                 "tests/paged-lane-break.nowline",
                 "tests/paged-tall.nowline",
                 "tests/partner-multi.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-on-vocab.nowline",
                 "tests/swimlane-after.nowline",
                 "tests/text-wraps-inside-bars.nowline"
             ]
         },
         "nowline": {
-            "count": 87,
+            "count": 88,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -482,6 +490,7 @@
                 "tests/parallel-in-parallel.nowline",
                 "tests/partner-multi.nowline",
                 "tests/size-and-capacity.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/style-on-vocab.nowline",
                 "tests/swimlane-after.nowline",
@@ -500,7 +509,7 @@
             ]
         },
         "waveLegend": {
-            "count": 9,
+            "count": 10,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/waves-program.nowline",
@@ -509,12 +518,13 @@
                 "tests/break-stress.nowline",
                 "tests/break-waves.nowline",
                 "tests/consecutive-groups.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/waves-coarse.nowline"
             ]
         },
         "footnotePanel": {
-            "count": 17,
+            "count": 18,
             "samples": [
                 "examples/long.nowline",
                 "examples/nested.nowline",
@@ -530,13 +540,14 @@
                 "tests/grammar-properties.nowline",
                 "tests/inline-date-corners.nowline",
                 "tests/paged-tall.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/style-on-vocab.nowline",
                 "tests/title-line-breaks.nowline"
             ]
         },
         "cutModel": {
-            "count": 95,
+            "count": 96,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -615,6 +626,7 @@
                 "tests/partner-multi.nowline",
                 "tests/row-equal-heights.nowline",
                 "tests/size-and-capacity.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/style-on-vocab.nowline",
                 "tests/swimlane-after.nowline",
@@ -636,7 +648,7 @@
             ]
         },
         "header": {
-            "count": 94,
+            "count": 95,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -714,6 +726,7 @@
                 "tests/partner-multi.nowline",
                 "tests/row-equal-heights.nowline",
                 "tests/size-and-capacity.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/style-on-vocab.nowline",
                 "tests/swimlane-after.nowline",
@@ -735,7 +748,7 @@
             ]
         },
         "attribution": {
-            "count": 95,
+            "count": 96,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -814,6 +827,7 @@
                 "tests/partner-multi.nowline",
                 "tests/row-equal-heights.nowline",
                 "tests/size-and-capacity.nowline",
+                "tests/start-bound-crossings.nowline",
                 "tests/style-icons.nowline",
                 "tests/style-on-vocab.nowline",
                 "tests/swimlane-after.nowline",

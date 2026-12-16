@@ -35,7 +35,7 @@ import {
 import { type FootnoteInks, footnoteRunMarkup } from './authored.js';
 import { entityIconMarkup } from './entity-icon.js';
 import { renderInlineDatePins } from './item.js';
-import { endsPath, intersectBox } from './primitives.js';
+import { cutAttr, endsPath, intersectBox } from './primitives.js';
 import type { FontFamilies } from './render.js';
 import { escText, num, tag, textTag } from './xml.js';
 
@@ -256,7 +256,10 @@ export function renderWaveStrip(model: PositionedRoadmap, palette: Theme): strin
         parts.push(
             tag(
                 'g',
-                { 'data-id': w.id, 'data-cut': w.cutRight ? 'right' : null },
+                {
+                    'data-id': w.id,
+                    'data-cut': cutAttr({ left: w.cutLeft === true, right: w.cutRight === true }),
+                },
                 `<title>${escText(w.strip.tooltip)}</title>${waveCellFill(w, box, waveCellCorners(box, t))}`,
             ),
         );

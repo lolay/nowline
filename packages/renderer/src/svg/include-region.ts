@@ -22,6 +22,7 @@ import {
     renderMilestone,
     renderMilestoneCutLine,
 } from './markers.js';
+import { cutAttr } from './primitives.js';
 import type { FontFamilies, RenderOptions } from './render.js';
 import { renderOverrunTint, renderSwimlane } from './swimlanes.js';
 import { renderNonWorkingBands } from './timeline.js';
@@ -38,9 +39,10 @@ export function renderIncludeRegion(
     model?: PositionedRoadmap,
     /**
      * The edges left open: top and bottom at a page break (a paged export),
-     * right at a render cutoff (the region's `cutRight`). None: the whole border.
+     * right at a render cutoff (the region's `cutRight`), left where the render
+     * starts at a date (`cutLeft`). None: the whole border.
      */
-    open?: { top: boolean; bottom: boolean; right?: boolean },
+    open?: { top: boolean; bottom: boolean; right?: boolean; left?: boolean },
 ): string {
     const border = palette.includeRegion.border;
     const fill = palette.includeRegion.fill;
@@ -51,13 +53,15 @@ export function renderIncludeRegion(
     const badgeStroke = palette.includeRegion.badgeStroke;
     const badgeText = palette.includeRegion.badgeText;
 
-    const rx = r.box.x + 8;
+    // A region cut on the left starts at the cut line itself, not an inset in.
+    const cutLeft = open?.left === true;
+    const rx = r.box.x + (cutLeft ? 0 : 8);
     const ry = r.box.y;
-    const rw = r.box.width - 16;
+    const rw = r.box.width - (cutLeft ? 8 : 16);
     const rh = r.box.height;
 
     const region =
-        open && (open.top || open.bottom || open.right)
+        open && (open.top || open.bottom || open.right || open.left)
             ? openBorder(rx, ry, rw, rh, open, fill, border)
             : tag('rect', {
                   x: num(rx),
@@ -179,14 +183,16 @@ export function renderIncludeRegion(
     // background), so its `before:` overrun is painted here, under its
     // children, as `renderSwimlaneBg` paints a host lane's.
     const laneOverruns = r.nestedSwimlanes
-        .map((s) => renderOverrunTint(s.overflowBox, palette, s.cutRight === true))
+        .map((s) =>
+            renderOverrunTint(s.overflowBox, palette, s.cutRight === true, model?.cut?.left?.x),
+        )
         .join('');
     // Nested swimlanes (laid out by buildIncludeRegions against the parent's timeline).
     const nested = r.nestedSwimlanes
         .map((s) => renderSwimlane(s, options, idPrefix, palette, fonts, inks))
         .join('');
     // The region's own dependency edges, behind its bars as on the host.
-    const edges = (r.edges ?? []).map((e) => renderEdge(e, palette)).join('');
+    const edges = (r.edges ?? []).map((e) => renderEdge(e, palette, model?.cut)).join('');
     // The region's own anchors and milestones: cut lines over its lanes,
     // then the diamonds and labels of its marker row, as on the host.
     const anchors = r.anchors ?? [];
@@ -199,7 +205,10 @@ export function renderIncludeRegion(
 
     return tag(
         'g',
-        { 'data-layer': 'include', 'data-cut': r.cutRight ? 'right' : null },
+        {
+            'data-layer': 'include',
+            'data-cut': cutAttr({ left: r.cutLeft === true, right: r.cutRight === true }),
+        },
         region +
             bandsUnder +
             waveUnder +
@@ -230,7 +239,7 @@ function openBorder(
     y: number,
     w: number,
     h: number,
-    open: { top: boolean; bottom: boolean; right?: boolean },
+    open: { top: boolean; bottom: boolean; right?: boolean; left?: boolean },
     fill: string,
     stroke: string,
 ): string {
@@ -238,9 +247,11 @@ function openBorder(
     const right = x + w;
     const bot = y + h;
     const cutRight = open.right === true;
-    // Left corners square at a page break; right ones also at a cutoff.
-    const tl = open.top ? 0 : r;
-    const bl = open.bottom ? 0 : r;
+    const cutLeft = open.left === true;
+    // Corners square at a page break; the left ones also at a start bound,
+    // the right ones at a cutoff.
+    const tl = open.top || cutLeft ? 0 : r;
+    const bl = open.bottom || cutLeft ? 0 : r;
     const tr = open.top || cutRight ? 0 : r;
     const br = open.bottom || cutRight ? 0 : r;
     const p = (px: number, py: number): string => `${num(px)} ${num(py)}`;
@@ -258,7 +269,24 @@ function openBorder(
         (bl ? ` ${arc(1, x, bot - r)}` : '') +
         ' Z';
     let line: string;
-    if (cutRight) {
+    if (cutLeft && cutRight) {
+        // Both sides are cuts: only the top and bottom edges the page break leaves closed.
+        const top = open.top ? '' : `M${p(x, y)} H${num(right)}`;
+        const bottom = open.bottom ? '' : `M${p(x, bot)} H${num(right)}`;
+        line = `${top}${top && bottom ? ' ' : ''}${bottom}`;
+    } else if (cutLeft) {
+        // The left side is the cut: stroke the right side, with the top and
+        // bottom edges the page break leaves closed.
+        if (open.top && open.bottom) {
+            line = `M${p(right, y)} V${num(bot)}`;
+        } else if (open.bottom) {
+            line = `M${p(x, y)} H${num(right - r)} ${arc(1, right, y + r)} V${num(bot)}`;
+        } else if (open.top) {
+            line = `M${p(right, y)} V${num(bot - r)} ${arc(1, right - r, bot)} H${num(x)}`;
+        } else {
+            line = `M${p(x, y)} H${num(right - r)} ${arc(1, right, y + r)} V${num(bot - r)} ${arc(1, right - r, bot)} H${num(x)}`;
+        }
+    } else if (cutRight) {
         // The right side is the cut: stroke the left side, with the top and
         // bottom edges the page break leaves closed.
         if (open.top && open.bottom) {
@@ -279,14 +307,22 @@ function openBorder(
     }
     return (
         tag('path', { d: body, fill }) +
-        tag('path', {
-            d: line,
-            fill: 'none',
-            stroke,
-            'stroke-width': 1,
-            'stroke-dasharray': ACCENT_DASH_PATTERN,
-            'data-page-break':
-                open.top && open.bottom ? 'both' : open.top ? 'top' : open.bottom ? 'bottom' : null,
-        })
+        (line === ''
+            ? ''
+            : tag('path', {
+                  d: line,
+                  fill: 'none',
+                  stroke,
+                  'stroke-width': 1,
+                  'stroke-dasharray': ACCENT_DASH_PATTERN,
+                  'data-page-break':
+                      open.top && open.bottom
+                          ? 'both'
+                          : open.top
+                            ? 'top'
+                            : open.bottom
+                              ? 'bottom'
+                              : null,
+              }))
     );
 }

@@ -13,6 +13,7 @@ import * as path from 'node:path';
 import {
     ASSET_ROOT_SPEC,
     EXPORT_OPTION_SPECS,
+    FROM_SPEC,
     isPageFormat,
     minTextSizeSpec,
     type NowlineRc,
@@ -32,7 +33,16 @@ import {
     UNTIL_SPEC,
 } from '@nowline/config';
 import { isRealIsoDate } from '@nowline/core/internal';
-import { UNTIL_FORMATS, untilFormatMessage } from '@nowline/export';
+import {
+    CutoffBeforeStartError,
+    describeCutoffBeforeStart,
+    describeStartBoundAfterCutoff,
+    describeStartBoundAfterEnd,
+    StartBoundAfterCutoffError,
+    StartBoundAfterEndError,
+    WINDOW_FORMATS,
+    windowFormatMessage,
+} from '@nowline/export';
 import type { PageMargin, PageSize } from '@nowline/export-core';
 import { type NormalizedZone, normalizeZone, TimezoneError } from '@nowline/layout';
 import { CliError, ExitCode } from '../io/exit-codes.js';
@@ -63,6 +73,7 @@ export const CLI_OPTION_SPECS = Object.freeze({
     locale: { rcKey: 'locale', parse: lenientString } as OptionSpec<string>,
     assetRoot: ASSET_ROOT_SPEC as OptionSpec<string>,
     start: { parse: parseStart } as OptionSpec<string>,
+    from: FROM_SPEC as OptionSpec<Date | null>,
     until: UNTIL_SPEC as OptionSpec<Date | null>,
 });
 
@@ -81,6 +92,7 @@ const FLAG_NAMES: Readonly<Partial<Record<CliOptionKey, string>>> = {
     useSystemFonts: '--use-system-fonts',
     assetRoot: '--asset-root',
     start: '--start',
+    from: '--from',
     until: '--until',
 };
 
@@ -129,6 +141,18 @@ export interface CliOptions {
     rcLocale?: string;
     /** `--start`, the MS Project start date (`YYYY-MM-DD`). */
     start?: string;
+    /**
+     * The date a render of `format` starts at (UTC midnight; the first day drawn):
+     * `--from`, else the config's `from:`. Undefined for a format that doesn't
+     * draw, which never reads the config key, and for `--from -`
+     * (specs/render-from.md D3, D7).
+     */
+    fromFor(format: string): Date | undefined;
+    /**
+     * Throw a bad `--from` (or config `from:`) for a format that draws, and a
+     * `from` after the `until` it is drawn with; other formats never read them.
+     */
+    assertFromValid(format: string): void;
     /**
      * The date a render of `format` stops at (UTC midnight; the last day drawn):
      * `--until`, else the config's `until:`. Undefined for a format that doesn't
@@ -189,6 +213,19 @@ export function resolveCliOptions(
         const error = failures.get(key);
         return error && new CliError(ExitCode.InputError, formatOptionError(error));
     };
+    // `--from` after `--until` leaves no day to draw (specs/render-from.md D8). A
+    // value read from the config file is named as `config from`, one from a flag
+    // as `--from`, as the other option errors name their source.
+    const windowOrderError = (): CliError | undefined => {
+        const { from, until } = values;
+        if (!(from instanceof Date) || !(until instanceof Date) || from <= until) return undefined;
+        const name = (key: 'from' | 'until') =>
+            args[key] !== undefined ? `--${key}` : `config ${key}`;
+        return new CliError(
+            ExitCode.InputError,
+            `nowline: ${name('from')} ${isoDay(from)} is after ${name('until')} ${isoDay(until)}`,
+        );
+    };
     // The page options are resolved per format, against that format's block.
     const pageFlags = pageFlagLayer(args);
     const pages = new Map<PageFormat, ReturnType<typeof resolvePage>>();
@@ -218,10 +255,15 @@ export function resolveCliOptions(
         ),
         rcLocale: values.locale,
         start: values.start,
+        fromFor: (format) =>
+            isWindowFormat(format) && values.from instanceof Date ? values.from : undefined,
+        assertFromValid: (format) => {
+            if (isWindowFormat(format)) throwFirst([failure('from'), windowOrderError()]);
+        },
         untilFor: (format) =>
-            isUntilFormat(format) && values.until instanceof Date ? values.until : undefined,
+            isWindowFormat(format) && values.until instanceof Date ? values.until : undefined,
         assertUntilValid: (format) => {
-            if (isUntilFormat(format)) throwFirst([failure('until')]);
+            if (isWindowFormat(format)) throwFirst([failure('until')]);
         },
         assertValid: () =>
             throwFirst([
@@ -244,9 +286,15 @@ export function resolveCliOptions(
             };
         },
         assertExportSettingsValid: (format) => {
-            throwFirst([misplacedUntilFlag(args, format), misplacedPageFlag(args, format)]);
-            // The config's `until:` is read only for a drawn format.
-            if (isUntilFormat(format)) throwFirst([failure('until')]);
+            throwFirst([
+                misplacedWindowFlag(args, 'from', format),
+                misplacedWindowFlag(args, 'until', format),
+                misplacedPageFlag(args, format),
+            ]);
+            // The config's `from:` and `until:` are read only for a drawn format.
+            if (isWindowFormat(format)) {
+                throwFirst([failure('from'), failure('until'), windowOrderError()]);
+            }
             if (isPageFormat(format)) {
                 const { errors, values: page } = pageFor(format);
                 throwFirst(
@@ -300,17 +348,37 @@ function resolvePage(format: PageFormat, flags: OptionLayer<PageFlagKey>, config
 
 const given = (value: string | undefined) => value !== undefined && value !== '';
 
-const isUntilFormat = (format: string): boolean =>
-    (UNTIL_FORMATS as readonly string[]).includes(format);
+const isWindowFormat = (format: string): boolean =>
+    (WINDOW_FORMATS as readonly string[]).includes(format);
 
 /**
- * `--until` with a format that doesn't draw (specs/render-cutoff.md D5). `-`
- * clears a cutoff, so it is not a cutoff to refuse; a config file's `until:`
- * is never an error here, it is not read.
+ * A window error the layout or kernel throws (a cutoff before the roadmap's
+ * start, a start bound after its end or after the cutoff) as a sentence
+ * without the `nowline:` lead; undefined for any other error. Both the render
+ * and `--serve` map these to a usage error.
  */
-function misplacedUntilFlag(args: ParsedArgs, format: string): CliError | undefined {
-    if (!given(args.until) || args.until === '-' || isUntilFormat(format)) return undefined;
-    return new CliError(ExitCode.InputError, `nowline: ${untilFormatMessage(format)}`);
+export function describeWindowError(err: unknown): string | undefined {
+    if (err instanceof CutoffBeforeStartError) return describeCutoffBeforeStart(err);
+    if (err instanceof StartBoundAfterEndError) return describeStartBoundAfterEnd(err);
+    if (err instanceof StartBoundAfterCutoffError) return describeStartBoundAfterCutoff(err);
+    return undefined;
+}
+
+const isoDay = (date: Date): string => date.toISOString().slice(0, 10);
+
+/**
+ * `--from` or `--until` with a format that doesn't draw (specs/render-cutoff.md
+ * D5, specs/render-from.md D7). `-` clears a bound, so it is not one to refuse;
+ * a config file's `from:` or `until:` is never an error here, it is not read.
+ */
+function misplacedWindowFlag(
+    args: ParsedArgs,
+    option: 'from' | 'until',
+    format: string,
+): CliError | undefined {
+    const raw = args[option];
+    if (!given(raw) || raw === '-' || isWindowFormat(format)) return undefined;
+    return new CliError(ExitCode.InputError, `nowline: ${windowFormatMessage(option, format)}`);
 }
 
 /**
@@ -368,6 +436,7 @@ function flagLayer(args: ParsedArgs): OptionLayer<CliOptionKey> {
             fontMono: args.fontMono,
             assetRoot: args.assetRoot,
             start: args.start,
+            from: args.from,
             until: args.until,
             // A switch flag is absent or on; absent leaves the rc to decide.
             headless: args.headless || undefined,
@@ -446,6 +515,7 @@ export function formatOptionError(error: OptionError<string>): string {
     if (error.expected) return `${lead}. Expected ${formatChoices(error.expected)}.`;
     switch (error.key) {
         // `nowline: --until must be YYYY-MM-DD, a real calendar date`.
+        case 'from':
         case 'until':
             return `nowline: ${describeSource(error.source)} ${error.detail}`;
         // Detail reads "must be YYYY-MM-DD, ...": the CLI says "Expected".

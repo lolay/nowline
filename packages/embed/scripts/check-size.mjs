@@ -20,6 +20,12 @@
 //     an input and its stub is (stub-layout-cut, ~3 KB), Langium's AST
 //     hydrator is the stub (stub-hydrator, ~1 KB), and vscode-jsonrpc's
 //     `messages.js` stayed out (narrow-lsp-protocol's ResponseError, ~1 KB).
+//   - the render-from trims held: the renderer's open-side shapes are the
+//     stub (stub-renderer-cut-shapes, ~0.3 KB), and the English text of the
+//     warning and info codes the embed never shows is gone
+//     (hidden-diagnostic-text, ~1.7 KB). The layout cut stub also covers the
+//     helpers moved into `cut.ts` for it (the capped and bounded axis, the
+//     cut's model window, the date window's bounds, its errors).
 //
 // Budget rationale: the m4 plan started at 150 KB gzipped (vs.
 // Mermaid's ~200 KB) and named 200 KB as the line for a serious review.
@@ -178,6 +184,27 @@ for (const path of Object.keys(meta.inputs)) {
 }
 if (!(LAYOUT_CUT_STUB in iifeInputs)) {
     trimLeaks.push(`no ${LAYOUT_CUT_STUB} input (stub-layout-cut)`);
+}
+// stub-renderer-cut-shapes: the same, for the renderer's open-side shapes.
+const RENDERER_CUT_SHAPES_STUB = 'stub-renderer-cut-shapes:renderer/dist/svg/cut-shapes.js';
+for (const path of Object.keys(meta.inputs)) {
+    if (path !== RENDERER_CUT_SHAPES_STUB && /renderer\/dist\/svg\/cut-shapes\.js$/.test(path)) {
+        trimLeaks.push(`${path} (stub-renderer-cut-shapes)`);
+    }
+}
+if (!(RENDERER_CUT_SHAPES_STUB in iifeInputs)) {
+    trimLeaks.push(`no ${RENDERER_CUT_SHAPES_STUB} input (stub-renderer-cut-shapes)`);
+}
+// hidden-diagnostic-text drops the English text of warning and info codes
+// (the plugin fails the build when a listed entry is missing). One phrase
+// each from three of the larger entries stands for the rest: NL.W0704,
+// NL.W0702 and NL.W0705.
+for (const phrase of [
+    'removes every timeline date strip',
+    'this roadmap declares no waves',
+    'but the week leaves',
+]) {
+    if (text.includes(phrase)) trimLeaks.push(`message text "${phrase}" (hidden-diagnostic-text)`);
 }
 if (trimLeaks.length > 0) {
     console.error(`  check-size: ${trimLeaks.length} trimmed input(s) came back into the IIFE:`);

@@ -2,6 +2,7 @@ export { checkConfigKeys, RENAMED_CONFIG_KEYS } from './config-keys.js';
 export {
     EXPORT_OPTION_SPECS,
     type ExportOptionSpecs,
+    FROM_SPEC,
     isPageFormat,
     LOCALE_SPEC,
     MARGIN_PARSE,

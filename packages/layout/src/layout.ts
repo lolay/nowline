@@ -8,6 +8,7 @@ import { utcDay } from './calendar.js';
 import type { LogoDimensions } from './header-logo.js';
 import { RoadmapNode } from './nodes/roadmap-node.js';
 import type { NonWorkingDisplay } from './non-working-display.js';
+import { CutoffBeforeStartError, StartBoundAfterCutoffError } from './phases/cut.js';
 import { type RoadmapSchedule, scheduleRoadmap } from './schedule.js';
 import type { ThemeName } from './themes/index.js';
 import type { PositionedRoadmap } from './types.js';
@@ -65,29 +66,26 @@ export interface LayoutOptions {
      * `layoutRoadmap` throws `CutoffBeforeStartError`.
      */
     until?: Date;
+    /**
+     * Start the render at this date, inclusive: the first day drawn (UTC
+     * midnight; specs/render-from.md). The whole roadmap is scheduled and
+     * placed as usual, on a scale whose origin is the start bound, then
+     * what lies wholly before it is left out and what crosses it is clipped
+     * (`PositionedRoadmap.cut.left`). It only trims the axis: on or before
+     * the natural start there is no cut, and the model is the uncut one.
+     * After `until` `layoutRoadmap` throws `StartBoundAfterCutoffError`;
+     * after the axis's end, `StartBoundAfterEndError`.
+     */
+    from?: Date;
 }
 
-/**
- * `LayoutOptions.until` falls before the roadmap's start (`start:`, else the
- * now-line date). It carries both dates so a surface can word its own
- * message (the CLI: `nowline: --until 2026-01-01 is before the roadmap's
- * start, 2026-03-02`).
- */
-export class CutoffBeforeStartError extends Error {
-    constructor(
-        /** The cutoff as given (UTC midnight). */
-        readonly until: Date,
-        /** The roadmap's start (UTC midnight). */
-        readonly start: Date,
-    ) {
-        super(`the cutoff ${isoDay(until)} is before the roadmap's start, ${isoDay(start)}`);
-        this.name = 'CutoffBeforeStartError';
-    }
-}
-
-function isoDay(date: Date): string {
-    return date.toISOString().slice(0, 10);
-}
+// The cut's errors live with the cut (`phases/cut.ts`), which the embed's
+// bundle replaces; the package surface is unchanged.
+export {
+    CutoffBeforeStartError,
+    StartBoundAfterCutoffError,
+    StartBoundAfterEndError,
+} from './phases/cut.js';
 
 export type LayoutResult = PositionedRoadmap;
 
@@ -96,6 +94,11 @@ export function layoutRoadmap(
     resolved: ResolveResult,
     options: LayoutOptions = {},
 ): LayoutResult {
+    // The two bounds are checked against each other before anything is
+    // scheduled (specs/render-from.md D8).
+    if (options.from && options.until && utcDay(options.from) > utcDay(options.until)) {
+        throw new StartBoundAfterCutoffError(utcDay(options.from), utcDay(options.until));
+    }
     // The wave plan and the day schedule (engine C) are built once per
     // layout, unless the caller already built them for this very
     // `ResolveResult` (specs/scheduler-unification.md §3.6). The schedule

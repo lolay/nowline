@@ -14,6 +14,8 @@ export interface NowlineRc extends SurfaceRcValues {
     locale?: string;
     /** The last day a drawn render shows, `YYYY-MM-DD` (YAML may hand over a Date). */
     until?: string | Date;
+    /** The first day a drawn render shows, `YYYY-MM-DD` (YAML may hand over a Date). */
+    from?: string | Date;
     'font-sans'?: string;
     'font-mono'?: string;
     headless?: boolean;

@@ -300,10 +300,10 @@ export function collectChartInsightData(
  * observable reflow consequences (caption spill, lane packing, etc.), not
  * parse/validation errors.
  *
- * A cut model (`layout.cut`, a render stopped at a date) reports the
+ * A cut model (`layout.cut`, a render windowed by dates) reports the
  * insights of the whole roadmap, which the cut kept as `cut.insights`, and
- * reads NL.W1000's window end as the uncut axis end: a now-line the cutoff
- * leaves out is not out of range.
+ * reads NL.W1000's window as the uncut axis: a now-line a bound leaves out
+ * is not out of range.
  */
 export function collectLayoutInsights(
     layout: PositionedRoadmap,
@@ -321,8 +321,10 @@ export function collectLayoutInsights(
 
     if (context.today) {
         const today = context.today;
-        const start = layout.timeline.startDate;
-        const end = layout.cut?.naturalEndDate ?? layout.timeline.endDate;
+        // A windowed model reads the uncut axis: a now-line the window
+        // leaves out is not out of range.
+        const start = layout.cut?.left?.naturalStartDate ?? layout.timeline.startDate;
+        const end = layout.cut?.right?.naturalEndDate ?? layout.timeline.endDate;
         if (today < start || today > end) {
             data.push(
                 insightData('NL.W1000', 'warning', {

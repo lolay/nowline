@@ -78,7 +78,10 @@ export function placeChart(
     const { theme, styleCtx } = scope;
     const { cal, calendar, schedule } = window;
     const plan = schedule.plan;
-    const { originX, scale: timeScale } = measured.axis;
+    // The scale's own origin is the natural start's x: under a start bound
+    // it lies left of the drawn axis (`measured.axis.shiftX`).
+    const { scale: timeScale, shiftX } = measured.axis;
+    const originX = timeScale.originX;
     const { timeline } = measured;
 
     // Footnotes index must exist before sequencing items reference
@@ -94,6 +97,7 @@ export function placeChart(
             calendar,
             axisColumns: new AxisColumns(window, timeScale),
             bandScale: defaultRowBand(),
+            axisShiftX: shiftX,
             breakPaused: localeStrings(scope.locale).breakPaused,
             waves: plan
                 ? createWaveLayoutState(

@@ -220,6 +220,9 @@ export const TESTS = [
     // A render stopped at a date (specs/render-cutoff.md): `until` is the CLI's
     // `--until`, so the build and the review gallery draw this one cut.
     { slug: 'cutoff-crossings', theme: 'light', now: NOW, until: '2026-03-06' },
+    // A render started at a date (specs/render-from.md): `from` is the CLI's
+    // `--from`, the left half of the cut, drawn the same way.
+    { slug: 'start-bound-crossings', theme: 'light', now: NOW, from: '2026-02-16' },
     // Paged export (specs/paged-export.md D6): one paging axis each. The SVG is
     // one page; `-f pdf --pages auto` or `-f pptx` shows the pages.
     { slug: 'paged-tall', theme: 'light', now: NOW },

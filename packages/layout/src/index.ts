@@ -163,7 +163,12 @@ export {
     MIN_BAR_WIDTH_FOR_LINK_AND_DOT_PX,
 } from './item-bar-geometry.js';
 export type { LayoutOptions, LayoutResult } from './layout.js';
-export { CutoffBeforeStartError, layoutRoadmap } from './layout.js';
+export {
+    CutoffBeforeStartError,
+    layoutRoadmap,
+    StartBoundAfterCutoffError,
+    StartBoundAfterEndError,
+} from './layout.js';
 export {
     collectLayoutInsights,
     type LayoutInsight,

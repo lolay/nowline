@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:86ec1de1c055f0b65d1f039316b2dd1e0841507d345b83b8a2b6e763a5248257
+.\" translated-from: nowline.1 sha256:080803de698dcde620676b8d9ba320e36346fd5b159934a04dd2924da1a12d8f
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -18,6 +18,7 @@
 .Op Fl o Ar chemin
 .Op Fl t Ar thème
 .Op Fl -now Ar date
+.Op Fl -from Ar date
 .Op Fl -until Ar date
 .Op Fl -timezone Ar fuseau
 .Op Ar options
@@ -354,6 +355,41 @@ s'il est indiqué).
 Indiquez
 .Fl -now Sq -
 pour supprimer entièrement la ligne de temps présent.
+.It Fl -from Ar date
+Commence un rendu dessiné à une date
+.Pq Pa AAAA-MM-JJ ,
+incluse\ : la date est le premier jour dessiné.
+La feuille de route entière est d'abord planifiée, si bien que les dates
+restent justes\ ; l'axe commence ensuite à la date, une barre qui a commencé
+plus tôt est coupée, et tout ce qui s'est terminé plus tôt est omis.
+Avec
+.Fl -until ,
+l'option dessine une fenêtre, ce qui permet d'imprimer en plusieurs morceaux
+une feuille de route large.
+Ce n'est pas le
+.Cm start:
+de la feuille de route, qui fixe le premier jour de la planification et que
+cette option ne déplace jamais, ni
+.Fl -start ,
+la date de début MS Project.
+S'applique à
+.Sy svg , png , pdf , pptx
+et
+.Sy html\ ;
+avec tout autre format, l'option se termine par le code 2.
+La clé
+.Sy from
+d'un fichier de configuration n'est pas lue pour ces formats.
+Une valeur qui n'est pas une vraie date du calendrier, qui suit la fin de la
+feuille de route, ou qui suit
+.Fl -until ,
+se termine par le code 2.
+Un
+.Fl -from
+égal ou antérieur au début de la feuille de route ne change rien.
+Indiquez
+.Fl -from Sq -
+pour effacer une valeur du fichier de configuration.
 .It Fl -until Ar date
 Arrête un rendu dessiné à une date
 .Pq Pa AAAA-MM-JJ ,
@@ -673,6 +709,8 @@ ou le fichier de configuration nomment.
 .It Fl -start Ar date
 MS Project\ : date de début du projet
 .Pq Pa AAAA-MM-JJ .
+Ce n'est pas le premier jour qu'un rendu dessiné montre\ : c'est
+.Fl -from .
 Par défaut\ : le
 .Cm start:
 de la feuille de route, sinon
@@ -869,6 +907,8 @@ par défaut intégrée.
 .Pq Fl f ,
 .Sy width
 .Pq Fl w ,
+.Sy from
+.Pq Fl -from ,
 .Sy until
 .Pq Fl -until ,
 .Sy font-sans
@@ -917,6 +957,7 @@ est résolue par rapport au dossier de travail.
 lit
 .Sy theme ,
 .Sy width ,
+.Sy from ,
 .Sy until ,
 .Sy asset-root
 et

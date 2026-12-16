@@ -494,3 +494,165 @@ describe('--until', () => {
         expect(() => resolve(['--until', '-']).assertExportSettingsValid('xlsx')).not.toThrow();
     });
 });
+
+describe('--from', () => {
+    const DRAWN = ['svg', 'png', 'pdf', 'pptx', 'html'];
+    const NOT_DRAWN = ['xlsx', 'msproj', 'mermaid', 'json', 'nowline'];
+    const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+    it('reads a flag date as UTC midnight, for every drawn format', () => {
+        const options = resolve(['--from', '2027-07-01']);
+        for (const format of DRAWN) expect(options.fromFor(format)).toEqual(day('2027-07-01'));
+        expect(() => options.assertFromValid('svg')).not.toThrow();
+    });
+
+    it('is unset by default, and `-` clears a config value', () => {
+        expect(resolve([]).fromFor('svg')).toBeUndefined();
+        expect(resolve(['--from', '-'], { from: '2027-07-01' }).fromFor('svg')).toBeUndefined();
+    });
+
+    it('reads the config key, quoted or as the Date YAML makes of a bare date', () => {
+        expect(resolve([], { from: '2027-07-01' }).fromFor('pdf')).toEqual(day('2027-07-01'));
+        expect(resolve([], { from: day('2027-07-01') }).fromFor('pdf')).toEqual(day('2027-07-01'));
+    });
+
+    it('lets the flag win over the config key', () => {
+        const options = resolve(['--from', '2026-12-31'], { from: '2027-07-01' });
+        expect(options.fromFor('svg')).toEqual(day('2026-12-31'));
+    });
+
+    it('is independent of --start, the MS Project start date', () => {
+        const options = resolve(['--from', '2027-07-01', '--start', '2027-01-04']);
+        expect(options.fromFor('svg')).toEqual(day('2027-07-01'));
+        expect(options.start).toBe('2027-01-04');
+        expect(resolve(['--start', '2027-01-04']).fromFor('svg')).toBeUndefined();
+    });
+
+    it('is a usage error for anything but a real YYYY-MM-DD day', () => {
+        for (const bad of ['soon', '2026-02-30', '2026-2-3', '2026-01-15T09:00:00Z']) {
+            const options = resolve(['--from', bad]);
+            // Held back, like --start and --until, until the format is known.
+            expect(() => options.assertValid()).not.toThrow();
+            expect(
+                failure(() => options.assertExportSettingsValid('svg')),
+                bad,
+            ).toBe('nowline: --from must be YYYY-MM-DD, a real calendar date');
+            expect(() => options.assertExportSettingsValid('svg')).toThrow(
+                expect.objectContaining({ exitCode: ExitCode.InputError }),
+            );
+            expect(
+                failure(() => options.assertFromValid('svg')),
+                bad,
+            ).toBe('nowline: --from must be YYYY-MM-DD, a real calendar date');
+        }
+    });
+
+    it('names the config key when the file holds the bad value', () => {
+        expect(failure(() => resolve([], { from: 'later' }).assertExportSettingsValid('pdf'))).toBe(
+            'nowline: config from must be YYYY-MM-DD, a real calendar date',
+        );
+    });
+
+    it.each(NOT_DRAWN)('refuses an explicit --from with %s, naming the drawn formats', (format) => {
+        const options = resolve(['--from', '2027-07-01']);
+        expect(failure(() => options.assertExportSettingsValid(format))).toBe(
+            `nowline: --from applies to svg, png, pdf, pptx and html, not ${format}.`,
+        );
+        expect(() => options.assertExportSettingsValid(format)).toThrow(
+            expect.objectContaining({ exitCode: ExitCode.InputError }),
+        );
+        expect(options.fromFor(format)).toBeUndefined();
+    });
+
+    it.each(NOT_DRAWN)('does not read the config key for %s, bad or not', (format) => {
+        for (const from of ['2027-07-01', 'later']) {
+            const options = resolve([], { from });
+            expect(() => options.assertExportSettingsValid(format)).not.toThrow();
+            expect(options.fromFor(format)).toBeUndefined();
+        }
+    });
+
+    it('lets `--from -` through with a format that does not draw', () => {
+        expect(() => resolve(['--from', '-']).assertExportSettingsValid('xlsx')).not.toThrow();
+    });
+
+    it('reports a malformed explicit flag with xlsx as the format error first', () => {
+        expect(failure(() => resolve(['--from', 'soon']).assertExportSettingsValid('xlsx'))).toBe(
+            'nowline: --from applies to svg, png, pdf, pptx and html, not xlsx.',
+        );
+    });
+
+    describe('beside --until', () => {
+        it('accepts a window, and one day when the two are equal', () => {
+            for (const [from, until] of [
+                ['2027-05-01', '2027-08-31'],
+                ['2027-06-30', '2027-06-30'],
+            ]) {
+                const options = resolve(['--from', from, '--until', until]);
+                expect(() => options.assertExportSettingsValid('svg')).not.toThrow();
+                expect(() => options.assertFromValid('svg')).not.toThrow();
+            }
+        });
+
+        it('refuses a --from after --until, naming both flags', () => {
+            const options = resolve(['--from', '2027-07-01', '--until', '2027-06-30']);
+            expect(failure(() => options.assertExportSettingsValid('svg'))).toBe(
+                'nowline: --from 2027-07-01 is after --until 2027-06-30',
+            );
+            expect(() => options.assertExportSettingsValid('pdf')).toThrow(
+                expect.objectContaining({ exitCode: ExitCode.InputError }),
+            );
+            expect(failure(() => options.assertFromValid('svg'))).toBe(
+                'nowline: --from 2027-07-01 is after --until 2027-06-30',
+            );
+        });
+
+        it('names the config file for a value that came from it', () => {
+            expect(
+                failure(() =>
+                    resolve(['--from', '2027-07-01'], {
+                        until: '2027-06-30',
+                    }).assertExportSettingsValid('svg'),
+                ),
+            ).toBe('nowline: --from 2027-07-01 is after config until 2027-06-30');
+            expect(
+                failure(() =>
+                    resolve(['--until', '2027-06-30'], {
+                        from: day('2027-07-01'),
+                    }).assertExportSettingsValid('svg'),
+                ),
+            ).toBe('nowline: config from 2027-07-01 is after --until 2027-06-30');
+            expect(
+                failure(() =>
+                    resolve([], {
+                        from: '2027-07-01',
+                        until: '2027-06-30',
+                    }).assertExportSettingsValid('svg'),
+                ),
+            ).toBe('nowline: config from 2027-07-01 is after config until 2027-06-30');
+        });
+
+        it('lets a flag clear the config value that made the order wrong', () => {
+            expect(() =>
+                resolve(['--until', '-'], {
+                    from: '2027-07-01',
+                    until: '2027-06-30',
+                }).assertExportSettingsValid('svg'),
+            ).not.toThrow();
+            expect(() =>
+                resolve(['--from', '2027-05-01'], {
+                    from: '2027-07-01',
+                    until: '2027-06-30',
+                }).assertExportSettingsValid('svg'),
+            ).not.toThrow();
+        });
+
+        it('does not read an out-of-order config pair for a format that does not draw', () => {
+            expect(() =>
+                resolve([], { from: '2027-07-01', until: '2027-06-30' }).assertExportSettingsValid(
+                    'xlsx',
+                ),
+            ).not.toThrow();
+        });
+    });
+});

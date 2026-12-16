@@ -121,12 +121,12 @@ describe('the cut descriptor and the axis', () => {
     it('sets `cut` only when the cutoff falls before the natural end', async () => {
         const { full, cut } = await both(CROSSINGS, CUTOFF);
         expect(full.cut).toBeUndefined();
-        expect(cut.cut).toMatchObject({
-            side: 'right',
+        expect(cut.cut?.left).toBeUndefined();
+        expect(cut.cut?.right).toMatchObject({
             date: day(CUTOFF),
             naturalEndDate: full.timeline.endDate,
         });
-        expect(cut.cut?.x).toBeCloseTo(CUT_X, 9);
+        expect(cut.cut?.right?.x).toBeCloseTo(CUT_X, 9);
         // The axis ends at the cut line, the day after the cutoff.
         expect(axisEndX(cut)).toBeCloseTo(CUT_X, 9);
         expect(cut.timeline.endDate).toEqual(day('2026-02-07'));
@@ -161,7 +161,7 @@ describe('the cut descriptor and the axis', () => {
             'Feb 09',
             null,
         ]);
-        expect(ticks.at(-1)?.x).toBeCloseTo(model.cut?.x ?? Number.NaN, 9);
+        expect(ticks.at(-1)?.x).toBeCloseTo(model.cut?.right?.x ?? Number.NaN, 9);
         expect(ticks[5].labelX).toBeCloseTo((ticks[5].x + ticks[6].x) / 2, 9);
     });
 
@@ -173,7 +173,7 @@ describe('the cut descriptor and the axis', () => {
         const ticks = cut.timeline.ticks;
         // Jan 05, Feb 01 and the closing tick at the cut.
         expect(ticks.map((t) => t.label ?? null)).toEqual(['Jan', 'Feb', null]);
-        expect(ticks.at(-1)?.x).toBeCloseTo(cut.cut?.x ?? Number.NaN, 9);
+        expect(ticks.at(-1)?.x).toBeCloseTo(cut.cut?.right?.x ?? Number.NaN, 9);
     });
 
     it('ends a weekend cutoff on a business calendar where the next working day starts', async () => {
@@ -185,13 +185,13 @@ describe('the cut descriptor and the axis', () => {
         expect(friday.timeline.nonWorkingDisplay).toBe('hide');
         for (const m of [friday, saturday, sunday]) {
             // Monday starts at Friday's end: 24 working days at 8 px.
-            expect(m.cut?.x).toBe(132 + 25 * 8);
+            expect(m.cut?.right?.x).toBe(132 + 25 * 8);
             expect(m.timeline.endDate).toEqual(day('2026-02-09'));
         }
-        expect(saturday.cut?.date).toEqual(day('2026-02-07'));
+        expect(saturday.cut?.right?.date).toEqual(day('2026-02-07'));
         // Every non-working run is inside the capped window.
         for (const run of friday.timeline.nonWorking ?? []) {
-            expect(run.x).toBeLessThanOrEqual(friday.cut?.x ?? 0);
+            expect(run.x).toBeLessThanOrEqual(friday.cut?.right?.x ?? 0);
         }
     });
 
@@ -206,11 +206,13 @@ describe('the cut descriptor and the axis', () => {
             until: day('2026-02-07'),
             nonWorking: 'show',
         });
-        expect(saturday.cut?.x).toBeGreaterThan(friday.cut?.x ?? Number.POSITIVE_INFINITY);
+        expect(saturday.cut?.right?.x).toBeGreaterThan(
+            friday.cut?.right?.x ?? Number.POSITIVE_INFINITY,
+        );
         expect(saturday.timeline.endDate).toEqual(day('2026-02-08'));
         // The run straddling the cut is clamped to the axis.
         for (const run of saturday.timeline.nonWorking ?? []) {
-            expect(run.x + run.width).toBeLessThanOrEqual((saturday.cut?.x ?? 0) + 1e-6);
+            expect(run.x + run.width).toBeLessThanOrEqual((saturday.cut?.right?.x ?? 0) + 1e-6);
         }
     });
 
@@ -288,10 +290,9 @@ swimlane s "S"
             }),
         ).toThrow(CutoffBeforeStartError);
         // The start day itself is a cutoff.
-        expect(layoutRoadmap(file, resolved, { until: day('2026-01-05') }).cut?.x).toBeCloseTo(
-            132 + 40 / 7,
-            9,
-        );
+        expect(
+            layoutRoadmap(file, resolved, { until: day('2026-01-05') }).cut?.right?.x,
+        ).toBeCloseTo(132 + 40 / 7, 9);
     });
 });
 
@@ -337,13 +338,13 @@ swimlane s "S"
   item anchored "Anchored" duration:1w after:launch
 `;
         const { full, cut } = await both(source, '2026-02-13');
-        expect(item(full, 'pinned').box.x).toBeGreaterThan(cut.cut?.x ?? 0);
-        expect(item(full, 'anchored').box.x).toBeGreaterThan(cut.cut?.x ?? 0);
+        expect(item(full, 'pinned').box.x).toBeGreaterThan(cut.cut?.right?.x ?? 0);
+        expect(item(full, 'anchored').box.x).toBeGreaterThan(cut.cut?.right?.x ?? 0);
         expect(byId(cut, 'pinned')).toBeUndefined();
         expect(byId(cut, 'anchored')).toBeUndefined();
         expect(cut.anchors).toEqual([]);
         for (const c of children(cut.swimlanes)) {
-            expect(c.box.x + c.box.width).toBeLessThanOrEqual((cut.cut?.x ?? 0) + 1e-6);
+            expect(c.box.x + c.box.width).toBeLessThanOrEqual((cut.cut?.right?.x ?? 0) + 1e-6);
         }
     });
 
@@ -367,7 +368,7 @@ swimlane s "S"
         expect(tiny.titleLines?.[0].endsWith('…')).toBe(true);
         const fullLine = item(full, 'tiny').titleLines?.[0] ?? title;
         expect(tiny.titleLines?.[0].length).toBeLessThan(fullLine.length);
-        const cutX = cut.cut?.x ?? 0;
+        const cutX = cut.cut?.right?.x ?? 0;
         expect(tiny.decorationsRightX).toBeLessThanOrEqual(
             cutX + CAPTION_OVERHANG_BUDGET_PX + 1e-6,
         );
@@ -492,7 +493,7 @@ swimlane s "S"
         // Cut inside the second stretch: two stretches, the second clipped.
         const midSecond = await layout(source, { until: day('2026-02-04') });
         const a = item(midSecond, 'a');
-        const cutX = midSecond.cut?.x ?? 0;
+        const cutX = midSecond.cut?.right?.x ?? 0;
         expect(a.stretches?.length).toBe(2);
         expect((a.stretches?.[1].x ?? 0) + (a.stretches?.[1].width ?? 0)).toBeCloseTo(cutX, 9);
         expect(a.cutRight?.stretches).toEqual(stretches);
@@ -501,7 +502,7 @@ swimlane s "S"
         const plain = item(midFirst, 'a');
         expect(plain.stretches).toBeUndefined();
         expect(plain.captionPlacement).toBeUndefined();
-        expect(plain.box.x + plain.box.width).toBeCloseTo(midFirst.cut?.x ?? 0, 9);
+        expect(plain.box.x + plain.box.width).toBeCloseTo(midFirst.cut?.right?.x ?? 0, 9);
     });
 
     it('items: clips the `before:` overrun tail and leaves it out when it starts past the cut', async () => {
@@ -521,7 +522,7 @@ swimlane s "S"
         const clipped = item(crossing, 'a');
         expect(clipped.overflowBox?.x).toBe(tail?.x);
         expect((clipped.overflowBox?.x ?? 0) + (clipped.overflowBox?.width ?? 0)).toBeCloseTo(
-            crossing.cut?.x ?? 0,
+            crossing.cut?.right?.x ?? 0,
             9,
         );
         const before = await layout(source, { until: day('2026-01-20') });
@@ -605,7 +606,7 @@ swimlane s4 "S4"
   item tgt "Target" duration:1w after:cross
 `;
         const { full, cut } = await both(source, '2026-01-28');
-        const cutX = cut.cut?.x ?? 0;
+        const cutX = cut.cut?.right?.x ?? 0;
         const edgeIds = (m: PositionedRoadmap): string[] =>
             m.edges.map((e) => `${e.fromId}>${e.toId}`);
         expect(edgeIds(full)).toEqual(
@@ -645,7 +646,9 @@ swimlane s4 "S4"
         const w1000 = collectLayoutInsights(capped, { today: late }).find(
             (i) => i.code === 'NL.W1000',
         );
-        expect(w1000?.data.args.end).toBe(capped.cut?.naturalEndDate.toISOString().slice(0, 10));
+        expect(w1000?.data.args.end).toBe(
+            capped.cut?.right?.naturalEndDate.toISOString().slice(0, 10),
+        );
         // A now-line left of the cut stays.
         const early = await layout(CROSSINGS, { today: day('2026-01-20'), until: day(CUTOFF) });
         expect(early.nowline?.x).toBeLessThan(CUT_X);
@@ -669,7 +672,7 @@ swimlane s "S"
 `;
         // w2 spans Jan 26 to Feb 16; a cutoff on Feb 4 crosses it.
         const { full, cut } = await both(source, '2026-02-04');
-        const cutX = cut.cut?.x ?? 0;
+        const cutX = cut.cut?.right?.x ?? 0;
         expect(full.waves?.map((w) => w.id)).toEqual(['w1', 'w2', 'w3']);
         expect(cut.waves?.map((w) => w.id)).toEqual(['w1', 'w2']);
         const w2 = cut.waves?.[1];
@@ -701,7 +704,7 @@ swimlane s "S"
   item a "A" duration:12w
 `;
         const { full, cut } = await both(source, '2026-02-05', { nonWorking: 'show' });
-        const cutX = cut.cut?.x ?? 0;
+        const cutX = cut.cut?.right?.x ?? 0;
         expect(full.timeline.workingExceptions?.length).toBe(1);
         expect(cut.timeline.workingExceptions).toBeUndefined();
         const titled = (m: PositionedRoadmap) =>
@@ -726,7 +729,7 @@ swimlane busy "Busy" capacity:2 before:cap
   item a "A" duration:6w capacity:3
 `;
         const { full, cut } = await both(source, '2026-02-04');
-        const cutX = cut.cut?.x ?? 0;
+        const cutX = cut.cut?.right?.x ?? 0;
         const segs = cut.swimlanes[0].utilization?.segments ?? [];
         expect(full.swimlanes[0].utilization?.segments.some((s) => s.endX > cutX)).toBe(true);
         expect(segs.length).toBeGreaterThan(0);
@@ -764,7 +767,7 @@ swimlane plugin "Plugin"
         const { file, resolved } = await parseAndResolveFiles(files);
         const full = layoutRoadmap(file, resolved);
         const cut = layoutRoadmap(file, resolved, { until: day('2026-01-21') });
-        const cutX = cut.cut?.x ?? 0;
+        const cutX = cut.cut?.right?.x ?? 0;
         expect(cut.includes.length).toBe(1);
         const region = cut.includes[0];
         expect(region.cutRight).toBe(true);
@@ -792,7 +795,7 @@ swimlane plugin "Plugin"
 describe('the cut keeps the placement', () => {
     it('keeps the x of every kept entity left of the cut, without a width', async () => {
         const { full, cut } = await both(CROSSINGS, CUTOFF);
-        const cutX = cut.cut?.x ?? 0;
+        const cutX = cut.cut?.right?.x ?? 0;
         for (const c of children(cut.swimlanes)) {
             const before = byId(full, c.id ?? '');
             if (!c.id || !before) continue;
@@ -820,7 +823,7 @@ describe('the cut keeps the placement', () => {
         // the axis ends a gutter short of the width.
         expect(cut.timeline.pixelsPerDay).toBeGreaterThan(full.timeline.pixelsPerDay);
         expect(axisEndX(cut)).toBeCloseTo(width - 12, 6);
-        expect(cut.cut?.x).toBeCloseTo(width - 12, 6);
+        expect(cut.cut?.right?.x).toBeCloseTo(width - 12, 6);
         // Without a cut inside the window, the width fit is the uncut one.
         const late = await layout(CROSSINGS, { width, until: day('2030-01-01') });
         expect(late).toEqual(full);

@@ -113,6 +113,7 @@ nowline roadmap.nowline --headless               # bundled DejaVu fonts (determi
 |-----------------------|--------------|---------------------------------------------|
 | `-t, --theme <name>`  | `light`      | `light` \| `dark` \| `grayscale`.            |
 | `--now YYYY-MM-DD`    | today (local) | Override the now-line anchor date. Use `--now -` to suppress it. Without `--now`, today is the local civil date, or the date in `--timezone` when set. |
+| `--from YYYY-MM-DD`    | roadmap start | First day drawn: start a drawn render (svg, png, pdf, pptx, html) at a date, inclusive. The axis starts there, a bar that began earlier is cut off, and items that ended earlier are left out. Dates stay true: the whole roadmap is scheduled first. With `--until` it draws a window. Not the roadmap's `start:` and not `--start` (the MS Project start date). Config: `from`. `--from -` clears a config value. Any other format is exit 2. Also accepted by `--serve`. |
 | `--until YYYY-MM-DD`   | whole roadmap | Stop a drawn render (svg, png, pdf, pptx, html) at a date, inclusive: the axis ends there, a bar that runs past it is cut off, and later items are left out. Dates stay true: the whole roadmap is scheduled first. Config: `until`. `--until -` clears a config value. Any other format is exit 2. Also accepted by `--serve`. |
 | `--no-links`          | (off)        | Omit link icons from items.                 |
 | `-s, --scale <n>`     | `1`          | Raster scale (PNG only).                    |

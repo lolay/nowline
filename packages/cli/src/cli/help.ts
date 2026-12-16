@@ -78,6 +78,14 @@ RENDER OPTIONS
                           treated as floating (written date part used, --timezone
                           ignored). An embedded Z or ±offset overrides --timezone.
                           Use --now - to suppress the now-line entirely.
+      --from <date>       First day drawn (YYYY-MM-DD, inclusive): the axis
+                          starts there, a bar that began earlier is cut off,
+                          and anything that ended earlier is left out. The
+                          whole roadmap is scheduled first, so dates stay true.
+                          With --until it makes a window. Not the roadmap's
+                          start: and not --start (MS Project only). svg, png,
+                          pdf, pptx and html only; any other format is an
+                          error. Config: from. Use --from - to clear it.
       --until <date>      Stop a drawn render at a date (YYYY-MM-DD, inclusive):
                           the axis ends there, a bar that runs past it is cut
                           off, and anything that starts later is left out. The
@@ -157,8 +165,9 @@ FORMAT OPTIONS (apply to the format -f or -o picks; exit 2 if invalid)
                           --pages auto only (an error with --pages 1).
                           Config: pdf: min-text-size, pptx: min-text-size.
                           A page flag with any other format is an error.
-      --start <date>      MS Project start date (YYYY-MM-DD). Default: the
-                          roadmap's start:, else --now.
+      --start <date>      MS Project start date (YYYY-MM-DD; msproj output
+                          only, not the first day drawn: that is --from).
+                          Default: the roadmap's start:, else --now.
 
 FONT OPTIONS (png, pdf)
                           Raster/PDF export is bundled-first: by default it
