@@ -1,6 +1,6 @@
 # Paged export refinements: include regions, footnote flow, a text-size floor
 
-Status: running, 2026-12-16 02:05 UTC. m1.s1 (design check and visual-gate mockups) building in a root subagent; PR 2's driver (session_01U87if5cCbDLPXHwdeBnoWs) building m2 on `feature/m4.20-min-text-size`. Next: the visual gate (C1) when the mockups land. Owner: not needed.
+Status: running, 2026-12-16 02:20 UTC. m1.s1 done and parked on the visual gate; PR 2's driver (session_01U87if5cCbDLPXHwdeBnoWs) building m2 on `feature/m4.20-min-text-size`. Next: m1.s2-s4 to PR 1's driver once C1 and C2 are answered. Owner: needed, the visual gate (C1, C2).
 Run branch: `run/paged-export-refinements`
 Root: session_01U87if8SBRziWcpL7wqmeNg https://claude.ai/code/session_01U87if8SBRziWcpL7wqmeNg
 Handle: kestrel
@@ -94,15 +94,29 @@ PR 1 and PR 2 touch different code and share only `specs/paged-export.md`. They 
 ## Decision log
 
 - **D1, reversible: m1.s1 runs as a root subagent, and PR 1's driver starts only after the visual gate.** Its result (the mockups and any change to D6) decides whether s2-s4 build as written, so it isn't worth a child's cold start, and the images land on the root's disk where the Owner can be shown them. Undo: none needed; s2-s4 still go to a driver. PR 1.
+- **D2, reversible: a continued region reserves a 40 px band.** m1.s1 measured chrome plus marker row at 40 px (`tests/paged-include.nowline`, title-and-content scale 1.1437), the tab's lower half included; `continuationInset` = band + max(0, lane tab need - (first nested lane top - cut)), counting nested lane hosts only (today's `continuationTabs` counts the region as host 0 and reserves a blank 26 px slot). The band costs a slice: `paged-include` goes from 4 to 5 pages as pptx 16:9 `blank` and 6 to 7 as `title-and-content` (letter PDF stays 3). The half-tab overhang clears the head band (2 px to the marker labels, timeline ticks end 23 px above). Repeated markers shift `center.y` and `labelBox.y` and clip `cutBottomY` to the slice; a continuation drops `predecessorPoints` and `slackArrows`. Undo: reserve nothing and leave markers on the first slice, as today. PR 1.
+- **D3, reversible: nested lane continuation tabs draw above the region fill.** Today they render in the lanes layer under the region's opaque fill, so a region's "(continued)" tab never shows; s2 moves them into the includes layer. Undo: move them back. PR 1.
+- **D4, reversible: no content-free continued tab inside a region.** Cuts can land in a nested lane's 12 px bottom padding, giving a continued tab with nothing under it that collides with the next lane's own tab (mockup slide 4). s2 skips a host whose remaining height is under a tab, or snaps the cut to the next lane top, whichever keeps today's non-region cuts unchanged. Undo: draw every host's tab. PR 1.
 
 ## Deviations
 
 1. **env: the playbook wasn't in the root's container.** Plan: `personal-plan-orchestrate`, Opus high. Reality: the skill isn't installed in this cloud session; the Owner had the root clone `GaryRudolph/public` read-only, and the root runs from `plugins/personal/skills/personal-plan-orchestrate` there. The plugin isn't loaded, so `personal:plan-worker` and its worker guard don't exist: workers run as `general-purpose` subagents with the tier's model set on the call, and the brief's Limits carry the guard's rules.
 2. **env: Node 22, not 26.** The container has Node 22.23; `.nvmrc` pins 26.14. `make init` installs cleanly on 22. CI's canonical cell (Node 26) stays the gate.
+3. **The spec's footnote-runs and slice figures.** Plan: `footnote-runs` as `title-and-content` draws at 8.71 pt today, and `paged-include` is 2, 3 and 5 slices. Reality (m1.s1, `--now 2026-01-05`, the `pptx-preview` default; without it the fixtures render width-limited): `footnote-runs` draws at 8.33 pt today, and 8.71 pt is what a flow-aware page count gives; 2, 3 and 5 are the region's slices, 3, 4 and 6 the decks' pages with the Core lane's page. Did: C2 asks which count the scale search uses.
 
 ## Check-in queue
 
-None yet.
+### C1 Visual gate: include regions across pages
+Kind: decision
+Rec: (a) agree to the mockups as shown, with D2-D4 (the band, tabs above the fill, no empty continued tab) (b) agree, but without the extra slice: keep the marker row on the first slice only (c) changes first (say which)
+Outcome: pending
+Note:
+
+### C2 Footnote flow: which page count picks the scale
+Kind: decision
+Rec: (a) the scale search keeps today's footnote-agnostic count and the flow only places entries: `footnote-runs` stays 8.33 pt, entries 1-7 on slide 2, 8-13 on slide 3, same slide count; s3's check reads that way (b) the search counts through the flow-aware paginate, as the spec's s3 check reads: entry 1 on slide 2, the rest on slide 3, but text grows 8.33 to 8.71 pt, so footnotes do change the text size
+Outcome: pending
+Note:
 
 ## Steps
 
@@ -111,7 +125,7 @@ None yet.
 A paged PDF or pptx repeats a broken include region's markers and leaves its border open at the cut, and fills the last lane page with footnotes before starting another.
 
 #### ⬜ s1 - [exec] Design check and the visual gate
-State: running subagent, since 2026-12-16 02:05 UTC.
+State: parked C1, C2. Design check done, fixture `0e973ff` on `feature/m4.20-paged-regions-footnotes`; waits for the Owner's word on the mockups and the footnote scale count.
 
 Confirm against real layouts, then record any change to D6 in the Decision log:
 
@@ -126,18 +140,21 @@ Then follow `AGENTS.md` "Visual changes": before (today) and after (a mockup or 
 Done when the Owner has agreed to the mockups and this spec records any change.
 
 #### ⬜ s2 - [exec] Include regions across pages
+State: todo, waits on C1 (s1's gate) and D2-D4.
 
 `paginate.ts`: `continuationInset` reserves a continued region's chrome and marker band (s1's geometry). `page.ts` `sliceRegion`: on a continuation the region keeps its anchors and milestones, moved to the repeated row, with cut lines clipped to the slice; the region is drawn with open edges at each cut. `include-region.ts`: the border takes `openTop`/`openBottom` and draws the dashed path from s1 when either is set; with neither, today's `rect` byte for byte. Update `PositionedIncludeRegion` only if a flag must ride the model; prefer passing it as an argument.
 
 Checks (each fails on `main`): in `paged-export.test.ts`, for every fixture with an include region and every page height in the corpus loop, each page whose slice starts inside a region draws every region anchor and milestone once (by `data-id`), and the region's border on a cut page carries `data-page-break` with no stroke on the cut edge; a render test on `tests/paged-include.nowline` at a pptx `title-and-content` page height; the one-page path still byte-identical to `renderSvg` (the existing test).
 
 #### ⬜ s3 - [exec] Footnotes flow entry by entry
+State: todo, waits on C2.
 
 `paginate.ts` `placeFootnotes`: from the last lane page on, each page takes entries while its lane slice, inset, the panel gap and header, and the entries so far fit the body; the rest go on the next page, which repeats the header; an entry taller than a page goes alone with a notice (today's "taller than a page" notice is kept only for that case). `footnoteEntryTop` already includes a region heading, so a heading moves with its first entry; keep it that way. `page.ts` `footnotePart` already draws a part; check the last part on a lane page closes the panel the same way. The scale choice (`page-plan.ts`) doesn't change (Q1).
 
 Checks (each fails on `main`): corpus properties at the three page heights: no page's slice, inset and footnote part exceed the page body; each page's footnote part is maximal (the next entry would not have fit), so no page starts footnotes whose first entry fitted on the page before; every entry with a region heading starts its part or follows an entry of the same region. Unit tests in `packages/layout/test/` for 0, 1 and all entries fitting the last lane page. In `cli.paged.test.ts`: `tests/footnote-runs.nowline` as 16:9 `title-and-content` puts entry 1 on the last lane slide and the rest on the next, with the slide count unchanged; `examples/platform-2026.nowline` the same way stays 4 slides at today's text size.
 
 #### ⬜ s4 - [exec] Goldens, docs and the after images
+State: todo, waits on s2 and s3.
 
 Add `paged-include` as a pptx determinism cell (`packages/integration-tests/determinism/spec.ts`, Node and browser legs) and regenerate any paged hash that moves; list every changed key in the PR body. `specs/paged-export.md`: D6's include and footnote paragraphs as built, the "Include regions, as built" and "A footnote panel taller than a page" entries replaced by pointers here. `specs/rendering.md` § Paged Export. `.changelog/feature-m4.20-paged-regions-footnotes.txt` (`changed`: footnotes fill the last lane page entry by entry; a broken include region repeats its markers and opens its border at the cut). The after images per `AGENTS.md`, under `specs/handoffs/paged-export-refinements-review/`, deleted in the PR's last commit.
 
