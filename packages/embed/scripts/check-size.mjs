@@ -16,6 +16,10 @@
 //     JSDoc parser (stub-documentation-provider, ~8 KB), no French
 //     diagnostic text (english-only-diagnostics, ~6.5 KB), and no
 //     pretty-printed grammar JSON (compact-grammar, ~1 KB).
+//   - the m4.21 trims held: the real `@nowline/layout` cut module is not
+//     an input and its stub is (stub-layout-cut, ~3 KB), Langium's AST
+//     hydrator is the stub (stub-hydrator, ~1 KB), and vscode-jsonrpc's
+//     `messages.js` stayed out (narrow-lsp-protocol's ResponseError, ~1 KB).
 //
 // Budget rationale: the m4 plan started at 150 KB gzipped (vs.
 // Mermaid's ~200 KB) and named 200 KB as the line for a serious review.
@@ -27,8 +31,11 @@
 // the IIFE to ~195.5 KB. The budget went back to 200 KB. Lower row-pack
 // tracks (lolay/nowline#402) took the IIFE to ~200.1 KB, and the budget
 // went to 202 KB with a cut from the review's "next levers" list owed
-// as a follow-up. The next overage is not another bump: work that list
-// first; a hand-rolled `.nowline` parser is the last resort.
+// as a follow-up. The render cutoff (m4.21) took it to ~206.2 KB; stubbing
+// the cut the embed can't reach, plus two levers from that list (the
+// hydrator and vscode-jsonrpc's ResponseError), brought it to ~201.2 KB.
+// The 202 KB loan stands. The next overage is not another bump: work that
+// list first; a hand-rolled `.nowline` parser is the last resort.
 //
 // The `--print-attribution` flag walks the esbuild metafile and prints
 // the top contributors so a Langium runtime regression surfaces with
@@ -148,6 +155,9 @@ const TRIM_LEAK_PATTERNS = [
     [/vscode-languageserver-types\//, 'stub-documentation-provider', 0],
     [/langium\/lib\/documentation\/jsdoc\.js$/, 'stub-documentation-provider', 0],
     [/i18n\/messages\.fr(-[A-Z]{2})?\.js$/, 'english-only-diagnostics', 16],
+    // The stub class minifies to ~130 bytes; the real hydrator is ~3.8 KB.
+    [/langium\/lib\/serializer\/hydrator\.js$/, 'stub-hydrator', 256],
+    [/vscode-jsonrpc\/lib\/common\/messages\.js$/, 'narrow-lsp-protocol (ResponseError)', 0],
 ];
 const iifeInputs =
     meta.outputs[Object.keys(meta.outputs).find((k) => k.endsWith('nowline.min.js'))]?.inputs ?? {};
@@ -157,10 +167,22 @@ const trimLeaks = Object.entries(iifeInputs).flatMap(([path, info]) =>
     ),
 );
 if (/\n {2,}"\$type"/.test(text)) trimLeaks.push('pretty-printed grammar JSON (compact-grammar)');
+// stub-layout-cut resolves the cut into its own namespace, so the real file
+// must not be an input and the stub must be: a missing stub means the
+// plugin stopped matching (the module moved or was renamed).
+const LAYOUT_CUT_STUB = 'stub-layout-cut:layout/dist/phases/cut.js';
+for (const path of Object.keys(meta.inputs)) {
+    if (path !== LAYOUT_CUT_STUB && /layout\/dist\/phases\/cut\.js$/.test(path)) {
+        trimLeaks.push(`${path} (stub-layout-cut)`);
+    }
+}
+if (!(LAYOUT_CUT_STUB in iifeInputs)) {
+    trimLeaks.push(`no ${LAYOUT_CUT_STUB} input (stub-layout-cut)`);
+}
 if (trimLeaks.length > 0) {
     console.error(`  check-size: ${trimLeaks.length} trimmed input(s) came back into the IIFE:`);
     for (const leak of trimLeaks) console.error(`    ${leak}`);
-    console.error('  check-size: see the #306 plugins in packages/embed/scripts/bundle.mjs.');
+    console.error('  check-size: see the trim plugins in packages/embed/scripts/bundle.mjs.');
     process.exit(1);
 }
 
