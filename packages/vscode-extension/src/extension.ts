@@ -319,6 +319,7 @@ function readPreviewSettings(): PreviewSettings {
     const strict = cfg.get<boolean>('strict') ?? false;
     const showLinks = cfg.get<boolean>('showLinks') ?? true;
     const width = cfg.get<number>('width') ?? 0;
+    const until = cfg.get<string>('until') ?? '';
     const assetRoot = cfg.get<string>('assetRoot') ?? '';
     return {
         refreshOn,
@@ -333,6 +334,7 @@ function readPreviewSettings(): PreviewSettings {
         strict,
         showLinks,
         width,
+        until,
         assetRoot,
     };
 }

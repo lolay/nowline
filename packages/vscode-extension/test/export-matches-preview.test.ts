@@ -32,6 +32,7 @@ const SETTINGS: PreviewSettings = {
     strict: false,
     showLinks: true,
     width: 0,
+    until: '',
     assetRoot: '',
 };
 

@@ -481,3 +481,57 @@ describe('renderSource: the non-working display', () => {
         expect(await svgOf(ROADMAP_BUSINESS)).not.toContain(LAYER);
     });
 });
+
+describe('renderSource: until', () => {
+    const LONG = `nowline v1
+
+roadmap long "Long" start:2026-01-05 scale:1w
+swimlane eng "Engineering"
+  item a "First" duration:4w
+  item b "Second" duration:4w after:a
+  item c "Third" duration:4w after:b
+`;
+
+    afterEach(() => {
+        __resetBrowserPipelineForTests();
+    });
+
+    async function svgOf(until?: Date): Promise<string> {
+        const result = await renderSource(LONG, { today: null, ...(until ? { until } : {}) });
+        if (result.kind !== 'svg') throw new Error('expected an svg result');
+        return result.svg;
+    }
+
+    function widthOf(svg: string): number {
+        const match = /<svg[^>]*\swidth="([\d.]+)"/.exec(svg);
+        if (!match) throw new Error('no svg width');
+        return Number(match[1]);
+    }
+
+    it('cuts the drawing at the date', async () => {
+        const full = await svgOf();
+        const cut = await svgOf(new Date('2026-02-06T00:00:00Z'));
+        expect(cut).not.toBe(full);
+        expect(widthOf(cut)).toBeLessThan(widthOf(full));
+        expect(cut).toContain('First');
+        expect(cut).not.toContain('Third');
+    });
+
+    it('changes nothing for a date after the natural end', async () => {
+        expect(await svgOf(new Date('2030-01-01T00:00:00Z'))).toBe(await svgOf());
+    });
+
+    it('returns a cutoff-before-start error row for a date before the start', async () => {
+        const result = await renderSource(LONG, {
+            today: null,
+            until: new Date('2025-12-01T00:00:00Z'),
+        });
+        expect(result.kind).toBe('diagnostics');
+        if (result.kind !== 'diagnostics') return;
+        expect(result.diagnostics).toHaveLength(1);
+        expect(result.diagnostics[0].code).toBe('cutoff-before-start');
+        expect(result.diagnostics[0].severity).toBe('error');
+        expect(result.diagnostics[0].message).toContain('2025-12-01');
+        expect(result.diagnostics[0].message).toContain('2026-01-05');
+    });
+});

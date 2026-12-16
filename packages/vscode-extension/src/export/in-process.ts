@@ -21,6 +21,7 @@ import {
     type HostEnv,
     type ExportFormat as KernelFormat,
     type RenderInputs,
+    UNTIL_FORMATS,
 } from '@nowline/export';
 import { readAssetUnder } from '@nowline/export/node';
 import { resolveFonts } from '@nowline/export-core/fonts/node';
@@ -115,6 +116,9 @@ export async function exportInProcess(
         theme: options.theme,
         noLinks: !options.showLinks,
         nonWorking: options.nonWorking,
+        // Only the drawn formats take a cutoff; the others carry the schedule
+        // and would refuse it, so a cutoff set for the preview is left off them.
+        until: UNTIL_FORMATS.includes(format) ? options.until : undefined,
         // Canvas width is a deliberate export setting (not preview-coupled):
         // a best-effort *maximum* cap under the shared width rule. `0`/unset
         // fits the content, keeping byte-for-byte parity with the CLI default.
