@@ -4,6 +4,7 @@ import {
     ASSET_ROOT_SPEC,
     CONFIG_KEY_DOCS,
     EXPORT_OPTION_SPECS,
+    FROM_SPEC,
     LOCALE_SPEC,
     minTextSizeSpec,
     type OptionSpec,
@@ -24,6 +25,7 @@ const SPECS: OptionSpec<unknown>[] = [
     ...Object.values(EXPORT_OPTION_SPECS),
     ASSET_ROOT_SPEC,
     LOCALE_SPEC,
+    FROM_SPEC,
     UNTIL_SPEC,
     ...Object.values(pageOptionSpecs('pdf')),
     ...Object.values(pageOptionSpecs('pptx')),
@@ -91,6 +93,15 @@ describe('renderDefaultConfig', () => {
         }
     });
 
+    it('documents `from` beside `until`, as the first day drawn and not an MS Project start', () => {
+        expect(text).toContain('# from: "2027-07-01"');
+        expect(text.indexOf('# from:')).toBeLessThan(text.indexOf('# until:'));
+        const doc = CONFIG_KEY_DOCS.find((entry) => entry.key === 'from');
+        expect(doc?.flag).toBe('--from');
+        expect(doc?.description).toContain('the first day drawn');
+        expect(doc?.description).toContain('MS Project start date');
+    });
+
     it('keeps every line within 78 columns', () => {
         for (const line of text.split('\n')) expect(line.length, line).toBeLessThanOrEqual(78);
     });
@@ -107,6 +118,7 @@ describe('renderEffectiveConfig', () => {
                 'font-sans': { value: 'Inter', source: { kind: 'env', name: 'NOWLINE_FONT_SANS' } },
                 'pdf.page-size': { value: 'a4', source: { kind: 'file' } },
                 format: { value: 'svg', source: { kind: 'default' } },
+                from: { value: '2027-07-01', source: { kind: 'flag', name: '--from' } },
             },
         });
         expect(text).toContain('# Config file: /repo/.config/nowline.yaml\n');
@@ -114,6 +126,9 @@ describe('renderEffectiveConfig', () => {
         expect(text).toContain('theme: dark  # flag --theme\n');
         expect(text).toContain('font-sans: Inter  # env NOWLINE_FONT_SANS\n');
         expect(text).toContain('format: svg  # default\n');
+        // A date is quoted, so YAML reads it back as the string it was written as.
+        expect(text).toContain("from: '2027-07-01'  # flag --from\n");
+        expect(text).toContain('# until is not set: the whole roadmap  # default\n');
         expect(text).toContain('pdf:\n  page-size: a4  # file\n');
         expect(text).toContain('# width is not set: fit the content  # default\n');
         expect(yaml.load(text)).toMatchObject({ theme: 'dark', pdf: { 'page-size': 'a4' } });

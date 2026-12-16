@@ -3,8 +3,6 @@ import * as path from 'node:path';
 import type { IncludePolicy, ResolveDiagnostic } from '@nowline/core';
 import {
     acceptStagedRoadmap,
-    CutoffBeforeStartError,
-    describeCutoffBeforeStart,
     type ExportFormat,
     exportStaged,
     type HostEnv,
@@ -23,7 +21,12 @@ import {
     resolveFormat,
 } from '../cli/formats.js';
 import { resolveIncludeSetup } from '../cli/include-policy.js';
-import { type PdfOrientation, type PdfPages, resolveCliOptions } from '../cli/options.js';
+import {
+    describeWindowError,
+    type PdfOrientation,
+    type PdfPages,
+    resolveCliOptions,
+} from '../cli/options.js';
 import { isSameFile, resolveRenderOutputPath } from '../cli/output-path.js';
 import { parseNowlineJson } from '../convert/parse-json.js';
 import { printNowlineFile } from '../convert/printer.js';
@@ -143,6 +146,7 @@ export async function renderHandler(options: RenderHandlerOptions): Promise<void
         today: cliOptions.surface.today,
         width: cliOptions.surface.width,
         nonWorking: cliOptions.surface.nonWorking,
+        from: cliOptions.fromFor(format),
         until: cliOptions.untilFor(format),
         noLinks: args.noLinks,
         strict: args.strict,
@@ -236,6 +240,8 @@ interface ProduceArgs {
     today?: Date;
     width?: number;
     nonWorking?: NonWorkingDisplay;
+    /** `--from`, for a format that draws; the first day shown (UTC midnight). */
+    from?: Date;
     /** `--until`, for a format that draws; the last day shown (UTC midnight). */
     until?: Date;
     noLinks: boolean;
@@ -318,6 +324,7 @@ async function produce(args: ProduceArgs): Promise<ProduceResult> {
         theme: args.theme,
         width: args.width,
         nonWorking: args.nonWorking,
+        from: args.from,
         until: args.until,
     };
 
@@ -365,10 +372,10 @@ async function produce(args: ProduceArgs): Promise<ProduceResult> {
         return { rendered, isBinary };
     } catch (err) {
         if (err instanceof CliError) throw err;
-        // A cutoff before the roadmap's start is a bad --until: a usage error.
-        if (err instanceof CutoffBeforeStartError) {
-            throw new CliError(ExitCode.InputError, `nowline: ${describeCutoffBeforeStart(err)}`);
-        }
+        // A cutoff before the roadmap's start, or a start bound after its end
+        // or after the cutoff, is a bad --until or --from: a usage error.
+        const windowError = describeWindowError(err);
+        if (windowError) throw new CliError(ExitCode.InputError, `nowline: ${windowError}`);
         const message = err instanceof Error ? err.message : String(err);
         // A slide outside PowerPoint's 1 to 56 in (or a margin that eats it) is
         // a bad --page-size / --margin, so an input error like the ones

@@ -141,6 +141,7 @@ async function effectiveConfig(
         format: ['--format', args.format],
         theme: ['--theme', args.theme || undefined],
         width: ['--width', args.width],
+        from: ['--from', args.from],
         until: ['--until', args.until],
         locale: ['--locale', args.locale],
         'asset-root': ['--asset-root', args.assetRoot],
@@ -171,8 +172,8 @@ async function effectiveConfig(
         const [flagName, flagValue] = flags[key] ?? ['', undefined];
         const fromFile = readConfigKey(config, key);
         let entry: EffectiveValue;
-        if (key === 'until' && flagValue === '-') {
-            // `--until -` clears the config value.
+        if ((key === 'from' || key === 'until') && flagValue === '-') {
+            // `--from -` and `--until -` clear the config value.
             entry = { value: undefined, source: { kind: 'flag', name: flagName } };
         } else if (flagValue !== undefined && flagValue !== '') {
             entry = { value: flagValue, source: { kind: 'flag', name: flagName } };

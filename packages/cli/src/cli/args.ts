@@ -49,6 +49,12 @@ export interface ParsedArgs {
      *  full ISO 8601 instant with Z/offset; parsed downstream by resolveToday. */
     now?: string;
     /**
+     * Raw `--from` value: the first day a drawn render shows, `YYYY-MM-DD`.
+     * `"-"` clears the config file's `from:`. Validated against the format
+     * by `assertExportSettingsValid`.
+     */
+    from?: string;
+    /**
      * Raw `--until` value: the last day a drawn render shows, `YYYY-MM-DD`.
      * `"-"` clears the config file's `until:`. Validated against the format
      * by `assertExportSettingsValid`.
@@ -293,6 +299,7 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
         config: stringOrUndefined(values.config),
         theme: stringOrUndefined(values.theme),
         now: stringOrUndefined(values.now),
+        from: stringOrUndefined(values.from),
         until: stringOrUndefined(values.until),
         timezone: stringOrUndefined(values.timezone),
         noLinks: values['no-links'] === true,

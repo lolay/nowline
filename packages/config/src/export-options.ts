@@ -126,16 +126,17 @@ function parsePptxPageSizeOption(raw: unknown): OptionParse<PptxPageSize> {
     }
 }
 
-const UNTIL_DETAIL = 'must be YYYY-MM-DD, a real calendar date';
-const UNTIL_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const WINDOW_DATE_DETAIL = 'must be YYYY-MM-DD, a real calendar date';
+const WINDOW_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
- * The cutoff date (specs/render-cutoff.md D2): a real calendar day as
- * `YYYY-MM-DD`, read as UTC midnight. A config file may write it unquoted,
+ * A bound of a drawn render's window: the cutoff `until` (specs/render-cutoff.md
+ * D2) or the start bound `from` (specs/render-from.md D3). A real calendar day
+ * as `YYYY-MM-DD`, read as UTC midnight. A config file may write it unquoted,
  * which YAML hands over as a Date. `-` is a parsed "unset", so a flag can
  * clear a config value (`null`, as `--now -`); empty is unset too.
  */
-function parseUntil(raw: unknown): OptionParse<Date | null> {
+function parseWindowDate(raw: unknown): OptionParse<Date | null> {
     if (raw === '' || raw === undefined) return { ok: true, value: undefined };
     if (raw === '-') return { ok: true, value: null };
     if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
@@ -143,7 +144,7 @@ function parseUntil(raw: unknown): OptionParse<Date | null> {
         day.setUTCHours(0, 0, 0, 0);
         return { ok: true, value: day };
     }
-    const match = typeof raw === 'string' ? UNTIL_DAY.exec(raw) : null;
+    const match = typeof raw === 'string' ? WINDOW_DAY.exec(raw) : null;
     if (match) {
         const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
         const date = new Date(Date.UTC(2000, 0, 1));
@@ -156,7 +157,7 @@ function parseUntil(raw: unknown): OptionParse<Date | null> {
             return { ok: true, value: date };
         }
     }
-    return { ok: false, detail: UNTIL_DETAIL };
+    return { ok: false, detail: WINDOW_DATE_DETAIL };
 }
 
 /**
@@ -165,7 +166,18 @@ function parseUntil(raw: unknown): OptionParse<Date | null> {
  */
 export const UNTIL_SPEC: Readonly<OptionSpec<Date | null>> = Object.freeze({
     rcKey: 'until',
-    parse: parseUntil,
+    parse: parseWindowDate,
+});
+
+/**
+ * How `--from` and the `from` key are read (specs/render-from.md D3): the first
+ * day a drawn render shows, read as `until` is. Drawn formats only, as
+ * {@link UNTIL_SPEC}. It is `from`, not `start`: the DSL's `start:` and
+ * MS Project's `--start` are different things (D2).
+ */
+export const FROM_SPEC: Readonly<OptionSpec<Date | null>> = Object.freeze({
+    rcKey: 'from',
+    parse: parseWindowDate,
 });
 
 /** How `--orientation` and `pdf: orientation` are read. */

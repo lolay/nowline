@@ -78,6 +78,16 @@ export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
         flag: '--locale',
     },
     {
+        key: 'from',
+        section: 'Output',
+        description:
+            "Start a drawn render at this date: the first day drawn. The axis starts there, a bar that began earlier is cut off, and what ended earlier is left out. The date itself is drawn. It does not move the schedule: the roadmap's own start: date and --start, the MS Project start date, are different things. Applies to svg, png, pdf, pptx and html; the other formats ignore it. --from - clears it.",
+        values: ['a date, YYYY-MM-DD (quoted or not)'],
+        default: "the roadmap's own start",
+        sample: '"2027-07-01"',
+        flag: '--from',
+    },
+    {
         key: 'until',
         section: 'Output',
         description:

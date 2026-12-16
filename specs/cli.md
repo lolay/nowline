@@ -100,6 +100,15 @@ Render options
                          Default: today's local civil date (or --timezone if set).
                          Pass `--now -` to suppress the now-line entirely
                          (Unix-`-` sentinel; same convention as `-o -`).
+  --from <date>          First day drawn (YYYY-MM-DD, inclusive). The whole
+                         roadmap is scheduled first, so dates stay true; then
+                         the axis starts at the date, a bar that began earlier
+                         is cut off, and anything that ended earlier is left
+                         out. With --until it draws a window. Not the
+                         roadmap's start: and not --start (MS Project only).
+                         svg, png, pdf, pptx and html only. Config: `from`.
+                         Pass `--from -` to clear a config value. See
+                         "Starting at a date" below.
   --until <date>         Stop a drawn render at a date (YYYY-MM-DD, inclusive:
                          the last day drawn). The whole roadmap is scheduled
                          first, so dates stay true; then the axis ends at the
@@ -183,7 +192,8 @@ with any other format exits 2)
   --headless             Force the bundled DejaVu pair, ignoring system fonts,
                          NOWLINE_FONT_* and the rc font keys. Byte-stable
                          across machines.
-  --start <date>         MS Project: project start date (YYYY-MM-DD).
+  --start <date>         MS Project start date (YYYY-MM-DD; msproj only, not the
+                         first day drawn: that is --from).
                          Default: the roadmap's start:, else --now
                          (today). A value that isn't a real calendar date
                          is a usage error (exit 2) for every output format.
@@ -204,6 +214,20 @@ Standard
 `nowline` with **zero arguments** prints help and exits 0 (matches git, kubectl, gh, cargo, docker). `nowline -f pdf` (has flags, no input) exits 2 with a "missing input file" error.
 
 `-V` (uppercase) is `--version`; lowercase `-v` is `--verbose`. Matches curl / ssh / wget / gpg convention.
+
+### Starting at a date
+
+`--from <YYYY-MM-DD>` (config `from`) starts a drawn render at a date, inclusive: the date is the first day drawn and the axis starts where that day starts ([`render-from.md`](./render-from.md)). It is the left half of the cut `--until` makes, and the two together draw a window. The roadmap is scheduled and laid out whole, then what lies wholly before the date is left out and what crosses it is clipped, so every date stays true and the `.nowline` file never changes. With the flag unset, or on or before the roadmap's natural start, the output is byte-identical to a render without it.
+
+The name is not `--start`, because the repo has two starts already: `--from` is the first day *drawn*, `--start` is the MS Project start date (msproj output only), and the roadmap's `start:` is the schedule's day zero, which `--from` never moves. `--help`, the man pages and `--print-config` say "first day drawn" for `--from` and "MS Project start date" for `--start`.
+
+- **Formats:** as `--until`: svg, png, pdf, pptx, html and `--serve` take it, and an explicit `--from` with xlsx, msproj, mermaid, json or nowline is exit 2: `nowline: --from applies to svg, png, pdf, pptx and html, not xlsx.` A config file's `from:` is not read for those formats. `--from -` with one of them is no error, and a malformed explicit flag with one reports the format error first.
+- **The value:** a real calendar day. Anything else is exit 2: `nowline: --from must be YYYY-MM-DD, a real calendar date` (a config key reads `nowline: config from must be ...`). `--from -` is "unset" and clears a config value. The key may be quoted or not in YAML.
+- **After `--until`:** exit 2, `nowline: --from 2027-07-01 is after --until 2027-06-30`; a value that came from the config file is named `config from` or `config until`. `--from` equal to `--until` draws one day. It is checked where both are known, before layout, and only for a format that draws.
+- **After the roadmap's end** (the last day of the axis, after scheduling): exit 2, `nowline: --from 2028-03-01 is after the roadmap's end, 2027-12-31`.
+- **After every item's end** (but not after the axis's): the render draws the axis and the lanes, and a notice says so, `--from 2027-11-01 is after every item's end; only the axis and lanes are drawn.` With `--until` too, one notice names both: `--from 2027-05-01 and --until 2027-05-20 leave out every item; only the axis and lanes are drawn.` It is a notice, not a warning, so `--strict` doesn't fail on it.
+- **On or before the natural start** (`start:`, else the now-line date, so `--now` moves it): no cut, no message, byte-identical output. `--from` never extends the axis to the left.
+- `--width` fits the visible window. `--start` with a drawn format stays ignored; with msproj it applies, and msproj refuses `--from`.
 
 ### Stopping at a date
 
@@ -264,7 +288,7 @@ Options:
 | `-w, --width <px>` | the config `width`, else fit the content | Same rule as for render: an integer ≥ 320. |
 | `--no-links` | off | Drop the link icons from the served SVG, as for render. |
 | `--strict` | off | A render warning, such as a missing logo, is shown as an error instead of a chart, as for render. |
-| `--now`, `--timezone`, `--until`, `--locale`, `--asset-root` | as for render | Same meaning and validation as for render. `--asset-root` defaults to the config `asset-root`. |
+| `--now`, `--timezone`, `--from`, `--until`, `--locale`, `--asset-root` | as for render | Same meaning and validation as for render. `--asset-root` defaults to the config `asset-root`. |
 | `--include-root <dir>`, `--no-includes` | off | Same meaning and validation as for render (see Include policy). |
 
 `--serve` resolves these options exactly as render does (flag, then the config file, then the built-in default) and stages the roadmap through the same function, so the served SVG is the SVG `nowline <input>` writes for the same flags. A bad value is the same usage error (exit 2) at start-up. Page size, orientation, margin, fonts and `--format` do not apply: `--serve` shows SVG only.

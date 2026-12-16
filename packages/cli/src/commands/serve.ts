@@ -2,17 +2,13 @@ import { type FSWatcher, promises as fs, watch as fsWatch } from 'node:fs';
 import * as http from 'node:http';
 import * as path from 'node:path';
 import { isRoutedResolveDiagnostic } from '@nowline/core';
-import {
-    CutoffBeforeStartError,
-    cutsEverythingNotice,
-    describeCutoffBeforeStart,
-} from '@nowline/export';
+import { cutsEverythingNotice } from '@nowline/export';
 import { createAssetResolver } from '@nowline/export/node';
 import type { ThemeName } from '@nowline/layout';
 import { renderSvg, stageRoadmap } from '@nowline/renderer';
 import type { ParsedArgs } from '../cli/args.js';
 import { resolveIncludeSetup } from '../cli/include-policy.js';
-import { resolveCliOptions } from '../cli/options.js';
+import { describeWindowError, resolveCliOptions } from '../cli/options.js';
 import { getServices, parseSource } from '../core/parse.js';
 import {
     adaptResolveDiagnostic,
@@ -80,8 +76,10 @@ export async function serveHandler(options: ServeHandlerOptions): Promise<void> 
     // the config width, --no-links and --strict apply here too.
     const cliOptions = resolveCliOptions(args, config, { configRoot, cwd });
     cliOptions.assertValid();
-    // The preview is an SVG, a drawn format: it takes the cutoff.
+    // The preview is an SVG, a drawn format: it takes the window.
+    cliOptions.assertFromValid('svg');
     cliOptions.assertUntilValid('svg');
+    const from = cliOptions.fromFor('svg');
     const until = cliOptions.untilFor('svg');
     const { theme, today, width, nonWorking } = cliOptions.surface;
     const resolvedLocale = resolveLocaleOverride({
@@ -149,7 +147,7 @@ export async function serveHandler(options: ServeHandlerOptions): Promise<void> 
                 },
                 assetResolver,
                 document: parse.document,
-                layout: { theme, today, locale, width, nonWorking, until },
+                layout: { theme, today, locale, width, nonWorking, from, until },
                 includePolicy,
             });
             if (stage.kind === 'invalid') {
@@ -218,12 +216,12 @@ export async function serveHandler(options: ServeHandlerOptions): Promise<void> 
             }
             broadcast(clients, 'update', svg);
         } catch (err) {
-            const msg =
-                err instanceof CutoffBeforeStartError
-                    ? `nowline: ${describeCutoffBeforeStart(err)}`
-                    : err instanceof Error
-                      ? err.message
-                      : String(err);
+            const windowError = describeWindowError(err);
+            const msg = windowError
+                ? `nowline: ${windowError}`
+                : err instanceof Error
+                  ? err.message
+                  : String(err);
             lastPayload = { kind: 'error', body: msg };
             process.stderr.write(`error: ${msg}\n`);
             broadcast(clients, 'error', msg);

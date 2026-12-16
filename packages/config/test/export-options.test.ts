@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     EXPORT_OPTION_SPECS,
+    FROM_SPEC,
     minTextSizeSpec,
     type OptionLayer,
     PDF_ORIENTATIONS,
@@ -312,6 +313,37 @@ describe('UNTIL_SPEC', () => {
             true,
         ]) {
             expect(UNTIL_SPEC.parse(bad), String(bad)).toEqual({
+                ok: false,
+                detail: 'must be YYYY-MM-DD, a real calendar date',
+            });
+        }
+    });
+});
+
+describe('FROM_SPEC', () => {
+    const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+    it('reads the `from` key', () => {
+        expect(FROM_SPEC.rcKey).toBe('from');
+    });
+
+    it('parses a day as UNTIL_SPEC does: a string, or the Date YAML makes of one, as UTC midnight', () => {
+        expect(FROM_SPEC.parse('2027-07-01')).toEqual({ ok: true, value: day('2027-07-01') });
+        expect(FROM_SPEC.parse(day('2027-07-01'))).toEqual({
+            ok: true,
+            value: day('2027-07-01'),
+        });
+        expect(FROM_SPEC.parse('2028-02-29')).toEqual({ ok: true, value: day('2028-02-29') });
+    });
+
+    it('reads `-` as unset (null) and empty as unset', () => {
+        expect(FROM_SPEC.parse('-')).toEqual({ ok: true, value: null });
+        expect(FROM_SPEC.parse('')).toEqual({ ok: true, value: undefined });
+    });
+
+    it('rejects anything but a real calendar day', () => {
+        for (const bad of ['soon', '2026-02-30', '2027-02-29', '2026-1-5', 20260115, true]) {
+            expect(FROM_SPEC.parse(bad), String(bad)).toEqual({
                 ok: false,
                 detail: 'must be YYYY-MM-DD, a real calendar date',
             });
