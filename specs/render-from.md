@@ -319,8 +319,8 @@ Note: "a". AGENTS.md reserves the merge for the maintainer (never `gh pr merge` 
 ### C1 The embed drops 25 diagnostic texts to stay under its size budget
 Kind: decision
 Rec: (a) keep D2: the embed never shows those codes' text, and the 2.16 KB it frees is what m2.s3 needs to un-stub the cut (b) restore the text and let m2.s3 park on the budget instead
-Outcome: pending
-Note:
+Outcome: decided: keep the trim (D2 confirmed)
+Note: "a"
 
 ### C2 The embed's window costs about 6 KB against 2 KB of headroom
 Kind: decision
