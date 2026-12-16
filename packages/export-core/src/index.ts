@@ -29,12 +29,16 @@ export {
     uniformMargin,
 } from './margins.js';
 export {
+    isMinTextSize,
     LABEL_PX,
     MIN_SPLIT_GAIN,
+    MIN_TEXT_SIZE_RANGE_PT,
+    MinTextSizeParseError,
     PAGE_FLOOR_PT,
     type PagedFormat,
     type PagePlanResult,
     type PlanPagesInput,
+    parseMinTextSize,
     planPages,
 } from './page-plan.js';
 export {

@@ -25,6 +25,8 @@ import {
 } from '@nowline/core';
 import {
     type ExportInputs,
+    isMinTextSize,
+    MIN_TEXT_SIZE_RANGE_PT,
     type PagedFormat,
     planPages,
     type ResolvedFontPair,
@@ -165,12 +167,19 @@ export interface RenderInputs {
      */
     margin?: import('@nowline/export-core').PageMargin | string;
     /**
-     * PDF only: `auto` splits a roadmap whose labels would print below 6 pt
-     * onto several pages (specs/paged-export.md D6); `1` (the default) keeps
-     * one page. pptx always splits when one slide would print labels below
-     * 8 pt, and never on a `content` slide.
+     * PDF only: `auto` splits a roadmap whose labels would print below the
+     * floor (`minTextSize`; default 6 pt) onto several pages
+     * (specs/paged-export.md D6); `1` (the default) keeps one page. pptx
+     * always splits when one slide would print labels below its floor
+     * (default 8 pt), and never on a `content` slide.
      */
     pages?: 'auto' | 1;
+    /**
+     * PDF with `pages: 'auto'`, and pptx: the smallest size, in points, that
+     * a 10 px label may print at before the export splits (1 to 24; default
+     * 6 pt for PDF, 8 pt for pptx). The `--min-text-size` setting.
+     */
+    minTextSize?: number;
     /** PNG pixel-density multiplier (default 1, `DEFAULT_PNG_SCALE` in `@nowline/export-png`). */
     pngScale?: number;
     /** MS Project start-date override (YYYY-MM-DD). */
@@ -259,6 +268,11 @@ function checkHostAndInputs(host: HostEnv, inputs: RenderInputs): void {
     }
     if (typeof inputs?.sourcePath !== 'string' || inputs.sourcePath.length === 0) {
         throw new TypeError('@nowline/export: inputs.sourcePath must be a non-empty string.');
+    }
+    if (inputs.minTextSize !== undefined && !isMinTextSize(inputs.minTextSize)) {
+        throw new TypeError(
+            `@nowline/export: inputs.minTextSize must be a number of points from ${MIN_TEXT_SIZE_RANGE_PT.min} to ${MIN_TEXT_SIZE_RANGE_PT.max}.`,
+        );
     }
 }
 
@@ -463,6 +477,7 @@ function planPagedExport(
         ptPerPx: format === 'pdf' ? 1 : 0.75,
         maxScale: format === 'pdf' ? 1 : undefined,
         split: true,
+        floorPt: inputs.minTextSize,
         countPages: (pageHeightPx) =>
             paginate(model, { pageHeightPx, locale: inputs.locale }).pages.length,
     });

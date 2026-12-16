@@ -64,8 +64,10 @@ describe('readExportSettings', () => {
             pdfOrientation: undefined,
             pdfMargin: undefined,
             pdfPages: undefined,
+            pdfMinTextSize: undefined,
             pptxPageSize: undefined,
             pptxMargin: undefined,
+            pptxMinTextSize: undefined,
             fontSans: undefined,
             fontMono: undefined,
             headlessFonts: undefined,
@@ -82,6 +84,8 @@ describe('readExportSettings', () => {
                 'pdf.pages': '1',
                 'pptx.pageSize': 'widescreen',
                 'pptx.margin': 'blank',
+                'pdf.minTextSize': 6,
+                'pptx.minTextSize': 8,
                 'png.scale': 1,
                 'fonts.headless': false,
                 width: 900,
@@ -92,6 +96,8 @@ describe('readExportSettings', () => {
         expect(settings.pdfPages).toBe('1');
         expect(settings.pptxPageSize).toBe('widescreen');
         expect(settings.pptxMargin).toBe('blank');
+        expect(settings.pdfMinTextSize).toBe(6);
+        expect(settings.pptxMinTextSize).toBe(8);
         expect(settings.pngScale).toBe(1);
         expect(settings.headlessFonts).toBe(false);
         expect(settings.width).toBe(900);
@@ -107,8 +113,9 @@ describe('resolveExportOptions', () => {
                 orientation: undefined,
                 margin: undefined,
                 pages: undefined,
+                minTextSize: undefined,
             },
-            pptx: { pageSize: undefined, margin: undefined },
+            pptx: { pageSize: undefined, margin: undefined, minTextSize: undefined },
             fontSans: undefined,
             fontMono: undefined,
             rcFontSans: undefined,
@@ -291,6 +298,49 @@ describe('resolveExportOptions', () => {
         expect(pageOptionsFor(fromRc, 'pdf').pages).toBe('auto');
     });
 
+    it('reads the text-size floors from a setting, over the rc, and keeps the formats apart', () => {
+        const fromRc = resolveExportOptions({
+            settings: UNSET,
+            rc: { pdf: { 'min-text-size': '7.5pt' }, pptx: { 'min-text-size': 9 } },
+        });
+        expect(fromRc.pdf.minTextSize).toBe(7.5);
+        expect(fromRc.pptx.minTextSize).toBe(9);
+        const fromSetting = resolveExportOptions({
+            settings: { ...UNSET, pptxMinTextSize: 10 },
+            rc: { pdf: { 'min-text-size': 7 }, pptx: { 'min-text-size': 9 } },
+        });
+        expect(fromSetting.pptx.minTextSize).toBe(10);
+        expect(fromSetting.pdf.minTextSize).toBe(7);
+    });
+
+    it('hands PDF its floor only with pages auto, and PowerPoint its floor always', () => {
+        const auto = resolveExportOptions({
+            settings: { ...UNSET, pdfMinTextSize: 8, pptxMinTextSize: 10 },
+            rc: { pdf: { pages: 'auto' } },
+        });
+        expect(pageOptionsFor(auto, 'pdf').minTextSize).toBe(8);
+        expect(pageOptionsFor(auto, 'pptx').minTextSize).toBe(10);
+        expect(pageOptionsFor(auto, 'pptx')).not.toHaveProperty('pages');
+        expect(pageOptionsFor(auto, 'svg')).toEqual({});
+        // One page: a stored preference, unused.
+        const one = resolveExportOptions({ settings: { ...UNSET, pdfMinTextSize: 8 }, rc: {} });
+        expect(one.pdf.minTextSize).toBe(8);
+        expect(pageOptionsFor(one, 'pdf')).not.toHaveProperty('minTextSize');
+    });
+
+    it('reports a floor outside 1 to 24 and falls back to the default', () => {
+        const options = resolveExportOptions({
+            settings: { ...UNSET, pptxMinTextSize: 0 },
+            rc: { pdf: { 'min-text-size': 30 } },
+        });
+        expect(options.pptx.minTextSize).toBeUndefined();
+        expect(options.pdf.minTextSize).toBeUndefined();
+        expect(options.problems.map((p) => p.message)).toEqual([
+            'Invalid config pdf.min-text-size "30". Expected a size in points from 1 to 24, like 8 or 7.5pt. Using the built-in default instead.',
+            'Invalid nowline.export.pptx.minTextSize "0". Expected a size in points from 1 to 24, like 8 or 7.5pt. Using the built-in default instead.',
+        ]);
+    });
+
     it('reports a bad pdf.pages setting and falls back to one page', () => {
         const options = resolveExportOptions({ settings: { ...UNSET, pdfPages: '3' }, rc: {} });
         expect(options.pdf.pages).toBeUndefined();
@@ -452,6 +502,49 @@ describe('buildCliArgs', () => {
             expect.arrayContaining(['--pages', '1']),
         );
         expect(args('pdf', UNSET)).not.toContain('--pages');
+    });
+
+    it('passes --min-text-size for the matching format only', () => {
+        const both = { ...UNSET, pdfMinTextSize: 6.5, pptxMinTextSize: 10 };
+        expect(args('pptx', both)).toEqual(expect.arrayContaining(['--min-text-size', '10']));
+        expect(args('pptx', { ...UNSET, pdfMinTextSize: 6.5 })).not.toContain('--min-text-size');
+        // PDF: the pdf setting, with a PDF that splits.
+        expect(args('pdf', { ...both, pdfPages: 'auto' })).toEqual(
+            expect.arrayContaining(['--min-text-size', '6.5']),
+        );
+        expect(args('pdf', { ...UNSET, pptxMinTextSize: 10, pdfPages: 'auto' })).not.toContain(
+            '--min-text-size',
+        );
+        expect(args('pdf', UNSET)).not.toContain('--min-text-size');
+        expect(args('pptx', UNSET)).not.toContain('--min-text-size');
+        for (const format of ['svg', 'png', 'xlsx', 'msproj', 'mermaid', 'html', 'json'] as const) {
+            expect(args(format, { ...both, pdfPages: 'auto' })).not.toContain('--min-text-size');
+        }
+    });
+
+    it('leaves the pdf floor out when the PDF stays one page, as a stored preference', () => {
+        const settings = { ...UNSET, pdfMinTextSize: 8 };
+        expect(args('pdf', settings)).not.toContain('--min-text-size');
+        expect(args('pdf', { ...settings, pdfPages: '1' })).not.toContain('--min-text-size');
+        // The config file's `pdf: pages: auto`, resolved by the caller, counts.
+        const flags = buildCliArgs(
+            target('pdf'),
+            'plan.nowline',
+            'out.pdf',
+            settings,
+            RESOLVED,
+            'auto',
+        );
+        expect(flags).toEqual(expect.arrayContaining(['--min-text-size', '8']));
+        const one = buildCliArgs(
+            target('pdf'),
+            'plan.nowline',
+            'out.pdf',
+            { ...settings, pdfPages: 'auto' },
+            RESOLVED,
+            1,
+        );
+        expect(one).not.toContain('--min-text-size');
     });
 
     it('never passes the pdf settings, --orientation or --pages to pptx', () => {

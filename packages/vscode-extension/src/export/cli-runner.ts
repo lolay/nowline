@@ -80,6 +80,7 @@ export async function runExportCommand(args: RunExportArgs): Promise<void> {
             dest.fsPath,
             settings,
             source.options,
+            options.pdf.pages,
         );
         outputChannel.appendLine(`$ ${quote(cliPath)} ${cliArgs.map(quote).join(' ')}`);
         try {

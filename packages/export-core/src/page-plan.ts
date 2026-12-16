@@ -6,8 +6,47 @@
 /** The smallest regular text in a roadmap: item meta and marker labels, in model px. */
 export const LABEL_PX = 10;
 
-/** Readability floors for a {@link LABEL_PX} label, in points (D6, Q1). */
+/**
+ * Default readability floors for a {@link LABEL_PX} label, in points (D6, Q1).
+ * `PlanPagesInput.floorPt` overrides one per export.
+ */
 export const PAGE_FLOOR_PT = { pdf: 6, pptx: 8 } as const;
+
+/** The range a text-size floor may take, in points (m4.20 Q2). */
+export const MIN_TEXT_SIZE_RANGE_PT = { min: 1, max: 24 } as const;
+
+export class MinTextSizeParseError extends Error {
+    constructor(input: string) {
+        super(
+            `invalid --min-text-size "${input}". Expected a size in points from ${MIN_TEXT_SIZE_RANGE_PT.min} to ${MIN_TEXT_SIZE_RANGE_PT.max}, like 8 or 7.5pt.`,
+        );
+        this.name = 'MinTextSizeParseError';
+    }
+}
+
+const MIN_TEXT_SIZE_RE = /^(\d+(?:\.\d+)?|\.\d+)(?:pt)?$/i;
+
+/**
+ * Parse the floor setting: a bare number or `<n>pt` (decimals allowed), 1 to
+ * 24 points. Anything else throws {@link MinTextSizeParseError}.
+ */
+export function parseMinTextSize(input: string): number {
+    const match = MIN_TEXT_SIZE_RE.exec(input.trim());
+    if (!match) throw new MinTextSizeParseError(input);
+    const value = Number(match[1]);
+    if (!isMinTextSize(value)) throw new MinTextSizeParseError(input);
+    return value;
+}
+
+/** True for a finite size in {@link MIN_TEXT_SIZE_RANGE_PT}. */
+export function isMinTextSize(value: unknown): value is number {
+    return (
+        typeof value === 'number' &&
+        Number.isFinite(value) &&
+        value >= MIN_TEXT_SIZE_RANGE_PT.min &&
+        value <= MIN_TEXT_SIZE_RANGE_PT.max
+    );
+}
 
 export type PagedFormat = keyof typeof PAGE_FLOOR_PT;
 
@@ -32,6 +71,11 @@ export interface PlanPagesInput {
     maxScale?: number;
     /** False when the export may not split (PDF `--pages 1`, a `content` page size). */
     split: boolean;
+    /**
+     * The readability floor for a {@link LABEL_PX} label, in points; default
+     * `PAGE_FLOOR_PT[format]`.
+     */
+    floorPt?: number;
     /** How many pages the roadmap packs into at a page height in model px. */
     countPages: (pageHeightPx: number) => number;
 }
@@ -66,7 +110,7 @@ export function planPages(input: PlanPagesInput): PagePlanResult {
     );
     const heightFit = input.printableHeightPt / (input.contentHeightPx * input.ptPerPx);
     const k1 = Math.min(widthFit, heightFit);
-    const floorPt = PAGE_FLOOR_PT[input.format];
+    const floorPt = input.floorPt ?? PAGE_FLOOR_PT[input.format];
     const floorScale = floorPt / (LABEL_PX * input.ptPerPx);
     const heightAt = (k: number): number => input.printableHeightPt / (k * input.ptPerPx);
     const single: PagePlanResult = {
@@ -113,6 +157,16 @@ function widthNotice(
     floorScale: number,
 ): string[] {
     if (widthFit >= floorScale - 1e-9) return [];
+    // A floor above the largest label the format prints (PDF never enlarges)
+    // is unreachable at any page size, so a wider page can't help: say so
+    // rather than blaming the roadmap's width.
+    const maxLabelPt = LABEL_PX * (input.maxScale ?? Number.POSITIVE_INFINITY) * input.ptPerPx;
+    const uncappedWidthFit = input.printableWidthPt / (input.contentWidthPx * input.ptPerPx);
+    if (floorPt > maxLabelPt + 1e-9 && uncappedWidthFit >= floorScale - 1e-9) {
+        return [
+            `${input.format}: the ${floorPt} pt floor is above the ${maxLabelPt} pt a label draws at, because ${input.format === 'pdf' ? 'PDF never enlarges text' : 'the scale is capped'}; labels draw at ${maxLabelPt} pt`,
+        ];
+    }
     const pt = LABEL_PX * widthFit * input.ptPerPx;
     const px = Math.round(input.contentWidthPx).toLocaleString('en-US');
     const fixes =

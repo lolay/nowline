@@ -5,7 +5,7 @@
 // here as option specs over the same two layers, so adding an rc key is one
 // entry in `CLI_OPTION_SPECS` rather than a hand-written merge in each command
 // (specs/surface-options.md §3.1). Page options are per format: `--page-size`,
-// `--orientation`, `--margin` and `--pages` apply to the format `-f` or `-o` picked, read
+// `--orientation`, `--margin`, `--pages` and `--min-text-size` apply to the format `-f` or `-o` picked, read
 // against that format's config block (`pageOptionSpecs`; specs/paged-export.md
 // D1), and are an error with any other format.
 
@@ -14,6 +14,7 @@ import {
     ASSET_ROOT_SPEC,
     EXPORT_OPTION_SPECS,
     isPageFormat,
+    minTextSizeSpec,
     type NowlineRc,
     type OptionError,
     type OptionLayer,
@@ -95,6 +96,8 @@ export interface PageSettings {
     margin?: PageMargin;
     /** PDF only: `auto` splits a tall roadmap onto several pages. */
     pages?: PdfPages;
+    /** The text-size floor in points: pptx, and PDF with `pages: auto`. */
+    minTextSize?: number;
 }
 
 export interface CliOptions {
@@ -220,24 +223,35 @@ export function resolveCliOptions(
                 orientation: page.orientation,
                 margin: page.margin,
                 pages: page.pages,
+                minTextSize: page.minTextSize,
             };
         },
         assertExportSettingsValid: (format) => {
             throwFirst([misplacedPageFlag(args, format)]);
             if (isPageFormat(format)) {
-                const { errors } = pageFor(format);
+                const { errors, values: page } = pageFor(format);
                 throwFirst(
                     errors.map(
                         (error) => new CliError(ExitCode.InputError, formatOptionError(error)),
                     ),
                 );
+                // A floor given on the command line can't apply to a PDF that
+                // stays one page; a config key is a stored preference, unused.
+                if (format === 'pdf' && given(args.minTextSize) && page.pages !== 'auto') {
+                    throwFirst([
+                        new CliError(
+                            ExitCode.InputError,
+                            'nowline: --min-text-size applies to pdf with --pages auto, and to pptx.',
+                        ),
+                    ]);
+                }
             }
             throwFirst([failure('start')]);
         },
     };
 }
 
-type PageFlagKey = 'pageSize' | 'orientation' | 'margin' | 'pages';
+type PageFlagKey = 'pageSize' | 'orientation' | 'margin' | 'pages' | 'minTextSize';
 
 /** The page flags under the page specs' keys, each naming its flag. */
 function pageFlagLayer(args: ParsedArgs): OptionLayer<PageFlagKey> {
@@ -246,6 +260,7 @@ function pageFlagLayer(args: ParsedArgs): OptionLayer<PageFlagKey> {
         orientation: '--orientation',
         margin: '--margin',
         pages: '--pages',
+        minTextSize: '--min-text-size',
     };
     return {
         source: (key) => ({ kind: 'flag', name: names[key] }),
@@ -254,14 +269,17 @@ function pageFlagLayer(args: ParsedArgs): OptionLayer<PageFlagKey> {
             orientation: args.orientation,
             margin: args.margin,
             pages: args.pages,
+            minTextSize: args.minTextSize,
         },
     };
 }
 
 function resolvePage(format: PageFormat, flags: OptionLayer<PageFlagKey>, config: NowlineRc) {
-    const specs = pageOptionSpecs(format);
+    const specs = { ...pageOptionSpecs(format), minTextSize: minTextSizeSpec(format) };
     return resolveOptions(specs, [flags, rcLayer(config, specs)]);
 }
+
+const given = (value: string | undefined) => value !== undefined && value !== '';
 
 /**
  * A page flag the format can't use (specs/paged-export.md D1, D11, Q3): any of
@@ -270,7 +288,6 @@ function resolvePage(format: PageFormat, flags: OptionLayer<PageFlagKey>, config
  * always splits when it must. An empty value counts as not given.
  */
 function misplacedPageFlag(args: ParsedArgs, format: string): CliError | undefined {
-    const given = (value: string | undefined) => value !== undefined && value !== '';
     if (format === 'pptx' && given(args.orientation)) {
         return new CliError(
             ExitCode.InputError,
@@ -280,7 +297,7 @@ function misplacedPageFlag(args: ParsedArgs, format: string): CliError | undefin
     if (format === 'pptx' && given(args.pages)) {
         return new CliError(
             ExitCode.InputError,
-            'nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below 8 pt.',
+            'nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below the floor (--min-text-size, default 8 pt).',
         );
     }
     if (isPageFormat(format)) return undefined;
@@ -289,6 +306,7 @@ function misplacedPageFlag(args: ParsedArgs, format: string): CliError | undefin
         ['--orientation', args.orientation, 'pdf'],
         ['--margin', args.margin, 'pdf and pptx'],
         ['--pages', args.pages, 'pdf'],
+        ['--min-text-size', args.minTextSize, 'pdf and pptx'],
     ];
     const misplaced = flags.find(([, value]) => given(value));
     if (!misplaced) return undefined;
@@ -402,6 +420,9 @@ export function formatOptionError(error: OptionError<string>): string {
         case 'pageSize':
         case 'margin':
             return `${lead}: ${error.detail}`;
+        // The detail completes "Expected ...".
+        case 'minTextSize':
+            return `${lead}. Expected ${error.detail}.`;
         default:
             return `${lead}. ${error.detail.charAt(0).toUpperCase()}${error.detail.slice(1)}.`;
     }
