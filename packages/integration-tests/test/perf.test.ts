@@ -10,16 +10,24 @@ const repoRoot = path.resolve(process.cwd(), '..', '..');
 const longPath = path.join(repoRoot, 'examples', 'long.nowline');
 
 const BUDGET_MS = 100;
-// The budget is checked against the fastest of several warm runs, not a
-// typical one. Everything that perturbs a single run (another job on a shared
-// CI runner, a GC pause, V8 still tiering the layout code up to optimized
-// machine code) only adds time; nothing makes a run faster than the code
-// allows. So the fastest sample is the best estimate of the code's own cost,
-// and a median can sit at the budget on a busy macOS runner while the code is
-// well inside it. A real regression is different: layout is deterministic, so
-// added work slows every run, the fastest one included, and the test still
-// fails. Fifteen samples give the runner room for a quiet moment and carry
-// the later samples past V8's tier-up, which the first few are still in.
+// A coarse wall-clock budget, run alone by `make perf` after the other suites
+// (the default Vitest config excludes this file). Under `pnpm -r test` every
+// package's suite shares the cores, and on a CI runner all fifteen samples of
+// a layout that takes about 12 ms on a quiet machine have come in over 100 ms.
+//
+// The budget leaves room for slow runners, so it catches only a gross
+// slowdown: a layout that takes twice the work still passes. Repeated work is
+// caught by the deterministic text-measurement count in
+// packages/layout/test/layout-work.test.ts, which runs on every cell; this
+// check covers a slowdown that makes no extra calls (a slow regex, a deep
+// clone per node).
+//
+// The budget is checked against the fastest of several warm runs. Everything
+// that perturbs a single run (a GC pause, V8 still tiering the layout code up
+// to optimized machine code, a noisy neighbour) only adds time, so the fastest
+// sample is the best estimate of the code's own cost; a real regression slows
+// every run, the fastest one included. Fifteen samples carry the later ones
+// past V8's tier-up, which the first few are still in.
 const SAMPLES = 15;
 
 async function timeRuns(fn: () => unknown): Promise<{ fastestMs: number; samplesMs: string }> {

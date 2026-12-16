@@ -25,7 +25,7 @@ SHELL := bash
 
 .DEFAULT_GOAL := help
 
-.PHONY: help init build build-fast test lint format typecheck ci ci-platform pre-commit pre-push test-affected doctor clean \
+.PHONY: help init build build-fast test perf lint format typecheck ci ci-platform pre-commit pre-push test-affected doctor clean \
         gallery gallery-collect gallery-publish gallery-serve gallery-e2e \
         lint-workflows lint-man bundle-size gh-runs-list gh-runs-watch gh-runs-status \
         determinism determinism-browser determinism-update pptx-preview mcp-app-e2e mcp-inspector-smoke mcp-claude-e2e \
@@ -120,13 +120,23 @@ test: build ## Run every package's Vitest suite and the script tests (build firs
 	pnpm -r test
 	$(SCRIPT_TESTS)
 
+# The wall-clock budget for layout and render, run on its own: under `pnpm -r
+# test` the packages' suites share the cores, and every sample of a 12 ms
+# layout has taken over 100 ms on a CI runner. Run after the suites, nothing
+# else competes. It catches a gross constant-factor slowdown; the deterministic
+# work-count gate in the layout suite (layout-work.test.ts) catches repeated
+# work on every cell. Needs a prior build.
+perf: ## Wall-clock layout and render budget, run alone (needs a prior build)
+	pnpm --filter @nowline/integration-tests exec vitest run --config vitest.perf.config.ts
+
 # Prerequisite order matters (make runs them left to right). `typecheck` must
 # follow `build`: packages like @nowline/browser resolve sibling @nowline/*
 # types from built dist/ and fail with TS2307 on a fresh clone. `lint` stays
 # first so the cheapest failure surfaces fastest. `typecheck` doesn't
 # hard-depend on `build` so a standalone run on a built tree skips the rebuild;
 # within one `make ci`, `build` still runs once even though `test` needs it too.
-ci: lint build typecheck test ## Run the full gate (what CI's canonical cell runs)
+# `perf` comes last so its timings run with the suites finished.
+ci: lint build typecheck test perf ## Run the full gate (what CI's canonical cell runs)
 
 pre-commit: ci ## Run the full local gate (alias of ci)
 
