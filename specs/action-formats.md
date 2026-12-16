@@ -107,7 +107,7 @@ Modified:
 - `packages/nowline-action/test/markdown-mode.test.ts`
 - `specs/ci.md`
 - `specs/paged-export.md` (the Defer entry points here)
-- `specs/milestones.md` (an m4.20 entry)
+- `specs/milestones.md` (an m4.22 entry)
 - `specs/action-formats.md` (markers, Decision log)
 
 ## Execution
@@ -123,6 +123,7 @@ Chosen: this session (Execute), Sonnet high (2026-12-16)
 - 2026-12-16, s3: changelog. The five new inputs go into the pending `feature-m4.19-action-flag-parity.txt` (the inputs feature is unreleased, so the README rule says edit it); the formats, the extension inference and the output-is-input guard go in a new `action-formats.txt`, with a `changed` entry for the `format` default moving from `svg` to empty.
 - 2026-12-16, review: `/code-review` found that F2 as planned wrote SVG into `output: plan.xml` when `format` was empty, where the CLI refuses. The action now refuses too, with the CLI's pointer to `format: msproj`.
 - 2026-12-16, s3: error wording for a bad page value follows the CLI's `formatOptionError` templates with the input's name for the flag, so a workflow author sees the same text with `page-size` in place of `--page-size`.
+- 2026-12-16, merge with `main`: main took m4.20 for paged-export refinements and reserved m4.21 for render cutoff, so this work is **m4.22** (the file keeps its name). Main also added `--min-text-size`, a pdf and pptx page flag, with the action's old "svg and png only" exception on it. It is now a sixth page input rather than an exception: checked with `minTextSizeSpec` from `@nowline/config`, rejected with a format that doesn't page, and with pdf beside `pages: 1`, as the CLI rejects it. With pdf and no `pages` input the check is left to the CLI, because the config file's `pdf: pages` may make it `auto`; the CLI-parity test covers the cases the action can decide.
 
 ## Deviations
 
@@ -130,7 +131,7 @@ None. s1 also edited `action.yml` and the `FLAG_INPUTS` table for the five page 
 
 ## Steps
 
-### ✅ m4.20 - The action renders every output format
+### ✅ m4.22 - The action renders every output format
 
 One PR, branch `claude/pensive-keller-k0c4vr` (the harness's), tier `[check]`, no risk tag: it adds inputs and widens one validator in a package with unit tests, a smoke test and a lint, and changes no render.
 
@@ -148,7 +149,7 @@ Done when: `test/inputs.test.ts` covers every exit-2 case in `misplacedPageFlag`
 
 #### ✅ s3 - [exec] Docs, smoke and changelog
 
-`README.md`: a Formats section with F1's table (file mode, markdown mode, why) and F6's rule, a file-mode PDF quick start (`output: docs/roadmap.pdf`, `pages: auto`, `now: '-'`), the five input rows, the F2 inference rule, F4's sentence on dates. `action.yml` descriptions reviewed against the README. `scripts/smoke-action.mjs`: a file-mode `pdf` render with `page-size: letter`, checked for a `%PDF-` header, and a markdown-mode `pdf` run that must fail with F1's message. `specs/ci.md`: the smoke line names the pdf case; the `make lint` line names the format check. `specs/paged-export.md`: the Defer entry gains "Done in `specs/action-formats.md`". `specs/milestones.md`: an m4.20 entry and its chain line. The changelog fragment (Shape). This spec: markers, Status, and a closing Decision log entry. `make pre-push`, then `make smoke-action`.
+`README.md`: a Formats section with F1's table (file mode, markdown mode, why) and F6's rule, a file-mode PDF quick start (`output: docs/roadmap.pdf`, `pages: auto`, `now: '-'`), the five input rows, the F2 inference rule, F4's sentence on dates. `action.yml` descriptions reviewed against the README. `scripts/smoke-action.mjs`: a file-mode `pdf` render with `page-size: letter`, checked for a `%PDF-` header, and a markdown-mode `pdf` run that must fail with F1's message. `specs/ci.md`: the smoke line names the pdf case; the `make lint` line names the format check. `specs/paged-export.md`: the Defer entry gains "Done in `specs/action-formats.md`". `specs/milestones.md`: an m4.22 entry and its chain line. The changelog fragment (Shape). This spec: markers, Status, and a closing Decision log entry. `make pre-push`, then `make smoke-action`.
 
 Done when: `make pre-push` and `make smoke-action` pass; `make lint` prints the new format count.
 

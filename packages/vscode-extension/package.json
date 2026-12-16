@@ -215,10 +215,16 @@
                     ],
                     "enumDescriptions": [
                         "Fit the roadmap on one page.",
-                        "Split a tall roadmap between swimlanes when its text would print below 6 pt; every page repeats the date axis."
+                        "Split a tall roadmap between swimlanes when its text would print below the floor (`nowline.export.pdf.minTextSize`, 6 pt by default); every page repeats the date axis."
                     ],
                     "default": "1",
-                    "description": "PDF page count: 1 fits the roadmap on one page; auto splits a tall roadmap onto as many pages as keep its text at 6 pt or more. PowerPoint export always splits when a slide's text would fall below 8 pt. Only a value you set counts: left at its default, Export defers to the `pdf: pages` key of the config file, then 1."
+                    "description": "PDF page count: 1 fits the roadmap on one page; auto splits a tall roadmap onto as many pages as keep its text at the floor or more (`nowline.export.pdf.minTextSize`, 6 pt by default). PowerPoint export always splits when a slide's text would fall below its floor (`nowline.export.pptx.minTextSize`, 8 pt by default). Only a value you set counts: left at its default, Export defers to the `pdf: pages` key of the config file, then 1."
+                },
+                "nowline.export.pdf.minTextSize": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 24,
+                    "description": "PDF text-size floor, in points (1 to 24): the size the smallest regular text (a 10 px label) may print at before a tall roadmap splits onto another page. Used only with `nowline.export.pdf.pages` set to auto (or the config file's `pdf: pages: auto`); with one page it is simply unused. A higher floor gives more pages with larger text. Left unset, Export defers to the `pdf: min-text-size` key of the config file, then 6."
                 },
                 "nowline.export.pptx.pageSize": {
                     "type": "string",
@@ -229,6 +235,12 @@
                     "type": "string",
                     "default": "blank",
                     "description": "PowerPoint slide margin: blank (0.5in on every side), title-and-content or title-only (the body area of PowerPoint's default layouts, or Google Slides' on a google slide), or 1 to 4 lengths in CSS order, comma-separated (e.g. 0.5in, or 1in,0.5in; units pt, in, mm, cm, px; a bare number is points). Only a value you set counts: left at its default, Export defers to the `pptx: margin` key of the config file, then blank."
+                },
+                "nowline.export.pptx.minTextSize": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 24,
+                    "description": "PowerPoint text-size floor, in points (1 to 24): the size the smallest regular text (a 10 px label) may print at before a tall roadmap splits onto another slide. A higher floor gives more slides with larger text. Left unset, Export defers to the `pptx: min-text-size` key of the config file, then 8."
                 },
                 "nowline.export.fonts.sans": {
                     "type": "string",

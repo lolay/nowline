@@ -32,6 +32,7 @@ const INPUT_KEYS = [
     'INPUT_ORIENTATION',
     'INPUT_MARGIN',
     'INPUT_PAGES',
+    'INPUT_MIN-TEXT-SIZE',
     'INPUT_START',
 ];
 
@@ -340,6 +341,7 @@ describe('parseInputs: page inputs', () => {
         ['orientation', 'landscape', 'pdf'],
         ['margin', '36', 'pdf and pptx'],
         ['pages', 'auto', 'pdf'],
+        ['min-text-size', '8', 'pdf and pptx'],
     ])('rejects %s with svg', (input, value, formats) => {
         file('svg', { [input]: value });
         expect(() => parseInputs()).toThrow(`${input} applies to ${formats} output, not svg.`);
@@ -378,6 +380,8 @@ describe('parseInputs: page inputs', () => {
         expect(() => parseInputs()).toThrow(/^invalid margin "wide": /);
         file('pdf', { pages: '2' });
         expect(() => parseInputs()).toThrow('invalid pages "2". Expected 1 or auto.');
+        file('pdf', { pages: 'auto', 'min-text-size': '30' });
+        expect(() => parseInputs()).toThrow(/^invalid min-text-size "30"/);
     });
 
     it('rejects a bad value for each pptx page input', () => {
@@ -387,6 +391,25 @@ describe('parseInputs: page inputs', () => {
         );
         file('pptx', { margin: 'wide' });
         expect(() => parseInputs()).toThrow(/^invalid margin "wide": /);
+    });
+
+    it('takes a text-size floor with pdf pages: auto, and with pptx', () => {
+        file('pdf', { pages: 'auto', 'min-text-size': '7' });
+        expect(parseInputs().flags).toEqual({ pages: 'auto', 'min-text-size': '7' });
+        file('pptx', { 'min-text-size': '10' });
+        expect(parseInputs().flags).toEqual({ 'min-text-size': '10' });
+    });
+
+    it('rejects a text-size floor beside pdf pages: 1, as the CLI does', () => {
+        file('pdf', { pages: '1', 'min-text-size': '7' });
+        expect(() => parseInputs()).toThrow(
+            'min-text-size applies to pdf with pages: auto, and to pptx.',
+        );
+    });
+
+    it('leaves a pdf floor with no pages input to the CLI, since the config may set pages', () => {
+        file('pdf', { 'min-text-size': '7' });
+        expect(parseInputs().flags).toEqual({ 'min-text-size': '7' });
     });
 
     it('leaves start to the CLI, for every format', () => {

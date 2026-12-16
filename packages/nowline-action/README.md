@@ -294,6 +294,7 @@ else the same names in the runner user's config directory
 | `orientation`  | `portrait`, `landscape` or `auto` (`--orientation`; pdf only). | (empty) |
 | `margin`       | Page margin (`--margin`; pdf and pptx): one to four lengths, or a named PowerPoint margin. | (empty) |
 | `pages`        | `1` or `auto` (`--pages`; pdf only): fit one page, or split across pages. | (empty) |
+| `min-text-size` | Text-size floor in points (`--min-text-size`; pdf with `pages: auto`, and pptx): the smallest regular text before the export splits across pages or slides. Empty follows the config file's `pdf:` or `pptx:` block, then the CLI default (6 pt, 8 pt). | (empty) |
 | `start`        | Project start date (`--start`; MS Project output only), `YYYY-MM-DD`. | (empty) |
 
 Every render flag of the CLI is an input here, named exactly as the flag, except the ones that belong to another mode (`--serve`, `--mcp`, `--init` and their options, `--print-config`, `--init-config`, `--help`, `--dry-run`, logging). `make lint` checks that against the CLI's flag list, and the format list against the CLI's output formats, so a new render flag or format can't ship without an input, a place in the table above, or a stated reason. Each input is passed only when set, so an older `cli-version` never sees a flag it doesn't know. Path inputs resolve against the repo root even in markdown mode, where the CLI runs from the markdown file's directory.

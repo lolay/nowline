@@ -81,6 +81,8 @@ export interface ParsedArgs {
     margin?: string;
     /** `--pages <1|auto>`: PDF only; validated per format in `resolveCliOptions`. */
     pages?: string;
+    /** `--min-text-size <pt>`: PDF with `--pages auto`, and pptx; validated per format in `resolveCliOptions`. */
+    minTextSize?: string;
     fontSans?: string;
     fontMono?: string;
     headless: boolean;
@@ -303,6 +305,7 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
         orientation: stringOrUndefined(values.orientation),
         margin: stringOrUndefined(values.margin),
         pages: stringOrUndefined(values.pages),
+        minTextSize: stringOrUndefined(values['min-text-size']),
         fontSans: stringOrUndefined(values['font-sans']),
         fontMono: stringOrUndefined(values['font-mono']),
         headless: values.headless === true,

@@ -17,6 +17,7 @@ graph LR
     build --> ci
     typecheck --> ci
     test --> ci
+    perf --> ci
     build_fast["build-fast"] --> ci_platform["ci-platform"]
     build --> gallery
 
@@ -83,8 +84,9 @@ pipeline that artifact is built in a separate CI job and handed over — see
 | `format` | Auto-fix formatting, lint, and import order (`pnpm check:fix`) |
 | `typecheck` | Type-check the packages that opt in (`pnpm typecheck`). Needs a prior `build`: several packages resolve sibling `@nowline/*` types from `dist/` |
 | `test` | Run every package's Vitest suite (`pnpm -r test`) and the `node:test` specs under `scripts/gallery/test/` and `scripts/test/` (the latter guards the `engines` floors); depends on `build` |
+| `perf` | The wall-clock budget for layout and render (`packages/integration-tests/test/perf.test.ts` through `vitest.perf.config.ts`), run alone: the default Vitest config excludes it, because timings taken while every package's suite shares the cores measure the runner. The last step of `ci`; needs a prior build. It catches only a gross slowdown; repeated work is caught on every cell by the text-measurement count in `packages/layout/test/layout-work.test.ts` ([`specs/ci.md` § Performance checks](./specs/ci.md#performance-checks)) |
 | `doctor` | Check the tools in `triage.yaml` (read-only): errors below a floor, warns below a pin. `MODE=default\|release\|ci\|lint` picks the profile; `STRICT=1` adds `triage --strict` so warnings fail, which is how CI's `triage` job runs it on the `.nvmrc` pin |
-| `ci` | The full gate: `lint` + `build` + `typecheck` + `test`, in that order. The canonical CI cell (`ubuntu-latest`, Node 26) runs this target directly on a clean checkout |
+| `ci` | The full gate: `lint` + `build` + `typecheck` + `test` + `perf`, in that order. The canonical CI cell (`ubuntu-latest`, Node 26) runs this target directly on a clean checkout |
 | `ci-platform` | Slim gate for the other build-test cells (`ubuntu-latest` Node 22, macOS, Windows): `build-fast`, then `pnpm -r test` and the script tests. No lint, typecheck, or render: those have never differed by OS or Node version, while every platform bug so far was a Windows path bug that Vitest caught. Calls `pnpm -r test` itself rather than depending on `test`, so it never re-runs the full `build` |
 | `pre-commit` | Local alias of `ci`, the full gate |
 | `pre-push` | The fast gate to run before each push: `lint` + `build-fast` + `typecheck` + `test-affected` + the script tests. It skips the `examples/` + `tests/` render and the suites of packages the branch didn't touch; CI still runs everything on every push |

@@ -243,6 +243,8 @@ interface ProduceArgs {
     margin?: PageMargin;
     /** PDF only: `auto` splits a tall roadmap onto several pages. */
     pages?: PdfPages;
+    /** The text-size floor in points: pptx, and PDF with `pages: auto`. */
+    minTextSize?: number;
     /** Reports a bad or misplaced page setting, or a bad `--start`; run after validation so its error follows any diagnostics. */
     assertExportSettingsValid: () => void;
     fontSans?: string;
@@ -337,6 +339,7 @@ async function produce(args: ProduceArgs): Promise<ProduceResult> {
         orientation: args.orientation,
         margin: args.margin,
         pages: args.pages,
+        minTextSize: args.minTextSize,
         pngScale: parseScale(args.scale),
         msprojStart: args.start,
         onNotice: (message) => args.log.notice(message),

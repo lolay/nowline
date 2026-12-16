@@ -1,6 +1,6 @@
 // The options the export paths read beyond the preview's: the page options of
-// each paged format (PDF page size, orientation, margin and page count; PowerPoint slide
-// size and margin), the font pair, the headless switch and the format the
+// each paged format (PDF page size, orientation, margin, page count and text-size
+// floor; PowerPoint slide size, margin and text-size floor), the font pair, the headless switch and the format the
 // picker pre-selects. Each resolves over two layers through the specs in
 // `@nowline/config`, so a value means here what it means to `nowline <file>`:
 //
@@ -23,6 +23,7 @@
 import * as path from 'node:path';
 import {
     EXPORT_OPTION_SPECS,
+    minTextSizeSpec,
     type NowlineRc,
     type OptionError,
     type OptionLayer,
@@ -50,8 +51,12 @@ export interface ExportSettings {
     pdfMargin?: string;
     /** `"1"` or `"auto"`. */
     pdfPages?: string;
+    /** Points, 1 to 24; PDF reads it only with `pages: auto`. */
+    pdfMinTextSize?: number;
     pptxPageSize?: string;
     pptxMargin?: string;
+    /** Points, 1 to 24. */
+    pptxMinTextSize?: number;
     fontSans?: string;
     fontMono?: string;
     headlessFonts?: boolean;
@@ -101,8 +106,10 @@ export function readExportSettings(inspect: SettingInspector): ExportSettings {
         pdfOrientation: explicit<string>('pdf.orientation'),
         pdfMargin: explicit<string>('pdf.margin'),
         pdfPages: explicit<string>('pdf.pages'),
+        pdfMinTextSize: explicit<number>('pdf.minTextSize'),
         pptxPageSize: explicit<string>('pptx.pageSize'),
         pptxMargin: explicit<string>('pptx.margin'),
+        pptxMinTextSize: explicit<number>('pptx.minTextSize'),
         fontSans: explicit<string>('fonts.sans'),
         fontMono: explicit<string>('fonts.mono'),
         headlessFonts: explicit<boolean>('fonts.headless'),
@@ -131,6 +138,11 @@ export interface ResolvedPageOptions {
     margin?: PageMargin;
     /** PDF only: PowerPoint always splits when one slide would be unreadable. */
     pages?: PdfPages;
+    /**
+     * The text-size floor in points: PowerPoint's, or PDF's with `pages:
+     * auto` (see {@link pageOptionsFor}).
+     */
+    minTextSize?: number;
 }
 
 export interface ResolvedExportOptions {
@@ -176,8 +188,10 @@ const EXPORT_SPECS = {
     pdfOrientation: PDF_SPECS.orientation as NonNullable<typeof PDF_SPECS.orientation>,
     pdfMargin: PDF_SPECS.margin,
     pdfPages: PDF_SPECS.pages as NonNullable<typeof PDF_SPECS.pages>,
+    pdfMinTextSize: minTextSizeSpec('pdf'),
     pptxPageSize: PPTX_SPECS.pageSize,
     pptxMargin: PPTX_SPECS.margin,
+    pptxMinTextSize: minTextSizeSpec('pptx'),
     fontSans: EXPORT_OPTION_SPECS.fontSans,
     fontMono: EXPORT_OPTION_SPECS.fontMono,
     headless: EXPORT_OPTION_SPECS.headless,
@@ -194,8 +208,10 @@ const SETTING_NAMES: Readonly<Record<ExportKey, string | undefined>> = {
     pdfOrientation: 'nowline.export.pdf.orientation',
     pdfMargin: 'nowline.export.pdf.margin',
     pdfPages: 'nowline.export.pdf.pages',
+    pdfMinTextSize: 'nowline.export.pdf.minTextSize',
     pptxPageSize: 'nowline.export.pptx.pageSize',
     pptxMargin: 'nowline.export.pptx.margin',
+    pptxMinTextSize: 'nowline.export.pptx.minTextSize',
     fontSans: 'nowline.export.fonts.sans',
     fontMono: 'nowline.export.fonts.mono',
     headless: 'nowline.export.fonts.headless',
@@ -216,8 +232,10 @@ function settingLayer(settings: ExportSettings): OptionLayer<ExportKey> {
             pdfOrientation: filled(settings.pdfOrientation),
             pdfMargin: filled(settings.pdfMargin),
             pdfPages: filled(settings.pdfPages),
+            pdfMinTextSize: settings.pdfMinTextSize,
             pptxPageSize: filled(settings.pptxPageSize),
             pptxMargin: filled(settings.pptxMargin),
+            pptxMinTextSize: settings.pptxMinTextSize,
             fontSans: filled(settings.fontSans),
             fontMono: filled(settings.fontMono),
             // A switch is on or left to the rc, as a flag is.
@@ -255,8 +273,12 @@ function problemFor(
     const accepted = error.expected ? ` (${error.expected.join(', ')})` : '';
     // A page size that is no form of its format reads `"letter" for pptx (...)`.
     const detail = error.detail.startsWith('for ') ? ` ${error.detail}` : `: ${error.detail}`;
+    // The floor's detail completes "Expected ...".
+    const floor = error.key === 'pdfMinTextSize' || error.key === 'pptxMinTextSize';
     const problem: ExportOptionProblem = {
-        message: `Invalid ${name} "${String(error.raw)}"${detail}${accepted}. Using the built-in default instead.`,
+        message: floor
+            ? `Invalid ${name} "${String(error.raw)}". Expected ${error.detail}. Using the built-in default instead.`
+            : `Invalid ${name} "${String(error.raw)}"${detail}${accepted}. Using the built-in default instead.`,
     };
     if (fromRc && rcPath) problem.file = rcPath;
     return problem;
@@ -280,10 +302,12 @@ export function resolveExportOptions(ctx: ResolveExportContext): ResolvedExportO
             orientation: values.pdfOrientation,
             margin: values.pdfMargin,
             pages: values.pdfPages,
+            minTextSize: values.pdfMinTextSize,
         },
         pptx: {
             pageSize: values.pptxPageSize,
             margin: values.pptxMargin,
+            minTextSize: values.pptxMinTextSize,
         },
         fontSans: settingFonts.fontSans,
         fontMono: settingFonts.fontMono,
@@ -299,15 +323,26 @@ export function resolveExportOptions(ctx: ResolveExportContext): ResolvedExportO
 /**
  * The page options an export to `format` hands the kernel: the pdf block for
  * PDF, the pptx block for PowerPoint (never an orientation or a page count), and none for a
- * format that doesn't page, as the CLI reads no page key for it.
+ * format that doesn't page, as the CLI reads no page key for it. PDF's text-size
+ * floor is kept only with `pages: auto`: a stored preference is simply unused,
+ * not an error, when the PDF stays one page (specs/paged-export-refinements.md Q3).
  */
 export function pageOptionsFor(
     options: Pick<ResolvedExportOptions, 'pdf' | 'pptx'>,
     format: string,
 ): ResolvedPageOptions {
-    if (format === 'pdf') return options.pdf;
+    if (format === 'pdf') {
+        const { minTextSize: floor, ...rest } = options.pdf;
+        return options.pdf.pages === 'auto' && floor !== undefined
+            ? { ...rest, minTextSize: floor }
+            : rest;
+    }
     if (format === 'pptx') {
-        return { pageSize: options.pptx.pageSize, margin: options.pptx.margin };
+        return {
+            pageSize: options.pptx.pageSize,
+            margin: options.pptx.margin,
+            minTextSize: options.pptx.minTextSize,
+        };
     }
     return {};
 }

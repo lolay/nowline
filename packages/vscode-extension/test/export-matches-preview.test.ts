@@ -324,6 +324,84 @@ describe('export reads the export-only config file keys', () => {
         expect(Buffer.from(fromSetting)).toEqual(Buffer.from(fromRc));
     });
 
+    describe('the text-size floor', () => {
+        const slides = (pptx: string | Uint8Array) =>
+            new Set(
+                [
+                    ...Buffer.from(pptx)
+                        .toString('latin1')
+                        .matchAll(/ppt\/slides\/slide(\d+)\.xml/g),
+                ].map((m) => m[1]),
+            ).size;
+        const pages = (pdf: string | Uint8Array) =>
+            Buffer.from(pdf)
+                .toString('latin1')
+                .match(/\/Type\s*\/Page(?![A-Za-z])/g)?.length ?? 0;
+        const tall = () =>
+            fs.readFile(new URL('../../../tests/paged-tall.nowline', import.meta.url), 'utf-8');
+
+        it('reads nowline.export.pptx.minTextSize and the rc pptx: min-text-size', async () => {
+            const text = await tall();
+            const options = resolve({ settings: { now: '2026-01-05' } });
+            const base = await exportAs('pptx', { options, text });
+            const fromSetting = await exportAs(
+                'pptx',
+                { options, text },
+                {
+                    ...EXPORT_SETTINGS,
+                    pptxMinTextSize: 10,
+                },
+            );
+            const fromRc = await exportAs('pptx', { options, text }, EXPORT_SETTINGS, {
+                pptx: { 'min-text-size': 10 },
+            });
+            expect(slides(fromSetting)).toBeGreaterThan(slides(base));
+            expect(Buffer.from(fromRc)).toEqual(Buffer.from(fromSetting));
+            // The setting wins over the rc.
+            const both = await exportAs(
+                'pptx',
+                { options, text },
+                { ...EXPORT_SETTINGS, pptxMinTextSize: 10 },
+                { pptx: { 'min-text-size': 2 } },
+            );
+            expect(Buffer.from(both)).toEqual(Buffer.from(fromSetting));
+            // The pdf setting never moves a pptx export.
+            const pdfOnly = await exportAs(
+                'pptx',
+                { options, text },
+                {
+                    ...EXPORT_SETTINGS,
+                    pdfMinTextSize: 10,
+                },
+            );
+            expect(Buffer.from(pdfOnly)).toEqual(Buffer.from(base));
+        });
+
+        it('reads nowline.export.pdf.minTextSize with pages auto, and leaves one page alone', async () => {
+            const text = await tall();
+            const options = resolve({ settings: { now: '2026-01-05' } });
+            const auto = { ...EXPORT_SETTINGS, pdfPages: 'auto' };
+            const base = await exportAs('pdf', { options, text }, auto);
+            const raised = await exportAs(
+                'pdf',
+                { options, text },
+                { ...auto, pdfMinTextSize: 12 },
+            );
+            expect(pages(raised)).toBeGreaterThan(pages(base));
+            // A floor with one page is a stored preference: unused, not an error.
+            const one = await exportAs('pdf', { options, text });
+            const oneWithFloor = await exportAs(
+                'pdf',
+                { options, text },
+                {
+                    ...EXPORT_SETTINGS,
+                    pdfMinTextSize: 12,
+                },
+            );
+            expect(Buffer.from(oneWithFloor)).toEqual(Buffer.from(one));
+        });
+    });
+
     it('sizes a PDF page from the pdf: block, never the pptx: block', async () => {
         const options = resolve({});
         const letter = (await exportAs('pdf', { options })) as Uint8Array;

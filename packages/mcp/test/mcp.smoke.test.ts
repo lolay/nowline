@@ -969,6 +969,16 @@ for (const era of ERAS) {
                 }
             });
 
+            it('lists the text-size floor defaults and range', async () => {
+                const result = await client.callTool({ name: 'get_capabilities', arguments: {} });
+                const structured = result.structuredContent as { minTextSize: unknown };
+                expect(structured.minTextSize).toEqual({
+                    pdf: { default: 6 },
+                    pptx: { default: 8 },
+                    range: [1, 24],
+                });
+            });
+
             it('lists the pdf page counts', async () => {
                 const result = await client.callTool({ name: 'get_capabilities', arguments: {} });
                 const structured = result.structuredContent as { pages: { pdf: unknown[] } };
@@ -1771,6 +1781,101 @@ for (const era of ERAS) {
                 const one = await exportBytes({ ...args, pdf: { pages: 1 } });
                 expect(pages(one)).toBe(1);
                 expect(one.equals(await exportBytes(args))).toBe(true);
+            });
+
+            describe('minTextSize', () => {
+                const tall = readFileSync(
+                    new URL('../../../tests/paged-tall.nowline', import.meta.url),
+                    'utf-8',
+                );
+                const args = { source: tall, now: '2026-01-05' };
+                const slides = (pptx: Buffer) =>
+                    new Set(
+                        [...pptx.toString('latin1').matchAll(/ppt\/slides\/slide(\d+)\.xml/g)].map(
+                            (m) => m[1],
+                        ),
+                    ).size;
+                const pages = (pdf: Buffer) =>
+                    pdf.toString('latin1').match(/\/Type\s*\/Page(?![A-Za-z])/g)?.length;
+
+                it('raises the pptx slide count with pptx.minTextSize', async () => {
+                    const base = await exportBytes({ ...args, format: 'pptx' });
+                    const raised = await exportBytes({
+                        ...args,
+                        format: 'pptx',
+                        pptx: { minTextSize: 10 },
+                    });
+                    expect(slides(raised)).toBeGreaterThan(slides(base));
+                    // The default floor is the same as passing it.
+                    const explicit = await exportBytes({
+                        ...args,
+                        format: 'pptx',
+                        pptx: { minTextSize: 8 },
+                    });
+                    expect(slides(explicit)).toBe(slides(base));
+                });
+
+                it('moves the pdf page count with pdf.minTextSize and pages "auto"', async () => {
+                    const base = await exportBytes({
+                        ...args,
+                        format: 'pdf',
+                        pdf: { pages: 'auto' },
+                    });
+                    const raised = await exportBytes({
+                        ...args,
+                        format: 'pdf',
+                        pdf: { pages: 'auto', minTextSize: 12 },
+                    });
+                    expect(pages(raised)).toBeGreaterThan(pages(base) ?? 0);
+                });
+
+                it('rejects a pdf.minTextSize with one page', async () => {
+                    for (const pdf of [{ minTextSize: 8 }, { pages: 1, minTextSize: 8 }]) {
+                        const result = await client.callTool({
+                            name: 'export_roadmap',
+                            arguments: { ...args, format: 'pdf', pdf },
+                        });
+                        const error = inputError(result);
+                        expect(error.code).toBe('NL.MCP.INPUT');
+                        expect(error.message).toBe(
+                            'pdf.minTextSize applies to pdf with pdf.pages "auto", and to pptx.',
+                        );
+                    }
+                });
+
+                it('rejects a minTextSize outside 1 to 24', async () => {
+                    for (const [format, block] of [
+                        ['pptx', 'pptx'],
+                        ['pdf', 'pdf'],
+                    ] as const) {
+                        for (const minTextSize of [0, 30]) {
+                            const result = await client.callTool({
+                                name: 'export_roadmap',
+                                arguments: {
+                                    ...args,
+                                    format,
+                                    [block]: { minTextSize, pages: 'auto' },
+                                },
+                            });
+                            expect(errorMessage(result)).toContain('minTextSize');
+                        }
+                    }
+                });
+
+                it('lists minTextSize in the pdf and pptx blocks of the input schema', async () => {
+                    const { tools } = await client.listTools();
+                    const props = tools.find((t) => t.name === 'export_roadmap')?.inputSchema
+                        .properties as Record<
+                        string,
+                        { properties: Record<string, { minimum?: number; maximum?: number }> }
+                    >;
+                    for (const block of ['pdf', 'pptx']) {
+                        expect(props[block].properties.minTextSize).toMatchObject({
+                            minimum: 1,
+                            maximum: 24,
+                        });
+                    }
+                });
             });
 
             it('rejects a pdf.pages other than 1 or "auto"', async () => {

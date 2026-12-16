@@ -51,6 +51,7 @@ export const FLAG_INPUTS: readonly FlagInput[] = [
     { input: 'orientation', kind: 'value' },
     { input: 'margin', kind: 'value' },
     { input: 'pages', kind: 'value' },
+    { input: 'min-text-size', kind: 'value' },
     { input: 'start', kind: 'value' },
 ];
 

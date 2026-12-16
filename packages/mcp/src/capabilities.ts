@@ -1,4 +1,9 @@
-import { PPTX_MARGIN_NAMES, presetNames } from '@nowline/export-core';
+import {
+    MIN_TEXT_SIZE_RANGE_PT,
+    PAGE_FLOOR_PT,
+    PPTX_MARGIN_NAMES,
+    presetNames,
+} from '@nowline/export-core';
 import { THEME_NAMES } from '@nowline/layout';
 
 // Aggregated server capabilities. Used by the `get_capabilities` tool and the
@@ -12,6 +17,8 @@ import { THEME_NAMES } from '@nowline/layout';
 //   - pageSizes, margins: @nowline/export-core's presets and named margins
 //     (specs/paged-export.md D5), with the free forms spelled as patterns
 //   - pages: @nowline/config's `pdf.pages` values (D8)
+//   - minTextSize: the text-size floor defaults and range (PAGE_FLOOR_PT and
+//     MIN_TEXT_SIZE_RANGE_PT in @nowline/export-core)
 
 export interface ServerCapabilities {
     themes: readonly string[];
@@ -25,6 +32,15 @@ export interface ServerCapabilities {
     margins: { pdf: readonly string[]; pptx: readonly string[] };
     /** `pdf.pages`: one page, or `auto`. pptx has none: it always splits when it must. */
     pages: { pdf: readonly (1 | 'auto')[] };
+    /**
+     * `pdf.minTextSize` (with `pages: "auto"`) and `pptx.minTextSize`: the
+     * defaults in points, and the accepted range.
+     */
+    minTextSize: {
+        pdf: { default: number };
+        pptx: { default: number };
+        range: readonly [number, number];
+    };
 }
 
 const MARGIN_LENGTHS = '<length>[,<length>...] (1 to 4, CSS order; or a number of points)';
@@ -56,4 +72,9 @@ export const CAPABILITIES: ServerCapabilities = {
         pptx: [...PPTX_MARGIN_NAMES, MARGIN_LENGTHS],
     },
     pages: { pdf: [1, 'auto'] },
+    minTextSize: {
+        pdf: { default: PAGE_FLOOR_PT.pdf },
+        pptx: { default: PAGE_FLOOR_PT.pptx },
+        range: [MIN_TEXT_SIZE_RANGE_PT.min, MIN_TEXT_SIZE_RANGE_PT.max],
+    },
 };

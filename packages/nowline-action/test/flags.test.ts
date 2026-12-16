@@ -81,6 +81,7 @@ describe('buildRenderArgs: page and start inputs', () => {
         orientation: 'landscape',
         margin: '36',
         pages: 'auto',
+        'min-text-size': '7',
         start: '2026-01-05',
     };
 
@@ -107,6 +108,8 @@ describe('buildRenderArgs: page and start inputs', () => {
             '36',
             '--pages',
             'auto',
+            '--min-text-size',
+            '7',
             '--start',
             '2026-01-05',
         ]);
@@ -116,7 +119,14 @@ describe('buildRenderArgs: page and start inputs', () => {
         const args = buildRenderArgs({
             ...BASE,
             format: 'pdf',
-            flags: { 'page-size': '', orientation: undefined, margin: '', pages: '', start: '' },
+            flags: {
+                'page-size': '',
+                orientation: undefined,
+                margin: '',
+                pages: '',
+                'min-text-size': '',
+                start: '',
+            },
         });
         expect(args).toEqual(['roadmap.nowline', '-o', 'roadmap.svg', '-f', 'pdf']);
     });
@@ -147,7 +157,7 @@ describeBuilt('page inputs against the CLI', () => {
         await fs.rm(dir, { recursive: true, force: true });
     });
 
-    const FLAG_NAMES = ['page-size', 'orientation', 'margin', 'pages'];
+    const FLAG_NAMES = ['page-size', 'orientation', 'margin', 'pages', 'min-text-size'];
     const CASES: [Format, Record<string, string>][] = [
         ['svg', {}],
         ['svg', { 'page-size': 'letter' }],
@@ -168,6 +178,14 @@ describeBuilt('page inputs against the CLI', () => {
         ['pptx', { margin: 'wide' }],
         ['pptx', { orientation: 'landscape' }],
         ['pptx', { pages: 'auto' }],
+        ['svg', { 'min-text-size': '8' }],
+        ['xlsx', { 'min-text-size': '8' }],
+        ['pdf', { pages: 'auto', 'min-text-size': '7' }],
+        ['pdf', { pages: '1', 'min-text-size': '7' }],
+        ['pdf', { pages: 'auto', 'min-text-size': '30' }],
+        ['pdf', { pages: 'auto', 'min-text-size': 'big' }],
+        ['pptx', { 'min-text-size': '10' }],
+        ['pptx', { 'min-text-size': '0' }],
     ];
 
     it.each(CASES)('agrees with the CLI on %s %j', (format, flags) => {

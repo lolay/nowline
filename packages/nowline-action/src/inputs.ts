@@ -1,7 +1,13 @@
 import * as path from 'node:path';
 
 import * as core from '@actions/core';
-import { isPageFormat, type OptionSpec, type PageFormat, pageOptionSpecs } from '@nowline/config';
+import {
+    isPageFormat,
+    minTextSizeSpec,
+    type OptionSpec,
+    type PageFormat,
+    pageOptionSpecs,
+} from '@nowline/config';
 import { normalizeThemeName, resolveToday, THEME_NAMES, type ThemeName } from '@nowline/layout';
 
 import type { FlagValues, RenderOptions } from './cli.js';
@@ -185,6 +191,7 @@ const PAGE_INPUT_FORMATS: Readonly<Record<string, string>> = {
     orientation: 'pdf',
     margin: 'pdf and pptx',
     pages: 'pdf',
+    'min-text-size': 'pdf and pptx',
 };
 
 /**
@@ -206,7 +213,7 @@ export function checkPageInputs(format: Format, flags: FlagValues): void {
     }
     if (format === 'pptx' && given('pages')) {
         throw new Error(
-            'pages applies to pdf only; PowerPoint export always splits when the text would fall below 8 pt.',
+            'pages applies to pdf only; PowerPoint export always splits when the text would fall below the floor (min-text-size, default 8 pt).',
         );
     }
     if (!isPageFormat(format)) {
@@ -222,12 +229,22 @@ export function checkPageInputs(format: Format, flags: FlagValues): void {
         ['orientation', specs.orientation],
         ['margin', specs.margin],
         ['pages', specs.pages],
+        ['min-text-size', minTextSizeSpec(format as PageFormat)],
     ];
     for (const [input, spec] of checks) {
         const raw = flags[input];
         if (!spec || typeof raw !== 'string' || raw === '') continue;
         const verdict = spec.parse(raw);
         if (!verdict.ok) throw new Error(pageValueError(input, raw, verdict));
+    }
+    // The CLI also rejects a floor on a PDF that stays one page. The action sees
+    // only the `pages` input, so a floor beside `pages: 1` fails here; with `pages`
+    // empty the config file's `pdf: pages` may still make it `auto`, and the CLI decides.
+    if (format === 'pdf' && given('min-text-size') && given('pages')) {
+        const pages = specs.pages?.parse(flags.pages);
+        if (pages?.ok && pages.value !== 'auto') {
+            throw new Error('min-text-size applies to pdf with pages: auto, and to pptx.');
+        }
     }
 }
 

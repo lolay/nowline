@@ -3,7 +3,7 @@
 // tested (specs/ide.md § Export to other formats).
 
 import { type ResolvedRenderOptions, resolveExportWidth } from '../preview/option-resolver.js';
-import type { ExportSettings } from './export-options.js';
+import type { ExportSettings, PdfPages } from './export-options.js';
 
 /**
  * Catalog of export targets surfaced in the QuickPick. Each one becomes a
@@ -116,7 +116,9 @@ export function defaultExportTarget(defaultFormat: string | undefined): ExportTa
  * are always passed (the export must match the preview). The export-only
  * settings are passed only when the user set them: the CLI reads the same
  * config file itself, so a flag for an untouched default would shadow the
- * config key it is meant to defer to.
+ * config key it is meant to defer to. `pdfPages` is the PDF page count the
+ * export will use (the setting over the config file's `pdf: pages`); it gates
+ * the PDF text-size floor, and defaults to the setting alone.
  */
 export function buildCliArgs(
     target: ExportTarget,
@@ -124,6 +126,7 @@ export function buildCliArgs(
     destPath: string,
     settings: ExportSettings,
     options: ResolvedRenderOptions,
+    pdfPages: PdfPages | undefined = settings.pdfPages === 'auto' ? 'auto' : 1,
 ): string[] {
     const { theme, today, locale, showLinks, nonWorking, assetRoot } = options;
     const args: string[] = [sourcePath, '-f', target.format, '-o', destPath];
@@ -156,9 +159,17 @@ export function buildCliArgs(
         if (settings.pdfOrientation) args.push('--orientation', settings.pdfOrientation);
         if (settings.pdfMargin) args.push('--margin', settings.pdfMargin);
         if (settings.pdfPages) args.push('--pages', settings.pdfPages);
+        // The CLI refuses a floor given with a PDF that stays one page, but a
+        // setting is a stored preference: unused then, not an error.
+        if (settings.pdfMinTextSize !== undefined && pdfPages === 'auto') {
+            args.push('--min-text-size', String(settings.pdfMinTextSize));
+        }
     } else if (target.format === 'pptx') {
         if (settings.pptxPageSize) args.push('--page-size', settings.pptxPageSize);
         if (settings.pptxMargin) args.push('--margin', settings.pptxMargin);
+        if (settings.pptxMinTextSize !== undefined) {
+            args.push('--min-text-size', String(settings.pptxMinTextSize));
+        }
     }
 
     if (target.format === 'pdf' || target.format === 'png') {

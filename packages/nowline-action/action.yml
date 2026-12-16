@@ -113,6 +113,10 @@ inputs:
         description: "1 or auto (--pages; pdf only): 1 fits the roadmap on one page, auto splits across pages. Leave empty to follow the config file's `pdf:` block, then the CLI default."
         required: false
         default: ''
+    min-text-size:
+        description: "Text-size floor in points, 1 to 24 (--min-text-size; pdf with `pages: auto`, and pptx): the smallest regular text the export prints before it splits across pages or slides. Leave empty to follow the config file's `pdf:` or `pptx:` block, then the CLI default (6 pt for pdf, 8 pt for pptx)."
+        required: false
+        default: ''
     start:
         description: "Project start date (--start; MS Project output only), YYYY-MM-DD. Leave empty for the CLI default."
         required: false
