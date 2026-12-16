@@ -28,6 +28,17 @@ import type {
     PositionedSwimlane,
     PositionedTrackChild,
 } from '@nowline/layout';
+import {
+    entityIconLeadPx,
+    estimateTextWidth,
+    ITEM_CAPTION_TITLE_FONT_SIZE_PX,
+    ITEM_DECORATION_SPILL_GAP_PX,
+    ITEM_STATUS_DOT_INSET_RIGHT_PX,
+    ITEM_STATUS_DOT_RADIUS_PX,
+    ITEM_TITLE_ICON_SIZE_PX,
+    itemCaptionInsetX,
+    MIN_BAR_WIDTH_FOR_DOT_PX,
+} from '@nowline/layout';
 import { renderSvg } from '@nowline/renderer';
 import { describe, expect, it } from 'vitest';
 import { layoutSample, type SampleSpec } from './snapshot.helpers.js';
@@ -84,10 +95,7 @@ function fixtures(): Fixture[] {
 }
 
 /** Fixtures that don't render on their own; each needs a reason. */
-const SKIPPED: Record<string, string> = {
-    // Highlighting fixture for the TextMate grammar, not a render fixture.
-    'tests/grammar-properties.nowline': 'TextMate grammar fixture, not a render fixture',
-};
+const SKIPPED: Record<string, string> = {};
 
 function addDays(d: Date, n: number): Date {
     return new Date(d.getTime() + n * DAY_MS);
@@ -145,6 +153,46 @@ function walk(model: PositionedRoadmap): Walk {
     };
     model.includes.forEach(region);
     return out;
+}
+
+/**
+ * How far line 1 of a clipped bar's in-bar caption runs into the status dot
+ * and the gap it keeps, or undefined when it clears it (or there is nothing
+ * to check: the bar isn't clipped, its caption is spilled, or it draws no dot
+ * inside). Placement keeps line 1 clear of the dot; the cut refits it to the
+ * visible width.
+ */
+function captionDotOverlap(i: PositionedItem): number | undefined {
+    if (!i.cutRight || i.textSpills || i.statusHidden || i.dotSpills) return undefined;
+    const bar = i.stretches?.[0] ?? i.box;
+    const was = i.cutRight.stretches?.[0].width ?? i.cutRight.width;
+    if (bar.width >= was - TOLERANCE_PX || bar.width < MIN_BAR_WIDTH_FOR_DOT_PX) return undefined;
+    const hasLink = !!i.linkIcon && i.linkIcon !== 'none' && !i.iconSpills;
+    const afterPin = i.inlineDatePins?.some((p) => p.side === 'after' && !p.spilled);
+    const left =
+        bar.x +
+        (afterPin
+            ? itemCaptionInsetX(hasLink, { barWidth: bar.width })
+            : itemCaptionInsetX(hasLink));
+    const lines = i.titleLines ?? [i.title];
+    const lead = entityIconLeadPx(i.icon, ITEM_TITLE_ICON_SIZE_PX);
+    const end = left + lead + estimateTextWidth(lines[0], ITEM_CAPTION_TITLE_FONT_SIZE_PX);
+    const limit =
+        bar.x +
+        bar.width -
+        ITEM_STATUS_DOT_INSET_RIGHT_PX -
+        ITEM_STATUS_DOT_RADIUS_PX -
+        ITEM_DECORATION_SPILL_GAP_PX;
+    // An icon alone on line 1 has no text to clear the dot.
+    if (lines[0] === '') return undefined;
+    // A bar with less room than one letter and its ellipsis keeps that much:
+    // there is nothing shorter to fit, and rows are not repacked.
+    const floor = estimateTextWidth(
+        `${Array.from(lines[0])[0] ?? ''}…`,
+        ITEM_CAPTION_TITLE_FONT_SIZE_PX,
+    );
+    if (limit - left - lead < floor) return undefined;
+    return end > limit + TOLERANCE_PX ? end - limit : undefined;
 }
 
 /** The left edge of a bar: the first stretch of a broken one is the hull's start. */
@@ -343,6 +391,11 @@ describe('render cutoff over the fixture corpus', () => {
                 expect(itemRight(i), `item ${i.id ?? i.title} ends at the cut`).toBeLessThanOrEqual(
                     cutX + TOLERANCE_PX,
                 );
+                const overlap = captionDotOverlap(i);
+                expect(
+                    overlap,
+                    `item ${i.id ?? i.title}: caption line 1 clears the status dot`,
+                ).toBe(undefined);
             }
             for (const c of w.containers) {
                 expect(c.box.x + c.box.width).toBeLessThanOrEqual(cutX + TOLERANCE_PX);

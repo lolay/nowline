@@ -7,8 +7,16 @@
 
 import { describe, expect, it } from 'vitest';
 import { CAPTION_OVERHANG_BUDGET_PX } from '../src/axis-columns.js';
+import {
+    ITEM_CAPTION_TITLE_FONT_SIZE_PX,
+    ITEM_DECORATION_SPILL_GAP_PX,
+    ITEM_STATUS_DOT_INSET_RIGHT_PX,
+    ITEM_STATUS_DOT_RADIUS_PX,
+    itemCaptionInsetX,
+} from '../src/item-bar-geometry.js';
 import { CutoffBeforeStartError, type LayoutOptions, layoutRoadmap } from '../src/layout.js';
 import { collectLayoutInsights } from '../src/layout-insights.js';
+import { estimateTextWidth } from '../src/text-measure.js';
 import type {
     PositionedGroup,
     PositionedItem,
@@ -367,6 +375,83 @@ swimlane s "S"
         // The canvas grows for the overhang; the axis doesn't.
         expect(cut.width).toBeGreaterThanOrEqual(tiny.decorationsRightX);
         expect(axisEndX(cut)).toBeCloseTo(cutX, 9);
+    });
+
+    describe('items: an in-bar caption of a clipped bar is refitted to its visible width', () => {
+        const title = 'Build the platform and its release tooling';
+        const source = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+swimlane s "S"
+  item a "Alpha" duration:1w
+  item wrap "${title}" duration:6w status:in-progress
+`;
+
+        /** The right end of a title line, and the left end the status dot (plus its gap) leaves. */
+        function firstLineClearance(i: PositionedItem): { end: number; limit: number } {
+            const lines = i.titleLines ?? [i.title];
+            const x = i.box.x + itemCaptionInsetX(false);
+            return {
+                end: x + estimateTextWidth(lines[0], ITEM_CAPTION_TITLE_FONT_SIZE_PX),
+                limit:
+                    i.box.x +
+                    i.box.width -
+                    ITEM_STATUS_DOT_INSET_RIGHT_PX -
+                    ITEM_STATUS_DOT_RADIUS_PX -
+                    ITEM_DECORATION_SPILL_GAP_PX,
+            };
+        }
+
+        it('rewraps to clear the re-anchored dot, with no more lines than the bar had', async () => {
+            // `wrap` runs Jan 12 to Feb 20; Feb 6 cuts it in its fourth week.
+            const { full, cut } = await both(source, '2026-02-06');
+            const whole = item(full, 'wrap');
+            const clipped = item(cut, 'wrap');
+            expect(clipped.cutRight).toBeDefined();
+            expect(clipped.textSpills).toBe(false);
+            // The uncut caption wraps to two lines, line 1 running under the cut dot.
+            expect(whole.titleLines).toHaveLength(2);
+            expect(firstLineClearance({ ...whole, box: clipped.box }).end).toBeGreaterThan(
+                firstLineClearance(clipped).limit,
+            );
+            const lines = clipped.titleLines ?? [];
+            expect(lines.length).toBeGreaterThan(0);
+            expect(lines.length).toBeLessThanOrEqual(whole.titleLines?.length ?? 0);
+            const { end, limit } = firstLineClearance(clipped);
+            expect(end).toBeLessThanOrEqual(limit + 1e-6);
+            // Every word survives when nothing is ellipsized.
+            if (!clipped.titleTruncated) expect(lines.join(' ')).toBe(title);
+            // The bar's height and the row's packing are the uncut ones.
+            expect(clipped.box.height).toBe(whole.box.height);
+            expect(clipped.box.y).toBe(whole.box.y);
+        });
+
+        it('ellipsizes the last line when the visible width cannot hold the caption', async () => {
+            // Feb 2 leaves the bar a fifth the width: the caption cannot keep two full lines.
+            const { full, cut } = await both(source, '2026-01-30');
+            const whole = item(full, 'wrap');
+            const clipped = item(cut, 'wrap');
+            expect(clipped.cutRight).toBeDefined();
+            expect(clipped.textSpills).toBe(false);
+            expect(clipped.titleTruncated).toBe(true);
+            const lines = clipped.titleLines ?? [];
+            expect(lines.length).toBeLessThanOrEqual(whole.titleLines?.length ?? 0);
+            expect(lines.at(-1)?.endsWith('…')).toBe(true);
+            const { end, limit } = firstLineClearance(clipped);
+            expect(end).toBeLessThanOrEqual(limit + 1e-6);
+            for (const line of lines) {
+                expect(
+                    estimateTextWidth(line, ITEM_CAPTION_TITLE_FONT_SIZE_PX),
+                ).toBeLessThanOrEqual(clipped.box.width - itemCaptionInsetX(false) + 1e-6);
+            }
+        });
+
+        it('leaves a bar the cut keeps whole untouched', async () => {
+            const { full, cut } = await both(source, '2026-02-06');
+            expect(item(cut, 'a').titleLines).toEqual(item(full, 'a').titleLines);
+            expect(item(cut, 'a').cutRight).toBeUndefined();
+        });
     });
 
     it('items: a crossing bar moves its spill column to its new end', async () => {
