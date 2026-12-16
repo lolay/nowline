@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: running, 2026-12-16 23:10 UTC. PR 1 (#431) reviewed at `14a77c0`, draft going to ready with its driver. Starting PR 2's driver (m2.s1, s2, s4) on `feature/m4.23-from-surfaces` cut from `1bae11c`; m2.s3 (embed) parked on its size budget (C2). PRs 3 and 4 stack on PR 2 once it is built. Next: `PR 2 built`. Owner: not needed until the check-in (C2 parks one step).
+Status: running, 2026-12-16 23:11 UTC. PR 1 (#431) reviewed at `14a77c0`, going to ready with its driver. PR 2's driver session_01U87if5zKNVfJWMy32Mafx4 started 23:11 UTC, PENDING (fallback wake in 10 min), for m2.s1, s2, s4 on `feature/m4.23-from-surfaces` (cut from `1bae11c`); m2.s3 (embed) parked on its size budget (C2). PRs 3 and 4 stack on PR 2 once it is built. Next: `PR 2 built`. Owner: not needed until the check-in (C2 parks one step).
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
@@ -283,7 +283,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | draft, reviewed at `14a77c0` (/code-review high: 5 findings, 2 fixed, 3 declined) | session_01U87if6wNYhZABX72Loj7nq |
-| 2 | - | `feature/m4.23-from-surfaces` | `feature/m4.23-render-from` | m2.s1-s4 | `[check]` | - | starting |
+| 2 | - | `feature/m4.23-from-surfaces` | `feature/m4.23-render-from` | m2.s1-s4 | `[check]` | - | session_01U87if5zKNVfJWMy32Mafx4 |
 | 3 | - | `feature/m4.23-window-controls` | `feature/m4.23-from-surfaces` | m3.s1-s3 | `[check]` | - | |
 | 4 | - | `feature/m4.23-split` | `feature/m4.23-from-surfaces` (was PR 1's branch, D3) | m4.s1-s4 | `[check]` | - | |
 
@@ -354,10 +354,12 @@ Extend `packages/integration-tests/test/cutoff.test.ts` over every `examples/` a
 MCP, VS Code settings, the browser pipeline and the embed take `from` in the shape the CLI does.
 
 #### ⬜ s1 - [exec] MCP
+State: running session_01U87if5zKNVfJWMy32Mafx4 (PR 2's driver), since 2026-12-16 23:11 UTC.
 
 `from` on `render_roadmap` and `export_roadmap` (`server.ts`, `schemas.ts`, `options.ts`), passed to the kernel; the drawn-only error; `fromFormats` in `get_capabilities`; the agent skill's three-piece example (`plugins/nowline/skills/roadmap/SKILL.md`, regenerated `packages/mcp/src/generated/skills.ts`); `specs/mcp.md`, `packages/mcp/README.md`. Checks: `packages/mcp/test/render-from.test.ts` (both tools, both bounds, the errors, config `from:` read from `--root`), `mcp.smoke.test.ts`.
 
 #### ⬜ s2 - [exec] VS Code settings and the browser pipeline
+State: running session_01U87if5zKNVfJWMy32Mafx4 (PR 2's driver), since 2026-12-16 23:11 UTC.
 
 `from` in `@nowline/browser`'s `renderSource` options; `nowline.preview.from` in `package.json`, `option-resolver.ts`, the preview payload (`preview-panel.ts`, `render-pipeline.ts`) and the export path (`export-targets.ts`, `in-process.ts`), drawn formats only, an untouched setting deferring to the config file; the errors as the preview's error over the last good render. Docs: `specs/ide.md`, `packages/vscode-extension/README.md`, its changelog fragment. Checks: `packages/vscode-extension/test/from.test.ts`, option-resolver and export-config tests, `packages/browser/test/pipeline.test.ts`.
 
@@ -367,6 +369,7 @@ State: parked C2. Taking the cut out of the stub list measures about +6.0 KB gzi
 Take the cut out of the bundle's stub list (`scripts/bundle.mjs`, `stub-layout-cut`) and measure the cost against `check-size.mjs`'s budget, recording it in `specs/handoffs/embed-bundle-size-review.md`; `from` and `until` in `initialize()` and `render()` (`index.ts`, `pipeline.ts`); `data-from` and `data-until` read by the auto-scan, winning over `initialize()`, with a `MutationObserver` re-rendering a diagram when either changes (`auto-scan.ts`); the errors shown as the embed's error block. Docs: `packages/embed/README.md`, `specs/embed.md`. Checks: `packages/embed/test/window.test.ts` (options, attributes, attribute change re-renders, the errors), the bundle-size gate. If the cut costs more than the budget's headroom, stop and park it for the Owner with the measured number.
 
 #### ⬜ s4 - [fast] Changelog and milestone
+State: running session_01U87if5zKNVfJWMy32Mafx4 (PR 2's driver), since 2026-12-16 23:11 UTC.
 
 `.changelog/feature-m4.23-from-surfaces.txt` (`added`: MCP and embed); `milestones.md` m4.23 updated; this spec's Status.
 
