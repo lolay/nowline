@@ -350,7 +350,7 @@ describe('include regions across pages', () => {
         expect(svg).toContain('rx="8" ry="8"');
     });
 
-    it('ends on a page too short for a region\'s repeated head, and draws it without the head', async () => {
+    it("ends on a page too short for a region's repeated head, and draws it without the head", async () => {
         // At 85 to 200 px the head (chrome plus marker row, 40 px) is more than half
         // the body: it used to leave no room to advance, and `paginate` never returned.
         const model = await layoutSample({
@@ -364,7 +364,8 @@ describe('include regions across pages', () => {
             const plan = paginate(model, { pageHeightPx: h });
             const body = pageBody(bands, h);
             expect(plan.pages.length, `height ${h}`).toBeGreaterThanOrEqual(1);
-            for (const p of plan.pages) expect(p.inset, `height ${h}`).toBeLessThanOrEqual(body / 2);
+            for (const p of plan.pages)
+                expect(p.inset, `height ${h}`).toBeLessThanOrEqual(body / 2);
         }
     });
 
