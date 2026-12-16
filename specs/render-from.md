@@ -313,8 +313,8 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 ### C3 Merge PR 1 (#431)
 Kind: merge
 Rec: (a) merge #431 now: `[study]`, ready at `1bae11c`, CI green, review round done; PRs 2 to 4 sit on it (b) hold for changes (name them)
-Outcome: pending
-Note:
+Outcome: decided: merge #431 now
+Note: "a". AGENTS.md reserves the merge for the maintainer (never `gh pr merge` from an agent), so the Owner merges it on GitHub; the root restacks PR 2 after.
 
 ### C1 The embed drops 25 diagnostic texts to stay under its size budget
 Kind: decision
