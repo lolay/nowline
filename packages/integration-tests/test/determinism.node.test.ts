@@ -120,6 +120,16 @@ describe('determinism manifest', () => {
         expect(manifest.pngScale).toBe(GATE_PNG_SCALE);
     });
 
+    it("records the compiled binary's own hash for every pdf cell", () => {
+        // The binary's PDF bytes differ from Node's (zlib; see CLI_TRACKING),
+        // so a pdf cell without a `cli` value fails the binary leg, which only
+        // CI runs. Catch it here, where no binary is needed.
+        const missing = Object.entries(manifest.cells)
+            .filter(([key, cell]) => key.endsWith(':pdf') && cell.cli === undefined)
+            .map(([key]) => key);
+        expect(missing, 'pdf cells without a cli hash (take it from the CI log)').toEqual([]);
+    });
+
     it('has a golden for every fixture × format cell', () => {
         const expected = FIXTURES.flatMap((f) =>
             fixtureFormats(f, NODE_FORMATS).map((fmt) => cellKey(f.id, fmt)),

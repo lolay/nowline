@@ -271,7 +271,8 @@
         },
         "paged-tall:pdf": {
             "node": "977a8b17997f9f09ae9d68a46742489747a0ee4c3fb5f6e3ffd89f61ef9a8a96",
-            "icu": true
+            "icu": true,
+            "cli": "d1f935017e24362122d3692b59c6033ab487ff3259f18310ad3c042cc61aacc1"
         },
         "paged-tall:pptx": {
             "node": "ae2d74b56f15256f0caafa0c3525623f42514ca36ac2adea8357937b7429136f",
@@ -316,7 +317,8 @@
         },
         "platform-2026-paged:pdf": {
             "node": "bf774d83856f437b5010a6e9c25de9e63b8f079f57dc74495be825a777f3b4bd",
-            "icu": true
+            "icu": true,
+            "cli": "bdc6e1d8c4f2504dfa27f0e29a22819b3c2e575f8982fa0140f71483dc5a3f5d"
         },
         "platform-2026:html": {
             "node": "2488a1f3edb88807fd013de33cc1171c40d9a58a1284f015598dad0513e7ea9d",
