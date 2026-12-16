@@ -1,10 +1,10 @@
 # Start a render at a date, and split one into pieces
 
-Status: running, 2026-12-16 20:53 UTC. PR 1's driver session_01U87if6wNYhZABX72Loj7nq is running (left PENDING by 20:44): m1.s1 and s2 with its Opus subagent, nothing pushed yet. PRs 2 and 4 stack on PR 1 once its review round finishes, PR 3 on PR 2. Next: `PR 1 reviewed`. Owner: not needed.
+Status: running, 2026-12-16 22:25 UTC. PR 1's driver session_01U87if6wNYhZABX72Loj7nq has pushed m1.s2 to s6 (9 commits to `42cfdd4`, no PR yet) and is rendering the after images. PRs 2 and 4 stack on PR 1 once its review round finishes, PR 3 on PR 2. Next: `PR 1 reviewed`. Owner: not needed.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
-Budget: about $85 for the run (API-equivalent). Spent: none.
+Budget: about $85 for the run (API-equivalent). Spent ~$26 as of 2026-12-16 22:25 UTC (PR 1's driver $25.6 by the harness, its subagents possibly on top; root not tallied). PR 1 alone is on course for well over a third of the budget.
 
 Milestone **m4.23** in [`milestones.md`](./milestones.md). Depends on m4.21 ([`render-cutoff.md`](./render-cutoff.md), run `godwit`): `--from` is the left half of the cut `--until` made, and reuses its cut phase, its cut line, its open-edge drawing and every surface it threaded `until` through. Both m4.21 PRs are on `main` (lolay/nowline#427, lolay/nowline#428).
 
@@ -290,6 +290,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 ## Decision log
 
 - **D1, reversible: PR 1's driver reports `PR 1 reviewed` after its draft round's `/code-review`, not `built` before it.** PR 1 is `[study]`, so PRs 2 and 4 stack on it only once its review has finished (prs.md "Stacks" 1). Undo: none needed; the later PRs would just cut earlier.
+- **D2, reversible (PR 1's driver): the embed bundle brought back under budget by moving cut code behind stubs and dropping text.** PR 1 took the embed to 202.43 KB gzipped, over the unchanged 202 KB budget. `6aa78dd` moves the cut's layout helpers into `phases/cut.ts` (behind `stub-layout-cut`), the open-side shapes into a new `renderer/src/svg/cut-shapes.ts` behind a new `stub-renderer-cut-shapes`, and drops the English text of 25 warning and info codes the embed never surfaces (-1.74 KB); 199.84 KB now. m2.s3 un-stubs the cut for the embed and weighs it against this headroom. Undo: revert `6aa78dd`. PR 1. C1.
 
 ## Deviations
 
@@ -298,7 +299,11 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 
 ## Check-in queue
 
-None yet.
+### C1 The embed drops 25 diagnostic texts to stay under its size budget
+Kind: decision
+Rec: (a) keep D2: the embed never shows those codes' text, and the 2.16 KB it frees is what m2.s3 needs to un-stub the cut (b) restore the text and let m2.s3 park on the budget instead
+Outcome: pending
+Note:
 
 ## Steps
 
