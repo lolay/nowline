@@ -21,6 +21,8 @@ export interface NowlineRc extends SurfaceRcValues {
         'page-size'?: string;
         orientation?: string;
         margin?: string | number;
+        /** `1` (YAML gives a number) or `auto`. */
+        pages?: string | number;
     };
     pptx?: {
         'page-size'?: string;

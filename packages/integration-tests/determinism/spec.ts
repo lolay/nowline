@@ -92,6 +92,22 @@ export interface GateFixture {
      * not include plumbing.
      */
     browser: boolean;
+    /**
+     * A paged export (specs/paged-export.md D10): `auto` passes PDF's
+     * `--pages auto` (pptx splits on its own). Absent: the default, one page.
+     */
+    pages?: 'auto';
+    /** The formats this fixture is gated in. Absent: every format of the leg. */
+    formats?: readonly ExportFormat[];
+}
+
+/** The leg's formats this fixture is gated in. */
+export function fixtureFormats(
+    fixture: GateFixture,
+    legFormats: readonly ExportFormat[],
+): readonly ExportFormat[] {
+    const only = fixture.formats;
+    return only ? legFormats.filter((f) => only.includes(f)) : legFormats;
 }
 
 /**
@@ -187,6 +203,36 @@ export const FIXTURES: readonly GateFixture[] = [
         dir: 'examples',
         theme: 'light',
         browser: false,
+    },
+    // m4.19 paged export (specs/paged-export.md D10). `platform-2026` with
+    // `--pages auto` stays one page (its labels meet the PDF floor), so it pins
+    // the paged path's single-page case; `paged-tall` splits as PDF and pptx;
+    // `paged-lane-break` breaks a lane and repeats its tab on the next slide.
+    {
+        id: 'platform-2026-paged',
+        sourceFile: 'platform-2026.nowline',
+        dir: 'examples',
+        theme: 'light',
+        browser: false,
+        pages: 'auto',
+        formats: ['pdf'],
+    },
+    {
+        id: 'paged-tall',
+        sourceFile: 'paged-tall.nowline',
+        dir: 'tests',
+        theme: 'light',
+        browser: true,
+        pages: 'auto',
+        formats: ['pptx', 'pdf'],
+    },
+    {
+        id: 'paged-lane-break',
+        sourceFile: 'paged-lane-break.nowline',
+        dir: 'tests',
+        theme: 'light',
+        browser: true,
+        formats: ['pptx'],
     },
 ] as const;
 

@@ -217,6 +217,12 @@ export const TESTS = [
     { slug: 'container-before-caps', theme: 'light', now: NOW },
     // Starts 2026-01-05; `now` sits inside M1, the first group's in-progress item.
     { slug: 'consecutive-groups', theme: 'light', now: '2026-02-16' },
+    // Paged export (specs/paged-export.md D6): one paging axis each. The SVG is
+    // one page; `-f pdf --pages auto` or `-f pptx` shows the pages.
+    { slug: 'paged-tall', theme: 'light', now: NOW },
+    { slug: 'paged-lane-break', theme: 'light', now: NOW },
+    { slug: 'paged-arrow', theme: 'light', now: NOW },
+    { slug: 'paged-include', theme: 'light', now: NOW },
     { slug: 'entity-links', theme: 'light', now: NOW },
     { slug: 'entity-owners', theme: 'light', now: NOW },
     { slug: 'entity-owner-styles', theme: 'light', now: NOW },

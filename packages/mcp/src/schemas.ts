@@ -84,6 +84,9 @@ export const CapabilitiesOutputSchema = z.object({
     locales: z.array(z.string()),
     formats: z.array(z.string()),
     templates: z.array(z.string()),
+    pageSizes: z.object({ pdf: z.array(z.string()), pptx: z.array(z.string()) }),
+    margins: z.object({ pdf: z.array(z.string()), pptx: z.array(z.string()) }),
+    pages: z.object({ pdf: z.array(z.union([z.literal(1), z.literal('auto')])) }),
 });
 
 export const ListItemsOutputSchema = z.object({

@@ -144,14 +144,30 @@ describe('resolveMcpOptions and resolveMcpPageOptions over a config file', () =>
     it("takes the export format's page block from the file, under the argument block", () => {
         expect(resolveMcpPageOptions('pdf', {}, file)).toEqual({
             pageSize: { kind: 'preset', name: 'a4' },
-            marginPt: 72,
+            margin: { top: 72, right: 72, bottom: 72, left: 72 },
         });
         expect(resolveMcpPageOptions('pdf', { pdf: { pageSize: 'letter' } }, file)).toEqual({
             pageSize: { kind: 'preset', name: 'letter' },
-            marginPt: 72,
+            margin: { top: 72, right: 72, bottom: 72, left: 72 },
         });
         // The pdf block is not read for pptx.
         expect(resolveMcpPageOptions('pptx', {}, file)).toEqual({});
+    });
+
+    it('takes pdf.pages from the file, under the argument', () => {
+        const paged = { config: { pdf: { pages: 'auto' } }, path: file.path };
+        expect(resolveMcpPageOptions('pdf', {}, paged)).toEqual({ pages: 'auto' });
+        expect(resolveMcpPageOptions('pdf', { pdf: { pages: 1 } }, paged)).toEqual({ pages: 1 });
+        // YAML gives 1 as a number.
+        const one = { config: { pdf: { pages: 1 } }, path: file.path };
+        expect(resolveMcpPageOptions('pdf', {}, one)).toEqual({ pages: 1 });
+        expect(() =>
+            resolveMcpPageOptions(
+                'pdf',
+                {},
+                { config: { pdf: { pages: 'all' } }, path: file.path },
+            ),
+        ).toThrow(`Invalid config pdf.pages "all" in ${file.path}`);
     });
 
     it('names the config key and file for a bad value', () => {

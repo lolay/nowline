@@ -951,6 +951,30 @@ for (const era of ERAS) {
                 expect(structured.themes).toContain('grayscale');
             });
 
+            it('lists the page sizes of pdf and pptx and the pptx named margins', async () => {
+                const result = await client.callTool({ name: 'get_capabilities', arguments: {} });
+                const structured = result.structuredContent as {
+                    pageSizes: { pdf: string[]; pptx: string[] };
+                    margins: { pdf: string[]; pptx: string[] };
+                };
+                expect(structured.pageSizes.pdf).toContain('letter');
+                expect(structured.pageSizes.pdf).toContain('content');
+                for (const size of ['widescreen', '16:9', 'standard', '4:3', '16:10', 'google']) {
+                    expect(structured.pageSizes.pptx).toContain(size);
+                }
+                expect(structured.pageSizes.pptx).not.toContain('letter');
+                for (const name of ['blank', 'title-and-content', 'title-only']) {
+                    expect(structured.margins.pptx).toContain(name);
+                    expect(structured.margins.pdf).not.toContain(name);
+                }
+            });
+
+            it('lists the pdf page counts', async () => {
+                const result = await client.callTool({ name: 'get_capabilities', arguments: {} });
+                const structured = result.structuredContent as { pages: { pdf: unknown[] } };
+                expect(structured.pages).toEqual({ pdf: [1, 'auto'] });
+            });
+
             it('formats includes all nine export formats', async () => {
                 const result = await client.callTool({ name: 'get_capabilities', arguments: {} });
                 const structured = result.structuredContent as { formats: string[] };
@@ -1662,7 +1686,7 @@ for (const era of ERAS) {
         // ---- Page options (specs/paged-export.md D8) ---------------------------------
 
         // `export_roadmap`'s page options nest under the format they size:
-        // `pdf: { pageSize, orientation, margin }` and `pptx: { pageSize, margin }`.
+        // `pdf: { pageSize, orientation, margin, pages }` and `pptx: { pageSize, margin }`.
         describe('@nowline/mcp — page options', () => {
             type ToolResult = Awaited<ReturnType<Client['callTool']>>;
 
@@ -1718,6 +1742,43 @@ for (const era of ERAS) {
                 });
                 expect([...standard.subarray(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
                 expect(standard.equals(await exportBytes({ format: 'pptx' }))).toBe(false);
+                // `standard` is the name for 10x7.5in; `widescreen` and `blank` are the defaults.
+                const named = await exportBytes({ format: 'pptx', pptx: { pageSize: 'standard' } });
+                expect(named.equals(standard)).toBe(true);
+                const defaults = await exportBytes({
+                    format: 'pptx',
+                    pptx: { pageSize: '16:9', margin: 'blank' },
+                });
+                expect(defaults.equals(await exportBytes({ format: 'pptx' }))).toBe(true);
+                const body = await exportBytes({
+                    format: 'pptx',
+                    pptx: { margin: 'title-and-content' },
+                });
+                expect(body.equals(defaults)).toBe(false);
+            });
+
+            it('splits a tall roadmap onto several pages for pdf.pages "auto"', async () => {
+                // Tall enough to split as a letter PDF at the 6 pt floor.
+                const tall = readFileSync(
+                    new URL('../../../tests/size-and-capacity.nowline', import.meta.url),
+                    'utf-8',
+                );
+                const pages = (pdf: Buffer) =>
+                    pdf.toString('latin1').match(/\/Type\s*\/Page(?![A-Za-z])/g)?.length;
+                const args = { source: tall, now: '2026-02-09', format: 'pdf' };
+                const paged = await exportBytes({ ...args, pdf: { pages: 'auto' } });
+                expect(pages(paged)).toBe(2);
+                const one = await exportBytes({ ...args, pdf: { pages: 1 } });
+                expect(pages(one)).toBe(1);
+                expect(one.equals(await exportBytes(args))).toBe(true);
+            });
+
+            it('rejects a pdf.pages other than 1 or "auto"', async () => {
+                const result = await client.callTool({
+                    name: 'export_roadmap',
+                    arguments: { source: MINIMAL, format: 'pdf', pdf: { pages: 2 } },
+                });
+                expect(errorMessage(result)).toContain('pages');
             });
 
             it('reads only the block matching the format', async () => {
@@ -1761,7 +1822,7 @@ for (const era of ERAS) {
                 });
                 const error = inputError(result);
                 expect(error.code).toBe('NL.MCP.INPUT');
-                expect(error.message).toMatch(/^Invalid pdf\.pageSize "bogus": /);
+                expect(error.message).toMatch(/^Invalid pdf\.pageSize "bogus"\. Expected one of: /);
             });
 
             it('names pptx.margin in the input error for a bad margin', async () => {

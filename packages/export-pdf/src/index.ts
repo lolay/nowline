@@ -37,25 +37,40 @@ import { PassThrough } from 'node:stream';
 import SVGtoPDF from '@kittl/svg-to-pdfkit';
 import type {
     ExportInputs,
+    MarginSides,
+    PageMargin,
+    PageSize,
     PdfOrientation,
     PdfPageSize,
     ResolvedFontPair,
 } from '@nowline/export-core';
 import {
     fitContent,
+    MarginParseError,
+    parseMargin,
     parsePageSize,
     type ResolvedPage,
     resolvePage,
+    toPdfPageSize,
+    uniformMargin,
     validateMargin,
 } from '@nowline/export-core';
 import { resolveFonts } from '@nowline/export-core/fonts/node';
 import PDFDocument from 'pdfkit';
 
 export interface PdfOptions {
-    pageSize?: PdfPageSize | string;
+    /**
+     * A PDF page size, parsed or as `--page-size` takes it. A PowerPoint name
+     * or ratio is an error. Default letter.
+     */
+    pageSize?: PageSize | string;
     orientation?: PdfOrientation;
-    /** Page margin in PDF points. Default 36 (½ inch). */
-    marginPt?: number;
+    /**
+     * Page margin: four sides in points, or a string in the `--margin` grammar
+     * (1 to 4 lengths, `1in,0.5in`). A named PowerPoint margin is an error.
+     * Default 36 pt (½ inch) on every side.
+     */
+    margin?: PageMargin | string;
     fonts?: ResolvedFontPair;
     /** Author baked into the PDF Info dict. */
     author?: string;
@@ -71,20 +86,63 @@ export interface PdfOptions {
      * paths should leave compression enabled.
      */
     compress?: boolean;
+    /**
+     * A paged export (specs/paged-export.md D6): the scale every page draws
+     * at, from `planPages`. With it, each SVG is one page, top-aligned in the
+     * printable area and centered across it. Ignored for a single SVG.
+     */
+    pagedScale?: number;
+}
+
+/** The page a paged export packs into: its size and the printable area inside the margins. */
+export interface PdfPageGeometry {
+    page: ResolvedPage;
+    margin: MarginSides;
+    printableWidthPt: number;
+    printableHeightPt: number;
+}
+
+/**
+ * The page `exportPdf` draws a roadmap of `content` size on (in px, which
+ * print as points), for `planPages`. Throws on a page size, orientation or
+ * margin `exportPdf` would reject.
+ */
+export function pdfPageGeometry(
+    content: { width: number; height: number },
+    options: Pick<PdfOptions, 'pageSize' | 'orientation' | 'margin'> = {},
+): PdfPageGeometry {
+    const { pageSize, orientation, margin } = resolvePageOptions(options);
+    const page = resolvePage({
+        pageSize,
+        orientation,
+        contentWidthPt: content.width,
+        contentHeightPt: content.height,
+        margin,
+    });
+    validateMargin(margin, page);
+    return {
+        page,
+        margin,
+        printableWidthPt: page.widthPt - (margin.left + margin.right),
+        printableHeightPt: page.heightPt - (margin.top + margin.bottom),
+    };
 }
 
 interface ResolvedPdfOptions {
     pageSize: PdfPageSize;
     orientation: PdfOrientation;
-    marginPt: number;
+    margin: MarginSides;
     fonts: ResolvedFontPair;
 }
 
 export async function exportPdf(
     inputs: ExportInputs,
-    svg: string,
+    svgs: string | readonly string[],
     options: PdfOptions = {},
 ): Promise<Uint8Array> {
+    const pages = typeof svgs === 'string' ? [svgs] : svgs;
+    if (pages.length === 0) throw new TypeError('@nowline/export-pdf: no pages to export');
+    const svg = pages[0];
     const resolved = await resolveOptions(options);
 
     const page = resolvePage({
@@ -92,15 +150,15 @@ export async function exportPdf(
         orientation: resolved.orientation,
         contentWidthPt: inputs.model.width,
         contentHeightPt: inputs.model.height,
-        marginPt: resolved.marginPt,
+        margin: resolved.margin,
     });
-    validateMargin(resolved.marginPt, page);
+    validateMargin(resolved.margin, page);
 
     const fit = fitContent({
         page,
         contentWidthPt: inputs.model.width,
         contentHeightPt: inputs.model.height,
-        marginPt: resolved.marginPt,
+        margin: resolved.margin,
     });
 
     const today = inputs.today ?? new Date(Date.UTC(2026, 0, 5)); // deterministic Monday default
@@ -135,14 +193,7 @@ export async function exportPdf(
     doc.registerFont('Mono', monoBuffer, resolved.fonts.mono.face);
     doc.font('Sans');
 
-    doc.addPage({
-        size: [page.widthPt, page.heightPt],
-        margin: 0,
-    });
-
-    SVGtoPDF(doc, svg, fit.offsetX, fit.offsetY, {
-        width: inputs.model.width * fit.factor,
-        height: inputs.model.height * fit.factor,
+    const svgOptions = {
         preserveAspectRatio: 'xMidYMid meet',
         useCSS: false,
         assumePt: false,
@@ -151,9 +202,47 @@ export async function exportPdf(
             if (/mono|courier|consolas|menlo|monaco/i.test(family)) return 'Mono';
             return 'Sans';
         },
-    });
+    };
 
+    if (pages.length === 1) {
+        doc.addPage({
+            size: [page.widthPt, page.heightPt],
+            margin: 0,
+        });
+        SVGtoPDF(doc, svg, fit.offsetX, fit.offsetY, {
+            width: inputs.model.width * fit.factor,
+            height: inputs.model.height * fit.factor,
+            ...svgOptions,
+        });
+        return await streamToBytes(doc);
+    }
+
+    // Paged: one scale for every page, so a date sits at the same x on each;
+    // top-aligned, so the axis sits at the same y.
+    const k = options.pagedScale ?? fit.factor;
+    const m = resolved.margin;
+    const printableWidth = page.widthPt - (m.left + m.right);
+    for (const pageSvg of pages) {
+        const size = svgSize(pageSvg);
+        doc.addPage({ size: [page.widthPt, page.heightPt], margin: 0 });
+        SVGtoPDF(doc, pageSvg, m.left + (printableWidth - size.width * k) / 2, m.top, {
+            width: size.width * k,
+            height: size.height * k,
+            ...svgOptions,
+        });
+    }
     return await streamToBytes(doc);
+}
+
+/** The root `<svg>`'s `width` and `height`, in px. */
+function svgSize(svg: string): { width: number; height: number } {
+    const head = svg.slice(0, svg.indexOf('>'));
+    const read = (name: string): number => {
+        const match = new RegExp(`\\s${name}="([\\d.]+)"`).exec(head);
+        if (!match) throw new TypeError(`@nowline/export-pdf: page SVG has no ${name}`);
+        return Number(match[1]);
+    };
+    return { width: read('width'), height: read('height') };
 }
 
 function streamToBytes(doc: PDFKit.PDFDocument): Promise<Uint8Array> {
@@ -172,14 +261,34 @@ function streamToBytes(doc: PDFKit.PDFDocument): Promise<Uint8Array> {
 }
 
 async function resolveOptions(options: PdfOptions): Promise<ResolvedPdfOptions> {
+    const fonts = options.fonts ?? (await resolveFontsFor());
+    return { ...resolvePageOptions(options), fonts };
+}
+
+function resolvePageOptions(
+    options: Pick<PdfOptions, 'pageSize' | 'orientation' | 'margin'>,
+): Omit<ResolvedPdfOptions, 'fonts'> {
     const pageSize: PdfPageSize =
         typeof options.pageSize === 'string'
             ? parsePageSize(options.pageSize)
-            : (options.pageSize ?? { kind: 'preset', name: 'letter' });
+            : options.pageSize
+              ? toPdfPageSize(options.pageSize)
+              : { kind: 'preset', name: 'letter' };
     const orientation = options.orientation ?? 'auto';
-    const marginPt = options.marginPt ?? 36;
-    const fonts = options.fonts ?? (await resolveFontsFor());
-    return { pageSize, orientation, marginPt, fonts };
+    const margin = pdfMargin(options.margin);
+    return { pageSize, orientation, margin };
+}
+
+/** The margin as four sides; a named PowerPoint margin has no meaning on a page. */
+function pdfMargin(margin: PdfOptions['margin']): MarginSides {
+    if (margin === undefined) return uniformMargin(36);
+    const parsed = typeof margin === 'object' ? margin : parseMargin(margin, 'pdf');
+    if (typeof parsed === 'string') {
+        throw new MarginParseError(
+            `${parsed} is a PowerPoint margin; pdf takes 1 to 4 lengths (0.5in, or 1in,0.5in)`,
+        );
+    }
+    return parsed;
 }
 
 async function resolveFontsFor(): Promise<ResolvedFontPair> {

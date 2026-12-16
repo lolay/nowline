@@ -1,6 +1,6 @@
 # Paged export, config files and action flag parity
 
-Status: in progress 2026-12-15. PR 1 (#413) and PR 2 (#416) merged; PR 3 open. Owner: open questions answered 2026-12-15. Next: PR 3, then PR 4.
+Status: implemented 2026-12-16. PRs 1 to 3 (#413, #416, #418) merged; PR 4 open. Owner: open questions answered 2026-12-15. Next: the Owner's merge of PR 4, then r4.
 Review: waived for now by the Owner (2026-12-15). r4, an incremental review of `6a3c9d2..main`, runs after all four PRs have merged, at the Owner's call.
 Run branch: none yet.
 Budget: not set.
@@ -62,8 +62,8 @@ Chosen: not yet.
 |---|---|---|---|---|---|---|---|
 | 1 | #413 | `feature/m4.19-action-flag-parity` | `main` | pr1.s1-s2 | `[check]` | merged 2026-12-15 | root |
 | 2 | #416 | `feature/m4.19-config-keys` | `main` | pr2.s1-s4 | `[study]`: renames every config key and the MCP page arguments | merged 2026-12-15 | root |
-| 3 | - | `feature/m4.19-config-files` | `main` (after PR 2 merged) | pr3.s1-s4 | `[study]`: removes `.nowlinerc` | open | root |
-| 4 | - | `feature/m4.19-paged-export` | `main` after PR 3 | pr4.s1-s7 | `[study]`: visual, changes pptx goldens | planned | - |
+| 3 | #418 | `feature/m4.19-config-files` | `main` (after PR 2 merged) | pr3.s1-s4 | `[study]`: removes `.nowlinerc` | merged 2026-12-15 | root |
+| 4 | #419 | `feature/m4.19-paged-export` | `main` after PR 3 | pr4.s1-s7 | `[study]`: visual, changes pptx goldens | open | root |
 
 PRs 2 and 3 ship in the same release, so users migrate their config once; the release cut checks both are merged before tagging. PR 3 stacks on PR 2: merge `main` into PR 3 after PR 2's squash and get CI green on the retargeted base before offering it (the m4.18 lockfile gotcha). PR 1's lint lists `--config`, `--print-config` and `--init-config` nowhere, so PR 3 must add the `config` input and the two exceptions or `make lint` fails; that is the lint doing its job. PR 4 adds the `--pages` exception the same way.
 
@@ -200,6 +200,7 @@ One length grammar everywhere: a number with a unit `pt`, `in`, `mm`, `cm` or th
 
   `blank` is 0.5 in on every side at every size.
 - **The margin is validated after resolving,** as today: margins that leave no printable width or height are exit 2 naming `--margin`.
+- **As built (pr4.s2):** `widescreen` and the ratios resolve in points (`540 × W / H`), so `16:9` is exactly 960 × 540 pt and the default deck keeps its bytes, while a `13.333x7.5in` written out stays 959.976 pt as before. A fixed slide outside 1 to 56 in is caught when the value is parsed (so MCP and VS Code report it too), not only when the slide is laid out. A slide has no orientation: `layoutSlide` no longer turns a portrait `WxH` landscape, and `PptxOptions` has no `orientation`. On a `content` slide a named margin's fractions size the slide around the roadmap (slide width = content width / (1 − left − right)), with PowerPoint's fractions. A margin's names are case-insensitive, like units. With no paged `-f`, `--print-config effective` shows `--page-size` and `--margin` under each format whose grammar takes the value, and reports one neither takes. `get_capabilities` gains `pageSizes` and `margins`. A PDF page size that is no PDF form reads like the pptx one (`invalid --page-size "huge" for pdf. Expected ...`).
 
 ### D6. Pagination (PR 4)
 
@@ -497,6 +498,22 @@ Checks: integration tests for `--pages auto` writing several PDF pages for `test
 Regenerate the pptx entries in `hashes.json` and add the D10 cells; list every changed key in the PR body. Show the before and after from the real implementation for the pr4.s1 fixtures plus every other fixture whose pptx changed, per `AGENTS.md` (images under `specs/handoffs/paged-export-review/`, deleted in the PR's last commit). `specs/milestones.md`: mark m4.19 implemented. `specs/export-determinism.md`: the paged cells.
 
 Checks: `make ci` green on the canonical cell (the determinism legs run there).
+
+## Decision log
+
+- **2026-12-15, pr4.s1, the visual gate (Owner agreed).** Fixtures swapped from the step text: `examples/platform-2026.nowline` doesn't split as a letter PDF at the 6 pt floor, so the gate showed `tests/size-and-capacity.nowline` as PDF (1 page at 5.4 pt becomes 2 at 9.5 pt) and `platform-2026` as pptx with `title-and-content` (1 slide at 5.1 pt becomes several at 8.3 pt). The Owner asked for the continued lane's label to repeat, flagged as continued without taking room that would bump a bar.
+- **The continuation flag is a line style, not text.** A continued lane repeats its frame tab at the top of the slice at exactly its first-page size, with its owner, capacity badge and footnote numbers. What says "continued" is that the tab's outline is dashed, as is the lane band's edge at the break on both pages (`PAGE_BREAK_DASH`). The localized ` (continued)` / ` (suite)` goes in the tab's accessible name (a `<title>`, which pptx keeps as the shape's alt text), not in the drawing. This replaces D6's "the title followed by a localized ` (continued)`", which would widen the tab. A small notch on the tab was tried first and dropped: at slide size it read as a speech-bubble pointer.
+- **Repeated tabs take vertical room only when they would land on content.** A continuation slice moves down by just enough for the stacked tabs (outermost lane first) to clear the first bar under their x-range; usually that is zero, because bars start right of the tab column.
+- **Cut level preference fills half a page.** Inside a block, a cut that breaks less (between nested lanes, then outside containers) wins only when it fills at least half the space left on the page (`LEVEL_PREFERENCE_FILL`); otherwise the lowest cut of any level does. Strict preference left most of a page empty: platform-2026's first slide would hold only "Auth refactor" because the only cut outside the parallel sits just below it.
+- **A width-limited split must grow the text by 20 %** (`MIN_SPLIT_GAIN`). D6 step 4 drew every page of a too-wide roadmap at the width fit, even when one page already drew within a few percent of it: `tests/nested-both-headers.nowline` (1,700 px wide) went to 2 slides for 5 % larger text. Now it stays one slide with the width notice, so D10's predicted 5 changed pptx cells are 4 (`platform-2026`, `platform-2026-dark`, `waves`, `weekends-show`).
+- **A container's header stays with its first row.** A cut between a group's or parallel's header (title, bracket) and its first row of children left the header alone at a page's foot; the header's solid span now runs to the bottom of the first row, and the corpus test checks it.
+- **The gap above the footnote panel is drawn only on a page with footnotes.** Other pages close up to the attribution.
+- **The approved mockup's slide count was off by one.** Its third slide ran about 30 px into the bottom margin, hidden by `title-and-content`'s deep bottom inset. The implementation measures it: platform-2026 at 16:9 `title-and-content` is 3 lane slides at 8.2 pt plus a footnotes slide.
+- **`paginate(model, { pageHeightPx, locale })`,** not a body height: layout owns the head and foot band heights (`pageBands`), so the caller passes the page height at the chosen scale.
+- **Include regions, as built:** a region taller than a page breaks like a lane; its chrome (label tab and badge) draws at the slice's top on the continuation; its marker row stays on its first slice rather than repeating (D6 asked for a repeat; no fixture has a region taller than a page, so this waits for one); its dashed border closes at the cut.
+- **A footnote panel taller than a page** splits between entries, each part repeating the panel's "Footnotes" header, with a notice.
+- **pptx media is shared by bytes:** the N-slide packaging gives one media part per distinct image (extension and bytes), referenced from each slide that draws it; within one slide, two draws of the same bytes now share a part too. No fixture changes.
+- **pr4.s6, `pages` on each surface.** The CLI and the config parse `1` from the number (YAML) or the string (the flag) and `auto` in any case; anything else is `nowline: invalid --pages "2". Expected 1 or auto.` MCP's schema takes exactly `1` or `"auto"` (a string `"1"` is a schema error), and `get_capabilities` lists them as `pages: { pdf: [1, "auto"] }`, with no pptx key because pptx has no such option. VS Code's `nowline.export.pdf.pages` is a string enum (`"1"`, `"auto"`) so the settings UI shows a dropdown; it parses through the same spec. A top-level `pages:` gets D1's message naming both blocks, though only `pdf:` takes it; `pptx: pages` is the unknown-key error listing `page-size, margin`.
 
 ## Defer
 

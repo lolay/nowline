@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:ad6844cab3a0c7f51a4304d8ea0a5ae5990703ca17b63476e729bcb049c47dfc
+.\" translated-from: nowline.1 sha256:0884f3477f991a6baa0a9159fdc5ef689196985226a9ef7a5421144918be220f
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -500,19 +500,39 @@ ou par l'extension de
 Une option de page donnée avec un autre format donne le code de sortie 2.
 .Bl -tag -width Fl
 .It Fl -page-size Ar taille
-Taille de page PDF et de diapositive PowerPoint\ : préréglage
-.Pq Sy letter , legal , tabloid , ledger , a1 No \(en Sy a5 , b3 No \(en Sy b5 ,
+Taille de page PDF\ : un préréglage
+.Pq Sy letter No (par défaut), Sy legal , tabloid , ledger , a1 No \(en Sy a5 , b3 No \(en Sy b5 ,
 .Sy content
-pour ajustement automatique, ou
-.Sy LxH Ns Em unité
-pour une taille personnalisée (p.\ ex.
-.Sy 8.5x11in , 210x297mm ) .
-Par défaut\ :
-.Sy letter
-pour PDF,
-.Sy 13.333x7.5in
-pour PowerPoint, dont les diapositives doivent mesurer de 1 à 56 pouces
-dans chaque sens (sinon code de sortie 2).
+pour une page à la taille de la feuille de route, ou
+.Sy LxH
+avec une unité
+.Pq Sy 8.5x11in , 210x297mm .
+Taille de diapositive PowerPoint\ :
+.Sy widescreen
+ou
+.Sy 16:9
+(par défaut, 13.333x7.5in),
+.Sy standard
+ou
+.Sy 4:3
+(10x7.5in),
+.Sy 16:10 ,
+.Sy google
+(10x5.625in), tout rapport
+.Sy L:H
+ou décimal à 7.5in de haut,
+.Sy LxH
+avec une unité, ou
+.Sy content .
+Une diapositive n'a pas d'orientation et doit mesurer de 1 à 56 pouces dans
+chaque sens.
+Un rapport ou un nom de diapositive pour PDF, ou un préréglage PDF pour
+PowerPoint, donne le code de sortie 2 et liste les formes que le format accepte.
+Les unités sont
+.Sy pt , in , mm , cm
+et
+.Sy px
+(96 par pouce).
 .It Fl -orientation Ar nom
 Orientation PDF\ :
 .Sy portrait | landscape | auto .
@@ -520,14 +540,37 @@ Par défaut\ :
 .Sy auto .
 Avec une sortie PowerPoint, code de sortie 2\ : une diapositive prend sa forme de
 .Fl -page-size .
-.It Fl -margin Ar longueur
-Marge de page PDF et PowerPoint.
-Les nombres seuls sont en points\ ; les suffixes
-.Pq Sy in , mm , cm
-sont acceptés.
-Par défaut\ :
-.Sy 36pt
-(1/2 pouce).
+.It Fl -margin Ar marge
+1 à 4 longueurs dans l'ordre CSS (haut, droite, bas, gauche), séparées par des
+virgules\ :
+.Sy 0.5in
+pour tous les côtés,
+.Sy 1in,0.5in
+pour le haut et le bas puis les côtés.
+Unités
+.Sy pt , in , mm , cm , px \ ;
+un nombre seul est en points\ ; zéro est accepté.
+Par défaut pour PDF\ :
+.Sy 0.5in .
+PowerPoint accepte aussi
+.Sy blank
+(par défaut, 0.5in de chaque côté),
+.Sy title-and-content
+ou
+.Sy title-only \ :
+la zone de contenu des mises en page par défaut de PowerPoint, ou de Google
+Slides sur une diapositive
+.Sy google .
+.It Fl -pages Ar n
+Nombre de pages PDF\ :
+.Sy 1
+(par défaut) tient la feuille de route sur une page\ ;
+.Sy auto
+répartit une feuille de route haute sur plusieurs pages, entre les couloirs,
+quand son texte serait imprimé sous 6\ pt, chaque page répétant l'axe des dates.
+Une sortie PowerPoint se répartit toujours sur plusieurs diapositives quand le
+texte d'une diapositive tomberait sous 8\ pt\ ; avec elle, cette option donne
+le code de sortie 2.
 .It Fl -font-sans Ar réf
 Police sans-serif pour PNG/PDF\ : chemin TTF/OTF, ou alias
 .Pq Sy sf , helvetica , dejavu , ... .
@@ -798,9 +841,10 @@ Les options de page se placent sous le format auquel elles s'appliquent, et ne s
 .Sy pdf :
 avec
 .Sy page-size ,
-.Sy orientation
+.Sy orientation ,
+.Sy margin
 et
-.Sy margin ,
+.Sy pages ,
 et
 .Sy pptx :
 avec
@@ -930,6 +974,11 @@ machines\ :
 .Bd -literal -offset indent
 nowline feuille.nowline -f pdf --page-size a4 \\
     --orientation landscape --margin 0.5in --headless
+.Ed
+.Pp
+Une feuille de route haute en PDF de plusieurs pages lisibles\ :
+.Bd -literal -offset indent
+nowline feuille.nowline -f pdf --pages auto
 .Ed
 .Pp
 Lire les erreurs et diagnostics en français tout en produisant

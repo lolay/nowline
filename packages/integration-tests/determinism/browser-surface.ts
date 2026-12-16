@@ -121,6 +121,7 @@ export async function exportBrowser(
         theme: fixture.theme,
         fonts: await browserFonts(),
         pngScale: GATE_PNG_SCALE,
+        ...(fixture.pages ? { pages: fixture.pages } : {}),
     };
     return exportDocument(source, format, inputs, createBrowserHost());
 }

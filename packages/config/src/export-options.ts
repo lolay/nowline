@@ -8,12 +8,21 @@
 // keeps them under the format's block (`pdf: page-size`, `pptx: margin`), and
 // a surface reads the block of the format it exports with `pageOptionSpecs`.
 
-import { lengthToPoints, type PdfOrientation, parseLength } from '@nowline/export-core';
+import {
+    MarginParseError,
+    type PageMargin,
+    type PageSize,
+    PageSizeParseError,
+    type PdfOrientation,
+    type PptxPageSize,
+    parseMargin,
+    parsePptxPageSize,
+} from '@nowline/export-core';
 import {
     type OptionParse,
     type OptionSpec,
+    pageSizeFailure,
     SURFACE_OPTION_SPECS,
-    type SurfaceOptionSpecs,
 } from './surface-options.js';
 
 export type { PdfOrientation };
@@ -30,7 +39,7 @@ export function isPageFormat(format: string): format is PageFormat {
 
 /** The keys each format's block takes, in the order they are documented. */
 export const PAGE_KEYS: Readonly<Record<PageFormat, readonly string[]>> = {
-    pdf: ['page-size', 'orientation', 'margin'],
+    pdf: ['page-size', 'orientation', 'margin', 'pages'],
     pptx: ['page-size', 'margin'],
 };
 
@@ -52,50 +61,83 @@ function parseOrientation(raw: unknown): OptionParse<PdfOrientation> {
     return { ok: false, detail: 'must be an orientation', expected: PDF_ORIENTATIONS };
 }
 
-function parseMargin(raw: unknown): OptionParse<number> {
+/** What `--pages` and `pdf: pages` take: one page, or as many as the text needs. */
+export type PdfPages = 'auto' | 1;
+export const PDF_PAGES: readonly string[] = ['1', 'auto'];
+
+// `1` arrives as the number from YAML and MCP, and as the string from the flag.
+function parsePages(raw: unknown): OptionParse<PdfPages> {
+    if (raw === '' || raw === undefined) return { ok: true, value: undefined };
+    if (raw === 1 || raw === '1') return { ok: true, value: 1 };
+    if (typeof raw === 'string' && raw.toLowerCase() === 'auto') return { ok: true, value: 'auto' };
+    return { ok: false, detail: 'must be 1 or auto', expected: PDF_PAGES };
+}
+
+/**
+ * A margin in `format`'s grammar (specs/paged-export.md D5): 1 to 4 lengths,
+ * and for pptx a named margin. A number is points on every side; YAML and
+ * JSON hand the config one over as a number, and MCP takes one.
+ */
+function marginParser(format: PageFormat): (raw: unknown) => OptionParse<PageMargin> {
+    return (raw) => {
+        if (raw === '') return { ok: true, value: undefined };
+        try {
+            const input = typeof raw === 'number' ? raw : String(raw);
+            return { ok: true, value: parseMargin(input, format) };
+        } catch (err) {
+            if (!(err instanceof MarginParseError)) throw err;
+            return { ok: false, detail: err.message };
+        }
+    };
+}
+
+function parsePptxPageSizeOption(raw: unknown): OptionParse<PptxPageSize> {
     if (raw === '') return { ok: true, value: undefined };
-    // A bare number is points; YAML and JSON hand the config one over as a number.
-    if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) {
-        return { ok: true, value: raw };
-    }
-    const text = String(raw);
-    if (/^\d+(?:\.\d+)?$/.test(text)) return { ok: true, value: Number(text) };
     try {
-        return { ok: true, value: lengthToPoints(parseLength(text)) };
+        return { ok: true, value: parsePptxPageSize(String(raw)) };
     } catch (err) {
-        return { ok: false, detail: err instanceof Error ? err.message : String(err) };
+        if (!(err instanceof PageSizeParseError)) throw err;
+        return pageSizeFailure(err);
     }
 }
 
 /** How `--orientation` and `pdf: orientation` are read. */
 export const ORIENTATION_PARSE = parseOrientation;
-/** How `--margin` and a block's `margin` are read: points. */
-export const MARGIN_PARSE = parseMargin;
+/** How `--pages` and `pdf: pages` are read: `1` (a number or a string) or `auto`. */
+export const PAGES_PARSE = parsePages;
+/** How `--margin` and a block's `margin` are read, per format: four sides in points, or a pptx name. */
+export const MARGIN_PARSE: Readonly<Record<PageFormat, (raw: unknown) => OptionParse<PageMargin>>> =
+    Object.freeze({ pdf: marginParser('pdf'), pptx: marginParser('pptx') });
 
-/** The page options of one format. `orientation` is PDF's only. */
+/** The page options of one format. `orientation` and `pages` are PDF's only. */
 export interface PageOptionSpecs {
-    pageSize: SurfaceOptionSpecs['pageSize'];
+    /** A PDF page size for `pdf`, a PowerPoint slide size for `pptx`. */
+    pageSize: OptionSpec<PageSize>;
     orientation?: OptionSpec<PdfOrientation>;
-    /** Page margin in points. */
-    margin: OptionSpec<number>;
+    /** Four sides in points; for pptx also a named margin. */
+    margin: OptionSpec<PageMargin>;
+    /** PDF: one page (`1`), or `auto` to split; pptx always splits when it must. */
+    pages?: OptionSpec<PdfPages>;
 }
 
 const PAGE_OPTION_SPECS: Readonly<Record<PageFormat, Readonly<PageOptionSpecs>>> = {
     pdf: Object.freeze({
         pageSize: { rcKey: 'pdf.page-size', parse: SURFACE_OPTION_SPECS.pageSize.parse },
         orientation: { rcKey: 'pdf.orientation', parse: parseOrientation },
-        margin: { rcKey: 'pdf.margin', parse: parseMargin },
+        margin: { rcKey: 'pdf.margin', parse: MARGIN_PARSE.pdf },
+        pages: { rcKey: 'pdf.pages', parse: parsePages },
     }),
     pptx: Object.freeze({
-        pageSize: { rcKey: 'pptx.page-size', parse: SURFACE_OPTION_SPECS.pageSize.parse },
-        margin: { rcKey: 'pptx.margin', parse: parseMargin },
+        pageSize: { rcKey: 'pptx.page-size', parse: parsePptxPageSizeOption },
+        margin: { rcKey: 'pptx.margin', parse: MARGIN_PARSE.pptx },
     }),
 };
 
 /**
  * The page option specs of `format`, reading that format's config block. Pass
  * them to `resolveOptions` and `rcLayer` like any other table; the flag layer
- * supplies `--page-size`, `--orientation` and `--margin` under the same keys.
+ * supplies `--page-size`, `--orientation`, `--margin` and `--pages` under the
+ * same keys.
  */
 export function pageOptionSpecs(format: PageFormat): Readonly<PageOptionSpecs> {
     return PAGE_OPTION_SPECS[format];

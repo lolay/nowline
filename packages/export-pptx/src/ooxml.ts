@@ -1,8 +1,11 @@
-// The fixed OOXML parts of a one-slide deck, as string templates.
+// The OOXML parts of an N-slide deck, as string templates.
 //
-// Spec: specs/pptx-export.md § Design > Packaging. Everything here is a pure
-// function of its arguments: no clock, no locale, no randomness. The slide's
-// shape tree comes from `translate.ts`; this file knows nothing about SVG.
+// Spec: specs/pptx-export.md § Design > Packaging, and specs/paged-export.md
+// D7 for N slides. Everything here is a pure function of its arguments: no
+// clock, no locale, no randomness. Each slide's shape tree comes from
+// `translate.ts`; this file knows nothing about SVG. With one slide (every
+// `slideCount` defaults to 1) the parts are byte-identical to the one-slide
+// deck the exporter wrote before N slides.
 
 const DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 
@@ -50,39 +53,73 @@ function relationships(items: readonly Relationship[]): string {
     return `${DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${body}</Relationships>`;
 }
 
-/** Every part's path (no leading slash) in the order the zip stores them. */
-export const PART_ORDER = [
-    '[Content_Types].xml',
-    '_rels/.rels',
-    'docProps/core.xml',
-    'docProps/app.xml',
-    'ppt/presentation.xml',
-    'ppt/_rels/presentation.xml.rels',
-    'ppt/slideMasters/slideMaster1.xml',
-    'ppt/slideMasters/_rels/slideMaster1.xml.rels',
-    'ppt/slideLayouts/slideLayout1.xml',
-    'ppt/slideLayouts/_rels/slideLayout1.xml.rels',
-    'ppt/slides/slide1.xml',
-    'ppt/slides/_rels/slide1.xml.rels',
-    'ppt/theme/theme1.xml',
-    'ppt/presProps.xml',
-    'ppt/viewProps.xml',
-    'ppt/tableStyles.xml',
-] as const;
+/** `ppt/slides/slide<n>.xml`: slide `n`, counted from 1. */
+export function slidePartPath(n: number): string {
+    return `ppt/slides/slide${n}.xml`;
+}
 
-/** Parts that carry an `Override` content type, in `PART_ORDER` order. */
-const OVERRIDES: ReadonlyArray<readonly [string, string]> = [
-    ['/docProps/core.xml', 'application/vnd.openxmlformats-package.core-properties+xml'],
-    ['/docProps/app.xml', 'application/vnd.openxmlformats-officedocument.extended-properties+xml'],
-    ['/ppt/presentation.xml', `${CT}presentation.main+xml`],
-    ['/ppt/slideMasters/slideMaster1.xml', `${CT}slideMaster+xml`],
-    ['/ppt/slideLayouts/slideLayout1.xml', `${CT}slideLayout+xml`],
-    ['/ppt/slides/slide1.xml', `${CT}slide+xml`],
-    ['/ppt/theme/theme1.xml', 'application/vnd.openxmlformats-officedocument.theme+xml'],
-    ['/ppt/presProps.xml', `${CT}presProps+xml`],
-    ['/ppt/viewProps.xml', `${CT}viewProps+xml`],
-    ['/ppt/tableStyles.xml', `${CT}tableStyles+xml`],
-];
+/** `ppt/slides/_rels/slide<n>.xml.rels`: slide `n`'s relationships. */
+export function slideRelsPartPath(n: number): string {
+    return `ppt/slides/_rels/slide${n}.xml.rels`;
+}
+
+function assertSlideCount(slideCount: number): void {
+    if (!Number.isInteger(slideCount) || slideCount < 1) {
+        throw new RangeError(`slide count must be a positive integer, got ${slideCount}`);
+    }
+}
+
+/**
+ * Every fixed part's path (no leading slash) in the order the zip stores
+ * them: each slide and its rels, in slide order, sit after the layout parts.
+ * Media parts follow these.
+ */
+export function partOrder(slideCount = 1): string[] {
+    assertSlideCount(slideCount);
+    const slides: string[] = [];
+    for (let n = 1; n <= slideCount; n++) slides.push(slidePartPath(n), slideRelsPartPath(n));
+    return [
+        '[Content_Types].xml',
+        '_rels/.rels',
+        'docProps/core.xml',
+        'docProps/app.xml',
+        'ppt/presentation.xml',
+        'ppt/_rels/presentation.xml.rels',
+        'ppt/slideMasters/slideMaster1.xml',
+        'ppt/slideMasters/_rels/slideMaster1.xml.rels',
+        'ppt/slideLayouts/slideLayout1.xml',
+        'ppt/slideLayouts/_rels/slideLayout1.xml.rels',
+        ...slides,
+        'ppt/theme/theme1.xml',
+        'ppt/presProps.xml',
+        'ppt/viewProps.xml',
+        'ppt/tableStyles.xml',
+    ];
+}
+
+/** The one-slide deck's 16 fixed parts, in zip order. */
+export const PART_ORDER: readonly string[] = Object.freeze(partOrder(1));
+
+/** Parts that carry an `Override` content type, in `partOrder` order. */
+function overrides(slideCount: number): Array<readonly [string, string]> {
+    const slides: Array<readonly [string, string]> = [];
+    for (let n = 1; n <= slideCount; n++) slides.push([`/${slidePartPath(n)}`, `${CT}slide+xml`]);
+    return [
+        ['/docProps/core.xml', 'application/vnd.openxmlformats-package.core-properties+xml'],
+        [
+            '/docProps/app.xml',
+            'application/vnd.openxmlformats-officedocument.extended-properties+xml',
+        ],
+        ['/ppt/presentation.xml', `${CT}presentation.main+xml`],
+        ['/ppt/slideMasters/slideMaster1.xml', `${CT}slideMaster+xml`],
+        ['/ppt/slideLayouts/slideLayout1.xml', `${CT}slideLayout+xml`],
+        ...slides,
+        ['/ppt/theme/theme1.xml', 'application/vnd.openxmlformats-officedocument.theme+xml'],
+        ['/ppt/presProps.xml', `${CT}presProps+xml`],
+        ['/ppt/viewProps.xml', `${CT}viewProps+xml`],
+        ['/ppt/tableStyles.xml', `${CT}tableStyles+xml`],
+    ];
+}
 
 /** `Default` content types for the media extensions a deck uses, in this fixed order. */
 const MEDIA_TYPES: ReadonlyArray<readonly [string, string]> = [
@@ -90,18 +127,22 @@ const MEDIA_TYPES: ReadonlyArray<readonly [string, string]> = [
     ['jpeg', 'image/jpeg'],
 ];
 
-export function contentTypesXml(mediaExtensions: ReadonlySet<string> = new Set()): string {
+export function contentTypesXml(
+    mediaExtensions: ReadonlySet<string> = new Set(),
+    slideCount = 1,
+): string {
+    assertSlideCount(slideCount);
     const media = MEDIA_TYPES.filter(([ext]) => mediaExtensions.has(ext))
         .map(([ext, type]) => `<Default Extension="${ext}" ContentType="${type}"/>`)
         .join('');
-    const overrides = OVERRIDES.map(
-        ([part, type]) => `<Override PartName="${part}" ContentType="${type}"/>`,
-    ).join('');
+    const parts = overrides(slideCount)
+        .map(([part, type]) => `<Override PartName="${part}" ContentType="${type}"/>`)
+        .join('');
     return (
         `${DECL}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
         `<Default Extension="xml" ContentType="application/xml"/>${media}` +
-        `${overrides}</Types>`
+        `${parts}</Types>`
     );
 }
 
@@ -134,18 +175,36 @@ export function coreXml(props: CoreProps): string {
     );
 }
 
-export function appXml(): string {
+// app.xml carries no `TitlesOfParts`/`HeadingPairs`, so `Slides` is the only
+// count in it.
+export function appXml(slideCount = 1): string {
+    assertSlideCount(slideCount);
     return (
         `${DECL}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">` +
-        '<Application>nowline</Application><Slides>1</Slides></Properties>'
+        `<Application>nowline</Application><Slides>${slideCount}</Slides></Properties>`
     );
 }
 
-export function presentationXml(slideWidthEmu: number, slideHeightEmu: number): string {
+/** `presentation.xml.rels` id of slide `n`: rId1 is the master, so slide n is rId(n + 1). */
+function slideRelId(n: number): string {
+    return `rId${n + 1}`;
+}
+
+export function presentationXml(
+    slideWidthEmu: number,
+    slideHeightEmu: number,
+    slideCount = 1,
+): string {
+    assertSlideCount(slideCount);
+    // Slide ids start at 256, the lowest ST_SlideId allows.
+    let sldIds = '';
+    for (let n = 1; n <= slideCount; n++) {
+        sldIds += `<p:sldId id="${255 + n}" r:id="${slideRelId(n)}"/>`;
+    }
     return (
         `${DECL}<p:presentation ${NS_ALL}>` +
         '<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>' +
-        '<p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst>' +
+        `<p:sldIdLst>${sldIds}</p:sldIdLst>` +
         `<p:sldSz cx="${slideWidthEmu}" cy="${slideHeightEmu}"/>` +
         '<p:notesSz cx="6858000" cy="9144000"/>' +
         '<p:defaultTextStyle><a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr></p:defaultTextStyle>' +
@@ -153,15 +212,28 @@ export function presentationXml(slideWidthEmu: number, slideHeightEmu: number): 
     );
 }
 
-export function presentationRelsXml(): string {
-    return relationships([
+/**
+ * rId1 is the master, rId2 to rId(N + 1) the slides in order, then presProps,
+ * viewProps, theme and tableStyles.
+ */
+export function presentationRelsXml(slideCount = 1): string {
+    assertSlideCount(slideCount);
+    const items: Relationship[] = [
         { id: 'rId1', type: `${R}slideMaster`, target: 'slideMasters/slideMaster1.xml' },
-        { id: 'rId2', type: `${R}slide`, target: 'slides/slide1.xml' },
-        { id: 'rId3', type: `${R}presProps`, target: 'presProps.xml' },
-        { id: 'rId4', type: `${R}viewProps`, target: 'viewProps.xml' },
-        { id: 'rId5', type: `${R}theme`, target: 'theme/theme1.xml' },
-        { id: 'rId6', type: `${R}tableStyles`, target: 'tableStyles.xml' },
-    ]);
+    ];
+    for (let n = 1; n <= slideCount; n++) {
+        items.push({ id: slideRelId(n), type: `${R}slide`, target: `slides/slide${n}.xml` });
+    }
+    const tail: Array<readonly [string, string]> = [
+        ['presProps', 'presProps.xml'],
+        ['viewProps', 'viewProps.xml'],
+        ['theme', 'theme/theme1.xml'],
+        ['tableStyles', 'tableStyles.xml'],
+    ];
+    for (const [type, target] of tail) {
+        items.push({ id: `rId${items.length + 1}`, type: `${R}${type}`, target });
+    }
+    return relationships(items);
 }
 
 const EMPTY_SP_TREE =
@@ -221,6 +293,152 @@ export function slideRelsXml(extra: ReadonlyArray<Relationship> = []): string {
         { id: 'rId1', type: `${R}slideLayout`, target: '../slideLayouts/slideLayout1.xml' },
         ...extra,
     ]);
+}
+
+/** A media part: its zip path and bytes. */
+export interface MediaPart {
+    /** `ppt/media/image<N>.<ext>`. */
+    path: string;
+    bytes: Uint8Array;
+}
+
+/**
+ * The deck's media parts, shared by every slide. `add` returns the part path
+ * for the bytes, writing a new `ppt/media/image<N>.<ext>` (N from 1, in
+ * first-occurrence order) only for bytes and an extension not added before:
+ * a logo repeated on every page is one part that each slide's rels point to.
+ */
+export interface MediaStore {
+    add(bytes: Uint8Array, ext: string): string;
+    /** In first-occurrence order: the zip stores them after the fixed parts. */
+    readonly parts: readonly MediaPart[];
+    /** Drives `contentTypesXml`'s media `Default`s. */
+    readonly extensions: ReadonlySet<string>;
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+}
+
+export function createMediaStore(): MediaStore {
+    const parts: MediaPart[] = [];
+    const extensions = new Set<string>();
+    // Candidates by extension and length; bytes are compared only within one.
+    const buckets = new Map<string, MediaPart[]>();
+    return {
+        parts,
+        extensions,
+        add(bytes, ext) {
+            const key = `${ext}:${bytes.length}`;
+            const bucket = buckets.get(key) ?? [];
+            const found = bucket.find((m) => sameBytes(m.bytes, bytes));
+            if (found) return found.path;
+            const part = { path: `ppt/media/image${parts.length + 1}.${ext}`, bytes };
+            bucket.push(part);
+            buckets.set(key, bucket);
+            parts.push(part);
+            extensions.add(ext);
+            return part.path;
+        },
+    };
+}
+
+/**
+ * One slide's relationships after its layout (rId1), for `slideRelsXml`. The
+ * translator's `linkRel` and `imageRel` callbacks are `link` and `image`: ids
+ * run from rId2 on one counter, in first-occurrence order, one per distinct
+ * hyperlink URL and one per distinct media part (images go through the deck's
+ * shared `MediaStore`).
+ */
+export interface SlideRels {
+    link(url: string): string;
+    image(bytes: Uint8Array, ext: string): string;
+    readonly items: readonly Relationship[];
+}
+
+export function createSlideRels(media: MediaStore): SlideRels {
+    const items: Relationship[] = [];
+    const links = new Map<string, string>();
+    const images = new Map<string, string>();
+    const next = (): string => `rId${items.length + 2}`;
+    return {
+        items,
+        link(url) {
+            let id = links.get(url);
+            if (id === undefined) {
+                id = next();
+                links.set(url, id);
+                items.push({ id, type: REL_TYPE.hyperlink, target: url, mode: 'External' });
+            }
+            return id;
+        },
+        image(bytes, ext) {
+            const path = media.add(bytes, ext);
+            let id = images.get(path);
+            if (id === undefined) {
+                id = next();
+                images.set(path, id);
+                // From ppt/slides/: ppt/media/x is ../media/x.
+                items.push({ id, type: REL_TYPE.image, target: `../${path.slice(4)}` });
+            }
+            return id;
+        },
+    };
+}
+
+/** One slide's content: what `slideXml` and `slideRelsXml` take. */
+export interface DeckSlide {
+    shapesXml: string;
+    background: string | undefined;
+    /** Relationships from rId2 on (`SlideRels.items`). */
+    rels: readonly Relationship[];
+}
+
+export interface Deck {
+    core: CoreProps;
+    /** One size for every slide (`p:sldSz` is presentation-wide). */
+    slideWidthEmu: number;
+    slideHeightEmu: number;
+    /** At least one, in deck order. */
+    slides: readonly DeckSlide[];
+    /** The deck's shared media (`createMediaStore`); omitted for none. */
+    media?: Pick<MediaStore, 'parts' | 'extensions'>;
+}
+
+/**
+ * Every part of the deck, keyed by zip path in zip order (`partOrder`, then
+ * the media parts): what `zipParts` takes.
+ */
+export function deckParts(deck: Deck): Record<string, string | Uint8Array> {
+    const n = deck.slides.length;
+    assertSlideCount(n);
+    const media = deck.media ?? { parts: [], extensions: new Set<string>() };
+    const slideParts: Record<string, string> = {};
+    deck.slides.forEach((slide, i) => {
+        slideParts[slidePartPath(i + 1)] = slideXml(slide.shapesXml, slide.background);
+        slideParts[slideRelsPartPath(i + 1)] = slideRelsXml(slide.rels);
+    });
+    const parts: Record<string, string | Uint8Array> = {
+        '[Content_Types].xml': contentTypesXml(media.extensions, n),
+        '_rels/.rels': rootRelsXml(),
+        'docProps/core.xml': coreXml(deck.core),
+        'docProps/app.xml': appXml(n),
+        'ppt/presentation.xml': presentationXml(deck.slideWidthEmu, deck.slideHeightEmu, n),
+        'ppt/_rels/presentation.xml.rels': presentationRelsXml(n),
+        'ppt/slideMasters/slideMaster1.xml': slideMasterXml(),
+        'ppt/slideMasters/_rels/slideMaster1.xml.rels': slideMasterRelsXml(),
+        'ppt/slideLayouts/slideLayout1.xml': slideLayoutXml(),
+        'ppt/slideLayouts/_rels/slideLayout1.xml.rels': slideLayoutRelsXml(),
+        ...slideParts,
+        'ppt/theme/theme1.xml': themeXml(),
+        'ppt/presProps.xml': presPropsXml(),
+        'ppt/viewProps.xml': viewPropsXml(),
+        'ppt/tableStyles.xml': tableStylesXml(),
+    };
+    for (const m of media.parts) parts[m.path] = m.bytes;
+    return parts;
 }
 
 function colorEntry(name: string, value: string): string {

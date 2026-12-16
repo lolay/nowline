@@ -190,7 +190,7 @@
                 "nowline.export.pdf.pageSize": {
                     "type": "string",
                     "default": "letter",
-                    "description": "PDF page size: a preset (letter, legal, tabloid, ledger, a1..a5, b3..b5), 'content' for auto-fit, or WxHunit for custom (e.g. 8.5x11in). Only a value you set counts: left at its default, Export defers to the `pdf: page-size` key of the config file, then letter."
+                    "description": "PDF page size: a preset (letter, legal, tabloid, ledger, a1..a5, b3..b5), 'content' for auto-fit, or WxH with a unit pt, in, mm, cm or px (e.g. 8.5x11in, 210x297mm). Only a value you set counts: left at its default, Export defers to the `pdf: page-size` key of the config file, then letter."
                 },
                 "nowline.export.pdf.orientation": {
                     "type": "string",
@@ -205,17 +205,30 @@
                 "nowline.export.pdf.margin": {
                     "type": "string",
                     "default": "36pt",
-                    "description": "PDF page margin. Bare numbers are points; length suffixes (in, mm, cm) are accepted (e.g. 36pt, 0.5in, 12mm). Only a value you set counts: left at its default, Export defers to the `pdf: margin` key of the config file, then 36pt."
+                    "description": "PDF page margin: 1 to 4 lengths in CSS order (top, right, bottom, left), comma-separated (e.g. 0.5in, or 1in,0.5in). Units pt, in, mm, cm, px; a bare number is points. Only a value you set counts: left at its default, Export defers to the `pdf: margin` key of the config file, then 36pt."
+                },
+                "nowline.export.pdf.pages": {
+                    "type": "string",
+                    "enum": [
+                        "1",
+                        "auto"
+                    ],
+                    "enumDescriptions": [
+                        "Fit the roadmap on one page.",
+                        "Split a tall roadmap between swimlanes when its text would print below 6 pt; every page repeats the date axis."
+                    ],
+                    "default": "1",
+                    "description": "PDF page count: 1 fits the roadmap on one page; auto splits a tall roadmap onto as many pages as keep its text at 6 pt or more. PowerPoint export always splits when a slide's text would fall below 8 pt. Only a value you set counts: left at its default, Export defers to the `pdf: pages` key of the config file, then 1."
                 },
                 "nowline.export.pptx.pageSize": {
                     "type": "string",
-                    "default": "13.333x7.5in",
-                    "description": "PowerPoint slide size: a PDF-style preset (letter, legal, tabloid, ledger, a1..a5, b3..b5), 'content' for auto-fit, or WxHunit for custom (e.g. 10x7.5in). A slide must be 1 to 56 in each way. Only a value you set counts: left at its default, Export defers to the `pptx: page-size` key of the config file, then 13.333x7.5in."
+                    "default": "widescreen",
+                    "description": "PowerPoint slide size: widescreen or 16:9 (13.333x7.5in), standard or 4:3 (10x7.5in), 16:10, google (10x5.625in), any W:H or decimal ratio at 7.5in tall, WxH with a unit (e.g. 10x7.5in), or 'content' for auto-fit. A slide must be 1 to 56 in each way; PDF presets such as letter are not slide sizes. Only a value you set counts: left at its default, Export defers to the `pptx: page-size` key of the config file, then widescreen."
                 },
                 "nowline.export.pptx.margin": {
                     "type": "string",
-                    "default": "36pt",
-                    "description": "PowerPoint slide margin. Bare numbers are points; length suffixes (in, mm, cm) are accepted (e.g. 36pt, 0.5in, 12mm). Only a value you set counts: left at its default, Export defers to the `pptx: margin` key of the config file, then 36pt."
+                    "default": "blank",
+                    "description": "PowerPoint slide margin: blank (0.5in on every side), title-and-content or title-only (the body area of PowerPoint's default layouts, or Google Slides' on a google slide), or 1 to 4 lengths in CSS order, comma-separated (e.g. 0.5in, or 1in,0.5in; units pt, in, mm, cm, px; a bare number is points). Only a value you set counts: left at its default, Export defers to the `pptx: margin` key of the config file, then blank."
                 },
                 "nowline.export.fonts.sans": {
                     "type": "string",

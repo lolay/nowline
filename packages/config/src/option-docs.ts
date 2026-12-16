@@ -24,8 +24,11 @@ export interface ConfigKeyDoc {
 
 const PDF_PRESETS = 'letter, legal, tabloid, ledger, a1-a5, b3-b5';
 const MARGIN_FORMS = [
-    'a length with a unit: pt, in, mm or cm (0.5in, 36pt, 12mm)',
-    'a bare number, in points (36)',
+    'one length for every side (0.5in)',
+    'two, top and bottom then the sides (1in,0.5in)',
+    'three, top, the sides, then bottom (1in,0.5in,0.75in)',
+    'four, top, right, bottom, left (1in,0.5in,0.75in,0.5in)',
+    'units pt, in, mm, cm or px, and a bare number is points (36); sides may mix units, and 0 is allowed',
 ];
 
 /** Every config key, in the order the generated file lists them. */
@@ -127,7 +130,7 @@ export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
         values: [
             `a preset: ${PDF_PRESETS}`,
             'content: one page sized to the roadmap',
-            'WxH with a unit: 8.5x11in, 210x297mm',
+            'WxH with a unit pt, in, mm, cm or px: 8.5x11in, 210x297mm',
         ],
         default: 'letter',
         sample: 'letter',
@@ -145,32 +148,54 @@ export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
     {
         key: 'pdf.margin',
         section: 'PDF',
-        description: 'Page margin on every side.',
+        description:
+            'Page margin: 1 to 4 lengths, comma-separated, in CSS order (top, right, bottom, left).',
         values: MARGIN_FORMS,
         default: '0.5in (36 pt)',
         sample: '0.5in',
         flag: '--margin',
     },
     {
+        key: 'pdf.pages',
+        section: 'PDF',
+        description:
+            'How many pages. auto splits a tall roadmap between swimlanes when its text would print below 6 pt; every page repeats the date axis. PowerPoint always splits below 8 pt.',
+        values: ['1: everything on one page', 'auto: as many pages as the text needs'],
+        default: '1',
+        sample: '1',
+        flag: '--pages',
+    },
+    {
         key: 'pptx.page-size',
         section: 'PowerPoint',
-        description: 'Slide size. A slide must be 1 to 56 in each way.',
+        description:
+            'Slide size. A slide has no orientation: its shape is the size as written. It must be 1 to 56 in each way.',
         values: [
-            `a preset: ${PDF_PRESETS}`,
+            'widescreen or 16:9 (13.333x7.5in)',
+            'standard or 4:3 (10x7.5in)',
+            '16:10 (12x7.5in)',
+            "google (10x5.625in, Google Slides' default)",
+            'any ratio W:H or decimal ratio, 7.5in tall (3:2, 1.43)',
+            'WxH with a unit (13.333x7.5in)',
             'content: one slide sized to the roadmap',
-            'WxH with a unit: 13.333x7.5in',
         ],
-        default: '13.333x7.5in (16:9)',
-        sample: '13.333x7.5in',
+        default: 'widescreen (13.333x7.5in)',
+        sample: 'widescreen',
         flag: '--page-size',
     },
     {
         key: 'pptx.margin',
         section: 'PowerPoint',
-        description: 'Slide margin on every side.',
-        values: MARGIN_FORMS,
-        default: '0.5in (36 pt)',
-        sample: '0.5in',
+        description:
+            "Slide margin: 1 to 4 lengths as for pdf, or a named margin. The named body areas follow PowerPoint's default layouts, or Google Slides' on a google slide.",
+        values: [
+            ...MARGIN_FORMS,
+            'blank: 0.5in on every side',
+            'title-and-content: the body area of the Title and Content layout',
+            "title-only: below the Title Only layout's title, down to the footers",
+        ],
+        default: 'blank (0.5in on every side)',
+        sample: 'blank',
         flag: '--margin',
     },
 ];

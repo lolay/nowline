@@ -8,10 +8,13 @@ export {
     ORIENTATION_PARSE,
     PAGE_FORMATS,
     PAGE_KEYS,
+    PAGES_PARSE,
     type PageFormat,
     type PageOptionSpecs,
     PDF_ORIENTATIONS,
+    PDF_PAGES,
     type PdfOrientation,
+    type PdfPages,
     pageOptionSpecs,
 } from './export-options.js';
 export {

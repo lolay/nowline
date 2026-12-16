@@ -7,6 +7,7 @@ export {
     type StageResult,
     stageRoadmap,
 } from './stage.js';
+export { PAGE_BREAK_DASH, renderPageSvgs } from './svg/page.js';
 export type {
     AssetBytes,
     AssetResolver,

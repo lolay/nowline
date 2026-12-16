@@ -43,26 +43,56 @@ lengthToPoints({ value: 0.5, unit: 'in' });  // 36
 lengthToPoints({ value: 12,  unit: 'pt' });  // 12
 ```
 
-Supported units: `pt`, `in`, `mm`, `cm`. Bare numbers parse as points.
+Supported units: `pt`, `in`, `mm`, `cm`, `px` (96 per inch, so 0.75 pt).
+`parseLength(text, { allowBareNumber: true, allowZero: true })` reads a bare
+number as points and accepts zero, as margins do.
 
-### PDF page sizing
+### Page sizes
 
 ```ts
-import { parsePageSize, resolvePage, fitContent } from '@nowline/export-core';
+import { parsePageSize, parsePptxPageSize, resolvePage, fitContent } from '@nowline/export-core';
 
 parsePageSize('letter');         // { kind: 'preset', name: 'letter' }
-parsePageSize('8.5x11in');       // { kind: 'custom', wPt: 612, hPt: 792 }
+parsePageSize('8.5x11in');       // { kind: 'custom', width: { value: 8.5, unit: 'in' }, height: ... }
 parsePageSize('content');        // { kind: 'content' }
+parsePageSize('16:9');           // throws: a ratio is a PowerPoint size
 
-const page = resolvePage(pageSize, orientation, marginPt, contentBox);
-const scale = fitContent(page, contentBox);
+parsePptxPageSize('widescreen'); // { kind: 'preset', name: 'widescreen' }: 960 x 540 pt
+parsePptxPageSize('3:2');        // { kind: 'ratio', width: 3, height: 2 }: 7.5 in tall
+parsePptxPageSize('letter');     // throws: a PDF preset is not a slide size
+
+const page = resolvePage({ pageSize, orientation, contentWidthPt, contentHeightPt, margin });
+const scale = fitContent({ page, contentWidthPt, contentHeightPt, margin });
 ```
 
+`parsePageSizeFor(format, text)` picks the grammar by format, and
+`pptxSlideSize(size)` gives a slide's points (a slide has no orientation).
 `resolvePage()` flips dimensions when `orientation: 'auto'` chooses
 landscape over portrait based on the model's aspect ratio. `fitContent()`
-returns the scale factor that fits the content inside `(page − 2 ×
-margin)` without exceeding 1:1 (a small roadmap doesn't bloat to fill the
-page).
+returns the scale factor that fits the content inside the page less its
+margins without exceeding 1:1 (a small roadmap doesn't bloat to fill the
+page). Both take `margin` as four sides in points, or one number for every
+side. The grammar is [`specs/paged-export.md` D5](../../specs/paged-export.md).
+
+### Margins
+
+```ts
+import { parseMargin, resolveMargin } from '@nowline/export-core';
+
+parseMargin('0.5in', 'pdf');            // { top: 36, right: 36, bottom: 36, left: 36 }
+parseMargin('1in,0.5in', 'pdf');        // { top: 72, right: 36, bottom: 72, left: 36 }
+parseMargin('title-only', 'pptx');      // 'title-only'
+parseMargin('title-only', 'pdf');       // throws: a named margin is PowerPoint's
+
+resolveMargin('title-and-content', { widthPt: 960, heightPt: 540 });
+// the body area of PowerPoint's Title and Content layout, in points
+```
+
+1 to 4 lengths in CSS order, comma- or space-separated, with mixed units and
+zero allowed. The named margins (`blank`, `title-and-content`, `title-only`)
+are fractions of the slide; pass `'google'` as the third argument of
+`resolveMargin` for Google Slides' layouts (`slideLayoutsFor(size)` says
+which a slide uses).
 
 ### Font resolution
 

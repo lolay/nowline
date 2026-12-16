@@ -63,7 +63,7 @@ export function renderEdge(e: PositionedDependencyEdge, palette: Theme): string 
 // An arrow's legs: one rounded path, or for a slack arrow its solid
 // vertical legs and its dotted horizontal ones. Empty when the head is all
 // there is (a leg no longer than the head).
-function legPaths(leg: Point[], slack: boolean, color: string): string {
+export function legPaths(leg: Point[], slack: boolean, color: string): string {
     if (leg.length < 2) return '';
     const stroke = { fill: 'none', stroke: color, 'stroke-width': 1.1, 'stroke-linejoin': 'round' };
     if (!slack)

@@ -8,6 +8,7 @@ import {
     type OptionError,
     type OptionLayer,
     type PdfOrientation,
+    type PdfPages,
     pageOptionSpecs,
     rcLayer,
     readConfigKey,
@@ -16,7 +17,7 @@ import {
     SURFACE_OPTION_SPECS,
     type SurfaceOptions,
 } from '@nowline/config';
-import type { PdfPageSize } from '@nowline/export-core';
+import type { PageMargin, PageSize } from '@nowline/export-core';
 import { type NormalizedZone, normalizeZone, type ThemeName, TimezoneError } from '@nowline/layout';
 import { type McpConfigFile, NO_CONFIG_FILE } from './config-file.js';
 import { InputRequiredError } from './diagnostics.js';
@@ -90,13 +91,16 @@ export function resolveMcpOptions(
 export interface McpPdfArguments {
     pageSize?: string;
     orientation?: string;
-    /** A length (`"0.5in"`) or a number of points. */
+    /** 1 to 4 lengths in the CLI grammar (`"0.5in"`, `"1in,0.5in"`) or a number of points. */
     margin?: string | number;
+    /** `1` (the default) or `"auto"`, as `--pages`. */
+    pages?: string | number;
 }
 
 /** `export_roadmap`'s `pptx` block. */
 export interface McpPptxArguments {
     pageSize?: string;
+    /** As `pdf.margin`, or a named margin (`"title-and-content"`). */
     margin?: string | number;
 }
 
@@ -106,17 +110,20 @@ export interface McpPageArguments {
 }
 
 export interface McpPageOptions {
-    pageSize?: PdfPageSize;
+    /** In the format's grammar: a PDF page or a PowerPoint slide size. */
+    pageSize?: PageSize;
     /** PDF only. */
     orientation?: PdfOrientation;
-    /** The margin in points. */
-    marginPt?: number;
+    /** Four sides in points; for pptx also a named margin. */
+    margin?: PageMargin;
+    /** PDF only: `auto` splits a tall roadmap onto several pages. */
+    pages?: PdfPages;
 }
 
 /**
  * Resolve the page block of the export format (specs/paged-export.md D8)
- * through the parsers the CLI's `--page-size`, `--orientation` and `--margin`
- * use, over the same format's block of the config file (`pdf: page-size`).
+ * through the parsers the CLI's `--page-size`, `--orientation`, `--margin` and
+ * `--pages` use, over the same format's block of the config file (`pdf: page-size`).
  * Only the block matching `format` is read: a `pdf` block on a pptx export,
  * or either block on a format that doesn't page, is ignored. Throws
  * `InputRequiredError` naming the argument (`pdf.pageSize`) or the config key
@@ -130,9 +137,14 @@ export function resolveMcpPageOptions(
     if (!isPageFormat(format)) return {};
     const block: McpPdfArguments = args[format] ?? {};
     const specs = pageOptionSpecs(format);
-    const layer: OptionLayer<'pageSize' | 'orientation' | 'margin'> = {
+    const layer: OptionLayer<'pageSize' | 'orientation' | 'margin' | 'pages'> = {
         source: (key) => ({ kind: 'argument', name: `${format}.${key}` }),
-        values: { pageSize: block.pageSize, orientation: block.orientation, margin: block.margin },
+        values: {
+            pageSize: block.pageSize,
+            orientation: block.orientation,
+            margin: block.margin,
+            pages: block.pages,
+        },
     };
     const { values, errors } = resolveOptions(specs, [layer, rcLayer(file.config, specs)]);
     const [first] = errors;
@@ -140,7 +152,8 @@ export function resolveMcpPageOptions(
     const resolved: McpPageOptions = {};
     if (values.pageSize !== undefined) resolved.pageSize = values.pageSize;
     if (values.orientation !== undefined) resolved.orientation = values.orientation;
-    if (values.margin !== undefined) resolved.marginPt = values.margin;
+    if (values.margin !== undefined) resolved.margin = values.margin;
+    if (values.pages !== undefined) resolved.pages = values.pages;
     return resolved;
 }
 

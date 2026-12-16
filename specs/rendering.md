@@ -773,6 +773,19 @@ These values are starting points to be tuned in snapshot review; theme tests enf
 | XLSX | Formatted Excel workbook — multiple sheets for items, milestones, anchors, people/teams, waves, swimlanes and groups, footnotes, and labels, sizes and statuses, each when declared. It carries the owner, status, link and description of entities that don't draw them. See XLSX details below. | m2c |
 | MS Project XML | MS Project XML (.xml) — items as tasks, swimlanes as summary tasks, `after` as predecessors, milestones as milestones, `owner` as resource assignment. Groups map to summary tasks, parallel items share predecessors; `after:` a group or a swimlane links to its summary task, `after:` a parallel to the task of each of its tracks. Lane order is written as links too, so MS Project schedules each task on the chart's start. `link:` is each task's and resource's Hyperlink and the `description` directive its Notes. Lossy: labels, styles, footnotes, bracket visuals have no PM tool equivalent. | m2c |
 
+### Paged Export (PDF and PPTX)<a id="paged-export"></a>
+
+A tall roadmap exports to several PDF pages (`--pages auto`) or PowerPoint slides (always, when one slide would be unreadable) instead of one page shrunk until its labels fall to a few points. The design and its reasons are in [`paged-export.md` D6](./paged-export.md#d6-pagination-pr-4); this is what a reader sees.
+
+- **Readability floors.** A 10 px label (item meta, marker labels) prints at no less than 6 pt in a PDF and 8 pt on a slide. When one page already meets the floor, the export is one page, drawn exactly as before.
+- **One scale for every page,** so a date sits at the same x on every page. The page count is the fewest that keep labels at the floor; then the text grows as large as that count allows.
+- **Every page repeats the head band** (the header card, the timeline, the marker rows, the now-pill, the wave strip) and the foot band (bottom ticks, the wave legend, the attribution mark). A page taken out of the deck still says which roadmap it is and when.
+- **Breaks fall between swimlanes.** A lane taller than a page breaks between its rows, never through a bar, its chips or its date pins; between nested lanes before inside one; through a group or parallel only when nothing else fits, its body then running to the page edge with no outline.
+- **A continued lane** repeats its frame tab at the top of the next page, the same size as on its first page, so it never pushes a bar aside. Its outline is dashed, as is the lane band's edge at the break on both pages: dashed means "continues on the next page". The tab's accessible name (a `<title>`, a pptx shape's alt text) adds a localized "(continued)".
+- **Dependency arrows across a break** draw from the source to the page edge on the source's page, and from the edge to the target, with the head, on the target's page.
+- **Footnotes** go after the last lane: on the last page when they fit, else on a page of their own.
+- **Too wide to meet the floor:** every page draws at the width fit and a notice names the size and the fixes (a wider page size, `--orientation landscape` for PDF, `--width`). Splitting along the time axis is deferred.
+
 ### XLSX Export
 
 Generated via ExcelJS. The workbook contains up to ten sheets modeled on MS Project's Excel export conventions, adapted to the Nowline data model. The Milestones, Anchors, People and Teams, Waves, Swimlanes and Groups, Footnotes, and Labels, Sizes and Statuses sheets, and the Breaks sheet, are omitted when the roadmap contains no entities of that type; the Roadmap and Items sheets are always present.

@@ -1,0 +1,7 @@
+```release-note:added
+`nowline.export.pdf.margin` takes 1 to 4 lengths in CSS order (`0.5in`, or `1in,0.5in` for 1 in top and bottom and 0.5 in at the sides) and the `px` unit, as the CLI's `--margin` does.
+```
+
+```release-note:added
+`nowline.export.pdf.pages`: `1` (the default) or `auto`, which puts a tall roadmap on several PDF pages so its text stays at 6 pt or more, as the CLI's `--pages` does. Left at its default, the config file's `pdf: pages` applies. PowerPoint exports split on their own when a slide would be too small to read.
+```

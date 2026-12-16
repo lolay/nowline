@@ -107,14 +107,40 @@ describe('resolveMcpPageOptions', () => {
         });
         expect(page.pageSize).toBeDefined();
         expect(page.orientation).toBe('landscape');
-        expect(page.marginPt).toBe(72);
+        expect(page.margin).toEqual({ top: 72, right: 72, bottom: 72, left: 72 });
     });
 
     it('reads a numeric margin as points, as marginPt did', () => {
-        expect(resolveMcpPageOptions('pdf', { pdf: { margin: 18 } }).marginPt).toBe(18);
-        expect(resolveMcpPageOptions('pptx', { pptx: { margin: '12mm' } }).marginPt).toBeCloseTo(
-            34.016,
-            3,
+        expect(resolveMcpPageOptions('pdf', { pdf: { margin: 18 } }).margin).toEqual({
+            top: 18,
+            right: 18,
+            bottom: 18,
+            left: 18,
+        });
+        const mm = resolveMcpPageOptions('pptx', { pptx: { margin: '12mm' } }).margin;
+        expect(typeof mm === 'object' && mm.left).toBeCloseTo(34.016, 3);
+    });
+
+    it('reads 1 to 4 lengths, and the pptx sizes and named margins', () => {
+        expect(resolveMcpPageOptions('pdf', { pdf: { margin: '1in,0.5in' } }).margin).toEqual({
+            top: 72,
+            right: 36,
+            bottom: 72,
+            left: 36,
+        });
+        expect(
+            resolveMcpPageOptions('pptx', { pptx: { pageSize: 'google', margin: 'title-only' } }),
+        ).toEqual({ pageSize: { kind: 'preset', name: 'google' }, margin: 'title-only' });
+        expect(resolveMcpPageOptions('pptx', { pptx: { pageSize: '4:3' } }).pageSize).toEqual({
+            kind: 'ratio',
+            width: 4,
+            height: 3,
+        });
+        expect(() => resolveMcpPageOptions('pptx', { pptx: { pageSize: 'letter' } })).toThrow(
+            'Invalid pptx.pageSize "letter". Expected one of: widescreen (16:9), standard (4:3), 16:10, google, a ratio like 3:2, WxH with a unit, content.',
+        );
+        expect(() => resolveMcpPageOptions('pdf', { pdf: { margin: 'title-only' } })).toThrow(
+            'Invalid pdf.margin "title-only": title-only is a PowerPoint margin',
         );
     });
 
@@ -122,13 +148,23 @@ describe('resolveMcpPageOptions', () => {
         const page = resolveMcpPageOptions('pptx', { pptx: { pageSize: '10x7.5in' } });
         expect(page.pageSize).toBeDefined();
         expect(page.orientation).toBeUndefined();
-        expect(page.marginPt).toBeUndefined();
+        expect(page.margin).toBeUndefined();
     });
 
     it('reads only the block of the format, so another block is never parsed', () => {
         expect(resolveMcpPageOptions('pptx', { pdf: { pageSize: 'bogus' } })).toEqual({});
         expect(resolveMcpPageOptions('pdf', { pptx: { margin: 'wide' } })).toEqual({});
         expect(resolveMcpPageOptions('svg', { pdf: { pageSize: 'bogus' } })).toEqual({});
+    });
+
+    it('reads pdf.pages as 1 or auto, and never for pptx', () => {
+        expect(resolveMcpPageOptions('pdf', { pdf: { pages: 'auto' } })).toEqual({ pages: 'auto' });
+        expect(resolveMcpPageOptions('pdf', { pdf: { pages: 1 } })).toEqual({ pages: 1 });
+        expect(resolveMcpPageOptions('pdf', {})).toEqual({});
+        expect(resolveMcpPageOptions('pptx', { pdf: { pages: 'auto' } })).toEqual({});
+        expect(() => resolveMcpPageOptions('pdf', { pdf: { pages: 2 } })).toThrow(
+            'Invalid pdf.pages "2". Expected one of: 1, auto.',
+        );
     });
 
     it('treats an empty string as unset', () => {
@@ -140,7 +176,7 @@ describe('resolveMcpPageOptions', () => {
             InputRequiredError,
         );
         expect(() => resolveMcpPageOptions('pdf', { pdf: { pageSize: 'bogus' } })).toThrow(
-            /^Invalid pdf\.pageSize "bogus": .*expected preset/,
+            /^Invalid pdf\.pageSize "bogus"\. Expected one of: letter \(default\),/,
         );
         expect(() => resolveMcpPageOptions('pptx', { pptx: { margin: 'wide' } })).toThrow(
             /^Invalid pptx\.margin "wide": /,

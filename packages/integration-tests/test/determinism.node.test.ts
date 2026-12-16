@@ -38,6 +38,7 @@ import {
     cellKey,
     type DeterminismManifest,
     FIXTURES,
+    fixtureFormats,
     GATE_LOCALE,
     GATE_PNG_SCALE,
     GATE_TODAY,
@@ -61,7 +62,7 @@ beforeAll(async () => {
     const existing = await loadManifest();
 
     for (const fixture of FIXTURES) {
-        for (const format of NODE_FORMATS) {
+        for (const format of fixtureFormats(fixture, NODE_FORMATS)) {
             const key = cellKey(fixture.id, format);
             const node = await hashNode(fixture, format);
             const icu = await detectIcu(fixture, format);
@@ -119,8 +120,20 @@ describe('determinism manifest', () => {
         expect(manifest.pngScale).toBe(GATE_PNG_SCALE);
     });
 
+    it("records the compiled binary's own hash for every pdf cell", () => {
+        // The binary's PDF bytes differ from Node's (zlib; see CLI_TRACKING),
+        // so a pdf cell without a `cli` value fails the binary leg, which only
+        // CI runs. Catch it here, where no binary is needed.
+        const missing = Object.entries(manifest.cells)
+            .filter(([key, cell]) => key.endsWith(':pdf') && cell.cli === undefined)
+            .map(([key]) => key);
+        expect(missing, 'pdf cells without a cli hash (take it from the CI log)').toEqual([]);
+    });
+
     it('has a golden for every fixture × format cell', () => {
-        const expected = FIXTURES.flatMap((f) => NODE_FORMATS.map((fmt) => cellKey(f.id, fmt)));
+        const expected = FIXTURES.flatMap((f) =>
+            fixtureFormats(f, NODE_FORMATS).map((fmt) => cellKey(f.id, fmt)),
+        );
         for (const key of expected) {
             expect(manifest.cells[key], `missing golden for ${key}`).toBeDefined();
         }
@@ -129,7 +142,7 @@ describe('determinism manifest', () => {
 
 describe('kernel-in-Node matches the golden', () => {
     for (const fixture of FIXTURES) {
-        for (const format of NODE_FORMATS) {
+        for (const format of fixtureFormats(fixture, NODE_FORMATS)) {
             const key = cellKey(fixture.id, format);
             it(key, () => {
                 const cell = computed.get(key);
@@ -142,7 +155,7 @@ describe('kernel-in-Node matches the golden', () => {
 
 describe('ICU-divergence classification is current', () => {
     for (const fixture of FIXTURES) {
-        for (const format of NODE_FORMATS) {
+        for (const format of fixtureFormats(fixture, NODE_FORMATS)) {
             const key = cellKey(fixture.id, format);
             it(key, () => {
                 const cell = computed.get(key);
@@ -162,7 +175,7 @@ describe('compiled CLI binary is present where required', () => {
 
 describe.skipIf(!binary)('compiled CLI binary vs the kernel', () => {
     for (const fixture of FIXTURES) {
-        for (const format of NODE_FORMATS) {
+        for (const format of fixtureFormats(fixture, NODE_FORMATS)) {
             const key = cellKey(fixture.id, format);
             it(key, () => {
                 const cell = computed.get(key);

@@ -73,6 +73,7 @@ export const FLAG_EXCEPTIONS: Readonly<Record<string, string>> = {
     'page-size': SVG_PNG_ONLY,
     orientation: SVG_PNG_ONLY,
     margin: SVG_PNG_ONLY,
+    pages: SVG_PNG_ONLY,
     start: `${SVG_PNG_ONLY} (MS Project start date)`,
     help: OTHER_MODE,
     version: OTHER_MODE,

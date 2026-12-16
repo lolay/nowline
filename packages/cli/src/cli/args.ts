@@ -79,6 +79,8 @@ export interface ParsedArgs {
     pageSize?: string;
     orientation?: string;
     margin?: string;
+    /** `--pages <1|auto>`: PDF only; validated per format in `resolveCliOptions`. */
+    pages?: string;
     fontSans?: string;
     fontMono?: string;
     headless: boolean;
@@ -300,6 +302,7 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
         pageSize: stringOrUndefined(values['page-size']),
         orientation: stringOrUndefined(values.orientation),
         margin: stringOrUndefined(values.margin),
+        pages: stringOrUndefined(values.pages),
         fontSans: stringOrUndefined(values['font-sans']),
         fontMono: stringOrUndefined(values['font-mono']),
         headless: values.headless === true,

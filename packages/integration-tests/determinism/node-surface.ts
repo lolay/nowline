@@ -174,6 +174,7 @@ export async function buildInputs(fixture: GateFixture): Promise<RenderInputs> {
         theme: fixture.theme,
         fonts: await canonicalFonts(),
         pngScale: GATE_PNG_SCALE,
+        ...(fixture.pages ? { pages: fixture.pages } : {}),
     };
 }
 

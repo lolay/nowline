@@ -1,5 +1,5 @@
 ```release-note:added
-`nowline.export.pptx.pageSize` (default `13.333x7.5in`; a PDF-style preset, `content`, or `WxHunit`, 1 to 56 in each way) and `nowline.export.pptx.margin` (default `36pt`) size the PowerPoint slide, in-process and through `nowline.export.cliPath` (as `--page-size` and `--margin`; never `--orientation`). Left at their defaults they defer to the config file's `pptx: page-size` and `pptx: margin` keys.
+`nowline.export.pptx.pageSize` (default `widescreen`; also `16:9`, `standard` or `4:3`, `16:10`, `google`, any `W:H` ratio, `content`, or `WxH` with a unit, 1 to 56 in each way) and `nowline.export.pptx.margin` (default `blank`, 0.5 in; also `title-and-content`, `title-only`, or 1 to 4 lengths) size the PowerPoint slide, in-process and through `nowline.export.cliPath` (as `--page-size` and `--margin`; never `--orientation`). Left at their defaults they defer to the config file's `pptx: page-size` and `pptx: margin` keys.
 ```
 
 ```release-note:changed

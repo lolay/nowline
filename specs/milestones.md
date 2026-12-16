@@ -727,7 +727,7 @@ Add `pptx` beside `xlsx` on every surface. `nowline <file> -f pptx` writes a one
 
 Depends on: m2c, m3e, m4.8, m4.16, m4.17. Spec: [`specs/pptx-export.md`](./pptx-export.md).
 
-### m4.19 — Paged export, config files and action flag parity
+### ~~m4.19 — Paged export, config files and action flag parity~~
 
 A tall roadmap exports to several PDF pages (`--pages auto`) or PowerPoint slides (always, when needed) that break between swimlanes, repeat the header and date axis on every page, and share one horizontal scale, so text stays at or above a readability floor (6 pt for PDF, 8 pt for pptx) instead of shrinking to fit one page. pptx gains slide-size names and ratios (`widescreen`, `16:9`, `google`) and named margins after PowerPoint's layouts (`title-and-content`). Before that: config keys become kebab-case and match their flags, with page keys nested under `pdf:` and `pptx:`; the config file moves from a walked-up `.nowlinerc` to `.config/nowline.yaml` in the working directory, with `--config`, `--print-config` and `--init-config`; and a `make lint` check makes the GitHub Action expose every render flag as an input or list it as an exception. Status: **planned** (four PRs; the r4 review of `main` runs first).
 

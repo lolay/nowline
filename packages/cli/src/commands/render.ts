@@ -11,7 +11,7 @@ import {
     stageForExport,
 } from '@nowline/export';
 import { readAssetUnder } from '@nowline/export/node';
-import { PageSizeParseError, type PdfPageSize } from '@nowline/export-core';
+import { type PageMargin, type PageSize, PageSizeParseError } from '@nowline/export-core';
 import type { NonWorkingDisplay, ThemeName } from '@nowline/layout';
 import type { ParsedArgs } from '../cli/args.js';
 import {
@@ -21,7 +21,7 @@ import {
     resolveFormat,
 } from '../cli/formats.js';
 import { resolveIncludeSetup } from '../cli/include-policy.js';
-import { type PdfOrientation, resolveCliOptions } from '../cli/options.js';
+import { type PdfOrientation, type PdfPages, resolveCliOptions } from '../cli/options.js';
 import { isSameFile, resolveRenderOutputPath } from '../cli/output-path.js';
 import { parseNowlineJson } from '../convert/parse-json.js';
 import { printNowlineFile } from '../convert/printer.js';
@@ -237,10 +237,12 @@ interface ProduceArgs {
     strict: boolean;
     assetRoot?: string;
     // m2c format-specific
-    pageSize?: PdfPageSize;
+    pageSize?: PageSize;
     orientation?: PdfOrientation;
-    /** Page margin in points. */
-    marginPt?: number;
+    /** Four sides in points; for pptx also a named margin. */
+    margin?: PageMargin;
+    /** PDF only: `auto` splits a tall roadmap onto several pages. */
+    pages?: PdfPages;
     /** Reports a bad or misplaced page setting, or a bad `--start`; run after validation so its error follows any diagnostics. */
     assertExportSettingsValid: () => void;
     fontSans?: string;
@@ -333,7 +335,8 @@ async function produce(args: ProduceArgs): Promise<ProduceResult> {
         strict: args.strict,
         pageSize: args.pageSize,
         orientation: args.orientation,
-        marginPt: args.marginPt,
+        margin: args.margin,
+        pages: args.pages,
         pngScale: parseScale(args.scale),
         msprojStart: args.start,
         onNotice: (message) => args.log.notice(message),

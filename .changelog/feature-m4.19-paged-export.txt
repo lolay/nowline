@@ -1,0 +1,35 @@
+```release-note:added
+PowerPoint slide sizes by name and ratio: `-f pptx --page-size` takes `widescreen` or `16:9` (13.333 by 7.5 in, the default), `standard` or `4:3` (10 by 7.5 in), `16:10`, `google` (10 by 5.625 in, Google Slides' default), any `W:H` or decimal ratio such as `3:2` or `1.43` at 7.5 in tall, `WxH` with a unit, or `content`. A slide has no orientation, so `3:4` or `7.5x10in` is a portrait slide. The `pptx: page-size` config key, MCP's `pptx.pageSize` and VS Code's `nowline.export.pptx.pageSize` take the same forms, and MCP's `get_capabilities` lists them.
+```
+
+```release-note:added
+Named PowerPoint margins: `-f pptx --margin` takes `blank` (0.5 in on every side, the default), `title-and-content` (the body area of PowerPoint's Title and Content layout) or `title-only` (below the Title Only layout's title, down to the footers). They are fractions of the slide, so they fit any slide size, and on a `google` slide they follow Google Slides' own layouts. They are PowerPoint-only: with PDF they are an error.
+```
+
+```release-note:added
+`--margin` takes 1 to 4 lengths in CSS order (top, right, bottom, left), comma-separated or space-separated when quoted: `1in,0.5in` is 1 in top and bottom and 0.5 in at the sides. Sides may mix units, and zero is allowed (`0`, `0in`). The `pdf: margin` and `pptx: margin` config keys, MCP's `pdf.margin` and `pptx.margin`, and VS Code's margin settings take the same forms; MCP still takes a number of points too.
+```
+
+```release-note:added
+`px` is a length unit for `--page-size` and `--margin` (96 per inch, so 0.75 pt): `--page-size 1280x720px`, `--margin 48px`.
+```
+
+```release-note:changed
+An unknown `--page-size` now names the format and lists the sizes it takes: `nowline: invalid --page-size "huge" for pdf. Expected letter (default), ...`. A slide name or ratio with PDF, or a PDF preset with pptx, is the same usage error (exit 2).
+```
+
+```release-note:changed
+`@nowline/export`'s `RenderInputs.marginPt` is now `margin`: four sides in points (`{ top, right, bottom, left }`), a named PowerPoint margin, or a string in the `--margin` grammar. `pageSize` takes a parsed PDF or PowerPoint size or a string, `orientation` applies to PDF only, and `@nowline/export-pdf`'s and `@nowline/export-pptx`'s options take `margin` the same way (`PptxOptions` has no `orientation`).
+```
+
+```release-note:added
+Paged PDF: `nowline roadmap.nowline -f pdf --pages auto` puts a tall roadmap on several pages instead of shrinking it until its labels print below 6 pt. Pages break between swimlanes, every page repeats the header and the date axis, and all pages share one horizontal scale, so a date sits at the same place on each. A lane cut across pages repeats its label at the top of the next page with a dashed outline. `--pages 1`, the default, keeps today's single page byte for byte. The `pdf: pages` config key and MCP's `pdf.pages` (`1` or `"auto"`, listed by `get_capabilities`) take the same values; `--pages` with pptx, or with a format that doesn't page, is a usage error (exit 2).
+```
+
+```release-note:added
+Multi-slide PowerPoint: a pptx export splits onto several slides when one slide would print its labels below 8 pt, using the fewest slides that keep them readable, with the same page breaks as paged PDF. The lane label repeats on the next slide with a dashed outline. A roadmap that reads on one slide, or a `--page-size content` slide, stays on one slide.
+```
+
+```release-note:added
+When the roadmap's width, not its height, keeps paged PDF or pptx text below the floor, a notice on stderr says so and suggests a wider `--page-size`, `--orientation landscape` (PDF) or `--width`.
+```

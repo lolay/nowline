@@ -53,7 +53,8 @@ export type PdfPresetName =
     | 'b4'
     | 'b3';
 
-export type PdfLengthUnit = 'pt' | 'in' | 'mm' | 'cm';
+/** A length unit: points (1/72 in), inches, millimetres, centimetres, or CSS pixels (1/96 in). */
+export type PdfLengthUnit = 'pt' | 'in' | 'mm' | 'cm' | 'px';
 
 export interface PdfLength {
     value: number;
@@ -66,6 +67,51 @@ export type PdfPageSize =
     | { kind: 'content' };
 
 export type PdfOrientation = 'portrait' | 'landscape' | 'auto';
+
+// PowerPoint slide sizing ---------------------------------------------------
+
+/** The paged formats: each has its own page-size and margin grammar (specs/paged-export.md D5). */
+export type PageFormat = 'pdf' | 'pptx';
+
+export type PptxPresetName =
+    | 'widescreen' // 13.333 x 7.5 in (16:9), the default
+    | 'standard' //  10     x 7.5 in (4:3)
+    | 'google'; //   10     x 5.625 in, Google Slides' default
+
+/**
+ * A PowerPoint slide size. A ratio is the two numbers as written (`3:2` is
+ * 3 and 2; a decimal ratio `1.43` is 1.43 and 1) and draws 7.5 in tall.
+ */
+export type PptxPageSize =
+    | { kind: 'preset'; name: PptxPresetName }
+    | { kind: 'ratio'; width: number; height: number }
+    | { kind: 'custom'; width: PdfLength; height: PdfLength }
+    | { kind: 'content' };
+
+/** A page size in either format's grammar. */
+export type PageSize = PdfPageSize | PptxPageSize;
+
+// Margins -------------------------------------------------------------------
+
+/** A margin per side, in points. */
+export interface MarginSides {
+    top: number;
+    right: number;
+    bottom: number;
+    left: number;
+}
+
+/**
+ * The named PowerPoint margins: `blank` is 0.5 in on every side; the other two
+ * are the body area of the default slide layouts, as fractions of the slide.
+ */
+export type PptxMarginName = 'blank' | 'title-and-content' | 'title-only';
+
+/** A page margin: four sides in points, or a named PowerPoint margin. */
+export type PageMargin = MarginSides | PptxMarginName;
+
+/** Whose default layouts a named margin follows: PowerPoint's Office Theme or Google Slides'. */
+export type SlideLayouts = 'office' | 'google';
 
 // Font resolver -------------------------------------------------------------
 

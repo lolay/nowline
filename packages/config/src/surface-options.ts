@@ -185,9 +185,25 @@ function parsePageSizeOption(raw: unknown): OptionParse<PdfPageSize> {
         return { ok: true, value: parsePageSize(String(raw)) };
     } catch (err) {
         if (!(err instanceof PageSizeParseError)) throw err;
-        // The parser names a generic "page size"; the surface supplies the lead.
-        return { ok: false, detail: err.message.replace(/^invalid page size "[^"]*": /, '') };
+        return pageSizeFailure(err);
     }
+}
+
+/**
+ * A page-size parser's error as an option failure. A value that is no form
+ * of the format reports the format (`for pptx`) and its forms, so a surface
+ * can say `invalid --page-size "letter" for pptx. Expected ...`; any other
+ * error carries the parser's own text after the value.
+ */
+export function pageSizeFailure(err: PageSizeParseError): OptionParse<never> {
+    if (err.format && err.forms) {
+        return { ok: false, detail: `for ${err.format}`, expected: err.forms };
+    }
+    // The parser names a generic "page size"; the surface supplies the lead.
+    return {
+        ok: false,
+        detail: err.message.replace(/^invalid page size "[^"]*"(?: for \w+)?: /, ''),
+    };
 }
 
 function parseNonWorking(raw: unknown): OptionParse<NonWorkingDisplay> {

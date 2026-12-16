@@ -182,7 +182,7 @@ describe('core.xml', () => {
 describe('layoutSlide', () => {
     const content = { width: 1280, height: 640 }; // 960 x 480 pt
 
-    it('defaults to a 13.333 x 7.5 in landscape slide and scales to fit the margins', () => {
+    it('defaults to a widescreen (13 1/3 x 7.5 in) slide and scales to fit the margins', () => {
         const l = layoutSlide(content);
         expect(l.slideWidthEmu).toBe(12192000);
         expect(l.slideHeightEmu).toBe(6858000);
@@ -200,7 +200,7 @@ describe('layoutSlide', () => {
     });
 
     it('sizes the slide to the content with --page-size content', () => {
-        const l = layoutSlide(content, { pageSize: 'content', marginPt: 10 });
+        const l = layoutSlide(content, { pageSize: 'content', margin: '10pt' });
         expect(l.emuPerPx).toBe(9525);
         expect(l.slideWidthEmu).toBe((960 + 20) * 12700);
         expect(l.slideHeightEmu).toBe((480 + 20) * 12700);
@@ -208,7 +208,7 @@ describe('layoutSlide', () => {
     });
 
     it('raises a tiny content slide to 1 in and centers the content', () => {
-        const l = layoutSlide({ width: 16, height: 16 }, { pageSize: 'content', marginPt: 0 }); // 12 pt
+        const l = layoutSlide({ width: 16, height: 16 }, { pageSize: 'content', margin: '0' }); // 12 pt
         expect(l.slideWidthEmu).toBe(72 * 12700);
         expect(l.offsetX).toBe(30 * 12700);
     });
@@ -216,7 +216,7 @@ describe('layoutSlide', () => {
     it('shrinks content larger than 56 in to the PowerPoint maximum', () => {
         const l = layoutSlide(
             { width: 10000, height: 20000 },
-            { pageSize: 'content', marginPt: 36 },
+            { pageSize: 'content', margin: 'blank' },
         );
         expect(l.slideHeightEmu).toBe(4032 * 12700);
         expect(l.emuPerPx).toBeLessThan(9525);
@@ -224,16 +224,79 @@ describe('layoutSlide', () => {
 
     it('rejects a fixed page outside 1 to 56 in', () => {
         expect(() => layoutSlide(content, { pageSize: '60x10in' })).toThrow(/1 to 56 in/);
-        expect(() => layoutSlide(content, { pageSize: '0.5x4in', marginPt: 0 })).toThrow(
+        expect(() => layoutSlide(content, { pageSize: '0.5x4in', margin: '0' })).toThrow(
             /1 to 56 in/,
         );
     });
 
-    it('honors orientation, a preset and the margin check', () => {
-        const portrait = layoutSlide(content, { pageSize: 'letter', orientation: 'portrait' });
-        expect(portrait.slideWidthEmu).toBe(612 * 12700);
-        const landscape = layoutSlide(content, { pageSize: 'letter' });
-        expect(landscape.slideWidthEmu).toBe(792 * 12700);
-        expect(() => layoutSlide(content, { marginPt: 400 })).toThrow(/margin/);
+    it('takes the pptx sizes as written, with no orientation, and checks the margin', () => {
+        expect(layoutSlide(content, { pageSize: 'widescreen' })).toEqual(layoutSlide(content));
+        expect(layoutSlide(content, { pageSize: '16:9' })).toEqual(layoutSlide(content));
+        expect(layoutSlide(content, { pageSize: 'standard' }).slideWidthEmu).toBe(9_144_000);
+        expect(layoutSlide(content, { pageSize: '16:10' }).slideWidthEmu).toBe(864 * 12700);
+        const google = layoutSlide(content, { pageSize: 'google' });
+        expect([google.slideWidthEmu, google.slideHeightEmu]).toEqual([9_144_000, 5_143_500]);
+        const portrait = layoutSlide(content, { pageSize: '3:4' });
+        expect([portrait.slideWidthEmu, portrait.slideHeightEmu]).toEqual([
+            405 * 12700,
+            540 * 12700,
+        ]);
+        expect(layoutSlide(content, { pageSize: '7.5x10in' }).slideWidthEmu).toBe(540 * 12700);
+        expect(() => layoutSlide(content, { margin: '400pt' })).toThrow(/margin/);
+    });
+
+    it('rejects a PDF preset, as a string or parsed', () => {
+        expect(() => layoutSlide(content, { pageSize: 'letter' })).toThrow(
+            /invalid page size "letter" for pptx\. Expected widescreen \(16:9\)/,
+        );
+        expect(() =>
+            layoutSlide(content, { pageSize: { kind: 'preset', name: 'letter' } }),
+        ).toThrow(/for pptx/);
+    });
+
+    it('takes 1 to 4 margins and centers the content inside them', () => {
+        const l = layoutSlide({ width: 400, height: 200 }, { margin: '72pt,36pt,0,108pt' });
+        // Inside the margins: 960 - 144 = 816 wide, 540 - 72 = 468 tall.
+        const k = Math.min(816 / 300, 468 / 150);
+        expect(l.emuPerPx).toBeCloseTo(9525 * k, 6);
+        expect(l.offsetX).toBe(Math.round((108 + (816 - 300 * k) / 2) * 12700));
+        expect(l.offsetY).toBe(Math.round((72 + (468 - 150 * k) / 2) * 12700));
+        expect(
+            layoutSlide(content, { margin: { top: 36, right: 36, bottom: 36, left: 36 } }),
+        ).toEqual(layoutSlide(content));
+    });
+
+    it('resolves a named margin against the slide: PowerPoint layouts, or Google on google', () => {
+        const tc = layoutSlide({ width: 400, height: 200 }, { margin: 'title-and-content' });
+        // The body placeholder: 838,200 from each side, 1,825,625 from the top,
+        // 681,037 from the bottom of 12,192,000 x 6,858,000.
+        const boxW = (12_192_000 - 2 * 838_200) / 12700;
+        const boxH = (6_858_000 - 1_825_625 - 681_037) / 12700;
+        const k = Math.min(boxW / 300, boxH / 150);
+        expect(tc.emuPerPx).toBeCloseTo(9525 * k, 6);
+        expect(tc.offsetY).toBe(Math.round((1_825_625 / 12700 + (boxH - 150 * k) / 2) * 12700));
+        const g = layoutSlide(
+            { width: 400, height: 200 },
+            { pageSize: 'google', margin: 'title-only' },
+        );
+        const gW = (9_144_000 - 2 * 311_700) / 12700;
+        const gH = (5_143_500 - 1_017_725 - 480_283) / 12700;
+        expect(g.emuPerPx).toBeCloseTo(9525 * Math.min(gW / 300, gH / 150), 6);
+        expect(g.offsetX).toBe(
+            Math.round((311_700 / 12700 + (gW - 300 * Math.min(gW / 300, gH / 150)) / 2) * 12700),
+        );
+    });
+
+    it("sizes a content slide so the content fills a named margin's body area", () => {
+        const l = layoutSlide(content, { pageSize: 'content', margin: 'title-and-content' });
+        expect(l.emuPerPx).toBe(9525);
+        const f = {
+            side: 838_200 / 12_192_000,
+            top: 1_825_625 / 6_858_000,
+            bottom: 681_037 / 6_858_000,
+        };
+        expect(l.slideWidthEmu).toBe(Math.round((960 / (1 - 2 * f.side)) * 12700));
+        expect(l.slideHeightEmu).toBe(Math.round((480 / (1 - f.top - f.bottom)) * 12700));
+        expect(l.offsetX).toBe(Math.round(f.side * (960 / (1 - 2 * f.side)) * 12700));
     });
 });

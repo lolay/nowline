@@ -78,6 +78,7 @@ function cliArgs(fixture: GateFixture, format: ExportFormat, outPath: string): s
         '--headless',
     ];
     if (format === 'png') args.push('--scale', String(GATE_PNG_SCALE));
+    if (format === 'pdf' && fixture.pages) args.push('--pages', fixture.pages);
     return args;
 }
 

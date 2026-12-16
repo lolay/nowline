@@ -379,6 +379,8 @@ export function renderSwimlane(
     palette: Theme,
     fonts: FontFamilies,
     inks: FootnoteInks,
+    /** A paged export's continuation: the tab's outline is dashed with this pattern. */
+    tabDash?: string,
 ): string {
     const tabFill = palette.swimlane.tabFill;
     const tabStroke = palette.swimlane.tabStroke;
@@ -409,6 +411,7 @@ export function renderSwimlane(
                 fill: tabFill,
                 stroke: tabStroke,
                 'stroke-width': 1,
+                'stroke-dasharray': tabDash ?? null,
             }),
         );
         // The lane's own `icon:` leads its title, in the title's colour.

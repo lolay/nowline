@@ -8,7 +8,7 @@ Budget: about $30 for the run (API-equivalent). Spent: none.
 
 ## Goal
 
-`nowline roadmap.nowline -f pptx` writes a one-slide PowerPoint deck whose roadmap is made of native, editable shapes: bars, lanes, milestones, arrows and labels you can click, recolor, retype and move in PowerPoint, and, after uploading the `.pptx` to Drive, in Google Slides. Today the only route to editable shapes is SVG into PowerPoint with Convert to Shape, which Google Slides can't do at all (it imports neither SVG nor PDF), and PNG and PDF are view-only in both. The format joins the other eight on every surface (CLI, `@nowline/export` kernel, MCP `export_roadmap`, VS Code Export…) and holds the export-determinism precedent: same source, same inputs, same bytes, on every surface.
+`nowline roadmap.nowline -f pptx` writes a PowerPoint deck whose roadmap is made of native, editable shapes: bars, lanes, milestones, arrows and labels you can click, recolor, retype and move in PowerPoint, and, after uploading the `.pptx` to Drive, in Google Slides. Today the only route to editable shapes is SVG into PowerPoint with Convert to Shape, which Google Slides can't do at all (it imports neither SVG nor PDF), and PNG and PDF are view-only in both. The format joins the other eight on every surface (CLI, `@nowline/export` kernel, MCP `export_roadmap`, VS Code Export…) and holds the export-determinism precedent: same source, same inputs, same bytes, on every surface.
 
 The deck is a view of the `.nowline` file like every other export. Edits made in PowerPoint or Slides don't flow back, and this plan doesn't try to make them (principles.md: the file is the product).
 
@@ -17,10 +17,10 @@ Every merge is the Owner's: `AGENTS.md` reserves them for a maintainer, so the r
 ## End state
 
 Known: partial
-Where this goes: pptx stays one slide per roadmap. A later ask might be a multi-slide deck (one slide per swimlane, or a title slide), a `widescreen` page-size preset shared with PDF, or an Office add-in that inserts the deck's shapes into the open presentation (`specs/embed.md` already lists a PowerPoint add-in as a separate host-side integration).
+Where this goes: a roadmap that reads on one slide stays on one slide; since m4.19 a tall one splits onto several slides, between swimlanes, when one slide would print its labels below 8 pt ([`paged-export.md`](./paged-export.md) D6; what the reader sees is [`rendering.md` § Paged Export](./rendering.md#paged-export)). A later ask might be another multi-slide layout (one slide per swimlane, or a title slide), or an Office add-in that inserts the deck's shapes into the open presentation (`specs/embed.md` already lists a PowerPoint add-in as a separate host-side integration).
 Reuse goals: the SVG to DrawingML translator should serve a future Keynote or ODP export, or a PowerPoint add-in that inserts shapes, without rework.
 Built for it now (under ~10% extra): the translator takes an SVG string and returns DrawingML shape XML with no knowledge of slides, parts or zips (`translate.ts` apart from `ooxml.ts`), so an add-in or another slide format reuses it as is.
-Deferred, with trigger: multi-slide layouts (an Owner or user ask for one); a `widescreen` preset (the same ask for PDF); round-tripping edits back to `.nowline` (never, by principles.md).
+Deferred, with trigger: multi-slide layouts beyond readability splits (an Owner or user ask for one); round-tripping edits back to `.nowline` (never, by principles.md).
 
 ## Shape
 
@@ -102,6 +102,8 @@ PR 1 adds a direct dependency (`fflate`, already in the lockfile through `@nowli
 
 ## Deviations
 
+- 2026-12-16, m4.19 PR 4 ([`paged-export.md`](./paged-export.md) D6, D7): the deck is no longer always one slide. A tall roadmap splits onto as many slides as keep its labels at 8 pt or more, one SVG per slide at a shared scale, with no flag (`--pages` is PDF's and an error with pptx). A one-slide deck is byte-identical to before.
+- 2026-12-15, m4.19 pr4.s2 ([`paged-export.md`](./paged-export.md) D5): `--page-size` for pptx takes the slide names and ratios (`widescreen`, `16:9`, `standard`, `4:3`, `16:10`, `google`, `W:H`) and no longer the PDF presets, and a slide has no orientation, so a portrait `WxH` such as `7.5x10in` is now a portrait slide where `layoutSlide` used to turn it landscape. `PptxOptions` lost `orientation`, and `marginPt` became `margin` (1 to 4 lengths or a named margin). Default output is byte-identical: `widescreen` is exactly 960 × 540 pt and `blank` 36 pt.
 - 2026-12-15, m2 check-in: PowerPoint for Mac opened `dependencies.pptx` with a repair prompt (it looked right after repair). Cause: `ppt/viewProps.xml` had an empty `<p:normalViewPr/>`, which ECMA-376 `pml.xsd` requires to hold `p:restoredLeft` and `p:restoredTop`; LibreOffice, the only consumer the run could execute, ignores it. The template came from m1, so decks from `main` prompt until #408 lands. #408 fixes it with a regression test, and all 89 fixtures' decks plus a PNG-logo deck pass the ECMA-376 transitional XSDs. Retrospective: no gate validates the parts against the schema; LibreOffice is too lenient to stand in for PowerPoint. Proposed follow-up (Owner's call, it adds the XSDs and an XSD validator as dev dependencies): a corpus test that validates every part of every fixture's deck.
 - 2026-12-15, m2.s3-s4: rotation and skew are allowed only inside a nested `svg` (icon or logo); raster logos stretch to their box (the renderer already sizes it to the image's aspect); gradient `stop-opacity` is ignored; `make pptx-preview` takes `FILE=`, `NOW=` and `PPTX_PREVIEW_DIR=`; `determinism/cli-surface.ts` gained the `pptx` extension (its CLI leg named temp files `.undefined`). #408 carries the same lockfile repair as #407 so it builds on its own.
 - 2026-12-15, after #406 merged: `main` went red. #406 was merged after #405's squash but before its branch had `main` merged in, so the squash carried #405's lockfile hunk a second time and `pnpm-lock.yaml` held the `packages/export-pptx` importer twice (frozen install fails). #407 fixes it (one importer, plus `export-pptx`'s `@types/node` and `vitest` moved to #391's versions). #406's CI had run against its old base, so no check saw the post-squash merge. For the rest of the run, every stacked PR gets `main` merged in and CI green on the retargeted base before it's offered for merge; branch protection's "require branches to be up to date" would enforce it repo-wide (the Owner's call).
@@ -174,9 +176,9 @@ The m2 entries (and `title`) are known: m1 skips them with no notice. Any elemen
 | Quantity | Rule |
 |---|---|
 | content size | Wpt = svgWidth × 0.75, Hpt = svgHeight × 0.75 (96 dpi) |
-| page | `resolvePage` from export-core with `pageSize ?? {custom 960 × 540 pt}` (13.333 × 7.5 in), `orientation ?? 'landscape'` (slides are landscape unless the caller says otherwise), `marginPt ?? 36`, then `validateMargin` |
-| fixed page | k = min((pageW − 2m)/Wpt, (pageH − 2m)/Hpt), scaling **up or down** (a deliberate departure from PDF's `fitContent`, which never upscales), centered in the printable area. The upscale is the point: PowerPoint can't grow text with a group, so the export lands at display size. Measured at 16:9: k max 2.92, median 1.02; 43 of 83 renders fit at 1:1 or more; min 0.06 (`examples/long.nowline`, 10,456 px tall). A fixed page outside 1–56 in in either dimension throws `PageSizeParseError` |
-| `--page-size content` | k = min(1, (4032 − 2m)/Wpt, (4032 − 2m)/Hpt), where 4032 pt = 56 in, PowerPoint's maximum. slide = scaled content + 2m, raised to at least 72 pt (1 in) with the content centered |
+| page | `parsePptxPageSize` from export-core, `pageSize ?? widescreen` (960 × 540 pt, 13 1/3 × 7.5 in), the slide as written with no orientation (`3:4` is portrait), then the margin: `margin ?? 'blank'` (36 pt each side), a named margin resolved against the slide (`resolveMargin`; Google's layouts on a `google` slide), then `validateMargin`. Sizes, ratios and named margins: [`paged-export.md` D5](./paged-export.md#d5-lengths-sizes-and-margins-pr-4-pr-2-keeps-todays-grammar) (m4.19) |
+| fixed page | k = min((pageW − l − r)/Wpt, (pageH − t − b)/Hpt), scaling **up or down** (a deliberate departure from PDF's `fitContent`, which never upscales), centered in the area inside the margins. The upscale is the point: PowerPoint can't grow text with a group, so the export lands at display size. Measured at 16:9: k max 2.92, median 1.02; 43 of 83 renders fit at 1:1 or more; min 0.06 (`examples/long.nowline`, 10,456 px tall). A fixed page outside 1–56 in in either dimension throws `PageSizeParseError` |
+| `--page-size content` | k = min(1, (4032 − l − r)/Wpt, (4032 − t − b)/Hpt), where 4032 pt = 56 in, PowerPoint's maximum. slide = scaled content + the margins, raised to at least 72 pt (1 in) with the content centered. A named margin's fractions size the slide instead: slide width = scaled content width / (1 − left − right fractions), and likewise the height |
 | slide | `p:sldSz cx/cy` = round(pt × 12700), with no `type` attribute |
 | coordinates | emuPerPx = 9525 × k. X(px) = round(offXemu + px × emuPerPx), and likewise Y. A box's ext = X(right) − X(left): endpoints are rounded, not lengths, so adjacent shapes stay flush |
 | stroke | `a:ln w` = round(sw × s × emuPerPx), at least 1 when sw > 0 |
@@ -217,7 +219,7 @@ Every number written to XML is an integer, so the output never depends on float 
 
 ### Packaging
 
-The zip holds 16 parts, in this order (entry order = insertion order into the object passed to `zipSync`):
+With one slide the zip holds 16 parts, in this order (entry order = insertion order into the object passed to `zipSync`):
 
 | # | Part | Content type (Override unless noted) |
 |---|---|---|
@@ -244,10 +246,10 @@ The zip holds 16 parts, in this order (entry order = insertion order into the ob
 | Rels part | Ids |
 |---|---|
 | `_rels/.rels` | rId1 `R officeDocument` → `ppt/presentation.xml`; rId2 `http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties` → `docProps/core.xml`; rId3 `R extended-properties` → `docProps/app.xml` |
-| `presentation.xml.rels` | rId1 `slideMaster` → `slideMasters/slideMaster1.xml`; rId2 `slide` → `slides/slide1.xml`; rId3 `presProps`; rId4 `viewProps`; rId5 `theme` → `theme/theme1.xml`; rId6 `tableStyles` |
+| `presentation.xml.rels` | rId1 `slideMaster` → `slideMasters/slideMaster1.xml`; rId2 `slide` → `slides/slide1.xml`; rId3 `presProps`; rId4 `viewProps`; rId5 `theme` → `theme/theme1.xml`; rId6 `tableStyles`. With N slides (m4.19), rId2 to rId(N+1) are the slides and the four after them shift up; `sldIdLst` ids run 256 upward, `app.xml` says `<Slides>N</Slides>`, and each `slide<n>.xml` and its rels follow the layout parts in order (`ooxml.ts` `partOrder`) |
 | `slideMaster1.xml.rels` | rId1 `slideLayout` → `../slideLayouts/slideLayout1.xml`; rId2 `theme` → `../theme/theme1.xml` |
 | `slideLayout1.xml.rels` | rId1 `slideMaster` → `../slideMasters/slideMaster1.xml` |
-| `slide1.xml.rels` | rId1 `slideLayout` → `../slideLayouts/slideLayout1.xml`. From m2, rId2 upward go to each distinct hyperlink URL (`R hyperlink`, `TargetMode="External"`) and each image (`R image` → `../media/image<N>.<ext>`), in first-occurrence document order, handed out by the callbacks `index.ts` passes to translate |
+| `slide1.xml.rels` | rId1 `slideLayout` → `../slideLayouts/slideLayout1.xml`. From m2, rId2 upward go to each distinct hyperlink URL (`R hyperlink`, `TargetMode="External"`) and each distinct image (`R image` → `../media/image<N>.<ext>`; one media part per distinct bytes, shared by every slide that draws it), in first-occurrence document order, handed out by the callbacks `index.ts` passes to translate |
 
 **Part contents.** Each part starts with `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` and a newline and is UTF-8 encoded. The namespaces are `a`, `r` and `p` on every PresentationML root.
 
@@ -279,15 +281,18 @@ The trap: fflate encodes `mtime` into a DOS time with *local-time* getters (`get
 ```ts
 // packages/export-pptx/src/index.ts
 export interface PptxOptions {
-    pageSize?: PdfPageSize | string;  // undefined: 960 × 540 pt (13.333 × 7.5 in)
-    orientation?: PdfOrientation;     // undefined: 'landscape'
-    marginPt?: number;                // undefined: 36
+    pageSize?: PageSize | string;     // undefined: widescreen, 960 × 540 pt; a PDF preset throws
+    margin?: PageMargin | string;     // undefined: 'blank', 36 pt each side (m4.19; was marginPt)
     generated?: Date;                 // core.xml + zip dates; then inputs.today, then 2026-01-05
     title?: string;                   // then model.header.title, then 'Nowline Roadmap'
     author?: string;                  // then model.header.author; omitted if none
     onWarning?: (message: string) => void; // lossy-translation notices; default: stderr, else console.warn (msproj's sink)
+    pagedScale?: number;              // m4.19: a paged deck's shared scale (planPages); slides top-aligned
 }
-export function exportPptx(inputs: ExportInputs, svg: string, options?: PptxOptions): Promise<Uint8Array>;
+// One SVG: one slide, today's bytes. Several: one slide per SVG (m4.19 paged export).
+export function exportPptx(inputs: ExportInputs, svgs: string | readonly string[], options?: PptxOptions): Promise<Uint8Array>;
+// The fixed slide's printable area, for planPages; null for a `content` slide (never splits).
+export function slideGeometry(options?: Pick<PptxOptions, 'pageSize' | 'margin'>): SlideGeometry | null;
 
 // packages/export-pptx/src/translate.ts — no slide, part or zip knowledge
 export interface TranslateOptions {
@@ -310,7 +315,7 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
 
 - export-core has no `onWarning`. `RenderInputs` has `onWarning` (asset problems, promoted to errors under `--strict`) and `onNotice` (lossy-artifact notices; msproj's `onLossy` is wired to it). A dropped element is a lossy-artifact notice, so the kernel passes `onWarning: inputs.onNotice`, and `--strict` doesn't fail on it.
 - Notices are collected during the walk and emitted once each, after it, in first-occurrence order. Examples: `pptx: dropped 3 <foo> elements: no PowerPoint equivalent`, `pptx: dropped 2 elements with transform rotate()`, `pptx: unsupported paint "rgb(1,2,3)" drawn as none`, `pptx: 412 text labels below PowerPoint's 1 pt minimum were set to 1 pt; try --page-size content`.
-- The kernel call: `exportPptx(exportInputs, await portableSvg(), { pageSize: inputs.pageSize, orientation: inputs.orientation, marginPt: inputs.marginPt, generated: inputs.today, onWarning: inputs.onNotice })`.
+- The kernel call: `exportPptx(exportInputs, await portableSvg(), { pageSize: inputs.pageSize, margin: inputs.margin, generated: inputs.today, onWarning: inputs.onNotice })`. Until m4.19 it also passed `orientation` and took `marginPt`; a slide now takes its shape from its size alone.
 - The package is browser-safe: no `node:` imports. Its dependencies are `@nowline/export-core` (page helpers, types), `@nowline/layout` (`estimateTextWidth`) and `fflate`.
 
 ## Steps

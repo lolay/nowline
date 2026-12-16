@@ -8,6 +8,9 @@ import {
     CONFIG_KEY_DOCS,
     type EffectiveValue,
     isPageFormat,
+    PAGE_FORMATS,
+    type PageFormat,
+    pageOptionSpecs,
     readConfigKey,
     renderDefaultConfig,
     renderEffectiveConfig,
@@ -89,8 +92,9 @@ const DEFAULT_VALUES: Readonly<Record<string, unknown>> = {
     'pdf.page-size': 'letter',
     'pdf.orientation': 'auto',
     'pdf.margin': '0.5in',
-    'pptx.page-size': '13.333x7.5in',
-    'pptx.margin': '0.5in',
+    'pdf.pages': 1,
+    'pptx.page-size': 'widescreen',
+    'pptx.margin': 'blank',
 };
 
 /**
@@ -109,19 +113,21 @@ async function effectiveConfig(
     const { config } = found;
 
     // Report bad values as a render would: the shared ones, then each paged
-    // format's block (the flags apply to the one -f names, else to both).
-    const cliOptions = resolveCliOptions(args, config, { configRoot: found.root, cwd });
-    cliOptions.assertValid();
-    const formats = args.format && isPageFormat(args.format) ? [args.format] : ['pdf', 'pptx'];
-    for (const format of formats) {
-        if (format === 'pptx' && args.orientation && formats.length === 2) continue;
-        cliOptions.assertExportSettingsValid(format);
+    // format's block. The page flags apply to the format -f names; with none,
+    // to each format whose grammar takes them (`--page-size letter` is PDF's,
+    // `--page-size 16:9` PowerPoint's).
+    const context = { configRoot: found.root, cwd };
+    resolveCliOptions(args, config, context).assertValid();
+    const pinned = args.format && isPageFormat(args.format) ? args.format : undefined;
+    const pageArgs = {
+        pdf: pinned === 'pptx' ? withoutPageFlags(args) : pinned ? args : pageFlagsFor(args, 'pdf'),
+        pptx:
+            pinned === 'pdf' ? withoutPageFlags(args) : pinned ? args : pageFlagsFor(args, 'pptx'),
+    };
+    for (const format of pinned ? [pinned] : PAGE_FORMATS) {
+        resolveCliOptions(pageArgs[format], config, context).assertExportSettingsValid(format);
     }
 
-    const pageFlagApplies = (key: string) =>
-        args.format === undefined ||
-        !isPageFormat(args.format) ||
-        key.startsWith(`${args.format}.`);
     const flags: Record<string, [string, unknown]> = {
         format: ['--format', args.format],
         theme: ['--theme', args.theme || undefined],
@@ -132,14 +138,12 @@ async function effectiveConfig(
         'font-mono': ['--font-mono', args.fontMono],
         headless: ['--headless', args.headless || undefined],
         'use-system-fonts': ['--use-system-fonts', args.useSystemFonts || undefined],
-        'pdf.page-size': ['--page-size', pageFlagApplies('pdf.') ? args.pageSize : undefined],
-        'pdf.orientation': [
-            '--orientation',
-            pageFlagApplies('pdf.') ? args.orientation : undefined,
-        ],
-        'pdf.margin': ['--margin', pageFlagApplies('pdf.') ? args.margin : undefined],
-        'pptx.page-size': ['--page-size', pageFlagApplies('pptx.') ? args.pageSize : undefined],
-        'pptx.margin': ['--margin', pageFlagApplies('pptx.') ? args.margin : undefined],
+        'pdf.page-size': ['--page-size', pageArgs.pdf.pageSize],
+        'pdf.orientation': ['--orientation', pageArgs.pdf.orientation],
+        'pdf.margin': ['--margin', pageArgs.pdf.margin],
+        'pdf.pages': ['--pages', pageArgs.pdf.pages],
+        'pptx.page-size': ['--page-size', pageArgs.pptx.pageSize],
+        'pptx.margin': ['--margin', pageArgs.pptx.margin],
     };
     const envVars: Record<string, string | undefined> = {
         'font-sans': env.NOWLINE_FONT_SANS ? 'NOWLINE_FONT_SANS' : undefined,
@@ -175,6 +179,41 @@ async function effectiveConfig(
         shadowed: found.shadowed,
         values,
     });
+}
+
+/** `args` with no page flags: the ones a format other than -f's never reads. */
+function withoutPageFlags(args: ParsedArgs): ParsedArgs {
+    return {
+        ...args,
+        pageSize: undefined,
+        orientation: undefined,
+        margin: undefined,
+        pages: undefined,
+    };
+}
+
+/**
+ * `args` with the page flags `format` reads when no -f names a paged format:
+ * `--orientation` and `--pages` for PDF only, and `--page-size` or `--margin` unless the
+ * value is the other format's alone (a value neither takes stays, so its
+ * error is reported).
+ */
+function pageFlagsFor(args: ParsedArgs, format: PageFormat): ParsedArgs {
+    const other: PageFormat = format === 'pdf' ? 'pptx' : 'pdf';
+    const takes = (target: PageFormat, key: 'pageSize' | 'margin', value: string) =>
+        pageOptionSpecs(target)[key].parse(value).ok;
+    const keep = (key: 'pageSize' | 'margin'): string | undefined => {
+        const value = args[key];
+        if (value === undefined || value === '') return value;
+        return takes(format, key, value) || !takes(other, key, value) ? value : undefined;
+    };
+    return {
+        ...args,
+        pageSize: keep('pageSize'),
+        margin: keep('margin'),
+        orientation: format === 'pdf' ? args.orientation : undefined,
+        pages: format === 'pdf' ? args.pages : undefined,
+    };
 }
 
 /** The locale's value and source: the flag, then LC_ALL / LC_MESSAGES / LANG, then the file. */

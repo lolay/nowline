@@ -23,11 +23,17 @@ import {
     type ResolveDiagnostic,
     serializeToJson,
 } from '@nowline/core';
-import type { ExportInputs, ResolvedFontPair } from '@nowline/export-core';
-import type { NonWorkingDisplay, ThemeName } from '@nowline/layout';
+import {
+    type ExportInputs,
+    type PagedFormat,
+    planPages,
+    type ResolvedFontPair,
+} from '@nowline/export-core';
+import { type NonWorkingDisplay, type PagePlan, paginate, type ThemeName } from '@nowline/layout';
 import {
     type AssetResolver,
     type FontFamilies,
+    renderPageSvgs,
     renderSvg,
     type StagedRoadmap,
     type StageInputs,
@@ -143,15 +149,28 @@ export interface RenderInputs {
 
     // ---- format-specific options ----------------------------------------
     /**
-     * PDF page size, and the pptx slide size: a preset name, a custom dimensions string, or a value
-     * already parsed with `parsePageSize` (so a caller can reject a bad one
-     * before rendering).
+     * PDF page size, or the pptx slide size, in that format's grammar: a
+     * string as `--page-size` takes it, or a value already parsed with
+     * `parsePageSizeFor` (so a caller can reject a bad one before rendering).
+     * PDF takes its presets, `content` or `WxH`; pptx takes `widescreen`,
+     * `standard`, `google`, a ratio, `content` or `WxH`.
      */
-    pageSize?: import('@nowline/export-core').PdfPageSize | string;
-    /** PDF orientation, and the pptx slide's (default landscape). */
+    pageSize?: import('@nowline/export-core').PageSize | string;
+    /** PDF only: page orientation (default auto). A slide's shape comes from its size. */
     orientation?: import('@nowline/export-core').PdfOrientation;
-    /** PDF margin, and pptx slide margin, in points. */
-    marginPt?: number;
+    /**
+     * PDF margin, or the pptx slide margin: four sides in points, a named
+     * pptx margin (`blank`, `title-and-content`, `title-only`), or a string
+     * as `--margin` takes it (`0.5in`, `1in,0.5in`). Replaces `marginPt`.
+     */
+    margin?: import('@nowline/export-core').PageMargin | string;
+    /**
+     * PDF only: `auto` splits a roadmap whose labels would print below 6 pt
+     * onto several pages (specs/paged-export.md D6); `1` (the default) keeps
+     * one page. pptx always splits when one slide would print labels below
+     * 8 pt, and never on a `content` slide.
+     */
+    pages?: 'auto' | 1;
     /** PNG pixel-density multiplier (default 1, `DEFAULT_PNG_SCALE` in `@nowline/export-png`). */
     pngScale?: number;
     /** MS Project start-date override (YYYY-MM-DD). */
@@ -384,20 +403,75 @@ async function renderStaged(
     assetResolver: AssetResolver,
     fontFamilies?: FontFamilies,
 ): Promise<string> {
+    const [svg] = await renderStagedPages(stage, inputs, assetResolver, fontFamilies);
+    return svg;
+}
+
+/** `renderStaged`, one SVG per page of `plan` (a paged export); no plan: the one SVG. */
+async function renderStagedPages(
+    stage: StagedRoadmap,
+    inputs: RenderInputs,
+    assetResolver: AssetResolver,
+    fontFamilies?: FontFamilies,
+    plan?: PagePlan,
+): Promise<string[]> {
     const warnings: string[] = [];
-    const svg = await renderSvg(stage.model, {
+    const options = {
         assetResolver,
         logo: stage.logo,
         noLinks: inputs.noLinks ?? false,
         strict: inputs.strict ?? false,
-        warn: (msg) => warnings.push(msg),
+        warn: (msg: string) => warnings.push(msg),
         fontFamilies,
-    });
+    };
+    const svgs = plan
+        ? await renderPageSvgs(stage.model, plan, options)
+        : [await renderSvg(stage.model, options)];
     if (inputs.strict && warnings.length > 0) {
-        throw new Error(`@nowline/export: render warnings (--strict): ${warnings.join('; ')}`);
+        throw new Error(
+            `@nowline/export: render warnings (--strict): ${[...new Set(warnings)].join('; ')}`,
+        );
     }
-    if (!fontFamilies) for (const msg of warnings) inputs.onWarning?.(msg);
-    return svg;
+    if (!fontFamilies) for (const msg of new Set(warnings)) inputs.onWarning?.(msg);
+    return svgs;
+}
+
+/** The printable area a paged export packs into, from the format's exporter. */
+interface PrintableArea {
+    printableWidthPt: number;
+    printableHeightPt: number;
+}
+
+/**
+ * Choose the pages of a paged export (D6): `planPages` picks the scale and
+ * whether to split, `paginate` cuts the model. Its notices reach `onNotice`.
+ * Null: one page, exactly as a single-page export.
+ */
+function planPagedExport(
+    stage: StagedRoadmap,
+    inputs: RenderInputs,
+    format: PagedFormat,
+    area: PrintableArea,
+): { scale: number; plan: PagePlan } | null {
+    const model = stage.model;
+    const result = planPages({
+        format,
+        contentWidthPx: model.width,
+        contentHeightPx: model.height,
+        printableWidthPt: area.printableWidthPt,
+        printableHeightPt: area.printableHeightPt,
+        ptPerPx: format === 'pdf' ? 1 : 0.75,
+        maxScale: format === 'pdf' ? 1 : undefined,
+        split: true,
+        countPages: (pageHeightPx) =>
+            paginate(model, { pageHeightPx, locale: inputs.locale }).pages.length,
+    });
+    for (const notice of result.notices) inputs.onNotice?.(notice);
+    if (!result.split) return null;
+    const plan = paginate(model, { pageHeightPx: result.pageHeightPx, locale: inputs.locale });
+    if (plan.pages.length < 2) return null;
+    for (const notice of plan.notices) inputs.onNotice?.(`${format}: ${notice}`);
+    return { scale: result.scale, plan };
 }
 
 // ---- Text encoding -----------------------------------------------------------
@@ -505,12 +579,16 @@ export async function exportStaged(
     }
 
     if (format === 'pptx') {
-        const svg = await portableSvg();
         const mod = await import('@nowline/export-pptx');
-        return mod.exportPptx(exportInputs, svg, {
+        const area = mod.slideGeometry({ pageSize: inputs.pageSize, margin: inputs.margin });
+        const paged = area ? planPagedExport(stage, inputs, 'pptx', area) : null;
+        const svgs = paged
+            ? await renderStagedPages(stage, inputs, assetResolver, undefined, paged.plan)
+            : [await portableSvg()];
+        return mod.exportPptx(exportInputs, svgs.length === 1 ? svgs[0] : svgs, {
+            pagedScale: paged?.scale,
             pageSize: inputs.pageSize,
-            orientation: inputs.orientation,
-            marginPt: inputs.marginPt,
+            margin: inputs.margin,
             generated: inputs.today,
             onWarning: inputs.onNotice,
         });
@@ -544,12 +622,29 @@ export async function exportStaged(
         const mod = await import('@nowline/export-pdf');
         // Same pinned-family raster SVG as PNG so PDF text names the embedded
         // font explicitly and stays consistent with preview + PNG.
-        const svg = await rasterSvg(inputs.fonts);
-        const bytes = await mod.exportPdf(exportInputs, svg, {
+        const pageOptions = {
             pageSize: inputs.pageSize,
             orientation: inputs.orientation,
-            marginPt: inputs.marginPt,
+            margin: inputs.margin,
+        };
+        let paged: { scale: number; plan: PagePlan } | null = null;
+        if (inputs.pages === 'auto') {
+            const area = mod.pdfPageGeometry(stage.model, pageOptions);
+            if (!area.page.isContentSized) paged = planPagedExport(stage, inputs, 'pdf', area);
+        }
+        const svgs = paged
+            ? await renderStagedPages(
+                  stage,
+                  inputs,
+                  assetResolver,
+                  pinnedFamilies(inputs.fonts),
+                  paged.plan,
+              )
+            : [await rasterSvg(inputs.fonts)];
+        const bytes = await mod.exportPdf(exportInputs, svgs.length === 1 ? svgs[0] : svgs, {
+            ...pageOptions,
             fonts: inputs.fonts,
+            pagedScale: paged?.scale,
         });
         return bytes;
     }

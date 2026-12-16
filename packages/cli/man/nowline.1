@@ -476,19 +476,38 @@ extension.
 A page option given with any other format exits with status 2.
 .Bl -tag -width Fl
 .It Fl -page-size Ar size
-PDF page size and PowerPoint slide size: preset
-.Pq Sy letter , legal , tabloid , ledger , a1 No \(en Sy a5 , b3 No \(en Sy b5 ,
+PDF page size: a preset
+.Pq Sy letter No (default), Sy legal , tabloid , ledger , a1 No \(en Sy a5 , b3 No \(en Sy b5 ,
 .Sy content
-for auto-fit, or
-.Sy WxH Ns Em unit
-for custom (e.g.
-.Sy 8.5x11in , 210x297mm ) .
-Default:
-.Sy letter
-for PDF,
-.Sy 13.333x7.5in
-for PowerPoint, whose slides must be 1 to 56 inches each way
-(exit 2 otherwise).
+for a page sized to the roadmap, or
+.Sy WxH
+with a unit
+.Pq Sy 8.5x11in , 210x297mm .
+PowerPoint slide size:
+.Sy widescreen
+or
+.Sy 16:9
+(the default, 13.333x7.5in),
+.Sy standard
+or
+.Sy 4:3
+(10x7.5in),
+.Sy 16:10 ,
+.Sy google
+(10x5.625in), any
+.Sy W:H
+or decimal ratio at 7.5in tall,
+.Sy WxH
+with a unit, or
+.Sy content .
+A slide has no orientation and must be 1 to 56 inches each way.
+A ratio or slide name for PDF, or a PDF preset for PowerPoint, exits with status 2
+and lists the forms the format takes.
+Units are
+.Sy pt , in , mm , cm
+and
+.Sy px
+(96 per inch).
 .It Fl -orientation Ar name
 PDF orientation:
 .Sy portrait | landscape | auto .
@@ -496,14 +515,35 @@ Default:
 .Sy auto .
 With PowerPoint output it exits with status 2: a slide takes its shape from
 .Fl -page-size .
-.It Fl -margin Ar length
-PDF and PowerPoint page margin.
-Bare numbers are points; length suffixes
-.Pq Sy in , mm , cm
-are accepted.
-Default:
-.Sy 36pt
-(1/2 inch).
+.It Fl -margin Ar margin
+1 to 4 lengths in CSS order (top, right, bottom, left), comma-separated:
+.Sy 0.5in
+for every side,
+.Sy 1in,0.5in
+for top and bottom then the sides.
+Units
+.Sy pt , in , mm , cm , px ;
+a bare number is points; zero is allowed.
+PDF default:
+.Sy 0.5in .
+PowerPoint also takes
+.Sy blank
+(the default, 0.5in on every side),
+.Sy title-and-content
+or
+.Sy title-only :
+the body area of PowerPoint's default layouts, or Google Slides' on a
+.Sy google
+slide.
+.It Fl -pages Ar n
+PDF page count:
+.Sy 1
+(the default) fits the roadmap on one page;
+.Sy auto
+splits a tall roadmap between swimlanes when its text would print below
+6\ pt, every page repeating the date axis.
+PowerPoint output always splits when a slide's text would fall below 8\ pt,
+so with it this flag exits with status 2.
 .It Fl -font-sans Ar ref
 Sans font for PNG/PDF: TTF/OTF path, or alias
 .Pq Sy sf , helvetica , dejavu , ... .
@@ -769,9 +809,10 @@ The page options go under the format they apply to, read only for that format:
 .Sy pdf :
 with
 .Sy page-size ,
-.Sy orientation
+.Sy orientation ,
+.Sy margin
 and
-.Sy margin ,
+.Sy pages ,
 and
 .Sy pptx :
 with
@@ -896,6 +937,11 @@ PDF with explicit page geometry, byte-stable across machines:
 .Bd -literal -offset indent
 nowline roadmap.nowline -f pdf --page-size a4 \\
     --orientation landscape --margin 0.5in --headless
+.Ed
+.Pp
+A tall roadmap as a PDF of several readable pages:
+.Bd -literal -offset indent
+nowline roadmap.nowline -f pdf --pages auto
 .Ed
 .Pp
 Read errors and diagnostics in French while rendering whatever

@@ -31,6 +31,12 @@ export interface LocaleStrings {
      * are ISO dates (`Paused 2026-02-02 to 2026-02-23`; specs/break.md §7).
      */
     breakPaused: string;
+    /**
+     * A paged export's continued lane or region, in its accessible name and
+     * the page text (`Platform (continued)`; specs/paged-export.md D6). The
+     * repeated tab itself draws no text for it, so it never widens.
+     */
+    pageContinued: string;
 }
 
 // Bundle entries keyed by language tag. The fallback chain strips the
@@ -50,6 +56,7 @@ const BUNDLES: Record<string, Partial<LocaleStrings>> = {
         waveBackgroundItem: 'Background (no wave)',
         waveLegendBackground: 'Background work (not in a wave)',
         breakPaused: 'Paused {start} to {end}',
+        pageContinued: '(continued)',
     },
     fr: {
         // Short form of "maintenant"; keeps the pill compact while staying
@@ -65,6 +72,7 @@ const BUNDLES: Record<string, Partial<LocaleStrings>> = {
         waveBackgroundItem: 'Travail de fond (hors vague)',
         waveLegendBackground: 'Travail de fond (dans aucune vague)',
         breakPaused: 'En pause du {start} au {end}',
+        pageContinued: '(suite)',
     },
 };
 

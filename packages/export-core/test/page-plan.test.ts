@@ -1,0 +1,124 @@
+// The scale and page count of a paged export (specs/paged-export.md D6 steps 1 to 4).
+
+import { describe, expect, it } from 'vitest';
+import { LABEL_PX, PAGE_FLOOR_PT, type PlanPagesInput, planPages } from '../src/page-plan.js';
+
+/** Pages for a roadmap whose lanes pack evenly: `lanesPx` of lanes at `headPx` per page overhead. */
+function evenPacker(lanesPx: number, headPx: number): (pageHeightPx: number) => number {
+    return (h) => Math.max(1, Math.ceil(lanesPx / Math.max(1, h - headPx)));
+}
+
+const pdfLetter = (over: Partial<PlanPagesInput> = {}): PlanPagesInput => ({
+    format: 'pdf',
+    contentWidthPx: 500,
+    contentHeightPx: 1000,
+    printableWidthPt: 540,
+    printableHeightPt: 720,
+    ptPerPx: 1,
+    maxScale: 1,
+    split: true,
+    countPages: evenPacker(900, 100),
+    ...over,
+});
+
+describe('planPages', () => {
+    it('keeps one page when the single-page fit already meets the floor', () => {
+        // k1 = 720 / 1000 = 0.72; a 10 px label prints at 7.2 pt >= 6 pt.
+        const r = planPages(pdfLetter());
+        expect(r.split).toBe(false);
+        expect(r.scale).toBeCloseTo(0.72);
+        expect(r.notices).toEqual([]);
+    });
+
+    it('keeps one page when the export may not split', () => {
+        const r = planPages(pdfLetter({ contentHeightPx: 3000, split: false }));
+        expect(r.split).toBe(false);
+        expect(r.scale).toBeCloseTo(0.24);
+    });
+
+    it('splits at the fewest pages that keep the floor, then the largest scale for that count', () => {
+        // k1 = 720 / 3000 = 0.24 (2.4 pt): split. At the 0.6 floor a page is
+        // 1200 px, 1100 of lanes: 3 pages for 2900. The largest scale that keeps
+        // 3 pages: 2900 / 3 = 966.7 px of lanes, page 1066.7 px, k = 0.675.
+        const r = planPages(
+            pdfLetter({ contentHeightPx: 3000, countPages: evenPacker(2900, 100) }),
+        );
+        expect(r.split).toBe(true);
+        expect(r.scale).toBeGreaterThanOrEqual(0.6);
+        expect(r.scale).toBeCloseTo(720 / (2900 / 3 + 100), 3);
+        expect(evenPacker(2900, 100)(r.pageHeightPx)).toBe(3);
+        expect(LABEL_PX * r.scale).toBeGreaterThanOrEqual(PAGE_FLOOR_PT.pdf);
+    });
+
+    it('never enlarges a PDF page past 1, and grows pptx text past it', () => {
+        const pdf = planPages(
+            pdfLetter({
+                contentHeightPx: 3000,
+                countPages: evenPacker(2900, 100),
+                maxScale: 1,
+                contentWidthPx: 200,
+            }),
+        );
+        expect(pdf.scale).toBeLessThanOrEqual(1);
+        const pptx = planPages({
+            format: 'pptx',
+            contentWidthPx: 600,
+            contentHeightPx: 900,
+            printableWidthPt: 888,
+            printableHeightPt: 468,
+            ptPerPx: 0.75,
+            split: true,
+            countPages: evenPacker(780, 120),
+        });
+        // k1 = 468 / 675 = 0.693 (5.2 pt) splits; the floor scale is 1.067.
+        expect(pptx.split).toBe(true);
+        expect(pptx.scale).toBeGreaterThanOrEqual(8 / 7.5 - 1e-9);
+    });
+
+    it('keeps one page with a notice when the width binds', () => {
+        // Very wide: the width fit 540 / 2000 = 0.27 is below the 0.6 floor.
+        const r = planPages(pdfLetter({ contentWidthPx: 2000, contentHeightPx: 1000 }));
+        expect(r.split).toBe(false);
+        expect(r.scale).toBeCloseTo(0.27);
+        expect(r.notices).toEqual([
+            'pdf: labels draw at 2.7 pt, below the 6 pt floor, because the roadmap is 2,000 px wide; try a wider --page-size, --orientation landscape, or --width',
+        ]);
+    });
+
+    it('keeps one page when a width-limited split would barely grow the text', () => {
+        // Width fit 888 / (1700 * 0.75) = 0.696 is below the 1.067 floor; one
+        // page draws at 0.66 (height-bound), so splitting gains only 5 %.
+        const r = planPages({
+            format: 'pptx',
+            contentWidthPx: 1700,
+            contentHeightPx: 946,
+            printableWidthPt: 888,
+            printableHeightPt: 468,
+            ptPerPx: 0.75,
+            split: true,
+            countPages: evenPacker(860, 80),
+        });
+        expect(r.split).toBe(false);
+        expect(r.scale).toBeCloseTo(468 / (946 * 0.75));
+        expect(r.notices).toHaveLength(1);
+    });
+
+    it('splits a tall, wide roadmap at the width fit, with the notice', () => {
+        const r = planPages({
+            format: 'pptx',
+            contentWidthPx: 2180,
+            contentHeightPx: 4000,
+            printableWidthPt: 888,
+            printableHeightPt: 468,
+            ptPerPx: 0.75,
+            split: true,
+            countPages: evenPacker(3800, 150),
+        });
+        const widthFit = 888 / (2180 * 0.75);
+        expect(r.split).toBe(true);
+        expect(r.scale).toBeCloseTo(widthFit);
+        expect(r.notices[0]).toMatch(
+            /^pptx: labels draw at 4\.1 pt, below the 8 pt floor, because the roadmap is 2,180 px wide; try a wider --page-size, or --width$/,
+        );
+    });
+});
