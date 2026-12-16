@@ -555,6 +555,24 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             'Slide margin: 1 to 4 lengths as for pdf.margin ("0.5in", "1in,0.5in"), a number of points, or a named margin: "blank" (default, 0.5in on every side), "title-and-content" or "title-only" (the body area of PowerPoint\'s default layouts, or Google Slides\' on a google slide).',
         );
 
+    // `pdf.minTextSize` and `pptx.minTextSize`: the CLI's `--min-text-size`, as a number of points.
+    const minTextSizeSchema = (format: 'pdf' | 'pptx') => {
+        const [min, max] = CAPABILITIES.minTextSize.range;
+        const unit = format === 'pdf' ? 'pages' : 'slides';
+        return z
+            .number()
+            .min(min)
+            .max(max)
+            .optional()
+            .describe(
+                `Text-size floor, in points, from ${min} to ${max}: the size the smallest regular text (a 10 px label) may print at before the export splits onto more ${unit}. ` +
+                    `Default ${CAPABILITIES.minTextSize[format].default} pt. A higher floor gives more ${unit} with larger text; a lower one, fewer with smaller text.` +
+                    (format === 'pdf'
+                        ? ' Applies only with `pdf.pages` "auto"; with one page it is an error (the config key `pdf.min-text-size` is simply unused then).'
+                        : ''),
+            );
+    };
+
     const nowSchema = z
         .string()
         .regex(/^(\d{4}-\d{2}-\d{2}|-)$/, 'Expected YYYY-MM-DD or "-".')
@@ -1143,8 +1161,9 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                             .union([z.literal(1), z.literal('auto')])
                             .optional()
                             .describe(
-                                'How many pages. 1 (default) fits the roadmap on one page; "auto" splits a tall roadmap between swimlanes when its text would print below 6 pt, repeating the date axis on every page. pptx needs no such option: it always splits when a slide would print text below 8 pt.',
+                                'How many pages. 1 (default) fits the roadmap on one page; "auto" splits a tall roadmap between swimlanes when its text would print below the floor (`pdf.minTextSize`, default 6 pt), repeating the date axis on every page. pptx needs no such option: it always splits when a slide would print text below its floor (`pptx.minTextSize`, default 8 pt).',
                             ),
+                        minTextSize: minTextSizeSchema('pdf'),
                     })
                     .optional()
                     .describe(
@@ -1159,6 +1178,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                                 'PowerPoint slide size. Default "widescreen" (16:9, 13.333x7.5in). Also "16:9", "standard" or "4:3" (10x7.5in), "16:10" (12x7.5in), "google" (10x5.625in), any ratio "W:H" or decimal ratio ("1.43") at 7.5in tall, <W>x<H> with a unit (e.g. 10x7.5in), or "content" (the slide fits the roadmap). A slide must be 1 to 56 in each way; a PDF preset such as "letter" is an error.',
                             ),
                         margin: pptxMarginSchema,
+                        minTextSize: minTextSizeSchema('pptx'),
                     })
                     .optional()
                     .describe(
@@ -1233,6 +1253,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 orientation: page.orientation,
                 margin: page.margin,
                 pages: page.pages,
+                minTextSize: page.minTextSize,
                 msprojStart: args.msprojStart,
             };
             if (format === 'png' || format === 'pdf') {
@@ -1514,7 +1535,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         'get_capabilities',
         {
             description:
-                'Return all supported themes, icons, locales, export formats, template names, page sizes (pdf and pptx), margins (pptx named margins) and pdf page counts in a single response.',
+                'Return all supported themes, icons, locales, export formats, template names, page sizes (pdf and pptx), margins (pptx named margins), pdf page counts and the text-size floor (defaults and range) in a single response.',
             inputSchema: z.object({}),
             outputSchema: CapabilitiesOutputSchema,
             annotations: readOnlyTool('View Roadmap Capabilities'),
@@ -1535,6 +1556,11 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     pptx: [...CAPABILITIES.margins.pptx],
                 },
                 pages: { pdf: [...CAPABILITIES.pages.pdf] },
+                minTextSize: {
+                    pdf: { ...CAPABILITIES.minTextSize.pdf },
+                    pptx: { ...CAPABILITIES.minTextSize.pptx },
+                    range: [...CAPABILITIES.minTextSize.range],
+                },
             };
             return {
                 content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],

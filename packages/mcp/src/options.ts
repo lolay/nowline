@@ -5,6 +5,7 @@
 
 import {
     isPageFormat,
+    minTextSizeSpec,
     type OptionError,
     type OptionLayer,
     type PdfOrientation,
@@ -95,6 +96,8 @@ export interface McpPdfArguments {
     margin?: string | number;
     /** `1` (the default) or `"auto"`, as `--pages`. */
     pages?: string | number;
+    /** The text-size floor in points (1 to 24), as `--min-text-size`; needs `pages: "auto"`. */
+    minTextSize?: number;
 }
 
 /** `export_roadmap`'s `pptx` block. */
@@ -102,6 +105,8 @@ export interface McpPptxArguments {
     pageSize?: string;
     /** As `pdf.margin`, or a named margin (`"title-and-content"`). */
     margin?: string | number;
+    /** The text-size floor in points (1 to 24), as `--min-text-size`. */
+    minTextSize?: number;
 }
 
 export interface McpPageArguments {
@@ -118,12 +123,14 @@ export interface McpPageOptions {
     margin?: PageMargin;
     /** PDF only: `auto` splits a tall roadmap onto several pages. */
     pages?: PdfPages;
+    /** The text-size floor in points: pptx, and PDF with `pages: auto`. */
+    minTextSize?: number;
 }
 
 /**
  * Resolve the page block of the export format (specs/paged-export.md D8)
- * through the parsers the CLI's `--page-size`, `--orientation`, `--margin` and
- * `--pages` use, over the same format's block of the config file (`pdf: page-size`).
+ * through the parsers the CLI's `--page-size`, `--orientation`, `--margin`,
+ * `--pages` and `--min-text-size` use, over the same format's block of the config file (`pdf: page-size`).
  * Only the block matching `format` is read: a `pdf` block on a pptx export,
  * or either block on a format that doesn't page, is ignored. Throws
  * `InputRequiredError` naming the argument (`pdf.pageSize`) or the config key
@@ -136,14 +143,16 @@ export function resolveMcpPageOptions(
 ): McpPageOptions {
     if (!isPageFormat(format)) return {};
     const block: McpPdfArguments = args[format] ?? {};
-    const specs = pageOptionSpecs(format);
-    const layer: OptionLayer<'pageSize' | 'orientation' | 'margin' | 'pages'> = {
+    // The floor's spec is separate from `pageOptionSpecs`, as in the CLI.
+    const specs = { ...pageOptionSpecs(format), minTextSize: minTextSizeSpec(format) };
+    const layer: OptionLayer<'pageSize' | 'orientation' | 'margin' | 'pages' | 'minTextSize'> = {
         source: (key) => ({ kind: 'argument', name: `${format}.${key}` }),
         values: {
             pageSize: block.pageSize,
             orientation: block.orientation,
             margin: block.margin,
             pages: block.pages,
+            minTextSize: block.minTextSize,
         },
     };
     const { values, errors } = resolveOptions(specs, [layer, rcLayer(file.config, specs)]);
@@ -154,6 +163,12 @@ export function resolveMcpPageOptions(
     if (values.orientation !== undefined) resolved.orientation = values.orientation;
     if (values.margin !== undefined) resolved.margin = values.margin;
     if (values.pages !== undefined) resolved.pages = values.pages;
+    if (values.minTextSize !== undefined) resolved.minTextSize = values.minTextSize;
+    if (format === 'pdf' && block.minTextSize !== undefined && resolved.pages !== 'auto') {
+        throw new InputRequiredError(
+            'pdf.minTextSize applies to pdf with pdf.pages "auto", and to pptx.',
+        );
+    }
     return resolved;
 }
 
@@ -189,5 +204,7 @@ function describeOptionError<K extends string>(
     if (error.expected) {
         return `Invalid ${name} ${raw}. Expected one of: ${error.expected.join(', ')}.`;
     }
+    // The detail completes "Expected ...".
+    if (error.key === 'minTextSize') return `Invalid ${name} ${raw}. Expected ${error.detail}.`;
     return `Invalid ${name} ${raw}: ${error.detail}`;
 }
