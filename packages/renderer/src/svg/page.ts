@@ -41,6 +41,7 @@ import {
     PAGE_TAB_GAP_PX,
     PAGE_TAB_TOP_PX,
     pageBands,
+    regionContinuationBand,
 } from '@nowline/layout';
 import { footnoteInks } from './authored.js';
 import { legPaths, renderEdge } from './edges.js';
@@ -153,37 +154,46 @@ async function renderPageSvg(
         .map((lane) => sliceLane(lane, y0, y1))
         .filter((lane): lane is SlicedLane => lane !== null);
     const regions = (empty ? [] : model.includes)
-        .map((region) => sliceRegion(region, y0, y1))
-        .filter((region): region is PositionedIncludeRegion => region !== null);
+        .map((region) => sliceRegion(region, y0, y1, inset))
+        .filter((region): region is SlicedRegion => region !== null);
 
     const laneBackgrounds = moved(
         dy,
         lanes.map((s) => laneBand(s.lane, s.openTop, s.openBottom, palette)).join(''),
     );
     const continued = !empty && y0 > laneTop ? continuedHosts(model, y0) : [];
+    // A continued region reserves a head band under its repeated chrome: the
+    // lane tabs stack below it, and are drawn over the region's fill (D3).
+    const regionHost = continued.find((h) => h.kind === 'region');
+    const tabs = continuationTabs(
+        continued,
+        laneTop + (regionHost ? regionContinuationBand(regionHost.region) : 0),
+        plan.continuedLabel,
+        options,
+        idPrefix,
+        palette,
+        fonts,
+        inks,
+    );
     const lanesLayer =
         moved(
             dy,
             lanes
                 .map((s) => renderSwimlane(s.lane, options, idPrefix, palette, fonts, inks))
                 .join(''),
-        ) +
-        continuationTabs(
-            continued,
-            laneTop,
-            plan.continuedLabel,
-            options,
-            idPrefix,
-            palette,
-            fonts,
-            inks,
-        );
-    const includes = moved(
-        dy,
-        regions
-            .map((r) => renderIncludeRegion(r, options, idPrefix, palette, fonts, inks, model))
-            .join(''),
-    );
+        ) + (regionHost ? '' : tabs);
+    const includes =
+        moved(
+            dy,
+            regions
+                .map((r) =>
+                    renderIncludeRegion(r.region, options, idPrefix, palette, fonts, inks, model, {
+                        top: r.openTop,
+                        bottom: r.openBottom,
+                    }),
+                )
+                .join(''),
+        ) + (regionHost ? tabs : '');
     const edges = moved(
         dy,
         (empty ? [] : model.edges).map((e) => pageEdge(e, y0, y1, palette)).join(''),
@@ -356,26 +366,59 @@ function sliceChildren(
     return out;
 }
 
+/** A region cut to a slice, and which of its edges are a page break. */
+interface SlicedRegion {
+    region: PositionedIncludeRegion;
+    /** The region continues from the page before: its top border is open. */
+    openTop: boolean;
+    /** The region continues on the page after: its bottom border is open. */
+    openBottom: boolean;
+}
+
+/**
+ * A region cut to `[y0, y1]`. On a continuation its box starts `inset` above
+ * `y0`, where the page's repeated head (chrome and marker row) sits, and its
+ * anchors and milestones repeat in that row with their cut lines clipped to
+ * the slice: no predecessor points and no slack arrows, which start in lanes
+ * on an earlier page.
+ */
 function sliceRegion(
     region: PositionedIncludeRegion,
     y0: number,
     y1: number,
-): PositionedIncludeRegion | null {
+    inset: number,
+): SlicedRegion | null {
     const box = clipBox(region.box, y0, y1);
     if (!box) return null;
-    if (box.height === region.box.height) return region;
-    // The marker row sits at the region's top: it stays on the first page.
-    const top = region.box.y >= y0;
+    const openTop = region.box.y < y0;
+    const openBottom = bottomOf(region.box) > y1;
+    if (!openTop && !openBottom) return { region, openTop, openBottom };
+    const shift = openTop ? y0 - inset - region.box.y : 0;
+    const marker = <T extends PositionedAnchor | PositionedMilestone>(m: T): T => ({
+        ...m,
+        center: { ...m.center, y: m.center.y + shift },
+        labelBox: { ...m.labelBox, y: m.labelBox.y + shift },
+        cutTopY: Math.max(m.cutTopY, y0),
+        cutBottomY: Math.min(m.cutBottomY, y1),
+    });
     return {
-        ...region,
-        box,
-        nestedSwimlanes: region.nestedSwimlanes
-            .map((l) => sliceLane(l, y0, y1)?.lane ?? null)
-            .filter((l): l is PositionedSwimlane => l !== null),
-        edges: (region.edges ?? []).map((e) => clipEdge(e, y0, y1)).filter(isEdge),
-        anchors: top ? (region.anchors ?? []).map((a) => clampCut(a, y1)) : [],
-        milestones: top ? (region.milestones ?? []).map((m) => clampCut(m, y1)) : [],
-        waveCrossings: sliceCrossings(region.waveCrossings, y0, y1),
+        region: {
+            ...region,
+            box: openTop ? { ...box, y: y0 - inset, height: box.height + inset } : box,
+            nestedSwimlanes: region.nestedSwimlanes
+                .map((l) => sliceLane(l, y0, y1)?.lane ?? null)
+                .filter((l): l is PositionedSwimlane => l !== null),
+            edges: (region.edges ?? []).map((e) => clipEdge(e, y0, y1)).filter(isEdge),
+            anchors: (region.anchors ?? []).map((a) =>
+                openTop ? { ...marker(a), predecessorPoints: [] } : clampCut(a, y1),
+            ),
+            milestones: (region.milestones ?? []).map((m) =>
+                openTop ? { ...marker(m), slackArrows: undefined } : clampCut(m, y1),
+            ),
+            waveCrossings: sliceCrossings(region.waveCrossings, y0, y1),
+        },
+        openTop,
+        openBottom,
     };
 }
 
@@ -445,13 +488,14 @@ function laneBand(
 // ---- Continuation tabs ------------------------------------------------------
 
 /**
- * The frame tabs of the lanes continued from the page before, stacked at the
- * top of the slice (outermost first), each outlined dashed. A region's label
- * tab needs nothing here: the region's chrome draws at its cut top.
+ * The frame tabs of the lanes continued from the page before, stacked from
+ * `tabsTop` (outermost first), each outlined dashed. A region's label tab
+ * needs nothing here: the region's chrome draws at its cut top, and `tabsTop`
+ * is below its head band.
  */
 function continuationTabs(
     hosts: ContinuedHost[],
-    laneTop: number,
+    tabsTop: number,
     continuedLabel: string,
     options: RenderOptions,
     idPrefix: string,
@@ -460,39 +504,41 @@ function continuationTabs(
     inks: ReturnType<typeof footnoteInks>,
 ): string {
     const parts: string[] = [];
-    hosts.forEach((host, k) => {
-        if (host.kind !== 'lane' || !host.lane.tab) return;
-        const lane = host.lane;
-        const tab = lane.tab;
-        if (!tab) return;
-        const tabY = laneTop + PAGE_TAB_TOP_PX + k * (FRAME_TAB_HEIGHT_PX + PAGE_TAB_GAP_PX);
-        const shift = tabY - PAGE_TAB_TOP_PX - lane.box.y;
-        const tabOnly: PositionedSwimlane = {
-            ...lane,
-            box: { ...lane.box, y: lane.box.y + shift },
-            children: [],
-            nested: [],
-            utilization: null,
-            overflowBox: undefined,
-            ...(lane.link ? { link: { ...lane.link, y: lane.link.y + shift } } : {}),
-        };
-        parts.push(
-            tag(
-                'g',
-                { 'data-layer': 'continued-tab', 'data-id': lane.id ?? null },
-                `<title>${escText(`${lane.title} ${continuedLabel}`)}</title>` +
-                    renderSwimlane(
-                        tabOnly,
-                        options,
-                        idPrefix,
-                        palette,
-                        fonts,
-                        inks,
-                        PAGE_BREAK_DASH,
-                    ),
-            ),
-        );
-    });
+    hosts
+        .filter((h) => h.kind === 'lane')
+        .forEach((host, k) => {
+            if (host.kind !== 'lane' || !host.lane.tab) return;
+            const lane = host.lane;
+            const tab = lane.tab;
+            if (!tab) return;
+            const tabY = tabsTop + PAGE_TAB_TOP_PX + k * (FRAME_TAB_HEIGHT_PX + PAGE_TAB_GAP_PX);
+            const shift = tabY - PAGE_TAB_TOP_PX - lane.box.y;
+            const tabOnly: PositionedSwimlane = {
+                ...lane,
+                box: { ...lane.box, y: lane.box.y + shift },
+                children: [],
+                nested: [],
+                utilization: null,
+                overflowBox: undefined,
+                ...(lane.link ? { link: { ...lane.link, y: lane.link.y + shift } } : {}),
+            };
+            parts.push(
+                tag(
+                    'g',
+                    { 'data-layer': 'continued-tab', 'data-id': lane.id ?? null },
+                    `<title>${escText(`${lane.title} ${continuedLabel}`)}</title>` +
+                        renderSwimlane(
+                            tabOnly,
+                            options,
+                            idPrefix,
+                            palette,
+                            fonts,
+                            inks,
+                            PAGE_BREAK_DASH,
+                        ),
+                ),
+            );
+        });
     return parts.join('');
 }
 

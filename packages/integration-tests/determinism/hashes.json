@@ -265,6 +265,10 @@
             "node": "1ddc889b79f4aac62e1e78e975da96725a63a1f6644ad8cc44b8b33b95055c0f",
             "icu": false
         },
+        "paged-include:pptx": {
+            "node": "7cc5c7bdf5ea290b705fb8fbee13775eae4e06582049eaa5123ef25d93658126",
+            "icu": true
+        },
         "paged-lane-break:pptx": {
             "node": "b8805db431bc70dc37ad5e2870fab82c5b2298ffe5877b8a0dc74466605f2074",
             "icu": true

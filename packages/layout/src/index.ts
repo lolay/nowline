@@ -201,6 +201,7 @@ export {
     pageBands,
     pageBody,
     paginate,
+    regionContinuationBand,
 } from './paginate.js';
 export {
     civilDateInZone,

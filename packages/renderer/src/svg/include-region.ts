@@ -36,6 +36,8 @@ export function renderIncludeRegion(
     fonts: FontFamilies,
     inks: FootnoteInks,
     model?: PositionedRoadmap,
+    /** The edges a page break opens (a paged export); none: the whole border. */
+    open?: { top: boolean; bottom: boolean },
 ): string {
     const border = palette.includeRegion.border;
     const fill = palette.includeRegion.fill;
@@ -51,18 +53,21 @@ export function renderIncludeRegion(
     const rw = r.box.width - 16;
     const rh = r.box.height;
 
-    const region = tag('rect', {
-        x: num(rx),
-        y: num(ry),
-        width: num(rw),
-        height: num(rh),
-        rx: 8,
-        ry: 8,
-        fill,
-        stroke: border,
-        'stroke-width': 1,
-        'stroke-dasharray': ACCENT_DASH_PATTERN,
-    });
+    const region =
+        open && (open.top || open.bottom)
+            ? openBorder(rx, ry, rw, rh, open, fill, border)
+            : tag('rect', {
+                  x: num(rx),
+                  y: num(ry),
+                  width: num(rw),
+                  height: num(rh),
+                  rx: 8,
+                  ry: 8,
+                  fill,
+                  stroke: border,
+                  'stroke-width': 1,
+                  'stroke-dasharray': ACCENT_DASH_PATTERN,
+              });
 
     // Chrome geometry — single source of truth shared with the layout
     // (`buildIncludeRegions` calls the same helper to size the dashed
@@ -206,5 +211,62 @@ export function renderIncludeRegion(
             glyph +
             sourceHalo +
             sourceText,
+    );
+}
+
+const REGION_CORNER_PX = 8;
+
+/**
+ * The region's fill and its dashed border cut at a page break: the sides run
+ * to the cut, nothing strokes the cut edge, and the corners at that end are
+ * square. The fill is its own path so the stroke can stay open; the border
+ * carries `data-page-break` as a lane band's does.
+ */
+function openBorder(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    open: { top: boolean; bottom: boolean },
+    fill: string,
+    stroke: string,
+): string {
+    const r = REGION_CORNER_PX;
+    const right = x + w;
+    const bot = y + h;
+    const tr = open.top ? 0 : r;
+    const br = open.bottom ? 0 : r;
+    const p = (px: number, py: number): string => `${num(px)} ${num(py)}`;
+    const arc = (sweep: 0 | 1, px: number, py: number): string =>
+        `A${r} ${r} 0 0 ${sweep} ${p(px, py)}`;
+    // Clockwise from the top-left corner; a square end has no arc.
+    const body =
+        `M${p(x, y + tr)}` +
+        (tr ? ` ${arc(1, x + r, y)}` : '') +
+        ` H${num(right - tr)}` +
+        (tr ? ` ${arc(1, right, y + r)}` : '') +
+        ` V${num(bot - br)}` +
+        (br ? ` ${arc(1, right - r, bot)}` : '') +
+        ` H${num(x + br)}` +
+        (br ? ` ${arc(1, x, bot - r)}` : '') +
+        ' Z';
+    let line: string;
+    if (open.top && open.bottom) {
+        line = `M${p(x, y)} V${num(bot)} M${p(right, y)} V${num(bot)}`;
+    } else if (open.bottom) {
+        line = `M${p(x, bot)} V${num(y + r)} ${arc(1, x + r, y)} H${num(right - r)} ${arc(1, right, y + r)} V${num(bot)}`;
+    } else {
+        line = `M${p(x, y)} V${num(bot - r)} ${arc(0, x + r, bot)} H${num(right - r)} ${arc(0, right, bot - r)} V${num(y)}`;
+    }
+    return (
+        tag('path', { d: body, fill }) +
+        tag('path', {
+            d: line,
+            fill: 'none',
+            stroke,
+            'stroke-width': 1,
+            'stroke-dasharray': ACCENT_DASH_PATTERN,
+            'data-page-break': open.top && open.bottom ? 'both' : open.top ? 'top' : 'bottom',
+        })
     );
 }

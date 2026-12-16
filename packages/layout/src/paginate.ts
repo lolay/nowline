@@ -64,6 +64,13 @@ export interface PaginateOptions {
     pageHeightPx: number;
     /** BCP-47 locale for the continuation label. Default `en-US`. */
     locale?: string;
+    /**
+     * How the footnote panel is placed (m4.20 D7). `flow` (default): entry by
+     * entry, from the last lane page on. `block`: the panel counts as one
+     * block (whole on the last lane page, else on pages of its own); the page
+     * planner counts with it so footnotes never move the scale.
+     */
+    footnotes?: 'flow' | 'block';
 }
 
 /** The vertical bands a page repeats, from the model. */
@@ -166,7 +173,9 @@ function topLevelBlocks(model: PositionedRoadmap): Block[] {
  * top-level lanes and include regions in document order; a block that doesn't
  * fit starts the next page; a block alone taller than a page breaks inside,
  * between nested lanes first, then between rows, then through a container.
- * Footnotes go on the last page when they fit, else on pages of their own.
+ * Footnotes flow entry by entry from the last lane page on (or, with
+ * `footnotes: 'block'`, go on the last page when they fit as one block, else on
+ * pages of their own).
  */
 export function paginate(model: PositionedRoadmap, options: PaginateOptions): PagePlan {
     const bands = pageBands(model);
@@ -218,10 +227,15 @@ export function paginate(model: PositionedRoadmap, options: PaginateOptions): Pa
         pages.push({ y0, y1: cut, inset });
         y0 = cut;
         inset = continuationInset(model, cut);
+        // A repeated head that takes more than half the body leaves too little to
+        // advance by (none at all when it is the whole body, and the loop would
+        // never end): draw such a page without it.
+        if (inset > body / 2) inset = 0;
     }
     pages.push({ y0, y1: laneBottom, inset });
 
-    placeFootnotes(model, bands, body, pages, notices);
+    if (options.footnotes === 'block') placeFootnotesAsBlock(model, bands, body, pages, notices);
+    else placeFootnotes(model, bands, body, pages, notices);
     return plan(pages);
 }
 
@@ -358,24 +372,47 @@ function rank(y: number, shape: BlockShape): Cut {
 
 // ---- Continuations --------------------------------------------------------
 
-/** The lanes (with a tab) and regions a cut at `y` passes through, outermost first. */
+/**
+ * The lanes (with a tab) and regions a cut at `y` passes through, outermost
+ * first. A lane inside a region with nothing left below the cut (the cut fell
+ * in its bottom padding) is no host: its tab would sit over nothing (m4.20 D4).
+ */
 export function continuedHosts(model: PositionedRoadmap, y: number): ContinuedHost[] {
     const inside = (b: BoundingBox): boolean => b.y < y && y < bottomOf(b);
     const hosts: ContinuedHost[] = [];
-    const walk = (lanes: PositionedSwimlane[]): void => {
+    const walk = (lanes: PositionedSwimlane[], inRegion: boolean): void => {
         for (const lane of lanes) {
             if (!inside(lane.box)) continue;
-            if (lane.tab) hosts.push({ kind: 'lane', lane });
-            walk(lane.nested);
+            if (lane.tab && !(inRegion && !hasContentBelow(lane, y))) {
+                hosts.push({ kind: 'lane', lane });
+            }
+            walk(lane.nested, inRegion);
         }
     };
-    walk(model.swimlanes);
+    walk(model.swimlanes, false);
     for (const region of model.includes) {
         if (!inside(region.box)) continue;
         hosts.push({ kind: 'region', region });
-        walk(region.nestedSwimlanes);
+        walk(region.nestedSwimlanes, true);
     }
     return hosts;
+}
+
+/** True when a lane, or a lane nested in it, has an item or container reaching below `y`. */
+function hasContentBelow(lane: PositionedSwimlane, y: number): boolean {
+    const below = (c: PositionedTrackChild): boolean =>
+        c.kind === 'item' ? itemSpan(c).bottom > y : bottomOf(c.box) > y;
+    return lane.children.some(below) || lane.nested.some((n) => hasContentBelow(n, y));
+}
+
+/**
+ * The height of a region's repeated head on a continuation: its chrome and
+ * marker row, down to the first nested lane's top (m4.20 D2).
+ */
+export function regionContinuationBand(region: PositionedIncludeRegion): number {
+    const lanes = region.nestedSwimlanes;
+    if (lanes.length === 0) return 0;
+    return Math.max(0, Math.min(...lanes.map((l) => l.box.y)) - region.box.y);
 }
 
 /** The model x-range of a continued host's repeated tab. */
@@ -390,15 +427,22 @@ export function hostTabSpan(host: ContinuedHost): { x0: number; x1: number } {
 }
 
 /**
- * How far the slice starting at `cut` moves down so the repeated tabs (stacked,
- * outermost first) clear the first content under them.
+ * How far the slice starting at `cut` moves down. A continued region reserves
+ * its head band (chrome and marker row, `regionContinuationBand`), and the
+ * repeated lane tabs (stacked, outermost first, below the band) clear the
+ * first content under them. The region's own tab is part of the band, so it
+ * is not counted among the lane tabs.
  */
 function continuationInset(model: PositionedRoadmap, cut: number): number {
     const hosts = continuedHosts(model, cut);
     if (hosts.length === 0) return 0;
-    const need = PAGE_TAB_TOP_PX + hosts.length * (FRAME_TAB_HEIGHT_PX + PAGE_TAB_GAP_PX);
-    const x0 = Math.min(...hosts.map((h) => hostTabSpan(h).x0));
-    const x1 = Math.max(...hosts.map((h) => hostTabSpan(h).x1));
+    const region = hosts.find((h) => h.kind === 'region');
+    const band = region ? regionContinuationBand(region.region) : 0;
+    const laneHosts = hosts.filter((h) => h.kind === 'lane');
+    if (laneHosts.length === 0) return Math.ceil(band);
+    const need = PAGE_TAB_TOP_PX + laneHosts.length * (FRAME_TAB_HEIGHT_PX + PAGE_TAB_GAP_PX);
+    const x0 = Math.min(...laneHosts.map((h) => hostTabSpan(h).x0));
+    const x1 = Math.max(...laneHosts.map((h) => hostTabSpan(h).x1));
     let firstTop = Number.POSITIVE_INFINITY;
     const visit = (c: PositionedTrackChild): void => {
         if (c.kind === 'item') {
@@ -420,7 +464,7 @@ function continuationInset(model: PositionedRoadmap, cut: number): number {
     };
     lanes(model.swimlanes);
     for (const r of model.includes) lanes(r.nestedSwimlanes);
-    return Math.max(0, Math.ceil(need - (firstTop - cut)));
+    return Math.ceil(band + Math.max(0, need - (firstTop - cut)));
 }
 
 // ---- Footnotes ------------------------------------------------------------
@@ -430,7 +474,58 @@ export function footnoteEntryTop(e: PositionedFootnoteEntry): number {
     return (e.regionHeadingY ?? e.titleLines[0]?.y ?? e.y) - 12;
 }
 
+/**
+ * Flow the footnote entries from the last lane page on (m4.20 D7, the final
+ * plan; `block` counts instead). Each page takes entries while its lane slice,
+ * inset, the panel's gap and header, and the entries so far fit the body; the
+ * rest continue on the next page, which repeats the header. An entry taller
+ * than a page goes alone, with a notice. A region's heading stays with its
+ * first entry (`footnoteEntryTop` starts at the heading).
+ */
 function placeFootnotes(
+    model: PositionedRoadmap,
+    bands: PageBands,
+    body: number,
+    pages: PageSlice[],
+    notices: string[],
+): void {
+    const entries = model.footnotes.entries;
+    if (!bands.footnotes || entries.length === 0) return;
+    const tops = entries.map(footnoteEntryTop);
+    const header = bands.footnoteGap + tops[0] - bands.footnotes.y0;
+    const panelBottom = bands.footnotes.y1;
+    /** The height of the part `[from, to)`: the gap and header, then the entries to the next one's top (or the panel's bottom). */
+    const partHeight = (from: number, to: number): number =>
+        header + (to < entries.length ? tops[to] : panelBottom) - tops[from];
+    const take = (from: number, room: number): number => {
+        let to = from;
+        while (to < entries.length && partHeight(from, to + 1) <= room) to++;
+        return to;
+    };
+
+    const last = pages[pages.length - 1];
+    let from = take(0, body - (last.y1 - last.y0 + last.inset));
+    if (from > 0) last.footnotes = { from: 0, to: from };
+    const at = last.y1;
+    while (from < entries.length) {
+        let to = take(from, body);
+        if (to === from) {
+            to = from + 1;
+            notices.push(
+                `footnote ${entries[from].number} is taller than a page; it goes alone on a page of its own`,
+            );
+        }
+        pages.push({ y0: at, y1: at, inset: 0, footnotes: { from, to } });
+        from = to;
+    }
+}
+
+/**
+ * The counting mode (`footnotes: 'block'`): the panel is one block, whole on
+ * the last lane page when it fits, else on a page of its own, or in parts when
+ * taller than a page. This is the page count the scale search has always used.
+ */
+function placeFootnotesAsBlock(
     model: PositionedRoadmap,
     bands: PageBands,
     body: number,

@@ -556,8 +556,12 @@ function planPagedExport(
         maxScale: format === 'pdf' ? 1 : undefined,
         split: true,
         floorPt: inputs.minTextSize,
+        // The scale search counts with the footnote panel as one block, so the
+        // footnotes never move the text size (m4.20 D7); the flow below only
+        // places entries once the scale is chosen.
         countPages: (pageHeightPx) =>
-            paginate(model, { pageHeightPx, locale: inputs.locale }).pages.length,
+            paginate(model, { pageHeightPx, locale: inputs.locale, footnotes: 'block' }).pages
+                .length,
     });
     for (const notice of result.notices) inputs.onNotice?.(notice);
     if (!result.split) return null;
