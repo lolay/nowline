@@ -5,7 +5,7 @@
 
 import type { NowlineFile, ResolveResult } from '@nowline/core';
 import { findProp, usableLocale } from '@nowline/core/internal';
-import { addDays, type CalendarConfig, daysBetween, literalToDays, utcDay } from '../calendar.js';
+import { type CalendarConfig, daysBetween, literalToDays } from '../calendar.js';
 import { resolveWorkingCalendar } from '../calendar-resolver.js';
 import { propValue } from '../dsl-utils.js';
 import { resolveLocale } from '../i18n.js';
@@ -17,6 +17,7 @@ import { type Theme, type ThemeName, themes } from '../themes/index.js';
 import type { ResolvedStyle } from '../types.js';
 import { resolveScale, tickBoundaryAtOrAfter, type ViewPreset } from '../view-preset.js';
 import { daysPerUnit, type WorkingCalendar } from '../working-calendar.js';
+import { resolveCutoff, resolveStartBound } from './cut.js';
 
 /** What every later phase reads about the roadmap as a whole. */
 export interface RoadmapScope {
@@ -171,57 +172,6 @@ export function resolveDateWindow(
         ...(cutoff ? { cutoff } : {}),
         ...(startBound ? { startBound } : {}),
     };
-}
-
-/**
- * The start bound against the natural window, or undefined when it falls
- * on or before the natural start: `from` only trims the axis, never extends
- * it, so the model is then the unbounded one.
- */
-function resolveStartBound(
-    fromRaw: Date,
-    naturalStart: Date,
-    calendar: WorkingCalendar,
-    showsNonWorking: boolean,
-): StartBound | undefined {
-    const from = utcDay(fromRaw);
-    if (from <= naturalStart) return undefined;
-    let startDate: Date;
-    let timelineDays: number;
-    if (showsNonWorking) {
-        startDate = from;
-        timelineDays = daysBetween(naturalStart, from);
-    } else {
-        timelineDays = calendar.workingIndexOf(naturalStart, from);
-        startDate = calendar.dateAtWorkingIndex(naturalStart, timelineDays);
-    }
-    if (timelineDays <= 0) return undefined;
-    return { from, startDate, timelineDays };
-}
-
-/**
- * The cutoff against the natural window. The axis keeps at least one day,
- * so a cutoff on a hidden first day still draws the first working day.
- */
-function resolveCutoff(
-    untilRaw: Date,
-    startDate: Date,
-    calendar: WorkingCalendar,
-    showsNonWorking: boolean,
-    naturalTimelineDays: number,
-): Cutoff {
-    const until = utcDay(untilRaw);
-    const dayAfter = addDays(until, 1);
-    let endDate: Date;
-    let timelineDays: number;
-    if (showsNonWorking) {
-        timelineDays = Math.max(1, daysBetween(startDate, dayAfter));
-        endDate = addDays(startDate, timelineDays);
-    } else {
-        timelineDays = Math.max(1, calendar.workingIndexOf(startDate, dayAfter));
-        endDate = calendar.dateAtWorkingIndex(startDate, timelineDays);
-    }
-    return { until, endDate, timelineDays, insideWindow: timelineDays < naturalTimelineDays };
 }
 
 // Compute a sensible [startDate, endDate] window from the roadmap's day

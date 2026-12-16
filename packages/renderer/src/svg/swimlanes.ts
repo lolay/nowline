@@ -38,10 +38,11 @@ import {
     footnoteRunMarkup,
     ownerGlyphMarkup,
 } from './authored.js';
+import { openRect, openRightRect } from './cut-shapes.js';
 import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import { hasAfterPin, renderCapacitySuffix, renderInlineDatePins, renderItem } from './item.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
-import { cutAttr, fontAttrs, type OpenSides, openRect, openRightRect } from './primitives.js';
+import { cutAttr, fontAttrs, type OpenSides } from './primitives.js';
 import type { FontFamilies, RenderOptions } from './render.js';
 import { num, tag, textTag } from './xml.js';
 

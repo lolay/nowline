@@ -8,6 +8,7 @@ import { utcDay } from './calendar.js';
 import type { LogoDimensions } from './header-logo.js';
 import { RoadmapNode } from './nodes/roadmap-node.js';
 import type { NonWorkingDisplay } from './non-working-display.js';
+import { CutoffBeforeStartError, StartBoundAfterCutoffError } from './phases/cut.js';
 import { type RoadmapSchedule, scheduleRoadmap } from './schedule.js';
 import type { ThemeName } from './themes/index.js';
 import type { PositionedRoadmap } from './types.js';
@@ -78,63 +79,13 @@ export interface LayoutOptions {
     from?: Date;
 }
 
-/**
- * `LayoutOptions.until` falls before the roadmap's start (`start:`, else the
- * now-line date). It carries both dates so a surface can word its own
- * message (the CLI: `nowline: --until 2026-01-01 is before the roadmap's
- * start, 2026-03-02`).
- */
-export class CutoffBeforeStartError extends Error {
-    constructor(
-        /** The cutoff as given (UTC midnight). */
-        readonly until: Date,
-        /** The roadmap's start (UTC midnight). */
-        readonly start: Date,
-    ) {
-        super(`the cutoff ${isoDay(until)} is before the roadmap's start, ${isoDay(start)}`);
-        this.name = 'CutoffBeforeStartError';
-    }
-}
-
-/**
- * `LayoutOptions.from` falls after the end of the uncut axis (its natural
- * end, or where finalize extends it for a spilled caption or a diamond on
- * the last day). It carries both dates so a surface can word its own
- * message (the CLI: `nowline: --from 2028-03-01 is after the roadmap's end,
- * 2027-12-31`).
- */
-export class StartBoundAfterEndError extends Error {
-    constructor(
-        /** The start bound as given (UTC midnight). */
-        readonly from: Date,
-        /** The last day of the uncut axis (UTC midnight, inclusive). */
-        readonly end: Date,
-    ) {
-        super(`the start bound ${isoDay(from)} is after the roadmap's end, ${isoDay(end)}`);
-        this.name = 'StartBoundAfterEndError';
-    }
-}
-
-/**
- * `LayoutOptions.from` falls after `LayoutOptions.until`: the window would
- * hold no day. Surfaces check this before layout as well, to name the
- * config file a value came from; layout checks it as the last line.
- */
-export class StartBoundAfterCutoffError extends Error {
-    constructor(
-        /** The start bound as given (UTC midnight). */
-        readonly from: Date,
-        /** The cutoff as given (UTC midnight). */
-        readonly until: Date,
-    ) {
-        super(`the start bound ${isoDay(from)} is after the cutoff ${isoDay(until)}`);
-        this.name = 'StartBoundAfterCutoffError';
-    }
-}
-
-function isoDay(date: Date): string {
-    return date.toISOString().slice(0, 10);
-}
+// The cut's errors live with the cut (`phases/cut.ts`), which the embed's
+// bundle replaces; the package surface is unchanged.
+export {
+    CutoffBeforeStartError,
+    StartBoundAfterCutoffError,
+    StartBoundAfterEndError,
+} from './phases/cut.js';
 
 export type LayoutResult = PositionedRoadmap;
 

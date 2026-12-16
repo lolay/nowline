@@ -279,11 +279,22 @@ const stubHydrator = {
 // file is not a metafile input and `check-size.mjs` can assert the stub
 // held. If finalize imports a name the stub lacks, the build fails with
 // esbuild's "No matching export"; add it here, throwing.
+//
+// Besides the cut proper, `cut.ts` holds what only a cut reaches, moved there
+// so this stub drops it with the rest: `capTimeline` and
+// `startTimelineAtBound` (f2 under a bound; `extendTimeline` calls them only
+// behind `fx.cut?.right` and `fx.cut?.left`), `positionedCut` (behind
+// `fx.cut`), `resolveCutoff` and `resolveStartBound` (`resolveDateWindow`
+// calls them only behind `options.until` and `options.from`), and the three
+// errors `layoutRoadmap` throws only for those options. The stub keeps the
+// errors as plain classes so `@nowline/layout`'s re-exports resolve; nothing
+// in the embed constructs one. The filter matches `./cut.js` (finalize) and
+// `./phases/cut.js` (layout.ts), `../phases/cut.js` the same way.
 const LAYOUT_CUT_MODULE = /[\\/]layout[\\/]dist[\\/]phases[\\/]cut\.js$/;
 const stubLayoutCut = {
     name: 'stub-layout-cut',
     setup(build) {
-        build.onResolve({ filter: /^\.\/cut\.js$/ }, (args) => {
+        build.onResolve({ filter: /^\.\.?\/(?:phases\/)?cut\.js$/ }, (args) => {
             if (!LAYOUT_CUT_MODULE.test(resolve(args.resolveDir, args.path))) return undefined;
             return { path: 'layout/dist/phases/cut.js', namespace: 'stub-layout-cut' };
         });
@@ -295,11 +306,144 @@ const stubLayoutCut = {
                 'export function cutPlacement(fx) { if (!fx.cut) return false; unavailable(); }',
                 'export function cutModel(fx) { if (!fx.cut) return false; unavailable(); }',
                 'export function routingLanes() { unavailable(); }',
-                'export function cutEdges() { unavailable(); }',
-                'export function clipTicksLeft() { unavailable(); }',
+                'export function capTimeline() { unavailable(); }',
+                'export function startTimelineAtBound() { unavailable(); }',
+                'export function positionedCut() { unavailable(); }',
+                'export function resolveCutoff() { unavailable(); }',
+                'export function resolveStartBound() { unavailable(); }',
+                'export class CutoffBeforeStartError extends Error {}',
+                'export class StartBoundAfterEndError extends Error {}',
+                'export class StartBoundAfterCutoffError extends Error {}',
             ].join('\n'),
             loader: 'js',
         }));
+    },
+};
+
+// Replaces `@nowline/renderer`'s open-side shapes (`svg/cut-shapes.js`) with
+// throwing ones. They draw a bar, body, band or tint with one side left open
+// by a cut, and every caller reaches them only on a cut flag: `renderItem`
+// and `renderSwimlane` read `cutLeft`/`cutRight` (set only by layout's cut,
+// which `stub-layout-cut` above makes unreachable: no `until` or `from`, so
+// `PositionedRoadmap.cut` and every `cutLeft`/`cutRight` stay undefined) and
+// call `openFrame`, `openRect` or `openRightRect` behind an `open.left ||
+// open.right` test; `renderOverrunTint` and the lane background behind
+// `openRight || openLeft`. `cutAttr`, which every layer calls with no cut,
+// stays in `primitives.ts`. The module resolves into its own namespace so
+// `check-size.mjs` can assert the stub held. If a renderer file imports a
+// name the stub lacks, the build fails with esbuild's "No matching export";
+// add it here, throwing.
+const RENDERER_CUT_SHAPES_MODULE = /[\\/]renderer[\\/]dist[\\/]svg[\\/]cut-shapes\.js$/;
+const stubRendererCutShapes = {
+    name: 'stub-renderer-cut-shapes',
+    setup(build) {
+        build.onResolve({ filter: /^\.\/cut-shapes\.js$/ }, (args) => {
+            if (!RENDERER_CUT_SHAPES_MODULE.test(resolve(args.resolveDir, args.path))) {
+                return undefined;
+            }
+            return {
+                path: 'renderer/dist/svg/cut-shapes.js',
+                namespace: 'stub-renderer-cut-shapes',
+            };
+        });
+        build.onLoad({ filter: /.*/, namespace: 'stub-renderer-cut-shapes' }, () => ({
+            contents: [
+                'function unavailable() { throw new Error(' +
+                    '"nowline: a render cutoff (until or from) is unavailable in the browser embed"); }',
+                'export function openFrame() { unavailable(); }',
+                'export function openRect() { unavailable(); }',
+                'export function openRightRect() { unavailable(); }',
+            ].join('\n'),
+            loader: 'js',
+        }));
+    },
+};
+
+// Drops the English text of the warning and info codes the embed never
+// shows. `tr` (`@nowline/core`'s i18n) returns the code itself for a code
+// with no entry, "rather than throwing", so a removed entry costs nothing at
+// run time but the text. Reachability, per code: the embed surfaces only
+// error rows. `parseSource` and `renderSource` both keep
+// `severity === 'error'` rows, and `renderSource` drops the SVG's warnings
+// (`browser`'s `RenderResult.warnings`); layout insights reach a row only at
+// `diagnosticLevel`, which defaults to `error` and the embed never sets, and
+// `strict` (which would promote render warnings to errors) is unset. So the
+// text of a code is visible only if some site emits it as an error. Every
+// code listed is emitted only with a literal `warning` or `info`: the core
+// validators (`acceptTr(accept, 'warning', ..., code)` in `validator/*.ts`,
+// `language/property-values.ts`, `references.ts`), the include resolver's
+// `codedResolveDiagnostic('warning', ...)` and `coded('warning', ...)`
+// (`include-references.ts`, `include-waves.ts`), the wave and break findings
+// (`waves.ts`, `waves-order.ts`, `breaks.ts`: `severity: 'warning'` beside
+// the code), and layout's `insightData(code, 'warning' | 'info', ...)`
+// (`layout-insights.ts`). NL.W0710 shares a site with NL.E0506
+// (`othersRemain ? 'warning' : 'error'`) but each code keeps its own
+// severity, and E0506 is not listed. Nothing reads a message's text to
+// decide anything for these rows: the one dedupe that includes `message`
+// (`include-waves.ts`) also keys on `args`. If the embed ever exposes
+// warnings or info, drop this plugin and add them to
+// `test/bundle-parity.test.ts`. The build fails if a listed code is not found
+// in the bundle's `messages.en.js`, so a renamed or reshaped entry surfaces
+// here rather than silently skipping.
+const HIDDEN_MESSAGE_CODES = [
+    'NL.W0700',
+    'NL.W0701',
+    'NL.W0702',
+    'NL.W0703',
+    'NL.W0704',
+    'NL.W0705',
+    'NL.W0706',
+    'NL.W0707',
+    'NL.W0708',
+    'NL.W0709',
+    'NL.W0710',
+    'NL.W0711',
+    'NL.W1000',
+    'NL.W1002',
+    'NL.W1100',
+    'NL.W1101',
+    'NL.I1000',
+    'NL.I1001',
+    'NL.I1002',
+    'NL.I1003',
+    'NL.I1004',
+    'NL.I1005',
+    'NL.I1006',
+    'NL.I1007',
+    'NL.I1008',
+];
+const hiddenDiagnosticText = {
+    name: 'hidden-diagnostic-text',
+    setup(build) {
+        build.onLoad({ filter: /[\\/]i18n[\\/]messages\.en\.js$/ }, async (args) => {
+            let text = await readFile(args.path, 'utf-8');
+            const missing = [];
+            for (const code of HIDDEN_MESSAGE_CODES) {
+                // tsc writes each entry from a 4-space `'NL.X':` line to the
+                // next entry's line (or the closing `};` of the object).
+                const start = text.indexOf(`\n    '${code}':`);
+                if (start === -1) {
+                    missing.push(code);
+                    continue;
+                }
+                const next = /\n(?: {4}'NL\.|\};)/.exec(text.slice(start + 1));
+                if (!next) {
+                    missing.push(code);
+                    continue;
+                }
+                text = text.slice(0, start) + text.slice(start + 1 + next.index);
+            }
+            if (missing.length > 0) {
+                return {
+                    errors: [
+                        {
+                            text: `hidden-diagnostic-text: no entry for ${missing.join(', ')} in ${args.path}`,
+                        },
+                    ],
+                };
+            }
+            return { contents: text, loader: 'js', resolveDir: dirname(args.path) };
+        });
     },
 };
 
@@ -322,7 +466,9 @@ const shared = {
         englishOnlyDiagnostics,
         compactGrammar,
         stubLayoutCut,
+        stubRendererCutShapes,
         stubHydrator,
+        hiddenDiagnosticText,
     ],
     logLevel: 'info',
 };

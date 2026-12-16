@@ -22,7 +22,7 @@
 
 import type { FootnoteDeclaration } from '@nowline/core';
 import { CAPTION_OVERHANG_BUDGET_PX } from '../axis-columns.js';
-import { addDays } from '../calendar.js';
+import { addDays, daysBetween, utcDay } from '../calendar.js';
 import { estimateCapacitySuffixWidth, META_SUFFIX_DX_EM } from '../capacity.js';
 import { CONTAINER_OVERRUN_CAPTION_FONT_SIZE_PX } from '../container-header-geometry.js';
 import { parseIsoDate, propValue, propValues } from '../dsl-utils.js';
@@ -43,7 +43,6 @@ import {
     layoutSpillCluster,
     MIN_BAR_WIDTH_FOR_DOT_PX,
 } from '../item-bar-geometry.js';
-import { StartBoundAfterEndError } from '../layout.js';
 import {
     collectChartInsightData,
     collectWaveInsightData,
@@ -62,8 +61,8 @@ import {
 } from '../nodes/item-node.js';
 import { OVERFLOW_LABEL_MIN_WIDTH_PX } from '../nodes/sequence-item.js';
 import { ellipsizeToWidth, estimateTextWidth, wrapText } from '../text-measure.js';
-import { TIMELINE_TICK_LABEL_FONT_SIZE_PX } from '../themes/shared.js';
-import type { TimeScale } from '../time-scale.js';
+import { GUTTER_PX, TIMELINE_TICK_LABEL_FONT_SIZE_PX } from '../themes/shared.js';
+import { TimeScale } from '../time-scale.js';
 import type {
     CutBar,
     PositionedAnchor,
@@ -73,14 +72,126 @@ import type {
     PositionedItem,
     PositionedMilestone,
     PositionedParallel,
+    PositionedRoadmap,
     PositionedSwimlane,
     PositionedTick,
     PositionedTrackChild,
 } from '../types.js';
+import { buildHeaderTicks } from '../view-preset.js';
 import { WAVE_EDGE_TOLERANCE_PX } from '../wave-layout.js';
-import type { DateWindow } from './date-window.js';
+import type { WorkingCalendar } from '../working-calendar.js';
+import type { Cutoff, DateWindow, StartBound } from './date-window.js';
 import type { FinalizeContext } from './finalize.js';
-import type { MeasuredRoadmap } from './measure.js';
+import { type MeasuredRoadmap, setCalendarRuns } from './measure.js';
+
+/**
+ * `LayoutOptions.until` falls before the roadmap's start (`start:`, else the
+ * now-line date). It carries both dates so a surface can word its own
+ * message (the CLI: `nowline: --until 2026-01-01 is before the roadmap's
+ * start, 2026-03-02`).
+ */
+export class CutoffBeforeStartError extends Error {
+    constructor(
+        /** The cutoff as given (UTC midnight). */
+        readonly until: Date,
+        /** The roadmap's start (UTC midnight). */
+        readonly start: Date,
+    ) {
+        super(`the cutoff ${isoDay(until)} is before the roadmap's start, ${isoDay(start)}`);
+        this.name = 'CutoffBeforeStartError';
+    }
+}
+
+/**
+ * `LayoutOptions.from` falls after the end of the uncut axis (its natural
+ * end, or where finalize extends it for a spilled caption or a diamond on
+ * the last day). It carries both dates so a surface can word its own
+ * message (the CLI: `nowline: --from 2028-03-01 is after the roadmap's end,
+ * 2027-12-31`).
+ */
+export class StartBoundAfterEndError extends Error {
+    constructor(
+        /** The start bound as given (UTC midnight). */
+        readonly from: Date,
+        /** The last day of the uncut axis (UTC midnight, inclusive). */
+        readonly end: Date,
+    ) {
+        super(`the start bound ${isoDay(from)} is after the roadmap's end, ${isoDay(end)}`);
+        this.name = 'StartBoundAfterEndError';
+    }
+}
+
+/**
+ * `LayoutOptions.from` falls after `LayoutOptions.until`: the window would
+ * hold no day. Surfaces check this before layout as well, to name the
+ * config file a value came from; layout checks it as the last line.
+ */
+export class StartBoundAfterCutoffError extends Error {
+    constructor(
+        /** The start bound as given (UTC midnight). */
+        readonly from: Date,
+        /** The cutoff as given (UTC midnight). */
+        readonly until: Date,
+    ) {
+        super(`the start bound ${isoDay(from)} is after the cutoff ${isoDay(until)}`);
+        this.name = 'StartBoundAfterCutoffError';
+    }
+}
+
+function isoDay(date: Date): string {
+    return date.toISOString().slice(0, 10);
+}
+
+/**
+ * The start bound against the natural window, or undefined when it falls
+ * on or before the natural start: `from` only trims the axis, never extends
+ * it, so the model is then the unbounded one.
+ */
+export function resolveStartBound(
+    fromRaw: Date,
+    naturalStart: Date,
+    calendar: WorkingCalendar,
+    showsNonWorking: boolean,
+): StartBound | undefined {
+    const from = utcDay(fromRaw);
+    if (from <= naturalStart) return undefined;
+    let startDate: Date;
+    let timelineDays: number;
+    if (showsNonWorking) {
+        startDate = from;
+        timelineDays = daysBetween(naturalStart, from);
+    } else {
+        timelineDays = calendar.workingIndexOf(naturalStart, from);
+        startDate = calendar.dateAtWorkingIndex(naturalStart, timelineDays);
+    }
+    if (timelineDays <= 0) return undefined;
+    return { from, startDate, timelineDays };
+}
+
+/**
+ * The cutoff against the natural window. The axis keeps at least one day,
+ * so a cutoff on a hidden first day still draws the first working day.
+ */
+export function resolveCutoff(
+    untilRaw: Date,
+    startDate: Date,
+    calendar: WorkingCalendar,
+    showsNonWorking: boolean,
+    naturalTimelineDays: number,
+): Cutoff {
+    const until = utcDay(untilRaw);
+    const dayAfter = addDays(until, 1);
+    let endDate: Date;
+    let timelineDays: number;
+    if (showsNonWorking) {
+        timelineDays = Math.max(1, daysBetween(startDate, dayAfter));
+        endDate = addDays(startDate, timelineDays);
+    } else {
+        timelineDays = Math.max(1, calendar.workingIndexOf(startDate, dayAfter));
+        endDate = calendar.dateAtWorkingIndex(startDate, timelineDays);
+    }
+    return { until, endDate, timelineDays, insideWindow: timelineDays < naturalTimelineDays };
+}
 
 /** Pixel float noise the cut ignores. */
 const CUT_EPSILON_PX = 1e-6;
@@ -149,15 +260,17 @@ export interface CutPlan {
 
 /**
  * The cut for the window's bounds, or undefined when neither cuts: the
- * cutoff falls on or after `uncut`, the end the uncut axis would have (f2's
+ * cutoff falls on or after the end the uncut axis would have (f2's
  * extension included), and there is no start bound after the natural start.
- * Throws `StartBoundAfterEndError` for a start bound on or after `uncut`.
+ * Throws `StartBoundAfterEndError` for a start bound on or after that end.
  */
 export function planCut(
     window: DateWindow,
     measured: MeasuredRoadmap,
-    uncut: { endDate: Date; timelineDays: number },
+    /** `axisExtension`'s `paddedDays`: what f2 would extend the uncut axis to. */
+    paddedDays: () => number,
 ): CutPlan | undefined {
+    const uncut = uncutAxisEnd(window, measured, paddedDays());
     const cutoff = window.cutoff;
     const right: CutRightPlan | undefined =
         cutoff && cutoff.timelineDays < uncut.timelineDays
@@ -195,6 +308,64 @@ export function planCut(
         insights: [],
         insightMilestones: [],
     };
+}
+
+/**
+ * Where the uncut axis ends: the natural window's end, or the boundary f2
+ * extends it to (`paddedDays`, the working-day index `axisExtension` reads
+ * off the placement). The cut compares its bounds with it, so a cutoff on or
+ * after it leaves the model uncut.
+ */
+function uncutAxisEnd(
+    window: DateWindow,
+    measured: MeasuredRoadmap,
+    paddedDays: number,
+): { endDate: Date; timelineDays: number } {
+    if (paddedDays <= window.spanDays) {
+        return { endDate: window.naturalEndDate, timelineDays: window.timelineDays };
+    }
+    const endDate = window.calendar.dateAtWorkingIndex(window.startDate, paddedDays);
+    return {
+        endDate,
+        timelineDays: measured.axis.scale.showsNonWorking
+            ? daysBetween(window.startDate, endDate)
+            : paddedDays,
+    };
+}
+
+/**
+ * f2 under a cut: the axis ends at the cutoff, whatever the content, a
+ * `length:` or `today` would extend it to (specs/render-cutoff.md D3). Origin
+ * and pixels per day stay, so every placed x left of the cut stays valid.
+ * The ticks close a partial last column, and the calendar runs and working
+ * exceptions are rebuilt for the capped window, so those past it go.
+ */
+export function capTimeline(fx: FinalizeContext, cut: CutRightPlan, left?: CutLeftPlan): void {
+    const { calendar, preset: scale, startDate, nonWorking } = fx.window;
+    const originX = fx.scale.originX;
+    const timeline = fx.measured.timeline;
+    const capped = new TimeScale({
+        domain: [startDate, cut.endDate],
+        range: [originX, cut.x],
+        calendar,
+        nonWorking,
+    });
+    if (left) {
+        startTimelineAtBound(fx, left, capped, true);
+        fx.canvas.grow(cut.x + GUTTER_PX);
+        return;
+    }
+    fx.extendScale(capped);
+    timeline.endDate = cut.endDate;
+    timeline.box.width = cut.x - originX;
+    timeline.ticks = buildHeaderTicks(capped, scale, calendar, fx.scope.locale, {
+        closePartialColumn: true,
+    });
+    delete timeline.nonWorkingDisplay;
+    delete timeline.nonWorking;
+    delete timeline.workingExceptions;
+    setCalendarRuns(timeline, capped, scale.unit);
+    fx.canvas.grow(cut.x + GUTTER_PX);
 }
 
 /** The last day an axis ending at `endDate` draws: the day before, or the working day before when non-working days are hidden. */
@@ -239,6 +410,72 @@ export function clipTicksLeft(ticks: PositionedTick[], leftX: number): Positione
 }
 
 // ---- Part a: the placement -------------------------------------------------
+
+/**
+ * Start the axis at the start bound (specs/render-from.md D4, D6): the final
+ * scale runs from `left.startDate` at the axis origin to `full`'s end, so
+ * every later step maps a date inside the window to the x placement gave it
+ * and finds a date before it outside the domain. The ticks are `full`'s, the
+ * uncut axis's, clipped at the origin, so the columns and their labels are
+ * the uncut render's and the first one may be partial; the calendar runs
+ * and working exceptions are rebuilt for the window, so those before it go.
+ */
+export function startTimelineAtBound(
+    fx: FinalizeContext,
+    left: CutLeftPlan,
+    full: TimeScale,
+    closePartialColumn: boolean,
+): void {
+    const { calendar, preset, nonWorking } = fx.window;
+    const timeline = fx.measured.timeline;
+    const [, endDate] = full.domain;
+    const [, endX] = full.range;
+    const windowed = new TimeScale({
+        domain: [left.startDate, endDate],
+        range: [left.x, endX],
+        calendar,
+        nonWorking,
+    });
+    fx.extendScale(windowed);
+    timeline.startDate = left.startDate;
+    timeline.originX = left.x;
+    timeline.box.x = left.x;
+    timeline.box.width = endX - left.x;
+    timeline.endDate = endDate;
+    timeline.ticks = clipTicksLeft(
+        buildHeaderTicks(full, preset, calendar, fx.scope.locale, { closePartialColumn }),
+        left.x,
+    );
+    delete timeline.nonWorkingDisplay;
+    delete timeline.nonWorking;
+    delete timeline.workingExceptions;
+    setCalendarRuns(timeline, windowed, preset.unit);
+}
+
+/** The model's window (`PositionedRoadmap.cut`) from the plan. */
+export function positionedCut(cut: CutPlan): NonNullable<PositionedRoadmap['cut']> {
+    return {
+        ...(cut.right
+            ? {
+                  right: {
+                      x: cut.right.x,
+                      date: cut.right.until,
+                      naturalEndDate: cut.right.naturalEndDate,
+                  },
+              }
+            : {}),
+        ...(cut.left
+            ? {
+                  left: {
+                      x: cut.left.x,
+                      date: cut.left.from,
+                      naturalStartDate: cut.left.naturalStartDate,
+                  },
+              }
+            : {}),
+        insights: cut.insights,
+    };
+}
 
 /**
  * The cut's first step, after placement and before f1: leave out the items,

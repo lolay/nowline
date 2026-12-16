@@ -33,10 +33,11 @@ import {
     TEXT_SIZE_PX,
 } from '@nowline/layout';
 import { type FootnoteInks, footnoteRunMarkup, metaTextMarkup } from './authored.js';
+import { openFrame, openRect } from './cut-shapes.js';
 import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import { BUILTIN_ICON_SVG, CAPACITY_ICON_SVG } from './icons.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
-import { cutAttr, fontAttrs, openFrame, openRect, rectFrame, stretchFrame } from './primitives.js';
+import { cutAttr, fontAttrs, rectFrame, stretchFrame } from './primitives.js';
 import type { FontFamilies, RenderOptions } from './render.js';
 import { shadowFilterUrl } from './shadow.js';
 import { hatchOverlay } from './waves.js';
