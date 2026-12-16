@@ -1,8 +1,8 @@
 # Start a render at a date, and split one into pieces
 
-Status: approved 2026-12-16, not started. Owner: not needed.
+Status: running, 2026-12-16 21:05 UTC. Starting PR 1's driver (m1.s1-s6, `feature/m4.23-render-from` off `main`); PRs 2 and 4 stack on PR 1 once its review round finishes, PR 3 on PR 2. Next: PR 1 reviewed. Owner: not needed.
 Run branch: `run/render-from`
-Root: none yet
+Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
 Budget: about $85 for the run (API-equivalent). Spent: none.
 
@@ -282,18 +282,19 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | - | |
+| 1 | - | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | - | starting |
 | 2 | - | `feature/m4.23-from-surfaces` | `feature/m4.23-render-from` | m2.s1-s4 | `[check]` | - | |
 | 3 | - | `feature/m4.23-window-controls` | `feature/m4.23-from-surfaces` | m3.s1-s3 | `[check]` | - | |
 | 4 | - | `feature/m4.23-split` | `feature/m4.23-render-from` | m4.s1-s4 | `[check]` | - | |
 
 ## Decision log
 
-None yet.
+- **D1, reversible: PR 1's driver reports `PR 1 reviewed` after its draft round's `/code-review`, not `built` before it.** PR 1 is `[study]`, so PRs 2 and 4 stack on it only once its review has finished (prs.md "Stacks" 1). Undo: none needed; the later PRs would just cut earlier.
 
 ## Deviations
 
-None yet.
+1. **env: the playbook isn't installed in the root's container.** Plan: `personal-plan-orchestrate`. Reality: as in kestrel and godwit, the root reads it from `GaryRudolph/public` cloned read-only (`plugins/personal/skills/personal-plan-orchestrate`). The plugin isn't loaded, so `personal:plan-worker` and its worker guard don't exist: workers run as `general-purpose` subagents with the tier's model, and each brief's Limits carry the guard's rules. Drivers read the briefs from the same clone.
+2. **env: git identity.** Setting this checkout's git author to the Owner's was refused by the session's permission classifier, so the run branch's commits carry the container's default author. Code PRs are squash-merged by the Owner, so this touches only the run branch.
 
 ## Check-in queue
 
