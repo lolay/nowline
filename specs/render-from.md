@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: running, 2026-12-16 23:21 UTC. PR 1 (#431) reviewed at `14a77c0`, going to ready with its driver. PR 2's driver session_01U87if5zKNVfJWMy32Mafx4 builds m2.s1, s2, s4 on `feature/m4.23-from-surfaces`; m2.s3 (embed) dropped by the Owner (C2, D5). PRs 3 and 4 stack on PR 2 once it is built. Next: `PR 2 built`. Owner: not needed.
+Status: running, 2026-12-16 23:22 UTC. PR 1 (#431) reviewed at `14a77c0`, going to ready with its driver. PR 2's driver session_01U87if5zKNVfJWMy32Mafx4 builds m2.s1, s2, s4 on `feature/m4.23-from-surfaces` (s4 now also writes the embed's use case, D6); m2.s3 dropped (D5). PRs 3 and 4 stack on PR 2 once it is built. Next: `PR 2 built`. Owner: not needed.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
@@ -295,11 +295,13 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 - **D3, reversible: PR 4 stacks on PR 2, not PR 1.** m4.s3 edits the same files as m2.s1 and s2 (`packages/mcp/src/{server,schemas,options,capabilities}.ts`, `packages/vscode-extension/{package.json,src/export/*}`, `specs/{mcp,ide}.md`), so the two can't run side by side; PR 4 cuts from PR 2's built head instead of waiting for PR 2 to merge. Merge order stays 1, 2, 3, 4. Undo: cut PR 4 from PR 1's branch and resolve the MCP and VS Code files at restack.
 - **D4, reversible: PR 1's D4 choice is (a), the shifted scale.** s1 found five absolute-x reads (the lane-tab clamp in `swimlane-node.ts`, the marker estimate pack in `measure.ts`, the wave state origin in `place.ts`, f2's axis extension and `capTimeline`, the edge-routing lanes in `dependency-edges.ts`) and handled each; a corpus check holds every kept element at its full-render x minus one constant. Undo: none needed. PR 1.
 - **D5, reversible (Owner, 2026-12-16): the embed's `from` and `until` are deferred; m2.s3 is dropped from this run.** The answer to C2: the cut would cost about 6 KB against 2 KB of headroom, and an embed user who needs a window can author a smaller roadmap. PR 2 ships MCP, VS Code and the browser pipeline; the embed keeps its cut stubbed. Added to Defer with its trigger. Undo: run m2.s3 as a follow-up with a raised budget or a lazy chunk.
+- **D6, reversible (Owner, 2026-12-16): the embed's use case is one `.nowline` file, no includes, shown on the page.** The Owner, after C2: "As a principle / intent we can update the embed use case to be able to just point to a single nowline file, no includes, and be able to show it on the screen." m2.s4 gains a `specs/embed.md` edit that says so in its Overview, turns "Single-File Mode"'s future HTTP-fetch include resolver from deferred into out of scope by intent, and cites D5 (view options such as `from` and `until` stay off the embed). Undo: revert that paragraph. PR 2.
 
 ## Deviations
 
 1. **env: the playbook isn't installed in the root's container.** Plan: `personal-plan-orchestrate`. Reality: as in kestrel and godwit, the root reads it from `GaryRudolph/public` cloned read-only (`plugins/personal/skills/personal-plan-orchestrate`). The plugin isn't loaded, so `personal:plan-worker` and its worker guard don't exist: workers run as `general-purpose` subagents with the tier's model, and each brief's Limits carry the guard's rules. Drivers read the briefs from the same clone.
 2. **env: git identity.** Setting this checkout's git author to the Owner's was refused by the session's permission classifier, so the run branch's commits carry the container's default author. Code PRs are squash-merged by the Owner, so this touches only the run branch.
+3. **The embed's scope narrowed mid-run.** Plan: the embed takes `from` and `until` (Goal, D9, D10, m2.s3). Reality: the Owner deferred that (C2, D5) and set the embed's use case as one file, no includes, shown on the page (D6); m2.s4 records it in `specs/embed.md`. Goal, D9 and D10's embed rows stand as the approved text and are superseded by D5 and D6.
 
 ## Check-in queue
 
@@ -373,7 +375,7 @@ Take the cut out of the bundle's stub list (`scripts/bundle.mjs`, `stub-layout-c
 #### ⬜ s4 - [fast] Changelog and milestone
 State: running session_01U87if5zKNVfJWMy32Mafx4 (PR 2's driver), since 2026-12-16 23:11 UTC.
 
-`.changelog/feature-m4.23-from-surfaces.txt` (`added`: MCP and embed); `milestones.md` m4.23 updated; this spec's Status.
+`.changelog/feature-m4.23-from-surfaces.txt` (`added`: MCP and embed); `milestones.md` m4.23 updated; this spec's Status. Changed by D5 and D6: the fragment covers MCP only; `specs/embed.md` states the embed's use case (one `.nowline` file, no includes, shown on the page), makes the future HTTP-fetch include resolver out of scope by intent, and says view options such as `from` and `until` stay off the embed (D5).
 
 ### ⬜ m3 - Live window controls
 
