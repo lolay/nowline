@@ -274,6 +274,26 @@ describe('both bounds on one render', () => {
         expect(Object.keys(window.cut ?? {}).sort()).toEqual(['insights', 'left', 'right']);
     });
 
+    it('keeps the stub of an edge whose target the right cut left out', async () => {
+        const { file, resolved } = await parseAndResolve(CROSSINGS);
+        const ids = (m: PositionedRoadmap) => m.edges.map((e) => `${e.fromId}>${e.toId}:${e.head}`);
+        // `pilot` starts past Mar 15: the cutoff alone leaves design>pilot as a stub.
+        const until = layoutRoadmap(file, resolved, { until: day('2026-03-15') });
+        expect(ids(until)).toContain('design>pilot:none');
+        const window = layoutRoadmap(file, resolved, {
+            from: day(FROM),
+            until: day('2026-03-15'),
+        });
+        expect(byId(window, 'pilot')).toBeUndefined();
+        // From `design`, before the bound, to `pilot`, past the cutoff: cut on both sides.
+        const both = window.edges.find((e) => e.fromId === 'design' && e.toId === 'pilot');
+        expect(both?.head).toBe('none');
+        expect(both?.waypoints[0].x).toBeCloseTo(leftX(window), 9);
+        expect(both?.waypoints.at(-1)?.x).toBeCloseTo(window.cut?.right?.x ?? 0, 9);
+        // An edge whose target the left cut left out still goes.
+        expect(ids(window).some((id) => id.startsWith('design>discovery'))).toBe(false);
+    });
+
     it('fits `width` to the visible window, both bounds counted', async () => {
         const width = 300;
         const { file, resolved } = await parseAndResolve(CROSSINGS);
@@ -310,6 +330,34 @@ describe('D6: what draws at the start bound', () => {
         // A bar starting after the bound is whole, translated.
         expect(item(cut, 'pilot').cutLeft).toBeUndefined();
         expect(item(cut, 'pilot').box.x).toBeCloseTo(item(full, 'pilot').box.x - SHIFT, 9);
+    });
+
+    it('items: a gapped bar whose first stretch the bound drops lays its caption and dot out again', async () => {
+        const abs = path.join(REPO, 'tests/break-stress.nowline');
+        const { file, resolved } = await parseAndResolve(await readFile(abs, 'utf8'), abs);
+        const full = layoutRoadmap(file, resolved);
+        const cut = layoutRoadmap(file, resolved, {
+            from: day('2026-02-09'),
+            until: day('2026-03-20'),
+        });
+        const whole = item(full, 'broken');
+        const plain = item(cut, 'broken');
+        // Uncut, the caption and the dot spill into the gap after a 15 px first stretch.
+        expect(whole.stretches?.length).toBe(2);
+        expect(whole.captionPlacement).toBe('gap');
+        expect(whole.dotSpills).toBe(true);
+        // The bound drops that stretch: one plain bar, wide enough for both.
+        expect(plain.stretches).toBeUndefined();
+        expect(plain.box.x).toBeCloseTo(leftX(cut), 9);
+        expect(plain.textSpills).toBe(false);
+        expect(plain.dotSpills).toBe(false);
+        expect(plain.dotSpillCx).toBeNull();
+        expect(plain.titleLines).toEqual(['Broken']);
+        // Nothing of it lies left of the axis.
+        for (const x of [plain.dotSpillCx, plain.iconSpillX, plain.footnoteSpillStartX]) {
+            if (x !== null) expect(x).toBeGreaterThanOrEqual(leftX(cut));
+        }
+        expect(plain.decorationsRightX).toBeGreaterThanOrEqual(plain.box.x + plain.box.width);
     });
 
     it('items: keeps the bar before the clip so the progress strip is measured from its true start', async () => {

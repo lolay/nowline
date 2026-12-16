@@ -34,6 +34,7 @@ import {
     ITEM_CAPTION_TITLE_FONT_SIZE_PX,
     ITEM_DECORATION_SPILL_GAP_PX,
     ITEM_LINK_ICON_TILE_SIZE_PX,
+    ITEM_STATUS_DOT_RADIUS_PX,
     ITEM_TITLE_ICON_SIZE_PX,
     itemCaptionInsetX,
     itemFootnoteRun,
@@ -117,6 +118,12 @@ export interface CutPlan {
     /** Ids of the entities left out: the main chart's, then each region's. */
     dropped: { main: Set<string>; regions: Set<string>[] };
     /**
+     * The items, groups and parallels of `dropped` the left cut left out
+     * (wholly before the start bound): an edge to one goes. An edge to one
+     * the right cut left out stays, as a stub ending at the cutoff.
+     */
+    droppedBefore: { main: Set<string>; regions: Set<string>[] };
+    /**
      * Ids of the items, groups and parallels clipped at the right bound, as
      * `dropped`: an edge from one is left out (its source runs past the view).
      */
@@ -182,6 +189,7 @@ export function planCut(
         ...(right ? { right } : {}),
         ...(left ? { left } : {}),
         dropped: { main: new Set(), regions: [] },
+        droppedBefore: { main: new Set(), regions: [] },
         clipped: { main: new Set(), regions: [] },
         droppedChildren: [],
         insights: [],
@@ -261,13 +269,15 @@ export function cutPlacement(fx: FinalizeContext): boolean {
     };
 
     const cutter = new Cutter(cut);
-    cutter.lanes(chart.swimlanes, cut.dropped.main, cut.clipped.main);
+    cutter.lanes(chart.swimlanes, cut.dropped.main, cut.clipped.main, cut.droppedBefore.main);
     chart.includes.forEach((inc, i) => {
         const dropped = new Set<string>();
         const clipped = new Set<string>();
+        const before = new Set<string>();
         cut.dropped.regions[i] = dropped;
         cut.clipped.regions[i] = clipped;
-        cutter.lanes(inc.nestedSwimlanes, dropped, clipped);
+        cut.droppedBefore.regions[i] = before;
+        cutter.lanes(inc.nestedSwimlanes, dropped, clipped, before);
         const content = resolved.content.isolatedRegions[i]?.content;
         if (inc.anchors) {
             const kept = inc.anchors.filter((a) =>
@@ -359,10 +369,15 @@ class Cutter {
     }
 
     /** Every lane is kept, even when empty, so the lane list never changes between views. */
-    lanes(lanes: PositionedSwimlane[], dropped: Set<string>, clipped: Set<string>): void {
+    lanes(
+        lanes: PositionedSwimlane[],
+        dropped: Set<string>,
+        clipped: Set<string>,
+        before: Set<string>,
+    ): void {
         for (const lane of lanes) {
-            lane.children = this.children(lane.children, dropped, clipped);
-            this.lanes(lane.nested, dropped, clipped);
+            lane.children = this.children(lane.children, dropped, clipped, before);
+            this.lanes(lane.nested, dropped, clipped, before);
             this.laneOverrun(lane);
             if (lane.utilization) {
                 const r = this.x;
@@ -409,6 +424,7 @@ class Cutter {
         children: PositionedTrackChild[],
         dropped: Set<string>,
         clipped: Set<string>,
+        before: Set<string>,
     ): PositionedTrackChild[] {
         const r = this.x;
         const l = this.left;
@@ -416,11 +432,10 @@ class Cutter {
         for (const child of children) {
             if (child.kind === 'item') {
                 const rightEnd = Math.max(child.dateSpan.endX, child.box.x + child.box.width);
-                if (
-                    (r !== undefined && child.dateSpan.startX >= r - CUT_EPSILON_PX) ||
-                    (l !== undefined && rightEnd <= l + CUT_EPSILON_PX)
-                ) {
+                const isBefore = l !== undefined && rightEnd <= l + CUT_EPSILON_PX;
+                if ((r !== undefined && child.dateSpan.startX >= r - CUT_EPSILON_PX) || isBefore) {
                     if (child.id) dropped.add(child.id);
+                    if (isBefore && child.id) before.add(child.id);
                     this.droppedChildren.push(child);
                     continue;
                 }
@@ -439,15 +454,15 @@ class Cutter {
                 kept.push(child);
                 continue;
             }
-            if (
-                (r !== undefined && child.box.x >= r - CUT_EPSILON_PX) ||
-                (l !== undefined && child.box.x + child.box.width <= l + CUT_EPSILON_PX)
-            ) {
+            const containerBefore =
+                l !== undefined && child.box.x + child.box.width <= l + CUT_EPSILON_PX;
+            if ((r !== undefined && child.box.x >= r - CUT_EPSILON_PX) || containerBefore) {
                 dropContainer(child, dropped);
+                if (containerBefore) dropContainer(child, before);
                 this.droppedChildren.push(child);
                 continue;
             }
-            child.children = this.children(child.children, dropped, clipped);
+            child.children = this.children(child.children, dropped, clipped, before);
             if (l !== undefined && child.box.x < l - CUT_EPSILON_PX) {
                 this.clipContainerLeft(child, l);
             }
@@ -572,7 +587,11 @@ class Cutter {
             ...(uncut.stretches ? { stretches: uncut.stretches.map((s) => ({ ...s })) } : {}),
         };
         let newLeft = cutX;
+        // A caption in the first gap spills from the first stretch's end:
+        // when the cut changes that stretch, its spill column is redone.
+        let respill: 'plain' | 'gap' | undefined;
         if (item.stretches) {
+            const oldFirst = item.stretches[0];
             const kept = item.stretches
                 .filter((s) => s.x + s.width > cutX + CUT_EPSILON_PX)
                 .map((s) => (s.x < cutX ? { ...s, x: cutX, width: s.x + s.width - cutX } : s));
@@ -580,10 +599,13 @@ class Cutter {
             newLeft = first ? Math.max(cutX, first.x) : right;
             if (kept.length >= 2) {
                 item.stretches = kept;
+                const firstChanged = kept[0].x !== oldFirst.x || kept[0].width !== oldFirst.width;
+                if (item.captionPlacement === 'gap' && firstChanged) respill = 'gap';
             } else {
                 delete item.stretches;
                 delete item.captionPlacement;
                 delete item.pauseTooltips;
+                respill = 'plain';
             }
         }
         newLeft = Math.min(Math.max(newLeft, oldX), right);
@@ -619,6 +641,29 @@ class Cutter {
             );
         }
         this.itemOverrunLeft(item, cutX);
+        const spilled =
+            item.textSpills ||
+            item.dotSpills ||
+            item.iconSpills ||
+            item.footnoteSpillStartX !== null;
+        if (respill === 'plain' && spilled) {
+            recaptionPlainBar(item);
+            return;
+        }
+        if (respill === 'gap' && spilled && item.stretches) {
+            // The column keeps its parts and moves with the first stretch's end.
+            const firstRight = item.stretches[0].x + item.stretches[0].width;
+            const columnLeft = spillColumnLeftX(item);
+            const delta = firstRight + ITEM_CAPTION_SPILL_GAP_PX - columnLeft;
+            if (item.iconSpillX !== null) item.iconSpillX += delta;
+            if (item.dotSpillCx !== null) item.dotSpillCx += delta;
+            if (item.footnoteSpillStartX !== null) item.footnoteSpillStartX += delta;
+            item.decorationsRightX = Math.max(
+                item.box.x + item.box.width,
+                item.decorationsRightX + delta,
+            );
+            return;
+        }
         if (
             !item.textSpills &&
             (item.stretches?.[0] ?? item.box).width < oldBarWidth - CUT_EPSILON_PX
@@ -885,13 +930,14 @@ function refitInBarCaption(item: PositionedItem): void {
  * and `fitCaption` ellipsizes it past the overhang budget. The renderer
  * draws it as any spilled caption (`textSpills`).
  */
-function spillCutCaption(item: PositionedItem): void {
+function spillCutCaption(item: PositionedItem, fresh = false): void {
     const width = item.box.width;
     const barRightX = item.box.x + width;
     const lead = entityIconLeadPx(item.icon, ITEM_TITLE_ICON_SIZE_PX);
     const hasStatusDot = !item.statusHidden;
     const hasLinkIcon = !!item.linkIcon && item.linkIcon !== 'none';
-    const iconSpills = hasLinkIcon && (item.iconSpills || itemLinkIconSpills(width, hasStatusDot));
+    const iconSpills =
+        hasLinkIcon && ((!fresh && item.iconSpills) || itemLinkIconSpills(width, hasStatusDot));
     const lines = resolveCaptionTitleLines(
         item.title,
         { textSpills: true, titleLines: [item.title] },
@@ -906,8 +952,10 @@ function spillCutCaption(item: PositionedItem): void {
         hasBeforeGlyph: item.inlineDatePins?.some((p) => p.side === 'before') ?? false,
         hasStatusDot,
     });
-    const footnoteSpills = run !== undefined && (item.footnoteSpillStartX !== null || run.spills);
-    const dotSpills = hasStatusDot && (item.dotSpills || width < MIN_BAR_WIDTH_FOR_DOT_PX);
+    const footnoteSpills =
+        run !== undefined && ((!fresh && item.footnoteSpillStartX !== null) || run.spills);
+    const dotSpills =
+        hasStatusDot && ((!fresh && item.dotSpills) || width < MIN_BAR_WIDTH_FOR_DOT_PX);
     const spill = layoutSpillCluster({
         barRightX,
         iconSpills,
@@ -925,6 +973,81 @@ function spillCutCaption(item: PositionedItem): void {
     item.decorationsRightX = Math.max(barRightX, spill.rightX);
     item.titleLines = lines;
     delete item.titleTruncated;
+}
+
+/**
+ * A gapped bar the left cut turned into a plain one (its first stretches
+ * dropped): its caption and decorations, which spilled from the first
+ * stretch's end, are decided again for the visible bar, as placement decides
+ * a plain bar's. The caption goes in the bar when it fits there in no more
+ * lines than it had (rows are not repacked); otherwise it spills right of
+ * the bar, with what the bar can't hold (`spillCutCaption`).
+ */
+function recaptionPlainBar(item: PositionedItem): void {
+    const width = item.box.width;
+    const lead = entityIconLeadPx(item.icon, ITEM_TITLE_ICON_SIZE_PX);
+    const hasStatusDot = !item.statusHidden;
+    const hasLinkIcon = !!item.linkIcon && item.linkIcon !== 'none';
+    const iconSpills = hasLinkIcon && itemLinkIconSpills(width, hasStatusDot);
+    const dotSpills = hasStatusDot && width < MIN_BAR_WIDTH_FOR_DOT_PX;
+    const hasAfterGlyph = item.inlineDatePins?.some((p) => p.side === 'after') ?? false;
+    const hasBeforeGlyph = item.inlineDatePins?.some((p) => p.side === 'before') ?? false;
+    const run = itemFootnoteRun({
+        numbers: item.footnoteIndicators,
+        barWidth: width,
+        hasLinkIcon: hasLinkIcon && !iconSpills,
+        hasAfterGlyph,
+        hasBeforeGlyph,
+        hasStatusDot,
+    });
+    const measured = measureItemCaption({
+        title: item.title,
+        visualWidth: width,
+        hasLinkIcon: hasLinkIcon && !iconSpills,
+        hasAfterGlyph,
+        titleLeadPx: lead,
+        titleFirstLineRightReservePx: itemTitleFirstLineRightReservePx({
+            barWidth: width,
+            footnoteRun: run,
+            hasBeforeGlyph,
+            hasStatusDot,
+        }),
+    });
+    const lines = resolveCaptionTitleLines(item.title, measured.fit, iconSpills);
+    const oldLines = item.titleLines ?? [item.title];
+    if (measured.fit.textSpills || iconSpills || lines.length > oldLines.length) {
+        spillCutCaption(item, true);
+        return;
+    }
+    const footnoteSpills = run?.spills ?? false;
+    const spill = layoutSpillCluster({
+        barRightX: item.box.x + width,
+        iconSpills: false,
+        captionWidth: null,
+        footnoteWidth: footnoteSpills && run ? run.width : 0,
+        dotSpills,
+    });
+    item.textSpills = false;
+    item.iconSpills = false;
+    item.dotSpills = dotSpills;
+    item.footnoteSpills = footnoteSpills;
+    item.iconSpillX = null;
+    item.footnoteSpillStartX = spill.footnoteSpillStartX;
+    item.dotSpillCx = spill.dotSpillCx;
+    item.decorationsRightX = Math.max(item.box.x + width, spill.rightX);
+    item.titleLines = lines;
+    delete item.titleTruncated;
+}
+
+/** Where an item's spill column starts: its first part's left edge. */
+function spillColumnLeftX(item: PositionedItem): number {
+    const parts = [
+        item.iconSpillX,
+        item.textSpills ? itemCaptionLeftX(item) : null,
+        item.footnoteSpillStartX,
+        item.dotSpillCx !== null ? item.dotSpillCx - ITEM_STATUS_DOT_RADIUS_PX : null,
+    ].filter((x): x is number => x !== null);
+    return parts.length > 0 ? Math.min(...parts) : item.decorationsRightX;
 }
 
 /**
@@ -1141,13 +1264,13 @@ export function cutModel(fx: FinalizeContext): boolean {
     );
     for (const a of draft.anchors) cutPredecessorPoints(a, cut);
 
-    draft.edges = cutEdges(draft.edges ?? [], cut, cut.clipped.main, cut.dropped.main);
+    draft.edges = cutEdges(draft.edges ?? [], cut, cut.clipped.main, cut.droppedBefore.main);
     chart.includes.forEach((inc, i) => {
         if (inc.edges) {
             setOrDelete(
                 inc,
                 'edges',
-                cutEdges(inc.edges, cut, cut.clipped.regions[i], cut.dropped.regions[i]),
+                cutEdges(inc.edges, cut, cut.clipped.regions[i], cut.droppedBefore.regions[i]),
             );
         }
         if (r !== undefined && inc.box.x + inc.box.width > r + CUT_EPSILON_PX) {
@@ -1172,8 +1295,8 @@ export function cutModel(fx: FinalizeContext): boolean {
  * The edges kept at the cut. At the right bound an edge whose source is at
  * or past it, or ends past it (`clipped`, a bar or container the right cut
  * clipped), is left out; one that crosses it ends there, a stub with no
- * head. At the left bound an edge whose target is left out (`dropped`) or
- * ends before it is left out; one from before it enters at the cut on its
+ * head. At the left bound an edge whose target the left cut left out
+ * (`dropped`, `CutPlan.droppedBefore`) or that ends before it is left out; one from before it enters at the cut on its
  * uncut route, keeping its head.
  */
 export function cutEdges(
