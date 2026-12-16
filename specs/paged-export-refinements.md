@@ -1,6 +1,6 @@
 # Paged export refinements: include regions, footnote flow, a text-size floor
 
-Status: check-in, 2026-12-16 05:15 UTC. m2 done: PR 2 ([#423](https://github.com/lolay/nowline/pull/423)) merged by the Owner. m1.s1 done and parked on the visual gate; m1.s2-s4 wait on C1 and C2. Next: m1.s2-s4 to PR 1's driver once C1 and C2 are answered. Owner: needed, 4 items to walk (C1-C4).
+Status: check-in, 2026-12-16 05:15 UTC. m2 done: PR 2 ([#423](https://github.com/lolay/nowline/pull/423)) merged by the Owner. m1.s1 done, the visual gate agreed (C1); m1.s2-s4 wait on C2 and C3. Next: m1.s2-s4 to PR 1's driver once C1 and C2 are answered. Owner: needed, C2 and C3 open.
 Run branch: `run/paged-export-refinements`
 Root: session_01U87if8SBRziWcpL7wqmeNg https://claude.ai/code/session_01U87if8SBRziWcpL7wqmeNg
 Handle: kestrel
@@ -94,10 +94,10 @@ PR 1 and PR 2 touch different code and share only `specs/paged-export.md`. They 
 ## Decision log
 
 - **D1, reversible: m1.s1 runs as a root subagent, and PR 1's driver starts only after the visual gate.** Its result (the mockups and any change to D6) decides whether s2-s4 build as written, so it isn't worth a child's cold start, and the images land on the root's disk where the Owner can be shown them. Undo: none needed; s2-s4 still go to a driver. PR 1.
-- **D2, reversible: a continued region reserves a 40 px band.** m1.s1 measured chrome plus marker row at 40 px (`tests/paged-include.nowline`, title-and-content scale 1.1437), the tab's lower half included; `continuationInset` = band + max(0, lane tab need - (first nested lane top - cut)), counting nested lane hosts only (today's `continuationTabs` counts the region as host 0 and reserves a blank 26 px slot). The band costs a slice: `paged-include` goes from 4 to 5 pages as pptx 16:9 `blank` and 6 to 7 as `title-and-content` (letter PDF stays 3). The half-tab overhang clears the head band (2 px to the marker labels, timeline ticks end 23 px above). Repeated markers shift `center.y` and `labelBox.y` and clip `cutBottomY` to the slice; a continuation drops `predecessorPoints` and `slackArrows`. Undo: reserve nothing and leave markers on the first slice, as today. PR 1.
-- **D3, reversible: nested lane continuation tabs draw above the region fill.** Today they render in the lanes layer under the region's opaque fill, so a region's "(continued)" tab never shows; s2 moves them into the includes layer. Undo: move them back. PR 1.
-- **D4, reversible: no content-free continued tab inside a region.** Cuts can land in a nested lane's 12 px bottom padding, giving a continued tab with nothing under it that collides with the next lane's own tab (mockup slide 4). s2 skips a host whose remaining height is under a tab, or snaps the cut to the next lane top, whichever keeps today's non-region cuts unchanged. Undo: draw every host's tab. PR 1.
-- **D5, reversible: PR 2's nine calls the spec left open**, as its body lists them under "Decisions to confirm", each with its undo: the floor as its own `minTextSizeSpec(format)`; VS Code passes the PDF floor only when `pages` resolves to `auto`; MCP validates the range in zod and in the resolver; the parse error before Q3's; `--print-config` behaviour; the misplaced-flag message reuses the `--page-size` template; the m4.19 fragments edited, not contradicted; a sentence in the roadmap skill and `specs/agent-skill.md`; a PDF floor above 10 pt accepted with its own notice. Undo: each as #423 says, in a follow-up step. PR 2.
+- **D2, reversible: a continued region reserves a 40 px band.** m1.s1 measured chrome plus marker row at 40 px (`tests/paged-include.nowline`, title-and-content scale 1.1437), the tab's lower half included; `continuationInset` = band + max(0, lane tab need - (first nested lane top - cut)), counting nested lane hosts only (today's `continuationTabs` counts the region as host 0 and reserves a blank 26 px slot). The band costs a slice: `paged-include` goes from 4 to 5 pages as pptx 16:9 `blank` and 6 to 7 as `title-and-content` (letter PDF stays 3). The half-tab overhang clears the head band (2 px to the marker labels, timeline ticks end 23 px above). Repeated markers shift `center.y` and `labelBox.y` and clip `cutBottomY` to the slice; a continuation drops `predecessorPoints` and `slackArrows`. Undo: reserve nothing and leave markers on the first slice, as today. PR 1. Confirmed by the Owner (C1).
+- **D3, reversible: nested lane continuation tabs draw above the region fill.** Today they render in the lanes layer under the region's opaque fill, so a region's "(continued)" tab never shows; s2 moves them into the includes layer. Undo: move them back. PR 1. Confirmed by the Owner (C1).
+- **D4, reversible: no content-free continued tab inside a region.** Cuts can land in a nested lane's 12 px bottom padding, giving a continued tab with nothing under it that collides with the next lane's own tab (mockup slide 4). s2 skips a host whose remaining height is under a tab, or snaps the cut to the next lane top, whichever keeps today's non-region cuts unchanged. Undo: draw every host's tab. PR 1. Confirmed by the Owner (C1).
+- **D5, reversible: PR 2's nine calls the spec left open**, as its body lists them under "Decisions to confirm", each with its undo: the floor as its own `minTextSizeSpec(format)`; VS Code passes the PDF floor only when `pages` resolves to `auto`; MCP validates the range in zod and in the resolver; the parse error before Q3's; `--print-config` behaviour; the misplaced-flag message reuses the `--page-size` template; the m4.19 fragments edited, not contradicted; a sentence in the roadmap skill and `specs/agent-skill.md`; a PDF floor above 10 pt accepted with its own notice. Undo: each as #423 says, in a follow-up step. PR 2. Confirmed by the Owner (C4).
 - **D6, reversible: m1.s4 also brings `specs/milestones.md` up to date.** Line 5 still says "m1-m4.19", m4.20 has no Dependency Chain line, and the m4.20 entry is struck once PR 1 merges. PR 2's driver found it; it belongs to the milestone's last PR. Undo: drop it from s4. PR 1.
 
 ## Deviations
@@ -113,8 +113,8 @@ PR 1 and PR 2 touch different code and share only `specs/paged-export.md`. They 
 ### C1 Visual gate: include regions across pages
 Kind: decision
 Rec: (a) agree to the mockups as shown, with D2-D4 (the band, tabs above the fill, no empty continued tab) (b) agree, but without the extra slice: keep the marker row on the first slice only (c) changes first (say which)
-Outcome: pending
-Note:
+Outcome: decided: (a), agree to the mockups with D2-D4 (Owner, 2026-12-16)
+Note: "c1: a"
 
 ### C2 Footnote flow: which page count picks the scale
 Kind: decision
@@ -128,8 +128,8 @@ Note:
 
 A paged PDF or pptx repeats a broken include region's markers and leaves its border open at the cut, and fills the last lane page with footnotes before starting another.
 
-#### ⬜ s1 - [exec] Design check and the visual gate
-State: parked C1, C2. Design check done, fixture `0e973ff` on `feature/m4.20-paged-regions-footnotes`; waits for the Owner's word on the mockups and the footnote scale count.
+#### ✅ s1 - [exec] Design check and the visual gate (done)
+State: done `0e973ff`, PR 1. Design check recorded as D2-D4, fixture milestone added; the Owner agreed to the mockups (C1). The footnote scale count is C2, for s3.
 
 Confirm against real layouts, then record any change to D6 in the Decision log:
 
@@ -144,7 +144,7 @@ Then follow `AGENTS.md` "Visual changes": before (today) and after (a mockup or 
 Done when the Owner has agreed to the mockups and this spec records any change.
 
 #### ⬜ s2 - [exec] Include regions across pages
-State: todo, waits on C1 (s1's gate) and D2-D4.
+State: todo, waits on C3 (the budget) before PR 1's driver starts.
 
 `paginate.ts`: `continuationInset` reserves a continued region's chrome and marker band (s1's geometry). `page.ts` `sliceRegion`: on a continuation the region keeps its anchors and milestones, moved to the repeated row, with cut lines clipped to the slice; the region is drawn with open edges at each cut. `include-region.ts`: the border takes `openTop`/`openBottom` and draws the dashed path from s1 when either is set; with neither, today's `rect` byte for byte. Update `PositionedIncludeRegion` only if a flag must ride the model; prefer passing it as an argument.
 
@@ -211,5 +211,5 @@ Note:
 ### C4 Confirm PR 2's decisions (D5)
 Kind: decision
 Rec: (a) confirm all nine as merged (b) undo the ones you name, as a follow-up step in PR 1
-Outcome: pending
-Note:
+Outcome: decided: (a), confirm all nine (Owner, 2026-12-16)
+Note: "c4: ok"
