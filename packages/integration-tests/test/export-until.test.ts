@@ -61,21 +61,19 @@ async function svgWidth(extra: Partial<RenderInputs>): Promise<number> {
 }
 
 describe('RenderInputs.until', () => {
-    it('cuts every drawn format', async () => {
+    it('narrows the svg canvas', async () => {
         const full = await svgWidth({});
         const cut = await svgWidth({ until: UNTIL });
         expect(cut).toBeLessThan(full);
-        for (const format of UNTIL_FORMATS) {
-            const bytes = await exportDocument(
-                SOURCE,
-                format,
-                await inputs({ until: UNTIL }),
-                host,
-            );
-            const uncut = await exportDocument(SOURCE, format, await inputs(), host);
-            expect(bytes.length, format).toBeGreaterThan(0);
-            expect(Buffer.from(bytes).equals(Buffer.from(uncut)), format).toBe(false);
-        }
+    });
+
+    // One test per format: a cut and an uncut render each, so a slow runner
+    // (macOS CI) stays inside the per-test budget.
+    it.each([...UNTIL_FORMATS])('cuts %s', async (format) => {
+        const bytes = await exportDocument(SOURCE, format, await inputs({ until: UNTIL }), host);
+        const uncut = await exportDocument(SOURCE, format, await inputs(), host);
+        expect(bytes.length).toBeGreaterThan(0);
+        expect(Buffer.from(bytes).equals(Buffer.from(uncut))).toBe(false);
     });
 
     it('is byte-identical to no cutoff on or after the natural end', async () => {
