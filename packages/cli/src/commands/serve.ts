@@ -1,7 +1,6 @@
 import { type FSWatcher, promises as fs, watch as fsWatch } from 'node:fs';
 import * as http from 'node:http';
 import * as path from 'node:path';
-import { describeWindowError } from '@nowline/config';
 import { isRoutedResolveDiagnostic } from '@nowline/core';
 import { cutsEverythingNotice } from '@nowline/export';
 import { createAssetResolver } from '@nowline/export/node';
@@ -9,7 +8,7 @@ import type { ThemeName } from '@nowline/layout';
 import { renderSvg, stageRoadmap } from '@nowline/renderer';
 import type { ParsedArgs } from '../cli/args.js';
 import { resolveIncludeSetup } from '../cli/include-policy.js';
-import { resolveCliOptions } from '../cli/options.js';
+import { describeWindowError, resolveCliOptions } from '../cli/options.js';
 import { getServices, parseSource } from '../core/parse.js';
 import {
     adaptResolveDiagnostic,
@@ -217,7 +216,7 @@ export async function serveHandler(options: ServeHandlerOptions): Promise<void> 
             }
             broadcast(clients, 'update', svg);
         } catch (err) {
-            const windowError = describeWindowError(err, cliOptions.windowSources('svg'));
+            const windowError = describeWindowError(err);
             const msg = windowError
                 ? `nowline: ${windowError}`
                 : err instanceof Error

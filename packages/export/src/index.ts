@@ -15,17 +15,6 @@
 // §3.3); `exportStaged` exports a roadmap a caller already staged.
 
 import {
-    checkWindowDates,
-    checkWindowFormat,
-    describeWindowViolation,
-    isSplitFormat,
-    SPLIT_FORMATS as SPLIT_FORMAT_LIST,
-    SplitError,
-    WINDOW_FORMATS as WINDOW_FORMAT_LIST,
-    type WindowDates,
-    type WindowSources,
-} from '@nowline/config/window-rules';
-import {
     createNowlineServices,
     type IncludePolicy,
     type NowlineFile,
@@ -118,135 +107,111 @@ export type ExportFormat =
  * The formats that draw the chart, so the ones `RenderInputs.from` and
  * `RenderInputs.until` apply to (specs/render-cutoff.md D5,
  * specs/render-from.md D7). The others carry the schedule or the source, not
- * a view, and refuse them. The list lives in `@nowline/config`
- * (`window-rules.ts`); this is it, typed as the kernel's formats.
+ * a view, and refuse them.
  */
-export const WINDOW_FORMATS: readonly ExportFormat[] = WINDOW_FORMAT_LIST;
+export const WINDOW_FORMATS: readonly ExportFormat[] = ['svg', 'png', 'pdf', 'pptx', 'html'];
 
 /** The old name of {@link WINDOW_FORMATS}, kept while its readers move. */
 export const UNTIL_FORMATS: readonly ExportFormat[] = WINDOW_FORMATS;
-
-/** The formats `RenderInputs.split` applies to: the ones that hold pages (specs/render-from.md D12). */
-export const SPLIT_FORMATS: readonly ExportFormat[] = SPLIT_FORMAT_LIST;
-
-export { SplitError };
 
 /**
  * How a sentence names the bounds it is about: the CLI flags by default
  * (`--from`), or the config key where the value came from the config file
  * (`config from`), as a surface that knows the source words it.
- *
- * @deprecated Pass `WindowSources` to `describeWindowViolation` from
- * `@nowline/config` instead.
  */
 export interface WindowBoundNames {
     from?: string;
     until?: string;
 }
 
-function boundSources(names: WindowBoundNames): WindowSources {
-    const sources: WindowSources = {};
-    if (names.from !== undefined) sources.from = { kind: 'flag', name: names.from };
-    if (names.until !== undefined) sources.until = { kind: 'flag', name: names.until };
-    return sources;
-}
-
-/**
- * The cutoff-before-start error as a sentence without a lead: each surface adds its own.
- *
- * @deprecated Use `describeWindowError` from `@nowline/config`.
- */
+/** The cutoff-before-start error as a sentence without a lead: each surface adds its own. */
 export function describeCutoffBeforeStart(
     err: CutoffBeforeStartError,
     names: WindowBoundNames = {},
 ): string {
-    return describeWindowViolation(
-        { rule: 'until-before-start', until: err.until, start: err.start },
-        boundSources(names),
-    );
+    return `${names.until ?? '--until'} ${isoDay(err.until)} is before the roadmap's start, ${isoDay(err.start)}`;
 }
 
 /**
  * The start bound after the axis's end, as a sentence without a lead
  * (specs/render-from.md D8): `--from 2028-03-01 is after the roadmap's end,
  * 2027-12-31`. `err.end` is the last day of the uncut axis, inclusive.
- *
- * @deprecated Use `describeWindowError` from `@nowline/config`.
  */
 export function describeStartBoundAfterEnd(
     err: StartBoundAfterEndError,
     names: WindowBoundNames = {},
 ): string {
-    return describeWindowViolation(
-        { rule: 'from-after-end', from: err.from, end: err.end },
-        boundSources(names),
-    );
+    return `${names.from ?? '--from'} ${isoDay(err.from)} is after the roadmap's end, ${isoDay(err.end)}`;
 }
 
-/**
- * The start bound after the cutoff, as a sentence without a lead: `--from 2027-07-01 is after --until 2027-06-30`.
- *
- * @deprecated Use `describeWindowError` from `@nowline/config`.
- */
+/** The start bound after the cutoff, as a sentence without a lead: `--from 2027-07-01 is after --until 2027-06-30`. */
 export function describeStartBoundAfterCutoff(
     err: StartBoundAfterCutoffError,
     names: WindowBoundNames = {},
 ): string {
-    return describeWindowViolation(
-        { rule: 'from-after-until', from: err.from, until: err.until },
-        boundSources(names),
-    );
+    return `${names.from ?? '--from'} ${isoDay(err.from)} is after ${names.until ?? '--until'} ${isoDay(err.until)}`;
 }
 
 function isoDay(date: Date): string {
     return date.toISOString().slice(0, 10);
 }
 
-/**
- * `--from` or `--until` is for the drawn formats; `format` isn't one.
- *
- * @deprecated Use `checkWindowFormat` and `describeWindowViolation` from `@nowline/config`.
- */
-export function windowFormatMessage(option: 'from' | 'until', format: string): string {
-    return describeWindowViolation({ rule: 'format', option, format });
+/** `svg, png, pdf, pptx and html`: the drawn formats as prose. */
+function windowFormatList(): string {
+    return `${WINDOW_FORMATS.slice(0, -1).join(', ')} and ${WINDOW_FORMATS[WINDOW_FORMATS.length - 1]}`;
 }
 
-/**
- * `--until` is for the drawn formats; `format` isn't one.
- *
- * @deprecated Use `checkWindowFormat` and `describeWindowViolation` from `@nowline/config`.
- */
+/** `--from` or `--until` is for the drawn formats; `format` isn't one. */
+export function windowFormatMessage(option: 'from' | 'until', format: string): string {
+    return `--${option} applies to ${windowFormatList()}, not ${format}.`;
+}
+
+/** `--until` is for the drawn formats; `format` isn't one. */
 export function untilFormatMessage(format: string): string {
     return windowFormatMessage('until', format);
 }
 
-/**
- * `--split` is for the formats that hold pages; `format` isn't one.
- *
- * @deprecated Use `checkWindowFormat` and `describeWindowViolation` from `@nowline/config`.
- */
+/** The formats whose pages can hold several windows (specs/render-from.md D11). */
+const PAGED_WINDOW_FORMATS: readonly ExportFormat[] = ['pdf', 'pptx'];
+
+/** The formats `RenderInputs.split` applies to: the ones that hold pages (specs/render-from.md D12). */
+export const SPLIT_FORMATS: readonly ExportFormat[] = PAGED_WINDOW_FORMATS;
+
+/** `--split` is for the formats that hold pages; `format` isn't one. */
 export function splitFormatMessage(format: string): string {
-    return describeWindowViolation({ rule: 'format', option: 'split', format });
+    return `--split applies to pdf and pptx, not ${format}.`;
 }
 
-function assertWindowFormat(
+/**
+ * A `split` that cannot make its pieces (specs/render-from.md D12): dates out of
+ * order, a `from` or `until` that leaves a piece empty, a date outside the
+ * axis. `sentence` is the message without a lead (`--split dates must be
+ * ascending with no repeats; 2027-05-01 follows 2027-09-01`): each surface
+ * adds its own.
+ */
+export class SplitError extends Error {
+    constructor(readonly sentence: string) {
+        super(`@nowline/export: ${sentence}`);
+        this.name = 'SplitError';
+    }
+}
+
+function checkWindowFormat(
     format: ExportFormat,
     inputs: RenderInputs,
     windows?: readonly RenderWindow[],
 ): void {
     const bounded = (key: 'from' | 'until'): boolean =>
         inputs[key] !== undefined || (windows?.some((w) => w[key] !== undefined) ?? false);
-    const options = [
-        ...(['from', 'until'] as const).filter(bounded),
-        ...(inputs.split?.length ? (['split'] as const) : []),
-    ];
-    for (const option of options) {
-        const violation = checkWindowFormat(option, format);
-        if (violation) {
-            throw new TypeError(`@nowline/export: ${describeWindowViolation(violation)}`);
+    for (const option of ['from', 'until'] as const) {
+        if (bounded(option) && !WINDOW_FORMATS.includes(format)) {
+            throw new TypeError(`@nowline/export: ${windowFormatMessage(option, format)}`);
         }
     }
-    if (windows && windows.length > 1 && !isSplitFormat(format)) {
+    if (inputs.split?.length && !SPLIT_FORMATS.includes(format)) {
+        throw new TypeError(`@nowline/export: ${splitFormatMessage(format)}`);
+    }
+    if (windows && windows.length > 1 && !PAGED_WINDOW_FORMATS.includes(format)) {
         throw new TypeError(
             `@nowline/export: several windows fill the pages of pdf and pptx, not ${format}.`,
         );
@@ -264,7 +229,7 @@ const DAY_MS = 86_400_000;
  * is the first day of a new piece, so the pieces are `[from, s1 - 1]`,
  * `[s1, s2 - 1]`, ..., `[sN, until]`; an unset `from` or `until` is the
  * axis's natural start or end. The dates are not validated here
- * (`assertWindowDates` does that).
+ * ({@link checkSplit} does that).
  */
 export function splitWindows(split: readonly Date[], bounds: RenderWindow = {}): RenderWindow[] {
     const dayBefore = (date: Date): Date => new Date(utcDayMs(date) - DAY_MS);
@@ -280,19 +245,47 @@ export function splitWindows(split: readonly Date[], bounds: RenderWindow = {}):
 }
 
 /**
- * The date rules that need no layout (specs/render-from.md D12), checked
- * before parsing and layout so MCP, VS Code and the embed get the typed error
- * without the work: `from` after `until` is {@link StartBoundAfterCutoffError}
- * (layout checks it again as its last line), and a `split` that cannot make
- * its pieces is a {@link SplitError}. The rules are `checkWindowDates`'s.
+ * The checks on `split` that need no layout (specs/render-from.md D12): the
+ * dates ascend with no repeats, `from` is before the first and `until` on or
+ * after the last, so no piece is empty. Throws {@link SplitError}.
  */
-function assertWindowDates(dates: WindowDates): void {
-    const violation = checkWindowDates(dates);
-    if (!violation) return;
-    if (violation.rule === 'from-after-until') {
-        throw new StartBoundAfterCutoffError(violation.from, violation.until);
+function checkSplit(inputs: RenderInputs): void {
+    const split = inputs.split;
+    if (!split?.length) return;
+    for (const date of split) {
+        if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+            throw new TypeError('@nowline/export: inputs.split must hold Dates.');
+        }
     }
-    throw new SplitError(violation);
+    for (let i = 1; i < split.length; i++) {
+        if (utcDayMs(split[i]) <= utcDayMs(split[i - 1])) {
+            throw new SplitError(
+                `--split dates must be ascending with no repeats; ${isoDay(split[i])} follows ${isoDay(split[i - 1])}`,
+            );
+        }
+    }
+    if (inputs.from && utcDayMs(inputs.from) >= utcDayMs(split[0])) {
+        throw new SplitError(
+            `--from ${isoDay(inputs.from)} must be before the first --split date, ${isoDay(split[0])}`,
+        );
+    }
+    const last = split[split.length - 1];
+    if (inputs.until && utcDayMs(inputs.until) < utcDayMs(last)) {
+        throw new SplitError(
+            `--until ${isoDay(inputs.until)} must be on or after the last --split date, ${isoDay(last)}`,
+        );
+    }
+}
+
+/**
+ * A window that holds no day: the start bound after the cutoff. Checked before
+ * parsing and layout so MCP, VS Code and the embed get the typed error without
+ * the work; layout checks it again as its last line.
+ */
+function checkWindowOrder(window: RenderWindow): void {
+    if (window.from && window.until && utcDayMs(window.from) > utcDayMs(window.until)) {
+        throw new StartBoundAfterCutoffError(window.from, window.until);
+    }
 }
 
 /**
@@ -531,14 +524,8 @@ function checkHostAndInputs(host: HostEnv, inputs: RenderInputs): void {
             `@nowline/export: inputs.minTextSize must be a number of points from ${MIN_TEXT_SIZE_RANGE_PT.min} to ${MIN_TEXT_SIZE_RANGE_PT.max}.`,
         );
     }
-    if (inputs.split?.length) {
-        for (const date of inputs.split) {
-            if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
-                throw new TypeError('@nowline/export: inputs.split must hold Dates.');
-            }
-        }
-    }
-    assertWindowDates({ from: inputs.from, until: inputs.until, split: inputs.split });
+    checkWindowOrder(inputs);
+    checkSplit(inputs);
 }
 
 const STAGE_LAYOUT_KEYS = [
@@ -613,7 +600,7 @@ export function stageForExport(
     host: HostEnv,
     options: StageForExportOptions = {},
 ): Promise<StageResult> {
-    assertWindowDates({ from: inputs.from, until: inputs.until });
+    checkWindowOrder(inputs);
     return stageRoadmap({
         source,
         sourcePath: inputs.sourcePath,
@@ -900,7 +887,7 @@ export async function exportDocument(
         throw new TypeError('@nowline/export: source must be a string.');
     }
     checkHostAndInputs(host, inputs);
-    assertWindowFormat(format, inputs, windows);
+    checkWindowFormat(format, inputs, windows);
     if (inputs.split?.length) {
         if (windows) {
             throw new TypeError(
@@ -917,7 +904,7 @@ export async function exportDocument(
     if (windows.length === 0) {
         throw new TypeError('@nowline/export: windows must hold at least one window.');
     }
-    for (const window of windows) assertWindowDates({ from: window.from, until: window.until });
+    windows.forEach(checkWindowOrder);
     // One logo, one warning: every window stages the same source.
     const seen = new Set<string>();
     const staging: RenderInputs = {
@@ -1005,10 +992,14 @@ async function stageSplitPieces(
 /** A typed layout error on a piece's bound, in the words of the `split` date that made it. */
 function pieceError(err: unknown, index: number, split: readonly Date[]): unknown {
     if (err instanceof StartBoundAfterEndError && index > 0) {
-        return new SplitError({ rule: 'split-after-end', date: err.from, end: err.end });
+        return new SplitError(
+            `--split ${isoDay(err.from)} is after the roadmap's end, ${isoDay(err.end)}`,
+        );
     }
     if (err instanceof CutoffBeforeStartError && index === 0) {
-        return new SplitError({ rule: 'split-not-after-start', date: split[0], start: err.start });
+        return new SplitError(
+            `--split ${isoDay(split[0])} is on or before the roadmap's start, ${isoDay(err.start)}`,
+        );
     }
     return err;
 }
@@ -1069,7 +1060,7 @@ export async function exportStagedWindows(
     windows: readonly RenderWindow[] = [{ from: inputs.from, until: inputs.until }],
 ): Promise<Uint8Array> {
     checkHostAndInputs(host, inputs);
-    assertWindowFormat(format, inputs, windows);
+    checkWindowFormat(format, inputs, windows);
     if (stages.length === 0 || stages.length !== windows.length) {
         throw new TypeError(
             '@nowline/export: exportStagedWindows takes one staged roadmap per window.',

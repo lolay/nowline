@@ -1,6 +1,5 @@
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
-import { describeWindowError, type WindowSources } from '@nowline/config';
 import type { IncludePolicy, ResolveDiagnostic } from '@nowline/core';
 import {
     acceptStagedRoadmap,
@@ -9,6 +8,7 @@ import {
     exportStaged,
     type HostEnv,
     type RenderInputs,
+    SplitError,
     type StageResult,
     stageForExport,
 } from '@nowline/export';
@@ -23,7 +23,12 @@ import {
     resolveFormat,
 } from '../cli/formats.js';
 import { resolveIncludeSetup } from '../cli/include-policy.js';
-import { type PdfOrientation, type PdfPages, resolveCliOptions } from '../cli/options.js';
+import {
+    describeWindowError,
+    type PdfOrientation,
+    type PdfPages,
+    resolveCliOptions,
+} from '../cli/options.js';
 import { isSameFile, resolveRenderOutputPath } from '../cli/output-path.js';
 import { parseNowlineJson } from '../convert/parse-json.js';
 import { printNowlineFile } from '../convert/printer.js';
@@ -146,7 +151,6 @@ export async function renderHandler(options: RenderHandlerOptions): Promise<void
         from: cliOptions.fromFor(format),
         until: cliOptions.untilFor(format),
         split: cliOptions.splitFor(format),
-        windowSources: cliOptions.windowSources(format),
         noLinks: args.noLinks,
         strict: args.strict,
         assetRoot: cliOptions.assetRoot,
@@ -245,8 +249,6 @@ interface ProduceArgs {
     until?: Date;
     /** `--split`, for pdf and pptx; the first day of each new piece (UTC midnight). */
     split?: readonly Date[];
-    /** Where each window value came from (a flag or the config file), so an error names it. */
-    windowSources: WindowSources;
     noLinks: boolean;
     strict: boolean;
     assetRoot?: string;
@@ -390,11 +392,14 @@ async function produce(args: ProduceArgs): Promise<ProduceResult> {
         return { rendered, isBinary };
     } catch (err) {
         if (err instanceof CliError) throw err;
-        // A cutoff before the roadmap's start, a start bound after its end or
-        // after the cutoff, or a split date outside the axis is a bad --until,
-        // --from or --split: a usage error, naming where the value came from.
-        const windowError = describeWindowError(err, args.windowSources);
+        // A cutoff before the roadmap's start, or a start bound after its end
+        // or after the cutoff, is a bad --until or --from: a usage error.
+        const windowError = describeWindowError(err);
         if (windowError) throw new CliError(ExitCode.InputError, `nowline: ${windowError}`);
+        // A split date outside the roadmap's axis: a bad --split.
+        if (err instanceof SplitError) {
+            throw new CliError(ExitCode.InputError, `nowline: ${err.sentence}`);
+        }
         const message = err instanceof Error ? err.message : String(err);
         // A slide outside PowerPoint's 1 to 56 in (or a margin that eats it) is
         // a bad --page-size / --margin, so an input error like the ones

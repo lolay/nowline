@@ -19,10 +19,6 @@
         ".": {
             "types": "./dist/index.d.ts",
             "import": "./dist/index.js"
-        },
-        "./window-rules": {
-            "types": "./dist/window-rules.d.ts",
-            "import": "./dist/window-rules.js"
         }
     },
     "files": [

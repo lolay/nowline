@@ -36,7 +36,6 @@
         "test:watch": "vitest"
     },
     "dependencies": {
-        "@nowline/config": "workspace:*",
         "@nowline/core": "workspace:*",
         "@nowline/export-core": "workspace:*",
         "@nowline/export-html": "workspace:*",
