@@ -85,6 +85,7 @@ Specs ship in-repo so PRs update them alongside code. Skim the relevant spec bef
 - **Don't add emojis** to source, commit messages, or user-facing CLI output unless explicitly requested.
 - **Don't `process.exit()` directly from CLI code.** Throw [`CliError`](./packages/cli/src/io/exit-codes.ts) with the right `ExitCode` (`Success | ValidationError | InputError | OutputError`); the entry point translates it.
 - **Don't conflate versions.** The DSL version (`nowline v1`, integer-only, declared inside `.nowline` files) is independent from the npm package version (semver, lock-step across all `@nowline/*`).
+- **Don't write a cross-surface rule twice.** A rule several surfaces apply (the CLI, `--print-config`, MCP, VS Code, the GitHub Action: which formats take an option, precedence, defaults, error wording) lives once in `@nowline/config` or `@nowline/export-core`, and each surface calls it. Copies drift: reviews r1, r3, r4 and r5 each found one.
 - **Don't widen scope silently.** Nowline has a deliberate non-goal list in [`specs/principles.md`](./specs/principles.md) (no issue tracking, no resource leveling, no whiteboard). Features that don't fit belong in external consumers of `@nowline/core`.
 
 ## Workflow expectations
