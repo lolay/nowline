@@ -1,3 +1,0 @@
-```release-note:added
-`nowline roadmap.nowline --until 2027-06-30` stops the render at a date: the axis ends there with a dashed cut line, a bar that runs past it ends open at the line, and anything that starts later is left out, while every date stays true to the full schedule. It works for `svg`, `png`, `pdf`, `pptx` and `html`, and `--until -` clears a config value. Set `until:` in `.config/nowline.yaml` or the `until` input of the GitHub Action for the same view; `xlsx`, `msproj`, `mermaid` and `json` refuse it.
-```

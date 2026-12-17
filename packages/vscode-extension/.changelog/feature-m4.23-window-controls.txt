@@ -1,3 +1,0 @@
-```release-note:added
-The preview's More menu has From and Until rows under Now, each opening the same calendar with a Clear action. They show the window `nowline.preview.from` and `nowline.preview.until` (or the config file's `from:` and `until:`) resolve to until you pick other dates, and choosing one re-renders the preview at once. Like Now, the choice belongs to that preview panel and never writes a setting. Save, copy and Export... use the window on screen. A window that can't be drawn (From after Until, From past the roadmap's end, Until before its start) shows the error over the last good diagram and marks the row.
-```

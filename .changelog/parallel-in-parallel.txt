@@ -1,3 +1,0 @@
-```release-note:added
-A `parallel` block can sit directly inside another `parallel`, as a `group` can. It is one more track of the outer block, with its own header, `owner:`, `after:`, `before:` and `wave:`.
-```

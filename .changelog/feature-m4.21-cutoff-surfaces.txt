@@ -1,3 +1,0 @@
-```release-note:added
-MCP's `render_roadmap` and `export_roadmap` take `until` (`YYYY-MM-DD`, or `-` to clear the config file's value) to stop a drawn render at a date, as `--until` does; a format that isn't drawn, or a date before the roadmap's start, is an input error. The in-chat preview is cut too. A cutoff before every item's start comes back as a notice in the new `notices` field, and `get_capabilities` lists the formats that take `until` as `untilFormats`.
-```

@@ -1,3 +1,0 @@
-```release-note:added
-`nowline.preview.until` (`YYYY-MM-DD`, empty by default) stops the preview and the drawn exports (SVG, PNG, PDF, PowerPoint, HTML) at that date, inclusive: the axis ends there, a bar that runs past it ends at it, and later items are left out, while dates stay true. Left empty it defers to the config file's `until:` key, and `-` shows the whole roadmap even when the file sets one. A date before the roadmap's start shows a warning in the problems table and the whole roadmap. With `nowline.export.cliPath` set, `--until` is passed for the drawn formats only.
-```

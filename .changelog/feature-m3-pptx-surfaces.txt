@@ -1,3 +1,0 @@
-```release-note:added
-The MCP `export_roadmap` tool exports `pptx`, a one-slide PowerPoint deck of editable shapes. Like `pdf` and `xlsx` it is saved to the configured output folder when there is one and returned inline otherwise, and `get_capabilities` and `list_formats` list it.
-```
