@@ -235,6 +235,7 @@ Built in m1, used by one window until m4's `split` passes several. The kernel's 
 - **Automatic split dates** (one piece per quarter, or as many as the page needs): computes the `split` list. Trigger: a request to split automatically.
 - **Repacking rows** after a cut. Trigger as render-cutoff.md's. The Owner expects it may come "at some point, but not this time" (C5, D12).
 - **The embed's window** (`from` and `until` in `initialize()`, `render()` and `data-from`/`data-until`, m2.s3): taking the cut out of the bundle's stub list costs about 6 KB gzipped against about 2 KB of headroom (D5). Trigger: an embed user who can't work around it with a smaller roadmap; then raise the budget or load the cut as a lazy chunk.
+- **Content-sized pages for split pieces** (`--split` with `--page-size content`, each piece on a page sized to it): refused today (D13, C13). Trigger: a request from someone who exports content-sized pages.
 - **Relative and period forms** (`2027-Q3`, `-3m`). Trigger: a request; the preview's picker would then grow quarter presets.
 
 ## Shape
@@ -396,8 +397,8 @@ Note: "a"
 ### C13 PR 4's calls
 Kind: decision
 Rec: (a) confirm D13 as a set (b) name the one to change (the likeliest: let a content-sized page take several pieces, each piece its own page size)
-Outcome: pending
-Note:
+Outcome: decided: confirm D13 as a set; content-sized pages for split pieces deferred
+Note: "a"
 
 ### C14 PR 2's leftover nits, found in PR 4's review
 Kind: fix
