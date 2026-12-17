@@ -55,7 +55,7 @@ A Pro-only tool takes a name no OSS tool uses, and is served only behind sign-in
 | Remove | `delete` | `delete_roadmap` | redefined | by `id` |
 | Find | none | none | Pro only | `search_roadmaps`, behind sign-in |
 
-`share_roadmap` moved from redefined to same: it builds its link entirely on the client from `source`, and only its `path` input is local. `export_roadmap`'s and `render_roadmap`'s file delivery (`output`, `delivery: "file"`) writes to the local disk, and every "same" tool's `path` reads it; the hosted server drops those arguments and returns the bytes inline instead. That is the one exception to "accepts every OSS argument", and `--no-local-files` makes the local server produce exactly that schema (14 tools: the "same" rows above).
+`share_roadmap` moved from redefined to same: it builds its link entirely on the client from `source`, and only its `path` input is local. Its output is a markdown link as the text content (`[Open "<title>" in Nowline](<url>)`), and `structuredContent` gains `markdown` beside `shareUrl`. `export_roadmap`'s and `render_roadmap`'s file delivery (`output`, `delivery: "file"`) writes to the local disk, and every "same" tool's `path` reads it; the hosted server drops those arguments and returns the bytes inline instead. That is the one exception to "accepts every OSS argument", and `--no-local-files` makes the local server produce exactly that schema (14 tools: the "same" rows above).
 
 Out of scope here: the server display names and registry ids (`specs/releasing.md` § MCP publishing artifacts), resources, prompts and the skill's own name.
 

@@ -1,0 +1,3 @@
+```release-note:changed
+`share_roadmap` returns a markdown link as its text, `[Open "<title>" in Nowline](<url>)`, so an agent shows a link instead of JSON. Its `structuredContent` keeps `shareUrl` and adds `markdown` (the same link). The title is escaped so the link stays valid.
+```

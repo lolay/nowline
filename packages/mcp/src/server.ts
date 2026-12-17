@@ -446,6 +446,17 @@ export interface McpServerOptions {
     shareOrigin?: string;
 }
 
+/**
+ * The markdown link `share_roadmap` returns: `[Open "<title>" in Nowline](<url>)`. The title is
+ * backslash-escaped for `\`, `[`, `]` and `"` so it stays link text; the URL has its parentheses
+ * percent-encoded so it stays the link destination.
+ */
+export function shareMarkdownLink(title: string, url: string): string {
+    const text = title.replace(/[\\[\]"]/g, '\\$&');
+    const href = url.replace(/\(/g, '%28').replace(/\)/g, '%29');
+    return `[Open "${text}" in Nowline](${href})`;
+}
+
 export function createMcpServer(opts: McpServerOptions = {}): McpServer {
     const localFiles = opts.localFiles ?? true;
     const shareBase = shareBaseFor(
@@ -1548,7 +1559,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 '(client-side; no upload, no account, no network call) and opens in the free Nowline web app ' +
                 '(free.nowline.io/open), where anyone with the link can view it and export to PDF/PNG/SVG. ' +
                 'Prefer `render_roadmap` to show a roadmap in chat — that is the default. Use `share_roadmap` only when the user ' +
-                'explicitly asks for a link to open, send, or export elsewhere.',
+                'explicitly asks for a link to open, send, or export elsewhere. Show the link to the user as the returned ' +
+                'markdown link (`[Open "<title>" in Nowline](<url>)`), not as the bare URL.',
             inputSchema: toolInput({
                 source: z.string().optional().describe('Inline .nowline source text.'),
                 ...pathField(LOCAL_PATH_DESCRIPTION),
@@ -1573,10 +1585,12 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             // buildShareLink returns null only for share:false/'none'; this tool
             // always requests share:true, so the result is always a link.
             const shareUrl = buildShareLink({ source, share: shareBase }) as string;
+            const title = (blocked.doc.parseResult.value as NowlineFile).roadmapDecl?.title;
+            const markdown = shareMarkdownLink(title || 'roadmap', shareUrl);
 
-            const structured = { shareUrl };
+            const structured = { shareUrl, markdown };
             return {
-                content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
+                content: [{ type: 'text', text: markdown }],
                 structuredContent: structured,
             };
         },
