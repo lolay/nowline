@@ -1,0 +1,70 @@
+# Walk: r5 incremental review
+
+Source: lolay/nowline#437, register specs/reviews/2026-12-17-r5-incremental-findings.md at 61fa79b
+Order: decisions, then fixes in the issue's order, then the carried r1.f14 and r4.f1
+Status: 0 of 16 recorded; next r5.f10
+
+## r5.f10 A draft's green CI gate can satisfy the required check after Ready for review
+Kind: decision
+Outcome: pending
+
+## r5.f8 Action markdown mode with include-root resolves includes and logos against the root
+Kind: decision
+Outcome: pending
+
+## r5.f2 --until inside a break's gap leaves the bar open at the pause start
+Kind: decision
+Outcome: pending
+
+## r5.f22 Windowed pptx clips caption text only
+Kind: decision
+Outcome: pending
+
+## r5.f26 VS Code warns about config blocks the chosen format never reads
+Kind: decision
+Outcome: pending
+
+## r5.f51 Cut renders have no byte gate
+Kind: decision
+Outcome: pending
+
+## r5.f1 An item ending on the until day can draw open
+Kind: fix
+Outcome: pending
+
+## r5.f3 An ignored raw style key with a bad value still fails the run
+Kind: fix
+Outcome: pending
+
+## r5.f4 MCP Apps preview drops the config file's theme and width
+Kind: fix
+Outcome: pending
+
+## r5.f5 MCP prompts and the cheatsheet name tools removed in #388
+Kind: fix
+Outcome: pending
+
+## r5.f6 A bad font in a shared config exits 1 with a stack trace
+Kind: fix
+Outcome: pending
+
+## r5.f7 pptx drops 4- and 8-digit hex colors
+Kind: fix
+Outcome: pending
+
+## r5.f9 A negative Action timezone fails every render
+Kind: fix
+Outcome: pending
+
+## r5.f32 from/until/split rules copied across surfaces, wording drifted
+Kind: fix
+Outcome: pending
+
+## r1.f14 A floating milestone's after: a later floating milestone is linked by Mermaid and MS Project, ignored by layout, never warned
+Kind: decision
+Outcome: pending
+
+## r4.f1 The PDF floor notice still advises a wider page
+Kind: fix
+Outcome: pending
+
