@@ -4,7 +4,7 @@ Status: check-in, 2026-12-17 00:32 UTC. PRs 1 (#431) and 2 (#432) merged. PRs 3 
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
-Budget: about $85 for the run (API-equivalent). Spent ~$56 as of 2026-12-16 23:43 UTC: root ~$8, PR 1's driver $43.9 (final, by the harness), PR 2's driver $3.9 so far. Forecast ~$100 to $120 with PRs 2 to 4 and a C5 follow-up: over budget (C9).
+Budget: about $85 for the run (API-equivalent). Spent ~$60 as of 2026-12-17 00:33 UTC: root ~$10, PR 1's driver $43.9 and PR 2's $6.1 (final, by the harness); PRs 3 and 4 not yet read. Forecast ~$95 to $110 with PRs 3 and 4 and a C5 follow-up: over budget (C9).
 
 Milestone **m4.23** in [`milestones.md`](./milestones.md). Depends on m4.21 ([`render-cutoff.md`](./render-cutoff.md), run `godwit`): `--from` is the left half of the cut `--until` made, and reuses its cut phase, its cut line, its open-edge drawing and every surface it threaded `until` through. Both m4.21 PRs are on `main` (lolay/nowline#427, lolay/nowline#428).
 
