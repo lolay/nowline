@@ -32,6 +32,8 @@ import { type LivePreviewHandle, mountLivePreview } from '@nowline/preview';
 import type { NowOverride, ThemeOverride } from '@nowline/preview-shell';
 import { releaseFocusAfterPointer } from './focus.js';
 import {
+    type DownloadFormatId,
+    nowlineFileName,
     type PreviewPayload,
     parsePreviewFromArguments,
     parsePreviewFromContent,
@@ -204,6 +206,37 @@ function watchSize(app: App): void {
     }
 }
 
+/** The tool Download calls: app-only, one embedded file per call (specs/mcp.md). */
+const EXPORT_TOOL = 'export_roadmap_file';
+
+/** A person's confirmation outlasts the SDK's 60 s default; the host sets no limit. */
+const DOWNLOAD_TIMEOUT_MS = 600_000;
+
+/** The file to save for `format` of `source`, as the contents of a `ui/download-file`. */
+async function downloadContents(
+    app: App,
+    source: string,
+    format: DownloadFormatId,
+): Promise<Parameters<App['downloadFile']>[0]['contents'] | undefined> {
+    if (format === 'nowline') {
+        return [
+            {
+                type: 'resource',
+                resource: {
+                    uri: `file:///${nowlineFileName(source)}`,
+                    mimeType: 'text/plain',
+                    text: source,
+                },
+            },
+        ];
+    }
+    // The call returns to this view, so the file never enters the model's context.
+    const result = await app.callServerTool({ name: EXPORT_TOOL, arguments: { source, format } });
+    if (result.isError) return undefined;
+    const files = result.content.filter((block) => block.type === 'resource');
+    return files.length > 0 ? files : undefined;
+}
+
 async function bootstrap(): Promise<void> {
     // autoResize:false — see the sizing block above.
     // availableDisplayModes: the modes this view lays out for (it fills a pane or
@@ -228,6 +261,26 @@ async function bootstrap(): Promise<void> {
             },
             availableDisplayModes: () => app.getHostContext()?.availableDisplayModes ?? [],
             displayMode: () => app.getHostContext()?.displayMode,
+            // Saving a file needs the host's `downloadFile`, and its proxying of the
+            // tool call that makes it.
+            canDownload: () => {
+                const caps = app.getHostCapabilities();
+                return Boolean(caps?.downloadFile && caps.serverTools);
+            },
+            download: async (format) => {
+                if (mountedSource === undefined) return false;
+                try {
+                    const contents = await downloadContents(app, mountedSource, format);
+                    if (!contents) return false;
+                    const { isError } = await app.downloadFile(
+                        { contents },
+                        { timeout: DOWNLOAD_TIMEOUT_MS },
+                    );
+                    return !isError;
+                } catch {
+                    return false;
+                }
+            },
         });
     }
 

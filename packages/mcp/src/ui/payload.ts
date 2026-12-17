@@ -13,6 +13,32 @@ export type StripSlot = 'start' | 'center' | 'end';
 export type StripDisplayMode = 'inline' | 'fullscreen' | 'pip';
 
 /**
+ * The files a Download action can offer. `nowline` is the source itself and
+ * needs no tool call; every other id is a format `export_roadmap_file` takes.
+ * A later result can list more here (and teach the tool the format) without a
+ * change to the strip.
+ */
+export const DOWNLOAD_FORMAT_IDS = [
+    'pdf',
+    'png',
+    'svg',
+    'pptx',
+    'xlsx',
+    'html',
+    'mermaid',
+    'msproj',
+    'nowline',
+] as const;
+
+export type DownloadFormatId = (typeof DOWNLOAD_FORMAT_IDS)[number];
+
+/** One row of the Download list. */
+export interface DownloadFormat {
+    id: DownloadFormatId;
+    label: string;
+}
+
+/**
  * One thing the strip under the diagram offers, as the tool result lists it.
  * The strip draws what the result carries and nothing else, so a later result
  * can add an action (a download, a save) without a change to the view; an
@@ -34,6 +60,20 @@ export type StripAction =
           kind: 'display-mode';
           /** Shown only while the host offers this mode and the view isn't already in it. */
           mode: StripDisplayMode;
+      }
+    | {
+          id: string;
+          slot: StripSlot;
+          label: string;
+          kind: 'download';
+          /** The list the button opens, in order. */
+          formats: DownloadFormat[];
+          /**
+           * Where the button goes when the host takes no downloads: an absolute
+           * http(s) URL, opened through the host. Without it the action is
+           * hidden there.
+           */
+          href?: string;
       };
 
 /** Server-injected or per-call render inputs for the live preview. */
@@ -80,6 +120,30 @@ export function parseStripActionsFromMeta(
 const SLOTS: readonly string[] = ['start', 'center', 'end'];
 const MODES: readonly string[] = ['inline', 'fullscreen', 'pip'];
 
+/** The rows of a Download list the view knows; an unknown or malformed row is dropped. */
+function parseDownloadFormats(raw: unknown): DownloadFormat[] {
+    if (!Array.isArray(raw)) return [];
+    const out: DownloadFormat[] = [];
+    for (const entry of raw) {
+        if (typeof entry !== 'object' || entry === null) continue;
+        const f = entry as Record<string, unknown>;
+        if (typeof f.label !== 'string' || f.label === '') continue;
+        if (!(DOWNLOAD_FORMAT_IDS as readonly unknown[]).includes(f.id)) continue;
+        out.push({ id: f.id as DownloadFormatId, label: f.label });
+    }
+    return out;
+}
+
+/**
+ * The file name a roadmap's own source is saved under: `<roadmap id>.nowline`,
+ * the id `export_roadmap_file` names the other formats with; `roadmap` when the
+ * source declares none.
+ */
+export function nowlineFileName(source: string): string {
+    const id = /^[ \t]*roadmap[ \t]+([A-Za-z_][A-Za-z0-9_-]*)(?![A-Za-z0-9_:-])/m.exec(source)?.[1];
+    return `${id ?? 'roadmap'}.nowline`;
+}
+
 /**
  * The strip actions a tool result carries, validated: an entry that is
  * malformed, of an unknown `kind`, or a link that isn't http(s) is dropped, so
@@ -102,6 +166,12 @@ export function parseStripActions(raw: unknown): StripAction[] {
             MODES.includes(a.mode)
         ) {
             out.push({ ...base, kind: 'display-mode', mode: a.mode as StripDisplayMode });
+        } else if (a.kind === 'download') {
+            const formats = parseDownloadFormats(a.formats);
+            if (formats.length === 0) continue;
+            const href =
+                typeof a.href === 'string' && /^https?:\/\//i.test(a.href) ? a.href : undefined;
+            out.push({ ...base, kind: 'download', formats, ...(href ? { href } : {}) });
         }
     }
     return out;

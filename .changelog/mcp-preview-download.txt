@@ -1,0 +1,6 @@
+```release-note:added
+The in-chat MCP preview has a Download button at the left of its strip. It lists PDF, PNG, SVG, PowerPoint, Excel, HTML, Mermaid, MS Project and the `.nowline` source, and hands the file to the host to save, so the file never passes through the model's context. Where the host can't save files, the button opens the roadmap in the Nowline Free app instead.
+```
+```release-note:added
+`export_roadmap_file`, an MCP tool for the preview's Download only: it takes a `source` and a `format` and returns the export as one embedded file, with the same bytes as `export_roadmap`. It is hidden from the model on hosts that honour tool visibility, and `tools/list` now carries 20 tools (15 with `--no-local-files`).
+```

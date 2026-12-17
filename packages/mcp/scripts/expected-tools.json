@@ -4,6 +4,7 @@
         "create_roadmap",
         "delete_roadmap",
         "export_roadmap",
+        "export_roadmap_file",
         "get_capabilities",
         "get_examples",
         "get_reference",

@@ -21,10 +21,11 @@
 
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import * as esbuild from 'esbuild';
 import { type Browser, chromium, type Frame, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { HostContextChange } from './support/mcp-app-host-bridge.js';
+import type { HostContextChange, ToolCallParams } from './support/mcp-app-host-bridge.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -114,6 +115,10 @@ interface WidgetResult {
     active: { tag: string; probe: string | null };
     displayModeRequests: string[];
     openedLinks: string[];
+    /** `tools/call` requests the widget made through the host. */
+    toolCalls: ToolCallParams[];
+    /** `ui/download-file` requests the widget made: each file's uri, MIME type and body kind. */
+    downloads: { uri: string; mimeType: string; body: 'text' | 'blob' | 'none'; text?: string }[][];
     appCapabilities: { availableDisplayModes?: string[] } | undefined;
     /** Lowest edge of the open More menu and its Non-working list; 0 unless `openMenu`. */
     menuBottom: number;
@@ -129,7 +134,11 @@ interface RenderWidgetOptions {
     /** Drive the widget with real pointer input after the first paint. */
     interact?: (ctx: { page: Page; frame: Frame }) => Promise<void>;
     /** Press one of the strip's actions after the first paint. */
-    press?: 'expand' | 'nowline';
+    press?: 'expand' | 'nowline' | 'download';
+    /** The host advertises `downloadFile` and saves what it is handed. */
+    downloadFile?: boolean;
+    /** The host answers `ui/download-file` with `isError`, as when the user cancels. */
+    refuseDownload?: boolean;
     /** Pushed to the host context after the first paint (a pane opening, fullscreen). */
     afterPaint?: HostContextChange;
     /** Open the More menu and its deepest option list before measuring. */
@@ -150,8 +159,24 @@ function expectedHeight(viewBox: { w: number; h: number }, width: number, cap: n
 }
 
 let browser: Browser;
+// The real server the widget's tool calls run on, as a host proxies them.
+let mcpClient: Client;
+let closeServer: () => Promise<void>;
 
 beforeAll(async () => {
+    const serverUrl = new URL('../../mcp/dist/server.js', import.meta.url);
+    const { createMcpServer } = (await import(serverUrl.href)) as {
+        createMcpServer: () => { connect: (t: InMemoryTransport) => Promise<void> };
+    };
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await createMcpServer().connect(serverTransport);
+    mcpClient = new Client({ name: 'e2e-host', version: '0.0.0' });
+    await mcpClient.connect(clientTransport);
+    closeServer = async () => {
+        await clientTransport.close().catch(() => undefined);
+        await serverTransport.close().catch(() => undefined);
+    };
+
     const previewUrl = new URL('../../mcp/dist/preview-html.js', import.meta.url);
     const { previewHtml } = (await import(previewUrl.href)) as { previewHtml: () => string };
     PREVIEW_HTML = previewHtml();
@@ -183,6 +208,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
     await browser?.close();
+    await closeServer?.();
 });
 
 async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult> {
@@ -200,6 +226,8 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
         availableDisplayModes,
         press,
         interact,
+        downloadFile,
+        refuseDownload,
     } = options;
     const page = await browser.newPage();
     const errors: string[] = [];
@@ -211,6 +239,7 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
     });
     page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
 
+    await page.exposeFunction('__callTool', (params: ToolCallParams) => mcpClient.callTool(params));
     await page.setContent(HOST_SHELL, { waitUntil: 'load' });
     await page.addScriptTag({ content: bridgeBundle });
 
@@ -225,6 +254,8 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
             mode,
             width,
             modes,
+            download,
+            refuse,
         }) => {
             const iframe = document.getElementById('f') as HTMLIFrameElement;
             if (width) iframe.style.width = `${width}px`;
@@ -236,6 +267,8 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
                 theme,
                 displayMode: mode,
                 availableDisplayModes: modes,
+                downloadFile: download,
+                refuseDownload: refuse,
             });
             iframe.srcdoc = html;
             await window.__awaitNowlineBridge();
@@ -250,6 +283,8 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
             mode: displayMode,
             width: frameWidth,
             modes: availableDisplayModes,
+            download: downloadFile,
+            refuse: refuseDownload,
         },
     );
     await page.waitForTimeout(3000);
@@ -351,6 +386,23 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
     const host = await page.evaluate(() => ({
         displayModeRequests: window.__displayModeRequests,
         openedLinks: window.__openedLinks,
+        toolCalls: window.__toolCalls,
+        downloads: window.__downloads.map(({ contents }) =>
+            (
+                contents as {
+                    resource?: { uri: string; mimeType: string; text?: string; blob?: string };
+                }[]
+            ).map((c) => ({
+                uri: c.resource?.uri ?? '',
+                mimeType: c.resource?.mimeType ?? '',
+                body: (c.resource?.text !== undefined
+                    ? 'text'
+                    : c.resource?.blob !== undefined
+                      ? 'blob'
+                      : 'none') as 'text' | 'blob' | 'none',
+                text: c.resource?.text,
+            })),
+        ),
         appCapabilities: window.__appCapabilities as { availableDisplayModes?: string[] },
     }));
     await page.close();
@@ -504,11 +556,12 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
                 ...extra,
             });
 
-        it('renders one row under the diagram: Expand centred, the Nowline link right', async () => {
+        it('renders one row under the diagram: Download left, Expand centred, the Nowline link right', async () => {
             const r = await withStrip();
             expect(r.errors, r.errors.join('\n')).toEqual([]);
             expect(r.strip.shown).toBe(true);
             expect(r.strip.items.map((i) => [i.id, i.slot])).toEqual([
+                ['download', 'start'],
                 ['expand', 'center'],
                 ['nowline', 'end'],
             ]);
@@ -536,14 +589,14 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
             expect(r.displayModeRequests).toEqual(['fullscreen']);
             expect(r.docHeight).toBe(700);
             expect(r.rootHeight).toBe(700 - r.strip.height);
-            // In fullscreen the action has done its job: only the link is left.
-            expect(r.strip.items.map((i) => i.id)).toEqual(['nowline']);
+            // In fullscreen the action has done its job: Download and the link are left.
+            expect(r.strip.items.map((i) => i.id)).toEqual(['download', 'nowline']);
         }, 60_000);
 
         it('hides Expand when the host does not offer fullscreen, and when it says nothing', async () => {
             for (const modes of [['inline' as const], undefined]) {
                 const r = await withStrip({ availableDisplayModes: modes });
-                expect(r.strip.items.map((i) => i.id)).toEqual(['nowline']);
+                expect(r.strip.items.map((i) => i.id)).toEqual(['download', 'nowline']);
             }
         }, 60_000);
 
@@ -556,8 +609,199 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
             const r = await withStrip({ frameWidth: 360 });
             expect(r.strip.shown).toBe(true);
             expect(r.strip.overflows).toBe(false);
-            expect(r.strip.items).toHaveLength(2);
+            expect(r.strip.items).toHaveLength(3);
         }, 60_000);
+
+        describe('Download', () => {
+            // The file each format is saved under, and its MIME type.
+            const FILES = [
+                ['pdf', 'r.pdf', 'application/pdf'],
+                ['png', 'r.png', 'image/png'],
+                ['svg', 'r.svg', 'image/svg+xml'],
+                [
+                    'pptx',
+                    'r.pptx',
+                    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                ],
+                [
+                    'xlsx',
+                    'r.xlsx',
+                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                ],
+                ['html', 'r.html', 'text/html'],
+                ['mermaid', 'r.md', 'text/markdown'],
+                ['msproj', 'r.xml', 'application/xml'],
+                ['nowline', 'r.nowline', 'text/plain'],
+            ] as const;
+
+            /** Open the Download list and pick `format`, then wait for the host to be handed the file. */
+            async function pick(ctx: { page: Page; frame: Frame }, format: string) {
+                const before = await ctx.page.evaluate(() => window.__downloads.length);
+                await ctx.frame.evaluate(() =>
+                    (document.querySelector('[data-action="download"]') as HTMLElement).click(),
+                );
+                await ctx.frame.evaluate(
+                    (f) => (document.querySelector(`[data-format="${f}"]`) as HTMLElement).click(),
+                    format,
+                );
+                await ctx.page.waitForFunction((n) => window.__downloads.length > n, before, {
+                    timeout: 30_000,
+                });
+            }
+
+            it('opens a list of every format above its button, inside the frame', async () => {
+                let list:
+                    | { formats: string[]; labels: string[]; top: number; bottom: number }
+                    | undefined;
+                let buttonTop = 0;
+                await withStrip({
+                    downloadFile: true,
+                    interact: async ({ frame }) => {
+                        const probe = await frame.evaluate(() => {
+                            const button = document.querySelector(
+                                '[data-action="download"]',
+                            ) as HTMLElement;
+                            button.click();
+                            const menu = document.querySelector('.strip-menu') as HTMLElement;
+                            const box = menu.getBoundingClientRect();
+                            const items = Array.from(
+                                menu.querySelectorAll<HTMLElement>('[data-format]'),
+                            );
+                            return {
+                                formats: items.map((i) => i.dataset.format ?? ''),
+                                labels: items.map((i) => i.textContent ?? ''),
+                                top: box.top,
+                                bottom: box.bottom,
+                                buttonTop: button.getBoundingClientRect().top,
+                                expanded: button.getAttribute('aria-expanded'),
+                            };
+                        });
+                        expect(probe.expanded).toBe('true');
+                        list = probe;
+                        buttonTop = probe.buttonTop;
+                    },
+                });
+                expect(list?.formats).toEqual(FILES.map(([format]) => format));
+                expect(list?.labels).toEqual([
+                    'PDF',
+                    'PNG',
+                    'SVG',
+                    'PowerPoint',
+                    'Excel',
+                    'HTML',
+                    'Mermaid',
+                    'MS Project',
+                    '.nowline',
+                ]);
+                // Pops up above the button, and none of it is clipped by the frame.
+                expect(list!.bottom).toBeLessThanOrEqual(buttonTop);
+                expect(list!.top).toBeGreaterThanOrEqual(0);
+            }, 60_000);
+
+            it('shows Download as "⤓ Download" in the strip, and closes the list on Escape or an outside press', async () => {
+                const states: boolean[] = [];
+                const r = await withStrip({
+                    downloadFile: true,
+                    interact: async ({ page, frame }) => {
+                        const open = () =>
+                            frame.evaluate(
+                                () =>
+                                    !(document.querySelector('.strip-menu') as HTMLElement).hidden,
+                            );
+                        await frame.evaluate(() =>
+                            (
+                                document.querySelector('[data-action="download"]') as HTMLElement
+                            ).click(),
+                        );
+                        states.push(await open());
+                        await frame.evaluate(() =>
+                            document
+                                .querySelector('.strip-menu')
+                                ?.dispatchEvent(
+                                    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+                                ),
+                        );
+                        states.push(await open());
+                        await frame.evaluate(() =>
+                            (
+                                document.querySelector('[data-action="download"]') as HTMLElement
+                            ).click(),
+                        );
+                        states.push(await open());
+                        await frame.evaluate(() =>
+                            document
+                                .getElementById('nl-preview-root')
+                                ?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })),
+                        );
+                        states.push(await open());
+                        void page;
+                    },
+                });
+                expect(r.strip.items.find((i) => i.id === 'download')?.text).toBe(
+                    '\u2913 Download',
+                );
+                expect(states).toEqual([true, false, true, false]);
+            }, 60_000);
+
+            it.each(FILES)(
+                'hands %s to the host as %s with its MIME type, where the host saves files',
+                async (format, fileName, mimeType) => {
+                    const r = await withStrip({
+                        downloadFile: true,
+                        interact: (ctx) => pick(ctx, format),
+                    });
+                    expect(r.errors, r.errors.join('\n')).toEqual([]);
+                    expect(r.downloads).toHaveLength(1);
+                    const [file, ...more] = r.downloads[0] ?? [];
+                    expect(more).toEqual([]);
+                    expect(file?.uri).toBe(`file:///${fileName}`);
+                    expect(file?.mimeType).toBe(mimeType);
+                    if (format === 'nowline') {
+                        // The source itself, with no call to the server.
+                        expect(file?.text).toBe(SOURCE);
+                        expect(r.toolCalls).toEqual([]);
+                    } else {
+                        expect(file?.body).toBe(
+                            ['svg', 'html', 'mermaid', 'msproj'].includes(format) ? 'text' : 'blob',
+                        );
+                        expect(r.toolCalls).toEqual([
+                            { name: 'export_roadmap_file', arguments: { source: SOURCE, format } },
+                        ]);
+                    }
+                    // Nothing opened: the save went to the host's own dialog.
+                    expect(r.openedLinks).toEqual([]);
+                },
+                90_000,
+            );
+
+            it('says so when the host did not save the file', async () => {
+                let note = '';
+                const r = await withStrip({
+                    downloadFile: true,
+                    refuseDownload: true,
+                    interact: async (ctx) => {
+                        await pick(ctx, 'svg');
+                        await ctx.page.waitForTimeout(300);
+                        note = await ctx.frame.evaluate(
+                            () => document.querySelector('.strip-status')?.textContent ?? '',
+                        );
+                    },
+                });
+                expect(r.downloads).toHaveLength(1);
+                expect(note).toBe("The download didn't finish.");
+            }, 90_000);
+
+            it('opens the share link instead where the host does not save files', async () => {
+                const expected = STRIP_ACTIONS.find((a) => a.id === 'nowline')?.href ?? '';
+                const r = await withStrip({ press: 'download' });
+                const download = r.strip.items.find((i) => i.id === 'download');
+                expect(download?.href).toBe(expected);
+                expect(download?.text).toBe('\u2913 Download');
+                expect(r.openedLinks).toEqual([expected]);
+                expect(r.downloads).toEqual([]);
+                expect(r.toolCalls).toEqual([]);
+            }, 60_000);
+        });
 
         it('draws no strip when the result lists no actions', async () => {
             const r = await renderWidget({

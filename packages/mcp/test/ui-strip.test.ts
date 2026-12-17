@@ -5,19 +5,51 @@
 import { DEFAULT_SHARE_BASE, decodeText } from '@nowline/share-link';
 import { describe, expect, it } from 'vitest';
 import { previewActions, previewResultMeta } from '../src/preview-actions.js';
-import { parseStripActions, parseStripActionsFromMeta } from '../src/ui/payload.js';
+import {
+    DOWNLOAD_FORMAT_IDS,
+    nowlineFileName,
+    parseStripActions,
+    parseStripActionsFromMeta,
+} from '../src/ui/payload.js';
 import { desiredHeight, type HostSizing, MIN_HEIGHT_PX } from '../src/ui/sizing.js';
 import { STRIP_HEIGHT_PX, visibleBySlot } from '../src/ui/strip.js';
 
 const SOURCE = 'nowline v1\n\nroadmap r "R" start:2026-01-05\n';
 
 describe('what the result lists', () => {
-    it('lists Expand centred and the Nowline link on the right', () => {
+    it('lists Download at the left, Expand centred and the Nowline link on the right', () => {
         const actions = previewActions(SOURCE);
         expect(actions.map((a) => [a.id, a.slot, a.kind])).toEqual([
+            ['download', 'start', 'download'],
             ['expand', 'center', 'display-mode'],
             ['nowline', 'end', 'link'],
         ]);
+    });
+
+    it('lists every format in Download, the source itself last', () => {
+        const download = previewActions(SOURCE).find((a) => a.kind === 'download');
+        expect(download?.kind === 'download' && download.formats.map((f) => f.label)).toEqual([
+            'PDF',
+            'PNG',
+            'SVG',
+            'PowerPoint',
+            'Excel',
+            'HTML',
+            'Mermaid',
+            'MS Project',
+            '.nowline',
+        ]);
+        // Every id but the source is a format the tool takes (checked in export-file.test.ts).
+        expect(download?.kind === 'download' && download.formats.map((f) => f.id)).toEqual([
+            ...DOWNLOAD_FORMAT_IDS,
+        ]);
+    });
+
+    it('sends Download to the share link where the host takes no downloads', () => {
+        const [download, , nowline] = previewActions(SOURCE);
+        expect(download?.kind === 'download' && nowline?.kind === 'link' && download.href).toBe(
+            nowline.href,
+        );
     });
 
     it('links to the share link for this source at the default origin', () => {
@@ -79,9 +111,9 @@ describe('which actions the strip draws', () => {
             Object.values(visibleBySlot(actions, available, current))
                 .flat()
                 .map((a) => a.id);
-        expect(ids(['inline', 'fullscreen'], 'inline')).toEqual(['expand', 'nowline']);
-        expect(ids(['inline'], 'inline')).toEqual(['nowline']);
-        expect(ids([], undefined)).toEqual(['nowline']);
+        expect(ids(['inline', 'fullscreen'], 'inline')).toEqual(['download', 'expand', 'nowline']);
+        expect(ids(['inline'], 'inline')).toEqual(['download', 'nowline']);
+        expect(ids([], undefined)).toEqual(['download', 'nowline']);
     });
 
     it('stops offering Expand once the view is in fullscreen', () => {
@@ -96,8 +128,78 @@ describe('which actions the strip draws', () => {
             { id: 'dl', slot: 'start', label: 'Download', kind: 'link', href: 'https://x.test/d' },
         ]);
         const slots = visibleBySlot(later, ['fullscreen'], 'inline');
-        expect(slots.start.map((a) => a.id)).toEqual(['dl']);
+        expect(slots.start.map((a) => a.id)).toEqual(['download', 'dl']);
         expect(slots.center.map((a) => a.id)).toEqual(['expand']);
+    });
+
+    it('keeps Download where the host takes downloads, and links it where it does not', () => {
+        const without = (list: typeof actions, canDownload: boolean) =>
+            visibleBySlot(list, ['inline'], 'inline', canDownload).start.map((a) => a.id);
+        expect(without(actions, true)).toEqual(['download']);
+        // The strip turns it into a link to the share link (the e2e leg checks the DOM).
+        expect(without(actions, false)).toEqual(['download']);
+        // No share link to go to: nothing to offer.
+        const bare = parseStripActions([
+            {
+                id: 'download',
+                slot: 'start',
+                label: 'Download',
+                kind: 'download',
+                formats: [{ id: 'pdf', label: 'PDF' }],
+            },
+        ]);
+        expect(without(bare, true)).toEqual(['download']);
+        expect(without(bare, false)).toEqual([]);
+    });
+});
+
+describe('a Download action from a result', () => {
+    const entry = (extra: Record<string, unknown>) => ({
+        id: 'download',
+        slot: 'start',
+        label: 'Download',
+        kind: 'download',
+        ...extra,
+    });
+
+    it('drops a format the view has no code for, and the action with none left', () => {
+        const [kept] = parseStripActions([
+            entry({
+                formats: [
+                    { id: 'pdf', label: 'PDF' },
+                    { id: 'docx', label: 'Word' },
+                    { id: 'png', label: '' },
+                    'nope',
+                ],
+            }),
+        ]);
+        expect(kept?.kind === 'download' && kept.formats).toEqual([{ id: 'pdf', label: 'PDF' }]);
+        expect(parseStripActions([entry({ formats: [{ id: 'docx', label: 'Word' }] })])).toEqual(
+            [],
+        );
+        expect(parseStripActions([entry({})])).toEqual([]);
+    });
+
+    it('keeps a fallback link only when it is http(s)', () => {
+        const formats = [{ id: 'pdf', label: 'PDF' }];
+        const href = (value: string) => {
+            const [action] = parseStripActions([entry({ formats, href: value })]);
+            return action?.kind === 'download' ? action.href : 'dropped';
+        };
+        expect(href('https://free.example/#text=x')).toBe('https://free.example/#text=x');
+        expect(href('javascript:alert(1)')).toBeUndefined();
+    });
+});
+
+describe('the file the source is saved under', () => {
+    it('is the roadmap id with .nowline, or roadmap when it has none', () => {
+        expect(nowlineFileName(SOURCE.replace('roadmap r', 'roadmap q4-plan'))).toBe(
+            'q4-plan.nowline',
+        );
+        expect(nowlineFileName('nowline v1\n\nroadmap "Only a title"\n')).toBe('roadmap.nowline');
+        // A property is not an id.
+        expect(nowlineFileName('nowline v1\n\nroadmap start:2026-01-05\n')).toBe('roadmap.nowline');
+        expect(nowlineFileName('')).toBe('roadmap.nowline');
     });
 });
 

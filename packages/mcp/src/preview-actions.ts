@@ -2,22 +2,50 @@
 //
 // The view draws exactly this list (src/ui/strip.ts), so what a caller can do
 // from the preview is decided here, per result, and never by the view. A later
-// result for a signed-in caller can list more (a Save, a Download) without a
-// change to the view; today every caller gets Expand and the Nowline link.
+// result for a signed-in caller can list more (a Save, more download formats)
+// without a change to the view; today every caller gets Download, Expand and
+// the Nowline link.
 
 import { buildShareLink, DEFAULT_SHARE_BASE } from '@nowline/share-link';
-import { PREVIEW_META_KEY, type StripAction } from './ui/payload.js';
+import { type DownloadFormat, PREVIEW_META_KEY, type StripAction } from './ui/payload.js';
+
+/**
+ * What Download offers, in order. Each is a format `export_roadmap_file` takes,
+ * except `nowline`, the source itself (no call). A later format (a signed-in
+ * caller's) is added here and in that tool, and nowhere else.
+ */
+export const DOWNLOAD_FORMATS: readonly DownloadFormat[] = [
+    { id: 'pdf', label: 'PDF' },
+    { id: 'png', label: 'PNG' },
+    { id: 'svg', label: 'SVG' },
+    { id: 'pptx', label: 'PowerPoint' },
+    { id: 'xlsx', label: 'Excel' },
+    { id: 'html', label: 'HTML' },
+    { id: 'mermaid', label: 'Mermaid' },
+    { id: 'msproj', label: 'MS Project' },
+    { id: 'nowline', label: '.nowline' },
+];
 
 /** The actions for a preview of `source`; `shareBase` is where its Nowline link opens. */
 export function previewActions(
     source: string,
     shareBase: string = DEFAULT_SHARE_BASE,
 ): StripAction[] {
+    // The Free app's share link for this source, at the server's share origin:
+    // the Nowline link, and where Download goes on a host that takes no downloads
+    // (the Free app exports there).
+    const href = buildShareLink({ source, share: shareBase });
     const actions: StripAction[] = [
+        {
+            id: 'download',
+            slot: 'start',
+            label: 'Download',
+            kind: 'download',
+            formats: [...DOWNLOAD_FORMATS],
+            ...(href !== null ? { href } : {}),
+        },
         { id: 'expand', slot: 'center', label: 'Expand', kind: 'display-mode', mode: 'fullscreen' },
     ];
-    // The Free app's share link for this source, at the server's share origin.
-    const href = buildShareLink({ source, share: shareBase });
     if (href !== null) {
         actions.push({ id: 'nowline', slot: 'end', label: 'Nowline', kind: 'link', href });
     }

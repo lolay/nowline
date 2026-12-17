@@ -79,10 +79,10 @@ describe.each(ERAS)('@nowline/mcp hosted mode (%s)', (era) => {
         return found;
     };
 
-    it('registers no file tool and keeps the other 14', () => {
+    it('registers no file tool and keeps the other 15', () => {
         const names = tools.map((t) => t.name);
         for (const name of FILE_TOOLS) expect(names).not.toContain(name);
-        expect(names).toHaveLength(14);
+        expect(names).toHaveLength(15);
         expect(names).toContain('validate_roadmap');
         expect(names).toContain('get_reference');
     });

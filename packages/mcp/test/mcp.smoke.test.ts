@@ -2191,7 +2191,7 @@ for (const era of ERAS) {
                     const actions = parseStripActionsFromMeta(
                         result._meta as Record<string, unknown> | undefined,
                     );
-                    expect(actions.map((a) => a.id)).toEqual(['expand', 'nowline']);
+                    expect(actions.map((a) => a.id)).toEqual(['download', 'expand', 'nowline']);
                     // The share link holds the whole source: it must not cost model context.
                     expect(textBlocks(result).join('\n')).not.toContain('free.nowline.io');
                 } finally {
