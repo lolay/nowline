@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-17 15:55 UTC. PR 1 (#441) built at `044a86f`, in its draft round; PR 11's driver building; PR 2's driver started 15:53, stacked on PR 1, pending a runner. Three drivers live, the cap: PR 3 (branch cut from PR 1) and PR 9 start as drivers end, then the rest. Owner: not needed.
+Status: running, 2026-12-17 15:55 UTC. PR 1 (#441) built at `044a86f`, in its draft round; PR 11's driver building; PR 2's driver building, stacked on PR 1. Three drivers live, the cap: PR 3 (branch cut from PR 1) and PR 9 start as drivers end, then the rest. Owner: not needed.
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -129,7 +129,7 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 
 1. **env: the playbook isn't installed in the root's container.** Plan: `personal-plan-orchestrate`. Reality: as in the render-from run, the root reads it from `GaryRudolph/public` cloned read-only (`plugins/personal/skills/personal-plan-orchestrate`). The plugin isn't loaded, so `personal:plan-worker` and its guards don't exist: workers run as `general-purpose` subagents with the tier's model, and each brief's Limits carry the guard's rules. Drivers read the briefs from the same clone.
 2. **env: git identity.** The container's harness identity (`Claude <noreply@anthropic.com>`) authors the run branch's commits, as core.md allows on a runner. Code PRs are squash-merged, so this touches only the run branch.
-3. **env: a child's `send_message` waits on a permission prompt nobody answers.** Plan: drivers report with `send_message`. Reality: PR 1's driver sat on that prompt from 09:25 to 15:50 UTC, while the root's own worker was down from about 09:22 to 15:49 (a harness restart). Did: interrupted it, took its built report from GitHub (#441 open, green at `044a86f`), and told every driver to report as its turn's last message instead, which the root reads with `list_events` at each wake; new prompts say so. Allowing it is the Owner's call (C2).
+3. **env: a child's `send_message` waits on a permission prompt nobody answers.** Plan: drivers report with `send_message`. Reality: PR 1's driver sat on that prompt from 09:25 to 15:50 UTC, while the root's own worker was down from about 09:22 to 15:49 (a harness restart). Did: interrupted it, took its built report from GitHub (#441 open, green at `044a86f`), and told every driver to report as its turn's last message instead, which the root reads with `list_events` at each wake; new prompts say so. `add_repo` prompts the same way (PRs 2 and 11 stalled on it at start): drivers clone `GaryRudolph/public` directly through the git proxy, since it is public. Allowing it is the Owner's call (C2).
 4. **PRs 2 and 3 are a plain chain, not a native stack.** Plan: stack both on PR 1. Reality: two PRs on one base make a tree, and a native stack is linear. Did: both cut from PR 1's head `044a86f`; each restacks with `restack.py` when PR 1 merges.
 
 ## Check-in queue
