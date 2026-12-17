@@ -752,7 +752,7 @@ class Cutter {
                         toX: r,
                     });
                 }
-                if (r !== undefined && rightEnd > r) {
+                if (r !== undefined && rightEnd > r + CUT_EPSILON_PX) {
                     this.clipItem(child, uncut, r, {
                         spillLimitX: this.rightSpillLimitX,
                         origin,

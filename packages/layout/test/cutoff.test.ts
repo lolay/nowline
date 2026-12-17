@@ -645,6 +645,39 @@ swimlane s4 "S4"
         for (const e of full.edges) expect(e.head).not.toBe('none');
     });
 
+    it('items: a bar ending on the cutoff day draws closed, whatever floating point does to its end', async () => {
+        // `Prep 4d` then `Ship it 13d` from 2026-01-05 on a 1w scale: the
+        // chain ends on 2026-01-21, and `Ship it`'s right end overshoots the
+        // cutoff's x by float noise. That noise is not a crossing.
+        const source = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+swimlane s "S"
+  item prep "Prep" duration:4d
+  item ship "Ship it" duration:13d after:prep
+  item after "After" duration:1w after:ship
+`;
+        const { full, cut } = await both(source, '2026-01-21');
+        const cutX = cut.cut?.right?.x ?? Number.NaN;
+        const shipFull = item(full, 'ship');
+        // The premise: the uncut right end is not exactly the cut, so a
+        // strict compare reads it as a crossing.
+        const rightEnd = Math.max(shipFull.dateSpan.endX, shipFull.box.x + shipFull.box.width);
+        expect(rightEnd).toBeGreaterThan(cutX);
+        expect(rightEnd - cutX).toBeLessThan(1e-6);
+        expect(item(cut, 'ship').cutRight).toBeUndefined();
+        expect(item(cut, 'prep').cutRight).toBeUndefined();
+        // Not clipped, so `cutEdges` has no reason to take its edges along:
+        // `prep>ship` stays, drawn as the uncut chart draws it, and the edge
+        // to `after` (which starts on the cutoff day) has nothing left of
+        // the view to draw.
+        const prepShip = cut.edges.find((e) => e.fromId === 'prep' && e.toId === 'ship');
+        const prepShipFull = full.edges.find((e) => e.fromId === 'prep' && e.toId === 'ship');
+        expect(prepShip).toEqual(prepShipFull);
+        expect(prepShip?.head).not.toBe('none');
+    });
+
     it('now-line: not drawn past the cutoff, and NL.W1000 not raised for it', async () => {
         const today = day('2026-02-20');
         const { full, cut } = await both(CROSSINGS, CUTOFF, { today });

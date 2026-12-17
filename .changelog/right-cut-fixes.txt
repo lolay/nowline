@@ -1,0 +1,3 @@
+```release-note:fixed
+`--until` no longer draws an open end on a bar that finishes on the cutoff day: a bar whose end sits within a rounding error of the cut line stays closed, and its dependency arrows are kept.
+```
