@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-17 19:20 UTC. PR 1 merged by root (`023ebde`). PR 2 (#443) restacking onto main; PR 11 split three ways (D2), its driver splitting #442; PR 3's driver started 19:17, pending a runner. Three drivers live: PR 9 starts next, then 4 to 8 and 10. Owner: not needed, next sitting S1 (the close).
+Status: running, 2026-12-17 21:00 UTC. PRs 1 and 2 merged by root. PR 3 (#445) green, waiting on its driver's report; PR 11 split into #442 (clears the gate), #444 (held for the Owner: package files) and #446. Next: merge PRs 3 and 11, cut PR 12, start PR 9. Owner: not needed, next sitting S1 (the close).
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -98,7 +98,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#441](https://github.com/lolay/nowline/pull/441) | `feature/m1-windowed-snapshots` | `main` | m1.s1 | `[check]` | merged by root, `023ebde` | session_01U87if5g4XCHxtbYcUMXAyN, archived |
-| 2 | [#443](https://github.com/lolay/nowline/pull/443) | `feature/m2-right-cut-fixes` | `main` (was PR 1's branch) | m2.s1-s2 | `[check]` | draft, restacking onto main | session_01U87if8UfzhAspxcxEQswCb |
+| 2 | [#443](https://github.com/lolay/nowline/pull/443) | `feature/m2-right-cut-fixes` | `main` (was PR 1's branch) | m2.s1-s2 | `[check]` | merged by root, `06294bd` | session_01U87if8UfzhAspxcxEQswCb |
 | 3 | - | `feature/m3-pptx-paint-and-clip` | `main` (PR 1 merged before it started) | m3.s1-s2 | `[check]` | - | session_01U87if6Pj2zyg3Lf9kjTpHf |
 | 4 | - | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | - | |
 | 5 | - | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | - | |
@@ -129,6 +129,7 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 - **D2, reversible: PR 11 lands as three PRs.** The walk set its split at about 400 changed lines; s2 alone came to 1,362 (about 694 of source). PR 11 (#442) keeps the design note and `@nowline/config`'s window-rules module with its tests, with no package-file change, so the gate can clear it and PR 12, which needs only the format lists, stacks on it. PR 13 (`feature/m11b-kernel-cli`) carries the subpath export, `@nowline/export`'s new dependency on config and its lockfile line, and moves the kernel and CLI; package files are on the gate's risk floor, so it waits for the Owner, against the forecast. PR 14 (`feature/m11c-mcp-vscode`) is s3. PR 11's driver drives all three, since it holds their context. Undo: fold 13 and 14 back into 11, one larger PR. PRs 11, 13, 14.
 - **D3, reversible (PR 1's driver): calls in PR 1.** (1) The new determinism cells skip the browser leg, because the container's Chromium didn't match Playwright; (2) the split cells use `start-bound-crossings` split at 2026-02-16, which cuts items on both sides; (3) two guard tests tie sample dates to `render-manifest.mjs`, plus a paragraph in `specs/export-determinism.md`. Undo: (1) `browser: true` on the two svg cells and record their goldens where Chromium launches; the rest are local to #441. PR 1.
 - **D4, reversible (PR 11's driver): calls in PR 11.** `@nowline/export` depends on `@nowline/config`, importing only the browser-safe `window-rules` subpath; the old kernel helpers stay as `@deprecated` delegations; `pnpm-lock.yaml` got that one link by hand (`make init` is frozen, and no target updates it; CI's frozen install accepts it); MCP keeps naming window arguments by their flag, as `mcp.md` documents, and only config values read `config ...`; s2's CLI wording change got its own `fixed` fragment. Undo: each is local to PRs 11, 13 and 14.
+- **D5, reversible (PR 2's driver): calls in PR 2.** `trailGapToX` leaves `cutRight` set and the renderer skips the open end, as `leadGapFromX` does for `cutLeft`; a cutoff on the last day of a stretch ahead of a pause counts as the gap case; r5.f1's "outgoing edges kept" can't be observed (an edge from an item ending on the cutoff starts at the cut, where `cutEdges` drops it by design), so the test asserts `cutRight` unset and the incoming edge kept. Undo: drop `cutRight` in the gap case in `cut.ts`; revert `0eeac3c`. PR 2. Follow-up it recommends: pptx draws no break stretches or gap lines at either bound.
 
 ## Deviations
 
@@ -168,13 +169,13 @@ Give `SampleSpec` in `packages/integration-tests/test/snapshot.helpers.ts` optio
 
 An item ending on the `until` day draws closed, and a right cut inside a break's gap draws like its left-cut mirror (C6).
 
-#### ⬜ s1 - [exec] r5.f1 Allow the cut tolerance on an item's right end
-State: running session_01U87if8UfzhAspxcxEQswCb, since 2026-12-17 15:53 UTC.
+#### ✅ s1 - [exec] r5.f1 Allow the cut tolerance on an item's right end (done)
+State: done `c8ef636`, PR 2. Right ends test against the cut with `CUT_EPSILON_PX`, with the walk's chain as regression test.
 
 `packages/layout/src/phases/cut.ts:755`: test `rightEnd > r + CUT_EPSILON_PX`, as `:736`, `:746` and `:780` do. Regression test in `packages/layout/test/cutoff.test.ts`: chained items ending on the cutoff day, using a pair that overshoots in floating point at 1w scale (the walk reproduced `Prep 4d` then `Ship it 13d` from 2026-01-05 with `until` 2026-01-21), expecting no `cutRight` and the item's outgoing edges kept. Checks: the test fails before the change and passes after; `make pre-push`. Changelog `fixed`.
 
-#### ⬜ s2 - [exec] r5.f2 Mirror C6 when the right bound lands in a break's gap
-State: running session_01U87if8UfzhAspxcxEQswCb, since 2026-12-17 15:53 UTC.
+#### ✅ s2 - [exec] r5.f2 Mirror C6 when the right bound lands in a break's gap (done)
+State: done `0eeac3c`, PR 2. `trailGapToX` draws the gap line to the cut and keeps the last stretch closed; `tests/until-gap-crossings.nowline` and its snapshot; no other render changed.
 
 When the right cut falls in the gap between a gapped bar's stretches, the last visible stretch keeps its closed, stroked gap edge (no `cutRight` on it) and the gap's dotted connector runs from that stretch to the cut: add a `trailGapToX` beside `leadGapFromX` in `packages/layout/src/phases/cut.ts` `clipItem` (`:797-818`), and draw it in `packages/renderer/src/svg/item.ts` beside the lead-gap line (`:314`, `:339`, `:382`). A cut through a stretch keeps today's open end. Add `tests/until-gap-crossings.nowline` (the right-bound twin of `cut-gap-crossings`, `until` inside a pause) with its `render-manifest.mjs` entry and a snapshot sample, and layout tests for a cut inside the first gap (one stretch left) and a later gap. Update `specs/rendering.md` "Open ends" and the right-bound part of `specs/render-cutoff.md` with a line naming the gap case. The Owner agreed to the mockup in the walk; the PR description shows the real before and after of the new fixture and of any other diagram whose render changed (AGENTS.md "Visual changes"). Checks: `make pre-push`; only the new fixture's snapshot and windowed renders with a right cut in a gap change. Changelog `changed`.
 
