@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: running, 2026-12-17 04:07 UTC. The m1 check-in is walked and m1 to m4 are folded into `render-from-history.md`; all four planned PRs merged. PR 5's driver session_01U87if4xP1q4SpqTx5v83NU started 04:07 UTC (PENDING) for m5 (captions and gaps at a cut, PR 2's leftovers) on `feature/m4.23-cut-captions` off `main`. Next: `PR 5 merge-ready`, then the Owner's live check (C17) and the closing PR. Owner: not needed.
+Status: running, 2026-12-17 04:18 UTC. The m1 check-in is walked and m1 to m4 are folded into `render-from-history.md`; all four planned PRs merged. PR 5's driver session_01U87if4xP1q4SpqTx5v83NU is running m5 (captions and gaps at a cut, PR 2's leftovers) on `feature/m4.23-cut-captions` off `main`; fallback wake 05:49 UTC. Next: `PR 5 merge-ready`, then the Owner's live check (C17) and the closing PR. Owner: not needed.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
