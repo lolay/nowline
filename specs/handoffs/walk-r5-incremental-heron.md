@@ -3,7 +3,7 @@
 Source: lolay/nowline#437, register specs/reviews/2026-12-17-r5-incremental-findings.md at 61fa79b
 Order: decisions, then fixes in the issue's order, then the carried r1.f14 and r4.f1
 Asks: an item that involves rendering gets a before and after example image (Owner, at r5.f22)
-Status: 3 of 16 recorded; next r5.f22
+Status: 4 of 16 recorded; next r5.f26
 
 ## r5.f10 A draft's green CI gate can satisfy the required check after Ready for review
 Kind: decision
@@ -21,7 +21,8 @@ Note: shown a before and mocked after for --until inside a break; the gap edge s
 
 ## r5.f22 Windowed pptx clips caption text only
 Kind: decision
-Outcome: pending
+Outcome: decided: pptx drops non-text shapes in a caption clip that aren't wholly inside it
+Note: shown the pptx slide with the shield icon past the cut and the lane edge
 
 ## r5.f26 VS Code warns about config blocks the chosen format never reads
 Kind: decision
