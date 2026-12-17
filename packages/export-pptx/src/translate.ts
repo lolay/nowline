@@ -487,22 +487,31 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
         return undefined;
     };
 
-    /** `RRGGBB`, or undefined for none, a pattern or an unsupported value. A gradient is its first stop. */
-    const paint = (raw: string): string | undefined => {
+    /**
+     * `RRGGBB` and an alpha in 0..1, or undefined for none, a pattern or an
+     * unsupported value. `#rgba` and `#rrggbbaa` carry their own alpha. A
+     * gradient is its first stop (its alpha is dropped).
+     */
+    const parsePaint = (raw: string): { rgb: string; alpha: number } | undefined => {
         const v = raw.trim();
         if (v === 'none' || v === 'transparent') return undefined;
-        const hex = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(v);
+        const hex = /^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.exec(v);
         if (hex) {
-            const h = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join('') : hex[1];
-            return h.toUpperCase();
+            const digits = hex[1].length <= 4 ? [...hex[1]].map((c) => c + c).join('') : hex[1];
+            const alpha = digits.length === 8 ? Number.parseInt(digits.slice(6), 16) / 255 : 1;
+            return { rgb: digits.slice(0, 6).toUpperCase(), alpha };
         }
         if (v.startsWith('url(')) {
             const gradient = refOf(v, ['linearGradient', 'radialGradient']);
-            return gradient ? gradientColor(gradient) : undefined; // patterns: fillOf
+            const rgb = gradient ? gradientColor(gradient) : undefined; // patterns: fillOf
+            return rgb ? { rgb, alpha: 1 } : undefined;
         }
         notice(`paint:${v}`, () => `pptx: unsupported paint "${v}" drawn as none`);
         return undefined;
     };
+
+    /** `RRGGBB` of a paint, its alpha ignored: a gradient stop, a hatch line, the slide background. */
+    const paint = (raw: string): string | undefined => parsePaint(raw)?.rgb;
 
     const color = (rgb: string, alpha: number): string =>
         alpha < 1
@@ -510,36 +519,38 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             : `<a:srgbClr val="${rgb}"/>`;
 
     /** A fill: a solid color, or the hatch pattern's line as foreground (`wdUpDiag`). */
-    type Fill = { solid: string } | { hatch: string; alpha: number };
+    type Fill = { solid: string; alpha: number } | { hatch: string; alpha: number };
 
     const fillOf = (raw: string): Fill | undefined => {
         const pattern = refOf(raw, ['pattern']);
         if (pattern) {
             const line = find(pattern, 'line');
-            const rgb = line?.attrs.stroke ? paint(line.attrs.stroke) : undefined;
-            if (!line || !rgb) return undefined;
+            const ink = line?.attrs.stroke ? parsePaint(line.attrs.stroke) : undefined;
+            if (!line || !ink) return undefined;
             const alpha =
-                (opacity(line.attrs.opacity) ?? 1) * (opacity(line.attrs['stroke-opacity']) ?? 1);
-            return { hatch: rgb, alpha };
+                (opacity(line.attrs.opacity) ?? 1) *
+                (opacity(line.attrs['stroke-opacity']) ?? 1) *
+                ink.alpha;
+            return { hatch: ink.rgb, alpha };
         }
-        const solid = paint(raw);
-        return solid ? { solid } : undefined;
+        const solid = parsePaint(raw);
+        return solid ? { solid: solid.rgb, alpha: solid.alpha } : undefined;
     };
 
     interface Paints {
         fill: Fill | undefined;
-        stroke: string | undefined;
+        stroke: { rgb: string; alpha: number } | undefined;
     }
     const paintsOf = (style: Style): Paints => ({
         fill: fillOf(style.fill),
-        stroke: style.strokeWidth > 0 ? paint(style.stroke) : undefined,
+        stroke: style.strokeWidth > 0 ? parsePaint(style.stroke) : undefined,
     });
 
     const fillXml = (style: Style, paints: Paints): string => {
         const f = paints.fill;
         if (!f) return '<a:noFill/>';
         const alpha = style.fillOpacity * style.opacity;
-        if ('solid' in f) return `<a:solidFill>${color(f.solid, alpha)}</a:solidFill>`;
+        if ('solid' in f) return `<a:solidFill>${color(f.solid, alpha * f.alpha)}</a:solidFill>`;
         return (
             `<a:pattFill prst="wdUpDiag"><a:fgClr>${color(f.hatch, f.alpha * alpha)}</a:fgClr>` +
             `<a:bgClr><a:srgbClr val="FFFFFF"><a:alpha val="0"/></a:srgbClr></a:bgClr></a:pattFill>`
@@ -589,7 +600,7 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             ? '<a:tailEnd type="triangle" w="lg" len="lg"/>'
             : '';
         return (
-            `<a:ln w="${w}"${cap}><a:solidFill>${color(paints.stroke, style.strokeOpacity * style.opacity)}</a:solidFill>` +
+            `<a:ln w="${w}"${cap}><a:solidFill>${color(paints.stroke.rgb, style.strokeOpacity * style.opacity * paints.stroke.alpha)}</a:solidFill>` +
             `${dashXml(style)}${join}${tail}</a:ln>`
         );
     };
@@ -1044,7 +1055,7 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             let low = false;
             let high = false;
             for (const run of runs) {
-                const fill = paint(run.style.fill);
+                const fill = parsePaint(run.style.fill);
                 if (!fill) continue;
                 const { sz, clamp } = runSz(run);
                 if (clamp === 'low') low = true;
@@ -1055,7 +1066,7 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
                     `${run.baseline !== 0 ? ` baseline="${run.baseline}"` : ''}`;
                 const face = run.style.mono ? 'Courier New' : 'Arial';
                 runsXml +=
-                    `<a:r><a:rPr ${attrs}><a:solidFill>${color(fill, run.style.fillOpacity * run.style.opacity)}</a:solidFill>` +
+                    `<a:r><a:rPr ${attrs}><a:solidFill>${color(fill.rgb, run.style.fillOpacity * run.style.opacity * fill.alpha)}</a:solidFill>` +
                     `<a:latin typeface="${face}"/></a:rPr><a:t>${escapeXml(run.text)}</a:t></a:r>`;
             }
             if (runsXml === '') continue;

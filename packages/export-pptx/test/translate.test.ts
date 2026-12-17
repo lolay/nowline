@@ -758,6 +758,50 @@ describe('paint', () => {
             'val="FF00AA"',
         );
     });
+
+    it('folds the alpha of #rrggbbaa and #rgba into the fill, stroke and text, with no notice', () => {
+        // 0x80 / 255 of 100000 is 50196; 0x88 / 255 of 100000 is 53333.
+        const fill = run('<rect x="0" y="0" width="9" height="9" fill="#2563eb80"/>');
+        expect(fill.xml).toContain(
+            '<a:solidFill><a:srgbClr val="2563EB"><a:alpha val="50196"/></a:srgbClr></a:solidFill>',
+        );
+        expect(fill.notices).toEqual([]);
+
+        const short = run('<rect x="0" y="0" width="9" height="9" fill="#0008"/>');
+        expect(short.xml).toContain(
+            '<a:solidFill><a:srgbClr val="000000"><a:alpha val="53333"/></a:srgbClr></a:solidFill>',
+        );
+        expect(short.notices).toEqual([]);
+
+        const stroke = run('<rect x="0" y="0" width="9" height="9" fill="none" stroke="#2563eb80"/>');
+        expect(stroke.xml).toContain(
+            '<a:ln w="9525"><a:solidFill><a:srgbClr val="2563EB"><a:alpha val="50196"/></a:srgbClr></a:solidFill>',
+        );
+        expect(stroke.notices).toEqual([]);
+
+        const text = run('<text x="0" y="9" font-size="9" fill="#0008">a</text>');
+        expect(text.xml).toContain(
+            '<a:solidFill><a:srgbClr val="000000"><a:alpha val="53333"/></a:srgbClr></a:solidFill>',
+        );
+        expect(text.notices).toEqual([]);
+    });
+
+    it('multiplies a hex alpha with fill-opacity and opacity', () => {
+        const xml = run(
+            '<rect x="0" y="0" width="9" height="9" fill="#00000080" fill-opacity="0.5" opacity="0.5"/>',
+        ).xml;
+        // 0.50196 x 0.5 x 0.5 = 0.12549
+        expect(xml).toContain('<a:alpha val="12549"/>');
+    });
+
+    it('keeps a fully opaque 8-digit color solid and still rejects other hex lengths', () => {
+        const opaque = run('<rect x="0" y="0" width="9" height="9" fill="#11223344"/>');
+        expect(opaque.xml).toContain('val="112233"');
+        const opaqueFf = run('<rect x="0" y="0" width="9" height="9" fill="#112233ff"/>');
+        expect(opaqueFf.xml).toContain('<a:solidFill><a:srgbClr val="112233"/></a:solidFill>');
+        const bad = run('<rect x="0" y="0" width="9" height="9" fill="#12345" stroke="#000"/>');
+        expect(bad.notices).toEqual(['pptx: unsupported paint "#12345" drawn as none']);
+    });
 });
 
 describe('shadows', () => {

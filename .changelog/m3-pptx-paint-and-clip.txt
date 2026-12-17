@@ -1,0 +1,3 @@
+```release-note:fixed
+pptx export draws `#rgba` and `#rrggbbaa` colors (such as `bg:#2563eb80` or `text:#0008` on a style) translucent instead of dropping them with an "unsupported paint" notice.
+```
