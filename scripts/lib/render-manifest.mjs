@@ -226,6 +226,9 @@ export const TESTS = [
     // A start bound inside a break's gap: the gap's dotted line runs from the cut to the first
     // visible stretch (specs/render-from.md D9).
     { slug: 'cut-gap-crossings', theme: 'light', now: NOW, from: '2026-01-26' },
+    // An end bound inside a break's gap: the last visible stretch stays closed and the gap's dotted
+    // line runs from it to the cut (specs/render-cutoff.md).
+    { slug: 'until-gap-crossings', theme: 'light', now: NOW, until: '2026-01-26' },
     // Paged export (specs/paged-export.md D6): one paging axis each. The SVG is
     // one page; `-f pdf --pages auto` or `-f pptx` shows the pages.
     { slug: 'paged-tall', theme: 'light', now: NOW },

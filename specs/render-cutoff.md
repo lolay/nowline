@@ -73,6 +73,7 @@ Visual change: s1 shows mockups of this table and stops for the Owner's agreemen
 | Element | Wholly past the cutoff | Crossing it |
 |---|---|---|
 | Item bar | left out, with its pins, chips and footnote numbers | fill ends at the cutoff, open on the right (square corners, no right stroke, `data-cut="right"`); progress strip and overrun tail clipped; its caption overhangs the cut within the budget (D3 step 4), then ellipsized |
+| Item bar with a break, the cutoff in a gap | left out | the last visible stretch keeps its closed, stroked gap edge (no `data-cut`) and the gap's dotted line runs from it to the cut (`trailGapToX`, the mirror of `leadGapFromX` in [`render-from.md` D9](./render-from.md)); a cut through a stretch is the open end above |
 | Group, parallel | left out | body open on the right (square corners, no right stroke, `data-cut="right"`); header kept |
 | Milestone, anchor | left out with its cut line, label and slack arrows | n/a (a point); one dated on the cutoff is drawn |
 | Dependency arrow | left out when its source is past | clipped at the cutoff as a stub with no head (`data-layer="edge-stub"`, as paged export draws one) |

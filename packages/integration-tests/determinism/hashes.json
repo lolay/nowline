@@ -80,6 +80,10 @@
             "node": "bf79ce79ac06034ff1d9ce669835f39952703e983636ddaa956884aea71a9ed9",
             "icu": false
         },
+        "cutoff-crossings-until:svg": {
+            "node": "eec84cb85450b8208b3aa8dd12b91b74105b1cd4b8869c5b455206b9dd276c72",
+            "icu": true
+        },
         "dependencies:html": {
             "node": "c28db681c3400fc8acd54917dc83cc6c80485f236b9093bb47abf305b822b8d5",
             "icu": true
@@ -397,6 +401,19 @@
         "sizing:xlsx": {
             "node": "ebae0e76c984f350ed6ecf0582121feec8f7c5ad7781330c35491697596d9180",
             "icu": false
+        },
+        "start-bound-crossings-from:svg": {
+            "node": "ea24af60c81bb022c7cf49cb2dbf4524809cc9739a6462ab4425e1f48008fa92",
+            "icu": true
+        },
+        "start-bound-crossings-split:pdf": {
+            "node": "ffd459e931e26c95258592d9d352f7b895f5bc8ec29d182b7db68d9d6b45ab9f",
+            "icu": true,
+            "cli": "4a3ebab77c6a9ee182e0093b4512aa9bdfb3cc15f3d5ae1cf78e2201015521f5"
+        },
+        "start-bound-crossings-split:pptx": {
+            "node": "5b82111489200a0d6bc0853c11129327e8c36c067c662bf11207c2050b158043",
+            "icu": true
         },
         "waves:html": {
             "node": "e12f36f807eb525fb6269f2db1f5aaf89553d70b42dc846b4fd7ebddb19d15a5",

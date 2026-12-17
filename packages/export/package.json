@@ -1,6 +1,6 @@
 {
     "name": "@nowline/export",
-    "version": "0.16.0",
+    "version": "0.16.1",
     "description": "Nowline export engine — the single code path every tool shares, so a roadmap exports identically everywhere.",
     "license": "Apache-2.0",
     "repository": {
@@ -47,7 +47,8 @@
         "@nowline/export-pptx": "workspace:*",
         "@nowline/export-xlsx": "workspace:*",
         "@nowline/layout": "workspace:*",
-        "@nowline/renderer": "workspace:*"
+        "@nowline/renderer": "workspace:*",
+        "@resvg/resvg-wasm": "^2.6.2"
     },
     "peerDependencies": {
         "langium": "~4.4.2"
