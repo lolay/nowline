@@ -1,10 +1,10 @@
 # Start a render at a date, and split one into pieces
 
-Status: check-in, 2026-12-17 01:26 UTC. Every planned step is done. PRs 1, 2 and 3 merged; PR 4 (#434) ready at `1328522` with #433 merged in, CI green, waits for the Owner (C12). Next: the rest of the walk (C7 open), then the C5/C6/C14 follow-up and the closing PR. Owner: needed, 9 items to walk.
+Status: check-in, 2026-12-17 03:25 UTC. All four planned PRs merged (#431, #432, #433, #434); every child archived. Next: the rest of the walk (C7 open), then the C5/C6/C14 follow-up if C9 allows, and the closing PR. Owner: needed, 8 items to walk.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
-Budget: about $85 for the run (API-equivalent). Spent ~$85 as of 2026-12-17 01:12 UTC: root $16.1, drivers $43.9 (PR 1), $6.1 (PR 2), $8.6 (PR 3), $10.0 (PR 4), all by the harness or `token_tally.py`. Every planned PR is built; the follow-up and the closing PR would take it to about $100 (C9).
+Budget: about $85 for the run (API-equivalent). Spent ~$93 as of 2026-12-17 03:25 UTC, over (C9): root $21.9, drivers $43.9 (PR 1), $6.1 (PR 2), $9.0 (PR 3), $11.7 (PR 4), all final, by the harness or `token_tally.py`.
 
 Milestone **m4.23** in [`milestones.md`](./milestones.md). Depends on m4.21 ([`render-cutoff.md`](./render-cutoff.md), run `godwit`): `--from` is the left half of the cut `--until` made, and reuses its cut phase, its cut line, its open-edge drawing and every surface it threaded `until` through. Both m4.21 PRs are on `main` (lolay/nowline#427, lolay/nowline#428).
 
@@ -286,7 +286,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 | 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | merged, `45d5dcd` (squash by the Owner, C3) | session_01U87if6wNYhZABX72Loj7nq, archived |
 | 2 | [#432](https://github.com/lolay/nowline/pull/432) | `feature/m4.23-from-surfaces` | `main` (was PR 1's branch) | m2.s1-s4 | `[check]` | merged, `3019d00` (squash by the Owner, C10) | session_01U87if5zKNVfJWMy32Mafx4, archived |
 | 3 | [#433](https://github.com/lolay/nowline/pull/433) | `feature/m4.23-window-controls` | `main` (was PR 2's branch) | m3.s1-s3 | `[check]` | merged, `a5294be` (squash by the Owner, C15) | session_01U87if7povqhiCyNT5TZBUm, archived |
-| 4 | [#434](https://github.com/lolay/nowline/pull/434) | `feature/m4.23-split` | `main` (was PR 2's branch, D3) | m4.s1-s4 | `[check]` | ready, `1328522` (`main` with #433 merged in: 2 mechanical conflicts, `export-targets.ts` and `milestones.md`), CI green, waits for the Owner (C12) | session_01U87if793We1G6LTh561VPA |
+| 4 | [#434](https://github.com/lolay/nowline/pull/434) | `feature/m4.23-split` | `main` (was PR 2's branch, D3) | m4.s1-s4 | `[check]` | merged, `8baf168` (squash by the Owner, C12) | session_01U87if793We1G6LTh561VPA, archived |
 
 ## Decision log
 
@@ -336,7 +336,7 @@ Note:
 ### C12 Merge PR 4 (#434)
 Kind: merge
 Rec: (a) merge #434 now (ready at `1328522` with #433 merged in, CI green on every cell): `[check]`, ready at `e4e70c3` on `main`, `/code-review` high 5 nits (1 fixed, 3 belong to PR 2, 1 pre-existing) (b) hold for changes (name them)
-Outcome: pending
+Outcome: decided: merge; the Owner merged #434 on GitHub as `8baf168` before the walk reached it
 Note:
 
 ### C1 The embed drops 25 diagnostic texts to stay under its size budget
@@ -383,9 +383,9 @@ Note: Seen in #431's own after image: "Partner bridge" spills its caption right 
 
 ### C9 The run will cross its $85 budget
 Kind: decision
-Rec: (a) raise the budget to about $105 for the follow-up and the closing PR (b) stop at the four PRs: the follow-up (C5, C6, C14) becomes a separate run
+Rec: (a) raise the budget to about $110 for the follow-up and the closing PR (b) stop at the four PRs: close the run now and plan the follow-up (C5, C6, C14) as a separate run
 Outcome: pending
-Note: ~$85 spent as of 01:15 UTC with every PR built: root $16.1, PR 1's driver $43.9 (its Opus subagent for s1 and s2, and the 91-fixture corpus work), PR 2's $6.1, PR 3's $8.6, PR 4's $10.0. Left: the C5/C6/C14 follow-up (~$10 to $15) and the closing PR, about $100 in all.
+Note: ~$93 spent with all four PRs merged (2026-12-17 03:25 UTC): root $21.9, PR 1's driver $43.9 (its Opus subagent for s1 and s2, and the 91-fixture corpus work), PR 2's $6.1, PR 3's $9.0, PR 4's $11.7. Left: the C5/C6/C14 follow-up (~$10 to $15) and the closing PR, about $105 to $110 in all.
 
 ### C11 PR 2's calls
 Kind: decision
