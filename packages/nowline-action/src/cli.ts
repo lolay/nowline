@@ -119,7 +119,8 @@ export type FlagValues = Readonly<Record<string, string | true | undefined>>;
 /**
  * The argument list for `nowline <input> -o <output> -f <format>`, then each
  * flag input that is set, in {@link FLAG_INPUTS} order, as the flag of the same
- * name, then any extra arguments. A CLI older than an option rejects an
+ * name (`--name=value`, one argument, so a value that begins with `-` stays a
+ * value), then any extra arguments. A CLI older than an option rejects an
  * unknown flag, so an unset input must not mention it, and an unset theme must
  * not override the roadmap's own. Pure, so it is unit-testable without
  * running the CLI.
@@ -137,7 +138,9 @@ export function buildRenderArgs(args: RenderArgs): string[] {
         if (kind === 'switch') {
             if (value === true) argv.push(`--${input}`);
         } else if (typeof value === 'string' && value !== '') {
-            argv.push(`--${input}`, value);
+            // One argument, so a value that starts with `-` (a negative
+            // `timezone: -05:00`) is not read as the next flag.
+            argv.push(`--${input}=${value}`);
         }
     }
     if (args.extraArgs) argv.push(...args.extraArgs);

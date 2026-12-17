@@ -28,8 +28,7 @@ describe('buildRenderArgs: flag inputs', () => {
     it('passes a value input as --<input> <value>', () => {
         expect(buildRenderArgs({ ...BASE, flags: { width: '1600' } })).toEqual([
             ...HEAD,
-            '--width',
-            '1600',
+            '--width=1600',
         ]);
     });
 
@@ -50,15 +49,11 @@ describe('buildRenderArgs: flag inputs', () => {
         });
         expect(args).toEqual([
             ...HEAD,
-            '--theme',
-            'dark',
-            '--now',
-            '-',
-            '--width',
-            '900',
+            '--theme=dark',
+            '--now=-',
+            '--width=900',
             '--headless',
-            '--font-mono',
-            '/fonts/m.ttf',
+            '--font-mono=/fonts/m.ttf',
             '--verbose',
         ]);
     });
@@ -68,9 +63,9 @@ describe('buildRenderArgs: flag inputs', () => {
             FLAG_INPUTS.map(({ input, kind }) => [input, kind === 'switch' ? true : 'v']),
         );
         const args = buildRenderArgs({ ...BASE, flags });
-        for (const { input } of FLAG_INPUTS) {
+        for (const { input, kind } of FLAG_INPUTS) {
             if (input === 'theme' || input === 'non-working' || input === 'now') continue;
-            expect(args).toContain(`--${input}`);
+            expect(args).toContain(kind === 'switch' ? `--${input}` : `--${input}=v`);
         }
     });
 });
@@ -79,18 +74,16 @@ describe('buildRenderArgs: from', () => {
     it('passes --from <date> only when set, before --until', () => {
         expect(buildRenderArgs({ ...BASE, flags: { from: '2027-07-01' } })).toEqual([
             ...HEAD,
-            '--from',
-            '2027-07-01',
+            '--from=2027-07-01',
         ]);
         expect(buildRenderArgs({ ...BASE, flags: { from: '-' } })).toEqual([
             ...HEAD,
-            '--from',
-            '-',
+            '--from=-',
         ]);
         expect(buildRenderArgs({ ...BASE, flags: { from: '' } })).toEqual(HEAD);
         expect(
             buildRenderArgs({ ...BASE, flags: { until: '2027-12-31', from: '2027-07-01' } }),
-        ).toEqual([...HEAD, '--from', '2027-07-01', '--until', '2027-12-31']);
+        ).toEqual([...HEAD, '--from=2027-07-01', '--until=2027-12-31']);
     });
 
     it('checkPageInputs refuses it with a format that does not draw, naming the ones that do', () => {
@@ -117,18 +110,16 @@ describe('buildRenderArgs: split', () => {
     it('passes --split <dates> only when set, after --until', () => {
         expect(buildRenderArgs({ ...BASE, flags: { split: '2027-05-01,2027-09-01' } })).toEqual([
             ...HEAD,
-            '--split',
-            '2027-05-01,2027-09-01',
+            '--split=2027-05-01,2027-09-01',
         ]);
         expect(buildRenderArgs({ ...BASE, flags: { split: '-' } })).toEqual([
             ...HEAD,
-            '--split',
-            '-',
+            '--split=-',
         ]);
         expect(buildRenderArgs({ ...BASE, flags: { split: '' } })).toEqual(HEAD);
         expect(
             buildRenderArgs({ ...BASE, flags: { split: '2027-05-01', until: '2027-12-31' } }),
-        ).toEqual([...HEAD, '--until', '2027-12-31', '--split', '2027-05-01']);
+        ).toEqual([...HEAD, '--until=2027-12-31', '--split=2027-05-01']);
     });
 
     it('checkPageInputs refuses it with a format that holds no pages, naming the ones that do', () => {
@@ -149,13 +140,11 @@ describe('buildRenderArgs: until', () => {
     it('passes --until <date> only when set', () => {
         expect(buildRenderArgs({ ...BASE, flags: { until: '2027-06-30' } })).toEqual([
             ...HEAD,
-            '--until',
-            '2027-06-30',
+            '--until=2027-06-30',
         ]);
         expect(buildRenderArgs({ ...BASE, flags: { until: '-' } })).toEqual([
             ...HEAD,
-            '--until',
-            '-',
+            '--until=-',
         ]);
         expect(buildRenderArgs({ ...BASE, flags: { until: '' } })).toEqual(HEAD);
         expect(buildRenderArgs({ ...BASE, flags: {} })).toEqual(HEAD);
@@ -197,21 +186,14 @@ describe('buildRenderArgs: page and start inputs', () => {
             'roadmap.svg',
             '-f',
             'pdf',
-            '--width',
-            '900',
+            '--width=900',
             '--headless',
-            '--page-size',
-            'a4',
-            '--orientation',
-            'landscape',
-            '--margin',
-            '36',
-            '--pages',
-            'auto',
-            '--min-text-size',
-            '7',
-            '--start',
-            '2026-01-05',
+            '--page-size=a4',
+            '--orientation=landscape',
+            '--margin=36',
+            '--pages=auto',
+            '--min-text-size=7',
+            '--start=2026-01-05',
         ]);
     });
 
