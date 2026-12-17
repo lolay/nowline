@@ -82,7 +82,7 @@ graph TD
   exportcore -.->|types| layout
   formats["export-html, -pdf,<br/>-mermaid, -msproj, -pptx, -xlsx"] --> exportcore
   png["export-png"] -.->|dynamic| exportcore
-  export --> renderer
+  export --> renderer & config
   export -.->|dynamic| formats & png
   config --> exportcore & layout
   lsp --> core
@@ -105,8 +105,8 @@ graph TD
 
 To keep the pictures small, they leave out an edge to `core`, `layout` or `export-core` from a package that already reaches it through a drawn edge: `browser`, the exporters, `mcp`, `cli`, `embed` and `vscode-extension` all import those three directly for types, theme names and date helpers. `share-link` has no dependencies. The private `integration-tests` package depends on the engine for its suites and is never published.
 
-- **@nowline/export** (the shared kernel) imports core, layout and renderer, and loads each `@nowline/export-*` adapter by dynamic `import()` when its format is asked for. It is the single export code path; `@nowline/cli`, `@nowline/mcp`, `vscode-extension` and the downstream web apps all call it rather than each re-implementing parse → layout → render → format. See [`export-determinism.md`](./export-determinism.md).
-- **@nowline/config** holds the config file lookup and loader (`.config/nowline.yaml` or `.config/nowline/config.yaml` in the working directory, else the same names in the user config directory; `--config <file>` overrides) and the option schema the CLI, `--serve`, MCP and the extension share ([`surface-options.md`](./surface-options.md)).
+- **@nowline/export** (the shared kernel) imports core, layout, renderer and the browser-safe `@nowline/config/window-rules` subpath (the window and split rules; it never reaches config's main entry, which pulls in `node:fs`), and loads each `@nowline/export-*` adapter by dynamic `import()` when its format is asked for. It is the single export code path; `@nowline/cli`, `@nowline/mcp`, `vscode-extension` and the downstream web apps all call it rather than each re-implementing parse → layout → render → format. See [`export-determinism.md`](./export-determinism.md).
+- **@nowline/config** holds the config file lookup and loader (`.config/nowline.yaml` or `.config/nowline/config.yaml` in the working directory, else the same names in the user config directory; `--config <file>` overrides) and the option schema the CLI, `--serve`, MCP and the extension share ([`surface-options.md`](./surface-options.md)). It also owns the window and split rules (`window-rules.ts`, also the `@nowline/config/window-rules` subpath): which formats take `from`, `until` and `split`, the date order, and the sentence for each violation, naming each value by its source. The kernel and the CLI call them rather than each carrying a copy.
 - **@nowline/preview-shell** imports `@nowline/browser` and `@nowline/layout` for types only, so a shell-only bundle carries no engine code. `@nowline/preview` adds the runtime render loop on top.
 - **@nowline/mcp** (m4.8) runs `validate_roadmap`, `read_roadmap`, `create_roadmap`, `update_roadmap`, `delete_roadmap` and `list_roadmaps` on `@nowline/core`, and `render_roadmap` and `export_roadmap` in-process through `@nowline/export`, with no `nowline` CLI shell-out on the canonical `npx @nowline/mcp` path, so its bytes match the CLI's and the extension's per `export-determinism.md`. It also depends on `@nowline/config` (options), `@nowline/share-link` (the `share_roadmap` tool) and `@nowline/preview` (bundled into the MCP Apps UI, with `browser` and `preview-shell` under it). These are hard dependencies; only showing the UI is up to the host. No cloud deps; local only.
 - **@nowline/cli** depends on `@nowline/export` for every format, `@nowline/mcp` for `--mcp`, `@nowline/config` for the config file, and `@nowline/renderer` for `--serve`. It imports no `@nowline/export-*` adapter directly.

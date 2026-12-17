@@ -51,7 +51,7 @@ describe('the format lists', () => {
         expect(takesWindowOption('from', 'xlsx')).toBe(false);
     });
 
-    it('is exported from the main entry and from its own module alike', () => {
+    it('is exported from the main entry and the subpath alike', () => {
         expect(describeFromSubpath).toBe(describeWindowViolation);
     });
 });
@@ -396,8 +396,8 @@ describe('SplitError', () => {
 });
 
 describe('the browser-safe modules', () => {
-    // A browser-safe surface must be able to import window-rules.ts without
-    // node:fs; these three files must not import anything from node:.
+    // The kernel reaches window-rules.ts through a subpath so its entry stays
+    // free of node:fs; these three files must not import anything from node:.
     it.each(['window-rules.ts', 'export-options.ts', 'surface-options.ts'])(
         '%s imports nothing from node:',
         (file) => {
