@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const renderCalls = vi.hoisted(() => [] as Array<{ nonWorking?: 'hide' | 'show' }>);
 const nowCalls = vi.hoisted(() => [] as Array<{ now?: string; extraArgs?: readonly string[] }>);
-const flagCalls = vi.hoisted(() => [] as Array<Record<string, string | true | undefined> | undefined>);
+const flagCalls = vi.hoisted(
+    () => [] as Array<Record<string, string | true | undefined> | undefined>,
+);
 const baseCalls = vi.hoisted(
     () => [] as Array<{ input: string; stdin?: string; cwd?: string; theme?: string }>,
 );

@@ -76,10 +76,7 @@ describe('buildRenderArgs: from', () => {
             ...HEAD,
             '--from=2027-07-01',
         ]);
-        expect(buildRenderArgs({ ...BASE, flags: { from: '-' } })).toEqual([
-            ...HEAD,
-            '--from=-',
-        ]);
+        expect(buildRenderArgs({ ...BASE, flags: { from: '-' } })).toEqual([...HEAD, '--from=-']);
         expect(buildRenderArgs({ ...BASE, flags: { from: '' } })).toEqual(HEAD);
         expect(
             buildRenderArgs({ ...BASE, flags: { until: '2027-12-31', from: '2027-07-01' } }),
@@ -112,10 +109,7 @@ describe('buildRenderArgs: split', () => {
             ...HEAD,
             '--split=2027-05-01,2027-09-01',
         ]);
-        expect(buildRenderArgs({ ...BASE, flags: { split: '-' } })).toEqual([
-            ...HEAD,
-            '--split=-',
-        ]);
+        expect(buildRenderArgs({ ...BASE, flags: { split: '-' } })).toEqual([...HEAD, '--split=-']);
         expect(buildRenderArgs({ ...BASE, flags: { split: '' } })).toEqual(HEAD);
         expect(
             buildRenderArgs({ ...BASE, flags: { split: '2027-05-01', until: '2027-12-31' } }),
@@ -142,10 +136,7 @@ describe('buildRenderArgs: until', () => {
             ...HEAD,
             '--until=2027-06-30',
         ]);
-        expect(buildRenderArgs({ ...BASE, flags: { until: '-' } })).toEqual([
-            ...HEAD,
-            '--until=-',
-        ]);
+        expect(buildRenderArgs({ ...BASE, flags: { until: '-' } })).toEqual([...HEAD, '--until=-']);
         expect(buildRenderArgs({ ...BASE, flags: { until: '' } })).toEqual(HEAD);
         expect(buildRenderArgs({ ...BASE, flags: {} })).toEqual(HEAD);
     });
