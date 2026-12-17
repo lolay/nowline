@@ -30,6 +30,7 @@ import { App } from '@modelcontextprotocol/ext-apps';
 import { normalizeThemeName } from '@nowline/layout';
 import { type LivePreviewHandle, mountLivePreview } from '@nowline/preview';
 import type { NowOverride, ThemeOverride } from '@nowline/preview-shell';
+import { releaseFocusAfterPointer } from './focus.js';
 import {
     type PreviewPayload,
     parsePreviewFromArguments,
@@ -257,6 +258,8 @@ async function bootstrap(): Promise<void> {
     };
 
     await app.connect();
+    // A press on a control must not leave the frame holding the keyboard (see focus.ts).
+    releaseFocusAfterPointer(document, window);
     strip?.refresh();
     watchSize(app);
     reportHeight(app);

@@ -22,7 +22,7 @@
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
-import { type Browser, chromium } from 'playwright';
+import { type Browser, chromium, type Frame, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { HostContextChange } from './support/mcp-app-host-bridge.js';
 
@@ -108,6 +108,8 @@ interface WidgetResult {
         items: { id: string; text: string; slot: string; href: string | null }[];
         overflows: boolean;
     };
+    /** The iframe's `document.activeElement` after `interact`: tag and `data-probe`. */
+    active: { tag: string; probe: string | null };
     displayModeRequests: string[];
     openedLinks: string[];
     appCapabilities: { availableDisplayModes?: string[] } | undefined;
@@ -122,6 +124,8 @@ interface RenderWidgetOptions {
     displayMode?: 'inline' | 'fullscreen';
     /** The modes the host offers; omitted, the host says nothing. */
     availableDisplayModes?: ('inline' | 'fullscreen')[];
+    /** Drive the widget with real pointer input after the first paint. */
+    interact?: (ctx: { page: Page; frame: Frame }) => Promise<void>;
     /** Press one of the strip's actions after the first paint. */
     press?: 'expand' | 'nowline';
     /** Pushed to the host context after the first paint (a pane opening, fullscreen). */
@@ -189,6 +193,7 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
         openMenu = false,
         availableDisplayModes,
         press,
+        interact,
     } = options;
     const page = await browser.newPage();
     const errors: string[] = [];
@@ -237,6 +242,17 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
         }, press);
         await page.waitForTimeout(800);
     }
+    const widgetFrame = page.frames().find((fr) => fr !== page.mainFrame());
+    if (interact && widgetFrame) {
+        await interact({ page, frame: widgetFrame });
+        await page.waitForTimeout(300);
+    }
+    const active = widgetFrame
+        ? await widgetFrame.evaluate(() => ({
+              tag: document.activeElement?.tagName ?? '',
+              probe: document.activeElement?.getAttribute('data-probe') ?? null,
+          }))
+        : { tag: '', probe: null };
     if (afterPaint) {
         await page.evaluate((change) => window.__setNowlineHostContext(change), afterPaint);
         await page.waitForTimeout(800);
@@ -315,7 +331,7 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
         appCapabilities: window.__appCapabilities as { availableDisplayModes?: string[] },
     }));
     await page.close();
-    return { ...dom, ...host, reportedHeights, menuBottom, errors };
+    return { ...dom, ...host, active, reportedHeights, menuBottom, errors };
 }
 
 describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
@@ -525,6 +541,81 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
             });
             expect(r.strip.shown).toBe(false);
             expect(r.docHeight).toBe(r.rootHeight);
+        }, 60_000);
+    });
+
+    describe('keyboard focus after a pointer press', () => {
+        /** A real mouse click on the widget's element (the toolbar auto-reveals on hover). */
+        async function click({ page, frame }: { page: Page; frame: Frame }, selector: string) {
+            const frameBox = await (await page.$('#f'))!.boundingBox();
+            const target = await frame.evaluate((sel) => {
+                const r = document.querySelector(sel)?.getBoundingClientRect();
+                return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+            }, selector);
+            expect(target, `${selector} not found`).not.toBeNull();
+            await page.mouse.move(frameBox!.x + target!.x, frameBox!.y + target!.y);
+            await page.mouse.down();
+            await page.mouse.up();
+        }
+
+        // A function: LEAN_WITH_ACTIONS is built in beforeAll, after this block runs.
+        const common = () => ({
+            csp: null,
+            containerDimensions: { maxHeight: 900, maxWidth: 900 },
+            leanPayload: LEAN_WITH_ACTIONS,
+            availableDisplayModes: ['inline' as const, 'fullscreen' as const],
+        });
+
+        it('leaves nothing focused after a press on a toolbar button', async () => {
+            const r = await renderWidget({
+                ...common(),
+                interact: async (ctx) => {
+                    await click(ctx, '.more-toggle');
+                },
+            });
+            expect(r.errors, r.errors.join('\n')).toEqual([]);
+            expect(r.active.tag).toBe('BODY');
+        }, 60_000);
+
+        it('leaves nothing focused after a press on a strip action', async () => {
+            const r = await renderWidget({
+                ...common(),
+                interact: async (ctx) => {
+                    await click(ctx, '[data-action="nowline"]');
+                },
+            });
+            expect(r.openedLinks).toHaveLength(1);
+            expect(r.active.tag).toBe('BODY');
+        }, 60_000);
+
+        it('keeps focus in a text field the user is typing in', async () => {
+            const r = await renderWidget({
+                ...common(),
+                interact: async (ctx) => {
+                    // The shell has no text field today; any a later change adds must keep focus.
+                    await ctx.frame.evaluate(() => {
+                        const input = document.createElement('input');
+                        input.type = 'text';
+                        input.setAttribute('data-probe', 'field');
+                        input.style.cssText = 'position:fixed;left:40px;top:80px;z-index:99';
+                        document.body.appendChild(input);
+                    });
+                    await click(ctx, '[data-probe="field"]');
+                },
+            });
+            expect(r.active).toEqual({ tag: 'INPUT', probe: 'field' });
+        }, 60_000);
+
+        it('leaves a keyboard-focused control alone', async () => {
+            const r = await renderWidget({
+                ...common(),
+                interact: async ({ frame }) => {
+                    await frame.evaluate(() =>
+                        (document.querySelector('[data-action="nowline"]') as HTMLElement).focus(),
+                    );
+                },
+            });
+            expect(r.active.tag).toBe('A');
         }, 60_000);
     });
 });

@@ -1,0 +1,49 @@
+// Release keyboard focus after a pointer press in the in-chat preview.
+//
+// Claude shows "Typing goes to <server>, not Claude" once a view inside its
+// iframe has focus. Pressing a toolbar button or a strip action focuses that
+// button, and the iframe as a whole takes focus from the host's composer, so
+// the next keystroke goes to the widget. When a pointer interaction ends, give
+// focus back: blur the active element, unless it is somewhere to type, and hand
+// the frame's focus to the host window (`Window.focus()` is one of the few calls
+// an opaque-origin iframe may make on its parent). A keyboard user who Tabs to a
+// control is not affected: only a pointer press releases focus.
+
+/// <reference lib="dom" />
+
+/** Whether `el` is a place to type, which keeps focus. */
+export function isTextEntry(el: Element | null): boolean {
+    if (!el) return false;
+    const tag = (el.tagName ?? '').toUpperCase();
+    if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (tag === 'INPUT') {
+        const type = ((el as HTMLInputElement).type ?? 'text').toLowerCase();
+        // A checkbox or a button-type input takes no typing.
+        return !['button', 'checkbox', 'radio', 'submit', 'reset', 'image', 'range'].includes(type);
+    }
+    return (el as HTMLElement).isContentEditable === true;
+}
+
+/**
+ * After each pointer press-and-release, once the click's own handlers have run,
+ * blur the active element unless it is a text entry, and give the frame's focus
+ * to the host. Returns a function that removes the listener.
+ */
+export function releaseFocusAfterPointer(doc: Document, win: Window): () => void {
+    const onPointerUp = (): void => {
+        // After the click handlers: a control that opens a field and focuses it
+        // keeps that field.
+        setTimeout(() => {
+            const active = doc.activeElement;
+            if (isTextEntry(active)) return;
+            if (active && active !== doc.body) (active as HTMLElement).blur?.();
+            try {
+                win.parent?.focus();
+            } catch {
+                /* a host that forbids it keeps the frame's focus */
+            }
+        }, 0);
+    };
+    doc.addEventListener('pointerup', onPointerUp, true);
+    return () => doc.removeEventListener('pointerup', onPointerUp, true);
+}
