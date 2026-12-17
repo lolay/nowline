@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import { type Browser, chromium } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { HostContextChange } from './support/mcp-app-host-bridge.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -32,8 +33,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let PREVIEW_HTML: string;
 let bridgeBundle: string;
 
-// Mirror the sizing constants in packages/mcp/src/ui/entry.ts.
-const MIN_HEIGHT_PX = 160;
+// Mirror the sizing constants in packages/mcp/src/ui/sizing.ts.
+const MIN_HEIGHT_PX = 240;
 const DEFAULT_MAX_HEIGHT_PX = 640;
 
 const SOURCE = [
@@ -94,12 +95,21 @@ interface WidgetResult {
     rootWidth: number;
     viewBox: { w: number; h: number } | null;
     reportedHeights: number[];
+    /** Lowest edge of the open More menu and its Non-working list; 0 unless `openMenu`. */
+    menuBottom: number;
     errors: string[];
 }
 
 interface RenderWidgetOptions {
     csp: string | null;
-    containerDimensions: { maxHeight: number; maxWidth: number } | null;
+    containerDimensions: { height?: number; maxHeight?: number; maxWidth?: number } | null;
+    displayMode?: 'inline' | 'fullscreen';
+    /** Pushed to the host context after the first paint (a pane opening, fullscreen). */
+    afterPaint?: HostContextChange;
+    /** Open the More menu and its deepest option list before measuring. */
+    openMenu?: boolean;
+    /** Iframe width in px; the host shell's default is 900. */
+    frameWidth?: number;
     args?: Record<string, unknown>;
     leanPayload?: string;
     hostTheme?: 'light' | 'dark';
@@ -147,6 +157,10 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
         args = ARGS,
         leanPayload = LEAN,
         hostTheme = 'light',
+        displayMode,
+        afterPaint,
+        frameWidth,
+        openMenu = false,
     } = options;
     const page = await browser.newPage();
     const errors: string[] = [];
@@ -162,13 +176,15 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
     await page.addScriptTag({ content: bridgeBundle });
 
     await page.evaluate(
-        async ({ html, args: toolArgs, leanPayload: lean, dims, theme }) => {
+        async ({ html, args: toolArgs, leanPayload: lean, dims, theme, mode, width }) => {
             const iframe = document.getElementById('f') as HTMLIFrameElement;
+            if (width) iframe.style.width = `${width}px`;
             await window.__startNowlineBridge(iframe, {
                 args: toolArgs,
                 leanPayload: lean,
                 containerDimensions: dims,
                 theme,
+                displayMode: mode,
             });
             iframe.srcdoc = html;
             await window.__awaitNowlineBridge();
@@ -179,11 +195,29 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
             leanPayload,
             dims: containerDimensions,
             theme: hostTheme,
+            mode: displayMode,
+            width: frameWidth,
         },
     );
     await page.waitForTimeout(3000);
+    if (afterPaint) {
+        await page.evaluate((change) => window.__setNowlineHostContext(change), afterPaint);
+        await page.waitForTimeout(800);
+    }
 
     const frame = page.frames().find((fr) => fr !== page.mainFrame());
+    let menuBottom = 0;
+    if (frame && openMenu) {
+        menuBottom = await frame.evaluate(() => {
+            const bottom = (el: Element | null): number =>
+                el && !(el as HTMLElement).hidden ? el.getBoundingClientRect().bottom : 0;
+            (document.querySelector('.more-toggle') as HTMLElement).click();
+            const panel = bottom(document.querySelector('.more-menu'));
+            (document.querySelector('.nonworking-toggle') as HTMLElement).click();
+            const list = bottom(document.querySelector('.nonworking-menu'));
+            return Math.max(panel, list);
+        });
+    }
     const dom = frame
         ? await frame.evaluate(() => {
               const root = document.getElementById('nl-preview-root');
@@ -214,7 +248,7 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
     ).map((s) => s.height ?? 0);
 
     await page.close();
-    return { ...dom, reportedHeights, errors };
+    return { ...dom, reportedHeights, menuBottom, errors };
 }
 
 describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
@@ -278,4 +312,77 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
         expect(r.hasSvg).toBe(true);
         expect(r.svgTheme).toBe('dark');
     }, 60_000);
+
+    it('holds the floor for a short roadmap so the open More menu fits', async () => {
+        const oneItem = [
+            'nowline v1',
+            '',
+            'roadmap r "Short" start:2026-07-01 scale:2w',
+            '',
+            'swimlane web "Web"',
+            '  item a "Design" duration:3w',
+        ].join('\n');
+        const r = await renderWidget({
+            csp: null,
+            containerDimensions: { maxHeight: 900, maxWidth: 900 },
+            args: { source: oneItem, now: '2026-07-05' },
+            leanPayload: JSON.stringify({
+                kind: 'nowline.preview',
+                source: oneItem,
+                now: '2026-07-05',
+                locale: 'en-US',
+            }),
+            frameWidth: 480,
+            openMenu: true,
+        });
+        expect(r.errors, r.errors.join('\n')).toEqual([]);
+        expect(r.viewBox, 'diagram viewBox not found').not.toBeNull();
+        // One lane in a narrow frame asks for less than the floor.
+        expect(Math.ceil(r.viewBox!.h * (r.rootWidth / r.viewBox!.w))).toBeLessThan(MIN_HEIGHT_PX);
+        expect(r.docHeight).toBe(MIN_HEIGHT_PX);
+        expect(r.menuBottom).toBeGreaterThan(0);
+        expect(r.menuBottom).toBeLessThanOrEqual(r.docHeight);
+    }, 60_000);
+
+    it('fills the host height in fullscreen, not the diagram height', async () => {
+        const r = await renderWidget({
+            csp: null,
+            displayMode: 'fullscreen',
+            containerDimensions: { height: 700, maxWidth: 900 },
+        });
+        expect(r.errors, r.errors.join('\n')).toEqual([]);
+        expect(r.hasSvg).toBe(true);
+        expect(r.docHeight).toBe(700);
+        expect(r.reportedHeights.at(-1)).toBe(700);
+    }, 60_000);
+
+    it('fills a fixed container height (a side pane) while inline', async () => {
+        const r = await renderWidget({
+            csp: null,
+            containerDimensions: { height: 520, maxWidth: 900 },
+        });
+        expect(r.errors, r.errors.join('\n')).toEqual([]);
+        expect(r.docHeight).toBe(520);
+    }, 60_000);
+
+    it('re-runs on a host context change: inline, then fullscreen, then back', async () => {
+        const toFullscreen = await renderWidget({
+            csp: null,
+            containerDimensions: { maxHeight: 900, maxWidth: 900 },
+            afterPaint: { displayMode: 'fullscreen', containerDimensions: { height: 760 } },
+        });
+        expect(toFullscreen.errors, toFullscreen.errors.join('\n')).toEqual([]);
+        expect(toFullscreen.reportedHeights[0]).toBeLessThan(760);
+        expect(toFullscreen.docHeight).toBe(760);
+
+        const back = await renderWidget({
+            csp: null,
+            displayMode: 'fullscreen',
+            containerDimensions: { height: 760, maxWidth: 900 },
+            afterPaint: { displayMode: 'inline', containerDimensions: { maxHeight: 900 } },
+        });
+        expect(back.errors, back.errors.join('\n')).toEqual([]);
+        expect(back.docHeight).toBeLessThan(760);
+        expect(back.docHeight).toBeGreaterThanOrEqual(MIN_HEIGHT_PX);
+    }, 90_000);
 });

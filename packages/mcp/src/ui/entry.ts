@@ -39,6 +39,7 @@ import {
     toNowOverride,
     toUntilDate,
 } from './payload.js';
+import { desiredHeight, type HostSizing } from './sizing.js';
 
 function readPayload(): PreviewPayload | undefined {
     const el = document.getElementById('nl-preview-data');
@@ -126,21 +127,11 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
 // height, so the ext-apps SDK's default autoResize — which measures
 // documentElement at `max-content` — collapses to 0 and the host shrinks the
 // iframe to nothing (blank, no console error). We disable autoResize and report
-// the *diagram's* height instead: the rendered SVG shown at fit-width, clamped
-// to the host's available height. A short roadmap stays compact (no empty band
-// pushing it below the fold); a tall one is capped and scrolls internally. User
+// a height ourselves (the policy is in sizing.ts): the diagram at fit-width,
+// floored so the open More menu has room and capped at the host's limit; or,
+// in fullscreen or a fixed-height side pane, the space the host gives. User
 // zoom does not resize the iframe (the report is viewBox-based, scale-free).
 // VS Code / embed own their panel height and never mount this entry.
-const MIN_HEIGHT_PX = 160;
-const DEFAULT_MAX_HEIGHT_PX = 640;
-const PREPAINT_HEIGHT_PX = 360;
-
-function hostMaxHeight(app: App): number {
-    const dims = app.getHostContext()?.containerDimensions as
-        | { height?: number; maxHeight?: number }
-        | undefined;
-    return Math.round(dims?.maxHeight ?? dims?.height ?? DEFAULT_MAX_HEIGHT_PX);
-}
 
 /** viewBox aspect of the rendered diagram, or null before the first paint. */
 function diagramNaturalSize(): { w: number; h: number } | null {
@@ -151,21 +142,21 @@ function diagramNaturalSize(): { w: number; h: number } | null {
 
 let lastReportedHeight = -1;
 
-function desiredHeight(app: App): number {
-    const cap = Math.max(hostMaxHeight(app), MIN_HEIGHT_PX);
-    const nat = diagramNaturalSize();
-    const width = document.documentElement.clientWidth || 0;
-    if (!nat || width <= 0) {
-        // Pre-paint, or a diagnostics-only state: a modest non-zero height.
-        return Math.min(Math.max(PREPAINT_HEIGHT_PX, MIN_HEIGHT_PX), cap);
-    }
-    // Fit-width display height = naturalHeight × (width / naturalWidth).
-    const fitHeight = Math.ceil(nat.h * (width / nat.w));
-    return Math.min(Math.max(fitHeight, MIN_HEIGHT_PX), cap);
+function currentHeight(app: App): number {
+    const ctx = app.getHostContext();
+    return desiredHeight({
+        host: {
+            displayMode: ctx?.displayMode,
+            containerDimensions: ctx?.containerDimensions as HostSizing['containerDimensions'],
+            viewportHeight: window.innerHeight,
+        },
+        natural: diagramNaturalSize(),
+        width: document.documentElement.clientWidth || 0,
+    });
 }
 
 function reportHeight(app: App): void {
-    const height = desiredHeight(app);
+    const height = currentHeight(app);
     if (height === lastReportedHeight) return;
     lastReportedHeight = height;
     // Concrete base for the height:100% chain (so the fill layout paints) and the

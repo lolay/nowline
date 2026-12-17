@@ -1,0 +1,3 @@
+```release-note:changed
+The in-chat MCP preview keeps a 240 px minimum height so the open More menu is never clipped on a short roadmap, and fills the available space in a side pane or fullscreen instead of sizing to the diagram.
+```

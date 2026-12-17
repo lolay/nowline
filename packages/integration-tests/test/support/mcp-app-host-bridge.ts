@@ -9,8 +9,16 @@ import { AppBridge, PostMessageTransport } from '@modelcontextprotocol/ext-apps/
 export interface MountOptions {
     args: Record<string, unknown>;
     leanPayload: string;
-    containerDimensions: { maxHeight: number; maxWidth: number } | null;
+    containerDimensions: { height?: number; maxHeight?: number; maxWidth?: number } | null;
     theme?: 'light' | 'dark';
+    /** The host context's display mode; defaults to inline. */
+    displayMode?: 'inline' | 'fullscreen' | 'pip';
+}
+
+/** What a host context change can carry in these tests. */
+export interface HostContextChange {
+    displayMode?: 'inline' | 'fullscreen' | 'pip';
+    containerDimensions?: { height?: number; maxHeight?: number; maxWidth?: number };
 }
 
 declare global {
@@ -18,10 +26,15 @@ declare global {
         __sizes: { height?: number; width?: number }[];
         __startNowlineBridge: (iframe: HTMLIFrameElement, options: MountOptions) => Promise<void>;
         __awaitNowlineBridge: () => Promise<void>;
+        __setNowlineHostContext: (change: HostContextChange) => void;
     }
 }
 
 let initializedPromise: Promise<void> | undefined;
+let activeBridge: AppBridge | undefined;
+// AppBridge keeps no readable copy of the context it was given, and
+// setHostContext replaces the whole of it, so the harness holds its own.
+let currentContext: Record<string, unknown> = {};
 
 window.__sizes = [];
 
@@ -36,11 +49,11 @@ window.__startNowlineBridge = async (iframe, options) => {
 
     const hostContext: {
         theme: 'light' | 'dark';
-        displayMode: 'inline';
-        containerDimensions?: { maxHeight: number; maxWidth: number };
+        displayMode: 'inline' | 'fullscreen' | 'pip';
+        containerDimensions?: { height?: number; maxHeight?: number; maxWidth?: number };
     } = {
         theme: options.theme ?? 'light',
-        displayMode: 'inline',
+        displayMode: options.displayMode ?? 'inline',
     };
     if (options.containerDimensions) {
         hostContext.containerDimensions = options.containerDimensions;
@@ -53,6 +66,8 @@ window.__startNowlineBridge = async (iframe, options) => {
         { hostContext },
     );
 
+    activeBridge = bridge;
+    currentContext = { ...hostContext };
     bridge.addEventListener('sizechange', (params) => {
         window.__sizes.push(params);
         if (params.height != null) {
@@ -88,4 +103,13 @@ window.__awaitNowlineBridge = async () => {
         throw new Error('__startNowlineBridge must run before __awaitNowlineBridge');
     }
     await initializedPromise;
+};
+
+/** Push a host context change to the widget (a pane opening, fullscreen). */
+window.__setNowlineHostContext = (change) => {
+    if (!activeBridge) {
+        throw new Error('__startNowlineBridge must run before __setNowlineHostContext');
+    }
+    currentContext = { ...currentContext, ...change };
+    activeBridge.setHostContext(currentContext);
 };
