@@ -4,6 +4,7 @@
 // specs/paged-export.md D8). MCP keeps its own wording for a bad value.
 
 import {
+    FROM_SPEC,
     isPageFormat,
     minTextSizeSpec,
     type OptionError,
@@ -15,11 +16,17 @@ import {
     readConfigKey,
     resolveOptions,
     resolveSurfaceOptions,
+    SPLIT_SPEC,
     SURFACE_OPTION_SPECS,
     type SurfaceOptions,
     UNTIL_SPEC,
 } from '@nowline/config';
-import { UNTIL_FORMATS, untilFormatMessage } from '@nowline/export';
+import {
+    SPLIT_FORMATS,
+    splitFormatMessage,
+    WINDOW_FORMATS,
+    windowFormatMessage,
+} from '@nowline/export';
 import type { PageMargin, PageSize } from '@nowline/export-core';
 import { type NormalizedZone, normalizeZone, type ThemeName, TimezoneError } from '@nowline/layout';
 import { type McpConfigFile, NO_CONFIG_FILE } from './config-file.js';
@@ -90,34 +97,113 @@ export function resolveMcpOptions(
     return { options, theme: chosen ? options.theme : undefined };
 }
 
+/** The bounds of a drawn render: the first and last day it shows. */
+export interface McpWindow {
+    from?: Date;
+    until?: Date;
+}
+
 /**
- * Resolve `until`, the cutoff of a drawn render (specs/render-cutoff.md D5,
- * D7): `argument` (`YYYY-MM-DD`; `-` clears the config value) over the config
- * file's `until:`. Only the drawn formats take it: an explicit date with
- * another format is an input error naming the drawn formats, and the config
- * key is not read for those formats. Returns undefined when unset.
+ * Resolve `from` and `until`, the bounds of a drawn render
+ * (specs/render-cutoff.md D5, D7; specs/render-from.md D3, D7, D8): each is
+ * its argument (`YYYY-MM-DD`; `-` clears the config value) over the config
+ * file's key of the same name. Only the drawn formats take them: an explicit
+ * date with another format is an input error naming the drawn formats, and
+ * the config keys are not read for those formats. A `from` after the `until`
+ * it is drawn with is an input error too, naming the config file's key when
+ * that is where a value came from. Unset bounds are undefined.
  */
-export function resolveMcpUntil(
+export function resolveMcpWindow(
     format: string,
-    argument: string | undefined,
+    args: { from?: string; until?: string },
     file: McpConfigFile = NO_CONFIG_FILE,
-): Date | undefined {
-    const drawn = (UNTIL_FORMATS as readonly string[]).includes(format);
+): McpWindow {
+    const drawn = (WINDOW_FORMATS as readonly string[]).includes(format);
     if (!drawn) {
-        if (argument !== undefined && argument !== '-') {
-            throw new InputRequiredError(untilFormatMessage(format));
+        for (const option of ['from', 'until'] as const) {
+            const argument = args[option];
+            if (argument !== undefined && argument !== '-') {
+                throw new InputRequiredError(windowFormatMessage(option, format));
+            }
         }
-        return undefined;
+        return {};
     }
-    const specs = { until: UNTIL_SPEC };
-    const layer: OptionLayer<'until'> = {
-        source: () => ({ kind: 'argument', name: 'until' }),
-        values: { until: argument },
+    const specs = { from: FROM_SPEC, until: UNTIL_SPEC };
+    const layer: OptionLayer<'from' | 'until'> = {
+        source: (key) => ({ kind: 'argument', name: key }),
+        values: { from: args.from, until: args.until },
     };
     const { values, errors } = resolveOptions(specs, [layer, rcLayer(file.config, specs)]);
     const [first] = errors;
     if (first) throw new InputRequiredError(describeOptionError(first, file.path));
-    return values.until ?? undefined;
+    const from = values.from ?? undefined;
+    const until = values.until ?? undefined;
+    if (from && until && from > until) {
+        const names = windowBoundNames(args);
+        throw new InputRequiredError(
+            `${names.from} ${isoDay(from)} is after ${names.until} ${isoDay(until)}`,
+        );
+    }
+    return { from, until };
+}
+
+/**
+ * How a window error names `from` and `until`: `--from` for a value the call
+ * gave, `config from` for one read from the config file (an omitted argument,
+ * or `-`, which clears the file's value, leaves none to name), as the CLI
+ * names them. Used for the orders `resolveMcpWindow` checks and for the
+ * errors the kernel throws once it has the axis.
+ */
+export function windowBoundNames(args: { from?: string; until?: string }): {
+    from: string;
+    until: string;
+} {
+    const name = (key: 'from' | 'until') =>
+        args[key] !== undefined && args[key] !== '-' ? `--${key}` : `config ${key}`;
+    return { from: name('from'), until: name('until') };
+}
+
+/**
+ * Resolve `split`, the dates an export is cut into pieces at
+ * (specs/render-from.md D12): the argument (an array of `YYYY-MM-DD` strings;
+ * an empty array clears the config value) over the config file's `split:`.
+ * Only pdf and pptx take it: an explicit list with another format is an input
+ * error (`--split applies to pdf and pptx, not svg.`), and the config key is
+ * not read for those formats. A content-sized page cannot hold several
+ * pieces. The order of the dates, and `from` and `until` beside them, are the
+ * kernel's checks (`SplitError`). Undefined when unset.
+ */
+export function resolveMcpSplit(
+    format: string,
+    args: { split?: readonly string[] },
+    page: McpPageOptions = {},
+    file: McpConfigFile = NO_CONFIG_FILE,
+): readonly Date[] | undefined {
+    if (!(SPLIT_FORMATS as readonly string[]).includes(format)) {
+        if (args.split !== undefined && args.split.length > 0) {
+            throw new InputRequiredError(splitFormatMessage(format));
+        }
+        return undefined;
+    }
+    const specs = { split: SPLIT_SPEC };
+    const layer: OptionLayer<'split'> = {
+        source: () => ({ kind: 'argument', name: 'split' }),
+        values: { split: args.split },
+    };
+    const { values, errors } = resolveOptions(specs, [layer, rcLayer(file.config, specs)]);
+    const [first] = errors;
+    if (first) throw new InputRequiredError(describeOptionError(first, file.path));
+    const split = values.split ?? undefined;
+    if (split && page.pageSize?.kind === 'content') {
+        throw new InputRequiredError(
+            `split needs a fixed page size, not ${format}.pageSize "content".`,
+        );
+    }
+    return split;
+}
+
+function isoDay(date: Date): string {
+    return date.toISOString().slice(0, 10);
 }
 
 /** `export_roadmap`'s `pdf` block. */

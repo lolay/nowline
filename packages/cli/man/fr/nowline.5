@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:c1d3ce4ba30cbb5c3e5c4c1a5c884d1ce4b6df871d3b6bba877678e4ddf6a660
+.\" translated-from: nowline.5 sha256:ed4042596c27492e54c0c19b8a7cf379701e2453d83bb69c06e02127991345dc
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -993,6 +993,12 @@ daté existe.
 Toute date d'ancre et toute date de jalon doit être supérieure ou
 égale à
 .Sy start: .
+C'est le premier jour de la planification, et non le premier jour qu'un
+rendu dessine\ :
+.Fl -from
+dans
+.Xr nowline 1
+ne fait que masquer ce qui précède sa date.
 .It Sy scale:
 Littéral de durée brut pour la largeur de colonne
 .Pq Sy 2w , Sy 1q ;

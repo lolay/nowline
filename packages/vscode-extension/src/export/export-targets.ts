@@ -2,7 +2,7 @@
 // CLI run is built from. Kept free of the `vscode` module so both are unit
 // tested (specs/ide.md § Export to other formats).
 
-import { UNTIL_FORMATS } from '@nowline/export';
+import { SPLIT_FORMATS, WINDOW_FORMATS } from '@nowline/export';
 import { type ResolvedRenderOptions, resolveExportWidth } from '../preview/option-resolver.js';
 import type { ExportSettings, PdfPages } from './export-options.js';
 
@@ -129,7 +129,7 @@ export function buildCliArgs(
     options: ResolvedRenderOptions,
     pdfPages: PdfPages | undefined = settings.pdfPages === 'auto' ? 'auto' : 1,
 ): string[] {
-    const { theme, today, locale, showLinks, nonWorking, until, assetRoot } = options;
+    const { theme, today, locale, showLinks, nonWorking, from, until, assetRoot } = options;
     const args: string[] = [sourcePath, '-f', target.format, '-o', destPath];
     args.push('--theme', theme);
     // `null` → suppress the now-line (CLI: `--now -`)
@@ -147,10 +147,23 @@ export function buildCliArgs(
     // Only when set: a CLI older than the display option rejects an unknown
     // flag, and unset must let the file's own key apply.
     if (nonWorking) args.push('--non-working', nonWorking);
-    // Drawn formats only, and only when set: the CLI refuses the flag for the
-    // others, and a CLI older than the cutoff rejects an unknown flag.
-    if (until && (UNTIL_FORMATS as readonly string[]).includes(target.format)) {
-        args.push('--until', until.toISOString().slice(0, 10));
+    // Drawn formats only, and only when set: the CLI refuses the flags for the
+    // others, and a CLI older than the cutoff or the start bound rejects an
+    // unknown flag.
+    const drawn = (WINDOW_FORMATS as readonly string[]).includes(target.format);
+    // A bound the reader cleared in the preview is `-`: the CLI would otherwise
+    // read the config file's own and draw what the preview does not.
+    if (drawn) {
+        if (from) args.push('--from', from.toISOString().slice(0, 10));
+        else if (options.fromCleared) args.push('--from', '-');
+        if (until) args.push('--until', until.toISOString().slice(0, 10));
+        else if (options.untilCleared) args.push('--until', '-');
+    }
+    // Only when the setting is set (the CLI reads the config file's `split:`
+    // itself), and for the formats that hold pages: the CLI refuses it for the
+    // others, and a CLI older than `--split` rejects an unknown flag.
+    if (settings.split && (SPLIT_FORMATS as readonly string[]).includes(target.format)) {
+        args.push('--split', settings.split);
     }
     // Width cap (deliberate export setting; not preview-coupled). `0`/unset
     // omits the flag so the CLI fits the canvas to its content.

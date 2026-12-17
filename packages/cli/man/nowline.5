@@ -936,6 +936,11 @@ or any dated
 exists.
 Every anchor date and dated milestone date must be on or after
 .Sy start: .
+It is the first day of the schedule, not the first day a render draws:
+.Fl -from
+in
+.Xr nowline 1
+only hides what lies before its date.
 .It Sy scale:
 Raw duration literal for column width
 .Pq Sy 2w , Sy 1q ;

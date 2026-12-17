@@ -13,6 +13,7 @@ import * as path from 'node:path';
 import {
     ASSET_ROOT_SPEC,
     EXPORT_OPTION_SPECS,
+    FROM_SPEC,
     isPageFormat,
     minTextSizeSpec,
     type NowlineRc,
@@ -27,12 +28,24 @@ import {
     rcLayer,
     resolveOptions,
     resolveSurfaceOptions,
+    SPLIT_SPEC,
     SURFACE_OPTION_SPECS,
     type SurfaceOptions,
     UNTIL_SPEC,
 } from '@nowline/config';
 import { isRealIsoDate } from '@nowline/core/internal';
-import { UNTIL_FORMATS, untilFormatMessage } from '@nowline/export';
+import {
+    CutoffBeforeStartError,
+    describeCutoffBeforeStart,
+    describeStartBoundAfterCutoff,
+    describeStartBoundAfterEnd,
+    SPLIT_FORMATS,
+    StartBoundAfterCutoffError,
+    StartBoundAfterEndError,
+    splitFormatMessage,
+    WINDOW_FORMATS,
+    windowFormatMessage,
+} from '@nowline/export';
 import type { PageMargin, PageSize } from '@nowline/export-core';
 import { type NormalizedZone, normalizeZone, TimezoneError } from '@nowline/layout';
 import { CliError, ExitCode } from '../io/exit-codes.js';
@@ -63,7 +76,9 @@ export const CLI_OPTION_SPECS = Object.freeze({
     locale: { rcKey: 'locale', parse: lenientString } as OptionSpec<string>,
     assetRoot: ASSET_ROOT_SPEC as OptionSpec<string>,
     start: { parse: parseStart } as OptionSpec<string>,
+    from: FROM_SPEC as OptionSpec<Date | null>,
     until: UNTIL_SPEC as OptionSpec<Date | null>,
+    split: SPLIT_SPEC as OptionSpec<readonly Date[] | null>,
 });
 
 type CliSpecs = typeof CLI_OPTION_SPECS;
@@ -81,7 +96,9 @@ const FLAG_NAMES: Readonly<Partial<Record<CliOptionKey, string>>> = {
     useSystemFonts: '--use-system-fonts',
     assetRoot: '--asset-root',
     start: '--start',
+    from: '--from',
     until: '--until',
+    split: '--split',
 };
 
 const FONT_SPECS = {
@@ -130,6 +147,18 @@ export interface CliOptions {
     /** `--start`, the MS Project start date (`YYYY-MM-DD`). */
     start?: string;
     /**
+     * The date a render of `format` starts at (UTC midnight; the first day drawn):
+     * `--from`, else the config's `from:`. Undefined for a format that doesn't
+     * draw, which never reads the config key, and for `--from -`
+     * (specs/render-from.md D3, D7).
+     */
+    fromFor(format: string): Date | undefined;
+    /**
+     * Throw a bad `--from` (or config `from:`) for a format that draws, and a
+     * `from` after the `until` it is drawn with; other formats never read them.
+     */
+    assertFromValid(format: string): void;
+    /**
      * The date a render of `format` stops at (UTC midnight; the last day drawn):
      * `--until`, else the config's `until:`. Undefined for a format that doesn't
      * draw, which never reads the config key, and for `--until -`.
@@ -137,6 +166,13 @@ export interface CliOptions {
     untilFor(format: string): Date | undefined;
     /** Throw a bad `--until` (or config `until:`) for a format that draws; other formats never read it. */
     assertUntilValid(format: string): void;
+    /**
+     * The dates a render of `format` is split at (UTC midnight; each the first
+     * day of a new piece): `--split`, else the config's `split:`. Undefined
+     * for a format that doesn't hold pages, which never reads the config key,
+     * and for `--split -` (specs/render-from.md D12).
+     */
+    splitFor(format: string): readonly Date[] | undefined;
     /**
      * Throw the first invalid option as a usage error, in the order the CLI
      * has always reported them: theme, timezone, now, width, non-working.
@@ -189,6 +225,50 @@ export function resolveCliOptions(
         const error = failures.get(key);
         return error && new CliError(ExitCode.InputError, formatOptionError(error));
     };
+    // `--from` after `--until` leaves no day to draw (specs/render-from.md D8). A
+    // value read from the config file is named as `config from`, one from a flag
+    // as `--from`, as the other option errors name their source.
+    const windowOrderError = (): CliError | undefined => {
+        const { from, until } = values;
+        if (!(from instanceof Date) || !(until instanceof Date) || from <= until) return undefined;
+        const name = (key: 'from' | 'until') =>
+            args[key] !== undefined ? `--${key}` : `config ${key}`;
+        return new CliError(
+            ExitCode.InputError,
+            `nowline: ${name('from')} ${isoDay(from)} is after ${name('until')} ${isoDay(until)}`,
+        );
+    };
+    // `--split` has to leave a piece before the first date and after the last
+    // (specs/render-from.md D12), and its dates ascend. A value read from the
+    // config file is named as `config split`, as the other errors name theirs.
+    const splitErrors = (): CliError[] => {
+        const { split, from, until } = values;
+        if (!Array.isArray(split) || split.length === 0) return [];
+        const dates = split as readonly Date[];
+        const name = (key: 'from' | 'until' | 'split') =>
+            args[key] !== undefined ? `--${key}` : `config ${key}`;
+        const errors: string[] = [];
+        for (let i = 1; i < dates.length; i++) {
+            if (dates[i] <= dates[i - 1]) {
+                errors.push(
+                    `${name('split')} dates must be ascending with no repeats; ${isoDay(dates[i])} follows ${isoDay(dates[i - 1])}`,
+                );
+                break;
+            }
+        }
+        if (errors.length === 0 && from instanceof Date && from >= dates[0]) {
+            errors.push(
+                `${name('from')} ${isoDay(from)} must be before the first ${name('split')} date, ${isoDay(dates[0])}`,
+            );
+        }
+        const last = dates[dates.length - 1];
+        if (errors.length === 0 && until instanceof Date && until < last) {
+            errors.push(
+                `${name('until')} ${isoDay(until)} must be on or after the last ${name('split')} date, ${isoDay(last)}`,
+            );
+        }
+        return errors.map((message) => new CliError(ExitCode.InputError, `nowline: ${message}`));
+    };
     // The page options are resolved per format, against that format's block.
     const pageFlags = pageFlagLayer(args);
     const pages = new Map<PageFormat, ReturnType<typeof resolvePage>>();
@@ -218,11 +298,20 @@ export function resolveCliOptions(
         ),
         rcLocale: values.locale,
         start: values.start,
-        untilFor: (format) =>
-            isUntilFormat(format) && values.until instanceof Date ? values.until : undefined,
-        assertUntilValid: (format) => {
-            if (isUntilFormat(format)) throwFirst([failure('until')]);
+        fromFor: (format) =>
+            isWindowFormat(format) && values.from instanceof Date ? values.from : undefined,
+        assertFromValid: (format) => {
+            if (isWindowFormat(format)) throwFirst([failure('from'), windowOrderError()]);
         },
+        untilFor: (format) =>
+            isWindowFormat(format) && values.until instanceof Date ? values.until : undefined,
+        assertUntilValid: (format) => {
+            if (isWindowFormat(format)) throwFirst([failure('until')]);
+        },
+        splitFor: (format) =>
+            isSplitFormat(format) && Array.isArray(values.split) && values.split.length > 0
+                ? (values.split as readonly Date[])
+                : undefined,
         assertValid: () =>
             throwFirst([
                 failure('theme'),
@@ -244,9 +333,18 @@ export function resolveCliOptions(
             };
         },
         assertExportSettingsValid: (format) => {
-            throwFirst([misplacedUntilFlag(args, format), misplacedPageFlag(args, format)]);
-            // The config's `until:` is read only for a drawn format.
-            if (isUntilFormat(format)) throwFirst([failure('until')]);
+            throwFirst([
+                misplacedWindowFlag(args, 'from', format),
+                misplacedWindowFlag(args, 'until', format),
+                misplacedSplitFlag(args, format),
+                misplacedPageFlag(args, format),
+            ]);
+            // The config's `from:` and `until:` are read only for a drawn format.
+            if (isWindowFormat(format)) {
+                throwFirst([failure('from'), failure('until'), windowOrderError()]);
+            }
+            // The config's `split:` is read only for a format that holds pages.
+            if (isSplitFormat(format)) throwFirst([failure('split'), ...splitErrors()]);
             if (isPageFormat(format)) {
                 const { errors, values: page } = pageFor(format);
                 throwFirst(
@@ -254,6 +352,19 @@ export function resolveCliOptions(
                         (error) => new CliError(ExitCode.InputError, formatOptionError(error)),
                     ),
                 );
+                // One content-sized page cannot hold several pieces.
+                if (
+                    page.pageSize?.kind === 'content' &&
+                    Array.isArray(values.split) &&
+                    values.split.length > 0
+                ) {
+                    throwFirst([
+                        new CliError(
+                            ExitCode.InputError,
+                            'nowline: --split needs a fixed page size, not --page-size content.',
+                        ),
+                    ]);
+                }
                 // A floor given on the command line can't apply to a PDF that
                 // stays one page; a config key is a stored preference, unused.
                 if (format === 'pdf' && given(args.minTextSize) && page.pages !== 'auto') {
@@ -300,17 +411,50 @@ function resolvePage(format: PageFormat, flags: OptionLayer<PageFlagKey>, config
 
 const given = (value: string | undefined) => value !== undefined && value !== '';
 
-const isUntilFormat = (format: string): boolean =>
-    (UNTIL_FORMATS as readonly string[]).includes(format);
+const isWindowFormat = (format: string): boolean =>
+    (WINDOW_FORMATS as readonly string[]).includes(format);
 
 /**
- * `--until` with a format that doesn't draw (specs/render-cutoff.md D5). `-`
- * clears a cutoff, so it is not a cutoff to refuse; a config file's `until:`
- * is never an error here, it is not read.
+ * A window error the layout or kernel throws (a cutoff before the roadmap's
+ * start, a start bound after its end or after the cutoff) as a sentence
+ * without the `nowline:` lead; undefined for any other error. Both the render
+ * and `--serve` map these to a usage error.
  */
-function misplacedUntilFlag(args: ParsedArgs, format: string): CliError | undefined {
-    if (!given(args.until) || args.until === '-' || isUntilFormat(format)) return undefined;
-    return new CliError(ExitCode.InputError, `nowline: ${untilFormatMessage(format)}`);
+export function describeWindowError(err: unknown): string | undefined {
+    if (err instanceof CutoffBeforeStartError) return describeCutoffBeforeStart(err);
+    if (err instanceof StartBoundAfterEndError) return describeStartBoundAfterEnd(err);
+    if (err instanceof StartBoundAfterCutoffError) return describeStartBoundAfterCutoff(err);
+    return undefined;
+}
+
+const isoDay = (date: Date): string => date.toISOString().slice(0, 10);
+
+const isSplitFormat = (format: string): boolean =>
+    (SPLIT_FORMATS as readonly string[]).includes(format);
+
+/**
+ * `--split` with a format that doesn't hold pages (specs/render-from.md D12).
+ * `-` clears a value, so it is not one to refuse; a config file's `split:` is
+ * never an error here, it is not read.
+ */
+function misplacedSplitFlag(args: ParsedArgs, format: string): CliError | undefined {
+    if (!given(args.split) || args.split === '-' || isSplitFormat(format)) return undefined;
+    return new CliError(ExitCode.InputError, `nowline: ${splitFormatMessage(format)}`);
+}
+
+/**
+ * `--from` or `--until` with a format that doesn't draw (specs/render-cutoff.md
+ * D5, specs/render-from.md D7). `-` clears a bound, so it is not one to refuse;
+ * a config file's `from:` or `until:` is never an error here, it is not read.
+ */
+function misplacedWindowFlag(
+    args: ParsedArgs,
+    option: 'from' | 'until',
+    format: string,
+): CliError | undefined {
+    const raw = args[option];
+    if (!given(raw) || raw === '-' || isWindowFormat(format)) return undefined;
+    return new CliError(ExitCode.InputError, `nowline: ${windowFormatMessage(option, format)}`);
 }
 
 /**
@@ -368,7 +512,9 @@ function flagLayer(args: ParsedArgs): OptionLayer<CliOptionKey> {
             fontMono: args.fontMono,
             assetRoot: args.assetRoot,
             start: args.start,
+            from: args.from,
             until: args.until,
+            split: args.split,
             // A switch flag is absent or on; absent leaves the rc to decide.
             headless: args.headless || undefined,
             useSystemFonts: args.useSystemFonts || undefined,
@@ -446,7 +592,9 @@ export function formatOptionError(error: OptionError<string>): string {
     if (error.expected) return `${lead}. Expected ${formatChoices(error.expected)}.`;
     switch (error.key) {
         // `nowline: --until must be YYYY-MM-DD, a real calendar date`.
+        case 'from':
         case 'until':
+        case 'split':
             return `nowline: ${describeSource(error.source)} ${error.detail}`;
         // Detail reads "must be YYYY-MM-DD, ...": the CLI says "Expected".
         case 'now':

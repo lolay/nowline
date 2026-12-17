@@ -45,8 +45,16 @@ inputs:
         description: "Date for the now-line: `-` hides it, a date pins it (YYYY-MM-DD, or a full ISO 8601 instant like 2026-01-15T09:00:00Z). Leave empty to draw today, which changes the image every day. Use `-` or a fixed date for images you commit, so an unchanged roadmap renders byte-identical output."
         required: false
         default: ''
+    from:
+        description: "Start a drawn render at a date (--from), YYYY-MM-DD, inclusive: the first day drawn. The axis starts there, a bar that began earlier is cut off, and anything that ended earlier is left out. Not the MS Project start date (`start`). svg, png, pdf, pptx and html only; any other format fails the run. `-` clears the config file's `from:`. Leave empty to draw from the roadmap's own start, or follow the config file."
+        required: false
+        default: ''
     until:
         description: "Stop a drawn render at a date (--until), YYYY-MM-DD, inclusive: the axis ends there, a bar that runs past it is cut off, and anything that starts later is left out. svg, png, pdf, pptx and html only; any other format fails the run. `-` clears the config file's `until:`. Leave empty to draw the whole roadmap, or follow the config file."
+        required: false
+        default: ''
+    split:
+        description: "Cut a pdf or pptx render into pieces in one file (--split): comma-separated dates, YYYY-MM-DD, each the first day of a new piece, so `2027-05-01,2027-09-01` makes the pieces up to April 30, May 1 to August 31, and September 1 on. Each piece starts a new page or slide, at one shared scale; `from` and `until` bound the whole set. Needs a fixed `page-size`, not `content`. pdf and pptx only; any other format fails the run. `-` clears the config file's `split:`. Leave empty for one piece, or follow the config file."
         required: false
         default: ''
     width:
@@ -122,7 +130,7 @@ inputs:
         required: false
         default: ''
     start:
-        description: "Project start date (--start; MS Project output only), YYYY-MM-DD. Leave empty for the CLI default."
+        description: "MS Project start date (--start; MS Project output only), YYYY-MM-DD. Not the first day a drawn render shows: that is `from`. Leave empty for the CLI default."
         required: false
         default: ''
     args:

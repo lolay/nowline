@@ -33,10 +33,11 @@ import {
     TEXT_SIZE_PX,
 } from '@nowline/layout';
 import { type FootnoteInks, footnoteRunMarkup, metaTextMarkup } from './authored.js';
+import { openFrame, openRect } from './cut-shapes.js';
 import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import { BUILTIN_ICON_SVG, CAPACITY_ICON_SVG } from './icons.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
-import { fontAttrs, openRightFrame, rectFrame, stretchFrame } from './primitives.js';
+import { cutAttr, fontAttrs, rectFrame, stretchFrame } from './primitives.js';
 import type { FontFamilies, RenderOptions } from './render.js';
 import { shadowFilterUrl } from './shadow.js';
 import { hatchOverlay } from './waves.js';
@@ -307,14 +308,25 @@ function renderStretchedBar(
     const last = stretches.length - 1;
     const bottom = i.box.y + i.box.height;
     stretches.forEach((s, k) => {
-        // A render cut at a date opens the last stretch on the right.
-        const open = i.cutRight !== undefined && k === last;
-        const ends = { left: k === 0, right: k === last && !open };
+        // A render cut at a date opens the first stretch on the left and the
+        // last on the right.
+        const open = {
+            left: i.cutLeft !== undefined && i.leadGapFromX === undefined && k === 0,
+            right: i.cutRight !== undefined && k === last,
+        };
+        const ends = { left: k === 0 && !open.left, right: k === last && !open.right };
         parts.push(
-            open
-                ? openRightFrame(s.x, i.box.y, s.width, i.box.height, i.style, k === 0, {
-                      filter: shadow ?? null,
-                  })
+            open.left || open.right
+                ? openFrame(
+                      s.x,
+                      i.box.y,
+                      s.width,
+                      i.box.height,
+                      i.style,
+                      open,
+                      { left: k === 0, right: k === last },
+                      { filter: shadow ?? null },
+                  )
                 : stretchFrame(s.x, i.box.y, s.width, i.box.height, i.style, ends, {
                       filter: shadow ?? null,
                   }),
@@ -324,6 +336,7 @@ function renderStretchedBar(
             parts.push(hatchOverlay(box, i.style, i.waveHatch, idPrefix, ends));
         }
     });
+    if (i.leadGapFromX !== undefined) parts.push(leadGapLine(i, stretches[0].x));
     for (let k = 0; k < last; k += 1) {
         parts.push(
             tag('line', {
@@ -341,17 +354,47 @@ function renderStretchedBar(
     return parts.join('');
 }
 
+/**
+ * The dotted line of a break's gap the start bound lands in, from the cut to
+ * the first visible stretch (specs/render-from.md D9).
+ */
+function leadGapLine(i: PositionedItem, toX: number): string {
+    const y = i.box.y + i.box.height;
+    return tag('line', {
+        x1: num(i.leadGapFromX ?? toX),
+        y1: num(y),
+        x2: num(toX),
+        y2: num(y),
+        stroke: i.style.fg,
+        'stroke-width': 1,
+        'stroke-dasharray': '1 3',
+        'data-layer': 'break-connector',
+    });
+}
+
 /** The bar rect, plus background work's hatch overlay when the item is one. */
 function renderItemBar(i: PositionedItem, idPrefix: string): string {
     if (i.stretches) return renderStretchedBar(i, i.stretches, idPrefix);
     const parts: string[] = [];
     const shadow = shadowFilterUrl(idPrefix, i.style.shadow);
-    const open = i.cutRight !== undefined;
+    const open = {
+        left: i.cutLeft !== undefined && i.leadGapFromX === undefined,
+        right: i.cutRight !== undefined,
+    };
+    const cut = open.left || open.right;
+    if (i.leadGapFromX !== undefined) parts.push(leadGapLine(i, i.box.x));
     parts.push(
-        open
-            ? openRightFrame(i.box.x, i.box.y, i.box.width, i.box.height, i.style, true, {
-                  filter: shadow ?? null,
-              })
+        cut
+            ? openFrame(
+                  i.box.x,
+                  i.box.y,
+                  i.box.width,
+                  i.box.height,
+                  i.style,
+                  open,
+                  { left: true, right: true },
+                  { filter: shadow ?? null },
+              )
             : rectFrame(i.box.x, i.box.y, i.box.width, i.box.height, i.style, {
                   filter: shadow ?? null,
               }),
@@ -366,7 +409,7 @@ function renderItemBar(i: PositionedItem, idPrefix: string): string {
                 i.style,
                 i.waveHatch,
                 idPrefix,
-                open ? { left: true, right: false } : undefined,
+                cut ? { left: !open.left, right: !open.right } : undefined,
             ),
         );
     }
@@ -380,9 +423,17 @@ function renderItemBar(i: PositionedItem, idPrefix: string): string {
  */
 function renderItemProgress(i: PositionedItem): string {
     // A bar the cut clipped measures its progress against the bar it was
-    // before the cut, then clips the strip at the box.
+    // before the cut (from its true start when it was cut on the left), then
+    // clips the strip at the box.
     const cutX = i.cutRight ? i.box.x + i.box.width : undefined;
-    const stretches = i.cutRight?.stretches ?? i.stretches;
+    const cutLeftX = i.cutLeft ? i.box.x : undefined;
+    const stretches = i.cutLeft?.stretches ?? i.cutRight?.stretches ?? i.stretches;
+    /** A strip `[x, x + width]` clipped at the left cut; null when nothing of it is left. */
+    const clipLeft = (x: number, width: number): { x: number; width: number } | null => {
+        if (cutLeftX === undefined || x >= cutLeftX) return { x, width };
+        const w = x + width - cutLeftX;
+        return w > 0 ? { x: cutLeftX, width: w } : null;
+    };
     if (stretches && i.progressFraction > 0) {
         // Progress is a share of the item's WORK. The fill runs through the
         // stretches in order, each by the share of its own work it covers, so
@@ -402,11 +453,13 @@ function renderItemProgress(i: PositionedItem): string {
             const width =
                 cutX === undefined ? s.width * share : Math.min(s.width * share, cutX - s.x);
             if (width <= 0) continue;
+            const strip = clipLeft(s.x, width);
+            if (!strip) continue;
             strips.push(
                 tag('rect', {
-                    x: num(s.x),
+                    x: num(strip.x),
                     y: num(y),
-                    width: num(width),
+                    width: num(strip.width),
                     height: PROGRESS_STRIP_HEIGHT_PX,
                     fill: i.style.fg,
                     opacity: 0.55,
@@ -416,14 +469,22 @@ function renderItemProgress(i: PositionedItem): string {
         return strips.join('');
     }
     if (i.progressFraction > 0) {
-        const pw = Math.max(
-            0,
-            Math.min(i.box.width, (i.cutRight?.width ?? i.box.width) * i.progressFraction),
-        );
+        // The bar's true extent: `cutLeft` keeps its start as well as its width.
+        const trueX = i.cutLeft?.x ?? i.box.x;
+        const trueWidth = (i.cutLeft ?? i.cutRight)?.width ?? i.box.width;
+        const pw = Math.max(0, Math.min(i.box.width, trueWidth * i.progressFraction));
+        const strip =
+            i.cutLeft === undefined
+                ? { x: i.box.x, width: pw }
+                : clipLeft(trueX, trueWidth * i.progressFraction);
+        if (!strip) return '';
+        const width =
+            i.cutLeft === undefined ? pw : Math.min(strip.width, i.box.x + i.box.width - strip.x);
+        if (width <= 0) return '';
         return tag('rect', {
-            x: num(i.box.x),
+            x: num(strip.x),
             y: num(i.box.y + i.box.height - PROGRESS_STRIP_HEIGHT_PX),
-            width: num(pw),
+            width: num(width),
             height: PROGRESS_STRIP_HEIGHT_PX,
             fill: i.style.fg,
             opacity: 0.55,
@@ -495,6 +556,8 @@ function renderItemStatusDot(i: PositionedItem, fonts: FontFamilies): string {
  * placement at the upper-right.
  */
 function itemCaptionX(i: PositionedItem, options: RenderOptions): number {
+    // A caption the cut slices stays where the uncut render draws it.
+    if (i.captionCut?.textX !== undefined) return i.captionCut.textX;
     let captionX: number;
 
     if (i.textSpills) {
@@ -742,16 +805,28 @@ function renderItemOverflowTail(i: PositionedItem, palette: Theme, fonts: FontFa
         const tailFill = palette.item.overflowTailFill;
         const tailStroke = palette.item.overflowTailStroke;
         const captionColor = palette.item.overflowCaption;
+        // A tail the start bound clipped starts at the cut with no left edge.
+        const openLeft = i.cutLeft !== undefined && i.overflowBox.x <= i.box.x + 1e-6;
         parts.push(
-            tag('rect', {
-                x: num(i.overflowBox.x),
-                y: num(i.overflowBox.y),
-                width: num(i.overflowBox.width),
-                height: num(i.overflowBox.height),
-                fill: tailFill,
-                stroke: tailStroke,
-                'stroke-width': 1,
-            }),
+            openLeft
+                ? openRect(
+                      i.overflowBox.x,
+                      i.overflowBox.y,
+                      i.overflowBox.width,
+                      i.overflowBox.height,
+                      { fill: tailFill },
+                      { stroke: tailStroke, 'stroke-width': 1 },
+                      { left: true, right: false },
+                  )
+                : tag('rect', {
+                      x: num(i.overflowBox.x),
+                      y: num(i.overflowBox.y),
+                      width: num(i.overflowBox.width),
+                      height: num(i.overflowBox.height),
+                      fill: tailFill,
+                      stroke: tailStroke,
+                      'stroke-width': 1,
+                  }),
         );
         if (i.overflowLabel) {
             parts.push(
@@ -825,6 +900,33 @@ function renderItemLabelChips(i: PositionedItem, palette: Theme, fonts: FontFami
     return parts.join('');
 }
 
+/**
+ * The parts of a caption the cut slices, in a group clipped to the visible
+ * range (`PositionedItem.captionCut`): the clip path is a child of the group,
+ * so an exporter that can't clip reads the range from it. Whole when nothing
+ * is sliced.
+ */
+function clipToCut(i: PositionedItem, idPrefix: string, key: string, markup: string): string {
+    const cut = i.captionCut;
+    if (!cut || markup === '') return markup;
+    const id = `${idPrefix}-cut-${key}-${i.id ?? `${Math.round(i.box.x)}-${Math.round(i.box.y)}`}`;
+    // An open side reaches as far as the caption's decorations do.
+    const x0 = cut.fromX ?? Math.min(i.box.x, cut.textX ?? i.box.x);
+    const x1 = cut.toX ?? Math.max(i.box.x + i.box.width, i.decorationsRightX);
+    const rect = tag('rect', {
+        x: num(x0),
+        // Only the cut sides clip: the y range takes in every title line, the meta line and the run.
+        y: num(i.box.y - 200),
+        width: num(x1 - x0),
+        height: num(i.box.height + 400),
+    });
+    return tag(
+        'g',
+        { 'data-layer': 'caption-clip', 'clip-path': `url(#${id})` },
+        tag('clipPath', { id }, rect) + markup,
+    );
+}
+
 export function renderItem(
     i: PositionedItem,
     options: RenderOptions,
@@ -840,19 +942,36 @@ export function renderItem(
     // The tail sits behind every decoration and the caption, so a late
     // item keeps its title, dot and footnotes readable.
     parts.push(renderItemOverflowTail(i, palette, fonts));
-    if (!i.statusHidden) parts.push(renderItemStatusDot(i, fonts));
+    if (!i.statusHidden) {
+        const dot = renderItemStatusDot(i, fonts);
+        parts.push(i.dotSpills ? clipToCut(i, idPrefix, 'dot', dot) : dot);
+    }
     // Inline-date pins (after:DATE / before:DATE). Same z-order family as
     // the status dot and footnote indicators — small badge in the top
     // decoration row. Color matches the bar's resolved meta (`fg`) so the
     // glyph reads against the bar fill the same way the meta text does.
     parts.push(renderInlineDatePins(i.inlineDatePins, i.style.fg));
-    parts.push(renderItemCaption(i, itemCaptionX(i, options), palette, fonts));
-    parts.push(renderItemFootnoteIndicators(i, palette, fonts, inks));
+    parts.push(
+        clipToCut(
+            i,
+            idPrefix,
+            'caption',
+            renderItemCaption(i, itemCaptionX(i, options), palette, fonts) +
+                renderItemFootnoteIndicators(i, palette, fonts, inks),
+        ),
+    );
     parts.push(renderItemLinkIcon(i, options, palette));
     parts.push(renderItemLabelChips(i, palette, fonts));
     return tag(
         'g',
-        { 'data-layer': 'item', 'data-id': i.id ?? null, 'data-cut': i.cutRight ? 'right' : null },
+        {
+            'data-layer': 'item',
+            'data-id': i.id ?? null,
+            'data-cut': cutAttr({
+                left: i.cutLeft !== undefined && i.leadGapFromX === undefined,
+                right: i.cutRight !== undefined,
+            }),
+        },
         parts.join(''),
     );
 }

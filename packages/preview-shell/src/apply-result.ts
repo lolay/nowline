@@ -13,7 +13,13 @@
 
 import type { DiagnosticRow, RenderResult } from '@nowline/browser';
 import type { ThemeName } from '@nowline/layout';
-import type { NonWorkingOverride, NowOverride, PreviewHandle, ThemeOverride } from './mount.js';
+import type {
+    NonWorkingOverride,
+    NowOverride,
+    PreviewHandle,
+    ThemeOverride,
+    WindowBound,
+} from './mount.js';
 
 /**
  * Maps the browser pipeline's `RenderResult` to the VS Code extension
@@ -101,4 +107,27 @@ export function nonWorkingOverrideToDisplay(
     value: NonWorkingOverride | undefined,
 ): 'hide' | 'show' | undefined {
     return value === 'hide' || value === 'show' ? value : undefined;
+}
+
+/**
+ * Coerce a shell window bound (`'YYYY-MM-DD'` or `null`) to the `from` / `until`
+ * input accepted by `renderSource`: a UTC-midnight `Date`, or `undefined` for
+ * no bound. A string that isn't a real calendar date is treated as no bound
+ * rather than guessed at (`2026-02-30` is not March 2).
+ */
+export function windowBoundToDate(bound: WindowBound | undefined): Date | undefined {
+    if (typeof bound !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(bound)) return undefined;
+    const date = new Date(`${bound}T00:00:00Z`);
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== bound) return undefined;
+    return date;
+}
+
+/**
+ * The inverse of {@link windowBoundToDate}: a `from` / `until` `Date` as the
+ * shell's `'YYYY-MM-DD'` bound, or `null` for none. For a host that holds its
+ * baseline window as the dates it passes to `renderSource`.
+ */
+export function dateToWindowBound(date: Date | undefined): WindowBound {
+    if (!date || Number.isNaN(date.getTime())) return null;
+    return date.toISOString().slice(0, 10);
 }

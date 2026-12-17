@@ -19,7 +19,7 @@ Every merge is the Owner's (`AGENTS.md`).
 ## End state
 
 Known: partial
-Where this goes: a drawn view can be bounded on the time axis by a date the reader picks. The likely next steps are a start bound (`--from`, to hide finished work) and time-axis paging (one page per quarter), which m4.19 deferred.
+Where this goes: a drawn view can be bounded on the time axis by a date the reader picks. The start bound (`--from`) has since shipped, in [`render-from.md`](./render-from.md) (m4.23), which also splits one render into pieces in one file; time-axis paging (one page per quarter), which m4.19 deferred, would compute split dates.
 Reuse goals: the cut is a finalize phase over the positioned model, given a date and returning the model with the past-the-cut parts dropped or clipped and their cut edges flagged. `--from` reuses it with a left cut; time-axis paging reuses the clip and the cut-edge drawing per page.
 Built for it now (under ~10% extra): the cut descriptor on the model carries a side (`right` now), so a left cut adds a value, not a shape. The renderer's dashed cut edge is one helper shared with paged export's `PAGE_BREAK_DASH`.
 Deferred, with trigger: see [Defer](#defer).
@@ -121,7 +121,7 @@ The OSS/Pro contract ([`mcp-tool-names.md`](./mcp-tool-names.md)) allows an addi
 
 ## Defer
 
-- **`--from`**, a left cut: hides finished work. Trigger: a request to hide history. The cut phase takes a side already (End state).
+- **`--from`**, a left cut: hides finished work. Built in [`render-from.md`](./render-from.md) (m4.23).
 - **Extending the axis to the cutoff** (a fixed window, so every roadmap in a deck ends on the same date): `until` only caps. Trigger: a request for aligned windows across files.
 - **Repacking rows** after the cut. Trigger: complaints about empty rows in cut views.
 - **Relative and period forms** (`+6m`, `2027-Q2`, `end-of-quarter`). Trigger: a request.

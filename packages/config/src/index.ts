@@ -2,6 +2,7 @@ export { checkConfigKeys, RENAMED_CONFIG_KEYS } from './config-keys.js';
 export {
     EXPORT_OPTION_SPECS,
     type ExportOptionSpecs,
+    FROM_SPEC,
     isPageFormat,
     LOCALE_SPEC,
     MARGIN_PARSE,
@@ -17,6 +18,7 @@ export {
     type PdfOrientation,
     type PdfPages,
     pageOptionSpecs,
+    SPLIT_SPEC,
     UNTIL_SPEC,
 } from './export-options.js';
 export {

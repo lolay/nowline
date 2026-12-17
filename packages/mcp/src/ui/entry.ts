@@ -15,7 +15,9 @@
 //
 // Mirrors packages/vscode-extension/src/preview/webview/entry.ts; this entry
 // owns the render (no host editor feeding it SVG), so theme / now / show-links
-// changes re-render in-place.
+// and From / Until changes re-render in-place. The tool's `from` and `until`
+// are the More menu's From and Until baseline; a reader's choice there re-renders
+// here only and leaves the model's next tool call alone.
 
 // Runs in a browser-like iframe, not Node. Pull in the DOM lib only here
 // (the rest of @nowline/mcp is Node) — mirrors the VS Code webview entry.
@@ -32,6 +34,7 @@ import {
     type PreviewPayload,
     parsePreviewFromArguments,
     parsePreviewFromContent,
+    toFromDate,
     toNonWorkingOverride,
     toNowOverride,
     toUntilDate,
@@ -54,6 +57,7 @@ function toThemeOverride(theme: string | undefined): ThemeOverride {
 
 let mounted = false;
 let mountedSource: string | undefined;
+let mountedFrom: string | undefined;
 let mountedUntil: string | undefined;
 let live: LivePreviewHandle | undefined;
 
@@ -72,9 +76,15 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
     // so skip it. A genuinely different `source` (e.g. path resolution, or a
     // re-invocation on the same iframe) tears down the prior mount first.
     if (mounted) {
-        // The result payload can add a cutoff from the config file that the
-        // arguments didn't carry, so a changed `until` remounts too.
-        if (payload.source === mountedSource && payload.until === mountedUntil) return;
+        // The result payload can add a window from the config file that the
+        // arguments didn't carry, so a changed `from` or `until` remounts too.
+        if (
+            payload.source === mountedSource &&
+            payload.from === mountedFrom &&
+            payload.until === mountedUntil
+        ) {
+            return;
+        }
         live?.dispose();
         live = undefined;
         (root as HTMLElement).replaceChildren();
@@ -92,6 +102,7 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
         renderOptions: {
             width: payload.width,
             locale: payload.locale,
+            from: toFromDate(payload.from),
             until: toUntilDate(payload.until),
         },
         themeControl: 'show',
@@ -105,6 +116,7 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
     });
     mounted = true;
     mountedSource = payload.source;
+    mountedFrom = payload.from;
     mountedUntil = payload.until;
 }
 

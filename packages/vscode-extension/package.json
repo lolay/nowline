@@ -162,6 +162,11 @@
                     "minimum": 0,
                     "description": "Maximum canvas width in pixels for the preview render: an integer of at least 320. 0 leaves it unset, so the canvas fits its content; a smaller value is reported in the preview's problems table and ignored. A wider roadmap shrinks its timeline to fit (down to 1 px per day); spilled captions can still overflow. The preview's pan/zoom usually makes this irrelevant."
                 },
+                "nowline.preview.from": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Start the preview and drawn exports (svg, png, pdf, pptx, html) at this date, as YYYY-MM-DD, inclusive: the whole roadmap is scheduled as usual, then the axis starts at the date, a bar that began earlier starts there with an open left end, and anything that finished earlier is left out. Dates never change. Beside nowline.preview.until it draws a window. Empty leaves it unset, so the config file's `from:` applies; '-' starts at the roadmap's own start even when the config file sets one. A date on or before the roadmap's start changes nothing; one after its end, or after the until date, is reported in the preview's problems table over the last good render. Mirrors the CLI's --from flag."
+                },
                 "nowline.preview.until": {
                     "type": "string",
                     "default": "",
@@ -273,6 +278,19 @@
                     "default": 0,
                     "minimum": 0,
                     "description": "Maximum canvas width in px for exports. 0 leaves it unset, so the canvas fits its content, matching the `nowline` CLI. A wider roadmap shrinks its timeline to fit (down to 1 px per day); spilled captions can still overflow. Deliberately independent of the preview width (the preview's pan/zoom makes its width an ergonomic, not fidelity, choice). For PNG resolution use png.scale instead."
+                },
+                "nowline.export.split": {
+                    "type": [
+                        "array",
+                        "string"
+                    ],
+                    "items": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                        "patternErrorMessage": "Must be a YYYY-MM-DD date."
+                    },
+                    "default": [],
+                    "description": "Cut a PDF or PowerPoint export into pieces in one file: a list of dates (`YYYY-MM-DD`), or one comma-separated string, each the first day of a new piece, so `[\"2027-05-01\", \"2027-09-01\"]` makes the pieces up to April 30, May 1 to August 31, and September 1 on. Each piece starts a new page or slide, at one shared scale; `nowline.preview.from` and `nowline.preview.until` bound the whole set. The dates must ascend, `from` must be before the first and `until` on or after the last, and the page size must be fixed, not `content`. Empty leaves it unset, so the config file's `split:` applies; `-` exports one piece even when the file sets one. Other export formats and the live preview ignore it. Mirrors the CLI's --split flag."
                 },
                 "nowline.export.msproj.start": {
                     "type": "string",

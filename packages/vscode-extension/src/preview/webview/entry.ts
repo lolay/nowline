@@ -2,7 +2,7 @@
 // framework-agnostic `@nowline/preview-shell` to VS Code's host
 // transport (`acquireVsCodeApi().postMessage` + `window.message`
 // events). The host's existing postMessage protocol (init / svg /
-// diagnostics / configChange / fatal in; goto / openProblems / save /
+// diagnostics / configChange / windowBaseline / fatal in; goto / openProblems / save /
 // copySvg / copyPngFallback / fatal / viewOptions out) is preserved verbatim so
 // `extension.ts` and `preview-panel.ts` keep working unchanged.
 
@@ -46,6 +46,17 @@ interface ConfigChangeMessage {
     locale?: string;
 }
 
+/**
+ * What the More menu's From and Until rows read before the reader chooses: the
+ * settings' and the config file's window (`null` for no bound). A row the
+ * reader already chose keeps the reader's date.
+ */
+interface WindowBaselineMessage {
+    type: 'windowBaseline';
+    from: string | null;
+    until: string | null;
+}
+
 interface SvgMessage {
     type: 'svg';
     body: string;
@@ -64,6 +75,7 @@ interface FatalMessage {
 type IncomingMessage =
     | InitMessage
     | ConfigChangeMessage
+    | WindowBaselineMessage
     | SvgMessage
     | DiagnosticsMessage
     | FatalMessage;
@@ -154,6 +166,12 @@ function bootstrap(): void {
                 );
                 break;
             }
+            case 'windowBaseline':
+                handle?.setViewBaseline(
+                    { from: msg.from, until: msg.until },
+                    /* resetOverrides */ false,
+                );
+                break;
             case 'svg':
                 handle?.setSvg(msg.body);
                 break;

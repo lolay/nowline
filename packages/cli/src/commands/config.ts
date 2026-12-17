@@ -141,7 +141,9 @@ async function effectiveConfig(
         format: ['--format', args.format],
         theme: ['--theme', args.theme || undefined],
         width: ['--width', args.width],
+        from: ['--from', args.from],
         until: ['--until', args.until],
+        split: ['--split', args.split],
         locale: ['--locale', args.locale],
         'asset-root': ['--asset-root', args.assetRoot],
         'font-sans': ['--font-sans', args.fontSans],
@@ -171,8 +173,8 @@ async function effectiveConfig(
         const [flagName, flagValue] = flags[key] ?? ['', undefined];
         const fromFile = readConfigKey(config, key);
         let entry: EffectiveValue;
-        if (key === 'until' && flagValue === '-') {
-            // `--until -` clears the config value.
+        if ((key === 'from' || key === 'until' || key === 'split') && flagValue === '-') {
+            // `--from -`, `--until -` and `--split -` clear the config value.
             entry = { value: undefined, source: { kind: 'flag', name: flagName } };
         } else if (flagValue !== undefined && flagValue !== '') {
             entry = { value: flagValue, source: { kind: 'flag', name: flagName } };
@@ -183,7 +185,7 @@ async function effectiveConfig(
             entry = { value: key === 'headless' ? true : env[name], source: { kind: 'env', name } };
         } else if (fromFile !== undefined && fromFile !== null && fromFile !== '') {
             // YAML reads an unquoted date as a Date: print it as written.
-            const value = fromFile instanceof Date ? fromFile.toISOString().slice(0, 10) : fromFile;
+            const value = Array.isArray(fromFile) ? fromFile.map(asWritten) : asWritten(fromFile);
             entry = { value, source: { kind: 'file' } };
         } else {
             entry = { value: DEFAULT_VALUES[key], source: { kind: 'default' } };
@@ -196,6 +198,11 @@ async function effectiveConfig(
         shadowed: found.shadowed,
         values,
     });
+}
+
+/** A config value as written: a date YAML read as a Date is its `YYYY-MM-DD`. */
+function asWritten(value: unknown): unknown {
+    return value instanceof Date ? value.toISOString().slice(0, 10) : value;
 }
 
 /** A `--min-text-size` flag as the number of points a config file writes (`7.5pt` is 7.5). */

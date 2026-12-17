@@ -4,6 +4,8 @@
 
 The Nowline embed script is a browser JavaScript bundle that finds ` ```nowline ` fenced code blocks in a web page and replaces them with rendered SVG roadmaps. It works like Mermaid's embed script — add a `<script>` tag and roadmaps render client-side with no server.
 
+**Use case:** point it at one `.nowline` file, with no includes, and show it on the screen. That is the embed's whole job, so what a multi-file or windowed view needs stays out of it: the CLI, the GitHub Action, MCP and the VS Code extension cover those. View options such as `from` and `until` (the window of [`render-from.md`](./render-from.md)) stay off the embed too: taking the cut out of its stubbed bundle costs about 6 KB gzipped against about 2 KB of headroom ([`handoffs/embed-bundle-size-review.md`](./handoffs/embed-bundle-size-review.md)), and a reader who needs a piece of a roadmap can author a smaller one. They come back only if an embed user can't work around it that way.
+
 **Package:** `@nowline/embed`, in this monorepo at `packages/embed/`, published to npm in lock-step with the rest of the workspace.
 **License:** Apache 2.0.
 **Milestone:** m4. (The GitHub Action is its own milestone — m3.5 — built in this monorepo at `packages/nowline-action/` and mirrored to the `lolay/nowline-action` repo for GitHub Marketplace listing. See `specs/milestones.md` for the m3.5 / m4 split.)
@@ -260,7 +262,7 @@ The browser embed runs in single-file mode: it cannot fetch other `.nowline` fil
 1. Emits a one-shot `console.warn` describing the limitation.
 2. Skips the include and renders whatever survived without it.
 
-A future opt-in HTTP-fetch resolver could resolve relative includes via `fetch()`, but it is intentionally out of scope for m4 (CORS, relative-URL semantics, and waterfall performance each warrant their own decision). Use the CLI or the GitHub Action for multi-file rendering today.
+An HTTP-fetch resolver that would resolve relative includes via `fetch()` is out of scope by intent, not deferred: the embed's use case is one `.nowline` file with no includes (see the Overview), and CORS, relative-URL semantics and waterfall performance are costs it doesn't need to carry. Use the CLI or the GitHub Action for multi-file rendering.
 
 ## Platform Integration
 

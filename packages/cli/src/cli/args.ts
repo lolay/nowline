@@ -49,11 +49,24 @@ export interface ParsedArgs {
      *  full ISO 8601 instant with Z/offset; parsed downstream by resolveToday. */
     now?: string;
     /**
+     * Raw `--from` value: the first day a drawn render shows, `YYYY-MM-DD`.
+     * `"-"` clears the config file's `from:`. Validated against the format
+     * by `assertExportSettingsValid`.
+     */
+    from?: string;
+    /**
      * Raw `--until` value: the last day a drawn render shows, `YYYY-MM-DD`.
      * `"-"` clears the config file's `until:`. Validated against the format
      * by `assertExportSettingsValid`.
      */
     until?: string;
+    /**
+     * Raw `--split` value: the first day of each new piece of a pdf or pptx
+     * render, `YYYY-MM-DD` dates separated by commas. `"-"` clears the config
+     * file's `split:`. Validated against the format by
+     * `assertExportSettingsValid`.
+     */
+    split?: string;
     /**
      * IANA timezone name, ISO 8601 offset, `"UTC"`, `"Z"`, or `"local"`.
      * Governs which civil date is "today" when `--now` is omitted.
@@ -293,7 +306,9 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
         config: stringOrUndefined(values.config),
         theme: stringOrUndefined(values.theme),
         now: stringOrUndefined(values.now),
+        from: stringOrUndefined(values.from),
         until: stringOrUndefined(values.until),
+        split: stringOrUndefined(values.split),
         timezone: stringOrUndefined(values.timezone),
         noLinks: values['no-links'] === true,
         scale: stringOrUndefined(values.scale),

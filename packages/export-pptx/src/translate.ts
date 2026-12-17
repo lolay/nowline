@@ -292,6 +292,8 @@ interface Context {
     viewport: { width: number; height: number };
     /** Inside an icon or logo group: further `svg`s flatten and general affine transforms apply. */
     nested?: boolean;
+    /** The visible x range, in the same space as a text's anchor, of the `caption-clip` group the element sits in. */
+    clip?: { x0: number; x1: number };
 }
 
 /** Elements the design never draws, only reads by id (`defs`, `title`, `desc`, paint servers): skipped silently. */
@@ -383,6 +385,9 @@ function ellipseSegments(cx: number, cy: number, rx: number, ry: number): Seg[] 
         { t: 'Z' },
     ];
 }
+
+/** Slack, in px, when testing whether a character lies inside a clip range. */
+const CLIP_EPSILON = 0.01;
 
 const MIN_FONT_HUNDREDTHS = 100;
 const MAX_FONT_HUNDREDTHS = 400000;
@@ -893,6 +898,51 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
         return segments;
     };
 
+    /**
+     * `runs` cut to the characters whose advance lies fully inside `clip`, or
+     * undefined when all of them do. `x` is where the first kept character
+     * starts; the text is laid out from `bx` under `anchor` first.
+     */
+    const clipRuns = (
+        runs: Run[],
+        bx: number,
+        anchor: Style['textAnchor'],
+        scale: number,
+        clip: { x0: number; x1: number },
+    ): { runs: Run[]; x: number } | undefined => {
+        const chars: { run: Run; ch: string; start: number; end: number }[] = [];
+        let total = 0;
+        for (const run of runs) {
+            for (const ch of run.text) {
+                const adv = fontTextWidth(
+                    ch,
+                    run.style.fontSize * scale,
+                    run.style.fontWeight >= 600,
+                    run.style.mono,
+                );
+                chars.push({ run, ch, start: total, end: total + adv });
+                total += adv;
+            }
+        }
+        const origin = anchor === 'middle' ? bx - total / 2 : anchor === 'end' ? bx - total : bx;
+        let lo = 0;
+        let hi = chars.length;
+        while (lo < hi && origin + chars[lo].start < clip.x0 - CLIP_EPSILON) lo++;
+        while (hi > lo && origin + chars[hi - 1].end > clip.x1 + CLIP_EPSILON) hi--;
+        if (lo === 0 && hi === chars.length) return undefined;
+        // A combining mark whose base was dropped is not left behind.
+        while (lo > 0 && lo < hi && chars[lo].end === chars[lo].start) lo++;
+        if (lo >= hi) return { runs: [], x: bx };
+        const kept: Run[] = [];
+        let source: Run | undefined;
+        for (const c of chars.slice(lo, hi)) {
+            if (c.run === source) kept[kept.length - 1].text += c.ch;
+            else kept.push({ ...c.run, text: c.ch });
+            source = c.run;
+        }
+        return { runs: kept, x: origin + chars[lo].start };
+    };
+
     const textShapes = (el: SvgElement, ctx: Context): ShapeNode[] => {
         const out: ShapeNode[] = [];
         if (turned(ctx.ctm)) {
@@ -926,7 +976,7 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
         for (const seg of segmentsOf(el, ctx.style)) {
             // SVG's default whitespace: tabs and newlines to spaces, runs of
             // spaces collapse (across run boundaries), the ends are trimmed.
-            const runs: Run[] = [];
+            let runs: Run[] = [];
             let prevSpace = true; // trims the start
             for (const run of seg.runs) {
                 let t = stripIllegalXml(run.text)
@@ -950,6 +1000,20 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
 
             const fs = seg.style.fontSize * s;
             if (!(fs > 0)) continue;
+            let [bx, by] = apply(ctx.ctm, seg.x, seg.y);
+            let anchor = seg.style.textAnchor;
+            if (ctx.clip) {
+                // No text clipping in PowerPoint: keep the whole characters
+                // that fit, no ellipsis, and start the text where the first
+                // kept character does.
+                const clipped = clipRuns(runs, bx, anchor, s, ctx.clip);
+                if (clipped) {
+                    if (clipped.runs.length === 0) continue;
+                    runs = clipped.runs;
+                    bx = clipped.x;
+                    anchor = 'start';
+                }
+            }
             // The real width in the font the run names, at the size it is
             // written (clamped, and a shifted run unshrunk so the box errs
             // wide), with slack: Google Slides wraps at the box edge whatever
@@ -966,8 +1030,6 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
                         ),
                     0,
                 ) * WRAP_SLACK;
-            const [bx, by] = apply(ctx.ctm, seg.x, seg.y);
-            const anchor = seg.style.textAnchor;
             const left = anchor === 'middle' ? bx - width / 2 : anchor === 'end' ? bx - width : bx;
             const algn = anchor === 'middle' ? 'ctr' : anchor === 'end' ? 'r' : 'l';
             const top = by - ASCENT_EM * fs;
@@ -1014,9 +1076,44 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
 
     // ---- The walk ----
 
+    /** The `clipPath` elements a `caption-clip` group has consumed: skipped silently. */
+    const handledClipPaths = new Set<SvgElement>();
+
+    /**
+     * The visible x range of a `g` clipped by `clip-path="url(#ID)"` when its
+     * `clipPath` child ID holds one plain `rect`: the rect's x extent through
+     * `ctm`, the space a text's anchor is in. Anything else is not handled.
+     */
+    const captionClip = (
+        el: SvgElement,
+        ctm: Matrix,
+    ): { x0: number; x1: number; clipPath: SvgElement } | undefined => {
+        if (el.name !== 'g' || el.attrs['data-layer'] !== 'caption-clip' || turned(ctm)) {
+            return undefined;
+        }
+        const id = /^\s*url\(\s*#([^)\s]+)\s*\)\s*$/.exec(el.attrs['clip-path'] ?? '')?.[1];
+        if (id === undefined) return undefined;
+        const clipPath = el.children.find(
+            (c): c is SvgElement =>
+                typeof c !== 'string' && c.name === 'clipPath' && c.attrs.id === id,
+        );
+        if (!clipPath || clipPath.attrs.transform !== undefined) return undefined;
+        const shapes = clipPath.children.filter((c): c is SvgElement => typeof c !== 'string');
+        if (shapes.length !== 1 || shapes[0].name !== 'rect' || shapes[0].attrs.transform) {
+            return undefined;
+        }
+        const rect = shapes[0];
+        const x = number(rect.attrs.x) ?? 0;
+        const w = number(rect.attrs.width);
+        if (w === undefined || !(w > 0)) return undefined;
+        const [a] = apply(ctm, x, 0);
+        const [b] = apply(ctm, x + w, 0);
+        return { x0: Math.min(a, b), x1: Math.max(a, b), clipPath };
+    };
+
     const walk = (el: SvgElement, parent: Context, out: TreeNode[]): void => {
         const name = el.name;
-        if (SILENT.has(name)) return;
+        if (SILENT.has(name) || handledClipPaths.has(el)) return;
 
         let ctm = parent.ctm;
         if (el.attrs.transform !== undefined) {
@@ -1040,13 +1137,26 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             descr: parent.descr,
             viewport: parent.viewport,
             nested: parent.nested,
+            clip: parent.clip,
         };
+
+        // A caption clipped at a cut line: its text is cut at the last whole
+        // character that fits (see textShapes); nothing else is clipped.
+        const caption = captionClip(el, ctm);
+        if (caption) {
+            handledClipPaths.add(caption.clipPath);
+            ctx.clip = {
+                x0: Math.max(caption.x0, parent.clip?.x0 ?? Number.NEGATIVE_INFINITY),
+                x1: Math.min(caption.x1, parent.clip?.x1 ?? Number.POSITIVE_INFINITY),
+            };
+        }
 
         // Clipping and masking have no DrawingML form; the content is drawn unclipped.
         for (const [attr, label] of [
             ['clip-path', 'clipPath'],
             ['mask', 'mask'],
         ] as const) {
+            if (attr === 'clip-path' && caption) continue;
             if (/^\s*url\(/.test(el.attrs[attr] ?? '')) {
                 notice(
                     label,

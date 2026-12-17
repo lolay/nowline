@@ -82,3 +82,31 @@ test('an entry with `until` passes --until to the render, and one without does n
     ]);
     assert.ok(!renderJob(entry).args.includes('--until'));
 });
+
+test('an entry with `from` passes --from to the render, beside --until, and one without does not', () => {
+    const entry = {
+        cliPath: 'cli.js',
+        slug: 's',
+        source: 's.nowline',
+        out: 's.svg',
+        theme: 'light',
+    };
+    assert.deepEqual(
+        renderJob({ ...entry, now: '2026-02-09', from: '2026-02-16', until: '2026-03-13' }).args,
+        [
+            'cli.js',
+            's.nowline',
+            '-o',
+            's.svg',
+            '--theme',
+            'light',
+            '--now',
+            '2026-02-09',
+            '--from',
+            '2026-02-16',
+            '--until',
+            '2026-03-13',
+        ],
+    );
+    assert.ok(!renderJob(entry).args.includes('--from'));
+});

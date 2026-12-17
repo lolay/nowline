@@ -186,9 +186,12 @@ export function readFlagInputs(repoRoot: string): FlagValues {
     return flags;
 }
 
-/** The formats `until` applies to (the kernel's `UNTIL_FORMATS`: the ones that draw). */
-const UNTIL_FORMATS: readonly string[] = ['svg', 'png', 'pdf', 'pptx', 'html'];
-const UNTIL_FORMATS_TEXT = 'svg, png, pdf, pptx and html';
+/** The formats `from` and `until` apply to (the kernel's `WINDOW_FORMATS`: the ones that draw). */
+const WINDOW_FORMATS: readonly string[] = ['svg', 'png', 'pdf', 'pptx', 'html'];
+const WINDOW_FORMATS_TEXT = 'svg, png, pdf, pptx and html';
+
+/** The formats `split` applies to (the kernel's `SPLIT_FORMATS`: the ones that hold pages). */
+const SPLIT_FORMATS: readonly string[] = ['pdf', 'pptx'];
 
 const PAGE_INPUT_FORMATS: Readonly<Record<string, string>> = {
     'page-size': 'pdf and pptx',
@@ -210,10 +213,19 @@ export function checkPageInputs(format: Format, flags: FlagValues): void {
         const value = flags[input];
         return typeof value === 'string' && value !== '';
     };
-    // `until` draws: a date with a format that doesn't is an error, as in the
-    // CLI. `-` clears a cutoff, so it is not one. The date itself is the CLI's.
-    if (given('until') && flags.until !== '-' && !UNTIL_FORMATS.includes(format)) {
-        throw new Error(`until applies to ${UNTIL_FORMATS_TEXT}, not ${format}.`);
+    // `from` and `until` draw: a date with a format that doesn't is an error, as
+    // in the CLI. `-` clears a bound, so it is not one. The date itself, and
+    // `from` after `until`, are the CLI's.
+    for (const input of ['from', 'until']) {
+        if (given(input) && flags[input] !== '-' && !WINDOW_FORMATS.includes(format)) {
+            throw new Error(`${input} applies to ${WINDOW_FORMATS_TEXT}, not ${format}.`);
+        }
+    }
+    // `split` cuts pages: a date list with a format that holds none is an error,
+    // as in the CLI. The dates themselves, and how they sit beside `from` and
+    // `until`, are the CLI's.
+    if (given('split') && flags.split !== '-' && !SPLIT_FORMATS.includes(format)) {
+        throw new Error(`split applies to pdf and pptx, not ${format}.`);
     }
     if (format === 'pptx' && given('orientation')) {
         throw new Error(

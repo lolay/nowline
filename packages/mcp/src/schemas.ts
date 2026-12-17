@@ -61,7 +61,7 @@ export const RenderOutputSchema = z.object({
     path: z.string().optional(),
     bytes: z.number().optional(),
     insights: z.array(InsightSchema).optional(),
-    /** Plain-text notices, e.g. an `until` before every item's start. */
+    /** Plain-text notices, e.g. a window that leaves out every item. */
     notices: z.array(z.string()).optional(),
 });
 
@@ -69,7 +69,7 @@ export const ExportOutputSchema = z.object({
     format: z.string(),
     path: z.string().optional(),
     bytes: z.number().optional(),
-    /** Plain-text notices, e.g. an `until` before every item's start. */
+    /** Plain-text notices, e.g. a window that leaves out every item. */
     notices: z.array(z.string()).optional(),
 });
 
@@ -88,6 +88,8 @@ export const CapabilitiesOutputSchema = z.object({
     locales: z.array(z.string()),
     formats: z.array(z.string()),
     untilFormats: z.array(z.string()),
+    fromFormats: z.array(z.string()),
+    splitFormats: z.array(z.string()),
     templates: z.array(z.string()),
     pageSizes: z.object({ pdf: z.array(z.string()), pptx: z.array(z.string()) }),
     margins: z.object({ pdf: z.array(z.string()), pptx: z.array(z.string()) }),

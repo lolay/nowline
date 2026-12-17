@@ -77,7 +77,16 @@ import type {
     PositionedWaveLegend,
 } from '../types.js';
 import { buildHeaderTicks, tickBoundaryAtOrAfter } from '../view-preset.js';
-import { type CutPlan, cutModel, cutPlacement, planCut, routingLanes } from './cut.js';
+import {
+    type CutPlan,
+    capTimeline,
+    cutModel,
+    cutPlacement,
+    planCut,
+    positionedCut,
+    routingLanes,
+    startTimelineAtBound,
+} from './cut.js';
 import type { DateWindow, RoadmapScope } from './date-window.js';
 import { headerRowsTimelineY, type MeasuredRoadmap, setCalendarRuns } from './measure.js';
 import type { PlacedChart } from './place.js';
@@ -201,9 +210,10 @@ export class FinalizeContext {
     /** Pieces of the model the steps produce. */
     readonly draft: ModelDraft = {};
     /**
-     * The cut (`LayoutOptions.until`), decided here from the placement:
-     * undefined when there is no cutoff, or when it falls on or after the
-     * end the uncut axis would have, so the model stays the uncut one.
+     * The cut (`LayoutOptions.until`, `LayoutOptions.from`), decided here
+     * from the placement: undefined when neither bound cuts (no cutoff, or
+     * one on or after the end the uncut axis would have; no start bound
+     * after the natural start), so the model stays the uncut one.
      */
     readonly cut: CutPlan | undefined;
     /**
@@ -227,15 +237,23 @@ export class FinalizeContext {
         readonly chart: PlacedChart,
     ) {
         this.datePinned = measured.markers.datePinned;
-        this.cut = window.cutoff
-            ? planCut(window, measured, uncutAxisEnd(window, measured, chart))
-            : undefined;
-        // A cut starts the canvas at the capped axis (the cutoff can't
+        this.cut =
+            window.cutoff || window.startBound
+                ? planCut(
+                      window,
+                      measured,
+                      () =>
+                          axisExtension(window, measured, chart, measured.markers.datePinned)
+                              .paddedDays,
+                  )
+                : undefined;
+        // A right cut starts the canvas at the capped axis (the cutoff can't
         // narrow it past the natural one: a cut past the natural window
         // comes from what f2 would have extended the axis for).
+        const right = this.cut?.right;
         this.canvas = new CanvasExtent(
-            this.cut
-                ? Math.min(measured.naturalChartRightX, this.cut.x + GUTTER_PX)
+            right
+                ? Math.min(measured.naturalChartRightX, right.x + GUTTER_PX)
                 : measured.naturalChartRightX,
         );
         // The chart extent lives on the placement context, which the node
@@ -266,11 +284,15 @@ export class FinalizeContext {
 
     /**
      * `today` as the view draws it: undefined when the cut leaves the
-     * now-line out (today past the cutoff), else `options.today`.
+     * now-line out (today past the cutoff or before the start bound), else
+     * `options.today`.
      */
     get viewToday(): Date | undefined {
         const today = this.options.today;
-        return this.cut && today && today > this.cut.until ? undefined : today;
+        if (!today) return today;
+        if (this.cut?.right && today > this.cut.right.until) return undefined;
+        if (this.cut?.left && today < this.cut.left.startDate) return undefined;
+        return today;
     }
 
     /** The placement context of the kept pass. */
@@ -616,20 +638,21 @@ function growCanvasForSpill(fx: FinalizeContext): boolean {
  * stay, so every placed x stays valid.
  */
 function extendTimeline(fx: FinalizeContext): boolean {
-    if (fx.cut) {
-        capTimeline(fx, fx.cut);
+    if (fx.cut?.right) {
+        capTimeline(fx, fx.cut.right, fx.cut.left);
         fx.settleScale();
         return true;
     }
     const { calendar, preset: scale, startDate, spanDays, nonWorking } = fx.window;
-    const { originX, ppd } = fx.measured.axis;
+    const { ppd } = fx.measured.axis;
+    // The scale's own origin: the natural start's x, left of the drawn axis
+    // under a start bound.
+    const originX = fx.scale.originX;
     const timeline = fx.measured.timeline;
-    const { paddedDays, rightX, columns } = axisExtension(
-        fx.window,
-        fx.measured,
-        fx.chart,
-        fx.datePinned,
-    );
+    const extension = axisExtension(fx.window, fx.measured, fx.chart, fx.datePinned);
+    const { rightX, columns } = extension;
+    // A left cut ends the window where the uncut axis ends.
+    const paddedDays = fx.cut?.left?.uncutPaddedDays ?? extension.paddedDays;
     let extended = false;
     if (paddedDays > spanDays) {
         // For the trace: every kind of content past the natural window.
@@ -656,6 +679,10 @@ function extendTimeline(fx: FinalizeContext): boolean {
         fx.canvas.grow(originX + extendedWidth + GUTTER_PX);
         extended = true;
     }
+    if (fx.cut?.left) {
+        startTimelineAtBound(fx, fx.cut.left, fx.scale, false);
+        extended = true;
+    }
     fx.settleScale();
     return extended;
 }
@@ -679,7 +706,8 @@ function axisExtension(
 ): AxisExtension {
     const { swimlanes, includes, milestones } = chart;
     const { calendar, preset: scale, startDate, spanDays } = window;
-    const { originX, ppd, scale: naturalScale } = measured.axis;
+    const { ppd, scale: naturalScale } = measured.axis;
+    const originX = naturalScale.originX;
     let barRightX = maxLeafItemRightX(swimlanes);
     for (const inc of includes) {
         barRightX = Math.max(barRightX, maxLeafItemRightX(inc.nestedSwimlanes));
@@ -748,59 +776,6 @@ function axisExtension(
         },
         columns,
     };
-}
-
-/**
- * Where the uncut axis ends: the natural window's end, or the boundary f2
- * extends it to. The cut compares the cutoff with it, so a cutoff on or
- * after it leaves the model uncut.
- */
-function uncutAxisEnd(
-    window: DateWindow,
-    measured: MeasuredRoadmap,
-    chart: PlacedChart,
-): { endDate: Date; timelineDays: number } {
-    const { paddedDays } = axisExtension(window, measured, chart, measured.markers.datePinned);
-    if (paddedDays <= window.spanDays) {
-        return { endDate: window.naturalEndDate, timelineDays: window.timelineDays };
-    }
-    const endDate = window.calendar.dateAtWorkingIndex(window.startDate, paddedDays);
-    return {
-        endDate,
-        timelineDays: measured.axis.scale.showsNonWorking
-            ? daysBetween(window.startDate, endDate)
-            : paddedDays,
-    };
-}
-
-/**
- * f2 under a cut: the axis ends at the cutoff, whatever the content, a
- * `length:` or `today` would extend it to (specs/render-cutoff.md D3). Origin
- * and pixels per day stay, so every placed x left of the cut stays valid.
- * The ticks close a partial last column, and the calendar runs and working
- * exceptions are rebuilt for the capped window, so those past it go.
- */
-function capTimeline(fx: FinalizeContext, cut: CutPlan): void {
-    const { calendar, preset: scale, startDate, nonWorking } = fx.window;
-    const { originX } = fx.measured.axis;
-    const timeline = fx.measured.timeline;
-    const capped = new TimeScale({
-        domain: [startDate, cut.endDate],
-        range: [originX, cut.x],
-        calendar,
-        nonWorking,
-    });
-    fx.extendScale(capped);
-    timeline.endDate = cut.endDate;
-    timeline.box.width = cut.x - originX;
-    timeline.ticks = buildHeaderTicks(capped, scale, calendar, fx.scope.locale, {
-        closePartialColumn: true,
-    });
-    delete timeline.nonWorkingDisplay;
-    delete timeline.nonWorking;
-    delete timeline.workingExceptions;
-    setCalendarRuns(timeline, capped, scale.unit);
-    fx.canvas.grow(cut.x + GUTTER_PX);
 }
 
 /**
@@ -1448,17 +1423,7 @@ function assembleModel(fx: FinalizeContext): PositionedRoadmap {
             ? { waveCrossings: builtWaves.crossings }
             : {}),
         ...(waveLegend ? { waveLegend } : {}),
-        ...(fx.cut
-            ? {
-                  cut: {
-                      side: 'right' as const,
-                      x: fx.cut.x,
-                      date: fx.cut.until,
-                      naturalEndDate: fx.cut.naturalEndDate,
-                      insights: fx.cut.insights,
-                  },
-              }
-            : {}),
+        ...(fx.cut ? { cut: positionedCut(fx.cut) } : {}),
     };
 }
 

@@ -677,10 +677,43 @@ export interface PositionedItem {
      * before it is clipped too. Omitted on a bar the cut left whole.
      */
     cutRight?: CutBar;
+    /**
+     * Set when a render started at a date (`PositionedRoadmap.cut.left`)
+     * clipped the bar at the start bound: `box` (and the first of
+     * `stretches`) starts at `cut.left.x`, open on the left. It keeps the
+     * bar as it was before any cut, `x` included, so the progress strip is
+     * measured from the bar's true start. Omitted on a bar the left cut
+     * left whole.
+     */
+    cutLeft?: CutBar;
+    /**
+     * Set when a cut slices the caption instead of fitting it
+     * (specs/render-from.md D12): the caption (title and meta lines, the
+     * footnote run, a spilled status dot) is drawn where the uncut render
+     * draws it and clipped to `fromX` .. `toX`, so the cut line cuts through
+     * the text and no ellipsis is added. The title keeps its full text in the
+     * file. `textX` is where the caption starts when that is not where the bar
+     * now puts it (a left cut moved the bar). Omitted when the caption fits or
+     * spills whole.
+     */
+    captionCut?: { textX?: number; fromX?: number; toX?: number };
+    /**
+     * Set when the start bound falls inside a break's gap and the bar's first
+     * visible stretch lies right of it (specs/render-from.md D9, as changed by
+     * C6): the x of the cut, where the gap's dotted line starts and runs to
+     * the first visible stretch. Omitted otherwise.
+     */
+    leadGapFromX?: number;
 }
 
-/** A bar the cut clipped, as it was before the cut (`PositionedItem.cutRight`). */
+/**
+ * A bar the cut clipped, as it was before the cut (`PositionedItem.cutRight`,
+ * `PositionedItem.cutLeft`). On a bar cut on both sides both hold the same
+ * uncut bar.
+ */
 export interface CutBar {
+    /** The bar's true start; set on `cutLeft` only (a right cut keeps `box.x`). */
+    x?: number;
     width: number;
     stretches?: Array<{ x: number; width: number; work: number }>;
 }
@@ -834,6 +867,12 @@ export interface PositionedGroup {
      * cutoff: its body is open on the right. Omitted otherwise.
      */
     cutRight?: true;
+    /**
+     * Set when the left cut (`PositionedRoadmap.cut.left`) clipped the box
+     * at the start bound: its body is open on the left and its header
+     * starts at the cut. Omitted otherwise.
+     */
+    cutLeft?: true;
 }
 
 export interface PositionedParallel {
@@ -865,6 +904,8 @@ export interface PositionedParallel {
     overrun?: ContainerOverrun;
     /** As `PositionedGroup.cutRight`. */
     cutRight?: true;
+    /** As `PositionedGroup.cutLeft`. */
+    cutLeft?: true;
 }
 
 export type PositionedTrackChild = PositionedItem | PositionedParallel | PositionedGroup;
@@ -964,6 +1005,11 @@ export interface PositionedSwimlane {
      * marks its right end. Omitted otherwise.
      */
     cutRight?: true;
+    /**
+     * Set on every lane of a model cut on the left (`PositionedRoadmap.cut.left`).
+     * The lane keeps its tab, owner and badge left of the axis. Omitted otherwise.
+     */
+    cutLeft?: true;
 }
 
 /**
@@ -1308,6 +1354,12 @@ export interface PositionedIncludeRegion {
      * the cutoff: its border is open on the right. Omitted otherwise.
      */
     cutRight?: true;
+    /**
+     * Reserved for a region open on the left at the start bound. Layout
+     * doesn't set it: a region is kept whole on the left, as a lane is, its
+     * tab and file chip left of the axis (specs/render-from.md, Deviations).
+     */
+    cutLeft?: true;
 }
 
 /**
@@ -1359,6 +1411,12 @@ export interface PositionedWave {
      * `endX` and `endDate` stay the wave's own. Omitted otherwise.
      */
     cutRight?: true;
+    /**
+     * Set when the left cut (`PositionedRoadmap.cut.left`) clipped the
+     * wave's column and strip box at the start bound: no boundary line on
+     * the left. `startX` and `startDate` stay the wave's own. Omitted otherwise.
+     */
+    cutLeft?: true;
 }
 
 /** One wave's strip cell (specs/waves.md §9.1). */
@@ -1534,28 +1592,26 @@ export interface PositionedRoadmap {
     /** The wave legend; present only when one of its triggers holds (§9.5). */
     waveLegend?: PositionedWaveLegend;
     /**
-     * Present when the render stopped at a date (`LayoutOptions.until`) and
-     * the cutoff fell before the axis's natural end; omitted otherwise, and
-     * the model is then the uncut one. See `PositionedCut`.
+     * Present when the render was windowed (`LayoutOptions.from`,
+     * `LayoutOptions.until`) and a bound fell inside the uncut axis;
+     * omitted otherwise, and the model is then the uncut one. See
+     * `PositionedCut`.
      */
     cut?: PositionedCut;
 }
 
 /**
- * A render stopped at a date (specs/render-cutoff.md): the whole roadmap was
- * scheduled and placed, then what lies past the cutoff was left out and what
- * crosses it was clipped, each clipped entity flagged `cutRight`. The axis
- * ends at `x`, where the renderer draws the one cut line.
+ * A windowed render (specs/render-cutoff.md, specs/render-from.md): the
+ * whole roadmap was scheduled and placed, then what lies outside the window
+ * was left out and what crosses a bound was clipped, each clipped entity
+ * flagged `cutRight` or `cutLeft`. The renderer draws one cut line at each
+ * bound present.
  */
 export interface PositionedCut {
-    /** The side the view is cut on; `right` is the only one so far. */
-    side: 'right';
-    /** Where the axis ends: the start of the day after `date`. */
-    x: number;
-    /** The cutoff: the last day drawn (UTC midnight). */
-    date: Date;
-    /** Where the uncut axis would end (exclusive, UTC midnight). */
-    naturalEndDate: Date;
+    /** The right bound, when `until` cut the view: where the axis ends. */
+    right?: PositionedCutRight;
+    /** The left bound, when `from` cut the view: where the axis starts (its origin). */
+    left?: PositionedCutLeft;
     /**
      * The layout insights of the uncut roadmap, before their messages are
      * formatted (`collectLayoutInsights` reads them, so insights describe
@@ -1563,4 +1619,24 @@ export interface PositionedCut {
      * the caller's `today`.
      */
     insights: LayoutInsightData[];
+}
+
+/** The right bound of a windowed render (`PositionedCut.right`). */
+export interface PositionedCutRight {
+    /** Where the axis ends: the start of the day after `date`. */
+    x: number;
+    /** The cutoff: the last day drawn (UTC midnight). */
+    date: Date;
+    /** Where the uncut axis would end (exclusive, UTC midnight). */
+    naturalEndDate: Date;
+}
+
+/** The left bound of a windowed render (`PositionedCut.left`). */
+export interface PositionedCutLeft {
+    /** Where the axis starts (`timeline.originX`): the start of `date`'s first drawn day. */
+    x: number;
+    /** The start bound as given: the first day drawn (UTC midnight). */
+    date: Date;
+    /** Where the uncut axis starts (UTC midnight): `start:`, else the now-line date. */
+    naturalStartDate: Date;
 }

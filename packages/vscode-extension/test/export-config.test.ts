@@ -13,6 +13,7 @@ import {
     resolveExportOptions,
     type SettingInspection,
     type SettingInspector,
+    splitFor,
 } from '../src/export/export-options.js';
 import {
     buildCliArgs,
@@ -73,6 +74,7 @@ describe('readExportSettings', () => {
             headlessFonts: undefined,
             pngScale: undefined,
             msprojStart: undefined,
+            split: undefined,
             width: 0,
         });
     });
@@ -123,6 +125,7 @@ describe('resolveExportOptions', () => {
             headless: false,
             useSystemFonts: false,
             defaultFormat: undefined,
+            split: undefined,
             problems: [],
         });
     });
@@ -468,6 +471,7 @@ describe('buildCliArgs', () => {
         locale: undefined,
         width: undefined,
         nonWorking: undefined,
+        from: undefined,
         until: undefined,
         showLinks: true,
         strict: false,
@@ -486,6 +490,32 @@ describe('buildCliArgs', () => {
                 /--(page-size|orientation|margin|font-sans|font-mono|headless|scale|start)\b/,
             );
         }
+    });
+
+    describe('--from', () => {
+        const withFrom = (format: ExportTarget['format']) =>
+            buildCliArgs(target(format), 'plan.nowline', `out.${format}`, UNSET, {
+                ...RESOLVED,
+                from: new Date(Date.UTC(2026, 6, 1)),
+            });
+
+        it('passes the resolved start bound to every drawn format', () => {
+            for (const format of ['svg', 'png', 'pdf', 'pptx', 'html'] as const) {
+                expect(withFrom(format), format).toEqual(
+                    expect.arrayContaining(['--from', '2026-07-01']),
+                );
+            }
+        });
+
+        it('leaves it off the formats the CLI refuses it for', () => {
+            for (const format of ['xlsx', 'msproj', 'mermaid', 'json'] as const) {
+                expect(withFrom(format), format).not.toContain('--from');
+            }
+        });
+
+        it('passes nothing when no start bound is set', () => {
+            expect(args('svg', UNSET)).not.toContain('--from');
+        });
     });
 
     describe('--until', () => {
@@ -660,5 +690,144 @@ describe('buildCliArgs', () => {
             expect.arrayContaining(['--start', '2026-03-02']),
         );
         expect(args('pdf', { ...UNSET, msprojStart: '2026-03-02' })).not.toContain('--start');
+    });
+});
+
+describe('nowline.export.split', () => {
+    const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+    const DATES = [day('2027-05-01'), day('2027-09-01')];
+    const inspectWith =
+        (values: Record<string, unknown>): SettingInspector =>
+        <T>(key: string) =>
+            key in values
+                ? ({ globalValue: values[key] } as SettingInspection<T>)
+                : ({ defaultValue: [] } as unknown as SettingInspection<T>);
+
+    it('reads an array setting as the comma-separated string the CLI takes', () => {
+        expect(readExportSettings(inspectWith({ split: ['2027-05-01', '2027-09-01'] })).split).toBe(
+            '2027-05-01,2027-09-01',
+        );
+        expect(readExportSettings(inspectWith({ split: '2027-05-01, 2027-09-01' })).split).toBe(
+            '2027-05-01, 2027-09-01',
+        );
+    });
+
+    it('counts an empty string, an empty list and an untouched default as unset', () => {
+        for (const split of ['', '  ', []]) {
+            expect(readExportSettings(inspectWith({ split })).split).toBeUndefined();
+        }
+        expect(readExportSettings(inspectWith({})).split).toBeUndefined();
+    });
+
+    it('resolves to UTC midnight dates, from the setting as a list or a string', () => {
+        for (const split of ['2027-05-01,2027-09-01', '2027-05-01, 2027-09-01']) {
+            const options = resolveExportOptions({ settings: { ...UNSET, split }, rc: {} });
+            expect(options.split).toEqual(DATES);
+            expect(options.problems).toEqual([]);
+        }
+    });
+
+    it('fills from the rc as a list, a string or a bare date, and the setting wins', () => {
+        expect(
+            resolveExportOptions({ settings: UNSET, rc: { split: ['2027-05-01', '2027-09-01'] } })
+                .split,
+        ).toEqual(DATES);
+        expect(
+            resolveExportOptions({ settings: UNSET, rc: { split: '2027-05-01,2027-09-01' } }).split,
+        ).toEqual(DATES);
+        expect(resolveExportOptions({ settings: UNSET, rc: { split: DATES } }).split).toEqual(
+            DATES,
+        );
+        expect(
+            resolveExportOptions({
+                settings: { ...UNSET, split: '2027-06-01' },
+                rc: { split: ['2027-05-01', '2027-09-01'] },
+            }).split,
+        ).toEqual([day('2027-06-01')]);
+    });
+
+    it('lets `-` clear the file value, as `--split -` does', () => {
+        const options = resolveExportOptions({
+            settings: { ...UNSET, split: '-' },
+            rc: { split: ['2027-05-01'] },
+        });
+        expect(options.split).toBeUndefined();
+        expect(options.problems).toEqual([]);
+    });
+
+    it('reports a bad setting and a bad config key, and leaves the split unset', () => {
+        const setting = resolveExportOptions({ settings: { ...UNSET, split: 'soon' }, rc: {} });
+        expect(setting.split).toBeUndefined();
+        expect(setting.problems.map((p) => p.message)).toEqual([
+            'Invalid nowline.export.split "soon": must be dates YYYY-MM-DD, comma-separated. Using the built-in default instead.',
+        ]);
+        const rc = resolveExportOptions({
+            settings: UNSET,
+            rc: { split: ['2027-05-01', 'later'] },
+            rcPath: '/work/.config/nowline.yaml',
+        });
+        expect(rc.split).toBeUndefined();
+        expect(rc.problems).toEqual([
+            {
+                message:
+                    'Invalid config split "2027-05-01,later": must be dates YYYY-MM-DD, comma-separated. Using the built-in default instead.',
+                file: '/work/.config/nowline.yaml',
+            },
+        ]);
+    });
+
+    it('is read for PDF and PowerPoint only, so a config file can set it and still export SVG', () => {
+        const options = resolveExportOptions({
+            settings: UNSET,
+            rc: { split: ['2027-05-01', '2027-09-01'] },
+        });
+        expect(splitFor(options, 'pdf')).toEqual(DATES);
+        expect(splitFor(options, 'pptx')).toEqual(DATES);
+        for (const format of ['svg', 'png', 'html', 'xlsx', 'msproj', 'mermaid', 'json']) {
+            expect(splitFor(options, format), format).toBeUndefined();
+        }
+    });
+
+    describe('--split for an external CLI', () => {
+        const RESOLVED: ResolvedRenderOptions = {
+            theme: 'light',
+            today: new Date(Date.UTC(2026, 0, 5)),
+            locale: undefined,
+            width: undefined,
+            nonWorking: undefined,
+            from: undefined,
+            until: undefined,
+            showLinks: true,
+            strict: false,
+            assetRoot: undefined,
+            problems: [],
+        };
+        const args = (format: ExportTarget['format'], settings: ExportSettings) =>
+            buildCliArgs(target(format), 'plan.nowline', `out.${format}`, settings, RESOLVED);
+
+        it('passes the setting for PDF and PowerPoint, as it was set', () => {
+            for (const format of ['pdf', 'pptx'] as const) {
+                expect(args(format, { ...UNSET, split: '2027-05-01,2027-09-01' }), format).toEqual(
+                    expect.arrayContaining(['--split', '2027-05-01,2027-09-01']),
+                );
+            }
+        });
+
+        it('leaves it off the formats the CLI refuses it for, and when unset', () => {
+            for (const format of [
+                'svg',
+                'png',
+                'html',
+                'xlsx',
+                'msproj',
+                'mermaid',
+                'json',
+            ] as const) {
+                expect(args(format, { ...UNSET, split: '2027-05-01' }), format).not.toContain(
+                    '--split',
+                );
+            }
+            expect(args('pdf', UNSET)).not.toContain('--split');
+        });
     });
 });

@@ -10,9 +10,11 @@ export type { DiagnosticRow } from '@nowline/browser';
 export {
     applyRenderResult,
     classifyRenderResult,
+    dateToWindowBound,
     nonWorkingOverrideToDisplay,
     nowOverrideToToday,
     themeOverrideToDiagramTheme,
+    windowBoundToDate,
 } from './apply-result.js';
 export {
     __resetPreviewShellStylesheetForTests,
@@ -27,5 +29,6 @@ export {
     type ThemeOverride,
     type ViewBaseline,
     type ViewOptionsOverrides,
+    type WindowBound,
 } from './mount.js';
 export { PREVIEW_SHELL_CSS, VSCODE_THEME_BRIDGE_CSS } from './styles.js';

@@ -11,7 +11,7 @@ import type { Client } from '@modelcontextprotocol/client';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { NO_CONFIG_FILE } from '../src/config-file.js';
 import { InputRequiredError } from '../src/diagnostics.js';
-import { resolveMcpUntil } from '../src/options.js';
+import { resolveMcpWindow } from '../src/options.js';
 import { type Connected, connectEra } from './support/connect.js';
 
 const SOURCE = [
@@ -243,19 +243,19 @@ describe('@nowline/mcp: until from the config file under --root', () => {
     });
 });
 
-describe('resolveMcpUntil', () => {
+describe('resolveMcpWindow until', () => {
     it('is undefined when nothing sets it', () => {
-        expect(resolveMcpUntil('svg', undefined, NO_CONFIG_FILE)).toBeUndefined();
+        expect(resolveMcpWindow('svg', {}, NO_CONFIG_FILE).until).toBeUndefined();
     });
 
     it('reads the day as UTC midnight', () => {
-        expect(resolveMcpUntil('png', '2025-02-14')?.toISOString()).toBe(
+        expect(resolveMcpWindow('png', { until: '2025-02-14' }).until?.toISOString()).toBe(
             '2025-02-14T00:00:00.000Z',
         );
     });
 
     it('throws the shared format message for an explicit date on a format that is not drawn', () => {
-        expect(() => resolveMcpUntil('xlsx', '2025-02-14')).toThrow(InputRequiredError);
+        expect(() => resolveMcpWindow('xlsx', { until: '2025-02-14' })).toThrow(InputRequiredError);
     });
 });
 

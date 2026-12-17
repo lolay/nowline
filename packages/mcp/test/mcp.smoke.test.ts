@@ -20,6 +20,7 @@ import { createMcpServer, PREVIEW_UI_URI } from '../src/server.js';
 import {
     parsePreviewFromArguments,
     parsePreviewFromContent,
+    toFromDate,
     toNonWorkingOverride,
     toNowOverride,
     toUntilDate,
@@ -2134,6 +2135,24 @@ for (const era of ERAS) {
                 expect(
                     parsePreviewFromArguments({ source: NW_PLAIN, until: 7 })?.until,
                 ).toBeUndefined();
+            });
+
+            it('parsePreviewFromArguments waits for the result when from is a date, and drops "-" or anything else', () => {
+                expect(
+                    parsePreviewFromArguments({ source: NW_PLAIN, from: '2026-02-20' }),
+                ).toBeUndefined();
+                expect(
+                    parsePreviewFromArguments({ source: NW_PLAIN, from: '-' })?.from,
+                ).toBeUndefined();
+                expect(
+                    parsePreviewFromArguments({ source: NW_PLAIN, from: 7 })?.from,
+                ).toBeUndefined();
+            });
+
+            it('toFromDate reads a payload from as UTC midnight', () => {
+                expect(toFromDate('2026-02-20')?.toISOString()).toBe('2026-02-20T00:00:00.000Z');
+                expect(toFromDate(undefined)).toBeUndefined();
+                expect(toFromDate('soon')).toBeUndefined();
             });
 
             it('toUntilDate reads a payload until as UTC midnight', () => {

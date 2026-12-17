@@ -17,6 +17,11 @@ export interface PreviewPayload {
     nonWorking?: 'hide' | 'show';
     locale?: string;
     /**
+     * The start bound, `YYYY-MM-DD` (specs/render-from.md): the server resolves
+     * it from the argument and the config file's `from:`.
+     */
+    from?: string;
+    /**
      * The cutoff, `YYYY-MM-DD` (specs/render-cutoff.md): the server resolves it
      * from the argument and the config file's `until:`.
      */
@@ -55,6 +60,11 @@ export function parsePreviewFromContent(
  * when the caller passed `path:` instead, the file can't be read in the iframe,
  * so we return undefined and wait for `ontoolresult` (which carries the
  * server-resolved `source`). Locale mirrors the server default (`en-US`).
+ *
+ * A call with a start bound (`from` other than the clearing `-`) waits for the
+ * result too: only the server knows the roadmap's end, so only it can tell a
+ * `from` after the end or after `until` from a good one. The tool refuses a
+ * bad one, and the preview must not draw an error beside a refused call.
  */
 export function parsePreviewFromArguments(
     args: Record<string, unknown> | undefined,
@@ -63,6 +73,7 @@ export function parsePreviewFromArguments(
     // A `timezone` without a `now` names a date only the server can resolve;
     // wait for the result payload, which carries it.
     if (typeof args.timezone === 'string' && typeof args.now !== 'string') return undefined;
+    if (args.from !== undefined && args.from !== '-') return undefined;
     return {
         source: args.source,
         theme: typeof args.theme === 'string' ? args.theme : undefined,
@@ -71,8 +82,8 @@ export function parsePreviewFromArguments(
         nonWorking:
             args.nonWorking === 'hide' || args.nonWorking === 'show' ? args.nonWorking : undefined,
         locale: 'en-US',
-        // A date only; `-` (clear the config value) and an omitted argument
-        // leave it unset here, and the result payload carries the config's.
+        // `from` is unset here: an omitted argument or `-` (clear the config
+        // value) leaves it to the result payload, which carries the config's.
         until:
             typeof args.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(args.until)
                 ? args.until
@@ -87,6 +98,13 @@ export function parsePreviewFromArguments(
 export function toUntilDate(until: unknown): Date | undefined {
     if (typeof until !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(until)) return undefined;
     const date = new Date(`${until}T00:00:00Z`);
+    return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+/** The start bound a payload asks the preview to render with (UTC midnight), or undefined. */
+export function toFromDate(from: unknown): Date | undefined {
+    if (typeof from !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(from)) return undefined;
+    const date = new Date(`${from}T00:00:00Z`);
     return Number.isNaN(date.getTime()) ? undefined : date;
 }
 

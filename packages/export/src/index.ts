@@ -32,12 +32,14 @@ import {
     type ResolvedFontPair,
 } from '@nowline/export-core';
 import {
-    type CutoffBeforeStartError,
+    CutoffBeforeStartError,
     type NonWorkingDisplay,
     type PagePlan,
     type PositionedRoadmap,
     type PositionedTrackChild,
     paginate,
+    StartBoundAfterCutoffError,
+    StartBoundAfterEndError,
     type ThemeName,
 } from '@nowline/layout';
 import {
@@ -63,6 +65,8 @@ export {
     normalizeZone,
     type ResolveTodayOptions,
     resolveToday,
+    StartBoundAfterCutoffError,
+    StartBoundAfterEndError,
     TimezoneError,
 } from '@nowline/layout';
 export type { StagedRoadmap, StageResult } from '@nowline/renderer';
@@ -100,15 +104,52 @@ export type ExportFormat =
     | 'pptx';
 
 /**
- * The formats that draw the chart, so the ones `RenderInputs.until` applies
- * to (specs/render-cutoff.md D5). The others carry the schedule or the
- * source, not a view, and refuse it.
+ * The formats that draw the chart, so the ones `RenderInputs.from` and
+ * `RenderInputs.until` apply to (specs/render-cutoff.md D5,
+ * specs/render-from.md D7). The others carry the schedule or the source, not
+ * a view, and refuse them.
  */
-export const UNTIL_FORMATS: readonly ExportFormat[] = ['svg', 'png', 'pdf', 'pptx', 'html'];
+export const WINDOW_FORMATS: readonly ExportFormat[] = ['svg', 'png', 'pdf', 'pptx', 'html'];
+
+/** The old name of {@link WINDOW_FORMATS}, kept while its readers move. */
+export const UNTIL_FORMATS: readonly ExportFormat[] = WINDOW_FORMATS;
+
+/**
+ * How a sentence names the bounds it is about: the CLI flags by default
+ * (`--from`), or the config key where the value came from the config file
+ * (`config from`), as a surface that knows the source words it.
+ */
+export interface WindowBoundNames {
+    from?: string;
+    until?: string;
+}
 
 /** The cutoff-before-start error as a sentence without a lead: each surface adds its own. */
-export function describeCutoffBeforeStart(err: CutoffBeforeStartError): string {
-    return `--until ${isoDay(err.until)} is before the roadmap's start, ${isoDay(err.start)}`;
+export function describeCutoffBeforeStart(
+    err: CutoffBeforeStartError,
+    names: WindowBoundNames = {},
+): string {
+    return `${names.until ?? '--until'} ${isoDay(err.until)} is before the roadmap's start, ${isoDay(err.start)}`;
+}
+
+/**
+ * The start bound after the axis's end, as a sentence without a lead
+ * (specs/render-from.md D8): `--from 2028-03-01 is after the roadmap's end,
+ * 2027-12-31`. `err.end` is the last day of the uncut axis, inclusive.
+ */
+export function describeStartBoundAfterEnd(
+    err: StartBoundAfterEndError,
+    names: WindowBoundNames = {},
+): string {
+    return `${names.from ?? '--from'} ${isoDay(err.from)} is after the roadmap's end, ${isoDay(err.end)}`;
+}
+
+/** The start bound after the cutoff, as a sentence without a lead: `--from 2027-07-01 is after --until 2027-06-30`. */
+export function describeStartBoundAfterCutoff(
+    err: StartBoundAfterCutoffError,
+    names: WindowBoundNames = {},
+): string {
+    return `${names.from ?? '--from'} ${isoDay(err.from)} is after ${names.until ?? '--until'} ${isoDay(err.until)}`;
 }
 
 function isoDay(date: Date): string {
@@ -116,18 +157,134 @@ function isoDay(date: Date): string {
 }
 
 /** `svg, png, pdf, pptx and html`: the drawn formats as prose. */
-function untilFormatList(): string {
-    return `${UNTIL_FORMATS.slice(0, -1).join(', ')} and ${UNTIL_FORMATS[UNTIL_FORMATS.length - 1]}`;
+function windowFormatList(): string {
+    return `${WINDOW_FORMATS.slice(0, -1).join(', ')} and ${WINDOW_FORMATS[WINDOW_FORMATS.length - 1]}`;
+}
+
+/** `--from` or `--until` is for the drawn formats; `format` isn't one. */
+export function windowFormatMessage(option: 'from' | 'until', format: string): string {
+    return `--${option} applies to ${windowFormatList()}, not ${format}.`;
 }
 
 /** `--until` is for the drawn formats; `format` isn't one. */
 export function untilFormatMessage(format: string): string {
-    return `--until applies to ${untilFormatList()}, not ${format}.`;
+    return windowFormatMessage('until', format);
 }
 
-function checkUntilFormat(format: ExportFormat, inputs: RenderInputs): void {
-    if (inputs.until !== undefined && !UNTIL_FORMATS.includes(format)) {
-        throw new TypeError(`@nowline/export: ${untilFormatMessage(format)}`);
+/** The formats whose pages can hold several windows (specs/render-from.md D11). */
+const PAGED_WINDOW_FORMATS: readonly ExportFormat[] = ['pdf', 'pptx'];
+
+/** The formats `RenderInputs.split` applies to: the ones that hold pages (specs/render-from.md D12). */
+export const SPLIT_FORMATS: readonly ExportFormat[] = PAGED_WINDOW_FORMATS;
+
+/** `--split` is for the formats that hold pages; `format` isn't one. */
+export function splitFormatMessage(format: string): string {
+    return `--split applies to pdf and pptx, not ${format}.`;
+}
+
+/**
+ * A `split` that cannot make its pieces (specs/render-from.md D12): dates out of
+ * order, a `from` or `until` that leaves a piece empty, a date outside the
+ * axis. `sentence` is the message without a lead (`--split dates must be
+ * ascending with no repeats; 2027-05-01 follows 2027-09-01`): each surface
+ * adds its own.
+ */
+export class SplitError extends Error {
+    constructor(readonly sentence: string) {
+        super(`@nowline/export: ${sentence}`);
+        this.name = 'SplitError';
+    }
+}
+
+function checkWindowFormat(
+    format: ExportFormat,
+    inputs: RenderInputs,
+    windows?: readonly RenderWindow[],
+): void {
+    const bounded = (key: 'from' | 'until'): boolean =>
+        inputs[key] !== undefined || (windows?.some((w) => w[key] !== undefined) ?? false);
+    for (const option of ['from', 'until'] as const) {
+        if (bounded(option) && !WINDOW_FORMATS.includes(format)) {
+            throw new TypeError(`@nowline/export: ${windowFormatMessage(option, format)}`);
+        }
+    }
+    if (inputs.split?.length && !SPLIT_FORMATS.includes(format)) {
+        throw new TypeError(`@nowline/export: ${splitFormatMessage(format)}`);
+    }
+    if (windows && windows.length > 1 && !PAGED_WINDOW_FORMATS.includes(format)) {
+        throw new TypeError(
+            `@nowline/export: several windows fill the pages of pdf and pptx, not ${format}.`,
+        );
+    }
+}
+
+function utcDayMs(date: Date): number {
+    return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The pieces of a `split`, as windows (specs/render-from.md D12). Each date
+ * is the first day of a new piece, so the pieces are `[from, s1 - 1]`,
+ * `[s1, s2 - 1]`, ..., `[sN, until]`; an unset `from` or `until` is the
+ * axis's natural start or end. The dates are not validated here
+ * ({@link checkSplit} does that).
+ */
+export function splitWindows(split: readonly Date[], bounds: RenderWindow = {}): RenderWindow[] {
+    const dayBefore = (date: Date): Date => new Date(utcDayMs(date) - DAY_MS);
+    const starts = [bounds.from, ...split.map((date) => new Date(utcDayMs(date)))];
+    return starts.map((from, i) => ({
+        ...(from ? { from } : {}),
+        ...(i < split.length
+            ? { until: dayBefore(split[i]) }
+            : bounds.until
+              ? { until: bounds.until }
+              : {}),
+    }));
+}
+
+/**
+ * The checks on `split` that need no layout (specs/render-from.md D12): the
+ * dates ascend with no repeats, `from` is before the first and `until` on or
+ * after the last, so no piece is empty. Throws {@link SplitError}.
+ */
+function checkSplit(inputs: RenderInputs): void {
+    const split = inputs.split;
+    if (!split?.length) return;
+    for (const date of split) {
+        if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+            throw new TypeError('@nowline/export: inputs.split must hold Dates.');
+        }
+    }
+    for (let i = 1; i < split.length; i++) {
+        if (utcDayMs(split[i]) <= utcDayMs(split[i - 1])) {
+            throw new SplitError(
+                `--split dates must be ascending with no repeats; ${isoDay(split[i])} follows ${isoDay(split[i - 1])}`,
+            );
+        }
+    }
+    if (inputs.from && utcDayMs(inputs.from) >= utcDayMs(split[0])) {
+        throw new SplitError(
+            `--from ${isoDay(inputs.from)} must be before the first --split date, ${isoDay(split[0])}`,
+        );
+    }
+    const last = split[split.length - 1];
+    if (inputs.until && utcDayMs(inputs.until) < utcDayMs(last)) {
+        throw new SplitError(
+            `--until ${isoDay(inputs.until)} must be on or after the last --split date, ${isoDay(last)}`,
+        );
+    }
+}
+
+/**
+ * A window that holds no day: the start bound after the cutoff. Checked before
+ * parsing and layout so MCP, VS Code and the embed get the typed error without
+ * the work; layout checks it again as its last line.
+ */
+function checkWindowOrder(window: RenderWindow): void {
+    if (window.from && window.until && utcDayMs(window.from) > utcDayMs(window.until)) {
+        throw new StartBoundAfterCutoffError(window.from, window.until);
     }
 }
 
@@ -190,10 +347,33 @@ export interface RenderInputs {
      * drawn). The whole roadmap is scheduled and laid out, then what falls
      * past the date is left out and what crosses it is clipped
      * (specs/render-cutoff.md). Only the drawn formats take it
-     * ({@link UNTIL_FORMATS}); the others throw. A date before the roadmap's
+     * ({@link WINDOW_FORMATS}); the others throw. A date before the roadmap's
      * start throws `CutoffBeforeStartError`.
      */
     until?: Date;
+    /**
+     * Start a drawn render at this date (UTC midnight; inclusive: the first
+     * day drawn). The whole roadmap is scheduled and laid out, then what
+     * lies wholly before the date is left out and what crosses it is clipped
+     * (specs/render-from.md). Beside `until` it makes a window. Only the
+     * drawn formats take it ({@link WINDOW_FORMATS}); the others throw. A
+     * date after `until` throws `StartBoundAfterCutoffError`, one after the
+     * roadmap's end `StartBoundAfterEndError`; on or before the roadmap's
+     * start it changes nothing.
+     */
+    from?: Date;
+    /**
+     * Split a pdf or pptx render into pieces in one file
+     * (specs/render-from.md D12): each date is the first day of a new piece,
+     * so `[2027-05-01, 2027-09-01]` makes the pieces up to April 30, May 1 to
+     * August 31, and September 1 on, each starting a new page or slide at one
+     * shared scale. `from` and `until` bound the whole set. The dates ascend
+     * with no repeats, `from` is before the first and `until` on or after the
+     * last; one that breaks a rule, or lies outside the axis, throws
+     * {@link SplitError}. Only `exportDocument` takes it (staging is per
+     * piece), and only pdf and pptx; the others throw. Not with `windows`.
+     */
+    split?: readonly Date[];
     /** Drop `<a>` links from the rendered SVG. */
     noLinks?: boolean;
     /** Treat render warnings (e.g. missing assets) as hard errors. */
@@ -255,6 +435,26 @@ export interface RenderInputs {
      * this is not called.
      */
     onWarning?: (message: string) => void;
+}
+
+/**
+ * One window of a drawn render: the bounds `RenderInputs.from` and
+ * `RenderInputs.until` give, as a value. A paged export (pdf, pptx) takes a
+ * list of them and draws each as its own pages under one scale
+ * (specs/render-from.md D11); `split` passes the pieces. Named for the
+ * render, not the DOM's `Window`.
+ */
+export interface RenderWindow {
+    /** The first day drawn (UTC midnight); unset: the axis's natural start. */
+    from?: Date;
+    /** The last day drawn (UTC midnight); unset: the axis's natural end. */
+    until?: Date;
+    /**
+     * Lay this window out at this density, in px per day, instead of fitting
+     * it to `width`. The pieces of a `split` share one, so a week is as wide in
+     * every piece. Unset: the natural density, shrunk to fit `width`.
+     */
+    pixelsPerDay?: number;
 }
 
 // ---- Langium services singleton -----------------------------------------------
@@ -324,9 +524,23 @@ function checkHostAndInputs(host: HostEnv, inputs: RenderInputs): void {
             `@nowline/export: inputs.minTextSize must be a number of points from ${MIN_TEXT_SIZE_RANGE_PT.min} to ${MIN_TEXT_SIZE_RANGE_PT.max}.`,
         );
     }
+    checkWindowOrder(inputs);
+    checkSplit(inputs);
 }
 
-const STAGE_LAYOUT_KEYS = ['theme', 'today', 'width', 'locale', 'nonWorking', 'until'] as const;
+const STAGE_LAYOUT_KEYS = [
+    'theme',
+    'today',
+    'width',
+    'locale',
+    'nonWorking',
+    'until',
+    'from',
+    'pixelsPerDay',
+] as const;
+
+/** `RenderInputs` as one window's layout takes them: with the window's own density. */
+type WindowInputs = RenderInputs & { pixelsPerDay?: number };
 
 function sameLayoutValue(a: StageLayout[keyof StageLayout], b: unknown): boolean {
     if (a instanceof Date || b instanceof Date) {
@@ -336,7 +550,7 @@ function sameLayoutValue(a: StageLayout[keyof StageLayout], b: unknown): boolean
 }
 
 /** A stage laid out with other options would export a different chart than `inputs` asks for. */
-function checkStageMatches(stage: StagedRoadmap, inputs: RenderInputs): void {
+function checkStageMatches(stage: StagedRoadmap, inputs: WindowInputs): void {
     for (const key of STAGE_LAYOUT_KEYS) {
         if (!sameLayoutValue(stage.layout[key], inputs[key])) {
             throw new Error(
@@ -386,6 +600,7 @@ export function stageForExport(
     host: HostEnv,
     options: StageForExportOptions = {},
 ): Promise<StageResult> {
+    checkWindowOrder(inputs);
     return stageRoadmap({
         source,
         sourcePath: inputs.sourcePath,
@@ -404,6 +619,15 @@ export function stageForExport(
  * reach `onWarning` (or throw under `strict`). Returns the staged roadmap.
  */
 export function acceptStagedRoadmap(stage: StageResult, inputs: RenderInputs): StagedRoadmap {
+    return acceptStaged(stage, inputs, cutsEverythingNotice);
+}
+
+/** {@link acceptStagedRoadmap} with its own notice about the stage (a split's piece words its own). */
+function acceptStaged(
+    stage: StageResult,
+    inputs: RenderInputs,
+    noticeOf: (stage: StagedRoadmap) => string | undefined,
+): StagedRoadmap {
     if (stage.kind === 'invalid') {
         throw new Error(
             `@nowline/export: validation errors in ${inputs.sourcePath}: ${errorMessages(stage.diagnostics).join('; ')}`,
@@ -429,7 +653,7 @@ export function acceptStagedRoadmap(stage: StageResult, inputs: RenderInputs): S
         );
     }
     for (const msg of stage.warnings) inputs.onWarning?.(msg);
-    const notice = cutsEverythingNotice(stage);
+    const notice = noticeOf(stage);
     if (notice) inputs.onNotice?.(notice);
 
     return stage;
@@ -444,21 +668,38 @@ function hasItemInLanes(lanes: PositionedRoadmap['swimlanes']): boolean {
     return lanes.some((lane) => hasItem(lane.children) || hasItemInLanes(lane.nested));
 }
 
+/** A roadmap that has items, of which the stage draws none. */
+function drawsNoItem(stage: StagedRoadmap): boolean {
+    if (stage.schedule.items.size === 0) return false;
+    if (hasItemInLanes(stage.model.swimlanes)) return false;
+    return !stage.model.includes.some((region) => hasItemInLanes(region.nestedSwimlanes));
+}
+
 /**
- * The notice for a cutoff on or after the roadmap's start but before every
- * item's start, which leaves only the axis and the lanes
- * (specs/render-cutoff.md D6); undefined otherwise. Layout doesn't report it,
- * so it is derived from the cut model: a cut, and no item drawn, for a roadmap
- * that has items. It is a notice, not a warning, so `strict` leaves it alone.
+ * The notice for a window that leaves out every item, which leaves only the
+ * axis and the lanes (specs/render-cutoff.md D6, specs/render-from.md D8):
+ * a cutoff on or after the roadmap's start but before every item's start,
+ * a start bound after every item's end, or both bounds together; undefined
+ * otherwise. Layout doesn't report it, so it is derived from the cut model:
+ * a cut, and no item drawn, for a roadmap that has items. With both bounds
+ * one notice names both, so it never doubles up. It is a notice, not a
+ * warning, so `strict` leaves it alone.
  */
 export function cutsEverythingNotice(stage: StagedRoadmap): string | undefined {
-    const cut = stage.model.cut;
-    if (!cut || stage.schedule.items.size === 0) return undefined;
-    if (hasItemInLanes(stage.model.swimlanes)) return undefined;
-    if (stage.model.includes.some((region) => hasItemInLanes(region.nestedSwimlanes))) {
-        return undefined;
+    const left = stage.model.cut?.left;
+    const right = stage.model.cut?.right;
+    if (!left && !right) return undefined;
+    if (!drawsNoItem(stage)) return undefined;
+    if (left && right) {
+        return `--from ${isoDay(left.date)} and --until ${isoDay(right.date)} leave out every item; only the axis and lanes are drawn.`;
     }
-    return `--until ${isoDay(cut.date)} is before every item's start; only the axis and lanes are drawn.`;
+    if (left) {
+        return `--from ${isoDay(left.date)} is after every item's end; only the axis and lanes are drawn.`;
+    }
+    if (right) {
+        return `--until ${isoDay(right.date)} is before every item's start; only the axis and lanes are drawn.`;
+    }
+    return undefined;
 }
 
 /** Stage `source` and map the result to the kernel's contract. */
@@ -534,41 +775,79 @@ interface PrintableArea {
     printableHeightPt: number;
 }
 
+/** What {@link planPagedExport} decides for a paged export. */
+interface PagedExportPlan {
+    /** The one scale every page of every window draws at. */
+    scale: number;
+    /** One page plan per window, in window order. */
+    plans: PagePlan[];
+}
+
 /**
  * Choose the pages of a paged export (D6): `planPages` picks the scale and
  * whether to split, `paginate` cuts the model. Its notices reach `onNotice`.
  * Null: one page, exactly as a single-page export.
+ *
+ * `stages` is one laid-out window each, in window order (specs/render-from.md
+ * D11). Each window is planned on its own, then all of them share the
+ * smallest scale any of them needs, so a week is the same width on every
+ * page of the file and text never shrinks below the floor; each is paginated
+ * at that scale's page height. One window is the single-page export it always
+ * was: null when it needs no split. Several windows always make pages (at
+ * least one each), so the result is never null; `split: false` (a PDF that
+ * may not split) keeps each window to one page at the shared fit.
  */
 function planPagedExport(
-    stage: StagedRoadmap,
+    stages: readonly StagedRoadmap[],
     inputs: RenderInputs,
     format: PagedFormat,
     area: PrintableArea,
-): { scale: number; plan: PagePlan } | null {
-    const model = stage.model;
-    const result = planPages({
-        format,
-        contentWidthPx: model.width,
-        contentHeightPx: model.height,
-        printableWidthPt: area.printableWidthPt,
-        printableHeightPt: area.printableHeightPt,
-        ptPerPx: format === 'pdf' ? 1 : 0.75,
-        maxScale: format === 'pdf' ? 1 : undefined,
-        split: true,
-        floorPt: inputs.minTextSize,
-        // The scale search counts with the footnote panel as one block, so the
-        // footnotes never move the text size (m4.20 D7); the flow below only
-        // places entries once the scale is chosen.
-        countPages: (pageHeightPx) =>
-            paginate(model, { pageHeightPx, locale: inputs.locale, footnotes: 'block' }).pages
-                .length,
+    split = true,
+): PagedExportPlan | null {
+    const ptPerPx = format === 'pdf' ? 1 : 0.75;
+    const results = stages.map((stage) => {
+        const model = stage.model;
+        return planPages({
+            format,
+            contentWidthPx: model.width,
+            contentHeightPx: model.height,
+            printableWidthPt: area.printableWidthPt,
+            printableHeightPt: area.printableHeightPt,
+            ptPerPx,
+            maxScale: format === 'pdf' ? 1 : undefined,
+            split,
+            floorPt: inputs.minTextSize,
+            // The scale search counts with the footnote panel as one block, so the
+            // footnotes never move the text size (m4.20 D7); the flow below only
+            // places entries once the scale is chosen.
+            countPages: (pageHeightPx) =>
+                paginate(model, { pageHeightPx, locale: inputs.locale, footnotes: 'block' }).pages
+                    .length,
+        });
     });
-    for (const notice of result.notices) inputs.onNotice?.(notice);
-    if (!result.split) return null;
-    const plan = paginate(model, { pageHeightPx: result.pageHeightPx, locale: inputs.locale });
-    if (plan.pages.length < 2) return null;
-    for (const notice of plan.notices) inputs.onNotice?.(`${format}: ${notice}`);
-    return { scale: result.scale, plan };
+    const planNotices = results.flatMap((result) => result.notices);
+    for (const notice of stages.length > 1 ? new Set(planNotices) : planNotices) {
+        inputs.onNotice?.(notice);
+    }
+    if (stages.length === 1) {
+        const [result] = results;
+        if (!result.split) return null;
+        const plan = paginate(stages[0].model, {
+            pageHeightPx: result.pageHeightPx,
+            locale: inputs.locale,
+        });
+        if (plan.pages.length < 2) return null;
+        for (const notice of plan.notices) inputs.onNotice?.(`${format}: ${notice}`);
+        return { scale: result.scale, plans: [plan] };
+    }
+    const scale = Math.min(...results.map((result) => result.scale));
+    const pageHeightPx = area.printableHeightPt / (scale * ptPerPx);
+    const plans = stages.map((stage) =>
+        paginate(stage.model, { pageHeightPx, locale: inputs.locale }),
+    );
+    const pageNotices = plans.flatMap((plan) => plan.notices.map((n) => `${format}: ${n}`));
+    for (const notice of new Set(pageNotices)) inputs.onNotice?.(notice);
+    return { scale, plans };
 }
 
 // ---- Text encoding -----------------------------------------------------------
@@ -590,30 +869,167 @@ function toUtf8(text: string): Uint8Array {
  * bytes; binary formats (png / pdf / xlsx / pptx) as their native bytes. Returning
  * Uint8Array for every format keeps the determinism gate able to `sha256` one
  * value per (fixture, format).
+ *
+ * `windows` is the paged formats' list of windows (specs/render-from.md D11):
+ * each is laid out with its own `from` and `until`, and their pages follow in
+ * order in one pdf or pptx under one scale. Omitted, the one window is
+ * `inputs.from` and `inputs.until`, as always; several windows are for pdf
+ * and pptx only, and each window's bounds replace the inputs' for its stage.
  */
 export async function exportDocument(
     source: string,
     format: ExportFormat,
     inputs: RenderInputs,
     host: HostEnv,
+    windows?: readonly RenderWindow[],
 ): Promise<Uint8Array> {
     if (typeof source !== 'string') {
         throw new TypeError('@nowline/export: source must be a string.');
     }
     checkHostAndInputs(host, inputs);
-    checkUntilFormat(format, inputs);
-    const stage = await stageDocument(source, inputs, host);
-    return exportStaged(stage, format, inputs, host);
+    checkWindowFormat(format, inputs, windows);
+    if (inputs.split?.length) {
+        if (windows) {
+            throw new TypeError(
+                '@nowline/export: inputs.split and windows both say how to cut the pieces; give one.',
+            );
+        }
+        const pieces = await stageSplitPieces(source, inputs, host);
+        return exportStagedWindows(pieces.stages, format, inputs, host, pieces.windows);
+    }
+    if (!windows) {
+        const stage = await stageDocument(source, inputs, host);
+        return exportStaged(stage, format, inputs, host);
+    }
+    if (windows.length === 0) {
+        throw new TypeError('@nowline/export: windows must hold at least one window.');
+    }
+    windows.forEach(checkWindowOrder);
+    // One logo, one warning: every window stages the same source.
+    const seen = new Set<string>();
+    const staging: RenderInputs = {
+        ...inputs,
+        onWarning: (message) => {
+            if (seen.has(message)) return;
+            seen.add(message);
+            inputs.onWarning?.(message);
+        },
+    };
+    const stages: StagedRoadmap[] = [];
+    for (const window of windows) {
+        stages.push(await stageDocument(source, windowInputs(staging, window), host));
+    }
+    return exportStagedWindows(stages, format, inputs, host, windows);
+}
+
+/**
+ * Stage the pieces of `inputs.split` (specs/render-from.md D12): one stage per
+ * piece, all at one pixels-per-day, the one the longest piece needs to fit
+ * `width` (the natural density without it), so a week is as wide in every
+ * piece. Without `width` every piece's natural density is the same and each is
+ * staged once; with it the pieces are staged to measure, and those wider than
+ * the smallest are staged again at it. Layout's typed errors that name a split
+ * date come back as {@link SplitError}; a piece with no items is a notice.
+ */
+async function stageSplitPieces(
+    source: string,
+    inputs: RenderInputs,
+    host: HostEnv,
+): Promise<{ stages: StagedRoadmap[]; windows: RenderWindow[] }> {
+    const split = inputs.split ?? [];
+    const windows = splitWindows(split, { from: inputs.from, until: inputs.until });
+    // One logo, one warning: every piece stages the same source.
+    const seen = new Set<string>();
+    const staging: RenderInputs = {
+        ...inputs,
+        onWarning: (message) => {
+            if (seen.has(message)) return;
+            seen.add(message);
+            inputs.onWarning?.(message);
+        },
+    };
+    const stageAt = async (index: number, pixelsPerDay?: number): Promise<StageResult> => {
+        try {
+            return await stageForExport(
+                source,
+                windowInputs(staging, { ...windows[index], pixelsPerDay }),
+                host,
+            );
+        } catch (err) {
+            throw pieceError(err, index, split);
+        }
+    };
+    const measured: StageResult[] = [];
+    for (let i = 0; i < windows.length; i++) measured.push(await stageAt(i));
+
+    // A piece that doesn't stage (a source error) throws here as it does unsplit.
+    const staged = measured.map((result) =>
+        result.kind === 'staged' ? result : acceptStagedRoadmap(result, staging),
+    );
+    const shared = Math.min(...staged.map((stage) => stage.model.timeline.pixelsPerDay));
+    const finals: StageResult[] = [];
+    for (let i = 0; i < staged.length; i++) {
+        const density = staged[i].model.timeline.pixelsPerDay;
+        if (density === shared) {
+            finals.push(staged[i]);
+        } else {
+            finals.push(await stageAt(i, shared));
+        }
+    }
+    const stages = finals.map((result, i) =>
+        acceptStaged(result, staging, (stage) => pieceNotice(stage, windows[i])),
+    );
+    return {
+        stages,
+        windows: windows.map((window, i) =>
+            stages[i].layout.pixelsPerDay === undefined
+                ? window
+                : { ...window, pixelsPerDay: stages[i].layout.pixelsPerDay },
+        ),
+    };
+}
+
+/** A typed layout error on a piece's bound, in the words of the `split` date that made it. */
+function pieceError(err: unknown, index: number, split: readonly Date[]): unknown {
+    if (err instanceof StartBoundAfterEndError && index > 0) {
+        return new SplitError(
+            `--split ${isoDay(err.from)} is after the roadmap's end, ${isoDay(err.end)}`,
+        );
+    }
+    if (err instanceof CutoffBeforeStartError && index === 0) {
+        return new SplitError(
+            `--split ${isoDay(split[0])} is on or before the roadmap's start, ${isoDay(err.start)}`,
+        );
+    }
+    return err;
+}
+
+/** The notice for a piece that draws no item: its window, as `--split` named it. */
+function pieceNotice(stage: StagedRoadmap, window: RenderWindow): string | undefined {
+    if (!drawsNoItem(stage)) return undefined;
+    const first = window.from ?? stage.model.timeline.startDate;
+    // The axis's end is exclusive; an unset `until` names the day before it.
+    const last = window.until ?? new Date(utcDayMs(stage.model.timeline.endDate) - DAY_MS);
+    return `--split piece ${isoDay(first)} to ${isoDay(last)} has no items; only the axis and lanes are drawn.`;
+}
+
+function windowInputs(inputs: RenderInputs, window: RenderWindow): WindowInputs {
+    return {
+        ...inputs,
+        from: window.from,
+        until: window.until,
+        pixelsPerDay: window.pixelsPerDay,
+    };
 }
 
 /**
  * Export a roadmap the caller already staged with `stageRoadmap`, so a
  * surface that stages once (for diagnostics or layout insights) does not
  * parse and lay out again. The stage must have been laid out with the same
- * theme, today, width, locale and non-working display as `inputs`; a
- * mismatch throws. The caller owns the stage's own errors and warnings
- * (`exportDocument` maps them to the kernel's contract first); this applies
- * `noLinks`, `strict` and `onWarning` to the render only.
+ * theme, today, width, locale, non-working display, cutoff and start bound as
+ * `inputs`; a mismatch throws. The caller owns the stage's own errors and
+ * warnings (`exportDocument` maps them to the kernel's contract first); this
+ * applies `noLinks`, `strict` and `onWarning` to the render only.
  *
  * The SVG is rendered only for the formats that use it (svg, html, pptx, png, pdf).
  */
@@ -623,14 +1039,67 @@ export async function exportStaged(
     inputs: RenderInputs,
     host: HostEnv,
 ): Promise<Uint8Array> {
+    return exportStagedWindows([stage], format, inputs, host);
+}
+
+/**
+ * {@link exportStaged} for several windows: `stages` holds one laid-out window
+ * each, in window order, and `windows` (default: the one from `inputs.from`
+ * and `inputs.until`) says which bounds each stage was laid out with; a stage
+ * that differs from its window throws, as one that differs from `inputs` does
+ * in `exportStaged`. Several windows are for pdf and pptx: their pages
+ * concatenate in window order into one file, planned together under one scale
+ * (the smallest any window needs; D11), on a page sized from the widest
+ * window. A content-sized page holds one window and refuses several.
+ */
+export async function exportStagedWindows(
+    stages: readonly StagedRoadmap[],
+    format: ExportFormat,
+    inputs: RenderInputs,
+    host: HostEnv,
+    windows: readonly RenderWindow[] = [{ from: inputs.from, until: inputs.until }],
+): Promise<Uint8Array> {
     checkHostAndInputs(host, inputs);
-    checkUntilFormat(format, inputs);
-    checkStageMatches(stage, inputs);
+    checkWindowFormat(format, inputs, windows);
+    if (stages.length === 0 || stages.length !== windows.length) {
+        throw new TypeError(
+            '@nowline/export: exportStagedWindows takes one staged roadmap per window.',
+        );
+    }
+    stages.forEach((staged, i) => {
+        checkStageMatches(staged, windowInputs(inputs, windows[i]));
+    });
+    // The widest window leads: it sets the page's shape, the title and the model
+    // the exporters read; with one window it is that window.
+    const stage = stages.reduce((lead, next) =>
+        next.model.width > lead.model.width ? next : lead,
+    );
 
     const assetResolver = hostAssetResolver(host);
     const portableSvg = (): Promise<string> => renderStaged(stage, inputs, assetResolver);
     const rasterSvg = (fonts: ResolvedFontPair): Promise<string> =>
         renderStaged(stage, inputs, assetResolver, pinnedFamilies(fonts));
+    /**
+     * Every window's SVGs in window order: a window that fits one page draws as the
+     * single render it is, a taller one as its pages.
+     */
+    const windowSvgs = async (
+        paged: PagedExportPlan,
+        fontFamilies?: FontFamilies,
+    ): Promise<string[]> => {
+        const svgs: string[] = [];
+        for (const [i, staged] of stages.entries()) {
+            const plan = paged.plans[i];
+            if (plan.pages.length < 2) {
+                svgs.push(await renderStaged(staged, inputs, assetResolver, fontFamilies));
+            } else {
+                svgs.push(
+                    ...(await renderStagedPages(staged, inputs, assetResolver, fontFamilies, plan)),
+                );
+            }
+        }
+        return svgs;
+    };
     const exportInputs: ExportInputs = {
         model: stage.model,
         ast: stage.ast,
@@ -680,10 +1149,9 @@ export async function exportStaged(
     if (format === 'pptx') {
         const mod = await import('@nowline/export-pptx');
         const area = mod.slideGeometry({ pageSize: inputs.pageSize, margin: inputs.margin });
-        const paged = area ? planPagedExport(stage, inputs, 'pptx', area) : null;
-        const svgs = paged
-            ? await renderStagedPages(stage, inputs, assetResolver, undefined, paged.plan)
-            : [await portableSvg()];
+        if (!area && stages.length > 1) throw contentSizedWindowsError();
+        const paged = area ? planPagedExport(stages, inputs, 'pptx', area) : null;
+        const svgs = paged ? await windowSvgs(paged) : [await portableSvg()];
         return mod.exportPptx(exportInputs, svgs.length === 1 ? svgs[0] : svgs, {
             pagedScale: paged?.scale,
             pageSize: inputs.pageSize,
@@ -714,7 +1182,9 @@ export async function exportStaged(
     }
 
     if (format === 'pdf') {
-        await portableSvg();
+        // The portable render of each window runs first, as for png: its warnings
+        // reach `onWarning` (or throw under strict) before any raster work.
+        for (const staged of stages) await renderStaged(staged, inputs, assetResolver);
         if (!inputs.fonts) {
             throw new TypeError('@nowline/export: inputs.fonts is required for pdf format.');
         }
@@ -726,19 +1196,19 @@ export async function exportStaged(
             orientation: inputs.orientation,
             margin: inputs.margin,
         };
-        let paged: { scale: number; plan: PagePlan } | null = null;
-        if (inputs.pages === 'auto') {
+        let paged: PagedExportPlan | null = null;
+        // Several windows are always paged: each makes at least one page. A PDF that
+        // may not split (`pages: 1`) keeps each window to one page.
+        if (inputs.pages === 'auto' || stages.length > 1) {
             const area = mod.pdfPageGeometry(stage.model, pageOptions);
-            if (!area.page.isContentSized) paged = planPagedExport(stage, inputs, 'pdf', area);
+            if (area.page.isContentSized) {
+                if (stages.length > 1) throw contentSizedWindowsError();
+            } else {
+                paged = planPagedExport(stages, inputs, 'pdf', area, inputs.pages === 'auto');
+            }
         }
         const svgs = paged
-            ? await renderStagedPages(
-                  stage,
-                  inputs,
-                  assetResolver,
-                  pinnedFamilies(inputs.fonts),
-                  paged.plan,
-              )
+            ? await windowSvgs(paged, pinnedFamilies(inputs.fonts))
             : [await rasterSvg(inputs.fonts)];
         const bytes = await mod.exportPdf(exportInputs, svgs.length === 1 ? svgs[0] : svgs, {
             ...pageOptions,
@@ -749,4 +1219,10 @@ export async function exportStaged(
     }
 
     throw new Error(`@nowline/export: unsupported format "${format as string}".`);
+}
+
+function contentSizedWindowsError(): TypeError {
+    return new TypeError(
+        '@nowline/export: a content-sized page holds one window; give several windows a page size.',
+    );
 }

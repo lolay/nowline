@@ -56,9 +56,24 @@ export interface MeasuredRoadmap {
     header: MeasuredHeader;
     /** The node that measured the header; finalize places it (f15). */
     headerNode: HeaderNode;
-    /** The natural axis. f2 keeps `originX` and `ppd` when it extends the scale. */
-    axis: { originX: number; ppd: number; naturalWidth: number; scale: TimeScale };
-    /** The canvas right edge before anything grows it: the natural axis plus a gutter. */
+    /**
+     * The natural axis. f2 keeps `originX` and `ppd` when it extends the
+     * scale. `originX` is where the drawn axis starts; under a start bound
+     * the scale's own origin (`scale.originX`, the natural start's x) lies
+     * `shiftX` left of it, so the start bound falls on `originX`
+     * (specs/render-from.md D4 (a)). `shiftX` is 0 without one.
+     */
+    axis: {
+        originX: number;
+        ppd: number;
+        naturalWidth: number;
+        scale: TimeScale;
+        shiftX: number;
+    };
+    /**
+     * The canvas right edge before anything grows it: the natural axis plus
+     * a gutter (moved left by `axis.shiftX` with it).
+     */
     naturalChartRightX: number;
     bands: HeaderBands;
     /** Ticks and calendar runs for the natural window; f2 refreshes them. */
@@ -167,15 +182,29 @@ export function measureRoadmap(
     // A cutoff inside the natural window fits the width to the visible
     // window, so a cut render still uses the width it was given
     // (specs/render-cutoff.md D3 step 3). Placement keeps the natural window.
+    // A start bound narrows the day count the same way, from the left
+    // (specs/render-from.md D4 step 3).
     const cutoff = window.cutoff?.insideWindow ? window.cutoff : undefined;
-    const ppd = cappedPixelsPerDay({
-        naturalPixelsPerDay: scale.pixelsPerUnit / calendar.daysPerUnit(scale.unit),
-        dayCount: cutoff ? cutoff.timelineDays : timelineDays,
-        chromeWidth: chartLeftX + 2 * GUTTER_PX,
-        maxWidth: options.width,
-    });
+    const bound = window.startBound;
+    // A caller-fixed density (the pieces of a `split` share one) wins over the fit.
+    const ppd =
+        options.pixelsPerDay ??
+        cappedPixelsPerDay({
+            naturalPixelsPerDay: scale.pixelsPerUnit / calendar.daysPerUnit(scale.unit),
+            dayCount: Math.max(
+                1,
+                (cutoff ? cutoff.timelineDays : timelineDays) - (bound?.timelineDays ?? 0),
+            ),
+            chromeWidth: chartLeftX + 2 * GUTTER_PX,
+            maxWidth: options.width,
+        });
     const naturalWidth = timelineDays * ppd;
     const originX = chartLeftX + GUTTER_PX;
+    // Under a start bound the scale's origin moves left by the days before
+    // it, so the bound lands on `originX` and placement lays out the full
+    // roadmap translated left by one constant (specs/render-from.md D4 (a)).
+    const shiftX = bound ? bound.timelineDays * ppd : 0;
+    const scaleOriginX = originX - shiftX;
     const totalChartWidth = naturalWidth;
 
     // Header layout (top → bottom):
@@ -190,7 +219,8 @@ export function measureRoadmap(
         options.today !== undefined &&
         options.today >= startDate &&
         options.today <= endDate &&
-        !(cutoff && options.today > cutoff.until);
+        !(cutoff && options.today > cutoff.until) &&
+        !(bound && options.today < bound.startDate);
     const pillRowHeight = willHaveNowline ? NOW_PILL_HEIGHT_PX : 0;
     // When `timeline-position:bottom` or `header-height:none` is set,
     // the top tick panel collapses to height 0 — the now-pill and
@@ -206,7 +236,7 @@ export function measureRoadmap(
     // marker row band.
     const timeScale = new TimeScale({
         domain: [startDate, endDate],
-        range: [originX, originX + naturalWidth],
+        range: [scaleOriginX, scaleOriginX + naturalWidth],
         calendar,
         nonWorking,
     });
@@ -226,7 +256,7 @@ export function measureRoadmap(
     // pass runs and grow the canvas in finalize. The now-pill doesn't
     // contribute here — `buildNowline` flips it to flag mode whenever a
     // centered pill would clip an edge.
-    const naturalChartRightX = originX + totalChartWidth + GUTTER_PX;
+    const naturalChartRightX = scaleOriginX + totalChartWidth + GUTTER_PX;
 
     // Resolve each date-pinned anchor and milestone's x. Used both for
     // the marker-row pack and for `after:` resolution downstream — an
@@ -256,10 +286,15 @@ export function measureRoadmap(
     // entry packs against
     // the right edge the post-layout canvas growth will give its label.
     const preliminaryEntries = [...datePinnedEntries, ...provisionalRunEntries];
+    // Under a start bound the estimate packs against the uncut chart's left
+    // edge, translated with everything else, so the band and the rows below
+    // it come out as the uncut render's; the final pack (f5) uses the drawn
+    // edge.
+    const packLeftX = chartLeftX - shiftX;
     const packed = packMarkerRow(
         preliminaryEntries,
-        chartLeftX,
-        markerLabelsRightX(preliminaryEntries, chartLeftX, naturalChartRightX, estimateTextWidth),
+        packLeftX,
+        markerLabelsRightX(preliminaryEntries, packLeftX, naturalChartRightX, estimateTextWidth),
         estimateTextWidth,
     );
     const markerRowsCount = hasMarkerEntities ? Math.max(1, packed.rowCount) : 0;
@@ -273,10 +308,10 @@ export function measureRoadmap(
 
     const ticks = buildHeaderTicks(timeScale, scale, calendar, locale);
     const timeline: PositionedTimelineScale = {
-        box: { x: originX, y: timelineY, width: naturalWidth, height: 0 },
+        box: { x: scaleOriginX, y: timelineY, width: naturalWidth, height: 0 },
         ticks,
         pixelsPerDay: ppd,
-        originX,
+        originX: scaleOriginX,
         startDate,
         endDate,
         labelStyle: resolveStyle('roadmap', [], styleCtx),
@@ -300,7 +335,7 @@ export function measureRoadmap(
     return {
         header: measuredHeader,
         headerNode,
-        axis: { originX, ppd, naturalWidth, scale: timeScale },
+        axis: { originX, ppd, naturalWidth, scale: timeScale, shiftX },
         naturalChartRightX,
         bands: {
             timelineY,

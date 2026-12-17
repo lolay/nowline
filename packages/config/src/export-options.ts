@@ -126,24 +126,31 @@ function parsePptxPageSizeOption(raw: unknown): OptionParse<PptxPageSize> {
     }
 }
 
-const UNTIL_DETAIL = 'must be YYYY-MM-DD, a real calendar date';
-const UNTIL_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const WINDOW_DATE_DETAIL = 'must be YYYY-MM-DD, a real calendar date';
+const WINDOW_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
- * The cutoff date (specs/render-cutoff.md D2): a real calendar day as
- * `YYYY-MM-DD`, read as UTC midnight. A config file may write it unquoted,
+ * A bound of a drawn render's window: the cutoff `until` (specs/render-cutoff.md
+ * D2) or the start bound `from` (specs/render-from.md D3). A real calendar day
+ * as `YYYY-MM-DD`, read as UTC midnight. A config file may write it unquoted,
  * which YAML hands over as a Date. `-` is a parsed "unset", so a flag can
  * clear a config value (`null`, as `--now -`); empty is unset too.
  */
-function parseUntil(raw: unknown): OptionParse<Date | null> {
+function parseWindowDate(raw: unknown): OptionParse<Date | null> {
     if (raw === '' || raw === undefined) return { ok: true, value: undefined };
     if (raw === '-') return { ok: true, value: null };
+    const day = parseDay(raw);
+    return day ? { ok: true, value: day } : { ok: false, detail: WINDOW_DATE_DETAIL };
+}
+
+/** A real calendar day as UTC midnight: a `YYYY-MM-DD` string, or the Date YAML makes of one. */
+function parseDay(raw: unknown): Date | undefined {
     if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
         const day = new Date(raw);
         day.setUTCHours(0, 0, 0, 0);
-        return { ok: true, value: day };
+        return day;
     }
-    const match = typeof raw === 'string' ? UNTIL_DAY.exec(raw) : null;
+    const match = typeof raw === 'string' ? WINDOW_DAY.exec(raw) : null;
     if (match) {
         const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
         const date = new Date(Date.UTC(2000, 0, 1));
@@ -153,10 +160,10 @@ function parseUntil(raw: unknown): OptionParse<Date | null> {
             date.getUTCMonth() === month - 1 &&
             date.getUTCDate() === day
         ) {
-            return { ok: true, value: date };
+            return date;
         }
     }
-    return { ok: false, detail: UNTIL_DETAIL };
+    return undefined;
 }
 
 /**
@@ -165,7 +172,60 @@ function parseUntil(raw: unknown): OptionParse<Date | null> {
  */
 export const UNTIL_SPEC: Readonly<OptionSpec<Date | null>> = Object.freeze({
     rcKey: 'until',
-    parse: parseUntil,
+    parse: parseWindowDate,
+});
+
+/**
+ * How `--from` and the `from` key are read (specs/render-from.md D3): the first
+ * day a drawn render shows, read as `until` is. Drawn formats only, as
+ * {@link UNTIL_SPEC}. It is `from`, not `start`: the DSL's `start:` and
+ * MS Project's `--start` are different things (D2).
+ */
+export const FROM_SPEC: Readonly<OptionSpec<Date | null>> = Object.freeze({
+    rcKey: 'from',
+    parse: parseWindowDate,
+});
+
+const SPLIT_DETAIL = 'must be dates YYYY-MM-DD, comma-separated';
+
+/**
+ * The split dates (specs/render-from.md D12): real calendar days as UTC
+ * midnight, each the first day of a new piece. A flag gives them as one
+ * comma-separated string; a config file as a YAML list, one comma-separated
+ * string, or a single bare date (which YAML hands over as a Date). `-` is a
+ * parsed "unset" (`null`) so a flag can clear a config value; empty, and an
+ * empty list, are unset too. The order of the dates, and how they sit beside
+ * `from` and `until`, are the surface's checks.
+ */
+function parseSplit(raw: unknown): OptionParse<readonly Date[] | null> {
+    if (raw === '' || raw === undefined) return { ok: true, value: undefined };
+    if (raw === '-') return { ok: true, value: null };
+    let parts: unknown[];
+    if (Array.isArray(raw)) {
+        parts = raw;
+    } else if (typeof raw === 'string') {
+        parts = raw.split(',').map((part) => part.trim());
+    } else {
+        parts = [raw];
+    }
+    if (parts.length === 0) return { ok: true, value: undefined };
+    const days: Date[] = [];
+    for (const part of parts) {
+        const day = parseDay(typeof part === 'string' ? part.trim() : part);
+        if (!day) return { ok: false, detail: SPLIT_DETAIL };
+        days.push(day);
+    }
+    return { ok: true, value: days };
+}
+
+/**
+ * How `--split` and the `split` key are read (specs/render-from.md D12). pdf
+ * and pptx only: a surface ignores the key for the other formats, and an
+ * explicit flag with one is its error.
+ */
+export const SPLIT_SPEC: Readonly<OptionSpec<readonly Date[] | null>> = Object.freeze({
+    rcKey: 'split',
+    parse: parseSplit,
 });
 
 /** How `--orientation` and `pdf: orientation` are read. */

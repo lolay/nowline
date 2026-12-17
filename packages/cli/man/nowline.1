@@ -10,7 +10,9 @@
 .Op Fl o Ar path
 .Op Fl t Ar theme
 .Op Fl -now Ar date
+.Op Fl -from Ar date
 .Op Fl -until Ar date
+.Op Fl -split Ar dates
 .Op Fl -timezone Ar zone
 .Op Ar options
 .Ar input
@@ -333,6 +335,40 @@ if given).
 Pass
 .Fl -now Sq -
 to suppress the now-line entirely.
+.It Fl -from Ar date
+Start a drawn render at a date
+.Pq Pa YYYY-MM-DD ,
+inclusive: the date is the first day drawn.
+The whole roadmap is scheduled first, so dates stay true; then the axis starts
+at the date, a bar that began earlier is cut off, and anything that ended
+earlier is left out.
+Together with
+.Fl -until
+it draws a window, so a wide roadmap can be printed in pieces.
+This is not the roadmap's own
+.Cm start: ,
+which sets the first day of the schedule and is never moved by this flag, and
+not
+.Fl -start ,
+the MS Project start date.
+Applies to
+.Sy svg , png , pdf , pptx
+and
+.Sy html ;
+with any other format the flag exits with status 2.
+A config file's
+.Sy from
+key is not read for those formats.
+A value that is not a real calendar date, that falls after the roadmap's end,
+or that falls after
+.Fl -until ,
+exits with status 2.
+A
+.Fl -from
+on or before the roadmap's start changes nothing.
+Pass
+.Fl -from Sq -
+to clear a value from the config file.
 .It Fl -until Ar date
 Stop a drawn render at a date
 .Pq Pa YYYY-MM-DD ,
@@ -352,6 +388,46 @@ A value that is not a real calendar date, or that falls before the roadmap's
 start, exits with status 2.
 Pass
 .Fl -until Sq -
+to clear a value from the config file.
+.It Fl -split Ar dates
+Cut a render into pieces in one file.
+.Ar dates
+are comma-separated dates
+.Pq Pa YYYY-MM-DD ,
+each the first day of a new piece, inclusive: with
+.Fl -split Sq 2027-05-01,2027-09-01
+the pieces run up to April 30, from May 1 to August 31, and from September 1 on.
+They are the renders that
+.Fl -until Sq 2027-04-30 ,
+.Fl -from Sq 2027-05-01
+.Fl -until Sq 2027-08-31
+and
+.Fl -from Sq 2027-09-01
+make separately, written together: each piece starts a new page or slide, and
+all of them share one scale, so a week is as wide on every page.
+.Fl -from
+and
+.Fl -until
+still bound the whole set.
+Applies to
+.Sy pdf
+and
+.Sy pptx ;
+with any other format the flag exits with status 2.
+A config file's
+.Sy split
+key, a list of dates or one comma-separated string, is not read for those
+formats.
+Dates that are not real calendar dates, that do not ascend, or that leave a
+piece empty (a
+.Fl -from
+on or after the first date, an
+.Fl -until
+before the last, a date outside the roadmap), exit with status 2, as does
+.Fl -page-size Cm content ,
+which cannot hold several pieces.
+Pass
+.Fl -split Sq -
 to clear a value from the config file.
 .It Fl -timezone Ar zone
 Timezone used for the clock-based
@@ -638,6 +714,8 @@ or the config file names.
 .It Fl -start Ar date
 MS Project: project start date
 .Pq Pa YYYY-MM-DD .
+Not the first day a drawn render shows: that is
+.Fl -from .
 Default: the roadmap's
 .Cm start: ,
 else
@@ -835,8 +913,12 @@ given, then the key, then the built-in default.
 .Pq Fl f ,
 .Sy width
 .Pq Fl w ,
+.Sy from
+.Pq Fl -from ,
 .Sy until
 .Pq Fl -until ,
+.Sy split
+.Pq Fl -split ,
 .Sy font-sans
 .Pq Fl -font-sans ,
 .Sy font-mono
@@ -882,6 +964,7 @@ is resolved against the working directory.
 reads
 .Sy theme ,
 .Sy width ,
+.Sy from ,
 .Sy until ,
 .Sy asset-root
 and
