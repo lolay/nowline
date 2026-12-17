@@ -1,6 +1,6 @@
 {
     "name": "@nowline/export-pptx",
-    "version": "0.16.0",
+    "version": "0.16.1",
     "description": "Exports a Nowline roadmap as a one-slide PowerPoint deck of native, editable shapes.",
     "license": "Apache-2.0",
     "repository": {

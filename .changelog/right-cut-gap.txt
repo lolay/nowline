@@ -1,3 +1,0 @@
-```release-note:changed
-`--until` and `until` on a bar with a `break`: when the cutoff falls in the pause, the last visible stretch now ends closed, as a start bound's first stretch does, and the pause's dotted line runs from it to the cut line, instead of the bar ending open as if it were cut mid-work.
-```

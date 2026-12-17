@@ -229,6 +229,9 @@ importers:
       '@nowline/renderer':
         specifier: workspace:*
         version: link:../renderer
+      '@resvg/resvg-wasm':
+        specifier: ^2.6.2
+        version: 2.6.2
     devDependencies:
       '@types/node':
         specifier: ^26.6.11
