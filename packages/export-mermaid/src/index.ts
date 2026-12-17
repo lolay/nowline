@@ -76,6 +76,7 @@ import type {
 import { isGroupBlock, isParallelBlock } from '@nowline/core';
 import {
     floatingMilestoneIds,
+    ignoredMilestoneAfterIds,
     nonTargetIds,
     parseIsoDate,
     type TrackNode,
@@ -192,6 +193,11 @@ interface EmitCtx {
      * nothing and is dropped; a milestone's own `after:` is read.
      */
     floating: ReadonlySet<string>;
+    /**
+     * By milestone, the floating milestones in its own `after:` that are
+     * declared after it: layout has no day for them yet, so the term is dropped.
+     */
+    ignoredAfter: ReadonlyMap<MilestoneDeclaration, ReadonlySet<string>>;
     /** Every task's Mermaid id, unique within the export. */
     ids: TaskIds;
     /**
@@ -300,6 +306,7 @@ export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}
         ),
         nonTargets: nonTargetIds(ast),
         floating: floatingMilestoneIds(ast),
+        ignoredAfter: ignoredMilestoneAfterIds(ast),
         ids,
         parts,
         lastParts,
@@ -310,6 +317,13 @@ export function exportMermaid(inputs: ExportInputs, options: MermaidOptions = {}
         for (const ref of getProps(node, 'after')) {
             if (ctx.floating.has(ref)) drops.afterFloating += 1;
         }
+    }
+    // A milestone's own `after:` is read, except a floating milestone declared
+    // after it (layout resolves milestones in declaration order).
+    for (const [milestone, ignored] of ctx.ignoredAfter) {
+        drops.afterFloating += getProps(milestone, 'after').filter((ref) =>
+            ignored.has(ref),
+        ).length;
     }
     for (const lane of swimlanes) {
         emitSwimlane(lane, [lane.name ?? slugify(displayLabel(lane))], drops, out, ctx);
@@ -579,12 +593,19 @@ function emitMilestone(
 ): void {
     const id = taskIdOf(milestone, ctx.ids);
     const date = getProp(milestone, 'date');
-    const after = expandAfter(liveAfterTerms(milestone, ctx), ctx, new Set(), true);
+    const ignored = ctx.ignoredAfter.get(milestone);
+    const terms = liveAfterTerms(milestone, ctx).filter((ref) => !ignored?.has(ref));
+    const after = expandAfter(terms, ctx, new Set(), true);
+    const placed = ctx.schedule.milestoneByNode.get(milestone);
     let start: string;
     if (date) {
         start = date;
     } else if (after.length > 0) {
         start = `after ${after.join(' ')}`;
+    } else if (ignored && placed) {
+        // Every term was dropped: write the day the chart gives it, since
+        // Mermaid would start a task with no start where the line above ends.
+        start = formatIsoDate(placed);
     } else {
         // A milestone with neither a date nor predecessors still needs a start
         // token; anchor it at the roadmap start so Mermaid renders it.

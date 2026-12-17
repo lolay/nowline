@@ -525,7 +525,7 @@ The layout emits L (WV15–WV18).
 | WV9 | When the roadmap has no waves, every `wave:` key is ignored. This replaces WV5–WV8 for the file. | warning | **NL.W0702** | P |
 | WV10 | The wave order can be realized: no member is forced to start after its own wave ends (§6.3). | error | **NL.E1103** | G |
 | WV11 | A `before:` can never be met (§6.3). | warning | **NL.W1100** | G |
-| WV12 | In every roadmap, an `after:` or `before:` on an item, group, parallel or swimlane that layout ignores: a reference to a floating milestone. | warning | **NL.W1101** | G |
+| WV12 | In every roadmap, an `after:` or `before:` that layout ignores: on an item, group, parallel or swimlane, a reference to a floating milestone; on a milestone, an `after:` naming a floating milestone declared after it. | warning | **NL.W1101** | G |
 | WV13 | Include wave agreement (§7.2). | error | **NL.E0202** | I |
 | WV14 | An included wave's presentation differs from the parent's. | warning | **NL.W0701** | I |
 | WV15 | *Retired with item pins* ([`dsl.md` § Pinning is not supported](./dsl.md#pinning-is-not-supported)): a barrier moved an item pin. | — | ~~NL.W1001~~ | L |
@@ -644,6 +644,7 @@ violation: an item x with ew(x) = k and lbS(x) ≥ k    // forced to start at or
 | NL.W1100 `item` | `before:{ref} on "{name}" can never be met: "{name}" is in wave "{wave}", which cannot start until "{ref}" (wave "{refWave}") has finished. The overrun will be painted.` |
 | NL.W1100 `wave` | `before:{ref} on "{name}" can never be met: "{name}" is in wave "{wave}", which cannot finish before wave "{ref}" starts. The overrun will be painted.` |
 | NL.W1101 `floating-milestone` | `{key}:{ref} on "{name}" refers to milestone "{ref}", which has no date. Floating milestones are placed after all work, so layout ignores this {key}:. Reference the milestone's predecessors or a wave instead.` |
+| NL.W1101 `milestone-declared-later` | `after:{ref} on milestone "{name}" refers to milestone "{ref}", which has no date and is declared after it. Layout resolves milestones in declaration order, so it ignores this after:. Declare "{ref}" before "{name}".` |
 | NL.W0702 | `"wave:" on {target} is ignored: this roadmap declares no waves. Declare waves with "wave <id>" to use it, or remove the property.` (`{target}`: `item "a1"`, `swimlane "a"`, `"default item"`, or `the parallel block on line 14` for an unnamed block) |
 | NL.E0202 `mismatch` | `Included "{path}" declares waves [{child}], but this file's waves are [{parent}]. Every included roadmap must declare the same waves in the same order: copy this file's wave lines into "{path}".` |
 | NL.E0202 `child-none` | `Included "{path}" declares no waves, but this file's waves are [{parent}]. Copy this file's wave lines into "{path}" so its work joins the waves.` |

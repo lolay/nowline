@@ -1,0 +1,3 @@
+```release-note:fixed
+A milestone's `after:` naming a floating milestone declared after it now warns (`NL.W1101`): layout resolves milestones in declaration order, so it read nothing and placed the milestone on the roadmap start. The Mermaid and MS Project exports drop that term, count it in their lossy summary and write the milestone on the day the chart gives it, instead of leaving it to the format's default.
+```

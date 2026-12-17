@@ -1,3 +1,4 @@
+import { scheduleRoadmap } from '@nowline/layout';
 import { describe, expect, it } from 'vitest';
 import { exportMermaid } from '../src/index.js';
 import { buildExportInputs } from './helpers.js';
@@ -5,7 +6,10 @@ import { buildExportInputs } from './helpers.js';
 // Layout places a milestone with no `date:` after all work, so an `after:` on
 // an item, group, parallel or swimlane that names one reads nothing (NL.W1101).
 // The export drops it and counts it as lossy instead of writing `after fl`
-// (r1.f14). A milestone's own `after:` is read, so it keeps its link.
+// (r1.f14). A milestone's own `after:` is read, so it keeps its link, unless it
+// names a floating milestone declared after it: layout resolves milestones in
+// declaration order, so that term reads nothing and the milestone sits on the
+// roadmap start. The export drops it and writes that day.
 
 const BODY = `swimlane a
   item x "X" duration:2w
@@ -89,5 +93,52 @@ milestone d "D" date:2026-03-16
         );
         expect(line(md, 'Y')).toContain('after d x');
         expect(md).not.toContain('after-floating-milestone');
+    });
+});
+
+describe('exportMermaid: a milestone after: a floating milestone declared later (r1.f14)', () => {
+    const HEAD = `nowline v1
+
+roadmap plan "Plan" start:2026-01-05 scale:1w
+
+swimlane a
+  item x "X" duration:2w
+
+`;
+    const FORWARD = `${HEAD}milestone m1 "Beta" after:m2
+milestone m2 "Code freeze" after:x
+`;
+    const ORDERED = `${HEAD}milestone m2 "Code freeze" after:x
+milestone m1 "Beta" after:m2
+`;
+
+    it('writes the roadmap start the chart gives it and counts the term once', async () => {
+        const inputs = await buildExportInputs(FORWARD);
+        const chart = scheduleRoadmap(inputs.ast, inputs.resolved).milestones.get('m1');
+        expect(chart?.toISOString().slice(0, 10)).toBe('2026-01-05');
+        const md = exportMermaid(inputs);
+        expect(line(md, 'Beta')).toBe('    Beta :milestone, m1, 2026-01-05, 0d');
+        expect(line(md, 'Code freeze')).toContain('after x');
+        expect(md).toContain('after-floating-milestone (1)');
+    });
+
+    it('keeps the link when the floating milestone is declared first', async () => {
+        const inputs = await buildExportInputs(ORDERED);
+        const chart = scheduleRoadmap(inputs.ast, inputs.resolved).milestones.get('m1');
+        expect(chart?.toISOString().slice(0, 10)).toBe('2026-01-19');
+        const md = exportMermaid(inputs);
+        expect(line(md, 'Beta')).toContain('after m2');
+        expect(md).not.toContain('after-floating-milestone');
+    });
+
+    it('keeps the other terms and drops only the later milestone', async () => {
+        const md = exportMermaid(
+            await buildExportInputs(`${HEAD}milestone m1 "Beta" after:[x,m2]
+milestone m2 "Code freeze" after:x
+`),
+        );
+        expect(line(md, 'Beta')).toContain('after x');
+        expect(line(md, 'Beta')).not.toContain('m2');
+        expect(md).toContain('after-floating-milestone (1)');
     });
 });

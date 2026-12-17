@@ -57,6 +57,13 @@ export interface WaveOrderScope {
      * from anchors and dated milestones, which it resolves.
      */
     lookup: WaveRefLookup;
+    /**
+     * The milestones in the order layout resolves them (declaration order,
+     * across merged files). Only `evaluateFloatingReferences` reads it, to
+     * find a milestone's own `after:` that names a floating milestone declared
+     * later. Omit it to check lanes' references only.
+     */
+    milestones?: readonly MilestoneDeclaration[];
 }
 
 /** Options for `evaluateWaveOrder`. */
@@ -863,16 +870,18 @@ function flowOf(
  * `date:` after all work, so it reads no reference to one and the term has no
  * effect (specs/dsl.md S2); the exporters drop it too. It needs no waves.
  *
- * A milestone's own `after:` is not read here: layout resolves milestones in
- * declaration order, so one naming a floating milestone declared before it is
- * honoured. A reference that closes a cycle is left to the circular-dependency
- * check, unless `options.suppressCycleRefs` is false.
+ * A milestone's own `after:` is checked only against a floating milestone
+ * declared after it: layout resolves milestones in declaration order, so one
+ * naming a floating milestone declared before it is honoured, and one naming a
+ * later one reads nothing (`scope.milestones` holds the order). A reference
+ * that closes a cycle is left to the circular-dependency check, unless
+ * `options.suppressCycleRefs` is false.
  */
 export function evaluateFloatingReferences(
     scope: WaveOrderScope,
     options: WaveOrderOptions = {},
 ): WaveFinding[] {
-    const { lanes, lookup } = scope;
+    const { lanes, lookup, milestones = [] } = scope;
     // An id that names placed work (or an enclosing container) is not the
     // milestone, whatever else shares it: the work is what layout resolves.
     const workIds = new Set<string>();
@@ -880,7 +889,8 @@ export function evaluateFloatingReferences(
     for (const node of owners) {
         if (node.name) workIds.add(node.name);
     }
-    const onCycle = (options.suppressCycleRefs ?? true) ? cycleTest(lanes, lookup) : () => false;
+    const onCycle =
+        (options.suppressCycleRefs ?? true) ? cycleTest(lanes, lookup, milestones) : () => false;
     const findings: WaveFinding[] = [];
     for (const node of owners) {
         for (const prop of node.properties) {
@@ -901,6 +911,36 @@ export function evaluateFloatingReferences(
             }
         }
     }
+
+    // A milestone's own `after:` naming a floating milestone declared after it.
+    const position = new Map<AstNode, number>(milestones.map((m, i) => [m, i]));
+    milestones.forEach((milestone, i) => {
+        // A dated milestone keeps its date, so its `after:` is never read.
+        if (!isFloatingMilestone(milestone)) return;
+        for (const prop of milestone.properties) {
+            if (propKey(prop) !== 'after') continue;
+            for (const ref of refValues(prop)) {
+                if (ISO_DATE_RE.test(ref) || workIds.has(ref)) continue;
+                const target = lookup(ref);
+                if (!isFloatingMilestone(target)) continue;
+                // Only a later declaration: an earlier one is honoured, and the
+                // milestone itself is a loop for the cycle check.
+                if ((position.get(target as AstNode) ?? -1) <= i) continue;
+                if (onCycle(milestone, 'after', ref)) continue;
+                findings.push({
+                    severity: 'warning',
+                    code: 'NL.W1101',
+                    args: {
+                        reason: 'milestone-declared-later',
+                        key: 'after',
+                        ref,
+                        name: displayName(milestone),
+                    },
+                    node: prop,
+                });
+            }
+        }
+    });
     return findings;
 }
 
@@ -912,8 +952,11 @@ export function evaluateFloatingReferences(
 function cycleTest(
     lanes: readonly SwimlaneDeclaration[],
     lookup: WaveRefLookup,
+    scopeMilestones: readonly MilestoneDeclaration[] = [],
 ): (entity: AstNode, key: 'after' | 'before', ref: string) => boolean {
-    const milestones: MilestoneDeclaration[] = [];
+    // The scope's own milestones are owners too, so their `after:` edges are
+    // in the graph whether or not a lane names them.
+    const milestones = new Set<MilestoneDeclaration>(scopeMilestones);
     const seen = new Set<string>();
     const pending: string[] = [];
     const collect = (node: AstNode): void => {
@@ -927,13 +970,14 @@ function cycleTest(
     };
     for (const lane of lanes) collect(lane);
     for (const node of trackNodes(lanes)) collect(node);
+    for (const milestone of scopeMilestones) collect(milestone);
     while (pending.length > 0) {
         const ref = pending.pop() as string;
         if (seen.has(ref)) continue;
         seen.add(ref);
         const decl = lookup(ref);
-        if (isMilestoneDeclaration(decl)) {
-            milestones.push(decl);
+        if (isMilestoneDeclaration(decl) && !milestones.has(decl)) {
+            milestones.add(decl);
             collect(decl);
         }
     }

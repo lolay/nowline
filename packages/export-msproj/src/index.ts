@@ -42,6 +42,7 @@ import {
     declarations,
     floatingMilestoneIds,
     ISO_DATE_RE,
+    ignoredMilestoneAfterIds,
     nonTargetIds,
 } from '@nowline/core/internal';
 import type { DefaultLines, ExportInputs, PropertyHost } from '@nowline/export-core';
@@ -268,9 +269,12 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
     // A floating milestone is dropped the same way from an item, group,
     // parallel or swimlane: layout places it after all work and reads nothing
     // from such an `after:`. A milestone's own `after:` is read (layout
-    // resolves milestones in declaration order) and keeps its link.
+    // resolves milestones in declaration order) and keeps its link, except to a
+    // floating milestone declared after it, which has no day yet and is dropped
+    // too (`ignoredMilestoneAfterIds`).
     const nonTargets = nonTargetIds(ast);
     const floating = floatingMilestoneIds(ast);
+    const ignoredAfter = ignoredMilestoneAfterIds(ast);
     for (const node of declarations(ast)) {
         if (
             node.$type !== 'ItemDeclaration' &&
@@ -285,6 +289,7 @@ export function exportMsProjXml(inputs: ExportInputs, options: MsProjOptions = {
             if (nonTargets.has(ref)) drops.afterNonTarget += 1;
             if (node.$type !== 'MilestoneDeclaration' && floating.has(ref))
                 drops.afterFloating += 1;
+            if (ignoredAfter.get(node as MilestoneDeclaration)?.has(ref)) drops.afterFloating += 1;
         }
     }
     for (const t of tasks) {
@@ -344,6 +349,7 @@ function collectTasks(
 ): { tasks: TaskRow[]; parallelEnds: Map<string, number[]> } {
     const tasks: TaskRow[] = [];
     const ctx: WalkCtx = { uid: 1, id: 1, parallelEnds: new Map(), defaults };
+    const ignoredAfter = ignoredMilestoneAfterIds(ast);
 
     for (const entry of ast.roadmapEntries) {
         if (entry.$type === 'SwimlaneDeclaration') {
@@ -375,6 +381,15 @@ function collectTasks(
             void summaryUid;
         } else if (entry.$type === 'MilestoneDeclaration') {
             const m = entry as MilestoneDeclaration;
+            // A floating milestone declared after this one has no day yet, so
+            // layout reads nothing from the term: drop it. With nothing left to
+            // link, write the day the chart gives the milestone; MS Project
+            // would otherwise start it on its own default.
+            const ignored = ignoredAfter.get(m);
+            const predecessors = (getProps(m, 'after') as string[]).filter(
+                (ref) => !ignored?.has(ref),
+            );
+            const placed = schedule.milestoneByNode.get(m);
             tasks.push({
                 uid: ctx.uid++,
                 id: ctx.id++,
@@ -383,11 +398,13 @@ function collectTasks(
                 isSummary: false,
                 isMilestone: true,
                 durationMinutes: 0,
-                predecessors: getProps(m, 'after') as string[],
+                predecessors,
                 chainUids: [],
                 nowlineId: m.name,
                 ownerRefs: ownerRefsOf('milestone', m, ctx),
-                startsAt: getProp(m, 'date'),
+                startsAt:
+                    getProp(m, 'date') ??
+                    (ignored && placed && predecessors.length === 0 ? isoDate(placed) : undefined),
                 ...linkAndNotes(m, drops),
             });
             if (hasProp(m, 'style')) drops.style += 1;
