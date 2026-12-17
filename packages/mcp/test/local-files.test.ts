@@ -113,6 +113,22 @@ describe.each(ERAS)('@nowline/mcp hosted mode (%s)', (era) => {
         expect(instructions).not.toMatch(/auto-saved|configured folder|`output`|delivery:"file"/);
     });
 
+    it('server instructions point at the preview Download and render every file by source', () => {
+        const instructions = client.getInstructions() ?? '';
+        expect(instructions).not.toContain('view-only');
+        expect(instructions).toContain("preview's Download button");
+        expect(instructions).toContain(
+            'Render every `.nowline` file you write or are given, by `source`',
+        );
+        expect(instructions).not.toContain('export_roadmap_file');
+    });
+
+    it('render_roadmap describes the preview Download, not a view-only preview', () => {
+        const description = tool('render_roadmap').description ?? '';
+        expect(description).not.toContain('view-only');
+        expect(description).toContain("preview's Download button");
+    });
+
     it('rejects a `path` argument at the input schema', async () => {
         for (const name of PATH_TOOLS.filter((n) => n !== 'convert_roadmap')) {
             const args: Record<string, unknown> = {

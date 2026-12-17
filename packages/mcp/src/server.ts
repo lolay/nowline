@@ -394,10 +394,12 @@ const INSTRUCTIONS_COMMON =
     'and re-render → 5. review returned layout `insights` (what reflowed) → 6. when uncertain, ' +
     'call `render_roadmap` with `review:true` for a final visual check. JSON in `convert_roadmap` is AST conversion only. ' +
     'Presenting output: default to `render_roadmap` (in-chat preview / inline image) — the primary presentation. ' +
-    'The in-chat preview is view-only (no download/export button). Use `export_roadmap` to produce a file. ';
+    "On MCP Apps hosts, point people at the preview's Download button: it lists PDF, PNG, SVG, PowerPoint, Excel, HTML, Mermaid, MS Project and the .nowline source, and the host shows its own save dialog. " +
+    'On hosts with no preview, use `export_roadmap` to produce a file. ';
 
 const LOCAL_INSTRUCTIONS =
     INSTRUCTIONS_COMMON +
+    'Render every `.nowline` file you write or are pointed at, by `path`. ' +
     'Export files: binary formats (pdf, xlsx, pptx, png) are auto-saved to the configured folder — omit `delivery` ' +
     'and omit `output` to let the server save the file; never use `delivery:"inline"` for pdf/xlsx/pptx on Claude ' +
     'Desktop (the host cannot display inline documents, so nothing appears). For svg/html/mermaid exports, ' +
@@ -409,6 +411,7 @@ const LOCAL_INSTRUCTIONS =
 // Hosted mode (`--no-local-files`): the server has no filesystem to point at.
 const HOSTED_INSTRUCTIONS =
     INSTRUCTIONS_COMMON +
+    'Render every `.nowline` file you write or are given, by `source` (hosted mode has no `path`). ' +
     'Export files: every format comes back in the response (pdf, xlsx and pptx as embedded documents, png as an image). ' +
     'For svg/html/mermaid exports, present the returned text to the user as a downloadable artifact of the ' +
     'matching type (.svg / .html / .mermaid) so they can save it. ' +
@@ -989,7 +992,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             description: toolDescriptionWithSyntax(
                 'Validate then render a .nowline roadmap to SVG or PNG (combined validate+render). ' +
                     'Returns structured diagnostics on error-severity input instead of a raw kernel error. ' +
-                    'On MCP Apps hosts the in-chat preview is view-only (no download/export button); use `export_roadmap` for files and the `share_roadmap` tool for an openable link.',
+                    "On MCP Apps hosts, the preview's Download button hands the file to the host (PDF, PNG, SVG, PowerPoint, Excel, HTML, Mermaid, MS Project or the .nowline source); use `export_roadmap` on hosts with no preview, and the `share_roadmap` tool for an openable link.",
             ),
             inputSchema: toolInput({
                 source: z.string().optional().describe('Inline .nowline source text.'),
