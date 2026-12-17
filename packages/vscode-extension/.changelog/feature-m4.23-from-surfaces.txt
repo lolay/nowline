@@ -1,3 +1,0 @@
-```release-note:added
-`nowline.preview.from` (`YYYY-MM-DD`, empty by default) starts the preview and the drawn exports (SVG, PNG, PDF, PowerPoint, HTML) at that date, inclusive, the left half of `nowline.preview.until`: the axis starts there, a bar that began earlier starts at it with an open left end, and anything that finished earlier is left out, while dates stay true. With `nowline.preview.until` it draws a window. Left empty it defers to the config file's `from:` key, and `-` starts at the roadmap's own start even when the file sets one. A date after the roadmap's end, or after the until date, shows an error in the problems table over the last good render. With `nowline.export.cliPath` set, `--from` is passed for the drawn formats only.
-```

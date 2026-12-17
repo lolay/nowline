@@ -1,3 +1,0 @@
-```release-note:added
-`--from <YYYY-MM-DD>` starts a drawn render at a date, the left half of `--until`: the whole roadmap is scheduled and laid out, then only what falls on or after that day is drawn. The axis starts there behind one dashed cut line, a bar that began earlier starts at the date with a square, open left end, and anything that finished earlier is left out. Beside `--until` a render is a window, so a wide roadmap prints in pieces that agree on every date and every row. `--from -` clears a config value. Also the `from:` config key and the GitHub Action's `from` input. svg, png, pdf, pptx and html honour it; xlsx, msproj, mermaid and json refuse it.
-```

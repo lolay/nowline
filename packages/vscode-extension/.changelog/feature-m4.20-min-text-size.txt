@@ -1,3 +1,0 @@
-```release-note:added
-`nowline.export.pdf.minTextSize` and `nowline.export.pptx.minTextSize` set the smallest size, in points (1 to 24), that a paged export's regular text may print at before it splits onto another page or slide, as the CLI's `--min-text-size` does. Left unset, the config file's `pdf: min-text-size` and `pptx: min-text-size` apply, then today's floors (6 pt for PDF with `nowline.export.pdf.pages` set to `auto`, 8 pt for PowerPoint).
-```

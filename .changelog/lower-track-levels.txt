@@ -1,3 +1,0 @@
-```release-note:changed
-A group, parallel or item that doesn't fit beside the child before it now drops to a lower track of a parallel or group already on that row, level with that track's bars, when nothing painted there is in its way, instead of opening a new row below the whole block.
-```

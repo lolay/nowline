@@ -1,3 +1,0 @@
-```release-note:fixed
-A `nowline.preview.from` setting that is after the roadmap's end or after `nowline.preview.until` now shows a warning and the whole roadmap, as a bad `nowline.preview.until` does, instead of an error over the last good render. A start date picked in the preview's From row that the layout refuses keeps the error.
-```

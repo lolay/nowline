@@ -1,7 +1,0 @@
-```release-note:changed
-Back-to-back groups and parallels in a swimlane now share one row when each fits after the one before (its title clear of the previous header and its first bar level with the row's), instead of stepping down a row each.
-```
-
-```release-note:changed
-A group's or parallel's header bracket ends 3 px inside its dates at each end, so two containers that meet on a row show two brackets with a break between them.
-```

@@ -1,3 +1,0 @@
-```release-note:changed
-An in-progress item's caption reads `2w — 30% left` instead of `2w — 30% remaining`, so it fits inside more bars.
-```
