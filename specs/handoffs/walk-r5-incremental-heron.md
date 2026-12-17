@@ -3,7 +3,7 @@
 Source: lolay/nowline#437, register specs/reviews/2026-12-17-r5-incremental-findings.md at 61fa79b
 Order: decisions, then fixes in the issue's order, then the carried r1.f14 and r4.f1
 Asks: an item that involves rendering gets a before and after example image (Owner, at r5.f22)
-Status: 13 of 16 recorded; next r5.f32
+Status: 14 of 16 recorded; next r1.f14
 
 ## r5.f10 A draft's green CI gate can satisfy the required check after Ready for review
 Kind: decision
@@ -68,7 +68,8 @@ Note: --input=value for every value input, not only timezone
 
 ## r5.f32 from/until/split rules copied across surfaces, wording drifted
 Kind: fix
-Outcome: pending
+Outcome: fix
+Note: its own PR; lands before or with r5.f8 and the Action copies, which edit the same call sites
 
 ## r1.f14 A floating milestone's after: a later floating milestone is linked by Mermaid and MS Project, ignored by layout, never warned
 Kind: decision
