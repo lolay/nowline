@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: check-in, 2026-12-16 23:57 UTC. PR 1 (#431) merged. PR 2 (#432) ready at `d4558ff`, waits for the Owner (C10). PRs 3 and 4 merging PR 2's branch in, building. Next: the rest of the walk (C5 open). Owner: needed, 7 items to walk.
+Status: check-in, 2026-12-17 00:32 UTC. PRs 1 (#431) and 2 (#432) merged. PRs 3 (#433) and 4 (#434) are drafts, restacking onto `main`, in their review rounds. Next: the rest of the walk (C5 open). Owner: needed, 6 items to walk.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
@@ -284,9 +284,9 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | merged, `45d5dcd` (squash by the Owner, C3) | session_01U87if6wNYhZABX72Loj7nq, archived |
-| 2 | [#432](https://github.com/lolay/nowline/pull/432) | `feature/m4.23-from-surfaces` | `main` (was PR 1's branch) | m2.s1-s4 | `[check]` | ready, `d4558ff` (restacked onto `main`, clean), waits for the Owner (C10) | session_01U87if5zKNVfJWMy32Mafx4 |
-| 3 | - | `feature/m4.23-window-controls` | `feature/m4.23-from-surfaces` | m3.s1-s3 | `[check]` | - | session_01U87if7povqhiCyNT5TZBUm |
-| 4 | - | `feature/m4.23-split` | `feature/m4.23-from-surfaces` (was PR 1's branch, D3) | m4.s1-s4 | `[check]` | - | session_01U87if793We1G6LTh561VPA |
+| 2 | [#432](https://github.com/lolay/nowline/pull/432) | `feature/m4.23-from-surfaces` | `main` (was PR 1's branch) | m2.s1-s4 | `[check]` | merged, `3019d00` (squash by the Owner, C10) | session_01U87if5zKNVfJWMy32Mafx4, archived |
+| 3 | [#433](https://github.com/lolay/nowline/pull/433) | `feature/m4.23-window-controls` | `main` (was PR 2's branch) | m3.s1-s3 | `[check]` | draft, `701e52b`; restacking onto `main` | session_01U87if7povqhiCyNT5TZBUm |
+| 4 | [#434](https://github.com/lolay/nowline/pull/434) | `feature/m4.23-split` | `main` (was PR 2's branch, D3) | m4.s1-s4 | `[check]` | draft, `90b473f`; restacking onto `main` | session_01U87if793We1G6LTh561VPA |
 
 ## Decision log
 
@@ -320,7 +320,7 @@ Note: "a". AGENTS.md reserves the merge for the maintainer (never `gh pr merge` 
 ### C10 Merge PR 2 (#432)
 Kind: merge
 Rec: (a) merge #432 now: `[check]`, ready at `d4558ff` on `main`, CI green (24 passed), `/code-review` 3 nits declined, no threads; PRs 3 and 4 sit on it (b) hold for changes (name them)
-Outcome: pending
+Outcome: decided: merge; the Owner merged #432 on GitHub as `3019d00` before the walk reached it
 Note:
 
 ### C1 The embed drops 25 diagnostic texts to stay under its size budget
