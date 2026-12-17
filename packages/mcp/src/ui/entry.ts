@@ -30,15 +30,19 @@ import { App } from '@modelcontextprotocol/ext-apps';
 import { normalizeThemeName } from '@nowline/layout';
 import { type LivePreviewHandle, mountLivePreview } from '@nowline/preview';
 import type { NowOverride, ThemeOverride } from '@nowline/preview-shell';
+import { releaseFocusAfterPointer } from './focus.js';
 import {
     type PreviewPayload,
     parsePreviewFromArguments,
     parsePreviewFromContent,
+    parseStripActionsFromMeta,
     toFromDate,
     toNonWorkingOverride,
     toNowOverride,
     toUntilDate,
 } from './payload.js';
+import { desiredHeight, type HostSizing } from './sizing.js';
+import { mountStrip, type StripHandle } from './strip.js';
 
 function readPayload(): PreviewPayload | undefined {
     const el = document.getElementById('nl-preview-data');
@@ -60,6 +64,7 @@ let mountedSource: string | undefined;
 let mountedFrom: string | undefined;
 let mountedUntil: string | undefined;
 let live: LivePreviewHandle | undefined;
+let strip: StripHandle | undefined;
 
 function hostTheme(app: App): 'light' | 'dark' | undefined {
     return app.getHostContext()?.theme;
@@ -126,21 +131,11 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
 // height, so the ext-apps SDK's default autoResize — which measures
 // documentElement at `max-content` — collapses to 0 and the host shrinks the
 // iframe to nothing (blank, no console error). We disable autoResize and report
-// the *diagram's* height instead: the rendered SVG shown at fit-width, clamped
-// to the host's available height. A short roadmap stays compact (no empty band
-// pushing it below the fold); a tall one is capped and scrolls internally. User
+// a height ourselves (the policy is in sizing.ts): the diagram at fit-width,
+// floored so the open More menu has room and capped at the host's limit; or,
+// in fullscreen or a fixed-height side pane, the space the host gives. User
 // zoom does not resize the iframe (the report is viewBox-based, scale-free).
 // VS Code / embed own their panel height and never mount this entry.
-const MIN_HEIGHT_PX = 160;
-const DEFAULT_MAX_HEIGHT_PX = 640;
-const PREPAINT_HEIGHT_PX = 360;
-
-function hostMaxHeight(app: App): number {
-    const dims = app.getHostContext()?.containerDimensions as
-        | { height?: number; maxHeight?: number }
-        | undefined;
-    return Math.round(dims?.maxHeight ?? dims?.height ?? DEFAULT_MAX_HEIGHT_PX);
-}
 
 /** viewBox aspect of the rendered diagram, or null before the first paint. */
 function diagramNaturalSize(): { w: number; h: number } | null {
@@ -151,21 +146,22 @@ function diagramNaturalSize(): { w: number; h: number } | null {
 
 let lastReportedHeight = -1;
 
-function desiredHeight(app: App): number {
-    const cap = Math.max(hostMaxHeight(app), MIN_HEIGHT_PX);
-    const nat = diagramNaturalSize();
-    const width = document.documentElement.clientWidth || 0;
-    if (!nat || width <= 0) {
-        // Pre-paint, or a diagnostics-only state: a modest non-zero height.
-        return Math.min(Math.max(PREPAINT_HEIGHT_PX, MIN_HEIGHT_PX), cap);
-    }
-    // Fit-width display height = naturalHeight × (width / naturalWidth).
-    const fitHeight = Math.ceil(nat.h * (width / nat.w));
-    return Math.min(Math.max(fitHeight, MIN_HEIGHT_PX), cap);
+function currentHeight(app: App): number {
+    const ctx = app.getHostContext();
+    return desiredHeight({
+        host: {
+            displayMode: ctx?.displayMode,
+            containerDimensions: ctx?.containerDimensions as HostSizing['containerDimensions'],
+            viewportHeight: window.innerHeight,
+        },
+        natural: diagramNaturalSize(),
+        width: document.documentElement.clientWidth || 0,
+        chrome: strip?.height() ?? 0,
+    });
 }
 
 function reportHeight(app: App): void {
-    const height = desiredHeight(app);
+    const height = currentHeight(app);
     if (height === lastReportedHeight) return;
     lastReportedHeight = height;
     // Concrete base for the height:100% chain (so the fill layout paints) and the
@@ -190,6 +186,18 @@ function watchSize(app: App): void {
     if (typeof MutationObserver !== 'undefined') {
         new MutationObserver(trigger).observe(root, { childList: true, subtree: true });
     }
+    // …and keep the strip's palette on the preview's (the shell sets it on the root).
+    const syncMode = (): void => {
+        const mode = root.getAttribute('data-nl-mode');
+        strip?.setMode(mode === 'light' || mode === 'dark' ? mode : undefined);
+    };
+    if (typeof MutationObserver !== 'undefined') {
+        new MutationObserver(syncMode).observe(root, {
+            attributes: true,
+            attributeFilter: ['data-nl-mode'],
+        });
+    }
+    syncMode();
     // …and when the host changes our width.
     if (typeof ResizeObserver !== 'undefined') {
         new ResizeObserver(trigger).observe(root);
@@ -198,11 +206,30 @@ function watchSize(app: App): void {
 
 async function bootstrap(): Promise<void> {
     // autoResize:false — see the sizing block above.
+    // availableDisplayModes: the modes this view lays out for (it fills a pane or
+    // fullscreen, see sizing.ts); the host's own list is in its context.
     const app = new App(
         { name: 'NowlinePreview', version: __MCP_VERSION__ },
-        {},
+        { availableDisplayModes: ['inline', 'fullscreen'] },
         { autoResize: false },
     );
+    const stripEl = document.getElementById('nl-strip');
+    if (stripEl) {
+        strip = mountStrip(stripEl, {
+            openLink: (url) => {
+                // The sandbox has no popups: without the host's help the anchor's own
+                // default is all there is, so say it wasn't handled.
+                if (!app.getHostCapabilities()?.openLinks) return false;
+                app.openLink({ url }).catch(() => undefined);
+                return true;
+            },
+            requestDisplayMode: (mode) => {
+                app.requestDisplayMode({ mode }).catch(() => undefined);
+            },
+            availableDisplayModes: () => app.getHostContext()?.availableDisplayModes ?? [],
+            displayMode: () => app.getHostContext()?.displayMode,
+        });
+    }
 
     // Primary path: paint from the LLM's tool arguments the moment they arrive,
     // before the server finishes rendering. Mirrors the official ext-apps examples.
@@ -213,8 +240,12 @@ async function bootstrap(): Promise<void> {
 
     // Authoritative path: the server-resolved lean preview payload. Reconciles the
     // input render and covers the `path:`-only case and hosts without ontoolinput.
-    app.ontoolresult = ({ content, isError }) => {
+    app.ontoolresult = ({ content, isError, _meta }) => {
         if (isError) return;
+        // What the strip offers comes with the result's _meta and nowhere else; a
+        // result without it offers nothing, so a stale list never outlives its roadmap.
+        strip?.update(parseStripActionsFromMeta(_meta));
+        reportHeight(app);
         const payload = parsePreviewFromContent(content);
         if (payload) mountFromPayload(payload, app);
     };
@@ -222,10 +253,14 @@ async function bootstrap(): Promise<void> {
     // Re-report when the host changes our width / available height / theme.
     app.onhostcontextchanged = () => {
         live?.handle.setMode(hostTheme(app) ?? 'system');
+        strip?.refresh();
         reportHeight(app);
     };
 
     await app.connect();
+    // A press on a control must not leave the frame holding the keyboard (see focus.ts).
+    releaseFocusAfterPointer(document, window);
+    strip?.refresh();
     watchSize(app);
     reportHeight(app);
 

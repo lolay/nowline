@@ -1,0 +1,3 @@
+```release-note:changed
+The in-chat MCP preview keeps a 240 px minimum height so the open More menu is never clipped on a short roadmap, fills the available space in a side pane or fullscreen instead of sizing to the diagram, and has a strip under the diagram with an Expand button (on hosts that offer fullscreen) and a link that opens the roadmap in the Nowline Free app. A press on the toolbar or the strip no longer leaves the preview holding the keyboard.
+```
