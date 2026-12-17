@@ -207,6 +207,8 @@ export interface CutRightPlan {
     x: number;
     /** Where the uncut axis would end. */
     naturalEndDate: Date;
+    /** The x of `naturalEndDate`: a spilled caption stays inside the uncut canvas. */
+    uncutEndX: number;
 }
 
 /** The left bound of a cut (`from`). */
@@ -289,6 +291,7 @@ export function planCut(
                   endDate: cutoff.endDate,
                   x: measured.axis.scale.forward(cutoff.endDate),
                   naturalEndDate: uncut.endDate,
+                  uncutEndX: measured.axis.scale.forward(uncut.endDate),
               }
             : undefined;
     const bound = window.startBound;
@@ -634,6 +637,8 @@ class Cutter {
     /** The left cut line (the axis origin), when `from` cuts. */
     private readonly left: number | undefined;
     private readonly captionCapX: number;
+    /** On a right cut, how far a caption may spill: not past the uncut axis, so the cut view is no wider. */
+    private readonly rightSpillLimitX: number;
     /**
      * Under a left cut alone, how far a sliver's spill may reach: the uncut
      * axis's end plus the overhang budget a caption gets past it. The canvas
@@ -651,6 +656,10 @@ class Cutter {
         this.spillEndX =
             cut.left && !cut.right
                 ? cut.left.uncutEndX + CAPTION_OVERHANG_BUDGET_PX
+                : Number.POSITIVE_INFINITY;
+        this.rightSpillLimitX =
+            cut.right !== undefined
+                ? Math.min(cut.right.x + CAPTION_OVERHANG_BUDGET_PX, cut.right.uncutEndX)
                 : Number.POSITIVE_INFINITY;
         this.captionCapX =
             cut.right !== undefined
@@ -737,7 +746,7 @@ class Cutter {
                     Math.min(child.dateSpan.startX, child.box.x) < l - CUT_EPSILON_PX
                 ) {
                     this.clipItemLeft(child, uncut, l, {
-                        spillLimitX: Math.min(this.spillLimitX(child), this.captionCapX),
+                        spillLimitX: Math.min(this.spillLimitX(child), this.rightSpillLimitX),
                         origin,
                         fromX: l,
                         toX: r,
@@ -745,7 +754,7 @@ class Cutter {
                 }
                 if (r !== undefined && rightEnd > r) {
                     this.clipItem(child, uncut, r, {
-                        spillLimitX: this.captionCapX,
+                        spillLimitX: this.rightSpillLimitX,
                         origin,
                         fromX: l,
                         toX: r,
@@ -1108,6 +1117,11 @@ class Cutter {
             ...(this.left !== undefined ? { fromX: this.left } : {}),
             toX: this.x,
         };
+        // What the cut slices off takes no room: the canvas stops at the cut.
+        item.decorationsRightX = Math.max(
+            item.box.x + item.box.width,
+            Math.min(item.decorationsRightX, this.x ?? item.decorationsRightX),
+        );
     }
 }
 

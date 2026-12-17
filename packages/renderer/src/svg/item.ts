@@ -910,8 +910,9 @@ function clipToCut(i: PositionedItem, idPrefix: string, key: string, markup: str
     const cut = i.captionCut;
     if (!cut || markup === '') return markup;
     const id = `${idPrefix}-cut-${key}-${Math.round(i.box.x)}-${Math.round(i.box.y)}`;
-    const x0 = cut.fromX ?? -100000;
-    const x1 = cut.toX ?? 100000;
+    // An open side reaches as far as the caption's decorations do.
+    const x0 = cut.fromX ?? Math.min(i.box.x, cut.textX ?? i.box.x);
+    const x1 = cut.toX ?? Math.max(i.box.x + i.box.width, i.decorationsRightX);
     const rect = tag('rect', {
         x: num(x0),
         y: num(i.box.y - 6),
