@@ -110,7 +110,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 11 | [#442](https://github.com/lolay/nowline/pull/442) | `feature/m11-window-rules` | `main` | m11.s1 | `[check]` | merged by root, `8a0773d` | session_01U87if6amZ6PbtSLgsEKwLP, archived (D7) |
 | 12 | - | `feature/m12-action-fixes` | `main` (PR 11 merged first) | m12.s1-s3 | `[check]` | - | |
 | 13 | [#444](https://github.com/lolay/nowline/pull/444) | `feature/m11b-kernel-cli` | `main` (was PR 11's branch) | m11.s2 | `[check]`, floor: package files | ready, restacked onto `main` at `16f950e`; waits for the Owner (C3) | root (D7) |
-| 14 | [#446](https://github.com/lolay/nowline/pull/446) | `feature/m11c-mcp-vscode` | `feature/m11b-kernel-cli` | m11.s3 | `[check]` | ready at `2cc4b6d`, stacked on PR 13 | root (D7) |
+| 14 | [#446](https://github.com/lolay/nowline/pull/446) | `feature/m11c-mcp-vscode` | `feature/m11b-kernel-cli` | m11.s3 | `[check]` | ready, at `2cc4b6d`, stacked on PR 13 | root (D7) |
 
 Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`):
 
