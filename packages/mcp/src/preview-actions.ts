@@ -6,7 +6,7 @@
 // change to the view; today every caller gets Expand and the Nowline link.
 
 import { buildShareLink } from '@nowline/share-link';
-import type { StripAction } from './ui/payload.js';
+import { PREVIEW_META_KEY, type StripAction } from './ui/payload.js';
 
 /** The actions for a preview of `source`. */
 export function previewActions(source: string): StripAction[] {
@@ -19,4 +19,12 @@ export function previewActions(source: string): StripAction[] {
         actions.push({ id: 'nowline', slot: 'end', label: 'Nowline', kind: 'link', href });
     }
     return actions;
+}
+
+/**
+ * The `_meta` for a preview result: the actions, kept out of the content the
+ * model reads (the share link holds the whole source).
+ */
+export function previewResultMeta(source: string): Record<string, unknown> {
+    return { [PREVIEW_META_KEY]: { actions: previewActions(source) } };
 }

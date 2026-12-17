@@ -35,7 +35,7 @@ import {
     type PreviewPayload,
     parsePreviewFromArguments,
     parsePreviewFromContent,
-    parseStripActions,
+    parseStripActionsFromMeta,
     toFromDate,
     toNonWorkingOverride,
     toNowOverride,
@@ -74,13 +74,6 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
     const root = document.getElementById('nl-preview-root');
     if (!root || typeof payload.source !== 'string') {
         return;
-    }
-
-    // What the strip offers comes with the result (the arguments carry none), so it
-    // is applied before the idempotent check below skips a repeated source.
-    if (payload.actions !== undefined) {
-        strip?.update(parseStripActions(payload.actions));
-        reportHeight(app);
     }
 
     // Idempotent across the ontoolinput → ontoolresult sequence: the result
@@ -224,11 +217,14 @@ async function bootstrap(): Promise<void> {
     if (stripEl) {
         strip = mountStrip(stripEl, {
             openLink: (url) => {
-                if (app.getHostCapabilities()?.openLinks) void app.openLink({ url });
-                else window.open(url, '_blank', 'noopener,noreferrer');
+                // The sandbox has no popups: without the host's help the anchor's own
+                // default is all there is, so say it wasn't handled.
+                if (!app.getHostCapabilities()?.openLinks) return false;
+                app.openLink({ url }).catch(() => undefined);
+                return true;
             },
             requestDisplayMode: (mode) => {
-                void app.requestDisplayMode({ mode });
+                app.requestDisplayMode({ mode }).catch(() => undefined);
             },
             availableDisplayModes: () => app.getHostContext()?.availableDisplayModes ?? [],
             displayMode: () => app.getHostContext()?.displayMode,
@@ -244,8 +240,12 @@ async function bootstrap(): Promise<void> {
 
     // Authoritative path: the server-resolved lean preview payload. Reconciles the
     // input render and covers the `path:`-only case and hosts without ontoolinput.
-    app.ontoolresult = ({ content, isError }) => {
+    app.ontoolresult = ({ content, isError, _meta }) => {
         if (isError) return;
+        // What the strip offers comes with the result's _meta and nowhere else; a
+        // result without it offers nothing, so a stale list never outlives its roadmap.
+        strip?.update(parseStripActionsFromMeta(_meta));
+        reportHeight(app);
         const payload = parsePreviewFromContent(content);
         if (payload) mountFromPayload(payload, app);
     };

@@ -32,9 +32,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // never resolves a sibling package's dist across the project graph.
 let PREVIEW_HTML: string;
 let bridgeBundle: string;
-// The lean result the server returns, with the strip's actions, built by the
-// real `previewActions` so the test can't drift from what the server lists.
-let LEAN_WITH_ACTIONS: string;
+// The `_meta` the server returns with the strip's actions, built by the real
+// `previewResultMeta` so the test can't drift from what the server lists.
+let RESULT_META: Record<string, unknown>;
 let STRIP_ACTIONS: { id: string; kind: string; href?: string }[];
 
 // Mirror the sizing constants in packages/mcp/src/ui/sizing.ts.
@@ -138,6 +138,8 @@ interface RenderWidgetOptions {
     frameWidth?: number;
     args?: Record<string, unknown>;
     leanPayload?: string;
+    /** The tool result's `_meta` (the strip's actions). */
+    resultMeta?: Record<string, unknown>;
     hostTheme?: 'light' | 'dark';
 }
 
@@ -154,11 +156,12 @@ beforeAll(async () => {
     const { previewHtml } = (await import(previewUrl.href)) as { previewHtml: () => string };
     PREVIEW_HTML = previewHtml();
     const actionsUrl = new URL('../../mcp/dist/preview-actions.js', import.meta.url);
-    const { previewActions } = (await import(actionsUrl.href)) as {
+    const { previewActions, previewResultMeta } = (await import(actionsUrl.href)) as {
         previewActions: (source: string) => typeof STRIP_ACTIONS;
+        previewResultMeta: (source: string) => Record<string, unknown>;
     };
     STRIP_ACTIONS = previewActions(SOURCE);
-    LEAN_WITH_ACTIONS = JSON.stringify({ ...JSON.parse(LEAN), actions: STRIP_ACTIONS });
+    RESULT_META = previewResultMeta(SOURCE);
 
     const bridgeEntry = path.join(__dirname, 'support/mcp-app-host-bridge.ts');
     const result = await esbuild.build({
@@ -188,6 +191,7 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
         containerDimensions,
         args = ARGS,
         leanPayload = LEAN,
+        resultMeta,
         hostTheme = 'light',
         displayMode,
         afterPaint,
@@ -211,12 +215,23 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
     await page.addScriptTag({ content: bridgeBundle });
 
     await page.evaluate(
-        async ({ html, args: toolArgs, leanPayload: lean, dims, theme, mode, width, modes }) => {
+        async ({
+            html,
+            args: toolArgs,
+            leanPayload: lean,
+            meta,
+            dims,
+            theme,
+            mode,
+            width,
+            modes,
+        }) => {
             const iframe = document.getElementById('f') as HTMLIFrameElement;
             if (width) iframe.style.width = `${width}px`;
             await window.__startNowlineBridge(iframe, {
                 args: toolArgs,
                 leanPayload: lean,
+                resultMeta: meta,
                 containerDimensions: dims,
                 theme,
                 displayMode: mode,
@@ -229,6 +244,7 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
             html: widgetHtml(csp),
             args,
             leanPayload,
+            meta: resultMeta,
             dims: containerDimensions,
             theme: hostTheme,
             mode: displayMode,
@@ -483,7 +499,7 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
             renderWidget({
                 csp: STRICT_CSP,
                 containerDimensions: { maxHeight: 900, maxWidth: 900 },
-                leanPayload: LEAN_WITH_ACTIONS,
+                resultMeta: RESULT_META,
                 availableDisplayModes: ['inline', 'fullscreen'],
                 ...extra,
             });
@@ -567,11 +583,11 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
             await page.mouse.up();
         }
 
-        // A function: LEAN_WITH_ACTIONS is built in beforeAll, after this block runs.
+        // A function: RESULT_META is built in beforeAll, after this block runs.
         const common = () => ({
             csp: null,
             containerDimensions: { maxHeight: 900, maxWidth: 900 },
-            leanPayload: LEAN_WITH_ACTIONS,
+            resultMeta: RESULT_META,
             availableDisplayModes: ['inline' as const, 'fullscreen' as const],
         });
 
@@ -584,6 +600,35 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
             });
             expect(r.errors, r.errors.join('\n')).toEqual([]);
             expect(r.active.tag).toBe('BODY');
+        }, 60_000);
+
+        it('keeps the More menu open after a press on its toggle', async () => {
+            const r = await renderWidget({
+                ...common(),
+                interact: async (ctx) => {
+                    await click(ctx, '.more-toggle');
+                    const open = await ctx.frame.evaluate(
+                        () => !(document.querySelector('.more-menu') as HTMLElement).hidden,
+                    );
+                    expect(open).toBe(true);
+                },
+            });
+            expect(r.active.tag).toBe('BODY');
+        }, 60_000);
+
+        it('leaves the frame focused after a press on the diagram, so its shortcuts keep working', async () => {
+            let zoom = '';
+            await renderWidget({
+                ...common(),
+                interact: async (ctx) => {
+                    await click(ctx, '#nl-preview-root svg');
+                    await ctx.page.keyboard.press('2');
+                    zoom = await ctx.frame.evaluate(
+                        () => document.querySelector('.zoom-reset')?.textContent ?? '',
+                    );
+                },
+            });
+            expect(zoom).toBe('100%');
         }, 60_000);
 
         it('leaves nothing focused after a press on a strip action', async () => {
