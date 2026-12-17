@@ -100,6 +100,8 @@ interface WidgetResult {
     viewBox: { w: number; h: number } | null;
     reportedHeights: number[];
     rootHeight: number;
+    /** Top of the diagram's canvas, from the top of the frame. */
+    canvasTop: number;
     strip: {
         shown: boolean;
         height: number;
@@ -282,6 +284,10 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
                   hasSvg: !!svg,
                   svgHeight: svg ? Math.round(svg.getBoundingClientRect().height) : 0,
                   rootHeight: root ? Math.round(root.getBoundingClientRect().height) : 0,
+                  canvasTop: Math.round(
+                      document.querySelector('#nl-preview-root .canvas')?.getBoundingClientRect()
+                          .top ?? -1,
+                  ),
                   strip: (() => {
                       const el = document.getElementById('nl-strip');
                       const box = el?.getBoundingClientRect();
@@ -316,6 +322,7 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
               hasSvg: false,
               svgHeight: 0,
               rootHeight: 0,
+              canvasTop: -1,
               strip: { shown: false, height: 0, top: 0, items: [], overflows: false },
               svgTheme: null,
               rootWidth: 0,
@@ -423,6 +430,8 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
         // One lane in a narrow frame asks for less than the floor.
         expect(Math.ceil(r.viewBox!.h * (r.rootWidth / r.viewBox!.w))).toBeLessThan(MIN_HEIGHT_PX);
         expect(r.docHeight).toBe(MIN_HEIGHT_PX);
+        // The diagram sits at the top; the rest of the frame is plain background.
+        expect(r.canvasTop).toBe(0);
         expect(r.menuBottom).toBeGreaterThan(0);
         expect(r.menuBottom).toBeLessThanOrEqual(r.docHeight);
     }, 60_000);
