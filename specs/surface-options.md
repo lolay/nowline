@@ -90,7 +90,11 @@ export type OptionSource =
     | { kind: 'flag'; name: string }        // --width
     | { kind: 'rc'; key: string }           // .nowlinerc width
     | { kind: 'argument'; name: string }    // MCP width
-    | { kind: 'setting'; name: string };    // nowline.preview.width
+    | { kind: 'setting'; name: string }     // nowline.preview.width
+    | { kind: 'input'; name: string };      // the Action's `until` input
+
+/** How a sentence names a source: `config width` for an rc key, else its own name. */
+export function sourceName(source: OptionSource): string;
 
 /** One source's raw values, highest precedence first in the list passed to `resolveSurfaceOptions`. */
 export interface OptionLayer {
@@ -122,6 +126,7 @@ export function resolveSurfaceOptions(
 ```
 
 - **One parser per option.** `theme` uses `normalizeThemeName` and `THEME_NAMES`, `width` the CLI's integer ≥ 320 rule, `now` `resolveToday` (`-` suppresses), `pageSize` `parsePageSize`, `nonWorking` `NON_WORKING_DISPLAYS`. The first layer with a defined value wins; a bad value in a lower layer is not reported once a higher one wins ([`cli.md`](./cli.md): "A valid flag still wins over an invalid key").
+- **Sources.** `resolveOptions` (the generic resolver over a spec table) returns `sources` beside `values` and `errors`: the winning layer's `OptionSource` for each key a layer set, a bad value included. A surface that words an error after the fact (the window and split rules in `window-rules.ts`, which name each value as `--until` or `config until`) reads it instead of re-deriving which layer won.
 - **rc keys.** The schema records each option's rc key (`theme`, `width`, `pdfPageSize`; `now` and `nonWorking` have none today), and `rcLayer(config: NowlineRc): OptionLayer` turns a loaded `.nowlinerc` into a layer. `NowlineRc` gains the value types of the keys the schema owns.
 - **Errors stay each surface's.** The CLI formats an `OptionError` as `nowline: invalid --width "abc". Must be an integer ≥ 320.` or `nowline: invalid .nowlinerc theme "sepia". Expected light, dark, or grayscale.`; MCP as `Unknown theme "x". Expected one of: …` or `Invalid pageSize "x": …`; VS Code keeps ignoring a bad rc value until m1.s5 applies decision 4 (§7). Each surface's existing tests pin those strings.
 - **CLI-only keys share the merge.** `defaultFormat`, `pdfOrientation`, `pdfMargin`, `fontSans`, `fontMono`, `headlessFonts`, `useSystemFonts` and `locale` go through the same layer mechanism with option specs registered by the CLI (all but `locale` are `EXPORT_OPTION_SPECS` in `@nowline/config`, beside `SURFACE_OPTION_SPECS`, so the VS Code extension resolves the same keys the same way), so `render.ts:127-151` becomes one call. The font keys are the exception to a plain flag-then-rc merge: the resolver ranks `NOWLINE_FONT_SANS` / `NOWLINE_FONT_MONO` between them, so a surface passes the flag (or setting) and the rc value apart and `resolveFonts` orders them ([`cli.md` § Font resolution](./cli.md#font-resolution)). `mergeConfig` is deleted or reimplemented on top of the layers.

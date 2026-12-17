@@ -31,6 +31,7 @@ import {
     SPLIT_SPEC,
     SURFACE_OPTION_SPECS,
     type SurfaceOptions,
+    sourceName,
     UNTIL_SPEC,
 } from '@nowline/config';
 import { isRealIsoDate } from '@nowline/core/internal';
@@ -584,7 +585,7 @@ function configFontPath(
  * scripts that match them keep working.
  */
 export function formatOptionError(error: OptionError<string>): string {
-    const lead = `nowline: invalid ${describeSource(error.source)} "${String(error.raw)}"`;
+    const lead = `nowline: invalid ${sourceName(error.source)} "${String(error.raw)}"`;
     // A page size that is no form of the format names it: `"letter" for pptx.`
     if (error.key === 'pageSize' && error.expected) {
         return `${lead} ${error.detail}. Expected ${formatChoices(error.expected)}.`;
@@ -595,7 +596,7 @@ export function formatOptionError(error: OptionError<string>): string {
         case 'from':
         case 'until':
         case 'split':
-            return `nowline: ${describeSource(error.source)} ${error.detail}`;
+            return `nowline: ${sourceName(error.source)} ${error.detail}`;
         // Detail reads "must be YYYY-MM-DD, ...": the CLI says "Expected".
         case 'now':
         case 'start':
@@ -609,17 +610,6 @@ export function formatOptionError(error: OptionError<string>): string {
             return `${lead}. Expected ${error.detail}.`;
         default:
             return `${lead}. ${error.detail.charAt(0).toUpperCase()}${error.detail.slice(1)}.`;
-    }
-}
-
-function describeSource(source: OptionError['source']): string {
-    switch (source.kind) {
-        case 'flag':
-        case 'argument':
-        case 'setting':
-            return source.name;
-        case 'rc':
-            return `config ${source.key}`;
     }
 }
 
