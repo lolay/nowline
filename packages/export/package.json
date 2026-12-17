@@ -46,7 +46,8 @@
         "@nowline/export-pptx": "workspace:*",
         "@nowline/export-xlsx": "workspace:*",
         "@nowline/layout": "workspace:*",
-        "@nowline/renderer": "workspace:*"
+        "@nowline/renderer": "workspace:*",
+        "@resvg/resvg-wasm": "^2.6.2"
     },
     "peerDependencies": {
         "langium": "~4.4.2"
