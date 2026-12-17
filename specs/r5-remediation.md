@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-17 22:17 UTC. PRs 1, 2 and 11 merged by root. PR 13 (#444) restacking onto main, then held for the Owner (package files), with PR 14 (#446) on it; PR 3 (#445) green, waiting on its driver's report; PR 9's driver started 22:17. Next: PR 12 from main, then 4 to 8 and 10. Owner: not needed, next sitting S1 (the close).
+Status: running, 2026-12-17 22:35 UTC. PRs 1, 2, 3 and 11 merged by root. PR 13 (#444) waits for the Owner (C3), PR 14 (#446) on it; PR 9 building; PRs 12 and 4 starting. Then 5 to 8 and 10. Owner: not needed, next sitting S1 (the close).
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -98,8 +98,8 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#441](https://github.com/lolay/nowline/pull/441) | `feature/m1-windowed-snapshots` | `main` | m1.s1 | `[check]` | merged by root, `023ebde` | session_01U87if5g4XCHxtbYcUMXAyN, archived |
-| 2 | [#443](https://github.com/lolay/nowline/pull/443) | `feature/m2-right-cut-fixes` | `main` (was PR 1's branch) | m2.s1-s2 | `[check]` | merged by root, `06294bd` | session_01U87if8UfzhAspxcxEQswCb |
-| 3 | - | `feature/m3-pptx-paint-and-clip` | `main` (PR 1 merged before it started) | m3.s1-s2 | `[check]` | - | session_01U87if6Pj2zyg3Lf9kjTpHf |
+| 2 | [#443](https://github.com/lolay/nowline/pull/443) | `feature/m2-right-cut-fixes` | `main` (was PR 1's branch) | m2.s1-s2 | `[check]` | merged by root, `06294bd` | session_01U87if8UfzhAspxcxEQswCb, archived |
+| 3 | - | `feature/m3-pptx-paint-and-clip` | `main` (PR 1 merged before it started) | m3.s1-s2 | `[check]` | merged by root, `42c8a01` | session_01U87if6Pj2zyg3Lf9kjTpHf, archived |
 | 4 | - | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | - | |
 | 5 | - | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | - | |
 | 6 | - | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | - | |
@@ -107,10 +107,10 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 8 | - | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | - | |
 | 9 | - | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | - | session_01U87if799DvArVaaRwKpoZg |
 | 10 | - | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | - | |
-| 11 | [#442](https://github.com/lolay/nowline/pull/442) | `feature/m11-window-rules` | `main` | m11.s1 | `[check]` | merged by root, `8a0773d` | session_01U87if6amZ6PbtSLgsEKwLP |
+| 11 | [#442](https://github.com/lolay/nowline/pull/442) | `feature/m11-window-rules` | `main` | m11.s1 | `[check]` | merged by root, `8a0773d` | session_01U87if6amZ6PbtSLgsEKwLP, archived (D7) |
 | 12 | - | `feature/m12-action-fixes` | `main` (PR 11 merged first) | m12.s1-s3 | `[check]` | - | |
-| 13 | [#444](https://github.com/lolay/nowline/pull/444) | `feature/m11b-kernel-cli` | `main` (was PR 11's branch) | m11.s2 | `[check]`, floor: package files | ready, restacking; waits for the Owner (C3) | session_01U87if6amZ6PbtSLgsEKwLP |
-| 14 | [#446](https://github.com/lolay/nowline/pull/446) | `feature/m11c-mcp-vscode` | `feature/m11b-kernel-cli` | m11.s3 | `[check]` | ready, stacked on PR 13 | session_01U87if6amZ6PbtSLgsEKwLP |
+| 13 | [#444](https://github.com/lolay/nowline/pull/444) | `feature/m11b-kernel-cli` | `main` (was PR 11's branch) | m11.s2 | `[check]`, floor: package files | ready, restacked onto `main` at `16f950e`; waits for the Owner (C3) | root (D7) |
+| 14 | [#446](https://github.com/lolay/nowline/pull/446) | `feature/m11c-mcp-vscode` | `feature/m11b-kernel-cli` | m11.s3 | `[check]` | ready at `2cc4b6d`, stacked on PR 13 | root (D7) |
 
 Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`):
 
@@ -131,6 +131,8 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 - **D4, reversible (PR 11's driver): calls in PR 11.** `@nowline/export` depends on `@nowline/config`, importing only the browser-safe `window-rules` subpath; the old kernel helpers stay as `@deprecated` delegations; `pnpm-lock.yaml` got that one link by hand (`make init` is frozen, and no target updates it; CI's frozen install accepts it); MCP keeps naming window arguments by their flag, as `mcp.md` documents, and only config values read `config ...`; s2's CLI wording change got its own `fixed` fragment. Undo: each is local to PRs 11, 13 and 14.
 - **D5, reversible (PR 2's driver): calls in PR 2.** `trailGapToX` leaves `cutRight` set and the renderer skips the open end, as `leadGapFromX` does for `cutLeft`; a cutoff on the last day of a stretch ahead of a pause counts as the gap case; r5.f1's "outgoing edges kept" can't be observed (an edge from an item ending on the cutoff starts at the cut, where `cutEdges` drops it by design), so the test asserts `cutRight` unset and the incoming edge kept. Undo: drop `cutRight` in the gap case in `cut.ts`; revert `0eeac3c`. PR 2. Follow-up it recommends: pptx draws no break stretches or gap lines at either bound.
 - **D6, reversible (PR 11's driver): `SplitError`'s constructor takes a violation (PR 13).** It is exported from the published `@nowline/export`; nothing in the repo constructs one, and its message text is byte-identical. Undo: add a string overload. PR 13, in C3.
+- **D7, reversible: PR 11's driver archived with PRs 13 and 14 open.** Both are green and merge-ready (#444 restacked onto `main` cleanly at `16f950e`; #446 took it in at `2cc4b6d`); #444 waits for the Owner (C3) and #446 waits on #444, so the driver would hold one of three live slots until the sitting with nothing to do. The root restacks #446 itself once #444 merges (prs.md "Stacks" item 4, no driver alive) and merges it through the gate. Undo: start a replacement driver on `feature/m11c-mcp-vscode`. PRs 13, 14.
+- **D8, reversible (PR 3's driver): calls in PR 3.** An icon is kept or dropped as one group, judged by its viewport; a translucent slide-background rect draws but sets no slide color; a gradient stop's alpha digits are ignored. No determinism golden changed. Undo: each is local to `packages/export-pptx/src/translate.ts`. PR 3.
 
 ## Deviations
 
@@ -188,13 +190,13 @@ When the right cut falls in the gap between a gapped bar's stretches, the last v
 
 ### ⬜ m3 - pptx draws author colors and clips like the other formats
 
-#### ⬜ s1 - [exec] r5.f7 Accept 4- and 8-digit hex colors in pptx
-State: running session_01U87if6Pj2zyg3Lf9kjTpHf, since 2026-12-17 19:17 UTC.
+#### ✅ s1 - [exec] r5.f7 Accept 4- and 8-digit hex colors in pptx (done)
+State: done `13557d6`, PR 3. `#rgba` and `#rrggbbaa` fold their alpha into the shape's or run's opacity.
 
 `packages/export-pptx/src/translate.ts` `paint()` (`:494`): accept `#rgba` and `#rrggbbaa`, fold the alpha into the shape's or run's opacity the way `fill-opacity` already does, and drop the `unsupported paint` notice for them. Update `specs/pptx-export.md:162`, which assumes only the renderer's own colors reach the translator. Tests in `packages/export-pptx/test/translate.test.ts` for both lengths on fill, stroke and text. Show the walk's fixture (`bg:#2563eb80`, `text:#0008` on a style) as a pptx slide before and after in the PR. Checks: `make pre-push`. Changelog `fixed`.
 
-#### ⬜ s2 - [exec] r5.f22 Drop non-text shapes a caption clip doesn't hold
-State: running session_01U87if6Pj2zyg3Lf9kjTpHf, since 2026-12-17 19:17 UTC.
+#### ✅ s2 - [exec] r5.f22 Drop non-text shapes a caption clip doesn't hold (done)
+State: done `bdd97fa`, PR 3. A non-text shape the caption clip doesn't wholly hold is dropped; an icon is judged as one group; no determinism cell changed.
 
 Where the translator emits a shape inside a caption clip (`ctx.clip`, set at `translate.ts:1146-1151`), skip a non-text shape whose box isn't wholly inside the clip: the item and meta icons, the capacity icon and the spilled status dot. Text keeps its whole-characters rule (`:1005`). Fix the comment at `:1143-1144`, and say in `specs/render-from.md` near C20 that pptx drops what svg slices. Tests: a clipped group holding an icon and a dot past the clip edge emits neither; one inside emits both. Show the walk's `--until 2026-02-02` slide (the shield past the cut) before and after in the PR. Checks: `make pre-push`; the m1 split pptx determinism cell changes only where a caption is clipped. Changelog `fixed`.
 
