@@ -222,9 +222,10 @@ on both sides). The `from` and `until` dates are the ones
 `scripts/lib/render-manifest.mjs` gives the gallery (`gate-guards.test.ts`
 checks it); the manifest has no split, so that date is the left cut's. These run in the two Node legs; a browser golden waits for the
 browser leg's own run. The layout snapshots pin the same three cuts, plus
-`cut-gap-crossings` (a left bound inside a break's gap), as
-`cutoff-crossings-until`, `start-bound-crossings-from` and
-`cut-gap-crossings-from` under `packages/integration-tests/test/__snapshots__/`.
+`cut-gap-crossings` (a left bound inside a break's gap) and
+`until-gap-crossings` (a right bound inside one), as
+`cutoff-crossings-until`, `start-bound-crossings-from`,
+`cut-gap-crossings-from` and `until-gap-crossings-until` under `packages/integration-tests/test/__snapshots__/`.
 
 The goldens live in
 `packages/integration-tests/determinism/hashes.json`, checked in and bumped

@@ -195,6 +195,13 @@ export const SAMPLES: SampleSpec[] = [
         theme: 'light',
         from: '2026-01-26',
     },
+    {
+        name: 'until-gap-crossings-until',
+        sourceFile: 'until-gap-crossings.nowline',
+        dir: 'tests',
+        theme: 'light',
+        until: '2026-01-26',
+    },
 ];
 
 export async function renderSampleSvg(spec: SampleSpec): Promise<string> {

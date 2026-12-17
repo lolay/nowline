@@ -184,7 +184,7 @@ function actual(xml: string): Counts {
 
 describe('corpus', () => {
     it('covers every example and test file', () => {
-        expect(files.length).toBe(97);
+        expect(files.length).toBe(98);
     });
 
     // A theme sample on top of the light render of every file: the dark
