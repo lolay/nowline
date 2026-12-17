@@ -382,9 +382,10 @@ function collectTasks(
         } else if (entry.$type === 'MilestoneDeclaration') {
             const m = entry as MilestoneDeclaration;
             // A floating milestone declared after this one has no day yet, so
-            // layout reads nothing from the term: drop it. With nothing left to
-            // link, write the day the chart gives the milestone; MS Project
-            // would otherwise start it on its own default.
+            // layout reads nothing from the term: drop it, and write the day
+            // the chart gives the milestone as its start, whatever links
+            // remain (a non-target or unresolved id adds none), so MS Project
+            // never falls back on its own default.
             const ignored = ignoredAfter.get(m);
             const predecessors = (getProps(m, 'after') as string[]).filter(
                 (ref) => !ignored?.has(ref),
@@ -402,9 +403,7 @@ function collectTasks(
                 chainUids: [],
                 nowlineId: m.name,
                 ownerRefs: ownerRefsOf('milestone', m, ctx),
-                startsAt:
-                    getProp(m, 'date') ??
-                    (ignored && placed && predecessors.length === 0 ? isoDate(placed) : undefined),
+                startsAt: getProp(m, 'date') ?? (ignored && placed ? isoDate(placed) : undefined),
                 ...linkAndNotes(m, drops),
             });
             if (hasProp(m, 'style')) drops.style += 1;

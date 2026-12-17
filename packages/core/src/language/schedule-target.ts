@@ -8,7 +8,7 @@
 // written; this predicate is only about declared nodes.
 
 import type { AstNode } from 'langium';
-import type { MilestoneDeclaration, NowlineFile } from '../generated/ast.js';
+import type { EntityProperty, MilestoneDeclaration, NowlineFile } from '../generated/ast.js';
 import {
     isAnchorDeclaration,
     isGroupBlock,
@@ -18,7 +18,7 @@ import {
     isSwimlaneDeclaration,
     isWaveDeclaration,
 } from '../generated/ast.js';
-import { findWrittenProp, propKey } from '../util/props.js';
+import { findWrittenProp, ISO_DATE_RE, propKey } from '../util/props.js';
 import { declarations } from './ast-walk.js';
 
 /**
@@ -61,7 +61,8 @@ export function nonTargetIds(file: NowlineFile): Set<string> {
  * group, parallel or swimlane that names one is read by nothing (NL.W1101) and
  * the exporters leave it out. A milestone's own `after:` is the exception:
  * layout resolves milestones in declaration order, so it reads one declared
- * before it (`ignoredMilestoneAfterIds` is the one declared after it). An id counts only when no other schedule target shares it (a
+ * before it; `ignoredMilestoneAfterTerms` holds the rule for one declared after
+ * it. An id counts only when no other schedule target shares it (a
  * repeated id is NL.E0300's, and the other target is the one a schedule reads).
  */
 export function floatingMilestoneIds(file: NowlineFile): Set<string> {
@@ -81,36 +82,60 @@ export function floatingMilestoneIds(file: NowlineFile): Set<string> {
 }
 
 /**
- * The ids in each floating milestone's own `after:` that layout reads nothing
- * from: a floating milestone declared after it. Layout resolves milestones in
- * declaration order, so the later one has no day yet, and the term counts as
- * the roadmap start (NL.W1101). A milestone with no such term has no entry. A
- * dated milestone keeps its date, so its `after:` is never read and has no
- * entry either. The exporters drop these terms, so a milestone lands where the
- * chart puts it.
+ * Each `after:` term of a floating milestone that layout reads nothing from:
+ * one naming a floating milestone declared after it. Layout resolves
+ * milestones in declaration order (`milestones` is that order), so the later
+ * one has no day yet and the term reads as the roadmap start (NL.W1101). A
+ * dated owner keeps its date, so its `after:` is never read and never listed;
+ * a term naming itself is a loop, left to the circular-dependency check.
+ *
+ * `isFloating` says whether an id names a floating milestone, and is the one
+ * place callers differ: the validator reads its scope's lookup, the exporters
+ * the file's own ids. It is the only home of the order rule, which the
+ * validator and both exporters call.
  */
-export function ignoredMilestoneAfterIds(
-    file: NowlineFile,
-): Map<MilestoneDeclaration, Set<string>> {
-    const floating = floatingMilestoneIds(file);
-    // The first declaration of an id is the one layout keeps.
-    const position = new Map<string, number>();
-    const milestones = file.roadmapEntries.filter(isMilestoneDeclaration);
-    milestones.forEach((m, i) => {
-        if (m.name && !position.has(m.name)) position.set(m.name, i);
-    });
-    const ignored = new Map<MilestoneDeclaration, Set<string>>();
+export function ignoredMilestoneAfterTerms(
+    milestones: readonly MilestoneDeclaration[],
+    isFloating: (ref: string) => MilestoneDeclaration | undefined,
+): Array<{ milestone: MilestoneDeclaration; prop: EntityProperty; ref: string }> {
+    const position = new Map<MilestoneDeclaration, number>(milestones.map((m, i) => [m, i]));
+    const found: Array<{ milestone: MilestoneDeclaration; prop: EntityProperty; ref: string }> = [];
     milestones.forEach((milestone, i) => {
         if (findWrittenProp(milestone.properties, 'date')) return;
         for (const prop of milestone.properties) {
             if (propKey(prop) !== 'after') continue;
             for (const ref of prop.value !== undefined ? [prop.value] : prop.values) {
-                if (!floating.has(ref) || (position.get(ref) ?? -1) <= i) continue;
-                const refs = ignored.get(milestone) ?? new Set<string>();
-                refs.add(ref);
-                ignored.set(milestone, refs);
+                if (ISO_DATE_RE.test(ref)) continue;
+                const target = isFloating(ref);
+                if (target && (position.get(target) ?? -1) > i)
+                    found.push({ milestone, prop, ref });
             }
         }
     });
+    return found;
+}
+
+/**
+ * The ids in each floating milestone's own `after:` that layout reads nothing
+ * from (`ignoredMilestoneAfterTerms`), by milestone, for the exporters: they
+ * drop these terms, so the milestone lands where the chart puts it. A
+ * milestone with no such term has no entry.
+ */
+export function ignoredMilestoneAfterIds(
+    file: NowlineFile,
+): Map<MilestoneDeclaration, Set<string>> {
+    const floating = floatingMilestoneIds(file);
+    const milestones = file.roadmapEntries.filter(isMilestoneDeclaration);
+    // The first declaration of an id is the one layout keeps.
+    const first = new Map<string, MilestoneDeclaration>();
+    for (const m of milestones) if (m.name && !first.has(m.name)) first.set(m.name, m);
+    const ignored = new Map<MilestoneDeclaration, Set<string>>();
+    for (const { milestone, ref } of ignoredMilestoneAfterTerms(milestones, (id) =>
+        floating.has(id) ? first.get(id) : undefined,
+    )) {
+        const refs = ignored.get(milestone) ?? new Set<string>();
+        refs.add(ref);
+        ignored.set(milestone, refs);
+    }
     return ignored;
 }

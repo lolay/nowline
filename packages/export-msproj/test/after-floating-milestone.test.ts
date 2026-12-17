@@ -129,10 +129,29 @@ milestone m1 "Beta" after:m2
     });
 
     it('keeps the other terms and drops only the later milestone', async () => {
-        const { uid, preds, summary } = await run(`${HEAD}milestone m1 "Beta" after:[x,m2]
+        const { tasks, uid, preds, summary } = await run(`${HEAD}milestone m1 "Beta" after:[x,m2]
 milestone m2 "Code freeze" after:x
 `);
         expect(preds('Beta')).toEqual([uid('X')]);
+        // The chart's day (X ends Jan 19), written whatever links remain.
+        expect(tasks.find((t) => t.name === 'Beta')?.start).toBe('2026-01-19');
         expect(summary).toContain('after-floating-milestone (1)');
+    });
+
+    it('still writes the chart day when the only other term is a non-target', async () => {
+        const { tasks, preds } = await run(`nowline v1
+
+roadmap plan "Plan" start:2026-01-05 scale:1w
+
+person sam "Sam"
+
+swimlane a
+  item x "X" duration:2w
+
+milestone m1 "Beta" after:[m2, sam]
+milestone m2 "Code freeze" after:x
+`);
+        expect(preds('Beta')).toEqual([]);
+        expect(tasks.find((t) => t.name === 'Beta')?.start).toBe('2026-01-05');
     });
 });

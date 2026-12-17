@@ -141,4 +141,22 @@ milestone m2 "Code freeze" after:x
         expect(line(md, 'Beta')).not.toContain('m2');
         expect(md).toContain('after-floating-milestone (1)');
     });
+
+    it('still writes the chart day when the only other term is a non-target', async () => {
+        const md = exportMermaid(
+            await buildExportInputs(`nowline v1
+
+roadmap plan "Plan" start:2026-01-05 scale:1w
+
+person sam "Sam"
+
+swimlane a
+  item x "X" duration:2w
+
+milestone m1 "Beta" after:[m2, sam]
+milestone m2 "Code freeze" after:x
+`),
+        );
+        expect(line(md, 'Beta')).toBe('    Beta :milestone, m1, 2026-01-05, 0d');
+    });
 });

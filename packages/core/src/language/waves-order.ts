@@ -40,6 +40,7 @@ import { singleLine } from '../util/single-line.js';
 import { trackChildren, trackNodes } from './ast-walk.js';
 import { pieceWavesOf } from './breaks.js';
 import { buildDependencyGraph, scheduleGraph } from './dependency-graph.js';
+import { ignoredMilestoneAfterTerms } from './schedule-target.js';
 import { displayName, lineOf } from './validator-utils.js';
 import { assignWaves, type WaveFinding, type WaveRefLookup } from './waves.js';
 
@@ -912,35 +913,27 @@ export function evaluateFloatingReferences(
         }
     }
 
-    // A milestone's own `after:` naming a floating milestone declared after it.
-    const position = new Map<AstNode, number>(milestones.map((m, i) => [m, i]));
-    milestones.forEach((milestone, i) => {
-        // A dated milestone keeps its date, so its `after:` is never read.
-        if (!isFloatingMilestone(milestone)) return;
-        for (const prop of milestone.properties) {
-            if (propKey(prop) !== 'after') continue;
-            for (const ref of refValues(prop)) {
-                if (ISO_DATE_RE.test(ref) || workIds.has(ref)) continue;
-                const target = lookup(ref);
-                if (!isFloatingMilestone(target)) continue;
-                // Only a later declaration: an earlier one is honoured, and the
-                // milestone itself is a loop for the cycle check.
-                if ((position.get(target as AstNode) ?? -1) <= i) continue;
-                if (onCycle(milestone, 'after', ref)) continue;
-                findings.push({
-                    severity: 'warning',
-                    code: 'NL.W1101',
-                    args: {
-                        reason: 'milestone-declared-later',
-                        key: 'after',
-                        ref,
-                        name: displayName(milestone),
-                    },
-                    node: prop,
-                });
-            }
-        }
-    });
+    // A milestone's own `after:` naming a floating milestone declared after it
+    // (the order rule is `ignoredMilestoneAfterTerms`'s, shared with the exporters).
+    const floatingTarget = (ref: string): MilestoneDeclaration | undefined => {
+        if (workIds.has(ref)) return undefined;
+        const target = lookup(ref);
+        return isMilestoneDeclaration(target) && isFloatingMilestone(target) ? target : undefined;
+    };
+    for (const { milestone, prop, ref } of ignoredMilestoneAfterTerms(milestones, floatingTarget)) {
+        if (onCycle(milestone, 'after', ref)) continue;
+        findings.push({
+            severity: 'warning',
+            code: 'NL.W1101',
+            args: {
+                reason: 'milestone-declared-later',
+                key: 'after',
+                ref,
+                name: displayName(milestone),
+            },
+            node: prop,
+        });
+    }
     return findings;
 }
 
@@ -954,9 +947,11 @@ function cycleTest(
     lookup: WaveRefLookup,
     scopeMilestones: readonly MilestoneDeclaration[] = [],
 ): (entity: AstNode, key: 'after' | 'before', ref: string) => boolean {
-    // The scope's own milestones are owners too, so their `after:` edges are
-    // in the graph whether or not a lane names them.
-    const milestones = new Set<MilestoneDeclaration>(scopeMilestones);
+    // The scope's floating milestones are owners too, so their `after:` edges
+    // are in the graph whether or not a lane names them. A dated one's `after:`
+    // is never read, so it joins only when a lane references it, as before.
+    const seeded = scopeMilestones.filter(isFloatingMilestone);
+    const milestones = new Set<MilestoneDeclaration>(seeded);
     const seen = new Set<string>();
     const pending: string[] = [];
     const collect = (node: AstNode): void => {
@@ -970,7 +965,7 @@ function cycleTest(
     };
     for (const lane of lanes) collect(lane);
     for (const node of trackNodes(lanes)) collect(node);
-    for (const milestone of scopeMilestones) collect(milestone);
+    for (const milestone of seeded) collect(milestone);
     while (pending.length > 0) {
         const ref = pending.pop() as string;
         if (seen.has(ref)) continue;
