@@ -1,3 +1,0 @@
-```release-note:fixed
-`nowline --mcp` from the compiled binary renders and exports png: `render_roadmap` and `export_roadmap` with `format: png`, and `render_roadmap` with `review: true`, no longer fail with `Cannot find module '@resvg/resvg-wasm'`. The CLI and the MCP server now load the png rasterizer's wasm the same way.
-```
