@@ -403,8 +403,8 @@ Note: "a"
 ### C14 PR 2's leftover nits, found in PR 4's review
 Kind: fix
 Rec: (a) fix: one small `[exec]` step with the C5 follow-up or its own PR: the VS Code preview's "shows the whole roadmap" wording when `from` is set (`render-pipeline.ts`, `option-resolver.ts`); MCP and VS Code window errors naming `--from` when the value came from config (`packages/mcp/src/server.ts`); `toFromDate` aliasing `toUntilDate` (`packages/mcp/src/ui/payload.ts`); the in-chat preview mounting early on an invalid `from` (b) accept as is
-Outcome: pending
-Note:
+Outcome: fix: with C5
+Note: "a"
 
 ### C16 PR 3's calls
 Kind: decision
