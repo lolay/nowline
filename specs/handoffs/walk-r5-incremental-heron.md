@@ -3,7 +3,7 @@
 Source: lolay/nowline#437, register specs/reviews/2026-12-17-r5-incremental-findings.md at 61fa79b
 Order: decisions, then fixes in the issue's order, then the carried r1.f14 and r4.f1
 Asks: an item that involves rendering gets a before and after example image (Owner, at r5.f22)
-Status: 14 of 16 recorded; next r1.f14
+Status: 15 of 16 recorded; next r4.f1
 
 ## r5.f10 A draft's green CI gate can satisfy the required check after Ready for review
 Kind: decision
@@ -73,7 +73,8 @@ Note: its own PR; lands before or with r5.f8 and the Action copies, which edit t
 
 ## r1.f14 A floating milestone's after: a later floating milestone is linked by Mermaid and MS Project, ignored by layout, never warned
 Kind: decision
-Outcome: pending
+Outcome: decided: finish #344 for milestones; W1101 warns on milestone owners with a declare-first hint, and Mermaid and MS Project drop the unresolved term
+Note: reproduced at head with milestone m1 after:m2 declared before m2; chart Jan 5, Mermaid Jan 19, no warning
 
 ## r4.f1 The PDF floor notice still advises a wider page
 Kind: fix
