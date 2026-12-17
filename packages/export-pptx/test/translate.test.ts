@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fontTextWidth } from '../src/font-width.js';
 import { type TranslateOptions, translateSvg } from '../src/translate.js';
 import { assertWellFormed } from './xml.js';
 
@@ -1269,5 +1270,108 @@ describe('image', () => {
             `<a:off x="${20 * PX}" y="${40 * PX}"/><a:ext cx="${80 * PX}" cy="${60 * PX}"/>`,
         );
         expect(r.xml).toContain('<a:blip r:embed="rId2"><a:alphaModFix amt="50000"/></a:blip>');
+    });
+});
+
+describe('caption clip', () => {
+    const w = (text: string, bold = false): number => fontTextWidth(text, 10, bold, false);
+    /** A `caption-clip` group clipped to [x, x + width] around `inner`, with the clipPath as the renderer emits it. */
+    const clipped = (x: number, width: number, inner: string, extra = ''): Run =>
+        run(
+            `<g data-layer="caption-clip" clip-path="url(#cc)" ${extra}><clipPath id="cc"><rect x="${x}" y="0" width="${width}" height="20"/></clipPath>${inner}</g>`,
+        );
+    const text = (content: string, attrs = ''): string =>
+        `<text x="10" y="50" font-size="10" fill="#000" ${attrs}>${content}</text>`;
+    const texts = (xml: string): string[] =>
+        [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]);
+    const offX = (xml: string): number => Number(/<a:off x="(-?\d+)"/.exec(xml)?.[1]);
+
+    it('drops the trailing characters past a right cut, with no ellipsis', () => {
+        // The rect ends half a character into D.
+        const r = clipped(0, 10 + w('ABC') + w('D') / 2, text('ABCDEF'));
+        expect(texts(r.xml)).toEqual(['ABC']);
+        expect(offX(r.xml)).toBe(10 * PX);
+    });
+
+    it('drops the leading characters before a left cut and moves the start to the first kept one', () => {
+        // The cut is half a character into C.
+        const cut = 10 + w('AB') + w('C') / 2;
+        const r = clipped(cut, 100, text('ABCDEF'));
+        expect(texts(r.xml)).toEqual(['DEF']);
+        expect(offX(r.xml)).toBe(Math.round((10 + w('ABC')) * PX));
+    });
+
+    it('keeps a text that lies fully inside the clip unchanged', () => {
+        const inside = clipped(0, 200, text('ABCDEF'));
+        const plain = run(text('ABCDEF'));
+        expect(texts(inside.xml)).toEqual(['ABCDEF']);
+        expect(inside.xml.replace(/ id="\d+"/g, '')).toBe(plain.xml.replace(/ id="\d+"/g, ''));
+        expect(inside.xml).toContain('algn="l"');
+    });
+
+    it('emits no shape for a text that lies fully outside the clip', () => {
+        expect(clipped(150, 40, text('ABCDEF')).xml).toBe('');
+        expect(clipped(0, 5, text('ABCDEF')).xml).toBe('');
+        expect(clipped(0, 100, text('ABCDEF', 'x="120"').replace('x="10"', '')).xml).toBe('');
+    });
+
+    it('keeps the whole characters of a middle-anchored text and starts them at the first kept one', () => {
+        const total = w('ABCDEF');
+        const origin = 100 - total / 2;
+        // Cut the first character and a half off.
+        const r = clipped(
+            origin + w('A') * 1.5,
+            200,
+            text('ABCDEF', 'x="100" text-anchor="middle"').replace('x="10" ', ''),
+        );
+        expect(texts(r.xml)).toEqual(['CDEF']);
+        expect(offX(r.xml)).toBe(Math.round((origin + w('AB')) * PX));
+        expect(r.xml).toContain('algn="l"');
+    });
+
+    it('measures a bold text with the bold advances', () => {
+        const cut = 10 + w('ABC', true) + 0.1;
+        const r = clipped(0, cut, text('ABCD', 'font-weight="700"'));
+        expect(texts(r.xml)).toEqual(['ABC']);
+    });
+
+    it('applies the same rule to the concatenated runs of a tspan text', () => {
+        const r = clipped(
+            0,
+            10 + w('Hi ') + w('ab') + 0.1,
+            text('Hi <tspan fill="#f00">abcd</tspan>'),
+        );
+        expect(texts(r.xml)).toEqual(['Hi ', 'ab']);
+    });
+
+    it('measures through the CTM, so a scaled group clips at the drawn position', () => {
+        // Scale 2: the rect covers x 0..(10 + w('ABC') + 1) user units, drawn twice as far out.
+        const r = run(
+            `<g transform="scale(2)"><g clip-path="url(#cc)"><clipPath id="cc"><rect x="0" y="0" width="${10 + w('ABC') + 1}" height="20"/></clipPath>` +
+                `<text x="10" y="20" font-size="10" fill="#000">ABCDEF</text></g></g>`,
+        );
+        expect(texts(r.xml)).toEqual(['ABC']);
+    });
+
+    it('draws other shapes under the clip as usual', () => {
+        const r = clipped(0, 5, '<circle cx="100" cy="50" r="3" fill="#000"/>');
+        expect(names(r.xml)).toHaveLength(1);
+    });
+
+    it('gives no clipPath notice for the handled form, and keeps it for another clip-path use', () => {
+        const handled = clipped(0, 200, text('ABC'));
+        expect(handled.notices).toEqual([]);
+        const other = run(
+            '<g clip-path="url(#nope)"><rect x="0" y="0" width="5" height="5" fill="#000"/></g>',
+        );
+        expect(other.notices).toEqual([
+            'pptx: ignored 1 clipPath reference: no PowerPoint equivalent',
+        ]);
+        const notRect = run(
+            '<g clip-path="url(#cc)"><clipPath id="cc"><circle cx="5" cy="5" r="5"/></clipPath><rect x="0" y="0" width="5" height="5" fill="#000"/></g>',
+        );
+        expect(notRect.notices).toContain(
+            'pptx: ignored 1 clipPath reference: no PowerPoint equivalent',
+        );
     });
 });
