@@ -2,7 +2,7 @@
 
 Source: lolay/nowline#437, register specs/reviews/2026-12-17-r5-incremental-findings.md at 61fa79b
 Order: decisions, then fixes in the issue's order, then the carried r1.f14 and r4.f1
-Status: 1 of 16 recorded; next r5.f8
+Status: 2 of 16 recorded; next r5.f2
 
 ## r5.f10 A draft's green CI gate can satisfy the required check after Ready for review
 Kind: decision
@@ -10,7 +10,8 @@ Outcome: decided: draft run publishes `CI gate (draft)`; the required `CI gate` 
 
 ## r5.f8 Action markdown mode with include-root resolves includes and logos against the root
 Kind: decision
-Outcome: pending
+Outcome: decided: markdown blocks are single-file like the embed; Action passes --no-includes and refuses include-root in markdown mode
+Note: logos then resolve against the markdown file's folder; a logo above it needs the asset-root input, which the Action docs should say
 
 ## r5.f2 --until inside a break's gap leaves the bar open at the pause start
 Kind: decision
