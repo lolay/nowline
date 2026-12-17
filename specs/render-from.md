@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: check-in, 2026-12-17 00:32 UTC. PRs 1 (#431) and 2 (#432) merged. PRs 3 (#433) and 4 (#434) are drafts, restacking onto `main`, in their review rounds. Next: the rest of the walk (C5 open). Owner: needed, 6 items to walk.
+Status: check-in, 2026-12-17 00:48 UTC. PRs 1 and 2 merged. PR 4 (#434) ready at `e4e70c3`, waits for the Owner (C12). PR 3 (#433) restacking onto `main`, in its review round. Next: the rest of the walk (C7 open). Owner: needed, 7 items to walk.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
@@ -286,7 +286,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 | 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | merged, `45d5dcd` (squash by the Owner, C3) | session_01U87if6wNYhZABX72Loj7nq, archived |
 | 2 | [#432](https://github.com/lolay/nowline/pull/432) | `feature/m4.23-from-surfaces` | `main` (was PR 1's branch) | m2.s1-s4 | `[check]` | merged, `3019d00` (squash by the Owner, C10) | session_01U87if5zKNVfJWMy32Mafx4, archived |
 | 3 | [#433](https://github.com/lolay/nowline/pull/433) | `feature/m4.23-window-controls` | `main` (was PR 2's branch) | m3.s1-s3 | `[check]` | draft, `701e52b`; restacking onto `main` | session_01U87if7povqhiCyNT5TZBUm |
-| 4 | [#434](https://github.com/lolay/nowline/pull/434) | `feature/m4.23-split` | `main` (was PR 2's branch, D3) | m4.s1-s4 | `[check]` | draft, `90b473f`; restacking onto `main` | session_01U87if793We1G6LTh561VPA |
+| 4 | [#434](https://github.com/lolay/nowline/pull/434) | `feature/m4.23-split` | `main` (was PR 2's branch, D3) | m4.s1-s4 | `[check]` | ready, `e4e70c3` (on `main`), waits for the Owner (C12); macOS and Windows cells running | session_01U87if793We1G6LTh561VPA |
 
 ## Decision log
 
@@ -302,6 +302,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 - **D10, reversible (PR 1's driver): smaller calls in PR 1.** One combined notice when both bounds leave out every item; a config-sourced from-after-until message names `config from`; the kernel's window type is `RenderWindow`; several windows on a content-sized page throw (pdf and pptx size pages per window only on fixed sizes); the widest window picks the orientation; the pieces-agree corpus check compares y within the lane, since head bands differ per piece. Undo: each is local to its file in #431. PR 1. C7.
 - **D11, reversible (PR 2's driver): calls in PR 2.** VS Code shows `from` after the roadmap's end or after `until` as an error row over the last good render (D10), not `until`'s before-start warning with a whole-roadmap fallback, so a bad setting shows no diagram until fixed; the in-chat MCP preview takes the resolved `from` (arguments and result payload) as `until` does; the agent skill's `until` paragraph is shorter so `from` fits its 5120-byte lint; error codes `start-bound-after-end` and `start-bound-after-cutoff`. Undo: map the two codes like `cutoff-before-start` in `packages/vscode-extension/src/preview/render-pipeline.ts`; the others are local. PR 2. C11.
 - **D12, reversible (Owner, 2026-12-17): captions at a cut are never ellipsized; with no room they are sliced by the cut.** The answer to C5, replacing Q1's spill rule and D8's ellipsis on both sides. Left cut: a cut bar's caption moves to start at the cut when it fits in the visible part (D6), spills right of the bar when the row has room (D8's room test), and otherwise stays where the full render draws it, clipped at the cut line. Right cut: the caption may overhang the cut line within `CAPTION_OVERHANG_BUDGET_PX`, as #427 does, and otherwise is clipped at the cut line. svg, png, pdf and html clip; pptx, which can't clip text mid-glyph, cuts at the last whole character that fits, with no ellipsis. Repacking stays deferred ("maybe at some point, not this time"). Visual change to `--until` and `--from` renders on `main`: a follow-up step after the walk, with before and after from the real build. Undo: restore D8. C5.
+- **D13, reversible (PR 4's driver): calls in PR 4.** (1) A content-sized page still refuses several pieces; pdf (letter) and pptx (widescreen) default to fixed pages, so `--split` works by default, and the CLI, MCP and VS Code refuse `--page-size content` with it up front. (2) One pixels-per-day through a new `LayoutOptions.pixelsPerDay`: the kernel stages the pieces, takes the smallest density, and re-stages only the wider ones. (3) A "split on or before the roadmap's start" message beside the spec's after-end one. (4) The CLI and MCP stage the whole set before `exportDocument` to enforce `--no-includes` and `--include-root`. (5) `nowline.export.split` takes an array or a comma string; MCP reads config `split:`; `--serve` ignores `--split`. Undo: each is local in #434. PR 4. C13.
 
 ## Deviations
 
@@ -309,6 +310,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 2. **env: git identity.** Setting this checkout's git author to the Owner's was refused by the session's permission classifier, so the run branch's commits carry the container's default author. Code PRs are squash-merged by the Owner, so this touches only the run branch.
 3. **The embed's scope narrowed mid-run.** Plan: the embed takes `from` and `until` (Goal, D9, D10, m2.s3). Reality: the Owner deferred that (C2, D5) and set the embed's use case as one file, no includes, shown on the page (D6); m2.s4 records it in `specs/embed.md`. Goal, D9 and D10's embed rows stand as the approved text and are superseded by D5 and D6.
 4. **PR 1 against the plan.** D6's include-region row departed (D7); Q1's left rule needed a room test (D8); the embed went 0.43 KB over and `6aa78dd` (an unplanned `m1.fix`) brought it back (D2); the seam's type is `RenderWindow`. Dropped follow-up: a window lying wholly on hidden weekend days draws a thin strip; no caller produces one (clamp it as `until` does if one ever does).
+5. **PR 4 against the plan.** Its driver couldn't attach the playbook repo (refused by its permission classifier), so it wrote the brief and shipped from the repo's own review skill. It took `main` in after #432's squash with `merge -s ours`, checked by the root: `main`'s tree equals PR 2's reviewed head `d4558ff`, so nothing was lost. CI didn't run while #434 was based on a feature branch (`ci.yml` targets `main`); it ran once GitHub retargeted it. The empty-last-piece notice names the day before the axis end when `until` is unset, without adjusting for hidden weekends.
 
 ## Check-in queue
 
@@ -322,6 +324,12 @@ Note: "a". AGENTS.md reserves the merge for the maintainer (never `gh pr merge` 
 Kind: merge
 Rec: (a) merge #432 now: `[check]`, ready at `d4558ff` on `main`, CI green (24 passed), `/code-review` 3 nits declined, no threads; PRs 3 and 4 sit on it (b) hold for changes (name them)
 Outcome: decided: merge; the Owner merged #432 on GitHub as `3019d00` before the walk reached it
+Note:
+
+### C12 Merge PR 4 (#434)
+Kind: merge
+Rec: (a) merge #434 once its macOS and Windows cells finish green: `[check]`, ready at `e4e70c3` on `main`, `/code-review` high 5 nits (1 fixed, 3 belong to PR 2, 1 pre-existing) (b) hold for changes (name them)
+Outcome: pending
 Note:
 
 ### C1 The embed drops 25 diagnostic texts to stay under its size budget
@@ -375,6 +383,18 @@ Note: ~$56 spent: PR 1's driver alone was $43.9 (its Opus subagent for s1 and s2
 ### C11 PR 2's calls
 Kind: decision
 Rec: (a) confirm D11 as a set (b) name the one to change (the likeliest: a bad `nowline.preview.from` falls back to the whole roadmap with a warning, as `until` does, instead of an error row)
+Outcome: pending
+Note:
+
+### C13 PR 4's calls
+Kind: decision
+Rec: (a) confirm D13 as a set (b) name the one to change (the likeliest: let a content-sized page take several pieces, each piece its own page size)
+Outcome: pending
+Note:
+
+### C14 PR 2's leftover nits, found in PR 4's review
+Kind: fix
+Rec: (a) fix: one small `[exec]` step with the C5 follow-up or its own PR: the VS Code preview's "shows the whole roadmap" wording when `from` is set (`render-pipeline.ts`, `option-resolver.ts`); MCP and VS Code window errors naming `--from` when the value came from config (`packages/mcp/src/server.ts`); `toFromDate` aliasing `toUntilDate` (`packages/mcp/src/ui/payload.ts`); the in-chat preview mounting early on an invalid `from` (b) accept as is
 Outcome: pending
 Note:
 
@@ -457,28 +477,24 @@ State: running session_01U87if7povqhiCyNT5TZBUm (PR 3's driver), since 2026-12-1
 
 `milestones.md` m4.23 marked implemented; this spec's Status.
 
-### ⬜ m4 - Split a render into pieces in one file
+### ✅ m4 - Split a render into pieces in one file
 
 `nowline <file> --split <date>[,<date>...] -f pdf` (or pptx), with or without `--from` and `--until`, writes one file with each piece on its own pages, on every surface that exports pdf or pptx.
 
-#### ⬜ s1 - [exec] Kernel: pieces from split, one scale, validation
-State: running session_01U87if793We1G6LTh561VPA (PR 4's driver), since 2026-12-16 23:43 UTC.
-
+#### ✅ s1 - [exec] Kernel: pieces from split, one scale, validation (done)
+State: done `ce6f285`, PR 4. `RenderInputs.split` into windows, one pixels-per-day through `LayoutOptions.pixelsPerDay`, every D12 message (D13).
 `RenderInputs.split?: Date[]`, turned with `from` and `until` into D11's windows (`packages/export/src/index.ts`); every D12 validation that needs no layout there, the inside-the-axis check and the empty-piece notice after scheduling; one pixels-per-day across pieces (the longest piece's fit to `--width`; a shared input to layout if `width` alone can't carry it, s1's call, logged) and one page scale (D11); the refusal for formats other than pdf and pptx. Checks: `packages/integration-tests/test/export-split.test.ts`: pieces in order with a new page or slide at each, one scale across pages, a week the same width in every piece, `from` and `until` with `split`, every D12 message, the notice, a split equal to `until` drawing a one-day piece, and the pieces' content equal to the same `--from`/`--until` renders made separately.
 
-#### ⬜ s2 - [exec] CLI, config file and action
-State: running session_01U87if793We1G6LTh561VPA (PR 4's driver), since 2026-12-16 23:43 UTC.
-
+#### ✅ s2 - [exec] CLI, config file and action (done)
+State: done `6597591`, PR 4. `--split`, config `split:` (list or comma string), the action input, man pages.
 `--split` in `argv-options.ts`, `args.ts`, `options.ts` (a list-valued `CLI_OPTION_SPECS` entry, `rcKey: 'split'`, the `-` sentinel, a YAML list or a comma string), the format gate and the order, from and until checks in `assertExportSettingsValid`; `render.ts`, `config.ts`; `option-docs.ts`, `export-options.ts`, `load-config.ts`; `help.ts`; the action's `split` input. Docs: `specs/cli.md`, the man pages with `fr/` carried over, `packages/cli/README.md`. Checks: `packages/cli/test/integration/cli.split.test.ts` (parsing, `-`, the config key in both shapes, flag over config, every message, the format gate), `flags.test.ts`, `make lint`.
 
-#### ⬜ s3 - [exec] MCP and VS Code export
-State: running session_01U87if793We1G6LTh561VPA (PR 4's driver), since 2026-12-16 23:43 UTC.
-
+#### ✅ s3 - [exec] MCP and VS Code export (done)
+State: done `bb1b924`, PR 4. `split` on `export_roadmap`, `splitFormats`, `nowline.export.split`.
 `split` on `export_roadmap` (an array of date strings) and in `get_capabilities` as `splitFormats`; the agent skill's example becomes one `export_roadmap` call with `split`; `nowline.export.split` read by Export... for PDF and PowerPoint. Docs: `specs/mcp.md`, `specs/ide.md`, `packages/mcp/README.md`, `packages/vscode-extension/README.md`, its changelog fragment. Checks: an MCP test for `split` with each format and each error, an export-config test for the setting.
 
-#### ⬜ s4 - [exec] Specs, changelog and the after images
-State: running session_01U87if793We1G6LTh561VPA (PR 4's driver), since 2026-12-16 23:43 UTC.
-
+#### ✅ s4 - [exec] Specs, changelog and the after images (done)
+State: done `36879fa`, PR 4. Specs, changelog fragments; images at `90b473f`, removed in `6d8425f`.
 `rendering.md` "Windowing the time axis" gains the split; `paged-export.md` a line on pieces and the shared scale; `milestones.md` m4.23 marked implemented; this spec's Status; `.changelog/feature-m4.23-split.txt` (`added`). Before and after: `tests/start-bound-crossings.nowline` split in three to pdf, its pages shown side by side, in the PR description.
 
 ## Open questions
