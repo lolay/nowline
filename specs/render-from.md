@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: check-in, 2026-12-17 06:45 UTC. All five PRs merged (PR 5, #435, as `e66bbbe` by the Owner); no child running. Next: the Owner answers C19 and C20 and does the live check (C17), then the closing PR. Owner: needed (C19, C20, C17).
+Status: check-in, 2026-12-17 06:55 UTC. All five PRs merged; C18 to C20 answered. Next: the Owner's workstation pass (C21, as C17 decided), then the closing PR. Owner: needed (C21).
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
@@ -233,7 +233,7 @@ Built in m1, used by one window until m4's `split` passes several. The kernel's 
 - **Split in the live preview** (a piece selector beside From and Until). Trigger: a request.
 - **Extending the axis left of the roadmap's start** (aligned windows across files): `from` only trims. Trigger: a request for aligned windows.
 - **Automatic split dates** (one piece per quarter, or as many as the page needs): computes the `split` list. Trigger: a request to split automatically.
-- **Repacking rows** after a cut. Trigger as render-cutoff.md's. The Owner expects it may come "at some point, but not this time" (C5, D12).
+- **Repacking rows** after a cut. Trigger as render-cutoff.md's. The Owner expects it may come "at some point, but not this time" (C5, D12). It is also where two cases D12 leaves without a title get fixed (C19): a caption wholly left of a left cut with no room to spill, and a natively spilled caption past the budget on a bar a right cut clips.
 - **The embed's window** (`from` and `until` in `initialize()`, `render()` and `data-from`/`data-until`, m2.s3): taking the cut out of the bundle's stub list costs about 6 KB gzipped against about 2 KB of headroom (D5). Trigger: an embed user who can't work around it with a smaller roadmap; then raise the budget or load the cut as a lazy chunk.
 - **Content-sized pages for split pieces** (`--split` with `--page-size content`, each piece on a page sized to it): refused today (D13, C13). Trigger: a request from someone who exports content-sized pages.
 - **Measured text widths** for spilled captions: the status dot sits after the caption's estimated width, about 10% past its ink (C8 did not reproduce as a cut bug; PR 5's regression test guards it). Trigger: a report that the gap reads wrong.
@@ -320,14 +320,20 @@ Note:
 ### C19 Two cases where a cut bar shows no title
 Kind: decision
 Rec: (a) accept D12 as written for now and add these two cases to Defer next to the repack: (1) left cut, the caption sits wholly left of the cut and the row has no room to spill (image 2 in #435: `build` with `--from 2026-03-16` shows a bare 40 px stub), (2) right cut, a caption that natively spills past a bar the cut clips, longer than the 160 px budget, is drawn nowhere (b) in both cases start the caption at the bar's visible part and slice it at the next obstacle or the cut, so some of the title always shows, no ellipsis (another driver pass, ~$5, past the $110 budget)
-Outcome: pending
-Note: Root's view: (b) reads better, since a nameless bar is worse than a sliced one, but it bends "stays where the full render draws it", and the budget is spent. (a) keeps your rule and the repack is where this gets fixed properly.
+Outcome: decided: accept D12 as written; both no-title cases deferred next to the repack
+Note: Root's view: (b) reads better, since a nameless bar is worse than a sliced one, but it bends "stays where the full render draws it", and the budget is spent. (a) keeps your rule and the repack is where this gets fixed properly. Answer: "a".
 
 ### C20 PR 5's other calls
 Kind: decision
 Rec: (a) confirm as a set: a right-cut spill stops at the uncut axis's end or the 160 px budget, whichever is nearer (the cut view is never wider than the full one); a sliced caption's footnote run and spilled dot clip with it while the link tile, `after:` glyph and chips keep their cut positions; when `from` and `until` both come from settings or config and `from` is after `until`, both are dropped (a toolbar `until` drops only `from`); the in-chat MCP preview skips its early mount for any `from` but `-`; MCP window errors name `config from` without the path. C8 did not reproduce: the dot already sat after the caption's estimated width on `main`; the leftover ~10% gap is the text-width estimate every spilled caption has, and needs measured text (a regression test guards it) (b) name the one to change
+Outcome: decided: confirm PR 5's other calls as a set
+Note: Answer: "a".
+
+### C21 Live check: the window controls and cut captions in VS Code and an MCP Apps host
+Kind: decision
+Rec: (a) one pass on your workstation against `main` at `e66bbbe` or later, as C17 decided: in VS Code's preview, pick From and Until, Clear, set an invalid window (From after Until) in the toolbar and then in the `nowline.preview.from` setting (the setting should warn and show the whole roadmap; the toolbar keeps the error row), then Export... to pdf; in an MCP Apps host, the same in the in-chat preview; glance at a cut bar's caption (sliced, no `…`) (b) skip it: unit-tested pieces only
 Outcome: pending
-Note:
+Note: Not run by any agent: the VS Code panel methods have no unit test, and no MCP Apps host is available in a cloud session. Report what broke, if anything; a fix goes in the closing PR's driver only if it's small.
 
 ## Steps
 
