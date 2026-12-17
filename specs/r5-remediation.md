@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-17 09:40 UTC. Starting drivers for PRs 1, 11 and 9, one at a time (three live at most); PRs 2 and 3 stack on PR 1 once it is built, PR 12 on PR 11. Next: the rest as drivers end. Owner: not needed.
+Status: running, 2026-12-17 09:11 UTC. PR 1's driver started 09:10, pending a runner; PRs 11 and 9 start next, one at a time (three live at most); PRs 2 and 3 stack on PR 1 once it is built, PR 12 on PR 11. Next: the rest as drivers end. Owner: not needed.
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -97,7 +97,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/m1-windowed-snapshots` | `main` | m1.s1 | `[check]` | - | |
+| 1 | - | `feature/m1-windowed-snapshots` | `main` | m1.s1 | `[check]` | - | session_01U87if5g4XCHxtbYcUMXAyN |
 | 2 | - | `feature/m2-right-cut-fixes` | `feature/m1-windowed-snapshots` | m2.s1-s2 | `[check]` | - | |
 | 3 | - | `feature/m3-pptx-paint-and-clip` | `feature/m1-windowed-snapshots` | m3.s1-s2 | `[check]` | - | |
 | 4 | - | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | - | |
@@ -145,6 +145,7 @@ Note:
 Snapshot and determinism coverage for `--until`, `--from` and `--split` renders, so the right-cut, pptx and window fixes after it change bytes on purpose.
 
 #### ⬜ s1 - [exec] r5.f51 Add windowed snapshot samples and determinism cells
+State: running session_01U87if5g4XCHxtbYcUMXAyN, since 2026-12-17 09:10 UTC (pending a runner).
 
 Give `SampleSpec` in `packages/integration-tests/test/snapshot.helpers.ts` optional `from` and `until` fields that `layoutSample` passes to `layoutRoadmap`, and add samples for `tests/cutoff-crossings.nowline` with its `until`, `tests/start-bound-crossings.nowline` and `tests/cut-gap-crossings.nowline` with their `from`, taking the dates from `scripts/lib/render-manifest.mjs` so the snapshot and the gallery render agree. Add determinism cells to `packages/integration-tests/determinism/spec.ts`: one `until` and one `from` svg render, and one `--split` pdf and one pptx render of a fixture that splits. Commit the new snapshots. No product code changes, so every existing snapshot stays byte for byte. Checks: `make pre-push`; the new snapshots exist and the old ones are unchanged; the determinism suite runs the new cells on the CI matrix. No changelog fragment (`no-changelog`).
 
