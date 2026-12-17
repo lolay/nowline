@@ -782,12 +782,7 @@ class Cutter {
      * stretch before it, and what the bar placed against its right end (the
      * spill column, an outside chip row, a `before:` glyph) moves with it.
      */
-    private clipItem(
-        item: PositionedItem,
-        uncut: CutBar,
-        cutX: number,
-        fit: CaptionCutFit,
-    ): void {
+    private clipItem(item: PositionedItem, uncut: CutBar, cutX: number, fit: CaptionCutFit): void {
         const oldRight = item.box.x + item.box.width;
         const oldBarWidth = (item.stretches?.[0] ?? item.box).width;
         item.cutRight = {

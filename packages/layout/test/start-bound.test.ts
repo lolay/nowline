@@ -398,7 +398,10 @@ swimlane s "S"
         expect(b.textSpills).toBe(true);
         expect(b.dotSpills).toBe(true);
         const captionX = b.box.x + b.box.width + ITEM_CAPTION_SPILL_GAP_PX;
-        const title = estimateTextWidth(b.titleLines?.[0] ?? b.title, ITEM_CAPTION_TITLE_FONT_SIZE_PX);
+        const title = estimateTextWidth(
+            b.titleLines?.[0] ?? b.title,
+            ITEM_CAPTION_TITLE_FONT_SIZE_PX,
+        );
         const dotLeft = (b.dotSpillCx ?? 0) - ITEM_STATUS_DOT_RADIUS_PX;
         // Within the estimate's slack of the caption's real extent, never out at the canvas edge.
         expect(dotLeft).toBeGreaterThanOrEqual(captionX + title);
@@ -504,7 +507,10 @@ swimlane s "S"
         expect(build.titleLines).toEqual(whole.titleLines);
         expect(build.captionCut?.fromX).toBeCloseTo(build.box.x, 6);
         expect(build.captionCut?.toX).toBeUndefined();
-        expect(build.captionCut?.textX).toBeCloseTo((build.cutLeft?.x ?? 0) + itemCaptionInsetX(false), 6);
+        expect(build.captionCut?.textX).toBeCloseTo(
+            (build.cutLeft?.x ?? 0) + itemCaptionInsetX(false),
+            6,
+        );
         expect(build.captionCut?.textX).toBeLessThan(build.box.x);
         expect(build.box.x + build.box.width).toBeLessThan(pilot.box.x);
     });
