@@ -1088,7 +1088,9 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
         el: SvgElement,
         ctm: Matrix,
     ): { x0: number; x1: number; clipPath: SvgElement } | undefined => {
-        if (el.name !== 'g' || turned(ctm)) return undefined;
+        if (el.name !== 'g' || el.attrs['data-layer'] !== 'caption-clip' || turned(ctm)) {
+            return undefined;
+        }
         const id = /^\s*url\(\s*#([^)\s]+)\s*\)\s*$/.exec(el.attrs['clip-path'] ?? '')?.[1];
         if (id === undefined) return undefined;
         const clipPath = el.children.find(

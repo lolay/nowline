@@ -1,3 +1,9 @@
 ```release-note:changed
 A caption at a cut is clipped, not ellipsized. On a render stopped with `--until` or started with `--from`, a bar's title that does not fit what is left of the bar now moves to the cut, spills beside the bar or past the cut line when there is room, and otherwise is sliced by the cut line like a paper cutter, instead of ending in `…`. SVG, PNG, PDF and HTML clip it; PowerPoint keeps the last whole character that fits. A `--from` date inside a break's gap keeps the break's dotted line from the cut to the first visible stretch.
 ```
+```release-note:changed
+The MCP server's window errors name the config file (`config from`, `config until`) when the date came from it, and `--from` or `--until` when the call gave it. The in-chat preview of `render_roadmap` with a `from` argument now waits for the tool's result instead of drawing from the arguments, because only the server knows the roadmap's end.
+```
+```release-note:changed
+The MCP server's window errors name the config file (`config from`, `config until`) when the date came from it, and `--from` or `--until` when the call gave it. The in-chat preview of `render_roadmap` with a `from` argument now waits for the tool's result instead of drawing from the arguments, because only the server knows the roadmap's end.
+```

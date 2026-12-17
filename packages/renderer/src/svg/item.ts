@@ -909,15 +909,16 @@ function renderItemLabelChips(i: PositionedItem, palette: Theme, fonts: FontFami
 function clipToCut(i: PositionedItem, idPrefix: string, key: string, markup: string): string {
     const cut = i.captionCut;
     if (!cut || markup === '') return markup;
-    const id = `${idPrefix}-cut-${key}-${Math.round(i.box.x)}-${Math.round(i.box.y)}`;
+    const id = `${idPrefix}-cut-${key}-${i.id ?? `${Math.round(i.box.x)}-${Math.round(i.box.y)}`}`;
     // An open side reaches as far as the caption's decorations do.
     const x0 = cut.fromX ?? Math.min(i.box.x, cut.textX ?? i.box.x);
     const x1 = cut.toX ?? Math.max(i.box.x + i.box.width, i.decorationsRightX);
     const rect = tag('rect', {
         x: num(x0),
-        y: num(i.box.y - 6),
+        // Only the cut sides clip: the y range takes in every title line, the meta line and the run.
+        y: num(i.box.y - 200),
         width: num(x1 - x0),
-        height: num(i.box.height + 12),
+        height: num(i.box.height + 400),
     });
     return tag(
         'g',

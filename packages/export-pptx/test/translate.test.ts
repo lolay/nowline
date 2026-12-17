@@ -1286,6 +1286,14 @@ describe('caption clip', () => {
         [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]);
     const offX = (xml: string): number => Number(/<a:off x="(-?\d+)"/.exec(xml)?.[1]);
 
+    it('leaves a clipped group that is not a caption clip alone, with the notice', () => {
+        const r = run(
+            `<g clip-path="url(#cc)"><clipPath id="cc"><rect x="0" y="0" width="12" height="20"/></clipPath>${text('ABCDEFGH')}</g>`,
+        );
+        expect(texts(r.xml)).toEqual(['ABCDEFGH']);
+        expect(r.notices.join(' ')).toContain('clipPath');
+    });
+
     it('drops the trailing characters past a right cut, with no ellipsis', () => {
         // The rect ends half a character into D.
         const r = clipped(0, 10 + w('ABC') + w('D') / 2, text('ABCDEF'));
@@ -1347,7 +1355,7 @@ describe('caption clip', () => {
     it('measures through the CTM, so a scaled group clips at the drawn position', () => {
         // Scale 2: the rect covers x 0..(10 + w('ABC') + 1) user units, drawn twice as far out.
         const r = run(
-            `<g transform="scale(2)"><g clip-path="url(#cc)"><clipPath id="cc"><rect x="0" y="0" width="${10 + w('ABC') + 1}" height="20"/></clipPath>` +
+            `<g transform="scale(2)"><g data-layer="caption-clip" clip-path="url(#cc)"><clipPath id="cc"><rect x="0" y="0" width="${10 + w('ABC') + 1}" height="20"/></clipPath>` +
                 `<text x="10" y="20" font-size="10" fill="#000">ABCDEF</text></g></g>`,
         );
         expect(texts(r.xml)).toEqual(['ABC']);
