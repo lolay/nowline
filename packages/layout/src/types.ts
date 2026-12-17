@@ -704,6 +704,15 @@ export interface PositionedItem {
      * the first visible stretch. Omitted otherwise.
      */
     leadGapFromX?: number;
+    /**
+     * Set when the end bound falls inside a break's gap and the last visible
+     * stretch lies left of it (specs/render-cutoff.md, the right-hand mirror
+     * of `leadGapFromX`): the x of the cut, where the gap's dotted line ends,
+     * running on from the last visible stretch. That stretch keeps its closed
+     * gap edge instead of the open end a cut through a stretch draws. Omitted
+     * otherwise.
+     */
+    trailGapToX?: number;
 }
 
 /**

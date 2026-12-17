@@ -38,7 +38,7 @@ import {
     IncludeResolveError,
     type RenderInputs,
 } from '@nowline/export';
-import { readAssetUnder } from '@nowline/export/node';
+import { createNodeHostEnv, readAssetUnder } from '@nowline/export/node';
 import { resolveFonts } from '@nowline/export-core/fonts/node';
 import { NON_WORKING_DISPLAYS, THEME_NAMES } from '@nowline/layout';
 import { buildShareLink } from '@nowline/share-link';
@@ -273,9 +273,9 @@ function rejectFlatPageArguments(value: Record<string, unknown>, ctx: z.Refineme
     }
 }
 
-function createNodeHostEnv(target: GuardedPath, localFiles: boolean): HostEnv {
+function createMcpHostEnv(target: GuardedPath, localFiles: boolean): HostEnv {
     const assetRoot = path.dirname(target.real);
-    return {
+    return createNodeHostEnv({
         async readSource(p: string): Promise<string> {
             if (!localFiles)
                 throw new Error(`Include ${p} refused: this server reads no local files`);
@@ -290,16 +290,7 @@ function createNodeHostEnv(target: GuardedPath, localFiles: boolean): HostEnv {
                 throw new Error(`Asset ${ref} refused: this server reads no local files`);
             return readAssetUnder(assetRoot, ref);
         },
-        async loadWasm(): Promise<ArrayBuffer> {
-            const { createRequire } = await import('node:module');
-            const req = createRequire(import.meta.url);
-            const entry = req.resolve('@resvg/resvg-wasm');
-            const { dirname } = await import('node:path');
-            const wasmPath = `${dirname(entry)}/index_bg.wasm`;
-            const bytes = await fs.readFile(wasmPath);
-            return bytes.buffer as ArrayBuffer;
-        },
-    };
+    });
 }
 
 // ---- Helpers ----------------------------------------------------------------
@@ -687,7 +678,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                             locale: 'en-US',
                             theme: 'light',
                         },
-                        createNodeHostEnv(target, localFiles),
+                        createMcpHostEnv(target, localFiles),
                         includePolicy(target),
                     );
                     diagnostics.push(...stageRoutedDiagnostics(stage));
@@ -1015,7 +1006,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 ...window,
                 pngScale: args.scale ?? MCP_PNG_SCALE,
             };
-            const host = createNodeHostEnv(target, localFiles);
+            const host = createMcpHostEnv(target, localFiles);
             // Explicit true/false wins; undefined follows the host's capabilities.
             const appActive = args.preview ?? clientSupportsAppsUi(server, ctx);
             // Skip the full render when the bytes won't be used: apps host with
@@ -1357,7 +1348,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 const result = await resolveFonts({ headless: true });
                 inputs.fonts = { sans: result.sans, mono: result.mono };
             }
-            const host = createNodeHostEnv(target, localFiles);
+            const host = createMcpHostEnv(target, localFiles);
             let bytes: Uint8Array;
             const notices: string[] = [];
             try {
@@ -1582,7 +1573,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     const roots = await workspaceRoots(ctx);
                     if (isInputRequiredResult(roots)) return roots;
                     const { source, target } = await sourceAndPath(args, roots);
-                    const host = createNodeHostEnv(target, localFiles);
+                    const host = createMcpHostEnv(target, localFiles);
                     // The JSON AST does not depend on today's date, so convert
                     // takes no `now`; the kernel still wants a concrete one.
                     const { options } = resolveMcpOptions({});

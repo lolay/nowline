@@ -97,6 +97,18 @@ export interface GateFixture {
      * `--pages auto` (pptx splits on its own). Absent: the default, one page.
      */
     pages?: 'auto';
+    /**
+     * A windowed render (specs/render-from.md): the CLI's `--from` and `--until`
+     * as UTC days (`YYYY-MM-DD`), so the cut each draws is pinned by bytes.
+     * Absent: the whole axis.
+     */
+    from?: string;
+    until?: string;
+    /**
+     * `--split`: the first day of each new piece, ascending, for the formats that
+     * hold pages (pdf, pptx). Absent: one piece.
+     */
+    split?: readonly string[];
     /** The formats this fixture is gated in. Absent: every format of the leg. */
     formats?: readonly ExportFormat[];
 }
@@ -245,6 +257,38 @@ export const FIXTURES: readonly GateFixture[] = [
         theme: 'light',
         browser: false,
         formats: ['pptx'],
+    },
+    // r5.f51: windowed renders. A right cut and a left cut with the dates the gallery
+    // draws (`scripts/lib/render-manifest.mjs`; `gate-guards.test.ts` checks them),
+    // and a split that cuts items on both sides of its date, as svg, pdf and pptx. The
+    // manifest has no split, so that date is the left cut's, for the same source. Node and
+    // compiled-CLI legs only: a browser golden needs the browser leg's own run.
+    {
+        id: 'cutoff-crossings-until',
+        sourceFile: 'cutoff-crossings.nowline',
+        dir: 'tests',
+        theme: 'light',
+        browser: false,
+        until: '2026-03-06',
+        formats: ['svg'],
+    },
+    {
+        id: 'start-bound-crossings-from',
+        sourceFile: 'start-bound-crossings.nowline',
+        dir: 'tests',
+        theme: 'light',
+        browser: false,
+        from: '2026-02-16',
+        formats: ['svg'],
+    },
+    {
+        id: 'start-bound-crossings-split',
+        sourceFile: 'start-bound-crossings.nowline',
+        dir: 'tests',
+        theme: 'light',
+        browser: false,
+        split: ['2026-02-16'],
+        formats: ['pdf', 'pptx'],
     },
 ] as const;
 

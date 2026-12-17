@@ -3,6 +3,8 @@
 // pass without touching the snapshot files; if it introduces a
 // deliberate visual change re-run with `UPDATE_LAYOUT_SNAPSHOTS=1`.
 
+import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
     isUpdateMode,
@@ -136,4 +138,38 @@ describe('content-locale precedence (file directive wins)', () => {
         });
         expect(enOverride).toBe(noDirective);
     });
+});
+
+// A windowed sample draws the cut the review gallery draws (r5.f51): its bounds are
+// the ones `scripts/lib/render-manifest.mjs` gives the same source, so the snapshot
+// and the `pnpm build` render cannot name different dates.
+describe('windowed samples take their bounds from the render manifest', () => {
+    const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
+    interface ManifestEntry {
+        source?: string;
+        slug: string;
+        from?: string;
+        until?: string;
+    }
+    const windowed = SAMPLES.filter((s) => s.from || s.until);
+
+    it('has windowed samples to check', () => {
+        expect(windowed.length).toBeGreaterThan(0);
+    });
+
+    for (const sample of windowed) {
+        it(`${sample.name} matches its manifest entry`, async () => {
+            const manifest = (await import(
+                pathToFileURL(path.join(REPO_ROOT, 'scripts', 'lib', 'render-manifest.mjs')).href
+            )) as { TESTS: ManifestEntry[] };
+            const entry = manifest.TESTS.find(
+                (e) => (e.source ?? `tests/${e.slug}.nowline`) === `tests/${sample.sourceFile}`,
+            );
+            expect(entry, `no manifest entry for ${sample.sourceFile}`).toBeDefined();
+            expect({ from: sample.from, until: sample.until }).toEqual({
+                from: entry?.from,
+                until: entry?.until,
+            });
+        });
+    }
 });

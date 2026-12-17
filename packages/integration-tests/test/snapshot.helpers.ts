@@ -69,6 +69,20 @@ export interface SampleSpec {
      * directive (or `en-US` default) win.
      */
     locale?: string;
+    /**
+     * Left bound of a windowed render, as a UTC day (`YYYY-MM-DD`). Mirrors the
+     * CLI `--from` flag, and takes its date from `scripts/lib/render-manifest.mjs`
+     * so the snapshot and the gallery draw the same cut.
+     */
+    from?: string;
+    /** Right bound of a windowed render (the CLI `--until`); same source of dates as `from`. */
+    until?: string;
+}
+
+/** A UTC midnight from `YYYY-MM-DD`, the way the CLI reads `--from` and `--until`. */
+function utcDay(iso: string): Date {
+    const [y, m, d] = iso.split('-').map((n) => Number.parseInt(n, 10));
+    return new Date(Date.UTC(y, m - 1, d));
 }
 
 function sourceRoot(spec: SampleSpec): string {
@@ -157,6 +171,37 @@ export const SAMPLES: SampleSpec[] = [
         dir: 'tests',
         theme: 'light',
     },
+    // Windowed renders (specs/render-cutoff.md, specs/render-from.md): the cut a bound
+    // draws is pinned here, so a change to it moves bytes on purpose (r5.f51). The
+    // dates are the ones `scripts/lib/render-manifest.mjs` gives the gallery.
+    {
+        name: 'cutoff-crossings-until',
+        sourceFile: 'cutoff-crossings.nowline',
+        dir: 'tests',
+        theme: 'light',
+        until: '2026-03-06',
+    },
+    {
+        name: 'start-bound-crossings-from',
+        sourceFile: 'start-bound-crossings.nowline',
+        dir: 'tests',
+        theme: 'light',
+        from: '2026-02-16',
+    },
+    {
+        name: 'cut-gap-crossings-from',
+        sourceFile: 'cut-gap-crossings.nowline',
+        dir: 'tests',
+        theme: 'light',
+        from: '2026-01-26',
+    },
+    {
+        name: 'until-gap-crossings-until',
+        sourceFile: 'until-gap-crossings.nowline',
+        dir: 'tests',
+        theme: 'light',
+        until: '2026-01-26',
+    },
 ];
 
 export async function renderSampleSvg(spec: SampleSpec): Promise<string> {
@@ -182,6 +227,8 @@ export async function layoutSample(
         theme: spec.theme,
         today: FIXED_TODAY,
         locale: spec.locale,
+        ...(spec.from ? { from: utcDay(spec.from) } : {}),
+        ...(spec.until ? { until: utcDay(spec.until) } : {}),
         ...options,
     });
 }

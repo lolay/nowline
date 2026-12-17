@@ -10,7 +10,7 @@
     ],
     "steps": {
         "cutPlacement": {
-            "count": 97,
+            "count": 98,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -99,6 +99,7 @@
                 "tests/text-spills-right.nowline",
                 "tests/text-wraps-inside-bars.nowline",
                 "tests/title-line-breaks.nowline",
+                "tests/until-gap-crossings.nowline",
                 "tests/utilization-states.nowline",
                 "tests/waves-all-empty.nowline",
                 "tests/waves-coarse.nowline",
@@ -112,7 +113,7 @@
             ]
         },
         "growCanvasForSpill": {
-            "count": 30,
+            "count": 31,
             "samples": [
                 "examples/dependencies.nowline",
                 "examples/inline-date-pins.nowline",
@@ -140,6 +141,7 @@
                 "tests/parallel-in-parallel.nowline",
                 "tests/partner-multi.nowline",
                 "tests/start-bound-crossings.nowline",
+                "tests/until-gap-crossings.nowline",
                 "tests/waves-gap-deadline.nowline",
                 "tests/waves-isolate-team.nowline",
                 "tests/waves-parallel-group.nowline",
@@ -147,7 +149,7 @@
             ]
         },
         "extendTimeline": {
-            "count": 42,
+            "count": 43,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/dependencies.nowline",
@@ -187,6 +189,7 @@
                 "tests/partner-multi.nowline",
                 "tests/start-bound-crossings.nowline",
                 "tests/text-wraps-inside-bars.nowline",
+                "tests/until-gap-crossings.nowline",
                 "tests/waves-gap-deadline.nowline",
                 "tests/waves-isolate-team.nowline",
                 "tests/waves-parallel-group.nowline",
@@ -208,7 +211,7 @@
             ]
         },
         "fitWidths": {
-            "count": 46,
+            "count": 47,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/dependencies.nowline",
@@ -251,6 +254,7 @@
                 "tests/partner-multi.nowline",
                 "tests/start-bound-crossings.nowline",
                 "tests/text-wraps-inside-bars.nowline",
+                "tests/until-gap-crossings.nowline",
                 "tests/waves-gap-deadline.nowline",
                 "tests/waves-isolate-team.nowline",
                 "tests/waves-isolate.nowline",
@@ -417,7 +421,7 @@
             ]
         },
         "nowline": {
-            "count": 89,
+            "count": 90,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -499,6 +503,7 @@
                 "tests/swimlane-references.nowline",
                 "tests/text-fits-inside-bars.nowline",
                 "tests/text-spills-right.nowline",
+                "tests/until-gap-crossings.nowline",
                 "tests/utilization-states.nowline",
                 "tests/waves-all-empty.nowline",
                 "tests/waves-coarse.nowline",
@@ -549,7 +554,7 @@
             ]
         },
         "cutModel": {
-            "count": 97,
+            "count": 98,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -638,6 +643,7 @@
                 "tests/text-spills-right.nowline",
                 "tests/text-wraps-inside-bars.nowline",
                 "tests/title-line-breaks.nowline",
+                "tests/until-gap-crossings.nowline",
                 "tests/utilization-states.nowline",
                 "tests/waves-all-empty.nowline",
                 "tests/waves-coarse.nowline",
@@ -651,7 +657,7 @@
             ]
         },
         "header": {
-            "count": 96,
+            "count": 97,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -739,6 +745,7 @@
                 "tests/text-spills-right.nowline",
                 "tests/text-wraps-inside-bars.nowline",
                 "tests/title-line-breaks.nowline",
+                "tests/until-gap-crossings.nowline",
                 "tests/utilization-states.nowline",
                 "tests/waves-all-empty.nowline",
                 "tests/waves-coarse.nowline",
@@ -752,7 +759,7 @@
             ]
         },
         "attribution": {
-            "count": 97,
+            "count": 98,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -841,6 +848,7 @@
                 "tests/text-spills-right.nowline",
                 "tests/text-wraps-inside-bars.nowline",
                 "tests/title-line-breaks.nowline",
+                "tests/until-gap-crossings.nowline",
                 "tests/utilization-states.nowline",
                 "tests/waves-all-empty.nowline",
                 "tests/waves-coarse.nowline",

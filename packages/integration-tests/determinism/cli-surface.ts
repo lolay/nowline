@@ -77,6 +77,9 @@ function cliArgs(fixture: GateFixture, format: ExportFormat, outPath: string): s
         // raster/embed bytes match the kernel's canonical font pair.
         '--headless',
     ];
+    if (fixture.from) args.push('--from', fixture.from);
+    if (fixture.until) args.push('--until', fixture.until);
+    if (fixture.split) args.push('--split', fixture.split.join(','));
     if (format === 'png') args.push('--scale', String(GATE_PNG_SCALE));
     if (format === 'pdf' && fixture.pages) args.push('--pages', fixture.pages);
     return args;

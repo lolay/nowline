@@ -752,7 +752,7 @@ class Cutter {
                         toX: r,
                     });
                 }
-                if (r !== undefined && rightEnd > r) {
+                if (r !== undefined && rightEnd > r + CUT_EPSILON_PX) {
                     this.clipItem(child, uncut, r, {
                         spillLimitX: this.rightSpillLimitX,
                         origin,
@@ -807,6 +807,19 @@ class Cutter {
             // cutoff's last pixel) leaves the bar empty.
             const last = kept[kept.length - 1];
             newRight = last ? Math.min(cutX, last.x + last.width) : item.box.x;
+            // The cut lands inside a break's gap, or on the day a stretch ends
+            // ahead of one: the last visible stretch is whole, so it keeps its
+            // closed gap edge and the gap's dotted line runs on to the cut
+            // (the right-hand mirror of `leadGapFromX`; specs/render-cutoff.md,
+            // specs/render-from.md D9).
+            if (
+                last &&
+                kept.length < item.stretches.length &&
+                item.stretches[kept.length - 1].x + item.stretches[kept.length - 1].width <=
+                    cutX + CUT_EPSILON_PX
+            ) {
+                item.trailGapToX = cutX;
+            }
             if (kept.length >= 2) {
                 item.stretches = kept;
             } else {
