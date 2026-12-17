@@ -1,10 +1,10 @@
 # Start a render at a date, and split one into pieces
 
-Status: check-in, 2026-12-17 06:55 UTC. All five PRs merged; C18 to C20 answered. Next: the Owner's workstation pass (C21, as C17 decided), then the closing PR. Owner: needed (C21).
+Status: finished, 2026-12-17 07:05 UTC. m1 to m5 built in five PRs (#431 to #435), all merged by the Owner; the Owner's workstation pass passed (C21). Spent ~$110: root $29.5, drivers $43.9, $6.1, $9.0, $11.7, $9.5; the closing PR's driver is not counted. Owner: needed, the closing PR's merge.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
-Budget: about $110 for the run (API-equivalent), raised from $85 by the Owner at the check-in (C9). Spent ~$107 as of 2026-12-17 05:55 UTC: root $27.0, drivers $43.9 (PR 1), $6.1 (PR 2), $9.0 (PR 3), $11.7 (PR 4), $9.5 (PR 5), by the harness or `token_tally.py`; the closing PR is left.
+Budget: about $110 for the run (API-equivalent), raised from $85 by the Owner at the check-in (C9). Spent ~$110 as of 2026-12-17 07:05 UTC: root $29.5, drivers $43.9 (PR 1), $6.1 (PR 2), $9.0 (PR 3), $11.7 (PR 4), $9.5 (PR 5), by the harness or `token_tally.py`; the closing PR's driver is not counted.
 
 Milestone **m4.23** in [`milestones.md`](./milestones.md). Depends on m4.21 ([`render-cutoff.md`](./render-cutoff.md), run `godwit`): `--from` is the left half of the cut `--until` made, and reuses its cut phase, its cut line, its open-edge drawing and every surface it threaded `until` through. Both m4.21 PRs are on `main` (lolay/nowline#427, lolay/nowline#428).
 
@@ -292,6 +292,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 | 3 | [#433](https://github.com/lolay/nowline/pull/433) | `feature/m4.23-window-controls` | `main` (was PR 2's branch) | m3.s1-s3 | `[check]` | merged, `a5294be` (squash by the Owner, C15) | session_01U87if7povqhiCyNT5TZBUm, archived |
 | 4 | [#434](https://github.com/lolay/nowline/pull/434) | `feature/m4.23-split` | `main` (was PR 2's branch, D3) | m4.s1-s4 | `[check]` | merged, `8baf168` (squash by the Owner, C12) | session_01U87if793We1G6LTh561VPA, archived |
 | 5 | [#435](https://github.com/lolay/nowline/pull/435) | `feature/m4.23-cut-captions` | `main` | m5.s1-s3 | `[check]` | merged, `e66bbbe` (squash by the Owner, C18) | session_01U87if4xP1q4SpqTx5v83NU, archived |
+| 6 | - | `run/render-from` | `main` | the run record (closing) | `[skim]` | - | - |
 
 ## Decision log
 
@@ -332,8 +333,8 @@ Note: Answer: "a".
 ### C21 Live check: the window controls and cut captions in VS Code and an MCP Apps host
 Kind: decision
 Rec: (a) one pass on your workstation against `main` at `e66bbbe` or later, as C17 decided: in VS Code's preview, pick From and Until, Clear, set an invalid window (From after Until) in the toolbar and then in the `nowline.preview.from` setting (the setting should warn and show the whole roadmap; the toolbar keeps the error row), then Export... to pdf; in an MCP Apps host, the same in the in-chat preview; glance at a cut bar's caption (sliced, no `…`) (b) skip it: unit-tested pieces only
-Outcome: pending
-Note: Not run by any agent: the VS Code panel methods have no unit test, and no MCP Apps host is available in a cloud session. Report what broke, if anything; a fix goes in the closing PR's driver only if it's small.
+Outcome: decided: passed; nothing broke
+Note: Not run by any agent: the VS Code panel methods have no unit test, and no MCP Apps host is available in a cloud session. Report what broke, if anything; a fix goes in the closing PR's driver only if it's small. Answer: "ok i tested it".
 
 ## Steps
 
