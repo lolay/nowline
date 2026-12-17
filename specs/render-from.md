@@ -1,10 +1,10 @@
 # Start a render at a date, and split one into pieces
 
-Status: check-in, 2026-12-17 00:48 UTC. PRs 1 and 2 merged. PR 4 (#434) ready at `e4e70c3`, waits for the Owner (C12). PR 3 (#433) restacking onto `main`, in its review round. Next: the rest of the walk (C7 open). Owner: needed, 7 items to walk.
+Status: check-in, 2026-12-17 01:12 UTC. Every planned step is done. PRs 1 and 2 merged; PRs 3 (#433) and 4 (#434) ready on `main`, CI green, wait for the Owner (C15, C12). Next: the rest of the walk (C7 open), then the C5/C6/C14 follow-up and the closing PR. Owner: needed, 10 items to walk.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
-Budget: about $85 for the run (API-equivalent). Spent ~$60 as of 2026-12-17 00:33 UTC: root ~$10, PR 1's driver $43.9 and PR 2's $6.1 (final, by the harness); PRs 3 and 4 not yet read. Forecast ~$95 to $110 with PRs 3 and 4 and a C5 follow-up: over budget (C9).
+Budget: about $85 for the run (API-equivalent). Spent ~$85 as of 2026-12-17 01:12 UTC: root $16.1, drivers $43.9 (PR 1), $6.1 (PR 2), $8.6 (PR 3), $10.0 (PR 4), all by the harness or `token_tally.py`. Every planned PR is built; the follow-up and the closing PR would take it to about $100 (C9).
 
 Milestone **m4.23** in [`milestones.md`](./milestones.md). Depends on m4.21 ([`render-cutoff.md`](./render-cutoff.md), run `godwit`): `--from` is the left half of the cut `--until` made, and reuses its cut phase, its cut line, its open-edge drawing and every surface it threaded `until` through. Both m4.21 PRs are on `main` (lolay/nowline#427, lolay/nowline#428).
 
@@ -285,8 +285,8 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 |---|---|---|---|---|---|---|---|
 | 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | merged, `45d5dcd` (squash by the Owner, C3) | session_01U87if6wNYhZABX72Loj7nq, archived |
 | 2 | [#432](https://github.com/lolay/nowline/pull/432) | `feature/m4.23-from-surfaces` | `main` (was PR 1's branch) | m2.s1-s4 | `[check]` | merged, `3019d00` (squash by the Owner, C10) | session_01U87if5zKNVfJWMy32Mafx4, archived |
-| 3 | [#433](https://github.com/lolay/nowline/pull/433) | `feature/m4.23-window-controls` | `main` (was PR 2's branch) | m3.s1-s3 | `[check]` | draft, `701e52b`; restacking onto `main` | session_01U87if7povqhiCyNT5TZBUm |
-| 4 | [#434](https://github.com/lolay/nowline/pull/434) | `feature/m4.23-split` | `main` (was PR 2's branch, D3) | m4.s1-s4 | `[check]` | ready, `e4e70c3` (on `main`), waits for the Owner (C12); macOS and Windows cells running | session_01U87if793We1G6LTh561VPA |
+| 3 | [#433](https://github.com/lolay/nowline/pull/433) | `feature/m4.23-window-controls` | `main` (was PR 2's branch) | m3.s1-s3 | `[check]` | ready, `18b9da6` (restacked onto `main`, clean), waits for the Owner (C15) | session_01U87if7povqhiCyNT5TZBUm |
+| 4 | [#434](https://github.com/lolay/nowline/pull/434) | `feature/m4.23-split` | `main` (was PR 2's branch, D3) | m4.s1-s4 | `[check]` | ready, `e4e70c3` (on `main`), waits for the Owner (C12); CI green (41 passed) | session_01U87if793We1G6LTh561VPA |
 
 ## Decision log
 
@@ -303,6 +303,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 - **D11, reversible (PR 2's driver): calls in PR 2.** VS Code shows `from` after the roadmap's end or after `until` as an error row over the last good render (D10), not `until`'s before-start warning with a whole-roadmap fallback, so a bad setting shows no diagram until fixed; the in-chat MCP preview takes the resolved `from` (arguments and result payload) as `until` does; the agent skill's `until` paragraph is shorter so `from` fits its 5120-byte lint; error codes `start-bound-after-end` and `start-bound-after-cutoff`. Undo: map the two codes like `cutoff-before-start` in `packages/vscode-extension/src/preview/render-pipeline.ts`; the others are local. PR 2. C11.
 - **D12, reversible (Owner, 2026-12-17): captions at a cut are never ellipsized; with no room they are sliced by the cut.** The answer to C5, replacing Q1's spill rule and D8's ellipsis on both sides. Left cut: a cut bar's caption moves to start at the cut when it fits in the visible part (D6), spills right of the bar when the row has room (D8's room test), and otherwise stays where the full render draws it, clipped at the cut line. Right cut: the caption may overhang the cut line within `CAPTION_OVERHANG_BUDGET_PX`, as #427 does, and otherwise is clipped at the cut line. svg, png, pdf and html clip; pptx, which can't clip text mid-glyph, cuts at the last whole character that fits, with no ellipsis. Repacking stays deferred ("maybe at some point, not this time"). Visual change to `--until` and `--from` renders on `main`: a follow-up step after the walk, with before and after from the real build. Undo: restore D8. C5.
 - **D13, reversible (PR 4's driver): calls in PR 4.** (1) A content-sized page still refuses several pieces; pdf (letter) and pptx (widescreen) default to fixed pages, so `--split` works by default, and the CLI, MCP and VS Code refuse `--page-size content` with it up front. (2) One pixels-per-day through a new `LayoutOptions.pixelsPerDay`: the kernel stages the pieces, takes the smallest density, and re-stages only the wider ones. (3) A "split on or before the roadmap's start" message beside the spec's after-end one. (4) The CLI and MCP stage the whole set before `exportDocument` to enforce `--no-includes` and `--include-root`. (5) `nowline.export.split` takes an array or a comma string; MCP reads config `split:`; `--serve` ignores `--split`. Undo: each is local in #434. PR 4. C13.
+- **D14, reversible (PR 3's driver): calls in PR 3.** (1) Reset returns every menu field to its baseline: `setViewBaseline(b, true)` clears the override flags first, which also resets Now, Theme, Non-working and Show links (only VS Code's init passes `true`). (2) A window the reader picked in VS Code that layout refuses is an error row over the last good render; an `until` from a setting keeps #432's warning and whole-roadmap fallback. (3) A cleared bound exports as `--from -` or `--until -` through an external `nowline.export.cliPath`. (4) The shell finds the bad row from the diagnostics' codes, no new handle method. (5) `milestones.md` keeps m4.23 in progress, part 3 implemented. Undo: each is local in #433 (`preview-shell/src/mount.ts`, `vscode-extension/src/preview/render-pipeline.ts`, `option-resolver.ts`). PR 3. C16.
 
 ## Deviations
 
@@ -326,9 +327,15 @@ Rec: (a) merge #432 now: `[check]`, ready at `d4558ff` on `main`, CI green (24 p
 Outcome: decided: merge; the Owner merged #432 on GitHub as `3019d00` before the walk reached it
 Note:
 
+### C15 Merge PR 3 (#433)
+Kind: merge
+Rec: (a) merge #433, then #434: `[check]`, ready at `18b9da6` on `main`, CI green (41 passed), `/code-review` 5 findings (3 fixed, 2 declined with no trigger). #433 and #434 both touch `export-targets.ts`, `specs/{ide,mcp,milestones}.md`: whichever merges second takes `main` in and resolves them, its driver's job (b) hold for changes (name them)
+Outcome: pending
+Note:
+
 ### C12 Merge PR 4 (#434)
 Kind: merge
-Rec: (a) merge #434 once its macOS and Windows cells finish green: `[check]`, ready at `e4e70c3` on `main`, `/code-review` high 5 nits (1 fixed, 3 belong to PR 2, 1 pre-existing) (b) hold for changes (name them)
+Rec: (a) merge #434 after #433 (CI green, 41 passed): `[check]`, ready at `e4e70c3` on `main`, `/code-review` high 5 nits (1 fixed, 3 belong to PR 2, 1 pre-existing) (b) hold for changes (name them)
 Outcome: pending
 Note:
 
@@ -376,9 +383,9 @@ Note: Seen in #431's own after image: "Partner bridge" spills its caption right 
 
 ### C9 The run will cross its $85 budget
 Kind: decision
-Rec: (a) raise the budget to about $120 and finish as planned; the drivers are told to be frugal (b) hold PR 4 (`split`) for a later run and finish PRs 2 and 3, about $85 to $95 (c) finish PR 2 only
+Rec: (a) raise the budget to about $105 for the follow-up and the closing PR (b) stop at the four PRs: the follow-up (C5, C6, C14) becomes a separate run
 Outcome: pending
-Note: ~$56 spent: PR 1's driver alone was $43.9 (its Opus subagent for s1 and s2, and the 91-fixture corpus work). PRs 2 to 4 are smaller.
+Note: ~$85 spent as of 01:15 UTC with every PR built: root $16.1, PR 1's driver $43.9 (its Opus subagent for s1 and s2, and the 91-fixture corpus work), PR 2's $6.1, PR 3's $8.6, PR 4's $10.0. Left: the C5/C6/C14 follow-up (~$10 to $15) and the closing PR, about $100 in all.
 
 ### C11 PR 2's calls
 Kind: decision
@@ -397,6 +404,18 @@ Kind: fix
 Rec: (a) fix: one small `[exec]` step with the C5 follow-up or its own PR: the VS Code preview's "shows the whole roadmap" wording when `from` is set (`render-pipeline.ts`, `option-resolver.ts`); MCP and VS Code window errors naming `--from` when the value came from config (`packages/mcp/src/server.ts`); `toFromDate` aliasing `toUntilDate` (`packages/mcp/src/ui/payload.ts`); the in-chat preview mounting early on an invalid `from` (b) accept as is
 Outcome: pending
 Note:
+
+### C16 PR 3's calls
+Kind: decision
+Rec: (a) confirm D14 as a set (b) name the one to change (the likeliest: Reset clearing Now, Theme and the other overrides too, not just the window)
+Outcome: pending
+Note:
+
+### C17 Live check: the window controls in VS Code and an MCP Apps host
+Kind: decision
+Rec: (a) one pass on your workstation after #433 merges: in VS Code's preview, pick From and Until, Clear, set an invalid window (From after Until), then Export... to pdf; in an MCP Apps host, the same in the in-chat preview (b) skip it: unit-tested pieces only
+Outcome: pending
+Note: Not run by any agent: the VS Code panel methods (`applyToolbarOverrides`, `postWindowBaseline`) have no unit test, and no MCP Apps host is available in a cloud session.
 
 ## Steps
 
@@ -458,23 +477,20 @@ State: done `8d72200`, PR 2. MCP fragment, milestones entry, and `specs/embed.md
 
 `.changelog/feature-m4.23-from-surfaces.txt` (`added`: MCP and embed); `milestones.md` m4.23 updated; this spec's Status. Changed by D5 and D6: the fragment covers MCP only; `specs/embed.md` states the embed's use case (one `.nowline` file, no includes, shown on the page), makes the future HTTP-fetch include resolver out of scope by intent, and says view options such as `from` and `until` stay off the embed (D5).
 
-### ⬜ m3 - Live window controls
+### ✅ m3 - Live window controls
 
 The preview's More menu edits From and Until and re-renders at once, in VS Code and in the MCP in-chat app.
 
-#### ⬜ s1 - [exec] Preview shell: the From and Until rows
-State: running session_01U87if7povqhiCyNT5TZBUm (PR 3's driver), since 2026-12-16 23:41 UTC.
-
+#### ✅ s1 - [exec] Preview shell: the From and Until rows (done)
+State: done `68bbea1`, PR 3. From and Until rows under Now with the shared calendar, Clear, Reset to baseline, the error row; also `33a21db`. The real menu matches `5-ui-mock.png`.
 Two rows under Now in `markup.ts`, sharing Now's calendar picker with a Clear action (`mount.ts`); `from` and `until` in `ViewOptionsOverrides` and the baseline, through `apply-result.ts` to the render call; Reset back to the baseline; the error path keeping the last good render and marking the row (`styles.ts`); Export... using the window on screen. Before and after of the menu from the real build, as `5-ui-mock.png` shows it. Checks: `packages/preview-shell/test/window-controls.test.ts` (rows render with the baseline, choosing re-renders with the override, Clear and Reset, an invalid window keeps the last render).
 
-#### ⬜ s2 - [exec] Wire it in VS Code, the MCP app and the standalone preview
-State: running session_01U87if7povqhiCyNT5TZBUm (PR 3's driver), since 2026-12-16 23:41 UTC.
-
+#### ✅ s2 - [exec] Wire it in VS Code, the MCP app and the standalone preview (done)
+State: done `7a073be`, PR 3. VS Code panel, the MCP app through `@nowline/preview`'s controller, Export... with the window on screen (D14).
 VS Code's webview passes `nowline.preview.from` and `until` as the baseline and the overrides to the render (`preview-panel.ts`, `webview/entry.ts`); the MCP app passes the tool's arguments as the baseline (`ui/entry.ts`, `ui/payload.ts`); `@nowline/preview` if it mounts the shell (`controller.ts`). Docs: `specs/ide.md`, `specs/mcp.md`, the VS Code changelog fragment. Checks: the extension's preview tests and the MCP UI payload tests with an override set.
 
-#### ⬜ s3 - [fast] Milestone
-State: running session_01U87if7povqhiCyNT5TZBUm (PR 3's driver), since 2026-12-16 23:41 UTC.
-
+#### ✅ s3 - [fast] Milestone (done)
+State: done `01990b0`, PR 3. `milestones.md` m4.23 names part 3 implemented; the milestone stays in progress until split lands (D14).
 `milestones.md` m4.23 marked implemented; this spec's Status.
 
 ### ✅ m4 - Split a render into pieces in one file
