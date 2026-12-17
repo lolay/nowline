@@ -233,7 +233,7 @@ Built in m1, used by one window until m4's `split` passes several. The kernel's 
 - **Split in the live preview** (a piece selector beside From and Until). Trigger: a request.
 - **Extending the axis left of the roadmap's start** (aligned windows across files): `from` only trims. Trigger: a request for aligned windows.
 - **Automatic split dates** (one piece per quarter, or as many as the page needs): computes the `split` list. Trigger: a request to split automatically.
-- **Repacking rows** after a cut. Trigger as render-cutoff.md's.
+- **Repacking rows** after a cut. Trigger as render-cutoff.md's. The Owner expects it may come "at some point, but not this time" (C5, D12).
 - **The embed's window** (`from` and `until` in `initialize()`, `render()` and `data-from`/`data-until`, m2.s3): taking the cut out of the bundle's stub list costs about 6 KB gzipped against about 2 KB of headroom (D5). Trigger: an embed user who can't work around it with a smaller roadmap; then raise the budget or load the cut as a lazy chunk.
 - **Relative and period forms** (`2027-Q3`, `-3m`). Trigger: a request; the preview's picker would then grow quarter presets.
 
@@ -301,6 +301,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 - **D9, reversible (PR 1's driver): a bar the start bound cuts inside a gap starts at its first visible stretch,** drawn closed, not open at the bound. Undo: draw it open at the bound. PR 1. C6.
 - **D10, reversible (PR 1's driver): smaller calls in PR 1.** One combined notice when both bounds leave out every item; a config-sourced from-after-until message names `config from`; the kernel's window type is `RenderWindow`; several windows on a content-sized page throw (pdf and pptx size pages per window only on fixed sizes); the widest window picks the orientation; the pieces-agree corpus check compares y within the lane, since head bands differ per piece. Undo: each is local to its file in #431. PR 1. C7.
 - **D11, reversible (PR 2's driver): calls in PR 2.** VS Code shows `from` after the roadmap's end or after `until` as an error row over the last good render (D10), not `until`'s before-start warning with a whole-roadmap fallback, so a bad setting shows no diagram until fixed; the in-chat MCP preview takes the resolved `from` (arguments and result payload) as `until` does; the agent skill's `until` paragraph is shorter so `from` fits its 5120-byte lint; error codes `start-bound-after-end` and `start-bound-after-cutoff`. Undo: map the two codes like `cutoff-before-start` in `packages/vscode-extension/src/preview/render-pipeline.ts`; the others are local. PR 2. C11.
+- **D12, reversible (Owner, 2026-12-17): captions at a cut are never ellipsized; with no room they are sliced by the cut.** The answer to C5, replacing Q1's spill rule and D8's ellipsis on both sides. Left cut: a cut bar's caption moves to start at the cut when it fits in the visible part (D6), spills right of the bar when the row has room (D8's room test), and otherwise stays where the full render draws it, clipped at the cut line. Right cut: the caption may overhang the cut line within `CAPTION_OVERHANG_BUDGET_PX`, as #427 does, and otherwise is clipped at the cut line. svg, png, pdf and html clip; pptx, which can't clip text mid-glyph, cuts at the last whole character that fits, with no ellipsis. Repacking stays deferred ("maybe at some point, not this time"). Visual change to `--until` and `--from` renders on `main`: a follow-up step after the walk, with before and after from the real build. Undo: restore D8. C5.
 
 ## Deviations
 
@@ -344,8 +345,8 @@ Note: "a, I would expect includes, swimlanes, to stay where they are on the left
 ### C5 A left-cut sliver spills only where the row has room
 Kind: decision
 Rec: (a) keep D8 (b) always spill and accept overlaps with the next bar
-Outcome: pending
-Note:
+Outcome: decided: no ellipsis at either cut. Left: the caption moves to the cut when it fits, spills right when the row has room, else it stays where the full render puts it and the cut line slices it (literal paper-cut). Right: overhang the cut line within the 160 px budget, as #427 does, else slice at the cut line. No repack this run; D12
+Note: "Actually, I would do b, but change it slightly. If there is room for it to fit, like #427 did, that would be fine, there's no harm. But if there's no room, then it keeps it there, but rather than a `...` it would just cut the text as if you used a paper cutter through it." Then, from the four-scenario mockup: "do (a) for (1) and (2) when it fits or there is room. I would do (b) when there is not for (3) and (4). I suspect at some point we may restock [repack], but not this time."
 
 ### C6 A bar cut inside a gap starts closed at its first visible stretch
 Kind: decision
