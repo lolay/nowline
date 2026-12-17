@@ -15,7 +15,13 @@ import {
     registerAppTool,
 } from '@modelcontextprotocol/ext-apps/server';
 import { isInputRequiredResult, McpServer, type ServerContext } from '@modelcontextprotocol/server';
-import { describeWindowError, type SurfaceOptions, type WindowSources } from '@nowline/config';
+import {
+    describeWindowError,
+    SPLIT_FORMATS,
+    type SurfaceOptions,
+    WINDOW_FORMATS,
+    type WindowSources,
+} from '@nowline/config';
 import {
     type IncludePolicy,
     type NowlineFile,
@@ -31,8 +37,6 @@ import {
     type HostEnv,
     IncludeResolveError,
     type RenderInputs,
-    SPLIT_FORMATS,
-    WINDOW_FORMATS,
 } from '@nowline/export';
 import { readAssetUnder } from '@nowline/export/node';
 import { resolveFonts } from '@nowline/export-core/fonts/node';
