@@ -2,7 +2,7 @@
 // CLI run is built from. Kept free of the `vscode` module so both are unit
 // tested (specs/ide.md § Export to other formats).
 
-import { SPLIT_FORMATS, WINDOW_FORMATS } from '@nowline/export';
+import { isSplitFormat, isWindowFormat } from '@nowline/config';
 import { type ResolvedRenderOptions, resolveExportWidth } from '../preview/option-resolver.js';
 import type { ExportSettings, PdfPages } from './export-options.js';
 
@@ -150,7 +150,7 @@ export function buildCliArgs(
     // Drawn formats only, and only when set: the CLI refuses the flags for the
     // others, and a CLI older than the cutoff or the start bound rejects an
     // unknown flag.
-    const drawn = (WINDOW_FORMATS as readonly string[]).includes(target.format);
+    const drawn = isWindowFormat(target.format);
     // A bound the reader cleared in the preview is `-`: the CLI would otherwise
     // read the config file's own and draw what the preview does not.
     if (drawn) {
@@ -162,7 +162,7 @@ export function buildCliArgs(
     // Only when the setting is set (the CLI reads the config file's `split:`
     // itself), and for the formats that hold pages: the CLI refuses it for the
     // others, and a CLI older than `--split` rejects an unknown flag.
-    if (settings.split && (SPLIT_FORMATS as readonly string[]).includes(target.format)) {
+    if (settings.split && isSplitFormat(target.format)) {
         args.push('--split', settings.split);
     }
     // Width cap (deliberate export setting; not preview-coupled). `0`/unset

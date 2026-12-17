@@ -23,16 +23,17 @@
 import * as path from 'node:path';
 import {
     EXPORT_OPTION_SPECS,
+    isSplitFormat,
     minTextSizeSpec,
     type NowlineRc,
     type OptionError,
     type OptionLayer,
+    type OptionSource,
     pageOptionSpecs,
     rcLayer,
     resolveOptions,
     SPLIT_SPEC,
 } from '@nowline/config';
-import { SPLIT_FORMATS } from '@nowline/export';
 import type { PageMargin, PageSize, PdfOrientation } from '@nowline/export-core';
 
 /** `nowline.export.pdf.pages`: one page, or `auto` to split a tall roadmap. */
@@ -183,6 +184,16 @@ export interface ResolvedExportOptions {
      * for PDF and PowerPoint only): the first day of each new piece.
      */
     split?: readonly Date[];
+    /**
+     * Where the split and each page size came from (the setting, or the config
+     * file's key), so an error about them names it. Absent for an object built
+     * without {@link resolveExportOptions}.
+     */
+    sources?: {
+        split?: OptionSource;
+        pdfPageSize?: OptionSource;
+        pptxPageSize?: OptionSource;
+    };
     /** Values that were rejected and replaced by the default; the export still runs. */
     problems: ExportOptionProblem[];
 }
@@ -318,7 +329,7 @@ function problemFor(
  */
 export function resolveExportOptions(ctx: ResolveExportContext): ResolvedExportOptions {
     const layers = [settingLayer(ctx.settings), rcLayer(ctx.rc, EXPORT_SPECS)];
-    const { values, errors } = resolveOptions(EXPORT_SPECS, layers);
+    const { values, errors, sources } = resolveOptions(EXPORT_SPECS, layers);
     // The fonts are not merged: the env sits between a setting and the rc.
     const settingFonts = resolveOptions(FONT_SPECS, layers.slice(0, 1)).values;
     const rcFonts = resolveOptions(FONT_SPECS, layers.slice(1)).values;
@@ -344,6 +355,11 @@ export function resolveExportOptions(ctx: ResolveExportContext): ResolvedExportO
         defaultFormat: values.format,
         // `-` (null) clears the file's value, as `--split -` does.
         split: values.split ?? undefined,
+        sources: {
+            ...(sources.split ? { split: sources.split } : {}),
+            ...(sources.pdfPageSize ? { pdfPageSize: sources.pdfPageSize } : {}),
+            ...(sources.pptxPageSize ? { pptxPageSize: sources.pptxPageSize } : {}),
+        },
         problems: errors.map((error) => problemFor(error, ctx.rcPath)),
     };
 }
@@ -384,5 +400,5 @@ export function splitFor(
     options: Pick<ResolvedExportOptions, 'split'>,
     format: string,
 ): readonly Date[] | undefined {
-    return (SPLIT_FORMATS as readonly string[]).includes(format) ? options.split : undefined;
+    return isSplitFormat(format) ? options.split : undefined;
 }
