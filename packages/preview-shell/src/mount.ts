@@ -1452,11 +1452,18 @@ export function mountPreview(
             const opening = pickers[key].hidden;
             closeSubMenus();
             if (opening) {
-                // Open on the bound's own month so a chosen date is in view.
-                const current = selectedDate(key);
+                // Open on the bound's own month so a chosen date is in view; an
+                // unset bound opens on the other bound's month, else today's, not
+                // wherever another picker was last paged to.
+                const other = key === 'from' ? 'until' : 'from';
+                const current = selectedDate(key) ?? selectedDate(other);
                 if (current) {
                     calendarYear = Number(current.slice(0, 4));
                     calendarMonth = Number(current.slice(5, 7)) - 1;
+                } else {
+                    const today = new Date();
+                    calendarYear = today.getFullYear();
+                    calendarMonth = today.getMonth();
                 }
                 buildCalendar(key);
                 pickers[key].hidden = false;
@@ -1660,6 +1667,9 @@ export function mountPreview(
         setFatal: showFatal,
         setViewBaseline(baseline, resetOverrides = false) {
             applyBaseline(state, baseline, resetOverrides);
+            // A reset forgets which bound the reader edited last, so a window error
+            // from the baseline marks the row it names (or both), not an old edit.
+            if (resetOverrides) lastWindowEdit = null;
             refreshAll();
         },
         setDefaultFit(fit) {

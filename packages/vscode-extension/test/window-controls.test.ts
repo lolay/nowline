@@ -184,8 +184,12 @@ describe('Export... uses the window on screen', () => {
 });
 
 describe('an invalid window from the toolbar', () => {
-    const render = (window: { from?: Date; until?: Date; toolbarWindow?: boolean }) =>
-        renderDocument({ text: ROADMAP, fsPath: file, today: TODAY, ...window });
+    const render = (window: {
+        from?: Date;
+        until?: Date;
+        toolbarWindow?: boolean;
+        toolbarUntil?: boolean;
+    }) => renderDocument({ text: ROADMAP, fsPath: file, today: TODAY, ...window });
 
     it('is an error row for a cutoff before the start, where a setting falls back to the whole roadmap', async () => {
         const before = { until: utc('2025-06-01') };
@@ -195,12 +199,24 @@ describe('an invalid window from the toolbar', () => {
             expect(fromSetting.warnings?.[0]?.code).toBe('invalid-option');
         }
 
-        const fromToolbar = await render({ ...before, toolbarWindow: true });
+        const fromToolbar = await render({ ...before, toolbarWindow: true, toolbarUntil: true });
         expect(fromToolbar.kind).toBe('diagnostics');
         if (fromToolbar.kind === 'diagnostics') {
             expect(fromToolbar.rows[0]?.severity).toBe('error');
             // The code the shell marks the Until row by.
             expect(fromToolbar.rows[0]?.code).toBe('cutoff-before-start');
+        }
+    });
+
+    it('keeps the warning for a cutoff from a setting when the reader picked only From', async () => {
+        const outcome = await render({
+            from: utc('2025-05-01'),
+            until: utc('2025-06-01'),
+            toolbarWindow: true,
+        });
+        expect(outcome.kind).toBe('svg');
+        if (outcome.kind === 'svg') {
+            expect(outcome.warnings?.[0]?.code).toBe('invalid-option');
         }
     });
 

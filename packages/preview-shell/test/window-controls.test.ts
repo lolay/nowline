@@ -164,6 +164,28 @@ describe('preview shell: From and Until rows', () => {
         expect(root.querySelectorAll('.now-picker:not(.from-picker) .cal-day').length).toBe(0);
     });
 
+    it("opens an unset bound on the other bound's month, else today's, not the last month paged to", () => {
+        const root = mountRoot();
+        handle = mountPreview(root, {
+            locale: 'en-US',
+            viewBaseline: { until: '2026-03-15' },
+        });
+        // Page the Now calendar away first, so a stale month would show.
+        openPicker(root, 'now');
+        root.querySelector<HTMLButtonElement>('.cal-nav-btn')?.click();
+        root.querySelector<HTMLButtonElement>('.from-toggle')?.click();
+        expect(text(root, '.from-picker .cal-heading')).toBe('March 2026');
+
+        // Neither bound set: today's month.
+        handle.setViewBaseline({ until: null }, false);
+        root.querySelector<HTMLButtonElement>('.from-toggle')?.click();
+        root.querySelector<HTMLButtonElement>('.from-toggle')?.click();
+        const today = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(
+            new Date(),
+        );
+        expect(text(root, '.from-picker .cal-heading')).toBe(today);
+    });
+
     it('Clear posts a null override, distinct from no override, and the row reads Start', () => {
         const root = mountRoot();
         const onViewOptions = vi.fn();
@@ -278,6 +300,19 @@ describe('preview shell: From and Until rows', () => {
             clickDay(root, 1);
             handle.setDiagnostics([windowError('start-bound-after-cutoff')]);
             expect(rowsInError(root)).toEqual(['until']);
+        });
+
+        it("forgets the reader's last edit on a reset, so a baseline window error marks both rows", () => {
+            const root = mountRoot();
+            handle = mountPreview(root, {
+                locale: 'en-US',
+                viewBaseline: { from: '2026-05-16', until: '2026-03-15' },
+            });
+            openPicker(root, 'until');
+            clickDay(root, 1);
+            handle.setViewBaseline({ from: '2026-05-16', until: '2026-03-15' }, true);
+            handle.setDiagnostics([windowError('start-bound-after-cutoff')]);
+            expect(rowsInError(root)).toEqual(['from', 'until']);
         });
 
         it('marks both rows when From is after Until and the reader changed neither', () => {

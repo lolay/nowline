@@ -263,6 +263,7 @@ export class NowlinePreview {
                 toolbarWindow:
                     this.toolbarOverrides.from !== undefined ||
                     this.toolbarOverrides.until !== undefined,
+                toolbarUntil: this.toolbarOverrides.until !== undefined,
                 showLinks: resolved.showLinks,
                 strict: resolved.strict,
                 assetRoot: resolved.assetRoot,
