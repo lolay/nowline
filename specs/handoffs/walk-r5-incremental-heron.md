@@ -2,7 +2,7 @@
 
 Source: lolay/nowline#437, register specs/reviews/2026-12-17-r5-incremental-findings.md at 61fa79b
 Order: decisions, then fixes in the issue's order, then the carried r1.f14 and r4.f1
-Status: 2 of 16 recorded; next r5.f2
+Status: 3 of 16 recorded; next r5.f22
 
 ## r5.f10 A draft's green CI gate can satisfy the required check after Ready for review
 Kind: decision
@@ -15,7 +15,8 @@ Note: logos then resolve against the markdown file's folder; a logo above it nee
 
 ## r5.f2 --until inside a break's gap leaves the bar open at the pause start
 Kind: decision
-Outcome: pending
+Outcome: decided: mirror C6; last visible stretch closes and the break's dotted line runs to the right cut
+Note: shown a before and mocked after for --until inside a break; the gap edge stays square and stroked
 
 ## r5.f22 Windowed pptx clips caption text only
 Kind: decision
