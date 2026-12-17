@@ -4,8 +4,8 @@
 
 import { DEFAULT_SHARE_BASE, decodeText } from '@nowline/share-link';
 import { describe, expect, it } from 'vitest';
-import { previewActions } from '../src/preview-actions.js';
-import { parsePreviewFromContent, parseStripActions } from '../src/ui/payload.js';
+import { previewActions, previewResultMeta } from '../src/preview-actions.js';
+import { parseStripActions, parseStripActionsFromMeta } from '../src/ui/payload.js';
 import { desiredHeight, type HostSizing, MIN_HEIGHT_PX } from '../src/ui/sizing.js';
 import { STRIP_HEIGHT_PX, visibleBySlot } from '../src/ui/strip.js';
 
@@ -29,17 +29,15 @@ describe('what the result lists', () => {
         expect(decodeText(hash.slice('#text='.length))).toBe(SOURCE);
     });
 
-    it('round-trips through the lean block the view parses', () => {
-        const block = {
-            type: 'text',
-            text: JSON.stringify({
-                kind: 'nowline.preview',
-                source: SOURCE,
-                actions: previewActions(SOURCE),
-            }),
-        };
-        const payload = parsePreviewFromContent([block]);
-        expect(parseStripActions(payload?.actions)).toEqual(previewActions(SOURCE));
+    it('round-trips through the result _meta the view parses', () => {
+        const meta = JSON.parse(JSON.stringify(previewResultMeta(SOURCE)));
+        expect(parseStripActionsFromMeta(meta)).toEqual(previewActions(SOURCE));
+    });
+
+    it('offers nothing when a result has no _meta, so no stale list outlives its roadmap', () => {
+        expect(parseStripActionsFromMeta(undefined)).toEqual([]);
+        expect(parseStripActionsFromMeta({})).toEqual([]);
+        expect(parseStripActionsFromMeta({ 'nowline/preview': 'x' })).toEqual([]);
     });
 });
 

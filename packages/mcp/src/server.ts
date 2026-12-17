@@ -88,7 +88,7 @@ import {
     NOWLINE_EXTENSIONS,
     realPathAllowingMissing,
 } from './path-guard.js';
-import { previewActions } from './preview-actions.js';
+import { previewResultMeta } from './preview-actions.js';
 import { previewHtml } from './preview-html.js';
 import { registerPrompts } from './prompts.js';
 import { REFERENCE_CHEATSHEET } from './reference-cheatsheet.js';
@@ -186,7 +186,7 @@ function previewNow(
     return undefined;
 }
 
-function leanPreviewBlock(payload: PreviewPayload, shareBase: string) {
+function leanPreviewBlock(payload: PreviewPayload) {
     return {
         type: 'text' as const,
         text: JSON.stringify({
@@ -199,7 +199,6 @@ function leanPreviewBlock(payload: PreviewPayload, shareBase: string) {
             locale: payload.locale,
             from: payload.from,
             until: payload.until,
-            actions: previewActions(payload.source, shareBase),
         }),
     };
 }
@@ -1158,13 +1157,16 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     };
                     return {
                         content: [
-                            ...(appActive ? [leanPreviewBlock(previewPayload, shareBase)] : []),
+                            ...(appActive ? [leanPreviewBlock(previewPayload)] : []),
                             { type: 'text' as const, text: JSON.stringify(structured, null, 2) },
                             ...noticeBlocks,
                             ...insightHintBlocks,
                             ...reviewBlocks,
                         ],
                         structuredContent: structured,
+                        ...(appActive
+                            ? { _meta: previewResultMeta(previewPayload.source, shareBase) }
+                            : {}),
                     };
                 } catch (err) {
                     return handleToolError(err, args.output);
@@ -1179,12 +1181,13 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 };
                 return {
                     content: [
-                        leanPreviewBlock(previewPayload, shareBase),
+                        leanPreviewBlock(previewPayload),
                         ...noticeBlocks,
                         ...insightHintBlocks,
                         ...reviewBlocks,
                     ],
                     structuredContent: structured,
+                    _meta: previewResultMeta(previewPayload.source, shareBase),
                 };
             }
 

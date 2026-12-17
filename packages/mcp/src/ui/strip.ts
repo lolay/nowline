@@ -20,8 +20,8 @@ export const STRIP_HEIGHT_PX = 32;
 
 /** What the strip needs from the host, so it never touches the SDK directly. */
 export interface StripHost {
-    /** Open a link through the host (the iframe's sandbox has no popups). */
-    openLink(url: string): void;
+    /** Open a link through the host (the iframe's sandbox has no popups); false when it can't. */
+    openLink(url: string): boolean;
     /** Ask the host to change the display mode. */
     requestDisplayMode(mode: 'inline' | 'fullscreen' | 'pip'): void;
     /** The modes the host offers, from its context (empty when it says nothing). */
@@ -124,11 +124,10 @@ function buildAction(action: StripAction, host: StripHost): HTMLElement {
         const label = document.createElement('span');
         label.textContent = `${action.label} \u2197`;
         a.appendChild(label);
-        // The sandbox has no popups: the host opens it. Left to the anchor when
-        // the host can't.
+        // The sandbox has no popups: the host opens it. When the host can't, the
+        // anchor's own default stands.
         a.addEventListener('click', (event) => {
-            event.preventDefault();
-            host.openLink(action.href);
+            if (host.openLink(action.href)) event.preventDefault();
         });
         return a;
     }

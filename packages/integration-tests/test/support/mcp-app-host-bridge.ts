@@ -9,6 +9,8 @@ import { AppBridge, PostMessageTransport } from '@modelcontextprotocol/ext-apps/
 export interface MountOptions {
     args: Record<string, unknown>;
     leanPayload: string;
+    /** The tool result's `_meta`, where the strip's actions arrive. */
+    resultMeta?: Record<string, unknown>;
     containerDimensions: { height?: number; maxHeight?: number; maxWidth?: number } | null;
     theme?: 'light' | 'dark';
     /** The host context's display mode; defaults to inline. */
@@ -120,6 +122,7 @@ window.__startNowlineBridge = async (iframe, options) => {
                 .then(() =>
                     bridge.sendToolResult({
                         content: [{ type: 'text', text: options.leanPayload }],
+                        ...(options.resultMeta ? { _meta: options.resultMeta } : {}),
                     }),
                 )
                 .then(() => resolve())

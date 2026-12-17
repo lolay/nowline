@@ -12,6 +12,7 @@ import {
     shareBaseFor,
 } from '../src/share-origin.js';
 import { mcpServerOptions, startMcpServer } from '../src/start.js';
+import { PREVIEW_META_KEY } from '../src/ui/payload.js';
 import { connectEra, ERAS, type Era } from './support/connect.js';
 
 const SOURCE = [
@@ -143,14 +144,10 @@ describe.each(ERAS)('share links follow the share origin (%s)', (era: Era) => {
                 name: 'render_roadmap',
                 arguments: { source: SOURCE, format: 'svg', now: '2025-01-15' },
             });
-            const block = result.content.find(
-                (c) =>
-                    c.type === 'text' && 'text' in c && c.text.includes('"kind":"nowline.preview"'),
-            ) as { text: string } | undefined;
-            const preview = JSON.parse(block?.text ?? '{}') as {
-                actions: { id: string; href?: string }[];
-            };
-            const link = preview.actions.find((a) => a.id === 'nowline');
+            const meta = result._meta?.[PREVIEW_META_KEY] as
+                | { actions: { id: string; href?: string }[] }
+                | undefined;
+            const link = meta?.actions.find((a) => a.id === 'nowline');
             expect(link?.href?.startsWith('https://app.example.test/open#text=')).toBe(true);
         } finally {
             await close();

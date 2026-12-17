@@ -59,8 +59,22 @@ export interface PreviewPayload {
     showLinks?: boolean;
     showMinimap?: boolean;
     initialFit?: 'fitPage' | 'fitWidth' | 'actual';
-    /** What the strip under the diagram offers; absent means no strip. */
-    actions?: StripAction[];
+}
+
+/**
+ * Where a result carries what the strip offers: `_meta`, which the view reads
+ * and the model does not (a share link holds the whole source, and would cost
+ * context on every render if it rode in the content).
+ */
+export const PREVIEW_META_KEY = 'nowline/preview';
+
+/** The strip actions a tool result's `_meta` carries; none when it has none. */
+export function parseStripActionsFromMeta(
+    meta: Record<string, unknown> | undefined,
+): StripAction[] {
+    const entry = meta?.[PREVIEW_META_KEY];
+    if (typeof entry !== 'object' || entry === null) return [];
+    return parseStripActions((entry as { actions?: unknown }).actions);
 }
 
 const SLOTS: readonly string[] = ['start', 'center', 'end'];
