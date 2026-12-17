@@ -2,6 +2,8 @@ import * as path from 'node:path';
 
 import * as core from '@actions/core';
 import {
+    checkWindowFormat,
+    describeWindowViolation,
     isPageFormat,
     minTextSizeSpec,
     type OptionSpec,
@@ -186,12 +188,12 @@ export function readFlagInputs(repoRoot: string): FlagValues {
     return flags;
 }
 
-/** The formats `from` and `until` apply to (the kernel's `WINDOW_FORMATS`: the ones that draw). */
-const WINDOW_FORMATS: readonly string[] = ['svg', 'png', 'pdf', 'pptx', 'html'];
-const WINDOW_FORMATS_TEXT = 'svg, png, pdf, pptx and html';
-
-/** The formats `split` applies to (the kernel's `SPLIT_FORMATS`: the ones that hold pages). */
-const SPLIT_FORMATS: readonly string[] = ['pdf', 'pptx'];
+/** Each window input names itself in a sentence, as `from` and not `--from`. */
+const WINDOW_SOURCES = {
+    from: { kind: 'input', name: 'from' },
+    until: { kind: 'input', name: 'until' },
+    split: { kind: 'input', name: 'split' },
+} as const;
 
 const PAGE_INPUT_FORMATS: Readonly<Record<string, string>> = {
     'page-size': 'pdf and pptx',
@@ -213,19 +215,14 @@ export function checkPageInputs(format: Format, flags: FlagValues): void {
         const value = flags[input];
         return typeof value === 'string' && value !== '';
     };
-    // `from` and `until` draw: a date with a format that doesn't is an error, as
-    // in the CLI. `-` clears a bound, so it is not one. The date itself, and
-    // `from` after `until`, are the CLI's.
-    for (const input of ['from', 'until']) {
-        if (given(input) && flags[input] !== '-' && !WINDOW_FORMATS.includes(format)) {
-            throw new Error(`${input} applies to ${WINDOW_FORMATS_TEXT}, not ${format}.`);
-        }
-    }
-    // `split` cuts pages: a date list with a format that holds none is an error,
-    // as in the CLI. The dates themselves, and how they sit beside `from` and
-    // `until`, are the CLI's.
-    if (given('split') && flags.split !== '-' && !SPLIT_FORMATS.includes(format)) {
-        throw new Error(`split applies to pdf and pptx, not ${format}.`);
+    // `from` and `until` draw, and `split` cuts pages: a date with a format that
+    // takes none is an error, as in the CLI, and the format lists are config's.
+    // `-` clears a bound, so it is not one. The dates themselves, and how they
+    // sit beside each other, are the CLI's.
+    for (const option of ['from', 'until', 'split'] as const) {
+        if (!given(option) || flags[option] === '-') continue;
+        const violation = checkWindowFormat(option, format);
+        if (violation) throw new Error(describeWindowViolation(violation, WINDOW_SOURCES));
     }
     if (format === 'pptx' && given('orientation')) {
         throw new Error(
