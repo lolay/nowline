@@ -150,7 +150,7 @@ printf '%s\n' \
 {
     cat "$OUT.mcp.in"
     for _ in $(seq 1 60); do
-        [[ "$(grep -cE '"id":[345][,}]' "$OUT.mcp.jsonl" || true)" -ge 3 ]] && break
+        [[ "$(grep -cE '"jsonrpc":"2.0","id":[345]}$' "$OUT.mcp.jsonl" || true)" -ge 3 ]] && break
         sleep 0.5
     done
 } | "$BIN" --mcp --no-local-files > "$OUT.mcp.jsonl" &
@@ -172,7 +172,7 @@ grep -q '<!doctype html>' "$OUT.mcp.jsonl" || { echo "mcp: preview resource miss
 # image fails too.
 mcp_png_ok() {
     local id="$1" label="$2" line
-    line="$(grep -E "\"id\":$id[,}]" "$OUT.mcp.jsonl" || true)"
+    line="$(grep -m1 -E "\"jsonrpc\":\"2.0\",\"id\":$id}\$" "$OUT.mcp.jsonl" || true)"
     if [[ -z "$line" ]] || [[ "$line" == *'"isError":true'* ]] || [[ "$line" == *'"error":{'* ]] ||
         [[ "$line" != *'"mimeType":"image/png"'* ]] || [[ "$line" != *'"data":"iVBORw0KGgo'* ]]; then
         echo "mcp: $label did not return a png image" >&2
