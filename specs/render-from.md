@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: check-in, 2026-12-17 01:12 UTC. Every planned step is done. PRs 1 and 2 merged; PRs 3 (#433) and 4 (#434) ready on `main`, CI green, wait for the Owner (C15, C12). Next: the rest of the walk (C7 open), then the C5/C6/C14 follow-up and the closing PR. Owner: needed, 10 items to walk.
+Status: check-in, 2026-12-17 01:13 UTC. Every planned step is done. PRs 1, 2 and 3 merged. PR 4 (#434) conflicts with `main` after #433 (shared files); its driver is merging `main` in. Next: the rest of the walk (C7 open), then the C5/C6/C14 follow-up and the closing PR. Owner: needed, 9 items to walk.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
@@ -285,8 +285,8 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 |---|---|---|---|---|---|---|---|
 | 1 | [#431](https://github.com/lolay/nowline/pull/431) | `feature/m4.23-render-from` | `main` | m1.s1-s6 | `[study]` | merged, `45d5dcd` (squash by the Owner, C3) | session_01U87if6wNYhZABX72Loj7nq, archived |
 | 2 | [#432](https://github.com/lolay/nowline/pull/432) | `feature/m4.23-from-surfaces` | `main` (was PR 1's branch) | m2.s1-s4 | `[check]` | merged, `3019d00` (squash by the Owner, C10) | session_01U87if5zKNVfJWMy32Mafx4, archived |
-| 3 | [#433](https://github.com/lolay/nowline/pull/433) | `feature/m4.23-window-controls` | `main` (was PR 2's branch) | m3.s1-s3 | `[check]` | ready, `18b9da6` (restacked onto `main`, clean), waits for the Owner (C15) | session_01U87if7povqhiCyNT5TZBUm |
-| 4 | [#434](https://github.com/lolay/nowline/pull/434) | `feature/m4.23-split` | `main` (was PR 2's branch, D3) | m4.s1-s4 | `[check]` | ready, `e4e70c3` (on `main`), waits for the Owner (C12); CI green (41 passed) | session_01U87if793We1G6LTh561VPA |
+| 3 | [#433](https://github.com/lolay/nowline/pull/433) | `feature/m4.23-window-controls` | `main` (was PR 2's branch) | m3.s1-s3 | `[check]` | merged, `a5294be` (squash by the Owner, C15) | session_01U87if7povqhiCyNT5TZBUm, archived |
+| 4 | [#434](https://github.com/lolay/nowline/pull/434) | `feature/m4.23-split` | `main` (was PR 2's branch, D3) | m4.s1-s4 | `[check]` | ready, `e4e70c3`, waits for the Owner (C12); conflicts with `main` after #433, its driver merging `main` in | session_01U87if793We1G6LTh561VPA |
 
 ## Decision log
 
@@ -330,7 +330,7 @@ Note:
 ### C15 Merge PR 3 (#433)
 Kind: merge
 Rec: (a) merge #433, then #434: `[check]`, ready at `18b9da6` on `main`, CI green (41 passed), `/code-review` 5 findings (3 fixed, 2 declined with no trigger). #433 and #434 both touch `export-targets.ts`, `specs/{ide,mcp,milestones}.md`: whichever merges second takes `main` in and resolves them, its driver's job (b) hold for changes (name them)
-Outcome: pending
+Outcome: decided: merge; the Owner merged #433 on GitHub as `a5294be` before the walk reached it
 Note:
 
 ### C12 Merge PR 4 (#434)
