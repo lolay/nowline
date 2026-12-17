@@ -773,7 +773,9 @@ describe('paint', () => {
         );
         expect(short.notices).toEqual([]);
 
-        const stroke = run('<rect x="0" y="0" width="9" height="9" fill="none" stroke="#2563eb80"/>');
+        const stroke = run(
+            '<rect x="0" y="0" width="9" height="9" fill="none" stroke="#2563eb80"/>',
+        );
         expect(stroke.xml).toContain(
             '<a:ln w="9525"><a:solidFill><a:srgbClr val="2563EB"><a:alpha val="50196"/></a:srgbClr></a:solidFill>',
         );
@@ -1405,9 +1407,56 @@ describe('caption clip', () => {
         expect(texts(r.xml)).toEqual(['ABC']);
     });
 
-    it('draws other shapes under the clip as usual', () => {
-        const r = clipped(0, 5, '<circle cx="100" cy="50" r="3" fill="#000"/>');
-        expect(names(r.xml)).toHaveLength(1);
+    const dot = (cx: number): string => `<circle cx="${cx}" cy="50" r="3" fill="#000"/>`;
+    const icon = (x: number): string =>
+        `<svg x="${x}" y="40" width="12" height="12" viewBox="0 0 12 12" style="color:#000"><path d="M0 0H12V12Z" fill="currentColor"/><circle cx="6" cy="6" r="2" fill="currentColor"/></svg>`;
+
+    it('draws a non-text shape wholly inside the clip as usual', () => {
+        const r = clipped(0, 100, dot(50) + icon(20));
+        expect(names(r.xml)).toEqual(['circle 2', 'caption-clip:icon', 'path 4', 'circle 5']);
+    });
+
+    it('drops a dot and an icon past the clip edge, and keeps the text', () => {
+        const r = clipped(0, 60, dot(100) + icon(80) + text('ABC'));
+        expect(names(r.xml)).toEqual(['text 2']);
+        expect(texts(r.xml)).toEqual(['ABC']);
+        expect(r.notices).toEqual([]);
+    });
+
+    it('drops a shape the clip edge slices, an icon as a whole', () => {
+        // The dot spans 47..53 and the icon 55..67; the clip ends at 50 and 60.
+        expect(names(clipped(0, 50, dot(50)).xml)).toEqual([]);
+        const r = clipped(0, 60, icon(55));
+        expect(names(r.xml)).toEqual([]);
+    });
+
+    it('drops a shape that lies before a left cut too', () => {
+        const r = clipped(60, 100, dot(50) + dot(70) + icon(10) + icon(70));
+        // Only the dot at 70 and the icon at 70 are wholly right of the cut at 60.
+        expect(names(r.xml)).toEqual(['circle 2', 'caption-clip:icon', 'path 4', 'circle 5']);
+    });
+
+    it('keeps a shape that touches the clip edge within the tolerance', () => {
+        // Dot spans 47..53, the clip 47..53.
+        expect(names(clipped(47, 6, dot(50)).xml)).toEqual(['circle 2']);
+    });
+
+    it('measures the clip through the CTM when dropping shapes', () => {
+        const r = run(
+            `<g transform="scale(2)"><g data-layer="caption-clip" clip-path="url(#cc)"><clipPath id="cc"><rect x="0" y="0" width="60" height="20"/></clipPath>` +
+                `${dot(50)}${dot(100)}</g></g>`,
+        );
+        // Scale 2: the first dot spans 94..106 on a clip that ends at 120; the second sits at 200.
+        expect(names(r.xml)).toEqual(['circle 2']);
+    });
+
+    it('does not clip shapes outside a caption clip', () => {
+        expect(names(run(dot(100) + icon(80)).xml)).toEqual([
+            'circle 2',
+            'group:icon',
+            'path 4',
+            'circle 5',
+        ]);
     });
 
     it('gives no clipPath notice for the handled form, and keeps it for another clip-path use', () => {

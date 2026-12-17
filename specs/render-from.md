@@ -330,6 +330,8 @@ Rec: (a) confirm as a set: a right-cut spill stops at the uncut axis's end or th
 Outcome: decided: confirm PR 5's other calls as a set
 Note: Answer: "a".
 
+r5.f22 (pptx): a slide can't slice a shape, so where svg, png, pdf and html clip a caption group at the cut, the pptx translator keeps the whole characters of its text that fit and drops, whole, any non-text shape in the group the clip doesn't wholly hold: the item and meta icons, the capacity icon and the spilled status dot. An icon is kept or dropped as one group, never half drawn.
+
 ### C21 Live check: the window controls and cut captions in VS Code and an MCP Apps host
 Kind: decision
 Rec: (a) one pass on your workstation against `main` at `e66bbbe` or later, as C17 decided: in VS Code's preview, pick From and Until, Clear, set an invalid window (From after Until) in the toolbar and then in the `nowline.preview.from` setting (the setting should warn and show the whole roadmap; the toolbar keeps the error row), then Export... to pdf; in an MCP Apps host, the same in the in-chat preview; glance at a cut bar's caption (sliced, no `…`) (b) skip it: unit-tested pieces only

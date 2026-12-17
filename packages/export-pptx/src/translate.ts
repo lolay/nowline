@@ -1085,7 +1085,33 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
         return out;
     };
 
+    /** The box a node covers: a shape's own, or the union of a group's children. */
+    const boxOfNode = (node: TreeNode): Box => {
+        if (node.kind === 'shape') return node.box;
+        let x0 = Number.POSITIVE_INFINITY;
+        let y0 = Number.POSITIVE_INFINITY;
+        let x1 = Number.NEGATIVE_INFINITY;
+        let y1 = Number.NEGATIVE_INFINITY;
+        for (const child of node.children) {
+            const b = boxOfNode(child);
+            x0 = Math.min(x0, b.x);
+            y0 = Math.min(y0, b.y);
+            x1 = Math.max(x1, b.x + b.cx);
+            y1 = Math.max(y1, b.y + b.cy);
+        }
+        return { x: x0, y: y0, cx: Math.max(1, x1 - x0), cy: Math.max(1, y1 - y0) };
+    };
+
     // ---- The walk ----
+
+    /**
+     * Whether a shape's box lies wholly inside a caption clip. PowerPoint has
+     * no clipping, so a non-text shape the clip would slice is dropped whole.
+     */
+    const insideClip = (box: Box, clip: { x0: number; x1: number }): boolean => {
+        const slack = CLIP_EPSILON * emuPerPx;
+        return box.x >= X(clip.x0) - slack && box.x + box.cx <= X(clip.x1) + slack;
+    };
 
     /** The `clipPath` elements a `caption-clip` group has consumed: skipped silently. */
     const handledClipPaths = new Set<SvgElement>();
@@ -1152,7 +1178,9 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
         };
 
         // A caption clipped at a cut line: its text is cut at the last whole
-        // character that fits (see textShapes); nothing else is clipped.
+        // character that fits (see textShapes), and a non-text shape (an icon,
+        // the status dot) the clip would slice is dropped whole, since
+        // PowerPoint cannot clip a shape either.
         const caption = captionClip(el, ctm);
         if (caption) {
             handledClipPaths.add(caption.clipPath);
@@ -1272,6 +1300,14 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
                 for (const child of el.children) {
                     if (typeof child !== 'string') walk(child, ctx, group.children);
                 }
+                // An icon is one thing: whole inside the clip or not drawn.
+                if (
+                    ctx.clip &&
+                    group.children.length > 0 &&
+                    !insideClip(boxOfNode(group), ctx.clip)
+                ) {
+                    return;
+                }
                 out.push(group);
                 return;
             }
@@ -1335,7 +1371,13 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
                 return;
         }
         for (const node of nodes) {
-            if (node.kind === 'shape') node.meta = metaOf();
+            if (node.kind === 'shape') {
+                // Text keeps its whole-characters rule; the shapes of an icon go with their group.
+                if (ctx.clip && name !== 'text' && !ctx.nested && !insideClip(node.box, ctx.clip)) {
+                    continue;
+                }
+                node.meta = metaOf();
+            }
             out.push(node);
         }
     };
@@ -1401,22 +1443,6 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             kept.push(node);
         }
         return kept;
-    };
-
-    const boxOfNode = (node: TreeNode): Box => {
-        if (node.kind === 'shape') return node.box;
-        let x0 = Number.POSITIVE_INFINITY;
-        let y0 = Number.POSITIVE_INFINITY;
-        let x1 = Number.NEGATIVE_INFINITY;
-        let y1 = Number.NEGATIVE_INFINITY;
-        for (const child of node.children) {
-            const b = boxOfNode(child);
-            x0 = Math.min(x0, b.x);
-            y0 = Math.min(y0, b.y);
-            x1 = Math.max(x1, b.x + b.cx);
-            y1 = Math.max(y1, b.y + b.cy);
-        }
-        return { x: x0, y: y0, cx: Math.max(1, x1 - x0), cy: Math.max(1, y1 - y0) };
     };
 
     let nextId = options.firstId ?? 2;

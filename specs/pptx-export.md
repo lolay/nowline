@@ -163,6 +163,8 @@ The m2 entries (and `title`) are known: m1 skips them with no notice. Any elemen
 
 **Transforms.** One kind occurs: `translate(N N) scale(N)`, 95 times, on the attribution's inner `g`. m1 composes `translate` and `scale` (uniform or not) into a current transform matrix (CTM) and bakes it into every descendant. This applies equally to flattened `g`s and to groups. Font size and stroke width are multiplied by s = sqrt(abs(det)) of the CTM. m1 drops an element carrying `rotate`, `skewX`, `skewY` or `matrix` with its subtree and gives one notice per function name. m2.s3 lifts that for logo content: points are mapped through the full affine (`rect` and `circle` become custGeom first), and text under rotation or skew is dropped with a notice.
 
+**Caption clip.** A `g[data-layer="caption-clip"]` whose `clipPath` child holds one plain `rect` is a caption the cut slices ([`render-from.md` D12](./render-from.md)). DrawingML has no clipping, so inside it the translator keeps the whole characters of each text that lie inside the rect's x range (no ellipsis) and drops, whole, a non-text shape whose box isn't wholly inside it: the item and meta icons (an icon is its nested `svg` group, kept or dropped as one), the capacity icon and the spilled status dot. A `clip-path` anywhere else is still ignored with a notice.
+
 ### Grouping and naming
 
 - `g[data-id]` becomes `p:grpSp` named `<layer>:<data-id>`, where `<layer>` is the `data-layer` of the `g` itself or of its nearest ancestor that has one. Without one, the name is `group:<data-id>`. 53 wave segments have no `data-layer` of their own and come out as `wave-strip:<id>`. Its `xfrm` is the union of its children's boxes, with `chOff`/`chExt` equal to `off`/`ext`.
