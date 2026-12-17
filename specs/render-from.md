@@ -409,8 +409,8 @@ Note: "a"
 ### C16 PR 3's calls
 Kind: decision
 Rec: (a) confirm D14 as a set (b) name the one to change (the likeliest: Reset clearing Now, Theme and the other overrides too, not just the window)
-Outcome: pending
-Note:
+Outcome: decided: confirm D14 as a set
+Note: "a"
 
 ### C17 Live check: the window controls in VS Code and an MCP Apps host
 Kind: decision
