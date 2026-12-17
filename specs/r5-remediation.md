@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-17 21:00 UTC. PRs 1 and 2 merged by root. PR 3 (#445) green, waiting on its driver's report; PR 11 split into #442 (clears the gate), #444 (held for the Owner: package files) and #446. Next: merge PRs 3 and 11, cut PR 12, start PR 9. Owner: not needed, next sitting S1 (the close).
+Status: running, 2026-12-17 22:17 UTC. PRs 1, 2 and 11 merged by root. PR 13 (#444) restacking onto main, then held for the Owner (package files), with PR 14 (#446) on it; PR 3 (#445) green, waiting on its driver's report; PR 9 starting. Next: PR 12 from main, then 4 to 8 and 10. Owner: not needed, next sitting S1 (the close).
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -107,10 +107,10 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 8 | - | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | - | |
 | 9 | - | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | - | |
 | 10 | - | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | - | |
-| 11 | [#442](https://github.com/lolay/nowline/pull/442) | `feature/m11-window-rules` | `main` | m11.s1 | `[check]` | draft, being split | session_01U87if6amZ6PbtSLgsEKwLP |
-| 12 | - | `feature/m12-action-fixes` | `feature/m11-window-rules` | m12.s1-s3 | `[check]` | - | |
-| 13 | - | `feature/m11b-kernel-cli` | `feature/m11-window-rules` | m11.s2 | `[check]`, floor: package files | - | session_01U87if6amZ6PbtSLgsEKwLP |
-| 14 | - | `feature/m11c-mcp-vscode` | `feature/m11b-kernel-cli` | m11.s3 | `[check]` | - | session_01U87if6amZ6PbtSLgsEKwLP |
+| 11 | [#442](https://github.com/lolay/nowline/pull/442) | `feature/m11-window-rules` | `main` | m11.s1 | `[check]` | merged by root, `8a0773d` | session_01U87if6amZ6PbtSLgsEKwLP |
+| 12 | - | `feature/m12-action-fixes` | `main` (PR 11 merged first) | m12.s1-s3 | `[check]` | - | |
+| 13 | [#444](https://github.com/lolay/nowline/pull/444) | `feature/m11b-kernel-cli` | `main` (was PR 11's branch) | m11.s2 | `[check]`, floor: package files | ready, restacking; waits for the Owner (C3) | session_01U87if6amZ6PbtSLgsEKwLP |
+| 14 | [#446](https://github.com/lolay/nowline/pull/446) | `feature/m11c-mcp-vscode` | `feature/m11b-kernel-cli` | m11.s3 | `[check]` | ready, stacked on PR 13 | session_01U87if6amZ6PbtSLgsEKwLP |
 
 Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`):
 
@@ -130,6 +130,7 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 - **D3, reversible (PR 1's driver): calls in PR 1.** (1) The new determinism cells skip the browser leg, because the container's Chromium didn't match Playwright; (2) the split cells use `start-bound-crossings` split at 2026-02-16, which cuts items on both sides; (3) two guard tests tie sample dates to `render-manifest.mjs`, plus a paragraph in `specs/export-determinism.md`. Undo: (1) `browser: true` on the two svg cells and record their goldens where Chromium launches; the rest are local to #441. PR 1.
 - **D4, reversible (PR 11's driver): calls in PR 11.** `@nowline/export` depends on `@nowline/config`, importing only the browser-safe `window-rules` subpath; the old kernel helpers stay as `@deprecated` delegations; `pnpm-lock.yaml` got that one link by hand (`make init` is frozen, and no target updates it; CI's frozen install accepts it); MCP keeps naming window arguments by their flag, as `mcp.md` documents, and only config values read `config ...`; s2's CLI wording change got its own `fixed` fragment. Undo: each is local to PRs 11, 13 and 14.
 - **D5, reversible (PR 2's driver): calls in PR 2.** `trailGapToX` leaves `cutRight` set and the renderer skips the open end, as `leadGapFromX` does for `cutLeft`; a cutoff on the last day of a stretch ahead of a pause counts as the gap case; r5.f1's "outgoing edges kept" can't be observed (an edge from an item ending on the cutoff starts at the cut, where `cutEdges` drops it by design), so the test asserts `cutRight` unset and the incoming edge kept. Undo: drop `cutRight` in the gap case in `cut.ts`; revert `0eeac3c`. PR 2. Follow-up it recommends: pptx draws no break stretches or gap lines at either bound.
+- **D6, reversible (PR 11's driver): `SplitError`'s constructor takes a violation (PR 13).** It is exported from the published `@nowline/export`; nothing in the repo constructs one, and its message text is byte-identical. Undo: add a string overload. PR 13, in C3.
 
 ## Deviations
 
@@ -145,6 +146,12 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 ### C1 The root merges what the gate clears (D1)
 Kind: decision
 Rec: (a) keep D1: `Merge deploys: dev` opts the repo in, and the triage section's "a maintainer performs every merge" covers the phase workflows' PRs (b) reserve every merge in this repo for the Owner, and say so in `AGENTS.md`
+Outcome: pending
+Note:
+
+### C3 Merge PR 13 (#444), then PR 14 (#446)
+Kind: merge
+Rec: (a) merge #444 once its restack onto `main` is green, then the root merges #446 after its restack: the gate holds #444 for `packages/config/package.json`, `packages/export/package.json` and one hand-edited `pnpm-lock.yaml` link (`@nowline/export` now depends on `@nowline/config`, D2, D4), and #444 changes `SplitError`'s public constructor (D6) (b) hold, and move the window rules to `@nowline/export-core` instead so no package file changes (a new driver pass)
 Outcome: pending
 Note:
 
@@ -242,13 +249,13 @@ State: done `e3f9502`, PR 11. The design note, by an Opus subagent of PR 11's dr
 
 A design note, kept in the PR description: the API of `packages/config/src/window-rules.ts`: which formats take a window and which take a split (today in `export/src/index.ts:112,175-178,199-217`, `cli/src/cli/options.ts:414-458`, `mcp/src/options.ts:121-129,183-185`, the VS Code files and `config/src/export-options.ts:37`'s `PAGE_FORMATS`); from-after-until; split order; split needs a fixed page; and one `describeWindowError` whose message names each value by its source (`--until`, `config until`, the `until` argument, the `until` input). List every copy it replaces and every error sentence that changes, today's text beside the new. Why `[deep]`: the API decides how every later surface names a value's source, and the kernel's `SplitError` text crosses package lines.
 
-#### ⬜ s2 - [exec] r5.f32 Build the rules and move the kernel and CLI onto them
-State: running session_01U87if6amZ6PbtSLgsEKwLP, since 2026-12-17 15:49 UTC. Built as `e3f9502` (1,362 changed lines), being split into PRs 11 and 13 (D2).
+#### ✅ s2 - [exec] r5.f32 Build the rules and move the kernel and CLI onto them (done)
+State: done `ffb7bc3`, PR 13. The kernel and CLI call `@nowline/config`'s window rules; the config module itself landed in PR 11 (`cb19ee4`, D2).
 
 Write `window-rules.ts` per s1 with `packages/config/test/window-rules.test.ts`, export it from `packages/config/src/index.ts`, and make `packages/export/src/index.ts` and `packages/cli/src/cli/options.ts` call it; delete the CLI's split-order copy (`options.ts:244-270`) and its window-error sentence (`:423-428`). Tests: a config `until` before the roadmap start reads `config until ...` in the CLI (today `--until`), and a config `split` out of order reads `config split ...`. Checks: `make pre-push`.
 
-#### ⬜ s3 - [exec] r5.f32 Move MCP and VS Code onto the rules
-State: running session_01U87if6amZ6PbtSLgsEKwLP, since 2026-12-17 15:49 UTC. Waits for the split; lands as PR 14 (D2).
+#### ✅ s3 - [exec] r5.f32 Move MCP and VS Code onto the rules (done)
+State: done `03b1d11`, PR 14. MCP and VS Code call the shared rules; config values read `config ...`.
 
 `packages/mcp/src/options.ts` and `server.ts:353-364`, `packages/vscode-extension/src/export/in-process.ts:115-119,131-132`, `export-targets.ts:153,165` and `export-options.ts:387` call the shared rules. Tests: MCP and VS Code name a config `split` out of order as `config split ...` (today `--split`). Checks: `make pre-push`; `scripts/check-flag-parity.mjs` stays green. Changelog `fixed` for the corrected wording.
 
