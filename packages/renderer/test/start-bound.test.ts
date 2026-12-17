@@ -554,14 +554,86 @@ swimlane s "S"
         expect(bar.titleTruncated).not.toBe(true);
     });
 
-    it('on a right cut the caption spills past the cut line, not ellipsized to the sliver', async () => {
-        const model = await parseToModel(SLIVER, { today: TODAY, until: day('2026-01-07') });
+    it('on a right cut a caption that fits the overhang budget spills past the cut line, whole', async () => {
+        const short = SLIVER.replace('Build the platform and its release tooling', 'Build tooling');
+        const model = await parseToModel(short, { today: TODAY, until: day('2026-01-07') });
         const bar = item(model, 'big');
         expect(bar.cutRight).toBeDefined();
         expect(bar.textSpills).toBe(true);
+        expect(bar.captionCut).toBeUndefined();
         const svg = await renderSvg(model);
+        expect(svg).not.toContain('caption-clip');
         const texts = elements(group(svg, 'item', 'big'), 'text');
         for (const t of texts) expect(Number(t.x)).toBeGreaterThan(model.cut!.right!.x);
+    });
+
+    it('on a right cut a caption past the budget is clipped at the cut line, never ellipsized', async () => {
+        const model = await parseToModel(SLIVER, { today: TODAY, until: day('2026-01-07') });
+        const bar = item(model, 'big');
+        expect(bar.cutRight).toBeDefined();
+        expect(bar.captionCut?.toX).toBeCloseTo(model.cut!.right!.x, 6);
+        const svg = await renderSvg(model);
+        // The caption group is clipped by a rect that ends at the cut line,
+        // and the title keeps its full text in the file.
+        const clip = /<g clip-path="url\(#([^)]+)\)" data-layer="caption-clip">(.*?)<\/g>/s.exec(
+            svg,
+        );
+        expect(clip).not.toBeNull();
+        const rect = elements(clip![2], 'rect')[0];
+        expect(Number(rect.x) + Number(rect.width)).toBeCloseTo(model.cut!.right!.x, 1);
+        expect(clip![2]).toContain(`<clipPath id="${clip![1]}">`);
+        expect(clip![2]).toContain('release tooling');
+        expect(clip![2]).not.toContain('…');
+    });
+
+    it('on a left cut a caption with no room is clipped at the cut line, drawn where the full render draws it', async () => {
+        // The bar sits tight against the next one, so the caption can't spill.
+        const tight = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+swimlane s "S"
+  item big "Build the platform and its release tooling" duration:6w
+  item next "Next" duration:2w
+`;
+        const model = await parseToModel(tight, { today: TODAY, from: day('2026-02-09') });
+        const bar = item(model, 'big');
+        expect(bar.cutLeft).toBeDefined();
+        expect(bar.textSpills).toBe(false);
+        const cutX = model.cut!.left!.x;
+        expect(bar.captionCut?.fromX).toBeCloseTo(cutX, 6);
+        const svg = await renderSvg(model);
+        const clip = /<g clip-path="url\(#([^)]+)\)" data-layer="caption-clip">(.*?)<\/g>/s.exec(
+            svg,
+        );
+        expect(clip).not.toBeNull();
+        expect(Number(elements(clip![2], 'rect')[0].x)).toBeCloseTo(cutX, 1);
+        // The text starts left of the cut, where the full render puts it.
+        const title = elements(clip![2], 'text').find((t) => t['font-weight'] === '600');
+        expect(Number(title?.x)).toBeLessThan(cutX);
+    });
+
+    it('a break gap the start bound lands in is drawn as a dotted line from the cut, on a closed bar', async () => {
+        const gap = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+swimlane s "S"
+  item paused "Paused work" duration:8w
+    break after:2w duration:3w
+`;
+        const model = await parseToModel(gap, { today: TODAY, from: day('2026-01-26') });
+        const bar = item(model, 'paused');
+        expect(bar.leadGapFromX).toBeCloseTo(model.cut!.left!.x, 6);
+        const svg = await renderSvg(model);
+        const lines = elements(group(svg, 'item', 'paused'), 'line').filter(
+            (l) => l['data-layer'] === 'break-connector',
+        );
+        expect(lines).toHaveLength(1);
+        expect(Number(lines[0].x1)).toBeCloseTo(model.cut!.left!.x, 1);
+        expect(Number(lines[0].x2)).toBeCloseTo(bar.box.x, 1);
+        // The bar starts after the gap: it is not open at the cut.
+        expect(groupTag(svg, 'item', 'paused')).not.toContain('data-cut="left"');
     });
 });
 

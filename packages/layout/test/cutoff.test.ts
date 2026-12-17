@@ -348,7 +348,7 @@ swimlane s "S"
         }
     });
 
-    it('items: a spilled caption overhangs the cut within the budget, then is ellipsized', async () => {
+    it('items: a spilled caption overhangs the cut within the budget, then the cut slices it', async () => {
         const title = 'A caption far too long to fit in the overhang budget past the cut line';
         const source = `nowline v1
 
@@ -362,20 +362,24 @@ swimlane s "S"
         // `tiny` spans Mon-Tue Jan 26-27; a cutoff on Fri Jan 30 keeps it whole.
         const { full, cut } = await both(source, '2026-01-30');
         const tiny = item(cut, 'tiny');
+        const cutX = cut.cut?.right?.x ?? 0;
         expect(tiny.textSpills).toBe(true);
         expect(tiny.cutRight).toBeUndefined();
-        expect(tiny.titleTruncated).toBe(true);
-        expect(tiny.titleLines?.[0].endsWith('…')).toBe(true);
-        const fullLine = item(full, 'tiny').titleLines?.[0] ?? title;
-        expect(tiny.titleLines?.[0].length).toBeLessThan(fullLine.length);
-        const cutX = cut.cut?.right?.x ?? 0;
-        expect(tiny.decorationsRightX).toBeLessThanOrEqual(
+        // Past the budget the caption is not ellipsized: the cut line slices it.
+        expect(tiny.titleTruncated).toEqual(item(full, 'tiny').titleTruncated);
+        expect(tiny.titleLines).toEqual(item(full, 'tiny').titleLines);
+        expect(tiny.captionCut).toEqual({ toX: cutX });
+        // A caption that fits the budget overhangs whole, unsliced.
+        const short = await both(source.replace(title, 'Short caption'), '2026-01-30');
+        const fits = item(short.cut, 'tiny');
+        expect(fits.captionCut).toBeUndefined();
+        expect(fits.decorationsRightX).toBeLessThanOrEqual(
             cutX + CAPTION_OVERHANG_BUDGET_PX + 1e-6,
         );
-        expect(tiny.decorationsRightX).toBeGreaterThan(cutX);
+        expect(fits.decorationsRightX).toBeGreaterThan(cutX);
         // The canvas grows for the overhang; the axis doesn't.
-        expect(cut.width).toBeGreaterThanOrEqual(tiny.decorationsRightX);
-        expect(axisEndX(cut)).toBeCloseTo(cutX, 9);
+        expect(short.cut.width).toBeGreaterThanOrEqual(fits.decorationsRightX);
+        expect(axisEndX(short.cut)).toBeCloseTo(cutX, 9);
     });
 
     describe('items: an in-bar caption of a clipped bar is refitted to its visible width', () => {
@@ -405,8 +409,8 @@ swimlane s "S"
         }
 
         it('rewraps to clear the re-anchored dot, with no more lines than the bar had', async () => {
-            // `wrap` runs Jan 12 to Feb 20; Feb 6 cuts it in its fourth week.
-            const { full, cut } = await both(source, '2026-02-06');
+            // `wrap` runs Jan 12 to Feb 20; Feb 16 cuts it in its sixth week.
+            const { full, cut } = await both(source, '2026-02-16');
             const whole = item(full, 'wrap');
             const clipped = item(cut, 'wrap');
             expect(clipped.cutRight).toBeDefined();
@@ -428,24 +432,35 @@ swimlane s "S"
             expect(clipped.box.y).toBe(whole.box.y);
         });
 
-        it('ellipsizes the last line when the visible width cannot hold the caption', async () => {
-            // Feb 2 leaves the bar a fifth the width: the caption cannot keep two full lines.
+        it('slices the caption at the cut when neither the bar nor the overhang can hold it', async () => {
+            // Jan 30 leaves the bar a fifth the width, and the whole title is
+            // wider than the overhang budget.
             const { full, cut } = await both(source, '2026-01-30');
             const whole = item(full, 'wrap');
             const clipped = item(cut, 'wrap');
+            const cutX = cut.cut?.right?.x ?? 0;
             expect(clipped.cutRight).toBeDefined();
             expect(clipped.textSpills).toBe(false);
-            expect(clipped.titleTruncated).toBe(true);
-            const lines = clipped.titleLines ?? [];
-            expect(lines.length).toBeLessThanOrEqual(whole.titleLines?.length ?? 0);
-            expect(lines.at(-1)?.endsWith('…')).toBe(true);
-            const { end, limit } = firstLineClearance(clipped);
-            expect(end).toBeLessThanOrEqual(limit + 1e-6);
-            for (const line of lines) {
-                expect(
-                    estimateTextWidth(line, ITEM_CAPTION_TITLE_FONT_SIZE_PX),
-                ).toBeLessThanOrEqual(clipped.box.width - itemCaptionInsetX(false) + 1e-6);
-            }
+            expect(clipped.titleTruncated).toBeUndefined();
+            expect(clipped.titleLines).toEqual(whole.titleLines);
+            // Bar-start caption stays put: the cut slices it at the cut line.
+            expect(clipped.captionCut).toMatchObject({ toX: cutX });
+            expect(clipped.captionCut?.fromX).toBeUndefined();
+        });
+
+        it('spills a caption the bar cannot hold into the overhang when it fits the budget', async () => {
+            const short = source.replace(title, 'Build tooling');
+            const { cut } = await both(short, '2026-01-14');
+            const clipped = item(cut, 'wrap');
+            const cutX = cut.cut?.right?.x ?? 0;
+            expect(clipped.cutRight).toBeDefined();
+            expect(clipped.textSpills).toBe(true);
+            expect(clipped.titleTruncated).toBeUndefined();
+            expect(clipped.captionCut).toBeUndefined();
+            expect(clipped.decorationsRightX).toBeGreaterThan(cutX);
+            expect(clipped.decorationsRightX).toBeLessThanOrEqual(
+                cutX + CAPTION_OVERHANG_BUDGET_PX + 1e-6,
+            );
         });
 
         it('leaves a bar the cut keeps whole untouched', async () => {

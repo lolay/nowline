@@ -686,6 +686,24 @@ export interface PositionedItem {
      * left whole.
      */
     cutLeft?: CutBar;
+    /**
+     * Set when a cut slices the caption instead of fitting it
+     * (specs/render-from.md D12): the caption (title and meta lines, the
+     * footnote run, a spilled status dot) is drawn where the uncut render
+     * draws it and clipped to `fromX` .. `toX`, so the cut line cuts through
+     * the text and no ellipsis is added. The title keeps its full text in the
+     * file. `textX` is where the caption starts when that is not where the bar
+     * now puts it (a left cut moved the bar). Omitted when the caption fits or
+     * spills whole.
+     */
+    captionCut?: { textX?: number; fromX?: number; toX?: number };
+    /**
+     * Set when the start bound falls inside a break's gap and the bar's first
+     * visible stretch lies right of it (specs/render-from.md D9, as changed by
+     * C6): the x of the cut, where the gap's dotted line starts and runs to
+     * the first visible stretch. Omitted otherwise.
+     */
+    leadGapFromX?: number;
 }
 
 /**

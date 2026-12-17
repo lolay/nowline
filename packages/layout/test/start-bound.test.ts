@@ -14,12 +14,20 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { includeChromeGeometry } from '../src/include-chrome-geometry.js';
 import {
+    ITEM_CAPTION_SPILL_GAP_PX,
+    ITEM_CAPTION_TITLE_FONT_SIZE_PX,
+    ITEM_DECORATION_SPILL_GAP_PX,
+    ITEM_STATUS_DOT_RADIUS_PX,
+    itemCaptionInsetX,
+} from '../src/item-bar-geometry.js';
+import {
     type LayoutOptions,
     layoutRoadmap,
     StartBoundAfterCutoffError,
     StartBoundAfterEndError,
 } from '../src/layout.js';
 import { collectLayoutInsights } from '../src/layout-insights.js';
+import { estimateTextWidth } from '../src/text-measure.js';
 import type {
     PositionedGroup,
     PositionedItem,
@@ -361,6 +369,43 @@ describe('D6: what draws at the start bound', () => {
         expect(plain.decorationsRightX).toBeGreaterThanOrEqual(plain.box.x + plain.box.width);
     });
 
+    it('items: a bound inside a break gap runs the dotted gap line from the cut to the first visible stretch (D9)', async () => {
+        const source = readFileSync(path.join(REPO, 'tests/cut-gap-crossings.nowline'), 'utf8');
+        // The pause of "Paused work" runs Jan 19 to Feb 9; Jan 26 lands inside it.
+        const cut = await layout(source, { from: day('2026-01-26') });
+        const paused = item(cut, 'paused');
+        expect(paused.cutLeft).toBeDefined();
+        expect(paused.leadGapFromX).toBeCloseTo(cut.cut?.left?.x ?? -1, 6);
+        expect(paused.box.x).toBeGreaterThan(paused.leadGapFromX ?? Number.POSITIVE_INFINITY);
+        // A bound inside a stretch cuts it straight, with no gap line; a whole bar has none.
+        const inside = await layout(source, { from: day('2026-02-16') });
+        expect(item(inside, 'paused').leadGapFromX).toBeUndefined();
+        expect(item(await layout(source), 'paused').leadGapFromX).toBeUndefined();
+        expect(item(cut, 'steady').leadGapFromX).toBeUndefined();
+    });
+
+    it('items: a spilled sliver caption puts its status dot right after the caption (C8)', async () => {
+        const source = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full length:12w
+
+swimlane s "S"
+  item b "Partner bridge" duration:4w status:in-progress
+`;
+        // Two days of the four weeks are left: the caption and its dot spill right of the bar.
+        const cut = await layout(source, { from: day('2026-01-31') });
+        const b = item(cut, 'b');
+        expect(b.textSpills).toBe(true);
+        expect(b.dotSpills).toBe(true);
+        const captionX = b.box.x + b.box.width + ITEM_CAPTION_SPILL_GAP_PX;
+        const title = estimateTextWidth(b.titleLines?.[0] ?? b.title, ITEM_CAPTION_TITLE_FONT_SIZE_PX);
+        const dotLeft = (b.dotSpillCx ?? 0) - ITEM_STATUS_DOT_RADIUS_PX;
+        // Within the estimate's slack of the caption's real extent, never out at the canvas edge.
+        expect(dotLeft).toBeGreaterThanOrEqual(captionX + title);
+        expect(dotLeft - (captionX + title)).toBeLessThanOrEqual(ITEM_DECORATION_SPILL_GAP_PX + 24);
+        expect(cut.width - (b.dotSpillCx ?? 0)).toBeGreaterThan(40);
+    });
+
     it('items: keeps the bar before the clip so the progress strip is measured from its true start', async () => {
         const source = `nowline v1
 
@@ -452,8 +497,15 @@ swimlane s "S"
         expect(pilot.box.y).toBe(build.box.y);
         expect(build.textSpills).toBe(false);
         expect(build.dotSpillCx).toBeNull();
-        expect(build.titleTruncated).toBe(true);
-        for (const line of build.titleLines ?? []) expect(line.endsWith('…')).toBe(true);
+        // No room to spill: the caption stays where the uncut render draws it,
+        // sliced by the cut line, never ellipsized (D12).
+        const whole = item(await layout(CROSSINGS, { today: day('2026-01-12') }), 'build');
+        expect(build.titleTruncated).toBeUndefined();
+        expect(build.titleLines).toEqual(whole.titleLines);
+        expect(build.captionCut?.fromX).toBeCloseTo(build.box.x, 6);
+        expect(build.captionCut?.toX).toBeUndefined();
+        expect(build.captionCut?.textX).toBeCloseTo((build.cutLeft?.x ?? 0) + itemCaptionInsetX(false), 6);
+        expect(build.captionCut?.textX).toBeLessThan(build.box.x);
         expect(build.box.x + build.box.width).toBeLessThan(pilot.box.x);
     });
 
@@ -480,7 +532,8 @@ swimlane s "S"
         expect(item(tight, 'next').box.y).toBe(c.box.y);
         expect(c.textSpills).toBe(false);
         expect(c.dotSpillCx).toBeNull();
-        expect(c.titleTruncated).toBe(true);
+        expect(c.titleTruncated).toBeUndefined();
+        expect(c.captionCut?.fromX).toBeCloseTo(c.box.x, 6);
     });
 
     it('items: a sliver at the cutoff spills its caption past the cut line (Q1)', async () => {

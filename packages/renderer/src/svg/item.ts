@@ -311,7 +311,7 @@ function renderStretchedBar(
         // A render cut at a date opens the first stretch on the left and the
         // last on the right.
         const open = {
-            left: i.cutLeft !== undefined && k === 0,
+            left: i.cutLeft !== undefined && i.leadGapFromX === undefined && k === 0,
             right: i.cutRight !== undefined && k === last,
         };
         const ends = { left: k === 0 && !open.left, right: k === last && !open.right };
@@ -336,6 +336,7 @@ function renderStretchedBar(
             parts.push(hatchOverlay(box, i.style, i.waveHatch, idPrefix, ends));
         }
     });
+    if (i.leadGapFromX !== undefined) parts.push(leadGapLine(i, stretches[0].x));
     for (let k = 0; k < last; k += 1) {
         parts.push(
             tag('line', {
@@ -353,13 +354,35 @@ function renderStretchedBar(
     return parts.join('');
 }
 
+/**
+ * The dotted line of a break's gap the start bound lands in, from the cut to
+ * the first visible stretch (specs/render-from.md D9).
+ */
+function leadGapLine(i: PositionedItem, toX: number): string {
+    const y = i.box.y + i.box.height;
+    return tag('line', {
+        x1: num(i.leadGapFromX ?? toX),
+        y1: num(y),
+        x2: num(toX),
+        y2: num(y),
+        stroke: i.style.fg,
+        'stroke-width': 1,
+        'stroke-dasharray': '1 3',
+        'data-layer': 'break-connector',
+    });
+}
+
 /** The bar rect, plus background work's hatch overlay when the item is one. */
 function renderItemBar(i: PositionedItem, idPrefix: string): string {
     if (i.stretches) return renderStretchedBar(i, i.stretches, idPrefix);
     const parts: string[] = [];
     const shadow = shadowFilterUrl(idPrefix, i.style.shadow);
-    const open = { left: i.cutLeft !== undefined, right: i.cutRight !== undefined };
+    const open = {
+        left: i.cutLeft !== undefined && i.leadGapFromX === undefined,
+        right: i.cutRight !== undefined,
+    };
     const cut = open.left || open.right;
+    if (i.leadGapFromX !== undefined) parts.push(leadGapLine(i, i.box.x));
     parts.push(
         cut
             ? openFrame(
@@ -533,6 +556,8 @@ function renderItemStatusDot(i: PositionedItem, fonts: FontFamilies): string {
  * placement at the upper-right.
  */
 function itemCaptionX(i: PositionedItem, options: RenderOptions): number {
+    // A caption the cut slices stays where the uncut render draws it.
+    if (i.captionCut?.textX !== undefined) return i.captionCut.textX;
     let captionX: number;
 
     if (i.textSpills) {
@@ -875,6 +900,31 @@ function renderItemLabelChips(i: PositionedItem, palette: Theme, fonts: FontFami
     return parts.join('');
 }
 
+/**
+ * The parts of a caption the cut slices, in a group clipped to the visible
+ * range (`PositionedItem.captionCut`): the clip path is a child of the group,
+ * so an exporter that can't clip reads the range from it. Whole when nothing
+ * is sliced.
+ */
+function clipToCut(i: PositionedItem, idPrefix: string, key: string, markup: string): string {
+    const cut = i.captionCut;
+    if (!cut || markup === '') return markup;
+    const id = `${idPrefix}-cut-${key}-${Math.round(i.box.x)}-${Math.round(i.box.y)}`;
+    const x0 = cut.fromX ?? -100000;
+    const x1 = cut.toX ?? 100000;
+    const rect = tag('rect', {
+        x: num(x0),
+        y: num(i.box.y - 6),
+        width: num(x1 - x0),
+        height: num(i.box.height + 12),
+    });
+    return tag(
+        'g',
+        { 'data-layer': 'caption-clip', 'clip-path': `url(#${id})` },
+        tag('clipPath', { id }, rect) + markup,
+    );
+}
+
 export function renderItem(
     i: PositionedItem,
     options: RenderOptions,
@@ -890,14 +940,24 @@ export function renderItem(
     // The tail sits behind every decoration and the caption, so a late
     // item keeps its title, dot and footnotes readable.
     parts.push(renderItemOverflowTail(i, palette, fonts));
-    if (!i.statusHidden) parts.push(renderItemStatusDot(i, fonts));
+    if (!i.statusHidden) {
+        const dot = renderItemStatusDot(i, fonts);
+        parts.push(i.dotSpills ? clipToCut(i, idPrefix, 'dot', dot) : dot);
+    }
     // Inline-date pins (after:DATE / before:DATE). Same z-order family as
     // the status dot and footnote indicators — small badge in the top
     // decoration row. Color matches the bar's resolved meta (`fg`) so the
     // glyph reads against the bar fill the same way the meta text does.
     parts.push(renderInlineDatePins(i.inlineDatePins, i.style.fg));
-    parts.push(renderItemCaption(i, itemCaptionX(i, options), palette, fonts));
-    parts.push(renderItemFootnoteIndicators(i, palette, fonts, inks));
+    parts.push(
+        clipToCut(
+            i,
+            idPrefix,
+            'caption',
+            renderItemCaption(i, itemCaptionX(i, options), palette, fonts) +
+                renderItemFootnoteIndicators(i, palette, fonts, inks),
+        ),
+    );
     parts.push(renderItemLinkIcon(i, options, palette));
     parts.push(renderItemLabelChips(i, palette, fonts));
     return tag(
@@ -905,7 +965,10 @@ export function renderItem(
         {
             'data-layer': 'item',
             'data-id': i.id ?? null,
-            'data-cut': cutAttr({ left: i.cutLeft !== undefined, right: i.cutRight !== undefined }),
+            'data-cut': cutAttr({
+                left: i.cutLeft !== undefined && i.leadGapFromX === undefined,
+                right: i.cutRight !== undefined,
+            }),
         },
         parts.join(''),
     );

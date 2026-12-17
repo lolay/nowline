@@ -602,6 +602,31 @@ function uncutBar(item: PositionedItem): Required<Pick<CutBar, 'x' | 'width'>> &
     };
 }
 
+/** A bar's caption as the uncut render places it, kept for a caption the cut slices. */
+interface CaptionOrigin {
+    x: number;
+    lines: string[] | undefined;
+    truncated: boolean;
+}
+
+/** What a cut bar's caption fit may use (specs/render-from.md D12). */
+interface CaptionCutFit {
+    /** How far right a spilled caption (with its decorations) may reach. */
+    spillLimitX: number;
+    origin: CaptionOrigin;
+    /** The cut lines the caption is clipped to when it is sliced. */
+    fromX: number | undefined;
+    toX: number | undefined;
+}
+
+function captionOrigin(item: PositionedItem): CaptionOrigin {
+    return {
+        x: itemCaptionLeftX(item),
+        lines: item.titleLines ? [...item.titleLines] : undefined,
+        truncated: item.titleTruncated === true,
+    };
+}
+
 /** Leaves out and clips the placed lanes' content at the window's bounds. */
 class Cutter {
     /** The right cut line, when `until` cuts. */
@@ -706,14 +731,25 @@ class Cutter {
                     continue;
                 }
                 const uncut = uncutBar(child);
+                const origin = captionOrigin(child);
                 if (
                     l !== undefined &&
                     Math.min(child.dateSpan.startX, child.box.x) < l - CUT_EPSILON_PX
                 ) {
-                    this.clipItemLeft(child, uncut, l, this.spillLimitX(child));
+                    this.clipItemLeft(child, uncut, l, {
+                        spillLimitX: Math.min(this.spillLimitX(child), this.captionCapX),
+                        origin,
+                        fromX: l,
+                        toX: r,
+                    });
                 }
                 if (r !== undefined && rightEnd > r) {
-                    this.clipItem(child, uncut, r);
+                    this.clipItem(child, uncut, r, {
+                        spillLimitX: this.captionCapX,
+                        origin,
+                        fromX: l,
+                        toX: r,
+                    });
                     if (child.id) clipped.add(child.id);
                 }
                 if (r !== undefined) this.fitCaption(child);
@@ -746,7 +782,12 @@ class Cutter {
      * stretch before it, and what the bar placed against its right end (the
      * spill column, an outside chip row, a `before:` glyph) moves with it.
      */
-    private clipItem(item: PositionedItem, uncut: CutBar, cutX: number): void {
+    private clipItem(
+        item: PositionedItem,
+        uncut: CutBar,
+        cutX: number,
+        fit: CaptionCutFit,
+    ): void {
         const oldRight = item.box.x + item.box.width;
         const oldBarWidth = (item.stretches?.[0] ?? item.box).width;
         item.cutRight = {
@@ -813,7 +854,7 @@ class Cutter {
             !item.textSpills &&
             (item.stretches?.[0] ?? item.box).width < oldBarWidth - CUT_EPSILON_PX
         ) {
-            refitInBarCaption(item);
+            refitInBarCaption(item, fit);
         }
     }
 
@@ -866,17 +907,17 @@ class Cutter {
         item: PositionedItem,
         uncut: CutBar,
         cutX: number,
-        spillLimitX: number,
+        fit: CaptionCutFit,
     ): void {
-        this.clipItemLeftBar(item, uncut, cutX, spillLimitX);
-        fitLeftClippedDecorations(item, spillLimitX);
+        this.clipItemLeftBar(item, uncut, cutX, fit);
+        fitLeftClippedDecorations(item, fit.spillLimitX);
     }
 
     private clipItemLeftBar(
         item: PositionedItem,
         uncut: CutBar,
         cutX: number,
-        spillLimitX: number,
+        fit: CaptionCutFit,
     ): void {
         const oldX = item.box.x;
         const right = item.box.x + item.box.width;
@@ -897,6 +938,11 @@ class Cutter {
                 .map((s) => (s.x < cutX ? { ...s, x: cutX, width: s.x + s.width - cutX } : s));
             const first = kept[0];
             newLeft = first ? Math.max(cutX, first.x) : right;
+            // The cut lands inside a break's gap: its dotted line runs on from
+            // the cut to the first stretch that is visible (D9, C6).
+            if (first && first.x > cutX + CUT_EPSILON_PX && oldFirst.x < cutX) {
+                item.leadGapFromX = cutX;
+            }
             if (kept.length >= 2) {
                 item.stretches = kept;
                 const firstChanged = kept[0].x !== oldFirst.x || kept[0].width !== oldFirst.width;
@@ -947,7 +993,7 @@ class Cutter {
             item.iconSpills ||
             item.footnoteSpillStartX !== null;
         if (respill === 'plain' && spilled) {
-            recaptionPlainBar(item, spillLimitX);
+            recaptionPlainBar(item, fit);
             return;
         }
         if (respill === 'gap' && spilled && item.stretches) {
@@ -968,7 +1014,7 @@ class Cutter {
             !item.textSpills &&
             (item.stretches?.[0] ?? item.box).width < oldBarWidth - CUT_EPSILON_PX
         ) {
-            refitInBarCaption(item, spillLimitX);
+            refitInBarCaption(item, fit);
         }
     }
 
@@ -1053,53 +1099,20 @@ class Cutter {
     }
 
     /**
-     * A kept caption may overhang the cut by `CAPTION_OVERHANG_BUDGET_PX`
-     * (the canvas grows, the axis doesn't); past that its title lines are
-     * ellipsized, as the caption cap at the chart's end does. The meta line
-     * is never truncated. Captions were fitted during placement, so the
-     * fitted `titleLines` are edited here, and what trails a spilled caption
-     * (its footnote run and status dot) moves left by what it lost.
+     * A spilled caption may overhang the cut by `CAPTION_OVERHANG_BUDGET_PX`
+     * (the canvas grows, the axis doesn't), whole, with what trails it. One
+     * that would run past that is sliced by the cut line instead
+     * (`captionCut`): drawn where the uncut render draws it, clipped at the
+     * cut, never ellipsized (specs/render-from.md D12).
      */
     private fitCaption(item: PositionedItem): void {
-        const capX = this.captionCapX;
-        const lines = item.titleLines ?? [item.title];
-        const lead = entityIconLeadPx(item.icon, ITEM_TITLE_ICON_SIZE_PX);
-        const titleWidth = estimateItemTitleWidth(lines, lead);
-        const metaWidth = itemMetaWidth(item);
-        const captionWidth = Math.max(titleWidth, metaWidth);
-        const captionX = itemCaptionLeftX(item);
-        let room: number;
-        if (item.textSpills) {
-            if (item.decorationsRightX <= capX + CUT_EPSILON_PX) return;
-            const trailing = item.decorationsRightX - (captionX + captionWidth);
-            room = capX - captionX - trailing;
-        } else {
-            // An in-bar caption ends inside its bar: a clipped bar's was
-            // refitted to the visible width (`refitInBarCaption`).
-            return;
-        }
-        let truncated = false;
-        const fitted = lines.map((line, n) => {
-            const out = ellipsizeToWidth(
-                line,
-                n === 0 ? room - lead : room,
-                ITEM_CAPTION_TITLE_FONT_SIZE_PX,
-            );
-            if (out !== line) truncated = true;
-            return out;
-        });
-        if (!truncated) return;
-        item.titleLines = fitted;
-        item.titleTruncated = true;
         if (!item.textSpills) return;
-        const shrink = captionWidth - Math.max(estimateItemTitleWidth(fitted, lead), metaWidth);
-        if (shrink <= 0) return;
-        if (item.footnoteSpillStartX !== null) item.footnoteSpillStartX -= shrink;
-        if (item.dotSpillCx !== null) item.dotSpillCx -= shrink;
-        item.decorationsRightX = Math.max(
-            item.box.x + item.box.width,
-            item.decorationsRightX - shrink,
-        );
+        if (item.decorationsRightX <= this.captionCapX + CUT_EPSILON_PX) return;
+        item.captionCut = {
+            ...item.captionCut,
+            ...(this.left !== undefined ? { fromX: this.left } : {}),
+            toX: this.x,
+        };
     }
 }
 
@@ -1128,18 +1141,19 @@ function dropContainer(c: PositionedGroup | PositionedParallel, dropped: Set<str
 }
 
 /**
- * Refit the in-bar caption of a clipped bar to the bar's visible width. Only
- * a spilled caption may overhang the cut; an in-bar one keeps clear of the
- * status dot and footnote run the cut re-anchored to the new right end, by
+ * Refit the in-bar caption of a clipped bar to the bar's visible width, by
  * the same fit placement used (`measureItemCaption`: same metrics, wrap and
- * line limit). Rows are not repacked and the bar keeps its height, so the
- * refit never has more lines than the bar had: what does not fit ends in an
- * ellipsis on the last line. A sliver, a visible part the fit would spill
- * the caption of and too narrow for even the title's first word, spills it
- * instead (`spillCutCaption`, specs/render-from.md Q1). The meta line is never wrapped or truncated, as
- * in the uncut layout, and the chips are dealt with by `clipItem`.
+ * line limit). Rows are not repacked and the bar keeps its height, so a
+ * refit never has more lines than the bar had. A caption that fits is shown
+ * whole: in the visible part, which for a left cut starts at the cut. One
+ * that does not fit leaves the bar the way a short bar's does, when the row
+ * has room right of the bar (`spillCutCaption`, within `fit.spillLimitX`),
+ * and otherwise stays where the uncut render draws it and is sliced by the
+ * cut line (`sliceCaption`). Never an ellipsis (specs/render-from.md D12).
+ * The meta line is never wrapped or truncated, as in the uncut layout, and
+ * the chips are dealt with by `clipItem`.
  */
-function refitInBarCaption(item: PositionedItem, spillLimitX = Number.POSITIVE_INFINITY): void {
+function refitInBarCaption(item: PositionedItem, fit: CaptionCutFit): void {
     const oldLines = item.titleLines ?? [item.title];
     const bar = item.stretches?.[0] ?? item.box;
     const width = bar.width;
@@ -1172,51 +1186,62 @@ function refitInBarCaption(item: PositionedItem, spillLimitX = Number.POSITIVE_I
         titleLeadPx: lead,
         titleFirstLineRightReservePx: reserve,
     });
-    // The first line stays clear of the cluster; the others use the inner width.
+    // The inner width the lines after the first may use; the first stays clear of the cluster.
     const inner = Math.max(0, width - measured.leftInset - TEXT_INSET_PX);
     const first = Math.max(0, width - measured.leftInset - reserve);
-    // A sliver (Q1): the fit spills the caption and the visible part can't
-    // hold even its first word, so an ellipsis would leave a letter or two.
-    if (measured.fit.textSpills && !item.stretches) {
-        const firstWord = (titleBreakLines(item.title)?.[0] ?? item.title).trim().split(/\s+/)[0];
-        if (estimateTextWidth(firstWord, ITEM_CAPTION_TITLE_FONT_SIZE_PX) + lead > first) {
-            if (spillCutCaption(item, false, spillLimitX)) return;
-        }
-    }
-    let lines: string[];
-    let truncated = false;
     const refit = resolveCaptionTitleLines(item.title, measured.fit, false);
+    let lines: string[] | undefined;
     if (!measured.fit.textSpills && refit.length <= oldLines.length) {
         lines = refit;
     } else {
+        // The fit says no, but a rewrap into the lines the bar had can still hold it whole.
         const explicit = titleBreakLines(item.title);
-        let src: string[];
-        if ((explicit && explicit.length >= 2) || oldLines[0] === '') {
-            src = oldLines;
-        } else {
-            src = wrapText(item.title, inner, ITEM_CAPTION_TITLE_FONT_SIZE_PX, first - lead);
-            if (src.length > oldLines.length) {
-                // The lines past the bar's room fold into the last one, which
-                // the ellipsis then cuts.
-                src = [
-                    ...src.slice(0, oldLines.length - 1),
-                    src.slice(oldLines.length - 1).join(' '),
-                ];
-            }
-        }
-        lines = src.map((line, n) => {
-            const out = ellipsizeToWidth(
-                line,
-                n === 0 ? first - lead : inner,
-                ITEM_CAPTION_TITLE_FONT_SIZE_PX,
+        const src =
+            (explicit && explicit.length >= 2) || oldLines[0] === ''
+                ? oldLines
+                : wrapText(item.title, inner, ITEM_CAPTION_TITLE_FONT_SIZE_PX, first - lead);
+        const holds =
+            src.length <= oldLines.length &&
+            src.every(
+                (line, n) =>
+                    ellipsizeToWidth(
+                        line,
+                        n === 0 ? first - lead : inner,
+                        ITEM_CAPTION_TITLE_FONT_SIZE_PX,
+                    ) === line,
             );
-            if (out !== line) truncated = true;
-            return out;
-        });
+        if (holds) lines = src;
     }
-    if (lines.length === oldLines.length && lines.every((line, n) => line === oldLines[n])) return;
-    item.titleLines = lines;
-    if (truncated) item.titleTruncated = true;
+    if (lines) {
+        delete item.captionCut;
+        if (lines.length === oldLines.length && lines.every((line, n) => line === oldLines[n])) {
+            return;
+        }
+        item.titleLines = lines;
+        return;
+    }
+    if (!item.stretches && spillCutCaption(item, false, fit.spillLimitX)) {
+        delete item.captionCut;
+        return;
+    }
+    sliceCaption(item, fit);
+}
+
+/**
+ * A caption with no room in the visible part or beside it: it stays where
+ * the uncut render draws it, whole in the file, and the cut line slices it
+ * (`PositionedItem.captionCut`), as a paper cutter would.
+ */
+function sliceCaption(item: PositionedItem, fit: CaptionCutFit): void {
+    if (fit.origin.lines) item.titleLines = [...fit.origin.lines];
+    else delete item.titleLines;
+    if (fit.origin.truncated) item.titleTruncated = true;
+    else delete item.titleTruncated;
+    item.captionCut = {
+        textX: fit.origin.x,
+        ...(fit.fromX !== undefined ? { fromX: fit.fromX } : {}),
+        ...(fit.toX !== undefined ? { toX: fit.toX } : {}),
+    };
 }
 
 /**
@@ -1226,8 +1251,8 @@ function refitInBarCaption(item: PositionedItem, spillLimitX = Number.POSITIVE_I
  * with the decorations the bar can no longer hold (the link tile, the
  * footnote run, the status dot), laid out by placement's own
  * `layoutSpillCluster`. On a right cut that column runs past the cut line,
- * and `fitCaption` ellipsizes it past the overhang budget. The renderer
- * draws it as any spilled caption (`textSpills`).
+ * within the overhang budget (`spillLimitX`). The renderer draws it as any
+ * spilled caption (`textSpills`).
  */
 function spillCutCaption(
     item: PositionedItem,
@@ -1278,6 +1303,7 @@ function spillCutCaption(
     item.decorationsRightX = Math.max(barRightX, spill.rightX);
     item.titleLines = lines;
     delete item.titleTruncated;
+    delete item.captionCut;
     return true;
 }
 
@@ -1289,7 +1315,8 @@ function spillCutCaption(
  * lines than it had (rows are not repacked); otherwise it spills right of
  * the bar, with what the bar can't hold (`spillCutCaption`).
  */
-function recaptionPlainBar(item: PositionedItem, spillLimitX: number): void {
+function recaptionPlainBar(item: PositionedItem, fit: CaptionCutFit): void {
+    const spillLimitX = fit.spillLimitX;
     const width = item.box.width;
     const lead = entityIconLeadPx(item.icon, ITEM_TITLE_ICON_SIZE_PX);
     const hasStatusDot = !item.statusHidden;
@@ -1324,10 +1351,10 @@ function recaptionPlainBar(item: PositionedItem, spillLimitX: number): void {
     if (measured.fit.textSpills || iconSpills || lines.length > oldLines.length) {
         if (spillCutCaption(item, true, spillLimitX)) return;
         // No room on the row: everything stays in the bar, the caption
-        // ellipsized to it.
+        // fitted to it or sliced by the cut.
         keepInBar(item);
         item.titleLines = oldLines;
-        refitInBarCaption(item, Number.NEGATIVE_INFINITY);
+        refitInBarCaption(item, { ...fit, spillLimitX: Number.NEGATIVE_INFINITY });
         return;
     }
     const footnoteSpills = run?.spills ?? false;
