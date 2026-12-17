@@ -3,7 +3,7 @@
 Source: lolay/nowline#437, register specs/reviews/2026-12-17-r5-incremental-findings.md at 61fa79b
 Order: decisions, then fixes in the issue's order, then the carried r1.f14 and r4.f1
 Asks: an item that involves rendering gets a before and after example image (Owner, at r5.f22)
-Status: 15 of 16 recorded; next r4.f1
+Status: 16 of 16 recorded; at End
 
 ## r5.f10 A draft's green CI gate can satisfy the required check after Ready for review
 Kind: decision
@@ -78,5 +78,6 @@ Note: reproduced at head with milestone m1 after:m2 declared before m2; chart Ja
 
 ## r4.f1 The PDF floor notice still advises a wider page
 Kind: fix
-Outcome: pending
+Outcome: fix
+Note: the notice half only; widthNotice tests uncappedWidthFit >= maxScale, and the page-plan test's expected text changes
 
