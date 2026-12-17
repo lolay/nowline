@@ -1,0 +1,3 @@
+```release-note:added
+The MCP in-chat preview's More menu has From and Until rows under Now, each opening the same calendar with a Clear action. They show the tool's `from` and `until` (or the config file's) until you pick other dates, and choosing one re-renders the preview at once, drawing the roadmap as a window; the model's next tool call is unaffected. A window that can't be drawn (From after Until, From past the roadmap's end, Until before its start) shows the error over the last good diagram and marks the row.
+```

@@ -69,6 +69,20 @@ export interface RenderInputs {
      * is drawn instead.
      */
     until?: Date;
+    /**
+     * True when the reader chose From or Until in the toolbar. The start
+     * bound's errors then name no setting: the date is the reader's pick on
+     * screen, so the row is marked and the reader fixes it
+     * (specs/render-from.md D10).
+     */
+    toolbarWindow?: boolean;
+    /**
+     * True when the reader chose Until in the toolbar. A cutoff before the
+     * roadmap's start is then an error row over the last good render instead of
+     * a warning beside the whole roadmap. An Until that comes from a setting
+     * keeps the warning, whichever other bound the reader picked.
+     */
+    toolbarUntil?: boolean;
     /** Inverse of the CLI's `--no-links`. When false, link icons are dropped. */
     showLinks?: boolean;
     /** Promote asset / sanitizer warnings to errors in the diagnostic table. */
@@ -146,7 +160,7 @@ export async function renderDocument(inputs: RenderInputs): Promise<RenderOutcom
     // A cutoff before the roadmap's start can't be drawn. Say so beside the
     // whole roadmap, which is what the preview shows instead (D6).
     const cutoffRow =
-        inputs.until && result.kind === 'diagnostics'
+        inputs.until && !inputs.toolbarUntil && result.kind === 'diagnostics'
             ? result.diagnostics.find((row) => row.code === 'cutoff-before-start')
             : undefined;
     if (cutoffRow) {
@@ -164,7 +178,7 @@ export async function renderDocument(inputs: RenderInputs): Promise<RenderOutcom
     // A start bound after the roadmap's end or after the cutoff is the
     // preview's error, over the last good render (specs/render-from.md D10),
     // worded for the settings.
-    if (result.kind === 'diagnostics') {
+    if (result.kind === 'diagnostics' && !inputs.toolbarWindow) {
         const names: Record<string, string> = {
             'start-bound-after-end': "nowline.preview.from, or the config file's from",
             'start-bound-after-cutoff':

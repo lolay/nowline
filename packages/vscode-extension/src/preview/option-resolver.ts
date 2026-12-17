@@ -48,17 +48,27 @@ export interface ResolvedRenderOptions {
     nonWorking: NonWorkingDisplay | undefined;
     /**
      * The first day the preview and the drawn exports show (UTC midnight,
-     * inclusive), from `nowline.preview.from` over the config file's
-     * `from:`; `undefined` starts at the roadmap's own start
+     * inclusive): the toolbar's From, else `nowline.preview.from` over the
+     * config file's `from:`; `undefined` starts at the roadmap's own start
      * (specs/render-from.md).
      */
     from: Date | undefined;
     /**
      * The last day the preview and the drawn exports show (UTC midnight,
-     * inclusive), from `nowline.preview.until` over the config file's
-     * `until:`; `undefined` shows the whole roadmap (specs/render-cutoff.md).
+     * inclusive): the toolbar's Until, else `nowline.preview.until` over the
+     * config file's `until:`; `undefined` shows the whole roadmap
+     * (specs/render-cutoff.md).
      */
     until: Date | undefined;
+    /**
+     * Set when the reader cleared From (or Until) in the toolbar, so the window
+     * on screen has no such bound. The in-process export honours it by passing
+     * no bound; an external CLI would read the config file's own `from:` again,
+     * so its arguments say `--from -` (specs/render-from.md D10: what you see is
+     * what you export).
+     */
+    fromCleared?: true;
+    untilCleared?: true;
     showLinks: boolean;
     strict: boolean;
     assetRoot: string | undefined;
@@ -175,8 +185,12 @@ export function resolvePreviewOptions(ctx: ResolveContext): ResolvedRenderOption
             ctx.toolbarOverrides?.nonWorking,
             ctx.settings.nonWorking,
         ),
-        from: values.from ?? undefined,
-        until: values.until ?? undefined,
+        // The toolbar's From and Until win over the settings and the config file;
+        // `null` is the reader's Clear (no bound), not "no override".
+        from: toolbarBound(ctx.toolbarOverrides?.from, values.from),
+        until: toolbarBound(ctx.toolbarOverrides?.until, values.until),
+        ...(ctx.toolbarOverrides?.from === null ? { fromCleared: true as const } : {}),
+        ...(ctx.toolbarOverrides?.until === null ? { untilCleared: true as const } : {}),
         showLinks: resolveShowLinks(ctx),
         strict: ctx.settings.strict,
         assetRoot: resolveAssetRoot(ctx, values.assetRoot),
@@ -186,6 +200,34 @@ export function resolvePreviewOptions(ctx: ResolveContext): ResolvedRenderOption
             )
             .map((error) => problemRow(error, ctx.rcPath)),
     };
+}
+
+/** The toolbar's bound over the baseline: absent defers, `null` clears. */
+function toolbarBound(
+    override: Date | null | undefined,
+    baseline: Date | null | undefined,
+): Date | undefined {
+    if (override !== undefined) return override ?? undefined;
+    return baseline ?? undefined;
+}
+
+/**
+ * The window the toolbar's From and Until rows show before the reader chooses:
+ * `nowline.preview.from` and `until` over the config file's `from:` and
+ * `until:`, as `YYYY-MM-DD` or `null` for no bound. It ignores the toolbar's own
+ * override, so Reset returns to it.
+ */
+export function resolveWindowBaseline(ctx: ResolveContext): {
+    from: string | null;
+    until: string | null;
+} {
+    const { values } = resolveOptions(SCHEMA_SPECS, [
+        settingLayer(ctx.settings),
+        rcLayer(ctx.rc, SCHEMA_SPECS),
+    ]);
+    const iso = (date: Date | null | undefined): string | null =>
+        date ? date.toISOString().slice(0, 10) : null;
+    return { from: iso(values.from), until: iso(values.until) };
 }
 
 function resolveTheme(ctx: ResolveContext, rcTheme: ThemeName | undefined): ThemeName {
@@ -255,6 +297,17 @@ export function resolveTodayAnchor(
  */
 export function parseToolbarNow(raw: ViewOptionsPayload['now']): ToolbarOverrides['now'] {
     if (raw === 'today' || raw === 'hide') return raw;
+    return typeof raw === 'string' ? (parseIsoDate(raw) ?? undefined) : undefined;
+}
+
+/**
+ * Read the toolbar's From or Until from a webview message: a pinned
+ * `YYYY-MM-DD`, or `null` for the reader's Clear (no bound, even where a
+ * setting or the config file sets one). A date that names no real day, or
+ * anything else, is dropped, so the setting applies.
+ */
+export function parseToolbarBound(raw: unknown): Date | null | undefined {
+    if (raw === null) return null;
     return typeof raw === 'string' ? (parseIsoDate(raw) ?? undefined) : undefined;
 }
 

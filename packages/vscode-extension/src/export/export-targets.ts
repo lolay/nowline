@@ -151,8 +151,14 @@ export function buildCliArgs(
     // others, and a CLI older than the cutoff or the start bound rejects an
     // unknown flag.
     const drawn = (WINDOW_FORMATS as readonly string[]).includes(target.format);
-    if (from && drawn) args.push('--from', from.toISOString().slice(0, 10));
-    if (until && drawn) args.push('--until', until.toISOString().slice(0, 10));
+    // A bound the reader cleared in the preview is `-`: the CLI would otherwise
+    // read the config file's own and draw what the preview does not.
+    if (drawn) {
+        if (from) args.push('--from', from.toISOString().slice(0, 10));
+        else if (options.fromCleared) args.push('--from', '-');
+        if (until) args.push('--until', until.toISOString().slice(0, 10));
+        else if (options.untilCleared) args.push('--until', '-');
+    }
     // Only when the setting is set (the CLI reads the config file's `split:`
     // itself), and for the formats that hold pages: the CLI refuses it for the
     // others, and a CLI older than `--split` rejects an unknown flag.

@@ -1,6 +1,10 @@
 import type { RenderOptions, RenderResult } from '@nowline/browser';
 import type { DiagnosticRow } from '@nowline/preview-shell';
-import { __resetPreviewShellStylesheetForTests, mountPreview } from '@nowline/preview-shell';
+import {
+    __resetPreviewShellStylesheetForTests,
+    applyRenderResult as defaultApply,
+    mountPreview,
+} from '@nowline/preview-shell';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type LiveRenderOptions, mountLivePreview } from '../src/index.js';
 
@@ -417,5 +421,158 @@ swimlane eng "Engineering"
         root.querySelector<HTMLButtonElement>('.nonworking-opt[data-value="file"]')?.click();
         await vi.waitUntil(() => render.mock.calls.length === 3);
         expect((render.mock.calls[2][1] as RenderOptions).nonWorking).toBeUndefined();
+    });
+});
+
+// The window (specs/render-from.md D10): `from` and `until` in `renderOptions`
+// are the baseline the toolbar's From and Until rows show; choosing a date
+// re-renders with it and Clear re-renders with no bound.
+describe('mountLivePreview: the From and Until rows', () => {
+    const BODY = `nowline v1
+
+roadmap biz "Business" start:2026-01-05 scale:1w
+swimlane eng "Engineering"
+  item w1 "W1" duration:1w
+  item w2 "W2" duration:1w
+  item w3 "W3" duration:1w
+`;
+    const utc = (iso: string): Date => new Date(`${iso}T00:00:00Z`);
+
+    beforeEach(() => {
+        document.head.innerHTML = '';
+        document.body.innerHTML = '';
+        __resetPreviewShellStylesheetForTests();
+    });
+
+    afterEach(() => {
+        document.body.innerHTML = '';
+        vi.restoreAllMocks();
+    });
+
+    function pick(root: HTMLElement, row: 'from' | 'until', day: number): void {
+        root.querySelector<HTMLButtonElement>('.more-toggle')?.click();
+        root.querySelector<HTMLButtonElement>(`.${row}-toggle`)?.click();
+        const btn = Array.from(root.querySelectorAll<HTMLButtonElement>('.cal-day')).find(
+            (b) => b.textContent === String(day),
+        );
+        btn?.click();
+    }
+
+    function clear(root: HTMLElement, row: 'from' | 'until'): void {
+        root.querySelector<HTMLButtonElement>('.more-toggle')?.click();
+        root.querySelector<HTMLButtonElement>(`.${row}-toggle`)?.click();
+        root.querySelector<HTMLButtonElement>('.cal-clear')?.click();
+    }
+
+    it('shows the renderOptions window as the row values and renders with it', async () => {
+        const render = vi.fn().mockResolvedValue(SVG_RESULT);
+        const root = mountRoot();
+        mountLivePreview(root, {
+            source: BODY,
+            render,
+            locale: 'en-US',
+            renderOptions: { from: utc('2026-01-12'), until: utc('2026-01-26') },
+        });
+        await vi.waitUntil(() => render.mock.calls.length === 1);
+        expect(root.querySelector('.from-label')?.textContent).toBe('Jan 12, 2026');
+        expect(root.querySelector('.until-label')?.textContent).toBe('Jan 26, 2026');
+        const opts = render.mock.calls[0][1] as RenderOptions;
+        expect(opts.from).toEqual(utc('2026-01-12'));
+        expect(opts.until).toEqual(utc('2026-01-26'));
+    });
+
+    it('choosing From re-renders with that date and leaves Until on its baseline', async () => {
+        const render = vi.fn().mockResolvedValue(SVG_RESULT);
+        const root = mountRoot();
+        const onViewOptions = vi.fn();
+        mountLivePreview(root, {
+            source: BODY,
+            render,
+            onViewOptions,
+            locale: 'en-US',
+            renderOptions: { from: utc('2026-01-12'), until: utc('2026-01-26') },
+        });
+        await vi.waitUntil(() => render.mock.calls.length === 1);
+
+        pick(root, 'from', 14);
+        await vi.waitUntil(() => render.mock.calls.length === 2);
+        const opts = render.mock.calls[1][1] as RenderOptions;
+        expect(opts.from).toEqual(utc('2026-01-14'));
+        expect(opts.until).toEqual(utc('2026-01-26'));
+        expect(onViewOptions).toHaveBeenCalledWith({ from: '2026-01-14' });
+    });
+
+    it('Clear re-renders with no bound though the baseline has one', async () => {
+        const render = vi.fn().mockResolvedValue(SVG_RESULT);
+        const root = mountRoot();
+        mountLivePreview(root, {
+            source: BODY,
+            render,
+            locale: 'en-US',
+            renderOptions: { from: utc('2026-01-12'), until: utc('2026-01-26') },
+        });
+        await vi.waitUntil(() => render.mock.calls.length === 1);
+
+        clear(root, 'until');
+        await vi.waitUntil(() => render.mock.calls.length === 2);
+        const opts = render.mock.calls[1][1] as RenderOptions;
+        expect(opts.until).toBeUndefined();
+        expect(opts.from).toEqual(utc('2026-01-12'));
+        expect(root.querySelector('.until-label')?.textContent).toBe('End');
+    });
+
+    it('a new baseline from setRenderOptions moves a row the reader has not touched', async () => {
+        const render = vi.fn().mockResolvedValue(SVG_RESULT);
+        const root = mountRoot();
+        const lp = mountLivePreview(root, {
+            source: BODY,
+            render,
+            locale: 'en-US',
+            renderOptions: { from: utc('2026-01-12') },
+        });
+        await vi.waitUntil(() => render.mock.calls.length === 1);
+
+        pick(root, 'from', 14);
+        await vi.waitUntil(() => render.mock.calls.length === 2);
+
+        lp.setRenderOptions({ from: utc('2026-01-19'), until: utc('2026-01-26') });
+        await vi.waitUntil(() => render.mock.calls.length === 3);
+        // The reader's From stays; Until had no override and follows the baseline.
+        const opts = render.mock.calls[2][1] as RenderOptions;
+        expect(opts.from).toEqual(utc('2026-01-14'));
+        expect(opts.until).toEqual(utc('2026-01-26'));
+        expect(root.querySelector('.from-label')?.textContent).toBe('Jan 14, 2026');
+        expect(root.querySelector('.until-label')?.textContent).toBe('Jan 26, 2026');
+    });
+
+    it('a window the pipeline refuses keeps the last render and marks the row', async () => {
+        const root = mountRoot();
+        const results: RenderResult[] = [];
+        mountLivePreview(root, {
+            source: BODY,
+            locale: 'en-US',
+            renderOptions: { from: utc('2026-01-12'), until: utc('2026-01-26') },
+            apply: (handle, result) => {
+                results.push(result);
+                defaultApply(handle, result);
+            },
+        });
+        await vi.waitUntil(() => results.length === 1, { timeout: 5000 });
+        expect(results[0].kind).toBe('svg');
+
+        // Until before From: the real layout refuses it.
+        pick(root, 'until', 8);
+        await vi.waitUntil(() => results.length === 2, { timeout: 5000 });
+        expect(results[1].kind).toBe('diagnostics');
+        expect(root.querySelector('.canvas svg')).not.toBeNull();
+        expect(root.querySelector('.canvas')?.classList.contains('dimmed')).toBe(true);
+        expect(root.querySelector('.until-row')?.classList.contains('invalid')).toBe(true);
+        expect(root.querySelector('.from-row')?.classList.contains('invalid')).toBe(false);
+
+        // A date that draws again clears the mark.
+        pick(root, 'until', 22);
+        await vi.waitUntil(() => results.length === 3, { timeout: 5000 });
+        expect(results[2].kind).toBe('svg');
+        expect(root.querySelector('.until-row')?.classList.contains('invalid')).toBe(false);
     });
 });

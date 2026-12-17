@@ -15,7 +15,9 @@
 //
 // Mirrors packages/vscode-extension/src/preview/webview/entry.ts; this entry
 // owns the render (no host editor feeding it SVG), so theme / now / show-links
-// changes re-render in-place.
+// and From / Until changes re-render in-place. The tool's `from` and `until`
+// are the More menu's From and Until baseline; a reader's choice there re-renders
+// here only and leaves the model's next tool call alone.
 
 // Runs in a browser-like iframe, not Node. Pull in the DOM lib only here
 // (the rest of @nowline/mcp is Node) — mirrors the VS Code webview entry.
