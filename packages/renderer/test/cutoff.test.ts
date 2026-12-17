@@ -216,6 +216,16 @@ swimlane s "S"
         expect(frame, 'a stroked, closed frame').toBeDefined();
     });
 
+    it('draws a stretch that ends on the cutoff day closed, with no gap line', async () => {
+        const model = await parseToModel(GAP, { today: TODAY, until: day('2026-01-18') });
+        const svg = await renderSvg(model);
+        expect(groupTag(svg, 'item', 'paused')).not.toContain('data-cut="right"');
+        const lines = elements(group(svg, 'item', 'paused'), 'line').filter(
+            (l) => l['data-layer'] === 'break-connector',
+        );
+        expect(lines).toHaveLength(0);
+    });
+
     it('keeps the open end when the cut falls inside a stretch', async () => {
         const model = await parseToModel(GAP, { today: TODAY, until: day('2026-01-12') });
         const svg = await renderSvg(model);

@@ -364,6 +364,8 @@ function renderStretchedBar(
  * last visible stretch to the end bound's cut (specs/render-cutoff.md).
  */
 function gapLine(i: PositionedItem, fromX: number, toX: number): string {
+    // A cut on the day a stretch ends leaves no gap to draw.
+    if (toX - fromX < 0.01) return '';
     const y = i.box.y + i.box.height;
     return tag('line', {
         x1: num(fromX),

@@ -546,6 +546,12 @@ swimlane t "T"
         expect(a.box.x + a.box.width).toBeCloseTo(aStretches[0].x + aStretches[0].width, 9);
         expect(a.trailGapToX).toBeCloseTo(cutX, 9);
         expect(a.box.x + a.box.width).toBeLessThan(cutX);
+        // A cutoff on the last day of the stretch (Sun 2026-01-18) ends it
+        // exactly at the cut: whole, so closed, with a gap line of no length.
+        const onEdge = await layout(source, { until: day('2026-01-18') });
+        const edge = item(onEdge, 'a');
+        expect(edge.trailGapToX).toBeCloseTo(onEdge.cut?.right?.x ?? Number.NaN, 9);
+        expect(edge.box.x + edge.box.width).toBeCloseTo(edge.trailGapToX ?? Number.NaN, 6);
         // A later gap: `b` has two stretches left, the last one closed.
         const bStretches = item(full, 'b').stretches ?? [];
         expect(bStretches.length).toBe(3);
