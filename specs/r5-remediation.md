@@ -1,8 +1,8 @@
 # r5 review remediation
 
-Status: approved 2026-12-17, not started. Owner: not needed.
+Status: running, 2026-12-17 09:40 UTC. Starting drivers for PRs 1, 11 and 9, one at a time (three live at most); PRs 2 and 3 stack on PR 1 once it is built, PR 12 on PR 11. Next: the rest as drivers end. Owner: not needed.
 Run branch: `run/r5-remediation`
-Root: none yet
+Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
 Budget: about $55 for the run (API-equivalent). Spent: none.
 Optimize: unattended
@@ -123,15 +123,20 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 
 ## Decision log
 
-None yet.
+- **D1, reversible: the root merges what the gate clears.** `AGENTS.md` declares `Merge deploys: dev`, the opt-in for root merges, and the plan's forecast (12 of 12 by the root) was approved with it. Its "A maintainer performs every merge, never call `gh pr merge` directly" sits in the agent triage flow section, about the phase workflows' PRs, so the root reads it as scoped there and merges only through `merge_gate.py --merge`. Undo: leave every PR to the Owner as a `merge` item. All PRs. Queued as C1.
 
 ## Deviations
 
-None yet.
+1. **env: the playbook isn't installed in the root's container.** Plan: `personal-plan-orchestrate`. Reality: as in the render-from run, the root reads it from `GaryRudolph/public` cloned read-only (`plugins/personal/skills/personal-plan-orchestrate`). The plugin isn't loaded, so `personal:plan-worker` and its guards don't exist: workers run as `general-purpose` subagents with the tier's model, and each brief's Limits carry the guard's rules. Drivers read the briefs from the same clone.
+2. **env: git identity.** The container's harness identity (`Claude <noreply@anthropic.com>`) authors the run branch's commits, as core.md allows on a runner. Code PRs are squash-merged, so this touches only the run branch.
 
 ## Check-in queue
 
-None yet.
+### C1 The root merges what the gate clears (D1)
+Kind: decision
+Rec: (a) keep D1: `Merge deploys: dev` opts the repo in, and the triage section's "a maintainer performs every merge" covers the phase workflows' PRs (b) reserve every merge in this repo for the Owner, and say so in `AGENTS.md`
+Outcome: pending
+Note:
 
 ## Steps
 
