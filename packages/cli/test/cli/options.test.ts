@@ -656,3 +656,228 @@ describe('--from', () => {
         });
     });
 });
+
+describe('--split', () => {
+    const PAGED = ['pdf', 'pptx'];
+    const NOT_PAGED = ['svg', 'png', 'html', 'xlsx', 'msproj', 'mermaid', 'json', 'nowline'];
+    const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+    const DATES = [day('2027-05-01'), day('2027-09-01')];
+
+    it('reads a comma-separated flag as UTC midnight dates, for pdf and pptx', () => {
+        const options = resolve(['--split', '2027-05-01,2027-09-01']);
+        for (const format of PAGED) {
+            expect(options.splitFor(format)).toEqual(DATES);
+            expect(() => options.assertExportSettingsValid(format)).not.toThrow();
+        }
+        expect(resolve(['--split', '2027-05-01, 2027-09-01']).splitFor('pdf')).toEqual(DATES);
+        expect(resolve(['--split', '2027-05-01']).splitFor('pdf')).toEqual([day('2027-05-01')]);
+    });
+
+    it('is unset by default, and `-` clears a config value', () => {
+        expect(resolve([]).splitFor('pdf')).toBeUndefined();
+        expect(
+            resolve(['--split', '-'], { split: ['2027-05-01'] }).splitFor('pdf'),
+        ).toBeUndefined();
+    });
+
+    it('reads the config key as a list, a string, or the Date YAML makes of a bare date', () => {
+        expect(resolve([], { split: ['2027-05-01', '2027-09-01'] }).splitFor('pdf')).toEqual(DATES);
+        expect(resolve([], { split: DATES }).splitFor('pptx')).toEqual(DATES);
+        expect(resolve([], { split: '2027-05-01,2027-09-01' }).splitFor('pdf')).toEqual(DATES);
+        expect(resolve([], { split: day('2027-05-01') }).splitFor('pdf')).toEqual([
+            day('2027-05-01'),
+        ]);
+        expect(resolve([], { split: [] }).splitFor('pdf')).toBeUndefined();
+    });
+
+    it('lets the flag win over the config key', () => {
+        const options = resolve(['--split', '2027-06-01'], { split: ['2027-05-01', '2027-09-01'] });
+        expect(options.splitFor('pdf')).toEqual([day('2027-06-01')]);
+    });
+
+    it('is a usage error for anything but real YYYY-MM-DD days', () => {
+        for (const bad of [
+            'soon',
+            '2027-02-30',
+            '2027-5-1',
+            '2027-05-01,',
+            ',2027-05-01',
+            '2027-05-01 2027-09-01',
+        ]) {
+            const options = resolve(['--split', bad]);
+            expect(() => options.assertValid()).not.toThrow();
+            expect(
+                failure(() => options.assertExportSettingsValid('pdf')),
+                bad,
+            ).toBe('nowline: --split must be dates YYYY-MM-DD, comma-separated');
+            expect(() => options.assertExportSettingsValid('pptx')).toThrow(
+                expect.objectContaining({ exitCode: ExitCode.InputError }),
+            );
+        }
+    });
+
+    it('names the config key when the file holds the bad value', () => {
+        for (const split of ['later', ['2027-05-01', 'later'], 20270501]) {
+            expect(failure(() => resolve([], { split }).assertExportSettingsValid('pdf'))).toBe(
+                'nowline: config split must be dates YYYY-MM-DD, comma-separated',
+            );
+        }
+    });
+
+    it.each(NOT_PAGED)('refuses an explicit --split with %s, naming pdf and pptx', (format) => {
+        const options = resolve(['--split', '2027-05-01']);
+        expect(failure(() => options.assertExportSettingsValid(format))).toBe(
+            `nowline: --split applies to pdf and pptx, not ${format}.`,
+        );
+        expect(() => options.assertExportSettingsValid(format)).toThrow(
+            expect.objectContaining({ exitCode: ExitCode.InputError }),
+        );
+        expect(options.splitFor(format)).toBeUndefined();
+    });
+
+    it.each(NOT_PAGED)('does not read the config key for %s, bad or not', (format) => {
+        for (const split of [['2027-05-01'], 'later', ['2027-09-01', '2027-05-01']]) {
+            const options = resolve([], { split });
+            expect(() => options.assertExportSettingsValid(format)).not.toThrow();
+            expect(options.splitFor(format)).toBeUndefined();
+        }
+    });
+
+    it('lets `--split -` through with a format that holds no pages', () => {
+        expect(() => resolve(['--split', '-']).assertExportSettingsValid('svg')).not.toThrow();
+    });
+
+    it('reports a malformed explicit flag with svg as the format error first', () => {
+        expect(failure(() => resolve(['--split', 'soon']).assertExportSettingsValid('svg'))).toBe(
+            'nowline: --split applies to pdf and pptx, not svg.',
+        );
+    });
+
+    describe('beside --from and --until', () => {
+        it('refuses dates out of order or repeated, naming the one that does not follow', () => {
+            const out = resolve(['--split', '2027-09-01,2027-05-01']);
+            expect(failure(() => out.assertExportSettingsValid('pdf'))).toBe(
+                'nowline: --split dates must be ascending with no repeats; 2027-05-01 follows 2027-09-01',
+            );
+            expect(() => out.assertExportSettingsValid('pptx')).toThrow(
+                expect.objectContaining({ exitCode: ExitCode.InputError }),
+            );
+            expect(
+                failure(() =>
+                    resolve(['--split', '2027-05-01,2027-05-01']).assertExportSettingsValid('pdf'),
+                ),
+            ).toBe(
+                'nowline: --split dates must be ascending with no repeats; 2027-05-01 follows 2027-05-01',
+            );
+            expect(
+                failure(() =>
+                    resolve([], { split: ['2027-09-01', '2027-05-01'] }).assertExportSettingsValid(
+                        'pdf',
+                    ),
+                ),
+            ).toBe(
+                'nowline: config split dates must be ascending with no repeats; 2027-05-01 follows 2027-09-01',
+            );
+        });
+
+        it('refuses a --from on or after the first date, naming each source', () => {
+            expect(
+                failure(() =>
+                    resolve([
+                        '--from',
+                        '2027-05-01',
+                        '--split',
+                        '2027-05-01,2027-09-01',
+                    ]).assertExportSettingsValid('pdf'),
+                ),
+            ).toBe('nowline: --from 2027-05-01 must be before the first --split date, 2027-05-01');
+            expect(
+                failure(() =>
+                    resolve(['--split', '2027-05-01'], {
+                        from: '2027-06-01',
+                    }).assertExportSettingsValid('pdf'),
+                ),
+            ).toBe(
+                'nowline: config from 2027-06-01 must be before the first --split date, 2027-05-01',
+            );
+            expect(
+                failure(() =>
+                    resolve(['--from', '2027-05-01'], {
+                        split: ['2027-05-01'],
+                    }).assertExportSettingsValid('pptx'),
+                ),
+            ).toBe(
+                'nowline: --from 2027-05-01 must be before the first config split date, 2027-05-01',
+            );
+        });
+
+        it('refuses an --until before the last date, and accepts one on it', () => {
+            expect(
+                failure(() =>
+                    resolve([
+                        '--until',
+                        '2027-08-31',
+                        '--split',
+                        '2027-05-01,2027-09-01',
+                    ]).assertExportSettingsValid('pdf'),
+                ),
+            ).toBe(
+                'nowline: --until 2027-08-31 must be on or after the last --split date, 2027-09-01',
+            );
+            expect(
+                failure(() =>
+                    resolve(['--split', '2027-09-01'], {
+                        until: '2027-08-31',
+                    }).assertExportSettingsValid('pdf'),
+                ),
+            ).toBe(
+                'nowline: config until 2027-08-31 must be on or after the last --split date, 2027-09-01',
+            );
+            expect(() =>
+                resolve([
+                    '--from',
+                    '2027-04-01',
+                    '--until',
+                    '2027-09-01',
+                    '--split',
+                    '2027-05-01,2027-09-01',
+                ]).assertExportSettingsValid('pdf'),
+            ).not.toThrow();
+        });
+
+        it('does not check them for a format that does not read the key', () => {
+            expect(() =>
+                resolve([], {
+                    from: '2027-06-01',
+                    split: ['2027-05-01'],
+                }).assertExportSettingsValid('svg'),
+            ).not.toThrow();
+        });
+    });
+
+    describe('with a content page size', () => {
+        it.each(PAGED)('is refused with %s, by flag or by the format block', (format) => {
+            const message = 'nowline: --split needs a fixed page size, not --page-size content.';
+            expect(
+                failure(() =>
+                    resolve([
+                        '--split',
+                        '2027-05-01',
+                        '--page-size',
+                        'content',
+                    ]).assertExportSettingsValid(format),
+                ),
+            ).toBe(message);
+            expect(
+                failure(() =>
+                    resolve(['--split', '2027-05-01'], {
+                        [format]: { 'page-size': 'content' },
+                    }).assertExportSettingsValid(format),
+                ),
+            ).toBe(message);
+            expect(() =>
+                resolve(['--page-size', 'content']).assertExportSettingsValid(format),
+            ).not.toThrow();
+        });
+    });
+});

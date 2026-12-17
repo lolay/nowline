@@ -4,9 +4,11 @@ import type { IncludePolicy, ResolveDiagnostic } from '@nowline/core';
 import {
     acceptStagedRoadmap,
     type ExportFormat,
+    exportDocument,
     exportStaged,
     type HostEnv,
     type RenderInputs,
+    SplitError,
     type StageResult,
     stageForExport,
 } from '@nowline/export';
@@ -148,6 +150,7 @@ export async function renderHandler(options: RenderHandlerOptions): Promise<void
         nonWorking: cliOptions.surface.nonWorking,
         from: cliOptions.fromFor(format),
         until: cliOptions.untilFor(format),
+        split: cliOptions.splitFor(format),
         noLinks: args.noLinks,
         strict: args.strict,
         assetRoot: cliOptions.assetRoot,
@@ -244,6 +247,8 @@ interface ProduceArgs {
     from?: Date;
     /** `--until`, for a format that draws; the last day shown (UTC midnight). */
     until?: Date;
+    /** `--split`, for pdf and pptx; the first day of each new piece (UTC midnight). */
+    split?: readonly Date[];
     noLinks: boolean;
     strict: boolean;
     assetRoot?: string;
@@ -363,8 +368,23 @@ async function produce(args: ProduceArgs): Promise<ProduceResult> {
         // A stage failure or an uncoded include error was held back until
         // here, so a bad font or PDF setting is still reported first.
         if (!stage) throw stageFailure;
-        const staged = acceptStagedRoadmap(stage, kernelInputs);
-        const bytes = await exportStaged(staged, args.format as ExportFormat, kernelInputs, host);
+        // A split render stages each piece itself, without the include policy,
+        // so the whole-set stage is accepted first, silently: it is what
+        // enforces the policy and reports a source error, and the kernel
+        // reports the warnings and notices once, per piece.
+        const split = args.split?.length ? args.split : undefined;
+        const staged = acceptStagedRoadmap(
+            stage,
+            split ? { ...kernelInputs, onWarning: undefined, onNotice: undefined } : kernelInputs,
+        );
+        const bytes = split
+            ? await exportDocument(
+                  sourceText,
+                  args.format as ExportFormat,
+                  { ...kernelInputs, split },
+                  host,
+              )
+            : await exportStaged(staged, args.format as ExportFormat, kernelInputs, host);
         const isBinary = BINARY_FORMATS.has(args.format);
         const rendered: string | Uint8Array = isBinary
             ? bytes
@@ -376,6 +396,10 @@ async function produce(args: ProduceArgs): Promise<ProduceResult> {
         // or after the cutoff, is a bad --until or --from: a usage error.
         const windowError = describeWindowError(err);
         if (windowError) throw new CliError(ExitCode.InputError, `nowline: ${windowError}`);
+        // A split date outside the roadmap's axis: a bad --split.
+        if (err instanceof SplitError) {
+            throw new CliError(ExitCode.InputError, `nowline: ${err.sentence}`);
+        }
         const message = err instanceof Error ? err.message : String(err);
         // A slide outside PowerPoint's 1 to 56 in (or a margin that eats it) is
         // a bad --page-size / --margin, so an input error like the ones

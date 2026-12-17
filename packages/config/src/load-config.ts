@@ -16,6 +16,11 @@ export interface NowlineRc extends SurfaceRcValues {
     until?: string | Date;
     /** The first day a drawn render shows, `YYYY-MM-DD` (YAML may hand over a Date). */
     from?: string | Date;
+    /**
+     * The first day of each new piece of a pdf or pptx render: a YAML list of
+     * dates, or one comma-separated string (YAML may hand over Dates).
+     */
+    split?: string | Date | readonly (string | Date)[];
     'font-sans'?: string;
     'font-mono'?: string;
     headless?: boolean;

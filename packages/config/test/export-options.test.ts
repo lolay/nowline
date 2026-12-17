@@ -9,6 +9,7 @@ import {
     pageOptionSpecs,
     rcLayer,
     resolveOptions,
+    SPLIT_SPEC,
     UNTIL_SPEC,
 } from '../src/index.js';
 
@@ -347,6 +348,69 @@ describe('FROM_SPEC', () => {
                 ok: false,
                 detail: 'must be YYYY-MM-DD, a real calendar date',
             });
+        }
+    });
+});
+
+describe('SPLIT_SPEC', () => {
+    const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+    const DETAIL = 'must be dates YYYY-MM-DD, comma-separated';
+
+    it('reads the `split` key', () => {
+        expect(SPLIT_SPEC.rcKey).toBe('split');
+    });
+
+    it('parses a comma-separated string, spaces around the commas allowed, as UTC midnight', () => {
+        expect(SPLIT_SPEC.parse('2027-05-01,2027-09-01')).toEqual({
+            ok: true,
+            value: [day('2027-05-01'), day('2027-09-01')],
+        });
+        expect(SPLIT_SPEC.parse('2027-05-01 , 2027-09-01')).toEqual({
+            ok: true,
+            value: [day('2027-05-01'), day('2027-09-01')],
+        });
+        expect(SPLIT_SPEC.parse('2028-02-29')).toEqual({ ok: true, value: [day('2028-02-29')] });
+    });
+
+    it('parses a list of strings and Dates, and a bare Date YAML makes of one date', () => {
+        expect(SPLIT_SPEC.parse(['2027-05-01', day('2027-09-01')])).toEqual({
+            ok: true,
+            value: [day('2027-05-01'), day('2027-09-01')],
+        });
+        expect(SPLIT_SPEC.parse(day('2027-05-01'))).toEqual({
+            ok: true,
+            value: [day('2027-05-01')],
+        });
+    });
+
+    it('does not order the dates: the surface checks that', () => {
+        expect(SPLIT_SPEC.parse('2027-09-01,2027-05-01')).toEqual({
+            ok: true,
+            value: [day('2027-09-01'), day('2027-05-01')],
+        });
+    });
+
+    it('reads `-` as unset (null), and empty and an empty list as unset', () => {
+        expect(SPLIT_SPEC.parse('-')).toEqual({ ok: true, value: null });
+        expect(SPLIT_SPEC.parse('')).toEqual({ ok: true, value: undefined });
+        expect(SPLIT_SPEC.parse([])).toEqual({ ok: true, value: undefined });
+    });
+
+    it('rejects anything but real calendar days, one by one', () => {
+        for (const bad of [
+            'soon',
+            '2027-02-29',
+            '2027-5-1',
+            '2027-05-01,',
+            ',2027-05-01',
+            '2027-05-01,soon',
+            ['2027-05-01', 'soon'],
+            ['2027-05-01', '-'],
+            ['2027-05-01', ''],
+            20270501,
+            true,
+        ]) {
+            expect(SPLIT_SPEC.parse(bad), String(bad)).toEqual({ ok: false, detail: DETAIL });
         }
     });
 });

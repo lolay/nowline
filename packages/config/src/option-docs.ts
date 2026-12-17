@@ -98,6 +98,16 @@ export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
         flag: '--until',
     },
     {
+        key: 'split',
+        section: 'Output',
+        description:
+            'Cut a pdf or pptx render into pieces in one file: each date is the first day of a new piece, and each piece starts a new page or slide at one shared scale. from and until bound the whole set. Read only for pdf and pptx, so a project can set it and still render svg. A fixed page size is needed, not content. --split - clears it.',
+        values: ['a list of dates, or one comma-separated string, YYYY-MM-DD'],
+        default: 'one piece',
+        sample: '["2027-05-01", "2027-09-01"]',
+        flag: '--split',
+    },
+    {
         key: 'asset-root',
         section: 'Output',
         description:

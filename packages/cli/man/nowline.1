@@ -12,6 +12,7 @@
 .Op Fl -now Ar date
 .Op Fl -from Ar date
 .Op Fl -until Ar date
+.Op Fl -split Ar dates
 .Op Fl -timezone Ar zone
 .Op Ar options
 .Ar input
@@ -387,6 +388,46 @@ A value that is not a real calendar date, or that falls before the roadmap's
 start, exits with status 2.
 Pass
 .Fl -until Sq -
+to clear a value from the config file.
+.It Fl -split Ar dates
+Cut a render into pieces in one file.
+.Ar dates
+are comma-separated dates
+.Pq Pa YYYY-MM-DD ,
+each the first day of a new piece, inclusive: with
+.Fl -split Sq 2027-05-01,2027-09-01
+the pieces run up to April 30, from May 1 to August 31, and from September 1 on.
+They are the renders that
+.Fl -until Sq 2027-04-30 ,
+.Fl -from Sq 2027-05-01
+.Fl -until Sq 2027-08-31
+and
+.Fl -from Sq 2027-09-01
+make separately, written together: each piece starts a new page or slide, and
+all of them share one scale, so a week is as wide on every page.
+.Fl -from
+and
+.Fl -until
+still bound the whole set.
+Applies to
+.Sy pdf
+and
+.Sy pptx ;
+with any other format the flag exits with status 2.
+A config file's
+.Sy split
+key, a list of dates or one comma-separated string, is not read for those
+formats.
+Dates that are not real calendar dates, that do not ascend, or that leave a
+piece empty (a
+.Fl -from
+on or after the first date, an
+.Fl -until
+before the last, a date outside the roadmap), exit with status 2, as does
+.Fl -page-size Cm content ,
+which cannot hold several pieces.
+Pass
+.Fl -split Sq -
 to clear a value from the config file.
 .It Fl -timezone Ar zone
 Timezone used for the clock-based
@@ -876,6 +917,8 @@ given, then the key, then the built-in default.
 .Pq Fl -from ,
 .Sy until
 .Pq Fl -until ,
+.Sy split
+.Pq Fl -split ,
 .Sy font-sans
 .Pq Fl -font-sans ,
 .Sy font-mono

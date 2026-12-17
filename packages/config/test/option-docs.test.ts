@@ -13,6 +13,7 @@ import {
     readConfigKey,
     renderDefaultConfig,
     renderEffectiveConfig,
+    SPLIT_SPEC,
     SURFACE_OPTION_SPECS,
     UNTIL_SPEC,
 } from '../src/index.js';
@@ -27,6 +28,7 @@ const SPECS: OptionSpec<unknown>[] = [
     LOCALE_SPEC,
     FROM_SPEC,
     UNTIL_SPEC,
+    SPLIT_SPEC,
     ...Object.values(pageOptionSpecs('pdf')),
     ...Object.values(pageOptionSpecs('pptx')),
     minTextSizeSpec('pdf'),
@@ -85,7 +87,7 @@ describe('renderDefaultConfig', () => {
         const config = yaml.load(uncommented) as Record<string, unknown>;
         for (const doc of CONFIG_KEY_DOCS) {
             const raw = readConfigKey(config, doc.key);
-            expect(raw, doc.key).toBe(
+            expect(raw, doc.key).toEqual(
                 yaml.load(`v: ${doc.sample}`) &&
                     (yaml.load(`v: ${doc.sample}`) as { v: unknown }).v,
             );
@@ -100,6 +102,15 @@ describe('renderDefaultConfig', () => {
         expect(doc?.flag).toBe('--from');
         expect(doc?.description).toContain('the first day drawn');
         expect(doc?.description).toContain('MS Project start date');
+    });
+
+    it('documents `split` after `until`, for pdf and pptx only, with a list sample', () => {
+        expect(text).toContain('# split: ["2027-05-01", "2027-09-01"]');
+        expect(text.indexOf('# until:')).toBeLessThan(text.indexOf('# split:'));
+        const doc = CONFIG_KEY_DOCS.find((entry) => entry.key === 'split');
+        expect(doc?.flag).toBe('--split');
+        expect(doc?.description).toContain('first day of a new piece');
+        expect(doc?.description).toContain('Read only for pdf and pptx');
     });
 
     it('keeps every line within 78 columns', () => {
@@ -129,6 +140,7 @@ describe('renderEffectiveConfig', () => {
         // A date is quoted, so YAML reads it back as the string it was written as.
         expect(text).toContain("from: '2027-07-01'  # flag --from\n");
         expect(text).toContain('# until is not set: the whole roadmap  # default\n');
+        expect(text).toContain('# split is not set: one piece  # default\n');
         expect(text).toContain('pdf:\n  page-size: a4  # file\n');
         expect(text).toContain('# width is not set: fit the content  # default\n');
         expect(yaml.load(text)).toMatchObject({ theme: 'dark', pdf: { 'page-size': 'a4' } });

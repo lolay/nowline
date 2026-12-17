@@ -41,6 +41,10 @@ export const ARGV_OPTIONS = {
     // `from:` or `until:`. `--from` is not `--start`, the MS Project start date.
     from: { type: 'string' },
     until: { type: 'string' },
+    // `--split <date>[,<date>...]` cuts a pdf or pptx render into pieces in one
+    // file, each date the first day of a new piece; `-` clears a config file's
+    // `split:`.
+    split: { type: 'string' },
     // `--timezone` controls which civil date is "today" when --now is
     // omitted. Accepts IANA names, ISO offsets, "UTC", "Z", or "local".
     timezone: { type: 'string' },

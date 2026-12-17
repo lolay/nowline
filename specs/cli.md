@@ -116,6 +116,14 @@ Render options
                          that starts later is left out. svg, png, pdf, pptx and
                          html only. Config: `until`. Pass `--until -` to clear
                          a config value. See "Stopping at a date" below.
+  --split <dates>        Cut a pdf or pptx render into pieces in one file:
+                         comma-separated dates (YYYY-MM-DD), each the first day
+                         of a new piece, inclusive. Each piece starts a new
+                         page or slide, at one shared scale; --from and
+                         --until bound the whole set. Needs a fixed
+                         --page-size, not content. pdf and pptx only.
+                         Config: `split`. Pass `--split -` to clear a config
+                         value. See "Splitting into pieces" below.
   --timezone <zone>      Timezone for the clock-based "today" default. Only
                          consulted when --now is omitted; ignored when --now
                          carries an explicit date or embedded ISO offset.
@@ -238,6 +246,18 @@ The name is not `--start`, because the repo has two starts already: `--from` is 
 - **Before the roadmap's start** (`start:`, else the now-line date, so `--now` moves it): exit 2, `nowline: --until 2026-01-01 is before the roadmap's start, 2026-03-02`. It is checked after scheduling.
 - **Before every item** (on or after the start): the render draws the axis and the lanes, and a notice says so, `--until 2026-01-15 is before every item's start; only the axis and lanes are drawn.` It is a notice, not a warning, so `--strict` doesn't fail on it.
 - `--width` fits the visible window, so a cut render still uses the width it was given. Paged pdf and pptx read the narrower model as any other.
+
+### Splitting into pieces
+
+`--split <date>[,<date>...]` (config `split`) cuts a pdf or pptx render into pieces in one file ([`render-from.md`](./render-from.md) D12). Each date is the first day of a new piece, inclusive, the convention `--from` uses: `--split 2027-05-01,2027-09-01` writes the pieces up to April 30, May 1 to August 31, and September 1 on, which are the renders `--until 2027-04-30`, `--from 2027-05-01 --until 2027-08-31` and `--from 2027-09-01` make separately, each starting a new page or slide at one shared scale (a week is as wide on every page). `--from` and `--until` still bound the whole set.
+
+- **Formats:** pdf and pptx. An explicit `--split` with any other format is exit 2: `nowline: --split applies to pdf and pptx, not svg.` A config file's `split:` is not read for other formats, so a project can set it and still render svg. `--split -` with one of them is no error, and a malformed explicit flag with one reports the format error first. `--serve` shows one window and ignores it.
+- **The value:** real calendar days, comma-separated (spaces after the commas are fine). Anything else is exit 2: `nowline: --split must be dates YYYY-MM-DD, comma-separated` (a config key reads `nowline: config split must be ...`). `--split -` is "unset" and clears a config value. The key is a YAML list of dates, or one comma-separated string, quoted or not.
+- **Order:** exit 2, `nowline: --split dates must be ascending with no repeats; 2027-05-01 follows 2027-09-01`.
+- **With `--from` and `--until`:** `--from` must be before the first date, `nowline: --from 2027-05-01 must be before the first --split date, 2027-05-01`, and `--until` on or after the last, `nowline: --until 2027-08-31 must be on or after the last --split date, 2027-09-01`, so no piece is empty. A value that came from the config file is named `config from`, `config until` or `config split`. These are checked before layout, and only for pdf and pptx.
+- **Inside the axis** (after scheduling): a date on or before the roadmap's start, or after its end, exit 2, `nowline: --split 2028-01-04 is after the roadmap's end, 2027-12-31`.
+- **A page that cannot hold several pieces:** `--page-size content` with a split is exit 2, `nowline: --split needs a fixed page size, not --page-size content.`
+- **A piece with no items:** a notice, `--split piece 2027-05-01 to 2027-08-31 has no items; only the axis and lanes are drawn.` It is a notice, not a warning, so `--strict` doesn't fail on it.
 
 `-q` drops every stderr line that is not an error: `warning:` lines (font substitution, renderer asset warnings under `--serve`), the MS Project lossy-feature summary, the `--mcp --port` listening banner, and warning-severity diagnostics from the text report. It never changes the exit code. Errors still print, and so does machine output: the `--diagnostic-format json` document (including `--dry-run --format=json`) prints whole, warnings included, because a script asked for it. `--serve` still prints its URL to stdout. `-q` and `-v` are command-line only; the config file has no logging key (a `quiet` key is ignored like any unknown key), so a project file cannot silence warnings for everyone who runs it.
 
