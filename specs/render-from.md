@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: check-in, 2026-12-17 05:55 UTC. PR 5 (#435) is merge-ready at `bae9afa`, CI green on every cell, no threads; its driver is idle until the merge. Next: the Owner answers C18 to C20 and merges #435, then the live check (C17) and the closing PR. Owner: needed (C18 to C20).
+Status: check-in, 2026-12-17 06:45 UTC. All five PRs merged (PR 5, #435, as `e66bbbe` by the Owner); no child running. Next: the Owner answers C19 and C20 and does the live check (C17), then the closing PR. Owner: needed (C19, C20, C17).
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
@@ -236,6 +236,9 @@ Built in m1, used by one window until m4's `split` passes several. The kernel's 
 - **Repacking rows** after a cut. Trigger as render-cutoff.md's. The Owner expects it may come "at some point, but not this time" (C5, D12).
 - **The embed's window** (`from` and `until` in `initialize()`, `render()` and `data-from`/`data-until`, m2.s3): taking the cut out of the bundle's stub list costs about 6 KB gzipped against about 2 KB of headroom (D5). Trigger: an embed user who can't work around it with a smaller roadmap; then raise the budget or load the cut as a lazy chunk.
 - **Content-sized pages for split pieces** (`--split` with `--page-size content`, each piece on a page sized to it): refused today (D13, C13). Trigger: a request from someone who exports content-sized pages.
+- **Measured text widths** for spilled captions: the status dot sits after the caption's estimated width, about 10% past its ink (C8 did not reproduce as a cut bug; PR 5's regression test guards it). Trigger: a report that the gap reads wrong.
+- **The VS Code fallback warning's wording when several fallbacks fire in one render** (computed from the final state; rare). Trigger: a confusing warning reported.
+- **The in-chat MCP preview's early mount with a `from`**: it waits for the tool result for any `from` but `-` (PR 5). Trigger: a slow first paint reported in an MCP Apps host.
 - **Relative and period forms** (`2027-Q3`, `-3m`). Trigger: a request; the preview's picker would then grow quarter presets.
 
 ## Shape
@@ -288,7 +291,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 | 2 | [#432](https://github.com/lolay/nowline/pull/432) | `feature/m4.23-from-surfaces` | `main` (was PR 1's branch) | m2.s1-s4 | `[check]` | merged, `3019d00` (squash by the Owner, C10) | session_01U87if5zKNVfJWMy32Mafx4, archived |
 | 3 | [#433](https://github.com/lolay/nowline/pull/433) | `feature/m4.23-window-controls` | `main` (was PR 2's branch) | m3.s1-s3 | `[check]` | merged, `a5294be` (squash by the Owner, C15) | session_01U87if7povqhiCyNT5TZBUm, archived |
 | 4 | [#434](https://github.com/lolay/nowline/pull/434) | `feature/m4.23-split` | `main` (was PR 2's branch, D3) | m4.s1-s4 | `[check]` | merged, `8baf168` (squash by the Owner, C12) | session_01U87if793We1G6LTh561VPA, archived |
-| 5 | [#435](https://github.com/lolay/nowline/pull/435) | `feature/m4.23-cut-captions` | `main` | m5.s1-s3 | `[check]` | ready, `bae9afa` (C18) | session_01U87if4xP1q4SpqTx5v83NU |
+| 5 | [#435](https://github.com/lolay/nowline/pull/435) | `feature/m4.23-cut-captions` | `main` | m5.s1-s3 | `[check]` | merged, `e66bbbe` (squash by the Owner, C18) | session_01U87if4xP1q4SpqTx5v83NU, archived |
 
 ## Decision log
 
@@ -311,7 +314,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 ### C18 Merge PR 5 (#435)
 Kind: merge
 Rec: (a) merge #435 now: `[check]`, ready at `bae9afa` on `main`, CI green on every cell (Linux, macOS, Windows, embed size, export determinism, MCP harness), mergeable clean, no review threads, review images removed in its last commit (b) hold for changes (name them)
-Outcome: pending
+Outcome: decided: merge; the Owner merged #435 on GitHub as `e66bbbe` before answering
 Note:
 
 ### C19 Two cases where a cut bar shows no title
@@ -365,22 +368,22 @@ Folded into [`render-from-history.md`](render-from-history.md).
 - ✅ s3 - [exec] MCP and VS Code export: `bb1b924`, PR 4 ([#434](https://github.com/lolay/nowline/pull/434))
 - ✅ s4 - [exec] Specs, changelog and the after images: `36879fa`, PR 4 ([#434](https://github.com/lolay/nowline/pull/434))
 
-### ⬜ m5 - Captions and gaps at a cut, and PR 2's leftovers
+### ✅ m5 - Captions and gaps at a cut, and PR 2's leftovers (done)
 
 Follow-up from the m1 check-in (C5, C6, C8, C11, C14), in this run by C9.
 
 #### ✅ s1 - [exec] Captions, gap lines and the spilled dot at a cut (done)
-State: done `bae9afa` (PR 5, #435, merge-ready; the Owner merges).
+State: done `e66bbbe` (PR 5, #435, merged).
 
 D12 on both cuts: no ellipsis on a cut bar's caption. Left cut: the caption moves to start at the cut when it fits in the visible part, spills right of the bar when the row has room (D8's room test), and otherwise stays where the full render draws it, clipped at the cut line. Right cut: the caption overhangs the cut line within `CAPTION_OVERHANG_BUDGET_PX` as #427 does, otherwise it is clipped at the cut line. svg, png, pdf and html clip (an SVG clip path, so the full title stays in the file); pptx cuts at the last whole character that fits, no ellipsis. D9 as changed by C6: when the start bound lands inside a break's gap, the dotted gap line runs from the cut to the first visible stretch. C8: a spilled caption's status dot sits right after the caption's real extent, not after the estimated width. Files: `packages/layout/src/phases/cut.ts`, `packages/layout/src/item-bar-geometry.ts`, `packages/renderer/src/svg/{item,cut-shapes}.ts`, the pptx text translation, their tests. Before and after from the real build, each with its `.nowline` excerpt (AGENTS.md "Visual changes"): `tests/cutoff-crossings.nowline` with `--until 2026-02-15` and with `--from 2026-03-16`, `examples/isolate-include.nowline --from 2026-02-18`, `tests/start-bound-crossings.nowline`, and a fixture with a `break` cut inside its gap. Checks: layout and renderer tests per rule (fits, spills, clipped, sliver, overhang within and past the budget, pptx), the gap line, the dot's x; `cutoff.test.ts` and the corpus test green, snapshots that change named in the PR.
 
 #### ✅ s2 - [exec] VS Code from-setting fallback and PR 2's leftovers (done)
-State: done `bae9afa` (PR 5, #435, merge-ready; the Owner merges).
+State: done `e66bbbe` (PR 5, #435, merged).
 
 C11: a bad `nowline.preview.from` setting (after the roadmap's end, or after `until`) shows a warning and the whole roadmap, as `until` does; a window picked in the toolbar keeps the error over the last good render (D14). C14: the preview's "shows the whole roadmap" wording when `from` is set (`render-pipeline.ts`, `option-resolver.ts`); MCP and VS Code window errors name the config file when the value came from it, as the CLI does (`packages/mcp/src/server.ts`); `toFromDate` stops aliasing `toUntilDate` (`packages/mcp/src/ui/payload.ts`); the in-chat preview doesn't mount on an invalid `from`. Checks: a test per item that fails without it.
 
 #### ✅ s3 - [fast] Specs and changelog (done)
-State: done `bae9afa` (PR 5, #435, merge-ready; the Owner merges).
+State: done `e66bbbe` (PR 5, #435, merged).
 
 `specs/rendering.md` "Windowing the time axis" states D12's caption rule and the gap line; `specs/ide.md` the setting fallback; `.changelog/fix-m4.23-cut-captions.txt` (`changed`: captions at a cut are clipped, not ellipsized) and a VS Code fragment for C11.
 
