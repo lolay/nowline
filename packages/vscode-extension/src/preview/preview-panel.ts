@@ -260,10 +260,11 @@ export class NowlinePreview {
                 nonWorking: resolved.nonWorking,
                 from: resolved.from,
                 until: resolved.until,
-                toolbarWindow:
-                    this.toolbarOverrides.from !== undefined ||
-                    this.toolbarOverrides.until !== undefined,
+                toolbarFrom: this.toolbarOverrides.from !== undefined,
                 toolbarUntil: this.toolbarOverrides.until !== undefined,
+                fromSource: resolved.fromSource,
+                untilSource: resolved.untilSource,
+                configPath: rc.rcPath,
                 showLinks: resolved.showLinks,
                 strict: resolved.strict,
                 assetRoot: resolved.assetRoot,

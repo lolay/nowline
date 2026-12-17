@@ -2137,10 +2137,10 @@ for (const era of ERAS) {
                 ).toBeUndefined();
             });
 
-            it('parsePreviewFromArguments carries a date from and drops "-" or anything else', () => {
+            it('parsePreviewFromArguments waits for the result when from is a date, and drops "-" or anything else', () => {
                 expect(
-                    parsePreviewFromArguments({ source: NW_PLAIN, from: '2026-02-20' })?.from,
-                ).toBe('2026-02-20');
+                    parsePreviewFromArguments({ source: NW_PLAIN, from: '2026-02-20' }),
+                ).toBeUndefined();
                 expect(
                     parsePreviewFromArguments({ source: NW_PLAIN, from: '-' })?.from,
                 ).toBeUndefined();

@@ -78,6 +78,7 @@ import {
     resolveMcpPageOptions,
     resolveMcpSplit,
     resolveMcpWindow,
+    windowBoundNames,
 } from './options.js';
 import {
     type GuardedPath,
@@ -349,10 +350,16 @@ async function sourceAndPath(
  * start, a start bound after its end or after the cutoff), or undefined for
  * any other error.
  */
-function describeWindowError(err: unknown): string | undefined {
-    if (err instanceof CutoffBeforeStartError) return describeCutoffBeforeStart(err);
-    if (err instanceof StartBoundAfterEndError) return describeStartBoundAfterEnd(err);
-    if (err instanceof StartBoundAfterCutoffError) return describeStartBoundAfterCutoff(err);
+function describeWindowError(
+    err: unknown,
+    args: { from?: string; until?: string },
+): string | undefined {
+    // A bound read from the config file is named as `config from`, one the call
+    // gave as `--from`, as the CLI names them.
+    const names = windowBoundNames(args);
+    if (err instanceof CutoffBeforeStartError) return describeCutoffBeforeStart(err, names);
+    if (err instanceof StartBoundAfterEndError) return describeStartBoundAfterEnd(err, names);
+    if (err instanceof StartBoundAfterCutoffError) return describeStartBoundAfterCutoff(err, names);
     return undefined;
 }
 
@@ -1046,7 +1053,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     includePolicy(target),
                 );
             } catch (err) {
-                const windowError = describeWindowError(err);
+                const windowError = describeWindowError(err, args);
                 if (windowError) return handleToolError(new InputRequiredError(windowError));
                 throw err;
             }
@@ -1391,7 +1398,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     bytes = await exportStaged(staged, format, inputs, host);
                 }
             } catch (err) {
-                const windowError = describeWindowError(err);
+                const windowError = describeWindowError(err, args);
                 if (windowError) return handleToolError(new InputRequiredError(windowError));
                 if (err instanceof SplitError) {
                     return handleToolError(new InputRequiredError(err.sentence));

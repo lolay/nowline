@@ -57,25 +57,28 @@ export interface RenderInputs {
      */
     nonWorking?: NonWorkingDisplay;
     /**
-     * Start the render at this date (UTC midnight, inclusive). A date after
-     * the roadmap's end or after `until` is an error row, over the last good
-     * render (specs/render-from.md D8, D10); on or before the roadmap's start
-     * it changes nothing.
+     * Start the render at this date (UTC midnight, inclusive). On or before
+     * the roadmap's start it changes nothing. A date after the roadmap's end or
+     * after `until` that comes from a setting or the config file is reported as
+     * a warning row and the bound is dropped; one the reader picked in the
+     * toolbar (`toolbarFrom`) is an error row, over the last good render
+     * (specs/render-from.md D8, D10, D14).
      */
     from?: Date;
     /**
      * Stop the render at this date (UTC midnight, inclusive). A date before
-     * the roadmap's start is reported as a warning row and the whole roadmap
-     * is drawn instead.
+     * the roadmap's start is reported as a warning row and the bound is
+     * dropped, unless the reader picked it in the toolbar (`toolbarUntil`).
      */
     until?: Date;
     /**
-     * True when the reader chose From or Until in the toolbar. The start
-     * bound's errors then name no setting: the date is the reader's pick on
-     * screen, so the row is marked and the reader fixes it
-     * (specs/render-from.md D10).
+     * True when the reader chose From in the toolbar. A start bound after the
+     * roadmap's end or after the cutoff is then an error row over the last good
+     * render instead of a warning beside the rest of the roadmap. A From that
+     * comes from a setting or the config file falls back with the warning,
+     * whichever other bound the reader picked.
      */
-    toolbarWindow?: boolean;
+    toolbarFrom?: boolean;
     /**
      * True when the reader chose Until in the toolbar. A cutoff before the
      * roadmap's start is then an error row over the last good render instead of
@@ -83,6 +86,15 @@ export interface RenderInputs {
      * keeps the warning, whichever other bound the reader picked.
      */
     toolbarUntil?: boolean;
+    /**
+     * Where a bound that is not the reader's pick came from: the
+     * `nowline.preview.*` setting or the config file. A window row names it, so
+     * the reader knows which value to fix.
+     */
+    fromSource?: 'setting' | 'config';
+    untilSource?: 'setting' | 'config';
+    /** The config file the bounds were read from, opened by a row that names it. */
+    configPath?: string;
     /** Inverse of the CLI's `--no-links`. When false, link icons are dropped. */
     showLinks?: boolean;
     /** Promote asset / sanitizer warnings to errors in the diagnostic table. */
@@ -155,45 +167,62 @@ export async function renderDocument(inputs: RenderInputs): Promise<RenderOutcom
             fontFamilies: PREVIEW_FONT_FAMILIES,
         });
 
-    let result = await render(inputs.from, inputs.until);
-
-    // A cutoff before the roadmap's start can't be drawn. Say so beside the
-    // whole roadmap, which is what the preview shows instead (D6).
-    const cutoffRow =
-        inputs.until && !inputs.toolbarUntil && result.kind === 'diagnostics'
-            ? result.diagnostics.find((row) => row.code === 'cutoff-before-start')
-            : undefined;
-    if (cutoffRow) {
-        result = await render(inputs.from, undefined);
-        if (result.kind === 'svg') {
-            const message = `${cutoffRow.message.charAt(0).toUpperCase()}${cutoffRow.message.slice(1)} (nowline.preview.until, or the config file's until). The preview shows the whole roadmap instead.`;
-            return {
-                kind: 'svg',
-                svg: result.svg,
-                warnings: [{ ...cutoffRow, severity: 'warning', code: 'invalid-option', message }],
+    // A bound that came from a setting or the config file and that layout
+    // refuses is reported beside what the preview draws instead: the bound is
+    // dropped and the render tried again. A bound the reader picked in the
+    // toolbar keeps its error row over the last good render (D14).
+    let from = inputs.from;
+    let until = inputs.until;
+    const fallbacks: Fallback[] = [];
+    let result = await render(from, until);
+    for (let attempt = 0; attempt < 3 && result.kind === 'diagnostics'; attempt++) {
+        const { diagnostics } = result;
+        const find = (code: string) => diagnostics.find((row) => row.code === code);
+        const untilFromSetting = until !== undefined && !inputs.toolbarUntil;
+        const fromFromSetting = from !== undefined && !inputs.toolbarFrom;
+        let fallback: Fallback | undefined;
+        // A cutoff before the roadmap's start can't be drawn (D6).
+        const cutoff = find('cutoff-before-start');
+        const afterEnd = find('start-bound-after-end');
+        const afterCutoff = find('start-bound-after-cutoff');
+        if (cutoff && untilFromSetting) {
+            fallback = { row: cutoff, bounds: ['until'] };
+        } else if (afterEnd && fromFromSetting) {
+            fallback = { row: afterEnd, bounds: ['from'] };
+        } else if (afterCutoff && fromFromSetting) {
+            fallback = {
+                row: afterCutoff,
+                bounds: untilFromSetting ? ['from', 'until'] : ['from'],
             };
         }
+        if (!fallback) break;
+        if (fallback.bounds.includes('from')) from = undefined;
+        if (fallback.bounds.includes('until')) until = undefined;
+        fallbacks.push(fallback);
+        result = await render(from, until);
+    }
+    if (result.kind === 'svg' && fallbacks.length > 0) {
+        return {
+            kind: 'svg',
+            svg: result.svg,
+            warnings: fallbacks.map((fallback) =>
+                fallbackWarning(fallback, inputs, from !== undefined || until !== undefined),
+            ),
+        };
     }
 
-    // A start bound after the roadmap's end or after the cutoff is the
-    // preview's error, over the last good render (specs/render-from.md D10),
-    // worded for the settings.
-    if (result.kind === 'diagnostics' && !inputs.toolbarWindow) {
-        const names: Record<string, string> = {
-            'start-bound-after-end': "nowline.preview.from, or the config file's from",
-            'start-bound-after-cutoff':
-                "nowline.preview.from and nowline.preview.until, or the config file's from and until",
-        };
+    // A window error that stays is the reader's own pick, over the last good
+    // render (specs/render-from.md D10). It names the setting or config file
+    // a bound of it came from, and names nothing for the reader's pick.
+    if (result.kind === 'diagnostics') {
         result = {
             kind: 'diagnostics',
-            diagnostics: result.diagnostics.map((row) =>
-                names[row.code]
-                    ? {
-                          ...row,
-                          message: `${row.message.charAt(0).toUpperCase()}${row.message.slice(1)} (${names[row.code]}).`,
-                      }
-                    : row,
-            ),
+            diagnostics: result.diagnostics.map((row) => {
+                const names = boundNames(row.code, inputs);
+                return names.length > 0
+                    ? { ...row, message: `${capitalize(row.message)} (${names.join(' and ')}).` }
+                    : row;
+            }),
         };
     }
 
@@ -201,4 +230,69 @@ export async function renderDocument(inputs: RenderInputs): Promise<RenderOutcom
     // classifyRenderResult encodes the shared convention: a successful
     // render shows the diagram, not a diagnostics overlay.
     return classifyRenderResult(result);
+}
+
+interface Fallback {
+    /** The layout error row the bound was dropped for. */
+    row: DiagnosticRow;
+    /** The bounds dropped. */
+    bounds: ('from' | 'until')[];
+}
+
+const capitalize = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+/**
+ * Where a bound came from, as the row words it: the setting, or the config
+ * file (its path is on the row, which opens it). Nothing for the reader's
+ * toolbar pick or an unset bound.
+ */
+function boundName(key: 'from' | 'until', inputs: RenderInputs): string | undefined {
+    const toolbar = key === 'from' ? inputs.toolbarFrom : inputs.toolbarUntil;
+    const source = key === 'from' ? inputs.fromSource : inputs.untilSource;
+    if (toolbar) return undefined;
+    if (source === 'config') {
+        return inputs.configPath ? `config ${key} in ${inputs.configPath}` : `config ${key}`;
+    }
+    return source === 'setting' ? `nowline.preview.${key}` : undefined;
+}
+
+/** The names of the bounds a window error is about that are not the reader's pick. */
+function boundNames(code: string, inputs: RenderInputs): string[] {
+    const keys: ('from' | 'until')[] =
+        code === 'start-bound-after-end'
+            ? ['from']
+            : code === 'start-bound-after-cutoff'
+              ? ['from', 'until']
+              : code === 'cutoff-before-start'
+                ? ['until']
+                : [];
+    return keys.flatMap((key) => boundName(key, inputs) ?? []);
+}
+
+/**
+ * The warning beside a render that dropped a bound: what is wrong, which
+ * setting or config value to fix, and what the preview draws instead. That is
+ * the whole roadmap only when no bound is left in effect.
+ */
+function fallbackWarning(
+    { row, bounds }: Fallback,
+    inputs: RenderInputs,
+    boundLeft: boolean,
+): DiagnosticRow {
+    const names = boundNames(row.code, inputs);
+    const instead = !boundLeft
+        ? 'shows the whole roadmap'
+        : bounds.includes('until')
+          ? "ends at the roadmap's end"
+          : "starts at the roadmap's start";
+    const where = names.length > 0 ? ` (${names.join(' and ')})` : '';
+    return {
+        ...row,
+        severity: 'warning',
+        code: 'invalid-option',
+        message: `${capitalize(row.message)}${where}. The preview ${instead} instead.`,
+        ...(names.some((name) => name.startsWith('config')) && inputs.configPath
+            ? { file: inputs.configPath }
+            : {}),
+    };
 }
