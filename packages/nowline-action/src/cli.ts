@@ -92,8 +92,9 @@ export interface RenderArgs {
     stdin?: string;
     /**
      * The CLI's working directory. For a stdin input it is the base for
-     * relative `include` and `logo:` paths, and for the config lookup when no
-     * `--config` is passed; undefined keeps the Action's own.
+     * relative `logo:` paths (and `include` paths, when includes are read), and
+     * for the config lookup when no `--config` is passed; undefined keeps the
+     * Action's own.
      */
     cwd?: string;
     format: Format;
