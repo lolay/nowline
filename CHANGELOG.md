@@ -4,6 +4,17 @@ All notable changes to Nowline are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Packages in this monorepo share a single version and ship together. Don't edit this file in a PR: add a fragment to [`.changelog/`](./.changelog/README.md), and the release cut folds every pending fragment into a new `## [X.Y.Z]` section (see [`specs/releasing.md`](./specs/releasing.md#changelog-workflow)). The `## [Unreleased]` section below predates fragments; the next release folds it in and drops the heading.
 
+## [0.16.1] - 2026-12-17
+
+### Changed
+
+- `--until` and `until` on a bar with a `break`: when the cutoff falls in the pause, the last visible stretch now ends closed, as a start bound's first stretch does, and the pause's dotted line runs from it to the cut line, instead of the bar ending open as if it were cut mid-work.
+
+### Fixed
+
+- `--until` no longer draws an open end on a bar that finishes on the cutoff day: a bar whose end sits within a rounding error of the cut line stays closed, and its dependency arrows are kept.
+- `nowline --mcp` from the compiled binary renders and exports png: `render_roadmap` and `export_roadmap` with `format: png`, and `render_roadmap` with `review: true`, no longer fail with `Cannot find module '@resvg/resvg-wasm'`. The CLI and the MCP server now load the png rasterizer's wasm the same way.
+
 ## [0.16.0] - 2026-12-17
 
 ### Added

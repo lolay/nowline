@@ -11,6 +11,7 @@ import {
     SURFACE_OPTION_SPECS,
     SURFACE_RC_KEYS,
     type SurfaceOptionKey,
+    sourceName,
 } from '../src/index.js';
 
 // A fixed instant: 2026-02-09T23:30Z is still Feb 9 in UTC but already
@@ -440,7 +441,11 @@ describe('surface-registered option specs', () => {
         const own = resolveOptions(CLI_SPECS, [flags, cliRc]);
         expect(shared.options.theme).toBe('dark');
         expect(shared.options.width).toBe(900);
-        expect(own).toEqual({ values: { orientation: 'landscape' }, errors: [] });
+        expect(own).toEqual({
+            values: { orientation: 'landscape' },
+            errors: [],
+            sources: { orientation: flags.source('orientation') },
+        });
     });
 
     it('reports a registered key with the rc key it came from', (): void => {
@@ -457,7 +462,7 @@ describe('surface-registered option specs', () => {
     });
 
     it('leaves a key with no value in any layer out of the result', (): void => {
-        expect(resolveOptions(CLI_SPECS, [])).toEqual({ values: {}, errors: [] });
+        expect(resolveOptions(CLI_SPECS, [])).toEqual({ values: {}, errors: [], sources: {} });
     });
 });
 
@@ -502,5 +507,46 @@ describe('the assetRoot spec', () => {
         ]);
         expect(values).toEqual({ assetRoot: 'flagged' });
         expect(errors).toEqual([]);
+    });
+});
+
+describe('sourceName', () => {
+    it('names each kind of source', () => {
+        expect(sourceName({ kind: 'flag', name: '--until' })).toBe('--until');
+        expect(sourceName({ kind: 'rc', key: 'pdf.page-size' })).toBe('config pdf.page-size');
+        expect(sourceName({ kind: 'argument', name: 'until' })).toBe('until');
+        expect(sourceName({ kind: 'setting', name: 'nowline.preview.until' })).toBe(
+            'nowline.preview.until',
+        );
+        expect(sourceName({ kind: 'input', name: 'until' })).toBe('until');
+    });
+});
+
+describe('resolveOptions: sources', () => {
+    const specs = { theme: SURFACE_OPTION_SPECS.theme, width: SURFACE_OPTION_SPECS.width };
+
+    it('holds the winning layer for each key a layer set', () => {
+        const { sources: won } = resolveOptions(specs, [
+            layer('flag', { width: 800 }),
+            rcLayer({ theme: 'dark', width: 1200 }, specs),
+        ]);
+        expect(won).toStrictEqual({
+            width: { kind: 'flag', name: '--width' },
+            theme: { kind: 'rc', key: 'theme' },
+        });
+    });
+
+    it('leaves out a key no layer set', () => {
+        const { sources: won } = resolveOptions(specs, [layer('argument', { width: 800 })]);
+        expect(won).toStrictEqual({ width: { kind: 'argument', name: 'width' } });
+    });
+
+    it('names the layer of a bad value too, and not the one below it', () => {
+        const { sources: won, errors } = resolveOptions(specs, [
+            layer('setting', { width: 100 }),
+            rcLayer({ width: 1200 }, specs),
+        ]);
+        expect(won.width).toStrictEqual({ kind: 'setting', name: 'nowline.preview.width' });
+        expect(errors[0].source).toBe(won.width);
     });
 });
