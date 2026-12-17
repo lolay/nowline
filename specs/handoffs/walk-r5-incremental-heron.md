@@ -3,7 +3,7 @@
 Source: lolay/nowline#437, register specs/reviews/2026-12-17-r5-incremental-findings.md at 61fa79b
 Order: decisions, then fixes in the issue's order, then the carried r1.f14 and r4.f1
 Asks: an item that involves rendering gets a before and after example image (Owner, at r5.f22)
-Status: 10 of 16 recorded; next r5.f6
+Status: 11 of 16 recorded; next r5.f7
 
 ## r5.f10 A draft's green CI gate can satisfy the required check after Ready for review
 Kind: decision
@@ -53,7 +53,8 @@ Note: with the test that checks backticked tool names in prompts and the cheatsh
 
 ## r5.f6 A bad font in a shared config exits 1 with a stack trace
 Kind: fix
-Outcome: pending
+Outcome: fix
+Note: reproduced at head with a missing font-sans path in .config/nowline.yaml: stack trace, exit 1
 
 ## r5.f7 pptx drops 4- and 8-digit hex colors
 Kind: fix
