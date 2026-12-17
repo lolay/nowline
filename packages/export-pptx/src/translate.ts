@@ -1085,23 +1085,6 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
         return out;
     };
 
-    /** The box a node covers: a shape's own, or the union of a group's children. */
-    const boxOfNode = (node: TreeNode): Box => {
-        if (node.kind === 'shape') return node.box;
-        let x0 = Number.POSITIVE_INFINITY;
-        let y0 = Number.POSITIVE_INFINITY;
-        let x1 = Number.NEGATIVE_INFINITY;
-        let y1 = Number.NEGATIVE_INFINITY;
-        for (const child of node.children) {
-            const b = boxOfNode(child);
-            x0 = Math.min(x0, b.x);
-            y0 = Math.min(y0, b.y);
-            x1 = Math.max(x1, b.x + b.cx);
-            y1 = Math.max(y1, b.y + b.cy);
-        }
-        return { x: x0, y: y0, cx: Math.max(1, x1 - x0), cy: Math.max(1, y1 - y0) };
-    };
-
     // ---- The walk ----
 
     /**
@@ -1287,6 +1270,10 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
                     }
                     return;
                 }
+                // An icon is one thing: whole inside the clip or not drawn. Judged by
+                // its viewport, before any child is walked, so a dropped icon takes
+                // no link relationship with it.
+                if (ctx.clip && !insideClip(boxOf(ctm, x, y, x + w, y + h), ctx.clip)) return;
                 ctx.nested = true;
                 const isLogo = el.attrs['data-layer'] === 'logo';
                 const group: GroupNode = {
@@ -1299,14 +1286,6 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
                 group.meta = metaOf();
                 for (const child of el.children) {
                     if (typeof child !== 'string') walk(child, ctx, group.children);
-                }
-                // An icon is one thing: whole inside the clip or not drawn.
-                if (
-                    ctx.clip &&
-                    group.children.length > 0 &&
-                    !insideClip(boxOfNode(group), ctx.clip)
-                ) {
-                    return;
                 }
                 out.push(group);
                 return;
@@ -1421,10 +1400,11 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
                 (number(child.attrs.height) ?? 0) >= size.height - 0.5;
             if (covers) {
                 const style = inherit(rootCtx.style, child.attrs);
-                const fill = paint(style.fill);
+                const ink = parsePaint(style.fill);
                 const shape = rectShape(child, { ...rootCtx, style }, () => 'background');
                 if (shape) tree.push(shape);
-                background = fill;
+                // A translucent background has no solid color to set the slide to.
+                background = ink && ink.alpha === 1 ? ink.rgb : undefined;
                 continue;
             }
         }
@@ -1443,6 +1423,22 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
             kept.push(node);
         }
         return kept;
+    };
+
+    const boxOfNode = (node: TreeNode): Box => {
+        if (node.kind === 'shape') return node.box;
+        let x0 = Number.POSITIVE_INFINITY;
+        let y0 = Number.POSITIVE_INFINITY;
+        let x1 = Number.NEGATIVE_INFINITY;
+        let y1 = Number.NEGATIVE_INFINITY;
+        for (const child of node.children) {
+            const b = boxOfNode(child);
+            x0 = Math.min(x0, b.x);
+            y0 = Math.min(y0, b.y);
+            x1 = Math.max(x1, b.x + b.cx);
+            y1 = Math.max(y1, b.y + b.cy);
+        }
+        return { x: x0, y: y0, cx: Math.max(1, x1 - x0), cy: Math.max(1, y1 - y0) };
     };
 
     let nextId = options.firstId ?? 2;

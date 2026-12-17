@@ -56,6 +56,13 @@ describe('background', () => {
         expect(attr(r.xml, 'name')).toEqual(['rect 2']);
     });
 
+    it('sets no slide background for a translucent covering rect, and still draws the rect', () => {
+        const r = run('<rect fill="#2563eb80" height="100" width="200" x="0" y="0"/>');
+        expect(r.background).toBeUndefined();
+        expect(attr(r.xml, 'name')).toEqual(['background']);
+        expect(r.xml).toContain('<a:alpha val="50196"/>');
+    });
+
     it('has no background when the covering rect has no fill', () => {
         const r = run('<rect fill="none" stroke="#000" height="100" width="200" x="0" y="0"/>');
         expect(r.background).toBeUndefined();
@@ -796,9 +803,9 @@ describe('paint', () => {
         expect(xml).toContain('<a:alpha val="12549"/>');
     });
 
-    it('keeps a fully opaque 8-digit color solid and still rejects other hex lengths', () => {
-        const opaque = run('<rect x="0" y="0" width="9" height="9" fill="#11223344"/>');
-        expect(opaque.xml).toContain('val="112233"');
+    it('reads the alpha of every digit pair, keeps #rrggbbff solid and still rejects other hex lengths', () => {
+        const faint = run('<rect x="0" y="0" width="9" height="9" fill="#11223344"/>');
+        expect(faint.xml).toContain('<a:srgbClr val="112233"><a:alpha val="26667"/></a:srgbClr>');
         const opaqueFf = run('<rect x="0" y="0" width="9" height="9" fill="#112233ff"/>');
         expect(opaqueFf.xml).toContain('<a:solidFill><a:srgbClr val="112233"/></a:solidFill>');
         const bad = run('<rect x="0" y="0" width="9" height="9" fill="#12345" stroke="#000"/>');
@@ -1448,6 +1455,22 @@ describe('caption clip', () => {
         );
         // Scale 2: the first dot spans 94..106 on a clip that ends at 120; the second sits at 200.
         expect(names(r.xml)).toEqual(['circle 2']);
+    });
+
+    it('hands a link no relationship for an icon the clip drops', () => {
+        const calls: string[] = [];
+        const linkRel = (url: string): string => {
+            calls.push(url);
+            return `rId${calls.length + 1}`;
+        };
+        const body = (inner: string): string =>
+            `<a href="https://example.com/x"><g data-layer="caption-clip" clip-path="url(#cc)"><clipPath id="cc"><rect x="0" y="0" width="60" height="20"/></clipPath>${inner}</g></a>`;
+        const dropped = run(body(icon(80)), { linkRel });
+        expect(names(dropped.xml)).toEqual([]);
+        expect(calls).toEqual([]);
+        const kept = run(body(icon(20)), { linkRel });
+        expect(names(kept.xml)).toEqual(['caption-clip:icon', 'path 3', 'circle 4']);
+        expect(calls).toEqual(['https://example.com/x']);
     });
 
     it('does not clip shapes outside a caption clip', () => {
