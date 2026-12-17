@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-17 22:35 UTC. PRs 1, 2, 3 and 11 merged by root. PR 13 (#444) waits for the Owner (C3), PR 14 (#446) on it; PR 9 building; PRs 12 and 4 starting. Then 5 to 8 and 10. Owner: not needed, next sitting S1 (the close).
+Status: running, 2026-12-17 23:50 UTC. PRs 1, 2, 3 and 11 merged by root. PR 13 (#444) waits for the Owner (C3), PR 14 (#446) on it; PRs 9 and 12 building; PR 4 starts next, then 5 to 8 and 10. Owner: not needed, next sitting S1 (the close).
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -108,7 +108,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 9 | - | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | - | session_01U87if799DvArVaaRwKpoZg |
 | 10 | - | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | - | |
 | 11 | [#442](https://github.com/lolay/nowline/pull/442) | `feature/m11-window-rules` | `main` | m11.s1 | `[check]` | merged by root, `8a0773d` | session_01U87if6amZ6PbtSLgsEKwLP, archived (D7) |
-| 12 | - | `feature/m12-action-fixes` | `main` (PR 11 merged first) | m12.s1-s3 | `[check]` | - | |
+| 12 | - | `feature/m12-action-fixes` | `main` (PR 11 merged first) | m12.s1-s3 | `[check]` | - | session_01U87if7xfTZPuLEzZYgxrTT |
 | 13 | [#444](https://github.com/lolay/nowline/pull/444) | `feature/m11b-kernel-cli` | `main` (was PR 11's branch) | m11.s2 | `[check]`, floor: package files | ready, restacked onto `main` at `16f950e`; waits for the Owner (C3) | root (D7) |
 | 14 | [#446](https://github.com/lolay/nowline/pull/446) | `feature/m11c-mcp-vscode` | `feature/m11b-kernel-cli` | m11.s3 | `[check]` | ready, at `2cc4b6d`, stacked on PR 13 | root (D7) |
 
@@ -267,14 +267,17 @@ State: done `03b1d11`, PR 14. MCP and VS Code call the shared rules; config valu
 Stacks on m11 until it merges.
 
 #### ⬜ s1 - [exec] r5.f32 Import the format lists into the Action
+State: running session_01U87if7xfTZPuLEzZYgxrTT, since 2026-12-17 23:48 UTC.
 
 `packages/nowline-action/src/inputs.ts:189-194,220-228`: replace the literal format lists with the ones m11 exports. Checks: `make pre-push`.
 
 #### ⬜ s2 - [exec] r5.f9 Pass every value input as one argument
+State: running session_01U87if7xfTZPuLEzZYgxrTT, since 2026-12-17 23:48 UTC.
 
 `packages/nowline-action/src/cli.ts:140`: push `--${input}=${value}` for every value input. Test: `timezone: -05:00` builds `--timezone=-05:00` and renders (exit 0). Checks: `make pre-push`. Changelog `fixed`.
 
 #### ⬜ s3 - [exec] r5.f8 Make markdown blocks single-file
+State: running session_01U87if7xfTZPuLEzZYgxrTT, since 2026-12-17 23:48 UTC.
 
 `packages/nowline-action/src/markdown-mode.ts` (`:190-203`): pass `--no-includes` to every block render, and refuse `include-root` in markdown mode with an input error naming it; the block's stdin path then sits in the markdown file's folder, so logos resolve beside the markdown file as `README.md:356-360` says. Update `action.yml`'s `include-root` and `asset-root` descriptions and `packages/nowline-action/README.md`: markdown blocks are single-file like the embed, and a logo above the markdown file's folder needs `asset-root`. Tests: a block with `include` fails with the include error; `include-root` with markdown mode is refused; a logo beside the markdown file renders. Checks: `make pre-push`. Changelog `changed`: a markdown block that used `include` now fails.
 
