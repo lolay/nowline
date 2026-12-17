@@ -312,7 +312,7 @@ function renderStretchedBar(
         // last on the right.
         const open = {
             left: i.cutLeft !== undefined && i.leadGapFromX === undefined && k === 0,
-            right: i.cutRight !== undefined && k === last,
+            right: i.cutRight !== undefined && i.trailGapToX === undefined && k === last,
         };
         const ends = { left: k === 0 && !open.left, right: k === last && !open.right };
         parts.push(
@@ -336,7 +336,11 @@ function renderStretchedBar(
             parts.push(hatchOverlay(box, i.style, i.waveHatch, idPrefix, ends));
         }
     });
-    if (i.leadGapFromX !== undefined) parts.push(leadGapLine(i, stretches[0].x));
+    if (i.leadGapFromX !== undefined) parts.push(gapLine(i, i.leadGapFromX, stretches[0].x));
+    if (i.trailGapToX !== undefined) {
+        const end = stretches[last];
+        parts.push(gapLine(i, end.x + end.width, i.trailGapToX));
+    }
     for (let k = 0; k < last; k += 1) {
         parts.push(
             tag('line', {
@@ -355,13 +359,16 @@ function renderStretchedBar(
 }
 
 /**
- * The dotted line of a break's gap the start bound lands in, from the cut to
- * the first visible stretch (specs/render-from.md D9).
+ * The dotted line of a break's gap a bound lands in: from the start bound's
+ * cut to the first visible stretch (specs/render-from.md D9), or from the
+ * last visible stretch to the end bound's cut (specs/render-cutoff.md).
  */
-function leadGapLine(i: PositionedItem, toX: number): string {
+function gapLine(i: PositionedItem, fromX: number, toX: number): string {
+    // A cut on the day a stretch ends leaves no gap to draw.
+    if (toX - fromX < 0.01) return '';
     const y = i.box.y + i.box.height;
     return tag('line', {
-        x1: num(i.leadGapFromX ?? toX),
+        x1: num(fromX),
         y1: num(y),
         x2: num(toX),
         y2: num(y),
@@ -379,10 +386,10 @@ function renderItemBar(i: PositionedItem, idPrefix: string): string {
     const shadow = shadowFilterUrl(idPrefix, i.style.shadow);
     const open = {
         left: i.cutLeft !== undefined && i.leadGapFromX === undefined,
-        right: i.cutRight !== undefined,
+        right: i.cutRight !== undefined && i.trailGapToX === undefined,
     };
     const cut = open.left || open.right;
-    if (i.leadGapFromX !== undefined) parts.push(leadGapLine(i, i.box.x));
+    if (i.leadGapFromX !== undefined) parts.push(gapLine(i, i.leadGapFromX, i.box.x));
     parts.push(
         cut
             ? openFrame(
@@ -399,6 +406,7 @@ function renderItemBar(i: PositionedItem, idPrefix: string): string {
                   filter: shadow ?? null,
               }),
     );
+    if (i.trailGapToX !== undefined) parts.push(gapLine(i, i.box.x + i.box.width, i.trailGapToX));
     // Background work's hatch overlay: a second rect right after the bar
     // rect (which stays the item group's first <rect>), under the progress
     // strip, the status dot and the text.
@@ -969,7 +977,7 @@ export function renderItem(
             'data-id': i.id ?? null,
             'data-cut': cutAttr({
                 left: i.cutLeft !== undefined && i.leadGapFromX === undefined,
-                right: i.cutRight !== undefined,
+                right: i.cutRight !== undefined && i.trailGapToX === undefined,
             }),
         },
         parts.join(''),
