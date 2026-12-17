@@ -158,6 +158,7 @@ Locale uses two chains, mirroring the CLI:
 | `nowline.export.fonts.mono` | `""` | `--font-mono` | Mono font for PDF/PNG. Empty falls through to `NOWLINE_FONT_MONO`, then the config file's `font-mono`, then the bundled DejaVu. |
 | `nowline.export.fonts.headless` | `false` | `--headless` | Force the bundled DejaVu fonts for byte-stable output, ignoring `NOWLINE_FONT_*` and the rc fonts. Off falls through to the config file's `headless`. |
 | `nowline.export.png.scale` | `1` | `--scale` | Raster scale factor for PNG export; 1 is the SVG's own pixel size. |
+| `nowline.export.split` | `[]` | `--split` | PDF and PowerPoint only: a list of `YYYY-MM-DD` dates, or one comma-separated string, each the first day of a new piece. The export writes the pieces into one file, each starting a new page or slide at one shared scale; `nowline.preview.from` and `nowline.preview.until` bound the whole set. Empty leaves it unset, so the config file's `split:` applies; `-` exports one piece even when the file sets one. The dates must ascend, `from` must be before the first and `until` on or after the last, and the page size must be fixed, not `content`. Other export formats and the live preview ignore it. |
 | `nowline.export.msproj.start` | `""` | `--start` | MS Project export start date. Empty uses the roadmap's `start:`, else today. |
 
 ## Bundled packages

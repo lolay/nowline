@@ -61,6 +61,13 @@ export interface ParsedArgs {
      */
     until?: string;
     /**
+     * Raw `--split` value: the first day of each new piece of a pdf or pptx
+     * render, `YYYY-MM-DD` dates separated by commas. `"-"` clears the config
+     * file's `split:`. Validated against the format by
+     * `assertExportSettingsValid`.
+     */
+    split?: string;
+    /**
      * IANA timezone name, ISO 8601 offset, `"UTC"`, `"Z"`, or `"local"`.
      * Governs which civil date is "today" when `--now` is omitted.
      * Defaults to the host's local zone when absent.
@@ -301,6 +308,7 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
         now: stringOrUndefined(values.now),
         from: stringOrUndefined(values.from),
         until: stringOrUndefined(values.until),
+        split: stringOrUndefined(values.split),
         timezone: stringOrUndefined(values.timezone),
         noLinks: values['no-links'] === true,
         scale: stringOrUndefined(values.scale),

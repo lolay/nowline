@@ -113,6 +113,38 @@ describe('buildRenderArgs: from', () => {
     });
 });
 
+describe('buildRenderArgs: split', () => {
+    it('passes --split <dates> only when set, after --until', () => {
+        expect(buildRenderArgs({ ...BASE, flags: { split: '2027-05-01,2027-09-01' } })).toEqual([
+            ...HEAD,
+            '--split',
+            '2027-05-01,2027-09-01',
+        ]);
+        expect(buildRenderArgs({ ...BASE, flags: { split: '-' } })).toEqual([
+            ...HEAD,
+            '--split',
+            '-',
+        ]);
+        expect(buildRenderArgs({ ...BASE, flags: { split: '' } })).toEqual(HEAD);
+        expect(
+            buildRenderArgs({ ...BASE, flags: { split: '2027-05-01', until: '2027-12-31' } }),
+        ).toEqual([...HEAD, '--until', '2027-12-31', '--split', '2027-05-01']);
+    });
+
+    it('checkPageInputs refuses it with a format that holds no pages, naming the ones that do', () => {
+        for (const format of ['pdf', 'pptx'] as const) {
+            expect(() => checkPageInputs(format, { split: '2027-05-01' })).not.toThrow();
+        }
+        for (const format of ['svg', 'png', 'html', 'xlsx', 'msproj', 'mermaid', 'json'] as const) {
+            expect(() => checkPageInputs(format, { split: '2027-05-01' })).toThrow(
+                `split applies to pdf and pptx, not ${format}.`,
+            );
+        }
+        expect(() => checkPageInputs('svg', { split: '-' })).not.toThrow();
+        expect(() => checkPageInputs('svg', { split: '' })).not.toThrow();
+    });
+});
+
 describe('buildRenderArgs: until', () => {
     it('passes --until <date> only when set', () => {
         expect(buildRenderArgs({ ...BASE, flags: { until: '2027-06-30' } })).toEqual([
@@ -233,6 +265,7 @@ describeBuilt('page inputs against the CLI', () => {
         'min-text-size',
         'from',
         'until',
+        'split',
     ];
     const CASES: [Format, Record<string, string>][] = [
         ['svg', {}],
@@ -280,6 +313,16 @@ describeBuilt('page inputs against the CLI', () => {
         ['mermaid', { from: '2026-02-01' }],
         ['json', { from: '2026-02-01' }],
         ['xlsx', { from: '-' }],
+        ['pdf', { split: '2026-01-12' }],
+        ['pdf', { split: '2026-01-12,2026-01-14' }],
+        ['pptx', { split: '2026-01-12' }],
+        ['svg', { split: '2026-01-12' }],
+        ['png', { split: '2026-01-12' }],
+        ['html', { split: '2026-01-12' }],
+        ['xlsx', { split: '2026-01-12' }],
+        ['msproj', { split: '2026-01-12' }],
+        ['json', { split: '2026-01-12' }],
+        ['svg', { split: '-' }],
     ];
 
     it.each(CASES)('agrees with the CLI on %s %j', (format, flags) => {

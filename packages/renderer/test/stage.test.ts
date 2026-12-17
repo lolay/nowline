@@ -166,6 +166,7 @@ describe('stageRoadmap', () => {
             nonWorking: undefined,
             until: undefined,
             from: undefined,
+            pixelsPerDay: undefined,
         });
     });
 
@@ -189,6 +190,7 @@ describe('stageRoadmap', () => {
             nonWorking: 'show',
             until: undefined,
             from: undefined,
+            pixelsPerDay: undefined,
         });
     });
 

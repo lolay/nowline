@@ -92,6 +92,15 @@ RENDER OPTIONS
                           whole roadmap is scheduled first, so dates stay true.
                           svg, png, pdf, pptx and html only; any other format
                           is an error. Config: until. Use --until - to clear it.
+      --split <dates>     Cut a pdf or pptx render into pieces in one file:
+                          comma-separated dates (YYYY-MM-DD), each the first
+                          day of a new piece, so --split 2027-05-01,2027-09-01
+                          makes the pieces up to April 30, May 1 to August 31,
+                          and September 1 on. Each piece starts a new page or
+                          slide, at one scale. --from and --until bound the
+                          whole set. Needs a fixed --page-size, not content.
+                          pdf and pptx only; any other format is an error.
+                          Config: split. Use --split - to clear it.
       --timezone <zone>   Timezone for the clock-based "today" default.
                           Only consulted when --now is omitted; ignored when --now
                           carries an explicit date or embedded ISO offset.

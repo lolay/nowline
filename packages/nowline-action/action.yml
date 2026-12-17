@@ -53,6 +53,10 @@ inputs:
         description: "Stop a drawn render at a date (--until), YYYY-MM-DD, inclusive: the axis ends there, a bar that runs past it is cut off, and anything that starts later is left out. svg, png, pdf, pptx and html only; any other format fails the run. `-` clears the config file's `until:`. Leave empty to draw the whole roadmap, or follow the config file."
         required: false
         default: ''
+    split:
+        description: "Cut a pdf or pptx render into pieces in one file (--split): comma-separated dates, YYYY-MM-DD, each the first day of a new piece, so `2027-05-01,2027-09-01` makes the pieces up to April 30, May 1 to August 31, and September 1 on. Each piece starts a new page or slide, at one shared scale; `from` and `until` bound the whole set. Needs a fixed `page-size`, not `content`. pdf and pptx only; any other format fails the run. `-` clears the config file's `split:`. Leave empty for one piece, or follow the config file."
+        required: false
+        default: ''
     width:
         description: "Maximum canvas width in pixels, an integer of at least 320 (--width). Leave empty to fit the content."
         required: false

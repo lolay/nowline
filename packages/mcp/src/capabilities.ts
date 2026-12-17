@@ -1,4 +1,4 @@
-import { WINDOW_FORMATS } from '@nowline/export';
+import { SPLIT_FORMATS, WINDOW_FORMATS } from '@nowline/export';
 import {
     MIN_TEXT_SIZE_RANGE_PT,
     PAGE_FLOOR_PT,
@@ -17,6 +17,8 @@ import { THEME_NAMES } from '@nowline/layout';
 //   - templates: @nowline/core TEMPLATE_NAMES
 //   - untilFormats, fromFormats: WINDOW_FORMATS from @nowline/export (the drawn
 //     formats; `from` and `until` share the list)
+//   - splitFormats: SPLIT_FORMATS from @nowline/export (the formats that hold
+//     pages: pdf and pptx)
 //   - pageSizes, margins: @nowline/export-core's presets and named margins
 //     (specs/paged-export.md D5), with the free forms spelled as patterns
 //   - pages: @nowline/config's `pdf.pages` values (D8)
@@ -32,6 +34,8 @@ export interface ServerCapabilities {
     untilFormats: readonly string[];
     /** The formats `from` (start a render at a date) applies to; the others refuse it. */
     fromFormats: readonly string[];
+    /** The formats `split` (cut an export into pieces in one file) applies to; the others refuse it. */
+    splitFormats: readonly string[];
     templates: readonly string[];
     /** `pdf.pageSize` and `pptx.pageSize`: the names, then the free forms as patterns. */
     pageSizes: { pdf: readonly string[]; pptx: readonly string[] };
@@ -60,6 +64,7 @@ export const CAPABILITIES: ServerCapabilities = {
     formats: ['svg', 'png', 'pdf', 'html', 'mermaid', 'xlsx', 'pptx', 'msproj', 'json'],
     untilFormats: WINDOW_FORMATS,
     fromFormats: WINDOW_FORMATS,
+    splitFormats: SPLIT_FORMATS,
     templates: ['minimal', 'teams', 'product', 'showcase'],
     pageSizes: {
         pdf: [...presetNames(), 'content', '<W>x<H><unit>'],

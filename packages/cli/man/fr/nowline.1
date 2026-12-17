@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:080803de698dcde620676b8d9ba320e36346fd5b159934a04dd2924da1a12d8f
+.\" translated-from: nowline.1 sha256:011cda9832283671127d418aaaaf9aadff408a29b445ab1be275df60df7c9486
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -20,6 +20,7 @@
 .Op Fl -now Ar date
 .Op Fl -from Ar date
 .Op Fl -until Ar date
+.Op Fl -split Ar dates
 .Op Fl -timezone Ar fuseau
 .Op Ar options
 .Ar entrée
@@ -409,6 +410,49 @@ Une valeur qui n'est pas une vraie date du calendrier, ou qui précède le débu
 de la feuille de route, se termine par le code 2.
 Indiquez
 .Fl -until Sq -
+pour effacer une valeur du fichier de configuration.
+.It Fl -split Ar dates
+Découpe un rendu en morceaux dans un seul fichier.
+.Ar dates
+sont des dates séparées par des virgules
+.Pq Pa AAAA-MM-JJ ,
+chacune étant le premier jour d'un nouveau morceau, inclus\ : avec
+.Fl -split Sq 2027-05-01,2027-09-01
+les morceaux vont jusqu'au 30 avril, du 1er mai au 31 août, puis à partir du
+1er septembre.
+Ce sont les rendus que produisent séparément
+.Fl -until Sq 2027-04-30 ,
+.Fl -from Sq 2027-05-01
+.Fl -until Sq 2027-08-31
+et
+.Fl -from Sq 2027-09-01 ,
+écrits ensemble\ : chaque morceau commence une nouvelle page ou diapositive, et
+tous partagent une même échelle, si bien qu'une semaine a la même largeur sur
+chaque page.
+.Fl -from
+et
+.Fl -until
+bornent toujours l'ensemble.
+S'applique à
+.Sy pdf
+et
+.Sy pptx\ ;
+avec tout autre format, l'option se termine par le code 2.
+La clé
+.Sy split
+d'un fichier de configuration, une liste de dates ou une seule chaîne séparée
+par des virgules, n'est pas lue pour ces formats.
+Des dates qui ne sont pas de vraies dates du calendrier, qui ne sont pas
+croissantes, ou qui laissent un morceau vide (un
+.Fl -from
+égal ou postérieur à la première date, un
+.Fl -until
+antérieur à la dernière, une date hors de la feuille de route), se terminent
+par le code 2, tout comme
+.Fl -page-size Cm content ,
+qui ne peut pas contenir plusieurs morceaux.
+Indiquez
+.Fl -split Sq -
 pour effacer une valeur du fichier de configuration.
 .It Fl -timezone Ar fuseau
 Fuseau horaire utilisé pour la valeur par défaut «\ aujourd'hui\ »
@@ -911,6 +955,8 @@ par défaut intégrée.
 .Pq Fl -from ,
 .Sy until
 .Pq Fl -until ,
+.Sy split
+.Pq Fl -split ,
 .Sy font-sans
 .Pq Fl -font-sans ,
 .Sy font-mono

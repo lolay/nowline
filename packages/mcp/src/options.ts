@@ -16,11 +16,17 @@ import {
     readConfigKey,
     resolveOptions,
     resolveSurfaceOptions,
+    SPLIT_SPEC,
     SURFACE_OPTION_SPECS,
     type SurfaceOptions,
     UNTIL_SPEC,
 } from '@nowline/config';
-import { WINDOW_FORMATS, windowFormatMessage } from '@nowline/export';
+import {
+    SPLIT_FORMATS,
+    splitFormatMessage,
+    WINDOW_FORMATS,
+    windowFormatMessage,
+} from '@nowline/export';
 import type { PageMargin, PageSize } from '@nowline/export-core';
 import { type NormalizedZone, normalizeZone, type ThemeName, TimezoneError } from '@nowline/layout';
 import { type McpConfigFile, NO_CONFIG_FILE } from './config-file.js';
@@ -140,6 +146,45 @@ export function resolveMcpWindow(
         );
     }
     return { from, until };
+}
+
+/**
+ * Resolve `split`, the dates an export is cut into pieces at
+ * (specs/render-from.md D12): the argument (an array of `YYYY-MM-DD` strings;
+ * an empty array clears the config value) over the config file's `split:`.
+ * Only pdf and pptx take it: an explicit list with another format is an input
+ * error (`--split applies to pdf and pptx, not svg.`), and the config key is
+ * not read for those formats. A content-sized page cannot hold several
+ * pieces. The order of the dates, and `from` and `until` beside them, are the
+ * kernel's checks (`SplitError`). Undefined when unset.
+ */
+export function resolveMcpSplit(
+    format: string,
+    args: { split?: readonly string[] },
+    page: McpPageOptions = {},
+    file: McpConfigFile = NO_CONFIG_FILE,
+): readonly Date[] | undefined {
+    if (!(SPLIT_FORMATS as readonly string[]).includes(format)) {
+        if (args.split !== undefined && args.split.length > 0) {
+            throw new InputRequiredError(splitFormatMessage(format));
+        }
+        return undefined;
+    }
+    const specs = { split: SPLIT_SPEC };
+    const layer: OptionLayer<'split'> = {
+        source: () => ({ kind: 'argument', name: 'split' }),
+        values: { split: args.split },
+    };
+    const { values, errors } = resolveOptions(specs, [layer, rcLayer(file.config, specs)]);
+    const [first] = errors;
+    if (first) throw new InputRequiredError(describeOptionError(first, file.path));
+    const split = values.split ?? undefined;
+    if (split && page.pageSize?.kind === 'content') {
+        throw new InputRequiredError(
+            `split needs a fixed page size, not ${format}.pageSize "content".`,
+        );
+    }
+    return split;
 }
 
 function isoDay(date: Date): string {

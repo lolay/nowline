@@ -2,7 +2,7 @@
 // CLI run is built from. Kept free of the `vscode` module so both are unit
 // tested (specs/ide.md § Export to other formats).
 
-import { WINDOW_FORMATS } from '@nowline/export';
+import { SPLIT_FORMATS, WINDOW_FORMATS } from '@nowline/export';
 import { type ResolvedRenderOptions, resolveExportWidth } from '../preview/option-resolver.js';
 import type { ExportSettings, PdfPages } from './export-options.js';
 
@@ -158,6 +158,12 @@ export function buildCliArgs(
         else if (options.fromCleared) args.push('--from', '-');
         if (until) args.push('--until', until.toISOString().slice(0, 10));
         else if (options.untilCleared) args.push('--until', '-');
+    }
+    // Only when the setting is set (the CLI reads the config file's `split:`
+    // itself), and for the formats that hold pages: the CLI refuses it for the
+    // others, and a CLI older than `--split` rejects an unknown flag.
+    if (settings.split && (SPLIT_FORMATS as readonly string[]).includes(target.format)) {
+        args.push('--split', settings.split);
     }
     // Width cap (deliberate export setting; not preview-coupled). `0`/unset
     // omits the flag so the CLI fits the canvas to its content.

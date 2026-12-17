@@ -77,6 +77,14 @@ export interface LayoutOptions {
      * after the axis's end, `StartBoundAfterEndError`.
      */
     from?: Date;
+    /**
+     * Fix the chart's density, in px per day, instead of fitting it to the
+     * content or to `width`. A render with this set draws a week as
+     * wide as any other render given the same value; the pieces of a `split`
+     * share one (specs/render-from.md D12). Unset (the default), the density
+     * is the scale's natural one, shrunk to fit `width`.
+     */
+    pixelsPerDay?: number;
 }
 
 // The cut's errors live with the cut (`phases/cut.ts`), which the embed's

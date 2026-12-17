@@ -226,6 +226,8 @@ Slides get the higher floor because they're read across a room and pasted into d
 
 **With `--until`** (m4.21, [`render-cutoff.md`](./render-cutoff.md) D6): `planPages` and `paginate` read the cut model as they read any model, so nothing here changes. A narrower model raises the width fit k, so paged PDF and pptx draw larger text and reach the width-limited notice less often; the corpus test checks that k never falls. Each page draws the cut line over its own slice of the chart, and a break inside a bar's row never meets the cut, since the cut is vertical and the breaks are horizontal.
 
+**With `--split`** (m4.23, [`render-from.md`](./render-from.md) D11 and D12): each piece is staged and laid out as its own window, planned on its own, and then every piece takes the smallest scale any of them needs, so one `k` holds across the pieces' pages as it does across one piece's. A piece starts a new page or slide even when it fits the page above it, and a tall piece still pages between lanes within itself, at the shared `k`'s page height. The pieces also share one pixels-per-day in layout (a `LayoutOptions.pixelsPerDay` input the kernel sets, from the longest piece's fit to `--width`), so a week is the same width on every page and each page is as wide as its own window. The widest piece sets the page's orientation. A content-sized page holds one piece and refuses several. With one piece (no `--split`) the plan is the single-window one above, byte for byte.
+
 One k for every page, so dates line up. Pages share the model's x coordinates; only y differs.
 
 **What repeats on every page** (the head band is everything above the first lane, the foot band everything below the last lane that isn't footnotes):

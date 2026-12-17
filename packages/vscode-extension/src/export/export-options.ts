@@ -30,7 +30,9 @@ import {
     pageOptionSpecs,
     rcLayer,
     resolveOptions,
+    SPLIT_SPEC,
 } from '@nowline/config';
+import { SPLIT_FORMATS } from '@nowline/export';
 import type { PageMargin, PageSize, PdfOrientation } from '@nowline/export-core';
 
 /** `nowline.export.pdf.pages`: one page, or `auto` to split a tall roadmap. */
@@ -62,6 +64,12 @@ export interface ExportSettings {
     headlessFonts?: boolean;
     pngScale?: number;
     msprojStart?: string;
+    /**
+     * The dates a PDF or PowerPoint export is cut into pieces at, as the
+     * comma-separated string the CLI's `--split` takes (an array setting is
+     * joined); `undefined` when empty or untouched.
+     */
+    split?: string;
     /** Canvas-width cap in px. `0` leaves it unset, so the canvas fits its content. */
     width: number;
 }
@@ -115,8 +123,18 @@ export function readExportSettings(inspect: SettingInspector): ExportSettings {
         headlessFonts: explicit<boolean>('fonts.headless'),
         pngScale: explicit<number>('png.scale'),
         msprojStart: explicit<string>('msproj.start'),
+        split: splitSetting(explicit<string | readonly string[]>('split')),
         width: explicit<number>('width') ?? 0,
     };
+}
+
+/**
+ * `nowline.export.split` as one comma-separated string: the setting is an
+ * array of dates or one string, and empty (`""`, `[]`) means unset.
+ */
+function splitSetting(raw: string | readonly string[] | undefined): string | undefined {
+    const text = Array.isArray(raw) ? raw.join(',') : raw;
+    return typeof text === 'string' && text.trim() !== '' ? text : undefined;
 }
 
 // ---- Resolution -------------------------------------------------------------
@@ -160,6 +178,11 @@ export interface ResolvedExportOptions {
     useSystemFonts: boolean;
     /** The rc `format`, as written; the format picker pre-selects it. */
     defaultFormat?: string;
+    /**
+     * `nowline.export.split` over the rc's `split:` (read by {@link splitFor},
+     * for PDF and PowerPoint only): the first day of each new piece.
+     */
+    split?: readonly Date[];
     /** Values that were rejected and replaced by the default; the export still runs. */
     problems: ExportOptionProblem[];
 }
@@ -197,6 +220,7 @@ const EXPORT_SPECS = {
     headless: EXPORT_OPTION_SPECS.headless,
     useSystemFonts: EXPORT_OPTION_SPECS.useSystemFonts,
     format: EXPORT_OPTION_SPECS.format,
+    split: SPLIT_SPEC,
 };
 type ExportKey = keyof typeof EXPORT_SPECS;
 
@@ -217,6 +241,7 @@ const SETTING_NAMES: Readonly<Record<ExportKey, string | undefined>> = {
     headless: 'nowline.export.fonts.headless',
     useSystemFonts: undefined,
     format: undefined,
+    split: 'nowline.export.split',
 };
 
 /** An empty string is the setting's "unset", as it is for the CLI's flags. */
@@ -240,6 +265,7 @@ function settingLayer(settings: ExportSettings): OptionLayer<ExportKey> {
             fontMono: filled(settings.fontMono),
             // A switch is on or left to the rc, as a flag is.
             headless: settings.headlessFonts || undefined,
+            split: filled(settings.split),
         },
     };
 }
@@ -316,6 +342,8 @@ export function resolveExportOptions(ctx: ResolveExportContext): ResolvedExportO
         headless: values.headless ?? false,
         useSystemFonts: values.useSystemFonts ?? false,
         defaultFormat: values.format,
+        // `-` (null) clears the file's value, as `--split -` does.
+        split: values.split ?? undefined,
         problems: errors.map((error) => problemFor(error, ctx.rcPath)),
     };
 }
@@ -345,4 +373,16 @@ export function pageOptionsFor(
         };
     }
     return {};
+}
+
+/**
+ * The dates an export to `format` is cut at: only PDF and PowerPoint hold
+ * pages, and the config file's `split:` is not read for the others, so a
+ * project can set it and still export SVG.
+ */
+export function splitFor(
+    options: Pick<ResolvedExportOptions, 'split'>,
+    format: string,
+): readonly Date[] | undefined {
+    return (SPLIT_FORMATS as readonly string[]).includes(format) ? options.split : undefined;
 }

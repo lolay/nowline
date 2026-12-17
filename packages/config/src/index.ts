@@ -18,6 +18,7 @@ export {
     type PdfOrientation,
     type PdfPages,
     pageOptionSpecs,
+    SPLIT_SPEC,
     UNTIL_SPEC,
 } from './export-options.js';
 export {

@@ -190,6 +190,9 @@ export function readFlagInputs(repoRoot: string): FlagValues {
 const WINDOW_FORMATS: readonly string[] = ['svg', 'png', 'pdf', 'pptx', 'html'];
 const WINDOW_FORMATS_TEXT = 'svg, png, pdf, pptx and html';
 
+/** The formats `split` applies to (the kernel's `SPLIT_FORMATS`: the ones that hold pages). */
+const SPLIT_FORMATS: readonly string[] = ['pdf', 'pptx'];
+
 const PAGE_INPUT_FORMATS: Readonly<Record<string, string>> = {
     'page-size': 'pdf and pptx',
     orientation: 'pdf',
@@ -217,6 +220,12 @@ export function checkPageInputs(format: Format, flags: FlagValues): void {
         if (given(input) && flags[input] !== '-' && !WINDOW_FORMATS.includes(format)) {
             throw new Error(`${input} applies to ${WINDOW_FORMATS_TEXT}, not ${format}.`);
         }
+    }
+    // `split` cuts pages: a date list with a format that holds none is an error,
+    // as in the CLI. The dates themselves, and how they sit beside `from` and
+    // `until`, are the CLI's.
+    if (given('split') && flags.split !== '-' && !SPLIT_FORMATS.includes(format)) {
+        throw new Error(`split applies to pdf and pptx, not ${format}.`);
     }
     if (format === 'pptx' && given('orientation')) {
         throw new Error(
