@@ -3,7 +3,7 @@
 Source: lolay/nowline#437, register specs/reviews/2026-12-17-r5-incremental-findings.md at 61fa79b
 Order: decisions, then fixes in the issue's order, then the carried r1.f14 and r4.f1
 Asks: an item that involves rendering gets a before and after example image (Owner, at r5.f22)
-Status: 8 of 16 recorded; next r5.f4
+Status: 9 of 16 recorded; next r5.f5
 
 ## r5.f10 A draft's green CI gate can satisfy the required check after Ready for review
 Kind: decision
@@ -44,7 +44,7 @@ Outcome: fix
 
 ## r5.f4 MCP Apps preview drops the config file's theme and width
 Kind: fix
-Outcome: pending
+Outcome: fix
 
 ## r5.f5 MCP prompts and the cheatsheet name tools removed in #388
 Kind: fix
