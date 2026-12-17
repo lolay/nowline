@@ -175,6 +175,22 @@ export async function buildInputs(fixture: GateFixture): Promise<RenderInputs> {
         fonts: await canonicalFonts(),
         pngScale: GATE_PNG_SCALE,
         ...(fixture.pages ? { pages: fixture.pages } : {}),
+        ...windowInputs(fixture),
+    };
+}
+
+/** The UTC midnight of a `YYYY-MM-DD` gate date. */
+function gateDay(iso: string): Date {
+    const [y, m, d] = iso.split('-').map((n) => Number.parseInt(n, 10));
+    return new Date(Date.UTC(y, m - 1, d));
+}
+
+/** The fixture's `from`, `until` and `split` as render inputs (none when it has none). */
+export function windowInputs(fixture: GateFixture): Pick<RenderInputs, 'from' | 'until' | 'split'> {
+    return {
+        ...(fixture.from ? { from: gateDay(fixture.from) } : {}),
+        ...(fixture.until ? { until: gateDay(fixture.until) } : {}),
+        ...(fixture.split ? { split: fixture.split.map(gateDay) } : {}),
     };
 }
 

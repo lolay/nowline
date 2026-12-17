@@ -213,6 +213,19 @@ stays `<id>:<format>`: `platform-2026-paged:pdf` (one page, which must equal
 (several pages), and `paged-lane-break:pptx` (a lane broken across slides).
 pptx runs in all three legs, PDF in the two Node legs.
 
+**Windowed cells** (r5.f51). A fixture may carry `from`, `until` and `split` (UTC
+days; the CLI's `--from`, `--until` and `--split`), so a cut is pinned by bytes
+in every leg that runs it: `cutoff-crossings-until:svg` (a right cut),
+`start-bound-crossings-from:svg` (a left cut), and
+`start-bound-crossings-split:pdf` and `:pptx` (a split whose date crosses items
+on both sides). The `from` and `until` dates are the ones
+`scripts/lib/render-manifest.mjs` gives the gallery (`gate-guards.test.ts`
+checks it); the manifest has no split, so that date is the left cut's. These run in the two Node legs; a browser golden waits for the
+browser leg's own run. The layout snapshots pin the same three cuts, plus
+`cut-gap-crossings` (a left bound inside a break's gap), as
+`cutoff-crossings-until`, `start-bound-crossings-from` and
+`cut-gap-crossings-from` under `packages/integration-tests/test/__snapshots__/`.
+
 The goldens live in
 `packages/integration-tests/determinism/hashes.json`, checked in and bumped
 only as a deliberate, reviewed act on a toolchain-version change
