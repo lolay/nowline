@@ -28,6 +28,12 @@ export interface SizingInput {
     natural: { w: number; h: number } | null;
     /** The iframe's content width. */
     width: number;
+    /**
+     * Height of what sits under the diagram (the strip), 0 when there is none.
+     * The floor and the aspect describe the diagram's area; the strip is added
+     * to them, and counts against the host's limit.
+     */
+    chrome?: number;
 }
 
 /**
@@ -48,21 +54,23 @@ export function fillHeight(host: HostSizing): number | null {
 /**
  * The height to report: fill the space a pane or fullscreen gives; otherwise
  * the diagram at the view's width (`width × h ÷ w`), never below the open-menu
- * floor and never above the host's limit.
+ * floor and never above the host's limit, plus the strip under it.
  */
-export function desiredHeight({ host, natural, width }: SizingInput): number {
+export function desiredHeight({ host, natural, width, chrome = 0 }: SizingInput): number {
     const fill = fillHeight(host);
     if (fill !== null) return Math.max(fill, 1);
 
     const limit = host.containerDimensions?.maxHeight;
+    // The diagram's area: never below the floor, whatever the host's limit.
     const cap = Math.max(
-        typeof limit === 'number' && limit > 0 ? Math.round(limit) : DEFAULT_MAX_HEIGHT_PX,
+        (typeof limit === 'number' && limit > 0 ? Math.round(limit) : DEFAULT_MAX_HEIGHT_PX) -
+            chrome,
         MIN_HEIGHT_PX,
     );
     if (!natural || width <= 0) {
         // Pre-paint, or a diagnostics-only state: a modest non-zero height.
-        return Math.min(Math.max(PREPAINT_HEIGHT_PX, MIN_HEIGHT_PX), cap);
+        return Math.min(Math.max(PREPAINT_HEIGHT_PX, MIN_HEIGHT_PX), cap) + chrome;
     }
     const fit = Math.ceil(natural.h * (width / natural.w));
-    return Math.min(Math.max(fit, MIN_HEIGHT_PX), cap);
+    return Math.min(Math.max(fit, MIN_HEIGHT_PX), cap) + chrome;
 }

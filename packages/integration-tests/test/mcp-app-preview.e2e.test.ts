@@ -32,6 +32,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // never resolves a sibling package's dist across the project graph.
 let PREVIEW_HTML: string;
 let bridgeBundle: string;
+// The lean result the server returns, with the strip's actions, built by the
+// real `previewActions` so the test can't drift from what the server lists.
+let LEAN_WITH_ACTIONS: string;
+let STRIP_ACTIONS: { id: string; kind: string; href?: string }[];
 
 // Mirror the sizing constants in packages/mcp/src/ui/sizing.ts.
 const MIN_HEIGHT_PX = 240;
@@ -95,6 +99,18 @@ interface WidgetResult {
     rootWidth: number;
     viewBox: { w: number; h: number } | null;
     reportedHeights: number[];
+    rootHeight: number;
+    strip: {
+        shown: boolean;
+        height: number;
+        top: number;
+        /** The visible actions, left to right: `data-action` and visible text. */
+        items: { id: string; text: string; slot: string; href: string | null }[];
+        overflows: boolean;
+    };
+    displayModeRequests: string[];
+    openedLinks: string[];
+    appCapabilities: { availableDisplayModes?: string[] } | undefined;
     /** Lowest edge of the open More menu and its Non-working list; 0 unless `openMenu`. */
     menuBottom: number;
     errors: string[];
@@ -104,6 +120,10 @@ interface RenderWidgetOptions {
     csp: string | null;
     containerDimensions: { height?: number; maxHeight?: number; maxWidth?: number } | null;
     displayMode?: 'inline' | 'fullscreen';
+    /** The modes the host offers; omitted, the host says nothing. */
+    availableDisplayModes?: ('inline' | 'fullscreen')[];
+    /** Press one of the strip's actions after the first paint. */
+    press?: 'expand' | 'nowline';
     /** Pushed to the host context after the first paint (a pane opening, fullscreen). */
     afterPaint?: HostContextChange;
     /** Open the More menu and its deepest option list before measuring. */
@@ -127,6 +147,12 @@ beforeAll(async () => {
     const previewUrl = new URL('../../mcp/dist/preview-html.js', import.meta.url);
     const { previewHtml } = (await import(previewUrl.href)) as { previewHtml: () => string };
     PREVIEW_HTML = previewHtml();
+    const actionsUrl = new URL('../../mcp/dist/preview-actions.js', import.meta.url);
+    const { previewActions } = (await import(actionsUrl.href)) as {
+        previewActions: (source: string) => typeof STRIP_ACTIONS;
+    };
+    STRIP_ACTIONS = previewActions(SOURCE);
+    LEAN_WITH_ACTIONS = JSON.stringify({ ...JSON.parse(LEAN), actions: STRIP_ACTIONS });
 
     const bridgeEntry = path.join(__dirname, 'support/mcp-app-host-bridge.ts');
     const result = await esbuild.build({
@@ -161,6 +187,8 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
         afterPaint,
         frameWidth,
         openMenu = false,
+        availableDisplayModes,
+        press,
     } = options;
     const page = await browser.newPage();
     const errors: string[] = [];
@@ -176,7 +204,7 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
     await page.addScriptTag({ content: bridgeBundle });
 
     await page.evaluate(
-        async ({ html, args: toolArgs, leanPayload: lean, dims, theme, mode, width }) => {
+        async ({ html, args: toolArgs, leanPayload: lean, dims, theme, mode, width, modes }) => {
             const iframe = document.getElementById('f') as HTMLIFrameElement;
             if (width) iframe.style.width = `${width}px`;
             await window.__startNowlineBridge(iframe, {
@@ -185,6 +213,7 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
                 containerDimensions: dims,
                 theme,
                 displayMode: mode,
+                availableDisplayModes: modes,
             });
             iframe.srcdoc = html;
             await window.__awaitNowlineBridge();
@@ -197,9 +226,17 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
             theme: hostTheme,
             mode: displayMode,
             width: frameWidth,
+            modes: availableDisplayModes,
         },
     );
     await page.waitForTimeout(3000);
+    if (press) {
+        const pressed = page.frames().find((fr) => fr !== page.mainFrame());
+        await pressed?.evaluate((id) => {
+            (document.querySelector(`[data-action="${id}"]`) as HTMLElement | null)?.click();
+        }, press);
+        await page.waitForTimeout(800);
+    }
     if (afterPaint) {
         await page.evaluate((change) => window.__setNowlineHostContext(change), afterPaint);
         await page.waitForTimeout(800);
@@ -228,6 +265,29 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
                   rootChildren: root ? root.childElementCount : -1,
                   hasSvg: !!svg,
                   svgHeight: svg ? Math.round(svg.getBoundingClientRect().height) : 0,
+                  rootHeight: root ? Math.round(root.getBoundingClientRect().height) : 0,
+                  strip: (() => {
+                      const el = document.getElementById('nl-strip');
+                      const box = el?.getBoundingClientRect();
+                      const shown = !!el && !el.hidden && !!box && box.height > 0;
+                      return {
+                          shown,
+                          height: shown && box ? Math.round(box.height) : 0,
+                          top: shown && box ? Math.round(box.top) : 0,
+                          items: shown
+                              ? Array.from(el.querySelectorAll<HTMLElement>('[data-action]')).map(
+                                    (a) => ({
+                                        id: a.dataset.action ?? '',
+                                        text: (a.textContent ?? '').trim(),
+                                        slot:
+                                            a.closest('.strip-slot')?.className.split(' ')[1] ?? '',
+                                        href: a.getAttribute('href'),
+                                    }),
+                                )
+                              : [],
+                          overflows: !!el && el.scrollWidth > el.clientWidth,
+                      };
+                  })(),
                   svgTheme: svg?.getAttribute('data-theme') ?? null,
                   rootWidth: root ? Math.round(root.getBoundingClientRect().width) : 0,
                   viewBox:
@@ -239,6 +299,8 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
               rootChildren: -1,
               hasSvg: false,
               svgHeight: 0,
+              rootHeight: 0,
+              strip: { shown: false, height: 0, top: 0, items: [], overflows: false },
               svgTheme: null,
               rootWidth: 0,
               viewBox: null,
@@ -247,8 +309,13 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
         await page.evaluate(() => (window as unknown as { __sizes: { height?: number }[] }).__sizes)
     ).map((s) => s.height ?? 0);
 
+    const host = await page.evaluate(() => ({
+        displayModeRequests: window.__displayModeRequests,
+        openedLinks: window.__openedLinks,
+        appCapabilities: window.__appCapabilities as { availableDisplayModes?: string[] },
+    }));
     await page.close();
-    return { ...dom, reportedHeights, menuBottom, errors };
+    return { ...dom, ...host, reportedHeights, menuBottom, errors };
 }
 
 describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
@@ -385,4 +452,79 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
         expect(back.docHeight).toBeLessThan(760);
         expect(back.docHeight).toBeGreaterThanOrEqual(MIN_HEIGHT_PX);
     }, 90_000);
+
+    describe('the strip under the diagram', () => {
+        const withStrip = (extra: Partial<RenderWidgetOptions> = {}) =>
+            renderWidget({
+                csp: STRICT_CSP,
+                containerDimensions: { maxHeight: 900, maxWidth: 900 },
+                leanPayload: LEAN_WITH_ACTIONS,
+                availableDisplayModes: ['inline', 'fullscreen'],
+                ...extra,
+            });
+
+        it('renders one row under the diagram: Expand centred, the Nowline link right', async () => {
+            const r = await withStrip();
+            expect(r.errors, r.errors.join('\n')).toEqual([]);
+            expect(r.strip.shown).toBe(true);
+            expect(r.strip.items.map((i) => [i.id, i.slot])).toEqual([
+                ['expand', 'center'],
+                ['nowline', 'end'],
+            ]);
+            // The strip sits directly under the diagram and the frame is the
+            // diagram plus the strip, with nothing else added.
+            expect(r.strip.top).toBe(r.rootHeight);
+            expect(r.docHeight).toBe(r.rootHeight + r.strip.height);
+            const want = expectedHeight(r.viewBox!, r.rootWidth, 900 - r.strip.height);
+            expect(Math.abs(r.rootHeight - want)).toBeLessThanOrEqual(2);
+            expect(r.strip.height).toBeGreaterThan(0);
+        }, 60_000);
+
+        it('links to the share link for the current source, opened through the host', async () => {
+            const expected = STRIP_ACTIONS.find((a) => a.id === 'nowline')?.href ?? '';
+            expect(expected).toMatch(/^https:\/\/free\.nowline\.io\/open#text=/);
+            const r = await withStrip({ press: 'nowline' });
+            const link = r.strip.items.find((i) => i.id === 'nowline');
+            expect(link?.href).toBe(expected);
+            expect(link?.text).toContain('Nowline');
+            expect(r.openedLinks).toEqual([expected]);
+        }, 60_000);
+
+        it('Expand asks the host for fullscreen when it offers it, and the view then fills it', async () => {
+            const r = await withStrip({ press: 'expand' });
+            expect(r.displayModeRequests).toEqual(['fullscreen']);
+            expect(r.docHeight).toBe(700);
+            expect(r.rootHeight).toBe(700 - r.strip.height);
+            // In fullscreen the action has done its job: only the link is left.
+            expect(r.strip.items.map((i) => i.id)).toEqual(['nowline']);
+        }, 60_000);
+
+        it('hides Expand when the host does not offer fullscreen, and when it says nothing', async () => {
+            for (const modes of [['inline' as const], undefined]) {
+                const r = await withStrip({ availableDisplayModes: modes });
+                expect(r.strip.items.map((i) => i.id)).toEqual(['nowline']);
+            }
+        }, 60_000);
+
+        it('declares the display modes it lays out for', async () => {
+            const r = await withStrip();
+            expect(r.appCapabilities?.availableDisplayModes).toEqual(['inline', 'fullscreen']);
+        }, 60_000);
+
+        it('fits at 360 px', async () => {
+            const r = await withStrip({ frameWidth: 360 });
+            expect(r.strip.shown).toBe(true);
+            expect(r.strip.overflows).toBe(false);
+            expect(r.strip.items).toHaveLength(2);
+        }, 60_000);
+
+        it('draws no strip when the result lists no actions', async () => {
+            const r = await renderWidget({
+                csp: null,
+                containerDimensions: { maxHeight: 900, maxWidth: 900 },
+            });
+            expect(r.strip.shown).toBe(false);
+            expect(r.docHeight).toBe(r.rootHeight);
+        }, 60_000);
+    });
 });

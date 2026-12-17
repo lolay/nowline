@@ -88,6 +88,7 @@ import {
     NOWLINE_EXTENSIONS,
     realPathAllowingMissing,
 } from './path-guard.js';
+import { previewActions } from './preview-actions.js';
 import { previewHtml } from './preview-html.js';
 import { registerPrompts } from './prompts.js';
 import { REFERENCE_CHEATSHEET } from './reference-cheatsheet.js';
@@ -197,6 +198,7 @@ function leanPreviewBlock(payload: PreviewPayload) {
             locale: payload.locale,
             from: payload.from,
             until: payload.until,
+            actions: previewActions(payload.source),
         }),
     };
 }

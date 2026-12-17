@@ -34,12 +34,14 @@ import {
     type PreviewPayload,
     parsePreviewFromArguments,
     parsePreviewFromContent,
+    parseStripActions,
     toFromDate,
     toNonWorkingOverride,
     toNowOverride,
     toUntilDate,
 } from './payload.js';
 import { desiredHeight, type HostSizing } from './sizing.js';
+import { mountStrip, type StripHandle } from './strip.js';
 
 function readPayload(): PreviewPayload | undefined {
     const el = document.getElementById('nl-preview-data');
@@ -61,6 +63,7 @@ let mountedSource: string | undefined;
 let mountedFrom: string | undefined;
 let mountedUntil: string | undefined;
 let live: LivePreviewHandle | undefined;
+let strip: StripHandle | undefined;
 
 function hostTheme(app: App): 'light' | 'dark' | undefined {
     return app.getHostContext()?.theme;
@@ -70,6 +73,13 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
     const root = document.getElementById('nl-preview-root');
     if (!root || typeof payload.source !== 'string') {
         return;
+    }
+
+    // What the strip offers comes with the result (the arguments carry none), so it
+    // is applied before the idempotent check below skips a repeated source.
+    if (payload.actions !== undefined) {
+        strip?.update(parseStripActions(payload.actions));
+        reportHeight(app);
     }
 
     // Idempotent across the ontoolinput → ontoolresult sequence: the result
@@ -152,6 +162,7 @@ function currentHeight(app: App): number {
         },
         natural: diagramNaturalSize(),
         width: document.documentElement.clientWidth || 0,
+        chrome: strip?.height() ?? 0,
     });
 }
 
@@ -181,6 +192,18 @@ function watchSize(app: App): void {
     if (typeof MutationObserver !== 'undefined') {
         new MutationObserver(trigger).observe(root, { childList: true, subtree: true });
     }
+    // …and keep the strip's palette on the preview's (the shell sets it on the root).
+    const syncMode = (): void => {
+        const mode = root.getAttribute('data-nl-mode');
+        strip?.setMode(mode === 'light' || mode === 'dark' ? mode : undefined);
+    };
+    if (typeof MutationObserver !== 'undefined') {
+        new MutationObserver(syncMode).observe(root, {
+            attributes: true,
+            attributeFilter: ['data-nl-mode'],
+        });
+    }
+    syncMode();
     // …and when the host changes our width.
     if (typeof ResizeObserver !== 'undefined') {
         new ResizeObserver(trigger).observe(root);
@@ -189,11 +212,27 @@ function watchSize(app: App): void {
 
 async function bootstrap(): Promise<void> {
     // autoResize:false — see the sizing block above.
+    // availableDisplayModes: the modes this view lays out for (it fills a pane or
+    // fullscreen, see sizing.ts); the host's own list is in its context.
     const app = new App(
         { name: 'NowlinePreview', version: __MCP_VERSION__ },
-        {},
+        { availableDisplayModes: ['inline', 'fullscreen'] },
         { autoResize: false },
     );
+    const stripEl = document.getElementById('nl-strip');
+    if (stripEl) {
+        strip = mountStrip(stripEl, {
+            openLink: (url) => {
+                if (app.getHostCapabilities()?.openLinks) void app.openLink({ url });
+                else window.open(url, '_blank', 'noopener,noreferrer');
+            },
+            requestDisplayMode: (mode) => {
+                void app.requestDisplayMode({ mode });
+            },
+            availableDisplayModes: () => app.getHostContext()?.availableDisplayModes ?? [],
+            displayMode: () => app.getHostContext()?.displayMode,
+        });
+    }
 
     // Primary path: paint from the LLM's tool arguments the moment they arrive,
     // before the server finishes rendering. Mirrors the official ext-apps examples.
@@ -213,10 +252,12 @@ async function bootstrap(): Promise<void> {
     // Re-report when the host changes our width / available height / theme.
     app.onhostcontextchanged = () => {
         live?.handle.setMode(hostTheme(app) ?? 'system');
+        strip?.refresh();
         reportHeight(app);
     };
 
     await app.connect();
+    strip?.refresh();
     watchSize(app);
     reportHeight(app);
 

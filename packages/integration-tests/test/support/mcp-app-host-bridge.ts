@@ -13,6 +13,8 @@ export interface MountOptions {
     theme?: 'light' | 'dark';
     /** The host context's display mode; defaults to inline. */
     displayMode?: 'inline' | 'fullscreen' | 'pip';
+    /** The modes the host offers; omitted means the host says nothing. */
+    availableDisplayModes?: ('inline' | 'fullscreen' | 'pip')[];
 }
 
 /** What a host context change can carry in these tests. */
@@ -27,6 +29,12 @@ declare global {
         __startNowlineBridge: (iframe: HTMLIFrameElement, options: MountOptions) => Promise<void>;
         __awaitNowlineBridge: () => Promise<void>;
         __setNowlineHostContext: (change: HostContextChange) => void;
+        /** `ui/request-display-mode` requests the widget sent, in order. */
+        __displayModeRequests: string[];
+        /** `ui/open-link` requests the widget sent, in order. */
+        __openedLinks: string[];
+        /** The capabilities the widget declared in `ui/initialize`. */
+        __appCapabilities: unknown;
     }
 }
 
@@ -37,9 +45,14 @@ let activeBridge: AppBridge | undefined;
 let currentContext: Record<string, unknown> = {};
 
 window.__sizes = [];
+window.__displayModeRequests = [];
+window.__openedLinks = [];
 
 window.__startNowlineBridge = async (iframe, options) => {
     window.__sizes = [];
+    window.__displayModeRequests = [];
+    window.__openedLinks = [];
+    window.__appCapabilities = undefined;
 
     // AppBridge.connect() only attaches the transport when `_client` is non-null
     // (see ext-apps app-bridge.ts). A stub is enough for hand-fed tool input/result.
@@ -50,11 +63,15 @@ window.__startNowlineBridge = async (iframe, options) => {
     const hostContext: {
         theme: 'light' | 'dark';
         displayMode: 'inline' | 'fullscreen' | 'pip';
+        availableDisplayModes?: ('inline' | 'fullscreen' | 'pip')[];
         containerDimensions?: { height?: number; maxHeight?: number; maxWidth?: number };
     } = {
         theme: options.theme ?? 'light',
         displayMode: options.displayMode ?? 'inline',
     };
+    if (options.availableDisplayModes) {
+        hostContext.availableDisplayModes = options.availableDisplayModes;
+    }
     if (options.containerDimensions) {
         hostContext.containerDimensions = options.containerDimensions;
     }
@@ -67,6 +84,26 @@ window.__startNowlineBridge = async (iframe, options) => {
     );
 
     activeBridge = bridge;
+    // Grant a request for a mode the host offers: the host context follows it,
+    // as a real host's does, so the widget re-lays out.
+    bridge.onrequestdisplaymode = async ({ mode }) => {
+        window.__displayModeRequests.push(mode);
+        const offered = (currentContext.availableDisplayModes as string[] | undefined) ?? [];
+        if (offered.includes(mode)) {
+            window.__setNowlineHostContext({
+                displayMode: mode,
+                ...(mode === 'fullscreen' ? { containerDimensions: { height: 700 } } : {}),
+            });
+            return { mode };
+        }
+        return {
+            mode: (currentContext.displayMode as 'inline' | 'fullscreen' | 'pip') ?? 'inline',
+        };
+    };
+    bridge.onopenlink = async ({ url }) => {
+        window.__openedLinks.push(url);
+        return {};
+    };
     currentContext = { ...hostContext };
     bridge.addEventListener('sizechange', (params) => {
         window.__sizes.push(params);
@@ -77,6 +114,7 @@ window.__startNowlineBridge = async (iframe, options) => {
 
     initializedPromise = new Promise<void>((resolve, reject) => {
         bridge.addEventListener('initialized', () => {
+            window.__appCapabilities = bridge.getAppCapabilities();
             void bridge
                 .sendToolInput({ arguments: options.args })
                 .then(() =>
