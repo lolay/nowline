@@ -41,7 +41,13 @@ export type OptionSource =
     | { kind: 'flag'; name: string } // --width
     | { kind: 'rc'; key: string } // .nowlinerc width, or pdf.page-size
     | { kind: 'argument'; name: string } // MCP width
-    | { kind: 'setting'; name: string }; // nowline.preview.width
+    | { kind: 'setting'; name: string } // nowline.preview.width
+    | { kind: 'input'; name: string }; // the Action's `until` input
+
+/** How a sentence names a value's source: `config width` for a config key, else the source's own name. */
+export function sourceName(source: OptionSource): string {
+    return source.kind === 'rc' ? `config ${source.key}` : source.name;
+}
 
 /**
  * One source's raw values. Layers are passed highest precedence first. `K`
@@ -260,22 +266,31 @@ export const SURFACE_OPTION_SPECS: Readonly<SurfaceOptionSpecs> = Object.freeze(
  * `null` wins and is parsed; lower layers are never read for it, so a bad
  * value below a valid one is not reported. A bad winning value is reported
  * and the option is left unset. Errors follow the table's key order.
+ * `sources` holds the winning layer's source for each key a layer set (a
+ * bad value included), so a surface can name where a value came from.
  */
 export function resolveOptions<S extends OptionSpecTable<S>>(
     specs: S,
     layers: readonly OptionLayer<OptionKeyOf<S>>[],
-): { values: OptionValues<S>; errors: OptionError<OptionKeyOf<S>>[] } {
+): {
+    values: OptionValues<S>;
+    errors: OptionError<OptionKeyOf<S>>[];
+    sources: Partial<Record<OptionKeyOf<S>, OptionSource>>;
+} {
     const values: OptionValues<S> = {};
     const errors: OptionError<OptionKeyOf<S>>[] = [];
+    const sources: Partial<Record<OptionKeyOf<S>, OptionSource>> = {};
     for (const key of Object.keys(specs) as OptionKeyOf<S>[]) {
         const layer = layers.find((candidate) => isGiven(candidate.values[key]));
         if (!layer) continue;
         const raw = layer.values[key];
+        const source = layer.source(key);
+        sources[key] = source;
         const parsed = specs[key].parse(raw);
         if (!parsed.ok) {
             const error: OptionError<OptionKeyOf<S>> = {
                 key,
-                source: layer.source(key),
+                source,
                 raw,
                 detail: parsed.detail,
             };
@@ -285,7 +300,7 @@ export function resolveOptions<S extends OptionSpecTable<S>>(
             values[key] = parsed.value as OptionValues<S>[OptionKeyOf<S>];
         }
     }
-    return { values, errors };
+    return { values, errors, sources };
 }
 
 /**

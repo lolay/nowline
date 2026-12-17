@@ -857,7 +857,6 @@ describe('--split', () => {
 
     describe('with a content page size', () => {
         it.each(PAGED)('is refused with %s, by flag or by the format block', (format) => {
-            const message = 'nowline: --split needs a fixed page size, not --page-size content.';
             expect(
                 failure(() =>
                     resolve([
@@ -867,17 +866,65 @@ describe('--split', () => {
                         'content',
                     ]).assertExportSettingsValid(format),
                 ),
-            ).toBe(message);
+            ).toBe('nowline: --split needs a fixed page size, not --page-size content.');
             expect(
                 failure(() =>
                     resolve(['--split', '2027-05-01'], {
                         [format]: { 'page-size': 'content' },
                     }).assertExportSettingsValid(format),
                 ),
-            ).toBe(message);
+            ).toBe(
+                `nowline: --split needs a fixed page size, not config ${format}.page-size content.`,
+            );
+            expect(
+                failure(() =>
+                    resolve(['--page-size', 'content'], {
+                        split: ['2027-05-01'],
+                    }).assertExportSettingsValid(format),
+                ),
+            ).toBe('nowline: config split needs a fixed page size, not --page-size content.');
             expect(() =>
                 resolve(['--page-size', 'content']).assertExportSettingsValid(format),
             ).not.toThrow();
         });
+    });
+});
+
+describe('windowSources', () => {
+    it('names a flag by its flag and a config value by its key', () => {
+        const options = resolve(['--from', '2027-05-01', '--page-size', 'content'], {
+            until: '2027-09-01',
+            split: ['2027-06-01'],
+            pdf: { 'page-size': 'a4' },
+        });
+        expect(options.windowSources('pdf')).toStrictEqual({
+            from: { kind: 'flag', name: '--from' },
+            until: { kind: 'rc', key: 'until' },
+            split: { kind: 'rc', key: 'split' },
+            pageSize: { kind: 'flag', name: '--page-size' },
+        });
+    });
+
+    it('takes the page size from the format block the render uses', () => {
+        const options = resolve([], {
+            pdf: { 'page-size': 'content' },
+            pptx: { 'page-size': 'a4' },
+        });
+        expect(options.windowSources('pdf').pageSize).toStrictEqual({
+            kind: 'rc',
+            key: 'pdf.page-size',
+        });
+        expect(options.windowSources('pptx').pageSize).toStrictEqual({
+            kind: 'rc',
+            key: 'pptx.page-size',
+        });
+    });
+
+    it('leaves out a value no layer set, and the page size of a format that holds no pages', () => {
+        const options = resolve(['--until', '2027-09-01']);
+        expect(options.windowSources('pdf')).toStrictEqual({
+            until: { kind: 'flag', name: '--until' },
+        });
+        expect(resolve([], { pdf: { 'page-size': 'a4' } }).windowSources('svg')).toStrictEqual({});
     });
 });
