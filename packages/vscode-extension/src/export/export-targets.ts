@@ -151,8 +151,14 @@ export function buildCliArgs(
     // others, and a CLI older than the cutoff or the start bound rejects an
     // unknown flag.
     const drawn = (WINDOW_FORMATS as readonly string[]).includes(target.format);
-    if (from && drawn) args.push('--from', from.toISOString().slice(0, 10));
-    if (until && drawn) args.push('--until', until.toISOString().slice(0, 10));
+    // A bound the reader cleared in the preview is `-`: the CLI would otherwise
+    // read the config file's own and draw what the preview does not.
+    if (drawn) {
+        if (from) args.push('--from', from.toISOString().slice(0, 10));
+        else if (options.fromCleared) args.push('--from', '-');
+        if (until) args.push('--until', until.toISOString().slice(0, 10));
+        else if (options.untilCleared) args.push('--until', '-');
+    }
     // Width cap (deliberate export setting; not preview-coupled). `0`/unset
     // omits the flag so the CLI fits the canvas to its content.
     const width = resolveExportWidth(settings.width);

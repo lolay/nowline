@@ -249,6 +249,16 @@ export const PREVIEW_SHELL_CSS = `
     font-size: 0.88em;
     padding: 3px 6px;
 }
+/* A From / Until row whose date the layout refused (From after Until, From
+   past the roadmap's end, Until before its start): the row reads as an error
+   while the last good diagram stays under the diagnostics. */
+.nl-preview-root .window-row.invalid .more-label,
+.nl-preview-root .window-row.invalid .more-sub-toggle {
+    color: var(--nl-preview-error);
+}
+.nl-preview-root .window-row.invalid .more-sub-toggle {
+    box-shadow: inset 0 0 0 1px var(--nl-preview-error);
+}
 .nl-preview-root .more-sub-menu {
     position: absolute; top: calc(100% + 2px); left: 0;
     list-style: none; padding: 4px;
