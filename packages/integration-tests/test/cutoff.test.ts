@@ -175,12 +175,15 @@ function walk(model: PositionedRoadmap): Walk {
 /**
  * How far line 1 of a clipped bar's in-bar caption runs into the status dot
  * and the gap it keeps, or undefined when it clears it (or there is nothing
- * to check: the bar isn't clipped, its caption is spilled, or it draws no dot
- * inside). Placement keeps line 1 clear of the dot; the cut refits it to the
+ * to check: the bar isn't clipped, its caption is spilled or sliced by the cut
+ * (D12: it runs under the dot, and the clip hides what the cut takes), or it
+ * draws no dot inside). Placement keeps line 1 clear of the dot; the cut refits it to the
  * visible width.
  */
 function captionDotOverlap(i: PositionedItem): number | undefined {
-    if (!i.cutRight || i.textSpills || i.statusHidden || i.dotSpills) return undefined;
+    if (!i.cutRight || i.textSpills || i.captionCut || i.statusHidden || i.dotSpills) {
+        return undefined;
+    }
     const bar = i.stretches?.[0] ?? i.box;
     const was = i.cutRight.stretches?.[0].width ?? i.cutRight.width;
     if (bar.width >= was - TOLERANCE_PX || bar.width < MIN_BAR_WIDTH_FOR_DOT_PX) return undefined;

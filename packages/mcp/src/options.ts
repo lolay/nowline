@@ -139,13 +139,28 @@ export function resolveMcpWindow(
     const from = values.from ?? undefined;
     const until = values.until ?? undefined;
     if (from && until && from > until) {
-        const name = (key: 'from' | 'until') =>
-            args[key] !== undefined && args[key] !== '-' ? `--${key}` : `config ${key}`;
+        const names = windowBoundNames(args);
         throw new InputRequiredError(
-            `${name('from')} ${isoDay(from)} is after ${name('until')} ${isoDay(until)}`,
+            `${names.from} ${isoDay(from)} is after ${names.until} ${isoDay(until)}`,
         );
     }
     return { from, until };
+}
+
+/**
+ * How a window error names `from` and `until`: `--from` for a value the call
+ * gave, `config from` for one read from the config file (an omitted argument,
+ * or `-`, which clears the file's value, leaves none to name), as the CLI
+ * names them. Used for the orders `resolveMcpWindow` checks and for the
+ * errors the kernel throws once it has the axis.
+ */
+export function windowBoundNames(args: { from?: string; until?: string }): {
+    from: string;
+    until: string;
+} {
+    const name = (key: 'from' | 'until') =>
+        args[key] !== undefined && args[key] !== '-' ? `--${key}` : `config ${key}`;
+    return { from: name('from'), until: name('until') };
 }
 
 /**

@@ -114,9 +114,22 @@ export const WINDOW_FORMATS: readonly ExportFormat[] = ['svg', 'png', 'pdf', 'pp
 /** The old name of {@link WINDOW_FORMATS}, kept while its readers move. */
 export const UNTIL_FORMATS: readonly ExportFormat[] = WINDOW_FORMATS;
 
+/**
+ * How a sentence names the bounds it is about: the CLI flags by default
+ * (`--from`), or the config key where the value came from the config file
+ * (`config from`), as a surface that knows the source words it.
+ */
+export interface WindowBoundNames {
+    from?: string;
+    until?: string;
+}
+
 /** The cutoff-before-start error as a sentence without a lead: each surface adds its own. */
-export function describeCutoffBeforeStart(err: CutoffBeforeStartError): string {
-    return `--until ${isoDay(err.until)} is before the roadmap's start, ${isoDay(err.start)}`;
+export function describeCutoffBeforeStart(
+    err: CutoffBeforeStartError,
+    names: WindowBoundNames = {},
+): string {
+    return `${names.until ?? '--until'} ${isoDay(err.until)} is before the roadmap's start, ${isoDay(err.start)}`;
 }
 
 /**
@@ -124,13 +137,19 @@ export function describeCutoffBeforeStart(err: CutoffBeforeStartError): string {
  * (specs/render-from.md D8): `--from 2028-03-01 is after the roadmap's end,
  * 2027-12-31`. `err.end` is the last day of the uncut axis, inclusive.
  */
-export function describeStartBoundAfterEnd(err: StartBoundAfterEndError): string {
-    return `--from ${isoDay(err.from)} is after the roadmap's end, ${isoDay(err.end)}`;
+export function describeStartBoundAfterEnd(
+    err: StartBoundAfterEndError,
+    names: WindowBoundNames = {},
+): string {
+    return `${names.from ?? '--from'} ${isoDay(err.from)} is after the roadmap's end, ${isoDay(err.end)}`;
 }
 
 /** The start bound after the cutoff, as a sentence without a lead: `--from 2027-07-01 is after --until 2027-06-30`. */
-export function describeStartBoundAfterCutoff(err: StartBoundAfterCutoffError): string {
-    return `--from ${isoDay(err.from)} is after --until ${isoDay(err.until)}`;
+export function describeStartBoundAfterCutoff(
+    err: StartBoundAfterCutoffError,
+    names: WindowBoundNames = {},
+): string {
+    return `${names.from ?? '--from'} ${isoDay(err.from)} is after ${names.until ?? '--until'} ${isoDay(err.until)}`;
 }
 
 function isoDay(date: Date): string {

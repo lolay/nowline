@@ -69,6 +69,14 @@ export interface ResolvedRenderOptions {
      */
     fromCleared?: true;
     untilCleared?: true;
+    /**
+     * Where `from` and `until` came from when they are set and the reader did
+     * not pick them in the toolbar: the `nowline.preview.*` setting or the
+     * config file. The preview names it in a window warning, so the reader
+     * knows which value to fix.
+     */
+    fromSource?: 'setting' | 'config';
+    untilSource?: 'setting' | 'config';
     showLinks: boolean;
     strict: boolean;
     assetRoot: string | undefined;
@@ -112,12 +120,25 @@ const SCHEMA_SPECS = {
 };
 type SchemaKey = keyof typeof SCHEMA_SPECS;
 
-/** The options whose rejected value is reported, with what the preview does instead. */
-const PROBLEM_FALLBACK: Partial<Record<SchemaKey, string>> = {
-    width: 'The preview fits its content instead.',
-    from: "The preview starts at the roadmap's start instead.",
-    until: 'The preview shows the whole roadmap instead.',
-};
+/**
+ * What the preview does instead of a rejected value. A rejected `until` shows
+ * the whole roadmap only when no start bound is in effect: with one, the
+ * preview still starts there and ends at the roadmap's end.
+ */
+function problemFallback(key: SchemaKey, startBoundInEffect: boolean): string {
+    switch (key) {
+        case 'width':
+            return 'The preview fits its content instead.';
+        case 'from':
+            return "The preview starts at the roadmap's start instead.";
+        case 'until':
+            return startBoundInEffect
+                ? "The preview ends at the roadmap's end instead."
+                : 'The preview shows the whole roadmap instead.';
+        default:
+            return '';
+    }
+}
 
 /**
  * The width, from and until settings as a layer. `0` is the width's "unset" (its
@@ -137,14 +158,18 @@ function settingLayer(settings: PreviewSettings): OptionLayer<SchemaKey> {
 }
 
 /** A row for the diagnostic table; the preview still renders, so it is a warning. */
-function problemRow(error: OptionError<SchemaKey>, rcPath: string | undefined): DiagnosticRow {
+function problemRow(
+    error: OptionError<SchemaKey>,
+    rcPath: string | undefined,
+    startBoundInEffect: boolean,
+): DiagnosticRow {
     const name =
         error.source.kind === 'rc' ? `config ${error.key}` : `nowline.preview.${error.key}`;
     return {
         severity: 'warning',
         code: 'invalid-option',
         message:
-            `Invalid ${name} "${String(error.raw)}": ${error.detail}. ${PROBLEM_FALLBACK[error.key] ?? ''}`.trimEnd(),
+            `Invalid ${name} "${String(error.raw)}": ${error.detail}. ${problemFallback(error.key, startBoundInEffect)}`.trimEnd(),
         // A bad config value opens the config file; a setting has no file to open.
         file: error.source.kind === 'rc' ? (rcPath ?? '') : '',
         line: 1,
@@ -176,6 +201,10 @@ export function resolvePreviewOptions(ctx: ResolveContext): ResolvedRenderOption
         settingLayer(ctx.settings),
         rcLayer(ctx.rc, SCHEMA_SPECS),
     ]);
+    const from = toolbarBound(ctx.toolbarOverrides?.from, values.from);
+    const until = toolbarBound(ctx.toolbarOverrides?.until, values.until);
+    const fromSource = boundSource(ctx, 'from', values.from);
+    const untilSource = boundSource(ctx, 'until', values.until);
     return {
         theme: resolveTheme(ctx, values.theme),
         today: resolveTodayForPreview(ctx),
@@ -187,10 +216,14 @@ export function resolvePreviewOptions(ctx: ResolveContext): ResolvedRenderOption
         ),
         // The toolbar's From and Until win over the settings and the config file;
         // `null` is the reader's Clear (no bound), not "no override".
-        from: toolbarBound(ctx.toolbarOverrides?.from, values.from),
-        until: toolbarBound(ctx.toolbarOverrides?.until, values.until),
+        from,
+        until,
         ...(ctx.toolbarOverrides?.from === null ? { fromCleared: true as const } : {}),
         ...(ctx.toolbarOverrides?.until === null ? { untilCleared: true as const } : {}),
+        ...(from && ctx.toolbarOverrides?.from === undefined && fromSource ? { fromSource } : {}),
+        ...(until && ctx.toolbarOverrides?.until === undefined && untilSource
+            ? { untilSource }
+            : {}),
         showLinks: resolveShowLinks(ctx),
         strict: ctx.settings.strict,
         assetRoot: resolveAssetRoot(ctx, values.assetRoot),
@@ -198,8 +231,18 @@ export function resolvePreviewOptions(ctx: ResolveContext): ResolvedRenderOption
             .filter(
                 (error) => error.key === 'width' || error.key === 'from' || error.key === 'until',
             )
-            .map((error) => problemRow(error, ctx.rcPath)),
+            .map((error) => problemRow(error, ctx.rcPath, from !== undefined)),
     };
+}
+
+/** Which layer a bound's value came from: the setting when it is set, else the config file. */
+function boundSource(
+    ctx: ResolveContext,
+    key: 'from' | 'until',
+    value: Date | null | undefined,
+): 'setting' | 'config' | undefined {
+    if (!value) return undefined;
+    return ctx.settings[key].trim() === '' ? 'config' : 'setting';
 }
 
 /** The toolbar's bound over the baseline: absent defers, `null` clears. */

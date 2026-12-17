@@ -10,7 +10,7 @@
     ],
     "steps": {
         "cutPlacement": {
-            "count": 96,
+            "count": 97,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -51,6 +51,7 @@
                 "tests/container-footnotes.nowline",
                 "tests/container-hide.nowline",
                 "tests/custom-colors.nowline",
+                "tests/cut-gap-crossings.nowline",
                 "tests/cutoff-crossings.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/defaults-unset.nowline",
@@ -416,7 +417,7 @@
             ]
         },
         "nowline": {
-            "count": 88,
+            "count": 89,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -456,6 +457,7 @@
                 "tests/container-footnotes.nowline",
                 "tests/container-hide.nowline",
                 "tests/custom-colors.nowline",
+                "tests/cut-gap-crossings.nowline",
                 "tests/cutoff-crossings.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/defaults-unset.nowline",
@@ -547,7 +549,7 @@
             ]
         },
         "cutModel": {
-            "count": 96,
+            "count": 97,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -588,6 +590,7 @@
                 "tests/container-footnotes.nowline",
                 "tests/container-hide.nowline",
                 "tests/custom-colors.nowline",
+                "tests/cut-gap-crossings.nowline",
                 "tests/cutoff-crossings.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/defaults-unset.nowline",
@@ -648,7 +651,7 @@
             ]
         },
         "header": {
-            "count": 95,
+            "count": 96,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -689,6 +692,7 @@
                 "tests/container-footnotes.nowline",
                 "tests/container-hide.nowline",
                 "tests/custom-colors.nowline",
+                "tests/cut-gap-crossings.nowline",
                 "tests/cutoff-crossings.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/defaults-unset.nowline",
@@ -748,7 +752,7 @@
             ]
         },
         "attribution": {
-            "count": 96,
+            "count": 97,
             "samples": [
                 "examples/breaks.nowline",
                 "examples/capacity.nowline",
@@ -789,6 +793,7 @@
                 "tests/container-footnotes.nowline",
                 "tests/container-hide.nowline",
                 "tests/custom-colors.nowline",
+                "tests/cut-gap-crossings.nowline",
                 "tests/cutoff-crossings.nowline",
                 "tests/defaults-no-start-no-now.nowline",
                 "tests/defaults-unset.nowline",

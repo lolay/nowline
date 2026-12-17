@@ -187,8 +187,9 @@ describe('an invalid window from the toolbar', () => {
     const render = (window: {
         from?: Date;
         until?: Date;
-        toolbarWindow?: boolean;
+        toolbarFrom?: boolean;
         toolbarUntil?: boolean;
+        fromSource?: 'setting' | 'config';
     }) => renderDocument({ text: ROADMAP, fsPath: file, today: TODAY, ...window });
 
     it('is an error row for a cutoff before the start, where a setting falls back to the whole roadmap', async () => {
@@ -199,7 +200,7 @@ describe('an invalid window from the toolbar', () => {
             expect(fromSetting.warnings?.[0]?.code).toBe('invalid-option');
         }
 
-        const fromToolbar = await render({ ...before, toolbarWindow: true, toolbarUntil: true });
+        const fromToolbar = await render({ ...before, toolbarUntil: true });
         expect(fromToolbar.kind).toBe('diagnostics');
         if (fromToolbar.kind === 'diagnostics') {
             expect(fromToolbar.rows[0]?.severity).toBe('error');
@@ -212,7 +213,7 @@ describe('an invalid window from the toolbar', () => {
         const outcome = await render({
             from: utc('2025-05-01'),
             until: utc('2025-06-01'),
-            toolbarWindow: true,
+            toolbarFrom: true,
         });
         expect(outcome.kind).toBe('svg');
         if (outcome.kind === 'svg') {
@@ -220,21 +221,34 @@ describe('an invalid window from the toolbar', () => {
         }
     });
 
-    it('is an error row for a start bound after the cutoff, naming no setting', async () => {
+    it('is a warning for a start bound after the cutoff from a setting, an error from the toolbar', async () => {
         const window = { from: utc('2026-03-02'), until: utc('2026-02-02') };
-        const fromSetting = await render(window);
-        const fromToolbar = await render({ ...window, toolbarWindow: true });
-        if (fromSetting.kind !== 'diagnostics' || fromToolbar.kind !== 'diagnostics') {
-            throw new Error('expected diagnostics');
+        const fromSetting = await render({
+            ...window,
+            fromSource: 'setting',
+        });
+        expect(fromSetting.kind).toBe('svg');
+        if (fromSetting.kind === 'svg') {
+            expect(fromSetting.warnings?.[0]?.code).toBe('invalid-option');
+            expect(fromSetting.warnings?.[0]?.message).toContain('nowline.preview.from');
         }
-        expect(fromSetting.rows[0]?.message).toContain('nowline.preview.from');
+        const fromToolbar = await render({ ...window, toolbarFrom: true });
+        if (fromToolbar.kind !== 'diagnostics') throw new Error('expected diagnostics');
         expect(fromToolbar.rows[0]?.code).toBe('start-bound-after-cutoff');
         expect(fromToolbar.rows[0]?.message).not.toContain('nowline.preview');
     });
 
     it('is an error row for a start bound after the roadmap end', async () => {
-        const outcome = await render({ from: utc('2030-01-01'), toolbarWindow: true });
+        const outcome = await render({ from: utc('2030-01-01'), toolbarFrom: true });
         if (outcome.kind !== 'diagnostics') throw new Error('expected diagnostics');
         expect(outcome.rows[0]?.code).toBe('start-bound-after-end');
+    });
+
+    it('is a warning for a start bound after the roadmap end from a setting', async () => {
+        const outcome = await render({ from: utc('2030-01-01'), fromSource: 'setting' });
+        expect(outcome.kind).toBe('svg');
+        if (outcome.kind === 'svg') {
+            expect(outcome.warnings?.[0]?.code).toBe('invalid-option');
+        }
     });
 });

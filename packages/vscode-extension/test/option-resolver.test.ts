@@ -200,6 +200,13 @@ describe('resolvePreviewOptions: until', () => {
         }
     });
 
+    it('words a bad until for the rest of the roadmap when a start bound is in effect', () => {
+        const options = resolve({ settings: { from: '2026-04-01', until: 'June' } });
+        expect(options.from).toEqual(new Date(Date.UTC(2026, 3, 1)));
+        expect(options.problems[0]?.message).toContain("ends at the roadmap's end instead");
+        expect(options.problems[0]?.message).not.toContain('whole roadmap');
+    });
+
     it('reports a bad config file value, pointing at the file', () => {
         const options = resolve({ rc: { until: 'soon' }, rcPath: '/repo/.config/nowline.yaml' });
         expect(options.until).toBeUndefined();
@@ -240,6 +247,20 @@ describe('resolvePreviewOptions: from', () => {
             new Date(Date.UTC(2026, 3, 1)),
         );
         expect(resolve({ settings: { from: '-' }, rc }).from).toBeUndefined();
+    });
+
+    it('records where a bound in effect came from, none for the toolbar', () => {
+        expect(resolve().fromSource).toBeUndefined();
+        expect(resolve({ settings: { from: '2026-07-01' } }).fromSource).toBe('setting');
+        expect(resolve({ rc: { from: '2026-07-01' } }).fromSource).toBe('config');
+        const both = resolve({ settings: { until: '2026-09-01' }, rc: { from: '2026-07-01' } });
+        expect(both.fromSource).toBe('config');
+        expect(both.untilSource).toBe('setting');
+        const toolbar = resolve({
+            settings: { from: '2026-07-01' },
+            toolbar: { from: new Date(Date.UTC(2026, 7, 1)) },
+        });
+        expect(toolbar.fromSource).toBeUndefined();
     });
 
     it('reads from and until independently, so together they make a window', () => {

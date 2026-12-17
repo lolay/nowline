@@ -11,7 +11,7 @@ import type { Client } from '@modelcontextprotocol/client';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { NO_CONFIG_FILE } from '../src/config-file.js';
 import { InputRequiredError } from '../src/diagnostics.js';
-import { resolveMcpWindow } from '../src/options.js';
+import { resolveMcpWindow, windowBoundNames } from '../src/options.js';
 import { type Connected, connectEra } from './support/connect.js';
 
 const SOURCE = [
@@ -266,11 +266,48 @@ describe('@nowline/mcp: from in the config file under --root', () => {
         expect(error.message).toBe('config from 2025-03-10 is after --until 2025-02-14');
     });
 
+    it("names the config key when a file value is after the roadmap's end, from both tools", async () => {
+        writeConfig('from: 2026-01-01\n');
+        for (const result of [await render(), await exportRoadmap('svg')]) {
+            const error = errorOf(result);
+            expect(error.code).toBe('NL.MCP.INPUT');
+            expect(error.message).toMatch(
+                /^config from 2026-01-01 is after the roadmap's end, \d{4}-\d{2}-\d{2}$/,
+            );
+        }
+        // An argument over the file's value is the call's own, so it is named as one.
+        const argument = errorOf(await render({ from: '2026-02-01' }));
+        expect(argument.message).toMatch(/^--from 2026-02-01 is after the roadmap's end/);
+    });
+
+    it('names the config key for a file until before the roadmap start', async () => {
+        writeConfig('until: 2024-06-01\n');
+        const error = errorOf(await render());
+        expect(error.message).toMatch(/^config until 2024-06-01 is before the roadmap's start/);
+        const argument = errorOf(await render({ until: '2024-06-01' }));
+        expect(argument.message).toMatch(/^--until 2024-06-01 is before the roadmap's start/);
+    });
+
     it('lets a file from and an until argument make a window', async () => {
         writeConfig('from: 2025-02-03\n');
         const svg = textOf(await render({ until: '2025-03-14' }));
         expect(svg).toContain('data-cut="left"');
         expect(svg).toContain('data-cut="right"');
+    });
+});
+
+describe('windowBoundNames', () => {
+    it('names a value the call gave as a flag and one from the file as the config key', () => {
+        expect(windowBoundNames({ from: '2025-03-10' })).toEqual({
+            from: '--from',
+            until: 'config until',
+        });
+        expect(windowBoundNames({ until: '2025-03-10' })).toEqual({
+            from: 'config from',
+            until: '--until',
+        });
+        // `-` clears the file's value, so there is none to name as the file's.
+        expect(windowBoundNames({ from: '-' }).from).toBe('config from');
     });
 });
 
