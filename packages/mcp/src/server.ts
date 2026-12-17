@@ -1557,7 +1557,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             description:
                 'Generate a shareable link for a roadmap. The roadmap source is encoded into the URL fragment ' +
                 '(client-side; no upload, no account, no network call) and opens in the free Nowline web app ' +
-                '(free.nowline.io/open), where anyone with the link can view it and export to PDF/PNG/SVG. ' +
+                '(the share origin, free.nowline.io by default), where anyone with the link can view it and export to PDF/PNG/SVG. ' +
                 'Prefer `render_roadmap` to show a roadmap in chat — that is the default. Use `share_roadmap` only when the user ' +
                 'explicitly asks for a link to open, send, or export elsewhere. Show the link to the user as the returned ' +
                 'markdown link (`[Open "<title>" in Nowline](<url>)`), not as the bare URL.',
