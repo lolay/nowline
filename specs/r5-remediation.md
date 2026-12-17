@@ -1,0 +1,254 @@
+# r5 review remediation
+
+Status: approved 2026-12-17, not started. Owner: not needed.
+Run branch: `run/r5-remediation`
+Root: none yet
+Handle: dunlin
+Budget: about $55 for the run (API-equivalent). Spent: none.
+Optimize: unattended
+
+## Goal
+
+Fix what the walk of the r5 incremental review queued, so every walked item on lolay/nowline#437 is fixed or carried out as decided. Source: the tracking issue lolay/nowline#437 and its walk outcomes ([comment](https://github.com/lolay/nowline/issues/437#issuecomment-7800477296)). Registers: [`reviews/2026-12-17-r5-incremental-findings.md`](./reviews/2026-12-17-r5-incremental-findings.md) (r5.\*), [`reviews/2026-12-16-r4-incremental-findings.md`](./reviews/2026-12-16-r4-incremental-findings.md) (r4.f1), [`reviews/2026-11-04-r1-full-findings.md`](./reviews/2026-11-04-r1-full-findings.md) (r1.f14). Every PR says `Part of #437`, never a closing keyword, and names its finding ids.
+
+The walk settled every decision, so the plan carries out the chosen option and decides nothing. The visual changes (r5.f2, and r5.f22 and r5.f7 on pptx slides) were shown to the Owner as before and after mockups in the walk and agreed, which meets AGENTS.md "Visual changes"' gate; each of those PRs still reports the real before and after from its implementation, as that section asks, and waits on nothing for it.
+
+r5.f10 (the draft run's gate reports as `CI gate (draft)`) is not in this run: it touches `.github/workflows/ci.yml` and `.claude/skills/steward/SKILL.md`, both on the merge gate's risk floor, so it lands before the run in [#440](https://github.com/lolay/nowline/pull/440), which the Owner merges. That leaves no PR here that waits on the Owner.
+
+Not planned: the r5 findings the walk didn't cover (the low fixes, r5.f33 among them) stay open on #437 for a later pass.
+
+## End state
+
+Known: partial
+Where this goes: the next incremental review (r6) finds every walked item fixed, and the cross-surface window rules live in one place, so the next window option is added once.
+Reuse goals: r5.f32's shared window and split rules in `@nowline/config`, which r5.f33's Action copies (not planned here) should call next.
+Built for it now (under ~10% extra): m11's checker takes the source of each value (flag, config key, tool argument, Action input) as data, so the Action and r5.f33 can call it without a new signature.
+Deferred, with trigger: moving the Action's error wording, extension map and same-file guard into `@nowline/config` (r5.f33) waits for its own pass over #437's low findings.
+
+## Shape
+
+Creates:
+- `packages/config/src/window-rules.ts`: no module owns the window and split rules today; each surface has its own copy (r5.f32)
+- `packages/config/test/window-rules.test.ts`: tests for the new module
+- `tests/until-gap-crossings.nowline`: the right-bound twin of `tests/cut-gap-crossings.nowline` (one stressed axis per file)
+- `packages/integration-tests/test/__snapshots__/cutoff-crossings-until.svg` (guess at names): the windowed snapshots r5.f51 adds
+- `packages/integration-tests/test/__snapshots__/start-bound-crossings-from.svg` (guess)
+- `packages/integration-tests/test/__snapshots__/cut-gap-crossings-from.svg` (guess)
+- `packages/integration-tests/test/__snapshots__/until-gap-crossings-until.svg` (guess)
+- `packages/mcp/test/tool-names.test.ts` (guess): no test reads the prompt texts against `tools/list`
+- `.changelog/*.txt` and `packages/vscode-extension/.changelog/*.txt`: one fragment per user-facing PR
+
+Modifies:
+- `packages/integration-tests/test/snapshot.helpers.ts`
+- `packages/integration-tests/determinism/spec.ts`
+- `packages/integration-tests/test/snapshot.test.ts` (guess)
+- `scripts/lib/render-manifest.mjs`
+- `packages/layout/src/phases/cut.ts`
+- `packages/layout/test/cutoff.test.ts`
+- `packages/renderer/src/svg/item.ts`
+- `packages/integration-tests/test/cutoff.test.ts`
+- `specs/rendering.md`
+- `specs/render-cutoff.md`
+- `packages/export-pptx/src/translate.ts`
+- `packages/export-pptx/test/translate.test.ts`
+- `specs/pptx-export.md`
+- `specs/render-from.md`
+- `packages/core/src/language/property-values.ts`
+- `packages/core/src/language/include-values.ts`
+- `packages/core/test/` (the property-values tests, guess)
+- `packages/cli/src/commands/render.ts`
+- `packages/cli/test/integration/cli.fonts.test.ts` (guess at path)
+- `packages/mcp/src/prompts.ts`
+- `packages/mcp/src/reference-cheatsheet.ts`
+- `packages/mcp/src/ui/entry.ts`
+- `packages/mcp/test/` (the UI entry tests, guess)
+- `packages/export-core/src/page-plan.ts`
+- `packages/export-core/test/page-plan.test.ts`
+- `packages/core/src/language/waves-order.ts`
+- `packages/core/src/i18n/` (the W1101 message and its hint, guess)
+- `packages/export-mermaid/src/index.ts`
+- `packages/export-msproj/src/index.ts`
+- `specs/dsl.md`
+- `packages/vscode-extension/src/extension.ts`
+- `packages/vscode-extension/src/export/export-options.ts`
+- `packages/config/src/export-options.ts`
+- `packages/config/src/index.ts`
+- `packages/export/src/index.ts`
+- `packages/cli/src/cli/options.ts`
+- `packages/mcp/src/options.ts`
+- `packages/mcp/src/server.ts`
+- `packages/vscode-extension/src/export/in-process.ts`
+- `packages/vscode-extension/src/export/export-targets.ts`
+- `packages/nowline-action/src/inputs.ts`
+- `packages/nowline-action/src/cli.ts`
+- `packages/nowline-action/src/markdown-mode.ts`
+- `packages/nowline-action/action.yml`
+- `packages/nowline-action/README.md`
+- `packages/nowline-action/test/` (guess)
+- `specs/mcp.md`
+
+## Execution
+
+Recommended: personal-plan-orchestrate, Opus high. One repo, 12 PRs of independent fixes with three stacks (m2 and m3 on m1, m12 on m11), 18 steps (1 deep, 16 exec, 1 fast) and one sitting, no `[xdeep]` (rule 2: lands as more than one PR and its fixes are independent).
+Runner-up: none fits: one Execute session would carry 12 PRs' review loops in one context.
+Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
+
+## PRs
+
+| # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
+|---|---|---|---|---|---|---|---|
+| 1 | - | `feature/m1-windowed-snapshots` | `main` | m1.s1 | `[check]` | - | |
+| 2 | - | `feature/m2-right-cut-fixes` | `feature/m1-windowed-snapshots` | m2.s1-s2 | `[check]` | - | |
+| 3 | - | `feature/m3-pptx-paint-and-clip` | `feature/m1-windowed-snapshots` | m3.s1-s2 | `[check]` | - | |
+| 4 | - | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | - | |
+| 5 | - | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | - | |
+| 6 | - | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | - | |
+| 7 | - | `feature/m7-mcp-preview-remount` | `main` | m7.s1 | `[check]` | - | |
+| 8 | - | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | - | |
+| 9 | - | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | - | |
+| 10 | - | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | - | |
+| 11 | - | `feature/m11-window-rules` | `main` | m11.s1-s3 | `[check]` | - | |
+| 12 | - | `feature/m12-action-fixes` | `feature/m11-window-rules` | m12.s1-s3 | `[check]` | - | |
+
+Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`):
+
+- PR 1: root: `[check]`, no floor path; tests and snapshots only. Undo: revert the squash.
+- PRs 2, 3: root, once PR 1 has merged and each has restacked onto `main`: `[check]`, no floor path (layout, renderer, pptx translator, their tests and specs). Undo: revert the squash.
+- PRs 4, 5, 7, 9, 10: root: `[check]`, no floor path (core validation, the CLI's exit code, the MCP UI, the exporters, the VS Code extension). Undo: revert the squash.
+- PRs 6, 8: root: `[skim]`, no floor path (MCP prompt strings, one PDF notice). Undo: revert the squash.
+- PR 11: root: `[check]`, no floor path (`@nowline/config` and its callers); its `[deep]` design rides in the PR description, not a floor file. Undo: revert the squash.
+- PR 12: root, once PR 11 has merged and PR 12 has restacked onto `main`: `[check]`, no floor path (`packages/nowline-action/`, not `.github/`). Undo: revert the squash.
+
+12 of 12 PRs forecast to merge by the root.
+
+## Decision log
+
+None yet.
+
+## Deviations
+
+None yet.
+
+## Check-in queue
+
+None yet.
+
+## Steps
+
+### ⬜ m1 - Windowed renders get a byte gate
+
+Snapshot and determinism coverage for `--until`, `--from` and `--split` renders, so the right-cut, pptx and window fixes after it change bytes on purpose.
+
+#### ⬜ s1 - [exec] r5.f51 Add windowed snapshot samples and determinism cells
+
+Give `SampleSpec` in `packages/integration-tests/test/snapshot.helpers.ts` optional `from` and `until` fields that `layoutSample` passes to `layoutRoadmap`, and add samples for `tests/cutoff-crossings.nowline` with its `until`, `tests/start-bound-crossings.nowline` and `tests/cut-gap-crossings.nowline` with their `from`, taking the dates from `scripts/lib/render-manifest.mjs` so the snapshot and the gallery render agree. Add determinism cells to `packages/integration-tests/determinism/spec.ts`: one `until` and one `from` svg render, and one `--split` pdf and one pptx render of a fixture that splits. Commit the new snapshots. No product code changes, so every existing snapshot stays byte for byte. Checks: `make pre-push`; the new snapshots exist and the old ones are unchanged; the determinism suite runs the new cells on the CI matrix. No changelog fragment (`no-changelog`).
+
+### ⬜ m2 - A right cut draws items as they are
+
+An item ending on the `until` day draws closed, and a right cut inside a break's gap draws like its left-cut mirror (C6).
+
+#### ⬜ s1 - [exec] r5.f1 Allow the cut tolerance on an item's right end
+
+`packages/layout/src/phases/cut.ts:755`: test `rightEnd > r + CUT_EPSILON_PX`, as `:736`, `:746` and `:780` do. Regression test in `packages/layout/test/cutoff.test.ts`: chained items ending on the cutoff day, using a pair that overshoots in floating point at 1w scale (the walk reproduced `Prep 4d` then `Ship it 13d` from 2026-01-05 with `until` 2026-01-21), expecting no `cutRight` and the item's outgoing edges kept. Checks: the test fails before the change and passes after; `make pre-push`. Changelog `fixed`.
+
+#### ⬜ s2 - [exec] r5.f2 Mirror C6 when the right bound lands in a break's gap
+
+When the right cut falls in the gap between a gapped bar's stretches, the last visible stretch keeps its closed, stroked gap edge (no `cutRight` on it) and the gap's dotted connector runs from that stretch to the cut: add a `trailGapToX` beside `leadGapFromX` in `packages/layout/src/phases/cut.ts` `clipItem` (`:797-818`), and draw it in `packages/renderer/src/svg/item.ts` beside the lead-gap line (`:314`, `:339`, `:382`). A cut through a stretch keeps today's open end. Add `tests/until-gap-crossings.nowline` (the right-bound twin of `cut-gap-crossings`, `until` inside a pause) with its `render-manifest.mjs` entry and a snapshot sample, and layout tests for a cut inside the first gap (one stretch left) and a later gap. Update `specs/rendering.md` "Open ends" and the right-bound part of `specs/render-cutoff.md` with a line naming the gap case. The Owner agreed to the mockup in the walk; the PR description shows the real before and after of the new fixture and of any other diagram whose render changed (AGENTS.md "Visual changes"). Checks: `make pre-push`; only the new fixture's snapshot and windowed renders with a right cut in a gap change. Changelog `changed`.
+
+### ⬜ m3 - pptx draws author colors and clips like the other formats
+
+#### ⬜ s1 - [exec] r5.f7 Accept 4- and 8-digit hex colors in pptx
+
+`packages/export-pptx/src/translate.ts` `paint()` (`:494`): accept `#rgba` and `#rrggbbaa`, fold the alpha into the shape's or run's opacity the way `fill-opacity` already does, and drop the `unsupported paint` notice for them. Update `specs/pptx-export.md:162`, which assumes only the renderer's own colors reach the translator. Tests in `packages/export-pptx/test/translate.test.ts` for both lengths on fill, stroke and text. Show the walk's fixture (`bg:#2563eb80`, `text:#0008` on a style) as a pptx slide before and after in the PR. Checks: `make pre-push`. Changelog `fixed`.
+
+#### ⬜ s2 - [exec] r5.f22 Drop non-text shapes a caption clip doesn't hold
+
+Where the translator emits a shape inside a caption clip (`ctx.clip`, set at `translate.ts:1146-1151`), skip a non-text shape whose box isn't wholly inside the clip: the item and meta icons, the capacity icon and the spilled status dot. Text keeps its whole-characters rule (`:1005`). Fix the comment at `:1143-1144`, and say in `specs/render-from.md` near C20 that pptx drops what svg slices. Tests: a clipped group holding an icon and a dot past the clip edge emits neither; one inside emits both. Show the walk's `--until 2026-02-02` slide (the shield past the cut) before and after in the PR. Checks: `make pre-push`; the m1 split pptx determinism cell changes only where a caption is clipped. Changelog `fixed`.
+
+### ⬜ m4 - An ignored raw style key can't fail the run
+
+#### ⬜ s1 - [exec] r5.f3 Skip value checks where the raw-style warning fires
+
+`packages/core/src/language/property-values.ts`: in the `default:` branch (`:318-337`) and the `hide` case (`:305`), skip the value check when the property sits on a declaration where `checkNoRawStyleProperties` raises NL.E0804 (the raw-style checked types), the way the `non-working` case (`:309-316`) already skips; keep `hide` checked on item, swimlane, group and parallel. Same for included files through `include-values.ts:116`. Tests: `item a border:wavy`, `item a bg:#12` and `milestone m hide:bogus` give only E0804 and exit 0; a bad value in a `style` block or a `default` line still errors (`dsl.md` rule 19). Checks: `make pre-push`. Changelog `fixed`.
+
+### ⬜ m5 - A bad font is an input error
+
+#### ⬜ s1 - [exec] r5.f6 Map FontResolveError to an input error
+
+`packages/cli/src/commands/render.ts`: catch `FontResolveError` around `resolveNodeFonts` (`:345-347`) and throw `CliError(ExitCode.InputError, ...)` with a one-line message naming the source (the flag, the `NOWLINE_FONT_*` variable, or the config file and key) in the wording the config errors already use. Integration test: a missing `font-sans` path in `.config/nowline.yaml` exits 2 with one line and no stack. Checks: `make pre-push`. Changelog `fixed`.
+
+### ⬜ m6 - MCP text names the tools that exist
+
+#### ⬜ s1 - [exec] r5.f5 Fix the stale tool names and test them against the registry
+
+`packages/mcp/src/prompts.ts:107,155`: `validate` becomes `validate_roadmap`; `packages/mcp/src/reference-cheatsheet.ts:82`: `reference` and `examples` become `get_reference` and `get_examples`. Add a test that collects every backticked tool-shaped name in the prompt texts and `REFERENCE_CHEATSHEET` and checks each against the server's `tools/list`. Checks: the test fails on today's strings; `make pre-push`. Changelog `fixed`.
+
+### ⬜ m7 - The MCP Apps preview follows the config file
+
+#### ⬜ s1 - [exec] r5.f4 Remount the preview when any result field changes
+
+`packages/mcp/src/ui/entry.ts:81-86`: remount when any field the tool result can change differs from what's mounted: theme, width, now, non-working, source, `from` and `until`, compared from one list so the next field isn't missed again. UI test: mount from the tool input, then deliver a result with a different theme and width and expect a remount with them; a result equal to the input doesn't remount. Checks: `make pre-push`; `specs/mcp.md` "Config file" already says the file's theme seeds the preview. Changelog `fixed`.
+
+### ⬜ m8 - The PDF floor notice gives the right advice
+
+#### ⬜ s1 - [fast] r4.f1 Test the floor notice against the scale cap
+
+`packages/export-core/src/page-plan.ts:168`: test `uncappedWidthFit >= maxScale - 1e-9` instead of `>= floorScale - 1e-9`. In `packages/export-core/test/page-plan.test.ts:178-180` the expected notice becomes `pdf: the 12 pt floor is above the 10 pt a label draws at, because PDF never enlarges text; labels draw at 10 pt`; add a case where the roadmap is too wide for 10 pt that still gets the width message. Checks: `make pre-push`. Changelog `fixed`.
+
+### ⬜ m9 - A milestone's ignored after: warns, and the exporters agree with the chart
+
+#### ⬜ s1 - [exec] r1.f14 Extend W1101 to milestone owners and drop the term in Mermaid and MS Project
+
+`packages/core/src/language/waves-order.ts` `evaluateFloatingReferences` (`:866` and its doc comment): also check a milestone's own `after:` that names a floating milestone declared after it (layout resolves milestones in declaration order, `layout/src/schedule.ts:389`), raising NL.W1101 with a hint to declare the target first. `packages/export-mermaid/src/index.ts` (`:582`, `:764`) and `packages/export-msproj/src/index.ts` (`:795`) drop that term and count it in their lossy summaries, as they do for items since #344, and write the milestone at the day the chart gives it (the schedule's date for it), never leave it to the format's default: a Mermaid task with no start and no `after` begins where the line above it ends. Update `specs/dsl.md` WV12. Tests: the walk's file (`milestone m1 "Beta" after:m2` before `milestone m2 "Code freeze" after:x`) warns once, and both exports put Beta on the roadmap start like the chart; swapping the two declarations warns nothing and all three put Beta on Jan 19. Checks: `make pre-push`; the round-trip suite stays green. Changelog `fixed`.
+
+### ⬜ m10 - VS Code reports only what the chosen format reads
+
+#### ⬜ s1 - [exec] r5.f26 Filter export problems by format and report each once
+
+Tag each problem `resolveExportOptions` returns (`packages/vscode-extension/src/export/export-options.ts:347`) with the format it belongs to (`pdf`, `pptx`, or every format for fonts, split and headless), using `@nowline/config`'s `isPageFormat` and `pageOptionSpecs` rather than a new list. Report at the point the format is known (`extension.ts` `exportConfigFor` and its callers at `:486`, `:515`, `:535`, `:576`), only the problems that format reads, and each at most once per config file version. Tests: a bad `pptx: margin` is silent on Save SVG, Save PNG and Copy SVG and reported once on a pptx export. Checks: `make pre-push`. Changelog fragment in `packages/vscode-extension/.changelog/` (`fixed`).
+
+### ⬜ m11 - One home for the window and split rules
+
+The rules every surface applies to `from`, `until` and `split` live in `@nowline/config`, and the kernel, CLI, MCP and VS Code call them (r5.f32; the Action follows in m12). Walk note: its own PR; the root splits it at about 400 changed lines and records the split as a deviation.
+
+#### ⬜ s1 - [deep] r5.f32 Design the shared window and split rules
+
+A design note, kept in the PR description: the API of `packages/config/src/window-rules.ts`: which formats take a window and which take a split (today in `export/src/index.ts:112,175-178,199-217`, `cli/src/cli/options.ts:414-458`, `mcp/src/options.ts:121-129,183-185`, the VS Code files and `config/src/export-options.ts:37`'s `PAGE_FORMATS`); from-after-until; split order; split needs a fixed page; and one `describeWindowError` whose message names each value by its source (`--until`, `config until`, the `until` argument, the `until` input). List every copy it replaces and every error sentence that changes, today's text beside the new. Why `[deep]`: the API decides how every later surface names a value's source, and the kernel's `SplitError` text crosses package lines.
+
+#### ⬜ s2 - [exec] r5.f32 Build the rules and move the kernel and CLI onto them
+
+Write `window-rules.ts` per s1 with `packages/config/test/window-rules.test.ts`, export it from `packages/config/src/index.ts`, and make `packages/export/src/index.ts` and `packages/cli/src/cli/options.ts` call it; delete the CLI's split-order copy (`options.ts:244-270`) and its window-error sentence (`:423-428`). Tests: a config `until` before the roadmap start reads `config until ...` in the CLI (today `--until`), and a config `split` out of order reads `config split ...`. Checks: `make pre-push`.
+
+#### ⬜ s3 - [exec] r5.f32 Move MCP and VS Code onto the rules
+
+`packages/mcp/src/options.ts` and `server.ts:353-364`, `packages/vscode-extension/src/export/in-process.ts:115-119,131-132`, `export-targets.ts:153,165` and `export-options.ts:387` call the shared rules. Tests: MCP and VS Code name a config `split` out of order as `config split ...` (today `--split`). Checks: `make pre-push`; `scripts/check-flag-parity.mjs` stays green. Changelog `fixed` for the corrected wording.
+
+### ⬜ m12 - The Action renders negative offsets and single-file markdown blocks
+
+Stacks on m11 until it merges.
+
+#### ⬜ s1 - [exec] r5.f32 Import the format lists into the Action
+
+`packages/nowline-action/src/inputs.ts:189-194,220-228`: replace the literal format lists with the ones m11 exports. Checks: `make pre-push`.
+
+#### ⬜ s2 - [exec] r5.f9 Pass every value input as one argument
+
+`packages/nowline-action/src/cli.ts:140`: push `--${input}=${value}` for every value input. Test: `timezone: -05:00` builds `--timezone=-05:00` and renders (exit 0). Checks: `make pre-push`. Changelog `fixed`.
+
+#### ⬜ s3 - [exec] r5.f8 Make markdown blocks single-file
+
+`packages/nowline-action/src/markdown-mode.ts` (`:190-203`): pass `--no-includes` to every block render, and refuse `include-root` in markdown mode with an input error naming it; the block's stdin path then sits in the markdown file's folder, so logos resolve beside the markdown file as `README.md:356-360` says. Update `action.yml`'s `include-root` and `asset-root` descriptions and `packages/nowline-action/README.md`: markdown blocks are single-file like the embed, and a logo above the markdown file's folder needs `asset-root`. Tests: a block with `include` fails with the include error; `include-root` with markdown mode is refused; a logo beside the markdown file renders. Checks: `make pre-push`. Changelog `changed`: a markdown block that used `include` now fails.
+
+#### ⬜ s4 - Sitting S1: Close
+Trigger: every other step is done.
+Unblocks: nothing; it ends the run.
+
+Items:
+
+- the walk of the decisions and deviations logged during the run;
+- optional live check (m7): in an MCP Apps host, render with a `.config/nowline.yaml` that sets a theme and width, and see the preview follow them;
+- optional live check (m10): in VS Code, set a bad `pptx: margin` in the config file, then Save SVG (silent) and export pptx (one problem).
+
+## Open questions
+
+None.
