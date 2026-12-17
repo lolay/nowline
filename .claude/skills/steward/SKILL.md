@@ -65,4 +65,4 @@ No review bot runs on maintainer PRs. `agent-review` only runs on Copilot PRs, a
 
 ## Done
 
-A PR is done when the `CI gate` and `Changelog` checks are green on the head and there's no conflict. Then it waits on the maintainer. Plan and handoff files under `specs/handoffs/` from a plan run are deleted in the PR's last commit, unless the plan says to promote them.
+A PR is done when the `CI gate` and `Changelog` checks are green on the head and there's no conflict. A draft reports `CI gate (draft)` instead, Linux only: green there means the draft is built, not mergeable, and the required `CI gate` comes from the run that marking it ready starts. Then it waits on the maintainer. Plan and handoff files under `specs/handoffs/` from a plan run are deleted in the PR's last commit, unless the plan says to promote them.
