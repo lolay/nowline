@@ -447,12 +447,16 @@ export interface McpServerOptions {
 }
 
 /**
- * The markdown link `share_roadmap` returns: `[Open "<title>" in Nowline](<url>)`. The title is
- * backslash-escaped for `\`, `[`, `]` and `"` so it stays link text; the URL has its parentheses
- * percent-encoded so it stays the link destination.
+ * The markdown link `share_roadmap` returns: `[Open "<title>" in Nowline](<url>)`. The title is one
+ * line (a DSL string may span several) with `\`, `[`, `]`, `"`, backtick, `*`, `_`, `<` and `&`
+ * backslash-escaped, so it stays plain link text; the URL has its parentheses percent-encoded so it
+ * stays the link destination.
  */
 export function shareMarkdownLink(title: string, url: string): string {
-    const text = title.replace(/[\\[\]"]/g, '\\$&');
+    const text = title
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/[\\[\]"`*_<&]/g, '\\$&');
     const href = url.replace(/\(/g, '%28').replace(/\)/g, '%29');
     return `[Open "${text}" in Nowline](${href})`;
 }
@@ -1583,10 +1587,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             if (!blocked.ok) return blocked.response;
 
             // buildShareLink returns null only for share:false/'none'; this tool
-            // always requests share:true, so the result is always a link.
+            // always passes the share base URL, so the result is always a link.
             const shareUrl = buildShareLink({ source, share: shareBase }) as string;
             const title = (blocked.doc.parseResult.value as NowlineFile).roadmapDecl?.title;
-            const markdown = shareMarkdownLink(title || 'roadmap', shareUrl);
+            const markdown = shareMarkdownLink(title?.trim() || 'roadmap', shareUrl);
 
             const structured = { shareUrl, markdown };
             return {

@@ -40,8 +40,10 @@ function parseArgs(argv: string[]): {
             skills = false;
         } else if (args[i] === '--no-local-files') {
             localFiles = false;
-        } else if (args[i] === '--share-origin' && i + 1 < args.length) {
-            shareOrigin = args[++i];
+        } else if (args[i] === '--share-origin') {
+            // A missing value is an empty one, which startup refuses: a typo'd deploy command
+            // must not quietly serve production links.
+            shareOrigin = i + 1 < args.length ? args[++i] : '';
         } else if (args[i] === '-h' || args[i] === '--help') {
             help = true;
         } else if (args[i] === '--version' || args[i] === '-v') {

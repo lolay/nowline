@@ -5,8 +5,8 @@
 
 import { DEFAULT_SHARE_BASE } from '@nowline/share-link';
 
-/** The production Free app. */
-export const DEFAULT_SHARE_ORIGIN = 'https://free.nowline.io';
+/** The production Free app: the origin of the share-link package's default base. */
+export const DEFAULT_SHARE_ORIGIN = new URL(DEFAULT_SHARE_BASE).origin;
 
 /** The path the Free app serves share links on, appended to the origin. */
 const OPEN_PATH = '/open';

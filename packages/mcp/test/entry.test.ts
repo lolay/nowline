@@ -87,6 +87,12 @@ describeBuilt('npx @nowline/mcp flags (requires a build)', () => {
         },
     );
 
+    it('--share-origin with no value is refused rather than ignored', async () => {
+        const { code, stderr } = await runToExit(['--share-origin']);
+        expect(code).toBe(1);
+        expect(stderr).toMatch(/--share-origin must be an https origin/);
+    });
+
     it('--share-origin <https origin> starts the server', async () => {
         const reply = (await firstReply(
             ['--share-origin', 'https://app.example.test'],
