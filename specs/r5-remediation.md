@@ -4,13 +4,16 @@ Status: approved 2026-12-17, not started. Owner: not needed.
 Run branch: `run/r5-remediation`
 Root: none yet
 Handle: dunlin
-Budget: about $60 for the run (API-equivalent). Spent: none.
+Budget: about $55 for the run (API-equivalent). Spent: none.
+Optimize: unattended
 
 ## Goal
 
 Fix what the walk of the r5 incremental review queued, so every walked item on lolay/nowline#437 is fixed or carried out as decided. Source: the tracking issue lolay/nowline#437 and its walk outcomes ([comment](https://github.com/lolay/nowline/issues/437#issuecomment-7800477296)). Registers: [`reviews/2026-12-17-r5-incremental-findings.md`](./reviews/2026-12-17-r5-incremental-findings.md) (r5.\*), [`reviews/2026-12-16-r4-incremental-findings.md`](./reviews/2026-12-16-r4-incremental-findings.md) (r4.f1), [`reviews/2026-11-04-r1-full-findings.md`](./reviews/2026-11-04-r1-full-findings.md) (r1.f14). Every PR says `Part of #437`, never a closing keyword, and names its finding ids.
 
 The walk settled every decision, so the plan carries out the chosen option and decides nothing. The visual changes (r5.f2, and r5.f22 and r5.f7 on pptx slides) were shown to the Owner as before and after mockups in the walk and agreed, which meets AGENTS.md "Visual changes"' gate; each of those PRs still reports the real before and after from its implementation, as that section asks, and waits on nothing for it.
+
+r5.f10 (the draft run's gate reports as `CI gate (draft)`) is not in this run: it touches `.github/workflows/ci.yml` and `.claude/skills/steward/SKILL.md`, both on the merge gate's risk floor, so it lands before the run in [#440](https://github.com/lolay/nowline/pull/440), which the Owner merges. That leaves no PR here that waits on the Owner.
 
 Not planned: the r5 findings the walk didn't cover (the low fixes, r5.f33 among them) stay open on #437 for a later pass.
 
@@ -83,14 +86,11 @@ Modifies:
 - `packages/nowline-action/README.md`
 - `packages/nowline-action/test/` (guess)
 - `specs/mcp.md`
-- `specs/ci.md`
-- `.github/workflows/ci.yml`
-- `.claude/skills/steward/SKILL.md`
 
 ## Execution
 
-Recommended: personal-plan-orchestrate, Opus high. One repo, 13 PRs of independent fixes with three stacks (m2 and m3 on m1, m12 on m11), 19 steps (1 deep, 17 exec, 1 fast), no `[xdeep]` (rule 2: lands as more than one PR and its fixes are independent).
-Runner-up: none fits: one Execute session would carry 13 PRs' review loops in one context.
+Recommended: personal-plan-orchestrate, Opus high. One repo, 12 PRs of independent fixes with three stacks (m2 and m3 on m1, m12 on m11), 18 steps (1 deep, 16 exec, 1 fast) and one sitting, no `[xdeep]` (rule 2: lands as more than one PR and its fixes are independent).
+Runner-up: none fits: one Execute session would carry 12 PRs' review loops in one context.
 Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 
 ## PRs
@@ -109,9 +109,17 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 10 | - | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | - | |
 | 11 | - | `feature/m11-window-rules` | `main` | m11.s1-s3 | `[check]` | - | |
 | 12 | - | `feature/m12-action-fixes` | `feature/m11-window-rules` | m12.s1-s3 | `[check]` | - | |
-| 13 | - | `feature/m13-draft-ci-gate` | `main` | m13.s1 | `[check]` | - | |
 
-PR 13 touches `.github/workflows/ci.yml` and `.claude/skills/steward/SKILL.md`, both on the merge gate's risk floor, so it waits for the Owner's merge; the others may clear the gate (`Merge deploys: dev`).
+Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`):
+
+- PR 1: root: `[check]`, no floor path; tests and snapshots only. Undo: revert the squash.
+- PRs 2, 3: root, once PR 1 has merged and each has restacked onto `main`: `[check]`, no floor path (layout, renderer, pptx translator, their tests and specs). Undo: revert the squash.
+- PRs 4, 5, 7, 9, 10: root: `[check]`, no floor path (core validation, the CLI's exit code, the MCP UI, the exporters, the VS Code extension). Undo: revert the squash.
+- PRs 6, 8: root: `[skim]`, no floor path (MCP prompt strings, one PDF notice). Undo: revert the squash.
+- PR 11: root: `[check]`, no floor path (`@nowline/config` and its callers); its `[deep]` design rides in the PR description, not a floor file. Undo: revert the squash.
+- PR 12: root, once PR 11 has merged and PR 12 has restacked onto `main`: `[check]`, no floor path (`packages/nowline-action/`, not `.github/`). Undo: revert the squash.
+
+12 of 12 PRs forecast to merge by the root.
 
 ## Decision log
 
@@ -231,11 +239,15 @@ Stacks on m11 until it merges.
 
 `packages/nowline-action/src/markdown-mode.ts` (`:190-203`): pass `--no-includes` to every block render, and refuse `include-root` in markdown mode with an input error naming it; the block's stdin path then sits in the markdown file's folder, so logos resolve beside the markdown file as `README.md:356-360` says. Update `action.yml`'s `include-root` and `asset-root` descriptions and `packages/nowline-action/README.md`: markdown blocks are single-file like the embed, and a logo above the markdown file's folder needs `asset-root`. Tests: a block with `include` fails with the include error; `include-root` with markdown mode is refused; a logo beside the markdown file renders. Checks: `make pre-push`. Changelog `changed`: a markdown block that used `include` now fails.
 
-### ⬜ m13 - A draft's gate can't stand in for the full matrix
+#### ⬜ s4 - Sitting S1: Close
+Trigger: every other step is done.
+Unblocks: nothing; it ends the run.
 
-#### ⬜ s1 - [exec] r5.f10 Name the draft run's gate `CI gate (draft)`
+Items:
 
-`.github/workflows/ci.yml` `ci-gate` (`:350-383`): `name: ${{ github.event.pull_request.draft && 'CI gate (draft)' || 'CI gate' }}`, so a draft run never reports the required context and `CI gate` stays Expected until the ready run's full matrix reports it. Fix the job's comment, `specs/ci.md` (the table at `:25` and "`CI gate`" at `:71-80`) and `.claude/skills/steward/SKILL.md:68` (a draft is done on `CI gate (draft)`; the merge needs `CI gate`). Checks: `make pre-push` (actionlint); on the PR itself, the draft run shows `CI gate (draft)` and the ready run `CI gate`. No changelog fragment (`no-changelog`). On the risk floor: the Owner merges.
+- the walk of the decisions and deviations logged during the run;
+- optional live check (m7): in an MCP Apps host, render with a `.config/nowline.yaml` that sets a theme and width, and see the preview follow them;
+- optional live check (m10): in VS Code, set a bad `pptx: margin` in the config file, then Save SVG (silent) and export pptx (one problem).
 
 ## Open questions
 
