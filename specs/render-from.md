@@ -1,6 +1,6 @@
 # Start a render at a date, and split one into pieces
 
-Status: running, 2026-12-17 04:07 UTC. The m1 check-in is walked and m1 to m4 are folded into `render-from-history.md`; all four planned PRs merged. Starting PR 5's driver for m5 (captions and gaps at a cut, PR 2's leftovers) on `feature/m4.23-cut-captions` off `main`. Next: `PR 5 merge-ready`, then the Owner's live check (C17) and the closing PR. Owner: not needed.
+Status: running, 2026-12-17 04:07 UTC. The m1 check-in is walked and m1 to m4 are folded into `render-from-history.md`; all four planned PRs merged. PR 5's driver session_01U87if4xP1q4SpqTx5v83NU started 04:07 UTC (PENDING) for m5 (captions and gaps at a cut, PR 2's leftovers) on `feature/m4.23-cut-captions` off `main`. Next: `PR 5 merge-ready`, then the Owner's live check (C17) and the closing PR. Owner: not needed.
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
@@ -288,7 +288,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 | 2 | [#432](https://github.com/lolay/nowline/pull/432) | `feature/m4.23-from-surfaces` | `main` (was PR 1's branch) | m2.s1-s4 | `[check]` | merged, `3019d00` (squash by the Owner, C10) | session_01U87if5zKNVfJWMy32Mafx4, archived |
 | 3 | [#433](https://github.com/lolay/nowline/pull/433) | `feature/m4.23-window-controls` | `main` (was PR 2's branch) | m3.s1-s3 | `[check]` | merged, `a5294be` (squash by the Owner, C15) | session_01U87if7povqhiCyNT5TZBUm, archived |
 | 4 | [#434](https://github.com/lolay/nowline/pull/434) | `feature/m4.23-split` | `main` (was PR 2's branch, D3) | m4.s1-s4 | `[check]` | merged, `8baf168` (squash by the Owner, C12) | session_01U87if793We1G6LTh561VPA, archived |
-| 5 | - | `feature/m4.23-cut-captions` | `main` | m5.s1-s3 | `[check]` | - | starting |
+| 5 | - | `feature/m4.23-cut-captions` | `main` | m5.s1-s3 | `[check]` | - | session_01U87if4xP1q4SpqTx5v83NU |
 
 ## Decision log
 
@@ -354,14 +354,17 @@ Folded into [`render-from-history.md`](render-from-history.md).
 Follow-up from the m1 check-in (C5, C6, C8, C11, C14), in this run by C9.
 
 #### ⬜ s1 - [exec] Captions, gap lines and the spilled dot at a cut
+State: running session_01U87if4xP1q4SpqTx5v83NU (PR 5's driver), since 2026-12-17 04:07 UTC.
 
 D12 on both cuts: no ellipsis on a cut bar's caption. Left cut: the caption moves to start at the cut when it fits in the visible part, spills right of the bar when the row has room (D8's room test), and otherwise stays where the full render draws it, clipped at the cut line. Right cut: the caption overhangs the cut line within `CAPTION_OVERHANG_BUDGET_PX` as #427 does, otherwise it is clipped at the cut line. svg, png, pdf and html clip (an SVG clip path, so the full title stays in the file); pptx cuts at the last whole character that fits, no ellipsis. D9 as changed by C6: when the start bound lands inside a break's gap, the dotted gap line runs from the cut to the first visible stretch. C8: a spilled caption's status dot sits right after the caption's real extent, not after the estimated width. Files: `packages/layout/src/phases/cut.ts`, `packages/layout/src/item-bar-geometry.ts`, `packages/renderer/src/svg/{item,cut-shapes}.ts`, the pptx text translation, their tests. Before and after from the real build, each with its `.nowline` excerpt (AGENTS.md "Visual changes"): `tests/cutoff-crossings.nowline` with `--until 2026-02-15` and with `--from 2026-03-16`, `examples/isolate-include.nowline --from 2026-02-18`, `tests/start-bound-crossings.nowline`, and a fixture with a `break` cut inside its gap. Checks: layout and renderer tests per rule (fits, spills, clipped, sliver, overhang within and past the budget, pptx), the gap line, the dot's x; `cutoff.test.ts` and the corpus test green, snapshots that change named in the PR.
 
 #### ⬜ s2 - [exec] VS Code from-setting fallback and PR 2's leftovers
+State: running session_01U87if4xP1q4SpqTx5v83NU (PR 5's driver), since 2026-12-17 04:07 UTC.
 
 C11: a bad `nowline.preview.from` setting (after the roadmap's end, or after `until`) shows a warning and the whole roadmap, as `until` does; a window picked in the toolbar keeps the error over the last good render (D14). C14: the preview's "shows the whole roadmap" wording when `from` is set (`render-pipeline.ts`, `option-resolver.ts`); MCP and VS Code window errors name the config file when the value came from it, as the CLI does (`packages/mcp/src/server.ts`); `toFromDate` stops aliasing `toUntilDate` (`packages/mcp/src/ui/payload.ts`); the in-chat preview doesn't mount on an invalid `from`. Checks: a test per item that fails without it.
 
 #### ⬜ s3 - [fast] Specs and changelog
+State: running session_01U87if4xP1q4SpqTx5v83NU (PR 5's driver), since 2026-12-17 04:07 UTC.
 
 `specs/rendering.md` "Windowing the time axis" states D12's caption rule and the gap line; `specs/ide.md` the setting fallback; `.changelog/fix-m4.23-cut-captions.txt` (`changed`: captions at a cut are clipped, not ellipsized) and a VS Code fragment for C11.
 
