@@ -4,7 +4,7 @@ Status: check-in, 2026-12-17 03:25 UTC. All four planned PRs merged (#431, #432,
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
-Budget: about $85 for the run (API-equivalent). Spent ~$93 as of 2026-12-17 03:25 UTC, over (C9): root $21.9, drivers $43.9 (PR 1), $6.1 (PR 2), $9.0 (PR 3), $11.7 (PR 4), all final, by the harness or `token_tally.py`.
+Budget: about $110 for the run (API-equivalent), raised from $85 by the Owner at the check-in (C9). Spent ~$93 as of 2026-12-17 03:25 UTC: root $21.9, drivers $43.9 (PR 1), $6.1 (PR 2), $9.0 (PR 3), $11.7 (PR 4), all final, by the harness or `token_tally.py`.
 
 Milestone **m4.23** in [`milestones.md`](./milestones.md). Depends on m4.21 ([`render-cutoff.md`](./render-cutoff.md), run `godwit`): `--from` is the left half of the cut `--until` made, and reuses its cut phase, its cut line, its open-edge drawing and every surface it threaded `until` through. Both m4.21 PRs are on `main` (lolay/nowline#427, lolay/nowline#428).
 
@@ -384,8 +384,8 @@ Note: "a". The dot follows the estimated caption width (max of title and meta) i
 ### C9 The run will cross its $85 budget
 Kind: decision
 Rec: (a) raise the budget to about $110 for the follow-up and the closing PR (b) stop at the four PRs: close the run now and plan the follow-up (C5, C6, C14) as a separate run
-Outcome: pending
-Note: ~$93 spent with all four PRs merged (2026-12-17 03:25 UTC): root $21.9, PR 1's driver $43.9 (its Opus subagent for s1 and s2, and the 91-fixture corpus work), PR 2's $6.1, PR 3's $9.0, PR 4's $11.7. Left: the C5/C6/C14 follow-up (~$10 to $15) and the closing PR, about $105 to $110 in all.
+Outcome: decided: raise the budget to about $110 and do the follow-up in this run
+Note: ~$93 spent with all four PRs merged (2026-12-17 03:25 UTC): root $21.9, PR 1's driver $43.9 (its Opus subagent for s1 and s2, and the 91-fixture corpus work), PR 2's $6.1, PR 3's $9.0, PR 4's $11.7. Left: the C5/C6/C14 follow-up (~$10 to $15) and the closing PR, about $105 to $110 in all. Answer: "a".
 
 ### C11 PR 2's calls
 Kind: decision
