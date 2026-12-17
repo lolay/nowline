@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Smoke-test a compiled `nowline` binary: render a minimal example to every
 # supported output format and assert each artifact is non-empty, then start
-# `--mcp` and read the preview resource over stdio.
+# `--mcp --no-local-files` and, over stdio, read the preview resource and call
+# the png tools.
 #
 # Extracted verbatim from .github/workflows/build.yml's inline smoke step so
 # `make smoke` and CI run identical checks (the Makefile is the single source
@@ -126,17 +127,33 @@ head -c 4 "$OUT.png" | od -An -c | grep -q 'P   N   G'
 for ext in svg png pdf html md xlsx pptx xml; do
     test -s "$OUT.$ext" || { echo "empty: $OUT.$ext" >&2; exit 1; }
 done
-# MCP over stdio: the handshake, then a read of the in-chat preview resource,
-# which the binary stores brotli-compressed and decodes on first read
-# (lolay/nowline#363). Vitest runs on Node, so only this sees Bun's zlib.
+# MCP over stdio, as the hosted server runs it (`--mcp --no-local-files`): the
+# handshake, a read of the in-chat preview resource (stored brotli-compressed
+# and decoded on first read, lolay/nowline#363), then the three calls that
+# rasterize with resvg's wasm: `render_roadmap` and `export_roadmap` as png,
+# and `render_roadmap` with `review:true`. Vitest runs on Node, so only this
+# sees Bun's zlib and a wasm that lives in the binary's virtual filesystem.
+MCP_SOURCE="$(sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' "$EXAMPLE" | awk '{printf "%s\\n", $0}')"
 printf '%s\n' \
     '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}' \
     '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
     '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://nowline/preview-v2"}}' \
+    "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"render_roadmap\",\"arguments\":{\"source\":\"$MCP_SOURCE\",\"format\":\"png\",\"preview\":false}}}" \
+    "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"export_roadmap\",\"arguments\":{\"source\":\"$MCP_SOURCE\",\"format\":\"png\"}}}" \
+    "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"render_roadmap\",\"arguments\":{\"source\":\"$MCP_SOURCE\",\"review\":true,\"preview\":false}}}" \
     > "$OUT.mcp.in"
-# The server exits when stdin closes. Bound it anyway (macOS has no
+# The server exits when stdin closes, abandoning calls still in flight, so
+# stdin stays open until the three tool answers are in (or 30 s pass). Then it
+# closes and the server must exit on its own. Bound that too (macOS has no
 # `timeout`), so a server that hangs fails this step instead of the job.
-"$BIN" --mcp < "$OUT.mcp.in" > "$OUT.mcp.jsonl" &
+: > "$OUT.mcp.jsonl"
+{
+    cat "$OUT.mcp.in"
+    for _ in $(seq 1 60); do
+        [[ "$(grep -cE '"id":[345][,}]' "$OUT.mcp.jsonl" || true)" -ge 3 ]] && break
+        sleep 0.5
+    done
+} | "$BIN" --mcp --no-local-files > "$OUT.mcp.jsonl" &
 mcp_pid=$!
 for _ in $(seq 1 60); do
     kill -0 "$mcp_pid" 2>/dev/null || break
@@ -150,4 +167,21 @@ fi
 wait "$mcp_pid"
 grep -q '"id":1' "$OUT.mcp.jsonl" || { echo "mcp: no initialize response" >&2; cat "$OUT.mcp.jsonl" >&2; exit 1; }
 grep -q '<!doctype html>' "$OUT.mcp.jsonl" || { echo "mcp: preview resource missing" >&2; head -c 2000 "$OUT.mcp.jsonl" >&2; exit 1; }
+# A tool answer counts when it is not an error and carries a PNG image block:
+# `iVBORw0KGgo` is the base64 of the PNG signature, so an empty or mislabelled
+# image fails too.
+mcp_png_ok() {
+    local id="$1" label="$2" line
+    line="$(grep -E "\"id\":$id[,}]" "$OUT.mcp.jsonl" || true)"
+    if [[ -z "$line" ]] || [[ "$line" == *'"isError":true'* ]] || [[ "$line" == *'"error":{'* ]] ||
+        [[ "$line" != *'"mimeType":"image/png"'* ]] || [[ "$line" != *'"data":"iVBORw0KGgo'* ]]; then
+        echo "mcp: $label did not return a png image" >&2
+        printf '%s\n' "$line" | head -c 2000 >&2
+        echo >&2
+        exit 1
+    fi
+}
+mcp_png_ok 3 "render_roadmap format:png"
+mcp_png_ok 4 "export_roadmap format:png"
+mcp_png_ok 5 "render_roadmap review:true"
 echo "smoke: ok ($BIN)"

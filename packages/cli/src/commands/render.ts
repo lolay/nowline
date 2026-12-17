@@ -12,7 +12,7 @@ import {
     type StageResult,
     stageForExport,
 } from '@nowline/export';
-import { readAssetUnder } from '@nowline/export/node';
+import { createNodeHostEnv, readAssetUnder } from '@nowline/export/node';
 import { type PageMargin, type PageSize, PageSizeParseError } from '@nowline/export-core';
 import type { NonWorkingDisplay, ThemeName } from '@nowline/layout';
 import type { ParsedArgs } from '../cli/args.js';
@@ -311,7 +311,7 @@ async function produce(args: ProduceArgs): Promise<ProduceResult> {
 
     // Included files' text, kept for the code frames of routed diagnostics.
     const included = new Map<string, string>();
-    const nodeHost = createNodeHostEnv(assetRoot);
+    const nodeHost = createCliHostEnv(assetRoot);
     const host: HostEnv = {
         ...nodeHost,
         readSource: async (absPath) => {
@@ -430,36 +430,13 @@ function includeDisplayPath(absPath: string, args: ProduceArgs): string {
 
 // ---- Node HostEnv -----------------------------------------------------------
 
-function createNodeHostEnv(assetRoot: string): HostEnv {
-    return {
-        readSource: async (absPath: string): Promise<string> => {
-            return await fs.readFile(absPath, 'utf-8');
-        },
-        readAsset: (ref: string): Promise<Uint8Array> => readAssetUnder(assetRoot, ref),
-        loadWasm: async (): Promise<ArrayBuffer> => {
-            // Two code paths:
-            //
-            // 1. Bun compiled binary: scripts/bun-entry.mjs imports
-            //    dist/resvg.wasm via `with { type: 'file' }` (the only Bun
-            //    pattern the bundler embeds) and stashes the VFS path in
-            //    globalThis.__RESVG_WASM_PATH__. Read it with Bun.file().
-            //
-            // 2. Plain Node.js (dev, tests, uncompiled dist/index.js run):
-            //    dist/resvg.wasm is copied by scripts/copy-wasm.mjs (postbuild).
-            //    Use fs.readFile via a new URL relative to this module.
-            // biome-ignore lint/suspicious/noExplicitAny: Bun-specific global not in TS types
-            const bunWasmPath = (globalThis as any).__RESVG_WASM_PATH__ as string | undefined;
-            if (bunWasmPath) {
-                // biome-ignore lint/suspicious/noExplicitAny: Bun-specific global not in TS types
-                return (globalThis as any).Bun.file(
-                    bunWasmPath,
-                ).arrayBuffer() as Promise<ArrayBuffer>;
-            }
-            const wasmUrl = new URL('../resvg.wasm', import.meta.url);
-            const bytes = await fs.readFile(wasmUrl);
-            return bytes.buffer as ArrayBuffer;
-        },
-    };
+function createCliHostEnv(assetRoot: string): HostEnv {
+    return createNodeHostEnv({
+        readSource: (absPath) => fs.readFile(absPath, 'utf-8'),
+        readAsset: (ref) => readAssetUnder(assetRoot, ref),
+        // dist/resvg.wasm, copied by scripts/copy-wasm.mjs (postbuild).
+        wasmUrl: new URL('../resvg.wasm', import.meta.url),
+    });
 }
 
 // ---- Font resolution --------------------------------------------------------
