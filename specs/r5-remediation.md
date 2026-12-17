@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-17 22:17 UTC. PRs 1, 2 and 11 merged by root. PR 13 (#444) restacking onto main, then held for the Owner (package files), with PR 14 (#446) on it; PR 3 (#445) green, waiting on its driver's report; PR 9 starting. Next: PR 12 from main, then 4 to 8 and 10. Owner: not needed, next sitting S1 (the close).
+Status: running, 2026-12-17 22:17 UTC. PRs 1, 2 and 11 merged by root. PR 13 (#444) restacking onto main, then held for the Owner (package files), with PR 14 (#446) on it; PR 3 (#445) green, waiting on its driver's report; PR 9's driver started 22:17. Next: PR 12 from main, then 4 to 8 and 10. Owner: not needed, next sitting S1 (the close).
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -105,7 +105,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 6 | - | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | - | |
 | 7 | - | `feature/m7-mcp-preview-remount` | `main` | m7.s1 | `[check]` | - | |
 | 8 | - | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | - | |
-| 9 | - | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | - | |
+| 9 | - | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | - | session_01U87if799DvArVaaRwKpoZg |
 | 10 | - | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | - | |
 | 11 | [#442](https://github.com/lolay/nowline/pull/442) | `feature/m11-window-rules` | `main` | m11.s1 | `[check]` | merged by root, `8a0773d` | session_01U87if6amZ6PbtSLgsEKwLP |
 | 12 | - | `feature/m12-action-fixes` | `main` (PR 11 merged first) | m12.s1-s3 | `[check]` | - | |
@@ -231,6 +231,7 @@ Where the translator emits a shape inside a caption clip (`ctx.clip`, set at `tr
 ### ⬜ m9 - A milestone's ignored after: warns, and the exporters agree with the chart
 
 #### ⬜ s1 - [exec] r1.f14 Extend W1101 to milestone owners and drop the term in Mermaid and MS Project
+State: running session_01U87if799DvArVaaRwKpoZg, since 2026-12-17 22:17 UTC.
 
 `packages/core/src/language/waves-order.ts` `evaluateFloatingReferences` (`:866` and its doc comment): also check a milestone's own `after:` that names a floating milestone declared after it (layout resolves milestones in declaration order, `layout/src/schedule.ts:389`), raising NL.W1101 with a hint to declare the target first. `packages/export-mermaid/src/index.ts` (`:582`, `:764`) and `packages/export-msproj/src/index.ts` (`:795`) drop that term and count it in their lossy summaries, as they do for items since #344, and write the milestone at the day the chart gives it (the schedule's date for it), never leave it to the format's default: a Mermaid task with no start and no `after` begins where the line above it ends. Update `specs/dsl.md` WV12. Tests: the walk's file (`milestone m1 "Beta" after:m2` before `milestone m2 "Code freeze" after:x`) warns once, and both exports put Beta on the roadmap start like the chart; swapping the two declarations warns nothing and all three put Beta on Jan 19. Checks: `make pre-push`; the round-trip suite stays green. Changelog `fixed`.
 
