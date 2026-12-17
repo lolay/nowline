@@ -1,10 +1,10 @@
 # Start a render at a date, and split one into pieces
 
-Status: running, 2026-12-17 04:18 UTC. The m1 check-in is walked and m1 to m4 are folded into `render-from-history.md`; all four planned PRs merged. PR 5's driver session_01U87if4xP1q4SpqTx5v83NU is running m5 (captions and gaps at a cut, PR 2's leftovers) on `feature/m4.23-cut-captions` off `main`; fallback wake 05:49 UTC. Next: `PR 5 merge-ready`, then the Owner's live check (C17) and the closing PR. Owner: not needed.
+Status: check-in, 2026-12-17 05:55 UTC. PR 5 (#435) is merge-ready at `bae9afa`, CI green on every cell, no threads; its driver is idle until the merge. Next: the Owner answers C18 to C20 and merges #435, then the live check (C17) and the closing PR. Owner: needed (C18 to C20).
 Run branch: `run/render-from`
 Root: session_01U87if8qAneQMTWLkYUWcKX https://claude.ai/code/session_01U87if8qAneQMTWLkYUWcKX
 Handle: curlew
-Budget: about $110 for the run (API-equivalent), raised from $85 by the Owner at the check-in (C9). Spent ~$93 as of 2026-12-17 03:25 UTC: root $21.9, drivers $43.9 (PR 1), $6.1 (PR 2), $9.0 (PR 3), $11.7 (PR 4), all final, by the harness or `token_tally.py`.
+Budget: about $110 for the run (API-equivalent), raised from $85 by the Owner at the check-in (C9). Spent ~$107 as of 2026-12-17 05:55 UTC: root $27.0, drivers $43.9 (PR 1), $6.1 (PR 2), $9.0 (PR 3), $11.7 (PR 4), $9.5 (PR 5), by the harness or `token_tally.py`; the closing PR is left.
 
 Milestone **m4.23** in [`milestones.md`](./milestones.md). Depends on m4.21 ([`render-cutoff.md`](./render-cutoff.md), run `godwit`): `--from` is the left half of the cut `--until` made, and reuses its cut phase, its cut line, its open-edge drawing and every surface it threaded `until` through. Both m4.21 PRs are on `main` (lolay/nowline#427, lolay/nowline#428).
 
@@ -288,7 +288,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 | 2 | [#432](https://github.com/lolay/nowline/pull/432) | `feature/m4.23-from-surfaces` | `main` (was PR 1's branch) | m2.s1-s4 | `[check]` | merged, `3019d00` (squash by the Owner, C10) | session_01U87if5zKNVfJWMy32Mafx4, archived |
 | 3 | [#433](https://github.com/lolay/nowline/pull/433) | `feature/m4.23-window-controls` | `main` (was PR 2's branch) | m3.s1-s3 | `[check]` | merged, `a5294be` (squash by the Owner, C15) | session_01U87if7povqhiCyNT5TZBUm, archived |
 | 4 | [#434](https://github.com/lolay/nowline/pull/434) | `feature/m4.23-split` | `main` (was PR 2's branch, D3) | m4.s1-s4 | `[check]` | merged, `8baf168` (squash by the Owner, C12) | session_01U87if793We1G6LTh561VPA, archived |
-| 5 | - | `feature/m4.23-cut-captions` | `main` | m5.s1-s3 | `[check]` | - | session_01U87if4xP1q4SpqTx5v83NU |
+| 5 | [#435](https://github.com/lolay/nowline/pull/435) | `feature/m4.23-cut-captions` | `main` | m5.s1-s3 | `[check]` | ready, `bae9afa` (C18) | session_01U87if4xP1q4SpqTx5v83NU |
 
 ## Decision log
 
@@ -308,7 +308,23 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-16)
 
 ## Check-in queue
 
-None open.
+### C18 Merge PR 5 (#435)
+Kind: merge
+Rec: (a) merge #435 now: `[check]`, ready at `bae9afa` on `main`, CI green on every cell (Linux, macOS, Windows, embed size, export determinism, MCP harness), mergeable clean, no review threads, review images removed in its last commit (b) hold for changes (name them)
+Outcome: pending
+Note:
+
+### C19 Two cases where a cut bar shows no title
+Kind: decision
+Rec: (a) accept D12 as written for now and add these two cases to Defer next to the repack: (1) left cut, the caption sits wholly left of the cut and the row has no room to spill (image 2 in #435: `build` with `--from 2026-03-16` shows a bare 40 px stub), (2) right cut, a caption that natively spills past a bar the cut clips, longer than the 160 px budget, is drawn nowhere (b) in both cases start the caption at the bar's visible part and slice it at the next obstacle or the cut, so some of the title always shows, no ellipsis (another driver pass, ~$5, past the $110 budget)
+Outcome: pending
+Note: Root's view: (b) reads better, since a nameless bar is worse than a sliced one, but it bends "stays where the full render draws it", and the budget is spent. (a) keeps your rule and the repack is where this gets fixed properly.
+
+### C20 PR 5's other calls
+Kind: decision
+Rec: (a) confirm as a set: a right-cut spill stops at the uncut axis's end or the 160 px budget, whichever is nearer (the cut view is never wider than the full one); a sliced caption's footnote run and spilled dot clip with it while the link tile, `after:` glyph and chips keep their cut positions; when `from` and `until` both come from settings or config and `from` is after `until`, both are dropped (a toolbar `until` drops only `from`); the in-chat MCP preview skips its early mount for any `from` but `-`; MCP window errors name `config from` without the path. C8 did not reproduce: the dot already sat after the caption's estimated width on `main`; the leftover ~10% gap is the text-width estimate every spilled caption has, and needs measured text (a regression test guards it) (b) name the one to change
+Outcome: pending
+Note:
 
 ## Steps
 
@@ -353,18 +369,18 @@ Folded into [`render-from-history.md`](render-from-history.md).
 
 Follow-up from the m1 check-in (C5, C6, C8, C11, C14), in this run by C9.
 
-#### ⬜ s1 - [exec] Captions, gap lines and the spilled dot at a cut
-State: running session_01U87if4xP1q4SpqTx5v83NU (PR 5's driver), since 2026-12-17 04:07 UTC.
+#### ✅ s1 - [exec] Captions, gap lines and the spilled dot at a cut (done)
+State: done `bae9afa` (PR 5, #435, merge-ready; the Owner merges).
 
 D12 on both cuts: no ellipsis on a cut bar's caption. Left cut: the caption moves to start at the cut when it fits in the visible part, spills right of the bar when the row has room (D8's room test), and otherwise stays where the full render draws it, clipped at the cut line. Right cut: the caption overhangs the cut line within `CAPTION_OVERHANG_BUDGET_PX` as #427 does, otherwise it is clipped at the cut line. svg, png, pdf and html clip (an SVG clip path, so the full title stays in the file); pptx cuts at the last whole character that fits, no ellipsis. D9 as changed by C6: when the start bound lands inside a break's gap, the dotted gap line runs from the cut to the first visible stretch. C8: a spilled caption's status dot sits right after the caption's real extent, not after the estimated width. Files: `packages/layout/src/phases/cut.ts`, `packages/layout/src/item-bar-geometry.ts`, `packages/renderer/src/svg/{item,cut-shapes}.ts`, the pptx text translation, their tests. Before and after from the real build, each with its `.nowline` excerpt (AGENTS.md "Visual changes"): `tests/cutoff-crossings.nowline` with `--until 2026-02-15` and with `--from 2026-03-16`, `examples/isolate-include.nowline --from 2026-02-18`, `tests/start-bound-crossings.nowline`, and a fixture with a `break` cut inside its gap. Checks: layout and renderer tests per rule (fits, spills, clipped, sliver, overhang within and past the budget, pptx), the gap line, the dot's x; `cutoff.test.ts` and the corpus test green, snapshots that change named in the PR.
 
-#### ⬜ s2 - [exec] VS Code from-setting fallback and PR 2's leftovers
-State: running session_01U87if4xP1q4SpqTx5v83NU (PR 5's driver), since 2026-12-17 04:07 UTC.
+#### ✅ s2 - [exec] VS Code from-setting fallback and PR 2's leftovers (done)
+State: done `bae9afa` (PR 5, #435, merge-ready; the Owner merges).
 
 C11: a bad `nowline.preview.from` setting (after the roadmap's end, or after `until`) shows a warning and the whole roadmap, as `until` does; a window picked in the toolbar keeps the error over the last good render (D14). C14: the preview's "shows the whole roadmap" wording when `from` is set (`render-pipeline.ts`, `option-resolver.ts`); MCP and VS Code window errors name the config file when the value came from it, as the CLI does (`packages/mcp/src/server.ts`); `toFromDate` stops aliasing `toUntilDate` (`packages/mcp/src/ui/payload.ts`); the in-chat preview doesn't mount on an invalid `from`. Checks: a test per item that fails without it.
 
-#### ⬜ s3 - [fast] Specs and changelog
-State: running session_01U87if4xP1q4SpqTx5v83NU (PR 5's driver), since 2026-12-17 04:07 UTC.
+#### ✅ s3 - [fast] Specs and changelog (done)
+State: done `bae9afa` (PR 5, #435, merge-ready; the Owner merges).
 
 `specs/rendering.md` "Windowing the time axis" states D12's caption rule and the gap line; `specs/ide.md` the setting fallback; `.changelog/fix-m4.23-cut-captions.txt` (`changed`: captions at a cut are clipped, not ellipsized) and a VS Code fragment for C11.
 
