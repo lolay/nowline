@@ -3,7 +3,7 @@
 Source: lolay/nowline#437, register specs/reviews/2026-12-17-r5-incremental-findings.md at 61fa79b
 Order: decisions, then fixes in the issue's order, then the carried r1.f14 and r4.f1
 Asks: an item that involves rendering gets a before and after example image (Owner, at r5.f22)
-Status: 12 of 16 recorded; next r5.f9
+Status: 13 of 16 recorded; next r5.f32
 
 ## r5.f10 A draft's green CI gate can satisfy the required check after Ready for review
 Kind: decision
@@ -63,7 +63,8 @@ Note: shown a pptx export losing a #2563eb80 fill and a #0008 title next to the 
 
 ## r5.f9 A negative Action timezone fails every render
 Kind: fix
-Outcome: pending
+Outcome: fix
+Note: --input=value for every value input, not only timezone
 
 ## r5.f32 from/until/split rules copied across surfaces, wording drifted
 Kind: fix
