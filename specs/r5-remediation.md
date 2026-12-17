@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-17 09:11 UTC. PR 1's driver started 09:10, pending a runner; PRs 11 and 9 start next, one at a time (three live at most); PRs 2 and 3 stack on PR 1 once it is built, PR 12 on PR 11. Next: the rest as drivers end. Owner: not needed.
+Status: running, 2026-12-17 15:55 UTC. PR 1 (#441) built at `044a86f`, in its draft round; PR 11's driver building; PR 2's driver started 15:53, stacked on PR 1, pending a runner. Three drivers live, the cap: PR 3 (branch cut from PR 1) and PR 9 start as drivers end, then the rest. Owner: not needed.
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -97,8 +97,8 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/m1-windowed-snapshots` | `main` | m1.s1 | `[check]` | - | session_01U87if5g4XCHxtbYcUMXAyN |
-| 2 | - | `feature/m2-right-cut-fixes` | `feature/m1-windowed-snapshots` | m2.s1-s2 | `[check]` | - | |
+| 1 | [#441](https://github.com/lolay/nowline/pull/441) | `feature/m1-windowed-snapshots` | `main` | m1.s1 | `[check]` | draft, built at `044a86f` | session_01U87if5g4XCHxtbYcUMXAyN |
+| 2 | - | `feature/m2-right-cut-fixes` | `feature/m1-windowed-snapshots` | m2.s1-s2 | `[check]` | - | session_01U87if8UfzhAspxcxEQswCb |
 | 3 | - | `feature/m3-pptx-paint-and-clip` | `feature/m1-windowed-snapshots` | m3.s1-s2 | `[check]` | - | |
 | 4 | - | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | - | |
 | 5 | - | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | - | |
@@ -107,7 +107,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 8 | - | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | - | |
 | 9 | - | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | - | |
 | 10 | - | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | - | |
-| 11 | - | `feature/m11-window-rules` | `main` | m11.s1-s3 | `[check]` | - | |
+| 11 | - | `feature/m11-window-rules` | `main` | m11.s1-s3 | `[check]` | - | session_01U87if6amZ6PbtSLgsEKwLP |
 | 12 | - | `feature/m12-action-fixes` | `feature/m11-window-rules` | m12.s1-s3 | `[check]` | - | |
 
 Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`):
@@ -129,6 +129,8 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 
 1. **env: the playbook isn't installed in the root's container.** Plan: `personal-plan-orchestrate`. Reality: as in the render-from run, the root reads it from `GaryRudolph/public` cloned read-only (`plugins/personal/skills/personal-plan-orchestrate`). The plugin isn't loaded, so `personal:plan-worker` and its guards don't exist: workers run as `general-purpose` subagents with the tier's model, and each brief's Limits carry the guard's rules. Drivers read the briefs from the same clone.
 2. **env: git identity.** The container's harness identity (`Claude <noreply@anthropic.com>`) authors the run branch's commits, as core.md allows on a runner. Code PRs are squash-merged, so this touches only the run branch.
+3. **env: a child's `send_message` waits on a permission prompt nobody answers.** Plan: drivers report with `send_message`. Reality: PR 1's driver sat on that prompt from 09:25 to 15:50 UTC, while the root's own worker was down from about 09:22 to 15:49 (a harness restart). Did: interrupted it, took its built report from GitHub (#441 open, green at `044a86f`), and told every driver to report as its turn's last message instead, which the root reads with `list_events` at each wake; new prompts say so. Allowing it is the Owner's call (C2).
+4. **PRs 2 and 3 are a plain chain, not a native stack.** Plan: stack both on PR 1. Reality: two PRs on one base make a tree, and a native stack is linear. Did: both cut from PR 1's head `044a86f`; each restacks with `restack.py` when PR 1 merges.
 
 ## Check-in queue
 
@@ -138,14 +140,20 @@ Rec: (a) keep D1: `Merge deploys: dev` opts the repo in, and the triage section'
 Outcome: pending
 Note:
 
+### C2 Let child sessions call `send_message` without a prompt
+Kind: decision
+Rec: (a) allowlist the `send_message` tool for this environment's sessions, so drivers report to the root directly (b) keep the prompt: drivers report as their last message and the root reads it at its wakes (Deviation 3), at the cost of a report waiting up to one fallback wake
+Outcome: pending
+Note:
+
 ## Steps
 
 ### ⬜ m1 - Windowed renders get a byte gate
 
 Snapshot and determinism coverage for `--until`, `--from` and `--split` renders, so the right-cut, pptx and window fixes after it change bytes on purpose.
 
-#### ⬜ s1 - [exec] r5.f51 Add windowed snapshot samples and determinism cells
-State: running session_01U87if5g4XCHxtbYcUMXAyN, since 2026-12-17 09:10 UTC (pending a runner).
+#### ✅ s1 - [exec] r5.f51 Add windowed snapshot samples and determinism cells (done)
+State: done `044a86f`, PR 1. Windowed snapshot samples and determinism cells; CI green on every cell.
 
 Give `SampleSpec` in `packages/integration-tests/test/snapshot.helpers.ts` optional `from` and `until` fields that `layoutSample` passes to `layoutRoadmap`, and add samples for `tests/cutoff-crossings.nowline` with its `until`, `tests/start-bound-crossings.nowline` and `tests/cut-gap-crossings.nowline` with their `from`, taking the dates from `scripts/lib/render-manifest.mjs` so the snapshot and the gallery render agree. Add determinism cells to `packages/integration-tests/determinism/spec.ts`: one `until` and one `from` svg render, and one `--split` pdf and one pptx render of a fixture that splits. Commit the new snapshots. No product code changes, so every existing snapshot stays byte for byte. Checks: `make pre-push`; the new snapshots exist and the old ones are unchanged; the determinism suite runs the new cells on the CI matrix. No changelog fragment (`no-changelog`).
 
@@ -154,10 +162,12 @@ Give `SampleSpec` in `packages/integration-tests/test/snapshot.helpers.ts` optio
 An item ending on the `until` day draws closed, and a right cut inside a break's gap draws like its left-cut mirror (C6).
 
 #### ⬜ s1 - [exec] r5.f1 Allow the cut tolerance on an item's right end
+State: running session_01U87if8UfzhAspxcxEQswCb, since 2026-12-17 15:53 UTC.
 
 `packages/layout/src/phases/cut.ts:755`: test `rightEnd > r + CUT_EPSILON_PX`, as `:736`, `:746` and `:780` do. Regression test in `packages/layout/test/cutoff.test.ts`: chained items ending on the cutoff day, using a pair that overshoots in floating point at 1w scale (the walk reproduced `Prep 4d` then `Ship it 13d` from 2026-01-05 with `until` 2026-01-21), expecting no `cutRight` and the item's outgoing edges kept. Checks: the test fails before the change and passes after; `make pre-push`. Changelog `fixed`.
 
 #### ⬜ s2 - [exec] r5.f2 Mirror C6 when the right bound lands in a break's gap
+State: running session_01U87if8UfzhAspxcxEQswCb, since 2026-12-17 15:53 UTC.
 
 When the right cut falls in the gap between a gapped bar's stretches, the last visible stretch keeps its closed, stroked gap edge (no `cutRight` on it) and the gap's dotted connector runs from that stretch to the cut: add a `trailGapToX` beside `leadGapFromX` in `packages/layout/src/phases/cut.ts` `clipItem` (`:797-818`), and draw it in `packages/renderer/src/svg/item.ts` beside the lead-gap line (`:314`, `:339`, `:382`). A cut through a stretch keeps today's open end. Add `tests/until-gap-crossings.nowline` (the right-bound twin of `cut-gap-crossings`, `until` inside a pause) with its `render-manifest.mjs` entry and a snapshot sample, and layout tests for a cut inside the first gap (one stretch left) and a later gap. Update `specs/rendering.md` "Open ends" and the right-bound part of `specs/render-cutoff.md` with a line naming the gap case. The Owner agreed to the mockup in the walk; the PR description shows the real before and after of the new fixture and of any other diagram whose render changed (AGENTS.md "Visual changes"). Checks: `make pre-push`; only the new fixture's snapshot and windowed renders with a right cut in a gap change. Changelog `changed`.
 
@@ -218,14 +228,17 @@ Tag each problem `resolveExportOptions` returns (`packages/vscode-extension/src/
 The rules every surface applies to `from`, `until` and `split` live in `@nowline/config`, and the kernel, CLI, MCP and VS Code call them (r5.f32; the Action follows in m12). Walk note: its own PR; the root splits it at about 400 changed lines and records the split as a deviation.
 
 #### ⬜ s1 - [deep] r5.f32 Design the shared window and split rules
+State: running session_01U87if6amZ6PbtSLgsEKwLP, since 2026-12-17 15:49 UTC.
 
 A design note, kept in the PR description: the API of `packages/config/src/window-rules.ts`: which formats take a window and which take a split (today in `export/src/index.ts:112,175-178,199-217`, `cli/src/cli/options.ts:414-458`, `mcp/src/options.ts:121-129,183-185`, the VS Code files and `config/src/export-options.ts:37`'s `PAGE_FORMATS`); from-after-until; split order; split needs a fixed page; and one `describeWindowError` whose message names each value by its source (`--until`, `config until`, the `until` argument, the `until` input). List every copy it replaces and every error sentence that changes, today's text beside the new. Why `[deep]`: the API decides how every later surface names a value's source, and the kernel's `SplitError` text crosses package lines.
 
 #### ⬜ s2 - [exec] r5.f32 Build the rules and move the kernel and CLI onto them
+State: running session_01U87if6amZ6PbtSLgsEKwLP, since 2026-12-17 15:49 UTC.
 
 Write `window-rules.ts` per s1 with `packages/config/test/window-rules.test.ts`, export it from `packages/config/src/index.ts`, and make `packages/export/src/index.ts` and `packages/cli/src/cli/options.ts` call it; delete the CLI's split-order copy (`options.ts:244-270`) and its window-error sentence (`:423-428`). Tests: a config `until` before the roadmap start reads `config until ...` in the CLI (today `--until`), and a config `split` out of order reads `config split ...`. Checks: `make pre-push`.
 
 #### ⬜ s3 - [exec] r5.f32 Move MCP and VS Code onto the rules
+State: running session_01U87if6amZ6PbtSLgsEKwLP, since 2026-12-17 15:49 UTC.
 
 `packages/mcp/src/options.ts` and `server.ts:353-364`, `packages/vscode-extension/src/export/in-process.ts:115-119,131-132`, `export-targets.ts:153,165` and `export-options.ts:387` call the shared rules. Tests: MCP and VS Code name a config `split` out of order as `config split ...` (today `--split`). Checks: `make pre-push`; `scripts/check-flag-parity.mjs` stays green. Changelog `fixed` for the corrected wording.
 
