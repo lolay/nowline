@@ -258,9 +258,10 @@ export const FIXTURES: readonly GateFixture[] = [
         browser: false,
         formats: ['pptx'],
     },
-    // r5.f51: windowed renders. The same sources and dates the gallery draws
-    // (`scripts/lib/render-manifest.mjs`): a right cut, a left cut, and a split
-    // that cuts items on both sides of its date, as svg, pdf and pptx. Node and
+    // r5.f51: windowed renders. A right cut and a left cut with the dates the gallery
+    // draws (`scripts/lib/render-manifest.mjs`; `gate-guards.test.ts` checks them),
+    // and a split that cuts items on both sides of its date, as svg, pdf and pptx. The
+    // manifest has no split, so that date is the left cut's, for the same source. Node and
     // compiled-CLI legs only: a browser golden needs the browser leg's own run.
     {
         id: 'cutoff-crossings-until',
