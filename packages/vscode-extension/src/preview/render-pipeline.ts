@@ -57,6 +57,13 @@ export interface RenderInputs {
      */
     nonWorking?: NonWorkingDisplay;
     /**
+     * Start the render at this date (UTC midnight, inclusive). A date after
+     * the roadmap's end or after `until` is an error row, over the last good
+     * render (specs/render-from.md D8, D10); on or before the roadmap's start
+     * it changes nothing.
+     */
+    from?: Date;
+    /**
      * Stop the render at this date (UTC midnight, inclusive). A date before
      * the roadmap's start is reported as a warning row and the whole roadmap
      * is drawn instead.
@@ -111,7 +118,7 @@ export async function renderDocument(inputs: RenderInputs): Promise<RenderOutcom
     const { text, fsPath } = inputs;
     const assetRoot = inputs.assetRoot ?? path.dirname(fsPath);
 
-    const render = (until: Date | undefined): Promise<RenderResult> =>
+    const render = (from: Date | undefined, until: Date | undefined): Promise<RenderResult> =>
         browserRenderSource(text, {
             filePath: fsPath,
             theme: inputs.theme ?? 'light',
@@ -119,6 +126,7 @@ export async function renderDocument(inputs: RenderInputs): Promise<RenderOutcom
             locale: inputs.locale,
             width: inputs.width,
             nonWorking: inputs.nonWorking,
+            from,
             until,
             showLinks: inputs.showLinks,
             strict: inputs.strict,
@@ -133,7 +141,7 @@ export async function renderDocument(inputs: RenderInputs): Promise<RenderOutcom
             fontFamilies: PREVIEW_FONT_FAMILIES,
         });
 
-    let result = await render(inputs.until);
+    let result = await render(inputs.from, inputs.until);
 
     // A cutoff before the roadmap's start can't be drawn. Say so beside the
     // whole roadmap, which is what the preview shows instead (D6).
@@ -142,7 +150,7 @@ export async function renderDocument(inputs: RenderInputs): Promise<RenderOutcom
             ? result.diagnostics.find((row) => row.code === 'cutoff-before-start')
             : undefined;
     if (cutoffRow) {
-        result = await render(undefined);
+        result = await render(inputs.from, undefined);
         if (result.kind === 'svg') {
             const message = `${cutoffRow.message.charAt(0).toUpperCase()}${cutoffRow.message.slice(1)} (nowline.preview.until, or the config file's until). The preview shows the whole roadmap instead.`;
             return {
@@ -151,6 +159,28 @@ export async function renderDocument(inputs: RenderInputs): Promise<RenderOutcom
                 warnings: [{ ...cutoffRow, severity: 'warning', code: 'invalid-option', message }],
             };
         }
+    }
+
+    // A start bound after the roadmap's end or after the cutoff is the
+    // preview's error, over the last good render (specs/render-from.md D10),
+    // worded for the settings.
+    if (result.kind === 'diagnostics') {
+        const names: Record<string, string> = {
+            'start-bound-after-end': "nowline.preview.from, or the config file's from",
+            'start-bound-after-cutoff':
+                "nowline.preview.from and nowline.preview.until, or the config file's from and until",
+        };
+        result = {
+            kind: 'diagnostics',
+            diagnostics: result.diagnostics.map((row) =>
+                names[row.code]
+                    ? {
+                          ...row,
+                          message: `${row.message.charAt(0).toUpperCase()}${row.message.slice(1)} (${names[row.code]}).`,
+                      }
+                    : row,
+            ),
+        };
     }
 
     // Non-strict renderer warnings are silently dropped here —

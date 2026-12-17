@@ -33,6 +33,8 @@ import {
     type NormalizedZone,
     normalizeZone,
     resolveToday,
+    StartBoundAfterCutoffError,
+    StartBoundAfterEndError,
     type ThemeName,
     TimezoneError,
 } from '@nowline/layout';
@@ -147,6 +149,16 @@ export interface RenderOptions extends ParseOptions {
      */
     nonWorking?: NonWorkingDisplay;
     /**
+     * Start the render at this date (UTC midnight; inclusive: the first day
+     * drawn). The whole roadmap is scheduled and laid out, then what lies
+     * wholly before it is left out and what crosses it is clipped
+     * (specs/render-from.md). A date after the roadmap's end or after `until`
+     * returns a `start-bound-after-end` or `start-bound-after-cutoff` error
+     * row; on or before the roadmap's start it changes nothing. The embed's
+     * `initialize()` does not offer it; the VS Code preview passes it.
+     */
+    from?: Date;
+    /**
      * Stop the render at this date (UTC midnight; inclusive: the last day
      * drawn). The whole roadmap is scheduled and laid out, then what falls
      * past it is left out and what crosses it is clipped
@@ -236,6 +248,18 @@ function rawRows(raws: readonly RawDiagnostic[], filePath: string): DiagnosticRo
 }
 
 /**
+ * The diagnostic code for a window layout refused: a cutoff before the
+ * roadmap's start, a start bound after its end, or one after the cutoff.
+ * `undefined` for any other error, which the caller rethrows.
+ */
+function windowErrorCode(err: unknown): string | undefined {
+    if (err instanceof CutoffBeforeStartError) return 'cutoff-before-start';
+    if (err instanceof StartBoundAfterEndError) return 'start-bound-after-end';
+    if (err instanceof StartBoundAfterCutoffError) return 'start-bound-after-cutoff';
+    return undefined;
+}
+
+/**
  * Run the full pipeline (parse + validate + resolveIncludes + layout
  * + render) and return either the SVG or a list of diagnostics. The
  * `RenderResult` discriminated union mirrors the CLI's success/failure
@@ -282,18 +306,20 @@ export async function renderSource(
                 locale: options.locale,
                 width: options.width,
                 nonWorking: options.nonWorking,
+                from: options.from,
                 until: options.until,
             },
         });
     } catch (err) {
-        if (!(err instanceof CutoffBeforeStartError)) throw err;
+        const code = windowErrorCode(err);
+        if (!code) throw err;
         return {
             kind: 'diagnostics',
             diagnostics: [
                 {
                     severity: 'error',
-                    code: 'cutoff-before-start',
-                    message: err.message,
+                    code,
+                    message: (err as Error).message,
                     file: filePath,
                     line: 1,
                     column: 1,

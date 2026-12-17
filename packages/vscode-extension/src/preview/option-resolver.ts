@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import type { DiagnosticRow } from '@nowline/browser';
 import {
     ASSET_ROOT_SPEC,
+    FROM_SPEC,
     type NowlineRc,
     type OptionError,
     type OptionLayer,
@@ -46,6 +47,13 @@ export interface ResolvedRenderOptions {
      */
     nonWorking: NonWorkingDisplay | undefined;
     /**
+     * The first day the preview and the drawn exports show (UTC midnight,
+     * inclusive), from `nowline.preview.from` over the config file's
+     * `from:`; `undefined` starts at the roadmap's own start
+     * (specs/render-from.md).
+     */
+    from: Date | undefined;
+    /**
      * The last day the preview and the drawn exports show (UTC midnight,
      * inclusive), from `nowline.preview.until` over the config file's
      * `until:`; `undefined` shows the whole roadmap (specs/render-cutoff.md).
@@ -57,7 +65,7 @@ export interface ResolvedRenderOptions {
     /**
      * Options whose value was rejected and replaced by the default, as rows
      * for the preview's diagnostic table (specs/surface-options.md §7,
-     * decision 4). `width` and `until`; a theme from the config file that the
+     * decision 4). `width`, `from` and `until`; a theme from the config file that the
      * schema rejects is still ignored without a row.
      */
     problems: DiagnosticRow[];
@@ -87,7 +95,8 @@ export interface ResolveContext {
 const SCHEMA_SPECS = {
     theme: SURFACE_OPTION_SPECS.theme,
     width: SURFACE_OPTION_SPECS.width,
-    // `null` is the parsed `-`: no cutoff even where the config file sets one.
+    // `null` is the parsed `-`: no bound even where the config file sets one.
+    from: FROM_SPEC as OptionSpec<Date | null>,
     until: UNTIL_SPEC as OptionSpec<Date | null>,
     assetRoot: ASSET_ROOT_SPEC,
 };
@@ -96,13 +105,14 @@ type SchemaKey = keyof typeof SCHEMA_SPECS;
 /** The options whose rejected value is reported, with what the preview does instead. */
 const PROBLEM_FALLBACK: Partial<Record<SchemaKey, string>> = {
     width: 'The preview fits its content instead.',
+    from: "The preview starts at the roadmap's start instead.",
     until: 'The preview shows the whole roadmap instead.',
 };
 
 /**
- * The width and until settings as a layer. `0` is the width's "unset" (its
- * default) and an empty string the until's, so each is left out and the rc
- * value can apply; any other value goes through the schema's rule, so `100`
+ * The width, from and until settings as a layer. `0` is the width's "unset" (its
+ * default) and an empty string the from's and until's, so each is left out and
+ * the rc value can apply; any other value goes through the schema's rule, so `100`
  * is an error rather than a silent ignore.
  */
 function settingLayer(settings: PreviewSettings): OptionLayer<SchemaKey> {
@@ -110,6 +120,7 @@ function settingLayer(settings: PreviewSettings): OptionLayer<SchemaKey> {
         source: (key) => ({ kind: 'setting', name: `nowline.preview.${key}` }),
         values: {
             width: settings.width === 0 ? undefined : settings.width,
+            from: settings.from.trim() === '' ? undefined : settings.from.trim(),
             until: settings.until.trim() === '' ? undefined : settings.until.trim(),
         },
     };
@@ -164,12 +175,15 @@ export function resolvePreviewOptions(ctx: ResolveContext): ResolvedRenderOption
             ctx.toolbarOverrides?.nonWorking,
             ctx.settings.nonWorking,
         ),
+        from: values.from ?? undefined,
         until: values.until ?? undefined,
         showLinks: resolveShowLinks(ctx),
         strict: ctx.settings.strict,
         assetRoot: resolveAssetRoot(ctx, values.assetRoot),
         problems: errors
-            .filter((error) => error.key === 'width' || error.key === 'until')
+            .filter(
+                (error) => error.key === 'width' || error.key === 'from' || error.key === 'until',
+            )
             .map((error) => problemRow(error, ctx.rcPath)),
     };
 }

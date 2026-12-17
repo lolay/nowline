@@ -468,6 +468,7 @@ describe('buildCliArgs', () => {
         locale: undefined,
         width: undefined,
         nonWorking: undefined,
+        from: undefined,
         until: undefined,
         showLinks: true,
         strict: false,
@@ -486,6 +487,32 @@ describe('buildCliArgs', () => {
                 /--(page-size|orientation|margin|font-sans|font-mono|headless|scale|start)\b/,
             );
         }
+    });
+
+    describe('--from', () => {
+        const withFrom = (format: ExportTarget['format']) =>
+            buildCliArgs(target(format), 'plan.nowline', `out.${format}`, UNSET, {
+                ...RESOLVED,
+                from: new Date(Date.UTC(2026, 6, 1)),
+            });
+
+        it('passes the resolved start bound to every drawn format', () => {
+            for (const format of ['svg', 'png', 'pdf', 'pptx', 'html'] as const) {
+                expect(withFrom(format), format).toEqual(
+                    expect.arrayContaining(['--from', '2026-07-01']),
+                );
+            }
+        });
+
+        it('leaves it off the formats the CLI refuses it for', () => {
+            for (const format of ['xlsx', 'msproj', 'mermaid', 'json'] as const) {
+                expect(withFrom(format), format).not.toContain('--from');
+            }
+        });
+
+        it('passes nothing when no start bound is set', () => {
+            expect(args('svg', UNSET)).not.toContain('--from');
+        });
     });
 
     describe('--until', () => {

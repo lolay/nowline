@@ -17,6 +17,11 @@ export interface PreviewPayload {
     nonWorking?: 'hide' | 'show';
     locale?: string;
     /**
+     * The start bound, `YYYY-MM-DD` (specs/render-from.md): the server resolves
+     * it from the argument and the config file's `from:`.
+     */
+    from?: string;
+    /**
      * The cutoff, `YYYY-MM-DD` (specs/render-cutoff.md): the server resolves it
      * from the argument and the config file's `until:`.
      */
@@ -73,6 +78,10 @@ export function parsePreviewFromArguments(
         locale: 'en-US',
         // A date only; `-` (clear the config value) and an omitted argument
         // leave it unset here, and the result payload carries the config's.
+        from:
+            typeof args.from === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(args.from)
+                ? args.from
+                : undefined,
         until:
             typeof args.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(args.until)
                 ? args.until
@@ -89,6 +98,9 @@ export function toUntilDate(until: unknown): Date | undefined {
     const date = new Date(`${until}T00:00:00Z`);
     return Number.isNaN(date.getTime()) ? undefined : date;
 }
+
+/** The start bound a payload asks the preview to render with (UTC midnight), or undefined. */
+export const toFromDate = toUntilDate;
 
 /**
  * The shell's non-working dropdown value for a payload. A payload with no

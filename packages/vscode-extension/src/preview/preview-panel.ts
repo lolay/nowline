@@ -45,6 +45,11 @@ export interface PreviewSettings {
     /** Maximum canvas width in px; `0` leaves it unset (fit content). */
     width: number;
     /**
+     * `YYYY-MM-DD` to start the preview and the drawn exports at that date
+     * (inclusive); empty leaves it unset, so the config file's `from:` applies.
+     */
+    from: string;
+    /**
      * `YYYY-MM-DD` to stop the preview and the drawn exports at that date
      * (inclusive); empty leaves it unset, so the config file's `until:` applies.
      */
@@ -226,6 +231,7 @@ export class NowlinePreview {
                 locale: resolved.locale,
                 width: resolved.width,
                 nonWorking: resolved.nonWorking,
+                from: resolved.from,
                 until: resolved.until,
                 showLinks: resolved.showLinks,
                 strict: resolved.strict,
