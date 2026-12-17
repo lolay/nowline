@@ -228,6 +228,13 @@ describe('parseArgv — MCP install', () => {
         expect(parseArgv(['--mcp', '--no-local-files']).noLocalFiles).toBe(true);
     });
 
+    it('--share-origin carries its value, and is undefined when omitted', () => {
+        expect(parseArgv(['--mcp']).shareOrigin).toBeUndefined();
+        expect(parseArgv(['--mcp', '--share-origin', 'https://app.example.test']).shareOrigin).toBe(
+            'https://app.example.test',
+        );
+    });
+
     it('leaves --scope and --server undefined when omitted', () => {
         const r = parseArgv(['--mcp-install']);
         expect(r.scope).toBeUndefined();

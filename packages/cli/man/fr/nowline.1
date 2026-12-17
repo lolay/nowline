@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:011cda9832283671127d418aaaaf9aadff408a29b445ab1be275df60df7c9486
+.\" translated-from: nowline.1 sha256:103418ca0ca9034869d6526b234f41dc7d558f510b55c721e5df62bf8a928546
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -38,6 +38,7 @@
 .Op Fl -root Ar rép
 .Op Fl -no-skills
 .Op Fl -no-local-files
+.Op Fl -share-origin Ar origine
 .Nm
 .Fl -mcp-install
 .Op Ar client
@@ -803,6 +804,16 @@ et les ressources, et renvoie chaque export dans la réponse.
 Il ne sert pas l'Agent Skill
 .Sy roadmap .
 Le serveur ne demande jamais ses racines au client.
+.It Fl -share-origin Ar origine
+Où s'ouvrent les liens de partage\ : les liens de
+.Sy share_roadmap
+et le lien Nowline sous l'aperçu dans la conversation.
+Accepte uniquement une origine https (un schéma, un hôte et un port facultatif, sans chemin, sans requête ni fragment\ ; le serveur ajoute
+.Pa /open ) .
+Par défaut
+.Sy https://free.nowline.io .
+Une valeur qui n'est pas une origine https termine avec le code 2.
+Un déploiement hébergé passe sa propre origine, pour que ses liens ouvrent sa propre application Free.
 .It Fl -scope Ar portée
 Où
 .Fl -mcp-install

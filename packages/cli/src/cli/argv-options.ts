@@ -69,6 +69,7 @@ export const ARGV_OPTIONS = {
     root: { type: 'string' },
     'no-skills': { type: 'boolean' },
     'no-local-files': { type: 'boolean' },
+    'share-origin': { type: 'string' },
     scope: { type: 'string' },
     server: { type: 'string' },
 

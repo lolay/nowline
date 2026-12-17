@@ -30,6 +30,7 @@
 .Op Fl -root Ar dir
 .Op Fl -no-skills
 .Op Fl -no-local-files
+.Op Fl -share-origin Ar origin
 .Nm
 .Fl -mcp-install
 .Op Ar client
@@ -765,6 +766,16 @@ It does not serve the
 .Sy roadmap
 Agent Skill.
 The server never asks the client for its roots.
+.It Fl -share-origin Ar origin
+Where share links open: the server's
+.Sy share_roadmap
+links and the Nowline link under the in-chat preview.
+Takes an https origin only (a scheme, a host and an optional port, with no path, query or fragment; the server appends
+.Pa /open ) .
+Default
+.Sy https://free.nowline.io .
+A value that is not an https origin exits 2.
+A hosted deployment passes its own origin so its links open its own Free app.
 .It Fl -scope Ar scope
 Where
 .Fl -mcp-install

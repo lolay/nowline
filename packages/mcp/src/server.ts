@@ -120,6 +120,7 @@ import {
     UpdateOutputSchema,
     ValidateOutputSchema,
 } from './schemas.js';
+import { parseShareOrigin, shareBaseFor } from './share-origin.js';
 import { skillCatalog } from './skills.js';
 import { createWorkspaceRoots, type WorkspaceRoots } from './workspace-roots.js';
 
@@ -185,7 +186,7 @@ function previewNow(
     return undefined;
 }
 
-function leanPreviewBlock(payload: PreviewPayload) {
+function leanPreviewBlock(payload: PreviewPayload, shareBase: string) {
     return {
         type: 'text' as const,
         text: JSON.stringify({
@@ -198,7 +199,7 @@ function leanPreviewBlock(payload: PreviewPayload) {
             locale: payload.locale,
             from: payload.from,
             until: payload.until,
-            actions: previewActions(payload.source),
+            actions: previewActions(payload.source, shareBase),
         }),
     };
 }
@@ -436,10 +437,20 @@ export interface McpServerOptions {
      * not served, and the client is never asked for roots.
      */
     localFiles?: boolean;
+    /**
+     * The origin share links open (`--share-origin`): `https://host[:port]`, no path. Both the
+     * `share_roadmap` link and the preview strip's Nowline link point at `<origin>/open`.
+     * Defaults to the production Free app; a hosted deployment passes its own origin.
+     * Anything that isn't an https origin throws `InvalidShareOriginError`.
+     */
+    shareOrigin?: string;
 }
 
 export function createMcpServer(opts: McpServerOptions = {}): McpServer {
     const localFiles = opts.localFiles ?? true;
+    const shareBase = shareBaseFor(
+        opts.shareOrigin === undefined ? undefined : parseShareOrigin(opts.shareOrigin),
+    );
     const rootConfigured = localFiles && (opts.rootConfigured ?? false);
     const server = new McpServer(
         {
@@ -1132,7 +1143,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     };
                     return {
                         content: [
-                            ...(appActive ? [leanPreviewBlock(previewPayload)] : []),
+                            ...(appActive ? [leanPreviewBlock(previewPayload, shareBase)] : []),
                             { type: 'text' as const, text: JSON.stringify(structured, null, 2) },
                             ...noticeBlocks,
                             ...insightHintBlocks,
@@ -1153,7 +1164,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 };
                 return {
                     content: [
-                        leanPreviewBlock(previewPayload),
+                        leanPreviewBlock(previewPayload, shareBase),
                         ...noticeBlocks,
                         ...insightHintBlocks,
                         ...reviewBlocks,
@@ -1561,7 +1572,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
 
             // buildShareLink returns null only for share:false/'none'; this tool
             // always requests share:true, so the result is always a link.
-            const shareUrl = buildShareLink({ source, share: true }) as string;
+            const shareUrl = buildShareLink({ source, share: shareBase }) as string;
 
             const structured = { shareUrl };
             return {

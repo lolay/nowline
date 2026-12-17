@@ -9,7 +9,7 @@ Nowline's [Model Context Protocol](https://modelcontextprotocol.io) server: lets
 ## Use
 
 ```bash
-npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills] [--no-local-files]
+npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills] [--no-local-files] [--share-origin <origin>]
 ```
 
 | Flag | Meaning |
@@ -18,6 +18,7 @@ npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills] [--no-local-files]
 | `--port <N>` | Serve Streamable HTTP on `127.0.0.1:<N>` instead of stdio. |
 | `--no-skills` | Don't serve the `roadmap` Agent Skill through the MCP Skills extension. |
 | `--no-local-files` | Hosted mode: no file tools, no `path` or `output` arguments, every export returned inline, and no Agent Skill. The hosted Nowline server runs this way ([`specs/mcp.md`](../../specs/mcp.md#hosted-mode)). |
+| `--share-origin <origin>` | Where share links open: the `share_roadmap` link and the preview's Nowline link. An https origin only (scheme, host, optional port; no path). Default `https://free.nowline.io`. |
 | `--version`, `--help` | Print the version, or the usage. |
 
 `nowline --mcp` is the same server from the `nowline` CLI, with the same flags. To register it with an agent, run `nowline --mcp-install`, or install the [Nowline plugin](../../plugins/nowline/README.md). The Claude Desktop extension, the plugin and the MCP registry list the server as **Nowline Local**; its id, `io.nowline/nowline`, is unchanged.

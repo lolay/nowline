@@ -5,16 +5,19 @@
 // result for a signed-in caller can list more (a Save, a Download) without a
 // change to the view; today every caller gets Expand and the Nowline link.
 
-import { buildShareLink } from '@nowline/share-link';
+import { buildShareLink, DEFAULT_SHARE_BASE } from '@nowline/share-link';
 import type { StripAction } from './ui/payload.js';
 
-/** The actions for a preview of `source`. */
-export function previewActions(source: string): StripAction[] {
+/** The actions for a preview of `source`; `shareBase` is where its Nowline link opens. */
+export function previewActions(
+    source: string,
+    shareBase: string = DEFAULT_SHARE_BASE,
+): StripAction[] {
     const actions: StripAction[] = [
         { id: 'expand', slot: 'center', label: 'Expand', kind: 'display-mode', mode: 'fullscreen' },
     ];
-    // The Free app's share link for this source, at the default origin.
-    const href = buildShareLink({ source, share: true });
+    // The Free app's share link for this source, at the server's share origin.
+    const href = buildShareLink({ source, share: shareBase });
     if (href !== null) {
         actions.push({ id: 'nowline', slot: 'end', label: 'Nowline', kind: 'link', href });
     }

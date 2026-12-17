@@ -7,18 +7,19 @@
 //   http   (--port <N>)               Streamable HTTP transport on localhost:<N>
 //
 // Usage:
-//   npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills] [--no-local-files] [--version]
+//   npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills] [--no-local-files] [--share-origin <origin>] [--version]
 //
 // Spec: specs/mcp.md.
 
 import { MCP_VERSION } from './generated/version.js';
-import { InvalidPortError, startMcpServer } from './start.js';
+import { InvalidPortError, InvalidShareOriginError, startMcpServer } from './start.js';
 
 function parseArgs(argv: string[]): {
     root?: string;
     port?: string;
     skills: boolean;
     localFiles: boolean;
+    shareOrigin?: string;
     help: boolean;
     version: boolean;
 } {
@@ -27,6 +28,7 @@ function parseArgs(argv: string[]): {
     let port: string | undefined;
     let skills = true;
     let localFiles = true;
+    let shareOrigin: string | undefined;
     let help = false;
     let version = false;
     for (let i = 0; i < args.length; i++) {
@@ -38,16 +40,18 @@ function parseArgs(argv: string[]): {
             skills = false;
         } else if (args[i] === '--no-local-files') {
             localFiles = false;
+        } else if (args[i] === '--share-origin' && i + 1 < args.length) {
+            shareOrigin = args[++i];
         } else if (args[i] === '-h' || args[i] === '--help') {
             help = true;
         } else if (args[i] === '--version' || args[i] === '-v') {
             version = true;
         }
     }
-    return { root, port, skills, localFiles, help, version };
+    return { root, port, skills, localFiles, shareOrigin, help, version };
 }
 
-const { root, port, skills, localFiles, help, version } = parseArgs(process.argv);
+const { root, port, skills, localFiles, shareOrigin, help, version } = parseArgs(process.argv);
 
 if (version) {
     process.stdout.write(`${MCP_VERSION}\n`);
@@ -71,6 +75,9 @@ if (help) {
             '  --no-local-files',
             '                  Hosted mode: no file tools, no path or output arguments,',
             '                  every export returned inline, no Agent Skill.',
+            '  --share-origin <https-origin>',
+            '                  Where share links open: an https origin (scheme, host,',
+            '                  optional port; no path). Defaults to https://free.nowline.io.',
             '  --version, -v   Print version and exit.',
             '  --help, -h      Show this help.',
             '',
@@ -80,9 +87,9 @@ if (help) {
 }
 
 try {
-    await startMcpServer({ root, port, skills, localFiles });
+    await startMcpServer({ root, port, skills, localFiles, shareOrigin });
 } catch (err) {
-    if (!(err instanceof InvalidPortError)) throw err;
+    if (!(err instanceof InvalidPortError || err instanceof InvalidShareOriginError)) throw err;
     process.stderr.write(`nowline-mcp: ${err.message}\n`);
     process.exit(1);
 }

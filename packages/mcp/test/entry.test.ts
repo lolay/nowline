@@ -49,7 +49,60 @@ const initialize = {
     },
 };
 
+/** Runs the entry to completion and returns how it ended. */
+function runToExit(
+    args: string[],
+): Promise<{ code: number | null; stdout: string; stderr: string }> {
+    return new Promise((resolve, reject) => {
+        const child = spawn(process.execPath, [entry, ...args], {
+            stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        let stdout = '';
+        let stderr = '';
+        const timer = setTimeout(() => {
+            child.kill('SIGTERM');
+            reject(new Error(`${entry} did not exit: ${stderr}`));
+        }, 15000);
+        child.stdout.on('data', (d: Buffer) => {
+            stdout += d.toString();
+        });
+        child.stderr.on('data', (d: Buffer) => {
+            stderr += d.toString();
+        });
+        child.on('error', reject);
+        child.on('close', (code) => {
+            clearTimeout(timer);
+            resolve({ code, stdout, stderr });
+        });
+    });
+}
+
 describeBuilt('npx @nowline/mcp flags (requires a build)', () => {
+    it.each(['http://app.example.test', 'https://app.example.test/open', 'app.example.test'])(
+        '--share-origin %j is refused at startup',
+        async (origin) => {
+            const { code, stderr } = await runToExit(['--share-origin', origin]);
+            expect(code).toBe(1);
+            expect(stderr).toMatch(/--share-origin must be an https origin/);
+        },
+    );
+
+    it('--share-origin <https origin> starts the server', async () => {
+        const reply = (await firstReply(
+            ['--share-origin', 'https://app.example.test'],
+            initialize,
+        )) as {
+            result?: unknown;
+        };
+        expect(reply.result).toBeDefined();
+    });
+
+    it('--help lists --share-origin', async () => {
+        const { code, stdout } = await runToExit(['--help']);
+        expect(code).toBe(0);
+        expect(stdout).toContain('--share-origin <https-origin>');
+    });
+
     it.each([
         [[], true],
         [['--no-skills'], false],

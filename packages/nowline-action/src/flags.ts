@@ -138,6 +138,7 @@ export const FLAG_EXCEPTIONS: Readonly<Record<string, string>> = {
     root: 'an MCP option',
     'no-skills': 'an MCP option',
     'no-local-files': 'an MCP option',
+    'share-origin': 'an MCP option',
     scope: 'an --mcp-install option',
     server: 'an --mcp-install option',
     'dry-run': 'the action always writes its output',

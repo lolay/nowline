@@ -390,6 +390,8 @@ The server exposes snake_case tools named by the OSS/hosted contract in [`specs/
 
 `--mcp --no-local-files` runs the server in [hosted mode](./mcp.md#hosted-mode) (same flag as `npx @nowline/mcp --no-local-files`): it registers no file tools (`read_roadmap`, `create_roadmap`, `update_roadmap`, `delete_roadmap`, `list_roadmaps`), drops `path` and `output` (and `delivery: "file"`) from the tool schemas, returns every export inline, refuses `include` and `logo:` files, serves no Agent Skill, and never asks the client for roots. The hosted Nowline server starts the released CLI this way (with `--port` on loopback); `--mcp-install` doesn't write it, and `--root` has no effect with it.
 
+`--mcp --share-origin <https-origin>` sets where share links open (same flag as `npx @nowline/mcp --share-origin`): the `share_roadmap` link and the preview strip's Nowline link both point at `<origin>/open`. The value is an origin only (scheme, host, optional port; no path, query or fragment), `https` is required, and the default is `https://free.nowline.io`. Anything else exits 2 at startup, before the server binds. A hosted deployment passes its own origin so its links open its own Free app; `--mcp-install` doesn't write it.
+
 `--mcp` rejects `--serve`, `--init`, and `--dry-run`.
 
 ### `--mcp-install [<client>]` / `--mcp-uninstall [<client>]`
