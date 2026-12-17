@@ -372,8 +372,8 @@ Note: "a" (the walk's options were re-lettered: (a) here is draw the cut gap lin
 ### C7 PR 1's smaller calls
 Kind: decision
 Rec: (a) confirm D10 as a set (b) name the one to change
-Outcome: pending
-Note:
+Outcome: decided: confirm D10 as a set
+Note: "a"
 
 ### C8 A spilled sliver's status dot lands at the canvas's right edge
 Kind: finding
