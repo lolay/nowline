@@ -22,7 +22,7 @@ This document explains what CI runs, on which platforms and events, and why. The
 | Dependency audit (`make audit`), a step of the canonical cell | yes | yes | yes |
 | Bundle size, export determinism, MCP harness | yes | yes | yes |
 | Release build smoke (`build.yml`) | Linux cells (`platforms: linux`) | all ten cells | all ten cells |
-| `CI gate` | yes | yes | yes |
+| `CI gate` (`CI gate (draft)` on a draft) | yes | yes | yes |
 | Review gallery collect (canonical cell) and publish (`gallery.yml`) | same-repo PRs | same-repo PRs | yes |
 | `Changelog` (`changelog.yml`): fragment check | yes, and on label changes | yes, and on label changes | no |
 
@@ -76,6 +76,8 @@ So the Vitest suites stay on every cell, Windows included, and lint, typecheck a
 - `release-build-smoke` on release-bot version-bump pushes.
 
 If `changes` itself fails, the gate fails.
+
+On a draft PR the job reports as `CI gate (draft)`. The draft run builds Linux only, and marking the PR ready keeps its commit, so a green draft run under the required name would satisfy the ruleset before macOS and Windows had run. Under its own name it gates nothing: the required `CI gate` stays Expected until the ready run's full matrix reports it.
 
 Requiring only this one check means adding, renaming or reshaping a job or matrix cell never needs a ruleset edit. **A job missing from `CI gate`'s `needs:` list is not gated.** Add every new `ci.yml` job to that list. Nothing checks this automatically.
 

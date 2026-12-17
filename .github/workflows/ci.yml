@@ -355,8 +355,13 @@ jobs:
     # failed or was cancelled. `skipped` passes, because release-build-smoke
     # is legitimately skipped on release-bot pushes and the build and test
     # jobs on docs-only changes (`changes` failing still fails the gate). Keep `needs:` listing
-    # every other job in this workflow, and keep the `name:` exact.
-    name: CI gate
+    # every other job in this workflow, and keep the `name:` exact. A draft
+    # run reports `CI gate (draft)` instead: it builds Linux only, and
+    # marking the PR ready keeps the SHA, so a green draft gate under the
+    # required name would satisfy the ruleset before macOS and Windows run.
+    # Under its own name the required `CI gate` stays Expected until the
+    # ready run's full matrix reports it.
+    name: ${{ github.event.pull_request.draft && 'CI gate (draft)' || 'CI gate' }}
     if: always()
     needs:
       - changes
