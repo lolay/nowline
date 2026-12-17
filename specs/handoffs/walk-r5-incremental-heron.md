@@ -3,7 +3,7 @@
 Source: lolay/nowline#437, register specs/reviews/2026-12-17-r5-incremental-findings.md at 61fa79b
 Order: decisions, then fixes in the issue's order, then the carried r1.f14 and r4.f1
 Asks: an item that involves rendering gets a before and after example image (Owner, at r5.f22)
-Status: 7 of 16 recorded; next r5.f3
+Status: 8 of 16 recorded; next r5.f4
 
 ## r5.f10 A draft's green CI gate can satisfy the required check after Ready for review
 Kind: decision
@@ -40,7 +40,7 @@ Note: reproduced at head with Prep 4d then Ship it 13d, --until 2026-01-21; show
 
 ## r5.f3 An ignored raw style key with a bad value still fails the run
 Kind: fix
-Outcome: pending
+Outcome: fix
 
 ## r5.f4 MCP Apps preview drops the config file's theme and width
 Kind: fix
