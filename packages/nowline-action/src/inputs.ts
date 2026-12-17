@@ -300,6 +300,21 @@ export function renderOptions(inputs: ActionInputs): RenderOptions {
     };
 }
 
+/**
+ * Markdown mode reads no includes: a block is one self-contained source, as in
+ * the embed, so the CLI gets `--no-includes` (which `include-root` cannot be
+ * combined with). Refuse the input instead of ignoring it.
+ */
+export function checkMarkdownInputs(inputs: Pick<ActionInputs, 'mode' | 'flags'>): void {
+    if (inputs.mode !== 'markdown') return;
+    const root = inputs.flags['include-root'];
+    if (typeof root === 'string' && root !== '') {
+        throw new Error(
+            'include-root does not apply in markdown mode: a nowline block is a single file and reads no includes. Remove include-root, or render the .nowline file in file mode.',
+        );
+    }
+}
+
 export function parseInputs(): ActionInputs {
     const mode = readMode();
     const input = core.getInput('input') || undefined;
@@ -317,7 +332,7 @@ export function parseInputs(): ActionInputs {
     const flags = readFlagInputs(process.cwd());
     checkPageInputs(format, flags);
 
-    return {
+    const inputs: ActionInputs = {
         mode,
         input,
         output,
@@ -331,4 +346,6 @@ export function parseInputs(): ActionInputs {
         extraArgs: splitArgs(core.getInput('args')),
         cliVersion,
     };
+    checkMarkdownInputs(inputs);
+    return inputs;
 }

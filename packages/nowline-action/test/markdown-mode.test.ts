@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const renderCalls = vi.hoisted(() => [] as Array<{ nonWorking?: 'hide' | 'show' }>);
 const nowCalls = vi.hoisted(() => [] as Array<{ now?: string; extraArgs?: readonly string[] }>);
+const flagCalls = vi.hoisted(() => [] as Array<Record<string, string | true | undefined> | undefined>);
 const baseCalls = vi.hoisted(
     () => [] as Array<{ input: string; stdin?: string; cwd?: string; theme?: string }>,
 );
@@ -23,7 +24,9 @@ vi.mock('../src/cli.js', () => ({
             nonWorking?: 'hide' | 'show';
             now?: string;
             extraArgs?: readonly string[];
+            flags?: Record<string, string | true | undefined>;
         }) => {
+            flagCalls.push(args.flags);
             renderCalls.push({ nonWorking: args.nonWorking });
             baseCalls.push({
                 input: args.input,
@@ -69,6 +72,7 @@ describe('runMarkdownMode', () => {
     beforeEach(async () => {
         renderCalls.length = 0;
         baseCalls.length = 0;
+        flagCalls.length = 0;
         originalCwd = process.cwd();
         workdir = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-action-test-'));
         process.chdir(workdir);
@@ -315,6 +319,21 @@ describe('runMarkdownMode', () => {
             nonWorking: 'show',
         });
         expect(renderCalls).toEqual([{ nonWorking: 'show' }, { nonWorking: 'show' }]);
+    });
+
+    it('renders every block with no-includes, keeping the other flag inputs', async () => {
+        await runMarkdownMode({
+            mode: 'markdown',
+            files: '**/*.md',
+            outputDir: '.nowline/',
+            format: 'svg',
+            extraArgs: [],
+            flags: { width: '900', 'no-includes': undefined },
+        });
+        expect(flagCalls).toEqual([
+            { width: '900', 'no-includes': true },
+            { width: '900', 'no-includes': true },
+        ]);
     });
 
     it('leaves nonWorking undefined for every block when the input is unset', async () => {
