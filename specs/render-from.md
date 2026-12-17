@@ -378,7 +378,7 @@ Note: "a"
 ### C8 A spilled sliver's status dot lands at the canvas's right edge
 Kind: finding
 Rec: (a) fix: a new step on PR 2 (or its own small PR) to keep the dot right after the spilled caption, with a regression test on `examples/isolate-include.nowline --from 2026-02-18` (b) accept as is
-Outcome: fix: with C5 (the follow-up step)
+Outcome: fix: with C5
 Note: "a". The dot follows the estimated caption width (max of title and meta) in `spillCutCaption`; place it after the caption's real extent, with a regression test on `examples/isolate-include.nowline --from 2026-02-18`.
 
 ### C9 The run will cross its $85 budget
