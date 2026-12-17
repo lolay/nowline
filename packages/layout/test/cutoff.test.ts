@@ -520,6 +520,73 @@ swimlane s "S"
         expect(plain.box.x + plain.box.width).toBeCloseTo(midFirst.cut?.right?.x ?? 0, 9);
     });
 
+    it('items: a cut inside a break gap keeps the last stretch closed and runs the gap to the cut', async () => {
+        const source = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+swimlane s "S"
+  item a "Paused work" duration:8w
+    break after:2w duration:3w
+swimlane t "T"
+  item b "Two pauses" duration:8w
+    break after:1w duration:1w
+    break after:3w duration:2w
+`;
+        const full = await layout(source);
+        // The first gap: Mon 2026-01-19 to Mon 2026-02-09 for `a`.
+        const firstGap = await layout(source, { until: day('2026-01-26') });
+        const a = item(firstGap, 'a');
+        const cutX = firstGap.cut?.right?.x ?? Number.NaN;
+        const aStretches = item(full, 'a').stretches ?? [];
+        // One stretch is left, so a plain bar, ended where the stretch ends
+        // and not at the cut; the gap's line runs from there to the cut.
+        expect(a.stretches).toBeUndefined();
+        expect(a.cutRight).toBeDefined();
+        expect(a.box.x + a.box.width).toBeCloseTo(aStretches[0].x + aStretches[0].width, 9);
+        expect(a.trailGapToX).toBeCloseTo(cutX, 9);
+        expect(a.box.x + a.box.width).toBeLessThan(cutX);
+        // A later gap: `b` has two stretches left, the last one closed.
+        const bStretches = item(full, 'b').stretches ?? [];
+        expect(bStretches.length).toBe(3);
+        // The second gap runs Mon 2026-02-02 to Mon 2026-02-16.
+        const laterGap = await layout(source, { until: day('2026-02-09') });
+        const b = item(laterGap, 'b');
+        const bCutX = laterGap.cut?.right?.x ?? Number.NaN;
+        expect(b.stretches?.length).toBe(2);
+        const last = b.stretches?.[1];
+        expect((last?.x ?? 0) + (last?.width ?? 0)).toBeCloseTo(
+            bStretches[1].x + bStretches[1].width,
+            9,
+        );
+        expect(b.trailGapToX).toBeCloseTo(bCutX, 9);
+        expect(b.trailGapToX).toBeGreaterThan((last?.x ?? 0) + (last?.width ?? 0));
+    });
+
+    it('items: a cut through a stretch keeps the open end and no trailing gap', async () => {
+        const source = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+swimlane s "S"
+  item a "Paused work" duration:8w
+    break after:1w duration:1w
+`;
+        const model = await layout(source, { until: day('2026-01-26') });
+        const a = item(model, 'a');
+        expect(a.cutRight).toBeDefined();
+        expect(a.trailGapToX).toBeUndefined();
+        expect((a.stretches?.[1].x ?? 0) + (a.stretches?.[1].width ?? 0)).toBeCloseTo(
+            model.cut?.right?.x ?? 0,
+            9,
+        );
+        // No cut at all, and a start bound, set no trailing gap.
+        expect(item(await layout(source), 'a').trailGapToX).toBeUndefined();
+        expect(
+            item(await layout(source, { from: day('2026-01-26') }), 'a').trailGapToX,
+        ).toBeUndefined();
+    });
+
     it('items: clips the `before:` overrun tail and leaves it out when it starts past the cut', async () => {
         const source = `nowline v1
 

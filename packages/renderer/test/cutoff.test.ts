@@ -186,6 +186,47 @@ swimlane s "S"
     });
 });
 
+describe('a break gap the end bound lands in', () => {
+    const GAP = `nowline v1
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+swimlane s "S"
+  item paused "Paused work" duration:8w
+    break after:2w duration:3w
+`;
+
+    it('draws the last stretch closed and a dotted line from it to the cut', async () => {
+        const model = await parseToModel(GAP, { today: TODAY, until: day('2026-01-26') });
+        const bar = model.swimlanes[0].children.find((c) => c.id === 'paused');
+        if (bar?.kind !== 'item') throw new Error('expected an item');
+        expect(bar.trailGapToX).toBeCloseTo(model.cut!.right!.x, 6);
+        const svg = await renderSvg(model);
+        const lines = elements(group(svg, 'item', 'paused'), 'line').filter(
+            (l) => l['data-layer'] === 'break-connector',
+        );
+        expect(lines).toHaveLength(1);
+        expect(Number(lines[0].x1)).toBeCloseTo(bar.box.x + bar.box.width, 1);
+        expect(Number(lines[0].x2)).toBeCloseTo(model.cut!.right!.x, 1);
+        // The stretch ends before the gap: it is not open at the cut.
+        expect(groupTag(svg, 'item', 'paused')).not.toContain('data-cut="right"');
+        const frame = elements(group(svg, 'item', 'paused'), 'rect').find(
+            (r) => r.stroke !== undefined && r.stroke !== 'none',
+        );
+        expect(frame, 'a stroked, closed frame').toBeDefined();
+    });
+
+    it('keeps the open end when the cut falls inside a stretch', async () => {
+        const model = await parseToModel(GAP, { today: TODAY, until: day('2026-01-12') });
+        const svg = await renderSvg(model);
+        expect(groupTag(svg, 'item', 'paused')).toContain('data-cut="right"');
+        const lines = elements(group(svg, 'item', 'paused'), 'line').filter(
+            (l) => l['data-layer'] === 'break-connector',
+        );
+        expect(lines).toHaveLength(0);
+    });
+});
+
 describe('containers and lanes', () => {
     it('a cut group and parallel are open on the right', async () => {
         const { svg, x } = await cutSvg();

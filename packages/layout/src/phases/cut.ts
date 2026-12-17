@@ -807,6 +807,16 @@ class Cutter {
             // cutoff's last pixel) leaves the bar empty.
             const last = kept[kept.length - 1];
             newRight = last ? Math.min(cutX, last.x + last.width) : item.box.x;
+            // The cut lands inside a break's gap: the last visible stretch
+            // keeps its closed gap edge and the gap's dotted line runs on to
+            // the cut (C6's right-hand mirror, specs/render-cutoff.md).
+            if (
+                last &&
+                kept.length < item.stretches.length &&
+                last.x + last.width < cutX - CUT_EPSILON_PX
+            ) {
+                item.trailGapToX = cutX;
+            }
             if (kept.length >= 2) {
                 item.stretches = kept;
             } else {
