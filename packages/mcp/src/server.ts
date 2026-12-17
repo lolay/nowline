@@ -30,10 +30,13 @@ import {
     describeStartBoundAfterCutoff,
     describeStartBoundAfterEnd,
     type ExportFormat,
+    exportDocument,
     exportStaged,
     type HostEnv,
     IncludeResolveError,
     type RenderInputs,
+    SPLIT_FORMATS,
+    SplitError,
     StartBoundAfterCutoffError,
     StartBoundAfterEndError,
     WINDOW_FORMATS,
@@ -73,6 +76,7 @@ import {
     type McpWindow,
     resolveMcpOptions,
     resolveMcpPageOptions,
+    resolveMcpSplit,
     resolveMcpWindow,
 } from './options.js';
 import {
@@ -634,6 +638,19 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 `Applies to ${WINDOW_FORMATS.join(', ')}; any other format is an error. ` +
                 'Omit to use the config file\'s `from:` (if any); pass "-" to clear it. ' +
                 "A date on or before the roadmap's start changes nothing; one after its end, or after `until`, is an error.",
+        );
+
+    const splitSchema = z
+        .array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD.'))
+        .optional()
+        .describe(
+            'Cut a pdf or pptx export into pieces in one file: each date (YYYY-MM-DD) is the first day of a new piece, ascending with no repeats, ' +
+                'so ["2027-05-01", "2027-09-01"] makes the pieces up to April 30, May 1 to August 31, and September 1 on. ' +
+                'Each piece starts a new page or slide, at one shared scale, and `from` and `until` bound the whole set. ' +
+                'Pieces agree on every date and row. Needs a fixed page size, not "content". ' +
+                `Applies to ${SPLIT_FORMATS.join(' and ')}; any other format is an error. ` +
+                "Omit to use the config file's `split:` (if any); pass [] to clear it. " +
+                'An error for dates out of order, a `from` on or after the first date, an `until` before the last, or a date outside the roadmap.',
         );
 
     const timezoneSchema = z
@@ -1217,6 +1234,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 now: nowSchema,
                 from: fromSchema,
                 until: untilSchema,
+                split: splitSchema,
                 timezone: timezoneSchema,
                 theme: themeSchema,
                 nonWorking: nonWorkingSchema,
@@ -1303,11 +1321,13 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             let options: SurfaceOptions;
             let page: McpPageOptions;
             let window: McpWindow;
+            let split: readonly Date[] | undefined;
             try {
                 const file = await configFile(roots);
                 ({ options } = resolveMcpOptions(args, undefined, file));
                 page = resolveMcpPageOptions(args.format, args, file);
                 window = resolveMcpWindow(args.format, args, file);
+                split = resolveMcpSplit(args.format, args, page, file);
             } catch (err) {
                 return handleToolError(err);
             }
@@ -1345,17 +1365,37 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             }
             const host = createNodeHostEnv(target, localFiles);
             let bytes: Uint8Array;
-            let notice: string | undefined;
+            const notices: string[] = [];
             try {
-                const staged = acceptStagedRoadmap(
-                    await stageMcpRoadmap(blocked.doc, source, inputs, host, includePolicy(target)),
+                const stage = await stageMcpRoadmap(
+                    blocked.doc,
+                    source,
                     inputs,
+                    host,
+                    includePolicy(target),
                 );
-                notice = cutsEverythingNotice(staged);
-                bytes = await exportStaged(staged, format, inputs, host);
+                // Accepted first even for a split: the kernel stages each piece
+                // without the root's include policy, so this stage is what
+                // enforces it (a refused include throws here).
+                const staged = acceptStagedRoadmap(stage, inputs);
+                if (split) {
+                    bytes = await exportDocument(
+                        source,
+                        format,
+                        { ...inputs, split, onNotice: (message) => notices.push(message) },
+                        host,
+                    );
+                } else {
+                    const notice = cutsEverythingNotice(staged);
+                    if (notice) notices.push(notice);
+                    bytes = await exportStaged(staged, format, inputs, host);
+                }
             } catch (err) {
                 const windowError = describeWindowError(err);
                 if (windowError) return handleToolError(new InputRequiredError(windowError));
+                if (err instanceof SplitError) {
+                    return handleToolError(new InputRequiredError(err.sentence));
+                }
                 if (!(err instanceof IncludeResolveError)) throw err;
                 return includeDiagnosticsResponse(
                     blocked.doc,
@@ -1460,10 +1500,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             }
 
             // A cutoff before every item's start draws an empty chart: say so.
-            if (notice) contentBlocks.push({ type: 'text', text: notice });
+            for (const notice of notices) contentBlocks.push({ type: 'text', text: notice });
 
             const structured: Record<string, unknown> = { format };
-            if (notice) structured.notices = [notice];
+            if (notices.length > 0) structured.notices = notices;
             if (writtenPath !== undefined) {
                 structured.path = writtenPath;
                 structured.bytes = bytes.byteLength;
@@ -1626,7 +1666,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         'get_capabilities',
         {
             description:
-                'Return all supported themes, icons, locales, export formats, the formats `from` and `until` apply to, template names, page sizes (pdf and pptx), margins (pptx named margins), pdf page counts and the text-size floor (defaults and range) in a single response.',
+                'Return all supported themes, icons, locales, export formats, the formats `from` and `until` apply to, the formats `split` applies to, template names, page sizes (pdf and pptx), margins (pptx named margins), pdf page counts and the text-size floor (defaults and range) in a single response.',
             inputSchema: z.object({}),
             outputSchema: CapabilitiesOutputSchema,
             annotations: readOnlyTool('View Roadmap Capabilities'),
@@ -1639,6 +1679,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 formats: [...CAPABILITIES.formats],
                 untilFormats: [...CAPABILITIES.untilFormats],
                 fromFormats: [...CAPABILITIES.fromFormats],
+                splitFormats: [...CAPABILITIES.splitFormats],
                 templates: [...CAPABILITIES.templates],
                 pageSizes: {
                     pdf: [...CAPABILITIES.pageSizes.pdf],

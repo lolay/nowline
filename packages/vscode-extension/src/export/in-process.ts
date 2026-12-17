@@ -21,6 +21,7 @@ import {
     type HostEnv,
     type ExportFormat as KernelFormat,
     type RenderInputs,
+    SplitError,
     WINDOW_FORMATS,
 } from '@nowline/export';
 import { readAssetUnder } from '@nowline/export/node';
@@ -30,6 +31,7 @@ import {
     type ExportSettings,
     pageOptionsFor,
     type ResolvedExportOptions,
+    splitFor,
 } from './export-options.js';
 import type { ExportSource } from './export-source.js';
 
@@ -108,6 +110,13 @@ export async function exportInProcess(
     // The export's own format's page block: pdf settings and `pdf:` for PDF,
     // pptx settings and `pptx:` for PowerPoint, nothing for the rest.
     const page = pageOptionsFor(exportOptions, format);
+    // Only PDF and PowerPoint hold pages, so only they are cut into pieces.
+    const split = splitFor(exportOptions, format);
+    if (split && page.pageSize?.kind === 'content') {
+        throw new Error(
+            `nowline.export.split needs a fixed page size, not content (${format === 'pdf' ? 'nowline.export.pdf.pageSize' : 'nowline.export.pptx.pageSize'}, or the config file's page-size).`,
+        );
+    }
     const inputs: RenderInputs = {
         sourcePath,
         // `null` suppresses the now-line (the kernel's "omitted").
@@ -121,6 +130,7 @@ export async function exportInProcess(
         // preview is left off them.
         from: WINDOW_FORMATS.includes(format) ? options.from : undefined,
         until: WINDOW_FORMATS.includes(format) ? options.until : undefined,
+        split,
         // Canvas width is a deliberate export setting (not preview-coupled):
         // a best-effort *maximum* cap under the shared width rule. `0`/unset
         // fits the content, keeping byte-for-byte parity with the CLI default.
@@ -153,7 +163,16 @@ export async function exportInProcess(
     }
 
     const host = createExtensionHostEnv(sourcePath, options.assetRoot);
-    const bytes = await exportDocument(source.text, format, inputs, host);
+    let bytes: Uint8Array;
+    try {
+        bytes = await exportDocument(source.text, format, inputs, host);
+    } catch (err) {
+        // A split the roadmap cannot make, worded for where it is set.
+        if (err instanceof SplitError) {
+            throw new Error(`${err.sentence} (nowline.export.split, or the config file's split).`);
+        }
+        throw err;
+    }
 
     const isBinary = BINARY_FORMATS.has(format);
     return {
