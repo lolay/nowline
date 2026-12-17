@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-17 15:55 UTC. PR 1 (#441) built at `044a86f`, in its draft round; PR 11's driver building; PR 2's driver building, stacked on PR 1. Three drivers live, the cap: PR 3 (branch cut from PR 1) and PR 9 start as drivers end, then the rest. Owner: not needed.
+Status: running, 2026-12-17 19:20 UTC. PR 1 merged by root (`023ebde`). PR 2 (#443) restacking onto main; PR 11 split three ways (D2), its driver splitting #442; PR 3's driver started 19:17, pending a runner. Three drivers live: PR 9 starts next, then 4 to 8 and 10. Owner: not needed, next sitting S1 (the close).
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -97,9 +97,9 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | [#441](https://github.com/lolay/nowline/pull/441) | `feature/m1-windowed-snapshots` | `main` | m1.s1 | `[check]` | draft, built at `044a86f` | session_01U87if5g4XCHxtbYcUMXAyN |
-| 2 | - | `feature/m2-right-cut-fixes` | `feature/m1-windowed-snapshots` | m2.s1-s2 | `[check]` | - | session_01U87if8UfzhAspxcxEQswCb |
-| 3 | - | `feature/m3-pptx-paint-and-clip` | `feature/m1-windowed-snapshots` | m3.s1-s2 | `[check]` | - | |
+| 1 | [#441](https://github.com/lolay/nowline/pull/441) | `feature/m1-windowed-snapshots` | `main` | m1.s1 | `[check]` | merged by root, `023ebde` | session_01U87if5g4XCHxtbYcUMXAyN, archived |
+| 2 | [#443](https://github.com/lolay/nowline/pull/443) | `feature/m2-right-cut-fixes` | `main` (was PR 1's branch) | m2.s1-s2 | `[check]` | draft, restacking onto main | session_01U87if8UfzhAspxcxEQswCb |
+| 3 | - | `feature/m3-pptx-paint-and-clip` | `main` (PR 1 merged before it started) | m3.s1-s2 | `[check]` | - | session_01U87if6Pj2zyg3Lf9kjTpHf |
 | 4 | - | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | - | |
 | 5 | - | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | - | |
 | 6 | - | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | - | |
@@ -107,8 +107,10 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 8 | - | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | - | |
 | 9 | - | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | - | |
 | 10 | - | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | - | |
-| 11 | - | `feature/m11-window-rules` | `main` | m11.s1-s3 | `[check]` | - | session_01U87if6amZ6PbtSLgsEKwLP |
+| 11 | [#442](https://github.com/lolay/nowline/pull/442) | `feature/m11-window-rules` | `main` | m11.s1 | `[check]` | draft, being split | session_01U87if6amZ6PbtSLgsEKwLP |
 | 12 | - | `feature/m12-action-fixes` | `feature/m11-window-rules` | m12.s1-s3 | `[check]` | - | |
+| 13 | - | `feature/m11b-kernel-cli` | `feature/m11-window-rules` | m11.s2 | `[check]`, floor: package files | - | session_01U87if6amZ6PbtSLgsEKwLP |
+| 14 | - | `feature/m11c-mcp-vscode` | `feature/m11b-kernel-cli` | m11.s3 | `[check]` | - | session_01U87if6amZ6PbtSLgsEKwLP |
 
 Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`):
 
@@ -124,13 +126,18 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 ## Decision log
 
 - **D1, reversible: the root merges what the gate clears.** `AGENTS.md` declares `Merge deploys: dev`, the opt-in for root merges, and the plan's forecast (12 of 12 by the root) was approved with it. Its "A maintainer performs every merge, never call `gh pr merge` directly" sits in the agent triage flow section, about the phase workflows' PRs, so the root reads it as scoped there and merges only through `merge_gate.py --merge`. Undo: leave every PR to the Owner as a `merge` item. All PRs. Queued as C1.
+- **D2, reversible: PR 11 lands as three PRs.** The walk set its split at about 400 changed lines; s2 alone came to 1,362 (about 694 of source). PR 11 (#442) keeps the design note and `@nowline/config`'s window-rules module with its tests, with no package-file change, so the gate can clear it and PR 12, which needs only the format lists, stacks on it. PR 13 (`feature/m11b-kernel-cli`) carries the subpath export, `@nowline/export`'s new dependency on config and its lockfile line, and moves the kernel and CLI; package files are on the gate's risk floor, so it waits for the Owner, against the forecast. PR 14 (`feature/m11c-mcp-vscode`) is s3. PR 11's driver drives all three, since it holds their context. Undo: fold 13 and 14 back into 11, one larger PR. PRs 11, 13, 14.
+- **D3, reversible (PR 1's driver): calls in PR 1.** (1) The new determinism cells skip the browser leg, because the container's Chromium didn't match Playwright; (2) the split cells use `start-bound-crossings` split at 2026-02-16, which cuts items on both sides; (3) two guard tests tie sample dates to `render-manifest.mjs`, plus a paragraph in `specs/export-determinism.md`. Undo: (1) `browser: true` on the two svg cells and record their goldens where Chromium launches; the rest are local to #441. PR 1.
+- **D4, reversible (PR 11's driver): calls in PR 11.** `@nowline/export` depends on `@nowline/config`, importing only the browser-safe `window-rules` subpath; the old kernel helpers stay as `@deprecated` delegations; `pnpm-lock.yaml` got that one link by hand (`make init` is frozen, and no target updates it; CI's frozen install accepts it); MCP keeps naming window arguments by their flag, as `mcp.md` documents, and only config values read `config ...`; s2's CLI wording change got its own `fixed` fragment. Undo: each is local to PRs 11, 13 and 14.
 
 ## Deviations
 
 1. **env: the playbook isn't installed in the root's container.** Plan: `personal-plan-orchestrate`. Reality: as in the render-from run, the root reads it from `GaryRudolph/public` cloned read-only (`plugins/personal/skills/personal-plan-orchestrate`). The plugin isn't loaded, so `personal:plan-worker` and its guards don't exist: workers run as `general-purpose` subagents with the tier's model, and each brief's Limits carry the guard's rules. Drivers read the briefs from the same clone.
 2. **env: git identity.** The container's harness identity (`Claude <noreply@anthropic.com>`) authors the run branch's commits, as core.md allows on a runner. Code PRs are squash-merged, so this touches only the run branch.
 3. **env: a child's `send_message` waits on a permission prompt nobody answers.** Plan: drivers report with `send_message`. Reality: PR 1's driver sat on that prompt from 09:25 to 15:50 UTC, while the root's own worker was down from about 09:22 to 15:49 (a harness restart). Did: interrupted it, took its built report from GitHub (#441 open, green at `044a86f`), and told every driver to report as its turn's last message instead, which the root reads with `list_events` at each wake; new prompts say so. `add_repo` prompts the same way (PRs 2 and 11 stalled on it at start): drivers clone `GaryRudolph/public` directly through the git proxy, since it is public. Allowing it is the Owner's call (C2).
-4. **PRs 2 and 3 are a plain chain, not a native stack.** Plan: stack both on PR 1. Reality: two PRs on one base make a tree, and a native stack is linear. Did: both cut from PR 1's head `044a86f`; each restacks with `restack.py` when PR 1 merges.
+4. **PRs 2 and 3 are a plain chain, not a native stack.** Plan: stack both on PR 1. Reality: two PRs on one base make a tree, and a native stack is linear. Did: both cut from PR 1's head `044a86f`; each restacks with `restack.py` when PR 1 merges. PR 1 merged before PR 3's driver started, so PR 3's empty branch moved to `main` (`023ebde`) and it opens against `main`.
+5. **env: the root's worker restarted three times** (about 09:22 to 15:49, 16:20 to 17:50 and 17:52 to 19:17 UTC). Each restart lost the wait in progress and nothing else: the file and the branches were pushed. Drivers kept working meanwhile.
+6. **PR 11 split into PRs 11, 13 and 14** (D2), as the walk's note foresaw. Rows 13 and 14 sit after PR 12 in the table, which is their merge order.
 
 ## Check-in queue
 
@@ -174,10 +181,12 @@ When the right cut falls in the gap between a gapped bar's stretches, the last v
 ### ⬜ m3 - pptx draws author colors and clips like the other formats
 
 #### ⬜ s1 - [exec] r5.f7 Accept 4- and 8-digit hex colors in pptx
+State: running session_01U87if6Pj2zyg3Lf9kjTpHf, since 2026-12-17 19:17 UTC.
 
 `packages/export-pptx/src/translate.ts` `paint()` (`:494`): accept `#rgba` and `#rrggbbaa`, fold the alpha into the shape's or run's opacity the way `fill-opacity` already does, and drop the `unsupported paint` notice for them. Update `specs/pptx-export.md:162`, which assumes only the renderer's own colors reach the translator. Tests in `packages/export-pptx/test/translate.test.ts` for both lengths on fill, stroke and text. Show the walk's fixture (`bg:#2563eb80`, `text:#0008` on a style) as a pptx slide before and after in the PR. Checks: `make pre-push`. Changelog `fixed`.
 
 #### ⬜ s2 - [exec] r5.f22 Drop non-text shapes a caption clip doesn't hold
+State: running session_01U87if6Pj2zyg3Lf9kjTpHf, since 2026-12-17 19:17 UTC.
 
 Where the translator emits a shape inside a caption clip (`ctx.clip`, set at `translate.ts:1146-1151`), skip a non-text shape whose box isn't wholly inside the clip: the item and meta icons, the capacity icon and the spilled status dot. Text keeps its whole-characters rule (`:1005`). Fix the comment at `:1143-1144`, and say in `specs/render-from.md` near C20 that pptx drops what svg slices. Tests: a clipped group holding an icon and a dot past the clip edge emits neither; one inside emits both. Show the walk's `--until 2026-02-02` slide (the shield past the cut) before and after in the PR. Checks: `make pre-push`; the m1 split pptx determinism cell changes only where a caption is clipped. Changelog `fixed`.
 
@@ -227,18 +236,18 @@ Tag each problem `resolveExportOptions` returns (`packages/vscode-extension/src/
 
 The rules every surface applies to `from`, `until` and `split` live in `@nowline/config`, and the kernel, CLI, MCP and VS Code call them (r5.f32; the Action follows in m12). Walk note: its own PR; the root splits it at about 400 changed lines and records the split as a deviation.
 
-#### ⬜ s1 - [deep] r5.f32 Design the shared window and split rules
-State: running session_01U87if6amZ6PbtSLgsEKwLP, since 2026-12-17 15:49 UTC.
+#### ✅ s1 - [deep] r5.f32 Design the shared window and split rules (done)
+State: done `e3f9502`, PR 11. The design note, by an Opus subagent of PR 11's driver, is #442's description: one checker taking each value's source as data, with the CLI sentences that change listed old beside new.
 
 A design note, kept in the PR description: the API of `packages/config/src/window-rules.ts`: which formats take a window and which take a split (today in `export/src/index.ts:112,175-178,199-217`, `cli/src/cli/options.ts:414-458`, `mcp/src/options.ts:121-129,183-185`, the VS Code files and `config/src/export-options.ts:37`'s `PAGE_FORMATS`); from-after-until; split order; split needs a fixed page; and one `describeWindowError` whose message names each value by its source (`--until`, `config until`, the `until` argument, the `until` input). List every copy it replaces and every error sentence that changes, today's text beside the new. Why `[deep]`: the API decides how every later surface names a value's source, and the kernel's `SplitError` text crosses package lines.
 
 #### ⬜ s2 - [exec] r5.f32 Build the rules and move the kernel and CLI onto them
-State: running session_01U87if6amZ6PbtSLgsEKwLP, since 2026-12-17 15:49 UTC.
+State: running session_01U87if6amZ6PbtSLgsEKwLP, since 2026-12-17 15:49 UTC. Built as `e3f9502` (1,362 changed lines), being split into PRs 11 and 13 (D2).
 
 Write `window-rules.ts` per s1 with `packages/config/test/window-rules.test.ts`, export it from `packages/config/src/index.ts`, and make `packages/export/src/index.ts` and `packages/cli/src/cli/options.ts` call it; delete the CLI's split-order copy (`options.ts:244-270`) and its window-error sentence (`:423-428`). Tests: a config `until` before the roadmap start reads `config until ...` in the CLI (today `--until`), and a config `split` out of order reads `config split ...`. Checks: `make pre-push`.
 
 #### ⬜ s3 - [exec] r5.f32 Move MCP and VS Code onto the rules
-State: running session_01U87if6amZ6PbtSLgsEKwLP, since 2026-12-17 15:49 UTC.
+State: running session_01U87if6amZ6PbtSLgsEKwLP, since 2026-12-17 15:49 UTC. Waits for the split; lands as PR 14 (D2).
 
 `packages/mcp/src/options.ts` and `server.ts:353-364`, `packages/vscode-extension/src/export/in-process.ts:115-119,131-132`, `export-targets.ts:153,165` and `export-options.ts:387` call the shared rules. Tests: MCP and VS Code name a config `split` out of order as `config split ...` (today `--split`). Checks: `make pre-push`; `scripts/check-flag-parity.mjs` stays green. Changelog `fixed` for the corrected wording.
 
