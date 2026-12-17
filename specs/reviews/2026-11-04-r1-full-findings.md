@@ -82,7 +82,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: `softprops/action-gh-release@v3` (`:278`) runs in the job whose `lolay/homebrew-tap` checkout persists `HOMEBREW_TAP_TOKEN` into `.git/config` (`:207-216`, no `persist-credentials: false`). `oven-sh/setup-bun@v2` (`build.yml:132`) supplies the runtime baked into shipped binaries. `korthout/backport-action@v4` (`backport.yml:39`) runs with `contents: write`. `publish-vscode` runs `npx --yes @vscode/vsce` and `npx --yes ovsx` (`Makefile:349-350`) with `VSCE_PAT`/`OVSX_PAT` in a cell that never installs the lockfile (`release.yml:141-151, 189-195`); `ovsx` is declared nowhere. `Makefile:301` packs the shipped `.mcpb` with `@anthropic-ai/mcpb@latest`; `publish-mcp.yml:152-167` runs an unpinned `brew install mcp-publisher` beside `MCP_PRIVATE_KEY`.
 - Verified: all locations read. SHA pins exist only in the generated gh-aw `.lock.yml` files; hand-written workflows tag-pin first-party actions too (`actions/checkout@v7` and others), which is lower risk.
 - Recommendation: SHA-pin third-party actions (Renovate keeps digests current); `persist-credentials: false` on the tap checkout with the token passed only to the push; install the lockfile and run locked `vsce` plus a pinned `ovsx` devDependency; pin `mcpb` and `mcp-publisher`.
-- Status: open
+- Status: fixed
+- Resolution: lolay/nowline#341 (f370e86): third-party actions SHA-pinned with a no-automerge Renovate group; tap token only on the push; vsce/ovsx/mcpb/mcp-publisher pinned (r5 fix review)
 
 ## hotspots
 
@@ -131,7 +132,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: for `format:'png'` and `width <= REVIEW_MAX_WIDTH`, `inspectionBytes = artifactBytes`, and the image is pushed only when the format isn't PNG or the lengths differ (`:1545-1572`), assuming the artifact PNG is already in the content; the `output` branch and the MCP Apps branch (`:799-837`) leave it out.
 - Verified: `render {format:"png", review:true, output:"out.png", width:800}` returned text blocks including "Review this raster…" and no image; without `output`, or as SVG, the image is attached. Needs an explicit width; the default 1280 takes a separate render.
 - Recommendation: skip the image only when the artifact PNG itself is in the returned content; regression tests for the `output` and apps cases.
-- Status: open
+- Status: fixed
+- Resolution: lolay/nowline#320 (5209772): `buildReviewContentBlocks` attaches the image unless it is already the inline PNG (`server.ts:1104`); tested in `root-sandbox.test.ts` (r5 fix review)
 
 ### r1.f11 - Mermaid task names aren't protected from the gantt lexer's keyword, date and comment rules
 
@@ -142,7 +144,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: `escapeTaskName` (`:600-603`, used at `:188, 253, 394, 418`) strips only newlines, `:` and `,`. Mermaid's `gantt.jison` is case-insensitive and first-match, and its `section`, `title`, `includes`/`excludes`, `call`, `click`, leading-date and comment rules all precede task text.
 - Verified: the CLI emits `Section 508 audit :a11y, …`, `Title IX training …`, `5% canary …` and `Call center migration …` unchanged; per the grammar, the first becomes a section (the task vanishes and `after a11y` falls back), the second replaces the title, the third is a comment, and `call` breaks the parse. No test runs a Mermaid parser.
 - Recommendation: entity-escape the first character (or prefix a zero-width space) when a name matches a keyword, a date or `^.%`; write `%`, `:`, `,` as entities instead of dropping them; a test against the real gantt parser.
-- Status: open
+- Status: fixed
+- Resolution: lolay/nowline#319 (4062bdf), #342: `escapeTaskName` entity-escapes the lexer's keywords, dates, comments and separators; `gantt-parser.test.ts` runs the real Mermaid parser (r5 fix review)
 
 ### r1.f12 - `nowline x.nowline -f nowline` overwrites its input in place and drops the comments
 
@@ -153,7 +156,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: the default output is `<cwd>/<input-base>.<ext>` (`output-path.ts:23-31`, `commands/render.ts:87-94, 150-155`), which is the input itself when run from its directory; the printer drops comments (AGENTS.md "modulo comment loss"). `cli.md:367` allows silent overwrite in general but doesn't consider output equal to input.
 - Verified: a file with a leading and a trailing `//` comment, run as `nowline rm.nowline -f nowline` from its directory, exits 0 and is rewritten without either comment.
 - Recommendation: options: (1) exit 2 when the default output resolves to the input's real path, for every format; (2) send `-f nowline` to stdout by default; (3) keep comments in the printer. Recommend (1).
-- Status: open
+- Status: fixed
+- Resolution: lolay/nowline#339 (28a83ea): decided (1), the default output equal to the input by realpath or inode is an InputError (r5 fix review)
 
 ### r1.f13 - The `scale` block's `label:` and `name:` are specified and used in examples, but layout ignores them
 
@@ -164,7 +168,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: `dsl.md:811-818` specifies `label: "Sprint {n}"` (`{n}` is the column index) and `name:`. `resolveScale` reads only `label-every` (`:113-125`) and `formatTickLabel` ignores its index (`:655`); history shows `{n}` was never implemented. `examples/long.nowline:5-8`, `examples/product.nowline`, `examples/nested.nowline` and `tests/grammar-properties.nowline` declare `label: "W{n}"`. The validator accepts the keys silently.
 - Verified: rendering `examples/long.nowline` draws date labels (Jan 05, Feb 02) with no warning.
 - Recommendation: options: implement `label`/`name` in all three tick paths, or remove them from `dsl.md` and the examples and warn that the key has no effect. Recommend remove and warn unless a consumer needs sprint labels.
-- Status: open
+- Status: fixed
+- Resolution: lolay/nowline#344 (bc3a656): decided remove-and-warn, `label`/`name` on `scale` warn NL.W0700 and `dsl.md` documents it (r5 fix review)
 
 ### r1.f14 - Mermaid and MS Project exports honour `after:` references the chart ignores
 
@@ -176,7 +181,7 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Verified: `item z 1w after:m2`, `milestone m1 after:m2`, `milestone m2 after:x` (x 2w): chart and XLSX put z and m1 on Jan 5; Mermaid's `after m2` and MS Project's predecessor on M2 put them on Jan 19. No diagnostic without waves.
 - Recommendation: options: (a) the export scheduler exposes which `after:` terms it resolved, exporters write only those and count the rest as lossy, and WV12 warns outside waves too; (b) schedule milestones in dependency order, interleaved with lanes. Recommend (a) now, (b) only if authors need it.
 - Status: open
-- Resolution: r3 fix review: narrowed by lolay/nowline#290 (7acbce9), which makes the chart honour forward `after:` to later lanes; a reference to a floating milestone is still dropped by layout but linked by Mermaid and MS Project, and WV12 still warns only with waves. The non-schedulable-id half is r3.f4.
+- Resolution: r3 fix review: narrowed by lolay/nowline#290 (7acbce9), which makes the chart honour forward `after:` to later lanes; a reference to a floating milestone is still dropped by layout but linked by Mermaid and MS Project, and WV12 still warns only with waves. The non-schedulable-id half is r3.f4. r5 fix review: lolay/nowline#344 (bc3a656) claimed fixed; items, groups, parallels and lanes now warn NL.W1101 without waves and both exporters drop the term, but the finding's own `milestone m1 after:m2` with m2 a later floating milestone is still ignored by layout (`schedule.ts:389`), linked by Mermaid (`export-mermaid/src/index.ts:582,764`) and MS Project (`export-msproj/src/index.ts:795`), and `evaluateFloatingReferences` skips milestone owners (`waves-order.ts:866`), so nothing warns
 
 ## contracts
 
@@ -213,7 +218,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: the kernel uses `inputs.pngScale ?? 2` (also `export-png/src/index.ts:117`); the CLI passes `parseScale(args.scale)`, undefined without the flag (`cli/src/commands/render.ts:312`). `specs/cli.md:101`, `man/nowline.1:327-328` and `help.ts:76` say 1. VS Code's `nowline.export.png.scale` defaults to 1: the in-process path passes it (`in-process.ts:156`), the external-CLI path omits `--scale` when it's 1 (`cli-runner.ts:359-360`) and gets 2.
 - Verified: default CLI PNG is 496 px wide for a 248 px SVG. Re-rated from high: a larger PNG than documented, nothing lost.
 - Recommendation: one default (1 is documented) set in the kernel or `render.ts`, or change the docs and the setting to 2; `buildCliArgs` always passes `--scale`; a CLI test on the IHDR width with no flag.
-- Status: open
+- Status: fixed
+- Resolution: lolay/nowline#332 (60b3b95): one `DEFAULT_PNG_SCALE = 1`, MCP passes 2 explicitly, VS Code passes `--scale` when set (r5 fix review)
 
 ### r1.f18 - VS Code Copy SVG copies the font-pinned preview SVG, not the canonical export
 
@@ -224,7 +230,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: `copy-svg` writes `state.svgString` (the preview render) through `navigator.clipboard` (`:1054-1056`) without involving the host (`webview/entry.ts:106-113`). The preview pins `fontFamilies` to plain `DejaVu Sans` (`render-pipeline.ts:80-84, 121-124`); the kernel emits the portable `FONT_STACK`. `ide.md:220` and `export-determinism.md:244` say Copy SVG equals `nowline -f svg` and goes through `env.clipboard`; Save SVG already re-renders through the kernel for this reason (`extension.ts:494-499`).
 - Verified: code read end to end. The pasted SVG falls back to the user agent's default font and no longer fits the laid-out widths. Re-rated from high.
 - Recommendation: an `onCopySvg` host hook in preview-shell like `onCopyPng`; the extension exports through the kernel and writes with `vscode.env.clipboard.writeText`; a regression test.
-- Status: open
+- Status: fixed
+- Resolution: lolay/nowline#330 (a4df3c4): Copy SVG renders through the export kernel (`extension.ts:511`); `copy-svg.test.ts` (r5 fix review)
 
 ### r1.f19 - The GitHub Action's markdown mode renders from the temp directory and always forces the theme
 
@@ -235,7 +242,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: each block is written to `os.tmpdir()` and rendered there (`:143-153`); the CLI looks for `.nowlinerc` from the input's directory (`cli/src/commands/render.ts:545-549`), so the repo's rc never applies (file mode does), and relative `include` and `logo:` paths resolve under `/tmp`, failing with NL.E0203, though `embed.md:234` sends multi-file users to the Action. `buildRenderArgs` always passes `-t` (`cli.ts:66-72`), default `light` (`action.yml:35`, `inputs.ts:53`), overriding an rc theme, while `non-working` and `now` are passed only when set. `embed.md:332-335` lacks the `now` and `args` inputs.
 - Verified: code paths read on both sides.
 - Recommendation: render each block with the markdown file's directory as the base (temp file there, or stdin with that `cwd`); pass `-t` only when `theme` is given; add `now` and `args` to `embed.md`.
-- Status: open
+- Status: fixed
+- Resolution: lolay/nowline#331 (de83fa2): each block renders on stdin with cwd at the markdown file's directory; `theme` is passed only when set (r5 fix review; the claim file said `Claim: full`)
 
 ### r1.f20 - CLI spec, man page and `--help` have drifted from the implemented CLI
 
@@ -258,7 +266,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: `ide.md:140-147, 193` and the `nowline.ignoreRcFile` description say Export reads rc `pdfPageSize`, `pdfOrientation`, `pdfMargin`, `fontSans`, `fontMono`, `headlessFonts` and pre-selects `defaultFormat`. `readExportSettings` reads only `nowline.export.*` (`:393-407`); `exportInProcess` (`in-process.ts:144-170`) and `buildCliArgs` never read the rc, and `buildCliArgs` always passes `--page-size <setting>` (`cli-runner.ts:345`), shadowing the rc even on the CLI path; `pickExportTarget` (`cli-runner.ts:264-276`) has no default; orientation and margin are parsed by local helpers that drop bad values silently (`in-process.ts:185-200`) where the CLI exits 2. The export option specs live in the CLI (`cli/src/cli/options.ts:67-77`), which the extension can't import.
 - Verified: grep of the extension finds no rc read of those keys. One reviewer's claim that rc theme and locale apply when a preview is open is false (see r1.f16).
 - Recommendation: options: implement (move the export-only specs into `@nowline/config` beside `SURFACE_OPTION_SPECS` and resolve settings, read through `inspect` so untouched defaults count as unset, over the rc layer), or narrow `ide.md` and the `ignoreRcFile` text to what's read. Recommend implementing.
-- Status: open
+- Status: fixed
+- Resolution: lolay/nowline#332 (60b3b95): export specs live in `@nowline/config` and VS Code layers settings over the config file (r5 fix review)
 
 ### r1.f22 - The font-resolution contract is stale and partly undocumented
 
@@ -269,7 +278,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: the resolver is bundled-first and probes system fonts only with `useSystemFonts` (`export-core/src/fonts/resolve.ts:100-137, 180-186`), but `cli.md:137`, `nowline.1:426` and the `nowline.export.fonts.sans` description say "platform probe → bundled DejaVu fallback". `--use-system-fonts` is in `--help` but missing from the options lists of `cli.md` and `nowline.1` (only their rc tables). `NOWLINE_FONT_SANS`, `NOWLINE_FONT_MONO`, `NOWLINE_HEADLESS` and the CI-without-TTY headless rule are documented only in `export-core/README.md:74` and the m2c handoff; `cli.md:488` calls locale "the one environment input". The env step runs before `headless`, so it overrides MCP's `resolveFonts({ headless: true })` (`mcp/src/server.ts:977`), against `export-determinism.md`'s bundled fonts on every surface. rc `fontSans` merges into the flag layer (`cli/src/cli/options.ts:145, 168`), so rc beats env, where `specs/handoffs/m2c.md:273` says flag, env, rc.
 - Verified: each statement checked against the resolver and the docs. Env over MCP headless may be an intended operator override, which is part of the decision.
 - Recommendation: decide the precedence (and whether `headless` beats env for MCP's canonical exports), then document env vars, the CI rule and `--use-system-fonts` in `cli.md` and both `nowline.1` pages, and fix the default text. Recommend keeping the env step, making `headless: true` win, and documenting it.
-- Status: open
+- Status: fixed
+- Resolution: lolay/nowline#335 (7f56433): flag, then headless, then env, then config, documented in `cli.md` and `nowline.1` (r5 fix review)
 
 ## architecture
 
@@ -282,7 +292,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: export-core's main entry re-exports the Node font resolver (`index.ts:10-34`); `bundled.ts` imports `node:path`/`node:url` (`:17-18`) and calls `path.join` at module load (`:41, 47-48`); `resolve.ts:28` imports `node:fs`. export-html, -mermaid, -msproj, -xlsx and -pdf import runtime values from that entry; `export-xlsx/src/index.ts:104` calls `Buffer.isBuffer` unguarded; `export-msproj/src/index.ts:205` falls back to `process.stderr.write`; `export-pdf/src/index.ts:36` imports `node:stream`. export-png imports lazily for the browser (`:156-163`). The browser determinism leg covers json, svg and png (`integration-tests/determinism/spec.ts:61`), justified for pdf and xlsx only. `architecture.md:107` and `export-determinism.md` (Surfaces) promise a runtime-agnostic kernel used by web apps in the browser.
 - Verified: bundling export-html, -mermaid, -msproj and -xlsx with esbuild `--platform=browser` fails on `node:path`, `node:url` and `node:fs`.
 - Recommendation: options: (a) make html, mermaid, msproj and xlsx browser-safe (Node resolver behind a `./fonts/node` subpath, guard `Buffer` and `process`, add them to `BROWSER_FORMATS`) and decide pdf separately; (b) document browser support as json, svg and png only. Recommend (a).
-- Status: open
+- Status: fixed
+- Resolution: lolay/nowline#338 (cd6d4c0): decided (a), the Node font resolver moved to `./fonts/node`; the browser gate covers every format but pdf (r5 fix review)
 
 ### r1.f24 - `architecture.md` still prescribes the retired embed CDN and a nowline-to-infra deploy dependency
 
@@ -319,8 +330,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: "escapes asset-root" appears in `cli/src/commands/render.ts:362` and `:610` (`--serve`), `mcp/src/server.ts:195`, `vscode-extension/src/export/in-process.ts:59` and `vscode-extension/src/preview/render-pipeline.ts:142` (whose comment says it was copied from the CLI); `guessMime` three times (`render.ts:620`, `render-pipeline.ts:155`, `export/src/index.ts:211`) beside the kernel's `hostAssetResolver` (`export/src/index.ts:220`). Each copy checks `startsWith(root + sep)` on `path.resolve`, without `realpath`; includes use a rooted policy that does resolve real paths (`include-resolver.ts:262-272`). No test asserts a refusal (`render-asset-root.test.ts` only checks which root is picked).
 - Verified: `logo:"../out/secret.png"` is refused, but `logo:"logo.png"` symlinked to the same outside file was embedded as a data URI with exit 0. Only files the logo loader accepts can leak, so the weight is the duplication and the missing tests.
 - Recommendation: one Node `readAssetUnder(root)` that resolves real paths, in a Node-only subpath, used by every surface through `hostAssetResolver`; tests refusing `../x`, an absolute path, a sibling with the root as prefix and a symlink out, and accepting `sub/x`.
-- Status: open
-- Resolution: r3 fix review: narrowed by lolay/nowline#253 (e1b2ef6), which moved the MCP copy to `realpath`; the CLI (`render.ts:364`, `:616`) and VS Code (`in-process.ts:59`, `render-pipeline.ts:144`) copies are still lexical, and no test asserts a refusal.
+- Status: fixed
+- Resolution: r3 fix review: narrowed by lolay/nowline#253 (e1b2ef6), which moved the MCP copy to `realpath`; the CLI (`render.ts:364`, `:616`) and VS Code (`in-process.ts:59`, `render-pipeline.ts:144`) copies are still lexical, and no test asserts a refusal. lolay/nowline#336 (cacc3b9): one realpath `readAssetUnder` in `@nowline/export/node` used by CLI, serve, MCP and VS Code; `node.test.ts` covers refusals (r5 fix review)
 
 ## tests
 
@@ -333,7 +344,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: `EXAMPLES` (`:10-18`) lists 7 files; `examples/` holds 25. Both tests start from `canonical = print(parse(original))` (`:45, :59`) and compare to that, never to the original's AST, so a printer that drops a property is idempotent and passes. `AGENTS.md` says every `examples/` file must round-trip.
 - Verified: a printer patched to drop every `capacity:` passes both tests on `capacity.nowline`. An AST fidelity check run in scratch passes today on all 25 examples and 39 `tests/` fixtures (differences: property order, `labels:[x]` printed as `labels:x`).
 - Recommendation: glob `examples/**/*.nowline` and `tests/*.nowline`; add a check that the original's AST equals the printed text's AST, positions stripped and those two normalizations applied.
-- Status: open
+- Status: fixed
+- Resolution: lolay/nowline#340 (bd30d3d): every example and fixture round-trips with an AST-fidelity check (r5 fix review)
 
 ### r1.f28 - `scripts/changelog.py` has had no tests since #133
 
@@ -344,7 +356,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: 0f5982e deleted `release-changelog.test.ts` (23 assertions) and added `changelog.py` (now 382 lines: the required `Changelog` check, the release cut that folds and deletes fragments, the GitHub Release text) without tests. `scripts/test/release-cut.test.mjs:105-117` checks exit codes, a clean tree, the subject and that fragments are gone, never that their text lands under the new heading.
 - Verified: if `render()` yields nothing, `release()` writes an empty `## [vX.Y.Z]` heading with a note, deletes the fragments and exits 0. `check` and `release_notes` have no tests.
 - Recommendation: assert both changelogs gain the version heading with the fragment entry and that `make release-notes` prints it; unit tests for `check` (bad fragment, in-place edit versus new entry, `--require`).
-- Status: open
+- Status: fixed
+- Resolution: lolay/nowline#337 (01014e3): `scripts/test/changelog.test.mjs` runs in `make test`; an empty cut fails (r5 fix review)
 
 ### r1.f29 - The VS Code export and GitHub Action bundles are never run on the paths users hit
 
@@ -355,7 +368,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: the extension smoke loads `dist/extension.cjs`, calls `activate` and checks command ids (`:160, 167`); PDF/PNG export needs `resvg.wasm`, pdfkit's `.afm` data and fonts copied by `bundle.mjs`, and a missing copy already shipped once (d42a13d) with no regression check. `_resetWasmInit` (`in-process.ts:45-48`) is an unused test seam; `buildCliArgs` is untested. The Action's pack cell only runs `test -s dist/index.cjs` (`build.yml:302`); its tests import `src/` with the CLI mocked, while the bundle is CJS built from ESM-only deps that Renovate auto-merges. `mcp/scripts/verify-mcpb-staging.mjs` already shows the pattern.
 - Verified: no test references either bundle beyond loading it.
 - Recommendation: extend the extension smoke to export PDF and PNG through the bundled command and check magic bytes; an Action smoke running `node dist/index.cjs` with `INPUT_*` set and a `nowline` shim on `PATH`.
-- Status: open
+- Status: fixed
+- Resolution: lolay/nowline#334 (3dd1d4d): the extension smoke runs export for SVG, PNG and PDF; `make smoke-action` runs the Action bundle in CI (r5 fix review)
 
 ### r1.f30 - Two regression gates pass silently when their baseline or subject is missing
 
@@ -366,7 +380,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: a missing snapshot baseline is written and the test returns (`:25-27`), in CI too, so a sample added without its `.svg` or a deleted baseline is never compared. The determinism binary leg is `describe.skipIf(!binary)` (`determinism.node.test.ts:154`), and `cliBinaryPath()` keeps its own platform-suffix map (`cli-surface.ts:31-50`) apart from `compile.mjs:31-58`; if they drift, the leg skips and the gate stays green, though `cli-surface.ts:7-8` says it's never skipped in CI.
 - Verified: no CI guard on either path; `make determinism` sets nothing that requires the binary.
 - Recommendation: fail on a missing baseline when `CI` is set; fail instead of skipping the binary leg when `CI` (or a `REQUIRE_CLI_BINARY=1` set by the make target) is present.
-- Status: open
+- Status: fixed
+- Resolution: lolay/nowline#321 (2b24cd4): a missing baseline throws, the binary leg is required under CI, `gate-guards.test.ts` pins both (r5 fix review)
 
 ## dependencies
 
@@ -379,7 +394,8 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Evidence: `@modelcontextprotocol/{client,core,server}@2.3.1` accept `zod ^4.2.0` but are locked to 4.6.5 (`:3894, 3898, 3981`), which has GHSA-mrhx-c7xc-m3w5 (high, memory exhaustion, fixed in 4.6.6); the SDK validates every inbound JSON-RPC message with it, including on `--port`. `bundle-server.mjs:6` inlines it into the `.mcpb` and `bun compile` into `nowline --mcp`. `undici` 6.29.0 (`:3595`) with GHSA-2m5v-pch6-74hx is bundled into the Action. `.github/renovate-shared.json` has no `lockFileMaintenance`, and no make target audits.
 - Verified: the advisories confirmed through npm's bulk advisory API. The Action makes no HTTP calls, so undici isn't reachable; zod is.
 - Recommendation: `pnpm update zod undici -r` (or `pnpm dedupe`) now; weekly `lockFileMaintenance`; a `make audit` (`pnpm audit --prod --audit-level high`) in `make ci`.
-- Status: open
+- Status: fixed
+- Resolution: lolay/nowline#323 (2d842b5), #341 (f370e86): zod and undici refreshed, weekly lockfile maintenance, `make audit` in CI (r5 fix review)
 
 ### r1.f32 - The CI gate cell floats Node while release uses the `.nvmrc` pin, and the version text disagrees
 
@@ -391,7 +407,7 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Verified: floating Node 26 in CI is documented policy (`CONTRIBUTING.md:39`); only the composite action's comment contradicts it. On Node 22.0 to 22.17 the effect is cosmetic. Re-rated to low.
 - Recommendation: decide whether the gate should run the pin; raise the floor to `>=22.18` now or at the Node 22 EOL bump; replace version literals in the docs with pointers or assert them in `scripts/test/toolchain-floors.test.mjs`.
 - Status: open
-- Resolution: r3 fix review: narrowed by lolay/nowline#267 (ce594a5), which dropped the pnpm version from `architecture.md`; `CONTRIBUTING.md:40,69` now say `pnpm@12.11.2` against `package.json`'s `pnpm@12.15.0` (r3 folded its drift finding here), and `ci.yml:172-174` still floats `'26'` and `'22'`.
+- Resolution: r3 fix review: narrowed by lolay/nowline#267 (ce594a5), which dropped the pnpm version from `architecture.md`; `CONTRIBUTING.md:40,69` now say `pnpm@12.11.2` against `package.json`'s `pnpm@12.15.0` (r3 folded its drift finding here), and `ci.yml:172-174` still floats `'26'` and `'22'`. r5 fix review: lolay/nowline#317 (a330edc) claimed partial; `CONTRIBUTING.md` now points at `packageManager`, but `ci.yml:173,175` still float `'26'` and `'22'` against `.nvmrc` (26.14.0), and the published `engines.node` `>=22` is below `@babel/code-frame`'s `^22.18.0`
 
 ### r1.f33 - Published packages declare runtime dependencies they never import
 
@@ -403,3 +419,4 @@ Locations are at a5287055 (`a528705` below). Mermaid findings r1.f9 and r1.f11 w
 - Verified: grep of each package's `src`, `scripts` and `bin`. The redundant `@nowline/export-*` declarations in the CLI and extension are harmless; the Action is private. The cost is four packages on every global install. Re-rated to low.
 - Recommendation: remove them; add knip or depcheck to `make lint`, which also keeps `architecture.md`'s graph honest (r1.f25).
 - Status: open
+- Resolution: r5 fix review: lolay/nowline#323 (2d842b5) claimed fixed; the listed dependencies are gone, but `@nowline/cli` still declares `@modelcontextprotocol/server` (`packages/cli/package.json:51`), unimported since #264, and no knip/depcheck check was added

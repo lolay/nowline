@@ -21,6 +21,7 @@
 - Verified: reproduced against the source at 9d9fa9b (`planPages` run directly): PDF, 400x800 px content, 540x720 pt printable, `pages: auto`. Floor 10: label 10.00 pt, split. Floor 12: label 9.00 pt, one page, notice "the 12 pt floor is above the 10 pt a label draws at ... labels draw at 10 pt". D5.9 accepted the floor and the notice; neither the inversion nor the wrong size was part of it.
 - Recommendation: cap the floor scale at `maxScale` for the split decision (`const floorScale = Math.min(floorPt / (LABEL_PX * ptPerPx), maxScale)`, keeping the uncapped value for the notice test), so a 12 pt PDF floor plans exactly as 10 pt does, plus D5.9's notice; skip the width message when the uncapped width fit already reaches `maxScale`. Add a `page-plan.test.ts` case with `k1` between 0.84 and 1 asserting floor 12 gives the same plan as floor 10.
 - Status: open
+- Resolution: r5 fix review: lolay/nowline#425 (a315199) capped the split decision at `maxScale`, so a 12 pt PDF floor plans as 10 pt; the notice half remains: `widthNotice` tests `uncappedWidthFit >= floorScale` instead of `>= maxScale` (`page-plan.ts:168`) and still advises a wider page, pinned by `page-plan.test.ts:178-180`
 
 ## drift
 
@@ -34,6 +35,7 @@
 - Verified: grep at 9d9fa9b; `Makefile.md:161` is an illustration of the chaining convention and is left out.
 - Recommendation: add "+ perf" in the three places.
 - Status: open
+- Resolution: r5 fix review: unchanged at 744a168 (`Makefile.md:184`, `agent-deep.md:62`, `agent-exec.md:77`)
 
 ## duplication
 
@@ -47,6 +49,7 @@
 - Verified: read all five at 9d9fa9b; no behavior differs, so this is cost only, kept at low.
 - Recommendation: a `pdfFloorApplies(pages)` predicate (or a `minTextSize` resolver that takes the resolved `pages`) in `@nowline/config`, used by the five; and let the spec's parse failure carry the full sentence so the three formatters drop their special case.
 - Status: open
+- Resolution: r5 fix review: unchanged; the gate is still written in five surfaces
 
 ## Dropped by the verifier
 
