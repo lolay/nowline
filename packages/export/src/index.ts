@@ -38,6 +38,7 @@ import {
     type RawDiagnostic,
     type ResolveDiagnostic,
     serializeToJson,
+    tr,
 } from '@nowline/core';
 import {
     type ExportInputs,
@@ -736,6 +737,30 @@ export function cutsEverythingNotice(stage: StagedRoadmap): string | undefined {
     return undefined;
 }
 
+/** The formats that draw the "Powered by nowline" mark, so a slot with no room matters. */
+const ATTRIBUTION_FORMATS: ReadonlySet<ExportFormat> = new Set([
+    'svg',
+    'png',
+    'html',
+    'pdf',
+    'pptx',
+]);
+
+/**
+ * The notice for an explicit `attribution-position` that had no room (NL.I1009):
+ * `swimlane` under the last swimlane's tab, or `header` with no card. Layout
+ * records it as `model.attribution.fallback`, as `cutsEverythingNotice` reads
+ * the cut model; the wording is core's, once, in the render's locale. A paged
+ * export's own (some page's last lane had no room) comes from `paginate`.
+ */
+export function attributionFallbackNotice(
+    stage: StagedRoadmap,
+    locale: string,
+): string | undefined {
+    const fallback = stage.model.attribution.fallback;
+    return fallback ? tr(locale, 'NL.I1009', { slot: fallback.from }) : undefined;
+}
+
 /** Stage `source` and map the result to the kernel's contract. */
 async function stageDocument(
     source: string,
@@ -1135,6 +1160,11 @@ export async function exportStagedWindows(
     stages.forEach((staged, i) => {
         checkStageMatches(staged, windowInputs(inputs, windows[i]));
     });
+    // One notice however many windows or split pieces lay the same fallback out.
+    if (ATTRIBUTION_FORMATS.has(format)) {
+        const notices = stages.map((staged) => attributionFallbackNotice(staged, inputs.locale));
+        for (const notice of new Set(notices)) if (notice) inputs.onNotice?.(notice);
+    }
     // The widest window leads: it sets the page's shape, the title and the model
     // the exporters read; with one window it is that window.
     const stage = stages.reduce((lead, next) =>
