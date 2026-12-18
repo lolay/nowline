@@ -610,7 +610,9 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
 
     it('re-measures a fullscreen frame whose height changes alone, when the host gives no dimensions', async () => {
         // The root's height is pinned to what the view last reported, so only a window resize
-        // says the frame it fills got taller or shorter.
+        // says the frame it fills got taller or shorter. The shell's own re-fit on a resize also
+        // mutates the canvas today and so re-measures; the view's `resize` listener keeps this
+        // from resting on that side effect (this case cannot tell the two apart).
         const r = await renderWidget({
             csp: null,
             displayMode: 'fullscreen',
