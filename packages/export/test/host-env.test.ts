@@ -1,4 +1,4 @@
-import { promises as fs, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { promises as fs, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -42,6 +42,27 @@ describe('loadResvgWasm', () => {
     it('skips a missing sibling wasm and uses the package', async () => {
         const missing = pathToFileURL(path.join(dir, 'nope.wasm'));
         expect(bytesOf(await loadResvgWasm(missing))).toEqual(await packageWasm());
+    });
+
+    // Each png asks again and the PNG module drops the bytes once initialised, so a loader that
+    // reads nothing back would re-read 2.4 MB per png.
+    it('reads the wasm once per place, and tries again after a failed read', async () => {
+        const file = path.join(dir, 'resvg.wasm');
+        writeFileSync(file, new Uint8Array([0, 97, 115, 109]));
+        const url = pathToFileURL(file);
+        const first = await loadResvgWasm(url);
+        writeFileSync(file, new Uint8Array([9, 9, 9]));
+        // The file changed on disk; the cached read still answers.
+        expect(await loadResvgWasm(url)).toBe(first);
+
+        // A read that fails (a directory where the file should be) is not kept.
+        const later = path.join(dir, 'later.wasm');
+        mkdirSync(later);
+        const laterUrl = pathToFileURL(later);
+        await expect(loadResvgWasm(laterUrl)).rejects.toMatchObject({ code: 'EISDIR' });
+        rmSync(later, { recursive: true });
+        writeFileSync(later, new Uint8Array([1, 2]));
+        expect(Array.from(bytesOf(await loadResvgWasm(laterUrl)))).toEqual([1, 2]);
     });
 
     it("reads a compiled binary's embedded wasm through Bun.file, ahead of everything else", async () => {

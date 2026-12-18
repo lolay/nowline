@@ -8,8 +8,8 @@
 //
 // This shim:
 //   1. Imports resvg.wasm via the recognised pattern, yielding a VFS path.
-//   2. Stashes that path in globalThis so loadWasm() (in dist/index.js) can
-//      read it with Bun.file() at runtime.
+//   2. Stashes that path in globalThis so `loadResvgWasm` (packages/export/src/node.ts,
+//      bundled into dist/index.js) can read it with Bun.file() at runtime.
 //   3. Delegates immediately to dist/index.js (the normal Node entry).
 //
 // bun-compile.mjs passes this file to `Bun.build({ compile })` as the entry
@@ -20,7 +20,7 @@
 // @ts-expect-error — Bun-specific import assertion; not valid Node.js/TypeScript.
 import resvgWasmPath from '../dist/resvg.wasm' with { type: 'file' };
 
-// Make the VFS path available to loadWasm() in dist/commands/render.js.
+// Make the VFS path available to `loadResvgWasm` (packages/export/src/node.ts).
 globalThis.__RESVG_WASM_PATH__ = resvgWasmPath;
 
 // Run the CLI.
