@@ -136,8 +136,8 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 ### C1 Review m5.s1: the attribution slots
 Kind: decision
 Rec: (a) go on with the note as written, including R1: with no header card, the lane-label column is at least 86.164 px wide so the mark fits under the last lane's tab (relaxes m2's "no wider than the widest tab plus padding" once m5 lands) (b) go on without R1: an empty-title roadmap with short lane names falls back to the bottom band (c) redirect: name the slot or rule to change
-Outcome: pending
-Note:
+Outcome: decided: (b) go on without R1
+Note: b (after a before/after mockup of a short-lane empty-title roadmap)
 
 ### C2 m1.s1's slide-count check pins --now (D2)
 Kind: decision
