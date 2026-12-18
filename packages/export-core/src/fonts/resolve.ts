@@ -261,9 +261,7 @@ async function loadFlag(
         return await loadExplicit(raw, role, source, args);
     } catch (err) {
         // Say which role and which layer (flag, env, rc) the bad value came from.
-        if (err instanceof FontResolveError && !err.origin) {
-            throw new FontResolveError(err.message, { role, source });
-        }
+        if (err instanceof FontResolveError && !err.origin) err.origin = { role, source };
         throw err;
     }
 }
@@ -364,7 +362,7 @@ export interface FontResolveOrigin {
 
 export class FontResolveError extends Error {
     /** Where the bad value came from; unset for an error raised before a layer is known. */
-    readonly origin?: FontResolveOrigin;
+    origin?: FontResolveOrigin;
 
     constructor(message: string, origin?: FontResolveOrigin) {
         super(message);
