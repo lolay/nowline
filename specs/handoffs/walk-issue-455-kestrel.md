@@ -3,6 +3,7 @@
 Source: lolay/nowline#455 (seven asks), evaluated against main at 165fb62
 Order: the four visual asks together (they share one before/after), then the split notice, per-lane pages, docs last (it absorbs the others' outcomes)
 Status: 7 of 7 recorded; at End
+End: 1a posted https://github.com/lolay/nowline/issues/455#issuecomment-7831571238; 2a agerpoint-plan started in this session
 
 Evidence gathered before the walk (scratch, not committed):
 - Before/after (mockup) of `examples/sizing.nowline` at `--page-size google --margin title-only` under a simulated deck title: today's slide vs. no canvas background (t1), no header card (t2), the attribution moved into the lane-label column with the band dropped (t3), and `--margin 80.1pt,9pt,22pt` (t4). The frame grows about 22 % wider (about 16 % from t3, 5 % from t4). The mockup doesn't narrow the label column, which t2 would also do.
