@@ -1,6 +1,6 @@
 # Deck export
 
-Status: check-in, 2026-12-18 06:48 UTC. PR 1 merged (`7e8633e`); PR 2 built, in its review round; PR 3 building; PR 4's driver started from main; m5 waits on the walk (C2 open). Owner: needed, 1 item to walk.
+Status: check-in, 2026-12-18 06:52 UTC. PR 1 merged; PR 2 merge-ready (C4); PR 3 building; PR 4 building; m5 waits on the walk (C2 open) and PR 2's merge. Owner: needed, 2 items to walk.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
@@ -112,7 +112,7 @@ Chosen: agerpoint-plan-orchestrate, Opus high (2026-12-18)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#465](https://github.com/lolay/nowline/pull/465) | `feature/split-notice` | `main` | m1.s1 | `[check]` | merged, `7e8633e` | session_01U87if6tQx4hWtmLaYEUJEK |
-| 2 | [#466](https://github.com/lolay/nowline/pull/466) | `feature/empty-title-no-card` | `main` | m2.s1 | `[check]` | draft, built at `86a964c` | session_01U87if7WydNbw2mkSobNVFc |
+| 2 | [#466](https://github.com/lolay/nowline/pull/466) | `feature/empty-title-no-card` | `main` | m2.s1 | `[check]` | ready, waits for the engineer (C4); head `21970e6` | session_01U87if7WydNbw2mkSobNVFc |
 | 3 | - | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | - | session_01U87if8oy7JcyahEFeNWwdv |
 | 4 | - | `feature/page-break` | `main` | m4.s1-s2 | `[check]` | - | session_01U87if59RXP62Zy5AUtR5x6 |
 | 5 | - | `feature/attribution-position` | `feature/empty-title-no-card` until #2 merges, then `main` | m5.s2-s3 | `[study]` | - | |
@@ -126,6 +126,8 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 - **D2, reversible: m1.s1's CLI check pins `--now` and asserts one `pptx:` line with the count that date gives.** The spec says `tests/paged-tall.nowline` at google title-only names 3 slides; that holds only with today's date (a width-limited split, labels at 3.1 pt); with `--now 2026-02-09` it is 13. The point of the check is one notice, not the number. Undo: assert 3 with today's date (a test that changes as the calendar moves). PR 1.
 
 - **D3, reversible (PR 1's driver): the split notice's open edges.** Multi-window and `--split`: one line, only when a piece really draws more than one page, the width sentence from the smallest-scale split piece, and no "keeps one" clause; a piece that stays one page keeps its own width notice. PDF's "floor above 10 pt" sentence folds into the split line. The count is the pages `paginate` drew, through an exported `splitNotice`; `PagePlanResult` gained `pages` and `noticeParts` for m4.s2. PR tier `[check]`, not the planned `[skim]`. Undo: the multi-window branch of `planPagedExport`. PR 1.
+
+- **D4, reversible (PR 2's driver): the empty-title card's edges.** A roadmap `icon:` keeps the card too, beside author, owner, link and logo. The card-less beside column is the widest top-level lane tab's right edge plus 10 px; lanes inside an isolated include region don't count. Only an authored `""` drops the card; no roadmap line or no title keeps today's card, so no snapshot or hash moves. Lane-tab geometry moved to `layout/src/lane-tab.ts` so `measure` can size the column; the printer now prints an authored `""` (round-trip), outside the Shape list. Undo: `!icon` in `HeaderNode.measure`, `laneColumnWidth`. PR 2.
 
 ## Deviations
 
@@ -153,6 +155,12 @@ Rec: (a) merge [#465](https://github.com/lolay/nowline/pull/465) (`[check]`, CI 
 Outcome: decided: merge
 Note: merged (engineer, 2026-12-18 06:46 UTC)
 
+### C4 Merge PR 2: an empty title draws no header card
+Kind: merge
+Rec: (a) merge [#466](https://github.com/lolay/nowline/pull/466) (`[check]`, CI 41 green, mergeable; Decisions to confirm in its body, logged as D4; PR 5 cuts from `main` once it lands) (b) send it back with a change
+Outcome: pending
+Note:
+
 ## Steps
 
 ### ⬜ m1 - A split says so
@@ -175,7 +183,7 @@ Checks: unit tests in `packages/export-core/test/` for a clean split (`examples/
 `roadmap my-id ""` with no author, owner, logo or link draws no header card, and the lane-label column narrows to the lane tabs (walk t2). A missing title still falls back to the id.
 
 #### ✅ s1 - [exec] Layout and renderer skip an empty card (done)
-State: done `86a964c`, PR 2. An empty title with no author, owner, logo or link draws no card; checkpoint posted.
+State: done `88ff3fc`, PR 2. An empty title with no author, owner, logo or link draws no card; checkpoint posted.
 
 Review: checkpoint
 In `packages/layout` (`phases/measure.ts:151` keeps `""` as is, `nodes/header-node.ts` `sizeBesideHeader` clamps the card to 120 px at :339-342 and sets `chartLeftX` at :156, finalize f15 `header`), an empty-string title with no author, owner, logo or link measures as no card: `beside` mode drops the 120 px minimum column and sizes the lane-label column by the lane tabs (and the marker-row labels' `chartLeftX` rule that reads the card's right edge), and `above` mode drops the 72 px band. The renderer's header layer (`packages/renderer/src/svg/header.ts` `renderHeader`, which always draws the card rect today) draws nothing for it. The pptx `dc:title` keeps its `'Nowline Roadmap'` fallback. Paged output repeats a head band without the card. Docs: `specs/dsl.md` (the roadmap declaration: an empty title draws no card; a missing one shows the id), `specs/rendering.md` § Roadmap Header. Add `tests/header-empty-title.nowline` (one lane, `roadmap header-empty ""`) so the case renders in the gallery. Changelog: `.changelog/feature-empty-title-no-card.txt`, `changed`.
