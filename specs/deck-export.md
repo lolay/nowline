@@ -1,10 +1,10 @@
 # Deck export
 
-Status: running, 2026-12-18 08:12 UTC. PRs 1 to 4 merged (#468 at 08:07); PR 5 building m5.s2, told to merge main in. Next: PR 5 merge-ready, then PR 6 (m6) from main. Owner: not needed.
+Status: running, 2026-12-18 09:27 UTC. PRs 1 to 4 merged; PR 5 merge-ready (#470). Next: the engineer merges PR 5 (C8) and answers C9, then PR 6 (m6) from main. Owner: needed, C8 and C9.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
-Budget: about $70 for the run (API-equivalent; raised from $30 at C7, D8). Spent ~$56 as of 08:12 UTC (root and m5.s1 subagent $21.50, PR 1's driver $4.20, PR 2's $5.47, PR 3's $8.46, PR 4's $12.94; PR 5's driver $3.00 so far).
+Budget: about $70 for the run (API-equivalent; raised from $30 at C7, D8). Spent ~$67 as of 09:27 UTC (root and m5.s1 subagent ~$22.50, PR 1's driver $4.20, PR 2's $5.47, PR 3's $8.46, PR 4's $13.23, PR 5's $13.47).
 
 ## Goal
 
@@ -115,7 +115,7 @@ Chosen: agerpoint-plan-orchestrate, Opus high (2026-12-18)
 | 2 | [#466](https://github.com/lolay/nowline/pull/466) | `feature/empty-title-no-card` | `main` | m2.s1 | `[check]` | merged, `dd10bde` | session_01U87if7WydNbw2mkSobNVFc |
 | 3 | [#467](https://github.com/lolay/nowline/pull/467) | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | merged, `434932c` | session_01U87if8oy7JcyahEFeNWwdv |
 | 4 | [#468](https://github.com/lolay/nowline/pull/468) | `feature/page-break` | `main` | m4.s1-s2 | `[study]` | merged, `88d1ba1` | session_01U87if59RXP62Zy5AUtR5x6 |
-| 5 | - | `feature/attribution-position` | `main` (PR 2 merged before it started) | m5.s2-s3 | `[study]` | - | session_01U87if97Wo8dXHDdfFBj8vD |
+| 5 | [#470](https://github.com/lolay/nowline/pull/470) | `feature/attribution-position` | `main` (PR 2 merged before it started) | m5.s2-s3 | `[study]` | ready | session_01U87if97Wo8dXHDdfFBj8vD |
 | 6 | - | `feature/deck-recipe` | `main`, after 1 to 5 merge | m6.s1 | `[skim]` | - | |
 
 m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for the engineer (Q1) before PR 5 starts. PR 5 moves every fixture's render, snapshot, determinism hash and gallery image on purpose (`auto` is the default); its body names the bump and carries the before and after images `AGENTS.md` "Visual changes" asks for. PR 5's header slot reads the empty-title rule PR 2 adds, so it stacks on PR 2. PRs 4 and 5 both touch `packages/layout/src/paginate.ts` (4 the packing loop, 5 the foot band): the root lands 4 first and merges `main` into 5 before it reports merge-ready.
@@ -130,6 +130,8 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 
 - **D9, reversible (PR 4's driver): `--page-break` edges.** PDF with `pages` unset: an explicit flag, MCP argument or VS Code setting is an input error, while a config-only `page-break` is a stored preference the kernel leaves unused; an explicit or config `pages: 1` with ids always errors (so a project with a top-level `page-break:` and `pdf pages: 1` errors on every pdf export, the spec's literal reading). With forced breaks the notice reads `pptx: split into 3 slides at the --page-break swimlanes`, with no floor clause and no "keeps one". A listed first lane of an include region makes the region itself start the page. A forced cut can lower the count (`tests/paged-include.nowline` 16:9 blank: 5 slides, 4 with `--page-break certification`). Undo: `|| explicit` in `checkPageBreakPages` (`config/src/window-rules.ts`) and `effectivePageBreak` (`export/src/index.ts`); the `forced` branch in `splitNotice`. PR 4.
 
+- **D10, reversible (PR 5's driver): `attribution-position` edges.** `swimlane` went into the Langium `StylePropertyValue`/`PropertyAtom` too, since the value tables alone didn't parse it. `NL.I1009`'s text is left out of the embed bundle (`HIDDEN_MESSAGE_CODES`) to stay under its 202 KB budget, leaving 0.09 KB. The room test is strict, under 14 px from the mark's baseline; above-mode ignores logos in it. The slot lives on `MeasuredRoadmap.attribution`. An explicit `swimlane` on a lane-less roadmap draws at the bottom with no notice, and R7 stays (no mark when only include-region lanes). Undo: revert the grammar rule (the value then needs quotes); drop the code from `HIDDEN_MESSAGE_CODES`. PR 5.
+
 ## Deviations
 
 1. **env: Node 22, not the `.nvmrc` 26.14.0.** Plan: Node 26. Reality: the cloud container has Node 22.23.5 and no version manager; `engines` asks for >=22 and `make init` succeeds. Did: build and test on 22 locally; CI's Node 26 cell is the gate for 26.
@@ -137,10 +139,21 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 3. **PR 4 starts after a driver slot frees, not with PRs 1 to 3.** Plan: m1 to m4 run at once. Reality: three live children is the pool cap, and PR 4's files overlap PR 1's (`page-plan.ts` `planPages`, `specs/paged-export.md` D6) and PR 3's (`@nowline/config` option tables, every CLI, MCP, VS Code and Action surface file, `specs/cli.md`). PRs 1, 2 and 3 touch disjoint code. Did: start PRs 2, 1 and 3; PR 4 starts from `main` when one of them merges, and its driver merges `main` in after the others land.
 4. **PR 5 waits for C7.** Plan: PR 5 starts once PR 2 merges. Reality: PR 2 merged at 07:33, with spend already past the $30 budget and C7 (raise it, or stop after m4) open. Did: PR 5, the run's costliest unit, starts only once C7 answers (a); a driver slot is free. C7 answered (a) at 07:46; PR 5's driver started from `main` at 07:47.
 5. **PR 4 ran as `[study]`, not `[check]`.** Plan: `[check]`. Reality: the repo's PR template tiers a new CLI flag `[study]`; `/code-review` ran at high (one `[check]` and two `[skim]` findings fixed, one declined). Its worker's commits arrived with a Conventional prefix from a hook; the driver reworded them to the repo's style. Did: merged by the engineer at 08:07 UTC. Seen on PR 4's CI: `export-background.test.ts` "makes a png transparent" (PR 3) hit its 5,000 ms limit once on Node 22 (5.1 s), green on rerun; a longer timeout is a follow-up for the closing PR.
+6. **PR 5: the grammar needed an edit, and the corpus counts moved by one.** Plan: the value tables alone carry the key, and single-page `auto` gives 90 swimlane and 1 header. Reality: Langium didn't parse `swimlane` without a grammar rule (D10); single-page `auto` gives 91 swimlane and 1 header (`tests/header-empty-title.nowline`, added by PR 2). Two PR 4 tests moved with the mark (`partner-multi` min text size 5 to 6). The MCP harness gate caught an e2e frame cutoff that `make pre-push` can't (a browser leg). Did: fixed in `b9c06e4`; follow-ups for the closing PR: reword `NL.I1009` (its paged form names page numbers from the pass before re-pack, and "under the tab" reads oddly with `header-position: above`), and note the embed's 0.09 KB headroom.
 
 ## Check-in queue
 
-None open.
+### C8 Merge PR 5: `attribution-position`
+Kind: merge
+Rec: (a) merge [#470](https://github.com/lolay/nowline/pull/470) (`[study]`, CI 41 green on `fa30fdb` with the determinism, embed-size and MCP harness gates, mergeable clean; `main` with #468 merged in; Decisions to confirm in its body, logged as D10; before/after images in the body) (b) send it back with a change
+Outcome: open
+Note:
+
+### C9 PR 6 takes the run past its $70 budget
+Kind: decision
+Rec: (a) go on: PR 6 is one `[fast]` docs step, about $4 to $6 with its driver, so the run ends near $72 to $74 (b) stop after PR 5 and leave m6's docs for later
+Outcome: open
+Note:
 ## Steps
 
 ### ✅ m1 - A split says so (done)
@@ -180,8 +193,8 @@ Why deep: the slot rules decide every fixture's render and snapshot, and getting
 Review: stop
 A design note, no code: for each slot, the box the mark takes and the room test. `swimlane`: the bottom of the lane-label column under the last lane's tab (on a paged render, each page's last lane), inset like the tab, when the column is at least the mark's width (`ATTRIBUTION_GLYPH_WIDTH`) plus insets wide and the gap between the tab's bottom and the lane's bottom holds its height plus insets; how nested lanes, an isolated include region as the last block, the footnote panel and `timeline-position: bottom` or `both` change the answer. `header`: the empty top-left cell when m2's rule leaves no card; with a card, its bottom-right inside the card, growing the card one row when the title, author or owner leaves no room, and whether that growth moves the chart (beside) or the band (above). `bottom`: today's band. `auto`: swimlane, then header, then bottom. An explicit slot with no room falls back to `bottom` with an info notice (wording given). What `paginate` changes: the foot band holds only the bottom timeline when the mark isn't in the band. Measure the note against the corpus (how many fixtures land in each slot under `auto`) and include the counts.
 
-#### ⬜ s2 - [exec] The key, the layout and the renderer
-State: running session_01U87if97Wo8dXHDdfFBj8vD (PR 5's driver), since 07:47 UTC. C1 answered (b), D5.
+#### ✅ s2 - [exec] The key, the layout and the renderer (done)
+State: done `1a7099b`, PR 5. Built the note without R1 (D5); the key needed a grammar edit too (D10).
 
 Build s1's note. The key: `@nowline/core`'s `src/language/value-tables.ts` (`STYLE_PROP_ENUMS`, `STYLE_PROP_KEYS`, `ROADMAP_ONLY_STYLE_KEYS`, so `NL.W0703` and `NL.E0804` apply and the value check and LSP completion read it with no edit of their own), the printer's key order (`src/convert/printer.ts`), layout's `src/style-resolution.ts` and `src/types.ts`, and both TextMate grammars (`grammars/nowline.tmLanguage.json`, `packages/vscode-extension/syntaxes/nowline.tmLanguage.json`). Layout: finalize f16 `attribution` (`phases/finalize.ts:1221-1240`) picks the slot and grows the canvas only for `bottom`; `paginate`'s `pageBands` (:128-161) and the renderer's per-page shift (`renderer/src/svg/page.ts:221-231`) follow. Renderer: `renderAttributionMark` (`svg/header.ts:199`) draws at the chosen box. Docs: `specs/dsl.md` (the style table row, the roadmap-only key list, rule 19's value list, rule 20's), `packages/cli/man/nowline.5` and its French page, `specs/rendering.md` (§ Roadmap Header's attribution line, which today wrongly puts the mark in the card's corner, and the attribution section), `specs/layout-phases.md` f16, `specs/paged-export.md` D6's foot band. Changelog: `.changelog/feature-attribution-position.txt`, `added` and `changed` (the default moves the mark).
 Checks: core validator tests for the values, `NL.W0703`, `NL.E0804`; LSP completion test; layout tests per slot and per fallback on small inputs (a one-lane roadmap, a nested lane, an include region last, footnotes, a long title for the card's growth); paginate test that a split's pages have no band when the slot is `swimlane`.
@@ -262,8 +275,8 @@ Written by the m5.s1 subagent (Opus high, D1), 2026-12-18; measured on `main` at
 - **R7.** Today `renderAttributionMark` returns '' when `model.swimlanes` is empty, even with region lanes. Left as is.
 - **R8.** `specs/rendering.md:118` puts the mark in the header box's corner; s2's doc fix covers it.
 
-#### ⬜ s3 - [exec] Goldens and the visual report
-State: running session_01U87if97Wo8dXHDdfFBj8vD (PR 5's driver), since 07:47 UTC, after m5.s2.
+#### ✅ s3 - [exec] Goldens and the visual report (done)
+State: done `378d69c`, PR 5. 32 snapshots and 74 of 126 determinism cells moved; images linked by `3c7ba57`, deleted in `fa30fdb`.
 
 Regenerate the integration snapshots (no Makefile target: `UPDATE_LAYOUT_SNAPSHOTS=1` on the integration-tests run, `packages/integration-tests/test/snapshot.helpers.ts`), the determinism hashes (`make determinism-update`) and the review gallery (`make gallery`), and list in the PR body every changed snapshot and hash key. Report per `AGENTS.md` "Visual changes": before and after PNG pairs from the real build for `examples/sizing.nowline` (pptx at `--page-size google --margin title-only`), `examples/capacity.nowline` (svg) and `tests/paged-tall.nowline` (pptx, one page), each with its `.nowline` excerpt, committed under `specs/handoffs/attribution-position-review/` and deleted in the PR's last commit. Include s1's per-slot counts.
 Checks: `make pre-push` green (the snapshot and determinism gates pass on the new goldens), and `make pre-commit` once, since every suite's goldens moved.
