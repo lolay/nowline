@@ -31,6 +31,16 @@ describe('exportPptx with the renderer output', () => {
         );
     });
 
+    it('writes no slide background and no background shape when the render has none', async () => {
+        const inputs = await buildExportInputs(MINIMAL_FIXTURE);
+        const svg = await renderSvg(inputs.model, { background: 'none' });
+        const slide = decode(unzipSync(await exportPptx(inputs, svg))['ppt/slides/slide1.xml']);
+        assertWellFormed(slide, 'slide1.xml');
+        expect(slide).not.toContain('<p:bg>');
+        expect(slide).not.toContain('name="background"');
+        expect(slide).toContain('name="item:design"');
+    });
+
     it('keeps every shape inside the slide', async () => {
         const { inputs, svg } = await minimal();
         const files = unzipSync(await exportPptx(inputs, svg));

@@ -1,5 +1,16 @@
+export {
+    BACKGROUND_FORMATS,
+    type BackgroundFormat,
+    type BackgroundViolation,
+    checkBackgroundFormat,
+    describeBackgroundViolation,
+    isBackgroundFormat,
+} from './background-rules.js';
 export { checkConfigKeys, RENAMED_CONFIG_KEYS } from './config-keys.js';
 export {
+    BACKGROUND_SPEC,
+    BACKGROUNDS,
+    type Background,
     EXPORT_OPTION_SPECS,
     type ExportOptionSpecs,
     FROM_SPEC,

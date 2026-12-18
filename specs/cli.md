@@ -157,6 +157,14 @@ Render options
                          `nowline: invalid --non-working "x". Expected hide
                          or show.` Mermaid, MS Project, and XLSX output is the
                          same in both views. `--serve` takes it too.
+  --background <mode>    The canvas background: `theme` (the default) paints
+                         the theme's page color, `none` leaves it out so svg
+                         and png come out transparent and pptx writes no slide
+                         background, and a deck's own shows through. svg, png
+                         and pptx only; with another format `none` exits 2.
+                         Config: `background`. `--serve` ignores it: the preview
+                         keeps the page color. See "Leaving out the background"
+                         below.
   --asset-root <dir>     Directory from which logo / image assets may be loaded
                          (default: the config `asset-root` key, then the
                          input file's directory). A relative flag resolves
@@ -229,6 +237,14 @@ Standard
 `nowline` with **zero arguments** prints help and exits 0 (matches git, kubectl, gh, cargo, docker). `nowline -f pdf` (has flags, no input) exits 2 with a "missing input file" error.
 
 `-V` (uppercase) is `--version`; lowercase `-v` is `--verbose`. Matches curl / ssh / wget / gpg convention.
+
+### Leaving out the background
+
+`--background none` (config `background`) draws a render without its canvas background, so what sits under it shows through. Everything else keeps its theme colors: lane bands, the timeline panel, bars and text are drawn as they are, and only the full-canvas rectangle in the theme's page color is left out. The default, `theme`, draws it, and the output is byte-identical to a render without the flag.
+
+- **Formats:** svg, png and pptx. An svg has no background rect. A png is transparent where nothing is drawn (RGBA, alpha 0), and `--background none` with `-s` scales it as before. A pptx writes no `p:bg` and no shape named `background` ([`pptx-export.md`](./pptx-export.md) element map), so the slide shows the background of the deck it is imported into. pdf and html carry the page color themselves, so an explicit `--background none` with them, or with xlsx, msproj, mermaid, json or nowline, is exit 2: `nowline: --background none applies to svg, png and pptx, not pdf.` A config file's `background: none` is not read for those formats, so a project can set it and still export pdf. `--background theme` is never an error. `--serve` always draws the theme background, since the browser page needs its color; it reads neither the flag nor the key. `--print-config effective` shows the resolved value and its source, and checks the value (and an explicit `none` against `-f`, when one is given).
+- **The value:** `theme` or `none`, in any case. Anything else is exit 2: `nowline: invalid --background "white". Expected theme or none.` (`config background` for a value from the config file.)
+- **Every surface:** MCP `export_roadmap` takes `background`, the VS Code extension takes `nowline.export.background`, and the GitHub Action takes a `background` input; the format rule is `@nowline/config`'s (`background-rules.ts`) and each surface words it with its own name for the value.
 
 ### Starting at a date
 
@@ -668,6 +684,7 @@ Each recognized key is the default for one flag, resolved flag > config file > b
 | `font-sans` / `font-mono` | `--font-sans` / `--font-mono` | Rank below `NOWLINE_FONT_SANS` / `NOWLINE_FONT_MONO` (see [Font resolution](#font-resolution)), not just below the flag. |
 | `headless` | `--headless` | Boolean; either source turns it on. |
 | `use-system-fonts` | `--use-system-fonts` | Boolean; either source turns it on. |
+| `background` | `--background` | `theme` (the default) or `none`, for svg, png and pptx only (see [Leaving out the background](#leaving-out-the-background)); not read for the other formats. |
 | `share-url` | `--share-url` | `--mcp` only (and read by `npx @nowline/mcp`): the URL template share links open, `{text}` once and absolute `https` (default `https://free.nowline.io/open#text={text}`). Ranks below the flag; the hosted mode (`--no-local-files`) reads no config file. Not read by a render. `--print-config effective` shows it and checks the value that wins (`nowline: config share-url must be an absolute https URL once {text} is replaced.`). |
 | `pdf: page-size` | `--page-size` | PDF output only. |
 | `pdf: orientation` | `--orientation` | PDF output only. |

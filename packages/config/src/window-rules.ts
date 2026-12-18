@@ -214,7 +214,7 @@ export function checkPageBreakIds(
 // ---- Wording ----------------------------------------------------------------
 
 /** `svg, png, pdf, pptx and html`: a list of formats as prose. */
-function formatList(formats: readonly string[]): string {
+export function formatList(formats: readonly string[]): string {
     return formats.length < 2
         ? formats.join('')
         : `${formats.slice(0, -1).join(', ')} and ${formats[formats.length - 1]}`;

@@ -2,8 +2,11 @@ import * as path from 'node:path';
 
 import * as core from '@actions/core';
 import {
+    BACKGROUND_SPEC,
+    checkBackgroundFormat,
     checkPageBreakPages,
     checkWindowFormat,
+    describeBackgroundViolation,
     describeWindowViolation,
     isPageFormat,
     minTextSizeSpec,
@@ -233,6 +236,18 @@ export function checkPageInputs(format: Format, flags: FlagValues): void {
     if (given('page-break') && flags['page-break'] !== '-') {
         const violation = checkWindowFormat('pageBreak', format);
         if (violation) throw new Error(describeWindowViolation(violation, WINDOW_SOURCES));
+    }
+    // `background: none` is for the formats that can leave it out; the rule and
+    // its wording are config's. A bad value is the CLI's to report, and the
+    // config file's key is not read for the other formats.
+    if (given('background')) {
+        const verdict = BACKGROUND_SPEC.parse(flags.background);
+        const violation = verdict.ok ? checkBackgroundFormat(verdict.value, format) : undefined;
+        if (violation) {
+            throw new Error(
+                describeBackgroundViolation(violation, { kind: 'input', name: 'background' }),
+            );
+        }
     }
     if (format === 'pptx' && given('orientation')) {
         throw new Error(

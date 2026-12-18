@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+    BACKGROUND_SPEC,
+    BACKGROUNDS,
     EXPORT_OPTION_SPECS,
     FROM_SPEC,
     minTextSizeSpec,
@@ -471,5 +473,30 @@ describe('PAGE_BREAK_SPEC', () => {
         const kept = resolveOptions(specs, [{ ...flag, values: {} }, rc]);
         expect(kept.values.pageBreak).toEqual(['docs']);
         expect(kept.sources.pageBreak).toEqual({ kind: 'rc', key: 'page-break' });
+    });
+});
+
+describe('BACKGROUND_SPEC', () => {
+    it('is read from the `background` key', () => {
+        expect(BACKGROUND_SPEC.rcKey).toBe('background');
+    });
+
+    it('takes theme and none, in any case', () => {
+        expect(BACKGROUND_SPEC.parse('none')).toEqual({ ok: true, value: 'none' });
+        expect(BACKGROUND_SPEC.parse('Theme')).toEqual({ ok: true, value: 'theme' });
+    });
+
+    it('reads an empty value as unset', () => {
+        expect(BACKGROUND_SPEC.parse('')).toEqual({ ok: true, value: undefined });
+    });
+
+    it('names the accepted values for anything else', () => {
+        for (const raw of ['transparent', 'white', true, 0]) {
+            expect(BACKGROUND_SPEC.parse(raw)).toEqual({
+                ok: false,
+                detail: 'must be a background',
+                expected: BACKGROUNDS,
+            });
+        }
     });
 });

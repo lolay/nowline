@@ -12,14 +12,19 @@
 import * as path from 'node:path';
 import {
     ASSET_ROOT_SPEC,
+    BACKGROUND_SPEC,
+    type Background,
+    checkBackgroundFormat,
     checkPageBreakPage,
     checkPageBreakPages,
     checkSplitPage,
     checkWindowDates,
     checkWindowFormat,
+    describeBackgroundViolation,
     describeWindowViolation,
     EXPORT_OPTION_SPECS,
     FROM_SPEC,
+    isBackgroundFormat,
     isPageFormat,
     isSplitFormat,
     isWindowFormat,
@@ -81,6 +86,7 @@ export const CLI_OPTION_SPECS = Object.freeze({
     until: UNTIL_SPEC as OptionSpec<Date | null>,
     split: SPLIT_SPEC as OptionSpec<readonly Date[] | null>,
     pageBreak: PAGE_BREAK_SPEC as OptionSpec<readonly string[] | null>,
+    background: BACKGROUND_SPEC as OptionSpec<Background>,
 });
 
 type CliSpecs = typeof CLI_OPTION_SPECS;
@@ -102,6 +108,7 @@ const FLAG_NAMES: Readonly<Partial<Record<CliOptionKey, string>>> = {
     until: '--until',
     split: '--split',
     pageBreak: '--page-break',
+    background: '--background',
 };
 
 const FONT_SPECS = {
@@ -190,6 +197,14 @@ export interface CliOptions {
      */
     pageBreakFor(format: string): readonly string[] | undefined;
     /**
+     * `none` when a render of `format` leaves out its canvas background:
+     * `--background none`, else the config's `background: none`. Undefined
+     * for `theme`, for no value, and for a format that cannot leave it out,
+     * which never reads the config key (specs/cli.md "Leaving out the
+     * background").
+     */
+    backgroundFor(format: string): 'none' | undefined;
+    /**
      * Throw the first invalid option as a usage error, in the order the CLI
      * has always reported them: theme, timezone, now, width, non-working.
      */
@@ -206,6 +221,13 @@ export interface CliOptions {
      * validation, so these errors follow any diagnostics.
      */
     assertExportSettingsValid(format: string): void;
+    /**
+     * Throw a bad `--background` or config `background:`, and with a `format`
+     * also an explicit `--background none` it cannot take. Without one, only
+     * the value is checked: `--print-config effective` has no format to hold
+     * the flag against.
+     */
+    assertBackgroundValid(format?: string): void;
 }
 
 /**
@@ -254,6 +276,27 @@ export function resolveCliOptions(
         Array.isArray(values.pageBreak) && values.pageBreak.length > 0
             ? (values.pageBreak as readonly string[])
             : undefined;
+    // A bad `--background` is an error whatever the format; a bad config value
+    // only where it is read. `--background none` with a format that cannot
+    // leave the background out is an error; a config file's `background: none`
+    // is not read for it.
+    const backgroundError = (format: string): CliError | undefined => {
+        const source = sources.background;
+        const bad = failures.get('background');
+        if (bad)
+            return bad.source.kind === 'flag' || isBackgroundFormat(format)
+                ? failure('background')
+                : undefined;
+        if (source?.kind !== 'flag') return undefined;
+        const violation = checkBackgroundFormat(values.background, format);
+        return (
+            violation &&
+            new CliError(
+                ExitCode.InputError,
+                `nowline: ${describeBackgroundViolation(violation, source)}`,
+            )
+        );
+    };
     // The page options are resolved per format, against that format's block.
     const pageFlags = pageFlagLayer(args);
     const pages = new Map<PageFormat, ReturnType<typeof resolvePage>>();
@@ -322,6 +365,8 @@ export function resolveCliOptions(
                 ? (values.split as readonly Date[])
                 : undefined,
         pageBreakFor: (format) => (isSplitFormat(format) ? pageBreakIds : undefined),
+        backgroundFor: (format) =>
+            values.background === 'none' && isBackgroundFormat(format) ? 'none' : undefined,
         assertValid: () =>
             throwFirst([
                 failure('theme'),
@@ -342,6 +387,10 @@ export function resolveCliOptions(
                 minTextSize: page.minTextSize,
             };
         },
+        assertBackgroundValid: (format) => {
+            if (format !== undefined) return throwFirst([backgroundError(format)]);
+            throwFirst([failure('background')]);
+        },
         assertExportSettingsValid: (format) => {
             throwFirst([
                 misplacedWindowFlag(args, 'from', format),
@@ -349,6 +398,7 @@ export function resolveCliOptions(
                 misplacedSplitFlag(args, format),
                 misplacedWindowOption(args, 'pageBreak', format),
                 misplacedPageFlag(args, format),
+                backgroundError(format),
             ]);
             // The config's `from:` and `until:` are read only for a drawn format.
             if (isWindowFormat(format)) {
@@ -528,6 +578,7 @@ function flagLayer(args: ParsedArgs): OptionLayer<CliOptionKey> {
             fontSans: args.fontSans,
             fontMono: args.fontMono,
             assetRoot: args.assetRoot,
+            background: args.background,
             start: args.start,
             from: args.from,
             until: args.until,

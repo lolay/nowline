@@ -40,6 +40,9 @@ export function renderHeader(
     fonts: FontFamilies,
     options: Pick<RenderOptions, 'noLinks'> = {},
 ): string {
+    // A roadmap with an empty title and nothing to put in a card has a
+    // zero-size card box (layout's `HeaderNode`): the header layer draws nothing.
+    if (h.cardBox.width === 0 && h.cardBox.height === 0) return '';
     // The layout has already sized the card to its (wrapped) text content
     // and stashed the bounds in `h.cardBox`, with `h.titleLines` /
     // `h.authorLines` ready to render line-by-line. See sizeBesideHeader

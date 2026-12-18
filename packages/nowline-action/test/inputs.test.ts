@@ -34,6 +34,7 @@ const INPUT_KEYS = [
     'INPUT_PAGES',
     'INPUT_MIN-TEXT-SIZE',
     'INPUT_START',
+    'INPUT_BACKGROUND',
 ];
 
 function setInputs(values: Record<string, string>): void {
@@ -435,5 +436,57 @@ describe('parseInputs: page inputs', () => {
         expect(parseInputs().flags).toEqual({ start: 'soon' });
         file('svg', { start: '2026-01-05' });
         expect(parseInputs().flags).toEqual({ start: '2026-01-05' });
+    });
+});
+
+describe('parseInputs: background', () => {
+    beforeEach(() => {
+        for (const key of INPUT_KEYS) delete process.env[key];
+    });
+
+    afterEach(() => {
+        for (const key of INPUT_KEYS) delete process.env[key];
+    });
+
+    const file = (format: string, values: Record<string, string>) => {
+        for (const key of INPUT_KEYS) delete process.env[key];
+        setInputs({
+            mode: 'file',
+            input: 'roadmap.nowline',
+            output: `roadmap.${format}`,
+            format,
+            ...values,
+        });
+    };
+
+    it('passes none and theme through as the --background flag value', () => {
+        for (const format of ['svg', 'png', 'pptx']) {
+            file(format, { background: 'none' });
+            expect(parseInputs().flags).toEqual({ background: 'none' });
+        }
+        file('pdf', { background: 'theme' });
+        expect(parseInputs().flags).toEqual({ background: 'theme' });
+    });
+
+    it('passes nothing when the input is empty, so the config file applies', () => {
+        file('pdf', {});
+        expect(parseInputs().flags).toEqual({});
+        file('pdf', { background: '' });
+        expect(parseInputs().flags).toEqual({});
+    });
+
+    it.each(['pdf', 'html', 'xlsx', 'json'])(
+        'rejects none with %s, naming the formats',
+        (format) => {
+            file(format, { background: 'none' });
+            expect(() => parseInputs()).toThrow(
+                `background none applies to svg, png and pptx, not ${format}.`,
+            );
+        },
+    );
+
+    it('leaves a bad value to the CLI', () => {
+        file('pdf', { background: 'white' });
+        expect(parseInputs().flags).toEqual({ background: 'white' });
     });
 });

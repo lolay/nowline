@@ -284,7 +284,8 @@ function declarationHeader(keyword: string, entry: JsonAstNode, properties: Json
     const title = entry.title as string | undefined;
     const parts = [keyword];
     if (id) parts.push(id);
-    if (title) parts.push(JSON.stringify(title));
+    // An empty title is authored: `roadmap id ""` draws no header card.
+    if (title !== undefined) parts.push(JSON.stringify(title));
     const props = renderProperties(properties);
     if (props) parts.push(props);
     return parts.join(' ');

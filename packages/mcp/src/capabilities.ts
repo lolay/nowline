@@ -1,4 +1,10 @@
-import { PAGE_BREAK_FORMATS, SPLIT_FORMATS, WINDOW_FORMATS } from '@nowline/config';
+import {
+    BACKGROUND_FORMATS,
+    BACKGROUNDS,
+    PAGE_BREAK_FORMATS,
+    SPLIT_FORMATS,
+    WINDOW_FORMATS,
+} from '@nowline/config';
 import {
     MIN_TEXT_SIZE_RANGE_PT,
     PAGE_FLOOR_PT,
@@ -21,6 +27,9 @@ import { THEME_NAMES } from '@nowline/layout';
 //     pages: pdf and pptx)
 //   - pageBreakFormats: PAGE_BREAK_FORMATS from @nowline/config (the same: the
 //     formats that hold pages)
+//   - backgrounds, backgroundFormats: BACKGROUNDS and BACKGROUND_FORMATS from
+//     @nowline/config (the `background` values, and the formats `none` applies
+//     to: svg, png and pptx)
 //   - pageSizes, margins: @nowline/export-core's presets and named margins
 //     (specs/paged-export.md D5), with the free forms spelled as patterns
 //   - pages: @nowline/config's `pdf.pages` values (D8)
@@ -40,6 +49,10 @@ export interface ServerCapabilities {
     splitFormats: readonly string[];
     /** The formats `pageBreak` (start a new page or slide at chosen swimlanes) applies to; the others refuse it. */
     pageBreakFormats: readonly string[];
+    /** The values `background` takes: the theme's page color, or none. */
+    backgrounds: readonly string[];
+    /** The formats `background: none` applies to; the others refuse it. */
+    backgroundFormats: readonly string[];
     templates: readonly string[];
     /** `pdf.pageSize` and `pptx.pageSize`: the names, then the free forms as patterns. */
     pageSizes: { pdf: readonly string[]; pptx: readonly string[] };
@@ -70,6 +83,8 @@ export const CAPABILITIES: ServerCapabilities = {
     fromFormats: WINDOW_FORMATS,
     splitFormats: SPLIT_FORMATS,
     pageBreakFormats: PAGE_BREAK_FORMATS,
+    backgrounds: BACKGROUNDS,
+    backgroundFormats: BACKGROUND_FORMATS,
     templates: ['minimal', 'teams', 'product', 'showcase'],
     pageSizes: {
         pdf: [...presetNames(), 'content', '<W>x<H><unit>'],

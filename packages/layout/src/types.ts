@@ -161,7 +161,8 @@ export interface PositionedHeader {
     link?: HeaderLinkTile;
     // Bounding box of the visible white card inside `box`. The card hugs
     // its content (width = max line width + padding, clamped to MIN..MAX;
-    // height grows for wrapped lines).
+    // height grows for wrapped lines). A zero-size box when the header draws
+    // no card (`roadmap id ""` with no author, owner, link, logo or icon).
     cardBox: BoundingBox;
     logo?: PositionedLogo;
     // Offset applied to every title and author line, set only when a logo

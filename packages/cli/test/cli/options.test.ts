@@ -1067,3 +1067,67 @@ describe('--page-break', () => {
         ).toStrictEqual({ kind: 'rc', key: 'page-break' });
     });
 });
+
+describe('resolveCliOptions: background', () => {
+    const NONE_PDF = 'nowline: --background none applies to svg, png and pptx, not pdf.';
+
+    it('is none only for the formats that take it, from the flag or the config file', () => {
+        expect(resolve([]).backgroundFor('svg')).toBeUndefined();
+        expect(resolve(['--background', 'theme']).backgroundFor('svg')).toBeUndefined();
+        for (const format of ['svg', 'png', 'pptx']) {
+            expect(resolve(['--background', 'none']).backgroundFor(format), format).toBe('none');
+            expect(resolve([], { background: 'None' }).backgroundFor(format), format).toBe('none');
+        }
+        for (const format of ['pdf', 'html', 'xlsx']) {
+            expect(
+                resolve([], { background: 'none' }).backgroundFor(format),
+                format,
+            ).toBeUndefined();
+        }
+        expect(
+            resolve(['--background', 'theme'], { background: 'none' }).backgroundFor('svg'),
+        ).toBe(undefined);
+    });
+
+    it('refuses an explicit none with any other format, and not a config file one', () => {
+        for (const format of ['pdf', 'html', 'xlsx', 'msproj', 'mermaid', 'json', 'nowline']) {
+            const options = resolve(['--background', 'none']);
+            expect(
+                failure(() => options.assertExportSettingsValid(format)),
+                format,
+            ).toBe(`nowline: --background none applies to svg, png and pptx, not ${format}.`);
+        }
+        expect(() =>
+            resolve([], { background: 'none' }).assertExportSettingsValid('pdf'),
+        ).not.toThrow();
+        expect(() =>
+            resolve(['--background', 'theme']).assertExportSettingsValid('pdf'),
+        ).not.toThrow();
+        expect(failure(() => resolve(['--background', 'none']).assertBackgroundValid('pdf'))).toBe(
+            NONE_PDF,
+        );
+        expect(() => resolve(['--background', 'none']).assertBackgroundValid()).not.toThrow();
+    });
+
+    it('names the accepted values for any other flag value, whatever the format', () => {
+        for (const format of ['svg', 'pdf']) {
+            expect(
+                failure(() => resolve(['--background', 'white']).assertExportSettingsValid(format)),
+            ).toBe('nowline: invalid --background "white". Expected theme or none.');
+        }
+        expect(failure(() => resolve(['--background', 'white']).assertBackgroundValid())).toBe(
+            'nowline: invalid --background "white". Expected theme or none.',
+        );
+    });
+
+    it('names the config key for a bad config value, and reads it only where it applies', () => {
+        const options = resolve([], { background: 'white' });
+        expect(failure(() => options.assertExportSettingsValid('svg'))).toBe(
+            'nowline: invalid config background "white". Expected theme or none.',
+        );
+        expect(() => options.assertExportSettingsValid('pdf')).not.toThrow();
+        expect(failure(() => options.assertBackgroundValid())).toBe(
+            'nowline: invalid config background "white". Expected theme or none.',
+        );
+    });
+});

@@ -9,7 +9,7 @@
 // around a time scale and a row band, which a header has no use for.
 
 import { entityIconLeadPx, wrapLedByIcon } from '../entity-icon.js';
-import { estimateSemiboldTextWidth } from '../frame-tab-geometry.js';
+import { estimateSemiboldTextWidth, FRAME_TAB_OFFSET_FROM_BOX_PX } from '../frame-tab-geometry.js';
 import {
     HEADER_AUTHOR_FONT_SIZE_PX,
     HEADER_AUTHOR_LINE_HEIGHT_PX,
@@ -58,6 +58,13 @@ const HEADER_CARD_TOP_INSET = 4;
 const CHART_TOP_GAP_PX = 8;
 
 export interface MeasuredHeader {
+    /**
+     * Whether the header draws a card. False for a roadmap whose authored
+     * title is the empty string with no author, owner, link, logo or icon
+     * to put in one (specs/rendering.md § Roadmap Header): the card, the
+     * 120 px minimum column and the 72 px band all go.
+     */
+    hasCard: boolean;
     position: HeaderPosition;
     titleLines: string[];
     authorLines: string[];
@@ -72,7 +79,10 @@ export interface MeasuredHeader {
     /** Width the logo takes left of the text, gap included; 0 without a logo. */
     logoSlot: number;
     logo?: ScaledLogo;
-    /** Beside: the card's box width, which is also `chartLeftX`. Above: 0. */
+    /**
+     * Beside: the card's box width, which is also `chartLeftX`; with no card,
+     * the lane-label column's width (`laneColumnWidth`). Above: 0.
+     */
     chartLeftX: number;
     /** Above: the band height, bumped for an `xl` logo. Beside never reads it. */
     aboveHeight: number;
@@ -109,14 +119,52 @@ export interface HeaderNodeInput {
     icon?: EntityIcon;
     /** The drawn logo size, when the file declares a logo and the caller loaded one. */
     logo?: ScaledLogo;
+    /**
+     * The roadmap line wrote its title as `""`. With nothing else to show
+     * (no author, owner, link, logo or icon) the header draws no card. A
+     * missing title is not this: it falls back to the id, in `title`.
+     */
+    emptyTitle?: boolean;
+}
+
+/**
+ * Width (px) of the lane-label column on a card-less beside header: the
+ * widest lane tab's right edge, and the tab's own inset again past it.
+ */
+export function laneColumnWidth(widestTabRightX: number): number {
+    return widestTabRightX + FRAME_TAB_OFFSET_FROM_BOX_PX;
 }
 
 export class HeaderNode {
     constructor(private readonly input: HeaderNodeInput) {}
 
-    measure(): MeasuredHeader {
-        const { title, author, owner, link, style, logo, icon } = this.input;
+    /**
+     * Size the header. `laneColumnX` is the lane-label column's width when
+     * the header draws no card (`laneColumnWidth` of the widest lane tab);
+     * a card sizes its own column and ignores it.
+     */
+    measure(laneColumnX = 0): MeasuredHeader {
+        const { title, author, owner, link, style, logo, icon, emptyTitle } = this.input;
         const isBeside = style.headerPosition === 'beside';
+        if (emptyTitle && !author && !owner && !link && !logo && !icon) {
+            // No card: nothing to size. The chart starts at the canvas top
+            // (below) or after the lane tabs (beside), with no minimum column.
+            return {
+                hasCard: false,
+                position: style.headerPosition,
+                titleLines: [],
+                authorLines: [],
+                ownerLines: [],
+                cardWidth: 0,
+                cardHeight: 0,
+                textCardHeight: 0,
+                logoSlot: 0,
+                chartLeftX: isBeside ? laneColumnX : 0,
+                aboveHeight: 0,
+                chartTopY: CHART_TOP_GAP_PX,
+                minRowsBottomY: 0,
+            };
+        }
         // Pre-size the beside-mode header card. Width = max line width +
         // padding, clamped to MIN..MAX with word-wrap once the title
         // exceeds MAX. Above mode keeps the fixed-strip geometry (full
@@ -143,6 +191,7 @@ export class HeaderNode {
                 ? Math.max(logoHeight, sized.cardHeight)
                 : logoHeight;
         return {
+            hasCard: true,
             position: style.headerPosition,
             titleLines: sized.titleLines,
             authorLines: sized.authorLines,
@@ -181,14 +230,16 @@ export class HeaderNode {
         // chart's top edge whichever header rows are present; the measure
         // phase already pushed the rows down far enough for the card to
         // keep HEADER_CARD_TOP_INSET from the canvas top.
-        const cardBox: BoundingBox = isBeside
-            ? {
-                  x: HEADER_CARD_OUTER_PAD,
-                  y: frame.rowsBottomY - measured.cardHeight,
-                  width: measured.cardWidth,
-                  height: measured.cardHeight,
-              }
-            : { x: 0, y: 0, width: frame.canvasRightX, height: measured.aboveHeight };
+        const cardBox: BoundingBox = !measured.hasCard
+            ? { x: 0, y: 0, width: 0, height: 0 }
+            : isBeside
+              ? {
+                    x: HEADER_CARD_OUTER_PAD,
+                    y: frame.rowsBottomY - measured.cardHeight,
+                    width: measured.cardWidth,
+                    height: measured.cardHeight,
+                }
+              : { x: 0, y: 0, width: frame.canvasRightX, height: measured.aboveHeight };
         // Logo at the card's left padding, vertically centered; the text
         // shifts right past it and centers in the (possibly taller) card.
         let logo: PositionedHeader['logo'];

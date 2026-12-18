@@ -280,6 +280,7 @@ describeBuilt('page inputs against the CLI', () => {
         'until',
         'split',
         'page-break',
+        'background',
     ];
     const CASES: [Format, Record<string, string>][] = [
         ['svg', {}],
@@ -347,6 +348,15 @@ describeBuilt('page inputs against the CLI', () => {
         ['msproj', { 'page-break': 'a' }],
         ['json', { 'page-break': 'a' }],
         ['svg', { 'page-break': '-' }],
+        ['svg', { background: 'none' }],
+        ['png', { background: 'none' }],
+        ['pptx', { background: 'none' }],
+        ['pdf', { background: 'none' }],
+        ['html', { background: 'none' }],
+        ['xlsx', { background: 'none' }],
+        ['json', { background: 'none' }],
+        ['pdf', { background: 'theme' }],
+        ['xlsx', { background: 'theme' }],
     ];
 
     it.each(CASES)('agrees with the CLI on %s %j', (format, flags) => {

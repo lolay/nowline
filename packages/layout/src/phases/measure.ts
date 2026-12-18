@@ -15,11 +15,12 @@ import { cappedPixelsPerDay } from '../canvas-width.js';
 import { propValue } from '../dsl-utils.js';
 import { resolveEntityIcon } from '../entity-icon.js';
 import { resolveHeaderLogo } from '../header-logo.js';
+import { widestLaneTabRightX } from '../lane-tab.js';
 import type { LayoutOptions } from '../layout.js';
 import { vocabularyStyles, withNestedTeams } from '../layout-context.js';
 import { resolveLinkTarget } from '../link-target.js';
 import { indexFootnotes } from '../nodes/footnote-node.js';
-import { HeaderNode, type MeasuredHeader } from '../nodes/header-node.js';
+import { HeaderNode, laneColumnWidth, type MeasuredHeader } from '../nodes/header-node.js';
 import {
     calendarMarkerEntries,
     type DatePinnedMarker,
@@ -153,12 +154,13 @@ export function measureRoadmap(
     const roadmapProps = withDefaultProps('roadmap', file.roadmapDecl?.properties ?? [], undefined);
     const authorStr = propValue(roadmapProps, 'author');
     const teams = withNestedTeams(resolved.content.teams);
-    const owner = resolveOwnerDisplay(propValue(roadmapProps, 'owner'), {
+    const actors = {
         teams,
         persons: resolved.content.persons,
         vocabularyStyles: vocabularyStyles(resolved.content, teams, styleCtx),
         symbols: resolved.config.symbols,
-    });
+    };
+    const owner = resolveOwnerDisplay(propValue(roadmapProps, 'owner'), actors);
     const link = resolveLinkTarget(propValue(roadmapProps, 'link'));
     const headerNode = new HeaderNode({
         title: titleStr,
@@ -168,8 +170,25 @@ export function measureRoadmap(
         style: headerStyle,
         icon: resolveEntityIcon(headerStyle.icon, resolved.config.symbols),
         logo: resolveHeaderLogo(file, options.logo),
+        // `roadmap id ""` (an authored empty title, not a missing one).
+        emptyTitle: file.roadmapDecl?.title === '',
     });
-    const measuredHeader = headerNode.measure();
+    // The footnote index also numbers the lane tabs' indicators, which the
+    // card-less beside header sizes its lane-label column by.
+    const footnotes = indexFootnotes(resolved.content.footnotes);
+    let measuredHeader = headerNode.measure();
+    if (!measuredHeader.hasCard && measuredHeader.position === 'beside') {
+        measuredHeader = headerNode.measure(
+            laneColumnWidth(
+                widestLaneTabRightX(resolved.content.swimlanes.values(), {
+                    ...actors,
+                    styleCtx,
+                    footnoteIndex: footnotes.index,
+                    footnoteHosts: footnotes.hosts,
+                }),
+            ),
+        );
+    }
     const { chartLeftX } = measuredHeader;
 
     // The chart sizes to natural content width (date window × ppd) plus
@@ -266,7 +285,6 @@ export function measureRoadmap(
     // once their predecessors are known.
     // A marker's footnote run widens its label box (specs/rendering.md §
     // Footnotes), so the pack reserves it from the start.
-    const footnotes = indexFootnotes(resolved.content.footnotes);
     const datePinnedEntries = datePinnedMarkerEntries(
         resolved.content.anchors,
         resolved.content.milestones,

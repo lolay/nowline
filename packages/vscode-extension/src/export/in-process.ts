@@ -17,9 +17,11 @@ import * as path from 'node:path';
 export type { ExportFormat } from '@nowline/export';
 
 import {
+    checkBackgroundFormat,
     checkPageBreakPage,
     checkPageBreakPages,
     checkSplitPage,
+    describeBackgroundViolation,
     describeWindowViolation,
     isWindowFormat,
     type OptionSource,
@@ -37,6 +39,7 @@ import { readAssetUnder } from '@nowline/export/node';
 import { resolveFonts } from '@nowline/export-core/fonts/node';
 import { resolveExportWidth } from '../preview/option-resolver.js';
 import {
+    backgroundFor,
     type ExportSettings,
     pageBreakFor,
     pageOptionsFor,
@@ -170,6 +173,14 @@ export async function exportInProcess(
             ? checkPageBreakPages(pageBreak, page.pages, sources.pageBreak?.kind === 'setting')
             : undefined);
     if (breakViolation) throw new Error(describeWindowViolation(breakViolation, sources));
+    // An explicit `none` from the setting with a format that cannot leave the
+    // background out is an error; the config file's key is not read for one.
+    const backgroundSource = exportOptions.sources?.background;
+    const backgroundViolation = checkBackgroundFormat(exportOptions.background, format);
+    if (backgroundViolation && backgroundSource?.kind === 'setting') {
+        throw new Error(describeBackgroundViolation(backgroundViolation, backgroundSource));
+    }
+    const background = backgroundFor(exportOptions, format);
     const inputs: RenderInputs = {
         sourcePath,
         // `null` suppresses the now-line (the kernel's "omitted").
@@ -185,6 +196,8 @@ export async function exportInProcess(
         until: isWindowFormat(format) ? options.until : undefined,
         split,
         pageBreak,
+        // Only the formats that can show another background through the drawing.
+        ...(background ? { background } : {}),
         // Canvas width is a deliberate export setting (not preview-coupled):
         // a best-effort *maximum* cap under the shared width rule. `0`/unset
         // fits the content, keeping byte-for-byte parity with the CLI default.

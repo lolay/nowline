@@ -75,6 +75,10 @@ The canvas fits its content: header card (beside mode), a `GUTTER_PX` inset, the
 
 History: m2b treated `width` as a floor that stretched the chart. m2d–m2h moved to content-fit and documented `width` as a maximum, but a trailing `max()` restored the natural width, so from then until this fix the option had no effect.
 
+### Canvas background
+
+`renderSvg` paints the canvas with one full-canvas `<rect x="0" y="0">` in `PositionedRoadmap.backgroundColor` (the theme's page color), the first element after `<defs>`. `RenderOptions.background: 'none'` (the CLI's `--background none`, [`cli.md`](./cli.md#leaving-out-the-background)) leaves that rect out and changes nothing else: the lane bands, the timeline panel, bars and text keep their theme colors on a transparent canvas. The default, `'theme'`, is byte-identical to the render before the option existed, and paged SVGs go through the same function. The raster and slide writers read the canvas from the SVG, so each says so itself: `exportPng` paints `options.background ?? model.backgroundColor` under the SVG, so the kernel passes `'transparent'` for `none`; the pptx translator takes the first drawn root element as the background only when it is a canvas-sized rect ([`pptx-export.md`](./pptx-export.md)), so a render with none has no `p:bg`. HTML keeps its own page color and pdf paints its page, so neither takes `none`.
+
 ### Spacing Style Properties
 
 These join the style system alongside `bg`, `fg`, etc.:
@@ -117,6 +121,7 @@ The roadmap header renders as a contained box in the top-left corner, above and 
 - In `beside` mode the card's bottom edge lines up with the bottom of the header rows (the now-pill row, tick panel, wave strip and marker rows) as they finally are: when the marker row grows past its first estimate, or the now-pill row is reserved on an extended axis, the card ends on the grown rows' bottom (finalize step f15, `header`, reads the bottom f7 recorded).
 - A Nowline attribution mark — small version of the Nowline logo rendered in the bottom-right corner of the header box, scaled down as a subtle attribution mark. Links to `nowline.io`, in a new tab (`target="_blank" rel="noopener noreferrer"`, as every link below). The user's company logo does **not** replace or displace this mark.
 - The header box does not span the full width of the chart; it sits to the left of the timeline header
+- **No card for an empty title.** `roadmap id ""` with no `author:`, `owner:`, `link:`, `logo:` or `icon:` draws no card, and the header layer is left out of the SVG. In `beside` mode the 120 px minimum column goes: the column is as wide as the widest lane frame tab's right edge plus the tab's own 10 px inset (`laneColumnWidth`, the tabs sized by `resolveLaneTab`, the one resolver the swimlane placement also uses), and the chart starts a gutter past it. In `above` mode the 72 px band goes and the chart starts at the 8 px top gap. The positioned header keeps `cardBox` as a zero-size box. A missing title is not an empty one: it shows the id in the card. The PPTX `dc:title` and the PDF `Title` keep their `Nowline Roadmap` fallback, and a paged export repeats the same head band without the card.
 
 #### Company Logo Formats and Embedding
 

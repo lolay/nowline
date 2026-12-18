@@ -2,6 +2,7 @@ import * as yaml from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 import {
     ASSET_ROOT_SPEC,
+    BACKGROUND_SPEC,
     CONFIG_KEY_DOCS,
     EXPORT_OPTION_SPECS,
     FROM_SPEC,
@@ -28,6 +29,7 @@ const SPECS: OptionSpec<unknown>[] = [
     ...Object.values(EXPORT_OPTION_SPECS),
     ASSET_ROOT_SPEC,
     LOCALE_SPEC,
+    BACKGROUND_SPEC,
     FROM_SPEC,
     UNTIL_SPEC,
     SPLIT_SPEC,

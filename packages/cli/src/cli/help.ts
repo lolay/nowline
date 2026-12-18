@@ -133,6 +133,13 @@ RENDER OPTIONS
                           'default roadmap non-working:' key; omit it to let
                           the key apply. Mermaid, MS Project, and XLSX output
                           is the same in both views.
+      --background <theme|none>
+                          The canvas background: theme (the default) paints the
+                          theme's page color, none leaves it out so svg and png
+                          come out transparent and pptx writes no slide
+                          background, and a deck's own shows through. svg, png
+                          and pptx only; none with another format is an error.
+                          Config: background.
       --asset-root <dir>  Root for logo / image assets (default: the
                           config 'asset-root' key, then the input dir).
       --include-root <dir>

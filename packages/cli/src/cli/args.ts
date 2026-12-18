@@ -93,6 +93,11 @@ export interface ParsedArgs {
     nonWorking?: string;
     assetRoot?: string;
     /**
+     * Raw `--background` value (`theme` or `none`). Undefined means unset, so
+     * the config's `background:` key applies. Validated in `resolveCliOptions`.
+     */
+    background?: string;
+    /**
      * `--include-root <dir>`: every include must resolve inside this
      * directory, and a stdin input's includes resolve against it.
      * Validated by the render and serve commands.
@@ -326,6 +331,7 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
         width: stringOrUndefined(values.width),
         nonWorking: stringOrUndefined(values['non-working']),
         assetRoot: stringOrUndefined(values['asset-root']),
+        background: stringOrUndefined(values.background),
         includeRoot: stringOrUndefined(values['include-root']),
         noIncludes: values['no-includes'] === true,
         port: stringOrUndefined(values.port),

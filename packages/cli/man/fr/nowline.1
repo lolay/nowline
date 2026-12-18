@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:f4f05748cd79f9eaa183c531bfc727d0ab498213a03c8985f3de3472a4502482
+.\" translated-from: nowline.1 sha256:986acf48e9e7e9303158f009aecff2df9da9007e0f875f754a6d366713ffcdf0
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -588,6 +588,22 @@ du fichier\ ; sans option, la clé s'applique, puis
 Toute autre valeur se termine avec le code 2.
 L'ordonnancement est identique dans les deux vues\ : les sorties Mermaid,
 MS Project et XLSX ne changent pas.
+.It Fl -background Ar mode
+Fond du canevas\ :
+.Sy theme
+peint la couleur de page du thème (par défaut),
+.Sy none
+l'omet, de sorte que le SVG et le PNG sont transparents et qu'une diapositive
+PowerPoint n'écrit aucun fond propre\ ; celui du diaporama où elle est importée
+reste visible.
+Tout le reste garde les couleurs du thème.
+Seuls le SVG, le PNG et PowerPoint acceptent
+.Sy none\ ;
+avec un autre format, la commande se termine avec le code 2.
+Toute autre valeur se termine avec le code 2.
+La clé
+.Sy background
+du fichier de configuration n'est pas lue pour les autres formats.
 .It Fl -asset-root Ar dossier
 Dossier à partir duquel les ressources logo / image peuvent être
 chargées (par défaut\ : la clé
@@ -1016,6 +1032,8 @@ par défaut intégrée.
 .Pq Fl -split ,
 .Sy page-break
 .Pq Fl -page-break ,
+.Sy background
+.Pq Fl -background ,
 .Sy font-sans
 .Pq Fl -font-sans ,
 .Sy font-mono

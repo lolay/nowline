@@ -20,6 +20,10 @@
             "types": "./dist/index.d.ts",
             "import": "./dist/index.js"
         },
+        "./background-rules": {
+            "types": "./dist/background-rules.d.ts",
+            "import": "./dist/background-rules.js"
+        },
         "./window-rules": {
             "types": "./dist/window-rules.d.ts",
             "import": "./dist/window-rules.js"

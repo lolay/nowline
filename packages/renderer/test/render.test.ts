@@ -134,6 +134,33 @@ swimlane a "A"
     });
 });
 
+describe('renderSvg: background', () => {
+    // The full-canvas rect is the first drawn element after <defs>.
+    const canvasRect = (svg: string): string | undefined =>
+        /<\/defs>(<rect [^>]*\/>)/.exec(svg)?.[1];
+
+    it('paints the canvas in the theme color by default', async () => {
+        const model = await parseToModel(BASIC_DSL);
+        const rect = canvasRect(await renderSvg(model));
+        expect(rect).toContain(`fill="${model.backgroundColor}"`);
+        expect(rect).toContain('x="0" y="0"');
+    });
+
+    it('is byte-identical with `theme` and with no option', async () => {
+        const model = await parseToModel(BASIC_DSL);
+        expect(await renderSvg(model, { background: 'theme' })).toBe(await renderSvg(model));
+    });
+
+    it('leaves the canvas rect out under `none` and changes nothing else', async () => {
+        const model = await parseToModel(BASIC_DSL);
+        const themed = await renderSvg(model);
+        const bare = await renderSvg(model, { background: 'none' });
+        expect(canvasRect(bare)).toBeUndefined();
+        expect(bare).not.toContain(`fill="${model.backgroundColor}" height`);
+        expect(bare).toBe(themed.replace(canvasRect(themed) ?? '', ''));
+    });
+});
+
 describe('renderSvg — lane capacity badge', () => {
     it('paints a multiplier badge inside the frame tab', async () => {
         const dsl = `nowline v1\n\nroadmap r1 "R" start:2026-01-05\n\nswimlane sprint "Sprint" capacity:5\n  item x "Build" duration:2w\n`;
@@ -2406,5 +2433,32 @@ describe('renderSvg — a container `before:` overrun', () => {
             { theme: 'light' },
         );
         expect(await renderSvg(model)).not.toContain(TAIL_FILL);
+    });
+});
+
+describe('the header layer for an empty roadmap title', () => {
+    const src = (title: string, props = ''): string =>
+        `nowline v1\n\nroadmap r ${title} ${props} start:2026-01-05\n\nswimlane s "S"\n  item a "A" duration:2w\n`;
+
+    it('draws no header layer for `""` with no author, owner, link, logo or icon', async () => {
+        const svg = await renderSvg(await parseToModel(src('""'), { theme: 'light' }));
+        expect(svg).not.toContain('data-layer="header"');
+        // The rest of the chart is there, and the card's 114 px rect is gone.
+        expect(svg).toContain('data-layer="swimlane"');
+        expect(svg).not.toContain('rx="6"');
+    });
+
+    it('draws the card for `""` with an author', async () => {
+        const svg = await renderSvg(
+            await parseToModel(src('""', 'author:"Acme"'), { theme: 'light' }),
+        );
+        expect(svg).toContain('data-layer="header"');
+        expect(svg).toContain('>Acme<');
+    });
+
+    it('draws the id for a missing title', async () => {
+        const svg = await renderSvg(await parseToModel(src(''), { theme: 'light' }));
+        expect(svg).toContain('data-layer="header"');
+        expect(svg).toContain('>r<');
     });
 });

@@ -101,6 +101,7 @@ async function writeNewFile(target: string, text: string): Promise<void> {
 const DEFAULT_VALUES: Readonly<Record<string, unknown>> = {
     format: 'svg',
     theme: 'light',
+    background: 'theme',
     headless: false,
     'use-system-fonts': false,
     'pdf.page-size': 'letter',
@@ -147,8 +148,11 @@ async function effectiveConfig(
             pinned === 'pdf' ? withoutPageFlags(args) : pinned ? args : pageFlagsFor(args, 'pptx'),
     };
     for (const format of pinned ? [pinned] : PAGE_FORMATS) {
-        resolveCliOptions(pageArgs[format], config, context).assertExportSettingsValid(format);
+        // The background rule is held against the format -f names, below.
+        const pageFormatArgs = { ...pageArgs[format], background: undefined };
+        resolveCliOptions(pageFormatArgs, config, context).assertExportSettingsValid(format);
     }
+    resolveCliOptions(args, config, context).assertBackgroundValid(args.format);
 
     const flags: Record<string, [string, unknown]> = {
         format: ['--format', args.format],
@@ -159,6 +163,7 @@ async function effectiveConfig(
         split: ['--split', args.split],
         'page-break': ['--page-break', args.pageBreak],
         locale: ['--locale', args.locale],
+        background: ['--background', args.background],
         'asset-root': ['--asset-root', args.assetRoot],
         'share-url': ['--share-url', args.shareUrl],
         'font-sans': ['--font-sans', args.fontSans],

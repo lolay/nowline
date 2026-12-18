@@ -4,13 +4,18 @@
 // specs/paged-export.md D8). MCP keeps its own wording for a bad value.
 
 import {
+    BACKGROUND_SPEC,
+    type Background,
+    checkBackgroundFormat,
     checkPageBreakPage,
     checkPageBreakPages,
     checkSplitPage,
     checkWindowDates,
     checkWindowFormat,
+    describeBackgroundViolation,
     describeWindowViolation,
     FROM_SPEC,
+    isBackgroundFormat,
     isPageFormat,
     minTextSizeSpec,
     type OptionError,
@@ -252,6 +257,43 @@ export function resolveMcpPageBreak(
             : undefined);
     if (violation) throw new InputRequiredError(describeWindowViolation(violation, named));
     return { pageBreak, sources: named };
+}
+
+/**
+ * Resolve `background`, whether an export leaves out its canvas background
+ * (specs/cli.md "Leaving out the background"): the argument (`theme` or
+ * `none`) over the config file's `background:`. Only svg, png and pptx take
+ * `none`: an explicit one with another format is an input error worded by
+ * `@nowline/config` (`background none applies to svg, png and pptx, not
+ * pdf.`), and the config key is not read for those formats, so a project can
+ * set it and still export pdf. `theme` is never an error. Returns `none` or
+ * undefined: the kernel draws the theme's background unless told otherwise.
+ */
+export function resolveMcpBackground(
+    format: string,
+    args: { background?: string },
+    file: McpConfigFile = NO_CONFIG_FILE,
+): Extract<Background, 'none'> | undefined {
+    const specs = { background: BACKGROUND_SPEC };
+    const layer: OptionLayer<'background'> = {
+        source: () => ({ kind: 'argument', name: 'background' }),
+        values: { background: args.background },
+    };
+    // A bad value is an error where it is read: an argument for any format, a
+    // config value only for a format that takes `none`.
+    const { values, errors, sources } = resolveOptions(specs, [layer, rcLayer(file.config, specs)]);
+    const [first] = errors;
+    if (first && (first.source.kind === 'argument' || isBackgroundFormat(format))) {
+        throw new InputRequiredError(describeOptionError(first, file.path));
+    }
+    const source = sources.background;
+    if (source?.kind === 'argument') {
+        const violation = checkBackgroundFormat(values.background, format);
+        if (violation) {
+            throw new InputRequiredError(describeBackgroundViolation(violation, source));
+        }
+    }
+    return values.background === 'none' && isBackgroundFormat(format) ? 'none' : undefined;
 }
 
 /** `export_roadmap`'s `pdf` block. */

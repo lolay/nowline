@@ -159,6 +159,11 @@ export function buildCliArgs(
         if (until) args.push('--until', until.toISOString().slice(0, 10));
         else if (options.untilCleared) args.push('--until', '-');
     }
+    // Only when the setting is set (the CLI reads the config file's `background:`
+    // itself), and it names its own error when `none` meets a format that
+    // cannot leave the background out; a CLI older than `--background` rejects
+    // an unknown flag.
+    if (settings.background) args.push('--background', settings.background);
     // Only when the setting is set (the CLI reads the config file's `split:`
     // itself), and for the formats that hold pages: the CLI refuses it for the
     // others, and a CLI older than `--split` rejects an unknown flag.
