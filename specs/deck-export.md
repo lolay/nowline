@@ -1,6 +1,6 @@
 # Deck export
 
-Status: running, 2026-12-18 06:01 UTC. PR 2's driver is building; PR 1's driver waits for a runner (PENDING since 06:00); the m5.s1 slot design runs in a root subagent. Next: PR 3's driver once PR 1's starts; PR 4 when a driver slot frees; m5.s1's review (Q1 stop) at the first check-in. Owner: not needed.
+Status: running, 2026-12-18 06:13 UTC. PRs 1 and 2: drivers building; PR 3: driver started 06:13, waiting for a runner; the m5.s1 slot design runs in a root subagent. Next: PR 4 when a driver slot frees; m5.s1's review (Q1 stop) at the first check-in. Owner: not needed.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
@@ -113,7 +113,7 @@ Chosen: agerpoint-plan-orchestrate, Opus high (2026-12-18)
 |---|---|---|---|---|---|---|---|
 | 1 | - | `feature/split-notice` | `main` | m1.s1 | `[skim]` | - | session_01U87if6tQx4hWtmLaYEUJEK |
 | 2 | - | `feature/empty-title-no-card` | `main` | m2.s1 | `[check]` | - | session_01U87if7WydNbw2mkSobNVFc |
-| 3 | - | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | - | |
+| 3 | - | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | - | session_01U87if8oy7JcyahEFeNWwdv |
 | 4 | - | `feature/page-break` | `main` | m4.s1-s2 | `[check]` | - | |
 | 5 | - | `feature/attribution-position` | `feature/empty-title-no-card` until #2 merges, then `main` | m5.s2-s3 | `[study]` | - | |
 | 6 | - | `feature/deck-recipe` | `main`, after 1 to 5 merge | m6.s1 | `[skim]` | - | |
@@ -141,7 +141,7 @@ None yet.
 Every pptx split, and every PDF `--pages auto` split, prints one notice with the page count and the `--min-text-size` that keeps one page (walk t5).
 
 #### ⬜ s1 - [exec] Split notice in planPages
-State: running session_01U87if6tQx4hWtmLaYEUJEK (PR 1's driver), since 06:00 UTC, PENDING a runner.
+State: running session_01U87if6tQx4hWtmLaYEUJEK (PR 1's driver), since 06:00 UTC.
 
 Preflight (outstanding, check at the run's start):
 - [x] `make doctor` fails in this cloud environment on `triage not found` (a Homebrew tool); confirm nothing the run uses needs it, or note it as unrelated. Checked 2026-12-18: only `make doctor` calls triage; `make pre-push` and `make ci` don't.
@@ -167,11 +167,13 @@ Checks: layout tests that an empty title gives no header box and a label column 
 A render option that leaves out the canvas background, so svg and png come out transparent and pptx writes no slide background, and the deck's own shows through (walk t1).
 
 #### ⬜ s1 - [exec] The option and the renderer
+State: running session_01U87if8oy7JcyahEFeNWwdv (PR 3's driver), since 06:13 UTC, PENDING a runner.
 
 Add `background` to `@nowline/config` (`src/export-options.ts` with its `CONFIG_KEY_DOCS` row in `src/option-docs.ts`, which `--print-config` reads; values `theme`, the default, and `none`; flag `--background`, rc key `background`, formats svg, png, pptx; any other format with `none` is an input error naming the formats, the same rule and wording as the other format-limited options). The renderer takes it (`RenderOptions`, `packages/renderer/src/svg/render.ts:70-87`) and, under `none`, omits the full-canvas background rect (`render.ts:149-158`; paged SVGs go through the same function); everything else keeps its theme colors. `@nowline/export`'s `RenderInputs` passes it, and its `exportPng` call passes `background: 'transparent'`, since `export-png` paints `options.background ?? model.backgroundColor` into Resvg whatever the SVG holds. HTML keeps its page color (not in the decided formats). With no background rect the pptx translator's background detection (`packages/export-pptx/src/translate.ts:1364-1410`: only the first root rect, if it covers the canvas) finds none, so the slide gets no `p:bg` and no `background` shape; check that a lane frame or the timeline panel is never mistaken for it, and harden the detection if it could be. Docs: `specs/cli.md`, `specs/rendering.md` (the background rect), `specs/pptx-export.md` element map row.
 Checks: renderer test that `none` emits no full-canvas rect and `theme` is byte-identical to today; png test that a corner pixel is transparent; export-pptx test that the slide XML has no `p:bg` and no shape named `background`; config tests for the format check; default output's determinism hashes unchanged.
 
 #### ⬜ s2 - [exec] Surfaces
+State: running session_01U87if8oy7JcyahEFeNWwdv (PR 3's driver), since 06:13 UTC, PENDING a runner.
 
 Wire `background` through every surface from the config spec, none restating its rule: CLI (`src/cli/argv-options.ts`, `args.ts`, `options.ts`, `commands/render.ts`, `help.ts`, `man/nowline.1`, `man/fr/nowline.1`, `README.md`), MCP (`src/server.ts` schema beside `nonWorkingSchema`, `src/options.ts`, `src/capabilities.ts` for the format limit), VS Code (`package.json` setting, `src/preview/option-resolver.ts`, `src/export/in-process.ts`, `src/export/export-targets.ts`, README), the Action (`action.yml`, `src/flags.ts`, `src/inputs.ts`, README; `make lint` runs its flag-parity check). Changelog: `.changelog/feature-background-none.txt` (`added`) and `packages/vscode-extension/.changelog/feature-background-none.txt`.
 Checks: each surface's existing option tests extended (CLI integration, MCP smoke, VS Code export-config, the Action's input lint); `make pre-push` green. The PR body shows a pptx slide before and after on a white page.
