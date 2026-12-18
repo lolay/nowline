@@ -2,7 +2,13 @@
 // and the embedded logo that sits in the card, plus the base64 helper the logo
 // path uses.
 
-import type { PositionedHeader, PositionedLogo, PositionedRoadmap, Theme } from '@nowline/layout';
+import type {
+    BoundingBox,
+    PositionedHeader,
+    PositionedLogo,
+    PositionedRoadmap,
+    Theme,
+} from '@nowline/layout';
 import {
     ATTRIBUTION_BAR_LOGICAL_WIDTH,
     ATTRIBUTION_BAR_LOGICAL_X,
@@ -194,17 +200,21 @@ export function renderHeader(
 }
 
 // Paint the "Powered by nowline" attribution mark inside the
-// layout-supplied `attributionBox`. The whole mark — prefix text,
-// "now", red "l" bar, and "ine" — sits inside one <a href> so the
-// entire string is clickable. Glyph anatomy (positions, widths, scale)
-// lives in `themes/shared.ts` (`ATTRIBUTION_*`); the layout reserves a
-// box of exactly that size at canvas-bottom-right.
-export function renderAttributionMark(model: PositionedRoadmap, fonts: FontFamilies): string {
+// layout-supplied `attributionBox` (or `box`, a paged export's own for a page).
+// The whole mark — prefix text, "now", red "l" bar, and "ine" — sits inside
+// one <a href> so the entire string is clickable. Glyph anatomy (positions,
+// widths, scale) lives in `themes/shared.ts` (`ATTRIBUTION_*`); the layout
+// chose the slot (`attribution-position`) and reserved a box of exactly that size.
+export function renderAttributionMark(
+    model: PositionedRoadmap,
+    fonts: FontFamilies,
+    box: BoundingBox = model.header.attributionBox,
+): string {
     const muted = model.palette.attribution.mark;
     const accent = model.palette.attribution.link;
     if (model.swimlanes.length === 0) return '';
-    const tx = model.header.attributionBox.x;
-    const ty = model.header.attributionBox.y;
+    const tx = box.x;
+    const ty = box.y;
     // Both texts share the wordmark's baseline (y = wordmark font size)
     // so the smaller "Powered by" sits visually above the wordmark's
     // baseline without bumping the bar's bottom up.

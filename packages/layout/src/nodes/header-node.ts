@@ -8,6 +8,7 @@
 // HeaderNode does not implement `Renderable`: that signature is built
 // around a time scale and a row band, which a header has no use for.
 
+import { ATTRIBUTION_BASELINE_PX } from '../attribution-slot.js';
 import { entityIconLeadPx, wrapLedByIcon } from '../entity-icon.js';
 import { estimateSemiboldTextWidth, FRAME_TAB_OFFSET_FROM_BOX_PX } from '../frame-tab-geometry.js';
 import {
@@ -30,6 +31,9 @@ import { TITLE_LINK_TILE_GAP_PX, wrapBeforeTile } from '../link-target.js';
 import { estimateOwnerNameWidth, type OwnerDisplay } from '../owner-display.js';
 import { estimateTextWidth, wrapText } from '../text-measure.js';
 import {
+    ATTRIBUTION_GLYPH_HEIGHT,
+    ATTRIBUTION_GLYPH_WIDTH,
+    GUTTER_PX,
     HEADER_ABOVE_HEIGHT_PX,
     HEADER_BESIDE_MAX_WIDTH_PX,
     HEADER_BESIDE_MIN_WIDTH_PX,
@@ -71,6 +75,12 @@ export interface MeasuredHeader {
     ownerLines: string[];
     /** Left x of the link tile from the text column's x; undefined without a link. */
     linkOffsetX?: number;
+    /**
+     * The card carries the attribution mark (`attribution-position` took the
+     * `header` slot): its bottom-right corner holds the mark, on a row of its
+     * own when the title, author or owner left no room.
+     */
+    markRow: boolean;
     cardWidth: number;
     /** Card height, grown when the logo is taller than the text. */
     cardHeight: number;
@@ -143,7 +153,7 @@ export class HeaderNode {
      * the header draws no card (`laneColumnWidth` of the widest lane tab);
      * a card sizes its own column and ignores it.
      */
-    measure(laneColumnX = 0): MeasuredHeader {
+    measure(laneColumnX = 0, markRow = false): MeasuredHeader {
         const { title, author, owner, link, style, logo, icon, emptyTitle } = this.input;
         const isBeside = style.headerPosition === 'beside';
         if (emptyTitle && !author && !owner && !link && !logo && !icon) {
@@ -151,6 +161,7 @@ export class HeaderNode {
             // (below) or after the lane tabs (beside), with no minimum column.
             return {
                 hasCard: false,
+                markRow: false,
                 position: style.headerPosition,
                 titleLines: [],
                 authorLines: [],
@@ -169,16 +180,19 @@ export class HeaderNode {
         // padding, clamped to MIN..MAX with word-wrap once the title
         // exceeds MAX. Above mode keeps the fixed-strip geometry (full
         // canvas width, fixed height) but still reads the wrapped lines.
-        const sized = sizeBesideHeader(
-            title,
-            author,
-            owner?.text,
-            owner?.style,
-            Boolean(link),
-            style.font,
-            logo,
-            entityIconLeadPx(icon, HEADER_TITLE_ICON_PX),
-        );
+        const size = (extraRows: number, minCardWidth: number): SizedHeader =>
+            sizeBesideHeader(
+                title,
+                author,
+                owner?.text,
+                owner?.style,
+                Boolean(link),
+                style.font,
+                logo,
+                entityIconLeadPx(icon, HEADER_TITLE_ICON_PX),
+                extraRows,
+                minCardWidth,
+            );
         // Above-mode strip: fixed height, bumped when the logo plus its
         // clearance is taller (`logo-size:xl`), and when an owner line or
         // a link (whose tile wraps the title shorter) makes the text
@@ -186,12 +200,35 @@ export class HeaderNode {
         const logoHeight = logo
             ? Math.max(HEADER_ABOVE_HEIGHT_PX, logo.height + 2 * HEADER_LOGO_PAD_Y_PX)
             : HEADER_ABOVE_HEIGHT_PX;
-        const aboveHeight =
-            sized.ownerLines.length > 0 || link
+        const aboveOf = (sized: SizedHeader, grown: boolean): number =>
+            grown || sized.ownerLines.length > 0 || link
                 ? Math.max(logoHeight, sized.cardHeight)
                 : logoHeight;
+        let sized = size(0, 0);
+        let grown = false;
+        if (markRow) {
+            // The mark takes the card's bottom-right corner. Text on its row
+            // (and, beside, reaching its columns) grows the card by one row,
+            // which moves the chart (beside) or the band (above); a logo
+            // that meets the row widens the card to clear the mark.
+            const room = markRowFits(
+                sized,
+                logo !== undefined,
+                isBeside ? undefined : aboveOf(sized, false),
+            );
+            if (!room) {
+                grown = true;
+                sized = size(1, 0);
+            }
+            if (isBeside && logo) {
+                const minCardWidth = logoClearingCardWidth(sized, logo);
+                if (minCardWidth > sized.cardWidth) sized = size(grown ? 1 : 0, minCardWidth);
+            }
+        }
+        const aboveHeight = aboveOf(sized, grown);
         return {
             hasCard: true,
+            markRow,
             position: style.headerPosition,
             titleLines: sized.titleLines,
             authorLines: sized.authorLines,
@@ -298,6 +335,50 @@ interface SizedHeader {
     textCardHeight: number;
     logoSlot: number;
     boxWidth: number;
+    /**
+     * Each text line's baseline below the text block's top and its right
+     * edge from the text column's left (the title, author and owner lines,
+     * the link tile after the title's last line): what the mark's room test reads.
+     */
+    textRows: Array<{ dy: number; endX: number }>;
+}
+
+/**
+ * How near (px) a text line's baseline may sit to the mark's before the two
+ * share a row: less than one author line apart. The mark's baseline is the
+ * card's last text row, `HEADER_CARD_PADDING_BOTTOM` above its bottom.
+ */
+const MARK_ROW_CLEARANCE_PX = HEADER_AUTHOR_LINE_HEIGHT_PX;
+
+/**
+ * Whether the card's bottom-right corner holds the attribution mark as sized:
+ * every text line whose baseline is within a row of the mark's reaches no
+ * further than a gutter short of the mark. Above mode has the band's height
+ * but not the final canvas width, so any text on the mark's row counts.
+ */
+function markRowFits(sized: SizedHeader, hasLogo: boolean, bandHeight?: number): boolean {
+    const height = bandHeight ?? sized.cardHeight;
+    const top = hasLogo ? Math.max(0, (height - sized.textCardHeight) / 2) : 0;
+    const markBaseline = height - HEADER_CARD_PADDING_BOTTOM;
+    const markX = sized.cardWidth - HEADER_CARD_PADDING_X - ATTRIBUTION_GLYPH_WIDTH;
+    return sized.textRows.every((row) => {
+        if (Math.abs(top + row.dy - markBaseline) >= MARK_ROW_CLEARANCE_PX) return true;
+        if (bandHeight !== undefined) return false;
+        return HEADER_CARD_PADDING_X + sized.logoSlot + row.endX <= markX - GUTTER_PX;
+    });
+}
+
+/**
+ * The card width that keeps the mark clear of a logo whose box meets the
+ * mark's row: the logo, a gutter, the mark and the card's two paddings.
+ * Zero when the logo is clear of the row.
+ */
+function logoClearingCardWidth(sized: SizedHeader, logo: LogoDimensions): number {
+    const height = sized.cardHeight;
+    const markTop = height - HEADER_CARD_PADDING_BOTTOM - ATTRIBUTION_BASELINE_PX;
+    const logoTop = (height - logo.height) / 2;
+    const meets = logoTop < markTop + ATTRIBUTION_GLYPH_HEIGHT && logoTop + logo.height > markTop;
+    return meets ? 2 * HEADER_CARD_PADDING_X + logo.width + GUTTER_PX + ATTRIBUTION_GLYPH_WIDTH : 0;
 }
 
 function sizeBesideHeader(
@@ -310,6 +391,10 @@ function sizeBesideHeader(
     logo?: LogoDimensions,
     /** Width the roadmap's `icon:` takes ahead of the title's first line, gap included. */
     iconLead = 0,
+    /** Rows the card grows by, for the attribution mark to sit on (0 or 1). */
+    extraRows = 0,
+    /** The card is at least this wide (it clears a logo beside the mark). */
+    minCardWidth = 0,
 ): SizedHeader {
     const maxContentWidth = HEADER_BESIDE_MAX_WIDTH_PX - 2 * HEADER_CARD_PADDING_X;
     // A linked title wraps short of the tile, so the tile after its last
@@ -390,6 +475,7 @@ function sizeBesideHeader(
     const cardWidth = Math.max(
         HEADER_BESIDE_MIN_WIDTH_PX - HEADER_CARD_OUTER_PAD,
         Math.min(HEADER_BESIDE_MAX_WIDTH_PX - HEADER_CARD_OUTER_PAD, naturalCardWidth) + logoSlot,
+        minCardWidth,
     );
 
     const titleBlockHeight =
@@ -401,7 +487,11 @@ function sizeBesideHeader(
             ? HEADER_TITLE_TO_AUTHOR_GAP_PX + (subtitleLineCount - 1) * HEADER_AUTHOR_LINE_HEIGHT_PX
             : 0;
     const textCardHeight =
-        HEADER_CARD_PADDING_TOP + titleBlockHeight + authorBlockHeight + HEADER_CARD_PADDING_BOTTOM;
+        HEADER_CARD_PADDING_TOP +
+        titleBlockHeight +
+        authorBlockHeight +
+        HEADER_CARD_PADDING_BOTTOM +
+        extraRows * HEADER_AUTHOR_LINE_HEIGHT_PX;
     // A logo taller than the text block grows the card; logo and text are
     // then both centered vertically.
     const cardHeight = logo
@@ -413,6 +503,36 @@ function sizeBesideHeader(
     // measure phase. So `boxWidth` doubles as `chartLeftX` (the card's right
     // edge in canvas coordinates).
     const boxWidth = cardWidth + HEADER_CARD_OUTER_PAD;
+    // Every text line the mark's room test reads, from the text block's top.
+    const textRows: SizedHeader['textRows'] = [];
+    const lastTitleDy =
+        HEADER_CARD_PADDING_TOP + Math.max(0, titleLines.length - 1) * HEADER_TITLE_LINE_HEIGHT_PX;
+    titleLines.forEach((line, i) => {
+        const lead = i === 0 ? iconLead : 0;
+        const isLast = i === titleLines.length - 1;
+        textRows.push({
+            dy: HEADER_CARD_PADDING_TOP + i * HEADER_TITLE_LINE_HEIGHT_PX,
+            endX:
+                hasLink && isLast && linkOffsetX !== undefined
+                    ? linkOffsetX + ITEM_LINK_ICON_TILE_SIZE_PX
+                    : lead + estimateTextWidth(line, HEADER_TITLE_FONT_SIZE_PX),
+        });
+    });
+    authorLines.forEach((line, j) => {
+        textRows.push({
+            dy: lastTitleDy + HEADER_TITLE_TO_AUTHOR_GAP_PX + j * HEADER_AUTHOR_LINE_HEIGHT_PX,
+            endX: estimateTextWidth(line, HEADER_AUTHOR_FONT_SIZE_PX),
+        });
+    });
+    ownerLines.forEach((line, k) => {
+        textRows.push({
+            dy:
+                lastTitleDy +
+                HEADER_TITLE_TO_AUTHOR_GAP_PX +
+                (authorLines.length + k) * HEADER_AUTHOR_LINE_HEIGHT_PX,
+            endX: ownerIndent + ownerWidth(line),
+        });
+    });
     return {
         titleLines,
         authorLines,
@@ -423,5 +543,6 @@ function sizeBesideHeader(
         textCardHeight,
         logoSlot,
         boxWidth,
+        textRows,
     };
 }

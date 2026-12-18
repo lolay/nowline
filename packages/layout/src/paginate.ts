@@ -8,6 +8,14 @@
 // slice (`renderPageSvgs`), and export-core's `planPages` picks the scale
 // whose page height this is called with.
 
+import { tr } from '@nowline/core';
+import {
+    ATTRIBUTION_BAND_EXTRA_PX,
+    LANE_MARK_INSET_PX,
+    LANE_TAB_FOOT_PX,
+    laneMarkBox,
+    leafLanes,
+} from './attribution-slot.js';
 import { localeStrings } from './i18n.js';
 import { FRAME_TAB_HEIGHT_PX } from './themes/shared.js';
 import type {
@@ -44,7 +52,22 @@ export interface PageSlice {
     inset: number;
     /** The footnote entries this page shows, `[from, to)`. Absent: none. */
     footnotes?: { from: number; to: number };
+    /** Where this page draws the attribution mark; absent on a plan `paginate` did not make. */
+    attribution?: PageAttribution;
 }
+
+/**
+ * Where a page draws the "Powered by nowline" mark (`attribution-position`):
+ * `lane`, in the page's last lane's label column at `box` (page coordinates,
+ * no shift); `head`, in the header, which every page repeats unshifted;
+ * `band`, in the model's bottom band, shifted with the foot band. `extraPx`
+ * is the height a band page adds over the model's own foot (a footnotes-only
+ * page of a `swimlane` export has no lane to hold the mark, so it takes a band).
+ */
+export type PageAttribution =
+    | { kind: 'lane'; box: BoundingBox }
+    | { kind: 'head' }
+    | { kind: 'band'; extraPx: number };
 
 export interface PagePlan {
     /** The model's lane area: the first lane's top and the last lane's (or region's) bottom. */
@@ -57,6 +80,12 @@ export interface PagePlan {
     continuedLabel: string;
     /** Things the reader should know: a row cut at the page edge, a footnote panel split. */
     notices: string[];
+    /**
+     * Height every page's foot band adds to the model's: the attribution band,
+     * when a `swimlane` mark had no room on some lane page and every page
+     * draws it at the bottom instead. Zero otherwise; `pageBands` takes it.
+     */
+    footExtraPx: number;
 }
 
 export interface PaginateOptions {
@@ -125,7 +154,11 @@ interface BlockShape {
 
 const bottomOf = (b: BoundingBox): number => b.y + b.height;
 
-export function pageBands(model: PositionedRoadmap): PageBands {
+/**
+ * The bands a page repeats. `footExtraPx` (`PagePlan.footExtraPx`) is height
+ * the last foot segment adds over the model's, for the attribution band.
+ */
+export function pageBands(model: PositionedRoadmap, footExtraPx = 0): PageBands {
     const blocks = topLevelBlocks(model);
     const laneTop = blocks.length > 0 ? Math.min(...blocks.map((b) => b.box.y)) : model.chartBox.y;
     const laneBottom =
@@ -135,7 +168,7 @@ export function pageBands(model: PositionedRoadmap): PageBands {
         return {
             laneTop,
             laneBottom,
-            footA: { y0: laneBottom, y1: model.height },
+            footA: { y0: laneBottom, y1: model.height + footExtraPx },
             footnoteGap: 0,
         };
     }
@@ -156,7 +189,7 @@ export function pageBands(model: PositionedRoadmap): PageBands {
         footA: { y0: laneBottom, y1: contentEnd },
         footnoteGap: fn.box.y - contentEnd,
         footnotes: { y0: fn.box.y, y1: bottomOf(fn.box) },
-        footB: { y0: bottomOf(fn.box), y1: model.height },
+        footB: { y0: bottomOf(fn.box), y1: model.height + footExtraPx },
     };
 }
 
@@ -178,18 +211,60 @@ function topLevelBlocks(model: PositionedRoadmap): Block[] {
  * pages of their own).
  */
 export function paginate(model: PositionedRoadmap, options: PaginateOptions): PagePlan {
-    const bands = pageBands(model);
+    const slot = model.attribution.slot;
+    if (slot === 'header') return paginateWith(model, options, 'head').plan;
+    if (slot === 'bottom') return paginateWith(model, options, 'band').plan;
+    // `swimlane`: the mark sits in each lane page's last lane. A lane page with
+    // no room for it (its last lane shows only its tab, or the repeated tabs
+    // fill it) sends the whole export to the band, so every page agrees and
+    // the page count does too; an explicit slot says so.
+    const lanes = paginateWith(model, options, 'lane');
+    if (lanes.noRoom.length === 0) return lanes.plan;
+    const band = paginateWith(model, options, 'band');
+    if (model.attribution.requested === 'swimlane') {
+        band.plan.notices.push(
+            tr(options.locale ?? 'en-US', 'NL.I1009', {
+                slot: 'swimlane',
+                pages: lanes.noRoom.map((i) => i + 1),
+            }),
+        );
+    }
+    return band.plan;
+}
+
+/** How the pages of one pass draw the attribution mark. */
+type AttributionMode = 'lane' | 'head' | 'band';
+
+function paginateWith(
+    model: PositionedRoadmap,
+    options: PaginateOptions,
+    mode: AttributionMode,
+): { plan: PagePlan; noRoom: number[] } {
+    // The band the model did not reserve: a `swimlane` export that fell back to it.
+    const footExtraPx =
+        mode === 'band' && model.attribution.slot !== 'bottom' ? ATTRIBUTION_BAND_EXTRA_PX : 0;
+    // A footnotes-only page has no lane to hold a lane mark: it takes a band of its own.
+    const footnotePageExtraPx = mode === 'lane' ? ATTRIBUTION_BAND_EXTRA_PX : 0;
+    const bands = pageBands(model, footExtraPx);
     const { laneTop, laneBottom } = bands;
     const body = pageBody(bands, options.pageHeightPx);
     const notices: string[] = [];
-    const plan = (pages: PageSlice[]): PagePlan => ({
-        laneTop,
-        laneBottom,
-        pages,
-        pageHeightPx: options.pageHeightPx,
-        continuedLabel: localeStrings(options.locale ?? 'en-US').pageContinued,
-        notices,
-    });
+    const noRoom: number[] = [];
+    const plan = (pages: PageSlice[]): { plan: PagePlan; noRoom: number[] } => {
+        assignAttribution(model, pages, mode, laneTop, noRoom);
+        return {
+            plan: {
+                laneTop,
+                laneBottom,
+                pages,
+                pageHeightPx: options.pageHeightPx,
+                continuedLabel: localeStrings(options.locale ?? 'en-US').pageContinued,
+                notices,
+                footExtraPx,
+            },
+            noRoom,
+        };
+    };
     if (body <= 0) {
         // Not even the head and foot bands fit: one page, drawn as it is.
         return plan([{ y0: laneTop, y1: laneBottom, inset: 0, ...allFootnotes(model) }]);
@@ -234,8 +309,12 @@ export function paginate(model: PositionedRoadmap, options: PaginateOptions): Pa
     }
     pages.push({ y0, y1: laneBottom, inset });
 
-    if (options.footnotes === 'block') placeFootnotesAsBlock(model, bands, body, pages, notices);
-    else placeFootnotes(model, bands, body, pages, notices);
+    const bodies = { lane: body, footnoteOnly: body - footnotePageExtraPx };
+    if (options.footnotes === 'block') {
+        placeFootnotesAsBlock(model, bands, bodies, pages, notices);
+    } else {
+        placeFootnotes(model, bands, bodies, pages, notices);
+    }
     return plan(pages);
 }
 
@@ -467,6 +546,90 @@ function continuationInset(model: PositionedRoadmap, cut: number): number {
     return Math.ceil(band + Math.max(0, need - (firstTop - cut)));
 }
 
+// ---- Attribution ------------------------------------------------------------
+
+/** The space a page offers lane content, and a footnotes-only page (less: it holds a band). */
+interface PageBodies {
+    lane: number;
+    footnoteOnly: number;
+}
+
+/**
+ * Say where each page draws the attribution mark. `head` repeats with the
+ * head band; `band` is the model's bottom band. `lane` puts it in the page's
+ * last lane (`lanePageMark`); a footnotes-only page has no lane and takes a
+ * band, and a lane page with no room is recorded in `noRoom` (the caller
+ * re-packs the export in band mode).
+ */
+function assignAttribution(
+    model: PositionedRoadmap,
+    pages: PageSlice[],
+    mode: AttributionMode,
+    laneTop: number,
+    noRoom: number[],
+): void {
+    pages.forEach((page, i) => {
+        if (mode === 'head') {
+            page.attribution = { kind: 'head' };
+        } else if (mode === 'band') {
+            page.attribution = { kind: 'band', extraPx: 0 };
+        } else if (page.y1 <= page.y0) {
+            page.attribution = { kind: 'band', extraPx: ATTRIBUTION_BAND_EXTRA_PX };
+        } else {
+            const box = lanePageMark(model, page, laneTop);
+            if (box) page.attribution = { kind: 'lane', box };
+            else noRoom.push(i);
+        }
+    });
+}
+
+/**
+ * The `swimlane` mark's box on a lane page, in page coordinates, or undefined
+ * when it has no room. The last lane is the leaf with the greatest visible
+ * bottom (the later on a tie); the mark sits at its bottom-left, aligned with
+ * its tab, and must clear the tab: the lane's own when it starts on this page,
+ * its repeated tab when it continues from the one before.
+ */
+export function lanePageMark(
+    model: PositionedRoadmap,
+    page: Pick<PageSlice, 'y0' | 'y1' | 'inset'>,
+    laneTop: number,
+): BoundingBox | undefined {
+    const { y0, y1, inset } = page;
+    const dy = laneTop + inset - y0;
+    let last: PositionedSwimlane | undefined;
+    let lastBottom = Number.NEGATIVE_INFINITY;
+    for (const lane of leafLanes(model.swimlanes, model.includes)) {
+        const visibleBottom = Math.min(bottomOf(lane.box), y1);
+        if (visibleBottom <= Math.max(lane.box.y, y0)) continue;
+        if (visibleBottom >= lastBottom) {
+            last = lane;
+            lastBottom = visibleBottom;
+        }
+    }
+    if (!last) return undefined;
+    const box = laneMarkBox(last.box, lastBottom + dy);
+    let clearOf: number;
+    if (last.box.y >= y0) {
+        clearOf = last.box.y + dy + (last.tab ? LANE_TAB_FOOT_PX : LANE_MARK_INSET_PX);
+    } else {
+        const hosts = continuedHosts(model, y0);
+        const region = hosts.find((h) => h.kind === 'region');
+        const laneHosts = hosts.filter((h) => h.kind === 'lane');
+        const k = laneHosts.findIndex((h) => h.lane === last);
+        const head = laneTop + (region ? regionContinuationBand(region.region) : 0);
+        clearOf =
+            k >= 0
+                ? head +
+                  PAGE_TAB_TOP_PX +
+                  k * (FRAME_TAB_HEIGHT_PX + PAGE_TAB_GAP_PX) +
+                  FRAME_TAB_HEIGHT_PX +
+                  6
+                : laneTop + inset + LANE_MARK_INSET_PX;
+    }
+    return box.y + 1e-9 >= clearOf ? box : undefined;
+}
+
 // ---- Footnotes ------------------------------------------------------------
 
 /** The top of an entry's rows: its region heading, else its first line, less the row's ascent. */
@@ -485,7 +648,7 @@ export function footnoteEntryTop(e: PositionedFootnoteEntry): number {
 function placeFootnotes(
     model: PositionedRoadmap,
     bands: PageBands,
-    body: number,
+    bodies: PageBodies,
     pages: PageSlice[],
     notices: string[],
 ): void {
@@ -504,11 +667,11 @@ function placeFootnotes(
     };
 
     const last = pages[pages.length - 1];
-    let from = take(0, body - (last.y1 - last.y0 + last.inset));
+    let from = take(0, bodies.lane - (last.y1 - last.y0 + last.inset));
     if (from > 0) last.footnotes = { from: 0, to: from };
     const at = last.y1;
     while (from < entries.length) {
-        let to = take(from, body);
+        let to = take(from, bodies.footnoteOnly);
         if (to === from) {
             to = from + 1;
             notices.push(
@@ -528,7 +691,7 @@ function placeFootnotes(
 function placeFootnotesAsBlock(
     model: PositionedRoadmap,
     bands: PageBands,
-    body: number,
+    bodies: PageBodies,
     pages: PageSlice[],
     notices: string[],
 ): void {
@@ -536,12 +699,12 @@ function placeFootnotesAsBlock(
     if (!bands.footnotes || entries.length === 0) return;
     const panel = bands.footnoteGap + bands.footnotes.y1 - bands.footnotes.y0;
     const last = pages[pages.length - 1];
-    if (last.y1 - last.y0 + last.inset + panel <= body) {
+    if (last.y1 - last.y0 + last.inset + panel <= bodies.lane) {
         last.footnotes = { from: 0, to: entries.length };
         return;
     }
     const at = last.y1;
-    if (panel <= body) {
+    if (panel <= bodies.footnoteOnly) {
         pages.push({ y0: at, y1: at, inset: 0, footnotes: { from: 0, to: entries.length } });
         return;
     }
@@ -554,7 +717,7 @@ function placeFootnotesAsBlock(
         let to = from + 1;
         while (to < entries.length) {
             const partBottom = to + 1 < entries.length ? tops[to + 1] : bands.footnotes.y1;
-            if (header + (partBottom - tops[from]) > body) break;
+            if (header + (partBottom - tops[from]) > bodies.footnoteOnly) break;
             to++;
         }
         pages.push({ y0: at, y1: at, inset: 0, footnotes: { from, to } });
