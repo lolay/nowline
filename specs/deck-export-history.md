@@ -221,3 +221,9 @@ Kind: merge
 Rec: (a) merge [#470](https://github.com/lolay/nowline/pull/470) (`[study]`, CI 41 green on `fa30fdb` with the determinism, embed-size and MCP harness gates, mergeable clean; `main` with #468 merged in; Decisions to confirm in its body, logged as D10; before/after images in the body) (b) send it back with a change
 Outcome: decided: merge
 Note: merged on GitHub as `2b6a2fa`, 16:40 UTC
+
+### C9 The run is at its $70 budget with PR 6 left
+Kind: decision
+Rec: (a) go on: PR 6 is one `[fast]` docs step, about $4 to $6 with its driver plus the root's close-out, so the run ends near $77 to $80 (b) stop after PR 5: close the run now and leave m6's docs (the deck recipe, the skill sentence, the `--page-break` doc gaps) for later
+Outcome: decided: (a) go on
+Note: a

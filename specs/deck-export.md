@@ -1,10 +1,10 @@
 # Deck export
 
-Status: running, 2026-12-18 16:43 UTC. PRs 1 to 5 merged (#470 at 16:40). Next: C9 (the budget), then PR 6 (m6) from main. Owner: needed, C9.
+Status: running, 2026-12-18 17:58 UTC. PRs 1 to 5 merged; C9 answered (a); PR 6's driver started from main. Next: PR 6 merge-ready, then the closing PR of the run branch. Owner: not needed.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
-Budget: about $70 for the run (API-equivalent; raised from $30 at C7, D8). Spent ~$71 as of 16:45 UTC (root and m5.s1 subagent $24.28, PR 1's driver $4.20, PR 2's $5.47, PR 3's $8.46, PR 4's $13.23, PR 5's $15.23).
+Budget: about $70 for the run (API-equivalent; raised from $30 at C7, D8; PR 6 runs past it at C9, D11). Spent ~$71 as of 16:45 UTC (root and m5.s1 subagent $24.28, PR 1's driver $4.20, PR 2's $5.47, PR 3's $8.46, PR 4's $13.23, PR 5's $15.23).
 
 ## Goal
 
@@ -116,7 +116,7 @@ Chosen: agerpoint-plan-orchestrate, Opus high (2026-12-18)
 | 3 | [#467](https://github.com/lolay/nowline/pull/467) | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | merged, `434932c` | session_01U87if8oy7JcyahEFeNWwdv |
 | 4 | [#468](https://github.com/lolay/nowline/pull/468) | `feature/page-break` | `main` | m4.s1-s2 | `[study]` | merged, `88d1ba1` | session_01U87if59RXP62Zy5AUtR5x6 |
 | 5 | [#470](https://github.com/lolay/nowline/pull/470) | `feature/attribution-position` | `main` (PR 2 merged before it started) | m5.s2-s3 | `[study]` | merged, `2b6a2fa` | session_01U87if97Wo8dXHDdfFBj8vD |
-| 6 | - | `feature/deck-recipe` | `main`, after 1 to 5 merge | m6.s1 | `[skim]` | - | |
+| 6 | - | `feature/deck-recipe` | `main` (`2b6a2fa`, after 1 to 5 merged) | m6.s1 | `[skim]` | - | session_01U87if5kCKFkED9CEfKm5X9 |
 
 m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for the engineer (Q1) before PR 5 starts. PR 5 moves every fixture's render, snapshot, determinism hash and gallery image on purpose (`auto` is the default); its body names the bump and carries the before and after images `AGENTS.md` "Visual changes" asks for. PR 5's header slot reads the empty-title rule PR 2 adds, so it stacks on PR 2. PRs 4 and 5 both touch `packages/layout/src/paginate.ts` (4 the packing loop, 5 the foot band): the root lands 4 first and merges `main` into 5 before it reports merge-ready.
 
@@ -132,6 +132,8 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 
 - **D10, reversible (PR 5's driver): `attribution-position` edges.** `swimlane` went into the Langium `StylePropertyValue`/`PropertyAtom` too, since the value tables alone didn't parse it. `NL.I1009`'s text is left out of the embed bundle (`HIDDEN_MESSAGE_CODES`) to stay under its 202 KB budget, leaving 0.09 KB. The room test is strict, under 14 px from the mark's baseline; above-mode ignores logos in it. The slot lives on `MeasuredRoadmap.attribution`. An explicit `swimlane` on a lane-less roadmap draws at the bottom with no notice, and R7 stays (no mark when only include-region lanes). Undo: revert the grammar rule (the value then needs quotes); drop the code from `HIDDEN_MESSAGE_CODES`. PR 5.
 
+- **D11, one-way (engineer, 2026-12-18): PR 6 runs past the $70 budget.** The answer to C9, at ~$71 spent with only PR 6 left; the run ends near $77 to $80.
+
 ## Deviations
 
 1. **env: Node 22, not the `.nvmrc` 26.14.0.** Plan: Node 26. Reality: the cloud container has Node 22.23.5 and no version manager; `engines` asks for >=22 and `make init` succeeds. Did: build and test on 22 locally; CI's Node 26 cell is the gate for 26.
@@ -143,11 +145,8 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 
 ## Check-in queue
 
-### C9 The run is at its $70 budget with PR 6 left
-Kind: decision
-Rec: (a) go on: PR 6 is one `[fast]` docs step, about $4 to $6 with its driver plus the root's close-out, so the run ends near $77 to $80 (b) stop after PR 5: close the run now and leave m6's docs (the deck recipe, the skill sentence, the `--page-break` doc gaps) for later
-Outcome: open
-Note:
+None open.
+
 ## Steps
 
 ### ✅ m1 - A split says so (done)
@@ -187,6 +186,8 @@ Folded into [`deck-export-history.md`](deck-export-history.md).
 ### ⬜ m6 - The deck recipe
 
 #### ⬜ s1 - [fast] README recipe and skill sentence
+State: running session_01U87if5kCKFkED9CEfKm5X9 (PR 6's driver), since 17:58 UTC.
+
 
 In `packages/export-pptx/README.md`: fix the stale lines (it says the export is one slide, and that shadows, arrowheads, dashes, hatching, hyperlinks, icons and logos arrive later), and add about four lines under "Slide size" for a deck: `--page-size google` (or `widescreen` for PowerPoint) with `--margin title-only` and `--background none`; an empty roadmap title to leave out the header card; `--page-break` for chosen lanes; an explicit 3-value `--margin` for a tighter fit than `title-only`; import with Slides' File > Import slides or open the .pptx from Drive (the reporter found that paste from PowerPoint or Keynote lands as one image; say it's their report). In `plugins/nowline/skills/roadmap/SKILL.md` § 4, one sentence: for a deck, `export_roadmap` with `pageSize: "google"` or `"widescreen"`, `margin: "title-only"`, `background: "none"`, and `pageBreak` for chosen lanes (PR 4 left the skill without it); `packages/mcp/src/generated/skills.ts` is gitignored and regenerates at build. Also name `--page-break` in `specs/pptx-export.md` and in the export-pptx README's option list (PR 4 added neither). No changelog fragment (docs only; `no-changelog` label).
 Checks: `make pre-push` green; every flag the text names exists in `nowline --help`.
