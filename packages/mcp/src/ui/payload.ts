@@ -114,6 +114,32 @@ export interface PreviewPayload {
 }
 
 /**
+ * The payload fields the tool result can set, and so the ones that decide
+ * whether a mounted preview is still the right one: the server resolves the
+ * theme, width, now-line, non-working display and window from the config file
+ * and the arguments, and a result can differ from the arguments in any of them.
+ * One list, so a field added to the result is added here and not missed in a
+ * second place. The view-only fields (`showLinks`, `showMinimap`, `initialFit`)
+ * aren't in the result.
+ */
+export const PREVIEW_MOUNT_FIELDS = [
+    'source',
+    'theme',
+    'now',
+    'width',
+    'nonWorking',
+    'locale',
+    'from',
+    'until',
+] as const satisfies readonly (keyof PreviewPayload)[];
+
+/** Whether the preview mounted from `mounted` has to be rebuilt to show `next`. */
+export function needsRemount(mounted: PreviewPayload | undefined, next: PreviewPayload): boolean {
+    if (!mounted) return true;
+    return PREVIEW_MOUNT_FIELDS.some((field) => mounted[field] !== next[field]);
+}
+
+/**
  * Where a result carries what the strip offers: `_meta`, which the view reads
  * and the model does not (a share link holds the whole source, and would cost
  * context on every render if it rode in the content).
