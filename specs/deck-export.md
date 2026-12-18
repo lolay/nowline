@@ -112,7 +112,7 @@ Chosen: agerpoint-plan-orchestrate, Opus high (2026-12-18)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | - | `feature/split-notice` | `main` | m1.s1 | `[skim]` | - | session_01U87if6tQx4hWtmLaYEUJEK |
-| 2 | - | `feature/empty-title-no-card` | `main` | m2.s1 | `[check]` | - | session_01U87if7WydNbw2mkSobNVFc |
+| 2 | [#466](https://github.com/lolay/nowline/pull/466) | `feature/empty-title-no-card` | `main` | m2.s1 | `[check]` | draft, built at `86a964c` | session_01U87if7WydNbw2mkSobNVFc |
 | 3 | - | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | - | session_01U87if8oy7JcyahEFeNWwdv |
 | 4 | - | `feature/page-break` | `main` | m4.s1-s2 | `[check]` | - | |
 | 5 | - | `feature/attribution-position` | `feature/empty-title-no-card` until #2 merges, then `main` | m5.s2-s3 | `[study]` | - | |
@@ -166,8 +166,8 @@ Checks: unit tests in `packages/export-core/test/` for a clean split (`examples/
 
 `roadmap my-id ""` with no author, owner, logo or link draws no header card, and the lane-label column narrows to the lane tabs (walk t2). A missing title still falls back to the id.
 
-#### ⬜ s1 - [exec] Layout and renderer skip an empty card
-State: running session_01U87if7WydNbw2mkSobNVFc (PR 2's driver), since 06:00 UTC.
+#### ✅ s1 - [exec] Layout and renderer skip an empty card (done)
+State: done `86a964c`, PR 2. An empty title with no author, owner, logo or link draws no card; checkpoint posted.
 
 Review: checkpoint
 In `packages/layout` (`phases/measure.ts:151` keeps `""` as is, `nodes/header-node.ts` `sizeBesideHeader` clamps the card to 120 px at :339-342 and sets `chartLeftX` at :156, finalize f15 `header`), an empty-string title with no author, owner, logo or link measures as no card: `beside` mode drops the 120 px minimum column and sizes the lane-label column by the lane tabs (and the marker-row labels' `chartLeftX` rule that reads the card's right edge), and `above` mode drops the 72 px band. The renderer's header layer (`packages/renderer/src/svg/header.ts` `renderHeader`, which always draws the card rect today) draws nothing for it. The pptx `dc:title` keeps its `'Nowline Roadmap'` fallback. Paged output repeats a head band without the card. Docs: `specs/dsl.md` (the roadmap declaration: an empty title draws no card; a missing one shows the id), `specs/rendering.md` § Roadmap Header. Add `tests/header-empty-title.nowline` (one lane, `roadmap header-empty ""`) so the case renders in the gallery. Changelog: `.changelog/feature-empty-title-no-card.txt`, `changed`.
