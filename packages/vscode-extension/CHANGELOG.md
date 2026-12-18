@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.16.2] - 2026-12-18
+
+### Fixed
+
+- Export errors about `nowline.export.split`, a content-sized page or a `from` or `until` beside a split now name the setting or the config key that caused them (`nowline.export.split`, `config split`, `config pptx.page-size`) instead of the flags and a list of places to look.
+
 ## [0.16.1] - 2026-12-17
 
 ## [0.16.0] - 2026-12-17
