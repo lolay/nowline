@@ -33,6 +33,15 @@ export function parseShareUrl(raw: unknown): OptionParse<string> {
             detail: `must contain ${SHARE_URL_PLACEHOLDER} exactly once (found ${count})`,
         };
     }
+    // The placeholder is the roadmap payload: it belongs in the path, query or fragment, never in
+    // the host or port, where it would build a different (and unusable) address.
+    const head = raw.slice(0, raw.indexOf(SHARE_URL_PLACEHOLDER));
+    if (/^https:\/\/[^/?#]*$/i.test(head)) {
+        return {
+            ok: false,
+            detail: `must put ${SHARE_URL_PLACEHOLDER} after the host, in the path, query or fragment`,
+        };
+    }
     let protocol: string | undefined;
     try {
         protocol = new URL(raw.replace(SHARE_URL_PLACEHOLDER, 'x')).protocol;

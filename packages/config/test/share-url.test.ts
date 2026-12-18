@@ -37,6 +37,18 @@ describe('parseShareUrl', () => {
     });
 
     it.each([
+        'https://{text}.app.example.test/open',
+        'https://app.example.test:{text}/open',
+        'https://app.example.test{text}',
+        'https://{text}',
+    ])('refuses %j: {text} must come after the host', (raw) => {
+        expect(parseShareUrl(raw)).toEqual({
+            ok: false,
+            detail: 'must put {text} after the host, in the path, query or fragment',
+        });
+    });
+
+    it.each([
         'http://app.example.test/open#text={text}',
         'ftp://app.example.test/open#text={text}',
         'app.example.test/open#text={text}',

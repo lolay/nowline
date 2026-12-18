@@ -221,6 +221,25 @@ describe.each(ERAS)('share links follow the share URL (%s)', (era: Era) => {
         }
     });
 
+    it('share_roadmap ignores a config problem that is not about share-url', async () => {
+        const broken = mkdtempSync(path.join(os.tmpdir(), 'nowline-share-broken-'));
+        mkdirSync(path.join(broken, '.config'), { recursive: true });
+        writeFileSync(path.join(broken, '.config', 'nowline.yaml'), 'pdfPageSize: a4\n');
+        const { client, close } = await connectEra(era, { server: { allowedRoot: broken } });
+        try {
+            const result = await client.callTool({
+                name: 'share_roadmap',
+                arguments: { source: SOURCE },
+            });
+            expect(result.isError).toBeFalsy();
+            const { shareUrl } = result.structuredContent as { shareUrl: string };
+            expect(shareUrl.startsWith(`${DEFAULT_SHARE_BASE}#text=`)).toBe(true);
+        } finally {
+            await close();
+            rmSync(broken, { recursive: true, force: true });
+        }
+    });
+
     it('reports a bad config key as an input error from share_roadmap', async () => {
         const bad = mkdtempSync(path.join(os.tmpdir(), 'nowline-share-bad-'));
         mkdirSync(path.join(bad, '.config'), { recursive: true });
