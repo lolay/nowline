@@ -56,6 +56,12 @@ const CASES: { key: string; expected: readonly string[]; source: string }[] = [
         expected: NON_WORKING_DISPLAYS,
         source: 'nowline v1\n\nconfig\n\ndefault roadmap non-working:',
     },
+    // Named by hand, not only through the loop below: the four slots, no `none`.
+    {
+        key: 'attribution-position (literal)',
+        expected: ['auto', 'swimlane', 'header', 'bottom'],
+        source: 'nowline v1\n\nconfig\n\ndefault roadmap attribution-position:',
+    },
     ...Object.entries(STYLE_PROP_ENUMS).flatMap(([key, expected]) => [
         { key: `${key} (style block)`, expected, source: `${STYLE_BLOCK}${key}: ` },
         { key: `${key} (default line)`, expected, source: `${DEFAULT_LINE}${key}:` },

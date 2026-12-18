@@ -170,7 +170,8 @@ export type MessageCode =
     | 'NL.I1005' // lane-over-capacity
     | 'NL.I1006' // wave-empty
     | 'NL.I1007' // wave-overruns-milestone
-    | 'NL.I1008'; // pin-on-non-working-day
+    | 'NL.I1008' // pin-on-non-working-day
+    | 'NL.I1009'; // attribution-position-fallback
 
 export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.E0001',
@@ -289,4 +290,5 @@ export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.I1006',
     'NL.I1007',
     'NL.I1008',
+    'NL.I1009',
 ] as const;

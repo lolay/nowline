@@ -60,6 +60,7 @@ describe('value tables', () => {
             'header-position': ['beside', 'above'],
             'timeline-position': ['top', 'bottom', 'both'],
             'minor-grid': ['true', 'false'],
+            'attribution-position': ['auto', 'swimlane', 'header', 'bottom'],
         });
         expect(COLOR_NAMES).toEqual([
             'red',

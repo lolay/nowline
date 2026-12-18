@@ -34,6 +34,7 @@ const KEY_ORDER = [
     'header-position',
     'timeline-position',
     'minor-grid',
+    'attribution-position',
     'non-working',
 ];
 

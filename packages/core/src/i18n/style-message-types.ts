@@ -1,4 +1,5 @@
-// Argument shape for the style-key-not-drawn warning (NL.W0703).
+// Argument shapes for the style-key-not-drawn warning (NL.W0703) and the
+// attribution-position fallback insight (NL.I1009).
 
 /**
  * A style key an entity does not draw (NL.W0703). On a `default <entity>`
@@ -19,4 +20,16 @@ export interface W0703Args {
     entity?: string;
     part?: string;
     parts?: readonly string[];
+}
+
+/**
+ * `attribution-position` named a slot with no room for the mark, so it draws
+ * at the bottom instead (NL.I1009). `slot` is the one asked for. `header` has
+ * no room only when the roadmap draws no card. `pages` (1-based, ascending) is
+ * set by a paged export: the pages whose last swimlane left no room, whose
+ * mark then draws at the bottom of every page.
+ */
+export interface I1009Args {
+    slot: 'swimlane' | 'header';
+    pages?: readonly number[];
 }
