@@ -1,3 +1,0 @@
-```release-note:fixed
-An MCP `from`, `until` or `split` error caused by a config-file value now names the config key (`config split`, `config from`, `config until`) instead of the flag, and the fixed-page error names the page size's source (`--split needs a fixed page size, not config pdf.page-size content.`).
-```

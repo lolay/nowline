@@ -4,6 +4,29 @@ All notable changes to Nowline are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Packages in this monorepo share a single version and ship together. Don't edit this file in a PR: add a fragment to [`.changelog/`](./.changelog/README.md), and the release cut folds every pending fragment into a new `## [X.Y.Z]` section (see [`specs/releasing.md`](./specs/releasing.md#changelog-workflow)). The `## [Unreleased]` section below predates fragments; the next release folds it in and drops the heading.
 
+## [0.16.2] - 2026-12-18
+
+### Added
+
+- `nowline --mcp` and `npx @nowline/mcp` take `--share-url <url>`, and the config file a `share-url` key, to set where share links open: the `share_roadmap` link and the Nowline link under the in-chat preview. The value is an https URL template with `{text}` once, which becomes the encoded roadmap; the default is `https://free.nowline.io/open#text={text}`. The flag ranks above the key; a value with no `{text}`, two, or a non-https URL is refused at startup. `nowline --print-config effective` shows the key.
+- The in-chat MCP preview has a Download button at the left of its strip. It lists PDF, PNG, SVG, PowerPoint, Excel, HTML, Mermaid, MS Project and the `.nowline` source, and hands the file to the host to save, so the file never passes through the model's context. The file matches what the preview shows: its theme, now-line, non-working days and, for the formats that draw a date axis, the From and Until window. Where the host can't save files, the button opens the roadmap in the Nowline Free app instead.
+- `export_roadmap_file`, an MCP tool for the preview's Download only: it takes a `source` and a `format`, and optionally `now`, `from`, `until`, `theme` and `nonWorking` with the same names and checks as `export_roadmap`, and returns the export as one embedded file, with the same bytes as `export_roadmap` for the same options. It is hidden from the model on hosts that honour tool visibility, and `tools/list` now carries 20 tools (15 with `--no-local-files`).
+
+### Changed
+
+- The in-chat MCP preview sizes to the diagram with a minimum of 44 px, just room for the zoom toolbar, and keeps no room for the menus: a menu that doesn't fit scrolls inside the frame, and Expand opens it at full size. It fills the available space in a side pane or fullscreen instead of sizing to the diagram, and has a strip under the diagram with an Expand button (on hosts that offer fullscreen) and a link that opens the roadmap in the Nowline Free app. A press on the toolbar or the strip no longer leaves the preview holding the keyboard.
+- The GitHub Action's markdown mode renders each block as a single file, like the embed: a block that uses `include` now fails with the include error, and the `include-root` input is refused in markdown mode. A block's `logo:` path resolves from the markdown file's folder; a logo above it needs `asset-root`.
+- `share_roadmap` returns a markdown link as its text, `[Open "<title>" in Nowline](<url>)`, so an agent shows a link instead of JSON. Its `structuredContent` keeps `shareUrl` and adds `markdown` (the same link). The title is put on one line and escaped so the link stays valid.
+
+### Fixed
+
+- pptx export draws `#rgba` and `#rrggbbaa` colors (such as `bg:#2563eb80` or `text:#0008` on a style) translucent instead of dropping them with an "unsupported paint" notice.
+- pptx export drops an icon or status dot that a cut (`--from` or `--until`) slices out of a caption, instead of drawing it past the cut where the svg clips it.
+- A `--from`, `--until` or `--split` error caused by a value from the config file now names the config key (`config until`, `config from`, `config split`, `config pdf.page-size`) instead of the flag, including when the roadmap's start or end, or a content-sized page, makes the value invalid.
+- An MCP `from`, `until` or `split` error caused by a config-file value now names the config key (`config split`, `config from`, `config until`) instead of the flag, and the fixed-page error names the page size's source (`--split needs a fixed page size, not config pdf.page-size content.`).
+- A milestone's `after:` naming a floating milestone declared after it now warns (`NL.W1101`): layout resolves milestones in declaration order, so it read nothing and placed the milestone on the roadmap start. The Mermaid and MS Project exports drop that term, count it in their lossy summary and write the milestone on the day the chart gives it, instead of leaving it to the format's default.
+- The GitHub Action passes each value input as one `--name=value` argument, so `timezone: -05:00` (or any value that starts with `-`) reaches the CLI as a value instead of failing with "argument is ambiguous".
+
 ## [0.16.1] - 2026-12-17
 
 ### Changed

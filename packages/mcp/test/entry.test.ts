@@ -137,4 +137,24 @@ describeBuilt('npx @nowline/mcp flags (requires a build)', () => {
         };
         expect(/configured folder/.test(reply.result.instructions ?? '')).toBe(guided);
     });
+
+    it('local instructions render every file by path, with no export_roadmap_file', async () => {
+        const reply = (await firstReply([], initialize)) as {
+            result: { instructions?: string };
+        };
+        const text = reply.result.instructions ?? '';
+        expect(text).toContain('by `path`');
+        expect(text).not.toContain('view-only');
+        expect(text).not.toContain('export_roadmap_file');
+    });
+
+    it('hosted instructions render every file by source, with no path or export_roadmap_file', async () => {
+        const reply = (await firstReply(['--no-local-files'], initialize)) as {
+            result: { instructions?: string };
+        };
+        const text = reply.result.instructions ?? '';
+        expect(text).toContain('by `source` (hosted mode has no `path`)');
+        expect(text).not.toContain('view-only');
+        expect(text).not.toContain('export_roadmap_file');
+    });
 });

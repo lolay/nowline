@@ -17,6 +17,16 @@ export interface MountOptions {
     displayMode?: 'inline' | 'fullscreen' | 'pip';
     /** The modes the host offers; omitted means the host says nothing. */
     availableDisplayModes?: ('inline' | 'fullscreen' | 'pip')[];
+    /** Advertise `downloadFile` in the host capabilities (a host that saves files). */
+    downloadFile?: boolean;
+    /** Answer `ui/download-file` with `isError: true`, as a host does when the user cancels. */
+    refuseDownload?: boolean;
+}
+
+/** A `tools/call` the widget made through the host. */
+export interface ToolCallParams {
+    name: string;
+    arguments?: Record<string, unknown>;
 }
 
 /** What a host context change can carry in these tests. */
@@ -37,6 +47,12 @@ declare global {
         __openedLinks: string[];
         /** The capabilities the widget declared in `ui/initialize`. */
         __appCapabilities: unknown;
+        /** `tools/call` requests the widget sent, in order. */
+        __toolCalls: ToolCallParams[];
+        /** `ui/download-file` requests the widget sent, in order. */
+        __downloads: { contents: unknown[] }[];
+        /** Runs a tool on the real server; the test page supplies it (`exposeFunction`). */
+        __callTool: (params: ToolCallParams) => Promise<unknown>;
     }
 }
 
@@ -49,11 +65,15 @@ let currentContext: Record<string, unknown> = {};
 window.__sizes = [];
 window.__displayModeRequests = [];
 window.__openedLinks = [];
+window.__toolCalls = [];
+window.__downloads = [];
 
 window.__startNowlineBridge = async (iframe, options) => {
     window.__sizes = [];
     window.__displayModeRequests = [];
     window.__openedLinks = [];
+    window.__toolCalls = [];
+    window.__downloads = [];
     window.__appCapabilities = undefined;
 
     // AppBridge.connect() only attaches the transport when `_client` is non-null
@@ -81,7 +101,12 @@ window.__startNowlineBridge = async (iframe, options) => {
     const bridge = new AppBridge(
         stubClient as never,
         { name: 'repro-host', version: '0.0.0' },
-        { openLinks: {}, serverTools: {}, logging: {} },
+        {
+            openLinks: {},
+            serverTools: {},
+            logging: {},
+            ...(options.downloadFile ? { downloadFile: {} } : {}),
+        },
         { hostContext },
     );
 
@@ -105,6 +130,19 @@ window.__startNowlineBridge = async (iframe, options) => {
     bridge.onopenlink = async ({ url }) => {
         window.__openedLinks.push(url);
         return {};
+    };
+    // A tool the view calls runs on the real server, as a host proxies it.
+    bridge.oncalltool = async (params) => {
+        window.__toolCalls.push({
+            name: params.name,
+            arguments: params.arguments as Record<string, unknown> | undefined,
+        });
+        return (await window.__callTool(params as ToolCallParams)) as never;
+    };
+    // A host that saves files: it records what it was handed (its own dialog is its business).
+    bridge.ondownloadfile = async ({ contents }) => {
+        window.__downloads.push({ contents });
+        return options.refuseDownload ? { isError: true } : {};
     };
     currentContext = { ...hostContext };
     bridge.addEventListener('sizechange', (params) => {

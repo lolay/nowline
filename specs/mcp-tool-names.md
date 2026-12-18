@@ -41,6 +41,7 @@ A Pro-only tool takes a name no OSS tool uses, and is served only behind sign-in
 | Check source | `validate` | `validate_roadmap` | same | same |
 | Draw in chat | `render` | `render_roadmap` | same | same |
 | Export a file format | `export` | `export_roadmap` | same | same (returns bytes; it writes no local file) |
+| Download from the preview | none | `export_roadmap_file` | same | same; app-only (`_meta.ui.visibility: ["app"]`), hidden from the model: the preview's Download calls it with `{source, format}` and the view's optional `now`, `from`, `until`, `theme`, `nonWorking` (`export_roadmap`'s own), and passes the embedded file to the host |
 | Text and AST JSON | `convert` | `convert_roadmap` | same | same |
 | Option vocabulary | `capabilities` | `get_capabilities` | same | same |
 | One vocabulary each | `list-themes`, `list-icons`, `list-locales`, `list-formats`, `list-templates` | `list_themes`, `list_icons`, `list_locales`, `list_formats`, `list_templates` | same | same |
@@ -55,9 +56,11 @@ A Pro-only tool takes a name no OSS tool uses, and is served only behind sign-in
 | Remove | `delete` | `delete_roadmap` | redefined | by `id` |
 | Find | none | none | Pro only | `search_roadmaps`, behind sign-in |
 
-`share_roadmap` moved from redefined to same: it builds its link entirely on the client from `source`, and only its `path` input is local. Its output is a markdown link as the text content (`[Open "<title>" in Nowline](<url>)`), and `structuredContent` gains `markdown` beside `shareUrl`. `export_roadmap`'s and `render_roadmap`'s file delivery (`output`, `delivery: "file"`) writes to the local disk, and every "same" tool's `path` reads it; the hosted server drops those arguments and returns the bytes inline instead. That is the one exception to "accepts every OSS argument", and `--no-local-files` makes the local server produce exactly that schema (14 tools: the "same" rows above).
+`share_roadmap` moved from redefined to same: it builds its link entirely on the client from `source`, and only its `path` input is local. Its output is a markdown link as the text content (`[Open "<title>" in Nowline](<url>)`), and `structuredContent` gains `markdown` beside `shareUrl`. `export_roadmap`'s and `render_roadmap`'s file delivery (`output`, `delivery: "file"`) writes to the local disk, and every "same" tool's `path` reads it; the hosted server drops those arguments and returns the bytes inline instead. That is the one exception to "accepts every OSS argument", and `--no-local-files` makes the local server produce exactly that schema (15 tools: the "same" rows above).
 
 Out of scope here: the server display names and registry ids (`specs/releasing.md` § MCP publishing artifacts), resources, prompts and the skill's own name.
+
+The one app-only tool, `export_roadmap_file`, is listed by `tools/list` like any other (`visibility` is metadata a host applies); a host that honours it never offers it to the model. It is in the "same" category: it works on `source`, takes no file argument (no `path`; the options it shares with `export_roadmap` mean the same), and the hosted server serves it as is. It was added after the rename: the milestone's counts above (19, 14) are the rename's, and the lists now are 20 and 15.
 
 **When OSS adds a tool**, it is in the "same" category unless it touches local files, and the hosted server picks it up. A new tool takes a name under the rules above.
 
@@ -81,7 +84,7 @@ The worker greps for every old name; this list is the known set at the time of w
 
 ## Testing
 
-- A test asserts the exact `tools/list` name set: the 19 new names and nothing else. It fails if a tool is added or renamed without updating it.
+- A test asserts the exact `tools/list` name set: the 20 names (19 plus the app-only `export_roadmap_file`) and nothing else. It fails if a tool is added or renamed without updating it.
 - The existing suites (`mcp.smoke.test.ts` and the others under `packages/mcp/test/`) pass with the new names; update their call sites, not their assertions.
 - `make pre-push`, plus the MCP harness gate CI runs.
 

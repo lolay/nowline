@@ -2,13 +2,15 @@
 // rules are unit-tested; `entry.ts` feeds it measurements and reports the result.
 
 /**
- * Floor for the iframe, in px. A one-lane roadmap would ask for about 100 px,
- * which clips the open More menu. Measured with the menu open: the panel is
- * 176 px tall and its deepest option list (Non-working days, Show links)
- * reaches 236 px; the date pickers scroll inside the frame, so they don't set
- * the floor.
+ * Floor for the diagram's area inline, in px: what the zoom toolbar needs and
+ * nothing for the menus. Measured in the shell: the toolbar is 27 px tall and
+ * sits 8 px from the top, so with 8 px under it the area is 43 px; this rounds
+ * up. No room is kept for an open menu: the shell clamps a menu that doesn't
+ * fit to the frame and scrolls it, and a reader who wants the menus at full
+ * size presses Expand (the frame never grows by itself). The e2e leg measures
+ * the toolbar against this, so a taller toolbar fails there.
  */
-export const MIN_HEIGHT_PX = 240;
+export const MIN_HEIGHT_PX = 44;
 /** Cap when the host advertises no `containerDimensions.maxHeight`. */
 export const DEFAULT_MAX_HEIGHT_PX = 640;
 /** Height before the first paint, so the host has something non-zero to size. */
@@ -53,7 +55,7 @@ export function fillHeight(host: HostSizing): number | null {
 
 /**
  * The height to report: fill the space a pane or fullscreen gives; otherwise
- * the diagram at the view's width (`width × h ÷ w`), never below the open-menu
+ * the diagram at the view's width (`width × h ÷ w`), never below the toolbar's
  * floor and never above the host's limit, plus the strip under it.
  */
 export function desiredHeight({ host, natural, width, chrome = 0 }: SizingInput): number {

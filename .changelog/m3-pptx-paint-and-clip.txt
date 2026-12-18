@@ -1,7 +1,0 @@
-```release-note:fixed
-pptx export draws `#rgba` and `#rrggbbaa` colors (such as `bg:#2563eb80` or `text:#0008` on a style) translucent instead of dropping them with an "unsupported paint" notice.
-```
-
-```release-note:fixed
-pptx export drops an icon or status dot that a cut (`--from` or `--until`) slices out of a caption, instead of drawing it past the cut where the svg clips it.
-```

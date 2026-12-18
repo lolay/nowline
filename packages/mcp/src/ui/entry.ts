@@ -32,6 +32,9 @@ import { type LivePreviewHandle, mountLivePreview } from '@nowline/preview';
 import type { NowOverride, ThemeOverride } from '@nowline/preview-shell';
 import { releaseFocusAfterPointer } from './focus.js';
 import {
+    type DownloadFormat,
+    type DownloadView,
+    exportViewArguments,
     needsRemount,
     type PreviewPayload,
     parsePreviewFromArguments,
@@ -106,6 +109,8 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
         },
         themeControl: 'show',
         exportControls: 'hide',
+        // A short inline frame: an open menu scrolls in it, it doesn't run past it.
+        clampMoreMenu: true,
         locale: payload.locale,
         // Inline chat widget: fill the width and take the diagram's natural
         // height (reportHeight sizes the iframe to match), rather than fitPage
@@ -124,7 +129,7 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
 // documentElement at `max-content` — collapses to 0 and the host shrinks the
 // iframe to nothing (blank, no console error). We disable autoResize and report
 // a height ourselves (the policy is in sizing.ts): the diagram at fit-width,
-// floored so the open More menu has room and capped at the host's limit; or,
+// floored at what the zoom toolbar needs and capped at the host's limit; or,
 // in fullscreen or a fixed-height side pane, the space the host gives. User
 // zoom does not resize the iframe (the report is viewBox-based, scale-free).
 // VS Code / embed own their panel height and never mount this entry.
@@ -196,6 +201,60 @@ function watchSize(app: App): void {
     }
 }
 
+/** The tool Download calls: app-only, one embedded file per call (specs/mcp.md). */
+const EXPORT_TOOL = 'export_roadmap_file';
+
+/** A person's confirmation outlasts the SDK's 60 s default; the host sets no limit. */
+const DOWNLOAD_TIMEOUT_MS = 600_000;
+
+/** What `downloadContents` makes: the files to hand the host, or why there are none. */
+type DownloadContents =
+    | { files: Parameters<App['downloadFile']>[0]['contents'] }
+    | { reason?: string };
+
+/** The note's room: a tool's own error text, cut to fit beside the button. */
+const REASON_MAX = 140;
+
+/** The file to save for `format` of `source`, as the contents of a `ui/download-file`. */
+async function downloadContents(
+    app: App,
+    source: string,
+    format: DownloadFormat,
+    view: DownloadView,
+): Promise<DownloadContents> {
+    if (format.id === 'nowline') {
+        return {
+            files: [
+                {
+                    type: 'resource',
+                    resource: {
+                        uri: `file:///${format.fileName ?? 'roadmap.nowline'}`,
+                        mimeType: 'text/plain',
+                        text: source,
+                    },
+                },
+            ],
+        };
+    }
+    // The call returns to this view, so the file never enters the model's context.
+    // An export can take a while (fonts, a large roadmap): wait as long as a person
+    // might take to confirm the save, not the SDK's 60 s.
+    const result = await app.callServerTool(
+        {
+            name: EXPORT_TOOL,
+            arguments: { source, format: format.id, ...exportViewArguments(view, format) },
+        },
+        { timeout: DOWNLOAD_TIMEOUT_MS },
+    );
+    if (result.isError) {
+        const text = result.content.find((block) => block.type === 'text');
+        const message = text && 'text' in text ? text.text.replace(/\s+/g, ' ').trim() : '';
+        return { reason: message ? `Couldn't export: ${message.slice(0, REASON_MAX)}` : undefined };
+    }
+    const files = result.content.filter((block) => block.type === 'resource');
+    return files.length > 0 ? { files } : {};
+}
+
 async function bootstrap(): Promise<void> {
     // autoResize:false — see the sizing block above.
     // availableDisplayModes: the modes this view lays out for (it fills a pane or
@@ -220,6 +279,32 @@ async function bootstrap(): Promise<void> {
             },
             availableDisplayModes: () => app.getHostContext()?.availableDisplayModes ?? [],
             displayMode: () => app.getHostContext()?.displayMode,
+            // Saving a file needs the host's `downloadFile`, and its proxying of the
+            // tool call that makes it.
+            canDownload: () => {
+                const caps = app.getHostCapabilities();
+                return Boolean(caps?.downloadFile && caps.serverTools);
+            },
+            download: async (format) => {
+                const source = mountedPayload?.source;
+                if (source === undefined) return { done: false };
+                try {
+                    const made = await downloadContents(
+                        app,
+                        source,
+                        format,
+                        live?.getRenderOptions() ?? {},
+                    );
+                    if (!('files' in made)) return { done: false, reason: made.reason };
+                    const { isError } = await app.downloadFile(
+                        { contents: made.files },
+                        { timeout: DOWNLOAD_TIMEOUT_MS },
+                    );
+                    return { done: !isError };
+                } catch {
+                    return { done: false };
+                }
+            },
         });
     }
 

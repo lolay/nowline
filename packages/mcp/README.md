@@ -29,7 +29,7 @@ Tool names are snake_case `verb_noun`. The names, the OSS/Pro contract and the r
 
 | Group | Tools |
 |-------|-------|
-| Check, draw, export | `validate_roadmap`, `render_roadmap`, `export_roadmap`, `convert_roadmap`, `share_roadmap` |
+| Check, draw, export | `validate_roadmap`, `render_roadmap`, `export_roadmap`, `convert_roadmap`, `share_roadmap` (and `export_roadmap_file`, which only the preview's Download button calls: hidden from the model on hosts that honour tool visibility) |
 | Local files | `list_roadmaps`, `read_roadmap`, `create_roadmap`, `update_roadmap`, `delete_roadmap` |
 | Reference data | `get_capabilities`, `get_reference`, `get_examples`, `get_schema`, `list_themes`, `list_icons`, `list_locales`, `list_formats`, `list_templates` |
 

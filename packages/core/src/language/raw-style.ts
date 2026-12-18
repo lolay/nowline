@@ -32,6 +32,20 @@ export const RAW_STYLE_CHECKED_TYPES: ReadonlySet<string> = new Set([
     'WaveDeclaration',
 ]);
 
+/**
+ * Whether `prop` is a raw style key on a declaration Rule 20 covers: the key
+ * is NL.E0804 and ignored, so the value checks skip it (an ignored key can't
+ * also fail the run). `hide:` is the one style key an item, swimlane, group or
+ * parallel may set on its own line, so it stays checked there.
+ */
+export function isIgnoredRawStyleProp(prop: EntityProperty): boolean {
+    const owner = prop.$container;
+    if (!RAW_STYLE_CHECKED_TYPES.has(owner.$type)) return false;
+    const key = propKey(prop);
+    if (key === 'hide' && owner.$type in HIDE_ENTITY_AST_TYPES) return false;
+    return STYLE_PROP_KEYS.has(key);
+}
+
 // --- Rule 20: Raw style properties banned on roadmap-section entities ---
 export function checkNoRawStyleProperties(
     node: {
@@ -43,13 +57,9 @@ export function checkNoRawStyleProperties(
     accept: ValidationAcceptor,
 ): void {
     for (const prop of node.properties) {
-        const key = propKey(prop);
-        // `hide:` is the one style key an entity that draws hidable parts
-        // (an item, swimlane, group or parallel) may set on its own line.
-        if (key === 'hide' && node.$type in HIDE_ENTITY_AST_TYPES) continue;
-        if (STYLE_PROP_KEYS.has(key)) {
+        if (isIgnoredRawStyleProp(prop)) {
             acceptTr(accept, 'warning', { node: prop }, 'NL.E0804', {
-                key,
+                key: propKey(prop),
                 entity: describeNode(node),
             });
         }

@@ -21,10 +21,11 @@
 
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import * as esbuild from 'esbuild';
 import { type Browser, chromium, type Frame, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { HostContextChange } from './support/mcp-app-host-bridge.js';
+import type { HostContextChange, ToolCallParams } from './support/mcp-app-host-bridge.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -38,7 +39,7 @@ let RESULT_META: Record<string, unknown>;
 let STRIP_ACTIONS: { id: string; kind: string; href?: string }[];
 
 // Mirror the sizing constants in packages/mcp/src/ui/sizing.ts.
-const MIN_HEIGHT_PX = 240;
+const MIN_HEIGHT_PX = 44;
 const DEFAULT_MAX_HEIGHT_PX = 640;
 
 const SOURCE = [
@@ -114,6 +115,17 @@ interface WidgetResult {
     active: { tag: string; probe: string | null };
     displayModeRequests: string[];
     openedLinks: string[];
+    /** `tools/call` requests the widget made through the host. */
+    toolCalls: ToolCallParams[];
+    /** `ui/download-file` requests the widget made: each file's uri, MIME type and body kind. */
+    downloads: {
+        uri: string;
+        mimeType: string;
+        body: 'text' | 'blob' | 'none';
+        text?: string;
+        /** The file's body as the host got it: base64 for a blob, else the text. */
+        data?: string;
+    }[][];
     appCapabilities: { availableDisplayModes?: string[] } | undefined;
     /** Lowest edge of the open More menu and its Non-working list; 0 unless `openMenu`. */
     menuBottom: number;
@@ -129,7 +141,11 @@ interface RenderWidgetOptions {
     /** Drive the widget with real pointer input after the first paint. */
     interact?: (ctx: { page: Page; frame: Frame }) => Promise<void>;
     /** Press one of the strip's actions after the first paint. */
-    press?: 'expand' | 'nowline';
+    press?: 'expand' | 'nowline' | 'download';
+    /** The host advertises `downloadFile` and saves what it is handed. */
+    downloadFile?: boolean;
+    /** The host answers `ui/download-file` with `isError`, as when the user cancels. */
+    refuseDownload?: boolean;
     /** Pushed to the host context after the first paint (a pane opening, fullscreen). */
     afterPaint?: HostContextChange;
     /** Open the More menu and its deepest option list before measuring. */
@@ -150,18 +166,43 @@ function expectedHeight(viewBox: { w: number; h: number }, width: number, cap: n
 }
 
 let browser: Browser;
+// The real server the widget's tool calls run on, as a host proxies them.
+let mcpClient: Client;
+let closeServer: () => Promise<void>;
 
 beforeAll(async () => {
+    const serverUrl = new URL('../../mcp/dist/server.js', import.meta.url);
+    const { createMcpServer } = (await import(serverUrl.href)) as {
+        createMcpServer: () => { connect: (t: InMemoryTransport) => Promise<void> };
+    };
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await createMcpServer().connect(serverTransport);
+    mcpClient = new Client({ name: 'e2e-host', version: '0.0.0' });
+    await mcpClient.connect(clientTransport);
+    closeServer = async () => {
+        await clientTransport.close().catch(() => undefined);
+        await serverTransport.close().catch(() => undefined);
+    };
+
     const previewUrl = new URL('../../mcp/dist/preview-html.js', import.meta.url);
     const { previewHtml } = (await import(previewUrl.href)) as { previewHtml: () => string };
     PREVIEW_HTML = previewHtml();
     const actionsUrl = new URL('../../mcp/dist/preview-actions.js', import.meta.url);
     const { previewActions, previewResultMeta } = (await import(actionsUrl.href)) as {
-        previewActions: (source: string) => typeof STRIP_ACTIONS;
-        previewResultMeta: (source: string) => Record<string, unknown>;
+        previewActions: (
+            source: string,
+            share?: unknown,
+            roadmapId?: string,
+        ) => typeof STRIP_ACTIONS;
+        previewResultMeta: (
+            source: string,
+            share?: unknown,
+            roadmapId?: string,
+        ) => Record<string, unknown>;
     };
-    STRIP_ACTIONS = previewActions(SOURCE);
-    RESULT_META = previewResultMeta(SOURCE);
+    // The roadmap's id is `r`: the server names the saved source after it.
+    STRIP_ACTIONS = previewActions(SOURCE, undefined, 'r');
+    RESULT_META = previewResultMeta(SOURCE, undefined, 'r');
 
     const bridgeEntry = path.join(__dirname, 'support/mcp-app-host-bridge.ts');
     const result = await esbuild.build({
@@ -183,6 +224,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
     await browser?.close();
+    await closeServer?.();
 });
 
 async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult> {
@@ -200,6 +242,8 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
         availableDisplayModes,
         press,
         interact,
+        downloadFile,
+        refuseDownload,
     } = options;
     const page = await browser.newPage();
     const errors: string[] = [];
@@ -211,6 +255,7 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
     });
     page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
 
+    await page.exposeFunction('__callTool', (params: ToolCallParams) => mcpClient.callTool(params));
     await page.setContent(HOST_SHELL, { waitUntil: 'load' });
     await page.addScriptTag({ content: bridgeBundle });
 
@@ -225,6 +270,8 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
             mode,
             width,
             modes,
+            download,
+            refuse,
         }) => {
             const iframe = document.getElementById('f') as HTMLIFrameElement;
             if (width) iframe.style.width = `${width}px`;
@@ -236,6 +283,8 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
                 theme,
                 displayMode: mode,
                 availableDisplayModes: modes,
+                downloadFile: download,
+                refuseDownload: refuse,
             });
             iframe.srcdoc = html;
             await window.__awaitNowlineBridge();
@@ -250,6 +299,8 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
             mode: displayMode,
             width: frameWidth,
             modes: availableDisplayModes,
+            download: downloadFile,
+            refuse: refuseDownload,
         },
     );
     await page.waitForTimeout(3000);
@@ -351,6 +402,24 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
     const host = await page.evaluate(() => ({
         displayModeRequests: window.__displayModeRequests,
         openedLinks: window.__openedLinks,
+        toolCalls: window.__toolCalls,
+        downloads: window.__downloads.map(({ contents }) =>
+            (
+                contents as {
+                    resource?: { uri: string; mimeType: string; text?: string; blob?: string };
+                }[]
+            ).map((c) => ({
+                uri: c.resource?.uri ?? '',
+                mimeType: c.resource?.mimeType ?? '',
+                body: (c.resource?.text !== undefined
+                    ? 'text'
+                    : c.resource?.blob !== undefined
+                      ? 'blob'
+                      : 'none') as 'text' | 'blob' | 'none',
+                text: c.resource?.text,
+                data: c.resource?.blob ?? c.resource?.text,
+            })),
+        ),
         appCapabilities: window.__appCapabilities as { availableDisplayModes?: string[] },
     }));
     await page.close();
@@ -419,7 +488,7 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
         expect(r.svgTheme).toBe('dark');
     }, 60_000);
 
-    it('holds the floor for a short roadmap so the open More menu fits', async () => {
+    it('sizes a short roadmap to its aspect, and an open More menu scrolls inside the frame', async () => {
         const oneItem = [
             'nowline v1',
             '',
@@ -428,6 +497,8 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
             'swimlane web "Web"',
             '  item a "Design" duration:3w',
         ].join('\n');
+        let toolbar = { top: 0, bottom: 0 };
+        let menu = { bottom: 0, overflowY: '', scrolls: false };
         const r = await renderWidget({
             csp: null,
             containerDimensions: { maxHeight: 900, maxWidth: 900 },
@@ -438,18 +509,82 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
                 now: '2026-07-05',
                 locale: 'en-US',
             }),
-            frameWidth: 480,
-            openMenu: true,
+            frameWidth: 360,
+            interact: async ({ frame }) => {
+                toolbar = await frame.evaluate(() => {
+                    const b = (
+                        document.querySelector('.toolbar') as HTMLElement
+                    ).getBoundingClientRect();
+                    return { top: b.top, bottom: b.bottom };
+                });
+                menu = await frame.evaluate(() => {
+                    (document.querySelector('.more-toggle') as HTMLElement).click();
+                    const panel = document.querySelector('.more-menu') as HTMLElement;
+                    return {
+                        bottom: panel.getBoundingClientRect().bottom,
+                        overflowY: getComputedStyle(panel).overflowY,
+                        scrolls: panel.scrollHeight > panel.clientHeight,
+                    };
+                });
+            },
         });
         expect(r.errors, r.errors.join('\n')).toEqual([]);
         expect(r.viewBox, 'diagram viewBox not found').not.toBeNull();
-        // One lane in a narrow frame asks for less than the floor.
-        expect(Math.ceil(r.viewBox!.h * (r.rootWidth / r.viewBox!.w))).toBeLessThan(MIN_HEIGHT_PX);
-        expect(r.docHeight).toBe(MIN_HEIGHT_PX);
+        // One lane in a 360 px frame: the frame is the diagram's aspect, not a floor for the menus.
+        const fit = Math.ceil(r.viewBox!.h * (r.rootWidth / r.viewBox!.w));
+        expect(fit).toBeLessThan(240);
+        expect(r.docHeight).toBe(Math.max(fit, MIN_HEIGHT_PX));
         // The diagram sits at the top; the rest of the frame is plain background.
         expect(r.canvasTop).toBe(0);
-        expect(r.menuBottom).toBeGreaterThan(0);
-        expect(r.menuBottom).toBeLessThanOrEqual(r.docHeight);
+        // The floor holds the toolbar with its margins: measured here, so a taller one fails.
+        expect(toolbar.bottom + toolbar.top).toBeLessThanOrEqual(MIN_HEIGHT_PX);
+        // The open menu does not grow the frame: it is clamped to it and scrolls inside.
+        expect(menu.bottom).toBeGreaterThan(0);
+        expect(menu.bottom).toBeLessThanOrEqual(r.docHeight);
+        expect(menu.overflowY).toBe('auto');
+        expect(menu.scrolls).toBe(true);
+    }, 60_000);
+
+    it('scrolls the More menu in a flat roadmap whose frame leaves little room under the toolbar', async () => {
+        // A long axis in one lane draws wide and flat: the frame is its aspect (no menu floor).
+        const flat = [
+            'nowline v1',
+            '',
+            'roadmap r "Flat" start:2026-01-05 scale:1w',
+            '',
+            'swimlane web "Web"',
+            '  item a "Design" duration:40w',
+        ].join('\n');
+        let menu = { bottom: 0, overflowY: '', scrolls: false };
+        const r = await renderWidget({
+            csp: null,
+            containerDimensions: { maxHeight: 900, maxWidth: 900 },
+            args: { source: flat, now: '2026-07-05' },
+            leanPayload: JSON.stringify({
+                kind: 'nowline.preview',
+                source: flat,
+                now: '2026-07-05',
+                locale: 'en-US',
+            }),
+            frameWidth: 760,
+            interact: async ({ frame }) => {
+                menu = await frame.evaluate(() => {
+                    (document.querySelector('.more-toggle') as HTMLElement).click();
+                    const panel = document.querySelector('.more-menu') as HTMLElement;
+                    return {
+                        bottom: panel.getBoundingClientRect().bottom,
+                        overflowY: getComputedStyle(panel).overflowY,
+                        scrolls: panel.scrollHeight > panel.clientHeight,
+                    };
+                });
+            },
+        });
+        expect(r.errors, r.errors.join('\n')).toEqual([]);
+        // Flat enough that under 80 px is left under the toolbar for the menu (below about 72 px of frame there is none, and Expand is the way).
+        expect(r.docHeight).toBeLessThan(35 + 80 + 8);
+        expect(menu.bottom).toBeLessThanOrEqual(r.docHeight);
+        expect(menu.overflowY).toBe('auto');
+        expect(menu.scrolls).toBe(true);
     }, 60_000);
 
     it('fills the host height in fullscreen, not the diagram height', async () => {
@@ -504,11 +639,12 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
                 ...extra,
             });
 
-        it('renders one row under the diagram: Expand centred, the Nowline link right', async () => {
+        it('renders one row under the diagram: Download left, Expand centred, the Nowline link right', async () => {
             const r = await withStrip();
             expect(r.errors, r.errors.join('\n')).toEqual([]);
             expect(r.strip.shown).toBe(true);
             expect(r.strip.items.map((i) => [i.id, i.slot])).toEqual([
+                ['download', 'start'],
                 ['expand', 'center'],
                 ['nowline', 'end'],
             ]);
@@ -536,14 +672,14 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
             expect(r.displayModeRequests).toEqual(['fullscreen']);
             expect(r.docHeight).toBe(700);
             expect(r.rootHeight).toBe(700 - r.strip.height);
-            // In fullscreen the action has done its job: only the link is left.
-            expect(r.strip.items.map((i) => i.id)).toEqual(['nowline']);
+            // In fullscreen the action has done its job: Download and the link are left.
+            expect(r.strip.items.map((i) => i.id)).toEqual(['download', 'nowline']);
         }, 60_000);
 
         it('hides Expand when the host does not offer fullscreen, and when it says nothing', async () => {
             for (const modes of [['inline' as const], undefined]) {
                 const r = await withStrip({ availableDisplayModes: modes });
-                expect(r.strip.items.map((i) => i.id)).toEqual(['nowline']);
+                expect(r.strip.items.map((i) => i.id)).toEqual(['download', 'nowline']);
             }
         }, 60_000);
 
@@ -556,8 +692,294 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
             const r = await withStrip({ frameWidth: 360 });
             expect(r.strip.shown).toBe(true);
             expect(r.strip.overflows).toBe(false);
-            expect(r.strip.items).toHaveLength(2);
+            expect(r.strip.items).toHaveLength(3);
         }, 60_000);
+
+        describe('Download', () => {
+            // The file each format is saved under, and its MIME type.
+            const FILES = [
+                ['pdf', 'r.pdf', 'application/pdf'],
+                ['png', 'r.png', 'image/png'],
+                ['svg', 'r.svg', 'image/svg+xml'],
+                [
+                    'pptx',
+                    'r.pptx',
+                    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                ],
+                [
+                    'xlsx',
+                    'r.xlsx',
+                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                ],
+                ['html', 'r.html', 'text/html'],
+                ['mermaid', 'r.md', 'text/markdown'],
+                ['msproj', 'r.xml', 'application/xml'],
+                ['nowline', 'r.nowline', 'text/plain'],
+            ] as const;
+
+            /** Open the Download list and pick `format`, then wait for the host to be handed the file. */
+            async function pick(ctx: { page: Page; frame: Frame }, format: string) {
+                const before = await ctx.page.evaluate(() => window.__downloads.length);
+                await ctx.frame.evaluate(() =>
+                    (document.querySelector('[data-action="download"]') as HTMLElement).click(),
+                );
+                await ctx.frame.evaluate(
+                    (f) => (document.querySelector(`[data-format="${f}"]`) as HTMLElement).click(),
+                    format,
+                );
+                await ctx.page.waitForFunction((n) => window.__downloads.length > n, before, {
+                    timeout: 30_000,
+                });
+            }
+
+            it('opens a list of every format above its button, inside the frame', async () => {
+                let list:
+                    | { formats: string[]; labels: string[]; top: number; bottom: number }
+                    | undefined;
+                let buttonTop = 0;
+                await withStrip({
+                    downloadFile: true,
+                    interact: async ({ frame }) => {
+                        const probe = await frame.evaluate(() => {
+                            const button = document.querySelector(
+                                '[data-action="download"]',
+                            ) as HTMLElement;
+                            button.click();
+                            const menu = document.querySelector('.strip-menu') as HTMLElement;
+                            const box = menu.getBoundingClientRect();
+                            const items = Array.from(
+                                menu.querySelectorAll<HTMLElement>('[data-format]'),
+                            );
+                            return {
+                                formats: items.map((i) => i.dataset.format ?? ''),
+                                labels: items.map((i) => i.textContent ?? ''),
+                                top: box.top,
+                                bottom: box.bottom,
+                                buttonTop: button.getBoundingClientRect().top,
+                                expanded: button.getAttribute('aria-expanded'),
+                            };
+                        });
+                        expect(probe.expanded).toBe('true');
+                        list = probe;
+                        buttonTop = probe.buttonTop;
+                    },
+                });
+                expect(list?.formats).toEqual(FILES.map(([format]) => format));
+                expect(list?.labels).toEqual([
+                    'PDF',
+                    'PNG',
+                    'SVG',
+                    'PowerPoint',
+                    'Excel',
+                    'HTML',
+                    'Mermaid',
+                    'MS Project',
+                    '.nowline',
+                ]);
+                // Pops up above the button, and none of it is clipped by the frame.
+                expect(list!.bottom).toBeLessThanOrEqual(buttonTop);
+                expect(list!.top).toBeGreaterThanOrEqual(0);
+            }, 60_000);
+
+            it('shows Download as "⤓ Download" in the strip, and closes the list on Escape or an outside press', async () => {
+                const states: boolean[] = [];
+                const r = await withStrip({
+                    downloadFile: true,
+                    interact: async ({ page, frame }) => {
+                        const open = () =>
+                            frame.evaluate(
+                                () =>
+                                    !(document.querySelector('.strip-menu') as HTMLElement).hidden,
+                            );
+                        await frame.evaluate(() =>
+                            (
+                                document.querySelector('[data-action="download"]') as HTMLElement
+                            ).click(),
+                        );
+                        states.push(await open());
+                        await frame.evaluate(() =>
+                            document
+                                .querySelector('.strip-menu')
+                                ?.dispatchEvent(
+                                    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+                                ),
+                        );
+                        states.push(await open());
+                        await frame.evaluate(() =>
+                            (
+                                document.querySelector('[data-action="download"]') as HTMLElement
+                            ).click(),
+                        );
+                        states.push(await open());
+                        await frame.evaluate(() =>
+                            document
+                                .getElementById('nl-preview-root')
+                                ?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })),
+                        );
+                        states.push(await open());
+                        void page;
+                    },
+                });
+                expect(r.strip.items.find((i) => i.id === 'download')?.text).toBe(
+                    '\u2913 Download',
+                );
+                expect(states).toEqual([true, false, true, false]);
+            }, 60_000);
+
+            it.each(FILES)(
+                'hands %s to the host as %s with its MIME type, where the host saves files',
+                async (format, fileName, mimeType) => {
+                    const r = await withStrip({
+                        downloadFile: true,
+                        interact: (ctx) => pick(ctx, format),
+                    });
+                    expect(r.errors, r.errors.join('\n')).toEqual([]);
+                    expect(r.downloads).toHaveLength(1);
+                    const [file, ...more] = r.downloads[0] ?? [];
+                    expect(more).toEqual([]);
+                    expect(file?.uri).toBe(`file:///${fileName}`);
+                    expect(file?.mimeType).toBe(mimeType);
+                    if (format === 'nowline') {
+                        // The source itself, with no call to the server.
+                        expect(file?.text).toBe(SOURCE);
+                        expect(r.toolCalls).toEqual([]);
+                    } else {
+                        expect(file?.body).toBe(
+                            ['svg', 'html', 'mermaid', 'msproj'].includes(format) ? 'text' : 'blob',
+                        );
+                        // What the preview shows rides along: its theme and now-line, and the
+                        // window (none here, `-`) for a format that draws a date axis.
+                        const windowed = ['svg', 'png', 'pdf', 'pptx', 'html'].includes(format);
+                        expect(r.toolCalls).toEqual([
+                            {
+                                name: 'export_roadmap_file',
+                                arguments: {
+                                    source: SOURCE,
+                                    format,
+                                    theme: 'light',
+                                    now: '2026-07-05',
+                                    ...(windowed ? { from: '-', until: '-' } : {}),
+                                },
+                            },
+                        ]);
+                    }
+                    // Nothing opened: the save went to the host's own dialog.
+                    expect(r.openedLinks).toEqual([]);
+                },
+                90_000,
+            );
+
+            it('says so when the host did not save the file', async () => {
+                let note = '';
+                const r = await withStrip({
+                    downloadFile: true,
+                    refuseDownload: true,
+                    interact: async (ctx) => {
+                        await pick(ctx, 'svg');
+                        await ctx.page.waitForTimeout(300);
+                        note = await ctx.frame.evaluate(
+                            () => document.querySelector('.strip-status')?.textContent ?? '',
+                        );
+                    },
+                });
+                expect(r.downloads).toHaveLength(1);
+                expect(note).toBe("The download didn't finish.");
+            }, 90_000);
+
+            it('carries the theme and the date window the reader chose, and the file matches', async () => {
+                // From is the baseline; the reader switches the theme and sets Until in the toolbar.
+                const lean = JSON.stringify({
+                    kind: 'nowline.preview',
+                    source: SOURCE,
+                    theme: 'light',
+                    now: '2026-07-05',
+                    from: '2026-07-06',
+                    locale: 'en-US',
+                });
+                const r = await withStrip({
+                    downloadFile: true,
+                    leanPayload: lean,
+                    interact: async (ctx) => {
+                        await ctx.frame.evaluate(() => {
+                            const click = (sel: string) =>
+                                (document.querySelector(sel) as HTMLElement).click();
+                            click('.more-toggle');
+                            click('.theme-toggle');
+                            click('.theme-opt[data-value="dark"]');
+                            click('.until-toggle');
+                            const day = Array.from(
+                                document.querySelectorAll<HTMLElement>('.cal-day'),
+                            ).find((b) => b.textContent === '31');
+                            day?.click();
+                        });
+                        await ctx.page.waitForTimeout(1500);
+                        await pick(ctx, 'pdf');
+                    },
+                });
+                const call = r.toolCalls[0];
+                expect(call?.arguments).toEqual({
+                    source: SOURCE,
+                    format: 'pdf',
+                    theme: 'dark',
+                    now: '2026-07-05',
+                    from: '2026-07-06',
+                    until: '2026-07-31',
+                });
+                // The file the host got is export_roadmap's for those options.
+                const direct = (await mcpClient.callTool({
+                    name: 'export_roadmap',
+                    arguments: { ...call?.arguments, delivery: 'inline' },
+                })) as { content: { resource?: { blob?: string } }[] };
+                expect(r.downloads[0]?.[0]?.data).toBe(direct.content[0]?.resource?.blob);
+                expect(r.downloads[0]?.[0]?.data?.length ?? 0).toBeGreaterThan(100);
+            }, 120_000);
+
+            it('says why when the roadmap cannot be exported, and sends the host nothing', async () => {
+                const broken = SOURCE.replace('after:a', 'after:nope');
+                let note = '';
+                const r = await withStrip({
+                    downloadFile: true,
+                    args: { source: broken, now: '2026-07-05' },
+                    leanPayload: JSON.stringify({
+                        kind: 'nowline.preview',
+                        source: broken,
+                        now: '2026-07-05',
+                        locale: 'en-US',
+                    }),
+                    interact: async (ctx) => {
+                        await ctx.frame.evaluate(() =>
+                            (
+                                document.querySelector('[data-action="download"]') as HTMLElement
+                            ).click(),
+                        );
+                        await ctx.frame.evaluate(() =>
+                            (document.querySelector('[data-format="svg"]') as HTMLElement).click(),
+                        );
+                        await ctx.page.waitForFunction(() => window.__toolCalls.length > 0, null, {
+                            timeout: 30_000,
+                        });
+                        await ctx.page.waitForTimeout(500);
+                        note = await ctx.frame.evaluate(
+                            () => document.querySelector('.strip-status')?.textContent ?? '',
+                        );
+                    },
+                });
+                expect(r.toolCalls).toHaveLength(1);
+                expect(r.downloads).toEqual([]);
+                expect(note).toMatch(/^Couldn't export: /);
+            }, 90_000);
+
+            it('opens the share link instead where the host does not save files', async () => {
+                const expected = STRIP_ACTIONS.find((a) => a.id === 'nowline')?.href ?? '';
+                const r = await withStrip({ press: 'download' });
+                const download = r.strip.items.find((i) => i.id === 'download');
+                expect(download?.href).toBe(expected);
+                expect(download?.text).toBe('\u2913 Download');
+                expect(r.openedLinks).toEqual([expected]);
+                expect(r.downloads).toEqual([]);
+                expect(r.toolCalls).toEqual([]);
+            }, 60_000);
+        });
 
         it('draws no strip when the result lists no actions', async () => {
             const r = await renderWidget({

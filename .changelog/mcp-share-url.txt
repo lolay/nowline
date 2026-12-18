@@ -1,3 +1,0 @@
-```release-note:added
-`nowline --mcp` and `npx @nowline/mcp` take `--share-url <url>`, and the config file a `share-url` key, to set where share links open: the `share_roadmap` link and the Nowline link under the in-chat preview. The value is an https URL template with `{text}` once, which becomes the encoded roadmap; the default is `https://free.nowline.io/open#text={text}`. The flag ranks above the key; a value with no `{text}`, two, or a non-https URL is refused at startup. `nowline --print-config effective` shows the key.
-```

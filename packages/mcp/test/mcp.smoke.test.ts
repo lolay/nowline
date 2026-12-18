@@ -2191,7 +2191,14 @@ for (const era of ERAS) {
                     const actions = parseStripActionsFromMeta(
                         result._meta as Record<string, unknown> | undefined,
                     );
-                    expect(actions.map((a) => a.id)).toEqual(['expand', 'nowline']);
+                    expect(actions.map((a) => a.id)).toEqual(['download', 'expand', 'nowline']);
+                    // The source saves under the roadmap's id, as the export tool names its files.
+                    const download = actions.find((a) => a.kind === 'download');
+                    const source = download?.kind === 'download' && download.formats.at(-1);
+                    expect(source).toMatchObject({
+                        id: 'nowline',
+                        fileName: expect.stringMatching(/\.nowline$/),
+                    });
                     // The share link holds the whole source: it must not cost model context.
                     expect(textBlocks(result).join('\n')).not.toContain('free.nowline.io');
                 } finally {

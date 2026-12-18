@@ -104,6 +104,33 @@ describe('resolveFonts — explicit flag', () => {
         ).rejects.toBeInstanceOf(FontResolveError);
     });
 
+    it('names the role and layer of a bad font value on FontResolveError', async () => {
+        const fs = mockFs({});
+        const base = {
+            fileExists: fs.fileExists,
+            readFileBytes: fs.readFileBytes,
+            platform: 'linux' as const,
+            isStdoutTty: true,
+        };
+        const origin = async (options: Parameters<typeof resolveFonts>[0]) => {
+            const err = await resolveFonts({ ...base, ...options }).catch((e: unknown) => e);
+            expect(err).toBeInstanceOf(FontResolveError);
+            return (err as FontResolveError).origin;
+        };
+        expect(await origin({ env: {}, fontSans: '/abs/Missing.ttf' })).toEqual({
+            role: 'sans',
+            source: 'flag',
+        });
+        expect(await origin({ env: { NOWLINE_FONT_MONO: '/abs/Missing.ttf' } })).toEqual({
+            role: 'mono',
+            source: 'env',
+        });
+        expect(await origin({ env: {}, rcFontSans: '/abs/Missing.ttf' })).toEqual({
+            role: 'sans',
+            source: 'rc',
+        });
+    });
+
     it('guards an explicit variable font: substitutes bundled and sets variableSubstituted', async () => {
         const sfPath = path.resolve('/abs/SF.ttf');
         const fs = mockFs({ [sfPath]: VF_TTF });

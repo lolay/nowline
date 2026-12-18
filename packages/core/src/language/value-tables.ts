@@ -326,9 +326,9 @@ export const UNIVERSAL_ENTITY_PROPS: readonly string[] = ['labels', 'link', 'sty
  * typos like `now:2026-01-25` on a `roadmap` line.
  *
  * Raw style props (`bg`, `fg`, ...) intentionally stay OUT of this map — they
- * are rejected as errors by `checkNoRawStyleProperties` and the unknown-
- * property check short-circuits on them so authors don't see a duplicate
- * diagnostic.
+ * are NL.E0804 (a warning, ignored) from `checkNoRawStyleProperties` and the
+ * unknown-property check short-circuits on them so authors don't see a
+ * duplicate diagnostic.
  */
 export const ENTITY_KNOWN_PROPS: Readonly<Record<string, readonly string[]>> = {
     // `owner:` and `status:` on the roadmap, a team, a wave, an anchor, a

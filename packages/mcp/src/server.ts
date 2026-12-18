@@ -68,6 +68,8 @@ import {
 import { EXAMPLES, type ExampleFile, REFERENCE_MAN_PAGE } from './generated/resources.js';
 import { MCP_VERSION } from './generated/version.js';
 import {
+    type McpOptionArguments,
+    type McpPageArguments,
     type McpPageOptions,
     type McpResolvedOptions,
     type McpWindow,
@@ -222,6 +224,25 @@ const FORMAT_EXT: Record<string, string> = {
     msproj: '.xml',
 };
 
+/** The MIME type each export format is delivered with (inline blocks and `export_roadmap_file`). */
+const EXPORT_MIME: Record<string, string> = {
+    svg: 'image/svg+xml',
+    pdf: 'application/pdf',
+    html: 'text/html',
+    mermaid: 'text/markdown',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    msproj: 'application/xml',
+    png: 'image/png',
+};
+
+function exportMimeType(format: string): string {
+    return EXPORT_MIME[format] ?? 'application/octet-stream';
+}
+
+/** The formats whose bytes are text: they ride in an embedded resource's `text`, the rest in `blob`. */
+const TEXT_EXPORT_FORMATS: ReadonlySet<string> = new Set(['svg', 'html', 'mermaid', 'msproj']);
+
 function formatExtension(format: string): string {
     return FORMAT_EXT[format] ?? `.${format}`;
 }
@@ -351,10 +372,12 @@ const INSTRUCTIONS_COMMON =
     'and re-render → 5. review returned layout `insights` (what reflowed) → 6. when uncertain, ' +
     'call `render_roadmap` with `review:true` for a final visual check. JSON in `convert_roadmap` is AST conversion only. ' +
     'Presenting output: default to `render_roadmap` (in-chat preview / inline image) — the primary presentation. ' +
-    'The in-chat preview is view-only (no download/export button). Use `export_roadmap` to produce a file. ';
+    "On MCP Apps hosts, point people at the preview's Download button: it lists PDF, PNG, SVG, PowerPoint, Excel, HTML, Mermaid, MS Project and the .nowline source, and the host shows its own save dialog (a host that can't save files opens the roadmap in the Nowline web app instead, where they can export). " +
+    'On hosts with no preview, use `export_roadmap` to produce a file. ';
 
 const LOCAL_INSTRUCTIONS =
     INSTRUCTIONS_COMMON +
+    "Render every `.nowline` file you write or are pointed at, by `path` (by `source` when the path is outside the server's roots). " +
     'Export files: binary formats (pdf, xlsx, pptx, png) are auto-saved to the configured folder — omit `delivery` ' +
     'and omit `output` to let the server save the file; never use `delivery:"inline"` for pdf/xlsx/pptx on Claude ' +
     'Desktop (the host cannot display inline documents, so nothing appears). For svg/html/mermaid exports, ' +
@@ -366,6 +389,7 @@ const LOCAL_INSTRUCTIONS =
 // Hosted mode (`--no-local-files`): the server has no filesystem to point at.
 const HOSTED_INSTRUCTIONS =
     INSTRUCTIONS_COMMON +
+    'Render every `.nowline` file you write or are given, by `source` (hosted mode has no `path`). ' +
     'Export files: every format comes back in the response (pdf, xlsx and pptx as embedded documents, png as an image). ' +
     'For svg/html/mermaid exports, present the returned text to the user as a downloadable artifact of the ' +
     'matching type (.svg / .html / .mermaid) so they can save it. ' +
@@ -432,6 +456,28 @@ export function shareMarkdownLink(title: string, url: string): string {
     );
     return `[Open "${text}" in Nowline](${href})`;
 }
+
+/** The id a roadmap's files are named with (`<id>.pdf`), `roadmap` when it declares none. */
+function roadmapIdOf(doc: Awaited<ReturnType<typeof buildDocument>>): string {
+    return (doc.parseResult.value as NowlineFile).roadmapDecl?.name ?? 'roadmap';
+}
+
+/** What an export reads: the roadmap and the options `export_roadmap` takes. */
+interface ExportRequest extends McpOptionArguments, McpPageArguments {
+    source?: string;
+    path?: string;
+    format: string;
+    from?: string;
+    until?: string;
+    split?: readonly string[];
+    scale?: number;
+    msprojStart?: string;
+}
+
+/** The export's bytes, or the tool result that refuses it. */
+type ExportRun =
+    | { ok: true; format: ExportFormat; bytes: Uint8Array; notices: string[]; roadmapId: string }
+    | { ok: false; response: ReturnType<typeof handleToolError> };
 
 export function createMcpServer(opts: McpServerOptions = {}): McpServer {
     const localFiles = opts.localFiles ?? true;
@@ -931,7 +977,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             description: toolDescriptionWithSyntax(
                 'Validate then render a .nowline roadmap to SVG or PNG (combined validate+render). ' +
                     'Returns structured diagnostics on error-severity input instead of a raw kernel error. ' +
-                    'On MCP Apps hosts the in-chat preview is view-only (no download/export button); use `export_roadmap` for files and the `share_roadmap` tool for an openable link.',
+                    "On MCP Apps hosts, the preview's Download button hands the file to the host (PDF, PNG, SVG, PowerPoint, Excel, HTML, Mermaid, MS Project or the .nowline source); use `export_roadmap` on hosts with no preview, and the `share_roadmap` tool for an openable link.",
             ),
             inputSchema: toolInput({
                 source: z.string().optional().describe('Inline .nowline source text.'),
@@ -1143,7 +1189,13 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                         ],
                         structuredContent: structured,
                         ...(appActive
-                            ? { _meta: previewResultMeta(previewPayload.source, share) }
+                            ? {
+                                  _meta: previewResultMeta(
+                                      previewPayload.source,
+                                      share,
+                                      roadmapIdOf(blocked.doc),
+                                  ),
+                              }
                             : {}),
                     };
                 } catch (err) {
@@ -1165,7 +1217,11 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                         ...reviewBlocks,
                     ],
                     structuredContent: structured,
-                    _meta: previewResultMeta(previewPayload.source, share),
+                    _meta: previewResultMeta(
+                        previewPayload.source,
+                        share,
+                        roadmapIdOf(blocked.doc),
+                    ),
                 };
             }
 
@@ -1216,6 +1272,114 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         'png',
     ] as const;
     type NonRenderFormat = (typeof EXPORT_FORMATS)[number];
+
+    /**
+     * Export the roadmap in `args` to one format: the pipeline `export_roadmap`
+     * and `export_roadmap_file` share, so the bytes are the same whichever
+     * tool asked. A refusal (bad option, diagnostics, a path outside the roots)
+     * comes back as the tool result to return.
+     */
+    const runExport = async (args: ExportRequest, roots: WorkspaceRoots): Promise<ExportRun> => {
+        // Only the filesystem touchpoints (reading the input, writing the
+        // output) map to structured NL.MCP.* errors; a kernel export fault
+        // bubbles unchanged so it is never mislabeled as a path/IO failure.
+        let options: SurfaceOptions;
+        let page: McpPageOptions;
+        let window: McpWindow;
+        let split: readonly Date[] | undefined;
+        let windowSources: WindowSources;
+        try {
+            const file = await configFile(roots);
+            ({ options } = resolveMcpOptions(args, undefined, file));
+            page = resolveMcpPageOptions(args.format, args, file);
+            const resolvedWindow = resolveMcpWindow(args.format, args, file);
+            const resolvedSplit = resolveMcpSplit(args.format, args, page, file);
+            window = resolvedWindow.window;
+            split = resolvedSplit.split;
+            windowSources = { ...resolvedWindow.sources, ...resolvedSplit.sources };
+        } catch (err) {
+            return { ok: false, response: handleToolError(err) };
+        }
+        let source: string;
+        let filePath: string;
+        let target: GuardedPath;
+        try {
+            ({ source, filePath, target } = await sourceAndPath(args, roots));
+        } catch (err) {
+            return { ok: false, response: handleToolError(err, args.path) };
+        }
+
+        const blocked = await diagnosticsErrorBlock(source, filePath);
+        if (!blocked.ok) return { ok: false, response: blocked.response };
+
+        const format: ExportFormat = args.format as NonRenderFormat;
+        const inputs: RenderInputs = {
+            sourcePath: target.abs,
+            today: options.today,
+            locale: 'en-US',
+            theme: options.theme,
+            nonWorking: options.nonWorking,
+            ...window,
+            pngScale: args.scale ?? MCP_PNG_SCALE,
+            pageSize: page.pageSize,
+            orientation: page.orientation,
+            margin: page.margin,
+            pages: page.pages,
+            minTextSize: page.minTextSize,
+            msprojStart: args.msprojStart,
+        };
+        if (format === 'png' || format === 'pdf') {
+            const result = await resolveFonts({ headless: true });
+            inputs.fonts = { sans: result.sans, mono: result.mono };
+        }
+        const host = createMcpHostEnv(target, localFiles);
+        let bytes: Uint8Array;
+        const notices: string[] = [];
+        try {
+            const stage = await stageMcpRoadmap(
+                blocked.doc,
+                source,
+                inputs,
+                host,
+                includePolicy(target),
+            );
+            // Accepted first even for a split: the kernel stages each piece
+            // without the root's include policy, so this stage is what
+            // enforces it (a refused include throws here).
+            const staged = acceptStagedRoadmap(stage, inputs);
+            if (split) {
+                bytes = await exportDocument(
+                    source,
+                    format,
+                    { ...inputs, split, onNotice: (message) => notices.push(message) },
+                    host,
+                );
+            } else {
+                const notice = cutsEverythingNotice(staged);
+                if (notice) notices.push(notice);
+                bytes = await exportStaged(staged, format, inputs, host);
+            }
+        } catch (err) {
+            const windowError = describeWindowError(err, windowSources);
+            if (windowError) {
+                return {
+                    ok: false,
+                    response: handleToolError(new InputRequiredError(windowError)),
+                };
+            }
+            if (!(err instanceof IncludeResolveError)) throw err;
+            return {
+                ok: false,
+                response: includeDiagnosticsResponse(
+                    blocked.doc,
+                    filePath,
+                    routedResolveDiagnosticsToMcp(err.diagnostics),
+                ),
+            };
+        }
+
+        return { ok: true, format, bytes, notices, roadmapId: roadmapIdOf(blocked.doc) };
+    };
 
     server.registerTool(
         'export_roadmap',
@@ -1331,103 +1495,14 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         async (args, ctx) => {
             const roots = await workspaceRoots(ctx);
             if (isInputRequiredResult(roots)) return roots;
-            // Only the filesystem touchpoints (reading the input, writing the
-            // output) map to structured NL.MCP.* errors; a kernel export fault
-            // bubbles unchanged so it is never mislabeled as a path/IO failure.
-            let options: SurfaceOptions;
-            let page: McpPageOptions;
-            let window: McpWindow;
-            let split: readonly Date[] | undefined;
-            let windowSources: WindowSources;
-            try {
-                const file = await configFile(roots);
-                ({ options } = resolveMcpOptions(args, undefined, file));
-                page = resolveMcpPageOptions(args.format, args, file);
-                const resolvedWindow = resolveMcpWindow(args.format, args, file);
-                const resolvedSplit = resolveMcpSplit(args.format, args, page, file);
-                window = resolvedWindow.window;
-                split = resolvedSplit.split;
-                windowSources = { ...resolvedWindow.sources, ...resolvedSplit.sources };
-            } catch (err) {
-                return handleToolError(err);
-            }
-            let source: string;
-            let filePath: string;
-            let target: GuardedPath;
-            try {
-                ({ source, filePath, target } = await sourceAndPath(args, roots));
-            } catch (err) {
-                return handleToolError(err, args.path);
-            }
+            const run = await runExport(args, roots);
+            if (!run.ok) return run.response;
+            const { format, bytes, notices, roadmapId } = run;
 
-            const blocked = await diagnosticsErrorBlock(source, filePath);
-            if (!blocked.ok) return blocked.response;
-
-            const format: ExportFormat = args.format as NonRenderFormat;
-            const inputs: RenderInputs = {
-                sourcePath: target.abs,
-                today: options.today,
-                locale: 'en-US',
-                theme: options.theme,
-                nonWorking: options.nonWorking,
-                ...window,
-                pngScale: args.scale ?? MCP_PNG_SCALE,
-                pageSize: page.pageSize,
-                orientation: page.orientation,
-                margin: page.margin,
-                pages: page.pages,
-                minTextSize: page.minTextSize,
-                msprojStart: args.msprojStart,
-            };
-            if (format === 'png' || format === 'pdf') {
-                const result = await resolveFonts({ headless: true });
-                inputs.fonts = { sans: result.sans, mono: result.mono };
-            }
-            const host = createMcpHostEnv(target, localFiles);
-            let bytes: Uint8Array;
-            const notices: string[] = [];
-            try {
-                const stage = await stageMcpRoadmap(
-                    blocked.doc,
-                    source,
-                    inputs,
-                    host,
-                    includePolicy(target),
-                );
-                // Accepted first even for a split: the kernel stages each piece
-                // without the root's include policy, so this stage is what
-                // enforces it (a refused include throws here).
-                const staged = acceptStagedRoadmap(stage, inputs);
-                if (split) {
-                    bytes = await exportDocument(
-                        source,
-                        format,
-                        { ...inputs, split, onNotice: (message) => notices.push(message) },
-                        host,
-                    );
-                } else {
-                    const notice = cutsEverythingNotice(staged);
-                    if (notice) notices.push(notice);
-                    bytes = await exportStaged(staged, format, inputs, host);
-                }
-            } catch (err) {
-                const windowError = describeWindowError(err, windowSources);
-                if (windowError) return handleToolError(new InputRequiredError(windowError));
-                if (!(err instanceof IncludeResolveError)) throw err;
-                return includeDiagnosticsResponse(
-                    blocked.doc,
-                    filePath,
-                    routedResolveDiagnosticsToMcp(err.diagnostics),
-                );
-            }
-
-            const BINARY_FORMATS = new Set<ExportFormat>(['png', 'pdf', 'xlsx', 'pptx']);
-            const isBinary = BINARY_FORMATS.has(format);
+            const isBinary = !TEXT_EXPORT_FORMATS.has(format);
 
             // Default filename: <roadmap-id>.<ext>, used when no output path is given.
             const ext = formatExtension(format);
-            const roadmapId =
-                (blocked.doc.parseResult.value as NowlineFile).roadmapDecl?.name ?? 'roadmap';
             const defaultFilename = `${roadmapId}${ext}`;
 
             // Resolve delivery mode.
@@ -1504,15 +1579,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                         ),
                     );
                 } else {
-                    const TEXT_MIME: Record<string, string> = {
-                        svg: 'image/svg+xml',
-                        html: 'text/html',
-                        mermaid: 'text/markdown',
-                        msproj: 'application/xml',
-                    };
                     const text = new TextDecoder('utf-8').decode(bytes);
-                    const mt = TEXT_MIME[format];
-                    contentBlocks.push({ type: 'text', text, ...(mt ? { mimeType: mt } : {}) });
+                    contentBlocks.push({ type: 'text', text, mimeType: exportMimeType(format) });
                 }
             }
 
@@ -1531,6 +1599,67 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             return {
                 content: contentBlocks,
                 structuredContent: structured,
+            };
+        },
+    );
+
+    // ---- export_roadmap_file -------------------------------------------------
+
+    // The preview's Download calls this and hands the result to the host with
+    // `ui/download-file` (specs/mcp.md § Download from the preview). Hidden from
+    // the model (`visibility: ["app"]`): an app call returns to the view, so the
+    // file's bytes never enter the model's context. Same inputs as the Free
+    // app's export: the source and a format, so it takes no path and writes no
+    // file, and the bytes are `export_roadmap`'s for the same source and options (one shared
+    // pipeline, `runExport`).
+    registerAppTool(
+        server,
+        'export_roadmap_file',
+        {
+            description:
+                'Export a .nowline roadmap to a format and return it as one embedded file, for the in-chat preview ' +
+                "to hand to the host's save dialog. Called by the preview's Download only: it is not for the model " +
+                '(use `export_roadmap`).',
+            // `{source, format}` alone is valid. The rest is the view the preview shows
+            // (theme, now-line, non-working days, window), with `export_roadmap`'s own
+            // names, values and checks, so a download matches the screen. No `path`:
+            // the hosted server reads no files.
+            inputSchema: z.strictObject({
+                source: z.string().describe('Inline .nowline source text.'),
+                format: z
+                    .enum(EXPORT_FORMATS)
+                    .describe(
+                        'Export format: svg, pdf, html, mermaid, xlsx, pptx, msproj, or png.',
+                    ),
+                now: nowSchema,
+                from: fromSchema,
+                until: untilSchema,
+                theme: themeSchema,
+                nonWorking: nonWorkingSchema,
+            }),
+            outputSchema: ExportOutputSchema,
+            annotations: readOnlyTool('Export Roadmap File'),
+            _meta: { ui: { visibility: ['app'] } },
+        },
+        async (args, ctx) => {
+            const roots = await workspaceRoots(ctx);
+            if (isInputRequiredResult(roots)) return roots;
+            const run = await runExport(args, roots);
+            if (!run.ok) return run.response;
+            const { format, bytes, notices, roadmapId } = run;
+            const fileName = `${roadmapId}${formatExtension(format)}`;
+            const mimeType = exportMimeType(format);
+            const uri = `file:///${fileName}`;
+            const resource = TEXT_EXPORT_FORMATS.has(format)
+                ? { uri, mimeType, text: new TextDecoder('utf-8').decode(bytes) }
+                : { uri, mimeType, blob: Buffer.from(bytes).toString('base64') };
+            return {
+                content: [{ type: 'resource' as const, resource }],
+                structuredContent: {
+                    format,
+                    bytes: bytes.byteLength,
+                    ...(notices.length > 0 ? { notices } : {}),
+                },
             };
         },
     );
@@ -1979,13 +2108,7 @@ function buildExportInlineContentBlocks(
     rootConfigured = false,
     localFiles = true,
 ): ContentBlock[] {
-    const mimeMap: Record<string, string> = {
-        png: 'image/png',
-        pdf: 'application/pdf',
-        xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    };
-    const mimeType = mimeMap[format] ?? 'application/octet-stream';
+    const mimeType = exportMimeType(format);
     const base64 = Buffer.from(bytes).toString('base64');
 
     // PNG renders inline as an image — no resource wrapper or share hint needed.

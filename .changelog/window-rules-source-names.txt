@@ -1,3 +1,0 @@
-```release-note:fixed
-A `--from`, `--until` or `--split` error caused by a value from the config file now names the config key (`config until`, `config from`, `config split`, `config pdf.page-size`) instead of the flag, including when the roadmap's start or end, or a content-sized page, makes the value invalid.
-```

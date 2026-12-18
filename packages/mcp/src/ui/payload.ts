@@ -13,6 +13,44 @@ export type StripSlot = 'start' | 'center' | 'end';
 export type StripDisplayMode = 'inline' | 'fullscreen' | 'pip';
 
 /**
+ * The files a Download action can offer. `nowline` is the source itself and
+ * needs no tool call; every other id is a format `export_roadmap_file` takes.
+ * A later result can list more here (and teach the tool the format) without a
+ * change to the strip.
+ */
+export const DOWNLOAD_FORMAT_IDS = [
+    'pdf',
+    'png',
+    'svg',
+    'pptx',
+    'xlsx',
+    'html',
+    'mermaid',
+    'msproj',
+    'nowline',
+] as const;
+
+export type DownloadFormatId = (typeof DOWNLOAD_FORMAT_IDS)[number];
+
+/** One row of the Download list. */
+export interface DownloadFormat {
+    id: DownloadFormatId;
+    label: string;
+    /**
+     * The file name the view saves a row it makes itself under (`nowline`, the
+     * source): the server names it from the roadmap's id, as it names the files
+     * the export tool returns, so the view applies no naming rule of its own.
+     */
+    fileName?: string;
+    /**
+     * Whether this format takes a `from` and `until` window. The server says
+     * (the formats that draw a date axis), so the view applies no format rule
+     * of its own: a format that doesn't take one is sent none.
+     */
+    window?: boolean;
+}
+
+/**
  * One thing the strip under the diagram offers, as the tool result lists it.
  * The strip draws what the result carries and nothing else, so a later result
  * can add an action (a download, a save) without a change to the view; an
@@ -34,6 +72,20 @@ export type StripAction =
           kind: 'display-mode';
           /** Shown only while the host offers this mode and the view isn't already in it. */
           mode: StripDisplayMode;
+      }
+    | {
+          id: string;
+          slot: StripSlot;
+          label: string;
+          kind: 'download';
+          /** The list the button opens, in order. */
+          formats: DownloadFormat[];
+          /**
+           * Where the button goes when the host takes no downloads: an absolute
+           * http(s) URL, opened through the host. Without it the action is
+           * hidden there.
+           */
+          href?: string;
       };
 
 /** Server-injected or per-call render inputs for the live preview. */
@@ -106,6 +158,75 @@ export function parseStripActionsFromMeta(
 const SLOTS: readonly string[] = ['start', 'center', 'end'];
 const MODES: readonly string[] = ['inline', 'fullscreen', 'pip'];
 
+/** The preview's render options, as far as a download reads them. */
+export interface DownloadView {
+    /** The diagram theme on screen (an `auto` theme already resolved). */
+    theme?: string;
+    /** The now-line: a date, a `Date`, `null` for hidden, `undefined` for today. */
+    today?: Date | string | null;
+    nonWorking?: 'hide' | 'show';
+    from?: Date;
+    until?: Date;
+}
+
+/** `YYYY-MM-DD` of `date` in its own (local) calendar. */
+function civilDate(date: Date): string {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
+ * The optional `export_roadmap_file` inputs that make the file match the
+ * preview: the theme, the now-line, the non-working display and, for a format
+ * that takes a window, its bounds. The names and value shapes are
+ * `export_roadmap`'s: a hidden now-line is `-`, and so is a bound with no date,
+ * so a `from:` or `until:` in the config file doesn't come back (the preview
+ * already drew with it, or without). A now-line that is today is today's date
+ * where the reader is, as the preview draws it, not the server's.
+ */
+export function exportViewArguments(
+    view: DownloadView,
+    format: DownloadFormat,
+    now: Date = new Date(),
+): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    if (view.theme) out.theme = view.theme;
+    if (view.today === null) out.now = '-';
+    // A `Date` is a UTC-midnight day, like the bounds; the preview never makes one.
+    else if (view.today instanceof Date) out.now = view.today.toISOString().slice(0, 10);
+    else out.now = typeof view.today === 'string' ? view.today : civilDate(now);
+    if (view.nonWorking) out.nonWorking = view.nonWorking;
+    if (format.window) {
+        const utc = (d: Date) => d.toISOString().slice(0, 10);
+        out.from = view.from ? utc(view.from) : '-';
+        out.until = view.until ? utc(view.until) : '-';
+    }
+    return out;
+}
+
+/** A file name with no path separator or character a host rewrites. */
+const SAFE_FILE_NAME = /^[^\\/:*?"<>|]{1,200}$/;
+
+/** The rows of a Download list the view knows; an unknown or malformed row is dropped. */
+function parseDownloadFormats(raw: unknown): DownloadFormat[] {
+    if (!Array.isArray(raw)) return [];
+    const out: DownloadFormat[] = [];
+    for (const entry of raw) {
+        if (typeof entry !== 'object' || entry === null) continue;
+        const f = entry as Record<string, unknown>;
+        if (typeof f.label !== 'string' || f.label === '') continue;
+        if (!(DOWNLOAD_FORMAT_IDS as readonly unknown[]).includes(f.id)) continue;
+        const fileName = typeof f.fileName === 'string' && SAFE_FILE_NAME.test(f.fileName);
+        out.push({
+            id: f.id as DownloadFormatId,
+            label: f.label,
+            ...(fileName ? { fileName: f.fileName as string } : {}),
+            ...(f.window === true ? { window: true } : {}),
+        });
+    }
+    return out;
+}
+
 /**
  * The strip actions a tool result carries, validated: an entry that is
  * malformed, of an unknown `kind`, or a link that isn't http(s) is dropped, so
@@ -128,6 +249,12 @@ export function parseStripActions(raw: unknown): StripAction[] {
             MODES.includes(a.mode)
         ) {
             out.push({ ...base, kind: 'display-mode', mode: a.mode as StripDisplayMode });
+        } else if (a.kind === 'download') {
+            const formats = parseDownloadFormats(a.formats);
+            if (formats.length === 0) continue;
+            const href =
+                typeof a.href === 'string' && /^https?:\/\//i.test(a.href) ? a.href : undefined;
+            out.push({ ...base, kind: 'download', formats, ...(href ? { href } : {}) });
         }
     }
     return out;

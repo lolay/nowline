@@ -11,6 +11,7 @@ const NEW_NAMES = [
     'create_roadmap',
     'delete_roadmap',
     'export_roadmap',
+    'export_roadmap_file',
     'get_capabilities',
     'get_examples',
     'get_reference',
@@ -39,7 +40,7 @@ describe.each(ERAS)('@nowline/mcp tool names (%s)', (era) => {
         await connected.close();
     });
 
-    it('lists exactly the 19 snake_case names, and no old name', async () => {
+    it('lists exactly the 20 snake_case names, and no old name', async () => {
         const { tools } = await connected.client.listTools();
         expect(tools.map((t) => t.name).sort()).toEqual([...NEW_NAMES].sort());
         expect(tools.some((t) => /^Deprecated/.test(t.description ?? ''))).toBe(false);
