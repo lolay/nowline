@@ -52,10 +52,12 @@ const initialize = {
 /** Runs the entry to completion and returns how it ended. */
 function runToExit(
     args: string[],
+    env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ code: number | null; stdout: string; stderr: string }> {
     return new Promise((resolve, reject) => {
         const child = spawn(process.execPath, [entry, ...args], {
             stdio: ['ignore', 'pipe', 'pipe'],
+            env,
         });
         let stdout = '';
         let stderr = '';
@@ -100,6 +102,35 @@ describeBuilt('npx @nowline/mcp flags (requires a build)', () => {
         expect(stderr).toMatch(
             /--share-url must contain \{text\} exactly once \(found 0\) \(got \)/,
         );
+    });
+
+    // `nowline --mcp` accepts the `=` form; the standalone entry once dropped it and served
+    // production links.
+    it.each([
+        ['http://app.example.test/open#text={text}', /--share-url must be an absolute https URL/],
+        ['https://app.example.test/open', /--share-url must contain \{text\} exactly once/],
+        ['', /--share-url must contain \{text\} exactly once \(found 0\) \(got \)/],
+    ])('--share-url=%j is refused at startup, not ignored', async (url, message) => {
+        const { code, stderr } = await runToExit([`--share-url=${url}`]);
+        expect(code).toBe(1);
+        expect(stderr).toMatch(message);
+    });
+
+    it('--share-url=<template> starts the server', async () => {
+        const reply = (await firstReply(
+            ['--share-url=https://app.example.test/open#text={text}'],
+            initialize,
+        )) as { result?: unknown };
+        expect(reply.result).toBeDefined();
+    });
+
+    it('NOWLINE_SHARE_URL is checked at startup and names the variable', async () => {
+        const { code, stderr } = await runToExit([], {
+            ...process.env,
+            NOWLINE_SHARE_URL: 'http://app.example.test/open#text={text}',
+        });
+        expect(code).toBe(1);
+        expect(stderr).toMatch(/NOWLINE_SHARE_URL must be an absolute https URL/);
     });
 
     it('--share-url <template> starts the server', async () => {

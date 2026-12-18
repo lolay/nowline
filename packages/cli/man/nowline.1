@@ -828,10 +828,14 @@ Default
 A value without one
 .Sy {text} ,
 with two, or that is not an absolute https URL once it is replaced exits 2.
-It ranks above the config key
+It ranks above
+.Ev NOWLINE_SHARE_URL
+and the config key
 .Sy share-url
 (not read with
 .Fl -no-local-files ) .
+The config key follows the first-file-wins lookup of the render keys, so a project's config file can point its links at its own app;
+this flag or the variable overrides it.
 A hosted deployment passes its own URL so its links open its own Free app.
 .It Fl -scope Ar scope
 Where
@@ -911,6 +915,20 @@ or
 .Sy true
 forces the bundled DejaVu pair, like
 .Fl -headless .
+.It Ev NOWLINE_SHARE_URL
+Where
+.Fl -mcp
+share links open, an https URL template with
+.Sy {text}
+once, checked as
+.Fl -share-url
+is.
+Ranks below
+.Fl -share-url ,
+above the
+.Sy share-url
+config key.
+A config file in the project can set that key, so this variable is how a person keeps their own server there.
 .It Ev CI
 .Sy true
 or

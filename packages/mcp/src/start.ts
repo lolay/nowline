@@ -13,7 +13,7 @@ import { MCP_VERSION } from './generated/version.js';
 import { createMcpHttpHandler } from './http.js';
 import { expandRootPath } from './root-path.js';
 import { createMcpServer, type McpServerOptions } from './server.js';
-import { checkShareUrlFlag, InvalidShareUrlError } from './share-url.js';
+import { InvalidShareUrlError, startupShareUrl } from './share-url.js';
 
 export { InvalidShareUrlError };
 
@@ -35,8 +35,8 @@ export interface StartMcpServerOptions {
     localFiles?: boolean;
     /**
      * `--share-url` as the user typed it: the URL template share links open (`{text}` once, https).
-     * Absent: the config file's `share-url`, else the production Free app. Rejects with
-     * {@link InvalidShareUrlError} before binding anything.
+     * Absent: `NOWLINE_SHARE_URL`, else the config file's `share-url`, else the production Free
+     * app. Rejects with {@link InvalidShareUrlError} before binding anything.
      */
     shareUrl?: string;
     /** `serverInfo.version`. Defaults to the @nowline/mcp package version. */
@@ -65,14 +65,19 @@ export function parsePort(raw: string): number {
     return port;
 }
 
-/** The {@link createMcpServer} options for a given `--root`, version, `--no-skills`, `--no-local-files` and `--share-url`. */
+/**
+ * The {@link createMcpServer} options for a given `--root`, version, `--no-skills`,
+ * `--no-local-files` and `--share-url` (else `NOWLINE_SHARE_URL`, read from `env`).
+ */
 export function mcpServerOptions(
     root: string | undefined,
     version?: string,
     skills?: boolean,
     localFiles?: boolean,
     shareUrl?: string,
+    env: Readonly<Record<string, string | undefined>> = process.env,
 ): McpServerOptions {
+    const startupShare = startupShareUrl(shareUrl, env);
     // Expand mcpb tokens (${HOME}, ~, env vars) so a literal default from the
     // .mcpb directory picker resolves to a real path.
     const allowedRoot = expandRootPath(root);
@@ -82,7 +87,7 @@ export function mcpServerOptions(
         version: version ?? MCP_VERSION,
         ...(skills === false ? { skills: false } : {}),
         ...(localFiles === false ? { localFiles: false } : {}),
-        ...(shareUrl !== undefined ? { shareUrl: checkShareUrlFlag(shareUrl) } : {}),
+        ...(startupShare !== undefined ? { shareUrl: startupShare } : {}),
     };
 }
 

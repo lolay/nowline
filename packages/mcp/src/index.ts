@@ -8,6 +8,7 @@
 //
 // Usage:
 //   npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills] [--no-local-files] [--share-url <url>] [--version]
+// The environment variable NOWLINE_SHARE_URL sets the share URL below --share-url.
 //
 // Spec: specs/mcp.md.
 
@@ -44,6 +45,10 @@ function parseArgs(argv: string[]): {
             // A missing value (the end, or another flag next) is an empty one, which startup
             // refuses: a typo'd deploy command must not quietly serve production links.
             shareUrl = i + 1 < args.length && !args[i + 1].startsWith('--') ? args[++i] : '';
+        } else if (args[i].startsWith('--share-url=')) {
+            // `nowline --mcp` (Node's parseArgs) takes this form, so this entry must too: an
+            // ignored flag would serve production links, which the case above refuses to do.
+            shareUrl = args[i].slice('--share-url='.length);
         } else if (args[i] === '-h' || args[i] === '--help') {
             help = true;
         } else if (args[i] === '--version' || args[i] === '-v') {
@@ -79,8 +84,9 @@ if (help) {
             '                  every export returned inline, no Agent Skill.',
             '  --share-url <url>',
             '                  Where share links open: an https URL template with {text}',
-            '                  once, which becomes the encoded roadmap. Ranks above the',
-            "                  config file's share-url key. Defaults to",
+            '                  once, which becomes the encoded roadmap. Also --share-url=<url>.',
+            "                  Order: this flag, NOWLINE_SHARE_URL, the config file's",
+            '                  share-url key. Defaults to',
             '                  https://free.nowline.io/open#text={text}.',
             '  --version, -v   Print version and exit.',
             '  --help, -h      Show this help.',

@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:986acf48e9e7e9303158f009aecff2df9da9007e0f875f754a6d366713ffcdf0
+.\" translated-from: nowline.1 sha256:85f5f502a25cb151eb64a2ebd030bd03640bf53823d16533e67570160ee75bbe
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -871,10 +871,14 @@ Une valeur sans
 avec deux
 .Sy {text} ,
 ou qui n'est pas une URL https absolue une fois remplacé termine avec le code 2.
-Elle prime sur la clé de configuration
+Elle prime sur
+.Ev NOWLINE_SHARE_URL
+et sur la clé de configuration
 .Sy share-url
 (non lue avec
 .Fl -no-local-files ) .
+La clé de configuration suit la recherche « premier fichier trouvé » des clés de rendu, si bien que le fichier de configuration d'un projet peut diriger ses liens vers sa propre application\ ;
+cette option ou la variable la remplace.
 Un déploiement hébergé passe sa propre URL, pour que ses liens ouvrent sa propre application Free.
 .It Fl -scope Ar portée
 Où
@@ -956,6 +960,18 @@ ou
 .Sy true
 force la paire DejaVu intégrée, comme
 .Fl -headless .
+.It Ev NOWLINE_SHARE_URL
+Modèle d'URL https contenant
+.Sy {text}
+une fois, vérifié comme
+.Fl -share-url ,
+qui indique où s'ouvrent les liens de partage de
+.Fl -mcp .
+Elle passe après
+.Fl -share-url
+et avant la clé de configuration
+.Sy share-url .
+Le fichier de configuration d'un projet peut définir cette clé\ ; cette variable permet donc de garder son propre serveur dans un tel projet.
 .It Ev CI
 .Sy true
 ou

@@ -59,8 +59,10 @@ export {
 export {
     DEFAULT_SHARE_URL,
     parseShareUrl,
+    SHARE_URL_ENV,
     SHARE_URL_PLACEHOLDER,
     SHARE_URL_SPEC,
+    shareUrlFromEnv,
 } from './share-url.js';
 export {
     ASSET_ROOT_SPEC,

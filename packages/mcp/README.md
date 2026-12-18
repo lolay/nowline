@@ -18,7 +18,7 @@ npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills] [--no-local-files] [
 | `--port <N>` | Serve Streamable HTTP on `127.0.0.1:<N>` instead of stdio. |
 | `--no-skills` | Don't serve the `roadmap` Agent Skill through the MCP Skills extension. |
 | `--no-local-files` | Hosted mode: no file tools, no `path` or `output` arguments, every export returned inline, and no Agent Skill. The hosted Nowline server runs this way ([`specs/mcp.md`](../../specs/mcp.md#hosted-mode)). |
-| `--share-url <url>` | Where share links open: the `share_roadmap` link and the preview's Nowline link. An https URL template with `{text}` once, which becomes the encoded roadmap; default `https://free.nowline.io/open#text={text}`. Ranks above the `share-url` config key (not read in hosted mode). |
+| `--share-url <url>` | Where share links open: the `share_roadmap` link and the preview's Nowline link. An https URL template with `{text}` once, which becomes the encoded roadmap; default `https://free.nowline.io/open#text={text}`. Ranks above the `NOWLINE_SHARE_URL` environment variable (same template, checked the same way) and the `share-url` config key (not read in hosted mode). |
 | `--version`, `--help` | Print the version, or the usage. |
 
 `nowline --mcp` is the same server from the `nowline` CLI, with the same flags. To register it with an agent, run `nowline --mcp-install`, or install the [Nowline plugin](../../plugins/nowline/README.md). The Claude Desktop extension, the plugin and the MCP registry list the server as **Nowline Local**; its id, `io.nowline/nowline`, is unchanged.
