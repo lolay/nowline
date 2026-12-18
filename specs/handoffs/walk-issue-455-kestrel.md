@@ -2,7 +2,7 @@
 
 Source: lolay/nowline#455 (seven asks), evaluated against main at 165fb62
 Order: the four visual asks together (they share one before/after), then the split notice, per-lane pages, docs last (it absorbs the others' outcomes)
-Status: 1 of 7 recorded; next t2
+Status: 2 of 7 recorded; next t3
 
 Evidence gathered before the walk (scratch, not committed):
 - Before/after (mockup) of `examples/sizing.nowline` at `--page-size google --margin title-only` under a simulated deck title: today's slide vs. no canvas background (t1), no header card (t2), the attribution moved into the lane-label column with the band dropped (t3), and `--margin 80.1pt,9pt,22pt` (t4). The frame grows about 22 % wider (about 16 % from t3, 5 % from t4). The mockup doesn't narrow the label column, which t2 would also do.
@@ -20,7 +20,8 @@ Note: show a before/after visual with every remaining item that has one
 ## t2 Drop the header card (#455 ask 2)
 Kind: decision
 Rec: `header-position: none`, a third value of the existing roadmap-only style key: no card, label column sized by the lane tabs. Breaks paged-export D6's "a slide taken out alone says which roadmap", by the author's choice. Alternative: a `--no-header` render flag (deck-only, but five surfaces).
-Outcome: pending
+Outcome: decided: an empty title (`roadmap id ""`) draws no header card
+Note: not `header-position: none` and not a `-` sentinel; a missing title keeps falling back to the id as everywhere else. Today `""` parses but draws an empty 114 px card; the fix: an empty title with no author, owner, logo or link draws no card and the label column narrows to the lane tabs
 
 ## t3 The attribution band shrinks the fit (#455 ask 7)
 Kind: decision
