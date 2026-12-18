@@ -95,7 +95,7 @@ describe('RenderInputs.pageBreak makes pages', () => {
     it('says so once, counting the forced slides, and no longer claims one slide would keep the text', async () => {
         const plain = await deck('partner-multi.nowline', 'pptx');
         expect(plain.notices).toEqual([
-            'pptx: split into 2 slides to keep labels at 8 pt; --min-text-size 5 keeps one slide',
+            'pptx: split into 2 slides to keep labels at 8 pt; --min-text-size 6 keeps one slide',
         ]);
         const broken = await deck('partner-multi.nowline', 'pptx', {
             pageBreak: ['docs', 'support'],
@@ -160,7 +160,9 @@ describe('RenderInputs.pageBreak makes pages', () => {
             pageBreak: ['integration'],
         });
         expect(slides(plain.bytes)).toHaveLength(6);
-        expect(slides(broken.bytes)).toHaveLength(7);
+        // The mark no longer takes a band of height, so the same slides hold the
+        // lane's rows: the forced cut moves where the lane starts, not the count.
+        expect(slides(broken.bytes)).toHaveLength(6);
         // Without the break the first of the lane's slides still carries the lane above it.
         expect(onboardingOn(startOf(slides(plain.bytes)))).toBe(true);
         // With it, the lane's first slide holds none of the previous lane's items.
