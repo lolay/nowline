@@ -175,6 +175,23 @@ describeBuilt('--until (requires `pnpm build`)', () => {
         expect(r.out).toBeUndefined();
     });
 
+    it('names the config file for a date before the roadmap start that came from it', async () => {
+        const r = await run(['-o', 'x.svg'], { config: 'until: 2026-01-01\n' });
+        expect(r.exitCode).toBe(2);
+        expect(r.stderr).toContain(
+            "nowline: config until 2026-01-01 is before the roadmap's start, 2026-03-02",
+        );
+        expect(r.stderr).not.toContain('--until');
+        expect(r.out).toBeUndefined();
+        // A flag over the config value is named as the flag.
+        const flag = await run(['--until', '2025-12-01', '-o', 'x.svg'], {
+            config: 'until: 2026-01-01\n',
+        });
+        expect(flag.stderr).toContain(
+            "nowline: --until 2025-12-01 is before the roadmap's start, 2026-03-02",
+        );
+    });
+
     it('says so, and still exits 0 under --strict, when the cutoff is before every item', async () => {
         const r = await run(['--until', '2026-03-10', '--strict', '-o', 'x.svg'], {
             source: LATE_ONLY,

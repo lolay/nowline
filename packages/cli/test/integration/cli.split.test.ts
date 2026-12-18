@@ -294,7 +294,23 @@ describeBuilt('--split (requires `pnpm build`)', () => {
             });
             expect(config.exitCode).toBe(2);
             expect(config.stderr).toContain(
-                'nowline: --split needs a fixed page size, not --page-size content.',
+                `nowline: --split needs a fixed page size, not config ${format}.page-size content.`,
+            );
+            // Both from the config file: each is named as it was set.
+            const both = await run(['-f', format, '-o', `r.${format}`], {
+                config: `split: "${THREE}"\n${format}:\n  page-size: content\n`,
+            });
+            expect(both.exitCode).toBe(2);
+            expect(both.stderr).toContain(
+                `nowline: config split needs a fixed page size, not config ${format}.page-size content.`,
+            );
+            // A config split with a flag page size names the split's source only.
+            const split = await run(['--page-size', 'content', '-f', format, '-o', `r.${format}`], {
+                config: `split: "${THREE}"\n`,
+            });
+            expect(split.exitCode).toBe(2);
+            expect(split.stderr).toContain(
+                'nowline: config split needs a fixed page size, not --page-size content.',
             );
             // Without a split, a content page is as it always was.
             const alone = await run(['--page-size', 'content', '-f', format, '-o', `r.${format}`]);
@@ -314,6 +330,19 @@ describeBuilt('--split (requires `pnpm build`)', () => {
             "nowline: --split 2020-05-01 is on or before the roadmap's start, 2027-03-01",
         );
         expect(after.out).toBeUndefined();
+    });
+
+    it('names the config file for a date outside the roadmap that came from it', async () => {
+        const after = await run(['-f', 'pdf', '-o', 'r.pdf'], { config: 'split: 2029-05-01\n' });
+        expect(after.exitCode).toBe(2);
+        expect(after.stderr).toMatch(
+            /nowline: config split 2029-05-01 is after the roadmap's end, \d{4}-\d{2}-\d{2}/,
+        );
+        const before = await run(['-f', 'pdf', '-o', 'r.pdf'], { config: 'split: 2020-05-01\n' });
+        expect(before.exitCode).toBe(2);
+        expect(before.stderr).toContain(
+            "nowline: config split 2020-05-01 is on or before the roadmap's start, 2027-03-01",
+        );
     });
 
     it('says so, and still exits 0, for a piece that holds no items', async () => {

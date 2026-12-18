@@ -8,8 +8,9 @@
 // it, naming each value by where it came from (`--until`, `config until`, a
 // setting, an Action input), which the caller passes as {@link WindowSources}.
 //
-// This file is browser-safe: it imports nothing from `node:`, so a surface
-// that must stay browser-safe can reach it without the config loader.
+// This file is browser-safe: it imports nothing from `node:`, and the export
+// kernel reaches it through the `@nowline/config/window-rules` subpath so its
+// own entry stays browser-safe too.
 
 import {
     CutoffBeforeStartError,

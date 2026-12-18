@@ -196,6 +196,9 @@ importers:
 
   packages/export:
     dependencies:
+      '@nowline/config':
+        specifier: workspace:*
+        version: link:../config
       '@nowline/core':
         specifier: workspace:*
         version: link:../core
