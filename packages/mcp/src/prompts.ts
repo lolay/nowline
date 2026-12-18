@@ -104,7 +104,7 @@ export function registerPrompts(server: McpServer): void {
                         role: 'user',
                         content: {
                             type: 'text',
-                            text: `Fix all validation errors in the following .nowline source. Each diagnostic code (NL.E####) identifies the exact rule violation — consult the DSL reference above to understand the rule and apply the correct fix. After fixing, call the \`validate\` tool to confirm there are no remaining errors.${diagSection}\n\nSource:\n\`\`\`nowline\n${source}\n\`\`\`\n\nReturn the corrected .nowline source text.`,
+                            text: `Fix all validation errors in the following .nowline source. Each diagnostic code (NL.E####) identifies the exact rule violation — consult the DSL reference above to understand the rule and apply the correct fix. After fixing, call the \`validate_roadmap\` tool to confirm there are no remaining errors.${diagSection}\n\nSource:\n\`\`\`nowline\n${source}\n\`\`\`\n\nReturn the corrected .nowline source text.`,
                         },
                     },
                 ],
@@ -152,7 +152,7 @@ export function registerPrompts(server: McpServer): void {
                         role: 'user',
                         content: {
                             type: 'text',
-                            text: `Using the conversion guide and the Nowline DSL reference above, convert the following source content into a valid .nowline roadmap.\n\n${formatHint}\n\nSource content:\n\`\`\`\n${source}\n\`\`\`\n\nReturn only the .nowline source text. After generating it, call the \`validate\` tool to confirm there are no errors.`,
+                            text: `Using the conversion guide and the Nowline DSL reference above, convert the following source content into a valid .nowline roadmap.\n\n${formatHint}\n\nSource content:\n\`\`\`\n${source}\n\`\`\`\n\nReturn only the .nowline source text. After generating it, call the \`validate_roadmap\` tool to confirm there are no errors.`,
                         },
                     },
                 ],
