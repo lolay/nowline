@@ -2,7 +2,7 @@
 
 Source: lolay/nowline#455 (seven asks), evaluated against main at 165fb62
 Order: the four visual asks together (they share one before/after), then the split notice, per-lane pages, docs last (it absorbs the others' outcomes)
-Status: 0 of 7 recorded; next t1
+Status: 1 of 7 recorded; next t2
 
 Evidence gathered before the walk (scratch, not committed):
 - Before/after (mockup) of `examples/sizing.nowline` at `--page-size google --margin title-only` under a simulated deck title: today's slide vs. no canvas background (t1), no header card (t2), the attribution moved into the lane-label column with the band dropped (t3), and `--margin 80.1pt,9pt,22pt` (t4). The frame grows about 22 % wider (about 16 % from t3, 5 % from t4). The mockup doesn't narrow the label column, which t2 would also do.
@@ -14,7 +14,8 @@ Evidence gathered before the walk (scratch, not committed):
 ## t1 Leave the canvas background out (#455 ask 1)
 Kind: decision
 Rec: a render flag, `--background none`, in @nowline/config: the renderer omits the full-canvas rect, so svg and png come out transparent and pptx writes no `p:bg` and no `background` shape (the translator keys both off that rect). Theme colors otherwise unchanged.
-Outcome: pending
+Outcome: decided: `--background none` render flag for svg, png and pptx
+Note: show a before/after visual with every remaining item that has one
 
 ## t2 Drop the header card (#455 ask 2)
 Kind: decision
