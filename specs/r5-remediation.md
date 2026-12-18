@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-18 03:53 UTC. Every step built: PRs 1, 2, 3, 4, 9, 11, 12, 14 merged by root (PR 4 on the Owner's grant), PR 13 by the Owner; PRs 5, 6, 7, 8 and 10 merge-ready and held for the Owner. Sitting S1 (the close) open: https://claude.ai/artifact/2UzS2WEdYuCaU5tEwHTNRG. Owner: needed, sitting S1: 4 decisions, 5 merges.
+Status: running, 2026-12-18 04:05 UTC. Walk done (C1, C2, C5, C6 answered). PRs 1, 2, 3, 4, 9, 11, 12, 14 merged by root, PR 13 by the Owner; PRs 5, 6, 7, 8 and 10 merge-ready, waiting on the S1 page's merge steps M3 to M12: https://claude.ai/artifact/2UzS2WEdYuCaU5tEwHTNRG. Then the fold and the closing PR. Owner: needed, sitting S1: 5 merges, 2 live checks.
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -185,8 +185,8 @@ Note: Answer: "a".
 ### C6 Confirm the drivers' and the root's calls as a set
 Kind: decision
 Rec: (a) confirm D2 to D16 as logged, each reversible with its undo in the Decision log (the split of PR 11, archiving drivers whose PRs wait on you, PR 4's shared predicate, PR 10 tagging `split` to pdf and pptx only, PR 7's `locale`, deferring the main review to r6, and the rest) (b) name the ones to change
-Outcome: pending
-Note:
+Outcome: decided: (a) confirm D2 to D16 as logged
+Note: Answer: "a".
 
 ### C2 Let child sessions call `send_message` without a prompt
 Kind: decision
