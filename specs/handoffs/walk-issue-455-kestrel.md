@@ -2,7 +2,7 @@
 
 Source: lolay/nowline#455 (seven asks), evaluated against main at 165fb62
 Order: the four visual asks together (they share one before/after), then the split notice, per-lane pages, docs last (it absorbs the others' outcomes)
-Status: 6 of 7 recorded; next t7
+Status: 7 of 7 recorded; at End
 
 Evidence gathered before the walk (scratch, not committed):
 - Before/after (mockup) of `examples/sizing.nowline` at `--page-size google --margin title-only` under a simulated deck title: today's slide vs. no canvas background (t1), no header card (t2), the attribution moved into the lane-label column with the band dropped (t3), and `--margin 80.1pt,9pt,22pt` (t4). The frame grows about 22 % wider (about 16 % from t3, 5 % from t4). The mockup doesn't narrow the label column, which t2 would also do.
@@ -49,4 +49,5 @@ Note: the Owner rejected all-or-nothing `--pages swimlane` (people want to choos
 ## t7 Document the deck recipe (#455 ask 4)
 Kind: decision
 Rec: accept, in `plugins/nowline/skills/roadmap/references/conversions.md` and `packages/export-pptx/README.md` (fixing its stale lines), with whatever t1 to t6 add.
-Outcome: pending
+Outcome: decided: flag docs land with each feature; plus a 4-line deck recipe in packages/export-pptx/README.md and one sentence in plugins/nowline/skills/roadmap/SKILL.md § 4, as the last step
+Note: not conversions.md (it covers converting into Nowline). The recipe covers what per-flag docs can't: the combination (google or widescreen, title-only, `--background none`, empty title, `--page-break`) and the import step (Slides' File > Import slides, not paste; the paste-as-image claim is the reporter's, cite it as such). Also fix the README's stale lines (says one slide; says shadows, links, icons and logos come later).
