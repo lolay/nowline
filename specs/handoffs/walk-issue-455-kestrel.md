@@ -2,7 +2,7 @@
 
 Source: lolay/nowline#455 (seven asks), evaluated against main at 165fb62
 Order: the four visual asks together (they share one before/after), then the split notice, per-lane pages, docs last (it absorbs the others' outcomes)
-Status: 2 of 7 recorded; next t3
+Status: 3 of 7 recorded; next t4
 
 Evidence gathered before the walk (scratch, not committed):
 - Before/after (mockup) of `examples/sizing.nowline` at `--page-size google --margin title-only` under a simulated deck title: today's slide vs. no canvas background (t1), no header card (t2), the attribution moved into the lane-label column with the band dropped (t3), and `--margin 80.1pt,9pt,22pt` (t4). The frame grows about 22 % wider (about 16 % from t3, 5 % from t4). The mockup doesn't narrow the label column, which t2 would also do.
@@ -26,7 +26,8 @@ Note: not `header-position: none` and not a `-` sentinel; a missing title keeps 
 ## t3 The attribution band shrinks the fit (#455 ask 7)
 Kind: decision
 Rec: a layout option the kernel sets for fixed pages (pdf, pptx): the mark goes to the bottom of the lane-label column when it has room, else today's band. SVG, PNG and content-sized pages keep today's bytes; pptx and pdf hashes move.
-Outcome: pending
+Outcome: decided: roadmap-only style key `attribution-position: auto|swimlane|header|bottom`, every format, default `auto`
+Note: the Owner wants control but no `none`, a little friction to remove nowline (use `bottom` and crop). `auto` takes the first of swimlane, header, bottom with room; `swimlane` is the bottom of the lane-label column under the last lane's tab (each page's last lane when paged); `header` is the empty top-left cell under an empty title, else inside the card's bottom-right, growing it a row if needed; `bottom` is today's band. An explicit slot with no room falls back to `bottom` with an info notice. Every fixture's render, snapshot, gallery and determinism hash moves. Flag override (`--attribution-position`, like `--non-working`) deferred; revisit when someone needs one roadmap rendered two ways. Also fix rendering.md § Roadmap Header's stale attribution line.
 
 ## t4 `title-only` side and bottom margins (#455 ask 6)
 Kind: decision
