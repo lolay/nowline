@@ -535,6 +535,26 @@ describe('mountPreview', () => {
         handle.dispose();
     });
 
+    it('keeps the scroll position when a fit-width diagram only grows taller', () => {
+        // Wheel scrolling does not count as taking manual control, so a
+        // re-fit must not jump a reader back to the top on every edit.
+        const TALL_SVG =
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 2400"><rect width="800" height="2400"/></svg>';
+        const TALLER_SVG =
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 2600"><rect width="800" height="2600"/></svg>';
+        const root = mountRoot();
+        const handle = mountPreview(root, { initialFit: 'fitWidth' });
+        stubViewportDims(root, 600, 400);
+        handle.setSvg(TALL_SVG);
+        const viewport = root.querySelector<HTMLElement>('.viewport')!;
+        viewport.scrollTop = 500;
+
+        handle.setSvg(TALLER_SVG);
+        expect(handle.getZoom()).toBeCloseTo(600 / 800, 5);
+        expect(viewport.scrollTop).toBe(500);
+        handle.dispose();
+    });
+
     it('keeps a manual zoom when a later SVG has a different size', () => {
         const root = mountRoot();
         const handle = mountPreview(root, { initialFit: 'fitWidth' });
