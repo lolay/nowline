@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-18 01:46 UTC. Merged: PRs 1, 2, 3, 9, 11, 12, 14 by root, PR 13 by the Owner. PR 4 (#456) green, waiting on its driver's report; PR 5's driver started 01:43, pending a runner. Next: PR 10, then 6, 8 and 7 (last: the outside draft #454 edits its file). Owner: not needed, next sitting S1 (the close).
+Status: running, 2026-12-18 01:57 UTC. Merged: PRs 1, 2, 3, 9, 11, 12, 14 by root, PR 13 by the Owner. PR 4 (#456) merge-ready, but the root's merge was denied by the session's auto-mode classifier, so it waits for the Owner (C4, Deviation 8). PRs 5 and 10 building; then 6, 8 and 7. Owner: needed, to merge #456 or allow the root's merges (C4).
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -100,13 +100,13 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 1 | [#441](https://github.com/lolay/nowline/pull/441) | `feature/m1-windowed-snapshots` | `main` | m1.s1 | `[check]` | merged by root, `023ebde` | session_01U87if5g4XCHxtbYcUMXAyN, archived |
 | 2 | [#443](https://github.com/lolay/nowline/pull/443) | `feature/m2-right-cut-fixes` | `main` (was PR 1's branch) | m2.s1-s2 | `[check]` | merged by root, `06294bd` | session_01U87if8UfzhAspxcxEQswCb, archived |
 | 3 | - | `feature/m3-pptx-paint-and-clip` | `main` (PR 1 merged before it started) | m3.s1-s2 | `[check]` | merged by root, `42c8a01` | session_01U87if6Pj2zyg3Lf9kjTpHf, archived |
-| 4 | [#456](https://github.com/lolay/nowline/pull/456) | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | draft, green; waiting on its driver's report | session_01U87if4nC6BnMKVmn68CrCs |
+| 4 | [#456](https://github.com/lolay/nowline/pull/456) | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if4nC6BnMKVmn68CrCs |
 | 5 | - | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | - | session_01U87if7syvVTbDmdq5Pt99Q |
 | 6 | - | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | - | |
 | 7 | - | `feature/m7-mcp-preview-remount` | `main` | m7.s1 | `[check]` | - | |
 | 8 | - | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | - | |
 | 9 | [#450](https://github.com/lolay/nowline/pull/450) | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | merged by root, `5f88ce1` | session_01U87if799DvArVaaRwKpoZg, archived |
-| 10 | - | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | - | |
+| 10 | - | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | - | session_01U87if7hPCoqtqKiog7PrD4 |
 | 11 | [#442](https://github.com/lolay/nowline/pull/442) | `feature/m11-window-rules` | `main` | m11.s1 | `[check]` | merged by root, `8a0773d` | session_01U87if6amZ6PbtSLgsEKwLP, archived (D7) |
 | 12 | [#451](https://github.com/lolay/nowline/pull/451) | `feature/m12-action-fixes` | `main` (PR 11 merged first) | m12.s1-s3 | `[check]` | merged by root, `67e92ab` | session_01U87if7xfTZPuLEzZYgxrTT, archived |
 | 13 | [#444](https://github.com/lolay/nowline/pull/444) | `feature/m11b-kernel-cli` | `main` (was PR 11's branch) | m11.s2 | `[check]`, floor: package files | merged, `165fb62` (by the Owner, C3) | root (D7) |
@@ -136,6 +136,8 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 - **D9, reversible (PR 9's driver): calls in PR 9.** A new W1101 message variant, `milestone-declared-later`, since the existing text is wrong for a milestone owner; a dated milestone with an `after:` is not warned, as layout never reads it; `@nowline/core/internal` exports `ignoredMilestoneAfterIds`. Undo: fold the variant into `floating-milestone`; drop the `isFloatingMilestone` early return in `evaluateFloatingReferences`. PR 9.
 - **D10, reversible (PR 12's driver): calls in PR 12.** The `include-root` refusal lives in `parseInputs`; the Action reuses config's wording through `checkWindowFormat` and `describeWindowViolation`, not only the lists; `theme`, `non-working` and `now` take `--name=value` too. Undo: call `checkMarkdownInputs` from `runMarkdownMode`; use the lists with the old text. PR 12. Follow-ups it recommends: how `asset-root` meets `logo:` paths in the CLI (a `../logo.svg` under a set `asset-root` is refused as escaping it); scanning the free-form `args` input for `--include-root`.
 
+- **D11, reversible (PR 4's driver): calls in PR 4.** The skip is one shared predicate, `isIgnoredRawStyleProp` in `raw-style.ts`, which also emits E0804, so the warning and the skip can't drift; the plan's `bg:#12` example is a lexer error that never reaches a value check, so the tests use `bg:nope`; one sentence in `specs/dsl.md` says raw keys warn and their values aren't checked. Undo: inline the condition at the two call sites in `property-values.ts`. PR 4. Follow-up it recommends: `specs/dsl.md`'s wave-banned-key table still calls raw style properties an error.
+
 ## Deviations
 
 1. **env: the playbook isn't installed in the root's container.** Plan: `personal-plan-orchestrate`. Reality: as in the render-from run, the root reads it from `GaryRudolph/public` cloned read-only (`plugins/personal/skills/personal-plan-orchestrate`). The plugin isn't loaded, so `personal:plan-worker` and its guards don't exist: workers run as `general-purpose` subagents with the tier's model, and each brief's Limits carry the guard's rules. Drivers read the briefs from the same clone.
@@ -145,6 +147,7 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 5. **env: the root's worker restarted three times** (about 09:22 to 15:49, 16:20 to 17:50 and 17:52 to 19:17 UTC, and several shorter ones after). Each restart lost the wait in progress and nothing else: the file and the branches were pushed. Drivers kept working meanwhile.
 6. **PR 11 split into PRs 11, 13 and 14** (D2), as the walk's note foresaw. Rows 13 and 14 sit after PR 12 in the table, which is their merge order.
 7. **env: a worktree under `/tmp` fails one CLI test.** `packages/cli/test/commands/render-asset-root.test.ts` ("resolves a relative --asset-root against the working directory") fails with ENOENT when the checkout sits under the scratchpad in `/tmp`, on `main` as well, and passes from `/workspace`; CI is green. Did: the root's restack worktree for PR 14 moved to `/workspace/wt-446`. Root worktrees go under `/workspace` from here.
+8. **env: the root's merge of PR 4 was denied.** Plan: the root merges what the gate clears (D1). Reality: at 01:55 UTC the gate cleared #456, and the session's auto-mode permission classifier denied the `merge_gate.py --merge` call. A denied call is a no, so PR 4 waits for the Owner (C4); later merges may be denied the same way.
 
 ## Check-in queue
 
@@ -158,6 +161,12 @@ Note:
 Kind: merge
 Rec: (a) merge #444 once its restack onto `main` is green, then the root merges #446 after its restack: the gate holds #444 for `packages/config/package.json`, `packages/export/package.json` and one hand-edited `pnpm-lock.yaml` link (`@nowline/export` now depends on `@nowline/config`, D2, D4), and #444 changes `SplitError`'s public constructor (D6) (b) hold, and move the window rules to `@nowline/export-core` instead so no package file changes (a new driver pass)
 Outcome: decided: merge; the Owner merged #444 on GitHub as `165fb62` at 00:32 UTC
+Note:
+
+### C4 Merge PR 4 (#456), and the root's merges from here
+Kind: merge
+Rec: (a) merge #456 (gate cleared at `6412866`: `[check]`, CI green on every cell, review at medium with 3 nits, 2 fixed and 1 declined) and allow the root's `merge_gate.py --merge` calls in this session, so it merges PRs 5 to 8 and 10 as the plan forecast (b) merge #456 yourself and leave every later PR to you as a merge item
+Outcome: pending
 Note:
 
 ### C2 Let child sessions call `send_message` without a prompt
@@ -205,8 +214,8 @@ Where the translator emits a shape inside a caption clip (`ctx.clip`, set at `tr
 
 ### ⬜ m4 - An ignored raw style key can't fail the run
 
-#### ⬜ s1 - [exec] r5.f3 Skip value checks where the raw-style warning fires
-State: running session_01U87if4nC6BnMKVmn68CrCs, since 2026-12-18 00:23 UTC.
+#### ✅ s1 - [exec] r5.f3 Skip value checks where the raw-style warning fires (done)
+State: done `899b6e6`, PR 4. A raw style key on a raw-style-checked declaration gives only NL.E0804 and exits 0; `hide` stays checked on item, swimlane, group and parallel; included files follow through `checkPropertyValues`.
 
 `packages/core/src/language/property-values.ts`: in the `default:` branch (`:318-337`) and the `hide` case (`:305`), skip the value check when the property sits on a declaration where `checkNoRawStyleProperties` raises NL.E0804 (the raw-style checked types), the way the `non-working` case (`:309-316`) already skips; keep `hide` checked on item, swimlane, group and parallel. Same for included files through `include-values.ts:116`. Tests: `item a border:wavy`, `item a bg:#12` and `milestone m hide:bogus` give only E0804 and exit 0; a bad value in a `style` block or a `default` line still errors (`dsl.md` rule 19). Checks: `make pre-push`. Changelog `fixed`.
 
@@ -245,6 +254,7 @@ State: done `e3ed00e`, PR 9. W1101 fires on a milestone's `after:` naming a late
 ### ⬜ m10 - VS Code reports only what the chosen format reads
 
 #### ⬜ s1 - [exec] r5.f26 Filter export problems by format and report each once
+State: running session_01U87if7hPCoqtqKiog7PrD4, since 2026-12-18 01:55 UTC.
 
 Tag each problem `resolveExportOptions` returns (`packages/vscode-extension/src/export/export-options.ts:347`) with the format it belongs to (`pdf`, `pptx`, or every format for fonts, split and headless), using `@nowline/config`'s `isPageFormat` and `pageOptionSpecs` rather than a new list. Report at the point the format is known (`extension.ts` `exportConfigFor` and its callers at `:486`, `:515`, `:535`, `:576`), only the problems that format reads, and each at most once per config file version. Tests: a bad `pptx: margin` is silent on Save SVG, Save PNG and Copy SVG and reported once on a pptx export. Checks: `make pre-push`. Changelog fragment in `packages/vscode-extension/.changelog/` (`fixed`).
 
