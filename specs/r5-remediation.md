@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-18 02:22 UTC. Merged: PRs 1, 2, 3, 9, 11, 12, 14 by root, PR 13 by the Owner. PRs 4 (#456), 5 (#458) and 10 (#459) merge-ready and wait for the Owner (C4: the root's merges are denied in this session). PR 6 building; PR 8's driver started 02:19, pending a runner; PR 7 next. Owner: needed, to merge #456, #458 and #459, or allow the root's merges (C4).
+Status: running, 2026-12-18 02:33 UTC. Merged: PRs 1, 2, 3, 9, 11, 12, 14 by root, PR 13 by the Owner. PRs 4 (#456), 5 (#458), 6 (#460) and 10 (#459) merge-ready and wait for the Owner (C4: the root's merges are denied in this session). PR 8 (#461) in its round; PR 7's driver started 02:32, the last PR. Owner: needed, to merge #456, #458, #459 and #460, or allow the root's merges (C4).
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -102,9 +102,9 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 3 | - | `feature/m3-pptx-paint-and-clip` | `main` (PR 1 merged before it started) | m3.s1-s2 | `[check]` | merged by root, `42c8a01` | session_01U87if6Pj2zyg3Lf9kjTpHf, archived |
 | 4 | [#456](https://github.com/lolay/nowline/pull/456) | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if4nC6BnMKVmn68CrCs, archived (D12) |
 | 5 | [#458](https://github.com/lolay/nowline/pull/458) | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if7syvVTbDmdq5Pt99Q, archived (D12) |
-| 6 | - | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | - | session_01U87if6FVBbYaacrWtbLakt |
-| 7 | - | `feature/m7-mcp-preview-remount` | `main` | m7.s1 | `[check]` | - | |
-| 8 | - | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | - | session_01U87if5iMgSDPxsaDKHLSX1 |
+| 6 | [#460](https://github.com/lolay/nowline/pull/460) | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | ready, waits for the Owner (C4) | session_01U87if6FVBbYaacrWtbLakt, archived (D12) |
+| 7 | - | `feature/m7-mcp-preview-remount` | `main` | m7.s1 | `[check]` | - | session_01U87if8c31G6qr5Rv6vW4oq |
+| 8 | [#461](https://github.com/lolay/nowline/pull/461) | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | - | session_01U87if5iMgSDPxsaDKHLSX1 |
 | 9 | [#450](https://github.com/lolay/nowline/pull/450) | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | merged by root, `5f88ce1` | session_01U87if799DvArVaaRwKpoZg, archived |
 | 10 | [#459](https://github.com/lolay/nowline/pull/459) | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if7hPCoqtqKiog7PrD4, archived (D12) |
 | 11 | [#442](https://github.com/lolay/nowline/pull/442) | `feature/m11-window-rules` | `main` | m11.s1 | `[check]` | merged by root, `8a0773d` | session_01U87if6amZ6PbtSLgsEKwLP, archived (D7) |
@@ -138,7 +138,7 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 
 - **D11, reversible (PR 4's driver): calls in PR 4.** The skip is one shared predicate, `isIgnoredRawStyleProp` in `raw-style.ts`, which also emits E0804, so the warning and the skip can't drift; the plan's `bg:#12` example is a lexer error that never reaches a value check, so the tests use `bg:nope`; one sentence in `specs/dsl.md` says raw keys warn and their values aren't checked. Undo: inline the condition at the two call sites in `property-values.ts`. PR 4. Follow-up it recommends: `specs/dsl.md`'s wave-banned-key table still calls raw style properties an error.
 
-- **D12, reversible: drivers of merge-ready PRs held for the Owner are archived.** PR 4's, PR 5's and PR 10's, as D7: each only held one of three live slots until the Owner merges. The root merges `main` into a held PR itself if it falls into conflict. Undo: start a replacement driver on the PR's branch. PRs 4, 5, 10.
+- **D12, reversible: drivers of merge-ready PRs held for the Owner are archived.** PR 4's, PR 5's and PR 10's, as D7: each only held one of three live slots until the Owner merges. The root merges `main` into a held PR itself if it falls into conflict. Undo: start a replacement driver on the PR's branch. PRs 4, 5, 6, 10.
 - **D13, reversible (PR 5's driver): calls in PR 5.** The message keeps the resolver's text after the source, so an absolute path can appear twice; a config-sourced error names `config font-sans`, as the window errors name `config until`, not the file's path; one sentence in `specs/cli.md`. Undo: shorten the messages in `packages/export-core/src/fonts/resolve.ts`; carry the file path through `ProduceArgs`. PR 5. Follow-up it recommends: the PNG and PDF exporters, MCP and VS Code still surface a bad font as a bare error.
 - **D14, reversible (PR 10's driver): calls in PR 10.** `split` problems are read by pdf and pptx only (config's `SPLIT_FORMATS`), not every format as the step said; fonts, headless and `use-system-fonts` by every format; `format` by the Export picker; a problem shows once per config file and message, reset when the file changes. Undo: `split: 'all'` in `READ_BY`; drop the `reset()` call in `activate`. PR 10.
 
@@ -151,7 +151,7 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 5. **env: the root's worker restarted three times** (about 09:22 to 15:49, 16:20 to 17:50 and 17:52 to 19:17 UTC, and several shorter ones after). Each restart lost the wait in progress and nothing else: the file and the branches were pushed. Drivers kept working meanwhile.
 6. **PR 11 split into PRs 11, 13 and 14** (D2), as the walk's note foresaw. Rows 13 and 14 sit after PR 12 in the table, which is their merge order.
 7. **env: a worktree under `/tmp` fails one CLI test.** `packages/cli/test/commands/render-asset-root.test.ts` ("resolves a relative --asset-root against the working directory") fails with ENOENT when the checkout sits under the scratchpad in `/tmp`, on `main` as well, and passes from `/workspace`; CI is green. Did: the root's restack worktree for PR 14 moved to `/workspace/wt-446`. Root worktrees go under `/workspace` from here.
-8. **env: the root's merge of PR 4 was denied.** Plan: the root merges what the gate clears (D1). Reality: at 01:55 UTC the gate cleared #456, and the session's auto-mode permission classifier denied the `merge_gate.py --merge` call. A denied call is a no, so PR 4 waits for the Owner (C4); later merges may be denied the same way.
+8. **env: the root's merge of PR 4 was denied.** Plan: the root merges what the gate clears (D1). Reality: at 01:55 UTC the gate cleared #456, and the session's auto-mode permission classifier denied the `merge_gate.py --merge` call, twice. The root tries no further merges this session. A denied call is a no, so PR 4 waits for the Owner (C4); later merges may be denied the same way.
 
 ## Check-in queue
 
@@ -167,9 +167,9 @@ Rec: (a) merge #444 once its restack onto `main` is green, then the root merges 
 Outcome: decided: merge; the Owner merged #444 on GitHub as `165fb62` at 00:32 UTC
 Note:
 
-### C4 Merge PRs 4 (#456), 5 (#458) and 10 (#459), and the root's merges from here
+### C4 Merge PRs 4 (#456), 5 (#458), 6 (#460) and 10 (#459), and the root's merges from here
 Kind: merge
-Rec: (a) merge #456, #458 and #459 (each cleared by the gate, `[check]`, CI green on every cell, review at medium: #456 3 nits, 2 fixed and 1 declined; #458 3 findings, 1 fixed and 2 declined; #459 4 nits, 2 fixed and 2 declined), and allow the root's `merge_gate.py --merge` calls in this session so it merges PRs 6, 7 and 8 as the plan forecast (b) merge those three yourself and leave every later PR to you as a merge item
+Rec: (a) merge #456, #458 and #459 (each cleared by the gate, `[check]`, CI green on every cell, review at medium: #456 3 nits, 2 fixed and 1 declined; #458 3 findings, 1 fixed and 2 declined; #459 4 nits, 2 fixed and 2 declined; #460 `[skim]`, no review by tier), and allow the root's `merge_gate.py --merge` calls in this session so it merges PRs 7 and 8 as the plan forecast (b) merge those four yourself and leave every later PR to you as a merge item
 Outcome: pending
 Note:
 
@@ -232,14 +232,15 @@ State: done `57c865f`, PR 5. A bad font from a flag, `NOWLINE_FONT_*` or the con
 
 ### ⬜ m6 - MCP text names the tools that exist
 
-#### ⬜ s1 - [exec] r5.f5 Fix the stale tool names and test them against the registry
-State: running session_01U87if6FVBbYaacrWtbLakt, since 2026-12-18 02:07 UTC.
+#### ✅ s1 - [exec] r5.f5 Fix the stale tool names and test them against the registry (done)
+State: done `d0de68a`, PR 6. The prompts and the cheatsheet name `validate_roadmap`, `get_reference` and `get_examples`; a test checks every backticked tool name against `tools/list`.
 
 `packages/mcp/src/prompts.ts:107,155`: `validate` becomes `validate_roadmap`; `packages/mcp/src/reference-cheatsheet.ts:82`: `reference` and `examples` become `get_reference` and `get_examples`. Add a test that collects every backticked tool-shaped name in the prompt texts and `REFERENCE_CHEATSHEET` and checks each against the server's `tools/list`. Checks: the test fails on today's strings; `make pre-push`. Changelog `fixed`.
 
 ### ⬜ m7 - The MCP Apps preview follows the config file
 
 #### ⬜ s1 - [exec] r5.f4 Remount the preview when any result field changes
+State: running session_01U87if8c31G6qr5Rv6vW4oq, since 2026-12-18 02:32 UTC.
 
 `packages/mcp/src/ui/entry.ts:81-86`: remount when any field the tool result can change differs from what's mounted: theme, width, now, non-working, source, `from` and `until`, compared from one list so the next field isn't missed again. UI test: mount from the tool input, then deliver a result with a different theme and width and expect a remount with them; a result equal to the input doesn't remount. Checks: `make pre-push`; `specs/mcp.md` "Config file" already says the file's theme seeds the preview. Changelog `fixed`.
 
