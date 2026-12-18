@@ -1,10 +1,10 @@
 # Deck export
 
-Status: running, 2026-12-18 06:13 UTC. PRs 1 and 2: drivers building; PR 3: driver started 06:13, waiting for a runner; the m5.s1 slot design runs in a root subagent. Next: PR 4 when a driver slot frees; m5.s1's review (Q1 stop) at the first check-in. Owner: not needed.
+Status: check-in, 2026-12-18 06:35 UTC. m5.s1's slot design is done and waits for your review (C1) before PR 5's all-fixtures build; PRs 1, 2 and 3 are building in their drivers; PR 4 waits for a driver slot. Owner: needed, 2 items to walk.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
-Budget: about $30 for the run (API-equivalent). Spent: none.
+Budget: about $30 for the run (API-equivalent). Spent ~$10.45 as of check-in 1 (root $4.99, m5.s1 subagent $5.46; drivers not yet reported).
 
 ## Goal
 
@@ -123,6 +123,7 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 ## Decision log
 
 - **D1, reversible: m5.s1's design note runs in an Opus high subagent, not in the root.** Same tier as the root, but reading the layout and paginate code would sit in the root's context for the whole run. Undo: none needed (no code). No PR.
+- **D2, reversible: m1.s1's CLI check pins `--now` and asserts one `pptx:` line with the count that date gives.** The spec says `tests/paged-tall.nowline` at google title-only names 3 slides; that holds only with today's date (a width-limited split, labels at 3.1 pt); with `--now 2026-02-09` it is 13. The point of the check is one notice, not the number. Undo: assert 3 with today's date (a test that changes as the calendar moves). PR 1.
 
 ## Deviations
 
@@ -132,7 +133,17 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 
 ## Check-in queue
 
-None yet.
+### C1 Review m5.s1: the attribution slots
+Kind: decision
+Rec: (a) go on with the note as written, including R1: with no header card, the lane-label column is at least 86.164 px wide so the mark fits under the last lane's tab (relaxes m2's "no wider than the widest tab plus padding" once m5 lands) (b) go on without R1: an empty-title roadmap with short lane names falls back to the bottom band (c) redirect: name the slot or rule to change
+Outcome: pending
+Note:
+
+### C2 m1.s1's slide-count check pins --now (D2)
+Kind: decision
+Rec: (a) keep D2: pin `--now`, assert one `pptx:` line with the count that date gives (b) assert 3 slides with today's date, as the spec reads
+Outcome: pending
+Note:
 
 ## Steps
 
@@ -197,19 +208,97 @@ Checks: paginate tests on `tests/partner-multi.nowline` (`--page-break docs,supp
 
 A roadmap-only style key `attribution-position: auto | swimlane | header | bottom`, default `auto`, in every format; no `none` (walk t3). `auto` takes the first slot with room, so the 35.44 px band under the last lane goes away whenever another slot fits.
 
-#### ⬜ s1 - [deep] The slots' geometry
-State: running subagent (Opus high, D1), since 06:00 UTC.
+#### ✅ s1 - [deep] The slots' geometry (done)
+State: done `7659ef6` (measured on main), no PR. The design note is pasted under m5.s2 (`#### m5.s1 design note`); its review is C1.
 
 Why deep: the slot rules decide every fixture's render and snapshot, and getting the room checks wrong means a second all-fixtures bump.
 Review: stop
 A design note, no code: for each slot, the box the mark takes and the room test. `swimlane`: the bottom of the lane-label column under the last lane's tab (on a paged render, each page's last lane), inset like the tab, when the column is at least the mark's width (`ATTRIBUTION_GLYPH_WIDTH`) plus insets wide and the gap between the tab's bottom and the lane's bottom holds its height plus insets; how nested lanes, an isolated include region as the last block, the footnote panel and `timeline-position: bottom` or `both` change the answer. `header`: the empty top-left cell when m2's rule leaves no card; with a card, its bottom-right inside the card, growing the card one row when the title, author or owner leaves no room, and whether that growth moves the chart (beside) or the band (above). `bottom`: today's band. `auto`: swimlane, then header, then bottom. An explicit slot with no room falls back to `bottom` with an info notice (wording given). What `paginate` changes: the foot band holds only the bottom timeline when the mark isn't in the band. Measure the note against the corpus (how many fixtures land in each slot under `auto`) and include the counts.
 
 #### ⬜ s2 - [exec] The key, the layout and the renderer
+State: parked C1, m5.s1's review (Review: stop).
 
 Build s1's note. The key: `@nowline/core`'s `src/language/value-tables.ts` (`STYLE_PROP_ENUMS`, `STYLE_PROP_KEYS`, `ROADMAP_ONLY_STYLE_KEYS`, so `NL.W0703` and `NL.E0804` apply and the value check and LSP completion read it with no edit of their own), the printer's key order (`src/convert/printer.ts`), layout's `src/style-resolution.ts` and `src/types.ts`, and both TextMate grammars (`grammars/nowline.tmLanguage.json`, `packages/vscode-extension/syntaxes/nowline.tmLanguage.json`). Layout: finalize f16 `attribution` (`phases/finalize.ts:1221-1240`) picks the slot and grows the canvas only for `bottom`; `paginate`'s `pageBands` (:128-161) and the renderer's per-page shift (`renderer/src/svg/page.ts:221-231`) follow. Renderer: `renderAttributionMark` (`svg/header.ts:199`) draws at the chosen box. Docs: `specs/dsl.md` (the style table row, the roadmap-only key list, rule 19's value list, rule 20's), `packages/cli/man/nowline.5` and its French page, `specs/rendering.md` (§ Roadmap Header's attribution line, which today wrongly puts the mark in the card's corner, and the attribution section), `specs/layout-phases.md` f16, `specs/paged-export.md` D6's foot band. Changelog: `.changelog/feature-attribution-position.txt`, `added` and `changed` (the default moves the mark).
 Checks: core validator tests for the values, `NL.W0703`, `NL.E0804`; LSP completion test; layout tests per slot and per fallback on small inputs (a one-lane roadmap, a nested lane, an include region last, footnotes, a long title for the card's growth); paginate test that a split's pages have no band when the slot is `swimlane`.
 
+##### m5.s1 design note
+
+Written by the m5.s1 subagent (Opus high, D1), 2026-12-18; measured on `main` at `7659ef6` with `--now 2026-02-09`. Builds on m2's empty-title rule as the spec states it (m2 was building in parallel). R1 below waits on C1.
+
+**Constants.** W = `ATTRIBUTION_GLYPH_WIDTH` = 76.164; H = `ATTRIBUTION_GLYPH_HEIGHT` = 11.44; B = `ATTRIBUTION_WORDMARK_FONT_SIZE × ATTRIBUTION_SCALE` = 8.8 (mark top to baseline); G = `GUTTER_PX` = 12; BAND = 2G + H = 35.44; T = `FRAME_TAB_OFFSET_FROM_BOX_PX` = 10 (the tab's left inset, also its top offset); TAB_FOOT = 10 + `FRAME_TAB_HEIGHT_PX` + 6 = 38 (swimlane-node's `TAB_BOTTOM_Y`). So MIN_COL = T + W = 86.164 and MIN_LANE = TAB_FOOT + H + T = 59.44.
+
+**`swimlane`.** L is the last leaf lane: of every lane in `model.swimlanes` (descending into `nested`; a leaf has no `nested`) and every `includes[].nestedSwimlanes`, the one with the greatest `box.y + box.height`; on a tie, the later in document order.
+
+- Box: `{x: L.box.x + T, y: L.box.y + L.box.height − T − H, w: W, h: H}`, the bottom-left of the label column, aligned with L's tab.
+- Room, all three: L exists; `box.x + W ≤ chartLeftX` (`measured.header.chartLeftX` = `model.chartBox.x`), i.e. chartLeftX ≥ 86.164 (bars start at chartLeftX + G, so G stays clear); `box.y ≥ L.box.y + (L.tab ? TAB_FOOT : T)`, i.e. L.box.height ≥ 59.44 (31.44 with no tab).
+- The third test always holds on one page (the lane floor is `max(step + 32, …)` = 96 with the fixed 64 px step), so f16 asserts it rather than branching. A single page has room exactly when a lane exists and the header is beside with a card (a card column is at least 120 px). Above mode never has room (chartLeftX = 0).
+- Nested lanes: the leaf rule; `lane.nested` is always empty today, so this only future-proofs it.
+- An isolated include region as the last block: L is the region's last lane (box.x = 0, so the mark sits at x = 10, inside the dashed frame at x = 8, level with that lane's tab); the region's 14 px bottom inset stays below it. 7 corpus files.
+- Footnote panel: untouched; the mark sits in L above it.
+- `timeline-position: bottom` or `both`: the bottom tick panel sits under L (f8), the mark stays in L above it. They only affect the no-card `header` cell.
+
+**`header`, with a card** (m2 leaves one):
+
+- cardX = `header.box.x + cardBox.x`, cardY likewise; mb (the mark's baseline) = `cardY + cardBox.height − HEADER_CARD_PADDING_BOTTOM` (14). On a beside card that hugs its text, mb is the last text line's baseline.
+- Box: `{x: cardX + cardBox.width − HEADER_CARD_PADDING_X − W, y: mb − B, w: W, h: H}`.
+- Room: every text line whose baseline is within 14 of mb ends at or before `box.x − G`. Line ends from textX = cardX + 16 + `logoSlot`: title `(i==0 ? iconLead : 0) + estimateTextWidth(line, 16)`, or `linkOffsetX + 14` on the last title line with a link; author `estimateTextWidth(line, 11)`; owner `headerOwnerIndent + estimateOwnerNameWidth(line, 11, ownerStyle)`. A logo whose box meets the mark's y-range counts as a line ending at its right edge.
+- No room: the card grows one row. `sizeBesideHeader` adds `HEADER_AUTHOR_LINE_HEIGHT_PX` (14) to `textCardHeight`, so the mark row joins the text block; `cardHeight = max(textCardHeight, logo + 2·pad)` as today, `textInset.y` re-centres, and mb lands on the new empty row. It then always fits: a card is at least 114 px wide and needs 2·16 + W = 108.16.
+- With a logo and a text column narrower than W, the card widens to `logoSlot + 32 + W`; in beside mode that widens chartLeftX too.
+- Beside, growth moves the chart: the card's bottom is pinned to `rowsBottomY`, so it grows upward; `minRowsBottomY` (card + 4) rises by 14, and rows and chart move down by `max(0, cardHeight' + 4 − natural rowsBottom)`, 0 to 14 px (capacity and sizing 10 px, teams 0).
+- Above, growth moves the band: `aboveHeight = max(logoHeight, cardHeight')` with the row added (as owner and link do today), and `chartTopY = aboveHeight + 8` follows. Measure doesn't know the final canvas width, so in above mode any text line on mb's row means growth, with no width test. A normal 72 px band (title plus author) has nothing on row 58 and never grows.
+
+**`header`, no card** (m2): beside, the empty top-left cell, `{x: T, y: rowsBottomY − H, w: W, h: H}`, its bottom where a card's bottom would be, level with the tabs below; room: chartLeftX ≥ 86.164 and rowsBottomY − H ≥ 4. Above: no cell, never room.
+
+**`bottom`.** Today's band, unchanged: `{x: canvas.final − G − W, y: contentBottomY + G, w: W, h: H}`, height = box.y + H + G (35.44 px under the content); `contentBottomY` is the footnote box's bottom when there are entries, else `chartY.bottom`.
+
+**Canvas height for `swimlane` and `header`:** `contentBottomY + G`, a 12 px tail, 23.44 px less than today.
+
+**`auto` and fallback.**
+
+- `auto`: `swimlane`, then `header`, then `bottom`, with no notice.
+- An explicit `swimlane` or `header` with no room draws at `bottom`. An explicit `header` with a card never falls back (growth is part of the slot); `bottom` never falls back.
+- The fallback is info insight `NL.I1009` (the next free code; S3: info comes from layout insights), its wording once in core messages (en and fr). The export kernel also emits it through `onNotice`, read from `model.attribution.fallback` the way `cutsEverythingNotice` works, so the CLI shows it. English:
+  - `attribution-position: swimlane has no room under the last swimlane's tab; the "Powered by nowline" mark draws at the bottom instead.`
+  - `attribution-position: header has no room: the roadmap has no header card and the top-left corner is too small; the "Powered by nowline" mark draws at the bottom instead.`
+  - Paged, from `paginate` notices (`planPagedExport` prefixes `pptx: ` or `pdf: `): `attribution-position: swimlane has no room in the last swimlane on page 2; the "Powered by nowline" mark draws at the bottom of every page.` Lists read `pages 2 and 5`, `pages 2, 5 and 7`.
+
+**Order of operations.**
+
+- Measure (phase 1) decides the slot, since header growth feeds `minRowsBottomY`, `aboveHeight` and `chartTopY`. Its inputs are all known there: `roadmapStyle.attributionPosition`; whether a lane exists (`resolved` swimlanes, or any isolated region's lanes); the m2 card rule; `chartLeftX`; the text lines. The single-page lane-height test is the invariant above.
+- Measure passes `markRow` into `HeaderNode`; `MeasuredHeader` carries `{requested, slot, fallback?}`. Placement is unchanged; f15 places the card, grown if needed.
+- f16 `attribution` (reads footnotes, chartBottom, canvas, header, laneY) computes the slot's box from the f7-translated lanes and the placed card, and sets the height to `contentBottomY + (bottom ? BAND : G)`.
+- The model keeps `header.attributionBox` as the box drawn, so the single-page renderer is unchanged, and adds `attribution: {requested, slot, fallback?, bottomBox}`, `bottomBox` being the `bottom` formula, for band pages.
+
+**`paginate` and the renderer.**
+
+- `pageBands` needs no code change: `footA` and `footB` end at `model.height`, so they hold the mark only when the slot is `bottom`; otherwise the foot band is the bottom timeline, the wave legend and the 12 px tail.
+- `header`: the head band repeats unshifted, so the same box on every page.
+- `swimlane`: per lane page, L is the leaf with the greatest visible bottom vB = `min(L bottom, y1)`. In page coordinates, with dy = laneTop + inset − y0: box `{x: L.box.x + T, y: vB + dy − T − H}`; room: `box.y ≥ tabBottom + 6`, where tabBottom is `L.box.y + dy + 32` when L starts on the page, and, when L continues from the page before, the repeated tab's bottom: `laneTop + regionBand + PAGE_TAB_TOP_PX + k·(FRAME_TAB_HEIGHT_PX + PAGE_TAB_GAP_PX) + FRAME_TAB_HEIGHT_PX`, k being L's index among the `continuedHosts` lane hosts and regionBand the continued region's `regionContinuationBand`, else 0. The result goes in `PageSlice.attribution = {kind: 'lane', box}`.
+- If any lane page has no room, `paginate` re-packs the whole export in band mode (R4): the last foot segment gets `BAND − G` added, every page draws at `bottomBox`, and the notice fires if the slot was explicit. This runs inside `paginate`, so `countPages` agrees.
+- A footnotes-only page (y1 = y0) is `{kind: 'band'}` (R5); `placeFootnotes` and `placeFootnotesAsBlock` pack such pages against `body − (BAND − G)`, and the page grows by `BAND − G`.
+- Renderer, `page.ts:221-231`: `lane` draws at `page.attribution.box` with no shift; `head`, no shift; `band`, today's `attributionShift` applied to `bottomBox`.
+
+**Corpus under `auto`** (`--now 2026-02-09`, measured from the positioned model).
+
+- Single-page SVG, 91 files (19 examples, 72 tests): `swimlane` 90 (7 with a region's lane last, 18 with footnotes, 3 with a bottom tick panel, 10 with a wave legend); `header` 1, `tests/logo-above-xl.nowline` (above mode, 224×92 band, nothing on row 78, so no growth; box x 131.8, y 69.2); `bottom` 0. Every beside chartLeftX is at least 120, every lane at least 96 px tall, and nothing in any lane sits left of chartLeftX + 1.
+- pptx `--page-size google --margin title-only`: 34 files fit one slide (33 `swimlane`, 1 `header`). 57 split into 223 slides: 211 lane slides take `swimlane`; 9 footnotes-only slides take a band (examples/platform-2026 slide 5, container-footnotes 6, entity-owner-styles 4, footnote-runs 3 and 4, inline-date-corners 9, paged-tall 13, start-bound-crossings 5, title-line-breaks 3); tests/marker-predecessor-arrows falls back to the band on all 3 slides (on slide 2 its last lane, the include region's "plugin", shows only its tab).
+- Losing the 23.44 px changes the slide count of 12 files: examples/waves-program 3→2; capacity-items 5→4; capacity-lanes 5→3; entity-owner-styles 5→4; inline-date-corners 11→9; isolate-include-multi 4→3; item-hide, non-working-hide and non-working-show 2→1; parallel-in-parallel 4→3; swimlane-after 4→3; utilization-states 5→4.
+- PR 5's report fixtures: sizing (pptx google title-only) 1 slide, `swimlane` in "web"; capacity (svg) `swimlane` in "engineering", box (10, 140.56), canvas height 197.44→174; paged-tall (pptx, one content-sized slide) `swimlane` in "docs", above the footnote panel.
+- Unsure: tests/header-empty-title.nowline (not on main; its slot depends on R1); footnote-runs slide 3 has 12 px spare, so reserving the band moves an entry (probably still 4 slides); marker-predecessor-arrows depends on R4.
+
+**Risks and two-way readings** (the note's reading first).
+
+- **R1, waits on C1.** m2 narrows the label column to the widest tab plus padding, so a short lane title (a tab under about 76 px) fails the width test and an empty-title roadmap falls back to `bottom`, which is the deck case itself. Reading: with no card and the slot not `bottom`, floor chartLeftX at 86.164, relaxing m2's "no wider than its widest tab plus padding" once m5 lands.
+- **R2.** "The band goes away" reads as content plus a G = 12 tail; a 0 tail half-clips the lane's bottom stroke.
+- **R3.** Header growth counts as room under `auto`. Only logo-above-xl reaches `header` and it doesn't grow, so the counts are the same either way.
+- **R4.** A paged lane page with no room sends the whole export to the band. The alternative, a per-page re-pack with a reserved band, can turn a clean cut into a row cut; `header` can't be a paged fallback without re-laying out the roadmap.
+- **R5.** A footnotes-only page has no lane, so it takes a band, and is left out of the explicit-slot notice.
+- **R6.** The above-mode same-row test can't see the final canvas width (a `--until` canvas can end narrower than natural), so any text on the mark's row means growth.
+- **R7.** Today `renderAttributionMark` returns '' when `model.swimlanes` is empty, even with region lanes. Left as is.
+- **R8.** `specs/rendering.md:118` puts the mark in the header box's corner; s2's doc fix covers it.
+
 #### ⬜ s3 - [exec] Goldens and the visual report
+State: parked C1, builds on m5.s2.
 
 Regenerate the integration snapshots (no Makefile target: `UPDATE_LAYOUT_SNAPSHOTS=1` on the integration-tests run, `packages/integration-tests/test/snapshot.helpers.ts`), the determinism hashes (`make determinism-update`) and the review gallery (`make gallery`), and list in the PR body every changed snapshot and hash key. Report per `AGENTS.md` "Visual changes": before and after PNG pairs from the real build for `examples/sizing.nowline` (pptx at `--page-size google --margin title-only`), `examples/capacity.nowline` (svg) and `tests/paged-tall.nowline` (pptx, one page), each with its `.nowline` excerpt, committed under `specs/handoffs/attribution-position-review/` and deleted in the PR's last commit. Include s1's per-slot counts.
 Checks: `make pre-push` green (the snapshot and determinism gates pass on the new goldens), and `make pre-commit` once, since every suite's goldens moved.
