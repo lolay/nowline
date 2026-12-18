@@ -2,8 +2,8 @@
 // of a PDF or PowerPoint export (specs/paged-export.md D6). The setting reads as
 // the comma-separated string the CLI's `--page-break` takes, resolves over the
 // config file's `page-break:`, is read for those two formats only, and reaches
-// the kernel, which checks the ids against the roadmap. The ids change no page
-// yet, so no test here counts pages.
+// the kernel, which checks the ids against the roadmap. Page counts are the
+// kernel's and the CLI's tests, so none here counts pages.
 
 import { promises as fs } from 'node:fs';
 import * as os from 'node:os';

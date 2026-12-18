@@ -1,8 +1,9 @@
 // `pageBreak` starts a new page or slide at each listed swimlane of a pdf or pptx
 // export (specs/paged-export.md D6, specs/mcp.md): `export_roadmap` takes it as an
 // array of swimlane ids, `[]` clears the config file's `page-break:`, and the ids
-// reach the kernel, which checks them against the roadmap's lanes. The ids change
-// no page yet, so no test here counts pages. Every error is an input error.
+// reach the kernel, which checks them against the roadmap's lanes. Page counts are
+// the kernel's and the CLI's tests, so none here counts pages. Every error is an
+// input error.
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
