@@ -1,8 +1,8 @@
 # Deck export
 
-Status: approved 2026-12-18, not started. Owner: not needed.
+Status: running, 2026-12-18 06:25 UTC. Starting drivers for PRs 2, 1 and 3, and the m5.s1 slot design in a subagent; PR 4 waits for a free driver slot. Next: m5.s1's review (Q1 stop) at the first check-in. Owner: not needed.
 Run branch: `run/deck-export`
-Root: none yet
+Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
 Budget: about $30 for the run (API-equivalent). Spent: none.
 
@@ -122,11 +122,13 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 
 ## Decision log
 
-None yet.
+- **D1, reversible: m5.s1's design note runs in an Opus high subagent, not in the root.** Same tier as the root, but reading the layout and paginate code would sit in the root's context for the whole run. Undo: none needed (no code). No PR.
 
 ## Deviations
 
-None yet.
+1. **env: Node 22, not the `.nvmrc` 26.14.0.** Plan: Node 26. Reality: the cloud container has Node 22.23.5 and no version manager; `engines` asks for >=22 and `make init` succeeds. Did: build and test on 22 locally; CI's Node 26 cell is the gate for 26.
+2. **env: the agerpoint plugin loads in child sessions.** Plan: none stated. Reality: this root is itself a `create_session` child and has the plugin's skills and the `agerpoint:plan-worker` agent. Did: drivers load `agerpoint-ship-it` by name, no bok path in their prompts.
+3. **PR 4 starts after a driver slot frees, not with PRs 1 to 3.** Plan: m1 to m4 run at once. Reality: three live children is the pool cap, and PR 4's files overlap PR 1's (`page-plan.ts` `planPages`, `specs/paged-export.md` D6) and PR 3's (`@nowline/config` option tables, every CLI, MCP, VS Code and Action surface file, `specs/cli.md`). PRs 1, 2 and 3 touch disjoint code. Did: start PRs 2, 1 and 3; PR 4 starts from `main` when one of them merges, and its driver merges `main` in after the others land.
 
 ## Check-in queue
 
@@ -141,9 +143,9 @@ Every pptx split, and every PDF `--pages auto` split, prints one notice with the
 #### ⬜ s1 - [exec] Split notice in planPages
 
 Preflight (outstanding, check at the run's start):
-- [ ] `make doctor` fails in this cloud environment on `triage not found` (a Homebrew tool); confirm nothing the run uses needs it, or note it as unrelated.
-- [ ] m5.s3's and every PR body's review images need `soffice` (pptx to PNG) and ImageMagick's `montage`; both were present in the planning container. A run container without them installs ImageMagick or links the review gallery, per `AGENTS.md` "Visual changes".
-- [ ] No new hosts or credentials: every step builds and tests offline from the frozen lockfile.
+- [x] `make doctor` fails in this cloud environment on `triage not found` (a Homebrew tool); confirm nothing the run uses needs it, or note it as unrelated. Checked 2026-12-18: only `make doctor` calls triage; `make pre-push` and `make ci` don't.
+- [x] m5.s3's and every PR body's review images need `soffice` (pptx to PNG) and ImageMagick's `montage`; both were present in the planning container. A run container without them installs ImageMagick or links the review gallery, per `AGENTS.md` "Visual changes". Checked 2026-12-18: both on PATH in the root's container.
+- [x] No new hosts or credentials: every step builds and tests offline from the frozen lockfile. Checked 2026-12-18: `make init` installs from the frozen lockfile through the proxy with no new host.
 
 In `packages/export-core/src/page-plan.ts`, `planPages` adds a notice whenever it returns more than one page: `pptx: split into 2 slides to keep labels at 8 pt; --min-text-size 5 keeps one slide` (PDF: `pages`), the value being the single-page label size at k1 rounded down to a whole point; the clause is left out when that value is below 1 pt (the floor's minimum). A width-limited split folds the width notice into the same line (`pptx: split into 16 slides; labels draw at 4.0 pt, below the 8 pt floor, because the roadmap is 2,220 px wide; try a wider --page-size, or --width`) instead of printing two. A single page keeps today's notices exactly. With `--split` pieces, one notice for the whole export, counting every page. Notices go through `onNotice`, so `--strict` doesn't fail on them. Update `specs/paged-export.md` D6 step 3 and 4 with the wording, and `specs/pptx-export.md`'s notice examples. Changelog: `.changelog/feature-split-notice.txt`, `changed`.
 Checks: unit tests in `packages/export-core/test/` for a clean split (`examples/platform-2026.nowline` shape: 2 slides, "keeps one" at 5), a width-limited split (one line, no second notice), a split whose single-page size is under 1 pt (no clause), and a one-page export (unchanged); a CLI integration test that `tests/paged-tall.nowline` at `--page-size google --margin title-only` prints exactly one `pptx:` line naming 3 slides; `make pre-push` green.
