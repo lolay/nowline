@@ -1,4 +1,4 @@
-import { SPLIT_FORMATS, WINDOW_FORMATS } from '@nowline/export';
+import { SPLIT_FORMATS, WINDOW_FORMATS } from '@nowline/config';
 import {
     MIN_TEXT_SIZE_RANGE_PT,
     PAGE_FLOOR_PT,
@@ -15,9 +15,9 @@ import { THEME_NAMES } from '@nowline/layout';
 //   - locales: @nowline/core/src/i18n (message bundle files)
 //   - formats: @nowline/export ExportFormat union
 //   - templates: @nowline/core TEMPLATE_NAMES
-//   - untilFormats, fromFormats: WINDOW_FORMATS from @nowline/export (the drawn
+//   - untilFormats, fromFormats: WINDOW_FORMATS from @nowline/config (the drawn
 //     formats; `from` and `until` share the list)
-//   - splitFormats: SPLIT_FORMATS from @nowline/export (the formats that hold
+//   - splitFormats: SPLIT_FORMATS from @nowline/config (the formats that hold
 //     pages: pdf and pptx)
 //   - pageSizes, margins: @nowline/export-core's presets and named margins
 //     (specs/paged-export.md D5), with the free forms spelled as patterns

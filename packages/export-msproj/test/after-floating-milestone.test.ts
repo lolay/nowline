@@ -6,7 +6,10 @@ import { buildExportInputs } from './helpers.js';
 // Layout places a milestone with no `date:` after all work, so an `after:` on
 // an item, group, parallel or swimlane that names one reads nothing (NL.W1101).
 // The export adds no link for it and counts it as lossy (r1.f14). A
-// milestone's own `after:` is read, so it keeps its link.
+// milestone's own `after:` is read, so it keeps its link, unless it names a
+// floating milestone declared after it: layout resolves milestones in
+// declaration order, so that term reads nothing and the milestone sits on the
+// roadmap start. The export drops it and writes that day.
 
 const BODY = `swimlane a
   item x "X" duration:2w
@@ -92,5 +95,63 @@ milestone d "D" date:2026-03-16
 `);
         expect(preds('Y')).toContain(uid('D'));
         expect(summary).not.toContain('after-floating-milestone');
+    });
+});
+
+describe('exportMsProjXml: a milestone after: a floating milestone declared later (r1.f14)', () => {
+    const HEAD = `nowline v1
+
+roadmap plan "Plan" start:2026-01-05 scale:1w
+
+swimlane a
+  item x "X" duration:2w
+
+`;
+    const FORWARD = `${HEAD}milestone m1 "Beta" after:m2
+milestone m2 "Code freeze" after:x
+`;
+    const ORDERED = `${HEAD}milestone m2 "Code freeze" after:x
+milestone m1 "Beta" after:m2
+`;
+
+    it('links nothing and writes the roadmap start the chart gives it', async () => {
+        const { tasks, preds, summary } = await run(FORWARD);
+        expect(preds('Beta')).toEqual([]);
+        expect(tasks.find((t) => t.name === 'Beta')?.start).toBe('2026-01-05');
+        expect(summary).toContain('after-floating-milestone (1)');
+    });
+
+    it('keeps the link when the floating milestone is declared first', async () => {
+        const { uid, preds, tasks, summary } = await run(ORDERED);
+        expect(preds('Beta')).toEqual([uid('Code freeze')]);
+        expect(tasks.find((t) => t.name === 'Beta')?.start).toBeUndefined();
+        expect(summary).not.toContain('after-floating-milestone');
+    });
+
+    it('keeps the other terms and drops only the later milestone', async () => {
+        const { tasks, uid, preds, summary } = await run(`${HEAD}milestone m1 "Beta" after:[x,m2]
+milestone m2 "Code freeze" after:x
+`);
+        expect(preds('Beta')).toEqual([uid('X')]);
+        // The chart's day (X ends Jan 19), written whatever links remain.
+        expect(tasks.find((t) => t.name === 'Beta')?.start).toBe('2026-01-19');
+        expect(summary).toContain('after-floating-milestone (1)');
+    });
+
+    it('still writes the chart day when the only other term is a non-target', async () => {
+        const { tasks, preds } = await run(`nowline v1
+
+roadmap plan "Plan" start:2026-01-05 scale:1w
+
+person sam "Sam"
+
+swimlane a
+  item x "X" duration:2w
+
+milestone m1 "Beta" after:[m2, sam]
+milestone m2 "Code freeze" after:x
+`);
+        expect(preds('Beta')).toEqual([]);
+        expect(tasks.find((t) => t.name === 'Beta')?.start).toBe('2026-01-05');
     });
 });

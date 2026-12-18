@@ -68,7 +68,7 @@ describe('NL.W1101 without waves (r1.f14)', () => {
         expect(found).toEqual([]);
     });
 
-    it("leaves a milestone's own after: alone: layout resolves a floating milestone declared before it", async () => {
+    it("leaves a milestone's own after: alone when it names a floating milestone declared before it", async () => {
         const found = await w1101(
             [
                 'swimlane a',
@@ -80,6 +80,69 @@ describe('NL.W1101 without waves (r1.f14)', () => {
             ].join('\n'),
         );
         expect(found).toEqual([]);
+    });
+
+    it("warns on a milestone's own after: naming a floating milestone declared after it", async () => {
+        const found = await w1101(
+            [
+                'swimlane a',
+                '  item x duration:2w',
+                '',
+                'milestone m1 "Beta" after:m2',
+                'milestone m2 "Code freeze" after:x',
+                '',
+            ].join('\n'),
+        );
+        expect(found.map((d) => [d.line, d.severity])).toEqual([[7, 'warning']]);
+        expect(found[0].message).toBe(
+            'after:m2 on milestone "m1" refers to milestone "m2", which has no date and is declared after it. Layout resolves milestones in declaration order, so it ignores this after:. Declare "m2" before "m1".',
+        );
+    });
+
+    it('is silent once the two milestones are declared the other way round', async () => {
+        const found = await w1101(
+            [
+                'swimlane a',
+                '  item x duration:2w',
+                '',
+                'milestone m2 "Code freeze" after:x',
+                'milestone m1 "Beta" after:m2',
+                '',
+            ].join('\n'),
+        );
+        expect(found).toEqual([]);
+    });
+
+    it('leaves a dated milestone declared later, and a dated owner, alone', async () => {
+        const found = await w1101(
+            [
+                'swimlane a',
+                '  item x duration:2w',
+                '',
+                'milestone m1 "Beta" after:m2',
+                'milestone m2 "Dated" date:2026-03-02',
+                'milestone m3 "Owner" date:2026-04-06 after:m4',
+                'milestone m4 "Floating" after:x',
+                '',
+            ].join('\n'),
+        );
+        expect(found).toEqual([]);
+    });
+
+    it('leaves a loop between milestones to the cycle check', async () => {
+        const ds = await check(
+            [
+                HEAD,
+                'swimlane a',
+                '  item x duration:1w',
+                '',
+                'milestone m1 "One" after:m2',
+                'milestone m2 "Two" after:m1',
+                '',
+            ].join('\n'),
+        );
+        expect(ds.filter((d) => d.code === 'NL.W1101')).toEqual([]);
+        expect(ds.some((d) => /Circular dependency/.test(d.message))).toBe(true);
     });
 
     it('leaves a reference that closes a loop to the cycle check', async () => {

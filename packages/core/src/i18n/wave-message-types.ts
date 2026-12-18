@@ -127,12 +127,20 @@ export type W1100Args = (
 ) &
     WaveOwnerPosition;
 
-export type W1101Args = {
-    reason: 'floating-milestone';
-    key: 'after' | 'before';
-    ref: string;
-    name: string;
-} & WaveOwnerPosition;
+export type W1101Args =
+    | ({
+          reason: 'floating-milestone';
+          key: 'after' | 'before';
+          ref: string;
+          name: string;
+      } & WaveOwnerPosition)
+    // A milestone's own `after:` naming a floating milestone declared after it.
+    | {
+          reason: 'milestone-declared-later';
+          key: 'after';
+          ref: string;
+          name: string;
+      };
 
 export type W0702Args = {
     target:

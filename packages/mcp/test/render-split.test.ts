@@ -203,14 +203,64 @@ describe('@nowline/mcp: split', () => {
             await exportRoadmap('pdf', { split: SPLIT, pdf: { pageSize: 'content' } }),
         );
         expect(arg.code).toBe('NL.MCP.INPUT');
-        expect(arg.message).toBe('split needs a fixed page size, not pdf.pageSize "content".');
+        expect(arg.message).toBe('--split needs a fixed page size, not pdf.pageSize content.');
         const pptx = errorOf(
             await exportRoadmap('pptx', { split: SPLIT, pptx: { pageSize: 'content' } }),
         );
-        expect(pptx.message).toBe('split needs a fixed page size, not pptx.pageSize "content".');
+        expect(pptx.message).toBe('--split needs a fixed page size, not pptx.pageSize content.');
         writeConfig('pdf:\n  page-size: content\n');
         expect(errorOf(await exportRoadmap('pdf', { split: SPLIT })).message).toBe(
-            'split needs a fixed page size, not pdf.pageSize "content".',
+            '--split needs a fixed page size, not config pdf.page-size content.',
+        );
+        writeConfig('pptx:\n  page-size: content\n');
+        expect(errorOf(await exportRoadmap('pptx', { split: SPLIT })).message).toBe(
+            '--split needs a fixed page size, not config pptx.page-size content.',
+        );
+    });
+
+    it('names a config split that cannot make its pieces as the config key', async () => {
+        writeConfig('split: [2025-03-10, 2025-02-10]\n');
+        const order = errorOf(await exportRoadmap('pdf'));
+        expect(order.code).toBe('NL.MCP.INPUT');
+        expect(order.message).toBe(
+            'config split dates must be ascending with no repeats; 2025-02-10 follows 2025-03-10',
+        );
+        writeConfig('split: [2026-01-01]\n');
+        expect(errorOf(await exportRoadmap('pdf')).message).toMatch(
+            /^config split 2026-01-01 is after the roadmap's end, \d{4}-\d{2}-\d{2}$/,
+        );
+        writeConfig('split: [2024-06-01]\n');
+        expect(errorOf(await exportRoadmap('pdf')).message).toBe(
+            "config split 2024-06-01 is on or before the roadmap's start, 2025-01-06",
+        );
+    });
+
+    it('names a bound beside a config split by where each came from', async () => {
+        writeConfig('split: [2025-02-10, 2025-03-10]\n');
+        expect(errorOf(await exportRoadmap('pdf', { from: '2025-02-10' })).message).toBe(
+            '--from 2025-02-10 must be before the first config split date, 2025-02-10',
+        );
+        expect(errorOf(await exportRoadmap('pdf', { until: '2025-03-09' })).message).toBe(
+            '--until 2025-03-09 must be on or after the last config split date, 2025-03-10',
+        );
+        writeConfig('from: 2025-02-10\nsplit: [2025-02-10, 2025-03-10]\n');
+        expect(errorOf(await exportRoadmap('pdf')).message).toBe(
+            'config from 2025-02-10 must be before the first config split date, 2025-02-10',
+        );
+        writeConfig('until: 2025-03-09\nsplit: [2025-02-10, 2025-03-10]\n');
+        expect(errorOf(await exportRoadmap('pdf')).message).toBe(
+            'config until 2025-03-09 must be on or after the last config split date, 2025-03-10',
+        );
+    });
+
+    it('names a content-sized page by argument beside a config split', async () => {
+        writeConfig('split: [2025-02-10, 2025-03-10]\n');
+        expect(errorOf(await exportRoadmap('pdf', { pdf: { pageSize: 'content' } })).message).toBe(
+            'config split needs a fixed page size, not pdf.pageSize content.',
+        );
+        writeConfig('split: [2025-02-10, 2025-03-10]\npptx:\n  page-size: content\n');
+        expect(errorOf(await exportRoadmap('pptx')).message).toBe(
+            'config split needs a fixed page size, not config pptx.page-size content.',
         );
     });
 
@@ -277,12 +327,12 @@ describe('@nowline/mcp: split in the config file under --root', () => {
 
 describe('resolveMcpSplit', () => {
     it('is undefined when nothing sets it', () => {
-        expect(resolveMcpSplit('pdf', {}, {}, NO_CONFIG_FILE)).toBeUndefined();
-        expect(resolveMcpSplit('svg', {}, {}, NO_CONFIG_FILE)).toBeUndefined();
+        expect(resolveMcpSplit('pdf', {}, {}, NO_CONFIG_FILE)).toEqual({ sources: {} });
+        expect(resolveMcpSplit('svg', {}, {}, NO_CONFIG_FILE)).toEqual({ sources: {} });
     });
 
     it('reads each day as UTC midnight', () => {
-        const split = resolveMcpSplit('pptx', { split: ['2025-02-10', '2025-03-10'] });
+        const { split } = resolveMcpSplit('pptx', { split: ['2025-02-10', '2025-03-10'] });
         expect(split?.map((day) => day.toISOString())).toEqual([
             '2025-02-10T00:00:00.000Z',
             '2025-03-10T00:00:00.000Z',
@@ -296,10 +346,36 @@ describe('resolveMcpSplit', () => {
         );
     });
 
-    it('throws for a content-sized page', () => {
+    it('names the split by its flag when the argument gave it, and its page size by its source', () => {
+        const page = {
+            pageSize: { kind: 'content' as const },
+            pageSizeSource: { kind: 'argument' as const, name: 'pdf.pageSize' },
+        };
+        expect(() => resolveMcpSplit('pdf', { split: ['2025-02-10'] }, page)).toThrow(
+            '--split needs a fixed page size, not pdf.pageSize content.',
+        );
+        expect(resolveMcpSplit('pdf', { split: ['2025-02-10'] }, {}).sources.split).toEqual({
+            kind: 'argument',
+            name: '--split',
+        });
+    });
+
+    it('names a config split and a config page size by their config keys', () => {
+        const file = { ...NO_CONFIG_FILE, config: { split: ['2025-02-10'] } };
+        expect(resolveMcpSplit('pdf', {}, {}, file).sources).toEqual({
+            split: { kind: 'rc', key: 'split' },
+        });
         expect(() =>
-            resolveMcpSplit('pdf', { split: ['2025-02-10'] }, { pageSize: { kind: 'content' } }),
-        ).toThrow('split needs a fixed page size, not pdf.pageSize "content".');
+            resolveMcpSplit(
+                'pdf',
+                {},
+                {
+                    pageSize: { kind: 'content' },
+                    pageSizeSource: { kind: 'rc', key: 'pdf.page-size' },
+                },
+                file,
+            ),
+        ).toThrow('config split needs a fixed page size, not config pdf.page-size content.');
     });
 });
 

@@ -16,6 +16,7 @@
 import { type AstNode, getDiagnosticRange, type Properties } from 'langium';
 import type { IncludeDeclaration, NowlineFile, WaveDeclaration } from '../generated/ast.js';
 import {
+    isMilestoneDeclaration,
     isNowlineFile,
     isStyleDeclaration,
     isSwimlaneDeclaration,
@@ -489,6 +490,7 @@ export function runResolverWaveChecks(input: ResolverWaveInput): ResolveDiagnost
     const rootScope = {
         lanes: rootFile.roadmapEntries.filter(isSwimlaneDeclaration),
         lookup: fileRefLookup(rootFile),
+        milestones: rootFile.roadmapEntries.filter(isMilestoneDeclaration),
     };
     for (const f of scopeFindings(rootScope, rootWaves)) {
         const set = rootOnly.get(f.node) ?? new Set<string>();
@@ -508,6 +510,7 @@ export function runResolverWaveChecks(input: ResolverWaveInput): ResolveDiagnost
             {
                 lanes: [...rootContent.swimlanes.values()],
                 lookup: resolvedContentLookup(rootContent),
+                milestones: [...rootContent.milestones.values()],
             },
             rootWaves,
         ),
@@ -523,6 +526,7 @@ export function runResolverWaveChecks(input: ResolverWaveInput): ResolveDiagnost
                 {
                     lanes: [...region.content.swimlanes.values()],
                     lookup: resolvedContentLookup(region.content),
+                    milestones: [...region.content.milestones.values()],
                 },
                 regionWaves,
             ),

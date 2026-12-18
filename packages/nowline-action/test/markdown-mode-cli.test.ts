@@ -61,6 +61,18 @@ const INCLUDE_BLOCK = [
     '  item one "One" duration:2w after:kickoff',
 ].join('\n');
 
+// The renderer inlines the logo, so its one distinctive fill marks it in the output.
+const LOGO_MARK = 'fill="#e11d48"';
+const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" ${LOGO_MARK}/></svg>`;
+const LOGO_BLOCK = [
+    'nowline v1',
+    '',
+    'roadmap r "R" start:2026-01-05 scale:1w logo:"./logo.svg"',
+    '',
+    'swimlane a "A"',
+    '  item one "One" duration:2w',
+].join('\n');
+
 function fence(source: string): string {
     return ['# Doc', '', '```nowline', source, '```', ''].join('\n');
 }
@@ -176,19 +188,39 @@ describeBuilt('markdown mode against the built CLI', { timeout: 30_000 }, () => 
         expect(svg).toBe(cliRender(SINGLE_BLOCK, workdir, 'light'));
     });
 
-    it("resolves a relative include against the markdown file's directory", async () => {
+    it('fails a block that uses include, as the embed does, and renders nothing for it', async () => {
         await fs.writeFile(path.join(docs, 'partner.nowline'), PARTNER, 'utf-8');
-        const { result, svg } = await run(INCLUDE_BLOCK);
+        const logged: string[] = [];
+        const spy = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+            logged.push(String(chunk));
+            return true;
+        });
+        try {
+            const { result, svg } = await run(INCLUDE_BLOCK);
 
-        expect(result).toMatchObject({ rendered: 1, failed: 0 });
-        expect(svg).toContain('Plugin alpha');
+            expect(result).toMatchObject({ rendered: 0, failed: 1, changedFiles: [] });
+            expect(svg).toBeUndefined();
+        } finally {
+            spy.mockRestore();
+        }
+        expect(logged.join('')).toContain('Includes are not supported in this context');
+        expect(await fs.readFile(path.join(docs, 'roadmap.md'), 'utf-8')).toBe(
+            fence(INCLUDE_BLOCK),
+        );
     });
 
-    it('leaves only the markdown, its include and the image behind', async () => {
-        await fs.writeFile(path.join(docs, 'partner.nowline'), PARTNER, 'utf-8');
-        await run(INCLUDE_BLOCK);
+    it("draws a logo beside the markdown file, resolved against the file's directory", async () => {
+        await fs.writeFile(path.join(docs, 'logo.svg'), LOGO, 'utf-8');
+        const { result, svg } = await run(LOGO_BLOCK);
 
-        expect((await fs.readdir(docs)).sort()).toEqual(['partner.nowline', 'roadmap.md']);
+        expect(result).toMatchObject({ rendered: 1, failed: 0 });
+        expect(svg).toContain(LOGO_MARK);
+    });
+
+    it('leaves only the markdown and the image behind', async () => {
+        await run(SINGLE_BLOCK);
+
+        expect((await fs.readdir(docs)).sort()).toEqual(['roadmap.md']);
     });
 
     it('keeps identical blocks under different config files in separate images', async () => {

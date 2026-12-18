@@ -9,7 +9,7 @@
 
 /**
  * How an input becomes CLI arguments:
- * - `value`: `--<name> <value>` when the input is non-empty.
+ * - `value`: `--<name>=<value>` (one argument) when the input is non-empty.
  * - `switch`: `--<name>` when the input is `true`; `false` or empty passes nothing.
  * - `path`: like `value`, but a relative path resolves against the repo root
  *   first, because markdown-mode renders run from the markdown file's directory.

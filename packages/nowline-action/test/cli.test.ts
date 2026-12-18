@@ -28,8 +28,7 @@ describe('buildRenderArgs', () => {
             'roadmap.svg',
             '-f',
             'svg',
-            '--theme',
-            'light',
+            '--theme=light',
         ]);
     });
 
@@ -40,7 +39,7 @@ describe('buildRenderArgs', () => {
     });
 
     it('passes --theme when the theme is given, so it overrides a config file theme', () => {
-        expect(buildRenderArgs({ ...BASE, theme: 'dark' }).slice(-2)).toEqual(['--theme', 'dark']);
+        expect(buildRenderArgs({ ...BASE, theme: 'dark' }).slice(-1)).toEqual(['--theme=dark']);
     });
 
     it('never mentions --non-working when it is unset', () => {
@@ -54,16 +53,14 @@ describe('buildRenderArgs', () => {
             'roadmap.svg',
             '-f',
             'svg',
-            '--theme',
-            'light',
-            '--non-working',
-            'show',
+            '--theme=light',
+            '--non-working=show',
         ]);
     });
 
     it('appends --non-working hide when set to hide, so it overrides a file key', () => {
         const args = buildRenderArgs({ ...BASE, nonWorking: 'hide' });
-        expect(args.slice(-2)).toEqual(['--non-working', 'hide']);
+        expect(args.slice(-1)).toEqual(['--non-working=hide']);
     });
 
     it('never mentions --now when it is unset', () => {
@@ -71,11 +68,17 @@ describe('buildRenderArgs', () => {
     });
 
     it('passes --now verbatim, - included', () => {
-        expect(buildRenderArgs({ ...BASE, now: '-' }).slice(-2)).toEqual(['--now', '-']);
-        expect(buildRenderArgs({ ...BASE, now: '2026-01-15' }).slice(-2)).toEqual([
-            '--now',
-            '2026-01-15',
+        expect(buildRenderArgs({ ...BASE, now: '-' }).slice(-1)).toEqual(['--now=-']);
+        expect(buildRenderArgs({ ...BASE, now: '2026-01-15' }).slice(-1)).toEqual([
+            '--now=2026-01-15',
         ]);
+    });
+
+    it('passes a value that starts with - as part of its flag, one argument', () => {
+        const args = buildRenderArgs({ ...BASE, flags: { timezone: '-05:00', from: '-' } });
+        expect(args).toContain('--timezone=-05:00');
+        expect(args).toContain('--from=-');
+        expect(args).not.toContain('-05:00');
     });
 
     it('appends extra args after every flag the Action sets, so they win', () => {
@@ -85,11 +88,9 @@ describe('buildRenderArgs', () => {
             now: '-',
             extraArgs: ['-t', 'dark', '--width', '1200'],
         });
-        expect(args.slice(7)).toEqual([
-            '--non-working',
-            'show',
-            '--now',
-            '-',
+        expect(args.slice(6)).toEqual([
+            '--non-working=show',
+            '--now=-',
             '-t',
             'dark',
             '--width',
@@ -139,6 +140,26 @@ describeBuilt('buildRenderArgs against the built CLI', () => {
             await fs.rm(dir, { recursive: true, force: true });
         }
     }
+
+    it('renders with timezone -05:00, a value the CLI reads as a flag when passed apart', async () => {
+        const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'nowline-action-tz-'));
+        try {
+            const input = path.join(dir, 'roadmap.nowline');
+            const output = path.join(dir, 'roadmap.svg');
+            await fs.writeFile(input, PLAIN, 'utf-8');
+            const args = buildRenderArgs({
+                input,
+                output,
+                format: 'svg',
+                flags: { timezone: '-05:00', now: '2026-01-12' },
+            });
+            const run = spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf-8' });
+            expect(run.status, run.stderr).toBe(0);
+            await expect(fs.stat(output)).resolves.toBeTruthy();
+        } finally {
+            await fs.rm(dir, { recursive: true, force: true });
+        }
+    });
 
     it('show adds the non-working layer', async () => {
         expect(await render(PLAIN, 'show')).toContain(LAYER);

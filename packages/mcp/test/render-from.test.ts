@@ -11,7 +11,7 @@ import type { Client } from '@modelcontextprotocol/client';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { NO_CONFIG_FILE } from '../src/config-file.js';
 import { InputRequiredError } from '../src/diagnostics.js';
-import { resolveMcpWindow, windowBoundNames } from '../src/options.js';
+import { resolveMcpWindow } from '../src/options.js';
 import { type Connected, connectEra } from './support/connect.js';
 
 const SOURCE = [
@@ -296,28 +296,13 @@ describe('@nowline/mcp: from in the config file under --root', () => {
     });
 });
 
-describe('windowBoundNames', () => {
-    it('names a value the call gave as a flag and one from the file as the config key', () => {
-        expect(windowBoundNames({ from: '2025-03-10' })).toEqual({
-            from: '--from',
-            until: 'config until',
-        });
-        expect(windowBoundNames({ until: '2025-03-10' })).toEqual({
-            from: 'config from',
-            until: '--until',
-        });
-        // `-` clears the file's value, so there is none to name as the file's.
-        expect(windowBoundNames({ from: '-' }).from).toBe('config from');
-    });
-});
-
 describe('resolveMcpWindow', () => {
     it('is empty when nothing sets it', () => {
-        expect(resolveMcpWindow('svg', {}, NO_CONFIG_FILE)).toEqual({});
+        expect(resolveMcpWindow('svg', {}, NO_CONFIG_FILE)).toEqual({ window: {}, sources: {} });
     });
 
     it('reads each day as UTC midnight', () => {
-        const window = resolveMcpWindow('png', { from: '2025-02-14', until: '2025-03-14' });
+        const { window } = resolveMcpWindow('png', { from: '2025-02-14', until: '2025-03-14' });
         expect(window.from?.toISOString()).toBe('2025-02-14T00:00:00.000Z');
         expect(window.until?.toISOString()).toBe('2025-03-14T00:00:00.000Z');
     });
@@ -330,6 +315,31 @@ describe('resolveMcpWindow', () => {
     it('throws when from is after until', () => {
         expect(() => resolveMcpWindow('svg', { from: '2025-03-14', until: '2025-02-14' })).toThrow(
             '--from 2025-03-14 is after --until 2025-02-14',
+        );
+    });
+
+    it('names a value the call gave as its flag and one from the file as the config key', () => {
+        const file = { ...NO_CONFIG_FILE, config: { from: '2025-02-03', until: '2025-04-04' } };
+        expect(resolveMcpWindow('svg', { from: '2025-03-10' }, file).sources).toEqual({
+            from: { kind: 'argument', name: '--from' },
+            until: { kind: 'rc', key: 'until' },
+        });
+        expect(resolveMcpWindow('svg', { until: '2025-03-10' }, file).sources).toEqual({
+            from: { kind: 'rc', key: 'from' },
+            until: { kind: 'argument', name: '--until' },
+        });
+        // `-` clears the file's value, so there is none to name.
+        expect(resolveMcpWindow('svg', { from: '-' }, file).window.from).toBeUndefined();
+    });
+
+    it('names the config key when a file value is after the other bound', () => {
+        const file = { ...NO_CONFIG_FILE, config: { from: '2025-03-14' } };
+        expect(() => resolveMcpWindow('svg', { until: '2025-02-14' }, file)).toThrow(
+            'config from 2025-03-14 is after --until 2025-02-14',
+        );
+        const both = { ...NO_CONFIG_FILE, config: { from: '2025-03-14', until: '2025-02-14' } };
+        expect(() => resolveMcpWindow('svg', {}, both)).toThrow(
+            'config from 2025-03-14 is after config until 2025-02-14',
         );
     });
 });
