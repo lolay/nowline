@@ -140,6 +140,8 @@ export interface ParsedArgs {
     noSkills?: boolean;
     /** `--no-local-files`: `--mcp` runs without local file access (the hosted mode). */
     noLocalFiles?: boolean;
+    /** `--share-url`: the URL template `--mcp` share links open; validated by `--mcp` at startup. */
+    shareUrl?: string;
     /** `--scope` for --mcp-install / --mcp-uninstall; validated in parseArgv. */
     scope?: McpScope;
     /** `--server` for --mcp-install; validated in parseArgv. */
@@ -337,6 +339,7 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
         root: stringOrUndefined(values.root),
         noSkills: values['no-skills'] === true,
         noLocalFiles: values['no-local-files'] === true,
+        shareUrl: stringOrUndefined(values['share-url']),
         scope,
         server,
     };

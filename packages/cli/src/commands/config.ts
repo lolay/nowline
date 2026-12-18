@@ -6,12 +6,14 @@ import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import {
     CONFIG_KEY_DOCS,
+    DEFAULT_SHARE_URL,
     type EffectiveValue,
     isPageFormat,
     type NowlineRc,
     PAGE_FORMATS,
     type PageFormat,
     pageOptionSpecs,
+    parseShareUrl,
     readConfigKey,
     renderDefaultConfig,
     renderEffectiveConfig,
@@ -66,6 +68,16 @@ export async function configHandler(options: ConfigHandlerOptions): Promise<void
     await write(await effectiveConfig(args, cwd, env, options.homedir));
 }
 
+/** Throw a bad `--share-url`, or a bad config `share-url` when no flag outranks it. */
+function checkShareUrl(flag: string | undefined, fromFile: unknown): void {
+    const [raw, name] =
+        flag !== undefined ? [flag, '--share-url'] : [fromFile ?? undefined, 'config share-url'];
+    const parsed = parseShareUrl(raw);
+    if (!parsed.ok) {
+        throw new CliError(ExitCode.InputError, `nowline: ${name} ${parsed.detail}.`);
+    }
+}
+
 /** Write a file that must not exist yet, creating its directory. */
 async function writeNewFile(target: string, text: string): Promise<void> {
     try {
@@ -99,6 +111,7 @@ const DEFAULT_VALUES: Readonly<Record<string, unknown>> = {
     'pptx.page-size': 'widescreen',
     'pptx.margin': 'blank',
     'pptx.min-text-size': PAGE_FLOOR_PT.pptx,
+    'share-url': DEFAULT_SHARE_URL,
 };
 
 /**
@@ -146,6 +159,7 @@ async function effectiveConfig(
         split: ['--split', args.split],
         locale: ['--locale', args.locale],
         'asset-root': ['--asset-root', args.assetRoot],
+        'share-url': ['--share-url', args.shareUrl],
         'font-sans': ['--font-sans', args.fontSans],
         'font-mono': ['--font-mono', args.fontMono],
         headless: ['--headless', args.headless || undefined],
@@ -167,6 +181,10 @@ async function effectiveConfig(
                 ? 'NOWLINE_HEADLESS'
                 : undefined,
     };
+
+    // The share URL is read by `--mcp`, not a render, but `effective` doubles as a check of the
+    // setup, so the value that would win is checked here as the server checks it.
+    checkShareUrl(args.shareUrl, readConfigKey(config, 'share-url'));
 
     const values: Record<string, EffectiveValue> = {};
     for (const { key } of CONFIG_KEY_DOCS) {

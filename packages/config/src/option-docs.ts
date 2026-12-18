@@ -5,8 +5,9 @@
 // generated file can't drift from what the surfaces parse.
 
 import { PAGE_FLOOR_PT } from '@nowline/export-core';
+import { DEFAULT_SHARE_URL } from './share-url.js';
 
-export type ConfigSection = 'Output' | 'Fonts' | 'PDF' | 'PowerPoint';
+export type ConfigSection = 'Output' | 'Fonts' | 'MCP' | 'PDF' | 'PowerPoint';
 
 export interface ConfigKeyDoc {
     /** The config key; a dotted key lives in a block (`pdf.page-size`). */
@@ -156,6 +157,16 @@ export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
         default: 'false',
         sample: 'false',
         flag: '--use-system-fonts',
+    },
+    {
+        key: 'share-url',
+        section: 'MCP',
+        description:
+            "Where the MCP server's share links open: the share_roadmap link and the Nowline link under the in-chat preview. A URL template: {text} stands for the encoded roadmap and appears exactly once, and the URL is absolute https once it is replaced. A hosted deployment points it at its own Free app. Read by nowline --mcp and npx @nowline/mcp, below --share-url; the hosted mode (--no-local-files) reads no config file.",
+        values: ['an https URL template containing {text} once'],
+        default: DEFAULT_SHARE_URL,
+        sample: `"${DEFAULT_SHARE_URL}"`,
+        flag: '--share-url',
     },
     {
         key: 'pdf.page-size',

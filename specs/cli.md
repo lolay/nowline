@@ -390,6 +390,8 @@ The server exposes snake_case tools named by the OSS/hosted contract in [`specs/
 
 `--mcp --no-local-files` runs the server in [hosted mode](./mcp.md#hosted-mode) (same flag as `npx @nowline/mcp --no-local-files`): it registers no file tools (`read_roadmap`, `create_roadmap`, `update_roadmap`, `delete_roadmap`, `list_roadmaps`), drops `path` and `output` (and `delivery: "file"`) from the tool schemas, returns every export inline, refuses `include` and `logo:` files, serves no Agent Skill, and never asks the client for roots. The hosted Nowline server starts the released CLI this way (with `--port` on loopback); `--mcp-install` doesn't write it, and `--root` has no effect with it.
 
+`--mcp --share-url <url>` sets where share links open (same flag as `npx @nowline/mcp --share-url`): the `share_roadmap` link and the preview strip's Nowline link. The value is a URL template: an absolute `https` URL with `{text}` exactly once, which the server replaces with the encoded roadmap, after the host (a path or a query is fine, and the tool builds nothing else); the default is `https://free.nowline.io/open#text={text}`. A value with no `{text}`, two, or a scheme other than `https` exits 2 at startup, before the server binds, as `nowline: --share-url must contain {text} exactly once (found 0) (got <value>).` or `... must be an absolute https URL once {text} is replaced ...`. It ranks above the config key `share-url`. A hosted deployment passes its own URL so its links open its own Free app; `--mcp-install` doesn't write it.
+
 `--mcp` rejects `--serve`, `--init`, and `--dry-run`.
 
 ### `--mcp-install [<client>]` / `--mcp-uninstall [<client>]`
@@ -649,6 +651,7 @@ Each recognized key is the default for one flag, resolved flag > config file > b
 | `font-sans` / `font-mono` | `--font-sans` / `--font-mono` | Rank below `NOWLINE_FONT_SANS` / `NOWLINE_FONT_MONO` (see [Font resolution](#font-resolution)), not just below the flag. |
 | `headless` | `--headless` | Boolean; either source turns it on. |
 | `use-system-fonts` | `--use-system-fonts` | Boolean; either source turns it on. |
+| `share-url` | `--share-url` | `--mcp` only (and read by `npx @nowline/mcp`): the URL template share links open, `{text}` once and absolute `https` (default `https://free.nowline.io/open#text={text}`). Ranks below the flag; the hosted mode (`--no-local-files`) reads no config file. Not read by a render. `--print-config effective` shows it and checks the value that wins (`nowline: config share-url must be an absolute https URL once {text} is replaced.`). |
 | `pdf: page-size` | `--page-size` | PDF output only. |
 | `pdf: orientation` | `--orientation` | PDF output only. |
 | `pdf: margin` | `--margin` | PDF output only. 1 to 4 lengths (see [Lengths, page sizes and margins](#lengths-page-sizes-and-margins)); a bare number (YAML/JSON number or string) is points. |

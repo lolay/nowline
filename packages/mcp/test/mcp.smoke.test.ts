@@ -1306,6 +1306,58 @@ for (const era of ERAS) {
                 expect(sc.shareUrl).toContain('free.nowline.io/open');
             });
 
+            it('share returns a markdown link to the titled roadmap as its text', async () => {
+                const result = await client.callTool({
+                    name: 'share_roadmap',
+                    arguments: { source: MINIMAL },
+                });
+                expect(result.isError).toBeFalsy();
+                const sc = result.structuredContent as { shareUrl: string; markdown: string };
+                const expected = `[Open "Smoke Test" in Nowline](${sc.shareUrl})`;
+                expect(result.content).toEqual([{ type: 'text', text: expected }]);
+                expect(sc.markdown).toBe(expected);
+            });
+
+            it('share names an untitled roadmap "roadmap" in its markdown link', async () => {
+                const untitled = [
+                    'nowline v1',
+                    '',
+                    'roadmap smoke-test start:2025-01-06 scale:1w',
+                    '',
+                    'swimlane test-lane "Test Lane"',
+                    '  item foo "Foo Item" duration:1w',
+                ].join('\n');
+                const result = await client.callTool({
+                    name: 'share_roadmap',
+                    arguments: { source: untitled },
+                });
+                expect(result.isError).toBeFalsy();
+                const sc = result.structuredContent as { shareUrl: string; markdown: string };
+                expect(sc.markdown).toBe(`[Open "roadmap" in Nowline](${sc.shareUrl})`);
+                expect(result.content).toEqual([{ type: 'text', text: sc.markdown }]);
+            });
+
+            it('share escapes ] " and \\ in the roadmap title so the link stays one link', async () => {
+                // In the DSL, the title string escapes \" and \\; its value is: Q [1] "x" \ y
+                const escapedTitle = [
+                    'nowline v1',
+                    '',
+                    'roadmap smoke-test "Q [1] \\"x\\" \\\\ y" start:2025-01-06 scale:1w',
+                    '',
+                    'swimlane test-lane "Test Lane"',
+                    '  item foo "Foo Item" duration:1w',
+                ].join('\n');
+                const result = await client.callTool({
+                    name: 'share_roadmap',
+                    arguments: { source: escapedTitle },
+                });
+                expect(result.isError).toBeFalsy();
+                const sc = result.structuredContent as { shareUrl: string; markdown: string };
+                expect(sc.markdown).toBe(
+                    `[Open "Q \\[1\\] \\"x\\" \\\\ y" in Nowline](${sc.shareUrl})`,
+                );
+            });
+
             it('export pdf returns a resource block; export png returns an image block', async () => {
                 const pdfResult = await client.callTool({
                     name: 'export_roadmap',
