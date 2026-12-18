@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-18 03:45 UTC. Every step built: PRs 1, 2, 3, 9, 11, 12, 14 merged by root, PR 13 by the Owner; PRs 4, 5, 6, 7, 8 and 10 merge-ready and held for the Owner. Sitting S1 (the close) open: https://claude.ai/artifact/2UzS2WEdYuCaU5tEwHTNRG. Owner: needed, sitting S1: 4 decisions, 6 merges.
+Status: running, 2026-12-18 03:53 UTC. Every step built: PRs 1, 2, 3, 4, 9, 11, 12, 14 merged by root (PR 4 on the Owner's grant), PR 13 by the Owner; PRs 5, 6, 7, 8 and 10 merge-ready and held for the Owner. Sitting S1 (the close) open: https://claude.ai/artifact/2UzS2WEdYuCaU5tEwHTNRG. Owner: needed, sitting S1: 4 decisions, 5 merges.
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -100,7 +100,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 1 | [#441](https://github.com/lolay/nowline/pull/441) | `feature/m1-windowed-snapshots` | `main` | m1.s1 | `[check]` | merged by root, `023ebde` | session_01U87if5g4XCHxtbYcUMXAyN, archived |
 | 2 | [#443](https://github.com/lolay/nowline/pull/443) | `feature/m2-right-cut-fixes` | `main` (was PR 1's branch) | m2.s1-s2 | `[check]` | merged by root, `06294bd` | session_01U87if8UfzhAspxcxEQswCb, archived |
 | 3 | - | `feature/m3-pptx-paint-and-clip` | `main` (PR 1 merged before it started) | m3.s1-s2 | `[check]` | merged by root, `42c8a01` | session_01U87if6Pj2zyg3Lf9kjTpHf, archived |
-| 4 | [#456](https://github.com/lolay/nowline/pull/456) | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if4nC6BnMKVmn68CrCs, archived (D12) |
+| 4 | [#456](https://github.com/lolay/nowline/pull/456) | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | merged by root, `c19d9d0` (on the Owner's grant of that one command, C4) | session_01U87if4nC6BnMKVmn68CrCs, archived (D12) |
 | 5 | [#458](https://github.com/lolay/nowline/pull/458) | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if7syvVTbDmdq5Pt99Q, archived (D12) |
 | 6 | [#460](https://github.com/lolay/nowline/pull/460) | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | ready, waits for the Owner (C4) | session_01U87if6FVBbYaacrWtbLakt, archived (D12) |
 | 7 | [#462](https://github.com/lolay/nowline/pull/462) | `feature/m7-mcp-preview-remount` | `main` | m7.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if8c31G6qr5Rv6vW4oq, archived (D12) |
@@ -154,7 +154,7 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 5. **env: the root's worker restarted three times** (about 09:22 to 15:49, 16:20 to 17:50 and 17:52 to 19:17 UTC, and several shorter ones after). Each restart lost the wait in progress and nothing else: the file and the branches were pushed. Drivers kept working meanwhile.
 6. **PR 11 split into PRs 11, 13 and 14** (D2), as the walk's note foresaw. Rows 13 and 14 sit after PR 12 in the table, which is their merge order.
 7. **env: a worktree under `/tmp` fails one CLI test.** `packages/cli/test/commands/render-asset-root.test.ts` ("resolves a relative --asset-root against the working directory") fails with ENOENT when the checkout sits under the scratchpad in `/tmp`, on `main` as well, and passes from `/workspace`; CI is green. Did: the root's restack worktree for PR 14 moved to `/workspace/wt-446`. Root worktrees go under `/workspace` from here.
-8. **env: the root's merge of PR 4 was denied.** Plan: the root merges what the gate clears (D1). Reality: at 01:55 UTC the gate cleared #456, and the session's auto-mode permission classifier denied the `merge_gate.py --merge` call, twice. The root tries no further merges this session. A denied call is a no, so PR 4 waits for the Owner (C4); later merges may be denied the same way.
+8. **env: the root's merge of PR 4 was denied.** Plan: the root merges what the gate clears (D1). Reality: at 01:55 UTC the gate cleared #456, and the session's auto-mode permission classifier denied the `merge_gate.py --merge` call, twice. The root tries no further merges this session. At S1 the Owner granted that one command for #456 alone, and the gate merged it as `c19d9d0`. A denied call is a no, so PR 4 waits for the Owner (C4); later merges may be denied the same way.
 
 ## Check-in queue
 
