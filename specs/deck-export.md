@@ -4,7 +4,7 @@ Status: running, 2026-12-18 07:18 UTC. PRs 2 and 3 wait for your merge on GitHub
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
-Budget: about $30 for the run (API-equivalent). Spent ~$27 as of 07:18 UTC (root and m5.s1 subagent $16.66, PR 1's driver $4.20, PR 3's driver ~$5.7; PR 2's driver unknown).
+Budget: about $30 for the run (API-equivalent). Spent ~$27 as of 07:18 UTC (root and m5.s1 subagent $16.66, PR 1's driver $4.20, PR 3's driver ~$5.7; PR 2's driver unknown, likely ~$4). At the budget: C7.
 
 ## Goal
 
@@ -152,6 +152,12 @@ Note:
 ### C6 m6.s1 trims the roadmap skill to fit its byte cap (D7)
 Kind: decision
 Rec: (a) trim existing lines in `SKILL.md` to make room (b) raise the 5,120-byte cap in `agent-skill.test.ts`
+Outcome: pending
+Note:
+
+### C7 The run's spend is at its $30 budget
+Kind: decision
+Rec: (a) raise it to $60: PR 4 is building, and PR 5 (`[study]`, every fixture's goldens) and PR 6 remain, roughly $20 to $30 more (b) stop after m4: land PRs 2 to 4, leave m5 and m6 for a later run
 Outcome: pending
 Note:
 
