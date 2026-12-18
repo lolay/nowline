@@ -14,6 +14,7 @@ import {
 } from '@nowline/export';
 import { createNodeHostEnv, readAssetUnder } from '@nowline/export/node';
 import { type PageMargin, type PageSize, PageSizeParseError } from '@nowline/export-core';
+import type { FontResolveOrigin } from '@nowline/export-core/fonts/node';
 import type { NonWorkingDisplay, ThemeName } from '@nowline/layout';
 import type { ParsedArgs } from '../cli/args.js';
 import {
@@ -439,15 +440,25 @@ function createCliHostEnv(assetRoot: string): HostEnv {
 async function resolveNodeFonts(
     args: ProduceArgs,
 ): Promise<import('@nowline/export-core').ResolvedFontPair> {
-    const { resolveFonts } = await import('@nowline/export-core/fonts/node');
-    const result = await resolveFonts({
-        fontSans: args.fontSans,
-        fontMono: args.fontMono,
-        rcFontSans: args.rcFontSans,
-        rcFontMono: args.rcFontMono,
-        headless: args.headless,
-        useSystemFonts: args.useSystemFonts,
-    });
+    const { FontResolveError, resolveFonts } = await import('@nowline/export-core/fonts/node');
+    let result: Awaited<ReturnType<typeof resolveFonts>>;
+    try {
+        result = await resolveFonts({
+            fontSans: args.fontSans,
+            fontMono: args.fontMono,
+            rcFontSans: args.rcFontSans,
+            rcFontMono: args.rcFontMono,
+            headless: args.headless,
+            useSystemFonts: args.useSystemFonts,
+        });
+    } catch (err) {
+        // A font the user named that cannot be loaded is a usage error, like
+        // a bad `--theme`, not a crash: one line naming where the value came from.
+        if (err instanceof FontResolveError) {
+            throw new CliError(ExitCode.InputError, `nowline: ${fontErrorLine(err)}`);
+        }
+        throw err;
+    }
 
     // A variable font was explicitly requested but cannot be rasterized; we
     // substituted bundled DejaVu. Always warn — and fail under --strict, since
@@ -482,6 +493,23 @@ async function resolveNodeFonts(
         }
     }
     return { sans: result.sans, mono: result.mono };
+}
+
+/**
+ * A font error as one line, led by the value's source in the wording the other
+ * option errors use: `--font-sans`, `NOWLINE_FONT_SANS`, or `config font-sans`.
+ */
+function fontErrorLine(err: { message: string; origin?: FontResolveOrigin }): string {
+    const { origin } = err;
+    if (!origin) return err.message;
+    const key = `font-${origin.role}`;
+    const source =
+        origin.source === 'flag'
+            ? `--${key}`
+            : origin.source === 'env'
+              ? `NOWLINE_FONT_${origin.role.toUpperCase()}`
+              : `config ${key}`;
+    return `invalid ${source}: ${err.message}`;
 }
 
 // ---- nowline canonical-text format (not part of ExportFormat) ---------------

@@ -1,0 +1,3 @@
+```release-note:fixed
+A font that cannot be loaded (a missing `--font-sans` or `--font-mono` path, `NOWLINE_FONT_SANS` or `NOWLINE_FONT_MONO`, or `font-sans` or `font-mono` in the config file) now exits 2 with a one-line error naming where the value came from, instead of a stack trace.
+```

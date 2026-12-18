@@ -25,6 +25,7 @@ export {
 } from './probe-list.js';
 export {
     FontResolveError,
+    type FontResolveOrigin,
     type ResolveOptions,
     type ResolveResult,
     resolveFonts,
