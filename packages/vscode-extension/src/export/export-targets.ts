@@ -170,6 +170,10 @@ export function buildCliArgs(
     if (settings.split && isSplitFormat(target.format)) {
         args.push('--split', settings.split);
     }
+    // The same for `--page-break`: only when set, and only for the paged formats.
+    if (settings.pageBreak && isSplitFormat(target.format)) {
+        args.push('--page-break', settings.pageBreak);
+    }
     // Width cap (deliberate export setting; not preview-coupled). `0`/unset
     // omits the flag so the CLI fits the canvas to its content.
     const width = resolveExportWidth(settings.width);

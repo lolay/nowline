@@ -124,6 +124,13 @@ Render options
                          --page-size, not content. pdf and pptx only.
                          Config: `split`. Pass `--split -` to clear a config
                          value. See "Splitting into pieces" below.
+  --page-break <ids>     Start a new page or slide at each listed swimlane
+                         (comma-separated ids). Everything else packs as
+                         usual. pdf needs --pages auto, and a fixed
+                         --page-size, not content. pdf and pptx only.
+                         Config: `page-break`. Pass `--page-break -` to clear
+                         a config value. See "Starting pages at swimlanes"
+                         below.
   --timezone <zone>      Timezone for the clock-based "today" default. Only
                          consulted when --now is omitted; ignored when --now
                          carries an explicit date or embedded ISO offset.
@@ -262,6 +269,16 @@ The name is not `--start`, because the repo has two starts already: `--from` is 
 - **Before the roadmap's start** (`start:`, else the now-line date, so `--now` moves it): exit 2, `nowline: --until 2026-01-01 is before the roadmap's start, 2026-03-02`; a value that came from the config file is named `config until`. It is checked after scheduling.
 - **Before every item** (on or after the start): the render draws the axis and the lanes, and a notice says so, `--until 2026-01-15 is before every item's start; only the axis and lanes are drawn.` It is a notice, not a warning, so `--strict` doesn't fail on it.
 - `--width` fits the visible window, so a cut render still uses the width it was given. Paged pdf and pptx read the narrower model as any other.
+
+### Starting pages at swimlanes
+
+`--page-break <id>[,<id>...]` (config `page-break`, a top-level key like `split`, not inside `pdf:` or `pptx:`) starts a new page or slide at each listed swimlane ([`paged-export.md`](./paged-export.md) D6): `--page-break docs,support` puts `docs` and `support` each at the top of a page, and everything else packs as it does without the flag. It is for putting a roadmap into a slide deck one lane group per slide.
+
+- **Formats:** pdf and pptx. An explicit `--page-break` with any other format is exit 2: `nowline: --page-break applies to pdf and pptx, not svg.` A config file's `page-break:` is not read for other formats, so a project can set it and still render svg. `--page-break -` with one of them is no error. `--serve` shows one window and ignores it.
+- **The value:** swimlane ids, comma-separated, or a YAML list in the config file. `--page-break -` is "unset" and clears a config value; an empty id (`docs,,support`) is exit 2: `nowline: --page-break must be swimlane ids, comma-separated`. Duplicates are fine, and so is the order.
+- **PDF needs `--pages auto`:** a PDF is one page unless it pages, so `--pages 1` (or `pdf: pages: 1`) with a page break is exit 2: `nowline: --page-break needs --pages auto for pdf.` (`config pdf.pages` names a value from the config file). A `--page-break` flag with `pages` unset is the same error; a config file's `page-break:` with `pages` unset is a stored preference, unused. pptx always pages.
+- **A page that cannot start new pages:** `--page-size content` is exit 2, `nowline: --page-break needs a fixed page size, not --page-size content.`
+- **The ids** are checked once includes have resolved: the top-level swimlanes, and the swimlanes inside an isolated include region. An id that is neither is exit 2, listing the valid ones: `nowline: --page-break names a swimlane the roadmap does not have: "docz"; the swimlane ids are: docs, support` (`config page-break` for a value from the config file). The first swimlane on the roadmap is allowed and changes nothing. The rules and the wording live once, in `@nowline/config`; the kernel checks the ids.
 
 ### Splitting into pieces
 

@@ -20,10 +20,13 @@ import {
     describeBackgroundViolation,
 } from '@nowline/config/background-rules';
 import {
+    checkPageBreakIds,
     checkWindowDates,
     checkWindowFormat,
     describeWindowViolation,
     isSplitFormat,
+    PAGE_BREAK_FORMATS as PAGE_BREAK_FORMAT_LIST,
+    PageBreakError,
     SPLIT_FORMATS as SPLIT_FORMAT_LIST,
     SplitError,
     WINDOW_FORMATS as WINDOW_FORMAT_LIST,
@@ -136,7 +139,10 @@ export const UNTIL_FORMATS: readonly ExportFormat[] = WINDOW_FORMATS;
 /** The formats `RenderInputs.split` applies to: the ones that hold pages (specs/render-from.md D12). */
 export const SPLIT_FORMATS: readonly ExportFormat[] = SPLIT_FORMAT_LIST;
 
-export { SplitError };
+/** The formats `RenderInputs.pageBreak` applies to: the ones that hold pages, as {@link SPLIT_FORMATS}. */
+export const PAGE_BREAK_FORMATS: readonly ExportFormat[] = PAGE_BREAK_FORMAT_LIST;
+
+export { PageBreakError, SplitError };
 
 /**
  * How a sentence names the bounds it is about: the CLI flags by default
@@ -246,6 +252,7 @@ function assertWindowFormat(
     const options = [
         ...(['from', 'until'] as const).filter(bounded),
         ...(inputs.split?.length ? (['split'] as const) : []),
+        ...(inputs.pageBreak?.length ? (['pageBreak'] as const) : []),
     ];
     for (const option of options) {
         const violation = checkWindowFormat(option, format);
@@ -396,6 +403,17 @@ export interface RenderInputs {
      * piece), and only pdf and pptx; the others throw. Not with `windows`.
      */
     split?: readonly Date[];
+    /**
+     * Swimlane ids that each start a new page or slide of a pdf or pptx render
+     * (specs/paged-export.md D6). A valid id is a top-level swimlane's, or a
+     * swimlane's inside an isolated include region (the only nested lanes the
+     * positioned model has); the first lane on the roadmap is allowed and
+     * changes nothing, and duplicates and order don't matter. An id that names
+     * no lane throws {@link PageBreakError} once includes have resolved, listing
+     * the valid ids. Only pdf and pptx take it; the others throw. A pdf breaks
+     * only with `pages: 'auto'`; the surfaces check that, as they do for `split`.
+     */
+    pageBreak?: readonly string[];
     /** Drop `<a>` links from the rendered SVG. */
     noLinks?: boolean;
     /**
@@ -560,7 +578,45 @@ function checkHostAndInputs(host: HostEnv, inputs: RenderInputs): void {
             }
         }
     }
+    if (inputs.pageBreak?.length) {
+        for (const id of inputs.pageBreak) {
+            if (typeof id !== 'string' || id === '') {
+                throw new TypeError('@nowline/export: inputs.pageBreak must hold swimlane ids.');
+            }
+        }
+    }
     assertWindowDates({ from: inputs.from, until: inputs.until, split: inputs.split });
+}
+
+/**
+ * The swimlane ids a `pageBreak` may name, in roadmap order: the top-level
+ * lanes, then the lanes inside each isolated include region. A lane with no id
+ * can't be named. `PositionedSwimlane.nested` is always empty, so the include
+ * regions' `nestedSwimlanes` are the only nested lanes there are.
+ */
+function pageBreakLaneIds(model: PositionedRoadmap): string[] {
+    const lanes = [
+        ...model.swimlanes,
+        ...model.includes.flatMap((region) => region.nestedSwimlanes),
+    ];
+    return [...new Set(lanes.flatMap((lane) => (lane.id ? [lane.id] : [])))];
+}
+
+/**
+ * The ids that take effect. A pdf breaks only when it may split (`pages:
+ * 'auto'`): with one page the ids are a stored preference left unused, so a
+ * project-wide `page-break` neither fails a one-page pdf nor adds pages to it.
+ * The surfaces refuse an explicit id with one page; this is for the rest.
+ */
+function effectivePageBreak(format: ExportFormat, inputs: RenderInputs): readonly string[] {
+    if (!inputs.pageBreak?.length) return [];
+    return format === 'pdf' && inputs.pages !== 'auto' ? [] : inputs.pageBreak;
+}
+
+/** `inputs.pageBreak` names only lanes of the staged roadmap, after includes resolve (D6); throws {@link PageBreakError} otherwise. */
+function assertPageBreakIds(stage: StagedRoadmap, inputs: RenderInputs): void {
+    const violation = checkPageBreakIds(inputs.pageBreak, pageBreakLaneIds(stage.model));
+    if (violation) throw new PageBreakError(violation);
 }
 
 const STAGE_LAYOUT_KEYS = [
@@ -864,6 +920,8 @@ function planPagedExport(
     area: PrintableArea,
     split = true,
 ): PagedExportPlan | null {
+    // The listed swimlanes (validated in exportStagedWindows) each start a page, in every window.
+    const forcedBreaks = effectivePageBreak(format, inputs);
     const ptPerPx = format === 'pdf' ? 1 : 0.75;
     const results = stages.map((stage) => {
         const model = stage.model;
@@ -876,13 +934,18 @@ function planPagedExport(
             ptPerPx,
             maxScale: format === 'pdf' ? 1 : undefined,
             split,
+            forcedBreaks: forcedBreaks.length > 0,
             floorPt: inputs.minTextSize,
             // The scale search counts with the footnote panel as one block, so the
             // footnotes never move the text size (m4.20 D7); the flow below only
             // places entries once the scale is chosen.
             countPages: (pageHeightPx) =>
-                paginate(model, { pageHeightPx, locale: inputs.locale, footnotes: 'block' }).pages
-                    .length,
+                paginate(model, {
+                    pageHeightPx,
+                    locale: inputs.locale,
+                    footnotes: 'block',
+                    forcedBreaks,
+                }).pages.length,
         });
     });
     if (stages.length === 1) {
@@ -894,6 +957,7 @@ function planPagedExport(
         const plan = paginate(stages[0].model, {
             pageHeightPx: result.pageHeightPx,
             locale: inputs.locale,
+            forcedBreaks,
         });
         if (plan.pages.length < 2) {
             // The panel-as-a-block count said split; the real flow fits one page.
@@ -913,7 +977,7 @@ function planPagedExport(
     const scale = Math.min(...results.map((result) => result.scale));
     const pageHeightPx = area.printableHeightPt / (scale * ptPerPx);
     const plans = stages.map((stage) =>
-        paginate(stage.model, { pageHeightPx, locale: inputs.locale }),
+        paginate(stage.model, { pageHeightPx, locale: inputs.locale, forcedBreaks }),
     );
     // One notice for the whole export, counting every page of every window. It
     // prints only when some window the planner split really drew several pages
@@ -1160,6 +1224,8 @@ export async function exportStagedWindows(
     stages.forEach((staged, i) => {
         checkStageMatches(staged, windowInputs(inputs, windows[i]));
     });
+    // Every window draws the same lanes, so the first stage's are the roadmap's.
+    if (effectivePageBreak(format, inputs).length) assertPageBreakIds(stages[0], inputs);
     // One notice however many windows or split pieces lay the same fallback out.
     if (ATTRIBUTION_FORMATS.has(format)) {
         const notices = stages.map((staged) => attributionFallbackNotice(staged, inputs.locale));

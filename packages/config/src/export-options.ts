@@ -228,6 +228,48 @@ export const SPLIT_SPEC: Readonly<OptionSpec<readonly Date[] | null>> = Object.f
     parse: parseSplit,
 });
 
+const PAGE_BREAK_DETAIL = 'must be swimlane ids, comma-separated';
+
+/**
+ * The swimlanes that each start a new page or slide: ids, as a flag gives them
+ * (one comma-separated string) or a config file does (a YAML list, one
+ * comma-separated string, or a single id). Duplicates are dropped, first
+ * occurrence kept. `-` is a parsed "unset" (`null`) so a flag can clear a
+ * config value; empty, and an empty list, are unset too. Whether the ids name
+ * lanes of the roadmap is the kernel's check, once includes have resolved.
+ */
+function parsePageBreak(raw: unknown): OptionParse<readonly string[] | null> {
+    if (raw === '' || raw === undefined) return { ok: true, value: undefined };
+    if (raw === '-') return { ok: true, value: null };
+    let parts: unknown[];
+    if (Array.isArray(raw)) {
+        parts = raw;
+    } else if (typeof raw === 'string') {
+        parts = raw.split(',');
+    } else {
+        parts = [raw];
+    }
+    if (parts.length === 0) return { ok: true, value: undefined };
+    const ids: string[] = [];
+    for (const part of parts) {
+        const id = typeof part === 'string' ? part.trim() : '';
+        if (id === '') return { ok: false, detail: PAGE_BREAK_DETAIL };
+        if (!ids.includes(id)) ids.push(id);
+    }
+    return { ok: true, value: ids };
+}
+
+/**
+ * How `--page-break` and the `page-break` key are read: the swimlanes that
+ * start a new page or slide (specs/paged-export.md D6). pdf and pptx only: a
+ * surface ignores the key for the other formats, and an explicit flag with one
+ * is its error. A top-level key, like `split`, not inside the `pdf:` or `pptx:` block.
+ */
+export const PAGE_BREAK_SPEC: Readonly<OptionSpec<readonly string[] | null>> = Object.freeze({
+    rcKey: 'page-break',
+    parse: parsePageBreak,
+});
+
 /** How `--orientation` and `pdf: orientation` are read. */
 export const ORIENTATION_PARSE = parseOrientation;
 /** How `--pages` and `pdf: pages` are read: `1` (a number or a string) or `auto`. */

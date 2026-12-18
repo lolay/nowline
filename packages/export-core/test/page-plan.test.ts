@@ -291,6 +291,106 @@ describe('planPages floorPt', () => {
     });
 });
 
+/**
+ * Pages for forced groups (`--page-break`): every group starts a page, and each
+ * packs by itself into a body `headPx` shorter than the page.
+ */
+function forcedPacker(groupsPx: number[], headPx: number): (pageHeightPx: number) => number {
+    return (h) =>
+        groupsPx.reduce(
+            (pages, g) => pages + Math.max(1, Math.ceil(g / Math.max(1, h - headPx))),
+            0,
+        );
+}
+
+describe('planPages forced breaks', () => {
+    it('splits although the single-page fit meets the floor, at one k for every page', () => {
+        // Three groups of 300 px: 3 pages at any scale the page holds one in. k1 = 0.72
+        // (7.2 pt >= 6 pt) keeps one page without breaks; forced, the pages are the
+        // groups and the text grows to the cap, k = 1.
+        const countPages = forcedPacker([300, 300, 300], 100);
+        const plain = planPages(pdfLetter({ countPages }));
+        expect(plain.split).toBe(false);
+        expect(plain.scale).toBeCloseTo(0.72);
+        const forced = planPages(pdfLetter({ countPages, forcedBreaks: true }));
+        expect(forced.split).toBe(true);
+        expect(forced.pages).toBe(3);
+        expect(forced.scale).toBeCloseTo(1);
+        expect(forced.pageHeightPx).toBeCloseTo(720);
+    });
+
+    it('keeps the fewest pages the groups need, then the largest scale for that count', () => {
+        // Groups of 700 and 200 px, 100 px of head. At the 0.6 floor a page is 1200 px
+        // (1100 of body): 1 + 1 = 2 pages. The largest scale that keeps 2: a body of 700,
+        // a page of 800 px, k = 0.9.
+        const r = planPages(
+            pdfLetter({ countPages: forcedPacker([700, 200], 100), forcedBreaks: true }),
+        );
+        expect(r.split).toBe(true);
+        expect(r.pages).toBe(2);
+        expect(r.scale).toBeCloseTo(0.9, 4);
+        expect(r.pageHeightPx).toBeCloseTo(800, 0);
+    });
+
+    it('counts the forced pages in the notice and names the breaks, not a floor', () => {
+        const r = planPages(
+            pdfLetter({ countPages: forcedPacker([700, 200], 100), forcedBreaks: true }),
+        );
+        expect(r.notices).toEqual(['pdf: split into 2 pages at the --page-break swimlanes']);
+        expect(r.noticeParts?.keepOnePt).toBeNull();
+    });
+
+    it('splits a roadmap the width binds, which unforced stays one page', () => {
+        // 2000 px wide: the width fit 0.27 binds, k1 = width fit, so no split without breaks.
+        const countPages = forcedPacker([300, 300], 100);
+        const wide = { contentWidthPx: 2000, contentHeightPx: 500 } as const;
+        expect(planPages(pdfLetter({ ...wide, countPages })).split).toBe(false);
+        const forced = planPages(pdfLetter({ ...wide, countPages, forcedBreaks: true }));
+        expect(forced.split).toBe(true);
+        expect(forced.pages).toBe(2);
+        expect(forced.scale).toBeCloseTo(540 / 2000, 4);
+    });
+
+    it('is the unforced plan when no break takes effect (only the first lane listed)', () => {
+        // One group: the page count is 1 whether or not breaks are listed.
+        const countPages = forcedPacker([900], 100);
+        for (const over of [{}, { contentHeightPx: 3000 }, { split: false }]) {
+            expect(planPages(pdfLetter({ ...over, countPages, forcedBreaks: true }))).toEqual(
+                planPages(pdfLetter({ ...over, countPages })),
+            );
+        }
+    });
+
+    it('does not split an export that may not split', () => {
+        const r = planPages(
+            pdfLetter({
+                countPages: forcedPacker([300, 300], 100),
+                forcedBreaks: true,
+                split: false,
+            }),
+        );
+        expect(r.split).toBe(false);
+        expect(r.pages).toBe(1);
+    });
+
+    it('uses pptx points and the pptx floor the same way', () => {
+        const r = planPages({
+            format: 'pptx',
+            contentWidthPx: 800,
+            contentHeightPx: 400,
+            printableWidthPt: 720,
+            printableHeightPt: 405,
+            ptPerPx: 0.75,
+            split: true,
+            forcedBreaks: true,
+            countPages: forcedPacker([150, 150, 150], 50),
+        });
+        expect(r.split).toBe(true);
+        expect(r.pages).toBe(3);
+        expect(r.notices).toEqual(['pptx: split into 3 slides at the --page-break swimlanes']);
+    });
+});
+
 describe('parseMinTextSize', () => {
     it.each([
         ['8', 8],
