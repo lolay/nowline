@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-18 04:05 UTC. Walk done (C1, C2, C5, C6 answered). PRs 1, 2, 3, 4, 9, 11, 12, 14 merged by root, PR 13 by the Owner; PRs 5, 6, 7, 8 and 10 merge-ready, waiting on the S1 page's merge steps M3 to M12: https://claude.ai/artifact/2UzS2WEdYuCaU5tEwHTNRG. Then the fold and the closing PR. Owner: needed, sitting S1: 5 merges, 2 live checks.
+Status: running, 2026-12-18 04:25 UTC. Walk done. PRs 1, 2, 3, 4, 9, 11, 12, 14 merged by root, PRs 5, 6 and 13 by the Owner; PR 7 (#462) re-synced with main by the root after #454 (D17), CI running; PRs 7, 8 and 10 wait on the S1 page's merge steps: https://claude.ai/artifact/2UzS2WEdYuCaU5tEwHTNRG. Then the fold and the closing PR. Owner: needed, sitting S1: 3 merges, 2 live checks.
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -101,9 +101,9 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 2 | [#443](https://github.com/lolay/nowline/pull/443) | `feature/m2-right-cut-fixes` | `main` (was PR 1's branch) | m2.s1-s2 | `[check]` | merged by root, `06294bd` | session_01U87if8UfzhAspxcxEQswCb, archived |
 | 3 | - | `feature/m3-pptx-paint-and-clip` | `main` (PR 1 merged before it started) | m3.s1-s2 | `[check]` | merged by root, `42c8a01` | session_01U87if6Pj2zyg3Lf9kjTpHf, archived |
 | 4 | [#456](https://github.com/lolay/nowline/pull/456) | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | merged by root, `c19d9d0` (on the Owner's grant of that one command, C4) | session_01U87if4nC6BnMKVmn68CrCs, archived (D12) |
-| 5 | [#458](https://github.com/lolay/nowline/pull/458) | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if7syvVTbDmdq5Pt99Q, archived (D12) |
-| 6 | [#460](https://github.com/lolay/nowline/pull/460) | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | ready, waits for the Owner (C4) | session_01U87if6FVBbYaacrWtbLakt, archived (D12) |
-| 7 | [#462](https://github.com/lolay/nowline/pull/462) | `feature/m7-mcp-preview-remount` | `main` | m7.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if8c31G6qr5Rv6vW4oq, archived (D12) |
+| 5 | [#458](https://github.com/lolay/nowline/pull/458) | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | merged, `1b29f30` (by the Owner, C4) | session_01U87if7syvVTbDmdq5Pt99Q, archived (D12) |
+| 6 | [#460](https://github.com/lolay/nowline/pull/460) | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | merged, `3fe2896` (by the Owner, C4) | session_01U87if6FVBbYaacrWtbLakt, archived (D12) |
+| 7 | [#462](https://github.com/lolay/nowline/pull/462) | `feature/m7-mcp-preview-remount` | `main` | m7.s1 | `[check]` | ready, waits for the Owner (C4); main merged in by root at `8b2f484` (D17) | session_01U87if8c31G6qr5Rv6vW4oq, archived (D12) |
 | 8 | [#461](https://github.com/lolay/nowline/pull/461) | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | ready, waits for the Owner (C4) | session_01U87if5iMgSDPxsaDKHLSX1, archived (D12) |
 | 9 | [#450](https://github.com/lolay/nowline/pull/450) | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | merged by root, `5f88ce1` | session_01U87if799DvArVaaRwKpoZg, archived |
 | 10 | [#459](https://github.com/lolay/nowline/pull/459) | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if7hPCoqtqKiog7PrD4, archived (D12) |
@@ -144,6 +144,8 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 
 - **D15, reversible: no main review at S1.** The run is past its budget (C5), and the six PRs held for the Owner aren't on `main` yet, so a review of `main` now would miss half the run. The next incremental review (r6), which the End state already names, reviews `main` after they merge. Undo: run `personal-codebase-review` incremental on `main` once S1's merges land. Run-wide.
 - **D16, reversible (PR 7's driver): calls in PR 7.** The remount list includes `locale`, which the result carries though the server always sends `en-US`; the UI test drives the shared comparison, not `entry.ts`, which bootstraps on import; its commits carry the Owner's git email. Undo: drop `'locale'` from `PREVIEW_MOUNT_FIELDS` and the test's table. PR 7.
+
+- **D17, reversible: the root merged `main` into #462 after #454 landed.** #454 (outside the run) added Download to the MCP preview strip and read `mountedSource`, which #462 replaces with `mountedPayload`; the resolution keeps both import lists and has Download read `mountedPayload?.source`, the same value. Tier `[check]` (a few lines combining both sides); `make pre-push` green, the MCP suite 793 tests. Undo: revert merge commit `8b2f484`. PR 7.
 
 ## Deviations
 
