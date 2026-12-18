@@ -161,7 +161,7 @@ Each applies only to the formats listed; with any other format it is a usage err
 | `--root <dir>`       | cwd     | Folder the MCP file tools may use; with `--mcp-install`, written into the registered command. |
 | `--no-skills`        | off     | `--mcp` only: don't serve the `roadmap` Agent Skill through MCP. The Nowline plugin passes it; `--mcp-install` doesn't write it. |
 | `--no-local-files`   | off     | `--mcp` only: run without local file access, as the hosted server does. No file tools, no `path` or `output`, every export inline, no Agent Skill. |
-| `--share-origin <o>` | `https://free.nowline.io` | `--mcp` only: the https origin share links open (scheme, host, optional port; no path). A hosted deployment passes its own. |
+| `--share-url <url>` | `https://free.nowline.io/open#text={text}` | `--mcp` only: where share links open, an https URL template with `{text}` once for the encoded roadmap. Ranks above the config key `share-url`. A hosted deployment passes its own. |
 | `--scope <s>`        | `user`  | `user` (every project) or `project` (config files in cwd, for committing). |
 | `--server <s>`       | `self`  | `self` registers this `nowline` binary, so a Homebrew install needs no Node; `npx` registers `npx -y @nowline/mcp`. |
 

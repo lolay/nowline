@@ -44,7 +44,7 @@ import {
 import { createNodeHostEnv, readAssetUnder } from '@nowline/export/node';
 import { resolveFonts } from '@nowline/export-core/fonts/node';
 import { NON_WORKING_DISPLAYS, THEME_NAMES } from '@nowline/layout';
-import { buildShareLink } from '@nowline/share-link';
+import { buildShareLink, type ShareOption } from '@nowline/share-link';
 import { z } from 'zod';
 import { NOWLINE_MCP_ICONS } from './branding.js';
 import { CAPABILITIES } from './capabilities.js';
@@ -122,7 +122,7 @@ import {
     UpdateOutputSchema,
     ValidateOutputSchema,
 } from './schemas.js';
-import { parseShareOrigin, shareBaseFor } from './share-origin.js';
+import { checkShareUrlFlag, resolveShareOption } from './share-url.js';
 import { skillCatalog } from './skills.js';
 import { createWorkspaceRoots, type WorkspaceRoots } from './workspace-roots.js';
 
@@ -452,12 +452,13 @@ export interface McpServerOptions {
      */
     localFiles?: boolean;
     /**
-     * The origin share links open (`--share-origin`): `https://host[:port]`, no path. Both the
-     * `share_roadmap` link and the preview strip's Nowline link point at `<origin>/open`.
-     * Defaults to the production Free app; a hosted deployment passes its own origin.
-     * Anything that isn't an https origin throws `InvalidShareOriginError`.
+     * Where share links open (`--share-url`): a URL template with one `{text}`, which becomes the
+     * encoded roadmap, and an absolute https URL once it is replaced (default
+     * `https://free.nowline.io/open#text={text}`). Both the `share_roadmap` link and the preview
+     * strip's Nowline link use it. It ranks above the config file's `share-url` key; anything that
+     * isn't a share URL template throws `InvalidShareUrlError`. A hosted deployment passes its own.
      */
-    shareOrigin?: string;
+    shareUrl?: string;
 }
 
 /**
@@ -494,9 +495,7 @@ type ExportRun =
 
 export function createMcpServer(opts: McpServerOptions = {}): McpServer {
     const localFiles = opts.localFiles ?? true;
-    const shareBase = shareBaseFor(
-        opts.shareOrigin === undefined ? undefined : parseShareOrigin(opts.shareOrigin),
-    );
+    const flagShareUrl = opts.shareUrl === undefined ? undefined : checkShareUrlFlag(opts.shareUrl);
     const rootConfigured = localFiles && (opts.rootConfigured ?? false);
     const server = new McpServer(
         {
@@ -1059,10 +1058,12 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             // bubbles unchanged so it is never mislabeled as a path/IO failure.
             let resolved: McpResolvedOptions;
             let window: McpWindow;
+            let share: ShareOption;
             try {
                 const file = await configFile(roots);
                 resolved = resolveMcpOptions(args, undefined, file);
                 window = resolveMcpWindow(args.format ?? 'svg', args, file);
+                share = resolveShareOption(flagShareUrl, file);
             } catch (err) {
                 return handleToolError(err);
             }
@@ -1197,7 +1198,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                         ],
                         structuredContent: structured,
                         ...(appActive
-                            ? { _meta: previewResultMeta(previewPayload.source, shareBase) }
+                            ? { _meta: previewResultMeta(previewPayload.source, share) }
                             : {}),
                     };
                 } catch (err) {
@@ -1219,7 +1220,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                         ...reviewBlocks,
                     ],
                     structuredContent: structured,
-                    _meta: previewResultMeta(previewPayload.source, shareBase),
+                    _meta: previewResultMeta(previewPayload.source, share),
                 };
             }
 
@@ -1666,7 +1667,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             description:
                 'Generate a shareable link for a roadmap. The roadmap source is encoded into the URL fragment ' +
                 '(client-side; no upload, no account, no network call) and opens in the free Nowline web app ' +
-                '(the share origin, free.nowline.io by default), where anyone with the link can view it and export to PDF/PNG/SVG. ' +
+                '(the configured share URL, free.nowline.io by default), where anyone with the link can view it and export to PDF/PNG/SVG. ' +
                 'Prefer `render_roadmap` to show a roadmap in chat — that is the default. Use `share_roadmap` only when the user ' +
                 'explicitly asks for a link to open, send, or export elsewhere. Show the link to the user as the returned ' +
                 'markdown link (`[Open "<title>" in Nowline](<url>)`), not as the bare URL.',
@@ -1682,8 +1683,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             if (isInputRequiredResult(roots)) return roots;
             let source: string;
             let filePath: string;
+            let share: ShareOption;
             try {
                 ({ source, filePath } = await sourceAndPath(args, roots));
+                share = resolveShareOption(flagShareUrl, await configFile(roots));
             } catch (err) {
                 return handleToolError(err, args.path);
             }
@@ -1692,8 +1695,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             if (!blocked.ok) return blocked.response;
 
             // buildShareLink returns null only for share:false/'none'; this tool
-            // always passes the share base URL, so the result is always a link.
-            const shareUrl = buildShareLink({ source, share: shareBase }) as string;
+            // always passes a template, so the result is always a link.
+            const shareUrl = buildShareLink({ source, share }) as string;
             const title = (blocked.doc.parseResult.value as NowlineFile).roadmapDecl?.title;
             const markdown = shareMarkdownLink(title?.trim() || 'roadmap', shareUrl);
 

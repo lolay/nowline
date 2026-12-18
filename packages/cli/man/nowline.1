@@ -30,7 +30,7 @@
 .Op Fl -root Ar dir
 .Op Fl -no-skills
 .Op Fl -no-local-files
-.Op Fl -share-origin Ar origin
+.Op Fl -share-url Ar url
 .Nm
 .Fl -mcp-install
 .Op Ar client
@@ -766,16 +766,23 @@ It does not serve the
 .Sy roadmap
 Agent Skill.
 The server never asks the client for its roots.
-.It Fl -share-origin Ar origin
+.It Fl -share-url Ar url
 Where share links open: the server's
 .Sy share_roadmap
 links and the Nowline link under the in-chat preview.
-Takes an https origin only (a scheme, a host and an optional port, with no path, query or fragment; the server appends
-.Pa /open ) .
+Takes an https URL template that contains
+.Sy {text}
+exactly once; the server replaces it with the encoded roadmap.
 Default
-.Sy https://free.nowline.io .
-A value that is not an https origin exits 2.
-A hosted deployment passes its own origin so its links open its own Free app.
+.Sy https://free.nowline.io/open#text={text} .
+A value without one
+.Sy {text} ,
+with two, or that is not an absolute https URL once it is replaced exits 2.
+It ranks above the config key
+.Sy share-url
+(not read with
+.Fl -no-local-files ) .
+A hosted deployment passes its own URL so its links open its own Free app.
 .It Fl -scope Ar scope
 Where
 .Fl -mcp-install
@@ -941,7 +948,13 @@ given, then the key, then the built-in default.
 .Sy asset-root
 .Pq Fl -asset-root ,
 .Sy locale
-.Pq Fl -locale .
+.Pq Fl -locale ,
+and
+.Sy share-url
+.Pq Fl -share-url ,
+which only
+.Fl -mcp
+reads.
 The page options go under the format they apply to, read only for that format:
 .Sy pdf :
 with

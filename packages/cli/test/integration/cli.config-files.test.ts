@@ -210,6 +210,34 @@ describeBuilt('--print-config and --init-config (requires `pnpm build`)', () => 
         expect(r.stdout).toContain('pdf:\n  page-size: a4  # file\n');
     });
 
+    it('--print-config effective names the share URL and its source, and checks it', async () => {
+        const url = 'https://app.example.test/open#text={text}';
+        const byDefault = await run({}, ['--print-config', 'effective']);
+        expect(byDefault.stdout).toContain(
+            'share-url: https://free.nowline.io/open#text={text}  # default\n',
+        );
+        const config = { '.config/nowline.yaml': `share-url: "${url}"\n` };
+        const fromFile = await run(config, ['--print-config', 'effective']);
+        expect(fromFile.stdout).toContain(`share-url: ${url}  # file\n`);
+        const flagged = await run(config, [
+            '--print-config',
+            'effective',
+            '--share-url',
+            'https://other.example.test/o#text={text}',
+        ]);
+        expect(flagged.stdout).toContain(
+            'share-url: https://other.example.test/o#text={text}  # flag --share-url\n',
+        );
+        const bad = await run(
+            { '.config/nowline.yaml': 'share-url: "http://x.test/#text={text}"\n' },
+            ['--print-config', 'effective'],
+        );
+        expect(bad.exitCode).toBe(2);
+        expect(bad.stderr).toBe(
+            'nowline: config share-url must be an absolute https URL once {text} is replaced.\n',
+        );
+    });
+
     it('--print-config effective runs the checks a render runs', async () => {
         const r = await run({ '.config/nowline.yaml': 'defaultFormat: pdf\n' }, [
             '--print-config',

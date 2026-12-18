@@ -1,3 +1,0 @@
-```release-note:added
-`nowline --mcp` and `npx @nowline/mcp` take `--share-origin <https-origin>` to set where share links open: the `share_roadmap` link and the Nowline link under the in-chat preview. The default is `https://free.nowline.io`; a value that is not an https origin (scheme, host and optional port, no path) is refused at startup.
-```

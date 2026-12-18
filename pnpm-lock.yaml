@@ -133,6 +133,9 @@ importers:
       '@nowline/layout':
         specifier: workspace:*
         version: link:../layout
+      '@nowline/share-link':
+        specifier: workspace:*
+        version: link:../share-link
       js-yaml:
         specifier: ^5.5.0
         version: 5.5.0

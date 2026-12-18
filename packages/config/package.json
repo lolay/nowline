@@ -34,6 +34,7 @@
     "dependencies": {
         "@nowline/export-core": "workspace:*",
         "@nowline/layout": "workspace:*",
+        "@nowline/share-link": "workspace:*",
         "js-yaml": "^5.5.0"
     },
     "devDependencies": {

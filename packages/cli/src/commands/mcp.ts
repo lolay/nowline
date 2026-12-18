@@ -1,4 +1,4 @@
-import { InvalidPortError, InvalidShareOriginError, startMcpServer } from '@nowline/mcp/start';
+import { InvalidPortError, InvalidShareUrlError, startMcpServer } from '@nowline/mcp/start';
 import type { ParsedArgs } from '../cli/args.js';
 import { CliError, ExitCode } from '../io/exit-codes.js';
 import { createLog } from '../io/log.js';
@@ -8,7 +8,7 @@ import { createLog } from '../io/log.js';
  *
  * Starts the Model Context Protocol server through the same `startMcpServer`
  * that `npx @nowline/mcp` calls, so `--root` (expansion and the binary-export
- * delivery default), `--port`, `--no-skills`, `--no-local-files`, `--share-origin` and the reported version behave
+ * delivery default), `--port`, `--no-skills`, `--no-local-files`, `--share-url` and the reported version behave
  * identically.
  *
  * Transport selection:
@@ -24,12 +24,12 @@ export async function mcpHandler({ args }: { args: ParsedArgs }): Promise<void> 
             port: args.port,
             skills: args.noSkills === true ? false : undefined,
             localFiles: args.noLocalFiles === true ? false : undefined,
-            shareOrigin: args.shareOrigin,
+            shareUrl: args.shareUrl,
             onListening: (url) =>
                 createLog(args.logLevel).notice(`nowline: MCP Streamable HTTP listening on ${url}`),
         });
     } catch (err) {
-        if (err instanceof InvalidPortError || err instanceof InvalidShareOriginError) {
+        if (err instanceof InvalidPortError || err instanceof InvalidShareUrlError) {
             throw new CliError(ExitCode.InputError, `nowline: ${err.message}`);
         }
         // A listener failure (EADDRINUSE, EACCES, ...) carries a `code`; a bind

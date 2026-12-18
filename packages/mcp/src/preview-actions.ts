@@ -6,7 +6,9 @@
 // without a change to the view; today every caller gets Download, Expand and
 // the Nowline link.
 
-import { buildShareLink, DEFAULT_SHARE_BASE } from '@nowline/share-link';
+import { DEFAULT_SHARE_URL } from '@nowline/config';
+import { buildShareLink, type ShareOption } from '@nowline/share-link';
+import { shareOptionFor } from './share-url.js';
 import { type DownloadFormat, PREVIEW_META_KEY, type StripAction } from './ui/payload.js';
 
 /**
@@ -26,15 +28,15 @@ export const DOWNLOAD_FORMATS: readonly DownloadFormat[] = [
     { id: 'nowline', label: '.nowline' },
 ];
 
-/** The actions for a preview of `source`; `shareBase` is where its Nowline link opens. */
+/** The actions for a preview of `source`; `share` is how its Nowline link is built. */
 export function previewActions(
     source: string,
-    shareBase: string = DEFAULT_SHARE_BASE,
+    share: ShareOption = shareOptionFor(DEFAULT_SHARE_URL),
 ): StripAction[] {
-    // The Free app's share link for this source, at the server's share origin:
-    // the Nowline link, and where Download goes on a host that takes no downloads
+    // The Free app's share link for this source, at the server's share URL: the
+    // Nowline link, and where Download goes on a host that takes no downloads
     // (the Free app exports there).
-    const href = buildShareLink({ source, share: shareBase });
+    const href = buildShareLink({ source, share });
     const actions: StripAction[] = [
         {
             id: 'download',
@@ -58,7 +60,7 @@ export function previewActions(
  */
 export function previewResultMeta(
     source: string,
-    shareBase: string = DEFAULT_SHARE_BASE,
+    share: ShareOption = shareOptionFor(DEFAULT_SHARE_URL),
 ): Record<string, unknown> {
-    return { [PREVIEW_META_KEY]: { actions: previewActions(source, shareBase) } };
+    return { [PREVIEW_META_KEY]: { actions: previewActions(source, share) } };
 }
