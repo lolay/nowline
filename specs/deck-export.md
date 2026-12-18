@@ -4,7 +4,7 @@ Status: running, 2026-12-18 16:43 UTC. PRs 1 to 5 merged (#470 at 16:40). Next: 
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
-Budget: about $70 for the run (API-equivalent; raised from $30 at C7, D8). Spent ~$67 as of 09:27 UTC (root and m5.s1 subagent ~$22.50, PR 1's driver $4.20, PR 2's $5.47, PR 3's $8.46, PR 4's $13.23, PR 5's $13.47).
+Budget: about $70 for the run (API-equivalent; raised from $30 at C7, D8). Spent ~$71 as of 16:45 UTC (root and m5.s1 subagent $24.28, PR 1's driver $4.20, PR 2's $5.47, PR 3's $8.46, PR 4's $13.23, PR 5's $15.23).
 
 ## Goal
 
@@ -143,9 +143,9 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 
 ## Check-in queue
 
-### C9 PR 6 takes the run past its $70 budget
+### C9 The run is at its $70 budget with PR 6 left
 Kind: decision
-Rec: (a) go on: PR 6 is one `[fast]` docs step, about $4 to $6 with its driver, so the run ends near $72 to $74 (b) stop after PR 5 and leave m6's docs for later
+Rec: (a) go on: PR 6 is one `[fast]` docs step, about $4 to $6 with its driver plus the root's close-out, so the run ends near $77 to $80 (b) stop after PR 5: close the run now and leave m6's docs (the deck recipe, the skill sentence, the `--page-break` doc gaps) for later
 Outcome: open
 Note:
 ## Steps
