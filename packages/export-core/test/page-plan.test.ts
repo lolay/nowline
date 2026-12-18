@@ -332,11 +332,11 @@ describe('planPages forced breaks', () => {
         expect(r.pageHeightPx).toBeCloseTo(800, 0);
     });
 
-    it('counts the forced pages in the notice, and drops "keeps one" since no size keeps one', () => {
+    it('counts the forced pages in the notice and names the breaks, not a floor', () => {
         const r = planPages(
             pdfLetter({ countPages: forcedPacker([700, 200], 100), forcedBreaks: true }),
         );
-        expect(r.notices).toEqual(['pdf: split into 2 pages to keep labels at 6 pt']);
+        expect(r.notices).toEqual(['pdf: split into 2 pages at the --page-break swimlanes']);
         expect(r.noticeParts?.keepOnePt).toBeNull();
     });
 
@@ -387,7 +387,7 @@ describe('planPages forced breaks', () => {
         });
         expect(r.split).toBe(true);
         expect(r.pages).toBe(3);
-        expect(r.notices).toEqual(['pptx: split into 3 slides to keep labels at 8 pt']);
+        expect(r.notices).toEqual(['pptx: split into 3 slides at the --page-break swimlanes']);
     });
 });
 

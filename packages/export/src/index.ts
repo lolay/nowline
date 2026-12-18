@@ -581,6 +581,17 @@ function pageBreakLaneIds(model: PositionedRoadmap): string[] {
     return [...new Set(lanes.flatMap((lane) => (lane.id ? [lane.id] : [])))];
 }
 
+/**
+ * The ids that take effect. A pdf breaks only when it may split (`pages:
+ * 'auto'`): with one page the ids are a stored preference left unused, so a
+ * project-wide `page-break` neither fails a one-page pdf nor adds pages to it.
+ * The surfaces refuse an explicit id with one page; this is for the rest.
+ */
+function effectivePageBreak(format: ExportFormat, inputs: RenderInputs): readonly string[] {
+    if (!inputs.pageBreak?.length) return [];
+    return format === 'pdf' && inputs.pages !== 'auto' ? [] : inputs.pageBreak;
+}
+
 /** `inputs.pageBreak` names only lanes of the staged roadmap, after includes resolve (D6); throws {@link PageBreakError} otherwise. */
 function assertPageBreakIds(stage: StagedRoadmap, inputs: RenderInputs): void {
     const violation = checkPageBreakIds(inputs.pageBreak, pageBreakLaneIds(stage.model));
@@ -864,7 +875,7 @@ function planPagedExport(
     split = true,
 ): PagedExportPlan | null {
     // The listed swimlanes (validated in exportStagedWindows) each start a page, in every window.
-    const forcedBreaks = inputs.pageBreak ?? [];
+    const forcedBreaks = effectivePageBreak(format, inputs);
     const ptPerPx = format === 'pdf' ? 1 : 0.75;
     const results = stages.map((stage) => {
         const model = stage.model;
@@ -1166,7 +1177,7 @@ export async function exportStagedWindows(
         checkStageMatches(staged, windowInputs(inputs, windows[i]));
     });
     // Every window draws the same lanes, so the first stage's are the roadmap's.
-    if (inputs.pageBreak?.length) assertPageBreakIds(stages[0], inputs);
+    if (effectivePageBreak(format, inputs).length) assertPageBreakIds(stages[0], inputs);
     // The widest window leads: it sets the page's shape, the title and the model
     // the exporters read; with one window it is that window.
     const stage = stages.reduce((lead, next) =>

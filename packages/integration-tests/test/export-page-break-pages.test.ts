@@ -100,7 +100,7 @@ describe('RenderInputs.pageBreak makes pages', () => {
         const broken = await deck('partner-multi.nowline', 'pptx', {
             pageBreak: ['docs', 'support'],
         });
-        expect(broken.notices).toEqual(['pptx: split into 3 slides to keep labels at 8 pt']);
+        expect(broken.notices).toEqual(['pptx: split into 3 slides at the --page-break swimlanes']);
     }, 60_000);
 
     it('splits a roadmap whose text would fit one slide, when a lane is listed', async () => {
@@ -145,7 +145,7 @@ describe('RenderInputs.pageBreak makes pages', () => {
         // Three lane groups in each piece: a slide each, counted in one notice.
         expect(slides(broken.bytes)).toHaveLength(pieces * 3);
         expect(broken.notices.filter((n) => n.startsWith('pptx: split into'))).toEqual([
-            `pptx: split into ${pieces * 3} slides to keep labels at 8 pt`,
+            `pptx: split into ${pieces * 3} slides at the --page-break swimlanes`,
         ]);
     }, 60_000);
 

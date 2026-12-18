@@ -274,7 +274,7 @@ describeBuilt('--page-break makes pages (requires `pnpm build`)', () => {
         expect(slideCount(broken.out)).toBe(3);
         // The one notice counts the forced slides.
         const notices = broken.stderr.split('\n').filter((line) => line.startsWith('pptx:'));
-        expect(notices).toEqual(['pptx: split into 3 slides to keep labels at 8 pt']);
+        expect(notices).toEqual(['pptx: split into 3 slides at the --page-break swimlanes']);
     });
 
     it('pptx: the first lane alone changes nothing', async () => {

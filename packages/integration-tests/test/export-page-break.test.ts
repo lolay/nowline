@@ -131,4 +131,14 @@ describe('RenderInputs.pageBreak', () => {
             '@nowline/export: inputs.pageBreak must hold swimlane ids.',
         );
     });
+
+    it('leaves the ids unused for a pdf that may not split: no validation, no extra pages', async () => {
+        // A project-wide `page-break:` with `pages` left at 1 is a stored preference.
+        const plain = await run('partner-multi.nowline', 'pdf', { pages: 1 });
+        const withIds = await run('partner-multi.nowline', 'pdf', {
+            pages: 1,
+            pageBreak: ['docz', 'docs'],
+        });
+        expect(Buffer.from(withIds).equals(Buffer.from(plain))).toBe(true);
+    });
 });

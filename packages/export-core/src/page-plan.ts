@@ -125,6 +125,8 @@ export interface SplitNoticeParts {
     keepOnePt: number | null;
     /** The width-limited or capped-floor sentence, without its `format:` prefix; replaces the floor clause. */
     limit: string | null;
+    /** The split came from `--page-break`, so no floor is being kept: the notice names the breaks. */
+    forced?: boolean;
 }
 
 const PAGE_WORDS = {
@@ -147,6 +149,7 @@ export function splitNotice(
     const words = PAGE_WORDS[format];
     const head = `${format}: split into ${pages} ${pages === 1 ? words.one : words.many}`;
     if (parts.limit) return `${head}; ${parts.limit}`;
+    if (parts.forced) return `${head} at the --page-break swimlanes`;
     const keep =
         keepsOne && parts.keepOnePt !== null
             ? `; --min-text-size ${parts.keepOnePt} keeps one ${words.one}`
@@ -235,6 +238,7 @@ export function planPages(input: PlanPagesInput): PagePlanResult {
         // Forced breaks split whatever the label size, so no size keeps one page.
         keepOnePt: !forced && keepOnePt >= MIN_TEXT_SIZE_RANGE_PT.min ? keepOnePt : null,
         limit,
+        ...(forced ? { forced: true } : {}),
     };
     return {
         scale: lo,
