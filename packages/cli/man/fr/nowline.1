@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:103418ca0ca9034869d6526b234f41dc7d558f510b55c721e5df62bf8a928546
+.\" translated-from: nowline.1 sha256:3de8b63b14b488ff0cbfb6ee340508434398a3374dbe85682dc1153f6a7a796c
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -38,7 +38,7 @@
 .Op Fl -root Ar rép
 .Op Fl -no-skills
 .Op Fl -no-local-files
-.Op Fl -share-origin Ar origine
+.Op Fl -share-url Ar url
 .Nm
 .Fl -mcp-install
 .Op Ar client
@@ -804,16 +804,25 @@ et les ressources, et renvoie chaque export dans la réponse.
 Il ne sert pas l'Agent Skill
 .Sy roadmap .
 Le serveur ne demande jamais ses racines au client.
-.It Fl -share-origin Ar origine
+.It Fl -share-url Ar url
 Où s'ouvrent les liens de partage\ : les liens de
 .Sy share_roadmap
 et le lien Nowline sous l'aperçu dans la conversation.
-Accepte uniquement une origine https (un schéma, un hôte et un port facultatif, sans chemin, sans requête ni fragment\ ; le serveur ajoute
-.Pa /open ) .
+Accepte un modèle d'URL https qui contient
+.Sy {text}
+exactement une fois\ ; le serveur le remplace par la feuille de route encodée.
 Par défaut
-.Sy https://free.nowline.io .
-Une valeur qui n'est pas une origine https termine avec le code 2.
-Un déploiement hébergé passe sa propre origine, pour que ses liens ouvrent sa propre application Free.
+.Sy https://free.nowline.io/open#text={text} .
+Une valeur sans
+.Sy {text} ,
+avec deux
+.Sy {text} ,
+ou qui n'est pas une URL https absolue une fois remplacé termine avec le code 2.
+Elle prime sur la clé de configuration
+.Sy share-url
+(non lue avec
+.Fl -no-local-files ) .
+Un déploiement hébergé passe sa propre URL, pour que ses liens ouvrent sa propre application Free.
 .It Fl -scope Ar portée
 Où
 .Fl -mcp-install
@@ -979,7 +988,13 @@ par défaut intégrée.
 .Sy asset-root
 .Pq Fl -asset-root ,
 .Sy locale
-.Pq Fl -locale .
+.Pq Fl -locale ,
+et
+.Sy share-url
+.Pq Fl -share-url ,
+que seul
+.Fl -mcp
+lit.
 Les options de page se placent sous le format auquel elles s'appliquent, et ne sont lues que pour lui\ :
 .Sy pdf :
 avec

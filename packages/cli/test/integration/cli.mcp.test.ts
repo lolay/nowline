@@ -358,14 +358,15 @@ describeBuilt('CLI --mcp flag (requires `pnpm build`)', () => {
         expect(result.stderr).toMatch(/--port must be a number between 1 and 65535 \(got abc\)/);
     });
 
-    it.each(['http://app.example.test', 'https://app.example.test/open'])(
-        '--mcp --share-origin %j exits 2 before serving',
-        async (origin) => {
-            const result = await runCliBuilt(['--mcp', '--share-origin', origin]);
-            expect(result.exitCode).toBe(2);
-            expect(result.stderr).toMatch(/--share-origin must be an https origin/);
-        },
-    );
+    it.each([
+        'http://app.example.test/open#text={text}',
+        'https://app.example.test/open',
+        'https://app.example.test/open#text={text}&again={text}',
+    ])('--mcp --share-url %j exits 2 before serving', async (url) => {
+        const result = await runCliBuilt(['--mcp', '--share-url', url]);
+        expect(result.exitCode).toBe(2);
+        expect(result.stderr).toMatch(/--share-url must /);
+    });
 
     it('--mcp --port on a busy port exits 3 with a one-line message, no stack', async () => {
         const holder = createServer();

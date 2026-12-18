@@ -13,9 +13,9 @@ import { MCP_VERSION } from './generated/version.js';
 import { createMcpHttpHandler } from './http.js';
 import { expandRootPath } from './root-path.js';
 import { createMcpServer, type McpServerOptions } from './server.js';
-import { InvalidShareOriginError, parseShareOrigin } from './share-origin.js';
+import { checkShareUrlFlag, InvalidShareUrlError } from './share-url.js';
 
-export { InvalidShareOriginError };
+export { InvalidShareUrlError };
 
 export interface StartMcpServerOptions {
     /**
@@ -34,10 +34,11 @@ export interface StartMcpServerOptions {
      */
     localFiles?: boolean;
     /**
-     * `--share-origin` as the user typed it: the https origin share links open. Absent: the
-     * production Free app. Rejects with {@link InvalidShareOriginError} before binding anything.
+     * `--share-url` as the user typed it: the URL template share links open (`{text}` once, https).
+     * Absent: the config file's `share-url`, else the production Free app. Rejects with
+     * {@link InvalidShareUrlError} before binding anything.
      */
-    shareOrigin?: string;
+    shareUrl?: string;
     /** `serverInfo.version`. Defaults to the @nowline/mcp package version. */
     version?: string;
     /** The streams stdio serves over. Defaults to the process's own; tests pass a pair. */
@@ -64,13 +65,13 @@ export function parsePort(raw: string): number {
     return port;
 }
 
-/** The {@link createMcpServer} options for a given `--root`, version, `--no-skills`, `--no-local-files` and `--share-origin`. */
+/** The {@link createMcpServer} options for a given `--root`, version, `--no-skills`, `--no-local-files` and `--share-url`. */
 export function mcpServerOptions(
     root: string | undefined,
     version?: string,
     skills?: boolean,
     localFiles?: boolean,
-    shareOrigin?: string,
+    shareUrl?: string,
 ): McpServerOptions {
     // Expand mcpb tokens (${HOME}, ~, env vars) so a literal default from the
     // .mcpb directory picker resolves to a real path.
@@ -81,7 +82,7 @@ export function mcpServerOptions(
         version: version ?? MCP_VERSION,
         ...(skills === false ? { skills: false } : {}),
         ...(localFiles === false ? { localFiles: false } : {}),
-        ...(shareOrigin !== undefined ? { shareOrigin: parseShareOrigin(shareOrigin) } : {}),
+        ...(shareUrl !== undefined ? { shareUrl: checkShareUrlFlag(shareUrl) } : {}),
     };
 }
 
@@ -125,7 +126,7 @@ export async function startMcpServer(opts: StartMcpServerOptions = {}): Promise<
         opts.version,
         opts.skills,
         opts.localFiles,
-        opts.shareOrigin,
+        opts.shareUrl,
     );
 
     // One factory per transport. Nothing it builds differs by protocol era (the

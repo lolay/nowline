@@ -78,35 +78,34 @@ function runToExit(
 }
 
 describeBuilt('npx @nowline/mcp flags (requires a build)', () => {
-    it.each(['http://app.example.test', 'https://app.example.test/open', 'app.example.test'])(
-        '--share-origin %j is refused at startup',
-        async (origin) => {
-            const { code, stderr } = await runToExit(['--share-origin', origin]);
-            expect(code).toBe(1);
-            expect(stderr).toMatch(/--share-origin must be an https origin/);
-        },
-    );
-
-    it('--share-origin with no value is refused rather than ignored', async () => {
-        const { code, stderr } = await runToExit(['--share-origin']);
+    it.each([
+        ['http://app.example.test/open#text={text}', /must be an absolute https URL/],
+        ['https://app.example.test/open', /exactly once \(found 0\)/],
+        ['https://app.example.test/open#text={text}&again={text}', /exactly once \(found 2\)/],
+    ])('--share-url %j is refused at startup', async (url, message) => {
+        const { code, stderr } = await runToExit(['--share-url', url]);
         expect(code).toBe(1);
-        expect(stderr).toMatch(/--share-origin must be an https origin/);
+        expect(stderr).toMatch(message);
     });
 
-    it('--share-origin <https origin> starts the server', async () => {
+    it('--share-url with no value is refused rather than ignored', async () => {
+        const { code, stderr } = await runToExit(['--share-url']);
+        expect(code).toBe(1);
+        expect(stderr).toMatch(/--share-url must /);
+    });
+
+    it('--share-url <template> starts the server', async () => {
         const reply = (await firstReply(
-            ['--share-origin', 'https://app.example.test'],
+            ['--share-url', 'https://app.example.test/open#text={text}'],
             initialize,
-        )) as {
-            result?: unknown;
-        };
+        )) as { result?: unknown };
         expect(reply.result).toBeDefined();
     });
 
-    it('--help lists --share-origin', async () => {
+    it('--help lists --share-url', async () => {
         const { code, stdout } = await runToExit(['--help']);
         expect(code).toBe(0);
-        expect(stdout).toContain('--share-origin <https-origin>');
+        expect(stdout).toContain('--share-url <url>');
     });
 
     it.each([

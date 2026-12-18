@@ -5,7 +5,7 @@
 import * as yaml from 'js-yaml';
 import { CONFIG_KEY_DOCS, type ConfigKeyDoc, type ConfigSection } from './option-docs.js';
 
-const SECTIONS: readonly ConfigSection[] = ['Output', 'Fonts', 'PDF', 'PowerPoint'];
+const SECTIONS: readonly ConfigSection[] = ['Output', 'Fonts', 'MCP', 'PDF', 'PowerPoint'];
 const BLOCK_OF: Readonly<Partial<Record<ConfigSection, string>>> = {
     PDF: 'pdf',
     PowerPoint: 'pptx',

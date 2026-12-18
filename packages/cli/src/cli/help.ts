@@ -212,9 +212,10 @@ MCP OPTIONS
       --no-local-files    Hosted mode: no file tools, no path or output
                           arguments, every export returned inline, no Agent
                           Skill.
-      --share-origin <o>  --mcp: the https origin share links open (scheme,
-                          host, optional port; no path). Default
-                          https://free.nowline.io.
+      --share-url <url>   --mcp: where share links open, an https URL template
+                          with {text} once for the encoded roadmap. Ranks
+                          above the config key share-url. Default
+                          https://free.nowline.io/open#text={text}.
       --scope <s>         --mcp-install target: user (default, every
                           project) or project (config files in cwd).
       --server <s>        What --mcp-install registers: self (default, this

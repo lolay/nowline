@@ -7,19 +7,19 @@
 //   http   (--port <N>)               Streamable HTTP transport on localhost:<N>
 //
 // Usage:
-//   npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills] [--no-local-files] [--share-origin <origin>] [--version]
+//   npx @nowline/mcp [--root <path>] [--port <N>] [--no-skills] [--no-local-files] [--share-url <url>] [--version]
 //
 // Spec: specs/mcp.md.
 
 import { MCP_VERSION } from './generated/version.js';
-import { InvalidPortError, InvalidShareOriginError, startMcpServer } from './start.js';
+import { InvalidPortError, InvalidShareUrlError, startMcpServer } from './start.js';
 
 function parseArgs(argv: string[]): {
     root?: string;
     port?: string;
     skills: boolean;
     localFiles: boolean;
-    shareOrigin?: string;
+    shareUrl?: string;
     help: boolean;
     version: boolean;
 } {
@@ -28,7 +28,7 @@ function parseArgs(argv: string[]): {
     let port: string | undefined;
     let skills = true;
     let localFiles = true;
-    let shareOrigin: string | undefined;
+    let shareUrl: string | undefined;
     let help = false;
     let version = false;
     for (let i = 0; i < args.length; i++) {
@@ -40,20 +40,20 @@ function parseArgs(argv: string[]): {
             skills = false;
         } else if (args[i] === '--no-local-files') {
             localFiles = false;
-        } else if (args[i] === '--share-origin') {
+        } else if (args[i] === '--share-url') {
             // A missing value is an empty one, which startup refuses: a typo'd deploy command
             // must not quietly serve production links.
-            shareOrigin = i + 1 < args.length ? args[++i] : '';
+            shareUrl = i + 1 < args.length ? args[++i] : '';
         } else if (args[i] === '-h' || args[i] === '--help') {
             help = true;
         } else if (args[i] === '--version' || args[i] === '-v') {
             version = true;
         }
     }
-    return { root, port, skills, localFiles, shareOrigin, help, version };
+    return { root, port, skills, localFiles, shareUrl, help, version };
 }
 
-const { root, port, skills, localFiles, shareOrigin, help, version } = parseArgs(process.argv);
+const { root, port, skills, localFiles, shareUrl, help, version } = parseArgs(process.argv);
 
 if (version) {
     process.stdout.write(`${MCP_VERSION}\n`);
@@ -77,9 +77,11 @@ if (help) {
             '  --no-local-files',
             '                  Hosted mode: no file tools, no path or output arguments,',
             '                  every export returned inline, no Agent Skill.',
-            '  --share-origin <https-origin>',
-            '                  Where share links open: an https origin (scheme, host,',
-            '                  optional port; no path). Defaults to https://free.nowline.io.',
+            '  --share-url <url>',
+            '                  Where share links open: an https URL template with {text}',
+            '                  once, which becomes the encoded roadmap. Ranks above the',
+            "                  config file's share-url key. Defaults to",
+            '                  https://free.nowline.io/open#text={text}.',
             '  --version, -v   Print version and exit.',
             '  --help, -h      Show this help.',
             '',
@@ -89,9 +91,9 @@ if (help) {
 }
 
 try {
-    await startMcpServer({ root, port, skills, localFiles, shareOrigin });
+    await startMcpServer({ root, port, skills, localFiles, shareUrl });
 } catch (err) {
-    if (!(err instanceof InvalidPortError || err instanceof InvalidShareOriginError)) throw err;
+    if (!(err instanceof InvalidPortError || err instanceof InvalidShareUrlError)) throw err;
     process.stderr.write(`nowline-mcp: ${err.message}\n`);
     process.exit(1);
 }
