@@ -41,6 +41,8 @@ import {
     type PagedFormat,
     planPages,
     type ResolvedFontPair,
+    type SplitNoticeParts,
+    splitNotice,
 } from '@nowline/export-core';
 import {
     CutoffBeforeStartError,
@@ -838,18 +840,28 @@ function planPagedExport(
                     .length,
         });
     });
-    const planNotices = results.flatMap((result) => result.notices);
-    for (const notice of stages.length > 1 ? new Set(planNotices) : planNotices) {
-        inputs.onNotice?.(notice);
-    }
     if (stages.length === 1) {
         const [result] = results;
-        if (!result.split) return null;
+        if (!result.split) {
+            for (const notice of result.notices) inputs.onNotice?.(notice);
+            return null;
+        }
         const plan = paginate(stages[0].model, {
             pageHeightPx: result.pageHeightPx,
             locale: inputs.locale,
         });
-        if (plan.pages.length < 2) return null;
+        if (plan.pages.length < 2) {
+            // The panel-as-a-block count said split; the real flow fits one page.
+            // Keep the width notice a one-page export prints.
+            const { noticeParts } = result;
+            if (noticeParts?.limit) inputs.onNotice?.(`${format}: ${noticeParts.limit}`);
+            return null;
+        }
+        // The notice counts the real pages: footnote entries can add one the
+        // planner's block count didn't.
+        if (result.noticeParts) {
+            inputs.onNotice?.(splitNotice(format, plan.pages.length, result.noticeParts));
+        }
         for (const notice of plan.notices) inputs.onNotice?.(`${format}: ${notice}`);
         return { scale: result.scale, plans: [plan] };
     }
@@ -858,6 +870,22 @@ function planPagedExport(
     const plans = stages.map((stage) =>
         paginate(stage.model, { pageHeightPx, locale: inputs.locale }),
     );
+    // One notice for the whole export, counting every page of every window; a
+    // window that stays one page (or whose export may not split) keeps its own
+    // width notice, as before. "Keeps one" is left out: windows are pages anyway.
+    const splitStages = results.filter((result) => result.noticeParts);
+    for (const notice of new Set(results.flatMap((r) => (r.noticeParts ? [] : r.notices)))) {
+        inputs.onNotice?.(notice);
+    }
+    if (splitStages.length > 0) {
+        // The window with the smallest scale sets the shared one, so its width
+        // sentence (if any) says what every page draws at.
+        const limiting = splitStages.reduce((a, b) => (b.scale < a.scale ? b : a));
+        const pages = plans.reduce((total, plan) => total + plan.pages.length, 0);
+        inputs.onNotice?.(
+            splitNotice(format, pages, limiting.noticeParts as SplitNoticeParts, false),
+        );
+    }
     const pageNotices = plans.flatMap((plan) => plan.notices.map((n) => `${format}: ${n}`));
     for (const notice of new Set(pageNotices)) inputs.onNotice?.(notice);
     return { scale, plans };

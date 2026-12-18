@@ -111,7 +111,9 @@ describeBuilt('--pages with -f pdf (requires `pnpm build`)', () => {
     it('--pages auto writes a tall roadmap on several pages', async () => {
         const r = await render([TALL, ...NOW, '-f', 'pdf', '--pages', 'auto'], 'out.pdf');
         expect(r.exitCode, r.stderr).toBe(0);
-        expect(r.stderr).toBe('');
+        expect(r.stderr).toBe(
+            'pdf: split into 2 pages to keep labels at 6 pt; --min-text-size 5 keeps one page\n',
+        );
         expect(pdfPageCount(r.bytes as Buffer)).toBe(2);
     });
 
@@ -133,8 +135,9 @@ describeBuilt('--pages with -f pdf (requires `pnpm build`)', () => {
     it('says why when the width, not the height, keeps text below the floor', async () => {
         const r = await render([WIDE, ...NOW, '-f', 'pdf', '--pages', 'auto'], 'out.pdf');
         expect(r.exitCode, r.stderr).toBe(0);
+        // A width-limited export that splits prints one line: the split and why.
         expect(r.stderr).toMatch(
-            /^pdf: labels draw at [\d.]+ pt, below the 6 pt floor, because the roadmap is [\d,]+ px wide; try a wider --page-size, --orientation landscape, or --width\n$/,
+            /^pdf: split into \d+ pages; labels draw at [\d.]+ pt, below the 6 pt floor, because the roadmap is [\d,]+ px wide; try a wider --page-size, --orientation landscape, or --width\n$/,
         );
     });
 
@@ -202,6 +205,46 @@ describeBuilt('multi-slide pptx (requires `pnpm build`)', () => {
         const r = await render([TALL, ...NOW, '-f', 'pptx'], 'deck.pptx');
         expect(r.exitCode, r.stderr).toBe(0);
         expect(slideCount(r.bytes as Buffer)).toBeGreaterThan(1);
+    });
+
+    it('prints one notice naming the slide count, not a second width line (m1.s1)', async () => {
+        // Pinned `--now`: the timeline's width, and so the count, follows today's date.
+        const r = await render(
+            [
+                PAGED_TALL,
+                '--now',
+                '2026-12-18',
+                '-f',
+                'pptx',
+                '--page-size',
+                'google',
+                '--margin',
+                'title-only',
+            ],
+            'deck.pptx',
+        );
+        expect(r.exitCode, r.stderr).toBe(0);
+        const lines = r.stderr.split('\n').filter((line) => line.startsWith('pptx:'));
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toMatch(/^pptx: split into 3 slides; labels draw at /);
+        expect(slideCount(r.bytes as Buffer)).toBe(3);
+    });
+
+    it('says which --min-text-size keeps one slide, and it does', async () => {
+        const base = await render([TALL, ...NOW, '-f', 'pptx'], 'deck.pptx');
+        const keep =
+            /^pptx: split into (\d+) slides to keep labels at 8 pt; --min-text-size (\d+) keeps one slide\n$/.exec(
+                base.stderr,
+            );
+        expect(keep, base.stderr).not.toBeNull();
+        expect(slideCount(base.bytes as Buffer)).toBe(Number(keep?.[1]));
+        const one = await render(
+            [TALL, ...NOW, '-f', 'pptx', '--min-text-size', keep?.[2] ?? ''],
+            'one.pptx',
+        );
+        expect(one.exitCode, one.stderr).toBe(0);
+        expect(slideCount(one.bytes as Buffer)).toBe(1);
+        expect(one.stderr).toBe('');
     });
 
     it('keeps a small roadmap on one slide', async () => {
