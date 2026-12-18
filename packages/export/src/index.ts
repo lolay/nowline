@@ -15,6 +15,7 @@
 // §3.3); `exportStaged` exports a roadmap a caller already staged.
 
 import {
+    type Background,
     checkBackgroundFormat,
     describeBackgroundViolation,
 } from '@nowline/config/background-rules';
@@ -401,7 +402,7 @@ export interface RenderInputs {
      * writes no slide background). Only svg, png and pptx take `none`
      * ({@link BACKGROUND_FORMATS} in `@nowline/config`); the others throw.
      */
-    background?: 'theme' | 'none';
+    background?: Background;
     /** Treat render warnings (e.g. missing assets) as hard errors. */
     strict?: boolean;
 

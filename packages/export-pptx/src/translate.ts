@@ -309,6 +309,9 @@ const SILENT = new Set([
     'stop',
 ]);
 
+/** Elements that draw nothing, so one ahead of the canvas rect does not stop it being the background. */
+const NON_DRAWING = new Set([...SILENT, 'style', 'metadata', 'script']);
+
 /** A length attribute in user units: a number, or a percentage of `reference`. */
 function lengthOf(value: string | undefined, reference: number): number | undefined {
     const n = number(value);
@@ -1394,7 +1397,7 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
         // Only the first drawn element can be the background, so a render
         // with none (`--background none`) never takes a later canvas-sized
         // rect for it.
-        if (!backgroundChecked && !SILENT.has(child.name)) {
+        if (!backgroundChecked && !NON_DRAWING.has(child.name)) {
             backgroundChecked = true;
             const covers =
                 Math.abs(number(child.attrs.x) ?? 0) < 0.5 &&

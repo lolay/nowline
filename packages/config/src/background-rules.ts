@@ -13,6 +13,9 @@
 // subpath so its own entry stays browser-safe too.
 
 import type { Background } from './export-options.js';
+
+export type { Background };
+
 import { type OptionSource, sourceName } from './surface-options.js';
 import { formatList } from './window-rules.js';
 

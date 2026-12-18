@@ -71,6 +71,13 @@ describe('background', () => {
         expect(attr(r.xml, 'name')).not.toContain('background');
     });
 
+    it('looks past <style> and <metadata> for the background', () => {
+        const r = run(
+            '<style>.a{}</style><metadata/><rect fill="#f8fafc" height="100" width="200" x="0" y="0"/>',
+        );
+        expect(r.background).toBe('F8FAFC');
+    });
+
     it('looks past <defs> for the background', () => {
         const r = run('<defs/><rect fill="#f8fafc" height="100" width="200" x="0" y="0"/>');
         expect(r.background).toBe('F8FAFC');
