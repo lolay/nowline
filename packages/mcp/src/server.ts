@@ -394,12 +394,12 @@ const INSTRUCTIONS_COMMON =
     'and re-render → 5. review returned layout `insights` (what reflowed) → 6. when uncertain, ' +
     'call `render_roadmap` with `review:true` for a final visual check. JSON in `convert_roadmap` is AST conversion only. ' +
     'Presenting output: default to `render_roadmap` (in-chat preview / inline image) — the primary presentation. ' +
-    "On MCP Apps hosts, point people at the preview's Download button: it lists PDF, PNG, SVG, PowerPoint, Excel, HTML, Mermaid, MS Project and the .nowline source, and the host shows its own save dialog. " +
+    "On MCP Apps hosts, point people at the preview's Download button: it lists PDF, PNG, SVG, PowerPoint, Excel, HTML, Mermaid, MS Project and the .nowline source, and the host shows its own save dialog (a host that can't save files opens the roadmap in the Nowline web app instead, where they can export). " +
     'On hosts with no preview, use `export_roadmap` to produce a file. ';
 
 const LOCAL_INSTRUCTIONS =
     INSTRUCTIONS_COMMON +
-    'Render every `.nowline` file you write or are pointed at, by `path`. ' +
+    "Render every `.nowline` file you write or are pointed at, by `path` (by `source` when the path is outside the server's roots). " +
     'Export files: binary formats (pdf, xlsx, pptx, png) are auto-saved to the configured folder — omit `delivery` ' +
     'and omit `output` to let the server save the file; never use `delivery:"inline"` for pdf/xlsx/pptx on Claude ' +
     'Desktop (the host cannot display inline documents, so nothing appears). For svg/html/mermaid exports, ' +
@@ -1518,8 +1518,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             if (!run.ok) return run.response;
             const { format, bytes, notices, roadmapId } = run;
 
-            const BINARY_FORMATS = new Set<ExportFormat>(['png', 'pdf', 'xlsx', 'pptx']);
-            const isBinary = BINARY_FORMATS.has(format);
+            const isBinary = !TEXT_EXPORT_FORMATS.has(format);
 
             // Default filename: <roadmap-id>.<ext>, used when no output path is given.
             const ext = formatExtension(format);

@@ -1024,6 +1024,7 @@ export function mountPreview(
         panel: HTMLElement,
         defaultSide: 'left' | 'right',
         clampVertical = true,
+        minRoom = 80,
     ): void {
         panel.classList.remove('flip');
         panel.style.maxHeight = '';
@@ -1052,7 +1053,7 @@ export function mountPreview(
         if (clampVertical) {
             box = panel.getBoundingClientRect();
             const avail = root.bottom - g - box.top;
-            if (box.height > avail && avail > 80) {
+            if (box.height > avail && avail > minRoom) {
                 // `max-height` sizes the content box: take the panel's own padding
                 // and border out of it, or the panel ends past the room it was given.
                 const cs = rootEl.ownerDocument.defaultView?.getComputedStyle(panel);
@@ -1080,7 +1081,9 @@ export function mountPreview(
         closeAllMenus();
         if (opening) {
             els.moreMenu.hidden = false;
-            placeFlyout(els.moreMenu, 'right', options.clampMoreMenu === true);
+            // A host that asked for the clamp has a short frame by design: scroll a menu in
+            // whatever room there is (a row or two), not only where there is plenty.
+            placeFlyout(els.moreMenu, 'right', options.clampMoreMenu === true, 36);
         }
     });
 

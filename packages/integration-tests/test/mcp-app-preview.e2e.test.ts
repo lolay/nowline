@@ -545,6 +545,48 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
         expect(menu.scrolls).toBe(true);
     }, 60_000);
 
+    it('scrolls the More menu in a flat roadmap whose frame leaves little room under the toolbar', async () => {
+        // A long axis in one lane draws wide and flat: the frame is its aspect (no menu floor).
+        const flat = [
+            'nowline v1',
+            '',
+            'roadmap r "Flat" start:2026-01-05 scale:1w',
+            '',
+            'swimlane web "Web"',
+            '  item a "Design" duration:40w',
+        ].join('\n');
+        let menu = { bottom: 0, overflowY: '', scrolls: false };
+        const r = await renderWidget({
+            csp: null,
+            containerDimensions: { maxHeight: 900, maxWidth: 900 },
+            args: { source: flat, now: '2026-07-05' },
+            leanPayload: JSON.stringify({
+                kind: 'nowline.preview',
+                source: flat,
+                now: '2026-07-05',
+                locale: 'en-US',
+            }),
+            frameWidth: 760,
+            interact: async ({ frame }) => {
+                menu = await frame.evaluate(() => {
+                    (document.querySelector('.more-toggle') as HTMLElement).click();
+                    const panel = document.querySelector('.more-menu') as HTMLElement;
+                    return {
+                        bottom: panel.getBoundingClientRect().bottom,
+                        overflowY: getComputedStyle(panel).overflowY,
+                        scrolls: panel.scrollHeight > panel.clientHeight,
+                    };
+                });
+            },
+        });
+        expect(r.errors, r.errors.join('\n')).toEqual([]);
+        // Flat enough that under 80 px is left under the toolbar for the menu (below about 72 px of frame there is none, and Expand is the way).
+        expect(r.docHeight).toBeLessThan(35 + 80 + 8);
+        expect(menu.bottom).toBeLessThanOrEqual(r.docHeight);
+        expect(menu.overflowY).toBe('auto');
+        expect(menu.scrolls).toBe(true);
+    }, 60_000);
+
     it('fills the host height in fullscreen, not the diagram height', async () => {
         const r = await renderWidget({
             csp: null,

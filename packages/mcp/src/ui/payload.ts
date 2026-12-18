@@ -166,7 +166,8 @@ export function exportViewArguments(
     const out: Record<string, unknown> = {};
     if (view.theme) out.theme = view.theme;
     if (view.today === null) out.now = '-';
-    else if (view.today instanceof Date) out.now = civilDate(view.today);
+    // A `Date` is a UTC-midnight day, like the bounds; the preview never makes one.
+    else if (view.today instanceof Date) out.now = view.today.toISOString().slice(0, 10);
     else out.now = typeof view.today === 'string' ? view.today : civilDate(now);
     if (view.nonWorking) out.nonWorking = view.nonWorking;
     if (format.window) {
