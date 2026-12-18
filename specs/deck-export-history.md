@@ -87,3 +87,15 @@ Kind: merge
 Rec: (a) merge [#467](https://github.com/lolay/nowline/pull/467) (`[check]`, CI green, mergeable; Decisions to confirm in its body, logged as D6; PR 4 then merges `main` in) (b) send it back with a change
 Outcome: decided: merge
 Note: merged by the engineer on GitHub, 07:33 UTC, before the walk reached it
+
+### C7 The run's spend is past its $30 budget
+Kind: decision
+Rec: (a) raise it to $70: spend is ~$36 with PR 4 building, and PR 5 (`[study]`, every fixture's goldens) and PR 6 remain, roughly $25 to $35 more (b) stop after m4: land PRs 2 to 4, leave m5 and m6 for a later run
+Outcome: decided: (a) raise to $70
+Note: a
+
+### C6 m6.s1 trims the roadmap skill to fit its byte cap (D7)
+Kind: decision
+Rec: (a) trim existing lines in `SKILL.md` to make room (b) raise the 5,120-byte cap in `agent-skill.test.ts`
+Outcome: decided: (a) trim to fit
+Note: a

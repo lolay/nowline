@@ -1,6 +1,6 @@
 # Deck export
 
-Status: running, 2026-12-18 07:47 UTC. PRs 1 to 3 merged; PR 4 building; PR 5's driver started from main, waiting for a runner. Next: C6 (walk), PR 4's merge-ready. Owner: needed, 1 item to walk (C6).
+Status: running, 2026-12-18 07:50 UTC. PRs 1 to 3 merged; PR 4 building; PR 5's driver started from main. Next: PR 4 merge-ready, then PR 5 merges main in; m6 after PRs 4 and 5 merge. Owner: not needed.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
@@ -125,7 +125,7 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 - **D1, reversible: m5.s1's design note runs in an Opus high subagent, not in the root.** Same tier as the root, but reading the layout and paginate code would sit in the root's context for the whole run. Undo: none needed (no code). No PR.
 - **D5, one-way (engineer, 2026-12-18): m5 builds the m5.s1 design note without R1.** The answer to C1: the card-less lane-label column stays the widest tab plus padding, so an empty-title roadmap whose widest tab is under about 76 px draws the mark in the bottom band.
 
-- **D7, reversible: m6.s1 trims `plugins/nowline/skills/roadmap/SKILL.md` to make room for its deck sentence.** The file is 5,115 of its 5,120-byte lint cap (PR 3's driver couldn't add its `background` line), and `specs/agent-skill.md` line 62 mirrors that text. m6.s1 shortens existing lines rather than raising the cap. Undo: raise the cap in `agent-skill.test.ts` instead. PR 6.
+- **D7, reversible (confirmed at C6): m6.s1 trims `plugins/nowline/skills/roadmap/SKILL.md` to make room for its deck sentence.** The file is 5,115 of its 5,120-byte lint cap (PR 3's driver couldn't add its `background` line), and `specs/agent-skill.md` line 62 mirrors that text. m6.s1 shortens existing lines rather than raising the cap. Undo: raise the cap in `agent-skill.test.ts` instead. PR 6.
 - **D8, one-way (engineer, 2026-12-18): the run's budget is $70.** The answer to C7, at ~$36 spent with PRs 4 to 6 left.
 
 ## Deviations
@@ -137,18 +137,7 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 
 ## Check-in queue
 
-### C7 The run's spend is past its $30 budget
-Kind: decision
-Rec: (a) raise it to $70: spend is ~$36 with PR 4 building, and PR 5 (`[study]`, every fixture's goldens) and PR 6 remain, roughly $25 to $35 more (b) stop after m4: land PRs 2 to 4, leave m5 and m6 for a later run
-Outcome: decided: (a) raise to $70
-Note: a
-
-### C6 m6.s1 trims the roadmap skill to fit its byte cap (D7)
-Kind: decision
-Rec: (a) trim existing lines in `SKILL.md` to make room (b) raise the 5,120-byte cap in `agent-skill.test.ts`
-Outcome: pending
-Note:
-
+None open.
 ## Steps
 
 ### ✅ m1 - A split says so (done)
