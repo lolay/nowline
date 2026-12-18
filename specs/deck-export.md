@@ -1,6 +1,6 @@
 # Deck export
 
-Status: running, 2026-12-18 06:25 UTC. Starting drivers for PRs 2, 1 and 3, and the m5.s1 slot design in a subagent; PR 4 waits for a free driver slot. Next: m5.s1's review (Q1 stop) at the first check-in. Owner: not needed.
+Status: running, 2026-12-18 06:01 UTC. PR 2's driver is building; PR 1's driver waits for a runner (PENDING since 06:00); the m5.s1 slot design runs in a root subagent. Next: PR 3's driver once PR 1's starts; PR 4 when a driver slot frees; m5.s1's review (Q1 stop) at the first check-in. Owner: not needed.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
@@ -111,8 +111,8 @@ Chosen: agerpoint-plan-orchestrate, Opus high (2026-12-18)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/split-notice` | `main` | m1.s1 | `[skim]` | - | |
-| 2 | - | `feature/empty-title-no-card` | `main` | m2.s1 | `[check]` | - | |
+| 1 | - | `feature/split-notice` | `main` | m1.s1 | `[skim]` | - | session_01U87if6tQx4hWtmLaYEUJEK |
+| 2 | - | `feature/empty-title-no-card` | `main` | m2.s1 | `[check]` | - | session_01U87if7WydNbw2mkSobNVFc |
 | 3 | - | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | - | |
 | 4 | - | `feature/page-break` | `main` | m4.s1-s2 | `[check]` | - | |
 | 5 | - | `feature/attribution-position` | `feature/empty-title-no-card` until #2 merges, then `main` | m5.s2-s3 | `[study]` | - | |
@@ -141,6 +141,7 @@ None yet.
 Every pptx split, and every PDF `--pages auto` split, prints one notice with the page count and the `--min-text-size` that keeps one page (walk t5).
 
 #### ⬜ s1 - [exec] Split notice in planPages
+State: running session_01U87if6tQx4hWtmLaYEUJEK (PR 1's driver), since 06:00 UTC, PENDING a runner.
 
 Preflight (outstanding, check at the run's start):
 - [x] `make doctor` fails in this cloud environment on `triage not found` (a Homebrew tool); confirm nothing the run uses needs it, or note it as unrelated. Checked 2026-12-18: only `make doctor` calls triage; `make pre-push` and `make ci` don't.
@@ -155,6 +156,7 @@ Checks: unit tests in `packages/export-core/test/` for a clean split (`examples/
 `roadmap my-id ""` with no author, owner, logo or link draws no header card, and the lane-label column narrows to the lane tabs (walk t2). A missing title still falls back to the id.
 
 #### ⬜ s1 - [exec] Layout and renderer skip an empty card
+State: running session_01U87if7WydNbw2mkSobNVFc (PR 2's driver), since 06:00 UTC.
 
 Review: checkpoint
 In `packages/layout` (`phases/measure.ts:151` keeps `""` as is, `nodes/header-node.ts` `sizeBesideHeader` clamps the card to 120 px at :339-342 and sets `chartLeftX` at :156, finalize f15 `header`), an empty-string title with no author, owner, logo or link measures as no card: `beside` mode drops the 120 px minimum column and sizes the lane-label column by the lane tabs (and the marker-row labels' `chartLeftX` rule that reads the card's right edge), and `above` mode drops the 72 px band. The renderer's header layer (`packages/renderer/src/svg/header.ts` `renderHeader`, which always draws the card rect today) draws nothing for it. The pptx `dc:title` keeps its `'Nowline Roadmap'` fallback. Paged output repeats a head band without the card. Docs: `specs/dsl.md` (the roadmap declaration: an empty title draws no card; a missing one shows the id), `specs/rendering.md` § Roadmap Header. Add `tests/header-empty-title.nowline` (one lane, `roadmap header-empty ""`) so the case renders in the gallery. Changelog: `.changelog/feature-empty-title-no-card.txt`, `changed`.
@@ -194,6 +196,7 @@ Checks: paginate tests on `tests/partner-multi.nowline` (`--page-break docs,supp
 A roadmap-only style key `attribution-position: auto | swimlane | header | bottom`, default `auto`, in every format; no `none` (walk t3). `auto` takes the first slot with room, so the 35.44 px band under the last lane goes away whenever another slot fits.
 
 #### ⬜ s1 - [deep] The slots' geometry
+State: running subagent (Opus high, D1), since 06:00 UTC.
 
 Why deep: the slot rules decide every fixture's render and snapshot, and getting the room checks wrong means a second all-fixtures bump.
 Review: stop
