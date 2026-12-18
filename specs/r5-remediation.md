@@ -161,8 +161,8 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 ### C1 The root merges what the gate clears (D1)
 Kind: decision
 Rec: (a) keep D1 (`Merge deploys: dev` opts the repo in; the triage section's "a maintainer performs every merge" covers the phase workflows' PRs), and allow the root's exact `merge_gate.py --merge` command in future runs' sessions, which this session's auto-mode classifier denied (Deviation 8) (b) reserve every merge in this repo for the Owner, and say so in `AGENTS.md`
-Outcome: pending
-Note:
+Outcome: decided: (a) keep D1; allow the gate's merge command in future runs' sessions
+Note: Answer: "a".
 
 ### C3 Merge PR 13 (#444), then PR 14 (#446)
 Kind: merge
