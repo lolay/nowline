@@ -75,6 +75,8 @@ export const ExportOutputSchema = z.object({
 
 export const ShareOutputSchema = z.object({
     shareUrl: z.string(),
+    /** The text content: `[Open "<title>" in Nowline](<shareUrl>)`, escaped to stay one link. */
+    markdown: z.string(),
 });
 
 export const ConvertOutputSchema = z.object({
