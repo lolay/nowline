@@ -1,9 +1,9 @@
 # @nowline/export-pptx
 
-One-slide PowerPoint export for Nowline roadmaps. The slide holds native,
-editable shapes (bars, lanes, milestones, arrows and labels you can click,
-recolor and retype), not a picture. Opens in PowerPoint, Keynote, LibreOffice
-and, after an upload to Drive, Google Slides.
+PowerPoint export for Nowline roadmaps. A slide holds native, editable shapes
+(bars, lanes, milestones, arrows and labels you can click, recolor and
+retype), not a picture; a tall roadmap splits onto several slides. Opens in
+PowerPoint, Keynote, LibreOffice and, after an upload to Drive, Google Slides.
 
 **License:** Apache 2.0
 **Part of:** [`lolay/nowline`](../../) monorepo
@@ -48,8 +48,8 @@ knows nothing about slides, parts or zips.
 - Content that has no PowerPoint equivalent is dropped with one notice per
   kind through `onWarning` (default: stderr).
 
-Shadows, arrowheads, dashes, hatching, hyperlinks, icons and logos arrive in
-a later milestone; until then they are left out.
+Shadows, arrowheads, dashes, hatching, hyperlinks, icons and logos are drawn
+too.
 
 ## Slide size
 
@@ -59,6 +59,26 @@ PowerPoint cannot grow text with a group, so the export lands at display size.
 `pageSize: 'content'` keeps the roadmap at its size (scaled down only to fit
 PowerPoint's 56 in maximum). A fixed page outside 1 to 56 in throws
 `PageSizeParseError`.
+
+## Dropping a roadmap into a deck
+
+To land a roadmap on a slide under the deck's own theme, with no hand edits:
+
+```bash
+nowline roadmap.nowline -f pptx --page-size google --margin title-only --background none
+```
+
+- `--page-size google` sizes the slide like Google Slides (`widescreen` for
+  PowerPoint). `--margin title-only` fits the roadmap into the body area
+  below a title; for a tighter fit give three lengths, such as
+  `--margin 80.1pt,9pt,22pt`. `--background none` leaves the slide's own
+  background out, so the deck's shows through.
+- An empty roadmap title (`roadmap r ""`) draws no header card.
+- `--page-break docs,support` starts a new slide at each listed swimlane id.
+  It is an export input (`RenderInputs.pageBreak`), not an `exportPptx` option.
+- Import with Google Slides' File > Import slides, or open the `.pptx` from
+  Drive. Pasting from PowerPoint or Keynote was reported to land as one
+  picture, not shapes.
 
 ## Determinism
 
