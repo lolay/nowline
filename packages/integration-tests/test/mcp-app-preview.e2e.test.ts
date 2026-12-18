@@ -22,8 +22,9 @@
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
-import { type Browser, chromium } from 'playwright';
+import { type Browser, chromium, type Frame, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { HostContextChange } from './support/mcp-app-host-bridge.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -31,9 +32,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // never resolves a sibling package's dist across the project graph.
 let PREVIEW_HTML: string;
 let bridgeBundle: string;
+// The `_meta` the server returns with the strip's actions, built by the real
+// `previewResultMeta` so the test can't drift from what the server lists.
+let RESULT_META: Record<string, unknown>;
+let STRIP_ACTIONS: { id: string; kind: string; href?: string }[];
 
-// Mirror the sizing constants in packages/mcp/src/ui/entry.ts.
-const MIN_HEIGHT_PX = 160;
+// Mirror the sizing constants in packages/mcp/src/ui/sizing.ts.
+const MIN_HEIGHT_PX = 240;
 const DEFAULT_MAX_HEIGHT_PX = 640;
 
 const SOURCE = [
@@ -94,14 +99,47 @@ interface WidgetResult {
     rootWidth: number;
     viewBox: { w: number; h: number } | null;
     reportedHeights: number[];
+    rootHeight: number;
+    /** Top of the diagram's canvas, from the top of the frame. */
+    canvasTop: number;
+    strip: {
+        shown: boolean;
+        height: number;
+        top: number;
+        /** The visible actions, left to right: `data-action` and visible text. */
+        items: { id: string; text: string; slot: string; href: string | null }[];
+        overflows: boolean;
+    };
+    /** The iframe's `document.activeElement` after `interact`: tag and `data-probe`. */
+    active: { tag: string; probe: string | null };
+    displayModeRequests: string[];
+    openedLinks: string[];
+    appCapabilities: { availableDisplayModes?: string[] } | undefined;
+    /** Lowest edge of the open More menu and its Non-working list; 0 unless `openMenu`. */
+    menuBottom: number;
     errors: string[];
 }
 
 interface RenderWidgetOptions {
     csp: string | null;
-    containerDimensions: { maxHeight: number; maxWidth: number } | null;
+    containerDimensions: { height?: number; maxHeight?: number; maxWidth?: number } | null;
+    displayMode?: 'inline' | 'fullscreen';
+    /** The modes the host offers; omitted, the host says nothing. */
+    availableDisplayModes?: ('inline' | 'fullscreen')[];
+    /** Drive the widget with real pointer input after the first paint. */
+    interact?: (ctx: { page: Page; frame: Frame }) => Promise<void>;
+    /** Press one of the strip's actions after the first paint. */
+    press?: 'expand' | 'nowline';
+    /** Pushed to the host context after the first paint (a pane opening, fullscreen). */
+    afterPaint?: HostContextChange;
+    /** Open the More menu and its deepest option list before measuring. */
+    openMenu?: boolean;
+    /** Iframe width in px; the host shell's default is 900. */
+    frameWidth?: number;
     args?: Record<string, unknown>;
     leanPayload?: string;
+    /** The tool result's `_meta` (the strip's actions). */
+    resultMeta?: Record<string, unknown>;
     hostTheme?: 'light' | 'dark';
 }
 
@@ -117,6 +155,13 @@ beforeAll(async () => {
     const previewUrl = new URL('../../mcp/dist/preview-html.js', import.meta.url);
     const { previewHtml } = (await import(previewUrl.href)) as { previewHtml: () => string };
     PREVIEW_HTML = previewHtml();
+    const actionsUrl = new URL('../../mcp/dist/preview-actions.js', import.meta.url);
+    const { previewActions, previewResultMeta } = (await import(actionsUrl.href)) as {
+        previewActions: (source: string) => typeof STRIP_ACTIONS;
+        previewResultMeta: (source: string) => Record<string, unknown>;
+    };
+    STRIP_ACTIONS = previewActions(SOURCE);
+    RESULT_META = previewResultMeta(SOURCE);
 
     const bridgeEntry = path.join(__dirname, 'support/mcp-app-host-bridge.ts');
     const result = await esbuild.build({
@@ -146,7 +191,15 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
         containerDimensions,
         args = ARGS,
         leanPayload = LEAN,
+        resultMeta,
         hostTheme = 'light',
+        displayMode,
+        afterPaint,
+        frameWidth,
+        openMenu = false,
+        availableDisplayModes,
+        press,
+        interact,
     } = options;
     const page = await browser.newPage();
     const errors: string[] = [];
@@ -162,13 +215,27 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
     await page.addScriptTag({ content: bridgeBundle });
 
     await page.evaluate(
-        async ({ html, args: toolArgs, leanPayload: lean, dims, theme }) => {
+        async ({
+            html,
+            args: toolArgs,
+            leanPayload: lean,
+            meta,
+            dims,
+            theme,
+            mode,
+            width,
+            modes,
+        }) => {
             const iframe = document.getElementById('f') as HTMLIFrameElement;
+            if (width) iframe.style.width = `${width}px`;
             await window.__startNowlineBridge(iframe, {
                 args: toolArgs,
                 leanPayload: lean,
+                resultMeta: meta,
                 containerDimensions: dims,
                 theme,
+                displayMode: mode,
+                availableDisplayModes: modes,
             });
             iframe.srcdoc = html;
             await window.__awaitNowlineBridge();
@@ -177,13 +244,51 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
             html: widgetHtml(csp),
             args,
             leanPayload,
+            meta: resultMeta,
             dims: containerDimensions,
             theme: hostTheme,
+            mode: displayMode,
+            width: frameWidth,
+            modes: availableDisplayModes,
         },
     );
     await page.waitForTimeout(3000);
+    if (press) {
+        const pressed = page.frames().find((fr) => fr !== page.mainFrame());
+        await pressed?.evaluate((id) => {
+            (document.querySelector(`[data-action="${id}"]`) as HTMLElement | null)?.click();
+        }, press);
+        await page.waitForTimeout(800);
+    }
+    const widgetFrame = page.frames().find((fr) => fr !== page.mainFrame());
+    if (interact && widgetFrame) {
+        await interact({ page, frame: widgetFrame });
+        await page.waitForTimeout(300);
+    }
+    const active = widgetFrame
+        ? await widgetFrame.evaluate(() => ({
+              tag: document.activeElement?.tagName ?? '',
+              probe: document.activeElement?.getAttribute('data-probe') ?? null,
+          }))
+        : { tag: '', probe: null };
+    if (afterPaint) {
+        await page.evaluate((change) => window.__setNowlineHostContext(change), afterPaint);
+        await page.waitForTimeout(800);
+    }
 
     const frame = page.frames().find((fr) => fr !== page.mainFrame());
+    let menuBottom = 0;
+    if (frame && openMenu) {
+        menuBottom = await frame.evaluate(() => {
+            const bottom = (el: Element | null): number =>
+                el && !(el as HTMLElement).hidden ? el.getBoundingClientRect().bottom : 0;
+            (document.querySelector('.more-toggle') as HTMLElement).click();
+            const panel = bottom(document.querySelector('.more-menu'));
+            (document.querySelector('.nonworking-toggle') as HTMLElement).click();
+            const list = bottom(document.querySelector('.nonworking-menu'));
+            return Math.max(panel, list);
+        });
+    }
     const dom = frame
         ? await frame.evaluate(() => {
               const root = document.getElementById('nl-preview-root');
@@ -194,6 +299,33 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
                   rootChildren: root ? root.childElementCount : -1,
                   hasSvg: !!svg,
                   svgHeight: svg ? Math.round(svg.getBoundingClientRect().height) : 0,
+                  rootHeight: root ? Math.round(root.getBoundingClientRect().height) : 0,
+                  canvasTop: Math.round(
+                      document.querySelector('#nl-preview-root .canvas')?.getBoundingClientRect()
+                          .top ?? -1,
+                  ),
+                  strip: (() => {
+                      const el = document.getElementById('nl-strip');
+                      const box = el?.getBoundingClientRect();
+                      const shown = !!el && !el.hidden && !!box && box.height > 0;
+                      return {
+                          shown,
+                          height: shown && box ? Math.round(box.height) : 0,
+                          top: shown && box ? Math.round(box.top) : 0,
+                          items: shown
+                              ? Array.from(el.querySelectorAll<HTMLElement>('[data-action]')).map(
+                                    (a) => ({
+                                        id: a.dataset.action ?? '',
+                                        text: (a.textContent ?? '').trim(),
+                                        slot:
+                                            a.closest('.strip-slot')?.className.split(' ')[1] ?? '',
+                                        href: a.getAttribute('href'),
+                                    }),
+                                )
+                              : [],
+                          overflows: !!el && el.scrollWidth > el.clientWidth,
+                      };
+                  })(),
                   svgTheme: svg?.getAttribute('data-theme') ?? null,
                   rootWidth: root ? Math.round(root.getBoundingClientRect().width) : 0,
                   viewBox:
@@ -205,6 +337,9 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
               rootChildren: -1,
               hasSvg: false,
               svgHeight: 0,
+              rootHeight: 0,
+              canvasTop: -1,
+              strip: { shown: false, height: 0, top: 0, items: [], overflows: false },
               svgTheme: null,
               rootWidth: 0,
               viewBox: null,
@@ -213,8 +348,13 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
         await page.evaluate(() => (window as unknown as { __sizes: { height?: number }[] }).__sizes)
     ).map((s) => s.height ?? 0);
 
+    const host = await page.evaluate(() => ({
+        displayModeRequests: window.__displayModeRequests,
+        openedLinks: window.__openedLinks,
+        appCapabilities: window.__appCapabilities as { availableDisplayModes?: string[] },
+    }));
     await page.close();
-    return { ...dom, reportedHeights, errors };
+    return { ...dom, ...host, active, reportedHeights, menuBottom, errors };
 }
 
 describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
@@ -278,4 +418,258 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
         expect(r.hasSvg).toBe(true);
         expect(r.svgTheme).toBe('dark');
     }, 60_000);
+
+    it('holds the floor for a short roadmap so the open More menu fits', async () => {
+        const oneItem = [
+            'nowline v1',
+            '',
+            'roadmap r "Short" start:2026-07-01 scale:2w',
+            '',
+            'swimlane web "Web"',
+            '  item a "Design" duration:3w',
+        ].join('\n');
+        const r = await renderWidget({
+            csp: null,
+            containerDimensions: { maxHeight: 900, maxWidth: 900 },
+            args: { source: oneItem, now: '2026-07-05' },
+            leanPayload: JSON.stringify({
+                kind: 'nowline.preview',
+                source: oneItem,
+                now: '2026-07-05',
+                locale: 'en-US',
+            }),
+            frameWidth: 480,
+            openMenu: true,
+        });
+        expect(r.errors, r.errors.join('\n')).toEqual([]);
+        expect(r.viewBox, 'diagram viewBox not found').not.toBeNull();
+        // One lane in a narrow frame asks for less than the floor.
+        expect(Math.ceil(r.viewBox!.h * (r.rootWidth / r.viewBox!.w))).toBeLessThan(MIN_HEIGHT_PX);
+        expect(r.docHeight).toBe(MIN_HEIGHT_PX);
+        // The diagram sits at the top; the rest of the frame is plain background.
+        expect(r.canvasTop).toBe(0);
+        expect(r.menuBottom).toBeGreaterThan(0);
+        expect(r.menuBottom).toBeLessThanOrEqual(r.docHeight);
+    }, 60_000);
+
+    it('fills the host height in fullscreen, not the diagram height', async () => {
+        const r = await renderWidget({
+            csp: null,
+            displayMode: 'fullscreen',
+            containerDimensions: { height: 700, maxWidth: 900 },
+        });
+        expect(r.errors, r.errors.join('\n')).toEqual([]);
+        expect(r.hasSvg).toBe(true);
+        expect(r.docHeight).toBe(700);
+        expect(r.reportedHeights.at(-1)).toBe(700);
+    }, 60_000);
+
+    it('fills a fixed container height (a side pane) while inline', async () => {
+        const r = await renderWidget({
+            csp: null,
+            containerDimensions: { height: 520, maxWidth: 900 },
+        });
+        expect(r.errors, r.errors.join('\n')).toEqual([]);
+        expect(r.docHeight).toBe(520);
+    }, 60_000);
+
+    it('re-runs on a host context change: inline, then fullscreen, then back', async () => {
+        const toFullscreen = await renderWidget({
+            csp: null,
+            containerDimensions: { maxHeight: 900, maxWidth: 900 },
+            afterPaint: { displayMode: 'fullscreen', containerDimensions: { height: 760 } },
+        });
+        expect(toFullscreen.errors, toFullscreen.errors.join('\n')).toEqual([]);
+        expect(toFullscreen.reportedHeights[0]).toBeLessThan(760);
+        expect(toFullscreen.docHeight).toBe(760);
+
+        const back = await renderWidget({
+            csp: null,
+            displayMode: 'fullscreen',
+            containerDimensions: { height: 760, maxWidth: 900 },
+            afterPaint: { displayMode: 'inline', containerDimensions: { maxHeight: 900 } },
+        });
+        expect(back.errors, back.errors.join('\n')).toEqual([]);
+        expect(back.docHeight).toBeLessThan(760);
+        expect(back.docHeight).toBeGreaterThanOrEqual(MIN_HEIGHT_PX);
+    }, 90_000);
+
+    describe('the strip under the diagram', () => {
+        const withStrip = (extra: Partial<RenderWidgetOptions> = {}) =>
+            renderWidget({
+                csp: STRICT_CSP,
+                containerDimensions: { maxHeight: 900, maxWidth: 900 },
+                resultMeta: RESULT_META,
+                availableDisplayModes: ['inline', 'fullscreen'],
+                ...extra,
+            });
+
+        it('renders one row under the diagram: Expand centred, the Nowline link right', async () => {
+            const r = await withStrip();
+            expect(r.errors, r.errors.join('\n')).toEqual([]);
+            expect(r.strip.shown).toBe(true);
+            expect(r.strip.items.map((i) => [i.id, i.slot])).toEqual([
+                ['expand', 'center'],
+                ['nowline', 'end'],
+            ]);
+            // The strip sits directly under the diagram and the frame is the
+            // diagram plus the strip, with nothing else added.
+            expect(r.strip.top).toBe(r.rootHeight);
+            expect(r.docHeight).toBe(r.rootHeight + r.strip.height);
+            const want = expectedHeight(r.viewBox!, r.rootWidth, 900 - r.strip.height);
+            expect(Math.abs(r.rootHeight - want)).toBeLessThanOrEqual(2);
+            expect(r.strip.height).toBeGreaterThan(0);
+        }, 60_000);
+
+        it('links to the share link for the current source, opened through the host', async () => {
+            const expected = STRIP_ACTIONS.find((a) => a.id === 'nowline')?.href ?? '';
+            expect(expected).toMatch(/^https:\/\/free\.nowline\.io\/open#text=/);
+            const r = await withStrip({ press: 'nowline' });
+            const link = r.strip.items.find((i) => i.id === 'nowline');
+            expect(link?.href).toBe(expected);
+            expect(link?.text).toContain('Nowline');
+            expect(r.openedLinks).toEqual([expected]);
+        }, 60_000);
+
+        it('Expand asks the host for fullscreen when it offers it, and the view then fills it', async () => {
+            const r = await withStrip({ press: 'expand' });
+            expect(r.displayModeRequests).toEqual(['fullscreen']);
+            expect(r.docHeight).toBe(700);
+            expect(r.rootHeight).toBe(700 - r.strip.height);
+            // In fullscreen the action has done its job: only the link is left.
+            expect(r.strip.items.map((i) => i.id)).toEqual(['nowline']);
+        }, 60_000);
+
+        it('hides Expand when the host does not offer fullscreen, and when it says nothing', async () => {
+            for (const modes of [['inline' as const], undefined]) {
+                const r = await withStrip({ availableDisplayModes: modes });
+                expect(r.strip.items.map((i) => i.id)).toEqual(['nowline']);
+            }
+        }, 60_000);
+
+        it('declares the display modes it lays out for', async () => {
+            const r = await withStrip();
+            expect(r.appCapabilities?.availableDisplayModes).toEqual(['inline', 'fullscreen']);
+        }, 60_000);
+
+        it('fits at 360 px', async () => {
+            const r = await withStrip({ frameWidth: 360 });
+            expect(r.strip.shown).toBe(true);
+            expect(r.strip.overflows).toBe(false);
+            expect(r.strip.items).toHaveLength(2);
+        }, 60_000);
+
+        it('draws no strip when the result lists no actions', async () => {
+            const r = await renderWidget({
+                csp: null,
+                containerDimensions: { maxHeight: 900, maxWidth: 900 },
+            });
+            expect(r.strip.shown).toBe(false);
+            expect(r.docHeight).toBe(r.rootHeight);
+        }, 60_000);
+    });
+
+    describe('keyboard focus after a pointer press', () => {
+        /** A real mouse click on the widget's element (the toolbar auto-reveals on hover). */
+        async function click({ page, frame }: { page: Page; frame: Frame }, selector: string) {
+            const frameBox = await (await page.$('#f'))!.boundingBox();
+            const target = await frame.evaluate((sel) => {
+                const r = document.querySelector(sel)?.getBoundingClientRect();
+                return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+            }, selector);
+            expect(target, `${selector} not found`).not.toBeNull();
+            await page.mouse.move(frameBox!.x + target!.x, frameBox!.y + target!.y);
+            await page.mouse.down();
+            await page.mouse.up();
+        }
+
+        // A function: RESULT_META is built in beforeAll, after this block runs.
+        const common = () => ({
+            csp: null,
+            containerDimensions: { maxHeight: 900, maxWidth: 900 },
+            resultMeta: RESULT_META,
+            availableDisplayModes: ['inline' as const, 'fullscreen' as const],
+        });
+
+        it('leaves nothing focused after a press on a toolbar button', async () => {
+            const r = await renderWidget({
+                ...common(),
+                interact: async (ctx) => {
+                    await click(ctx, '.more-toggle');
+                },
+            });
+            expect(r.errors, r.errors.join('\n')).toEqual([]);
+            expect(r.active.tag).toBe('BODY');
+        }, 60_000);
+
+        it('keeps the More menu open after a press on its toggle', async () => {
+            const r = await renderWidget({
+                ...common(),
+                interact: async (ctx) => {
+                    await click(ctx, '.more-toggle');
+                    const open = await ctx.frame.evaluate(
+                        () => !(document.querySelector('.more-menu') as HTMLElement).hidden,
+                    );
+                    expect(open).toBe(true);
+                },
+            });
+            expect(r.active.tag).toBe('BODY');
+        }, 60_000);
+
+        it('leaves the frame focused after a press on the diagram, so its shortcuts keep working', async () => {
+            let zoom = '';
+            await renderWidget({
+                ...common(),
+                interact: async (ctx) => {
+                    await click(ctx, '#nl-preview-root svg');
+                    await ctx.page.keyboard.press('2');
+                    zoom = await ctx.frame.evaluate(
+                        () => document.querySelector('.zoom-reset')?.textContent ?? '',
+                    );
+                },
+            });
+            expect(zoom).toBe('100%');
+        }, 60_000);
+
+        it('leaves nothing focused after a press on a strip action', async () => {
+            const r = await renderWidget({
+                ...common(),
+                interact: async (ctx) => {
+                    await click(ctx, '[data-action="nowline"]');
+                },
+            });
+            expect(r.openedLinks).toHaveLength(1);
+            expect(r.active.tag).toBe('BODY');
+        }, 60_000);
+
+        it('keeps focus in a text field the user is typing in', async () => {
+            const r = await renderWidget({
+                ...common(),
+                interact: async (ctx) => {
+                    // The shell has no text field today; any a later change adds must keep focus.
+                    await ctx.frame.evaluate(() => {
+                        const input = document.createElement('input');
+                        input.type = 'text';
+                        input.setAttribute('data-probe', 'field');
+                        input.style.cssText = 'position:fixed;left:40px;top:80px;z-index:99';
+                        document.body.appendChild(input);
+                    });
+                    await click(ctx, '[data-probe="field"]');
+                },
+            });
+            expect(r.active).toEqual({ tag: 'INPUT', probe: 'field' });
+        }, 60_000);
+
+        it('leaves a keyboard-focused control alone', async () => {
+            const r = await renderWidget({
+                ...common(),
+                interact: async ({ frame }) => {
+                    await frame.evaluate(() =>
+                        (document.querySelector('[data-action="nowline"]') as HTMLElement).focus(),
+                    );
+                },
+            });
+            expect(r.active.tag).toBe('A');
+        }, 60_000);
+    });
 });
