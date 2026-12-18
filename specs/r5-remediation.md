@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-18 01:57 UTC. Merged: PRs 1, 2, 3, 9, 11, 12, 14 by root, PR 13 by the Owner. PR 4 (#456) merge-ready, but the root's merge was denied by the session's auto-mode classifier, so it waits for the Owner (C4, Deviation 8). PRs 5 and 10 building; then 6, 8 and 7. Owner: needed, to merge #456 or allow the root's merges (C4).
+Status: running, 2026-12-18 02:08 UTC. Merged: PRs 1, 2, 3, 9, 11, 12, 14 by root, PR 13 by the Owner. PR 4 (#456) merge-ready and waits for the Owner (C4). PR 5 (#458) and PR 10 (#459) in their rounds; PR 6's driver started 02:07. Then 8 and 7. Owner: needed, to merge #456 or allow the root's merges (C4).
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -100,13 +100,13 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 1 | [#441](https://github.com/lolay/nowline/pull/441) | `feature/m1-windowed-snapshots` | `main` | m1.s1 | `[check]` | merged by root, `023ebde` | session_01U87if5g4XCHxtbYcUMXAyN, archived |
 | 2 | [#443](https://github.com/lolay/nowline/pull/443) | `feature/m2-right-cut-fixes` | `main` (was PR 1's branch) | m2.s1-s2 | `[check]` | merged by root, `06294bd` | session_01U87if8UfzhAspxcxEQswCb, archived |
 | 3 | - | `feature/m3-pptx-paint-and-clip` | `main` (PR 1 merged before it started) | m3.s1-s2 | `[check]` | merged by root, `42c8a01` | session_01U87if6Pj2zyg3Lf9kjTpHf, archived |
-| 4 | [#456](https://github.com/lolay/nowline/pull/456) | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if4nC6BnMKVmn68CrCs |
-| 5 | - | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | - | session_01U87if7syvVTbDmdq5Pt99Q |
-| 6 | - | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | - | |
+| 4 | [#456](https://github.com/lolay/nowline/pull/456) | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if4nC6BnMKVmn68CrCs, archived (D12) |
+| 5 | [#458](https://github.com/lolay/nowline/pull/458) | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | - | session_01U87if7syvVTbDmdq5Pt99Q |
+| 6 | - | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | - | session_01U87if6FVBbYaacrWtbLakt |
 | 7 | - | `feature/m7-mcp-preview-remount` | `main` | m7.s1 | `[check]` | - | |
 | 8 | - | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | - | |
 | 9 | [#450](https://github.com/lolay/nowline/pull/450) | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | merged by root, `5f88ce1` | session_01U87if799DvArVaaRwKpoZg, archived |
-| 10 | - | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | - | session_01U87if7hPCoqtqKiog7PrD4 |
+| 10 | [#459](https://github.com/lolay/nowline/pull/459) | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | draft | session_01U87if7hPCoqtqKiog7PrD4 |
 | 11 | [#442](https://github.com/lolay/nowline/pull/442) | `feature/m11-window-rules` | `main` | m11.s1 | `[check]` | merged by root, `8a0773d` | session_01U87if6amZ6PbtSLgsEKwLP, archived (D7) |
 | 12 | [#451](https://github.com/lolay/nowline/pull/451) | `feature/m12-action-fixes` | `main` (PR 11 merged first) | m12.s1-s3 | `[check]` | merged by root, `67e92ab` | session_01U87if7xfTZPuLEzZYgxrTT, archived |
 | 13 | [#444](https://github.com/lolay/nowline/pull/444) | `feature/m11b-kernel-cli` | `main` (was PR 11's branch) | m11.s2 | `[check]`, floor: package files | merged, `165fb62` (by the Owner, C3) | root (D7) |
@@ -137,6 +137,8 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 - **D10, reversible (PR 12's driver): calls in PR 12.** The `include-root` refusal lives in `parseInputs`; the Action reuses config's wording through `checkWindowFormat` and `describeWindowViolation`, not only the lists; `theme`, `non-working` and `now` take `--name=value` too. Undo: call `checkMarkdownInputs` from `runMarkdownMode`; use the lists with the old text. PR 12. Follow-ups it recommends: how `asset-root` meets `logo:` paths in the CLI (a `../logo.svg` under a set `asset-root` is refused as escaping it); scanning the free-form `args` input for `--include-root`.
 
 - **D11, reversible (PR 4's driver): calls in PR 4.** The skip is one shared predicate, `isIgnoredRawStyleProp` in `raw-style.ts`, which also emits E0804, so the warning and the skip can't drift; the plan's `bg:#12` example is a lexer error that never reaches a value check, so the tests use `bg:nope`; one sentence in `specs/dsl.md` says raw keys warn and their values aren't checked. Undo: inline the condition at the two call sites in `property-values.ts`. PR 4. Follow-up it recommends: `specs/dsl.md`'s wave-banned-key table still calls raw style properties an error.
+
+- **D12, reversible: PR 4's driver archived with #456 merge-ready.** As D7: it only held one of three live slots until the Owner merges. The root merges `main` into #456 itself if it falls into conflict. Undo: start a replacement driver on `feature/m4-raw-style-values`. PR 4.
 
 ## Deviations
 
@@ -229,6 +231,7 @@ State: running session_01U87if7syvVTbDmdq5Pt99Q, since 2026-12-18 01:43 UTC.
 ### ⬜ m6 - MCP text names the tools that exist
 
 #### ⬜ s1 - [exec] r5.f5 Fix the stale tool names and test them against the registry
+State: running session_01U87if6FVBbYaacrWtbLakt, since 2026-12-18 02:07 UTC.
 
 `packages/mcp/src/prompts.ts:107,155`: `validate` becomes `validate_roadmap`; `packages/mcp/src/reference-cheatsheet.ts:82`: `reference` and `examples` become `get_reference` and `get_examples`. Add a test that collects every backticked tool-shaped name in the prompt texts and `REFERENCE_CHEATSHEET` and checks each against the server's `tools/list`. Checks: the test fails on today's strings; `make pre-push`. Changelog `fixed`.
 
