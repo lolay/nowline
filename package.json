@@ -1,7 +1,7 @@
 {
     "private": true,
     "name": "nowline-monorepo",
-    "packageManager": "pnpm@12.25.1",
+    "packageManager": "pnpm@12.26.0",
     "engines": {
         "node": ">=22",
         "pnpm": ">=11"
@@ -24,7 +24,7 @@
     },
     "devDependencies": {
         "@anthropic-ai/mcpb": "2.1.2",
-        "@biomejs/biome": "^2.6.9",
+        "@biomejs/biome": "^2.6.10",
         "typescript": "^7.0.2"
     }
 }

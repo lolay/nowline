@@ -213,6 +213,16 @@ describeBuilt('--from (requires `pnpm build`)', () => {
         expect(r.out).toBeUndefined();
     });
 
+    it('names the config file for a date after the roadmap end that came from it', async () => {
+        const r = await run(['-o', 'x.svg'], { config: 'from: 2026-07-01\n' });
+        expect(r.exitCode).toBe(2);
+        expect(r.stderr).toContain(
+            "nowline: config from 2026-07-01 is after the roadmap's end, 2026-06-12",
+        );
+        expect(r.stderr).not.toContain('--from');
+        expect(r.out).toBeUndefined();
+    });
+
     it('rejects a date after --until with exit 2, naming the config file for a value from it', async () => {
         const flags = await run(['--from', '2026-04-01', '--until', '2026-03-20', '-o', 'x.svg']);
         expect(flags.exitCode).toBe(2);

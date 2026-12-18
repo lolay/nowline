@@ -47,7 +47,7 @@
         "compile:local": "node scripts/compile.mjs --target=local"
     },
     "dependencies": {
-        "@babel/code-frame": "^8.0.6",
+        "@babel/code-frame": "^8.1.5",
         "@modelcontextprotocol/server": "^2.4.0",
         "@nowline/config": "workspace:*",
         "@nowline/core": "workspace:*",
