@@ -1,6 +1,6 @@
 # Deck export
 
-Status: running, 2026-12-18 18:34 UTC. PRs 1 to 5 merged; PR 6 merge-ready (#471). Next: the engineer merges PR 6 (C10), then the closing PR of the run branch. Owner: needed, C10.
+Status: check-in, 2026-12-18 18:55 UTC. PRs 1 to 6 merged; every step done. Next: the end-of-run walk, then the closing PR. Owner: needed, 3 items to walk.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
@@ -116,7 +116,7 @@ Chosen: agerpoint-plan-orchestrate, Opus high (2026-12-18)
 | 3 | [#467](https://github.com/lolay/nowline/pull/467) | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | merged, `434932c` | session_01U87if8oy7JcyahEFeNWwdv |
 | 4 | [#468](https://github.com/lolay/nowline/pull/468) | `feature/page-break` | `main` | m4.s1-s2 | `[study]` | merged, `88d1ba1` | session_01U87if59RXP62Zy5AUtR5x6 |
 | 5 | [#470](https://github.com/lolay/nowline/pull/470) | `feature/attribution-position` | `main` (PR 2 merged before it started) | m5.s2-s3 | `[study]` | merged, `2b6a2fa` | session_01U87if97Wo8dXHDdfFBj8vD |
-| 6 | [#471](https://github.com/lolay/nowline/pull/471) | `feature/deck-recipe` | `main` (`2b6a2fa`, after 1 to 5 merged) | m6.s1 | `[skim]` | ready | session_01U87if5kCKFkED9CEfKm5X9 |
+| 6 | [#471](https://github.com/lolay/nowline/pull/471) | `feature/deck-recipe` | `main` (`2b6a2fa`, after 1 to 5 merged) | m6.s1 | `[skim]` | merged, `5d9ce9c` | session_01U87if5kCKFkED9CEfKm5X9 |
 
 m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for the engineer (Q1) before PR 5 starts. PR 5 moves every fixture's render, snapshot, determinism hash and gallery image on purpose (`auto` is the default); its body names the bump and carries the before and after images `AGENTS.md` "Visual changes" asks for. PR 5's header slot reads the empty-title rule PR 2 adds, so it stacks on PR 2. PRs 4 and 5 both touch `packages/layout/src/paginate.ts` (4 the packing loop, 5 the foot band): the root lands 4 first and merges `main` into 5 before it reports merge-ready.
 
@@ -144,12 +144,25 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 4. **PR 5 waits for C7.** Plan: PR 5 starts once PR 2 merges. Reality: PR 2 merged at 07:33, with spend already past the $30 budget and C7 (raise it, or stop after m4) open. Did: PR 5, the run's costliest unit, starts only once C7 answers (a); a driver slot is free. C7 answered (a) at 07:46; PR 5's driver started from `main` at 07:47.
 5. **PR 4 ran as `[study]`, not `[check]`.** Plan: `[check]`. Reality: the repo's PR template tiers a new CLI flag `[study]`; `/code-review` ran at high (one `[check]` and two `[skim]` findings fixed, one declined). Its worker's commits arrived with a Conventional prefix from a hook; the driver reworded them to the repo's style. Did: merged by the engineer at 08:07 UTC. Seen on PR 4's CI: `export-background.test.ts` "makes a png transparent" (PR 3) hit its 5,000 ms limit once on Node 22 (5.1 s), green on rerun; a longer timeout is a follow-up for the closing PR.
 6. **PR 5: the grammar needed an edit, and the corpus counts moved by one.** Plan: the value tables alone carry the key, and single-page `auto` gives 90 swimlane and 1 header. Reality: Langium didn't parse `swimlane` without a grammar rule (D10); single-page `auto` gives 91 swimlane and 1 header (`tests/header-empty-title.nowline`, added by PR 2). Two PR 4 tests moved with the mark (`partner-multi` min text size 5 to 6). The MCP harness gate caught an e2e frame cutoff that `make pre-push` can't (a browser leg). Did: fixed in `b9c06e4`; follow-ups for the closing PR: reword `NL.I1009` (its paged form names page numbers from the pass before re-pack, and "under the tab" reads oddly with `header-position: above`), and note the embed's 0.09 KB headroom.
+7. **The embed bundle has 0.09 KB of headroom after PR 5.** Plan: none stated. Reality: `NL.I1009`'s text was hidden from the embed to stay under 202 KB (D10). Did: nothing in this run; the next addition to an embed package needs a lever from `embed-bundle-size-review.md`.
 
 ## Check-in queue
 
-### C10 Merge PR 6: the deck recipe
-Kind: merge
-Rec: (a) merge [#471](https://github.com/lolay/nowline/pull/471) (`[skim]`, docs only, `no-changelog`; CI 42 green on `fea90f0`, mergeable clean; no /code-review at `[skim]`; Decisions to confirm in its body, logged as D12) (b) send it back with a change
+### C11 `NL.I1009`'s paged notice can name the wrong pages
+Kind: fix
+Rec: (a) deferred: the run is over budget and it is a notice, not a render; revisit when attribution or paginate is next touched; the root files a lolay/nowline issue citing #470's review (b) fix now: a new `[exec]` step and PR in this run, about $4 to $6; the notice lists page numbers from `paginate`'s pass before the re-pack, and its swimlane form says "under the tab" even with `header-position: above`
+Outcome: open
+Note:
+
+### C12 PR 3's "makes a png transparent" test timed out once on CI
+Kind: fix
+Rec: (a) deferred: one 5.1 s run against its 5,000 ms limit on Node 22, green on rerun; revisit if it fails again (b) fix now: raise that test's timeout in a new `[fast]` step and PR, about $3
+Outcome: open
+Note:
+
+### C13 A project `page-break:` with `pdf pages: 1` errors on every pdf export (D9)
+Kind: decision
+Rec: (a) keep it: the two settings contradict each other, and the error names both, so the user fixes one line once (b) soften it: ignore a config-only `page-break` when pages is 1, as D9 already does when pages is unset; a new `[fast]` step and PR
 Outcome: open
 Note:
 
@@ -189,14 +202,11 @@ Folded into [`deck-export-history.md`](deck-export-history.md).
 - ✅ s2 - [exec] The key, the layout and the renderer: `1a7099b`, PR 5 ([#470](https://github.com/lolay/nowline/pull/470))
 - ✅ s3 - [exec] Goldens and the visual report: `378d69c`, PR 5 ([#470](https://github.com/lolay/nowline/pull/470))
 
-### ⬜ m6 - The deck recipe
+### ✅ m6 - The deck recipe (done)
 
-#### ✅ s1 - [fast] README recipe and skill sentence (done)
-State: done `fea90f0`, PR 6. Deck section in the export-pptx README, a `specs/pptx-export.md` row for `--page-break`, the skill's deck sentence with the file trimmed to 5,104 bytes (D7).
+Folded into [`deck-export-history.md`](deck-export-history.md).
 
-
-In `packages/export-pptx/README.md`: fix the stale lines (it says the export is one slide, and that shadows, arrowheads, dashes, hatching, hyperlinks, icons and logos arrive later), and add about four lines under "Slide size" for a deck: `--page-size google` (or `widescreen` for PowerPoint) with `--margin title-only` and `--background none`; an empty roadmap title to leave out the header card; `--page-break` for chosen lanes; an explicit 3-value `--margin` for a tighter fit than `title-only`; import with Slides' File > Import slides or open the .pptx from Drive (the reporter found that paste from PowerPoint or Keynote lands as one image; say it's their report). In `plugins/nowline/skills/roadmap/SKILL.md` § 4, one sentence: for a deck, `export_roadmap` with `pageSize: "google"` or `"widescreen"`, `margin: "title-only"`, `background: "none"`, and `pageBreak` for chosen lanes (PR 4 left the skill without it); `packages/mcp/src/generated/skills.ts` is gitignored and regenerates at build. Also name `--page-break` in `specs/pptx-export.md` and in the export-pptx README's option list (PR 4 added neither). No changelog fragment (docs only; `no-changelog` label).
-Checks: `make pre-push` green; every flag the text names exists in `nowline --help`.
+- ✅ s1 - [fast] README recipe and skill sentence: `fea90f0`, PR 6 ([#471](https://github.com/lolay/nowline/pull/471))
 
 ## Open questions
 

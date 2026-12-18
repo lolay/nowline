@@ -163,6 +163,15 @@ State: done `378d69c`, PR 5. 32 snapshots and 74 of 126 determinism cells moved;
 Regenerate the integration snapshots (no Makefile target: `UPDATE_LAYOUT_SNAPSHOTS=1` on the integration-tests run, `packages/integration-tests/test/snapshot.helpers.ts`), the determinism hashes (`make determinism-update`) and the review gallery (`make gallery`), and list in the PR body every changed snapshot and hash key. Report per `AGENTS.md` "Visual changes": before and after PNG pairs from the real build for `examples/sizing.nowline` (pptx at `--page-size google --margin title-only`), `examples/capacity.nowline` (svg) and `tests/paged-tall.nowline` (pptx, one page), each with its `.nowline` excerpt, committed under `specs/handoffs/attribution-position-review/` and deleted in the PR's last commit. Include s1's per-slot counts.
 Checks: `make pre-push` green (the snapshot and determinism gates pass on the new goldens), and `make pre-commit` once, since every suite's goldens moved.
 
+### ✅ m6 - The deck recipe (done)
+
+#### ✅ s1 - [fast] README recipe and skill sentence (done)
+State: done `fea90f0`, PR 6. Deck section in the export-pptx README, a `specs/pptx-export.md` row for `--page-break`, the skill's deck sentence with the file trimmed to 5,104 bytes (D7).
+
+
+In `packages/export-pptx/README.md`: fix the stale lines (it says the export is one slide, and that shadows, arrowheads, dashes, hatching, hyperlinks, icons and logos arrive later), and add about four lines under "Slide size" for a deck: `--page-size google` (or `widescreen` for PowerPoint) with `--margin title-only` and `--background none`; an empty roadmap title to leave out the header card; `--page-break` for chosen lanes; an explicit 3-value `--margin` for a tighter fit than `title-only`; import with Slides' File > Import slides or open the .pptx from Drive (the reporter found that paste from PowerPoint or Keynote lands as one image; say it's their report). In `plugins/nowline/skills/roadmap/SKILL.md` § 4, one sentence: for a deck, `export_roadmap` with `pageSize: "google"` or `"widescreen"`, `margin: "title-only"`, `background: "none"`, and `pageBreak` for chosen lanes (PR 4 left the skill without it); `packages/mcp/src/generated/skills.ts` is gitignored and regenerates at build. Also name `--page-break` in `specs/pptx-export.md` and in the export-pptx README's option list (PR 4 added neither). No changelog fragment (docs only; `no-changelog` label).
+Checks: `make pre-push` green; every flag the text names exists in `nowline --help`.
+
 ## Decision log
 
 - **D2, reversible: m1.s1's CLI check pins `--now` and asserts one `pptx:` line with the count that date gives.** The spec says `tests/paged-tall.nowline` at google title-only names 3 slides; that holds only with today's date (a width-limited split, labels at 3.1 pt); with `--now 2026-02-09` it is 13. The point of the check is one notice, not the number. Undo: assert 3 with today's date (a test that changes as the calendar moves). PR 1.
@@ -227,3 +236,9 @@ Kind: decision
 Rec: (a) go on: PR 6 is one `[fast]` docs step, about $4 to $6 with its driver plus the root's close-out, so the run ends near $77 to $80 (b) stop after PR 5: close the run now and leave m6's docs (the deck recipe, the skill sentence, the `--page-break` doc gaps) for later
 Outcome: decided: (a) go on
 Note: a
+
+### C10 Merge PR 6: the deck recipe
+Kind: merge
+Rec: (a) merge [#471](https://github.com/lolay/nowline/pull/471) (`[skim]`, docs only, `no-changelog`; CI 42 green on `fea90f0`, mergeable clean; no /code-review at `[skim]`; Decisions to confirm in its body, logged as D12) (b) send it back with a change
+Outcome: decided: merge
+Note: merged on GitHub as `5d9ce9c`, 18:49 UTC
