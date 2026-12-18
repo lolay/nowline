@@ -299,6 +299,10 @@ Exit 2 (`InputError`) unless stated. `<file>` is the absolute path.
 | `--init-config` target exists | `nowline: <file> already exists; not overwriting it.` (exit 3) | 3 |
 | `--config` file missing | `nowline: --config <file>: no such file.` | 3 |
 | `--pages` with pptx | `nowline: --pages applies to pdf only; PowerPoint export always splits when the text would fall below the floor (--min-text-size, default 8 pt).` | 4 |
+| `--page-break` with a format that doesn't page | `nowline: --page-break applies to pdf and pptx, not svg.` (a config file's `page-break:` is not read for it) | m4 |
+| `--page-break` with a PDF that stays one page | `nowline: --page-break needs --pages auto for pdf.` for `--pages 1` or `pdf: pages: 1`, and for a `--page-break` flag with `pages` unset; a config `page-break:` with `pages` unset is unused, not an error (`config pdf.pages` names a config value) | m4 |
+| `--page-break` with a `content` page size | `nowline: --page-break needs a fixed page size, not --page-size content.` | m4 |
+| `--page-break` names no swimlane | `nowline: --page-break names a swimlane the roadmap does not have: "docz"; the swimlane ids are: docs, support` (`config page-break` for a config value; the ids are the top-level lanes, then the lanes inside an isolated include region; the first lane is allowed) | m4 |
 | pptx size given a PDF preset, or the reverse | `nowline: invalid --page-size "letter" for pptx. Expected widescreen (16:9), standard (4:3), 16:10, google, a ratio like 3:2, WxH with a unit, or content.` | 4 |
 
 In PR 2 the old-key error says `.nowlinerc` where `<file>` is; PR 3 makes it the new file. Changelog fragments:

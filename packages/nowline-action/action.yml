@@ -57,6 +57,10 @@ inputs:
         description: "Cut a pdf or pptx render into pieces in one file (--split): comma-separated dates, YYYY-MM-DD, each the first day of a new piece, so `2027-05-01,2027-09-01` makes the pieces up to April 30, May 1 to August 31, and September 1 on. Each piece starts a new page or slide, at one shared scale; `from` and `until` bound the whole set. Needs a fixed `page-size`, not `content`. pdf and pptx only; any other format fails the run. `-` clears the config file's `split:`. Leave empty for one piece, or follow the config file."
         required: false
         default: ''
+    page-break:
+        description: "Start a new page or slide at each of these swimlanes of a pdf or pptx render (--page-break): comma-separated swimlane ids, so `docs,support` puts each of those lanes at the top of a page. Everything else packs as usual; a lane inside an isolated include counts by its own id, and the first lane on the roadmap is allowed and changes nothing. A pdf needs `pages: auto`, and a fixed `page-size`, not `content`. An id the roadmap does not have fails the run, listing the swimlane ids. pdf and pptx only; any other format fails the run. `-` clears the config file's `page-break:`. Leave empty to break only where the text needs it, or follow the config file."
+        required: false
+        default: ''
     width:
         description: "Maximum canvas width in pixels, an integer of at least 320 (--width). Leave empty to fit the content."
         required: false

@@ -92,6 +92,7 @@ export const CapabilitiesOutputSchema = z.object({
     untilFormats: z.array(z.string()),
     fromFormats: z.array(z.string()),
     splitFormats: z.array(z.string()),
+    pageBreakFormats: z.array(z.string()),
     templates: z.array(z.string()),
     pageSizes: z.object({ pdf: z.array(z.string()), pptx: z.array(z.string()) }),
     margins: z.object({ pdf: z.array(z.string()), pptx: z.array(z.string()) }),

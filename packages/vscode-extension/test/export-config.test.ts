@@ -75,6 +75,7 @@ describe('readExportSettings', () => {
             pngScale: undefined,
             msprojStart: undefined,
             split: undefined,
+            pageBreak: undefined,
             width: 0,
         });
     });
@@ -126,6 +127,7 @@ describe('resolveExportOptions', () => {
             useSystemFonts: false,
             defaultFormat: undefined,
             split: undefined,
+            pageBreak: undefined,
             sources: {},
             problems: [],
         });

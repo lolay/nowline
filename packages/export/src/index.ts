@@ -15,10 +15,13 @@
 // §3.3); `exportStaged` exports a roadmap a caller already staged.
 
 import {
+    checkPageBreakIds,
     checkWindowDates,
     checkWindowFormat,
     describeWindowViolation,
     isSplitFormat,
+    PAGE_BREAK_FORMATS as PAGE_BREAK_FORMAT_LIST,
+    PageBreakError,
     SPLIT_FORMATS as SPLIT_FORMAT_LIST,
     SplitError,
     WINDOW_FORMATS as WINDOW_FORMAT_LIST,
@@ -130,7 +133,10 @@ export const UNTIL_FORMATS: readonly ExportFormat[] = WINDOW_FORMATS;
 /** The formats `RenderInputs.split` applies to: the ones that hold pages (specs/render-from.md D12). */
 export const SPLIT_FORMATS: readonly ExportFormat[] = SPLIT_FORMAT_LIST;
 
-export { SplitError };
+/** The formats `RenderInputs.pageBreak` applies to: the ones that hold pages, as {@link SPLIT_FORMATS}. */
+export const PAGE_BREAK_FORMATS: readonly ExportFormat[] = PAGE_BREAK_FORMAT_LIST;
+
+export { PageBreakError, SplitError };
 
 /**
  * How a sentence names the bounds it is about: the CLI flags by default
@@ -240,6 +246,7 @@ function assertWindowFormat(
     const options = [
         ...(['from', 'until'] as const).filter(bounded),
         ...(inputs.split?.length ? (['split'] as const) : []),
+        ...(inputs.pageBreak?.length ? (['pageBreak'] as const) : []),
     ];
     for (const option of options) {
         const violation = checkWindowFormat(option, format);
@@ -382,6 +389,17 @@ export interface RenderInputs {
      * piece), and only pdf and pptx; the others throw. Not with `windows`.
      */
     split?: readonly Date[];
+    /**
+     * Swimlane ids that each start a new page or slide of a pdf or pptx render
+     * (specs/paged-export.md D6). A valid id is a top-level swimlane's, or a
+     * swimlane's inside an isolated include region (the only nested lanes the
+     * positioned model has); the first lane on the roadmap is allowed and
+     * changes nothing, and duplicates and order don't matter. An id that names
+     * no lane throws {@link PageBreakError} once includes have resolved, listing
+     * the valid ids. Only pdf and pptx take it; the others throw. A pdf breaks
+     * only with `pages: 'auto'`; the surfaces check that, as they do for `split`.
+     */
+    pageBreak?: readonly string[];
     /** Drop `<a>` links from the rendered SVG. */
     noLinks?: boolean;
     /** Treat render warnings (e.g. missing assets) as hard errors. */
@@ -539,7 +557,34 @@ function checkHostAndInputs(host: HostEnv, inputs: RenderInputs): void {
             }
         }
     }
+    if (inputs.pageBreak?.length) {
+        for (const id of inputs.pageBreak) {
+            if (typeof id !== 'string' || id === '') {
+                throw new TypeError('@nowline/export: inputs.pageBreak must hold swimlane ids.');
+            }
+        }
+    }
     assertWindowDates({ from: inputs.from, until: inputs.until, split: inputs.split });
+}
+
+/**
+ * The swimlane ids a `pageBreak` may name, in roadmap order: the top-level
+ * lanes, then the lanes inside each isolated include region. A lane with no id
+ * can't be named. `PositionedSwimlane.nested` is always empty, so the include
+ * regions' `nestedSwimlanes` are the only nested lanes there are.
+ */
+function pageBreakLaneIds(model: PositionedRoadmap): string[] {
+    const lanes = [
+        ...model.swimlanes,
+        ...model.includes.flatMap((region) => region.nestedSwimlanes),
+    ];
+    return [...new Set(lanes.flatMap((lane) => (lane.id ? [lane.id] : [])))];
+}
+
+/** `inputs.pageBreak` names only lanes of the staged roadmap, after includes resolve (D6); throws {@link PageBreakError} otherwise. */
+function assertPageBreakIds(stage: StagedRoadmap, inputs: RenderInputs): void {
+    const violation = checkPageBreakIds(inputs.pageBreak, pageBreakLaneIds(stage.model));
+    if (violation) throw new PageBreakError(violation);
 }
 
 const STAGE_LAYOUT_KEYS = [
@@ -818,6 +863,7 @@ function planPagedExport(
     area: PrintableArea,
     split = true,
 ): PagedExportPlan | null {
+    // m4.s2: pass `inputs.pageBreak` (validated in exportStagedWindows) to each paginate call below.
     const ptPerPx = format === 'pdf' ? 1 : 0.75;
     const results = stages.map((stage) => {
         const model = stage.model;
@@ -1112,6 +1158,8 @@ export async function exportStagedWindows(
     stages.forEach((staged, i) => {
         checkStageMatches(staged, windowInputs(inputs, windows[i]));
     });
+    // Every window draws the same lanes, so the first stage's are the roadmap's.
+    if (inputs.pageBreak?.length) assertPageBreakIds(stages[0], inputs);
     // The widest window leads: it sets the page's shape, the title and the model
     // the exporters read; with one window it is that window.
     const stage = stages.reduce((lead, next) =>

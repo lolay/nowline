@@ -29,6 +29,8 @@ import {
     type OptionError,
     type OptionLayer,
     type OptionSource,
+    PAGE_BREAK_FORMATS,
+    PAGE_BREAK_SPEC,
     type PageFormat,
     pageOptionSpecs,
     rcLayer,
@@ -73,6 +75,12 @@ export interface ExportSettings {
      * joined); `undefined` when empty or untouched.
      */
     split?: string;
+    /**
+     * The swimlane ids that each start a new page or slide of a PDF or
+     * PowerPoint export, as the comma-separated string the CLI's `--page-break`
+     * takes (an array setting is joined); `undefined` when empty or untouched.
+     */
+    pageBreak?: string;
     /** Canvas-width cap in px. `0` leaves it unset, so the canvas fits its content. */
     width: number;
 }
@@ -127,6 +135,8 @@ export function readExportSettings(inspect: SettingInspector): ExportSettings {
         pngScale: explicit<number>('png.scale'),
         msprojStart: explicit<string>('msproj.start'),
         split: splitSetting(explicit<string | readonly string[]>('split')),
+        // An array of ids or one string, empty meaning unset, as the split dates are.
+        pageBreak: splitSetting(explicit<string | readonly string[]>('pageBreak')),
         width: explicit<number>('width') ?? 0,
     };
 }
@@ -197,12 +207,20 @@ export interface ResolvedExportOptions {
      */
     split?: readonly Date[];
     /**
+     * `nowline.export.pageBreak` over the rc's `page-break:` (read by
+     * {@link pageBreakFor}, for PDF and PowerPoint only): the swimlane ids that
+     * each start a new page or slide.
+     */
+    pageBreak?: readonly string[];
+    /**
      * Where the split and each page size came from (the setting, or the config
      * file's key), so an error about them names it. Absent for an object built
      * without {@link resolveExportOptions}.
      */
     sources?: {
         split?: OptionSource;
+        pageBreak?: OptionSource;
+        pdfPages?: OptionSource;
         pdfPageSize?: OptionSource;
         pptxPageSize?: OptionSource;
     };
@@ -244,6 +262,7 @@ const EXPORT_SPECS = {
     useSystemFonts: EXPORT_OPTION_SPECS.useSystemFonts,
     format: EXPORT_OPTION_SPECS.format,
     split: SPLIT_SPEC,
+    pageBreak: PAGE_BREAK_SPEC,
 };
 type ExportKey = keyof typeof EXPORT_SPECS;
 
@@ -265,6 +284,7 @@ const SETTING_NAMES: Readonly<Record<ExportKey, string | undefined>> = {
     useSystemFonts: undefined,
     format: undefined,
     split: 'nowline.export.split',
+    pageBreak: 'nowline.export.pageBreak',
 };
 
 // Each page option is read by its own format's export alone
@@ -290,6 +310,7 @@ const READ_BY: Readonly<Record<ExportKey, ReadBy>> = {
     useSystemFonts: 'all',
     format: 'picker',
     split: SPLIT_FORMATS,
+    pageBreak: PAGE_BREAK_FORMATS,
 };
 
 /** An empty string is the setting's "unset", as it is for the CLI's flags. */
@@ -314,6 +335,7 @@ function settingLayer(settings: ExportSettings): OptionLayer<ExportKey> {
             // A switch is on or left to the rc, as a flag is.
             headless: settings.headlessFonts || undefined,
             split: filled(settings.split),
+            pageBreak: filled(settings.pageBreak),
         },
     };
 }
@@ -393,8 +415,11 @@ export function resolveExportOptions(ctx: ResolveExportContext): ResolvedExportO
         defaultFormat: values.format,
         // `-` (null) clears the file's value, as `--split -` does.
         split: values.split ?? undefined,
+        pageBreak: values.pageBreak ?? undefined,
         sources: {
             ...(sources.split ? { split: sources.split } : {}),
+            ...(sources.pageBreak ? { pageBreak: sources.pageBreak } : {}),
+            ...(sources.pdfPages ? { pdfPages: sources.pdfPages } : {}),
             ...(sources.pdfPageSize ? { pdfPageSize: sources.pdfPageSize } : {}),
             ...(sources.pptxPageSize ? { pptxPageSize: sources.pptxPageSize } : {}),
         },
@@ -439,4 +464,16 @@ export function splitFor(
     format: string,
 ): readonly Date[] | undefined {
     return isSplitFormat(format) ? options.split : undefined;
+}
+
+/**
+ * The swimlane ids an export to `format` starts new pages at: only PDF and
+ * PowerPoint hold pages, and the config file's `page-break:` is not read for
+ * the others, so a project can set it and still export SVG.
+ */
+export function pageBreakFor(
+    options: Pick<ResolvedExportOptions, 'pageBreak'>,
+    format: string,
+): readonly string[] | undefined {
+    return isSplitFormat(format) ? options.pageBreak : undefined;
 }

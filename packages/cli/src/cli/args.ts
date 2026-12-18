@@ -68,6 +68,13 @@ export interface ParsedArgs {
      */
     split?: string;
     /**
+     * Raw `--page-break` value: swimlane ids separated by commas, each starting
+     * a new page or slide of a pdf or pptx render. `"-"` clears the config
+     * file's `page-break:`. Validated against the format by
+     * `assertExportSettingsValid`, and against the roadmap's lanes by the kernel.
+     */
+    pageBreak?: string;
+    /**
      * IANA timezone name, ISO 8601 offset, `"UTC"`, `"Z"`, or `"local"`.
      * Governs which civil date is "today" when `--now` is omitted.
      * Defaults to the host's local zone when absent.
@@ -311,6 +318,7 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
         from: stringOrUndefined(values.from),
         until: stringOrUndefined(values.until),
         split: stringOrUndefined(values.split),
+        pageBreak: stringOrUndefined(values['page-break']),
         timezone: stringOrUndefined(values.timezone),
         noLinks: values['no-links'] === true,
         scale: stringOrUndefined(values.scale),

@@ -8,6 +8,7 @@ import {
     LOCALE_SPEC,
     minTextSizeSpec,
     type OptionSpec,
+    PAGE_BREAK_SPEC,
     pageOptionSpecs,
     parseConfig,
     readConfigKey,
@@ -30,6 +31,7 @@ const SPECS: OptionSpec<unknown>[] = [
     FROM_SPEC,
     UNTIL_SPEC,
     SPLIT_SPEC,
+    PAGE_BREAK_SPEC,
     SHARE_URL_SPEC,
     ...Object.values(pageOptionSpecs('pdf')),
     ...Object.values(pageOptionSpecs('pptx')),
@@ -113,6 +115,15 @@ describe('renderDefaultConfig', () => {
         expect(doc?.flag).toBe('--split');
         expect(doc?.description).toContain('first day of a new piece');
         expect(doc?.description).toContain('Read only for pdf and pptx');
+    });
+
+    it('documents `page-break` after `split`, for pdf and pptx only, with a list sample', () => {
+        expect(text).toContain('# page-break: [docs, support]');
+        expect(text.indexOf('# split:')).toBeLessThan(text.indexOf('# page-break:'));
+        const doc = CONFIG_KEY_DOCS.find((entry) => entry.key === 'page-break');
+        expect(doc?.flag).toBe('--page-break');
+        expect(doc?.description).toContain('Read only for pdf and pptx');
+        expect(doc?.description).toContain('pages: auto');
     });
 
     it('keeps every line within 78 columns', () => {

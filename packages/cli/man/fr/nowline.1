@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.1 sha256:3de8b63b14b488ff0cbfb6ee340508434398a3374dbe85682dc1153f6a7a796c
+.\" translated-from: nowline.1 sha256:f4f05748cd79f9eaa183c531bfc727d0ab498213a03c8985f3de3472a4502482
 .Dd $Mdocdate$
 .Dt NOWLINE 1
 .Os
@@ -21,6 +21,7 @@
 .Op Fl -from Ar date
 .Op Fl -until Ar date
 .Op Fl -split Ar dates
+.Op Fl -page-break Ar ids
 .Op Fl -timezone Ar fuseau
 .Op Ar options
 .Ar entrée
@@ -454,6 +455,42 @@ par le code 2, tout comme
 qui ne peut pas contenir plusieurs morceaux.
 Indiquez
 .Fl -split Sq -
+pour effacer une valeur du fichier de configuration.
+.It Fl -page-break Ar ids
+Commence une nouvelle page ou diapositive à chaque couloir indiqué.
+.Ar ids
+sont des identifiants de couloirs séparés par des virgules\ : avec
+.Fl -page-break Sq docs,support
+les couloirs
+.Sy docs
+et
+.Sy support
+commencent chacun une page, et tout le reste se répartit comme d'habitude.
+Un couloir situé dans une inclusion isolée se désigne par son propre
+identifiant.
+Le premier couloir de la feuille de route est permis et ne change rien.
+Un couloir plus haut qu'une page se coupe quand même à l'intérieur.
+S'applique à
+.Sy pdf
+et
+.Sy pptx\ ;
+avec tout autre format, l'option se termine par le code 2.
+Un PDF exige
+.Fl -pages Cm auto .
+Avec
+.Fl -pages Cm 1
+l'option se termine par le code 2, tout comme avec
+.Fl -page-size Cm content ,
+qui ne peut pas commencer de nouvelles pages.
+Un identifiant qui ne désigne aucun couloir de la feuille de route se termine
+par le code 2 et énumère les identifiants des couloirs.
+La clé
+.Sy page-break
+d'un fichier de configuration, une liste d'identifiants ou une seule chaîne
+séparée par des virgules, n'est pas lue pour les formats qui n'ont pas de
+pages.
+Indiquez
+.Fl -page-break Sq -
 pour effacer une valeur du fichier de configuration.
 .It Fl -timezone Ar fuseau
 Fuseau horaire utilisé pour la valeur par défaut «\ aujourd'hui\ »
@@ -977,6 +1014,8 @@ par défaut intégrée.
 .Pq Fl -until ,
 .Sy split
 .Pq Fl -split ,
+.Sy page-break
+.Pq Fl -page-break ,
 .Sy font-sans
 .Pq Fl -font-sans ,
 .Sy font-mono

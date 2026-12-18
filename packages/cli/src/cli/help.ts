@@ -101,6 +101,15 @@ RENDER OPTIONS
                           whole set. Needs a fixed --page-size, not content.
                           pdf and pptx only; any other format is an error.
                           Config: split. Use --split - to clear it.
+      --page-break <ids>  Start a new page or slide at each listed swimlane
+                          (comma-separated ids), so --page-break docs,support
+                          puts docs and support each at the top of a page.
+                          Everything else packs as usual; the first lane on the
+                          roadmap is allowed and changes nothing. A lane inside
+                          an isolated include counts by its own id. pdf needs
+                          --pages auto, and a fixed --page-size, not content.
+                          pdf and pptx only; any other format is an error.
+                          Config: page-break. Use --page-break - to clear it.
       --timezone <zone>   Timezone for the clock-based "today" default.
                           Only consulted when --now is omitted; ignored when --now
                           carries an explicit date or embedded ISO offset.

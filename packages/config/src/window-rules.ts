@@ -1,8 +1,9 @@
 // The rules every surface applies to the window options: which formats take
-// `from`, `until` and `split`, the order the dates must keep, and that a split
-// needs a fixed page. Each surface used to carry its own copy (the export
-// kernel, the CLI, the MCP server, the VS Code extension); they call this
-// module instead, so a new rule or a new wording is written once.
+// `from`, `until`, `split` and `page-break`, the order the dates must keep, and
+// that a split or a page break needs a fixed page. Each surface used to carry
+// its own copy (the export kernel, the CLI, the MCP server, the VS Code
+// extension); they call this module instead, so a new rule or a new wording is
+// written once.
 //
 // A check returns a violation as data. {@link describeWindowViolation} words
 // it, naming each value by where it came from (`--until`, `config until`, a
@@ -33,7 +34,10 @@ export const WINDOW_FORMATS: readonly WindowFormat[] = ['svg', 'png', 'pdf', 'pp
 /** The formats `split` applies to: the ones that hold pages (specs/render-from.md D12). */
 export const SPLIT_FORMATS: readonly PageFormat[] = PAGE_FORMATS;
 
-export type WindowOption = 'from' | 'until' | 'split';
+/** The formats `page-break` applies to: the ones that hold pages, as {@link SPLIT_FORMATS}. */
+export const PAGE_BREAK_FORMATS: readonly PageFormat[] = PAGE_FORMATS;
+
+export type WindowOption = 'from' | 'until' | 'split' | 'pageBreak';
 
 export function isWindowFormat(format: string): format is WindowFormat {
     return (WINDOW_FORMATS as readonly string[]).includes(format);
@@ -43,9 +47,11 @@ export function isSplitFormat(format: string): format is PageFormat {
     return (SPLIT_FORMATS as readonly string[]).includes(format);
 }
 
-/** Whether `format` takes `option`: `from` and `until` the drawn formats, `split` the paged ones. */
+/** Whether `format` takes `option`: `from` and `until` the drawn formats, `split` and `pageBreak` the paged ones. */
 export function takesWindowOption(option: WindowOption, format: string): boolean {
-    return option === 'split' ? isSplitFormat(format) : isWindowFormat(format);
+    return option === 'split' || option === 'pageBreak'
+        ? isSplitFormat(format)
+        : isWindowFormat(format);
 }
 
 // ---- Sources ----------------------------------------------------------------
@@ -55,7 +61,10 @@ export interface WindowSources {
     from?: OptionSource;
     until?: OptionSource;
     split?: OptionSource;
+    pageBreak?: OptionSource;
     pageSize?: OptionSource;
+    /** PDF's page count, which `page-break` needs to be `auto`. */
+    pages?: OptionSource;
 }
 
 /** The flag each window value is passed as, for a sentence with no source to name. */
@@ -63,7 +72,9 @@ export const FLAG_SOURCES: Readonly<Required<WindowSources>> = Object.freeze({
     from: { kind: 'flag', name: '--from' },
     until: { kind: 'flag', name: '--until' },
     split: { kind: 'flag', name: '--split' },
+    pageBreak: { kind: 'flag', name: '--page-break' },
     pageSize: { kind: 'flag', name: '--page-size' },
+    pages: { kind: 'flag', name: '--pages' },
 });
 
 // ---- Violations -------------------------------------------------------------
@@ -79,12 +90,26 @@ export type WindowDatesViolation =
     | { rule: 'from-after-until'; from: Date; until: Date }
     | SplitViolation;
 
+/**
+ * A `page-break` that names no swimlane of the roadmap: the ids it names that
+ * are not, and every id it could have named (the top-level lanes, then the
+ * lanes inside an isolated include region), in roadmap order.
+ */
+export type PageBreakViolation = {
+    rule: 'page-break-unknown';
+    unknown: readonly string[];
+    valid: readonly string[];
+};
+
 export type WindowViolation =
     | WindowDatesViolation
+    | PageBreakViolation
     | { rule: 'format'; option: WindowOption; format: string }
     | { rule: 'until-before-start'; until: Date; start: Date }
     | { rule: 'from-after-end'; from: Date; end: Date }
-    | { rule: 'split-needs-fixed-page' };
+    | { rule: 'split-needs-fixed-page' }
+    | { rule: 'page-break-needs-fixed-page' }
+    | { rule: 'page-break-needs-auto-pages' };
 
 export interface WindowDates {
     from?: Date;
@@ -145,6 +170,47 @@ export function checkSplitPage(
     return split?.length && contentSized ? { rule: 'split-needs-fixed-page' } : undefined;
 }
 
+/** One content-sized page cannot start a new page at a lane. */
+export function checkPageBreakPage(
+    pageBreak: readonly string[] | undefined,
+    contentSized: boolean,
+): WindowViolation | undefined {
+    return pageBreak?.length && contentSized ? { rule: 'page-break-needs-fixed-page' } : undefined;
+}
+
+/**
+ * A PDF starts new pages only with `pages: auto`. One page (`pages: 1`, from
+ * any layer) cannot, so it is a violation. With no page count set, the PDF is
+ * one page too: that is a violation when `explicit` (the surface's own layer
+ * set the ids, such as a flag or an argument), and a stored preference left
+ * unused when only the config file set them.
+ */
+export function checkPageBreakPages(
+    pageBreak: readonly string[] | undefined,
+    pages: 'auto' | 1 | undefined,
+    explicit: boolean,
+): WindowViolation | undefined {
+    if (!pageBreak?.length || pages === 'auto') return undefined;
+    return pages === 1 || explicit ? { rule: 'page-break-needs-auto-pages' } : undefined;
+}
+
+/**
+ * The ids in `pageBreak` that name no swimlane in `validIds` (the roadmap's
+ * top-level lanes, then the lanes inside an isolated include region, in
+ * roadmap order); undefined when each does. The first lane on the roadmap is a
+ * valid id: it starts the first page already, so breaking at it changes nothing.
+ */
+export function checkPageBreakIds(
+    pageBreak: readonly string[] | undefined,
+    validIds: readonly string[],
+): PageBreakViolation | undefined {
+    const valid = new Set(validIds);
+    const unknown = [...new Set(pageBreak ?? [])].filter((id) => !valid.has(id));
+    return unknown.length > 0
+        ? { rule: 'page-break-unknown', unknown, valid: [...validIds] }
+        : undefined;
+}
+
 // ---- Wording ----------------------------------------------------------------
 
 /** `svg, png, pdf, pptx and html`: a list of formats as prose. */
@@ -163,7 +229,12 @@ export function describeWindowViolation(v: WindowViolation, sources: WindowSourc
         sourceName(sources[key] ?? FLAG_SOURCES[key]);
     switch (v.rule) {
         case 'format': {
-            const formats = v.option === 'split' ? SPLIT_FORMATS : WINDOW_FORMATS;
+            const formats =
+                v.option === 'split'
+                    ? SPLIT_FORMATS
+                    : v.option === 'pageBreak'
+                      ? PAGE_BREAK_FORMATS
+                      : WINDOW_FORMATS;
             return `${name(v.option)} applies to ${formatList(formats)}, not ${v.format}.`;
         }
         case 'from-after-until':
@@ -184,6 +255,15 @@ export function describeWindowViolation(v: WindowViolation, sources: WindowSourc
             return `${name('split')} ${isoDay(v.date)} is on or before the roadmap's start, ${isoDay(v.start)}`;
         case 'split-needs-fixed-page':
             return `${name('split')} needs a fixed page size, not ${name('pageSize')} content.`;
+        case 'page-break-needs-fixed-page':
+            return `${name('pageBreak')} needs a fixed page size, not ${name('pageSize')} content.`;
+        case 'page-break-needs-auto-pages':
+            return `${name('pageBreak')} needs ${name('pages')} auto for pdf.`;
+        case 'page-break-unknown': {
+            const quoted = v.unknown.map((id) => `"${id}"`).join(', ');
+            const valid = v.valid.length > 0 ? v.valid.join(', ') : 'none: no swimlane has an id';
+            return `${name('pageBreak')} names ${v.unknown.length === 1 ? 'a swimlane' : 'swimlanes'} the roadmap does not have: ${quoted}; the swimlane ids are: ${valid}`;
+        }
     }
 }
 
@@ -205,7 +285,23 @@ export class SplitError extends Error {
     }
 }
 
-/** The violation carried by the three layout errors or by {@link SplitError}; undefined for any other error. */
+/**
+ * A `page-break` that names a swimlane the roadmap does not have. `sentence`
+ * is the message without a lead, in the flags' words; a surface that knows
+ * where each value came from words `violation` itself with
+ * {@link describeWindowViolation}.
+ */
+export class PageBreakError extends Error {
+    readonly sentence: string;
+    constructor(readonly violation: PageBreakViolation) {
+        const sentence = describeWindowViolation(violation);
+        super(`@nowline/export: ${sentence}`);
+        this.name = 'PageBreakError';
+        this.sentence = sentence;
+    }
+}
+
+/** The violation carried by the three layout errors, by {@link SplitError} or by {@link PageBreakError}; undefined for any other error. */
 export function windowViolationOf(err: unknown): WindowViolation | undefined {
     if (err instanceof CutoffBeforeStartError) {
         return { rule: 'until-before-start', until: err.until, start: err.start };
@@ -217,6 +313,7 @@ export function windowViolationOf(err: unknown): WindowViolation | undefined {
         return { rule: 'from-after-until', from: err.from, until: err.until };
     }
     if (err instanceof SplitError) return err.violation;
+    if (err instanceof PageBreakError) return err.violation;
     return undefined;
 }
 

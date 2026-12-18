@@ -8,6 +8,7 @@ export {
     MARGIN_PARSE,
     minTextSizeSpec,
     ORIENTATION_PARSE,
+    PAGE_BREAK_SPEC,
     PAGE_FORMATS,
     PAGE_KEYS,
     PAGES_PARSE,
@@ -75,6 +76,9 @@ export {
     sourceName,
 } from './surface-options.js';
 export {
+    checkPageBreakIds,
+    checkPageBreakPage,
+    checkPageBreakPages,
     checkSplitPage,
     checkWindowDates,
     checkWindowFormat,
@@ -83,6 +87,9 @@ export {
     FLAG_SOURCES,
     isSplitFormat,
     isWindowFormat,
+    PAGE_BREAK_FORMATS,
+    PageBreakError,
+    type PageBreakViolation,
     SPLIT_FORMATS,
     SplitError,
     type SplitViolation,

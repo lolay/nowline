@@ -7,6 +7,9 @@ import {
 } from '@nowline/layout';
 import { describe, expect, it } from 'vitest';
 import {
+    checkPageBreakIds,
+    checkPageBreakPage,
+    checkPageBreakPages,
     checkSplitPage,
     checkWindowDates,
     checkWindowFormat,
@@ -15,7 +18,9 @@ import {
     FLAG_SOURCES,
     isSplitFormat,
     isWindowFormat,
+    PAGE_BREAK_FORMATS,
     PAGE_FORMATS,
+    PageBreakError,
     SPLIT_FORMATS,
     SplitError,
     takesWindowOption,
@@ -392,6 +397,125 @@ describe('SplitError', () => {
         expect(err.name).toBe('SplitError');
         expect(err.violation).toBe(violation);
         expect(err).toBeInstanceOf(Error);
+    });
+});
+
+describe('page-break', () => {
+    it('applies to the paged formats, as split does', () => {
+        expect(PAGE_BREAK_FORMATS).toBe(PAGE_FORMATS);
+        for (const format of PAGE_FORMATS) {
+            expect(takesWindowOption('pageBreak', format)).toBe(true);
+            expect(checkWindowFormat('pageBreak', format)).toBeUndefined();
+        }
+        for (const format of ['svg', 'png', 'html', 'xlsx', 'json', 'mermaid', 'msproj']) {
+            const violation = checkWindowFormat('pageBreak', format);
+            expect(violation).toEqual({ rule: 'format', option: 'pageBreak', format });
+            expect(describeWindowViolation(violation as WindowViolation)).toBe(
+                `--page-break applies to pdf and pptx, not ${format}.`,
+            );
+        }
+    });
+
+    it('needs a fixed page size', () => {
+        expect(checkPageBreakPage(['docs'], false)).toBeUndefined();
+        expect(checkPageBreakPage(undefined, true)).toBeUndefined();
+        expect(checkPageBreakPage([], true)).toBeUndefined();
+        const violation = checkPageBreakPage(['docs'], true);
+        expect(violation).toEqual({ rule: 'page-break-needs-fixed-page' });
+        expect(describeWindowViolation(violation as WindowViolation)).toBe(
+            '--page-break needs a fixed page size, not --page-size content.',
+        );
+        expect(
+            describeWindowViolation(violation as WindowViolation, {
+                pageBreak: { kind: 'rc', key: 'page-break' },
+                pageSize: { kind: 'rc', key: 'pdf.page-size' },
+            }),
+        ).toBe('config page-break needs a fixed page size, not config pdf.page-size content.');
+    });
+
+    it('needs a pdf that pages: pages 1 always fails, unset only for an explicit value', () => {
+        expect(checkPageBreakPages(['docs'], 'auto', true)).toBeUndefined();
+        expect(checkPageBreakPages(undefined, 1, true)).toBeUndefined();
+        expect(checkPageBreakPages([], 1, true)).toBeUndefined();
+        const violation = { rule: 'page-break-needs-auto-pages' };
+        expect(checkPageBreakPages(['docs'], 1, false)).toEqual(violation);
+        expect(checkPageBreakPages(['docs'], 1, true)).toEqual(violation);
+        expect(checkPageBreakPages(['docs'], undefined, true)).toEqual(violation);
+        // A config file's ids with no page count are a stored preference.
+        expect(checkPageBreakPages(['docs'], undefined, false)).toBeUndefined();
+        expect(describeWindowViolation(violation as WindowViolation)).toBe(
+            '--page-break needs --pages auto for pdf.',
+        );
+        expect(
+            describeWindowViolation(violation as WindowViolation, {
+                pages: { kind: 'rc', key: 'pdf.pages' },
+            }),
+        ).toBe('--page-break needs config pdf.pages auto for pdf.');
+    });
+
+    describe('the ids', () => {
+        const valid = ['plugin', 'docs', 'support'];
+
+        it('accepts any lane of the roadmap, the first included, in any order, repeated', () => {
+            expect(checkPageBreakIds(['docs', 'support'], valid)).toBeUndefined();
+            expect(checkPageBreakIds(['plugin'], valid)).toBeUndefined();
+            expect(checkPageBreakIds(['support', 'docs', 'docs'], valid)).toBeUndefined();
+            expect(checkPageBreakIds(undefined, valid)).toBeUndefined();
+            expect(checkPageBreakIds([], valid)).toBeUndefined();
+        });
+
+        it('lists the unknown ids and the valid ones', () => {
+            const violation = checkPageBreakIds(['docs', 'docz', 'docz', 'sup'], valid);
+            expect(violation).toEqual({
+                rule: 'page-break-unknown',
+                unknown: ['docz', 'sup'],
+                valid,
+            });
+            expect(describeWindowViolation(violation as WindowViolation)).toBe(
+                '--page-break names swimlanes the roadmap does not have: "docz", "sup"; the swimlane ids are: plugin, docs, support',
+            );
+            expect(
+                describeWindowViolation(checkPageBreakIds(['docz'], valid) as WindowViolation),
+            ).toBe(
+                '--page-break names a swimlane the roadmap does not have: "docz"; the swimlane ids are: plugin, docs, support',
+            );
+        });
+
+        it('names each value by where it came from', () => {
+            const violation = checkPageBreakIds(['docz'], valid) as WindowViolation;
+            expect(
+                describeWindowViolation(violation, {
+                    pageBreak: { kind: 'rc', key: 'page-break' },
+                }),
+            ).toBe(
+                'config page-break names a swimlane the roadmap does not have: "docz"; the swimlane ids are: plugin, docs, support',
+            );
+            expect(
+                describeWindowViolation(violation, {
+                    pageBreak: { kind: 'setting', name: 'nowline.export.pageBreak' },
+                }),
+            ).toMatch(/^nowline\.export\.pageBreak names a swimlane/);
+        });
+
+        it('says so when no swimlane has an id', () => {
+            const violation = checkPageBreakIds(['docs'], []) as WindowViolation;
+            expect(describeWindowViolation(violation)).toBe(
+                '--page-break names a swimlane the roadmap does not have: "docs"; the swimlane ids are: none: no swimlane has an id',
+            );
+        });
+    });
+
+    it('PageBreakError carries the violation and is read by describeWindowError', () => {
+        const violation = checkPageBreakIds(['docz'], ['docs']);
+        if (!violation) throw new Error('expected a violation');
+        const err = new PageBreakError(violation);
+        expect(err.name).toBe('PageBreakError');
+        expect(err.violation).toBe(violation);
+        expect(err.message).toBe(`@nowline/export: ${err.sentence}`);
+        expect(windowViolationOf(err)).toBe(violation);
+        expect(describeWindowError(err, { pageBreak: { kind: 'rc', key: 'page-break' } })).toMatch(
+            /^config page-break names a swimlane/,
+        );
     });
 });
 

@@ -13,6 +13,7 @@
 .Op Fl -from Ar date
 .Op Fl -until Ar date
 .Op Fl -split Ar dates
+.Op Fl -page-break Ar ids
 .Op Fl -timezone Ar zone
 .Op Ar options
 .Ar input
@@ -429,6 +430,40 @@ before the last, a date outside the roadmap), exit with status 2, as does
 which cannot hold several pieces.
 Pass
 .Fl -split Sq -
+to clear a value from the config file.
+.It Fl -page-break Ar ids
+Start a new page or slide at each listed swimlane.
+.Ar ids
+are comma-separated swimlane ids: with
+.Fl -page-break Sq docs,support
+the swimlanes
+.Sy docs
+and
+.Sy support
+each begin a page, and everything else packs as usual.
+A swimlane inside an isolated include counts by its own id.
+The first swimlane on the roadmap is allowed and changes nothing.
+A lane taller than a page still breaks inside itself.
+Applies to
+.Sy pdf
+and
+.Sy pptx ;
+with any other format the flag exits with status 2.
+A PDF needs
+.Fl -pages Cm auto .
+With
+.Fl -pages Cm 1
+the flag exits with status 2, as it does with
+.Fl -page-size Cm content ,
+which cannot start new pages.
+An id that names no swimlane of the roadmap exits with status 2 and lists the
+swimlane ids.
+A config file's
+.Sy page-break
+key, a list of ids or one comma-separated string, is not read for formats that
+hold no pages.
+Pass
+.Fl -page-break Sq -
 to clear a value from the config file.
 .It Fl -timezone Ar zone
 Timezone used for the clock-based
@@ -937,6 +972,8 @@ given, then the key, then the built-in default.
 .Pq Fl -until ,
 .Sy split
 .Pq Fl -split ,
+.Sy page-break
+.Pq Fl -page-break ,
 .Sy font-sans
 .Pq Fl -font-sans ,
 .Sy font-mono

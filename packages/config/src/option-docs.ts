@@ -109,6 +109,16 @@ export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
         flag: '--split',
     },
     {
+        key: 'page-break',
+        section: 'Output',
+        description:
+            'Start a new page or slide at each of these swimlanes, by id: the roadmap packs as usual, but each listed lane begins a page. Read only for pdf and pptx, so a project can set it and still render svg. A pdf needs pages: auto in its pdf: block, and a fixed page size is needed, not content. A swimlane inside an isolated include counts by its own id. The first lane on the roadmap is allowed and changes nothing. --page-break - clears it.',
+        values: ['a list of swimlane ids, or one comma-separated string'],
+        default: 'pages break only where the text needs it',
+        sample: '[docs, support]',
+        flag: '--page-break',
+    },
+    {
         key: 'asset-root',
         section: 'Output',
         description:
