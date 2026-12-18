@@ -270,3 +270,27 @@ describe('printNowlineFile: unset keys', () => {
         expect(out).toContain('labels:[none]');
     });
 });
+
+describe('printNowlineFile: an empty title', () => {
+    const lane = 'swimlane s "S"\n  item x "X" duration:1w\n';
+
+    // `roadmap r ""` draws no header card, so the printer keeps the `""`.
+    it('keeps an authored empty roadmap title', async () => {
+        const out = await canonical(`roadmap r "" start:2026-01-05\n${lane}`);
+        expect(out).toContain('roadmap r "" start:2026-01-05');
+    });
+
+    // `declarationHeader` serves every keyword: an authored `""` survives on
+    // a swimlane too, where it draws a lane with no frame tab.
+    it('keeps an authored empty swimlane title', async () => {
+        const out = await canonical(
+            'roadmap r start:2026-01-05\nswimlane s ""\n  item x "X" duration:1w\n',
+        );
+        expect(out).toContain('swimlane s ""');
+    });
+
+    it('prints no title for a roadmap that has none', async () => {
+        const out = await canonical(`roadmap r start:2026-01-05\n${lane}`);
+        expect(out).toContain('roadmap r start:2026-01-05');
+    });
+});
