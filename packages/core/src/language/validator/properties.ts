@@ -27,7 +27,7 @@ import {
 // though the bogus key was a no-op all along.
 //
 // Skips:
-//   - raw style keys (already an error from `checkNoRawStyleProperties`)
+//   - raw style keys (already NL.E0804, a warning, from `checkNoRawStyleProperties`)
 //   - `footnote` (already an error from `checkNoFootnoteProperty`)
 //   - sizing keys on parallel/group (already an error from `checkNoComputedProperties`)
 //   - `wave` on every entity (the wave rules own it: NL.W0702 with no waves,

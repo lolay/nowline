@@ -53,6 +53,11 @@ const CASES: Array<[string, string, string]> = [
         'nowline v1\nroadmap r "R" start:2026-01-05\nswimlane s\n  item a "A" duration:2w\n',
     ],
     [
+        'NL.E0804 with an invalid value',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nmilestone m date:2026-02-02 hide:bogus\nswimlane s\n  item a "A" duration:2w border:wavy bg:nope\n',
+        'nowline v1\nroadmap r "R" start:2026-01-05\nmilestone m date:2026-02-02\nswimlane s\n  item a "A" duration:2w\n',
+    ],
+    [
         'NL.E1104',
         'nowline v1\nroadmap r "R" start:2026-01-05\nwave w1 "W1"\nswimlane s wave:w1\n  item a "A" duration:2w wave:w1\n',
         'nowline v1\nroadmap r "R" start:2026-01-05\nwave w1 "W1"\nswimlane s\n  item a "A" duration:2w wave:w1\n',

@@ -217,6 +217,34 @@ describe('property values in included files', () => {
         expect(values(r)).toEqual([['child.nowline', 6, 'NL.E0802']]);
     });
 
+    it('skips the value of a raw style key the child ignores (NL.E0804 alone)', async () => {
+        const raw = [
+            'nowline v1',
+            '',
+            'config',
+            '',
+            'default item border:wavy',
+            '',
+            'roadmap c "c" start:2026-01-05',
+            '',
+            'milestone m date:2026-02-02 hide:bogus',
+            '',
+            'swimlane s "S"',
+            '  item a "A" duration:1w border:wavy bg:nope',
+            '  item b "B" duration:1w hide:bogus',
+            '',
+        ].join('\n');
+        const r = await resolveAt({ 'host.nowline': host(''), 'child.nowline': raw });
+        // The `default` line and the item's own `hide:` are read, so they stay checked.
+        expect(values(r)).toEqual([
+            ['child.nowline', 4, 'NL.E0802'],
+            ['child.nowline', 8, 'NL.E0804'],
+            ['child.nowline', 11, 'NL.E0804'],
+            ['child.nowline', 11, 'NL.E0804'],
+            ['child.nowline', 12, 'NL.E0802'],
+        ]);
+    });
+
     it('reports a grandchild, and a file reached twice only once', async () => {
         const mid = (inc: string) =>
             [

@@ -2097,6 +2097,56 @@ describe('style value codes', () => {
     });
 });
 
+// An ignored raw style key can't also fail the run: on a declaration Rule 20
+// covers, the key is NL.E0804 alone and its value isn't checked (r5.f3). Where
+// the key is read (a `style` block, a `default` line) a bad value still errors.
+describe('a raw style key is ignored, so its value is not checked', () => {
+    const head = 'roadmap r start:2026-01-05\n';
+    const codes = (r: Awaited<ReturnType<typeof parse>>) =>
+        r.diagnostics.map((d) => [d.severity, (d.data as { code?: string } | undefined)?.code]);
+
+    it.each([
+        ['an enum value', 'swimlane s\n  item a duration:1w border:wavy\n'],
+        ['a color', 'swimlane s\n  item a duration:1w bg:nope\n'],
+        [
+            'a hide part on a milestone',
+            'milestone m date:2026-02-02 hide:bogus\nswimlane s\n  item a duration:1w\n',
+        ],
+        ['a color on a swimlane', 'swimlane s bg:nope\n  item a duration:1w\n'],
+        ['a color in a group', 'swimlane s\n  group g fg:nope\n    item a duration:1w\n'],
+    ])('%s gives only NL.E0804 (a warning)', async (_what, body) => {
+        const r = await parse(`${head}${body}`);
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(codes(r)).toEqual([[2, 'NL.E0804']]);
+    });
+
+    it('keeps hide checked on an item, a swimlane, a group and a parallel', async () => {
+        for (const line of [
+            'swimlane s\n  item a duration:1w hide:bogus\n',
+            'swimlane s hide:bogus\n  item a duration:1w\n',
+            'swimlane s\n  group g hide:bogus\n    item a duration:1w\n',
+            'swimlane s\n  parallel p hide:bogus\n    item a duration:1w\n    item b duration:1w\n',
+        ]) {
+            const r = await parse(`${head}${line}`);
+            expect(codes(r), line).toEqual([[1, 'NL.E0802']]);
+        }
+    });
+
+    it('still errors on a bad value in a style block or a default line', async () => {
+        const body = 'swimlane s\n  item a duration:1w\n';
+        const style = await parse(`config\nstyle chip\n  border: wavy\n  bg: nope\n${head}${body}`);
+        expect(codes(style).sort()).toEqual([
+            [1, 'NL.E0801'],
+            [1, 'NL.E0802'],
+        ]);
+        const dflt = await parse(`config\ndefault item border:wavy bg:nope\n${head}${body}`);
+        expect(codes(dflt).sort()).toEqual([
+            [1, 'NL.E0801'],
+            [1, 'NL.E0802'],
+        ]);
+    });
+});
+
 // Rule 20 raw style properties and the symbol rules (17f–17k) carry stable
 // codes (NL.E0804–E0812). As with the style value codes above, the English
 // text predates the codes and must not change, so each case pins it exactly.
