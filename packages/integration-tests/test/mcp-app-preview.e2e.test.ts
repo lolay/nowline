@@ -547,13 +547,15 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
 
     it('scrolls the More menu in a flat roadmap whose frame leaves little room under the toolbar', async () => {
         // A long axis in one lane draws wide and flat: the frame is its aspect (no menu floor).
+        // 34 weeks keeps the frame above the ~72 px where the menu has no room at all; the
+        // attribution mark no longer adds a band under the lane, so 40 weeks fell below it.
         const flat = [
             'nowline v1',
             '',
             'roadmap r "Flat" start:2026-01-05 scale:1w',
             '',
             'swimlane web "Web"',
-            '  item a "Design" duration:40w',
+            '  item a "Design" duration:34w',
         ].join('\n');
         let menu = { bottom: 0, overflowY: '', scrolls: false };
         const r = await renderWidget({
