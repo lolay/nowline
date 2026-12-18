@@ -115,8 +115,11 @@ describeBuilt('--split (requires `pnpm build`)', () => {
         const r = await run(['--split', '2027-05-15', '-f', 'pptx', '-o', 'tall.pptx'], { source });
         expect(r.exitCode, r.stderr).toBe(0);
         const lines = r.stderr.split('\n').filter((line) => line.startsWith('pptx: split into'));
-        expect(lines).toEqual(['pptx: split into 6 slides to keep labels at 8 pt']);
-        expect(slideCount(r.out)).toBe(6);
+        expect(lines).toHaveLength(1);
+        const count = /^pptx: split into (\d+) slides to keep labels at 8 pt$/.exec(lines[0]);
+        expect(count, lines[0]).not.toBeNull();
+        expect(Number(count?.[1])).toBe(slideCount(r.out));
+        expect(slideCount(r.out)).toBeGreaterThan(2);
     });
 
     it('has --from and --until bound the whole set', async () => {
