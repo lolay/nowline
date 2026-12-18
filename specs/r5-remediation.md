@@ -1,10 +1,10 @@
 # r5 review remediation
 
-Status: running, 2026-12-18 02:33 UTC. Merged: PRs 1, 2, 3, 9, 11, 12, 14 by root, PR 13 by the Owner. PRs 4 (#456), 5 (#458), 6 (#460) and 10 (#459) merge-ready and wait for the Owner (C4: the root's merges are denied in this session). PR 8 (#461) in its round; PR 7's driver started 02:32, the last PR. Owner: needed, to merge #456, #458, #459 and #460, or allow the root's merges (C4).
+Status: running, 2026-12-18 03:45 UTC. Every step built: PRs 1, 2, 3, 9, 11, 12, 14 merged by root, PR 13 by the Owner; PRs 4, 5, 6, 7, 8 and 10 merge-ready and held for the Owner. Sitting S1 (the close) open: https://claude.ai/artifact/2UzS2WEdYuCaU5tEwHTNRG. Owner: needed, sitting S1: 4 decisions, 6 merges.
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
-Budget: about $55 for the run (API-equivalent). Spent: none.
+Budget: about $55 for the run (API-equivalent). Spent ~$83 as of S1 (root $32, drivers $51), past the budget (C5).
 Optimize: unattended
 
 ## Goal
@@ -103,8 +103,8 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 4 | [#456](https://github.com/lolay/nowline/pull/456) | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if4nC6BnMKVmn68CrCs, archived (D12) |
 | 5 | [#458](https://github.com/lolay/nowline/pull/458) | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if7syvVTbDmdq5Pt99Q, archived (D12) |
 | 6 | [#460](https://github.com/lolay/nowline/pull/460) | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | ready, waits for the Owner (C4) | session_01U87if6FVBbYaacrWtbLakt, archived (D12) |
-| 7 | - | `feature/m7-mcp-preview-remount` | `main` | m7.s1 | `[check]` | - | session_01U87if8c31G6qr5Rv6vW4oq |
-| 8 | [#461](https://github.com/lolay/nowline/pull/461) | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | - | session_01U87if5iMgSDPxsaDKHLSX1 |
+| 7 | [#462](https://github.com/lolay/nowline/pull/462) | `feature/m7-mcp-preview-remount` | `main` | m7.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if8c31G6qr5Rv6vW4oq, archived (D12) |
+| 8 | [#461](https://github.com/lolay/nowline/pull/461) | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | ready, waits for the Owner (C4) | session_01U87if5iMgSDPxsaDKHLSX1, archived (D12) |
 | 9 | [#450](https://github.com/lolay/nowline/pull/450) | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | merged by root, `5f88ce1` | session_01U87if799DvArVaaRwKpoZg, archived |
 | 10 | [#459](https://github.com/lolay/nowline/pull/459) | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if7hPCoqtqKiog7PrD4, archived (D12) |
 | 11 | [#442](https://github.com/lolay/nowline/pull/442) | `feature/m11-window-rules` | `main` | m11.s1 | `[check]` | merged by root, `8a0773d` | session_01U87if6amZ6PbtSLgsEKwLP, archived (D7) |
@@ -142,6 +142,9 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 - **D13, reversible (PR 5's driver): calls in PR 5.** The message keeps the resolver's text after the source, so an absolute path can appear twice; a config-sourced error names `config font-sans`, as the window errors name `config until`, not the file's path; one sentence in `specs/cli.md`. Undo: shorten the messages in `packages/export-core/src/fonts/resolve.ts`; carry the file path through `ProduceArgs`. PR 5. Follow-up it recommends: the PNG and PDF exporters, MCP and VS Code still surface a bad font as a bare error.
 - **D14, reversible (PR 10's driver): calls in PR 10.** `split` problems are read by pdf and pptx only (config's `SPLIT_FORMATS`), not every format as the step said; fonts, headless and `use-system-fonts` by every format; `format` by the Export picker; a problem shows once per config file and message, reset when the file changes. Undo: `split: 'all'` in `READ_BY`; drop the `reset()` call in `activate`. PR 10.
 
+- **D15, reversible: no main review at S1.** The run is past its budget (C5), and the six PRs held for the Owner aren't on `main` yet, so a review of `main` now would miss half the run. The next incremental review (r6), which the End state already names, reviews `main` after they merge. Undo: run `personal-codebase-review` incremental on `main` once S1's merges land. Run-wide.
+- **D16, reversible (PR 7's driver): calls in PR 7.** The remount list includes `locale`, which the result carries though the server always sends `en-US`; the UI test drives the shared comparison, not `entry.ts`, which bootstraps on import; its commits carry the Owner's git email. Undo: drop `'locale'` from `PREVIEW_MOUNT_FIELDS` and the test's table. PR 7.
+
 ## Deviations
 
 1. **env: the playbook isn't installed in the root's container.** Plan: `personal-plan-orchestrate`. Reality: as in the render-from run, the root reads it from `GaryRudolph/public` cloned read-only (`plugins/personal/skills/personal-plan-orchestrate`). The plugin isn't loaded, so `personal:plan-worker` and its guards don't exist: workers run as `general-purpose` subagents with the tier's model, and each brief's Limits carry the guard's rules. Drivers read the briefs from the same clone.
@@ -157,7 +160,7 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 
 ### C1 The root merges what the gate clears (D1)
 Kind: decision
-Rec: (a) keep D1: `Merge deploys: dev` opts the repo in, and the triage section's "a maintainer performs every merge" covers the phase workflows' PRs (b) reserve every merge in this repo for the Owner, and say so in `AGENTS.md`
+Rec: (a) keep D1 (`Merge deploys: dev` opts the repo in; the triage section's "a maintainer performs every merge" covers the phase workflows' PRs), and allow the root's exact `merge_gate.py --merge` command in future runs' sessions, which this session's auto-mode classifier denied (Deviation 8) (b) reserve every merge in this repo for the Owner, and say so in `AGENTS.md`
 Outcome: pending
 Note:
 
@@ -167,9 +170,21 @@ Rec: (a) merge #444 once its restack onto `main` is green, then the root merges 
 Outcome: decided: merge; the Owner merged #444 on GitHub as `165fb62` at 00:32 UTC
 Note:
 
-### C4 Merge PRs 4 (#456), 5 (#458), 6 (#460) and 10 (#459), and the root's merges from here
+### C4 Merge PRs 4 (#456), 5 (#458), 6 (#460), 7 (#462), 8 (#461) and 10 (#459)
 Kind: merge
-Rec: (a) merge #456, #458 and #459 (each cleared by the gate, `[check]`, CI green on every cell, review at medium: #456 3 nits, 2 fixed and 1 declined; #458 3 findings, 1 fixed and 2 declined; #459 4 nits, 2 fixed and 2 declined; #460 `[skim]`, no review by tier), and allow the root's `merge_gate.py --merge` calls in this session so it merges PRs 7 and 8 as the plan forecast (b) merge those four yourself and leave every later PR to you as a merge item
+Rec: (a) merge all six from the S1 page's merge steps M1 to M12 (https://claude.ai/artifact/2UzS2WEdYuCaU5tEwHTNRG); each cleared the gate with CI green on every cell, and only the session's classifier held it (Deviation 8): #456 3 nits (2 fixed, 1 declined), #458 3 findings (1 fixed, 2 declined), #460 `[skim]`, #462 3 nits (1 fixed, 2 declined), #461 `[skim]`, #459 4 nits (2 fixed, 2 declined) (b) hold one, naming it and what to change
+Outcome: pending
+Note:
+
+### C5 The run is past its budget
+Kind: decision
+Rec: (a) accept the overrun (~$83 against ~$55: the root's six-hour restart gaps and long-lived context took $32, PR 11's split chain $16) and finish the close, which spends only the closing PR's driver, about $1 (b) stop here: the root opens no closing PR and the Owner merges the run branch's record by hand
+Outcome: pending
+Note:
+
+### C6 Confirm the drivers' and the root's calls as a set
+Kind: decision
+Rec: (a) confirm D2 to D16 as logged, each reversible with its undo in the Decision log (the split of PR 11, archiving drivers whose PRs wait on you, PR 4's shared predicate, PR 10 tagging `split` to pdf and pptx only, PR 7's `locale`, deferring the main review to r6, and the rest) (b) name the ones to change
 Outcome: pending
 Note:
 
@@ -239,15 +254,15 @@ State: done `d0de68a`, PR 6. The prompts and the cheatsheet name `validate_roadm
 
 ### ⬜ m7 - The MCP Apps preview follows the config file
 
-#### ⬜ s1 - [exec] r5.f4 Remount the preview when any result field changes
-State: running session_01U87if8c31G6qr5Rv6vW4oq, since 2026-12-18 02:32 UTC.
+#### ✅ s1 - [exec] r5.f4 Remount the preview when any result field changes (done)
+State: done `eecf1b8`, PR 7. `PREVIEW_MOUNT_FIELDS` and `needsRemount` in `payload.ts`; the field list is checked against a real `render_roadmap` result.
 
 `packages/mcp/src/ui/entry.ts:81-86`: remount when any field the tool result can change differs from what's mounted: theme, width, now, non-working, source, `from` and `until`, compared from one list so the next field isn't missed again. UI test: mount from the tool input, then deliver a result with a different theme and width and expect a remount with them; a result equal to the input doesn't remount. Checks: `make pre-push`; `specs/mcp.md` "Config file" already says the file's theme seeds the preview. Changelog `fixed`.
 
 ### ⬜ m8 - The PDF floor notice gives the right advice
 
-#### ⬜ s1 - [fast] r4.f1 Test the floor notice against the scale cap
-State: running session_01U87if5iMgSDPxsaDKHLSX1, since 2026-12-18 02:19 UTC.
+#### ✅ s1 - [fast] r4.f1 Test the floor notice against the scale cap (done)
+State: done `7ac482d`, PR 8. The floor notice tests against the scale cap; a too-wide case still gets the width message.
 
 `packages/export-core/src/page-plan.ts:168`: test `uncappedWidthFit >= maxScale - 1e-9` instead of `>= floorScale - 1e-9`. In `packages/export-core/test/page-plan.test.ts:178-180` the expected notice becomes `pdf: the 12 pt floor is above the 10 pt a label draws at, because PDF never enlarges text; labels draw at 10 pt`; add a case where the roadmap is too wide for 10 pt that still gets the width message. Checks: `make pre-push`. Changelog `fixed`.
 
@@ -304,6 +319,7 @@ State: done `8d37af6`, PR 12. Markdown blocks render with `--no-includes`; `incl
 `packages/nowline-action/src/markdown-mode.ts` (`:190-203`): pass `--no-includes` to every block render, and refuse `include-root` in markdown mode with an input error naming it; the block's stdin path then sits in the markdown file's folder, so logos resolve beside the markdown file as `README.md:356-360` says. Update `action.yml`'s `include-root` and `asset-root` descriptions and `packages/nowline-action/README.md`: markdown blocks are single-file like the embed, and a logo above the markdown file's folder needs `asset-root`. Tests: a block with `include` fails with the include error; `include-root` with markdown mode is refused; a logo beside the markdown file renders. Checks: `make pre-push`. Changelog `changed`: a markdown block that used `include` now fails.
 
 #### ⬜ s4 - Sitting S1: Close
+State: running root, since 2026-12-18 03:45 UTC. Page: https://claude.ai/artifact/2UzS2WEdYuCaU5tEwHTNRG
 Trigger: every other step is done.
 Unblocks: nothing; it ends the run.
 
