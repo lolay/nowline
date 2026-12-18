@@ -1,0 +1,3 @@
+```release-note:added
+`nowline.export.background` (`theme` or `none`) leaves the canvas background out of an SVG, PNG or PowerPoint export, so a slide shows the background of the deck it is imported into. Left unset, Export follows the config file's `background:` key. The live preview still draws the page color.
+```

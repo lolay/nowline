@@ -16,6 +16,8 @@ import {
 } from '@modelcontextprotocol/ext-apps/server';
 import { isInputRequiredResult, McpServer, type ServerContext } from '@modelcontextprotocol/server';
 import {
+    BACKGROUND_FORMATS,
+    BACKGROUNDS,
     describeWindowError,
     SPLIT_FORMATS,
     type SurfaceOptions,
@@ -73,6 +75,7 @@ import {
     type McpPageOptions,
     type McpResolvedOptions,
     type McpWindow,
+    resolveMcpBackground,
     resolveMcpOptions,
     resolveMcpPageOptions,
     resolveMcpSplit,
@@ -470,6 +473,8 @@ interface ExportRequest extends McpOptionArguments, McpPageArguments {
     from?: string;
     until?: string;
     split?: readonly string[];
+    /** `none` leaves the canvas background out of svg, png and pptx. */
+    background?: string;
     scale?: number;
     msprojStart?: string;
 }
@@ -691,6 +696,15 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 "A date on or before the roadmap's start changes nothing; one after its end, or after `until`, is an error.",
         );
 
+    const backgroundSchema = z
+        .enum(BACKGROUNDS)
+        .optional()
+        .describe(
+            'The canvas background: "theme" (the default) paints the theme\'s page color; "none" leaves it out, ' +
+                'so an svg or png comes out transparent and a pptx slide writes no background of its own, and the deck it is imported into shows through. ' +
+                `Everything else keeps its theme colors. Applies to ${BACKGROUND_FORMATS.join(', ')}; "none" with any other format is an error. ` +
+                "Omit to use the config file's `background:` (if any), which is not read for the other formats.",
+        );
     const splitSchema = z
         .array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD.'))
         .optional()
@@ -1288,12 +1302,14 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         let window: McpWindow;
         let split: readonly Date[] | undefined;
         let windowSources: WindowSources;
+        let background: 'none' | undefined;
         try {
             const file = await configFile(roots);
             ({ options } = resolveMcpOptions(args, undefined, file));
             page = resolveMcpPageOptions(args.format, args, file);
             const resolvedWindow = resolveMcpWindow(args.format, args, file);
             const resolvedSplit = resolveMcpSplit(args.format, args, page, file);
+            background = resolveMcpBackground(args.format, args, file);
             window = resolvedWindow.window;
             split = resolvedSplit.split;
             windowSources = { ...resolvedWindow.sources, ...resolvedSplit.sources };
@@ -1320,6 +1336,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             theme: options.theme,
             nonWorking: options.nonWorking,
             ...window,
+            ...(background ? { background } : {}),
             pngScale: args.scale ?? MCP_PNG_SCALE,
             pageSize: page.pageSize,
             orientation: page.orientation,
@@ -1418,6 +1435,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 timezone: timezoneSchema,
                 theme: themeSchema,
                 nonWorking: nonWorkingSchema,
+                background: backgroundSchema,
                 scale: z
                     .number()
                     .optional()
@@ -1831,7 +1849,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         'get_capabilities',
         {
             description:
-                'Return all supported themes, icons, locales, export formats, the formats `from` and `until` apply to, the formats `split` applies to, template names, page sizes (pdf and pptx), margins (pptx named margins), pdf page counts and the text-size floor (defaults and range) in a single response.',
+                'Return all supported themes, icons, locales, export formats, the formats `from` and `until` apply to, the formats `split` applies to, the `background` values and the formats `none` applies to, template names, page sizes (pdf and pptx), margins (pptx named margins), pdf page counts and the text-size floor (defaults and range) in a single response.',
             inputSchema: z.object({}),
             outputSchema: CapabilitiesOutputSchema,
             annotations: readOnlyTool('View Roadmap Capabilities'),
@@ -1845,6 +1863,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 untilFormats: [...CAPABILITIES.untilFormats],
                 fromFormats: [...CAPABILITIES.fromFormats],
                 splitFormats: [...CAPABILITIES.splitFormats],
+                backgrounds: [...CAPABILITIES.backgrounds],
+                backgroundFormats: [...CAPABILITIES.backgroundFormats],
                 templates: [...CAPABILITIES.templates],
                 pageSizes: {
                     pdf: [...CAPABILITIES.pageSizes.pdf],

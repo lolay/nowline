@@ -17,7 +17,9 @@ import * as path from 'node:path';
 export type { ExportFormat } from '@nowline/export';
 
 import {
+    checkBackgroundFormat,
     checkSplitPage,
+    describeBackgroundViolation,
     describeWindowViolation,
     isWindowFormat,
     type OptionSource,
@@ -34,6 +36,7 @@ import { readAssetUnder } from '@nowline/export/node';
 import { resolveFonts } from '@nowline/export-core/fonts/node';
 import { resolveExportWidth } from '../preview/option-resolver.js';
 import {
+    backgroundFor,
     type ExportSettings,
     pageOptionsFor,
     type ResolvedExportOptions,
@@ -155,6 +158,14 @@ export async function exportInProcess(
     const sources = windowSources(source, exportOptions, format);
     const violation = checkSplitPage(split, page.pageSize?.kind === 'content');
     if (violation) throw new Error(describeWindowViolation(violation, sources));
+    // An explicit `none` from the setting with a format that cannot leave the
+    // background out is an error; the config file's key is not read for one.
+    const backgroundSource = exportOptions.sources?.background;
+    const backgroundViolation = checkBackgroundFormat(exportOptions.background, format);
+    if (backgroundViolation && backgroundSource?.kind === 'setting') {
+        throw new Error(describeBackgroundViolation(backgroundViolation, backgroundSource));
+    }
+    const background = backgroundFor(exportOptions, format);
     const inputs: RenderInputs = {
         sourcePath,
         // `null` suppresses the now-line (the kernel's "omitted").
@@ -169,6 +180,8 @@ export async function exportInProcess(
         from: isWindowFormat(format) ? options.from : undefined,
         until: isWindowFormat(format) ? options.until : undefined,
         split,
+        // Only the formats that can show another background through the drawing.
+        ...(background ? { background } : {}),
         // Canvas width is a deliberate export setting (not preview-coupled):
         // a best-effort *maximum* cap under the shared width rule. `0`/unset
         // fits the content, keeping byte-for-byte parity with the CLI default.

@@ -292,6 +292,18 @@
                     "default": [],
                     "description": "Cut a PDF or PowerPoint export into pieces in one file: a list of dates (`YYYY-MM-DD`), or one comma-separated string, each the first day of a new piece, so `[\"2027-05-01\", \"2027-09-01\"]` makes the pieces up to April 30, May 1 to August 31, and September 1 on. Each piece starts a new page or slide, at one shared scale; `nowline.preview.from` and `nowline.preview.until` bound the whole set. The dates must ascend, `from` must be before the first and `until` on or after the last, and the page size must be fixed, not `content`. Empty leaves it unset, so the config file's `split:` applies; `-` exports one piece even when the file sets one. Other export formats and the live preview ignore it. Mirrors the CLI's --split flag."
                 },
+                "nowline.export.background": {
+                    "type": "string",
+                    "enum": [
+                        "theme",
+                        "none"
+                    ],
+                    "enumDescriptions": [
+                        "Paint the canvas the theme's page color (the default).",
+                        "Leave the canvas background out, so an SVG or PNG is transparent and a PowerPoint slide shows the background of the deck it is imported into."
+                    ],
+                    "description": "The canvas background of an export. `theme` paints the theme's page color; `none` leaves it out, so an SVG or PNG comes out transparent and a PowerPoint slide writes no background of its own, and a deck's own shows through. Everything else keeps its theme colors. `none` applies to SVG, PNG and PowerPoint; exporting another format with it set is an error. Left unset, Export defers to the `background` key of the config file, then `theme`. The live preview always draws the theme's page color. Mirrors the CLI's --background flag."
+                },
                 "nowline.export.msproj.start": {
                     "type": "string",
                     "default": "",

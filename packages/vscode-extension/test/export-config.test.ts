@@ -6,6 +6,7 @@
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+    backgroundFor,
     type ExportSettings,
     explicitValue,
     pageOptionsFor,
@@ -21,6 +22,7 @@ import {
     EXPORT_TARGETS,
     type ExportTarget,
 } from '../src/export/export-targets.js';
+import { exportInProcess } from '../src/export/in-process.js';
 import type { ResolvedRenderOptions } from '../src/preview/option-resolver.js';
 
 const UNSET: ExportSettings = { cliPath: 'nowline', width: 0 };
@@ -75,6 +77,7 @@ describe('readExportSettings', () => {
             pngScale: undefined,
             msprojStart: undefined,
             split: undefined,
+            background: undefined,
             width: 0,
         });
     });
@@ -126,6 +129,7 @@ describe('resolveExportOptions', () => {
             useSystemFonts: false,
             defaultFormat: undefined,
             split: undefined,
+            background: undefined,
             sources: {},
             problems: [],
         });
@@ -849,6 +853,157 @@ describe('nowline.export.split', () => {
                 );
             }
             expect(args('pdf', UNSET)).not.toContain('--split');
+        });
+    });
+});
+
+describe('nowline.export.background', () => {
+    const inspectWith =
+        (values: Record<string, unknown>): SettingInspector =>
+        <T>(key: string) =>
+            key in values
+                ? ({ globalValue: values[key] } as SettingInspection<T>)
+                : ({ defaultValue: undefined } as unknown as SettingInspection<T>);
+
+    it('is unset until the user sets it, so an untouched setting defers to the config file', () => {
+        expect(readExportSettings(inspectWith({})).background).toBeUndefined();
+        expect(readExportSettings(inspectWith({ background: 'none' })).background).toBe('none');
+        expect(resolveExportOptions({ settings: UNSET, rc: {} }).background).toBeUndefined();
+        const filed = resolveExportOptions({ settings: UNSET, rc: { background: 'none' } });
+        expect(filed.background).toBe('none');
+        expect(filed.sources?.background).toEqual({ kind: 'rc', key: 'background' });
+    });
+
+    it('lets the setting win over the config file, naming itself', () => {
+        const options = resolveExportOptions({
+            settings: { ...UNSET, background: 'theme' },
+            rc: { background: 'none' },
+        });
+        expect(options.background).toBe('theme');
+        expect(options.sources?.background).toEqual({
+            kind: 'setting',
+            name: 'nowline.export.background',
+        });
+        expect(
+            resolveExportOptions({
+                settings: { ...UNSET, background: 'none' },
+                rc: { background: 'theme' },
+            }).background,
+        ).toBe('none');
+    });
+
+    it('reports a bad config value only for the formats that read it', () => {
+        const options = resolveExportOptions({
+            settings: UNSET,
+            rc: { background: 'white' },
+            rcPath: '/work/.config/nowline.yaml',
+        });
+        expect(options.background).toBeUndefined();
+        expect(options.problems).toEqual([
+            {
+                message:
+                    'Invalid config background "white": must be a background (theme, none). Using the built-in default instead.',
+                file: '/work/.config/nowline.yaml',
+                readBy: ['svg', 'png', 'pptx'],
+            },
+        ]);
+    });
+
+    it('is read for svg, png and pptx only, so a config file can set it and still export PDF', () => {
+        const options = resolveExportOptions({ settings: UNSET, rc: { background: 'none' } });
+        for (const format of ['svg', 'png', 'pptx']) {
+            expect(backgroundFor(options, format), format).toBe('none');
+        }
+        for (const format of ['pdf', 'html', 'xlsx', 'msproj', 'mermaid', 'json']) {
+            expect(backgroundFor(options, format), format).toBeUndefined();
+        }
+        expect(
+            backgroundFor(
+                resolveExportOptions({ settings: UNSET, rc: { background: 'theme' } }),
+                'svg',
+            ),
+        ).toBeUndefined();
+    });
+
+    describe('in-process export', () => {
+        const SOURCE =
+            'nowline v1\n\nroadmap r "R" start:2026-03-02\n\nswimlane a "A"\n  item x duration:2w\n';
+        const source = {
+            text: SOURCE,
+            sourcePath: path.join(process.cwd(), 'r.nowline'),
+            options: {
+                theme: 'light',
+                today: new Date(Date.UTC(2026, 2, 9)),
+                locale: undefined,
+                width: undefined,
+                nonWorking: undefined,
+                from: undefined,
+                until: undefined,
+                showLinks: true,
+                strict: false,
+                assetRoot: undefined,
+                problems: [],
+            },
+        } as unknown as Parameters<typeof exportInProcess>[0];
+        const svg = async (settings: ExportSettings, rc: Record<string, unknown>) => {
+            const options = resolveExportOptions({ settings, rc });
+            const result = await exportInProcess(source, 'svg', settings, options);
+            return String(result.rendered);
+        };
+
+        it('leaves the canvas rect out under none, from the setting or the config file', async () => {
+            const plain = await svg(UNSET, {});
+            expect(plain).toMatch(/<\/defs><rect [^>]*x="0" y="0"/);
+            expect(await svg({ ...UNSET, background: 'none' }, {})).not.toMatch(/<\/defs><rect /);
+            expect(await svg(UNSET, { background: 'none' })).not.toMatch(/<\/defs><rect /);
+            expect(await svg({ ...UNSET, background: 'theme' }, { background: 'none' })).toBe(
+                plain,
+            );
+        });
+
+        it('refuses an explicit setting for pdf, and ignores the config file key', async () => {
+            const settings = { ...UNSET, background: 'none' };
+            await expect(
+                exportInProcess(
+                    source,
+                    'pdf',
+                    settings,
+                    resolveExportOptions({ settings, rc: {} }),
+                ),
+            ).rejects.toThrow(
+                'nowline.export.background none applies to svg, png and pptx, not pdf.',
+            );
+            const fromFile = resolveExportOptions({ settings: UNSET, rc: { background: 'none' } });
+            const result = await exportInProcess(source, 'pdf', UNSET, fromFile);
+            expect(result.isBinary).toBe(true);
+        });
+    });
+
+    describe('--background for an external CLI', () => {
+        const RESOLVED: ResolvedRenderOptions = {
+            theme: 'light',
+            today: new Date(Date.UTC(2026, 0, 5)),
+            locale: undefined,
+            width: undefined,
+            nonWorking: undefined,
+            from: undefined,
+            until: undefined,
+            showLinks: true,
+            strict: false,
+            assetRoot: undefined,
+            problems: [],
+        };
+        const args = (format: ExportTarget['format'], settings: ExportSettings) =>
+            buildCliArgs(target(format), 'plan.nowline', `out.${format}`, settings, RESOLVED);
+
+        it('passes the setting only when it is set', () => {
+            expect(args('svg', { ...UNSET, background: 'none' })).toEqual(
+                expect.arrayContaining(['--background', 'none']),
+            );
+            expect(args('png', { ...UNSET, background: 'theme' })).toEqual(
+                expect.arrayContaining(['--background', 'theme']),
+            );
+            expect(args('svg', UNSET)).not.toContain('--background');
         });
     });
 });

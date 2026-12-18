@@ -22,7 +22,11 @@
 
 import * as path from 'node:path';
 import {
+    BACKGROUND_FORMATS,
+    BACKGROUND_SPEC,
+    type Background,
     EXPORT_OPTION_SPECS,
+    isBackgroundFormat,
     isSplitFormat,
     minTextSizeSpec,
     type NowlineRc,
@@ -73,6 +77,8 @@ export interface ExportSettings {
      * joined); `undefined` when empty or untouched.
      */
     split?: string;
+    /** `nowline.export.background`: `theme` or `none`; `undefined` when untouched, so the config file's `background:` applies. */
+    background?: string;
     /** Canvas-width cap in px. `0` leaves it unset, so the canvas fits its content. */
     width: number;
 }
@@ -127,6 +133,7 @@ export function readExportSettings(inspect: SettingInspector): ExportSettings {
         pngScale: explicit<number>('png.scale'),
         msprojStart: explicit<string>('msproj.start'),
         split: splitSetting(explicit<string | readonly string[]>('split')),
+        background: explicit<string>('background'),
         width: explicit<number>('width') ?? 0,
     };
 }
@@ -197,12 +204,19 @@ export interface ResolvedExportOptions {
      */
     split?: readonly Date[];
     /**
+     * `nowline.export.background` over the rc's `background:` (read by
+     * {@link backgroundFor}, for svg, png and pptx only): `none` leaves the
+     * canvas background out.
+     */
+    background?: Background;
+    /**
      * Where the split and each page size came from (the setting, or the config
      * file's key), so an error about them names it. Absent for an object built
      * without {@link resolveExportOptions}.
      */
     sources?: {
         split?: OptionSource;
+        background?: OptionSource;
         pdfPageSize?: OptionSource;
         pptxPageSize?: OptionSource;
     };
@@ -244,6 +258,7 @@ const EXPORT_SPECS = {
     useSystemFonts: EXPORT_OPTION_SPECS.useSystemFonts,
     format: EXPORT_OPTION_SPECS.format,
     split: SPLIT_SPEC,
+    background: BACKGROUND_SPEC,
 };
 type ExportKey = keyof typeof EXPORT_SPECS;
 
@@ -265,6 +280,7 @@ const SETTING_NAMES: Readonly<Record<ExportKey, string | undefined>> = {
     useSystemFonts: undefined,
     format: undefined,
     split: 'nowline.export.split',
+    background: 'nowline.export.background',
 };
 
 // Each page option is read by its own format's export alone
@@ -290,6 +306,7 @@ const READ_BY: Readonly<Record<ExportKey, ReadBy>> = {
     useSystemFonts: 'all',
     format: 'picker',
     split: SPLIT_FORMATS,
+    background: BACKGROUND_FORMATS,
 };
 
 /** An empty string is the setting's "unset", as it is for the CLI's flags. */
@@ -314,6 +331,7 @@ function settingLayer(settings: ExportSettings): OptionLayer<ExportKey> {
             // A switch is on or left to the rc, as a flag is.
             headless: settings.headlessFonts || undefined,
             split: filled(settings.split),
+            background: filled(settings.background),
         },
     };
 }
@@ -393,8 +411,10 @@ export function resolveExportOptions(ctx: ResolveExportContext): ResolvedExportO
         defaultFormat: values.format,
         // `-` (null) clears the file's value, as `--split -` does.
         split: values.split ?? undefined,
+        background: values.background,
         sources: {
             ...(sources.split ? { split: sources.split } : {}),
+            ...(sources.background ? { background: sources.background } : {}),
             ...(sources.pdfPageSize ? { pdfPageSize: sources.pdfPageSize } : {}),
             ...(sources.pptxPageSize ? { pptxPageSize: sources.pptxPageSize } : {}),
         },
@@ -439,4 +459,16 @@ export function splitFor(
     format: string,
 ): readonly Date[] | undefined {
     return isSplitFormat(format) ? options.split : undefined;
+}
+
+/**
+ * `none` when an export to `format` leaves out the canvas background: only
+ * svg, png and pptx can, and the config file's `background:` is not read for
+ * the others, so a project can set it and still export PDF.
+ */
+export function backgroundFor(
+    options: Pick<ResolvedExportOptions, 'background'>,
+    format: string,
+): 'none' | undefined {
+    return options.background === 'none' && isBackgroundFormat(format) ? 'none' : undefined;
 }

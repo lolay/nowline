@@ -155,7 +155,8 @@ Render options
                          and png come out transparent and pptx writes no slide
                          background, and a deck's own shows through. svg, png
                          and pptx only; with another format `none` exits 2.
-                         Config: `background`. See "Leaving out the background"
+                         Config: `background`. `--serve` ignores it: the preview
+                         keeps the page color. See "Leaving out the background"
                          below.
   --asset-root <dir>     Directory from which logo / image assets may be loaded
                          (default: the config `asset-root` key, then the
@@ -234,7 +235,7 @@ Standard
 
 `--background none` (config `background`) draws a render without its canvas background, so what sits under it shows through. Everything else keeps its theme colors: lane bands, the timeline panel, bars and text are drawn as they are, and only the full-canvas rectangle in the theme's page color is left out. The default, `theme`, draws it, and the output is byte-identical to a render without the flag.
 
-- **Formats:** svg, png and pptx. An svg has no background rect. A png is transparent where nothing is drawn (RGBA, alpha 0), and `--background none` with `-s` scales it as before. A pptx writes no `p:bg` and no shape named `background` ([`pptx-export.md`](./pptx-export.md) element map), so the slide shows the background of the deck it is imported into. pdf and html carry the page color themselves, so an explicit `--background none` with them, or with xlsx, msproj, mermaid, json or nowline, is exit 2: `nowline: --background none applies to svg, png and pptx, not pdf.` A config file's `background: none` is not read for those formats, so a project can set it and still export pdf. `--background theme` is never an error.
+- **Formats:** svg, png and pptx. An svg has no background rect. A png is transparent where nothing is drawn (RGBA, alpha 0), and `--background none` with `-s` scales it as before. A pptx writes no `p:bg` and no shape named `background` ([`pptx-export.md`](./pptx-export.md) element map), so the slide shows the background of the deck it is imported into. pdf and html carry the page color themselves, so an explicit `--background none` with them, or with xlsx, msproj, mermaid, json or nowline, is exit 2: `nowline: --background none applies to svg, png and pptx, not pdf.` A config file's `background: none` is not read for those formats, so a project can set it and still export pdf. `--background theme` is never an error. `--serve` always draws the theme background, since the browser page needs its color; it reads neither the flag nor the key. `--print-config effective` shows the resolved value and its source, and checks the value (and an explicit `none` against `-f`, when one is given).
 - **The value:** `theme` or `none`, in any case. Anything else is exit 2: `nowline: invalid --background "white". Expected theme or none.` (`config background` for a value from the config file.)
 - **Every surface:** MCP `export_roadmap` takes `background`, the VS Code extension takes `nowline.export.background`, and the GitHub Action takes a `background` input; the format rule is `@nowline/config`'s (`background-rules.ts`) and each surface words it with its own name for the value.
 
