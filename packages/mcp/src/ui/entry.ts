@@ -33,6 +33,8 @@ import type { NowOverride, ThemeOverride } from '@nowline/preview-shell';
 import { releaseFocusAfterPointer } from './focus.js';
 import {
     type DownloadFormat,
+    type DownloadView,
+    exportViewArguments,
     type PreviewPayload,
     parsePreviewFromArguments,
     parsePreviewFromContent,
@@ -113,6 +115,8 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
         },
         themeControl: 'show',
         exportControls: 'hide',
+        // A short inline frame: an open menu scrolls in it, it doesn't run past it.
+        clampMoreMenu: true,
         locale: payload.locale,
         // Inline chat widget: fill the width and take the diagram's natural
         // height (reportHeight sizes the iframe to match), rather than fitPage
@@ -133,7 +137,7 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
 // documentElement at `max-content` — collapses to 0 and the host shrinks the
 // iframe to nothing (blank, no console error). We disable autoResize and report
 // a height ourselves (the policy is in sizing.ts): the diagram at fit-width,
-// floored so the open More menu has room and capped at the host's limit; or,
+// floored at what the zoom toolbar needs and capped at the host's limit; or,
 // in fullscreen or a fixed-height side pane, the space the host gives. User
 // zoom does not resize the iframe (the report is viewBox-based, scale-free).
 // VS Code / embed own their panel height and never mount this entry.
@@ -224,6 +228,7 @@ async function downloadContents(
     app: App,
     source: string,
     format: DownloadFormat,
+    view: DownloadView,
 ): Promise<DownloadContents> {
     if (format.id === 'nowline') {
         return {
@@ -243,7 +248,10 @@ async function downloadContents(
     // An export can take a while (fonts, a large roadmap): wait as long as a person
     // might take to confirm the save, not the SDK's 60 s.
     const result = await app.callServerTool(
-        { name: EXPORT_TOOL, arguments: { source, format: format.id } },
+        {
+            name: EXPORT_TOOL,
+            arguments: { source, format: format.id, ...exportViewArguments(view, format) },
+        },
         { timeout: DOWNLOAD_TIMEOUT_MS },
     );
     if (result.isError) {
@@ -288,7 +296,12 @@ async function bootstrap(): Promise<void> {
             download: async (format) => {
                 if (mountedSource === undefined) return { done: false };
                 try {
-                    const made = await downloadContents(app, mountedSource, format);
+                    const made = await downloadContents(
+                        app,
+                        mountedSource,
+                        format,
+                        live?.getRenderOptions() ?? {},
+                    );
                     if (!('files' in made)) return { done: false, reason: made.reason };
                     const { isError } = await app.downloadFile(
                         { contents: made.files },

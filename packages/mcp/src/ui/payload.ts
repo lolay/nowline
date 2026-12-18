@@ -42,6 +42,12 @@ export interface DownloadFormat {
      * the export tool returns, so the view applies no naming rule of its own.
      */
     fileName?: string;
+    /**
+     * Whether this format takes a `from` and `until` window. The server says
+     * (the formats that draw a date axis), so the view applies no format rule
+     * of its own: a format that doesn't take one is sent none.
+     */
+    window?: boolean;
 }
 
 /**
@@ -126,6 +132,51 @@ export function parseStripActionsFromMeta(
 const SLOTS: readonly string[] = ['start', 'center', 'end'];
 const MODES: readonly string[] = ['inline', 'fullscreen', 'pip'];
 
+/** The preview's render options, as far as a download reads them. */
+export interface DownloadView {
+    /** The diagram theme on screen (an `auto` theme already resolved). */
+    theme?: string;
+    /** The now-line: a date, a `Date`, `null` for hidden, `undefined` for today. */
+    today?: Date | string | null;
+    nonWorking?: 'hide' | 'show';
+    from?: Date;
+    until?: Date;
+}
+
+/** `YYYY-MM-DD` of `date` in its own (local) calendar. */
+function civilDate(date: Date): string {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
+ * The optional `export_roadmap_file` inputs that make the file match the
+ * preview: the theme, the now-line, the non-working display and, for a format
+ * that takes a window, its bounds. The names and value shapes are
+ * `export_roadmap`'s: a hidden now-line is `-`, and so is a bound with no date,
+ * so a `from:` or `until:` in the config file doesn't come back (the preview
+ * already drew with it, or without). A now-line that is today is today's date
+ * where the reader is, as the preview draws it, not the server's.
+ */
+export function exportViewArguments(
+    view: DownloadView,
+    format: DownloadFormat,
+    now: Date = new Date(),
+): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    if (view.theme) out.theme = view.theme;
+    if (view.today === null) out.now = '-';
+    else if (view.today instanceof Date) out.now = civilDate(view.today);
+    else out.now = typeof view.today === 'string' ? view.today : civilDate(now);
+    if (view.nonWorking) out.nonWorking = view.nonWorking;
+    if (format.window) {
+        const utc = (d: Date) => d.toISOString().slice(0, 10);
+        out.from = view.from ? utc(view.from) : '-';
+        out.until = view.until ? utc(view.until) : '-';
+    }
+    return out;
+}
+
 /** A file name with no path separator or character a host rewrites. */
 const SAFE_FILE_NAME = /^[^\\/:*?"<>|]{1,200}$/;
 
@@ -143,6 +194,7 @@ function parseDownloadFormats(raw: unknown): DownloadFormat[] {
             id: f.id as DownloadFormatId,
             label: f.label,
             ...(fileName ? { fileName: f.fileName as string } : {}),
+            ...(f.window === true ? { window: true } : {}),
         });
     }
     return out;

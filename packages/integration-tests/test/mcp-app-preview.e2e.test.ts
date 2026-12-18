@@ -39,7 +39,7 @@ let RESULT_META: Record<string, unknown>;
 let STRIP_ACTIONS: { id: string; kind: string; href?: string }[];
 
 // Mirror the sizing constants in packages/mcp/src/ui/sizing.ts.
-const MIN_HEIGHT_PX = 240;
+const MIN_HEIGHT_PX = 44;
 const DEFAULT_MAX_HEIGHT_PX = 640;
 
 const SOURCE = [
@@ -118,7 +118,14 @@ interface WidgetResult {
     /** `tools/call` requests the widget made through the host. */
     toolCalls: ToolCallParams[];
     /** `ui/download-file` requests the widget made: each file's uri, MIME type and body kind. */
-    downloads: { uri: string; mimeType: string; body: 'text' | 'blob' | 'none'; text?: string }[][];
+    downloads: {
+        uri: string;
+        mimeType: string;
+        body: 'text' | 'blob' | 'none';
+        text?: string;
+        /** The file's body as the host got it: base64 for a blob, else the text. */
+        data?: string;
+    }[][];
     appCapabilities: { availableDisplayModes?: string[] } | undefined;
     /** Lowest edge of the open More menu and its Non-working list; 0 unless `openMenu`. */
     menuBottom: number;
@@ -410,6 +417,7 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
                       ? 'blob'
                       : 'none') as 'text' | 'blob' | 'none',
                 text: c.resource?.text,
+                data: c.resource?.blob ?? c.resource?.text,
             })),
         ),
         appCapabilities: window.__appCapabilities as { availableDisplayModes?: string[] },
@@ -480,7 +488,7 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
         expect(r.svgTheme).toBe('dark');
     }, 60_000);
 
-    it('holds the floor for a short roadmap so the open More menu fits', async () => {
+    it('sizes a short roadmap to its aspect, and an open More menu scrolls inside the frame', async () => {
         const oneItem = [
             'nowline v1',
             '',
@@ -489,6 +497,8 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
             'swimlane web "Web"',
             '  item a "Design" duration:3w',
         ].join('\n');
+        let toolbar = { top: 0, bottom: 0 };
+        let menu = { bottom: 0, overflowY: '', scrolls: false };
         const r = await renderWidget({
             csp: null,
             containerDimensions: { maxHeight: 900, maxWidth: 900 },
@@ -499,18 +509,40 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
                 now: '2026-07-05',
                 locale: 'en-US',
             }),
-            frameWidth: 480,
-            openMenu: true,
+            frameWidth: 360,
+            interact: async ({ frame }) => {
+                toolbar = await frame.evaluate(() => {
+                    const b = (
+                        document.querySelector('.toolbar') as HTMLElement
+                    ).getBoundingClientRect();
+                    return { top: b.top, bottom: b.bottom };
+                });
+                menu = await frame.evaluate(() => {
+                    (document.querySelector('.more-toggle') as HTMLElement).click();
+                    const panel = document.querySelector('.more-menu') as HTMLElement;
+                    return {
+                        bottom: panel.getBoundingClientRect().bottom,
+                        overflowY: getComputedStyle(panel).overflowY,
+                        scrolls: panel.scrollHeight > panel.clientHeight,
+                    };
+                });
+            },
         });
         expect(r.errors, r.errors.join('\n')).toEqual([]);
         expect(r.viewBox, 'diagram viewBox not found').not.toBeNull();
-        // One lane in a narrow frame asks for less than the floor.
-        expect(Math.ceil(r.viewBox!.h * (r.rootWidth / r.viewBox!.w))).toBeLessThan(MIN_HEIGHT_PX);
-        expect(r.docHeight).toBe(MIN_HEIGHT_PX);
+        // One lane in a 360 px frame: the frame is the diagram's aspect, not a floor for the menus.
+        const fit = Math.ceil(r.viewBox!.h * (r.rootWidth / r.viewBox!.w));
+        expect(fit).toBeLessThan(240);
+        expect(r.docHeight).toBe(Math.max(fit, MIN_HEIGHT_PX));
         // The diagram sits at the top; the rest of the frame is plain background.
         expect(r.canvasTop).toBe(0);
-        expect(r.menuBottom).toBeGreaterThan(0);
-        expect(r.menuBottom).toBeLessThanOrEqual(r.docHeight);
+        // The floor holds the toolbar with its margins: measured here, so a taller one fails.
+        expect(toolbar.bottom + toolbar.top).toBeLessThanOrEqual(MIN_HEIGHT_PX);
+        // The open menu does not grow the frame: it is clamped to it and scrolls inside.
+        expect(menu.bottom).toBeGreaterThan(0);
+        expect(menu.bottom).toBeLessThanOrEqual(r.docHeight);
+        expect(menu.overflowY).toBe('auto');
+        expect(menu.scrolls).toBe(true);
     }, 60_000);
 
     it('fills the host height in fullscreen, not the diagram height', async () => {
@@ -773,8 +805,20 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
                         expect(file?.body).toBe(
                             ['svg', 'html', 'mermaid', 'msproj'].includes(format) ? 'text' : 'blob',
                         );
+                        // What the preview shows rides along: its theme and now-line, and the
+                        // window (none here, `-`) for a format that draws a date axis.
+                        const windowed = ['svg', 'png', 'pdf', 'pptx', 'html'].includes(format);
                         expect(r.toolCalls).toEqual([
-                            { name: 'export_roadmap_file', arguments: { source: SOURCE, format } },
+                            {
+                                name: 'export_roadmap_file',
+                                arguments: {
+                                    source: SOURCE,
+                                    format,
+                                    theme: 'light',
+                                    now: '2026-07-05',
+                                    ...(windowed ? { from: '-', until: '-' } : {}),
+                                },
+                            },
                         ]);
                     }
                     // Nothing opened: the save went to the host's own dialog.
@@ -799,6 +843,54 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
                 expect(r.downloads).toHaveLength(1);
                 expect(note).toBe("The download didn't finish.");
             }, 90_000);
+
+            it('carries the theme and the date window the reader chose, and the file matches', async () => {
+                // From is the baseline; the reader switches the theme and sets Until in the toolbar.
+                const lean = JSON.stringify({
+                    kind: 'nowline.preview',
+                    source: SOURCE,
+                    theme: 'light',
+                    now: '2026-07-05',
+                    from: '2026-07-06',
+                    locale: 'en-US',
+                });
+                const r = await withStrip({
+                    downloadFile: true,
+                    leanPayload: lean,
+                    interact: async (ctx) => {
+                        await ctx.frame.evaluate(() => {
+                            const click = (sel: string) =>
+                                (document.querySelector(sel) as HTMLElement).click();
+                            click('.more-toggle');
+                            click('.theme-toggle');
+                            click('.theme-opt[data-value="dark"]');
+                            click('.until-toggle');
+                            const day = Array.from(
+                                document.querySelectorAll<HTMLElement>('.cal-day'),
+                            ).find((b) => b.textContent === '31');
+                            day?.click();
+                        });
+                        await ctx.page.waitForTimeout(1500);
+                        await pick(ctx, 'pdf');
+                    },
+                });
+                const call = r.toolCalls[0];
+                expect(call?.arguments).toEqual({
+                    source: SOURCE,
+                    format: 'pdf',
+                    theme: 'dark',
+                    now: '2026-07-05',
+                    from: '2026-07-06',
+                    until: '2026-07-31',
+                });
+                // The file the host got is export_roadmap's for those options.
+                const direct = (await mcpClient.callTool({
+                    name: 'export_roadmap',
+                    arguments: { ...call?.arguments, delivery: 'inline' },
+                })) as { content: { resource?: { blob?: string } }[] };
+                expect(r.downloads[0]?.[0]?.data).toBe(direct.content[0]?.resource?.blob);
+                expect(r.downloads[0]?.[0]?.data?.length ?? 0).toBeGreaterThan(100);
+            }, 120_000);
 
             it('says why when the roadmap cannot be exported, and sends the host nothing', async () => {
                 const broken = SOURCE.replace('after:a', 'after:nope');

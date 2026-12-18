@@ -1630,7 +1630,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
     // the model (`visibility: ["app"]`): an app call returns to the view, so the
     // file's bytes never enter the model's context. Same inputs as the Free
     // app's export: the source and a format, so it takes no path and writes no
-    // file, and the bytes are `export_roadmap`'s for the same source (one shared
+    // file, and the bytes are `export_roadmap`'s for the same source and options (one shared
     // pipeline, `runExport`).
     registerAppTool(
         server,
@@ -1640,6 +1640,10 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 'Export a .nowline roadmap to a format and return it as one embedded file, for the in-chat preview ' +
                 "to hand to the host's save dialog. Called by the preview's Download only: it is not for the model " +
                 '(use `export_roadmap`).',
+            // `{source, format}` alone is valid. The rest is the view the preview shows
+            // (theme, now-line, non-working days, window), with `export_roadmap`'s own
+            // names, values and checks, so a download matches the screen. No `path`:
+            // the hosted server reads no files.
             inputSchema: z.strictObject({
                 source: z.string().describe('Inline .nowline source text.'),
                 format: z
@@ -1647,6 +1651,11 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     .describe(
                         'Export format: svg, pdf, html, mermaid, xlsx, pptx, msproj, or png.',
                     ),
+                now: nowSchema,
+                from: fromSchema,
+                until: untilSchema,
+                theme: themeSchema,
+                nonWorking: nonWorkingSchema,
             }),
             outputSchema: ExportOutputSchema,
             annotations: readOnlyTool('Export Roadmap File'),

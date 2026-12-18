@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { previewActions, previewResultMeta } from '../src/preview-actions.js';
 import {
     DOWNLOAD_FORMAT_IDS,
+    type DownloadFormat,
+    exportViewArguments,
     parseStripActions,
     parseStripActionsFromMeta,
 } from '../src/ui/payload.js';
@@ -245,8 +247,8 @@ describe('the strip in the iframe height', () => {
     it('keeps the floor for the diagram area, not the whole frame', () => {
         const h = desiredHeight({
             host,
-            natural: { w: 900, h: 100 },
-            width: 800,
+            natural: { w: 1000, h: 20 },
+            width: 1000,
             chrome: STRIP_HEIGHT_PX,
         });
         expect(h).toBe(MIN_HEIGHT_PX + STRIP_HEIGHT_PX);
@@ -276,5 +278,72 @@ describe('the strip in the iframe height', () => {
                 chrome: STRIP_HEIGHT_PX,
             }),
         ).toBe(820);
+    });
+});
+
+describe('what Download sends so the file matches the preview', () => {
+    const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
+    const download = previewActions(SOURCE).find((a) => a.kind === 'download');
+    const formats = download?.kind === 'download' ? download.formats : [];
+    const format = (id: string): DownloadFormat => {
+        const found = formats.find((f) => f.id === id);
+        if (!found) throw new Error(`no format ${id}`);
+        return found;
+    };
+    const today = new Date(2026, 6, 5, 23, 30); // a local evening: the civil date, not UTC's
+
+    it('marks the formats that take a window, as the export tool does', () => {
+        expect(formats.filter((f) => f.window).map((f) => f.id)).toEqual([
+            'pdf',
+            'png',
+            'svg',
+            'pptx',
+            'html',
+        ]);
+    });
+
+    it('sends the theme, the now-line, non-working days and the window', () => {
+        const view = {
+            theme: 'dark',
+            today: '2026-07-05',
+            nonWorking: 'show' as const,
+            from: utc('2026-07-06'),
+            until: utc('2026-07-31'),
+        };
+        expect(exportViewArguments(view, format('pdf'), today)).toEqual({
+            theme: 'dark',
+            now: '2026-07-05',
+            nonWorking: 'show',
+            from: '2026-07-06',
+            until: '2026-07-31',
+        });
+    });
+
+    it('sends no window to a format that takes none, so it is not refused', () => {
+        const args = exportViewArguments(
+            { theme: 'light', from: utc('2026-07-06'), until: utc('2026-07-31') },
+            format('xlsx'),
+            today,
+        );
+        expect(args).not.toHaveProperty('from');
+        expect(args).not.toHaveProperty('until');
+    });
+
+    it('sends `-` for a hidden now-line and for a bound with no date', () => {
+        expect(exportViewArguments({ today: null }, format('svg'), today)).toMatchObject({
+            now: '-',
+            from: '-',
+            until: '-',
+        });
+    });
+
+    it("sends the reader's today, not the server's, when the now-line is today", () => {
+        expect(exportViewArguments({}, format('mermaid'), today)).toEqual({ now: '2026-07-05' });
+    });
+
+    it('leaves non-working to the file when the preview does', () => {
+        expect(exportViewArguments({ theme: 'light' }, format('pdf'), today)).not.toHaveProperty(
+            'nonWorking',
+        );
     });
 });

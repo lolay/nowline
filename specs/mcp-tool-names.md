@@ -41,7 +41,7 @@ A Pro-only tool takes a name no OSS tool uses, and is served only behind sign-in
 | Check source | `validate` | `validate_roadmap` | same | same |
 | Draw in chat | `render` | `render_roadmap` | same | same |
 | Export a file format | `export` | `export_roadmap` | same | same (returns bytes; it writes no local file) |
-| Download from the preview | none | `export_roadmap_file` | same | same; app-only (`_meta.ui.visibility: ["app"]`), hidden from the model: the preview's Download calls it with `{source, format}` and passes the embedded file to the host |
+| Download from the preview | none | `export_roadmap_file` | same | same; app-only (`_meta.ui.visibility: ["app"]`), hidden from the model: the preview's Download calls it with `{source, format}` and the view's optional `now`, `from`, `until`, `theme`, `nonWorking` (`export_roadmap`'s own), and passes the embedded file to the host |
 | Text and AST JSON | `convert` | `convert_roadmap` | same | same |
 | Option vocabulary | `capabilities` | `get_capabilities` | same | same |
 | One vocabulary each | `list-themes`, `list-icons`, `list-locales`, `list-formats`, `list-templates` | `list_themes`, `list_icons`, `list_locales`, `list_formats`, `list_templates` | same | same |
@@ -60,7 +60,7 @@ A Pro-only tool takes a name no OSS tool uses, and is served only behind sign-in
 
 Out of scope here: the server display names and registry ids (`specs/releasing.md` § MCP publishing artifacts), resources, prompts and the skill's own name.
 
-The one app-only tool, `export_roadmap_file`, is listed by `tools/list` like any other (`visibility` is metadata a host applies); a host that honours it never offers it to the model. It is in the "same" category: it works on `source`, takes no file argument, and the hosted server serves it as is. It was added after the rename: the milestone's counts above (19, 14) are the rename's, and the lists now are 20 and 15.
+The one app-only tool, `export_roadmap_file`, is listed by `tools/list` like any other (`visibility` is metadata a host applies); a host that honours it never offers it to the model. It is in the "same" category: it works on `source`, takes no file argument (no `path`; the options it shares with `export_roadmap` mean the same), and the hosted server serves it as is. It was added after the rename: the milestone's counts above (19, 14) are the rename's, and the lists now are 20 and 15.
 
 **When OSS adds a tool**, it is in the "same" category unless it touches local files, and the hosted server picks it up. A new tool takes a name under the rules above.
 

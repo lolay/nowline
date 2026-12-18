@@ -128,6 +128,14 @@ export interface MountPreviewOptions {
      */
     exportControls?: 'show' | 'hide';
     /**
+     * Cap the more-menu's height at the room the preview root leaves it, and
+     * scroll inside it past that. Off by default: the panel is left to grow so
+     * the calendar that pops out of it is never clipped, which suits a preview
+     * with room. A host whose frame can be short (an inline chat widget) turns
+     * it on, so an open menu scrolls in the frame instead of running past it.
+     */
+    clampMoreMenu?: boolean;
+    /**
      * Diagram themes available in the Theme dropdown. **Auto** is
      * always prepended. Defaults to `['light', 'dark', 'grayscale']`.
      */
@@ -1008,8 +1016,9 @@ export function mountPreview(
      * residual horizontal overflow is nudged back with a transform and
      * excess height is capped with an internal scroll.
      *
-     * `clampVertical` is off for the more-menu so capping its height
-     * never clips the calendar that pops out of it.
+     * `clampVertical` is off for the more-menu unless the host asked for
+     * `clampMoreMenu`, so capping its height never clips the calendar that
+     * pops out of it where there is room.
      */
     function placeFlyout(
         panel: HTMLElement,
@@ -1044,7 +1053,18 @@ export function mountPreview(
             box = panel.getBoundingClientRect();
             const avail = root.bottom - g - box.top;
             if (box.height > avail && avail > 80) {
-                panel.style.maxHeight = `${Math.round(avail)}px`;
+                // `max-height` sizes the content box: take the panel's own padding
+                // and border out of it, or the panel ends past the room it was given.
+                const cs = rootEl.ownerDocument.defaultView?.getComputedStyle(panel);
+                const px = (v: string | undefined): number => Number.parseFloat(v ?? '') || 0;
+                const own =
+                    cs && cs.boxSizing !== 'border-box'
+                        ? px(cs.paddingTop) +
+                          px(cs.paddingBottom) +
+                          px(cs.borderTopWidth) +
+                          px(cs.borderBottomWidth)
+                        : 0;
+                panel.style.maxHeight = `${Math.max(Math.round(avail - own), 0)}px`;
                 panel.style.overflowY = 'auto';
             }
         }
@@ -1060,7 +1080,7 @@ export function mountPreview(
         closeAllMenus();
         if (opening) {
             els.moreMenu.hidden = false;
-            placeFlyout(els.moreMenu, 'right', /* clampVertical */ false);
+            placeFlyout(els.moreMenu, 'right', options.clampMoreMenu === true);
         }
     });
 

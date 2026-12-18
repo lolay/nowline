@@ -1,5 +1,5 @@
 // The in-chat preview's height policy (`ui/sizing.ts`): the diagram at the
-// view's width, floored so the open More menu has room, capped at the host's
+// view's width, floored at what the zoom toolbar needs, capped at the host's
 // limit; and filled to the space a side pane or fullscreen gives.
 
 import { describe, expect, it } from 'vitest';
@@ -19,10 +19,17 @@ const inline = (maxHeight?: number): HostSizing => ({
 });
 
 describe('in-chat preview sizing', () => {
-    it('holds the floor for a one-lane roadmap', () => {
-        // 900 x 100 at width 800: the aspect asks for ~89 px.
+    it('sizes a short roadmap to its aspect, with no room kept for the menus', () => {
+        // 900 x 100 at width 800: the aspect asks for ~89 px, and that is what it gets.
         const h = desiredHeight({ host: inline(900), natural: { w: 900, h: 100 }, width: 800 });
+        expect(h).toBe(89);
+    });
+
+    it('floors a very flat roadmap at what the toolbar needs', () => {
+        const h = desiredHeight({ host: inline(900), natural: { w: 1000, h: 20 }, width: 1000 });
         expect(h).toBe(MIN_HEIGHT_PX);
+        // The toolbar (27 px, 8 px from the top) with its margin fits in the floor.
+        expect(MIN_HEIGHT_PX).toBeGreaterThanOrEqual(27 + 8 + 8);
     });
 
     it('follows the diagram for a typical roadmap, with no padding', () => {
@@ -45,7 +52,7 @@ describe('in-chat preview sizing', () => {
     });
 
     it('never goes below the floor, even under a smaller host limit', () => {
-        const h = desiredHeight({ host: inline(100), natural: { w: 1000, h: 50 }, width: 1000 });
+        const h = desiredHeight({ host: inline(30), natural: { w: 1000, h: 20 }, width: 1000 });
         expect(h).toBe(MIN_HEIGHT_PX);
     });
 

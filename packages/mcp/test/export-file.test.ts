@@ -92,14 +92,23 @@ describe.each(ERAS)('export_roadmap_file (%s)', (era) => {
         expect(modelVisible(tools as never)).toContain('render_roadmap');
     });
 
-    it('takes the source and a format and nothing else', async () => {
+    it('takes the source, a format and the view the preview shows, and no path', async () => {
         const { tools } = await client.listTools();
         const schema = tools.find((t) => t.name === 'export_roadmap_file')?.inputSchema as {
             properties: Record<string, { enum?: string[] }>;
             required?: string[];
             additionalProperties?: unknown;
         };
-        expect(Object.keys(schema.properties).sort()).toEqual(['format', 'source']);
+        // `{source, format}` alone is valid; the rest are optional and `export_roadmap`'s.
+        expect(Object.keys(schema.properties).sort()).toEqual([
+            'format',
+            'from',
+            'nonWorking',
+            'now',
+            'source',
+            'theme',
+            'until',
+        ]);
         expect([...(schema.required ?? [])].sort()).toEqual(['format', 'source']);
         expect([...(schema.properties.format?.enum ?? [])].sort()).toEqual(
             FORMATS.map((f) => f.format).sort(),
@@ -171,6 +180,72 @@ describe.each(ERAS)('export_roadmap_file (%s)', (era) => {
         expect(fileBytes.equals(exportedBytes(viaExport))).toBe(true);
     });
 
+    it.each(FORMATS)('returns export_roadmap bytes for the same options: $format', async (f) => {
+        // The view's settings: a theme, a now-line, non-working days and, where the format
+        // draws a date axis, a window. Each name and value is `export_roadmap`'s.
+        const windowFormats = ['svg', 'png', 'pdf', 'pptx', 'html'];
+        const options = {
+            theme: 'dark',
+            now: '2026-07-10',
+            nonWorking: 'show',
+            ...(windowFormats.includes(f.format)
+                ? { from: '2026-07-06', until: '2026-08-14' }
+                : {}),
+        };
+        const viaFile = await callTool(client, 'export_roadmap_file', {
+            source: SOURCE,
+            format: f.format,
+            ...options,
+        });
+        const viaExport = await callTool(client, 'export_roadmap', {
+            source: SOURCE,
+            format: f.format,
+            delivery: 'inline',
+            ...options,
+        });
+        expect(viaFile.isError).not.toBe(true);
+        expect(viaExport.isError).not.toBe(true);
+        const block = viaFile.content?.[0]?.resource as { blob?: string; text?: string };
+        const bytes =
+            block.blob !== undefined
+                ? Buffer.from(block.blob, 'base64')
+                : Buffer.from(block.text ?? '', 'utf-8');
+        expect(bytes.equals(exportedBytes(viaExport))).toBe(true);
+        // And the options changed the drawn files: they are not the default ones.
+        if (!windowFormats.includes(f.format)) return;
+        const plain = await callTool(client, 'export_roadmap_file', {
+            source: SOURCE,
+            format: f.format,
+        });
+        const plainBlock = plain.content?.[0]?.resource as { blob?: string; text?: string };
+        expect(plainBlock.blob ?? plainBlock.text).not.toBe(block.blob ?? block.text);
+    });
+
+    it('refuses a window for a format that takes none, as export_roadmap does', async () => {
+        const viaFile = await callTool(client, 'export_roadmap_file', {
+            source: SOURCE,
+            format: 'xlsx',
+            until: '2026-08-14',
+        });
+        const viaExport = await callTool(client, 'export_roadmap', {
+            source: SOURCE,
+            format: 'xlsx',
+            until: '2026-08-14',
+        });
+        expect(viaFile.isError).toBe(true);
+        expect(viaFile.content).toEqual(viaExport.content);
+    });
+
+    it('refuses a bad value in the words export_roadmap uses', async () => {
+        const bad = { source: SOURCE, format: 'svg', now: 'tomorrow' };
+        const viaFile = await callTool(client, 'export_roadmap_file', bad).catch(String);
+        const viaExport = await callTool(client, 'export_roadmap', bad).catch(String);
+        // The same message, naming the tool it was sent to.
+        const text = (r: unknown) => JSON.stringify(r).replace(/export_roadmap(_file)?/g, 'T');
+        expect(text(viaFile)).toBe(text(viaExport));
+        expect((viaFile as ToolResult).isError).toBe(true);
+    });
+
     it('refuses a source with errors the way export_roadmap does', async () => {
         const bad = 'nowline v1\n\nroadmap r "R"\n\nswimlane s "S"\n  item a "A" after:nope\n';
         const viaFile = await callTool(client, 'export_roadmap_file', {
@@ -194,12 +269,20 @@ describe('export_roadmap_file in hosted mode', () => {
         await connected.close();
     });
 
-    it('is listed, app-only, with the same two inputs', async () => {
+    it('is listed, app-only, with the same inputs and no path', async () => {
         const { tools } = await connected.client.listTools();
         const tool = tools.find((t) => t.name === 'export_roadmap_file');
         expect(tool?._meta?.ui).toEqual({ visibility: ['app'] });
         const schema = tool?.inputSchema as { properties: object };
-        expect(Object.keys(schema.properties).sort()).toEqual(['format', 'source']);
+        expect(Object.keys(schema.properties).sort()).toEqual([
+            'format',
+            'from',
+            'nonWorking',
+            'now',
+            'source',
+            'theme',
+            'until',
+        ]);
     });
 
     it('returns an embedded file', async () => {

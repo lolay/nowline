@@ -7,6 +7,7 @@
 // the Nowline link.
 
 import { DEFAULT_SHARE_URL } from '@nowline/config';
+import { WINDOW_FORMATS } from '@nowline/export';
 import { buildShareLink, type ShareOption } from '@nowline/share-link';
 import { shareOptionFor } from './share-url.js';
 import { type DownloadFormat, PREVIEW_META_KEY, type StripAction } from './ui/payload.js';
@@ -48,9 +49,13 @@ export function previewActions(
             slot: 'start',
             label: 'Download',
             kind: 'download',
-            formats: DOWNLOAD_FORMATS.map((f) =>
-                f.id === 'nowline' ? { ...f, fileName: `${roadmapId}.nowline` } : f,
-            ),
+            formats: DOWNLOAD_FORMATS.map((f) => {
+                if (f.id === 'nowline') return { ...f, fileName: `${roadmapId}.nowline` };
+                // The formats that draw a date axis take the window the preview shows.
+                return (WINDOW_FORMATS as readonly string[]).includes(f.id)
+                    ? { ...f, window: true }
+                    : f;
+            }),
             ...(href !== null ? { href } : {}),
         },
         { id: 'expand', slot: 'center', label: 'Expand', kind: 'display-mode', mode: 'fullscreen' },
