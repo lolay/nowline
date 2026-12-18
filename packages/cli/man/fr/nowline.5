@@ -5,7 +5,7 @@
 .\" Empreinte de la page anglaise relue pour cette traduction. Après avoir
 .\" reporté une modification de la page anglaise, remplacez-la par la ligne
 .\" qu'affiche packages/cli/test/man/translation-parity.test.ts.
-.\" translated-from: nowline.5 sha256:ed4042596c27492e54c0c19b8a7cf379701e2453d83bb69c06e02127991345dc
+.\" translated-from: nowline.5 sha256:dbc43bef341dff5e0f389cc16fa8ae221e1fb78300d418273f4df0fea3269e74
 .\"
 .\" Les mots-clés du DSL (nowline, config, roadmap, swimlane, item, parallel,
 .\" group, person, team, anchor, label, size, status, wave, milestone, footnote,
@@ -1652,7 +1652,7 @@ Les propriétés de style brutes
 .Sy font , Sy weight , Sy italic , Sy text-size , Sy padding ,
 .Sy spacing , Sy header-height , Sy corner-radius , Sy bracket ,
 .Sy header-position , Sy capacity-icon , Sy timeline-position ,
-.Sy minor-grid , Sy non-working , Sy hide
+.Sy minor-grid , Sy attribution-position , Sy non-working , Sy hide
 .Pc
 ne peuvent apparaître que dans des blocs
 .Sy style
@@ -2296,6 +2296,36 @@ Lorsque
 .Sy true ,
 trace de fines lignes de grille pointillées à chaque frontière de
 graduation.
+.It Sy attribution-position
+.Sy auto Pq par défaut | swimlane | header | bottom .
+Réservée à
+.Sy roadmap .
+Emplacement de la marque
+.Dq Powered by nowline .
+.Sy auto
+prend le premier emplacement qui a de la place, dans l'ordre ci-dessous\ ;
+.Sy swimlane
+la place au bas de la colonne des étiquettes de swimlane, sous l'onglet de la
+dernière swimlane (dans un export paginé, la dernière swimlane de chaque page)\ ;
+.Sy header
+la place en bas à droite de la carte d'en-tête, qui gagne une ligne quand son
+texte ne laisse pas de place, ou dans la cellule vide en haut à gauche quand la
+roadmap ne dessine pas de carte\ ;
+.Sy bottom
+est le bandeau de 35,44 px sous le contenu, le seul emplacement qui ajoute un
+bandeau au canevas.
+Il n'y a pas de
+.Sy none .
+Un
+.Sy swimlane
+ou un
+.Sy header
+explicite sans place dessine la marque en
+.Sy bottom
+et signale
+.Sy NL.I1009\ ;
+.Sy auto
+ne signale rien.
 .It Sy non-working
 .Sy hide Pq par défaut | show .
 Réservée à
@@ -2859,7 +2889,7 @@ Toute autre valeur est
 .It
 Les clés de style propres à la roadmap
 .Sy header-height , header-position , timeline-position ,
-.Sy minor-grid
+.Sy minor-grid , attribution-position
 et
 .Sy non-working
 ne s'appliquent que sur
@@ -3257,7 +3287,7 @@ et
 .Sy NL.W0701
 (voir
 .Sx INCLUSIONS ) .
-La mise en page ajoute quatre constats\ :
+La mise en page ajoute cinq constats\ :
 .Sy NL.W1002
 (le solveur de barrières ne s'est pas stabilisé),
 .Sy NL.I1006
@@ -3265,11 +3295,19 @@ La mise en page ajoute quatre constats\ :
 .Sy NL.I1007
 (une vague dépasse un jalon daté dont le
 .Sy after:
-la désigne) et
+la désigne),
 .Sy NL.I1008
 (un élément dont la date
 .Sy after:
-tombe un jour non ouvré démarre le jour ouvré suivant).
+tombe un jour non ouvré démarre le jour ouvré suivant) et
+.Sy NL.I1009
+(un
+.Sy attribution-position
+explicite à
+.Sy swimlane
+ou
+.Sy header
+n'a pas de place\ : la marque est dessinée en bas).
 .Ss Pauses
 Ces règles s'appliquent aux fichiers qui utilisent
 .Sy break .
