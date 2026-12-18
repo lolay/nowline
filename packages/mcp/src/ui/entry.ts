@@ -32,6 +32,7 @@ import { type LivePreviewHandle, mountLivePreview } from '@nowline/preview';
 import type { NowOverride, ThemeOverride } from '@nowline/preview-shell';
 import { releaseFocusAfterPointer } from './focus.js';
 import {
+    needsRemount,
     type PreviewPayload,
     parsePreviewFromArguments,
     parsePreviewFromContent,
@@ -60,9 +61,7 @@ function toThemeOverride(theme: string | undefined): ThemeOverride {
 }
 
 let mounted = false;
-let mountedSource: string | undefined;
-let mountedFrom: string | undefined;
-let mountedUntil: string | undefined;
+let mountedPayload: PreviewPayload | undefined;
 let live: LivePreviewHandle | undefined;
 let strip: StripHandle | undefined;
 
@@ -77,17 +76,12 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
     }
 
     // Idempotent across the ontoolinput → ontoolresult sequence: the result
-    // notification normally repeats the same `source` the input already mounted,
-    // so skip it. A genuinely different `source` (e.g. path resolution, or a
+    // notification normally repeats what the input already mounted, so skip it.
+    // A result that differs in any field it can set (the `source` a `path:`
+    // resolved to, the theme, width or window the config file supplied, or a
     // re-invocation on the same iframe) tears down the prior mount first.
     if (mounted) {
-        // The result payload can add a window from the config file that the
-        // arguments didn't carry, so a changed `from` or `until` remounts too.
-        if (
-            payload.source === mountedSource &&
-            payload.from === mountedFrom &&
-            payload.until === mountedUntil
-        ) {
+        if (!needsRemount(mountedPayload, payload)) {
             return;
         }
         live?.dispose();
@@ -120,9 +114,7 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
         showMinimap: payload.showMinimap,
     });
     mounted = true;
-    mountedSource = payload.source;
-    mountedFrom = payload.from;
-    mountedUntil = payload.until;
+    mountedPayload = payload;
 }
 
 // Sizing for a size-to-content host (Claude Desktop), which sizes the iframe
