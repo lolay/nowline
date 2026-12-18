@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-18 00:25 UTC. PRs 1, 2, 3 and 11 merged by root. PR 13 (#444) waits for the Owner (C3), PR 14 (#446) on it; PRs 9, 12 and 4 building (three live, the cap). Next: 5 to 8 and 10 as drivers end. Owner: not needed, next sitting S1 (the close).
+Status: running, 2026-12-18 00:50 UTC. PRs 1, 2, 3 and 11 merged by root; PR 13 merged by the Owner. Root restacked PR 14 (#446) onto main, checks running before its push and merge. PRs 9 (#450) and 12 (#451) merging main after #444; PR 4 (#456) in its draft round. Next: 5 to 8 and 10 as drivers end. Owner: not needed, next sitting S1 (the close).
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -109,8 +109,8 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 10 | - | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | - | |
 | 11 | [#442](https://github.com/lolay/nowline/pull/442) | `feature/m11-window-rules` | `main` | m11.s1 | `[check]` | merged by root, `8a0773d` | session_01U87if6amZ6PbtSLgsEKwLP, archived (D7) |
 | 12 | - | `feature/m12-action-fixes` | `main` (PR 11 merged first) | m12.s1-s3 | `[check]` | - | session_01U87if7xfTZPuLEzZYgxrTT |
-| 13 | [#444](https://github.com/lolay/nowline/pull/444) | `feature/m11b-kernel-cli` | `main` (was PR 11's branch) | m11.s2 | `[check]`, floor: package files | ready, restacked onto `main` at `16f950e`; waits for the Owner (C3) | root (D7) |
-| 14 | [#446](https://github.com/lolay/nowline/pull/446) | `feature/m11c-mcp-vscode` | `feature/m11b-kernel-cli` | m11.s3 | `[check]` | ready, at `2cc4b6d`, stacked on PR 13 | root (D7) |
+| 13 | [#444](https://github.com/lolay/nowline/pull/444) | `feature/m11b-kernel-cli` | `main` (was PR 11's branch) | m11.s2 | `[check]`, floor: package files | merged, `165fb62` (by the Owner, C3) | root (D7) |
+| 14 | [#446](https://github.com/lolay/nowline/pull/446) | `feature/m11c-mcp-vscode` | `main` (was PR 13's branch) | m11.s3 | `[check]` | ready, restacked by root to `ef42a2b`, checks running | root (D7) |
 
 Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`):
 
@@ -154,7 +154,7 @@ Note:
 ### C3 Merge PR 13 (#444), then PR 14 (#446)
 Kind: merge
 Rec: (a) merge #444 once its restack onto `main` is green, then the root merges #446 after its restack: the gate holds #444 for `packages/config/package.json`, `packages/export/package.json` and one hand-edited `pnpm-lock.yaml` link (`@nowline/export` now depends on `@nowline/config`, D2, D4), and #444 changes `SplitError`'s public constructor (D6) (b) hold, and move the window rules to `@nowline/export-core` instead so no package file changes (a new driver pass)
-Outcome: pending
+Outcome: decided: merge; the Owner merged #444 on GitHub as `165fb62` at 00:32 UTC
 Note:
 
 ### C2 Let child sessions call `send_message` without a prompt
