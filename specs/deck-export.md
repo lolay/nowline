@@ -1,10 +1,10 @@
 # Deck export
 
-Status: check-in, 2026-12-18 06:18 UTC. m5.s1's slot design is done and waits for your review (C1) before PR 5's all-fixtures build; PRs 1, 2 and 3 are building in their drivers; PR 4 waits for a driver slot. Owner: needed, 2 items to walk.
+Status: check-in, 2026-12-18 06:43 UTC. PR 1 merge-ready (C3); PR 2 built, in its review round; PR 3 building; PR 4 waits for a driver slot; m5 waits on the walk. Owner: needed, 2 items to walk.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
-Budget: about $30 for the run (API-equivalent). Spent ~$10.45 as of check-in 1 (root $4.99, m5.s1 subagent $5.46; drivers not yet reported).
+Budget: about $30 for the run (API-equivalent). Spent ~$13.75 as of check-in 1 (root $4.99, m5.s1 subagent $5.46, PR 1's driver $3.3).
 
 ## Goal
 
@@ -111,7 +111,7 @@ Chosen: agerpoint-plan-orchestrate, Opus high (2026-12-18)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/split-notice` | `main` | m1.s1 | `[skim]` | - | session_01U87if6tQx4hWtmLaYEUJEK |
+| 1 | [#465](https://github.com/lolay/nowline/pull/465) | `feature/split-notice` | `main` | m1.s1 | `[check]` | ready, waits for the engineer (C3); head `c292385` | session_01U87if6tQx4hWtmLaYEUJEK |
 | 2 | [#466](https://github.com/lolay/nowline/pull/466) | `feature/empty-title-no-card` | `main` | m2.s1 | `[check]` | draft, built at `86a964c` | session_01U87if7WydNbw2mkSobNVFc |
 | 3 | - | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | - | session_01U87if8oy7JcyahEFeNWwdv |
 | 4 | - | `feature/page-break` | `main` | m4.s1-s2 | `[check]` | - | |
@@ -124,6 +124,8 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 
 - **D1, reversible: m5.s1's design note runs in an Opus high subagent, not in the root.** Same tier as the root, but reading the layout and paginate code would sit in the root's context for the whole run. Undo: none needed (no code). No PR.
 - **D2, reversible: m1.s1's CLI check pins `--now` and asserts one `pptx:` line with the count that date gives.** The spec says `tests/paged-tall.nowline` at google title-only names 3 slides; that holds only with today's date (a width-limited split, labels at 3.1 pt); with `--now 2026-02-09` it is 13. The point of the check is one notice, not the number. Undo: assert 3 with today's date (a test that changes as the calendar moves). PR 1.
+
+- **D3, reversible (PR 1's driver): the split notice's open edges.** Multi-window and `--split`: one line, only when a piece really draws more than one page, the width sentence from the smallest-scale split piece, and no "keeps one" clause; a piece that stays one page keeps its own width notice. PDF's "floor above 10 pt" sentence folds into the split line. The count is the pages `paginate` drew, through an exported `splitNotice`; `PagePlanResult` gained `pages` and `noticeParts` for m4.s2. PR tier `[check]`, not the planned `[skim]`. Undo: the multi-window branch of `planPagedExport`. PR 1.
 
 ## Deviations
 
@@ -145,14 +147,20 @@ Rec: (a) keep D2: pin `--now`, assert one `pptx:` line with the count that date 
 Outcome: pending
 Note:
 
+### C3 Merge PR 1: split notice
+Kind: merge
+Rec: (a) merge [#465](https://github.com/lolay/nowline/pull/465) (`[check]`, CI green, mergeable; Decisions to confirm in its body, logged as D3) (b) send it back with a change
+Outcome: pending
+Note:
+
 ## Steps
 
 ### ⬜ m1 - A split says so
 
 Every pptx split, and every PDF `--pages auto` split, prints one notice with the page count and the `--min-text-size` that keeps one page (walk t5).
 
-#### ⬜ s1 - [exec] Split notice in planPages
-State: running session_01U87if6tQx4hWtmLaYEUJEK (PR 1's driver), since 06:00 UTC.
+#### ✅ s1 - [exec] Split notice in planPages (done)
+State: done `0998ca4`, PR 1. One split notice with the page count and the keep-one `--min-text-size`; width-limited splits fold into the same line.
 
 Preflight (outstanding, check at the run's start):
 - [x] `make doctor` fails in this cloud environment on `triage not found` (a Homebrew tool); confirm nothing the run uses needs it, or note it as unrelated. Checked 2026-12-18: only `make doctor` calls triage; `make pre-push` and `make ci` don't.
