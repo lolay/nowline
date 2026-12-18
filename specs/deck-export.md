@@ -4,7 +4,7 @@ Status: check-in, 2026-12-18 18:55 UTC. PRs 1 to 6 merged; every step done. Next
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
-Budget: about $70 for the run (API-equivalent; raised from $30 at C7, D8; PR 6 runs past it at C9, D11). Spent ~$71 as of 16:45 UTC (root and m5.s1 subagent $24.28, PR 1's driver $4.20, PR 2's $5.47, PR 3's $8.46, PR 4's $13.23, PR 5's $15.23).
+Budget: about $70 for the run (API-equivalent; raised from $30 at C7, D8; PR 6 runs past it at C9, D11). Spent ~$77 as of 18:57 UTC (root and m5.s1 subagent $28.19, PR 1's driver $4.20, PR 2's $5.47, PR 3's $8.46, PR 4's $13.23, PR 5's $15.23, PR 6's $2.03).
 
 ## Goal
 
