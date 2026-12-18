@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-18 01:45 UTC. Merged: PRs 1, 2, 3, 9, 11, 12, 14 by root, PR 13 by the Owner. PR 4 (#456) green, waiting on its driver's report. Starting PRs 5 and 10; then 6, 8 and 7 (last: the outside draft #454 edits its file). Owner: not needed, next sitting S1 (the close).
+Status: running, 2026-12-18 01:46 UTC. Merged: PRs 1, 2, 3, 9, 11, 12, 14 by root, PR 13 by the Owner. PR 4 (#456) green, waiting on its driver's report; PR 5's driver started 01:43, pending a runner. Next: PR 10, then 6, 8 and 7 (last: the outside draft #454 edits its file). Owner: not needed, next sitting S1 (the close).
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -101,7 +101,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 2 | [#443](https://github.com/lolay/nowline/pull/443) | `feature/m2-right-cut-fixes` | `main` (was PR 1's branch) | m2.s1-s2 | `[check]` | merged by root, `06294bd` | session_01U87if8UfzhAspxcxEQswCb, archived |
 | 3 | - | `feature/m3-pptx-paint-and-clip` | `main` (PR 1 merged before it started) | m3.s1-s2 | `[check]` | merged by root, `42c8a01` | session_01U87if6Pj2zyg3Lf9kjTpHf, archived |
 | 4 | [#456](https://github.com/lolay/nowline/pull/456) | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | draft, green; waiting on its driver's report | session_01U87if4nC6BnMKVmn68CrCs |
-| 5 | - | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | - | |
+| 5 | - | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | - | session_01U87if7syvVTbDmdq5Pt99Q |
 | 6 | - | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | - | |
 | 7 | - | `feature/m7-mcp-preview-remount` | `main` | m7.s1 | `[check]` | - | |
 | 8 | - | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | - | |
@@ -213,6 +213,7 @@ State: running session_01U87if4nC6BnMKVmn68CrCs, since 2026-12-18 00:23 UTC.
 ### ⬜ m5 - A bad font is an input error
 
 #### ⬜ s1 - [exec] r5.f6 Map FontResolveError to an input error
+State: running session_01U87if7syvVTbDmdq5Pt99Q, since 2026-12-18 01:43 UTC.
 
 `packages/cli/src/commands/render.ts`: catch `FontResolveError` around `resolveNodeFonts` (`:345-347`) and throw `CliError(ExitCode.InputError, ...)` with a one-line message naming the source (the flag, the `NOWLINE_FONT_*` variable, or the config file and key) in the wording the config errors already use. Integration test: a missing `font-sans` path in `.config/nowline.yaml` exits 2 with one line and no stack. Checks: `make pre-push`. Changelog `fixed`.
 
