@@ -469,6 +469,30 @@ describe('NL.W1101', () => {
             'after:m on "a" refers to milestone "m", which has no date. Floating milestones are placed after all work, so layout ignores this after:. Reference the milestone\'s predecessors or a wave instead.',
         );
     });
+    it('milestone-declared-later', () => {
+        expect(
+            en('NL.W1101', {
+                reason: 'milestone-declared-later',
+                key: 'after',
+                ref: 'm2',
+                name: 'm1',
+            }),
+        ).toBe(
+            'after:m2 on milestone "m1" refers to milestone "m2", which has no date and is declared after it. Layout resolves milestones in declaration order, so it ignores this after:. Declare "m2" before "m1".',
+        );
+    });
+    it('milestone-declared-later (fr)', () => {
+        expect(
+            fr('NL.W1101', {
+                reason: 'milestone-declared-later',
+                key: 'after',
+                ref: 'm2',
+                name: 'm1',
+            }),
+        ).toBe(
+            "after:m2 sur le jalon «\u00A0m1\u00A0» référence le jalon «\u00A0m2\u00A0», qui n'a pas de date et est déclaré après lui. La mise en page résout les jalons dans l'ordre de déclaration, elle ignore donc ce after:. Déclarez «\u00A0m2\u00A0» avant «\u00A0m1\u00A0».",
+        );
+    });
     it('floating-milestone (fr)', () => {
         expect(
             fr('NL.W1101', { reason: 'floating-milestone', key: 'before', ref: 'm', name: 'b' }),

@@ -10,6 +10,7 @@ export { hasScheduleLoop } from './language/dependency-graph.js';
 export { resolvedContentLookup } from './language/include-waves.js';
 export {
     floatingMilestoneIds,
+    ignoredMilestoneAfterIds,
     isScheduleTarget,
     nonTargetIds,
 } from './language/schedule-target.js';

@@ -24,7 +24,7 @@ import type {
     SymbolDeclaration,
     WorkingDeclaration,
 } from '../generated/ast.js';
-import { isSwimlaneDeclaration } from '../generated/ast.js';
+import { isMilestoneDeclaration, isSwimlaneDeclaration } from '../generated/ast.js';
 import { evaluateBreaks } from './breaks.js';
 import type { NowlineAstType, NowlineServices } from './nowline-module.js';
 import * as calendar from './validator/calendar.js';
@@ -353,6 +353,7 @@ export class NowlineValidator {
         const scope = {
             lanes: file.roadmapEntries.filter(isSwimlaneDeclaration),
             lookup: fileRefLookup(file),
+            milestones: file.roadmapEntries.filter(isMilestoneDeclaration),
         };
         // WV12 needs no waves: layout ignores a floating milestone either way.
         for (const finding of evaluateFloatingReferences(scope)) acceptWaveFinding(accept, finding);
