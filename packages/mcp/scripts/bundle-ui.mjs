@@ -74,10 +74,16 @@ const previewHtml = [
     '<meta charset="utf-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1" />',
     '<title>Nowline preview</title>',
-    '<style>html,body,#nl-preview-root{margin:0;padding:0;height:100%;width:100%;overflow:hidden;}</style>',
+    // #nl-app is a column: the preview takes what the strip (src/ui/strip.ts) leaves.
+    '<style>html,body,#nl-app{margin:0;padding:0;height:100%;width:100%;overflow:hidden;}' +
+        '#nl-app{display:flex;flex-direction:column;}' +
+        '#nl-preview-root{flex:1 1 0;min-height:0;width:100%;}' +
+        // A diagram shorter than the frame (the menu floor, a pane, fullscreen) sits
+        // at the top with plain background below, not centred in the frame.
+        '#nl-preview-root .canvas{margin:0 auto auto;}</style>',
     '</head>',
     '<body>',
-    '<div id="nl-preview-root"></div>',
+    '<div id="nl-app"><div id="nl-preview-root"></div><div id="nl-strip" hidden></div></div>',
     `<script>${bundle}</script>`,
     '</body>',
     '</html>',

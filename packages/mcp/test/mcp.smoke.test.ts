@@ -20,6 +20,7 @@ import { createMcpServer, PREVIEW_UI_URI } from '../src/server.js';
 import {
     parsePreviewFromArguments,
     parsePreviewFromContent,
+    parseStripActionsFromMeta,
     toFromDate,
     toNonWorkingOverride,
     toNowOverride,
@@ -2120,6 +2121,27 @@ for (const era of ERAS) {
                     expect(withHide.nonWorking).toBe('hide');
                     const unset = await payloadOf({ source: NW_FILE_SHOW });
                     expect('nonWorking' in unset).toBe(false);
+                } finally {
+                    await cleanup();
+                }
+            });
+
+            it('lists the strip actions in the result _meta, not in the content the model reads', async () => {
+                const { client: uiClient, cleanup } = await connectUiClient({
+                    [MCP_UI_EXTENSION]: { mimeTypes: ['text/html;profile=mcp-app'] },
+                });
+                try {
+                    const result = await uiClient.callTool({
+                        name: 'render_roadmap',
+                        arguments: { source: NW_PLAIN },
+                    });
+                    expect(result.isError).toBeFalsy();
+                    const actions = parseStripActionsFromMeta(
+                        result._meta as Record<string, unknown> | undefined,
+                    );
+                    expect(actions.map((a) => a.id)).toEqual(['expand', 'nowline']);
+                    // The share link holds the whole source: it must not cost model context.
+                    expect(textBlocks(result).join('\n')).not.toContain('free.nowline.io');
                 } finally {
                     await cleanup();
                 }

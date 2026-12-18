@@ -6,6 +6,36 @@
 // ext-apps signals — tool arguments (ontoolinput) and the tool result
 // (ontoolresult) — and both mappings live here.
 
+/** Where an action sits in the strip: left, centre or right. */
+export type StripSlot = 'start' | 'center' | 'end';
+
+/** The display modes the host protocol names. */
+export type StripDisplayMode = 'inline' | 'fullscreen' | 'pip';
+
+/**
+ * One thing the strip under the diagram offers, as the tool result lists it.
+ * The strip draws what the result carries and nothing else, so a later result
+ * can add an action (a download, a save) without a change to the view; an
+ * action of a `kind` this view doesn't know is skipped.
+ */
+export type StripAction =
+    | {
+          id: string;
+          slot: StripSlot;
+          label: string;
+          kind: 'link';
+          /** An absolute http(s) URL, opened through the host. */
+          href: string;
+      }
+    | {
+          id: string;
+          slot: StripSlot;
+          label: string;
+          kind: 'display-mode';
+          /** Shown only while the host offers this mode and the view isn't already in it. */
+          mode: StripDisplayMode;
+      };
+
 /** Server-injected or per-call render inputs for the live preview. */
 export interface PreviewPayload {
     kind?: string;
@@ -29,6 +59,52 @@ export interface PreviewPayload {
     showLinks?: boolean;
     showMinimap?: boolean;
     initialFit?: 'fitPage' | 'fitWidth' | 'actual';
+}
+
+/**
+ * Where a result carries what the strip offers: `_meta`, which the view reads
+ * and the model does not (a share link holds the whole source, and would cost
+ * context on every render if it rode in the content).
+ */
+export const PREVIEW_META_KEY = 'nowline/preview';
+
+/** The strip actions a tool result's `_meta` carries; none when it has none. */
+export function parseStripActionsFromMeta(
+    meta: Record<string, unknown> | undefined,
+): StripAction[] {
+    const entry = meta?.[PREVIEW_META_KEY];
+    if (typeof entry !== 'object' || entry === null) return [];
+    return parseStripActions((entry as { actions?: unknown }).actions);
+}
+
+const SLOTS: readonly string[] = ['start', 'center', 'end'];
+const MODES: readonly string[] = ['inline', 'fullscreen', 'pip'];
+
+/**
+ * The strip actions a tool result carries, validated: an entry that is
+ * malformed, of an unknown `kind`, or a link that isn't http(s) is dropped, so
+ * a result can't make the strip open anything else (`javascript:` and the like).
+ */
+export function parseStripActions(raw: unknown): StripAction[] {
+    if (!Array.isArray(raw)) return [];
+    const out: StripAction[] = [];
+    for (const entry of raw) {
+        if (typeof entry !== 'object' || entry === null) continue;
+        const a = entry as Record<string, unknown>;
+        if (typeof a.id !== 'string' || typeof a.label !== 'string' || a.label === '') continue;
+        if (typeof a.slot !== 'string' || !SLOTS.includes(a.slot)) continue;
+        const base = { id: a.id, slot: a.slot as StripSlot, label: a.label };
+        if (a.kind === 'link' && typeof a.href === 'string' && /^https?:\/\//i.test(a.href)) {
+            out.push({ ...base, kind: 'link', href: a.href });
+        } else if (
+            a.kind === 'display-mode' &&
+            typeof a.mode === 'string' &&
+            MODES.includes(a.mode)
+        ) {
+            out.push({ ...base, kind: 'display-mode', mode: a.mode as StripDisplayMode });
+        }
+    }
+    return out;
 }
 
 /**
