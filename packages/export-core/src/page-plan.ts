@@ -57,6 +57,9 @@ export type PagedFormat = keyof typeof PAGE_FLOOR_PT;
  */
 export const MIN_SPLIT_GAIN = 1.2;
 
+/** Page-height slack when counting at the single-page fit, so rounding never adds a page. */
+const FORCED_FIT_SLACK = 1 + 1e-6;
+
 export interface PlanPagesInput {
     format: PagedFormat;
     /** The roadmap's size in model px. */
@@ -76,6 +79,14 @@ export interface PlanPagesInput {
      * `PAGE_FLOOR_PT[format]`.
      */
     floorPt?: number;
+    /**
+     * True when the author listed swimlanes that start a page (`--page-break`,
+     * D6 "Forced breaks"). The caller's `countPages` must pass the lane ids to
+     * `paginate` too. The export splits whatever the label size (step 2 no
+     * longer applies), unless no break takes effect (only the first lane is
+     * listed): that is the unforced plan, byte for byte.
+     */
+    forcedBreaks?: boolean;
     /** How many pages the roadmap packs into at a page height in model px. */
     countPages: (pageHeightPx: number) => number;
 }
@@ -150,6 +161,10 @@ export function splitNotice(
  *    split, or when the width binds (more pages wouldn't enlarge the text).
  * 3. Otherwise N is the page count at the floor scale (or the width fit, if
  *    smaller), and the scale is the largest that still packs into N pages.
+ * With forced breaks ({@link PlanPagesInput.forcedBreaks}) that take effect,
+ * the export splits whatever the label size: steps 2 and 4's one-page cases
+ * are skipped and step 3's search runs, so the scale is the largest at or
+ * under the width fit that keeps the fewest pages the breaks need.
  * 4. When the width fit is below the floor, every page draws at the width fit
  *    and a notice says so; when that wouldn't grow the text by
  *    {@link MIN_SPLIT_GAIN} over one page, it stays one page (with the notice).
@@ -174,7 +189,12 @@ export function planPages(input: PlanPagesInput): PagePlanResult {
     };
     if (!input.split) return single;
     const labelAt = (k: number): number => LABEL_PX * k * input.ptPerPx;
-    if (labelAt(k1) >= floorPt - 1e-9 || k1 >= widthFit) {
+    // A forced break takes effect when the roadmap, fitting one page per forced
+    // group at k1, still needs two or more pages. The count is the number of
+    // forced groups: at k1 each group fits a page (the slack absorbs rounding).
+    const forced =
+        input.forcedBreaks === true && input.countPages(heightAt(k1) * FORCED_FIT_SLACK) >= 2;
+    if (!forced && (labelAt(k1) >= floorPt - 1e-9 || k1 >= widthFit)) {
         return { ...single, notices: widthNotice(input, widthFit, floorPt, floorScale) };
     }
 
@@ -183,7 +203,7 @@ export function planPages(input: PlanPagesInput): PagePlanResult {
     // uncapped floor so it can say the floor is unreachable.
     const splitFloorScale = Math.min(floorScale, maxScale);
     const kF = Math.min(splitFloorScale, widthFit);
-    if (kF < splitFloorScale && kF < k1 * MIN_SPLIT_GAIN) {
+    if (!forced && kF < splitFloorScale && kF < k1 * MIN_SPLIT_GAIN) {
         return { ...single, notices: widthNotice(input, widthFit, floorPt, floorScale) };
     }
     const n = input.countPages(heightAt(kF));
@@ -212,7 +232,8 @@ export function planPages(input: PlanPagesInput): PagePlanResult {
     const keepOnePt = Math.floor(labelAt(k1) + 1e-9);
     const noticeParts: SplitNoticeParts = {
         floorPt,
-        keepOnePt: keepOnePt >= MIN_TEXT_SIZE_RANGE_PT.min ? keepOnePt : null,
+        // Forced breaks split whatever the label size, so no size keeps one page.
+        keepOnePt: !forced && keepOnePt >= MIN_TEXT_SIZE_RANGE_PT.min ? keepOnePt : null,
         limit,
     };
     return {

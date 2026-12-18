@@ -863,7 +863,8 @@ function planPagedExport(
     area: PrintableArea,
     split = true,
 ): PagedExportPlan | null {
-    // m4.s2: pass `inputs.pageBreak` (validated in exportStagedWindows) to each paginate call below.
+    // The listed swimlanes (validated in exportStagedWindows) each start a page, in every window.
+    const forcedBreaks = inputs.pageBreak ?? [];
     const ptPerPx = format === 'pdf' ? 1 : 0.75;
     const results = stages.map((stage) => {
         const model = stage.model;
@@ -876,13 +877,18 @@ function planPagedExport(
             ptPerPx,
             maxScale: format === 'pdf' ? 1 : undefined,
             split,
+            forcedBreaks: forcedBreaks.length > 0,
             floorPt: inputs.minTextSize,
             // The scale search counts with the footnote panel as one block, so the
             // footnotes never move the text size (m4.20 D7); the flow below only
             // places entries once the scale is chosen.
             countPages: (pageHeightPx) =>
-                paginate(model, { pageHeightPx, locale: inputs.locale, footnotes: 'block' }).pages
-                    .length,
+                paginate(model, {
+                    pageHeightPx,
+                    locale: inputs.locale,
+                    footnotes: 'block',
+                    forcedBreaks,
+                }).pages.length,
         });
     });
     if (stages.length === 1) {
@@ -894,6 +900,7 @@ function planPagedExport(
         const plan = paginate(stages[0].model, {
             pageHeightPx: result.pageHeightPx,
             locale: inputs.locale,
+            forcedBreaks,
         });
         if (plan.pages.length < 2) {
             // The panel-as-a-block count said split; the real flow fits one page.
@@ -913,7 +920,7 @@ function planPagedExport(
     const scale = Math.min(...results.map((result) => result.scale));
     const pageHeightPx = area.printableHeightPt / (scale * ptPerPx);
     const plans = stages.map((stage) =>
-        paginate(stage.model, { pageHeightPx, locale: inputs.locale }),
+        paginate(stage.model, { pageHeightPx, locale: inputs.locale, forcedBreaks }),
     );
     // One notice for the whole export, counting every page of every window. It
     // prints only when some window the planner split really drew several pages

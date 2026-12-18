@@ -2,8 +2,8 @@
 // the ids reach the kernel (an unknown one fails listing the valid ones, a valid
 // one exits 0), pdf and pptx take it, the config key is read for those two formats
 // only, `-` clears a config value, a pdf needs `--pages auto`, and every error is
-// a usage error (exit 2). The ids change no page yet (m4.s2 breaks the pages), so
-// no test here counts them.
+// a usage error (exit 2). The last block counts the slides and pages the ids make
+// (m4.s2). Every run pins `--now`: the count depends on the date (specs/paged-export.md D2).
 
 import { existsSync, promises as fs } from 'node:fs';
 import * as path from 'node:path';
@@ -235,5 +235,80 @@ describeBuilt('--page-break (requires `pnpm build`)', () => {
             expect(cleared.stdout).toContain('# page-break is not set');
             expect(cleared.stdout).toContain('# flag --page-break');
         });
+    });
+});
+
+/** The slide parts of a pptx, read from the zip's (uncompressed) entry names. */
+function slideCount(bytes: Buffer | undefined): number {
+    const names = (bytes ?? Buffer.alloc(0))
+        .toString('latin1')
+        .matchAll(/ppt\/slides\/slide(\d+)\.xml/g);
+    return new Set([...names].map((match) => match[1])).size;
+}
+
+/** The page objects of a PDF: `/Type /Page`, not the `/Type /Pages` tree. */
+function pdfPageCount(bytes: Buffer | undefined): number {
+    return (
+        (bytes ?? Buffer.alloc(0)).toString('latin1').match(/\/Type\s*\/Page(?![A-Za-z])/g)
+            ?.length ?? 0
+    );
+}
+
+describeBuilt('--page-break makes pages (requires `pnpm build`)', () => {
+    const deck = ['--page-size', 'google', '--margin', 'title-only'];
+
+    it('pptx: 2 slides without it, 3 with docs and support, each lane starting one', async () => {
+        const plain = await run([...deck, '-f', 'pptx', '-o', 'r.pptx']);
+        expect(plain.exitCode, plain.stderr).toBe(0);
+        expect(slideCount(plain.out)).toBe(2);
+        const broken = await run([
+            ...deck,
+            '--page-break',
+            'docs,support',
+            '-f',
+            'pptx',
+            '-o',
+            'r.pptx',
+        ]);
+        expect(broken.exitCode, broken.stderr).toBe(0);
+        expect(slideCount(broken.out)).toBe(3);
+        // The one notice counts the forced slides.
+        const notices = broken.stderr.split('\n').filter((line) => line.startsWith('pptx:'));
+        expect(notices).toEqual(['pptx: split into 3 slides to keep labels at 8 pt']);
+    });
+
+    it('pptx: the first lane alone changes nothing', async () => {
+        const plain = await run([...deck, '-f', 'pptx', '-o', 'r.pptx']);
+        const first = await run([...deck, '--page-break', 'plugin', '-f', 'pptx', '-o', 'r.pptx']);
+        expect(slideCount(first.out)).toBe(2);
+        expect(first.out?.equals(plain.out as Buffer)).toBe(true);
+    });
+
+    it('pdf --pages auto: a page for each listed lane that would otherwise share one', async () => {
+        const plain = await run(['--pages', 'auto', '-f', 'pdf', '-o', 'r.pdf']);
+        expect(pdfPageCount(plain.out)).toBe(1);
+        const broken = await run([
+            '--pages',
+            'auto',
+            '--page-break',
+            'docs,support',
+            '-f',
+            'pdf',
+            '-o',
+            'r.pdf',
+        ]);
+        expect(broken.exitCode, broken.stderr).toBe(0);
+        expect(pdfPageCount(broken.out)).toBe(3);
+    });
+
+    it('a config page-break key breaks pages, and the flag `-` clears it', async () => {
+        const config = { config: 'page-break: [docs, support]\n' };
+        const fromConfig = await run([...deck, '-f', 'pptx', '-o', 'r.pptx'], config);
+        expect(slideCount(fromConfig.out)).toBe(3);
+        const cleared = await run(
+            [...deck, '--page-break', '-', '-f', 'pptx', '-o', 'r.pptx'],
+            config,
+        );
+        expect(slideCount(cleared.out)).toBe(2);
     });
 });

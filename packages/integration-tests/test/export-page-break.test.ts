@@ -1,8 +1,8 @@
 // `RenderInputs.pageBreak` at the kernel (specs/paged-export.md D6, m4.s1): the ids
 // are validated once includes have resolved, against the top-level swimlanes and
 // the lanes inside an isolated include region; an unknown id is a PageBreakError
-// that lists the valid ones; and only the paged formats take the option. The ids
-// change no page yet: a valid list draws what no list draws.
+// that lists the valid ones; and only the paged formats take the option. The
+// pages they make are tested in export-page-break-pages.test.ts.
 
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
@@ -66,12 +66,10 @@ describe('RenderInputs.pageBreak', () => {
         }
     });
 
-    it('changes no page yet: the ids are accepted and the bytes are the same', async () => {
+    it('draws what no list draws when only the first lane is listed', async () => {
         const plain = await run('partner-multi.nowline', 'pptx');
-        const broken = await run('partner-multi.nowline', 'pptx', {
-            pageBreak: ['docs', 'support'],
-        });
-        expect(Buffer.from(broken).equals(Buffer.from(plain))).toBe(true);
+        const first = await run('partner-multi.nowline', 'pptx', { pageBreak: ['plugin'] });
+        expect(Buffer.from(first).equals(Buffer.from(plain))).toBe(true);
     });
 
     it('rejects an id the roadmap does not have, listing the swimlane ids', async () => {
