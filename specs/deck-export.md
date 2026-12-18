@@ -1,6 +1,6 @@
 # Deck export
 
-Status: check-in, 2026-12-18 06:35 UTC. m5.s1's slot design is done and waits for your review (C1) before PR 5's all-fixtures build; PRs 1, 2 and 3 are building in their drivers; PR 4 waits for a driver slot. Owner: needed, 2 items to walk.
+Status: check-in, 2026-12-18 06:18 UTC. m5.s1's slot design is done and waits for your review (C1) before PR 5's all-fixtures build; PRs 1, 2 and 3 are building in their drivers; PR 4 waits for a driver slot. Owner: needed, 2 items to walk.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
