@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { resolveExportWidth } from '../preview/option-resolver.js';
 import type { ExportSettings, ResolvedExportOptions } from './export-options.js';
+import type { ExportRead } from './export-problems.js';
 import type { ExportSource } from './export-source.js';
 import {
     buildCliArgs,
@@ -26,6 +27,11 @@ export interface RunExportArgs {
      * The CLI override reads the file from disk instead of this text.
      */
     source: ExportSource;
+    /**
+     * Report the option problems `read` reads: the picker's own before it
+     * opens, then the chosen format's once it is known. Omitted, none is.
+     */
+    reportProblems?: (read: ExportRead) => void;
 }
 
 /**
@@ -41,7 +47,7 @@ export interface RunExportArgs {
  * See `specs/ide.md` § Export to other formats.
  */
 export async function runExportCommand(args: RunExportArgs): Promise<void> {
-    const { sourceUri, settings, options, outputChannel, source } = args;
+    const { sourceUri, settings, options, outputChannel, source, reportProblems } = args;
 
     // Reject a bad width before any prompt, the same way on both export paths.
     try {
@@ -53,8 +59,10 @@ export async function runExportCommand(args: RunExportArgs): Promise<void> {
         return;
     }
 
+    reportProblems?.('picker');
     const target = await pickExportTarget(options.defaultFormat);
     if (!target) return;
+    reportProblems?.({ format: target.format });
 
     const sourceDir = path.dirname(sourceUri.fsPath);
     const sourceBase = path.basename(sourceUri.fsPath, path.extname(sourceUri.fsPath));

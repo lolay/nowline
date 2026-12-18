@@ -29,9 +29,11 @@ import {
     type OptionError,
     type OptionLayer,
     type OptionSource,
+    type PageFormat,
     pageOptionSpecs,
     rcLayer,
     resolveOptions,
+    SPLIT_FORMATS,
     SPLIT_SPEC,
 } from '@nowline/config';
 import type { PageMargin, PageSize, PdfOrientation } from '@nowline/export-core';
@@ -140,11 +142,21 @@ function splitSetting(raw: string | readonly string[] | undefined): string | und
 
 // ---- Resolution -------------------------------------------------------------
 
+/**
+ * Who reads an export option, so a bad value is reported only where it
+ * matters: the listed formats' exports, `all` of them, or `picker` for the
+ * format the Export… command's picker pre-selects (read before any format is
+ * chosen).
+ */
+export type ReadBy = readonly string[] | 'all' | 'picker';
+
 export interface ExportOptionProblem {
     /** One line for the output channel and the warning toast. */
     message: string;
     /** The config file a bad value came from, so the toast can open it. */
     file?: string;
+    /** Whose export reads the option (see {@link ReadBy}). */
+    readBy: ReadBy;
 }
 
 /** The page options of one paged format, as the kernel takes them. */
@@ -255,6 +267,31 @@ const SETTING_NAMES: Readonly<Record<ExportKey, string | undefined>> = {
     split: 'nowline.export.split',
 };
 
+// Each page option is read by its own format's export alone
+// (specs/paged-export.md D1). The font options are read for PNG and PDF, but
+// the formats that load fonts are the CLI's private set, so they are kept
+// as `all` rather than copied here; split follows config's split formats.
+const PDF: PageFormat = 'pdf';
+const PPTX: PageFormat = 'pptx';
+
+/** Whose export reads each option; a key with no entry here fails to compile. */
+const READ_BY: Readonly<Record<ExportKey, ReadBy>> = {
+    pdfPageSize: [PDF],
+    pdfOrientation: [PDF],
+    pdfMargin: [PDF],
+    pdfPages: [PDF],
+    pdfMinTextSize: [PDF],
+    pptxPageSize: [PPTX],
+    pptxMargin: [PPTX],
+    pptxMinTextSize: [PPTX],
+    fontSans: 'all',
+    fontMono: 'all',
+    headless: 'all',
+    useSystemFonts: 'all',
+    format: 'picker',
+    split: SPLIT_FORMATS,
+};
+
 /** An empty string is the setting's "unset", as it is for the CLI's flags. */
 function filled(value: string | undefined): string | undefined {
     return value === '' ? undefined : value;
@@ -313,6 +350,7 @@ function problemFor(
     // The floor's detail completes "Expected ...".
     const floor = error.key === 'pdfMinTextSize' || error.key === 'pptxMinTextSize';
     const problem: ExportOptionProblem = {
+        readBy: READ_BY[error.key],
         message: floor
             ? `Invalid ${name} "${String(error.raw)}". Expected ${error.detail}. Using the built-in default instead.`
             : `Invalid ${name} "${String(error.raw)}"${detail}${accepted}. Using the built-in default instead.`,

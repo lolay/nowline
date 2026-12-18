@@ -15,6 +15,7 @@ import {
     type ResolvedExportOptions,
     resolveExportOptions,
 } from './export/export-options.js';
+import { ExportProblemReporter } from './export/export-problems.js';
 import type { ExportSource } from './export/export-source.js';
 import { exportInProcess, initExportRuntime } from './export/in-process.js';
 import { renderExportBytes, renderSvgForClipboard } from './export/kernel-render.js';
@@ -50,6 +51,9 @@ let exportOutputChannel: vscode.OutputChannel | undefined;
 // Config file problems and the setting-rename warning, each shown once per
 // session (one activation) however often the file is read.
 const configNotices = new NoticeOnce(showConfigNotice);
+// Export option problems: each shown once per config file version, and only
+// to an export (or the Export… picker) that reads the option.
+const exportProblems = new ExportProblemReporter(reportExportProblem);
 // Drives the `nowline.previewMaximized` when-context that swaps the preview
 // tab's expand/collapse title-bar icon. See togglePreviewFullscreen.
 let previewMaximized = false;
@@ -108,6 +112,8 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.commands.registerCommand('nowline.export', (uri?: vscode.Uri) => handleExport(uri)),
         vscode.commands.registerCommand('nowline.newRoadmap', () => runNewRoadmapCommand()),
         rcCache.onDidChange(() => {
+            // A new version of the file: a value still wrong in it shows again.
+            exportProblems.reset();
             previewManager?.refreshAll();
         }),
         vscode.workspace.onDidChangeTextDocument((e) => {
@@ -381,10 +387,15 @@ interface ExportConfig {
  * The export-only options for `sourceUri`: the settings the user set over the
  * config file for it (nothing when `nowline.ignoreConfigFile` is on, which the
  * cache honors), then the kernel's defaults. A value that fails its parser is
- * reported and replaced by the default, the way the preview reports a bad
- * width, and the export still runs.
+ * replaced by the default and the export still runs. It is reported, the way
+ * the preview reports a bad width, for the export's `format` (only the options
+ * that format reads); `'deferred'` leaves that to the caller, for the Export…
+ * command, which learns the format from its picker.
  */
-async function exportConfigFor(sourceUri: vscode.Uri): Promise<ExportConfig> {
+async function exportConfigFor(
+    sourceUri: vscode.Uri,
+    report: { format: string } | 'deferred',
+): Promise<ExportConfig> {
     const settings = readExportSettings();
     const rc = await resolveConfigFor(sourceUri);
     const options = resolveExportOptions({
@@ -393,7 +404,7 @@ async function exportConfigFor(sourceUri: vscode.Uri): Promise<ExportConfig> {
         rcPath: rc.rcPath,
         rcRoot: rc.root,
     });
-    for (const problem of options.problems) reportExportProblem(problem);
+    if (report !== 'deferred') exportProblems.report(options.problems, report);
     return { settings, options };
 }
 
@@ -483,7 +494,7 @@ async function handleSave(
     // the portable FONT_STACK. `body` is ignored.
     void body;
     try {
-        const config = await exportConfigFor(source.sourceUri);
+        const config = await exportConfigFor(source.sourceUri, { format });
         bytes = await renderExportBytes(
             await exportSourceFor(source.sourceUri),
             format,
@@ -512,7 +523,7 @@ async function handleCopySvg(source: NowlinePreview): Promise<void> {
     // The kernel's portable SVG, as Save SVG writes it: the preview's own SVG
     // pins a bundled font a pasted copy cannot resolve.
     try {
-        const config = await exportConfigFor(source.sourceUri);
+        const config = await exportConfigFor(source.sourceUri, { format: 'svg' });
         const svg = await renderSvgForClipboard(
             await exportSourceFor(source.sourceUri),
             config.settings,
@@ -532,7 +543,7 @@ async function handleCopyPngFallback(_body: Uint8Array, source: NowlinePreview):
     // matches "Nowline: Export... → PNG" byte-for-byte (plan s7).
     let pngBytes: Uint8Array;
     try {
-        const config = await exportConfigFor(source.sourceUri);
+        const config = await exportConfigFor(source.sourceUri, { format: 'png' });
         const result = await exportInProcess(
             await exportSourceFor(source.sourceUri),
             'png',
@@ -573,13 +584,15 @@ async function handleExport(uri: vscode.Uri | undefined): Promise<void> {
         return;
     }
     if (!exportOutputChannel) return;
-    const config = await exportConfigFor(target);
+    const config = await exportConfigFor(target, 'deferred');
     await runExportCommand({
         sourceUri: target,
         settings: config.settings,
         options: config.options,
         outputChannel: exportOutputChannel,
         source: await exportSourceFor(target),
+        // The format is picked inside the command, so it reports at that point.
+        reportProblems: (read) => exportProblems.report(config.options.problems, read),
     });
 }
 
