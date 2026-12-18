@@ -114,7 +114,7 @@ Chosen: agerpoint-plan-orchestrate, Opus high (2026-12-18)
 | 1 | [#465](https://github.com/lolay/nowline/pull/465) | `feature/split-notice` | `main` | m1.s1 | `[check]` | merged, `7e8633e` | session_01U87if6tQx4hWtmLaYEUJEK |
 | 2 | [#466](https://github.com/lolay/nowline/pull/466) | `feature/empty-title-no-card` | `main` | m2.s1 | `[check]` | merged, `dd10bde` | session_01U87if7WydNbw2mkSobNVFc |
 | 3 | [#467](https://github.com/lolay/nowline/pull/467) | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | merged, `434932c` | session_01U87if8oy7JcyahEFeNWwdv |
-| 4 | [#468](https://github.com/lolay/nowline/pull/468) | `feature/page-break` | `main` | m4.s1-s2 | `[check]` | - (driver has not reported; GitHub shows ready, CI running on `a9d8e79`) | session_01U87if59RXP62Zy5AUtR5x6 |
+| 4 | [#468](https://github.com/lolay/nowline/pull/468) | `feature/page-break` | `main` | m4.s1-s2 | `[check]` | - | session_01U87if59RXP62Zy5AUtR5x6 |
 | 5 | - | `feature/attribution-position` | `main` (PR 2 merged before it started) | m5.s2-s3 | `[study]` | - | session_01U87if97Wo8dXHDdfFBj8vD |
 | 6 | - | `feature/deck-recipe` | `main`, after 1 to 5 merge | m6.s1 | `[skim]` | - | |
 
