@@ -1,0 +1,47 @@
+# Walk: issue 455, pptx feedback from a Google Slides deck
+
+Source: lolay/nowline#455 (seven asks), evaluated against main at 165fb62
+Order: the four visual asks together (they share one before/after), then the split notice, per-lane pages, docs last (it absorbs the others' outcomes)
+Status: 0 of 7 recorded; next t1
+
+Evidence gathered before the walk (scratch, not committed):
+- Before/after (mockup) of `examples/sizing.nowline` at `--page-size google --margin title-only` under a simulated deck title: today's slide vs. no canvas background (t1), no header card (t2), the attribution moved into the lane-label column with the band dropped (t3), and `--margin 80.1pt,9pt,22pt` (t4). The frame grows about 22 % wider (about 16 % from t3, 5 % from t4). The mockup doesn't narrow the label column, which t2 would also do.
+- Attribution band cost over the 91 corpus renders on a `google` slide: 78 are height-bound at `title-only`; dropping the 35.44 px band grows those by p50 5.7 %, p90 14.1 %, max 21.1 %.
+- Explicit margins: `--margin 80.1pt,9pt,22pt` parses today and grows every corpus render 4.6 to 5.5 % over `title-only`.
+- Split notice: `planPages` (packages/export-core/src/page-plan.ts) emits only the width-limited notice; a clean split is silent, and `tests/paged-tall.nowline` splits into 3 slides while the notice says "labels draw at 3.1 pt".
+- Stale docs seen on the way: `packages/export-pptx/README.md` still says one slide and that shadows, links, icons and logos arrive later; `specs/rendering.md` § Roadmap Header puts the attribution in the header card's corner (it's a bottom-right band).
+
+## t1 Leave the canvas background out (#455 ask 1)
+Kind: decision
+Rec: a render flag, `--background none`, in @nowline/config: the renderer omits the full-canvas rect, so svg and png come out transparent and pptx writes no `p:bg` and no `background` shape (the translator keys both off that rect). Theme colors otherwise unchanged.
+Outcome: pending
+
+## t2 Drop the header card (#455 ask 2)
+Kind: decision
+Rec: `header-position: none`, a third value of the existing roadmap-only style key: no card, label column sized by the lane tabs. Breaks paged-export D6's "a slide taken out alone says which roadmap", by the author's choice. Alternative: a `--no-header` render flag (deck-only, but five surfaces).
+Outcome: pending
+
+## t3 The attribution band shrinks the fit (#455 ask 7)
+Kind: decision
+Rec: a layout option the kernel sets for fixed pages (pdf, pptx): the mark goes to the bottom of the lane-label column when it has room, else today's band. SVG, PNG and content-sized pages keep today's bytes; pptx and pdf hashes move.
+Outcome: pending
+
+## t4 `title-only` side and bottom margins (#455 ask 6)
+Kind: decision
+Rec: decline. The named margin is the template's own body area (its sides align the roadmap with the title text), the reporter's deck theme differs from Simple Light (slide number at 383 pt vs 367 pt), and `--margin 80.1pt,9pt,22pt` already does it. Document it under t7.
+Outcome: pending
+
+## t5 Announce a split (#455 ask 3)
+Kind: decision
+Rec: one notice from `planPages` for pptx and pdf `--pages auto`: `pptx: split into 3 slides to keep labels at 8 pt; --min-text-size 4 keeps one slide`, replacing the contradictory width-limited notice when a split also happens.
+Outcome: pending
+
+## t6 One swimlane per slide (#455 ask 5)
+Kind: decision
+Rec: `--pages swimlane` for pdf and pptx: every top-level swimlane (and isolated include) starts a page, tall ones still break inside, one shared k. `--pages` becomes valid with pptx (`auto` default, `swimlane`). pptx-export.md's End state names this as the deferred multi-slide layout whose trigger is a user ask.
+Outcome: pending
+
+## t7 Document the deck recipe (#455 ask 4)
+Kind: decision
+Rec: accept, in `plugins/nowline/skills/roadmap/references/conversions.md` and `packages/export-pptx/README.md` (fixing its stale lines), with whatever t1 to t6 add.
+Outcome: pending
