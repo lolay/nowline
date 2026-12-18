@@ -139,6 +139,11 @@ Every pptx split, and every PDF `--pages auto` split, prints one notice with the
 
 #### ⬜ s1 - [exec] Split notice in planPages
 
+Preflight (outstanding, check at the run's start):
+- [ ] `make doctor` fails in this cloud environment on `triage not found` (a Homebrew tool); confirm nothing the run uses needs it, or note it as unrelated.
+- [ ] m5.s3's and every PR body's review images need `soffice` (pptx to PNG) and ImageMagick's `montage`; both were present in the planning container. A run container without them installs ImageMagick or links the review gallery, per `AGENTS.md` "Visual changes".
+- [ ] No new hosts or credentials: every step builds and tests offline from the frozen lockfile.
+
 In `packages/export-core/src/page-plan.ts`, `planPages` adds a notice whenever it returns more than one page: `pptx: split into 2 slides to keep labels at 8 pt; --min-text-size 5 keeps one slide` (PDF: `pages`), the value being the single-page label size at k1 rounded down to a whole point; the clause is left out when that value is below 1 pt (the floor's minimum). A width-limited split folds the width notice into the same line (`pptx: split into 16 slides; labels draw at 4.0 pt, below the 8 pt floor, because the roadmap is 2,220 px wide; try a wider --page-size, or --width`) instead of printing two. A single page keeps today's notices exactly. With `--split` pieces, one notice for the whole export, counting every page. Notices go through `onNotice`, so `--strict` doesn't fail on them. Update `specs/paged-export.md` D6 step 3 and 4 with the wording, and `specs/pptx-export.md`'s notice examples. Changelog: `.changelog/feature-split-notice.txt`, `changed`.
 Checks: unit tests in `packages/export-core/test/` for a clean split (`examples/platform-2026.nowline` shape: 2 slides, "keeps one" at 5), a width-limited split (one line, no second notice), a split whose single-page size is under 1 pt (no clause), and a one-page export (unchanged); a CLI integration test that `tests/paged-tall.nowline` at `--page-size google --margin title-only` prints exactly one `pptx:` line naming 3 slides; `make pre-push` green.
 
@@ -210,4 +215,10 @@ Checks: `make pre-push` green; every flag the text names exists in `nowline --he
 
 ## Open questions
 
-None. Every decision was taken in the walk (`specs/handoffs/walk-issue-455-kestrel.md`).
+Every product decision was taken in the walk (`specs/handoffs/walk-issue-455-kestrel.md`). One review point the tiering proposed:
+
+### Q1 Stop for the slot design before the all-fixtures build?
+
+Kind: decision
+Rec: (a) `Review: stop` on m5.s1 (Recommended): the note fixes where the mark lands in every render, with the per-slot corpus counts, and a wrong call costs a second all-fixtures snapshot bump; m1 to m4 keep running while it waits. (b) `Review: checkpoint`: an FYI, the build goes on, and you see the slots first in PR 5's images.
+Outcome: pending
