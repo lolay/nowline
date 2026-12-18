@@ -24,6 +24,7 @@ import { isBreakKey } from './break-values.js';
 import { classifyCalendarDeclaration } from './calendar-declarations.js';
 import { isUnsetProp } from './default-props.js';
 import { isColorReference } from './include-colors.js';
+import { isIgnoredRawStyleProp } from './raw-style.js';
 import { describeNode } from './validator-utils.js';
 import {
     CALENDAR_MODES as CALENDAR_MODE_LIST,
@@ -303,7 +304,9 @@ export function checkPropertyValues(prop: EntityProperty, accept: ValidationAcce
             break;
 
         case 'hide':
-            checkHideValue(prop, accept);
+            // Raw on a milestone, anchor or other non-hide entity the key is
+            // Rule 20's warning alone; the value is checked where it is read.
+            if (!isIgnoredRawStyleProp(prop)) checkHideValue(prop, accept);
             break;
 
         case 'non-working':
@@ -316,7 +319,9 @@ export function checkPropertyValues(prop: EntityProperty, accept: ValidationAcce
             break;
 
         default:
-            if (STYLE_PROP_KEYS.has(key)) {
+            // A raw style key is Rule 20's warning alone (NL.E0804, ignored):
+            // an ignored key's value can't fail the run.
+            if (STYLE_PROP_KEYS.has(key) && !isIgnoredRawStyleProp(prop)) {
                 if (key === 'bg' || key === 'fg' || key === 'text') {
                     if (val && !isColorValue(val)) {
                         acceptTr(accept, 'error', { node: prop, property: 'value' }, 'NL.E0801', {

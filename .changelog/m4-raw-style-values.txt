@@ -1,0 +1,3 @@
+```release-note:fixed
+A raw style key on an entity line that Rule 20 ignores (NL.E0804, a warning) no longer also fails the run over its value: `item a border:wavy`, `item a bg:#12` and `milestone m hide:bogus` now give the warning alone and exit 0, in the root file and in included files. A bad value in a `style` block or on a `default` line is still an error.
+```
