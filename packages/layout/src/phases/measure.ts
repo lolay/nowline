@@ -11,6 +11,7 @@
 
 import type { NowlineFile, ResolveResult } from '@nowline/core';
 import { withDefaultProps } from '@nowline/core/internal';
+import { cellHoldsMark, chooseSlot, type SlotChoice } from '../attribution-slot.js';
 import { cappedPixelsPerDay } from '../canvas-width.js';
 import { propValue } from '../dsl-utils.js';
 import { resolveEntityIcon } from '../entity-icon.js';
@@ -41,7 +42,7 @@ import {
     WAVE_STRIP_HEIGHT_PX,
 } from '../themes/shared.js';
 import { TimeScale } from '../time-scale.js';
-import type { MarkerRowPlacement, PositionedTimelineScale } from '../types.js';
+import type { AttributionPosition, MarkerRowPlacement, PositionedTimelineScale } from '../types.js';
 import {
     buildHeaderTicks,
     buildNonWorkingRuns,
@@ -53,8 +54,15 @@ import type { DateWindow, RoadmapScope } from './date-window.js';
 /** Gap (px) between the header rows and the chart top. */
 const HEADER_ROWS_TO_CHART_GAP_PX = 8;
 
+/** The attribution mark's slot, decided with the header (a card's growth moves the chart). */
+export interface MeasuredAttribution extends SlotChoice {
+    requested: AttributionPosition;
+}
+
 export interface MeasuredRoadmap {
     header: MeasuredHeader;
+    /** Where the mark draws; finalize f16 computes its box. */
+    attribution: MeasuredAttribution;
     /** The node that measured the header; finalize places it (f15). */
     headerNode: HeaderNode;
     /**
@@ -189,6 +197,24 @@ export function measureRoadmap(
             ),
         );
     }
+    // The attribution mark's slot (specs/rendering.md § Attribution). The
+    // header card takes the mark in its corner, and that may grow the card
+    // (it moves the chart), so the choice comes first; a card-less header's
+    // empty cell is tested once its rows are sized, below.
+    const requestedAttribution = headerStyle.attributionPosition;
+    const hasLane =
+        resolved.content.swimlanes.size > 0 ||
+        resolved.content.isolatedRegions.some((region) => region.content.swimlanes.size > 0);
+    const slotInput = {
+        requested: requestedAttribution,
+        hasLane,
+        beside: measuredHeader.position === 'beside',
+        hasCard: measuredHeader.hasCard,
+        chartLeftX: measuredHeader.chartLeftX,
+    };
+    if (measuredHeader.hasCard && chooseSlot(slotInput).slot === 'header') {
+        measuredHeader = headerNode.measure(0, true);
+    }
     const { chartLeftX } = measuredHeader;
 
     // The chart sizes to natural content width (date window × ppd) plus
@@ -320,6 +346,12 @@ export function measureRoadmap(
     const headerRowsHeight = pillRowHeight + tickPanelHeight + waveStripHeight + markerRowHeight;
     const timelineHeightBudget = headerRowsHeight + HEADER_ROWS_TO_CHART_GAP_PX;
     const timelineY = headerRowsTimelineY(measuredHeader, headerRowsHeight);
+    // A card-less header's empty top-left cell takes the mark when the rows
+    // end low enough for it (finalize may grow the rows, never shrink them).
+    const attributionChoice = chooseSlot({
+        ...slotInput,
+        cellRoom: !measuredHeader.hasCard && cellHoldsMark(timelineY + headerRowsHeight),
+    });
     const tickPanelY = timelineY + pillRowHeight;
     const waveStripY = tickPanelY + tickPanelHeight;
     const markerRowY = waveStripY + waveStripHeight;
@@ -352,6 +384,7 @@ export function measureRoadmap(
 
     return {
         header: measuredHeader,
+        attribution: { requested: requestedAttribution, ...attributionChoice },
         headerNode,
         axis: { originX, ppd, naturalWidth, scale: timeScale, shiftX },
         naturalChartRightX,

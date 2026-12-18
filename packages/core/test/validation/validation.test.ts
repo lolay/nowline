@@ -417,6 +417,37 @@ swimlane s
         expect(hasError(errorMessages(r.diagnostics), /timeline-position|sideways/i)).toBe(true);
     });
 
+    it('Rule 19: attribution-position auto/swimlane/header/bottom are accepted', async () => {
+        for (const value of ['auto', 'swimlane', 'header', 'bottom']) {
+            const r = await parse(
+                `config\ndefault roadmap attribution-position:${value}\nroadmap r\nswimlane s\n  item x duration:1w\n`,
+            );
+            expect(errorMessages(r.diagnostics), value).toEqual([]);
+            expect(warningMessages(r.diagnostics), value).toEqual([]);
+        }
+    });
+
+    it('Rule 19: attribution-position has no none, and any other value is exactly one error', async () => {
+        for (const value of ['none', 'top']) {
+            const r = await parse(
+                `config\ndefault roadmap attribution-position:${value}\nroadmap r\nswimlane s\n  item x duration:1w\n`,
+            );
+            expect(errorMessages(r.diagnostics), value).toEqual([
+                `Invalid value "${value}" for "attribution-position". Allowed: auto, swimlane, header, bottom.`,
+            ]);
+        }
+    });
+
+    it('Rule 20: raw attribution-position on roadmap declaration is a warning', async () => {
+        const r = await parse(
+            `roadmap r attribution-position:header\nswimlane s\n  item x duration:1w\n`,
+        );
+        expect(
+            hasError(warningMessages(r.diagnostics), /Raw style property "attribution-position"/i),
+        ).toBe(true);
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+    });
+
     it('Rule 18: minor-grid true/false are accepted', async () => {
         for (const value of ['true', 'false']) {
             const r = await parse(
@@ -2295,6 +2326,8 @@ describe('NL.W0703: roadmap-only style key on another default', () => {
         ['group', 'header-height:lg'],
         ['milestone', 'timeline-position:both'],
         ['swimlane', 'header-position:above'],
+        ['item', 'attribution-position:bottom'],
+        ['anchor', 'attribution-position:swimlane'],
     ])('warns on default %s %s', async (entity, prop) => {
         const key = prop.split(':')[0];
         const r = await parse(`config\ndefault ${entity} ${prop}\n${body}`);
@@ -2317,7 +2350,7 @@ describe('NL.W0703: roadmap-only style key on another default', () => {
 
     it('stays clean on default roadmap', async () => {
         const r = await parse(
-            `config\ndefault roadmap minor-grid:true non-working:show header-height:lg header-position:above timeline-position:both\n${body}`,
+            `config\ndefault roadmap minor-grid:true non-working:show header-height:lg header-position:above timeline-position:both attribution-position:swimlane\n${body}`,
         );
         expect(errorMessages(r.diagnostics)).toEqual([]);
         expect(warningMessages(r.diagnostics)).toEqual([]);

@@ -30,7 +30,7 @@ import type {
     E0303Args,
     E0304Args,
 } from './include-message-types.js';
-import type { W0703Args } from './style-message-types.js';
+import type { I1009Args, W0703Args } from './style-message-types.js';
 import type {
     E0202Args,
     E1100Args,
@@ -160,6 +160,16 @@ function namesAndText(names: string[]): string {
     const rest = names.length - shown.length;
     if (rest > 0) return `${shown.join(', ')} and ${rest} more`;
     return `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`;
+}
+
+// `page 2`, `pages 2 and 5`, `pages 2, 5 and 7`.
+function pagesText(pages: readonly number[]): string {
+    const nums = pages.map(String);
+    const list =
+        nums.length <= 1
+            ? nums.join('')
+            : `${nums.slice(0, -1).join(', ')} and ${nums[nums.length - 1]}`;
+    return `${nums.length === 1 ? 'page' : 'pages'} ${list}`;
 }
 
 // "a", "a and b", "a, b and c".
@@ -615,4 +625,10 @@ export const messages = {
         `Milestone "${a.name}" (${a.date}) is overrun: wave "${a.wave}" ends ${a.end}.`,
     'NL.I1008': (a: I1008Args) =>
         `Item "${a.name}" is pinned to ${a.pin} (${a.key}:), a non-working day; it starts on ${a.start}.`,
+    'NL.I1009': (a: I1009Args) =>
+        a.slot === 'header'
+            ? `attribution-position: header has no room: the roadmap has no header card and the top-left corner is too small; the "Powered by nowline" mark draws at the bottom instead.`
+            : a.pages
+              ? `attribution-position: swimlane has no room in the last swimlane on ${pagesText(a.pages)}; the "Powered by nowline" mark draws at the bottom of every page.`
+              : `attribution-position: swimlane has no room under the last swimlane's tab; the "Powered by nowline" mark draws at the bottom instead.`,
 };

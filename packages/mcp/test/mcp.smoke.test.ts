@@ -1796,8 +1796,9 @@ for (const era of ERAS) {
                 const points = await exportBytes({ format: 'pdf', pdf: { margin: 72 } });
                 expect(inch.equals(points)).toBe(true);
                 // The small roadmap fits inside 1in margins unscaled, so a margin
-                // wide enough to shrink it shows the argument took effect.
-                const wide = await exportBytes({ format: 'pdf', pdf: { margin: '3in' } });
+                // wide enough to shrink it shows the argument took effect. (3in no
+                // longer shrinks it: the mark left its 23 px band, so it is shorter.)
+                const wide = await exportBytes({ format: 'pdf', pdf: { margin: '3.5in' } });
                 expect(wide.equals(await exportBytes({ format: 'pdf' }))).toBe(false);
             });
 

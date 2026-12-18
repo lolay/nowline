@@ -1,3 +1,4 @@
+export { ATTRIBUTION_BAND_EXTRA_PX, ATTRIBUTION_BAND_PX } from './attribution-slot.js';
 export type { CalendarConfig, CalendarMode } from './calendar.js';
 export { type ResolvedCalendar, resolveWorkingCalendar } from './calendar-resolver.js';
 export {
@@ -199,6 +200,7 @@ export {
     LEVEL_PREFERENCE_FILL,
     PAGE_TAB_GAP_PX,
     PAGE_TAB_TOP_PX,
+    type PageAttribution,
     type PageBands,
     type PagePlan,
     type PageSlice,

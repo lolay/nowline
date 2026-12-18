@@ -319,6 +319,11 @@ export function collectLayoutInsights(
         collectWaveInsightData(layout.waveSolve, layout.waves ?? [], layout.milestones, data);
     }
 
+    // The mark's fallback describes the render, not the roadmap: a cut model
+    // keeps the uncut insights but draws its own mark.
+    const fallback = layout.attribution?.fallback;
+    if (fallback) data.push(insightData('NL.I1009', 'info', { slot: fallback.from }));
+
     if (context.today) {
         const today = context.today;
         // A windowed model reads the uncut axis: a now-line the window

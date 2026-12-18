@@ -411,6 +411,7 @@ const HIDDEN_MESSAGE_CODES = [
     'NL.I1006',
     'NL.I1007',
     'NL.I1008',
+    'NL.I1009',
 ];
 const hiddenDiagnosticText = {
     name: 'hidden-diagnostic-text',

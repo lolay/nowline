@@ -57,8 +57,10 @@ async function measureAndLayout(
 ): Promise<{ node: HeaderNode; measured: MeasuredHeader; model: PositionedRoadmap }> {
     const { file, resolved } = await parseAndResolve(src);
     const node = headerNodeFor(file, resolved, logo);
-    const measured = node.measure();
     const model = layoutRoadmap(file, resolved, { today: TODAY, logo });
+    // The card carries the attribution mark when the layout chose the `header`
+    // slot (above mode under `auto`): measure it the way the layout did.
+    const measured = node.measure(0, model.attribution.slot === 'header');
     return { node, measured, model };
 }
 

@@ -20,6 +20,14 @@ export type HeaderPosition = 'beside' | 'above';
 //   - `both` — strips at both ends; tall canvases stay readable from
 //     either edge of the viewport
 export type TimelinePosition = 'top' | 'bottom' | 'both';
+/**
+ * Where the "Powered by nowline" mark draws (roadmap-only `attribution-position`,
+ * specs/rendering.md § Attribution). `auto` takes the first slot with room:
+ * `swimlane`, then `header`, then `bottom`.
+ */
+export type AttributionPosition = 'auto' | 'swimlane' | 'header' | 'bottom';
+/** The slot the mark ended up in (`auto` is never one). */
+export type AttributionSlot = Exclude<AttributionPosition, 'auto'>;
 export type StatusKind = 'planned' | 'in-progress' | 'done' | 'at-risk' | 'blocked' | 'neutral';
 /**
  * Which hatch stroke marks background work on a fill (specs/waves.md §9.3):
@@ -68,6 +76,8 @@ export interface ResolvedStyle {
     capacityIcon: string;
     timelinePosition: TimelinePosition;
     minorGrid: boolean;
+    /** Roadmap-only, from `default roadmap attribution-position:`. Default `auto`. */
+    attributionPosition: AttributionPosition;
     /**
      * How a calendar's non-working days are drawn (roadmap-only, from
      * `default roadmap non-working:`). Default `'hide'`; a surface option
@@ -176,7 +186,11 @@ export interface PositionedHeader {
      */
     icon?: EntityIcon;
     style: ResolvedStyle;
-    // Attribution mark (Nowline wordmark + link) lives in the top-right.
+    /**
+     * The "Powered by nowline" mark's box, where the model draws it: in the
+     * last swimlane's label column, in the header, or in the band under the
+     * content (`PositionedRoadmap.attribution.slot`).
+     */
     attributionBox: BoundingBox;
 }
 
@@ -1563,6 +1577,24 @@ export interface PositionedWaveLegend {
     entries: WaveLegendEntry[];
 }
 
+/**
+ * The attribution mark's slot (specs/layout-phases.md f16). `fallback` is set
+ * when an explicit `swimlane` or `header` had no room and the mark drew in the
+ * `bottom` band instead (NL.I1009); `from` names the slot that had none.
+ */
+export interface PositionedAttribution {
+    /** The style key's value. */
+    requested: AttributionPosition;
+    /** Where the mark draws. */
+    slot: AttributionSlot;
+    fallback?: { from: 'swimlane' | 'header' };
+    /**
+     * The band slot's box (under the content), whichever slot was chosen: a
+     * paged export that finds no room on some page draws every page's mark here.
+     */
+    bottomBox: BoundingBox;
+}
+
 // Top-level result handed to the renderer.
 export interface PositionedRoadmap {
     width: number;
@@ -1585,6 +1617,8 @@ export interface PositionedRoadmap {
     edges: PositionedDependencyEdge[];
     footnotes: PositionedFootnoteArea;
     includes: PositionedIncludeRegion[];
+    /** Where the attribution mark draws and why (`header.attributionBox` is its box). */
+    attribution: PositionedAttribution;
     // Frame (chart area) in chart-space. Useful for renderer overlays.
     chartBox: BoundingBox;
     /**

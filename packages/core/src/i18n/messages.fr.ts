@@ -29,7 +29,7 @@ import type {
     E0304Args,
 } from './include-message-types.js';
 import type { MessageBundle } from './index.js';
-import type { W0703Args } from './style-message-types.js';
+import type { I1009Args, W0703Args } from './style-message-types.js';
 import type {
     E0202Args,
     E1100Args,
@@ -162,6 +162,16 @@ function namesAndText(names: string[]): string {
     const rest = names.length - shown.length;
     if (rest > 0) return `${shown.join(', ')} et ${rest} autre${rest > 1 ? 's' : ''}`;
     return `${shown.slice(0, -1).join(', ')} et ${shown[shown.length - 1]}`;
+}
+
+// `page 2`, `pages 2 et 5`, `pages 2, 5 et 7`.
+function pagesText(pages: readonly number[]): string {
+    const nums = pages.map(String);
+    const list =
+        nums.length <= 1
+            ? nums.join('')
+            : `${nums.slice(0, -1).join(', ')} et ${nums[nums.length - 1]}`;
+    return `${nums.length === 1 ? 'page' : 'pages'} ${list}`;
 }
 
 // « a », « a et b », « a, b et c ».
@@ -616,4 +626,10 @@ export const messages: MessageBundle = {
         `Le jalon ${q(a.name)} (${a.date}) est dépassé\u00A0: la vague ${q(a.wave)} se termine le ${a.end}.`,
     'NL.I1008': (a: I1008Args) =>
         `L'élément ${q(a.name)} est épinglé à ${a.pin} (${a.key}:), un jour non ouvré\u00A0; il démarre le ${a.start}.`,
+    'NL.I1009': (a: I1009Args) =>
+        a.slot === 'header'
+            ? `attribution-position\u00A0: header n'a pas de place\u00A0: la roadmap n'a pas de carte d'en-tête et le coin supérieur gauche est trop petit\u00A0; la marque ${q('Powered by nowline')} est dessinée en bas à la place.`
+            : a.pages
+              ? `attribution-position\u00A0: swimlane n'a pas de place dans la dernière swimlane ${a.pages.length === 1 ? 'de la' : 'des'} ${pagesText(a.pages)}\u00A0; la marque ${q('Powered by nowline')} est dessinée en bas de chaque page.`
+              : `attribution-position\u00A0: swimlane n'a pas de place sous l'onglet de la dernière swimlane\u00A0; la marque ${q('Powered by nowline')} est dessinée en bas à la place.`,
 };

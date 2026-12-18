@@ -45,6 +45,16 @@ describe('printNowlineFile: roadmap style keys', () => {
         expect(keys).toEqual(['header-position', 'timeline-position', 'minor-grid', 'non-working']);
     });
 
+    it('prints attribution-position with the roadmap style keys, ahead of non-working', async () => {
+        const out = await canonical(
+            `config\ndefault roadmap non-working:show attribution-position:header minor-grid:true\n${roadmap}`,
+        );
+        const line = out.split('\n').find((l) => l.includes('default roadmap')) ?? '';
+        const keys = [...line.matchAll(/([\w-]+):/g)].map((m) => m[1]);
+        expect(keys).toEqual(['minor-grid', 'attribution-position', 'non-working']);
+        expect(await canonical(out)).toBe(out);
+    });
+
     it('round-trips the key', async () => {
         const once = await canonical(`config\ndefault roadmap non-working:show\n${roadmap}`);
         expect(once).toContain('default roadmap non-working:show');

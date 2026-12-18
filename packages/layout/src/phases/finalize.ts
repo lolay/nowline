@@ -15,6 +15,16 @@
 // fails.
 
 import type { NowlineFile, ResolveResult } from '@nowline/core';
+import {
+    bottomMarkBox,
+    cardMarkBox,
+    cellMarkBox,
+    laneMarkBox,
+    laneMarkClearsTab,
+    lastLeafLane,
+    positionedAttribution,
+    type SlotChoice,
+} from '../attribution-slot.js';
 import { AxisColumns } from '../axis-columns.js';
 import { daysBetween } from '../calendar.js';
 import {
@@ -23,6 +33,7 @@ import {
     translateSwimlaneY,
     translateTrackChildY,
 } from '../chart-translation.js';
+import { HEADER_CARD_PADDING_BOTTOM, HEADER_CARD_PADDING_X } from '../header-card-geometry.js';
 import { localeStrings } from '../i18n.js';
 import type { LayoutOptions, LayoutResult } from '../layout.js';
 import type { LayoutContext } from '../layout-context.js';
@@ -57,18 +68,13 @@ import { buildNowline } from '../nodes/nowline-node.js';
 import { regionMarkerCanvasRightX } from '../nodes/region-markers.js';
 import { type BuiltWaves, buildWaveLegend, buildWaves } from '../nodes/wave-node.js';
 import { estimateTextWidth } from '../text-measure.js';
-import {
-    ATTRIBUTION_GLYPH_HEIGHT,
-    ATTRIBUTION_GLYPH_WIDTH,
-    GUTTER_PX,
-    NOW_PILL_HEIGHT_PX,
-    WAVE_LEGEND_GAP_PX,
-} from '../themes/shared.js';
+import { GUTTER_PX, NOW_PILL_HEIGHT_PX, WAVE_LEGEND_GAP_PX } from '../themes/shared.js';
 import { TimeScale } from '../time-scale.js';
 import type {
     BoundingBox,
     MarkerRowPlacement,
     PositionedAnchor,
+    PositionedAttribution,
     PositionedDependencyEdge,
     PositionedFootnoteArea,
     PositionedMilestone,
@@ -153,7 +159,8 @@ export interface ModelDraft {
     footnotes?: PositionedFootnoteArea;
     header?: PositionedHeaderParts;
     attributionBox?: BoundingBox;
-    /** The canvas height, below the attribution mark. */
+    attribution?: PositionedAttribution;
+    /** The canvas height: below the attribution mark in the bottom band, else a gutter under the content. */
     height?: number;
 }
 
@@ -1209,17 +1216,19 @@ function header(fx: FinalizeContext): boolean {
 }
 
 /**
- * f16 (was P20): the attribution wordmark and the canvas height. The
- * canvas grows by GUTTER_PX + glyph height + GUTTER_PX so the wordmark
- * sits in a clean bottom margin below all content (last lane, footnote
- * panel or region). Today only the bottom-right slot fires, but the
- * priority order is bottom-right → upper-right → bottom-left — when
- * content density makes bottom-right disruptive in some future case, fall
- * back to upper-right (above the timeline) and then bottom-left (under
- * the header card in beside mode).
+ * f16 (was P20): the attribution mark's box and the canvas height. The
+ * slot was decided in measure (`attribution-position`, specs/rendering.md
+ * § Attribution); this computes its box from the placed lanes and header:
+ * `swimlane` is the bottom-left of the last leaf lane's label column,
+ * `header` the card's bottom-right (or the card-less header's empty
+ * top-left cell), `bottom` the band under the content. The canvas grows by
+ * the band only for `bottom`; any other slot keeps a `GUTTER_PX` tail so
+ * the content's last stroke does not touch the edge.
  */
 function attribution(fx: FinalizeContext): boolean {
     const footnotes = need(fx.draft.footnotes, 'the footnote panel');
+    const header = need(fx.draft.header, 'the header');
+    const measured = fx.measured.attribution;
     const chartRightX = fx.canvas.final;
     // When there are no footnotes, the panel box still carries a 16 px
     // top-of-panel offset; that's a placeholder for the footnote header
@@ -1228,14 +1237,47 @@ function attribution(fx: FinalizeContext): boolean {
     // `GUTTER_PX + glyphHeight + GUTTER_PX`.
     const contentBottomY =
         footnotes.entries.length > 0 ? footnotes.box.y + footnotes.box.height : fx.chartY.bottom;
-    const attributionBox: BoundingBox = {
-        x: chartRightX - GUTTER_PX - ATTRIBUTION_GLYPH_WIDTH,
-        y: contentBottomY + GUTTER_PX,
-        width: ATTRIBUTION_GLYPH_WIDTH,
-        height: ATTRIBUTION_GLYPH_HEIGHT,
+    const bottomBox = bottomMarkBox(chartRightX, contentBottomY);
+
+    let choice: SlotChoice = {
+        slot: measured.slot,
+        ...(measured.fallback ? { fallback: measured.fallback } : {}),
     };
-    fx.draft.attributionBox = attributionBox;
-    fx.draft.height = attributionBox.y + attributionBox.height + GUTTER_PX;
+    let box = bottomBox;
+    if (choice.slot === 'swimlane') {
+        // The measure phase checked the label column; a lane's floor height
+        // always clears its tab. Guard anyway: no room draws at the bottom.
+        const lane = lastLeafLane(fx.chart.swimlanes, fx.chart.includes);
+        const laneBox = lane ? laneMarkBox(lane.box) : undefined;
+        if (lane && laneBox && laneMarkClearsTab(lane, laneBox)) {
+            box = laneBox;
+        } else {
+            choice = {
+                slot: 'bottom',
+                ...(measured.requested === 'swimlane' ? { fallback: { from: 'swimlane' } } : {}),
+            };
+        }
+    } else if (choice.slot === 'header') {
+        box =
+            header.cardBox.width > 0
+                ? cardMarkBox(
+                      {
+                          x: header.box.x + header.cardBox.x,
+                          y: header.box.y + header.cardBox.y,
+                          width: header.cardBox.width,
+                          height: header.cardBox.height,
+                      },
+                      HEADER_CARD_PADDING_X,
+                      HEADER_CARD_PADDING_BOTTOM,
+                  )
+                : cellMarkBox(fx.headerRowsBottom());
+    }
+    fx.draft.attributionBox = box;
+    fx.draft.attribution = positionedAttribution(measured.requested, choice, bottomBox);
+    fx.draft.height =
+        choice.slot === 'bottom'
+            ? bottomBox.y + bottomBox.height + GUTTER_PX
+            : contentBottomY + GUTTER_PX;
     return true;
 }
 
@@ -1365,7 +1407,7 @@ export const FINALIZE_STEPS: readonly FinalizeStep[] = [
     },
     {
         name: 'attribution',
-        reads: ['footnotes', 'chartBottom', 'canvas'],
+        reads: ['footnotes', 'chartBottom', 'canvas', 'header', 'laneY', 'rowsBottom'],
         writes: ['attribution'],
         run: attribution,
     },
@@ -1400,6 +1442,7 @@ function assembleModel(fx: FinalizeContext): PositionedRoadmap {
             ...need(draft.header, 'the header'),
             attributionBox: need(draft.attributionBox, 'the attribution box'),
         },
+        attribution: need(draft.attribution, 'the attribution slot'),
         timeline: fx.measured.timeline,
         nowline: need(draft.nowline, 'the now-line'),
         swimlanes,

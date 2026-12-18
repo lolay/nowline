@@ -288,10 +288,12 @@ describeBuilt('--min-text-size (requires `pnpm build`)', () => {
         expect(slideCount(unit.bytes as Buffer)).toBe(slideCount(bare.bytes as Buffer));
     });
 
+    // 3 pt keeps this one page; the default 6 pt takes two (4 pt took two as well
+    // once the attribution mark left its band, which made the page shorter).
     it('a lower PDF floor with --pages auto gives fewer pages', async () => {
         const base = await render([PAGED_TALL, ...NOW, '-f', 'pdf', '--pages', 'auto'], 'a.pdf');
         const lowered = await render(
-            [PAGED_TALL, ...NOW, '-f', 'pdf', '--pages', 'auto', '--min-text-size', '4'],
+            [PAGED_TALL, ...NOW, '-f', 'pdf', '--pages', 'auto', '--min-text-size', '3'],
             'b.pdf',
         );
         expect(base.exitCode, base.stderr).toBe(0);
@@ -415,7 +417,7 @@ describeBuilt('footnotes across slides (requires `pnpm build`)', () => {
     const FOOTNOTE_RUNS = path.join(repoRoot, 'tests', 'footnote-runs.nowline');
     const PLATFORM = path.join(examplesDir, 'platform-2026.nowline');
 
-    it('flows footnote-runs entries 1-7 onto slide 2 and 8-13 onto slide 3, at the same text size', async () => {
+    it('flows footnote-runs entries 1-8 onto slide 2 and 9-13 onto slide 3, at the same text size', async () => {
         const r = await render(
             [FOOTNOTE_RUNS, ...PPTX_NOW, '-f', 'pptx', '--margin', 'title-and-content'],
             'deck.pptx',
@@ -425,27 +427,28 @@ describeBuilt('footnotes across slides (requires `pnpm build`)', () => {
         expect(slides).toHaveLength(3);
         expect(footnotesPerSlide(slides)).toEqual([
             [],
-            [1, 2, 3, 4, 5, 6, 7],
-            [8, 9, 10, 11, 12, 13],
+            [1, 2, 3, 4, 5, 6, 7, 8],
+            [9, 10, 11, 12, 13],
         ]);
         // Footnotes place entries after the scale is chosen; they never move the text size.
         expect(labelSizePt(slides)).toBe(8.33);
     });
 
-    it('keeps platform-2026 at 4 slides and its text size', async () => {
+    it('keeps platform-2026 at 3 slides and its text size', async () => {
         const r = await render(
             [PLATFORM, ...PPTX_NOW, '-f', 'pptx', '--margin', 'title-and-content'],
             'deck.pptx',
         );
         expect(r.exitCode, r.stderr).toBe(0);
         const slides = slideTexts(r.bytes as Buffer);
-        expect(slides).toHaveLength(4);
-        // Measured on the commit before the flow (8.25 pt, 4 slides).
-        expect(labelSizePt(slides)).toBe(8.25);
-        // At that size footnote 1 does not fit beside the last lane slide, so both stay on slide 4.
+        // Four slides (8.25 pt) before the attribution mark left its 23 px band;
+        // the lanes then fit three at 8.08 pt, the floor's 8 pt a little above.
+        expect(slides).toHaveLength(3);
+        expect(labelSizePt(slides)).toBe(8.08);
+        // At that size footnote 1 does not fit beside the last lane slide, so both stay on slide 3.
         const titles = slides.map((xml) =>
             ['Vendor dependency', 'Team capacity risk'].filter((t) => xml.includes(t)),
         );
-        expect(titles).toEqual([[], [], [], ['Vendor dependency', 'Team capacity risk']]);
+        expect(titles).toEqual([[], [], ['Vendor dependency', 'Team capacity risk']]);
     });
 });

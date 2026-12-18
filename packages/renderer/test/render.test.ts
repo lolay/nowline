@@ -7,11 +7,12 @@ import {
     grayscaleTheme,
     HEADER_HEIGHT_PX,
     lightTheme,
+    paginate,
     timelineTickLabelBaselineOffsetPx,
     WAVE_STRIP_LABEL_PAD_PX,
 } from '@nowline/layout';
 import { describe, expect, it } from 'vitest';
-import { renderSvg } from '../src/index.js';
+import { renderPageSvgs, renderSvg } from '../src/index.js';
 import { renderCapacitySuffix } from '../src/svg/item.js';
 import { parseFilesToModel, parseToModel } from './helpers.js';
 
@@ -119,6 +120,62 @@ swimlane a "A"
             assetResolver: async () => ({ bytes: pngBytes, mime: 'image/png' }),
         });
         expect(svg).toContain('data:image/png;base64');
+    });
+
+    describe('attribution-position', () => {
+        const withSlot = (slot: string): string =>
+            BASIC_DSL.replace(
+                'roadmap r1',
+                `config\ndefault roadmap attribution-position:${slot}\n\nroadmap r1`,
+            );
+        const markAt = (svg: string): string =>
+            /translate\(([\d.]+ [\d.]+)\) scale\(0\.22\)/.exec(svg)?.[1] ?? '';
+
+        it('draws the mark at the box layout chose, whichever slot', async () => {
+            for (const slot of ['auto', 'swimlane', 'header', 'bottom']) {
+                const model = await parseToModel(withSlot(slot));
+                const svg = await renderSvg(model);
+                const { x, y } = model.header.attributionBox;
+                expect(markAt(svg), slot).toBe(`${Number(x.toFixed(2))} ${Number(y.toFixed(2))}`);
+            }
+        });
+
+        it('the swimlane slot costs no band: the canvas is 23.44 px shorter than bottom', async () => {
+            const lane = await parseToModel(withSlot('swimlane'));
+            const bottom = await parseToModel(withSlot('bottom'));
+            expect(lane.attribution.slot).toBe('swimlane');
+            expect(bottom.height - lane.height).toBeCloseTo(23.44, 9);
+        });
+
+        it('a paged export draws the mark in the last lane of each page, with no band', async () => {
+            const lanes = Array.from(
+                { length: 6 },
+                (_, i) => `swimlane l${i} "Lane ${i}"\n  item i${i} "Item ${i}" duration:2w`,
+            ).join('\n');
+            const model = await parseToModel(
+                `nowline v1\n\nroadmap r "R" author:"A" start:2026-01-05\n\n${lanes}\n`,
+            );
+            const plan = paginate(model, { pageHeightPx: 300 });
+            expect(plan.pages.length).toBeGreaterThan(1);
+            const svgs = await renderPageSvgs(model, plan);
+            svgs.forEach((svg, i) => {
+                const page = plan.pages[i];
+                if (page.attribution?.kind !== 'lane') throw new Error('expected a lane mark');
+                const { x, y } = page.attribution.box;
+                expect(markAt(svg), `page ${i + 1}`).toBe(
+                    `${Number(x.toFixed(2))} ${Number(y.toFixed(2))}`,
+                );
+                // No band: the page ends one gutter under its content.
+                const height = Number(/viewBox="0 0 [\d.]+ ([\d.]+)"/.exec(svg)?.[1]);
+                expect(height).toBeCloseTo(
+                    plan.laneTop +
+                        page.inset +
+                        (page.y1 - page.y0) +
+                        (model.height - plan.laneBottom),
+                    6,
+                );
+            });
+        });
     });
 
     it('ships the Nowline attribution mark', async () => {
