@@ -179,8 +179,8 @@ Note:
 ### C5 The run is past its budget
 Kind: decision
 Rec: (a) accept the overrun (~$83 against ~$55: the root's six-hour restart gaps and long-lived context took $32, PR 11's split chain $16) and finish the close, which spends only the closing PR's driver, about $1 (b) stop here: the root opens no closing PR and the Owner merges the run branch's record by hand
-Outcome: pending
-Note:
+Outcome: decided: (a) accept the overrun and finish the close
+Note: Answer: "a".
 
 ### C6 Confirm the drivers' and the root's calls as a set
 Kind: decision
