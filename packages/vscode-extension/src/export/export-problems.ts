@@ -25,22 +25,15 @@ export function problemsFor(
 /**
  * Shows each problem once per config file version, however many exports read
  * it and in whatever format: {@link reset} when the config file changes lets
- * one that is still wrong show again. A problem that is no longer among the
- * resolved ones (the user fixed the value) is forgotten, so breaking it again,
- * in a setting too, shows it again.
+ * one that is still wrong show again.
  */
 export class ExportProblemReporter {
     private readonly shown = new Set<string>();
 
     constructor(private readonly show: (problem: ExportOptionProblem) => void) {}
 
-    /**
-     * Show the not yet shown problems among `problems` (all of the resolved
-     * ones, not only the ones `read` reads) that `read` reads.
-     */
+    /** Show the not yet shown problems among `problems` that `read` reads. */
     report(problems: readonly ExportOptionProblem[], read: ExportRead): void {
-        const current = new Set(problems.map(keyOf));
-        for (const key of this.shown) if (!current.has(key)) this.shown.delete(key);
         for (const problem of problemsFor(problems, read)) {
             const key = keyOf(problem);
             if (this.shown.has(key)) continue;

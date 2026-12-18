@@ -97,17 +97,14 @@ describe('ExportProblemReporter', () => {
         expect(show).toHaveBeenCalledTimes(2);
     });
 
-    it('shows a value again once it was fixed and then broken again', () => {
+    it('keeps what one config file showed when a roadmap under another is exported', () => {
         const show = vi.fn();
         const reporter = new ExportProblemReporter(show);
-        const bad = resolveExportOptions({
-            settings: { ...UNSET, pdfPageSize: 'a7' },
-            rc: {},
-        }).problems;
-        reporter.report(bad, { format: 'pdf' });
-        reporter.report([], { format: 'svg' });
-        reporter.report(bad, { format: 'pdf' });
-        expect(show).toHaveBeenCalledTimes(2);
+        const a = problemsOf({ pdf: { margin: 'wide' } });
+        reporter.report(a, { format: 'pdf' });
+        reporter.report([], { format: 'pdf' });
+        reporter.report(a, { format: 'pdf' });
+        expect(show).toHaveBeenCalledTimes(1);
     });
 
     it('shows each distinct problem, and a problem of a setting beside one of the file', () => {
