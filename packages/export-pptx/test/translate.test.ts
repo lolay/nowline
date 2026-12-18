@@ -63,6 +63,19 @@ describe('background', () => {
         expect(r.xml).toContain('<a:alpha val="50196"/>');
     });
 
+    it('takes no background from a canvas-sized rect that is not the first drawn element', () => {
+        const r = run(
+            '<defs/><g data-layer="timeline"><rect x="3" y="3" width="4" height="4" fill="#000"/></g><rect fill="#f8fafc" height="100" width="200" x="0" y="0"/>',
+        );
+        expect(r.background).toBeUndefined();
+        expect(attr(r.xml, 'name')).not.toContain('background');
+    });
+
+    it('looks past <defs> for the background', () => {
+        const r = run('<defs/><rect fill="#f8fafc" height="100" width="200" x="0" y="0"/>');
+        expect(r.background).toBe('F8FAFC');
+    });
+
     it('has no background when the covering rect has no fill', () => {
         const r = run('<rect fill="none" stroke="#000" height="100" width="200" x="0" y="0"/>');
         expect(r.background).toBeUndefined();

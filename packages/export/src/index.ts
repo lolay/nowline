@@ -15,6 +15,10 @@
 // §3.3); `exportStaged` exports a roadmap a caller already staged.
 
 import {
+    checkBackgroundFormat,
+    describeBackgroundViolation,
+} from '@nowline/config/background-rules';
+import {
     checkWindowDates,
     checkWindowFormat,
     describeWindowViolation,
@@ -253,6 +257,14 @@ function assertWindowFormat(
     }
 }
 
+/** `background: none` is for the formats that can show another background through the drawing. */
+function assertBackgroundFormat(format: ExportFormat, inputs: RenderInputs): void {
+    const violation = checkBackgroundFormat(inputs.background, format);
+    if (violation) {
+        throw new TypeError(`@nowline/export: ${describeBackgroundViolation(violation)}`);
+    }
+}
+
 function utcDayMs(date: Date): number {
     return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 }
@@ -383,6 +395,13 @@ export interface RenderInputs {
     split?: readonly Date[];
     /** Drop `<a>` links from the rendered SVG. */
     noLinks?: boolean;
+    /**
+     * The canvas background: `theme` (the default) paints the theme's page
+     * color, `none` leaves it out (svg and png come out transparent, pptx
+     * writes no slide background). Only svg, png and pptx take `none`
+     * ({@link BACKGROUND_FORMATS} in `@nowline/config`); the others throw.
+     */
+    background?: 'theme' | 'none';
     /** Treat render warnings (e.g. missing assets) as hard errors. */
     strict?: boolean;
 
@@ -766,6 +785,7 @@ async function renderStagedPages(
         assetResolver,
         logo: stage.logo,
         noLinks: inputs.noLinks ?? false,
+        background: inputs.background,
         strict: inputs.strict ?? false,
         warn: (msg: string) => warnings.push(msg),
         fontFamilies,
@@ -901,6 +921,7 @@ export async function exportDocument(
     }
     checkHostAndInputs(host, inputs);
     assertWindowFormat(format, inputs, windows);
+    assertBackgroundFormat(format, inputs);
     if (inputs.split?.length) {
         if (windows) {
             throw new TypeError(
@@ -1070,6 +1091,7 @@ export async function exportStagedWindows(
 ): Promise<Uint8Array> {
     checkHostAndInputs(host, inputs);
     assertWindowFormat(format, inputs, windows);
+    assertBackgroundFormat(format, inputs);
     if (stages.length === 0 || stages.length !== windows.length) {
         throw new TypeError(
             '@nowline/export: exportStagedWindows takes one staged roadmap per window.',
@@ -1186,6 +1208,9 @@ export async function exportStagedWindows(
         const bytes = await pngMod.exportPng(exportInputs, svg, {
             scale: inputs.pngScale ?? pngMod.DEFAULT_PNG_SCALE,
             fonts: inputs.fonts,
+            // `exportPng` paints its own background under the SVG, so `none`
+            // has to say so there too.
+            ...(inputs.background === 'none' ? { background: 'transparent' } : {}),
         });
         return bytes;
     }

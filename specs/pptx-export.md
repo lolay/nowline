@@ -136,7 +136,7 @@ The m2 entries (and `title`) are known: m1 skips them with no notice. Any elemen
 | SVG element (count / files of 95) | DrawingML | When |
 |---|---|---|
 | root `svg` (95/95) | the canvas: `width`/`height` (else `viewBox`) give the content size; not a shape | m1 |
-| first root `rect` covering `0,0,W,H` (95/95) | a shape named `background`, and also `p:bg` solid fill, so the margins match the theme (dark fixtures) | m1 |
+| the first drawn root element after `defs`, when it is a `rect` covering `0,0,W,H` (95/95; absent under `--background none`) | a shape named `background`, and also `p:bg` solid fill, so the margins match the theme (dark fixtures). With none of it, the slide has no `p:bg` and no `background` shape, and the deck's own background shows through; no other rect is taken for it | m1 |
 | `g[data-id]` (1,744/95; 920 nested in another) | `p:grpSp` (see Grouping) | m1 |
 | `g` without `data-id` (715: 573 `data-layer` only, 95 `transform`, 47 `inline-date-pin`) | flattened into its parent, with its transform baked in | m1 |
 | `a` (117/95: 95 attribution, 22 link tiles) | flattened in m1. In m2, `a:hlinkClick r:id` on the `p:cNvPr` of every shape inside it, plus an external hyperlink relationship | m1 / m2 |
