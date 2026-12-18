@@ -270,3 +270,18 @@ describe('printNowlineFile: unset keys', () => {
         expect(out).toContain('labels:[none]');
     });
 });
+
+describe('printNowlineFile: an empty title', () => {
+    const lane = 'swimlane s "S"\n  item x "X" duration:1w\n';
+
+    // `roadmap r ""` draws no header card, so the printer keeps the `""`.
+    it('keeps an authored empty roadmap title', async () => {
+        const out = await canonical(`roadmap r "" start:2026-01-05\n${lane}`);
+        expect(out).toContain('roadmap r "" start:2026-01-05');
+    });
+
+    it('prints no title for a roadmap that has none', async () => {
+        const out = await canonical(`roadmap r start:2026-01-05\n${lane}`);
+        expect(out).toContain('roadmap r start:2026-01-05');
+    });
+});

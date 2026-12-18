@@ -2408,3 +2408,30 @@ describe('renderSvg — a container `before:` overrun', () => {
         expect(await renderSvg(model)).not.toContain(TAIL_FILL);
     });
 });
+
+describe('the header layer for an empty roadmap title', () => {
+    const src = (title: string, props = ''): string =>
+        `nowline v1\n\nroadmap r ${title} ${props} start:2026-01-05\n\nswimlane s "S"\n  item a "A" duration:2w\n`;
+
+    it('draws no header layer for `""` with no author, owner, link, logo or icon', async () => {
+        const svg = await renderSvg(await parseToModel(src('""'), { theme: 'light' }));
+        expect(svg).not.toContain('data-layer="header"');
+        // The rest of the chart is there, and the card's 114 px rect is gone.
+        expect(svg).toContain('data-layer="swimlane"');
+        expect(svg).not.toContain('rx="6"');
+    });
+
+    it('draws the card for `""` with an author', async () => {
+        const svg = await renderSvg(
+            await parseToModel(src('""', 'author:"Acme"'), { theme: 'light' }),
+        );
+        expect(svg).toContain('data-layer="header"');
+        expect(svg).toContain('>Acme<');
+    });
+
+    it('draws the id for a missing title', async () => {
+        const svg = await renderSvg(await parseToModel(src(''), { theme: 'light' }));
+        expect(svg).toContain('data-layer="header"');
+        expect(svg).toContain('>r<');
+    });
+});

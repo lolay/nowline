@@ -693,6 +693,10 @@ At least one of `date:` or `after:` is required on every milestone. Three valid 
 
 See `rendering.md` for visual treatment.
 
+### Roadmap title and the header card
+
+The roadmap line's title is optional. A missing title shows the id in the header card (`roadmap platform-2026` draws `platform-2026`). An empty one, `roadmap platform-2026 ""`, draws no card when the line has no `author:`, `owner:`, `link:`, `logo:` or `icon:` to put in one: the lane tabs take the left column in `header-position:beside`, and the 72 px band goes in `above`. With any of those set, an empty title still draws the card, without title text. The empty title is for a roadmap dropped into a slide or a page that already carries its own title. See `rendering.md` § Roadmap Header.
+
 ### Roadmap `start:` and absolute dates
 
 The `roadmap` declaration accepts an optional `start:YYYY-MM-DD` property that anchors the timeline baseline:
