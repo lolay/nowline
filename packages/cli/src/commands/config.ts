@@ -161,6 +161,7 @@ async function effectiveConfig(
         from: ['--from', args.from],
         until: ['--until', args.until],
         split: ['--split', args.split],
+        'page-break': ['--page-break', args.pageBreak],
         locale: ['--locale', args.locale],
         background: ['--background', args.background],
         'asset-root': ['--asset-root', args.assetRoot],
@@ -196,8 +197,11 @@ async function effectiveConfig(
         const [flagName, flagValue] = flags[key] ?? ['', undefined];
         const fromFile = readConfigKey(config, key);
         let entry: EffectiveValue;
-        if ((key === 'from' || key === 'until' || key === 'split') && flagValue === '-') {
-            // `--from -`, `--until -` and `--split -` clear the config value.
+        if (
+            (key === 'from' || key === 'until' || key === 'split' || key === 'page-break') &&
+            flagValue === '-'
+        ) {
+            // `--from -`, `--until -`, `--split -` and `--page-break -` clear the config value.
             entry = { value: undefined, source: { kind: 'flag', name: flagName } };
         } else if (flagValue !== undefined && flagValue !== '') {
             entry = { value: flagValue, source: { kind: 'flag', name: flagName } };
@@ -276,6 +280,8 @@ function pageFlagsFor(args: ParsedArgs, format: PageFormat, splits = true): Pars
         // A floor given on the command line is an error for a PDF that stays
         // one page, and with no -f the PDF block is only a candidate.
         minTextSize: format === 'pdf' && !splits ? undefined : args.minTextSize,
+        // Likewise a page break: only a PDF that pages can take one.
+        pageBreak: format === 'pdf' && !splits ? undefined : args.pageBreak,
     };
 }
 

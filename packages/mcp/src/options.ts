@@ -7,6 +7,8 @@ import {
     BACKGROUND_SPEC,
     type Background,
     checkBackgroundFormat,
+    checkPageBreakPage,
+    checkPageBreakPages,
     checkSplitPage,
     checkWindowDates,
     checkWindowFormat,
@@ -19,6 +21,7 @@ import {
     type OptionError,
     type OptionLayer,
     type OptionSource,
+    PAGE_BREAK_SPEC,
     type PdfOrientation,
     type PdfPages,
     pageOptionSpecs,
@@ -113,8 +116,12 @@ export interface McpWindow {
  * (`--from`, as the tool descriptions and the kernel's notices do), a config
  * file's key as `config from`.
  */
-function windowSource(key: 'from' | 'until' | 'split', source: OptionSource): OptionSource {
-    return source.kind === 'argument' ? { kind: 'argument', name: `--${key}` } : source;
+function windowSource(
+    key: 'from' | 'until' | 'split' | 'pageBreak',
+    source: OptionSource,
+): OptionSource {
+    const flag = key === 'pageBreak' ? 'page-break' : key;
+    return source.kind === 'argument' ? { kind: 'argument', name: `--${flag}` } : source;
 }
 
 /**
@@ -199,6 +206,57 @@ export function resolveMcpSplit(
     const violation = checkSplitPage(split, page.pageSize?.kind === 'content');
     if (violation) throw new InputRequiredError(describeWindowViolation(violation, named));
     return { split, sources: named };
+}
+
+/**
+ * Resolve `pageBreak`, the swimlane ids that each start a new page or slide
+ * (specs/paged-export.md D6): the argument (an array of ids; an empty array
+ * clears the config value) over the config file's `page-break:`. Only pdf and
+ * pptx take it: an explicit list with another format is an input error
+ * (`--page-break applies to pdf and pptx, not svg.`), and the config key is
+ * not read for those formats. A content-sized page cannot start new pages, and
+ * a pdf needs `pdf.pages` `auto` (an argument for it is named `pdf.pages`).
+ * Whether the ids name lanes of the roadmap is the kernel's check
+ * (`PageBreakError`). `sources` names where the ids and the page options came
+ * from, for those errors. Undefined when unset.
+ */
+export function resolveMcpPageBreak(
+    format: string,
+    args: { pageBreak?: readonly string[]; pdf?: { pages?: unknown } },
+    page: McpPageOptions = {},
+    file: McpConfigFile = NO_CONFIG_FILE,
+): { pageBreak?: readonly string[]; sources: WindowSources } {
+    const formatViolation = checkWindowFormat('pageBreak', format);
+    if (formatViolation) {
+        if (args.pageBreak !== undefined && args.pageBreak.length > 0) {
+            throw new InputRequiredError(describeWindowViolation(formatViolation));
+        }
+        return { sources: {} };
+    }
+    const specs = { pageBreak: PAGE_BREAK_SPEC };
+    const layer: OptionLayer<'pageBreak'> = {
+        source: () => ({ kind: 'argument', name: 'pageBreak' }),
+        values: { pageBreak: args.pageBreak },
+    };
+    const { values, errors, sources } = resolveOptions(specs, [layer, rcLayer(file.config, specs)]);
+    const [first] = errors;
+    if (first) throw new InputRequiredError(describeOptionError(first, file.path));
+    const pageBreak = values.pageBreak ?? undefined;
+    const named: WindowSources = {};
+    if (sources.pageBreak) named.pageBreak = windowSource('pageBreak', sources.pageBreak);
+    if (page.pageSizeSource) named.pageSize = page.pageSizeSource;
+    // The page count is named as the argument unless only the config file set it.
+    named.pages =
+        args.pdf?.pages === undefined && readConfigKey(file.config, 'pdf.pages') != null
+            ? { kind: 'rc', key: 'pdf.pages' }
+            : { kind: 'argument', name: 'pdf.pages' };
+    const violation =
+        checkPageBreakPage(pageBreak, page.pageSize?.kind === 'content') ??
+        (format === 'pdf'
+            ? checkPageBreakPages(pageBreak, page.pages, sources.pageBreak?.kind === 'argument')
+            : undefined);
+    if (violation) throw new InputRequiredError(describeWindowViolation(violation, named));
+    return { pageBreak, sources: named };
 }
 
 /**

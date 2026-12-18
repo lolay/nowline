@@ -71,6 +71,15 @@ export interface PaginateOptions {
      * planner counts with it so footnotes never move the scale.
      */
     footnotes?: 'flow' | 'block';
+    /**
+     * The ids of the swimlanes that each start a new page (`--page-break`, D6
+     * "Forced breaks"): a top-level lane, or a lane inside an isolated include
+     * region. The first lane on the roadmap does nothing (no empty first page),
+     * and a lane taller than a page still breaks inside itself. A set of lane
+     * ids, not a flag, so a later swimlane filter can pass the lanes it keeps
+     * through the same planner.
+     */
+    forcedBreaks?: ReadonlySet<string> | readonly string[];
 }
 
 /** The vertical bands a page repeats, from the model. */
@@ -173,6 +182,8 @@ function topLevelBlocks(model: PositionedRoadmap): Block[] {
  * top-level lanes and include regions in document order; a block that doesn't
  * fit starts the next page; a block alone taller than a page breaks inside,
  * between nested lanes first, then between rows, then through a container.
+ * Each lane in `forcedBreaks` starts a page too, fit or not (a lane taller
+ * than a page still breaks inside itself).
  * Footnotes flow entry by entry from the last lane page on (or, with
  * `footnotes: 'block'`, go on the last page when they fit as one block, else on
  * pages of their own).
@@ -196,16 +207,33 @@ export function paginate(model: PositionedRoadmap, options: PaginateOptions): Pa
     }
 
     const blocks = topLevelBlocks(model);
+    const forced: ReadonlySet<string> = new Set(options.forcedBreaks ?? []);
     const pages: PageSlice[] = [];
     let y0 = laneTop;
     let inset = 0;
     let i = 0;
     while (i < blocks.length) {
         const block = blocks[i];
-        const end = i + 1 < blocks.length ? blocks[i + 1].box.y : laneBottom;
+        const blockEnd = i + 1 < blocks.length ? blocks[i + 1].box.y : laneBottom;
+        if (y0 < block.box.y && startsPage(block, forced)) {
+            // A listed lane starts its page even when it would fit on this one.
+            pages.push({ y0, y1: block.box.y, inset });
+            y0 = block.box.y;
+            inset = 0;
+            continue;
+        }
+        // A listed lane inside a region ends the page just above it.
+        const forcedCut = innerForcedCuts(block, forced).find((y) => y > y0);
+        const end = forcedCut ?? blockEnd;
         const avail = body - inset;
         if (end - y0 <= avail) {
-            i++;
+            if (forcedCut === undefined) {
+                i++;
+                continue;
+            }
+            pages.push({ y0, y1: forcedCut, inset });
+            y0 = forcedCut;
+            inset = continuationInsetFor(model, y0, body);
             continue;
         }
         if (y0 < block.box.y) {
@@ -226,17 +254,47 @@ export function paginate(model: PositionedRoadmap, options: PaginateOptions): Pa
         }
         pages.push({ y0, y1: cut, inset });
         y0 = cut;
-        inset = continuationInset(model, cut);
-        // A repeated head that takes more than half the body leaves too little to
-        // advance by (none at all when it is the whole body, and the loop would
-        // never end): draw such a page without it.
-        if (inset > body / 2) inset = 0;
+        inset = continuationInsetFor(model, cut, body);
     }
     pages.push({ y0, y1: laneBottom, inset });
 
     if (options.footnotes === 'block') placeFootnotesAsBlock(model, bands, body, pages, notices);
     else placeFootnotes(model, bands, body, pages, notices);
     return plan(pages);
+}
+
+/**
+ * True when `block` must start a page: a listed top-level lane, or an include
+ * region whose first lane is listed (the region's chrome sits above that lane,
+ * so the region itself starts the page).
+ */
+function startsPage(block: Block, forced: ReadonlySet<string>): boolean {
+    if (forced.size === 0) return false;
+    if (block.kind === 'lane') return block.lane.id !== undefined && forced.has(block.lane.id);
+    const first = firstNestedLane(block.region);
+    return first?.id !== undefined && forced.has(first.id);
+}
+
+function firstNestedLane(region: PositionedIncludeRegion): PositionedSwimlane | undefined {
+    return region.nestedSwimlanes.reduce<PositionedSwimlane | undefined>(
+        (top, lane) => (top === undefined || lane.box.y < top.box.y ? lane : top),
+        undefined,
+    );
+}
+
+/**
+ * The tops, in order, of the listed lanes inside an include region after its
+ * first lane: each is a forced cut (a page starts there), with the region's
+ * continuation as at any cut between its lanes. The first lane is
+ * {@link startsPage}'s.
+ */
+function innerForcedCuts(block: Block, forced: ReadonlySet<string>): number[] {
+    if (forced.size === 0 || block.kind !== 'region') return [];
+    const first = firstNestedLane(block.region);
+    return block.region.nestedSwimlanes
+        .filter((lane) => lane !== first && lane.id !== undefined && forced.has(lane.id))
+        .map((lane) => lane.box.y)
+        .sort((a, b) => a - b);
 }
 
 /** The lane space on a page: its height less the head band and the foot band without footnotes. */
@@ -424,6 +482,17 @@ export function hostTabSpan(host: ContinuedHost): { x0: number; x1: number } {
     // The region's chrome tab starts near its left edge; its width follows the label.
     const x0 = host.region.box.x;
     return { x0, x1: x0 + Math.max(120, host.region.label.length * 7 + 24) };
+}
+
+/**
+ * {@link continuationInset} for a slice of a page `body` tall. A repeated head
+ * that takes more than half the body leaves too little to advance by (none at
+ * all when it is the whole body, and the loop would never end): such a page is
+ * drawn without it.
+ */
+function continuationInsetFor(model: PositionedRoadmap, cut: number, body: number): number {
+    const inset = continuationInset(model, cut);
+    return inset > body / 2 ? 0 : inset;
 }
 
 /**

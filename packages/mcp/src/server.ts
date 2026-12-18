@@ -19,6 +19,7 @@ import {
     BACKGROUND_FORMATS,
     BACKGROUNDS,
     describeWindowError,
+    PAGE_BREAK_FORMATS,
     SPLIT_FORMATS,
     type SurfaceOptions,
     WINDOW_FORMATS,
@@ -77,6 +78,7 @@ import {
     type McpWindow,
     resolveMcpBackground,
     resolveMcpOptions,
+    resolveMcpPageBreak,
     resolveMcpPageOptions,
     resolveMcpSplit,
     resolveMcpWindow,
@@ -473,6 +475,7 @@ interface ExportRequest extends McpOptionArguments, McpPageArguments {
     from?: string;
     until?: string;
     split?: readonly string[];
+    pageBreak?: readonly string[];
     /** `none` leaves the canvas background out of svg, png and pptx. */
     background?: string;
     scale?: number;
@@ -716,6 +719,18 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 `Applies to ${SPLIT_FORMATS.join(' and ')}; any other format is an error. ` +
                 "Omit to use the config file's `split:` (if any); pass [] to clear it. " +
                 'An error for dates out of order, a `from` on or after the first date, an `until` before the last, or a date outside the roadmap.',
+        );
+
+    const pageBreakSchema = z
+        .array(z.string().min(1))
+        .optional()
+        .describe(
+            'Start a new page or slide at each of these swimlanes of a pdf or pptx export, by id: ["docs", "support"] puts each of those lanes at the top of a page. ' +
+                'Everything else packs as usual. A lane inside an isolated include counts by its own id; the first lane on the roadmap is allowed and changes nothing. ' +
+                'A pdf needs `pdf.pages: "auto"`, and a fixed page size, not "content". ' +
+                `Applies to ${PAGE_BREAK_FORMATS.join(' and ')}; any other format is an error. ` +
+                "Omit to use the config file's `page-break:` (if any); pass [] to clear it. " +
+                'An id that names no swimlane is an error that lists the swimlane ids.',
         );
 
     const timezoneSchema = z
@@ -1301,6 +1316,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         let page: McpPageOptions;
         let window: McpWindow;
         let split: readonly Date[] | undefined;
+        let pageBreak: readonly string[] | undefined;
         let windowSources: WindowSources;
         let background: 'none' | undefined;
         try {
@@ -1309,10 +1325,16 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             page = resolveMcpPageOptions(args.format, args, file);
             const resolvedWindow = resolveMcpWindow(args.format, args, file);
             const resolvedSplit = resolveMcpSplit(args.format, args, page, file);
+            const resolvedBreak = resolveMcpPageBreak(args.format, args, page, file);
             background = resolveMcpBackground(args.format, args, file);
             window = resolvedWindow.window;
             split = resolvedSplit.split;
-            windowSources = { ...resolvedWindow.sources, ...resolvedSplit.sources };
+            pageBreak = resolvedBreak.pageBreak;
+            windowSources = {
+                ...resolvedWindow.sources,
+                ...resolvedSplit.sources,
+                ...resolvedBreak.sources,
+            };
         } catch (err) {
             return { ok: false, response: handleToolError(err) };
         }
@@ -1343,6 +1365,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             margin: page.margin,
             pages: page.pages,
             minTextSize: page.minTextSize,
+            pageBreak,
             msprojStart: args.msprojStart,
         };
         if (format === 'png' || format === 'pdf') {
@@ -1432,6 +1455,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 from: fromSchema,
                 until: untilSchema,
                 split: splitSchema,
+                pageBreak: pageBreakSchema,
                 timezone: timezoneSchema,
                 theme: themeSchema,
                 nonWorking: nonWorkingSchema,
@@ -1849,7 +1873,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         'get_capabilities',
         {
             description:
-                'Return all supported themes, icons, locales, export formats, the formats `from` and `until` apply to, the formats `split` applies to, the `background` values and the formats `none` applies to, template names, page sizes (pdf and pptx), margins (pptx named margins), pdf page counts and the text-size floor (defaults and range) in a single response.',
+                'Return all supported themes, icons, locales, export formats, the formats `from` and `until` apply to, the formats `split` applies to, the formats `pageBreak` applies to, the `background` values and the formats `none` applies to, template names, page sizes (pdf and pptx), margins (pptx named margins), pdf page counts and the text-size floor (defaults and range) in a single response.',
             inputSchema: z.object({}),
             outputSchema: CapabilitiesOutputSchema,
             annotations: readOnlyTool('View Roadmap Capabilities'),
@@ -1863,6 +1887,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 untilFormats: [...CAPABILITIES.untilFormats],
                 fromFormats: [...CAPABILITIES.fromFormats],
                 splitFormats: [...CAPABILITIES.splitFormats],
+                pageBreakFormats: [...CAPABILITIES.pageBreakFormats],
                 backgrounds: [...CAPABILITIES.backgrounds],
                 backgroundFormats: [...CAPABILITIES.backgroundFormats],
                 templates: [...CAPABILITIES.templates],

@@ -292,6 +292,17 @@
                     "default": [],
                     "description": "Cut a PDF or PowerPoint export into pieces in one file: a list of dates (`YYYY-MM-DD`), or one comma-separated string, each the first day of a new piece, so `[\"2027-05-01\", \"2027-09-01\"]` makes the pieces up to April 30, May 1 to August 31, and September 1 on. Each piece starts a new page or slide, at one shared scale; `nowline.preview.from` and `nowline.preview.until` bound the whole set. The dates must ascend, `from` must be before the first and `until` on or after the last, and the page size must be fixed, not `content`. Empty leaves it unset, so the config file's `split:` applies; `-` exports one piece even when the file sets one. Other export formats and the live preview ignore it. Mirrors the CLI's --split flag."
                 },
+                "nowline.export.pageBreak": {
+                    "type": [
+                        "array",
+                        "string"
+                    ],
+                    "items": {
+                        "type": "string"
+                    },
+                    "default": [],
+                    "description": "Start a new page or slide at each of these swimlanes in a PDF or PowerPoint export: a list of swimlane ids, or one comma-separated string, so `[\"docs\", \"support\"]` puts each of those lanes at the top of a page. Everything else packs as usual; a lane inside an isolated include counts by its own id, and the first lane on the roadmap is allowed and changes nothing. A PDF needs `nowline.export.pdf.pages` set to `auto`, and the page size must be fixed, not `content`. An id the roadmap does not have is an export error that lists the swimlane ids. Empty leaves it unset, so the config file's `page-break:` applies; `-` breaks nowhere even when the file sets some. Other export formats and the live preview ignore it."
+                },
                 "nowline.export.background": {
                     "type": "string",
                     "enum": [

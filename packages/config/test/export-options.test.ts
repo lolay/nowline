@@ -6,6 +6,7 @@ import {
     FROM_SPEC,
     minTextSizeSpec,
     type OptionLayer,
+    PAGE_BREAK_SPEC,
     PDF_ORIENTATIONS,
     PDF_PAGES,
     pageOptionSpecs,
@@ -414,6 +415,64 @@ describe('SPLIT_SPEC', () => {
         ]) {
             expect(SPLIT_SPEC.parse(bad), String(bad)).toEqual({ ok: false, detail: DETAIL });
         }
+    });
+});
+
+describe('PAGE_BREAK_SPEC', () => {
+    const DETAIL = 'must be swimlane ids, comma-separated';
+
+    it('reads the top-level `page-break` key, not one under a format block', () => {
+        expect(PAGE_BREAK_SPEC.rcKey).toBe('page-break');
+    });
+
+    it('parses a comma-separated string, spaces around the commas allowed', () => {
+        expect(PAGE_BREAK_SPEC.parse('docs,support')).toEqual({
+            ok: true,
+            value: ['docs', 'support'],
+        });
+        expect(PAGE_BREAK_SPEC.parse('docs , support')).toEqual({
+            ok: true,
+            value: ['docs', 'support'],
+        });
+        expect(PAGE_BREAK_SPEC.parse('docs')).toEqual({ ok: true, value: ['docs'] });
+    });
+
+    it('parses a YAML list, and a single bare id', () => {
+        expect(PAGE_BREAK_SPEC.parse(['docs', 'support'])).toEqual({
+            ok: true,
+            value: ['docs', 'support'],
+        });
+    });
+
+    it('drops a repeated id and keeps the first occurrence in place', () => {
+        expect(PAGE_BREAK_SPEC.parse('docs,support,docs')).toEqual({
+            ok: true,
+            value: ['docs', 'support'],
+        });
+    });
+
+    it('reads `-` as unset (null), and empty and an empty list as unset', () => {
+        expect(PAGE_BREAK_SPEC.parse('-')).toEqual({ ok: true, value: null });
+        expect(PAGE_BREAK_SPEC.parse('')).toEqual({ ok: true, value: undefined });
+        expect(PAGE_BREAK_SPEC.parse([])).toEqual({ ok: true, value: undefined });
+        expect(PAGE_BREAK_SPEC.parse(undefined)).toEqual({ ok: true, value: undefined });
+    });
+
+    it('rejects an empty id, or one that is not a string', () => {
+        for (const bad of ['docs,', ',docs', 'docs,,support', ['docs', ''], ['docs', 3], 3, true]) {
+            expect(PAGE_BREAK_SPEC.parse(bad), String(bad)).toEqual({ ok: false, detail: DETAIL });
+        }
+    });
+
+    it('lets a flag clear the config value, as `--split -` does', () => {
+        const flag = { source: () => ({ kind: 'flag', name: '--page-break' }) as const };
+        const rc = rcLayer({ 'page-break': ['docs'] }, { pageBreak: PAGE_BREAK_SPEC });
+        const specs = { pageBreak: PAGE_BREAK_SPEC };
+        const cleared = resolveOptions(specs, [{ ...flag, values: { pageBreak: '-' } }, rc]);
+        expect(cleared.values.pageBreak).toBeNull();
+        const kept = resolveOptions(specs, [{ ...flag, values: {} }, rc]);
+        expect(kept.values.pageBreak).toEqual(['docs']);
+        expect(kept.sources.pageBreak).toEqual({ kind: 'rc', key: 'page-break' });
     });
 });
 

@@ -929,6 +929,145 @@ describe('windowSources', () => {
     });
 });
 
+describe('--page-break', () => {
+    const NOT_PAGED = ['svg', 'png', 'html', 'xlsx', 'msproj', 'mermaid', 'json', 'nowline'];
+    const IDS = ['docs', 'support'];
+
+    it('reads a comma-separated flag for pdf and pptx, repeats and spaces dropped', () => {
+        const options = resolve(['--page-break', 'docs, support,docs']);
+        for (const format of ['pdf', 'pptx']) expect(options.pageBreakFor(format)).toEqual(IDS);
+    });
+
+    it('reads the config key as a list, a string or one id, and unset by default', () => {
+        expect(resolve([], { 'page-break': ['docs', 'support'] }).pageBreakFor('pdf')).toEqual(IDS);
+        expect(resolve([], { 'page-break': 'docs,support' }).pageBreakFor('pptx')).toEqual(IDS);
+        expect(resolve([], { 'page-break': 'docs' }).pageBreakFor('pptx')).toEqual(['docs']);
+        expect(resolve([]).pageBreakFor('pdf')).toBeUndefined();
+        expect(resolve([], { 'page-break': [] }).pageBreakFor('pdf')).toBeUndefined();
+    });
+
+    it('lets the flag win over the config, and `-` clear it', () => {
+        expect(
+            resolve(['--page-break', 'docs'], { 'page-break': ['support'] }).pageBreakFor('pdf'),
+        ).toEqual(['docs']);
+        expect(
+            resolve(['--page-break', '-'], { 'page-break': ['docs'] }).pageBreakFor('pdf'),
+        ).toBeUndefined();
+    });
+
+    it('reports a bad value as a usage error, naming the flag or the config key', () => {
+        for (const bad of ['docs,', ',docs', 'docs,,support']) {
+            expect(
+                failure(() => resolve(['--page-break', bad]).assertExportSettingsValid('pptx')),
+            ).toBe('nowline: --page-break must be swimlane ids, comma-separated');
+        }
+        expect(
+            failure(() =>
+                resolve([], { 'page-break': ['docs', 3] }).assertExportSettingsValid('pdf'),
+            ),
+        ).toBe('nowline: config page-break must be swimlane ids, comma-separated');
+    });
+
+    it.each(NOT_PAGED)(
+        'refuses an explicit --page-break with %s, naming pdf and pptx',
+        (format) => {
+            const options = resolve(['--page-break', 'docs']);
+            expect(failure(() => options.assertExportSettingsValid(format))).toBe(
+                `nowline: --page-break applies to pdf and pptx, not ${format}.`,
+            );
+            expect(options.pageBreakFor(format)).toBeUndefined();
+        },
+    );
+
+    it.each(NOT_PAGED)('does not read the config key for %s, bad or not', (format) => {
+        for (const value of [['docs'], 'docs,,x', [3]]) {
+            const options = resolve([], { 'page-break': value });
+            expect(() => options.assertExportSettingsValid(format)).not.toThrow();
+            expect(options.pageBreakFor(format)).toBeUndefined();
+        }
+        expect(() => resolve(['--page-break', '-']).assertExportSettingsValid('svg')).not.toThrow();
+    });
+
+    it('needs a fixed page size, naming the source of each value', () => {
+        expect(
+            failure(() =>
+                resolve([
+                    '--page-break',
+                    'docs',
+                    '--page-size',
+                    'content',
+                ]).assertExportSettingsValid('pptx'),
+            ),
+        ).toBe('nowline: --page-break needs a fixed page size, not --page-size content.');
+        expect(
+            failure(() =>
+                resolve([], {
+                    'page-break': ['docs'],
+                    pptx: { 'page-size': 'content' },
+                }).assertExportSettingsValid('pptx'),
+            ),
+        ).toBe(
+            'nowline: config page-break needs a fixed page size, not config pptx.page-size content.',
+        );
+    });
+
+    it('needs a pdf that pages: the flag with no page count, or pages 1, fails', () => {
+        const words = 'nowline: --page-break needs --pages auto for pdf.';
+        expect(
+            failure(() => resolve(['--page-break', 'docs']).assertExportSettingsValid('pdf')),
+        ).toBe(words);
+        expect(
+            failure(() =>
+                resolve(['--page-break', 'docs', '--pages', '1']).assertExportSettingsValid('pdf'),
+            ),
+        ).toBe(words);
+        expect(
+            failure(() =>
+                resolve(['--page-break', 'docs'], { pdf: { pages: 1 } }).assertExportSettingsValid(
+                    'pdf',
+                ),
+            ),
+        ).toBe('nowline: --page-break needs config pdf.pages auto for pdf.');
+        expect(() =>
+            resolve(['--page-break', 'docs', '--pages', 'auto']).assertExportSettingsValid('pdf'),
+        ).not.toThrow();
+        expect(() =>
+            resolve(['--page-break', 'docs'], { pdf: { pages: 'auto' } }).assertExportSettingsValid(
+                'pdf',
+            ),
+        ).not.toThrow();
+        // pptx always pages.
+        expect(() =>
+            resolve(['--page-break', 'docs']).assertExportSettingsValid('pptx'),
+        ).not.toThrow();
+    });
+
+    it('leaves a config page-break with no pdf page count as a stored preference', () => {
+        expect(() =>
+            resolve([], { 'page-break': ['docs'] }).assertExportSettingsValid('pdf'),
+        ).not.toThrow();
+        expect(
+            failure(() =>
+                resolve([], {
+                    'page-break': ['docs'],
+                    pdf: { pages: 1 },
+                }).assertExportSettingsValid('pdf'),
+            ),
+        ).toBe('nowline: config page-break needs config pdf.pages auto for pdf.');
+    });
+
+    it('records where the ids and the page count came from', () => {
+        const options = resolve(['--page-break', 'docs'], { pdf: { pages: 'auto' } });
+        expect(options.windowSources('pdf')).toStrictEqual({
+            pageBreak: { kind: 'flag', name: '--page-break' },
+            pages: { kind: 'rc', key: 'pdf.pages' },
+        });
+        expect(
+            resolve([], { 'page-break': ['docs'] }).windowSources('pptx').pageBreak,
+        ).toStrictEqual({ kind: 'rc', key: 'page-break' });
+    });
+});
+
 describe('resolveCliOptions: background', () => {
     const NONE_PDF = 'nowline: --background none applies to svg, png and pptx, not pdf.';
 

@@ -37,6 +37,7 @@ export const FLAG_INPUTS: readonly FlagInput[] = [
     { input: 'from', kind: 'value' },
     { input: 'until', kind: 'value' },
     { input: 'split', kind: 'value' },
+    { input: 'page-break', kind: 'value' },
     { input: 'background', kind: 'value' },
     { input: 'width', kind: 'value' },
     { input: 'scale', kind: 'value' },
