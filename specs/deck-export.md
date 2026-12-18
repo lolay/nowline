@@ -1,6 +1,6 @@
 # Deck export
 
-Status: draft, 2026-12-18. Next: the engineer's review. Owner: needed, approval.
+Status: approved 2026-12-18, not started. Owner: not needed.
 Run branch: `run/deck-export`
 Root: none yet
 Handle: avocet
@@ -8,7 +8,7 @@ Budget: about $30 for the run (API-equivalent). Spent: none.
 
 ## Goal
 
-A roadmap drops into a slide deck under the deck's own titles without post-processing: the slide shows the deck's background, the header card can be left out, the "Powered by nowline" mark stops costing a band of height, the author chooses which lanes start a new slide, and a split says so. Source: [lolay/nowline#455](https://github.com/lolay/nowline/issues/455), decided item by item in the walk `specs/handoffs/walk-issue-455-kestrel.md` (outcomes posted on the issue). Every PR cites `Part of #455`, never a closing keyword.
+A roadmap drops into a slide deck under the deck's own titles without post-processing: the slide shows the deck's background, the header card can be left out, the "Powered by nowline" mark stops costing a band of height, the author chooses which lanes start a new slide, and a split says so. Source: [lolay/nowline#455](https://github.com/lolay/nowline/issues/455), decided item by item in a walk whose outcomes are posted on the issue ([comment](https://github.com/lolay/nowline/issues/455#issuecomment-7831571238)). Every PR cites `Part of #455`, never a closing keyword.
 
 Not planned:
 - **#455 ask 6, smaller `title-only` margins.** Declined: a named margin is its template's own body area, so the roadmap lines up with the title text, and the reporter's theme differs from Simple Light. `--margin 80.1pt,9pt,22pt` already does it; m6 documents it.
@@ -105,6 +105,7 @@ Modified:
 
 Recommended: agerpoint-plan-orchestrate, Opus high (the root; m5.s1 [deep] is the highest tier). One repo, 10 steps (1 deep, 8 exec, 1 fast) in about 5 prospective waves, landing as 6 PRs (rule 2): m1 to m4 are independent and run at once, m5 stacks on m2 and lands after m4, m6 waits for the rest. Workers by tier: [deep] Opus high, [exec] Sonnet high, [fast] Haiku medium.
 Runner-up: this session with subagents, Opus high, landing one PR, if you'd rather review one large diff; with m5's all-fixtures bump in it, I wouldn't.
+Chosen: agerpoint-plan-orchestrate, Opus high (2026-12-18)
 
 ## PRs
 
@@ -114,10 +115,10 @@ Runner-up: this session with subagents, Opus high, landing one PR, if you'd rath
 | 2 | - | `feature/empty-title-no-card` | `main` | m2.s1 | `[check]` | - | |
 | 3 | - | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | - | |
 | 4 | - | `feature/page-break` | `main` | m4.s1-s2 | `[check]` | - | |
-| 5 | - | `feature/attribution-position` | `feature/empty-title-no-card` until #2 merges, then `main` | m5.s1-s3 | `[study]` | - | |
+| 5 | - | `feature/attribution-position` | `feature/empty-title-no-card` until #2 merges, then `main` | m5.s2-s3 | `[study]` | - | |
 | 6 | - | `feature/deck-recipe` | `main`, after 1 to 5 merge | m6.s1 | `[skim]` | - | |
 
-PR 5 moves every fixture's render, snapshot, determinism hash and gallery image on purpose (`auto` is the default); its body names the bump and carries the before and after images `AGENTS.md` "Visual changes" asks for. PR 5's header slot reads the empty-title rule PR 2 adds, so it stacks on PR 2. PRs 4 and 5 both touch `packages/layout/src/paginate.ts` (4 the packing loop, 5 the foot band): the root lands 4 first and merges `main` into 5 before it reports merge-ready.
+m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for the engineer (Q1) before PR 5 starts. PR 5 moves every fixture's render, snapshot, determinism hash and gallery image on purpose (`auto` is the default); its body names the bump and carries the before and after images `AGENTS.md` "Visual changes" asks for. PR 5's header slot reads the empty-title rule PR 2 adds, so it stacks on PR 2. PRs 4 and 5 both touch `packages/layout/src/paginate.ts` (4 the packing loop, 5 the foot band): the root lands 4 first and merges `main` into 5 before it reports merge-ready.
 
 ## Decision log
 
@@ -193,7 +194,7 @@ A roadmap-only style key `attribution-position: auto | swimlane | header | botto
 #### ⬜ s1 - [deep] The slots' geometry
 
 Why deep: the slot rules decide every fixture's render and snapshot, and getting the room checks wrong means a second all-fixtures bump.
-Review: checkpoint
+Review: stop
 A design note, no code: for each slot, the box the mark takes and the room test. `swimlane`: the bottom of the lane-label column under the last lane's tab (on a paged render, each page's last lane), inset like the tab, when the column is at least the mark's width (`ATTRIBUTION_GLYPH_WIDTH`) plus insets wide and the gap between the tab's bottom and the lane's bottom holds its height plus insets; how nested lanes, an isolated include region as the last block, the footnote panel and `timeline-position: bottom` or `both` change the answer. `header`: the empty top-left cell when m2's rule leaves no card; with a card, its bottom-right inside the card, growing the card one row when the title, author or owner leaves no room, and whether that growth moves the chart (beside) or the band (above). `bottom`: today's band. `auto`: swimlane, then header, then bottom. An explicit slot with no room falls back to `bottom` with an info notice (wording given). What `paginate` changes: the foot band holds only the bottom timeline when the mark isn't in the band. Measure the note against the corpus (how many fixtures land in each slot under `auto`) and include the counts.
 
 #### ⬜ s2 - [exec] The key, the layout and the renderer
@@ -215,10 +216,10 @@ Checks: `make pre-push` green; every flag the text names exists in `nowline --he
 
 ## Open questions
 
-Every product decision was taken in the walk (`specs/handoffs/walk-issue-455-kestrel.md`). One review point the tiering proposed:
+Every product decision was taken in the walk ([outcomes](https://github.com/lolay/nowline/issues/455#issuecomment-7831571238)). One review point the tiering proposed:
 
 ### Q1 Stop for the slot design before the all-fixtures build?
 
 Kind: decision
 Rec: (a) `Review: stop` on m5.s1 (Recommended): the note fixes where the mark lands in every render, with the per-slot corpus counts, and a wrong call costs a second all-fixtures snapshot bump; m1 to m4 keep running while it waits. (b) `Review: checkpoint`: an FYI, the build goes on, and you see the slots first in PR 5's images.
-Outcome: pending
+Outcome: decided: (a), 2026-12-18
