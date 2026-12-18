@@ -1,0 +1,3 @@
+```release-note:changed
+The GitHub Action's markdown mode renders each block as a single file, like the embed: a block that uses `include` now fails with the include error, and the `include-root` input is refused in markdown mode. A block's `logo:` path resolves from the markdown file's folder; a logo above it needs `asset-root`.
+```

@@ -17,12 +17,18 @@ import * as path from 'node:path';
 export type { ExportFormat } from '@nowline/export';
 
 import {
+    checkSplitPage,
+    describeWindowViolation,
+    isWindowFormat,
+    type OptionSource,
+    SplitError,
+    type WindowSources,
+} from '@nowline/config';
+import {
     exportDocument,
     type HostEnv,
     type ExportFormat as KernelFormat,
     type RenderInputs,
-    SplitError,
-    WINDOW_FORMATS,
 } from '@nowline/export';
 import { readAssetUnder } from '@nowline/export/node';
 import { resolveFonts } from '@nowline/export-core/fonts/node';
@@ -78,6 +84,40 @@ function createExtensionHostEnv(sourcePath: string, assetRootOverride?: string):
     };
 }
 
+// ---- Window sources ---------------------------------------------------------
+
+/** A preview bound's source as a name: its `nowline.preview.*` setting, or the config file's key. */
+function boundSource(
+    key: 'from' | 'until',
+    source: 'setting' | 'config' | undefined,
+): OptionSource | undefined {
+    if (source === 'setting') return { kind: 'setting', name: `nowline.preview.${key}` };
+    return source === 'config' ? { kind: 'rc', key } : undefined;
+}
+
+/**
+ * Where each window value came from, so an error names the setting or config
+ * key to fix. A bound the reader picked in the toolbar has no source and reads
+ * as the flag.
+ */
+function windowSources(
+    source: ExportSource,
+    exportOptions: ResolvedExportOptions,
+    format: KernelFormat,
+): WindowSources {
+    const { fromSource, untilSource } = source.options;
+    const named = exportOptions.sources;
+    const from = boundSource('from', fromSource);
+    const until = boundSource('until', untilSource);
+    const pageSize = format === 'pptx' ? named?.pptxPageSize : named?.pdfPageSize;
+    return {
+        ...(from ? { from } : {}),
+        ...(until ? { until } : {}),
+        ...(named?.split ? { split: named.split } : {}),
+        ...(pageSize ? { pageSize } : {}),
+    };
+}
+
 // ---- Public interface -------------------------------------------------------
 
 export interface InProcessExportResult {
@@ -112,11 +152,9 @@ export async function exportInProcess(
     const page = pageOptionsFor(exportOptions, format);
     // Only PDF and PowerPoint hold pages, so only they are cut into pieces.
     const split = splitFor(exportOptions, format);
-    if (split && page.pageSize?.kind === 'content') {
-        throw new Error(
-            `nowline.export.split needs a fixed page size, not content (${format === 'pdf' ? 'nowline.export.pdf.pageSize' : 'nowline.export.pptx.pageSize'}, or the config file's page-size).`,
-        );
-    }
+    const sources = windowSources(source, exportOptions, format);
+    const violation = checkSplitPage(split, page.pageSize?.kind === 'content');
+    if (violation) throw new Error(describeWindowViolation(violation, sources));
     const inputs: RenderInputs = {
         sourcePath,
         // `null` suppresses the now-line (the kernel's "omitted").
@@ -128,8 +166,8 @@ export async function exportInProcess(
         // Only the drawn formats take a start bound or a cutoff; the others
         // carry the schedule and would refuse them, so a window set for the
         // preview is left off them.
-        from: WINDOW_FORMATS.includes(format) ? options.from : undefined,
-        until: WINDOW_FORMATS.includes(format) ? options.until : undefined,
+        from: isWindowFormat(format) ? options.from : undefined,
+        until: isWindowFormat(format) ? options.until : undefined,
         split,
         // Canvas width is a deliberate export setting (not preview-coupled):
         // a best-effort *maximum* cap under the shared width rule. `0`/unset
@@ -167,9 +205,9 @@ export async function exportInProcess(
     try {
         bytes = await exportDocument(source.text, format, inputs, host);
     } catch (err) {
-        // A split the roadmap cannot make, worded for where it is set.
+        // A split the roadmap cannot make, worded for where each value is set.
         if (err instanceof SplitError) {
-            throw new Error(`${err.sentence} (nowline.export.split, or the config file's split).`);
+            throw new Error(describeWindowViolation(err.violation, sources));
         }
         throw err;
     }

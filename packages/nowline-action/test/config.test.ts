@@ -34,10 +34,10 @@ const BLOCK = ['# Doc', '', '```nowline', 'nowline v1', '', 'roadmap r "R"', '``
 
 const INPUT_KEYS = ['INPUT_MODE', 'INPUT_INPUT', 'INPUT_OUTPUT', 'INPUT_CONFIG', 'INPUT_NOW'];
 
-/** The value after `--config`, or undefined when the render got none. */
+/** The value of `--config=<path>`, or undefined when the render got none. */
 function configArg(argv: readonly string[]): string | undefined {
-    const at = argv.indexOf('--config');
-    return at === -1 ? undefined : argv[at + 1];
+    const arg = argv.find((a) => a.startsWith('--config='));
+    return arg?.slice('--config='.length);
 }
 
 describe('config discovery', () => {
@@ -144,7 +144,7 @@ describe('config discovery', () => {
 
         expect(result.failed).toBe(0);
         expect(renders).toHaveLength(1);
-        expect(renders[0].argv).not.toContain('--config');
+        expect(renders[0].argv.some((a) => a.startsWith('--config'))).toBe(false);
     });
 
     it('fails on a .yml config name at the repo root, as the CLI would', async () => {

@@ -309,8 +309,8 @@ else the same names in the runner user's config directory
 | `no-includes`  | `true` reads no includes, so every `include` is an error (`--no-includes`). For untrusted source; not with `include-root`. | (empty) |
 | `use-system-fonts` | `true` lets PNG use the runner's installed fonts (`--use-system-fonts`); output then depends on the runner image. | (empty) |
 | `headless`     | `true` forces the bundled DejaVu fonts (`--headless`), byte-stable across runners. | (empty) |
-| `asset-root`   | Directory logo and image assets may be read from (`--asset-root`), relative to the repo root. | (empty) |
-| `include-root` | Read includes only from inside this directory (`--include-root`), relative to the repo root. | (empty) |
+| `asset-root`   | Directory logo and image assets may be read from (`--asset-root`), relative to the repo root. Empty uses the CLI default: the roadmap's own folder, or in markdown mode the markdown file's folder, so a logo above that folder needs this. | (empty) |
+| `include-root` | Read includes only from inside this directory (`--include-root`), relative to the repo root. File mode only: markdown blocks read no includes, and markdown mode refuses this input. | (empty) |
 | `font-sans`    | Sans font for PNG (`--font-sans`): a TTF/OTF path relative to the repo root, or an alias such as `dejavu`. | (empty) |
 | `font-mono`    | Mono font for PNG (`--font-mono`): a path relative to the repo root, or an alias. | (empty) |
 | `page-size`    | Page or slide size (`--page-size`; pdf and pptx): a PDF paper name such as `letter` or `a4`, or a slide size such as `16:9`. Empty follows the config file's `pdf:` or `pptx:` block, then the CLI default. | (empty) |
@@ -356,10 +356,14 @@ Every render flag of the CLI is an input here, named exactly as the flag, except
       with the markdown file's directory as the working directory. The
       block behaves as a `.nowline` file beside the markdown: the repo's
       config file applies (or, when the repo root has none, the CLI's
-      own lookup from that directory), and relative `include` and
-      `logo:` paths resolve against that directory. `<markdown-dir>` is
+      own lookup from that directory), and a relative `logo:` path
+      resolves against that directory. A block is a single file, like
+      the embed's: it renders with `--no-includes`, so an `include` in
+      it fails the block, and `include-root` is refused in markdown
+      mode. A logo above the markdown file's directory needs
+      `asset-root`. `<markdown-dir>` is
       that directory relative to the repo root (empty at the root), so
-      identical blocks in directories with different includes or config
+      identical blocks in directories with different logos or config
       files get separate images.
       Paths are resolved through symlinks first: a markdown file whose
       real path is outside the repo root fails, and a file matched

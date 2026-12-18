@@ -8,6 +8,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type ExportSettings, resolveExportOptions } from '../src/export/export-options.js';
+import type { ExportSource } from '../src/export/export-source.js';
 import { exportInProcess } from '../src/export/in-process.js';
 
 const ROADMAP = `nowline v1
@@ -39,6 +40,7 @@ async function exportAs(
     format: 'pdf' | 'pptx' | 'svg' | 'xlsx',
     settings: Partial<ExportSettings> = {},
     rc: Record<string, unknown> = {},
+    window: Partial<ExportSource['options']> = {},
 ) {
     const merged = { ...BASE, ...settings };
     const source = {
@@ -56,6 +58,7 @@ async function exportAs(
             strict: false,
             assetRoot: undefined,
             problems: [],
+            ...window,
         },
     };
     const { rendered } = await exportInProcess(
@@ -121,23 +124,80 @@ describe('the in-process export with nowline.export.split', () => {
         expect(Buffer.from(withSplit).equals(Buffer.from(xlsx))).toBe(true);
     });
 
-    it('refuses a content-sized page, naming the setting', async () => {
+    it('refuses a content-sized page, naming the setting or the config key it came from', async () => {
         await expect(
             exportAs('pdf', { split: '2026-02-02', pdfPageSize: 'content' }),
         ).rejects.toThrow(
-            "nowline.export.split needs a fixed page size, not content (nowline.export.pdf.pageSize, or the config file's page-size).",
+            'nowline.export.split needs a fixed page size, not nowline.export.pdf.pageSize content.',
+        );
+        await expect(
+            exportAs('pptx', { split: '2026-02-02', pptxPageSize: 'content' }),
+        ).rejects.toThrow(
+            'nowline.export.split needs a fixed page size, not nowline.export.pptx.pageSize content.',
         );
         await expect(
             exportAs('pptx', { split: '2026-02-02' }, { pptx: { 'page-size': 'content' } }),
-        ).rejects.toThrow(/nowline\.export\.split needs a fixed page size, not content/);
+        ).rejects.toThrow(
+            'nowline.export.split needs a fixed page size, not config pptx.page-size content.',
+        );
+        await expect(
+            exportAs('pdf', { pdfPageSize: 'content' }, { split: ['2026-02-02'] }),
+        ).rejects.toThrow(
+            'config split needs a fixed page size, not nowline.export.pdf.pageSize content.',
+        );
+        await expect(
+            exportAs('pdf', {}, { split: ['2026-02-02'], pdf: { 'page-size': 'content' } }),
+        ).rejects.toThrow(
+            'config split needs a fixed page size, not config pdf.page-size content.',
+        );
     });
 
-    it('words a split the roadmap cannot make for the settings', async () => {
+    it('words a split the roadmap cannot make for the setting it came from', async () => {
         await expect(exportAs('pdf', { split: '2026-03-02,2026-02-02' })).rejects.toThrow(
-            "--split dates must be ascending with no repeats; 2026-02-02 follows 2026-03-02 (nowline.export.split, or the config file's split).",
+            /^nowline\.export\.split dates must be ascending with no repeats; 2026-02-02 follows 2026-03-02$/,
         );
         await expect(exportAs('pdf', { split: '2030-01-01' })).rejects.toThrow(
-            /--split 2030-01-01 is after the roadmap's end, \d{4}-\d{2}-\d{2} \(nowline\.export\.split/,
+            /^nowline\.export\.split 2030-01-01 is after the roadmap's end, \d{4}-\d{2}-\d{2}$/,
+        );
+    });
+
+    it('words a split from the config file as the config key', async () => {
+        await expect(exportAs('pdf', {}, { split: ['2026-03-02', '2026-02-02'] })).rejects.toThrow(
+            /^config split dates must be ascending with no repeats; 2026-02-02 follows 2026-03-02$/,
+        );
+        await expect(exportAs('pdf', {}, { split: ['2030-01-01'] })).rejects.toThrow(
+            /^config split 2030-01-01 is after the roadmap's end, \d{4}-\d{2}-\d{2}$/,
+        );
+        await expect(exportAs('pptx', {}, { split: ['2020-01-01'] })).rejects.toThrow(
+            "config split 2020-01-01 is on or before the roadmap's start, 2026-01-05",
+        );
+    });
+
+    it('names a bound beside a split by where it came from', async () => {
+        await expect(
+            exportAs('pdf', { split: '2026-02-02' }, {}, { from: new Date(Date.UTC(2026, 1, 2)) }),
+        ).rejects.toThrow(
+            '--from 2026-02-02 must be before the first nowline.export.split date, 2026-02-02',
+        );
+        await expect(
+            exportAs(
+                'pdf',
+                { split: '2026-02-02' },
+                {},
+                { from: new Date(Date.UTC(2026, 1, 2)), fromSource: 'setting' },
+            ),
+        ).rejects.toThrow(
+            'nowline.preview.from 2026-02-02 must be before the first nowline.export.split date, 2026-02-02',
+        );
+        await expect(
+            exportAs(
+                'pdf',
+                {},
+                { split: ['2026-02-02'] },
+                { until: new Date(Date.UTC(2026, 0, 20)), untilSource: 'config' },
+            ),
+        ).rejects.toThrow(
+            'config until 2026-01-20 must be on or after the last config split date, 2026-02-02',
         );
     });
 });

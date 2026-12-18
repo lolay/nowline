@@ -94,11 +94,11 @@ inputs:
         required: false
         default: ''
     asset-root:
-        description: 'Directory logo and image assets may be read from (--asset-root), relative to the repo root. Leave empty for the CLI default.'
+        description: "Directory logo and image assets may be read from (--asset-root), relative to the repo root. Leave empty for the CLI default: the roadmap's own folder, or in markdown mode the markdown file's folder, so a logo above that folder needs this."
         required: false
         default: ''
     include-root:
-        description: 'Read includes only from inside this directory (--include-root), relative to the repo root.'
+        description: 'Read includes only from inside this directory (--include-root), relative to the repo root. File mode only: markdown blocks read no includes, and markdown mode refuses this input.'
         required: false
         default: ''
     font-sans:

@@ -101,6 +101,19 @@ describe('resolveMcpOptions', () => {
 });
 
 describe('resolveMcpPageOptions', () => {
+    it('records where the page size came from, for an error that names it', () => {
+        expect(resolveMcpPageOptions('pdf', { pdf: { pageSize: 'a4' } }).pageSizeSource).toEqual({
+            kind: 'argument',
+            name: 'pdf.pageSize',
+        });
+        const file = { config: { pptx: { 'page-size': 'standard' } } };
+        expect(resolveMcpPageOptions('pptx', {}, file).pageSizeSource).toEqual({
+            kind: 'rc',
+            key: 'pptx.page-size',
+        });
+        expect(resolveMcpPageOptions('pdf', {}).pageSizeSource).toBeUndefined();
+    });
+
     it('reads the pdf block for pdf: page size, orientation and margin in points', () => {
         const page = resolveMcpPageOptions('pdf', {
             pdf: { pageSize: 'A4', orientation: 'Landscape', margin: '1in' },
@@ -130,7 +143,11 @@ describe('resolveMcpPageOptions', () => {
         });
         expect(
             resolveMcpPageOptions('pptx', { pptx: { pageSize: 'google', margin: 'title-only' } }),
-        ).toEqual({ pageSize: { kind: 'preset', name: 'google' }, margin: 'title-only' });
+        ).toEqual({
+            pageSize: { kind: 'preset', name: 'google' },
+            pageSizeSource: { kind: 'argument', name: 'pptx.pageSize' },
+            margin: 'title-only',
+        });
         expect(resolveMcpPageOptions('pptx', { pptx: { pageSize: '4:3' } }).pageSize).toEqual({
             kind: 'ratio',
             width: 4,

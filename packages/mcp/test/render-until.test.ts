@@ -245,11 +245,11 @@ describe('@nowline/mcp: until from the config file under --root', () => {
 
 describe('resolveMcpWindow until', () => {
     it('is undefined when nothing sets it', () => {
-        expect(resolveMcpWindow('svg', {}, NO_CONFIG_FILE).until).toBeUndefined();
+        expect(resolveMcpWindow('svg', {}, NO_CONFIG_FILE).window.until).toBeUndefined();
     });
 
     it('reads the day as UTC midnight', () => {
-        expect(resolveMcpWindow('png', { until: '2025-02-14' }).until?.toISOString()).toBe(
+        expect(resolveMcpWindow('png', { until: '2025-02-14' }).window.until?.toISOString()).toBe(
             '2025-02-14T00:00:00.000Z',
         );
     });

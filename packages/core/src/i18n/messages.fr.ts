@@ -603,7 +603,9 @@ export const messages: MessageBundle = {
             : `before:${a.ref} sur ${owner} ne peut jamais être respecté\u00A0: ${owner} est dans la vague ${q(a.wave)}, qui ne peut pas se terminer avant le début de la vague ${q(a.ref)}. Le dépassement sera peint.`;
     },
     'NL.W1101': (a: W1101Args) =>
-        `${a.key}:${a.ref} sur ${ownerText(a)} référence le jalon ${q(a.ref)}, qui n'a pas de date. Les jalons sans date sont placés après tout le travail, la mise en page ignore donc ce ${a.key}:. Référencez plutôt les prédécesseurs du jalon ou une vague.`,
+        a.reason === 'milestone-declared-later'
+            ? `after:${a.ref} sur le jalon ${q(a.name)} référence le jalon ${q(a.ref)}, qui n'a pas de date et est déclaré après lui. La mise en page résout les jalons dans l'ordre de déclaration, elle ignore donc ce after:. Déclarez ${q(a.ref)} avant ${q(a.name)}.`
+            : `${a.key}:${a.ref} sur ${ownerText(a)} référence le jalon ${q(a.ref)}, qui n'a pas de date. Les jalons sans date sont placés après tout le travail, la mise en page ignore donc ce ${a.key}:. Référencez plutôt les prédécesseurs du jalon ou une vague.`,
 
     // Informations de mise en page
     'NL.I1006': (a: I1006Args) =>

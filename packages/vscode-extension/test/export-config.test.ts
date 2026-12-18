@@ -126,7 +126,27 @@ describe('resolveExportOptions', () => {
             useSystemFonts: false,
             defaultFormat: undefined,
             split: undefined,
+            sources: {},
             problems: [],
+        });
+    });
+
+    it('records where the split and each page size came from', () => {
+        const fromSetting = resolveExportOptions({
+            settings: { ...UNSET, split: '2027-05-01', pdfPageSize: 'a4' },
+            rc: { split: ['2027-06-01'], pdf: { 'page-size': 'letter' } },
+        });
+        expect(fromSetting.sources).toEqual({
+            split: { kind: 'setting', name: 'nowline.export.split' },
+            pdfPageSize: { kind: 'setting', name: 'nowline.export.pdf.pageSize' },
+        });
+        const fromFile = resolveExportOptions({
+            settings: UNSET,
+            rc: { split: ['2027-06-01'], pptx: { 'page-size': 'standard' } },
+        });
+        expect(fromFile.sources).toEqual({
+            split: { kind: 'rc', key: 'split' },
+            pptxPageSize: { kind: 'rc', key: 'pptx.page-size' },
         });
     });
 

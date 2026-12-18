@@ -575,7 +575,9 @@ export const messages = {
             : `before:${a.ref} on ${owner} can never be met: ${owner} is in wave "${a.wave}", which cannot finish before wave "${a.ref}" starts. The overrun will be painted.`;
     },
     'NL.W1101': (a: W1101Args) =>
-        `${a.key}:${a.ref} on ${ownerText(a)} refers to milestone "${a.ref}", which has no date. Floating milestones are placed after all work, so layout ignores this ${a.key}:. Reference the milestone's predecessors or a wave instead.`,
+        a.reason === 'milestone-declared-later'
+            ? `after:${a.ref} on milestone "${a.name}" refers to milestone "${a.ref}", which has no date and is declared after it. Layout resolves milestones in declaration order, so it ignores this after:. Declare "${a.ref}" before "${a.name}".`
+            : `${a.key}:${a.ref} on ${ownerText(a)} refers to milestone "${a.ref}", which has no date. Floating milestones are placed after all work, so layout ignores this ${a.key}:. Reference the milestone's predecessors or a wave instead.`,
 
     // Layout insights (informational)
     'NL.I1000': (a: { name: string }) =>
