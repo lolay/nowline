@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
     DEFAULT_SHARE_URL,
     parseShareUrl,
+    pickShareUrl,
     SHARE_URL_ENV,
     SHARE_URL_SPEC,
     shareUrlFromEnv,
@@ -135,5 +136,33 @@ describe('shareUrlFromEnv', () => {
         );
         expect(shareUrlFromEnv({})).toBeUndefined();
         expect(shareUrlFromEnv({ NOWLINE_SHARE_URL: '' })).toBeUndefined();
+    });
+});
+
+describe('pickShareUrl', () => {
+    const env = { NOWLINE_SHARE_URL: 'https://env.test/#text={text}' };
+    const file = 'https://file.test/#text={text}';
+
+    it('ranks the flag, then the variable, then the config file', () => {
+        expect(pickShareUrl('https://flag.test/#text={text}', env, file)).toMatchObject({
+            kind: 'flag',
+            name: '--share-url',
+        });
+        expect(pickShareUrl(undefined, env, file)).toMatchObject({
+            kind: 'env',
+            name: 'NOWLINE_SHARE_URL',
+            raw: env.NOWLINE_SHARE_URL,
+        });
+        expect(pickShareUrl(undefined, {}, file)).toMatchObject({
+            kind: 'file',
+            name: 'config share-url',
+            raw: file,
+        });
+    });
+
+    it('is undefined when nothing sets it, and an empty flag still counts as the flag', () => {
+        expect(pickShareUrl(undefined, {}, undefined)).toBeUndefined();
+        expect(pickShareUrl(undefined, { NOWLINE_SHARE_URL: '' }, null)).toBeUndefined();
+        expect(pickShareUrl('', env, file)).toMatchObject({ kind: 'flag', raw: '' });
     });
 });

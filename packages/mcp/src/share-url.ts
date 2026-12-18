@@ -8,13 +8,7 @@
 // `.config/nowline*.yaml` can point its company's links at its own app. A
 // person who wants their own server over that sets the flag or the env var.
 
-import {
-    DEFAULT_SHARE_URL,
-    parseShareUrl,
-    readConfigKey,
-    SHARE_URL_ENV,
-    shareUrlFromEnv,
-} from '@nowline/config';
+import { DEFAULT_SHARE_URL, parseShareUrl, pickShareUrl, readConfigKey } from '@nowline/config';
 import { DEFAULT_SHARE_BASE, type ShareOption } from '@nowline/share-link';
 import type { McpConfigFile } from './config-file.js';
 import { InputRequiredError } from './diagnostics.js';
@@ -50,9 +44,10 @@ export function startupShareUrl(
     flag: string | undefined,
     env: Readonly<Record<string, string | undefined>> = process.env,
 ): string | undefined {
-    if (flag !== undefined) return checkShareUrlFlag(flag);
-    const fromEnv = shareUrlFromEnv(env);
-    return fromEnv === undefined ? undefined : checkShareUrlFlag(fromEnv, SHARE_URL_ENV);
+    const pick = pickShareUrl(flag, env);
+    return pick === undefined
+        ? undefined
+        : checkShareUrlFlag(pick.raw as string, pick.kind === 'flag' ? undefined : pick.name);
 }
 
 /**

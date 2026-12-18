@@ -100,6 +100,33 @@ export function shareUrlFromEnv(
     return raw === undefined || raw === '' ? undefined : raw;
 }
 
+/** Where the share URL that wins came from, with the name an error calls it by. */
+export interface ShareUrlPick {
+    kind: 'flag' | 'env' | 'file';
+    name: string;
+    /** The value as that source gave it, unchecked: run {@link parseShareUrl} on it. */
+    raw: unknown;
+}
+
+/**
+ * The one ranking rule for the share URL: the flag, else `NOWLINE_SHARE_URL`, else the config
+ * file's key. Undefined when none is set. Every surface that shows or checks the winner calls
+ * this, so the order and the names an error uses don't fork.
+ */
+export function pickShareUrl(
+    flag: string | undefined,
+    env: Readonly<Record<string, string | undefined>>,
+    fromFile?: unknown,
+): ShareUrlPick | undefined {
+    if (flag !== undefined) return { kind: 'flag', name: '--share-url', raw: flag };
+    const fromEnv = shareUrlFromEnv(env);
+    if (fromEnv !== undefined) return { kind: 'env', name: SHARE_URL_ENV, raw: fromEnv };
+    if (fromFile !== undefined && fromFile !== null) {
+        return { kind: 'file', name: 'config share-url', raw: fromFile };
+    }
+    return undefined;
+}
+
 /** How the `share-url` key is read. Only the MCP server and `--print-config` read it. */
 export const SHARE_URL_SPEC: Readonly<OptionSpec<string>> = Object.freeze({
     rcKey: 'share-url',

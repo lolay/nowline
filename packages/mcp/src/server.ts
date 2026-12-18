@@ -1394,9 +1394,9 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 host,
                 skipIncludes ? SKIP_INCLUDES : includePolicy(target),
             );
-            // Accepted first even for a split: the kernel stages each piece
-            // without the root's include policy, so this stage is what
-            // enforces it (a refused include throws here).
+            // Accepted first even for a split: the kernel stages each piece under
+            // `inputs.includePolicy` only (set for a skip, not for the root policy), so this
+            // stage is what enforces the root policy (a refused include throws here).
             const staged = acceptStagedRoadmap(stage, inputs);
             if (split) {
                 bytes = await exportDocument(

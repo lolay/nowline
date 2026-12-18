@@ -14,6 +14,7 @@ import {
     type PageFormat,
     pageOptionSpecs,
     parseShareUrl,
+    pickShareUrl,
     readConfigKey,
     renderDefaultConfig,
     renderEffectiveConfig,
@@ -70,24 +71,13 @@ export async function configHandler(options: ConfigHandlerOptions): Promise<void
     await write(await effectiveConfig(args, cwd, env, options.homedir));
 }
 
-/**
- * Throw the bad share URL that wins: `--share-url`, else `NOWLINE_SHARE_URL`, else the config
- * file's, so a lower source's bad value stays unreported while a higher one outranks it.
- */
-function checkShareUrl(
-    flag: string | undefined,
-    fromEnv: string | undefined,
-    fromFile: unknown,
-): void {
-    const [raw, name] =
-        flag !== undefined
-            ? [flag, '--share-url']
-            : fromEnv !== undefined
-              ? [fromEnv, SHARE_URL_ENV]
-              : [fromFile ?? undefined, 'config share-url'];
-    const parsed = parseShareUrl(raw);
+/** Throw the bad share URL that wins (`pickShareUrl`'s ranking), so a lower source's bad value stays unreported. */
+function checkShareUrl(flag: string | undefined, env: NodeJS.ProcessEnv, fromFile: unknown): void {
+    const pick = pickShareUrl(flag, env, fromFile);
+    if (pick === undefined) return;
+    const parsed = parseShareUrl(pick.raw);
     if (!parsed.ok) {
-        throw new CliError(ExitCode.InputError, `nowline: ${name} ${parsed.detail}.`);
+        throw new CliError(ExitCode.InputError, `nowline: ${pick.name} ${parsed.detail}.`);
     }
 }
 
@@ -204,7 +194,7 @@ async function effectiveConfig(
 
     // The share URL is read by `--mcp`, not a render, but `effective` doubles as a check of the
     // setup, so the value that would win is checked here as the server checks it.
-    checkShareUrl(args.shareUrl, shareUrlFromEnv(env), readConfigKey(config, 'share-url'));
+    checkShareUrl(args.shareUrl, env, readConfigKey(config, 'share-url'));
 
     const values: Record<string, EffectiveValue> = {};
     for (const { key } of CONFIG_KEY_DOCS) {
