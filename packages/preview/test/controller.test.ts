@@ -576,3 +576,67 @@ swimlane eng "Engineering"
         expect(root.querySelector('.until-row')?.classList.contains('invalid')).toBe(false);
     });
 });
+
+describe('mountLivePreview: getRenderOptions', () => {
+    const BODY = `nowline v1
+
+roadmap biz "Business" start:2026-01-05 scale:1w
+swimlane eng "Engineering"
+  item w1 "W1" duration:1w
+  item w2 "W2" duration:1w
+  item w3 "W3" duration:1w
+`;
+    const utc = (iso: string): Date => new Date(`${iso}T00:00:00Z`);
+
+    beforeEach(() => {
+        document.head.innerHTML = '';
+        document.body.innerHTML = '';
+        __resetPreviewShellStylesheetForTests();
+    });
+
+    afterEach(() => {
+        document.body.innerHTML = '';
+        vi.restoreAllMocks();
+    });
+
+    it('returns what the diagram on screen is drawn with, the reader choices included', async () => {
+        const render = vi.fn().mockResolvedValue(SVG_RESULT);
+        const root = mountRoot();
+        const live = mountLivePreview(root, {
+            source: BODY,
+            render,
+            locale: 'en-US',
+            initialView: { theme: 'dark', now: '2026-01-14' },
+            renderOptions: { from: utc('2026-01-12'), until: utc('2026-01-26') },
+        });
+        await vi.waitUntil(() => render.mock.calls.length === 1);
+        expect(live.getRenderOptions()).toMatchObject({
+            theme: 'dark',
+            today: '2026-01-14',
+            from: utc('2026-01-12'),
+            until: utc('2026-01-26'),
+        });
+
+        // The reader picks another Until and Show: the next call carries them.
+        root.querySelector<HTMLButtonElement>('.more-toggle')?.click();
+        root.querySelector<HTMLButtonElement>('.until-toggle')?.click();
+        Array.from(root.querySelectorAll<HTMLButtonElement>('.cal-day'))
+            .find((b) => b.textContent === '22')
+            ?.click();
+        root.querySelector<HTMLButtonElement>('.nonworking-toggle')?.click();
+        root.querySelector<HTMLButtonElement>('.nonworking-opt[data-value="show"]')?.click();
+        await vi.waitUntil(() => render.mock.calls.length === 3);
+        const now = live.getRenderOptions();
+        expect(now.until).toEqual(utc('2026-01-22'));
+        expect(now.nonWorking).toBe('show');
+        // It is what the last render got.
+        expect(now).toEqual(render.mock.calls[2][1]);
+    });
+
+    it('resolves an auto theme to the chrome scheme', async () => {
+        const render = vi.fn().mockResolvedValue(SVG_RESULT);
+        const live = mountLivePreview(mountRoot(), { source: BODY, render, mode: 'dark' });
+        await vi.waitUntil(() => render.mock.calls.length === 1);
+        expect(live.getRenderOptions().theme).toBe('dark');
+    });
+});

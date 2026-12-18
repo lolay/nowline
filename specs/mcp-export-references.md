@@ -5,7 +5,7 @@ files / session artifacts" every session. Companion to [`specs/mcp.md`](./mcp.md
 (§ Structured output → export delivery, § `.mcpb` bundle packaging, § Optional
 MCP Apps UI variant).
 
-Last verified: 2026-06-18.
+Last verified: 2026-06-18; the `downloadFile` section 2026-12-17.
 
 ## TL;DR — what Nowline does and why
 
@@ -51,12 +51,59 @@ Notes:
 - Cursor can gate inline images off per-server (e.g. playwright-mcp's
   `imageResponses: "allow"`); Nowline does not gate, so images work.
 - VS Code has **implemented `ui/download-file`** — the one cross-host mechanism
-  for in-chat binary downloads via the MCP Apps preview. Claude Desktop support
-  is still pending. This is the natural future spike for in-chat PDF/XLSX
-  downloads.
+  for in-chat binary downloads via the MCP Apps preview. Claude documents it too
+  (see [Which hosts advertise `downloadFile`](#which-hosts-advertise-downloadfile)),
+  and the preview's Download uses it.
 - ChatGPT downloads happen inside the widget via
   `window.openai.getFileDownloadUrl({ fileId })` (ChatGPT-only; "not yet
   implemented" in the cross-host MCP Apps bridge).
+
+## Which hosts advertise `downloadFile`
+
+The preview's Download hands a file to the host with `ui/download-file`, so it
+needs to know which hosts offer it. A host says so in the `ui/initialize` result:
+`hostCapabilities.downloadFile` (an empty object), which the view reads with
+`app.getHostCapabilities()?.downloadFile` after `app.connect()`. Nothing else
+signals it: a host without it answers `ui/download-file` with `-32601 Method not
+found`. Sources: the installed `@modelcontextprotocol/ext-apps` 2.1.0
+(`McpUiHostCapabilities.downloadFile`, `McpUiDownloadFileRequest`, `App.downloadFile`,
+`AppBridge.ondownloadfile`) and the spec it generates from
+([apps.mdx](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/draft/apps.mdx)).
+
+The request is `{contents: (EmbeddedResource | ResourceLink)[]}` and the result
+`{isError?: boolean}`. `isError: true` covers a user who cancels, a host that
+refuses and a failed download, and the view can't tell them apart. The host
+SHOULD show its own confirmation dialog before saving.
+
+| Host | `downloadFile` | Source |
+|------|----------------|--------|
+| Claude (web) and Claude Desktop | **Advertises, but not in every view.** Claude's docs say it "doesn't offer downloads everywhere that your view can appear", so check the capability on each start; where it is set Claude shows a **Download file** dialog and the user confirms. Which surfaces lack it isn't documented. | [Claude docs: Download files from your MCP App](https://claude.com/docs/connectors/building/mcp-apps/download-files) |
+| VS Code GitHub Copilot | **Advertises.** Merged 2026-03-03 (March 2026 milestone), adding the capability flag and the request and result types. The exact key wasn't read from the page; the flag is the spec's `downloadFile`. | [microsoft/vscode#298838](https://github.com/microsoft/vscode/issues/298838) |
+| Claude Code | **Unknown.** Listed as an MCP Apps host; no source says what it advertises. | [MCP client matrix](https://modelcontextprotocol.io/extensions/client-matrix.md) (the page's cells didn't survive a text fetch; no per-capability column) |
+| Cursor, Goose, ChatGPT, Microsoft 365 Copilot, Postman, MCPJam | **Unknown.** No source found. ChatGPT's widget uses `window.openai.getFileDownloadUrl` instead. | [OpenAI Apps SDK reference](https://developers.openai.com/apps-sdk/reference) |
+
+What the Claude docs add, for building the call:
+
+- Put the file in `contents` as an embedded resource: `text` for text, `blob`
+  (standard base64, no `data:` prefix) for binary. The file name is the last
+  path segment of `uri`, so end it with a name and extension
+  (`file:///roadmap.pdf`); a literal space stays a space, `%20` isn't decoded.
+- Claude doesn't fetch `resource_link` items: a request of only links is
+  refused, a mixed one can be.
+- Claude refuses a file whose extension is on its blocked list (programs,
+  installers, shortcuts, some script types such as `.exe`, `.bat`, `.js`), and
+  one refused file refuses the whole request, with no dialog and `isError: true`.
+  Whether `.html` is on that list isn't documented: try it on Claude first.
+- One request at a time per view; a second while the dialog is open ends one
+  of the two with `isError: true`. The SDK's default 60 s timeout is shorter
+  than a person's confirmation, so pass a longer `timeout`.
+- A tool called from the view returns to the view, not the chat, so the
+  Claude Desktop drop of `EmbeddedResource` in a tool result above doesn't
+  apply: the bytes never enter the model's context.
+
+Not yet checked: a live run in Claude Desktop and claude.ai, which needs a
+workstation. The Download is built behind the capability check with the share
+link as the fallback, so the answer changes what shows, not what works.
 
 ## Example MCP servers that handle file / image / export delivery
 

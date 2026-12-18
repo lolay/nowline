@@ -106,6 +106,14 @@ export interface LivePreviewHandle {
      * toolbar stays until the baseline is reset.
      */
     setRenderOptions(opts: LiveRenderOptions): void;
+    /**
+     * The options the diagram on screen is drawn with: the baseline from
+     * `renderOptions` and `initialView` with the reader's choices in the toolbar
+     * applied (an `auto` theme resolved to the chrome's light or dark). A host
+     * that makes a file of this roadmap (a download) passes these on, so the file
+     * matches what the reader sees.
+     */
+    getRenderOptions(): RenderOptions;
     /** Dispose the controller and the underlying shell. */
     dispose(): void;
 }
@@ -265,6 +273,7 @@ export function mountLivePreview(
             );
             scheduleRender(false);
         },
+        getRenderOptions: buildRenderOpts,
         dispose(): void {
             if (disposed) return;
             disposed = true;
