@@ -13,6 +13,7 @@ import {
     partOrder,
     presentationRelsXml,
     presentationXml,
+    uriTarget,
 } from '../src/ooxml.js';
 import { translateSvg } from '../src/translate.js';
 import { zipParts } from '../src/zip.js';
@@ -200,6 +201,49 @@ describe('shared media and per-slide relationships', () => {
             { id: 'rId3', type: `${R}hyperlink`, target: 'https://a.example/', mode: 'External' },
         ]);
         expect(media.parts).toHaveLength(2);
+    });
+});
+
+describe('uriTarget', () => {
+    it('keeps a URL that is already a valid URI', () => {
+        const url = "https://a.example/p/x_y-z.~?q=1&r=a%20b#frag:@!$'()*+,;=[]";
+        expect(uriTarget(url)).toBe(url);
+    });
+
+    // Regression: a link with a space reached the slide rels as written, and a
+    // relationship Target must be a URI.
+    it('percent-encodes characters a URI cannot hold', () => {
+        expect(uriTarget('https://jira.example/issues/?jql=project = X')).toBe(
+            'https://jira.example/issues/?jql=project%20=%20X',
+        );
+        expect(uriTarget('https://a.example/x|y{z}^`"<>\\')).toBe(
+            'https://a.example/x%7Cy%7Bz%7D%5E%60%22%3C%3E%5C',
+        );
+        expect(uriTarget('https://a.example/café/🚜')).toBe(
+            'https://a.example/caf%C3%A9/%F0%9F%9A%9C',
+        );
+    });
+
+    it('encodes a bare percent sign but keeps an existing escape', () => {
+        expect(uriTarget('https://a.example/100%/a%2Fb')).toBe('https://a.example/100%25/a%2Fb');
+    });
+
+    it('writes a lone surrogate as U+FFFD', () => {
+        expect(uriTarget('https://a.example/\ud800')).toBe('https://a.example/%EF%BF%BD');
+    });
+
+    it('writes the encoded target into the slide rels and reuses its id', () => {
+        const rels = createSlideRels(createMediaStore());
+        expect(rels.link('https://a.example/a b')).toBe('rId2');
+        expect(rels.link('https://a.example/a b')).toBe('rId2');
+        expect(rels.items).toEqual([
+            {
+                id: 'rId2',
+                type: `${R}hyperlink`,
+                target: 'https://a.example/a%20b',
+                mode: 'External',
+            },
+        ]);
     });
 });
 

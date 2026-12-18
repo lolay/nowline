@@ -36,6 +36,25 @@ export interface Relationship {
     mode?: 'External';
 }
 
+/**
+ * A hyperlink target as a valid URI. A `link:` is written as the author typed
+ * it, so it can hold a space (a Jira `?jql=` search), `|`, `{` or non-ASCII
+ * text; browsers accept those, but a relationship `Target` must be a URI and
+ * PowerPoint offers to repair a deck whose link isn't one. Each such
+ * character becomes its UTF-8 `%XX` bytes; an existing `%XX` escape and every
+ * character RFC 3986 allows are kept, so a valid URL comes back unchanged.
+ */
+export function uriTarget(url: string): string {
+    return url.replace(/%(?![0-9A-Fa-f]{2})|[^A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]/gu, (ch) => {
+        try {
+            return encodeURIComponent(ch);
+        } catch {
+            // A lone surrogate has no UTF-8 form: write U+FFFD.
+            return '%EF%BF%BD';
+        }
+    });
+}
+
 /** Relationship type URIs: `R` of the design's relationships table. */
 export const REL_TYPE = {
     hyperlink: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink',
@@ -370,7 +389,12 @@ export function createSlideRels(media: MediaStore): SlideRels {
             if (id === undefined) {
                 id = next();
                 links.set(url, id);
-                items.push({ id, type: REL_TYPE.hyperlink, target: url, mode: 'External' });
+                items.push({
+                    id,
+                    type: REL_TYPE.hyperlink,
+                    target: uriTarget(url),
+                    mode: 'External',
+                });
             }
             return id;
         },
