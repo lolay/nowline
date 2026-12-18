@@ -310,9 +310,9 @@ export function checkPropertyValues(prop: EntityProperty, accept: ValidationAcce
             break;
 
         case 'non-working':
-            // Raw on an entity line the key is Rule 20's error alone
-            // (checkNoRawStyleProperties); the value is checked where the
-            // key may be set, on a `default` line.
+            // Raw on an entity line the key is Rule 20's warning alone
+            // (NL.E0804, ignored); the value is checked where the key may be
+            // set, on a `default` line.
             if (isDefaultDeclaration(prop.$container)) {
                 checkNonWorkingValue(val, prop, accept);
             }
