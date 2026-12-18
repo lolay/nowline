@@ -191,8 +191,8 @@ Note:
 ### C2 Let child sessions call `send_message` without a prompt
 Kind: decision
 Rec: (a) allowlist the `send_message` tool for this environment's sessions, so drivers report to the root directly (b) keep the prompt: drivers report as their last message and the root reads it at its wakes (Deviation 3), at the cost of a report waiting up to one fallback wake
-Outcome: pending
-Note:
+Outcome: decided: (a) allow `send_message` for this environment's sessions, so drivers report to the root directly
+Note: Answer: "a".
 
 ## Steps
 
