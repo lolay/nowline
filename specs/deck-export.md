@@ -1,6 +1,6 @@
 # Deck export
 
-Status: check-in, 2026-12-18 06:52 UTC. PR 1 merged; PR 2 merge-ready (C4); PR 3 building; PR 4 building; m5 waits on the walk (C2 open) and PR 2's merge. Owner: needed, 2 items to walk.
+Status: running, 2026-12-18 06:58 UTC. Check-in 1 walked; PR 1 merged; PR 2 waits for your merge on GitHub (C4); PRs 3 and 4 building; PR 5 starts from main once PR 2 merges. Owner: needed, merge #466.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
@@ -123,11 +123,8 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 ## Decision log
 
 - **D1, reversible: m5.s1's design note runs in an Opus high subagent, not in the root.** Same tier as the root, but reading the layout and paginate code would sit in the root's context for the whole run. Undo: none needed (no code). No PR.
-- **D2, reversible: m1.s1's CLI check pins `--now` and asserts one `pptx:` line with the count that date gives.** The spec says `tests/paged-tall.nowline` at google title-only names 3 slides; that holds only with today's date (a width-limited split, labels at 3.1 pt); with `--now 2026-02-09` it is 13. The point of the check is one notice, not the number. Undo: assert 3 with today's date (a test that changes as the calendar moves). PR 1.
-
-- **D3, reversible (PR 1's driver): the split notice's open edges.** Multi-window and `--split`: one line, only when a piece really draws more than one page, the width sentence from the smallest-scale split piece, and no "keeps one" clause; a piece that stays one page keeps its own width notice. PDF's "floor above 10 pt" sentence folds into the split line. The count is the pages `paginate` drew, through an exported `splitNotice`; `PagePlanResult` gained `pages` and `noticeParts` for m4.s2. PR tier `[check]`, not the planned `[skim]`. Undo: the multi-window branch of `planPagedExport`. PR 1.
-
 - **D4, reversible (PR 2's driver): the empty-title card's edges.** A roadmap `icon:` keeps the card too, beside author, owner, link and logo. The card-less beside column is the widest top-level lane tab's right edge plus 10 px; lanes inside an isolated include region don't count. Only an authored `""` drops the card; no roadmap line or no title keeps today's card, so no snapshot or hash moves. Lane-tab geometry moved to `layout/src/lane-tab.ts` so `measure` can size the column; the printer now prints an authored `""` (round-trip), outside the Shape list. Undo: `!icon` in `HeaderNode.measure`, `laneColumnWidth`. PR 2.
+- **D5, one-way (engineer, 2026-12-18): m5 builds the m5.s1 design note without R1.** The answer to C1: the card-less lane-label column stays the widest tab plus padding, so an empty-title roadmap whose widest tab is under about 76 px draws the mark in the bottom band.
 
 ## Deviations
 
@@ -137,46 +134,19 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 
 ## Check-in queue
 
-### C1 Review m5.s1: the attribution slots
-Kind: decision
-Rec: (a) go on with the note as written, including R1: with no header card, the lane-label column is at least 86.164 px wide so the mark fits under the last lane's tab (relaxes m2's "no wider than the widest tab plus padding" once m5 lands) (b) go on without R1: an empty-title roadmap with short lane names falls back to the bottom band (c) redirect: name the slot or rule to change
-Outcome: decided: (b) go on without R1
-Note: b (after a before/after mockup of a short-lane empty-title roadmap)
-
-### C2 m1.s1's slide-count check pins --now (D2)
-Kind: decision
-Rec: (a) keep D2: pin `--now`, assert one `pptx:` line with the count that date gives (b) assert 3 slides with today's date, as the spec reads
-Outcome: decided: (a) keep the pinned date, as merged
-Note: a (after the slide-1 comparison of today's date and --now 2026-02-09)
-
-### C3 Merge PR 1: split notice
-Kind: merge
-Rec: (a) merge [#465](https://github.com/lolay/nowline/pull/465) (`[check]`, CI green, mergeable; Decisions to confirm in its body, logged as D3) (b) send it back with a change
-Outcome: decided: merge
-Note: merged (engineer, 2026-12-18 06:46 UTC)
-
 ### C4 Merge PR 2: an empty title draws no header card
 Kind: merge
 Rec: (a) merge [#466](https://github.com/lolay/nowline/pull/466) (`[check]`, CI 41 green, mergeable; Decisions to confirm in its body, logged as D4; PR 5 cuts from `main` once it lands) (b) send it back with a change
-Outcome: pending
-Note:
+Outcome: decided: merge
+Note: a (waits for the merge on GitHub)
 
 ## Steps
 
-### ⬜ m1 - A split says so
+### ✅ m1 - A split says so (done)
 
-Every pptx split, and every PDF `--pages auto` split, prints one notice with the page count and the `--min-text-size` that keeps one page (walk t5).
+Folded into [`deck-export-history.md`](deck-export-history.md).
 
-#### ✅ s1 - [exec] Split notice in planPages (done)
-State: done `0998ca4`, PR 1. One split notice with the page count and the keep-one `--min-text-size`; width-limited splits fold into the same line.
-
-Preflight (outstanding, check at the run's start):
-- [x] `make doctor` fails in this cloud environment on `triage not found` (a Homebrew tool); confirm nothing the run uses needs it, or note it as unrelated. Checked 2026-12-18: only `make doctor` calls triage; `make pre-push` and `make ci` don't.
-- [x] m5.s3's and every PR body's review images need `soffice` (pptx to PNG) and ImageMagick's `montage`; both were present in the planning container. A run container without them installs ImageMagick or links the review gallery, per `AGENTS.md` "Visual changes". Checked 2026-12-18: both on PATH in the root's container.
-- [x] No new hosts or credentials: every step builds and tests offline from the frozen lockfile. Checked 2026-12-18: `make init` installs from the frozen lockfile through the proxy with no new host.
-
-In `packages/export-core/src/page-plan.ts`, `planPages` adds a notice whenever it returns more than one page: `pptx: split into 2 slides to keep labels at 8 pt; --min-text-size 5 keeps one slide` (PDF: `pages`), the value being the single-page label size at k1 rounded down to a whole point; the clause is left out when that value is below 1 pt (the floor's minimum). A width-limited split folds the width notice into the same line (`pptx: split into 16 slides; labels draw at 4.0 pt, below the 8 pt floor, because the roadmap is 2,220 px wide; try a wider --page-size, or --width`) instead of printing two. A single page keeps today's notices exactly. With `--split` pieces, one notice for the whole export, counting every page. Notices go through `onNotice`, so `--strict` doesn't fail on them. Update `specs/paged-export.md` D6 step 3 and 4 with the wording, and `specs/pptx-export.md`'s notice examples. Changelog: `.changelog/feature-split-notice.txt`, `changed`.
-Checks: unit tests in `packages/export-core/test/` for a clean split (`examples/platform-2026.nowline` shape: 2 slides, "keeps one" at 5), a width-limited split (one line, no second notice), a split whose single-page size is under 1 pt (no clause), and a one-page export (unchanged); a CLI integration test that `tests/paged-tall.nowline` at `--page-size google --margin title-only` prints exactly one `pptx:` line naming 3 slides; `make pre-push` green.
+- ✅ s1 - [exec] Split notice in planPages: `0998ca4`, PR 1 ([#465](https://github.com/lolay/nowline/pull/465))
 
 ### ⬜ m2 - An empty title draws no header card
 
@@ -234,14 +204,14 @@ Review: stop
 A design note, no code: for each slot, the box the mark takes and the room test. `swimlane`: the bottom of the lane-label column under the last lane's tab (on a paged render, each page's last lane), inset like the tab, when the column is at least the mark's width (`ATTRIBUTION_GLYPH_WIDTH`) plus insets wide and the gap between the tab's bottom and the lane's bottom holds its height plus insets; how nested lanes, an isolated include region as the last block, the footnote panel and `timeline-position: bottom` or `both` change the answer. `header`: the empty top-left cell when m2's rule leaves no card; with a card, its bottom-right inside the card, growing the card one row when the title, author or owner leaves no room, and whether that growth moves the chart (beside) or the band (above). `bottom`: today's band. `auto`: swimlane, then header, then bottom. An explicit slot with no room falls back to `bottom` with an info notice (wording given). What `paginate` changes: the foot band holds only the bottom timeline when the mark isn't in the band. Measure the note against the corpus (how many fixtures land in each slot under `auto`) and include the counts.
 
 #### ⬜ s2 - [exec] The key, the layout and the renderer
-State: parked C1, m5.s1's review (Review: stop).
+State: todo, waits for PR 2's merge (C4); then PR 5's driver from `main`. C1 answered (b), D5.
 
 Build s1's note. The key: `@nowline/core`'s `src/language/value-tables.ts` (`STYLE_PROP_ENUMS`, `STYLE_PROP_KEYS`, `ROADMAP_ONLY_STYLE_KEYS`, so `NL.W0703` and `NL.E0804` apply and the value check and LSP completion read it with no edit of their own), the printer's key order (`src/convert/printer.ts`), layout's `src/style-resolution.ts` and `src/types.ts`, and both TextMate grammars (`grammars/nowline.tmLanguage.json`, `packages/vscode-extension/syntaxes/nowline.tmLanguage.json`). Layout: finalize f16 `attribution` (`phases/finalize.ts:1221-1240`) picks the slot and grows the canvas only for `bottom`; `paginate`'s `pageBands` (:128-161) and the renderer's per-page shift (`renderer/src/svg/page.ts:221-231`) follow. Renderer: `renderAttributionMark` (`svg/header.ts:199`) draws at the chosen box. Docs: `specs/dsl.md` (the style table row, the roadmap-only key list, rule 19's value list, rule 20's), `packages/cli/man/nowline.5` and its French page, `specs/rendering.md` (§ Roadmap Header's attribution line, which today wrongly puts the mark in the card's corner, and the attribution section), `specs/layout-phases.md` f16, `specs/paged-export.md` D6's foot band. Changelog: `.changelog/feature-attribution-position.txt`, `added` and `changed` (the default moves the mark).
 Checks: core validator tests for the values, `NL.W0703`, `NL.E0804`; LSP completion test; layout tests per slot and per fallback on small inputs (a one-lane roadmap, a nested lane, an include region last, footnotes, a long title for the card's growth); paginate test that a split's pages have no band when the slot is `swimlane`.
 
 ##### m5.s1 design note
 
-Written by the m5.s1 subagent (Opus high, D1), 2026-12-18; measured on `main` at `7659ef6` with `--now 2026-02-09`. Builds on m2's empty-title rule as the spec states it (m2 was building in parallel). R1 below waits on C1.
+Written by the m5.s1 subagent (Opus high, D1), 2026-12-18; measured on `main` at `7659ef6` with `--now 2026-02-09`. Builds on m2's empty-title rule as the spec states it (m2 was building in parallel). R1 below was declined at C1 (D5).
 
 **Constants.** W = `ATTRIBUTION_GLYPH_WIDTH` = 76.164; H = `ATTRIBUTION_GLYPH_HEIGHT` = 11.44; B = `ATTRIBUTION_WORDMARK_FONT_SIZE × ATTRIBUTION_SCALE` = 8.8 (mark top to baseline); G = `GUTTER_PX` = 12; BAND = 2G + H = 35.44; T = `FRAME_TAB_OFFSET_FROM_BOX_PX` = 10 (the tab's left inset, also its top offset); TAB_FOOT = 10 + `FRAME_TAB_HEIGHT_PX` + 6 = 38 (swimlane-node's `TAB_BOTTOM_Y`). So MIN_COL = T + W = 86.164 and MIN_LANE = TAB_FOOT + H + T = 59.44.
 
@@ -306,7 +276,7 @@ Written by the m5.s1 subagent (Opus high, D1), 2026-12-18; measured on `main` at
 
 **Risks and two-way readings** (the note's reading first).
 
-- **R1, waits on C1.** m2 narrows the label column to the widest tab plus padding, so a short lane title (a tab under about 76 px) fails the width test and an empty-title roadmap falls back to `bottom`, which is the deck case itself. Reading: with no card and the slot not `bottom`, floor chartLeftX at 86.164, relaxing m2's "no wider than its widest tab plus padding" once m5 lands.
+- **R1, declined (C1 (b), D5): the column is not floored; such a roadmap takes the band.** m2 narrows the label column to the widest tab plus padding, so a short lane title (a tab under about 76 px) fails the width test and an empty-title roadmap falls back to `bottom`, which is the deck case itself. Reading: with no card and the slot not `bottom`, floor chartLeftX at 86.164, relaxing m2's "no wider than its widest tab plus padding" once m5 lands.
 - **R2.** "The band goes away" reads as content plus a G = 12 tail; a 0 tail half-clips the lane's bottom stroke.
 - **R3.** Header growth counts as room under `auto`. Only logo-above-xl reaches `header` and it doesn't grow, so the counts are the same either way.
 - **R4.** A paged lane page with no room sends the whole export to the band. The alternative, a per-page re-pack with a reserved band, can turn a clean cut into a row cut; `header` can't be a paged fallback without re-laying out the roadmap.
@@ -316,7 +286,7 @@ Written by the m5.s1 subagent (Opus high, D1), 2026-12-18; measured on `main` at
 - **R8.** `specs/rendering.md:118` puts the mark in the header box's corner; s2's doc fix covers it.
 
 #### ⬜ s3 - [exec] Goldens and the visual report
-State: parked C1, builds on m5.s2.
+State: todo, builds on m5.s2.
 
 Regenerate the integration snapshots (no Makefile target: `UPDATE_LAYOUT_SNAPSHOTS=1` on the integration-tests run, `packages/integration-tests/test/snapshot.helpers.ts`), the determinism hashes (`make determinism-update`) and the review gallery (`make gallery`), and list in the PR body every changed snapshot and hash key. Report per `AGENTS.md` "Visual changes": before and after PNG pairs from the real build for `examples/sizing.nowline` (pptx at `--page-size google --margin title-only`), `examples/capacity.nowline` (svg) and `tests/paged-tall.nowline` (pptx, one page), each with its `.nowline` excerpt, committed under `specs/handoffs/attribution-position-review/` and deleted in the PR's last commit. Include s1's per-slot counts.
 Checks: `make pre-push` green (the snapshot and determinism gates pass on the new goldens), and `make pre-commit` once, since every suite's goldens moved.
