@@ -792,6 +792,7 @@ describe('nowline.export.split', () => {
                 message:
                     'Invalid config split "2027-05-01,later": must be dates YYYY-MM-DD, comma-separated. Using the built-in default instead.',
                 file: '/work/.config/nowline.yaml',
+                readBy: ['pdf', 'pptx'],
             },
         ]);
     });
