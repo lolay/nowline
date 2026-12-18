@@ -142,6 +142,7 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 4. **PRs 2 and 3 are a plain chain, not a native stack.** Plan: stack both on PR 1. Reality: two PRs on one base make a tree, and a native stack is linear. Did: both cut from PR 1's head `044a86f`; each restacks with `restack.py` when PR 1 merges. PR 1 merged before PR 3's driver started, so PR 3's empty branch moved to `main` (`023ebde`) and it opens against `main`.
 5. **env: the root's worker restarted three times** (about 09:22 to 15:49, 16:20 to 17:50 and 17:52 to 19:17 UTC, and several shorter ones after). Each restart lost the wait in progress and nothing else: the file and the branches were pushed. Drivers kept working meanwhile.
 6. **PR 11 split into PRs 11, 13 and 14** (D2), as the walk's note foresaw. Rows 13 and 14 sit after PR 12 in the table, which is their merge order.
+7. **env: a worktree under `/tmp` fails one CLI test.** `packages/cli/test/commands/render-asset-root.test.ts` ("resolves a relative --asset-root against the working directory") fails with ENOENT when the checkout sits under the scratchpad in `/tmp`, on `main` as well, and passes from `/workspace`; CI is green. Did: the root's restack worktree for PR 14 moved to `/workspace/wt-446`. Root worktrees go under `/workspace` from here.
 
 ## Check-in queue
 
