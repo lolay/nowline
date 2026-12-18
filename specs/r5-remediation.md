@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-17 23:50 UTC. PRs 1, 2, 3 and 11 merged by root. PR 13 (#444) waits for the Owner (C3), PR 14 (#446) on it; PRs 9 and 12 building; PR 4 starts next, then 5 to 8 and 10. Owner: not needed, next sitting S1 (the close).
+Status: running, 2026-12-18 00:25 UTC. PRs 1, 2, 3 and 11 merged by root. PR 13 (#444) waits for the Owner (C3), PR 14 (#446) on it; PRs 9, 12 and 4 building (three live, the cap). Next: 5 to 8 and 10 as drivers end. Owner: not needed, next sitting S1 (the close).
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -100,7 +100,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 1 | [#441](https://github.com/lolay/nowline/pull/441) | `feature/m1-windowed-snapshots` | `main` | m1.s1 | `[check]` | merged by root, `023ebde` | session_01U87if5g4XCHxtbYcUMXAyN, archived |
 | 2 | [#443](https://github.com/lolay/nowline/pull/443) | `feature/m2-right-cut-fixes` | `main` (was PR 1's branch) | m2.s1-s2 | `[check]` | merged by root, `06294bd` | session_01U87if8UfzhAspxcxEQswCb, archived |
 | 3 | - | `feature/m3-pptx-paint-and-clip` | `main` (PR 1 merged before it started) | m3.s1-s2 | `[check]` | merged by root, `42c8a01` | session_01U87if6Pj2zyg3Lf9kjTpHf, archived |
-| 4 | - | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | - | |
+| 4 | - | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | - | session_01U87if4nC6BnMKVmn68CrCs |
 | 5 | - | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | - | |
 | 6 | - | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | - | |
 | 7 | - | `feature/m7-mcp-preview-remount` | `main` | m7.s1 | `[check]` | - | |
@@ -140,7 +140,7 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 2. **env: git identity.** The container's harness identity (`Claude <noreply@anthropic.com>`) authors the run branch's commits, as core.md allows on a runner. Code PRs are squash-merged, so this touches only the run branch.
 3. **env: a child's `send_message` waits on a permission prompt nobody answers.** Plan: drivers report with `send_message`. Reality: PR 1's driver sat on that prompt from 09:25 to 15:50 UTC, while the root's own worker was down from about 09:22 to 15:49 (a harness restart). Did: interrupted it, took its built report from GitHub (#441 open, green at `044a86f`), and told every driver to report as its turn's last message instead, which the root reads with `list_events` at each wake; new prompts say so. `add_repo` prompts the same way (PRs 2 and 11 stalled on it at start): drivers clone `GaryRudolph/public` directly through the git proxy, since it is public. Allowing it is the Owner's call (C2).
 4. **PRs 2 and 3 are a plain chain, not a native stack.** Plan: stack both on PR 1. Reality: two PRs on one base make a tree, and a native stack is linear. Did: both cut from PR 1's head `044a86f`; each restacks with `restack.py` when PR 1 merges. PR 1 merged before PR 3's driver started, so PR 3's empty branch moved to `main` (`023ebde`) and it opens against `main`.
-5. **env: the root's worker restarted three times** (about 09:22 to 15:49, 16:20 to 17:50 and 17:52 to 19:17 UTC). Each restart lost the wait in progress and nothing else: the file and the branches were pushed. Drivers kept working meanwhile.
+5. **env: the root's worker restarted three times** (about 09:22 to 15:49, 16:20 to 17:50 and 17:52 to 19:17 UTC, and several shorter ones after). Each restart lost the wait in progress and nothing else: the file and the branches were pushed. Drivers kept working meanwhile.
 6. **PR 11 split into PRs 11, 13 and 14** (D2), as the walk's note foresaw. Rows 13 and 14 sit after PR 12 in the table, which is their merge order.
 
 ## Check-in queue
@@ -203,6 +203,7 @@ Where the translator emits a shape inside a caption clip (`ctx.clip`, set at `tr
 ### ⬜ m4 - An ignored raw style key can't fail the run
 
 #### ⬜ s1 - [exec] r5.f3 Skip value checks where the raw-style warning fires
+State: running session_01U87if4nC6BnMKVmn68CrCs, since 2026-12-18 00:23 UTC.
 
 `packages/core/src/language/property-values.ts`: in the `default:` branch (`:318-337`) and the `hide` case (`:305`), skip the value check when the property sits on a declaration where `checkNoRawStyleProperties` raises NL.E0804 (the raw-style checked types), the way the `non-working` case (`:309-316`) already skips; keep `hide` checked on item, swimlane, group and parallel. Same for included files through `include-values.ts:116`. Tests: `item a border:wavy`, `item a bg:#12` and `milestone m hide:bogus` give only E0804 and exit 0; a bad value in a `style` block or a `default` line still errors (`dsl.md` rule 19). Checks: `make pre-push`. Changelog `fixed`.
 
