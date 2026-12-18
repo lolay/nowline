@@ -292,6 +292,31 @@ export const LOCALE_SPEC: Readonly<OptionSpec<string>> = Object.freeze({
     parse: lenientString,
 });
 
+/** What `--background` and the `background` key take: the theme's page color, or none. */
+export const BACKGROUNDS = ['theme', 'none'] as const;
+export type Background = (typeof BACKGROUNDS)[number];
+
+function parseBackground(raw: unknown): OptionParse<Background> {
+    if (raw === '') return { ok: true, value: undefined };
+    const lower = typeof raw === 'string' ? raw.toLowerCase() : undefined;
+    const found = BACKGROUNDS.find((background) => background === lower);
+    if (found) return { ok: true, value: found };
+    return { ok: false, detail: 'must be a background', expected: BACKGROUNDS };
+}
+
+/**
+ * How `--background` and the `background` key are read: `theme` (the default)
+ * paints the canvas the theme's page color, `none` leaves it out so svg and
+ * png come out transparent and a slide shows the deck's own. The formats that
+ * take `none` are {@link BACKGROUND_FORMATS} in `background-rules.ts`; a
+ * surface ignores the key for the others, and an explicit flag with one is
+ * its error.
+ */
+export const BACKGROUND_SPEC: Readonly<OptionSpec<Background>> = Object.freeze({
+    rcKey: 'background',
+    parse: parseBackground,
+});
+
 export interface ExportOptionSpecs {
     /** The default output format: the `format` key, used when no flag or extension gives one. */
     format: OptionSpec<string>;

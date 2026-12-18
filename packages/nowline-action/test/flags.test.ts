@@ -239,6 +239,7 @@ describeBuilt('page inputs against the CLI', () => {
         'from',
         'until',
         'split',
+        'background',
     ];
     const CASES: [Format, Record<string, string>][] = [
         ['svg', {}],
@@ -296,6 +297,15 @@ describeBuilt('page inputs against the CLI', () => {
         ['msproj', { split: '2026-01-12' }],
         ['json', { split: '2026-01-12' }],
         ['svg', { split: '-' }],
+        ['svg', { background: 'none' }],
+        ['png', { background: 'none' }],
+        ['pptx', { background: 'none' }],
+        ['pdf', { background: 'none' }],
+        ['html', { background: 'none' }],
+        ['xlsx', { background: 'none' }],
+        ['json', { background: 'none' }],
+        ['pdf', { background: 'theme' }],
+        ['xlsx', { background: 'theme' }],
     ];
 
     it.each(CASES)('agrees with the CLI on %s %j', (format, flags) => {

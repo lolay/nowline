@@ -150,6 +150,13 @@ page or slide at one shared scale. `from` and `until` bound the whole set.
 It needs a fixed `page-size`, not `content`. Pass it only when set, so an
 older `cli-version` never sees it.
 
+`background` leaves the canvas background out when set to `none` (`theme`
+is the default): an `svg` or `png` comes out transparent and a `pptx` slide
+writes no background of its own, so a deck's own shows through. It applies to
+`svg`, `png` and `pptx`; `none` with any other format fails the run, as in the
+CLI, and the config file's `background:` key is not read for them. Pass it
+only when set, so an older `cli-version` never sees it.
+
 Dates in the output (a PDF's creation date, a workbook's `created`, a
 deck's core properties) come from the render's "today", the `now` input.
 Pin `now` to a date, or `-`, for any output you commit, whatever its
@@ -297,6 +304,7 @@ else the same names in the runner user's config directory
 | `from`         | Start a drawn render at a date (`--from`), `YYYY-MM-DD`, inclusive: the first day drawn. The axis starts there, a bar that began earlier is cut off, and what ended earlier is left out. Not `start`. `svg`, `png`, `pdf`, `pptx` and `html` only; another format fails the run. `-` clears the config file's `from:`. Empty draws from the roadmap's own start, or follows the config file. | (empty)            |
 | `until`        | Stop a drawn render at a date (`--until`), `YYYY-MM-DD`, inclusive: the axis ends there and anything later is left out. `svg`, `png`, `pdf`, `pptx` and `html` only; another format fails the run. `-` clears the config file's `until:`. Empty draws the whole roadmap, or follows the config file. | (empty)            |
 | `split`        | Cut a `pdf` or `pptx` render into pieces in one file (`--split`): comma-separated dates, `YYYY-MM-DD`, each the first day of a new piece, each piece on a new page or slide at one scale. `from` and `until` bound the whole set. Needs a fixed `page-size`, not `content`. Another format fails the run. `-` clears the config file's `split:`. Empty renders one piece, or follows the config file. | (empty)            |
+| `background`   | `theme` or `none` (`--background`): the canvas background. `none` leaves it out, so an `svg` or `png` is transparent and a `pptx` slide writes no background of its own. `svg`, `png` and `pptx` only; `none` with another format fails the run. Empty follows the config file's `background:`, then `theme`. | (empty)            |
 | `args`         | Extra arguments appended to every `nowline` call, for options without an input here (e.g. `--verbose`). Whitespace-split, quotes group; appended last, so they override (but leave `-o` alone: the action renders to a temp file and compares it with `output`). In markdown mode a relative path resolves against the markdown file's directory. | (empty)            |
 | `non-working`  | `hide` or `show`: how a business calendar's non-working days appear. Empty follows the roadmap's own `default roadmap non-working:` key, then `hide`. | (empty)            |
 | `cli-version`  | Version of `@nowline/cli` to install on the runner. Defaults to the action version.        | (action version)   |

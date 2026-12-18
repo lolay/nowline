@@ -53,6 +53,8 @@ export const ARGV_OPTIONS = {
     strict: { type: 'boolean' },
     width: { type: 'string', short: 'w' },
     'non-working': { type: 'string' },
+    // `--background <theme|none>`: `none` leaves the canvas background out (svg, png, pptx).
+    background: { type: 'string' },
     'asset-root': { type: 'string' },
     'include-root': { type: 'string' },
     'no-includes': { type: 'boolean' },

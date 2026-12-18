@@ -523,6 +523,21 @@ key; leave it unset and the key applies, then
 Any other value exits with status 2.
 The schedule is the same in both views, so Mermaid, MS Project, and XLSX output
 does not change.
+.It Fl -background Ar mode
+The canvas background:
+.Sy theme
+paints the theme's page color (the default),
+.Sy none
+leaves it out, so SVG and PNG come out transparent and a PowerPoint slide
+writes no background of its own, and the deck it is imported into shows through.
+Everything else keeps its theme colors.
+Only SVG, PNG and PowerPoint take
+.Sy none ;
+with another format it exits with status 2.
+Any other value exits with status 2.
+The config file's
+.Sy background
+key is not read for the other formats.
 .It Fl -asset-root Ar dir
 Directory from which logo / image assets may be loaded
 (default: the
@@ -937,6 +952,8 @@ given, then the key, then the built-in default.
 .Pq Fl -until ,
 .Sy split
 .Pq Fl -split ,
+.Sy background
+.Pq Fl -background ,
 .Sy font-sans
 .Pq Fl -font-sans ,
 .Sy font-mono

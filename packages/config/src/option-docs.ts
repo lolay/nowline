@@ -109,6 +109,16 @@ export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
         flag: '--split',
     },
     {
+        key: 'background',
+        section: 'Output',
+        description:
+            "The canvas background. theme paints the theme's page color. none leaves it out, so svg and png come out transparent and pptx writes no slide background and the deck's own shows through; everything else keeps its theme colors. none applies to svg, png and pptx, and the other formats ignore the key. --background theme overrides a config none.",
+        values: ['theme (the theme page color)', 'none (no background)'],
+        default: 'theme',
+        sample: 'theme',
+        flag: '--background',
+    },
+    {
         key: 'asset-root',
         section: 'Output',
         description:

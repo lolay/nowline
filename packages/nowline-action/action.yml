@@ -57,6 +57,10 @@ inputs:
         description: "Cut a pdf or pptx render into pieces in one file (--split): comma-separated dates, YYYY-MM-DD, each the first day of a new piece, so `2027-05-01,2027-09-01` makes the pieces up to April 30, May 1 to August 31, and September 1 on. Each piece starts a new page or slide, at one shared scale; `from` and `until` bound the whole set. Needs a fixed `page-size`, not `content`. pdf and pptx only; any other format fails the run. `-` clears the config file's `split:`. Leave empty for one piece, or follow the config file."
         required: false
         default: ''
+    background:
+        description: "theme or none (--background): the canvas background. theme paints the theme's page color; none leaves it out, so svg and png come out transparent and a pptx slide writes no background of its own, and a deck's own shows through. svg, png and pptx only; `none` with any other format fails the run. Leave empty to follow the config file's `background:` (not read for the other formats), then theme. Needs a CLI that supports --background; the flag is passed only when this is set."
+        required: false
+        default: ''
     width:
         description: "Maximum canvas width in pixels, an integer of at least 320 (--width). Leave empty to fit the content."
         required: false

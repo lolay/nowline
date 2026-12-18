@@ -86,6 +86,12 @@ export interface RenderOptions {
      * `FONT_STACK`. Set to a pinned family for raster/preview WYSIWYG.
      */
     fontFamilies?: FontFamilies;
+    /**
+     * The canvas background. `theme` (the default) paints the full-canvas rect
+     * in the theme's page color; `none` leaves it out, so everything else
+     * keeps its theme colors on a transparent canvas.
+     */
+    background?: 'theme' | 'none';
 }
 
 /**
@@ -146,15 +152,17 @@ export async function renderSvgLayers(
     parts.push(defs);
 
     // Background
-    parts.push(
-        tag('rect', {
-            x: 0,
-            y: 0,
-            width: num(model.width),
-            height: num(model.height),
-            fill: model.backgroundColor,
-        }),
-    );
+    if (options.background !== 'none') {
+        parts.push(
+            tag('rect', {
+                x: 0,
+                y: 0,
+                width: num(model.width),
+                height: num(model.height),
+                fill: model.backgroundColor,
+            }),
+        );
+    }
 
     // Each footnote number whose footnote sets `fg`, for every superscript.
     const inks = footnoteInks(model);

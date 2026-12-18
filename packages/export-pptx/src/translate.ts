@@ -309,6 +309,9 @@ const SILENT = new Set([
     'stop',
 ]);
 
+/** Elements that draw nothing, so one ahead of the canvas rect does not stop it being the background. */
+const NON_DRAWING = new Set([...SILENT, 'style', 'metadata', 'script']);
+
 /** A length attribute in user units: a number, or a percentage of `reference`. */
 function lengthOf(value: string | undefined, reference: number): number | undefined {
     const n = number(value);
@@ -1362,7 +1365,7 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
     };
 
     // The root: viewBox to viewport (identity for the renderer's own output),
-    // then the first root rect that covers the canvas is the background.
+    // then the first drawn root element, if it is a rect that covers the canvas, is the background.
     let rootMatrix: Matrix = IDENTITY;
     const viewBox = parseViewBox(root.attrs.viewBox);
     if (
@@ -1391,14 +1394,17 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
     let backgroundChecked = false;
     for (const child of root.children) {
         if (typeof child === 'string') continue;
-        if (child.name === 'rect' && !backgroundChecked) {
+        // Only the first drawn element can be the background, so a render
+        // with none (`--background none`) never takes a later canvas-sized
+        // rect for it.
+        if (!backgroundChecked && !NON_DRAWING.has(child.name)) {
             backgroundChecked = true;
             const covers =
                 Math.abs(number(child.attrs.x) ?? 0) < 0.5 &&
                 Math.abs(number(child.attrs.y) ?? 0) < 0.5 &&
                 (number(child.attrs.width) ?? 0) >= size.width - 0.5 &&
                 (number(child.attrs.height) ?? 0) >= size.height - 0.5;
-            if (covers) {
+            if (child.name === 'rect' && covers) {
                 const style = inherit(rootCtx.style, child.attrs);
                 const ink = parsePaint(style.fill);
                 const shape = rectShape(child, { ...rootCtx, style }, () => 'background');
