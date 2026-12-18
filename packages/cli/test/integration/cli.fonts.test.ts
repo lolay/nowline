@@ -96,3 +96,40 @@ describeBuilt('font precedence: flag, env, rc (requires `pnpm build`)', () => {
         expect(r.stderr).toContain(VF_MESSAGE);
     });
 });
+
+// A font the user named that can't be loaded is a usage error: exit 2, one
+// line naming where the value came from, no stack.
+describeBuilt('a font that cannot be loaded is an input error (requires `pnpm build`)', () => {
+    const MISSING = '{"font-sans": "./missing.ttf"}';
+
+    function expectOneLine(r: { exitCode: number | null; stderr: string }, lead: string) {
+        expect(r.exitCode).toBe(2);
+        const lines = r.stderr.trim().split('\n');
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toMatch(new RegExp(`^nowline: invalid ${lead}: font path does not exist`));
+        expect(r.stderr).not.toMatch(/FontResolveError|\n\s+at /);
+    }
+
+    it('names the config key for a missing font-sans path in the config file', async () => {
+        expectOneLine(await run([], {}, MISSING), 'config font-sans');
+    });
+
+    it('names NOWLINE_FONT_MONO for a missing environment font', async () => {
+        expectOneLine(
+            await run([], { NOWLINE_FONT_MONO: './missing.ttf' }, '{}'),
+            'NOWLINE_FONT_MONO',
+        );
+    });
+
+    it('names the flag for a missing --font-sans path', async () => {
+        expectOneLine(await run(['--font-sans', './missing.ttf'], {}, '{}'), '--font-sans');
+    });
+
+    it('names the key for a value that is neither a path nor an alias', async () => {
+        const r = await run([], {}, '{"font-mono": "nonsense"}');
+        expect(r.exitCode).toBe(2);
+        expect(r.stderr.trim()).toBe(
+            'nowline: invalid config font-mono: font value "nonsense" is neither a path nor a known alias',
+        );
+    });
+});

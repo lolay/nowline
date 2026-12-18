@@ -257,6 +257,23 @@ async function loadFlag(
     source: 'flag' | 'env' | 'rc',
     args: RoleArgs,
 ): Promise<ResolvedFont> {
+    try {
+        return await loadExplicit(raw, role, source, args);
+    } catch (err) {
+        // Say which role and which layer (flag, env, rc) the bad value came from.
+        if (err instanceof FontResolveError && !err.origin) {
+            throw new FontResolveError(err.message, { role, source });
+        }
+        throw err;
+    }
+}
+
+async function loadExplicit(
+    raw: string,
+    role: FontRole,
+    source: 'flag' | 'env' | 'rc',
+    args: RoleArgs,
+): Promise<ResolvedFont> {
     if (
         path.isAbsolute(raw) ||
         raw.startsWith('.') ||
@@ -338,9 +355,20 @@ async function defaultReadFileBytes(p: string): Promise<Uint8Array> {
     return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
 }
 
+/** The role and layer a rejected font value came from. */
+export interface FontResolveOrigin {
+    role: FontRole;
+    /** `flag` (`--font-sans`), `env` (`NOWLINE_FONT_SANS`) or `rc` (the config file's `font-sans`). */
+    source: 'flag' | 'env' | 'rc';
+}
+
 export class FontResolveError extends Error {
-    constructor(message: string) {
+    /** Where the bad value came from; unset for an error raised before a layer is known. */
+    readonly origin?: FontResolveOrigin;
+
+    constructor(message: string, origin?: FontResolveOrigin) {
         super(message);
         this.name = 'FontResolveError';
+        this.origin = origin;
     }
 }
