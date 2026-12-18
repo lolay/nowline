@@ -94,6 +94,14 @@ describeBuilt('npx @nowline/mcp flags (requires a build)', () => {
         expect(stderr).toMatch(/--share-url must /);
     });
 
+    it('--share-url followed by another flag does not swallow it', async () => {
+        const { code, stderr } = await runToExit(['--share-url', '--no-local-files']);
+        expect(code).toBe(1);
+        expect(stderr).toMatch(
+            /--share-url must contain \{text\} exactly once \(found 0\) \(got \)/,
+        );
+    });
+
     it('--share-url <template> starts the server', async () => {
         const reply = (await firstReply(
             ['--share-url', 'https://app.example.test/open#text={text}'],

@@ -440,15 +440,18 @@ export interface McpServerOptions {
 /**
  * The markdown link `share_roadmap` returns: `[Open "<title>" in Nowline](<url>)`. The title is one
  * line (a DSL string may span several) with `\`, `[`, `]`, `"`, backtick, `*`, `_`, `<` and `&`
- * backslash-escaped, so it stays plain link text; the URL has its parentheses percent-encoded so it
- * stays the link destination.
+ * backslash-escaped, so it stays plain link text; the URL has parentheses, angle brackets and whitespace
+ * percent-encoded so it stays the link destination.
  */
 export function shareMarkdownLink(title: string, url: string): string {
     const text = title
         .replace(/\s+/g, ' ')
         .trim()
         .replace(/[\\[\]"`*_<&]/g, '\\$&');
-    const href = url.replace(/\(/g, '%28').replace(/\)/g, '%29');
+    const href = url.replace(
+        /[()<>\s]/g,
+        (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`,
+    );
     return `[Open "${text}" in Nowline](${href})`;
 }
 
@@ -1572,12 +1575,26 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             if (isInputRequiredResult(roots)) return roots;
             let source: string;
             let filePath: string;
-            let share: ShareOption;
             try {
                 ({ source, filePath } = await sourceAndPath(args, roots));
-                share = resolveShareOption(flagShareUrl, await configFile(roots));
             } catch (err) {
                 return handleToolError(err, args.path);
+            }
+            // The config file matters here only for `share-url`: a problem with anything else in
+            // it is not this tool's to report (it never read the file before), so it falls back
+            // to the default. A bad `share-url` is still the tool's input error.
+            let share: ShareOption;
+            try {
+                let file = NO_CONFIG_FILE;
+                if (flagShareUrl === undefined) {
+                    file = await configFile(roots).catch((err: unknown) => {
+                        if (err instanceof InputRequiredError) return NO_CONFIG_FILE;
+                        throw err;
+                    });
+                }
+                share = resolveShareOption(flagShareUrl, file);
+            } catch (err) {
+                return handleToolError(err);
             }
 
             const blocked = await diagnosticsErrorBlock(source, filePath);

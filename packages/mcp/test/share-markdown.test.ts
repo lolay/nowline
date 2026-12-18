@@ -22,9 +22,9 @@ describe('shareMarkdownLink', () => {
         );
     });
 
-    it('percent-encodes parentheses in the URL', () => {
-        expect(shareMarkdownLink('T', 'https://x.test/open#a(b)')).toBe(
-            '[Open "T" in Nowline](https://x.test/open#a%28b%29)',
+    it('percent-encodes parentheses, angle brackets and spaces in the URL', () => {
+        expect(shareMarkdownLink('T', 'https://x.test/open?n=a b#a(b)<c>')).toBe(
+            '[Open "T" in Nowline](https://x.test/open?n=a%20b#a%28b%29%3Cc%3E)',
         );
     });
 });
