@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 import { previewActions, previewResultMeta } from '../src/preview-actions.js';
 import {
     DOWNLOAD_FORMAT_IDS,
-    nowlineFileName,
     parseStripActions,
     parseStripActionsFromMeta,
 } from '../src/ui/payload.js';
@@ -192,14 +191,37 @@ describe('a Download action from a result', () => {
 });
 
 describe('the file the source is saved under', () => {
-    it('is the roadmap id with .nowline, or roadmap when it has none', () => {
-        expect(nowlineFileName(SOURCE.replace('roadmap r', 'roadmap q4-plan'))).toBe(
-            'q4-plan.nowline',
+    const nowlineRow = (id?: string) => {
+        const download = (id ? previewActions(SOURCE, undefined, id) : previewActions(SOURCE)).find(
+            (a) => a.kind === 'download',
         );
-        expect(nowlineFileName('nowline v1\n\nroadmap "Only a title"\n')).toBe('roadmap.nowline');
-        // A property is not an id.
-        expect(nowlineFileName('nowline v1\n\nroadmap start:2026-01-05\n')).toBe('roadmap.nowline');
-        expect(nowlineFileName('')).toBe('roadmap.nowline');
+        return download?.kind === 'download'
+            ? download.formats.find((f) => f.id === 'nowline')
+            : undefined;
+    };
+
+    it('is named by the server from the roadmap id, roadmap when it has none', () => {
+        expect(nowlineRow('q4-plan')?.fileName).toBe('q4-plan.nowline');
+        expect(nowlineRow()?.fileName).toBe('roadmap.nowline');
+    });
+
+    it('keeps a safe name from a result and drops one that could name a path', () => {
+        const row = (fileName: unknown) => {
+            const [action] = parseStripActions([
+                {
+                    id: 'download',
+                    slot: 'start',
+                    label: 'Download',
+                    kind: 'download',
+                    formats: [{ id: 'nowline', label: '.nowline', fileName }],
+                },
+            ]);
+            return action?.kind === 'download' ? action.formats[0] : undefined;
+        };
+        expect(row('plan.nowline')?.fileName).toBe('plan.nowline');
+        for (const bad of ['../plan.nowline', 'a/b.nowline', 'a\\b.nowline', 'a:b', '', 7]) {
+            expect(row(bad), String(bad)).toEqual({ id: 'nowline', label: '.nowline' });
+        }
     });
 });
 

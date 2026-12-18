@@ -182,11 +182,20 @@ beforeAll(async () => {
     PREVIEW_HTML = previewHtml();
     const actionsUrl = new URL('../../mcp/dist/preview-actions.js', import.meta.url);
     const { previewActions, previewResultMeta } = (await import(actionsUrl.href)) as {
-        previewActions: (source: string) => typeof STRIP_ACTIONS;
-        previewResultMeta: (source: string) => Record<string, unknown>;
+        previewActions: (
+            source: string,
+            share?: unknown,
+            roadmapId?: string,
+        ) => typeof STRIP_ACTIONS;
+        previewResultMeta: (
+            source: string,
+            share?: unknown,
+            roadmapId?: string,
+        ) => Record<string, unknown>;
     };
-    STRIP_ACTIONS = previewActions(SOURCE);
-    RESULT_META = previewResultMeta(SOURCE);
+    // The roadmap's id is `r`: the server names the saved source after it.
+    STRIP_ACTIONS = previewActions(SOURCE, undefined, 'r');
+    RESULT_META = previewResultMeta(SOURCE, undefined, 'r');
 
     const bridgeEntry = path.join(__dirname, 'support/mcp-app-host-bridge.ts');
     const result = await esbuild.build({
@@ -789,6 +798,41 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
                 });
                 expect(r.downloads).toHaveLength(1);
                 expect(note).toBe("The download didn't finish.");
+            }, 90_000);
+
+            it('says why when the roadmap cannot be exported, and sends the host nothing', async () => {
+                const broken = SOURCE.replace('after:a', 'after:nope');
+                let note = '';
+                const r = await withStrip({
+                    downloadFile: true,
+                    args: { source: broken, now: '2026-07-05' },
+                    leanPayload: JSON.stringify({
+                        kind: 'nowline.preview',
+                        source: broken,
+                        now: '2026-07-05',
+                        locale: 'en-US',
+                    }),
+                    interact: async (ctx) => {
+                        await ctx.frame.evaluate(() =>
+                            (
+                                document.querySelector('[data-action="download"]') as HTMLElement
+                            ).click(),
+                        );
+                        await ctx.frame.evaluate(() =>
+                            (document.querySelector('[data-format="svg"]') as HTMLElement).click(),
+                        );
+                        await ctx.page.waitForFunction(() => window.__toolCalls.length > 0, null, {
+                            timeout: 30_000,
+                        });
+                        await ctx.page.waitForTimeout(500);
+                        note = await ctx.frame.evaluate(
+                            () => document.querySelector('.strip-status')?.textContent ?? '',
+                        );
+                    },
+                });
+                expect(r.toolCalls).toHaveLength(1);
+                expect(r.downloads).toEqual([]);
+                expect(note).toMatch(/^Couldn't export: /);
             }, 90_000);
 
             it('opens the share link instead where the host does not save files', async () => {

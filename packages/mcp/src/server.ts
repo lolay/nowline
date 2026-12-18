@@ -476,6 +476,11 @@ export function shareMarkdownLink(title: string, url: string): string {
     return `[Open "${text}" in Nowline](${href})`;
 }
 
+/** The id a roadmap's files are named with (`<id>.pdf`), `roadmap` when it declares none. */
+function roadmapIdOf(doc: Awaited<ReturnType<typeof buildDocument>>): string {
+    return (doc.parseResult.value as NowlineFile).roadmapDecl?.name ?? 'roadmap';
+}
+
 /** What an export reads: the roadmap and the options `export_roadmap` takes. */
 interface ExportRequest extends McpOptionArguments, McpPageArguments {
     source?: string;
@@ -1198,7 +1203,13 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                         ],
                         structuredContent: structured,
                         ...(appActive
-                            ? { _meta: previewResultMeta(previewPayload.source, share) }
+                            ? {
+                                  _meta: previewResultMeta(
+                                      previewPayload.source,
+                                      share,
+                                      roadmapIdOf(blocked.doc),
+                                  ),
+                              }
                             : {}),
                     };
                 } catch (err) {
@@ -1220,7 +1231,11 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                         ...reviewBlocks,
                     ],
                     structuredContent: structured,
-                    _meta: previewResultMeta(previewPayload.source, share),
+                    _meta: previewResultMeta(
+                        previewPayload.source,
+                        share,
+                        roadmapIdOf(blocked.doc),
+                    ),
                 };
             }
 
@@ -1379,9 +1394,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             };
         }
 
-        const roadmapId =
-            (blocked.doc.parseResult.value as NowlineFile).roadmapDecl?.name ?? 'roadmap';
-        return { ok: true, format, bytes, notices, roadmapId };
+        return { ok: true, format, bytes, notices, roadmapId: roadmapIdOf(blocked.doc) };
     };
 
     server.registerTool(

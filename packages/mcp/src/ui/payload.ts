@@ -36,6 +36,12 @@ export type DownloadFormatId = (typeof DOWNLOAD_FORMAT_IDS)[number];
 export interface DownloadFormat {
     id: DownloadFormatId;
     label: string;
+    /**
+     * The file name the view saves a row it makes itself under (`nowline`, the
+     * source): the server names it from the roadmap's id, as it names the files
+     * the export tool returns, so the view applies no naming rule of its own.
+     */
+    fileName?: string;
 }
 
 /**
@@ -120,6 +126,9 @@ export function parseStripActionsFromMeta(
 const SLOTS: readonly string[] = ['start', 'center', 'end'];
 const MODES: readonly string[] = ['inline', 'fullscreen', 'pip'];
 
+/** A file name with no path separator or character a host rewrites. */
+const SAFE_FILE_NAME = /^[^\\/:*?"<>|]{1,200}$/;
+
 /** The rows of a Download list the view knows; an unknown or malformed row is dropped. */
 function parseDownloadFormats(raw: unknown): DownloadFormat[] {
     if (!Array.isArray(raw)) return [];
@@ -129,19 +138,14 @@ function parseDownloadFormats(raw: unknown): DownloadFormat[] {
         const f = entry as Record<string, unknown>;
         if (typeof f.label !== 'string' || f.label === '') continue;
         if (!(DOWNLOAD_FORMAT_IDS as readonly unknown[]).includes(f.id)) continue;
-        out.push({ id: f.id as DownloadFormatId, label: f.label });
+        const fileName = typeof f.fileName === 'string' && SAFE_FILE_NAME.test(f.fileName);
+        out.push({
+            id: f.id as DownloadFormatId,
+            label: f.label,
+            ...(fileName ? { fileName: f.fileName as string } : {}),
+        });
     }
     return out;
-}
-
-/**
- * The file name a roadmap's own source is saved under: `<roadmap id>.nowline`,
- * the id `export_roadmap_file` names the other formats with; `roadmap` when the
- * source declares none.
- */
-export function nowlineFileName(source: string): string {
-    const id = /^[ \t]*roadmap[ \t]+([A-Za-z_][A-Za-z0-9_-]*)(?![A-Za-z0-9_:-])/m.exec(source)?.[1];
-    return `${id ?? 'roadmap'}.nowline`;
 }
 
 /**

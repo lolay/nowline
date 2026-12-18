@@ -14,10 +14,17 @@
 
 /// <reference lib="dom" />
 
-import type { DownloadFormat, DownloadFormatId, StripAction, StripSlot } from './payload.js';
+import type { DownloadFormat, StripAction, StripSlot } from './payload.js';
 
 /** Height of the strip row, in px: part of the iframe height `sizing.ts` reports. */
 export const STRIP_HEIGHT_PX = 32;
+
+/** How a download ended. */
+export interface DownloadOutcome {
+    done: boolean;
+    /** Why the export didn't finish, when its own error said. */
+    reason?: string;
+}
 
 /** What the strip needs from the host, so it never touches the SDK directly. */
 export interface StripHost {
@@ -32,10 +39,11 @@ export interface StripHost {
     /** Whether the host takes files from the view (`downloadFile`, and tool calls to make them). */
     canDownload(): boolean;
     /**
-     * Make `format` and hand it to the host to save. Resolves true when the host
-     * took it, false when it didn't finish (refused, cancelled, failed); never rejects.
+     * Make `format` and hand it to the host to save. Resolves `done: true` when the
+     * host took it; otherwise it didn't finish (refused, cancelled, failed), with
+     * `reason` when the export itself said why. Never rejects.
      */
-    download(format: DownloadFormatId): Promise<boolean>;
+    download(format: DownloadFormat): Promise<DownloadOutcome>;
 }
 
 export interface StripHandle {
@@ -178,6 +186,7 @@ function buildDownload(
     host: StripHost,
     onStatus: (text: string) => void,
     closers: Array<() => void>,
+    state: { busy: boolean },
 ): HTMLElement {
     const wrap = document.createElement('div');
     wrap.className = 'strip-menu-wrap';
@@ -197,7 +206,6 @@ function buildDownload(
     menu.hidden = true;
 
     const items: HTMLButtonElement[] = [];
-    let busy = false;
 
     const close = (returnFocus = false): void => {
         if (menu.hidden) return;
@@ -208,15 +216,18 @@ function buildDownload(
     closers.push(close);
 
     const pick = async (format: DownloadFormat): Promise<void> => {
-        close();
-        if (busy) return;
-        busy = true;
+        // Back to the button, so a keyboard user keeps their place in the strip.
+        close(true);
+        // One request at a time: `state` outlives a redraw of the strip, so a host
+        // context change while the host's dialog is open can't start a second.
+        if (state.busy) return;
+        state.busy = true;
         button.setAttribute('aria-busy', 'true');
         onStatus('');
-        const done = await host.download(format.id);
-        busy = false;
+        const outcome = await host.download(format);
+        state.busy = false;
         button.removeAttribute('aria-busy');
-        if (!done) onStatus("The download didn't finish.");
+        if (!outcome.done) onStatus(outcome.reason ?? "The download didn't finish.");
     };
 
     for (const format of action.formats) {
@@ -243,6 +254,10 @@ function buildDownload(
     });
     // The keyboard: Down opens and moves through the list, Escape closes.
     button.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            close();
+            return;
+        }
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
         event.preventDefault();
         if (menu.hidden) button.click();
@@ -273,6 +288,7 @@ function buildAction(
     host: StripHost,
     onStatus: (text: string) => void,
     closers: Array<() => void>,
+    state: { busy: boolean },
 ): HTMLElement {
     if (action.kind === 'link') {
         return buildLink(action.id, `${action.label} \u2197`, action.href, host, true);
@@ -289,7 +305,7 @@ function buildAction(
                 false,
             );
         }
-        return buildDownload(action, host, onStatus, closers);
+        return buildDownload(action, host, onStatus, closers, state);
     }
     const b = document.createElement('button');
     b.type = 'button';
@@ -308,6 +324,7 @@ export function mountStrip(el: HTMLElement, host: StripHost): StripHandle {
     let current: StripAction[] = [];
     // The open Download lists' closers, and the note beside Download.
     let closers: Array<() => void> = [];
+    const downloadState = { busy: false };
     let statusTimer: ReturnType<typeof setTimeout> | undefined;
     const status = document.createElement('span');
     status.className = 'strip-status';
@@ -349,7 +366,7 @@ export function mountStrip(el: HTMLElement, host: StripHost): StripHandle {
         let any = false;
         for (const name of ['start', 'center', 'end'] as const) {
             slots[name].replaceChildren(
-                ...bySlot[name].map((a) => buildAction(a, host, onStatus, closers)),
+                ...bySlot[name].map((a) => buildAction(a, host, onStatus, closers, downloadState)),
             );
             any = any || bySlot[name].length > 0;
         }

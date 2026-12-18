@@ -5,6 +5,7 @@
 
 import type { Client } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { previewActions } from '../src/preview-actions.js';
 import { type Connected, connectEra, ERAS } from './support/connect.js';
 
 const SOURCE = [
@@ -111,6 +112,22 @@ describe.each(ERAS)('export_roadmap_file (%s)', (era) => {
             path: '/etc/passwd',
         }).catch((err) => ({ isError: true, content: [{ type: 'text', text: String(err) }] }));
         expect(refused.isError).toBe(true);
+    });
+
+    it('is offered every format the preview lists, and no other', async () => {
+        // The strip's list (preview-actions.ts), the view's known ids (ui/payload.ts) and this
+        // tool's enum are three copies of one list: this ties the list to the tool.
+        const download = previewActions(SOURCE).find((a) => a.kind === 'download');
+        const listed =
+            download?.kind === 'download'
+                ? download.formats.map((f) => f.id).filter((id) => id !== 'nowline')
+                : [];
+        const { tools } = await client.listTools();
+        const schema = tools.find((t) => t.name === 'export_roadmap_file')?.inputSchema as {
+            properties: { format: { enum: string[] } };
+        };
+        expect([...listed].sort()).toEqual([...schema.properties.format.enum].sort());
+        expect([...listed].sort()).toEqual(FORMATS.map((f) => f.format).sort());
     });
 
     it.each(FORMATS)('returns $format as one embedded file named $file', async (f) => {

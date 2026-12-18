@@ -32,8 +32,7 @@ import { type LivePreviewHandle, mountLivePreview } from '@nowline/preview';
 import type { NowOverride, ThemeOverride } from '@nowline/preview-shell';
 import { releaseFocusAfterPointer } from './focus.js';
 import {
-    type DownloadFormatId,
-    nowlineFileName,
+    type DownloadFormat,
     type PreviewPayload,
     parsePreviewFromArguments,
     parsePreviewFromContent,
@@ -212,29 +211,48 @@ const EXPORT_TOOL = 'export_roadmap_file';
 /** A person's confirmation outlasts the SDK's 60 s default; the host sets no limit. */
 const DOWNLOAD_TIMEOUT_MS = 600_000;
 
+/** What `downloadContents` makes: the files to hand the host, or why there are none. */
+type DownloadContents =
+    | { files: Parameters<App['downloadFile']>[0]['contents'] }
+    | { reason?: string };
+
+/** The note's room: a tool's own error text, cut to fit beside the button. */
+const REASON_MAX = 140;
+
 /** The file to save for `format` of `source`, as the contents of a `ui/download-file`. */
 async function downloadContents(
     app: App,
     source: string,
-    format: DownloadFormatId,
-): Promise<Parameters<App['downloadFile']>[0]['contents'] | undefined> {
-    if (format === 'nowline') {
-        return [
-            {
-                type: 'resource',
-                resource: {
-                    uri: `file:///${nowlineFileName(source)}`,
-                    mimeType: 'text/plain',
-                    text: source,
+    format: DownloadFormat,
+): Promise<DownloadContents> {
+    if (format.id === 'nowline') {
+        return {
+            files: [
+                {
+                    type: 'resource',
+                    resource: {
+                        uri: `file:///${format.fileName ?? 'roadmap.nowline'}`,
+                        mimeType: 'text/plain',
+                        text: source,
+                    },
                 },
-            },
-        ];
+            ],
+        };
     }
     // The call returns to this view, so the file never enters the model's context.
-    const result = await app.callServerTool({ name: EXPORT_TOOL, arguments: { source, format } });
-    if (result.isError) return undefined;
+    // An export can take a while (fonts, a large roadmap): wait as long as a person
+    // might take to confirm the save, not the SDK's 60 s.
+    const result = await app.callServerTool(
+        { name: EXPORT_TOOL, arguments: { source, format: format.id } },
+        { timeout: DOWNLOAD_TIMEOUT_MS },
+    );
+    if (result.isError) {
+        const text = result.content.find((block) => block.type === 'text');
+        const message = text && 'text' in text ? text.text.replace(/\s+/g, ' ').trim() : '';
+        return { reason: message ? `Couldn't export: ${message.slice(0, REASON_MAX)}` : undefined };
+    }
     const files = result.content.filter((block) => block.type === 'resource');
-    return files.length > 0 ? files : undefined;
+    return files.length > 0 ? { files } : {};
 }
 
 async function bootstrap(): Promise<void> {
@@ -268,17 +286,17 @@ async function bootstrap(): Promise<void> {
                 return Boolean(caps?.downloadFile && caps.serverTools);
             },
             download: async (format) => {
-                if (mountedSource === undefined) return false;
+                if (mountedSource === undefined) return { done: false };
                 try {
-                    const contents = await downloadContents(app, mountedSource, format);
-                    if (!contents) return false;
+                    const made = await downloadContents(app, mountedSource, format);
+                    if (!('files' in made)) return { done: false, reason: made.reason };
                     const { isError } = await app.downloadFile(
-                        { contents },
+                        { contents: made.files },
                         { timeout: DOWNLOAD_TIMEOUT_MS },
                     );
-                    return !isError;
+                    return { done: !isError };
                 } catch {
-                    return false;
+                    return { done: false };
                 }
             },
         });

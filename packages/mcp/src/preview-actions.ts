@@ -28,10 +28,15 @@ export const DOWNLOAD_FORMATS: readonly DownloadFormat[] = [
     { id: 'nowline', label: '.nowline' },
 ];
 
-/** The actions for a preview of `source`; `share` is how its Nowline link is built. */
+/**
+ * The actions for a preview of `source`; `share` is how its Nowline link is
+ * built, and `roadmapId` names the file Download saves the source as (the id
+ * the export tool names its files with).
+ */
 export function previewActions(
     source: string,
     share: ShareOption = shareOptionFor(DEFAULT_SHARE_URL),
+    roadmapId = 'roadmap',
 ): StripAction[] {
     // The Free app's share link for this source, at the server's share URL: the
     // Nowline link, and where Download goes on a host that takes no downloads
@@ -43,7 +48,9 @@ export function previewActions(
             slot: 'start',
             label: 'Download',
             kind: 'download',
-            formats: [...DOWNLOAD_FORMATS],
+            formats: DOWNLOAD_FORMATS.map((f) =>
+                f.id === 'nowline' ? { ...f, fileName: `${roadmapId}.nowline` } : f,
+            ),
             ...(href !== null ? { href } : {}),
         },
         { id: 'expand', slot: 'center', label: 'Expand', kind: 'display-mode', mode: 'fullscreen' },
@@ -61,6 +68,7 @@ export function previewActions(
 export function previewResultMeta(
     source: string,
     share: ShareOption = shareOptionFor(DEFAULT_SHARE_URL),
+    roadmapId = 'roadmap',
 ): Record<string, unknown> {
-    return { [PREVIEW_META_KEY]: { actions: previewActions(source, share) } };
+    return { [PREVIEW_META_KEY]: { actions: previewActions(source, share, roadmapId) } };
 }
