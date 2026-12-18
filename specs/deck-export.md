@@ -1,10 +1,10 @@
 # Deck export
 
-Status: running, 2026-12-18 07:59 UTC. PRs 1 to 3 merged; PR 4 ready, macOS and Windows CI running; PR 5 building m5.s2. Next: PR 4 merge-ready, then PR 5 merges main in; m6 after PRs 4 and 5 merge. Owner: not needed.
+Status: running, 2026-12-18 08:12 UTC. PRs 1 to 4 merged (#468 at 08:07); PR 5 building m5.s2, told to merge main in. Next: PR 5 merge-ready, then PR 6 (m6) from main. Owner: not needed.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
-Budget: about $70 for the run (API-equivalent; raised from $30 at C7, D8). Spent ~$36 as of 07:35 UTC (root and m5.s1 subagent $18.03, PR 1's driver $4.20, PR 2's $5.47, PR 3's $8.46; PR 4's driver still running).
+Budget: about $70 for the run (API-equivalent; raised from $30 at C7, D8). Spent ~$56 as of 08:12 UTC (root and m5.s1 subagent $21.50, PR 1's driver $4.20, PR 2's $5.47, PR 3's $8.46, PR 4's $12.94; PR 5's driver $3.00 so far).
 
 ## Goal
 
@@ -114,7 +114,7 @@ Chosen: agerpoint-plan-orchestrate, Opus high (2026-12-18)
 | 1 | [#465](https://github.com/lolay/nowline/pull/465) | `feature/split-notice` | `main` | m1.s1 | `[check]` | merged, `7e8633e` | session_01U87if6tQx4hWtmLaYEUJEK |
 | 2 | [#466](https://github.com/lolay/nowline/pull/466) | `feature/empty-title-no-card` | `main` | m2.s1 | `[check]` | merged, `dd10bde` | session_01U87if7WydNbw2mkSobNVFc |
 | 3 | [#467](https://github.com/lolay/nowline/pull/467) | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | merged, `434932c` | session_01U87if8oy7JcyahEFeNWwdv |
-| 4 | [#468](https://github.com/lolay/nowline/pull/468) | `feature/page-break` | `main` | m4.s1-s2 | `[check]` | - | session_01U87if59RXP62Zy5AUtR5x6 |
+| 4 | [#468](https://github.com/lolay/nowline/pull/468) | `feature/page-break` | `main` | m4.s1-s2 | `[study]` | merged, `88d1ba1` | session_01U87if59RXP62Zy5AUtR5x6 |
 | 5 | - | `feature/attribution-position` | `main` (PR 2 merged before it started) | m5.s2-s3 | `[study]` | - | session_01U87if97Wo8dXHDdfFBj8vD |
 | 6 | - | `feature/deck-recipe` | `main`, after 1 to 5 merge | m6.s1 | `[skim]` | - | |
 
@@ -128,12 +128,15 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 - **D7, reversible (confirmed at C6): m6.s1 trims `plugins/nowline/skills/roadmap/SKILL.md` to make room for its deck sentence.** The file is 5,115 of its 5,120-byte lint cap (PR 3's driver couldn't add its `background` line), and `specs/agent-skill.md` line 62 mirrors that text. m6.s1 shortens existing lines rather than raising the cap. Undo: raise the cap in `agent-skill.test.ts` instead. PR 6.
 - **D8, one-way (engineer, 2026-12-18): the run's budget is $70.** The answer to C7, at ~$36 spent with PRs 4 to 6 left.
 
+- **D9, reversible (PR 4's driver): `--page-break` edges.** PDF with `pages` unset: an explicit flag, MCP argument or VS Code setting is an input error, while a config-only `page-break` is a stored preference the kernel leaves unused; an explicit or config `pages: 1` with ids always errors (so a project with a top-level `page-break:` and `pdf pages: 1` errors on every pdf export, the spec's literal reading). With forced breaks the notice reads `pptx: split into 3 slides at the --page-break swimlanes`, with no floor clause and no "keeps one". A listed first lane of an include region makes the region itself start the page. A forced cut can lower the count (`tests/paged-include.nowline` 16:9 blank: 5 slides, 4 with `--page-break certification`). Undo: `|| explicit` in `checkPageBreakPages` (`config/src/window-rules.ts`) and `effectivePageBreak` (`export/src/index.ts`); the `forced` branch in `splitNotice`. PR 4.
+
 ## Deviations
 
 1. **env: Node 22, not the `.nvmrc` 26.14.0.** Plan: Node 26. Reality: the cloud container has Node 22.23.5 and no version manager; `engines` asks for >=22 and `make init` succeeds. Did: build and test on 22 locally; CI's Node 26 cell is the gate for 26.
 2. **env: the agerpoint plugin loads in child sessions.** Plan: none stated. Reality: this root is itself a `create_session` child and has the plugin's skills and the `agerpoint:plan-worker` agent. Did: drivers load `agerpoint-ship-it` by name, no bok path in their prompts.
 3. **PR 4 starts after a driver slot frees, not with PRs 1 to 3.** Plan: m1 to m4 run at once. Reality: three live children is the pool cap, and PR 4's files overlap PR 1's (`page-plan.ts` `planPages`, `specs/paged-export.md` D6) and PR 3's (`@nowline/config` option tables, every CLI, MCP, VS Code and Action surface file, `specs/cli.md`). PRs 1, 2 and 3 touch disjoint code. Did: start PRs 2, 1 and 3; PR 4 starts from `main` when one of them merges, and its driver merges `main` in after the others land.
 4. **PR 5 waits for C7.** Plan: PR 5 starts once PR 2 merges. Reality: PR 2 merged at 07:33, with spend already past the $30 budget and C7 (raise it, or stop after m4) open. Did: PR 5, the run's costliest unit, starts only once C7 answers (a); a driver slot is free. C7 answered (a) at 07:46; PR 5's driver started from `main` at 07:47.
+5. **PR 4 ran as `[study]`, not `[check]`.** Plan: `[check]`. Reality: the repo's PR template tiers a new CLI flag `[study]`; `/code-review` ran at high (one `[check]` and two `[skim]` findings fixed, one declined). Its worker's commits arrived with a Conventional prefix from a hook; the driver reworded them to the repo's style. Did: merged by the engineer at 08:07 UTC. Seen on PR 4's CI: `export-background.test.ts` "makes a png transparent" (PR 3) hit its 5,000 ms limit once on Node 22 (5.1 s), green on rerun; a longer timeout is a follow-up for the closing PR.
 
 ## Check-in queue
 
@@ -159,22 +162,12 @@ Folded into [`deck-export-history.md`](deck-export-history.md).
 - ✅ s1 - [exec] The option and the renderer: `dc75547`, PR 3 ([#467](https://github.com/lolay/nowline/pull/467))
 - ✅ s2 - [exec] Surfaces: `d6b0c03`, PR 3 ([#467](https://github.com/lolay/nowline/pull/467))
 
-### ⬜ m4 - `--page-break <swimlane ids>`
+### ✅ m4 - `--page-break <swimlane ids>` (done)
 
-Each listed swimlane starts a new page or slide; everything else packs as today (walk t6).
+Folded into [`deck-export-history.md`](deck-export-history.md).
 
-#### ⬜ s1 - [exec] The option and its validation
-State: running session_01U87if59RXP62Zy5AUtR5x6 (PR 4's driver), since 06:47 UTC.
-
-Review: checkpoint
-Add `page-break` to `@nowline/config` beside `SPLIT_SPEC` (`src/export-options.ts:189-229`, its rules beside `checkSplitPage` in `src/window-rules.ts`, a `CONFIG_KEY_DOCS` row; flag `--page-break <id>[,<id>...]`, rc key `page-break`, `--page-break -` clears a config value like `--split -`; formats pdf and pptx; PDF needs `--pages auto`; a `content` page size is an error, as for `--split`). The ids are checked against the roadmap's swimlanes after includes resolve: the top-level lanes, and the lanes inside an isolated include region (the only nested lanes the positioned model has: `PositionedSwimlane.nested` is always empty, `layout/src/nodes/include-node.ts:89-101`); an unknown id is an input error listing the valid ids; the first lane on the roadmap is allowed and does nothing. Wire it through the same surfaces `--split` reaches (CLI `src/cli/options.ts`, help, man pages en and fr; MCP beside `resolveMcpSplit` in `src/options.ts`; VS Code `src/export/export-options.ts`; the Action `src/inputs.ts`), plus `get_capabilities`. Docs: `specs/cli.md`, `specs/paged-export.md` D11 errors, `specs/mcp.md`. Changelog: `.changelog/feature-page-break.txt` (`added`) and the extension fragment.
-Checks: config tests for parsing, clearing, the format and page-size checks and the unknown-id message; CLI and MCP tests that the option reaches the kernel.
-
-#### ⬜ s2 - [exec] Forced breaks in planPages and paginate
-State: running session_01U87if59RXP62Zy5AUtR5x6 (PR 4's driver), since 06:47 UTC.
-
-`paginate` (`packages/layout/src/paginate.ts`) takes the forced-break ids through `PaginateOptions` and starts a new page before each listed lane: a top-level lane at its block start (the packing loop's branch at :211-216, taken when the lane is listed even if it fits); a lane inside an isolated include region as a forced cut at its top in `blockCuts`, with the region's continuation as for any break between its lanes. `@nowline/export`'s `planPagedExport` calls `paginate` in three places (page counting, single window, multi-window); all three pass the ids. A lane taller than a page still breaks inside itself. `planPages` treats any forced break as a split (step 2's one-page case no longer applies) and keeps D6's search: the largest k at or under the width fit that fits the forced groups in the fewest pages, one k for every page; the m1 notice counts these pages too. With `--split`, the breaks apply inside each piece. Docs: `specs/paged-export.md` D6 (a "Forced breaks" paragraph beside Packing).
-Checks: paginate tests on `tests/partner-multi.nowline` (`--page-break docs,support` gives 3 pages, each starting with that lane; no flag gives today's 2), a lane inside an isolated include (`tests/paged-include.nowline`), a forced break on a lane taller than a page, and with `--split`; a CLI integration test for pptx page count; existing paged goldens unchanged; `make pre-push` green. The PR body shows `tests/partner-multi.nowline` before and after at `--page-size google --margin title-only`, as a report.
+- ✅ s1 - [exec] The option and its validation: `ae0265b`, PR 4 ([#468](https://github.com/lolay/nowline/pull/468))
+- ✅ s2 - [exec] Forced breaks in planPages and paginate: `8263507`, PR 4 ([#468](https://github.com/lolay/nowline/pull/468))
 
 ### ⬜ m5 - `attribution-position`
 
@@ -279,7 +272,7 @@ Checks: `make pre-push` green (the snapshot and determinism gates pass on the ne
 
 #### ⬜ s1 - [fast] README recipe and skill sentence
 
-In `packages/export-pptx/README.md`: fix the stale lines (it says the export is one slide, and that shadows, arrowheads, dashes, hatching, hyperlinks, icons and logos arrive later), and add about four lines under "Slide size" for a deck: `--page-size google` (or `widescreen` for PowerPoint) with `--margin title-only` and `--background none`; an empty roadmap title to leave out the header card; `--page-break` for chosen lanes; an explicit 3-value `--margin` for a tighter fit than `title-only`; import with Slides' File > Import slides or open the .pptx from Drive (the reporter found that paste from PowerPoint or Keynote lands as one image; say it's their report). In `plugins/nowline/skills/roadmap/SKILL.md` § 4, one sentence: for a deck, `export_roadmap` with `pageSize: "google"` or `"widescreen"`, `margin: "title-only"`, `background: "none"`, and `pageBreak` for chosen lanes; `packages/mcp/src/generated/skills.ts` is gitignored and regenerates at build. No changelog fragment (docs only; `no-changelog` label).
+In `packages/export-pptx/README.md`: fix the stale lines (it says the export is one slide, and that shadows, arrowheads, dashes, hatching, hyperlinks, icons and logos arrive later), and add about four lines under "Slide size" for a deck: `--page-size google` (or `widescreen` for PowerPoint) with `--margin title-only` and `--background none`; an empty roadmap title to leave out the header card; `--page-break` for chosen lanes; an explicit 3-value `--margin` for a tighter fit than `title-only`; import with Slides' File > Import slides or open the .pptx from Drive (the reporter found that paste from PowerPoint or Keynote lands as one image; say it's their report). In `plugins/nowline/skills/roadmap/SKILL.md` § 4, one sentence: for a deck, `export_roadmap` with `pageSize: "google"` or `"widescreen"`, `margin: "title-only"`, `background: "none"`, and `pageBreak` for chosen lanes (PR 4 left the skill without it); `packages/mcp/src/generated/skills.ts` is gitignored and regenerates at build. Also name `--page-break` in `specs/pptx-export.md` and in the export-pptx README's option list (PR 4 added neither). No changelog fragment (docs only; `no-changelog` label).
 Checks: `make pre-push` green; every flag the text names exists in `nowline --help`.
 
 ## Open questions
