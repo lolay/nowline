@@ -2,7 +2,7 @@
 
 Source: lolay/nowline#455 (seven asks), evaluated against main at 165fb62
 Order: the four visual asks together (they share one before/after), then the split notice, per-lane pages, docs last (it absorbs the others' outcomes)
-Status: 3 of 7 recorded; next t4
+Status: 4 of 7 recorded; next t5
 
 Evidence gathered before the walk (scratch, not committed):
 - Before/after (mockup) of `examples/sizing.nowline` at `--page-size google --margin title-only` under a simulated deck title: today's slide vs. no canvas background (t1), no header card (t2), the attribution moved into the lane-label column with the band dropped (t3), and `--margin 80.1pt,9pt,22pt` (t4). The frame grows about 22 % wider (about 16 % from t3, 5 % from t4). The mockup doesn't narrow the label column, which t2 would also do.
@@ -32,7 +32,7 @@ Note: the Owner wants control but no `none`, a little friction to remove nowline
 ## t4 `title-only` side and bottom margins (#455 ask 6)
 Kind: decision
 Rec: decline. The named margin is the template's own body area (its sides align the roadmap with the title text), the reporter's deck theme differs from Simple Light (slide number at 383 pt vs 367 pt), and `--margin 80.1pt,9pt,22pt` already does it. Document it under t7.
-Outcome: pending
+Outcome: decided: decline; document the explicit 3-value margin in t7's deck recipe
 
 ## t5 Announce a split (#455 ask 3)
 Kind: decision
