@@ -61,6 +61,24 @@ describe('parseInputs', () => {
         expect(() => parseInputs()).toThrow(/"output"/);
     });
 
+    it('refuses include-root in markdown mode, naming the input', () => {
+        setInputs({ mode: 'markdown', 'include-root': 'docs/parts' });
+        expect(() => parseInputs()).toThrow(/^include-root does not apply in markdown mode/);
+    });
+
+    it('takes include-root in file mode, and an empty one in markdown mode', () => {
+        setInputs({
+            mode: 'file',
+            input: 'roadmap.nowline',
+            output: 'roadmap.svg',
+            'include-root': 'docs/parts',
+        });
+        expect(parseInputs().flags['include-root']).toMatch(/docs[\\/]parts$/);
+        for (const key of INPUT_KEYS) delete process.env[key];
+        setInputs({ mode: 'markdown', 'include-root': '' });
+        expect(() => parseInputs()).not.toThrow();
+    });
+
     it('returns parsed inputs for a valid file-mode invocation', () => {
         setInputs({
             mode: 'file',

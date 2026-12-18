@@ -2,8 +2,9 @@
 
 // Smoke test: run the bundled Action (dist/index.cjs) the way a runner does,
 // `node dist/index.cjs` with the inputs in INPUT_* variables and the CLI on
-// PATH: file mode (an svg, then a paged pdf), and markdown mode with a relative
-// `include`, plus markdown mode refusing a pdf.
+// PATH: file mode (an svg, then a paged pdf), and markdown mode with a logo
+// beside the markdown file, plus markdown mode refusing a pdf, an `include` in
+// a block, and `include-root`.
 // The unit tests import src/ with the CLI mocked; this is the only check that
 // runs the CJS bundle built from ESM-only dependencies, so a dependency bump
 // that breaks it at load or at run time fails here and not on a user's runner.
@@ -35,16 +36,6 @@ const bundlePath = path.join(root, 'dist', 'index.cjs');
 const cliPath = path.resolve(root, '..', 'cli', 'dist', 'index.js');
 const actionVersion = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf-8')).version;
 
-const PARTNER = [
-    'nowline v1',
-    '',
-    'roadmap partner "Partner" start:2026-01-05 scale:1w',
-    '',
-    'swimlane plugin "Plugin"',
-    '  item plugin-alpha "Plugin alpha" duration:4w',
-    '',
-].join('\n');
-
 const MAIN = [
     'nowline v1',
     '',
@@ -55,19 +46,15 @@ const MAIN = [
     '',
 ].join('\n');
 
-// The partner's items only appear in a render when the relative include
-// resolved, so the check reads them out of the SVG.
-const MAIN_WITH_INCLUDE = [
-    'nowline v1',
-    '',
-    'include "./partner.nowline" roadmap:merge',
-    '',
-    'roadmap smoke "Smoke" start:2026-01-05 scale:1w',
-    '',
-    'swimlane lane "Lane"',
-    '  item one "One" duration:2w',
-    '',
-].join('\n');
+// A markdown block is a single file: its logo resolves from the markdown
+// file's directory, and an `include` in it is an error.
+const LOGO_MARK = 'fill="#e11d48"';
+const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" ${LOGO_MARK}/></svg>`;
+const MAIN_WITH_LOGO = MAIN.replace('start:2026-01-05', 'logo:"./logo.svg" start:2026-01-05');
+const MAIN_WITH_INCLUDE = MAIN.replace(
+    'roadmap smoke',
+    'include "./partner.nowline" roadmap:merge\n\nroadmap smoke',
+);
 
 function fail(message) {
     console.error(`action smoke failed: ${message}`);
@@ -187,15 +174,15 @@ function main() {
             `file mode pdf reported changed-files=${pdfRun.outputs['changed-files']}`,
         );
 
-        // Markdown mode: the block's relative include resolves from the
-        // markdown file's directory, not the repo root the Action runs in.
+        // Markdown mode: the block's logo resolves from the markdown file's
+        // directory, not the repo root the Action runs in.
         const mdDir = path.join(work, 'markdown');
         const docs = path.join(mdDir, 'docs');
         mkdirSync(docs, { recursive: true });
-        writeFileSync(path.join(docs, 'partner.nowline'), PARTNER);
+        writeFileSync(path.join(docs, 'logo.svg'), LOGO);
         writeFileSync(
             path.join(docs, 'plan.md'),
-            ['# Plan', '', '```nowline', MAIN_WITH_INCLUDE.trimEnd(), '```', ''].join('\n'),
+            ['# Plan', '', '```nowline', MAIN_WITH_LOGO.trimEnd(), '```', ''].join('\n'),
         );
         const mdRun = runAction(mdDir, shimDir, {
             mode: 'markdown',
@@ -214,12 +201,40 @@ function main() {
         const mdSvg = readFileSync(path.join(mdDir, images[0]), 'utf-8');
         check(mdSvg.includes('<svg'), 'markdown mode wrote a file that is not an SVG');
         check(
-            mdSvg.includes('Plugin alpha'),
-            'markdown mode SVG is missing the included roadmap item: the relative include did not resolve',
+            mdSvg.includes(LOGO_MARK),
+            'markdown mode SVG is missing the logo: the relative logo path did not resolve',
         );
         check(
             readFileSync(path.join(docs, 'plan.md'), 'utf-8').includes('.nowline/'),
             'markdown mode did not link the image from the markdown file',
+        );
+
+        // Markdown mode reads no includes: a block that uses one fails.
+        const incDir = path.join(work, 'markdown-include');
+        mkdirSync(incDir);
+        writeFileSync(path.join(incDir, 'partner.nowline'), MAIN);
+        writeFileSync(
+            path.join(incDir, 'plan.md'),
+            ['# Plan', '', '```nowline', MAIN_WITH_INCLUDE.trimEnd(), '```', ''].join('\n'),
+        );
+        const incRun = runAction(incDir, shimDir, { mode: 'markdown', files: '*.md', now: '-' });
+        check(incRun.status !== 0, `markdown mode with an include exited ${incRun.status}`);
+        check(
+            incRun.log.includes('Includes are not supported in this context'),
+            `markdown mode with an include failed without the include error\n${incRun.log}`,
+        );
+
+        // `include-root` has no meaning there, and is refused by name.
+        const rootRun = runAction(mdDir, shimDir, {
+            mode: 'markdown',
+            files: 'docs/*.md',
+            'include-root': 'docs',
+            now: '-',
+        });
+        check(rootRun.status !== 0, `markdown mode with include-root exited ${rootRun.status}`);
+        check(
+            rootRun.log.includes('include-root does not apply in markdown mode'),
+            `markdown mode with include-root failed without naming it\n${rootRun.log}`,
         );
 
         // Markdown mode embeds images, so a pdf is refused, with a pointer to file mode.

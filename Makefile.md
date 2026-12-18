@@ -120,7 +120,7 @@ by any CI workflow. Requires `gh` on PATH and authentication (`gh auth login`).
 |--------|-------------|
 | `compile` | Compile standalone CLI binaries (`TARGET=bun-<os>-<arch>` or `local`; omit for all). Needs Bun and a prior `build`. |
 | `smoke` | Smoke-test a compiled binary across every export format (host-derived, or `MATRIX_*` from CI). Runs it only if the host can execute it (same OS and arch, or darwin-x64 under Rosetta) and skips otherwise; under GitHub Actions a skip fails unless `SMOKE_ALLOW_CROSS_TARGET=1`. |
-| `smoke-action` | Run the bundled GitHub Action (`node packages/nowline-action/dist/index.cjs`) with `INPUT_*` set and the built CLI on `PATH`, in file mode and in markdown mode with a relative `include`. Needs a prior build; the `pack-action` cell runs it. |
+| `smoke-action` | Run the bundled GitHub Action (`node packages/nowline-action/dist/index.cjs`) with `INPUT_*` set and the built CLI on `PATH`, in file mode and in markdown mode with a logo beside the markdown file. Needs a prior build; the `pack-action` cell runs it. |
 | `deb` | Build a `.deb` wrapping the compiled binary (`ARCH=amd64\|arm64`) |
 | `pack` | Pack the publishable `@nowline/*` npm tarballs into `dist-pack/` (dependency order) |
 | `vsix` | Package the VS Code / Cursor extension into a `.vsix` |
