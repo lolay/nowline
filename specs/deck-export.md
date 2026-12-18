@@ -1,10 +1,10 @@
 # Deck export
 
-Status: check-in, 2026-12-18 06:43 UTC. PR 1 merge-ready (C3); PR 2 built, in its review round; PR 3 building; PR 4 waits for a driver slot; m5 waits on the walk. Owner: needed, 2 items to walk.
+Status: check-in, 2026-12-18 06:48 UTC. PR 1 merged (`7e8633e`); PR 2 built, in its review round; PR 3 building; PR 4's driver started from main; m5 waits on the walk (C2 open). Owner: needed, 1 item to walk.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
-Budget: about $30 for the run (API-equivalent). Spent ~$13.75 as of check-in 1 (root $4.99, m5.s1 subagent $5.46, PR 1's driver $3.3).
+Budget: about $30 for the run (API-equivalent). Spent ~$14.65 as of check-in 1 (root $4.99, m5.s1 subagent $5.46, PR 1's driver $4.20).
 
 ## Goal
 
@@ -111,10 +111,10 @@ Chosen: agerpoint-plan-orchestrate, Opus high (2026-12-18)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | [#465](https://github.com/lolay/nowline/pull/465) | `feature/split-notice` | `main` | m1.s1 | `[check]` | ready, waits for the engineer (C3); head `c292385` | session_01U87if6tQx4hWtmLaYEUJEK |
+| 1 | [#465](https://github.com/lolay/nowline/pull/465) | `feature/split-notice` | `main` | m1.s1 | `[check]` | merged, `7e8633e` | session_01U87if6tQx4hWtmLaYEUJEK |
 | 2 | [#466](https://github.com/lolay/nowline/pull/466) | `feature/empty-title-no-card` | `main` | m2.s1 | `[check]` | draft, built at `86a964c` | session_01U87if7WydNbw2mkSobNVFc |
 | 3 | - | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | - | session_01U87if8oy7JcyahEFeNWwdv |
-| 4 | - | `feature/page-break` | `main` | m4.s1-s2 | `[check]` | - | |
+| 4 | - | `feature/page-break` | `main` | m4.s1-s2 | `[check]` | - | session_01U87if59RXP62Zy5AUtR5x6 |
 | 5 | - | `feature/attribution-position` | `feature/empty-title-no-card` until #2 merges, then `main` | m5.s2-s3 | `[study]` | - | |
 | 6 | - | `feature/deck-recipe` | `main`, after 1 to 5 merge | m6.s1 | `[skim]` | - | |
 
@@ -150,8 +150,8 @@ Note:
 ### C3 Merge PR 1: split notice
 Kind: merge
 Rec: (a) merge [#465](https://github.com/lolay/nowline/pull/465) (`[check]`, CI green, mergeable; Decisions to confirm in its body, logged as D3) (b) send it back with a change
-Outcome: pending
-Note:
+Outcome: decided: merge
+Note: merged (engineer, 2026-12-18 06:46 UTC)
 
 ## Steps
 
@@ -202,12 +202,14 @@ Checks: each surface's existing option tests extended (CLI integration, MCP smok
 Each listed swimlane starts a new page or slide; everything else packs as today (walk t6).
 
 #### ⬜ s1 - [exec] The option and its validation
+State: running session_01U87if59RXP62Zy5AUtR5x6 (PR 4's driver), since 06:47 UTC.
 
 Review: checkpoint
 Add `page-break` to `@nowline/config` beside `SPLIT_SPEC` (`src/export-options.ts:189-229`, its rules beside `checkSplitPage` in `src/window-rules.ts`, a `CONFIG_KEY_DOCS` row; flag `--page-break <id>[,<id>...]`, rc key `page-break`, `--page-break -` clears a config value like `--split -`; formats pdf and pptx; PDF needs `--pages auto`; a `content` page size is an error, as for `--split`). The ids are checked against the roadmap's swimlanes after includes resolve: the top-level lanes, and the lanes inside an isolated include region (the only nested lanes the positioned model has: `PositionedSwimlane.nested` is always empty, `layout/src/nodes/include-node.ts:89-101`); an unknown id is an input error listing the valid ids; the first lane on the roadmap is allowed and does nothing. Wire it through the same surfaces `--split` reaches (CLI `src/cli/options.ts`, help, man pages en and fr; MCP beside `resolveMcpSplit` in `src/options.ts`; VS Code `src/export/export-options.ts`; the Action `src/inputs.ts`), plus `get_capabilities`. Docs: `specs/cli.md`, `specs/paged-export.md` D11 errors, `specs/mcp.md`. Changelog: `.changelog/feature-page-break.txt` (`added`) and the extension fragment.
 Checks: config tests for parsing, clearing, the format and page-size checks and the unknown-id message; CLI and MCP tests that the option reaches the kernel.
 
 #### ⬜ s2 - [exec] Forced breaks in planPages and paginate
+State: running session_01U87if59RXP62Zy5AUtR5x6 (PR 4's driver), since 06:47 UTC.
 
 `paginate` (`packages/layout/src/paginate.ts`) takes the forced-break ids through `PaginateOptions` and starts a new page before each listed lane: a top-level lane at its block start (the packing loop's branch at :211-216, taken when the lane is listed even if it fits); a lane inside an isolated include region as a forced cut at its top in `blockCuts`, with the region's continuation as for any break between its lanes. `@nowline/export`'s `planPagedExport` calls `paginate` in three places (page counting, single window, multi-window); all three pass the ids. A lane taller than a page still breaks inside itself. `planPages` treats any forced break as a split (step 2's one-page case no longer applies) and keeps D6's search: the largest k at or under the width fit that fits the forced groups in the fewest pages, one k for every page; the m1 notice counts these pages too. With `--split`, the breaks apply inside each piece. Docs: `specs/paged-export.md` D6 (a "Forced breaks" paragraph beside Packing).
 Checks: paginate tests on `tests/partner-multi.nowline` (`--page-break docs,support` gives 3 pages, each starting with that lane; no flag gives today's 2), a lane inside an isolated include (`tests/paged-include.nowline`), a forced break on a lane taller than a page, and with `--split`; a CLI integration test for pptx page count; existing paged goldens unchanged; `make pre-push` green. The PR body shows `tests/partner-multi.nowline` before and after at `--page-size google --margin title-only`, as a report.
