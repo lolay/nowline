@@ -1,10 +1,10 @@
 # Deck export
 
-Status: running, 2026-12-18 06:58 UTC. Check-in 1 walked; PR 1 merged; PR 2 waits for your merge on GitHub (C4); PRs 3 and 4 building; PR 5 starts from main once PR 2 merges. Owner: needed, merge #466.
+Status: running, 2026-12-18 07:18 UTC. PRs 2 and 3 wait for your merge on GitHub (C4, C5); PR 4 building; PR 5 starts from main once PR 2 merges. Owner: needed, merge #466 and #467.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
-Budget: about $30 for the run (API-equivalent). Spent ~$14.65 as of check-in 1 (root $4.99, m5.s1 subagent $5.46, PR 1's driver $4.20).
+Budget: about $30 for the run (API-equivalent). Spent ~$27 as of 07:18 UTC (root and m5.s1 subagent $16.66, PR 1's driver $4.20, PR 3's driver ~$5.7; PR 2's driver unknown).
 
 ## Goal
 
@@ -113,7 +113,7 @@ Chosen: agerpoint-plan-orchestrate, Opus high (2026-12-18)
 |---|---|---|---|---|---|---|---|
 | 1 | [#465](https://github.com/lolay/nowline/pull/465) | `feature/split-notice` | `main` | m1.s1 | `[check]` | merged, `7e8633e` | session_01U87if6tQx4hWtmLaYEUJEK |
 | 2 | [#466](https://github.com/lolay/nowline/pull/466) | `feature/empty-title-no-card` | `main` | m2.s1 | `[check]` | ready, waits for the engineer (C4); head `21970e6` | session_01U87if7WydNbw2mkSobNVFc |
-| 3 | - | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | - | session_01U87if8oy7JcyahEFeNWwdv |
+| 3 | [#467](https://github.com/lolay/nowline/pull/467) | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | ready, waits for the engineer (C5); head `0d1b86c` | session_01U87if8oy7JcyahEFeNWwdv |
 | 4 | - | `feature/page-break` | `main` | m4.s1-s2 | `[check]` | - | session_01U87if59RXP62Zy5AUtR5x6 |
 | 5 | - | `feature/attribution-position` | `feature/empty-title-no-card` until #2 merges, then `main` | m5.s2-s3 | `[study]` | - | |
 | 6 | - | `feature/deck-recipe` | `main`, after 1 to 5 merge | m6.s1 | `[skim]` | - | |
@@ -125,6 +125,9 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 - **D1, reversible: m5.s1's design note runs in an Opus high subagent, not in the root.** Same tier as the root, but reading the layout and paginate code would sit in the root's context for the whole run. Undo: none needed (no code). No PR.
 - **D4, reversible (PR 2's driver): the empty-title card's edges.** A roadmap `icon:` keeps the card too, beside author, owner, link and logo. The card-less beside column is the widest top-level lane tab's right edge plus 10 px; lanes inside an isolated include region don't count. Only an authored `""` drops the card; no roadmap line or no title keeps today's card, so no snapshot or hash moves. Lane-tab geometry moved to `layout/src/lane-tab.ts` so `measure` can size the column; the printer now prints an authored `""` (round-trip), outside the Shape list. Undo: `!icon` in `HeaderNode.measure`, `laneColumnWidth`. PR 2.
 - **D5, one-way (engineer, 2026-12-18): m5 builds the m5.s1 design note without R1.** The answer to C1: the card-less lane-label column stays the widest tab plus padding, so an empty-title roadmap whose widest tab is under about 76 px draws the mark in the bottom band.
+
+- **D6, reversible (PR 3's driver): `--background` edges.** An explicit VS Code `nowline.export.background=none` on a pdf or html export fails it, like the flag (other window settings are ignored silently). `--serve`, the live preview, MCP `render_roadmap` and the app download keep the theme page; only `export_roadmap` takes it. The pptx background detection takes only the first drawn root element. Undo: the check in `vscode-extension/src/export/in-process.ts`; `backgroundFor('svg')` in `serve.ts`. PR 3.
+- **D7, reversible: m6.s1 trims `plugins/nowline/skills/roadmap/SKILL.md` to make room for its deck sentence.** The file is 5,115 of its 5,120-byte lint cap (PR 3's driver couldn't add its `background` line), and `specs/agent-skill.md` line 62 mirrors that text. m6.s1 shortens existing lines rather than raising the cap. Undo: raise the cap in `agent-skill.test.ts` instead. PR 6.
 
 ## Deviations
 
@@ -139,6 +142,18 @@ Kind: merge
 Rec: (a) merge [#466](https://github.com/lolay/nowline/pull/466) (`[check]`, CI 41 green, mergeable; Decisions to confirm in its body, logged as D4; PR 5 cuts from `main` once it lands) (b) send it back with a change
 Outcome: decided: merge
 Note: a (waits for the merge on GitHub)
+
+### C5 Merge PR 3: `--background none`
+Kind: merge
+Rec: (a) merge [#467](https://github.com/lolay/nowline/pull/467) (`[check]`, CI green, mergeable; Decisions to confirm in its body, logged as D6; PR 4 then merges `main` in) (b) send it back with a change
+Outcome: pending
+Note:
+
+### C6 m6.s1 trims the roadmap skill to fit its byte cap (D7)
+Kind: decision
+Rec: (a) trim existing lines in `SKILL.md` to make room (b) raise the 5,120-byte cap in `agent-skill.test.ts`
+Outcome: pending
+Note:
 
 ## Steps
 
@@ -163,14 +178,14 @@ Checks: layout tests that an empty title gives no header box and a label column 
 
 A render option that leaves out the canvas background, so svg and png come out transparent and pptx writes no slide background, and the deck's own shows through (walk t1).
 
-#### ⬜ s1 - [exec] The option and the renderer
-State: running session_01U87if8oy7JcyahEFeNWwdv (PR 3's driver), since 06:13 UTC, PENDING a runner.
+#### ✅ s1 - [exec] The option and the renderer (done)
+State: done `dc75547`, PR 3. `background: theme | none` in `@nowline/config`; the renderer omits the canvas rect, png paints transparent, pptx writes no `p:bg`.
 
 Add `background` to `@nowline/config` (`src/export-options.ts` with its `CONFIG_KEY_DOCS` row in `src/option-docs.ts`, which `--print-config` reads; values `theme`, the default, and `none`; flag `--background`, rc key `background`, formats svg, png, pptx; any other format with `none` is an input error naming the formats, the same rule and wording as the other format-limited options). The renderer takes it (`RenderOptions`, `packages/renderer/src/svg/render.ts:70-87`) and, under `none`, omits the full-canvas background rect (`render.ts:149-158`; paged SVGs go through the same function); everything else keeps its theme colors. `@nowline/export`'s `RenderInputs` passes it, and its `exportPng` call passes `background: 'transparent'`, since `export-png` paints `options.background ?? model.backgroundColor` into Resvg whatever the SVG holds. HTML keeps its page color (not in the decided formats). With no background rect the pptx translator's background detection (`packages/export-pptx/src/translate.ts:1364-1410`: only the first root rect, if it covers the canvas) finds none, so the slide gets no `p:bg` and no `background` shape; check that a lane frame or the timeline panel is never mistaken for it, and harden the detection if it could be. Docs: `specs/cli.md`, `specs/rendering.md` (the background rect), `specs/pptx-export.md` element map row.
 Checks: renderer test that `none` emits no full-canvas rect and `theme` is byte-identical to today; png test that a corner pixel is transparent; export-pptx test that the slide XML has no `p:bg` and no shape named `background`; config tests for the format check; default output's determinism hashes unchanged.
 
-#### ⬜ s2 - [exec] Surfaces
-State: running session_01U87if8oy7JcyahEFeNWwdv (PR 3's driver), since 06:13 UTC, PENDING a runner.
+#### ✅ s2 - [exec] Surfaces (done)
+State: done `d6b0c03`, PR 3. CLI, MCP `export_roadmap`, VS Code and the Action take it; man pages en and fr.
 
 Wire `background` through every surface from the config spec, none restating its rule: CLI (`src/cli/argv-options.ts`, `args.ts`, `options.ts`, `commands/render.ts`, `help.ts`, `man/nowline.1`, `man/fr/nowline.1`, `README.md`), MCP (`src/server.ts` schema beside `nonWorkingSchema`, `src/options.ts`, `src/capabilities.ts` for the format limit), VS Code (`package.json` setting, `src/preview/option-resolver.ts`, `src/export/in-process.ts`, `src/export/export-targets.ts`, README), the Action (`action.yml`, `src/flags.ts`, `src/inputs.ts`, README; `make lint` runs its flag-parity check). Changelog: `.changelog/feature-background-none.txt` (`added`) and `packages/vscode-extension/.changelog/feature-background-none.txt`.
 Checks: each surface's existing option tests extended (CLI integration, MCP smoke, VS Code export-config, the Action's input lint); `make pre-push` green. The PR body shows a pptx slide before and after on a white page.
