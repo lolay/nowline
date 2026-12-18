@@ -13,8 +13,10 @@ import {
     parsePreviewFromArguments,
     parsePreviewFromContent,
 } from '../src/ui/payload.js';
+import { connectEra } from './support/connect.js';
 
 const SOURCE = 'nowline v1\n\nroadmap r "R" start:2026-01-05\n';
+const SOURCE_WITH_ITEM = `${SOURCE}\nswimlane s "S"\n  item a "A" duration:2w\n`;
 
 /** A result as the server sends it: the lean payload in a text block. */
 function result(fields: Record<string, unknown>) {
@@ -76,24 +78,34 @@ describe('in-chat preview remount', () => {
         expect(needsRemount(mounted, next)).toBe(true);
     });
 
-    it('compares exactly the fields the result carries', () => {
-        // Every key a full result has, bar its `kind` tag, is compared. Adding a
-        // field to the result without adding it to the list fails here.
-        const full = {
-            kind: 'nowline.preview',
-            source: SOURCE,
-            theme: 'dark',
-            now: '2026-02-01',
-            width: 900,
-            nonWorking: 'show',
-            locale: 'en-US',
-            from: '2026-02-16',
-            until: '2026-03-15',
-        };
-        expect([...PREVIEW_MOUNT_FIELDS].sort()).toEqual(
-            Object.keys(full)
-                .filter((k) => k !== 'kind')
-                .sort(),
-        );
+    it('compares every field the server puts in its result', async () => {
+        // The keys come from a real render_roadmap result with every option set,
+        // so a field added to the result and not to the list fails here.
+        const { client, close } = await connectEra('2025', {
+            capabilities: { extensions: { 'io.modelcontextprotocol/ui': {} } },
+        });
+        try {
+            const reply = await client.callTool({
+                name: 'render_roadmap',
+                arguments: {
+                    source: SOURCE_WITH_ITEM,
+                    format: 'svg',
+                    theme: 'dark',
+                    now: '2026-01-12',
+                    width: 900,
+                    nonWorking: 'show',
+                    from: '2026-01-05',
+                    until: '2026-02-01',
+                },
+            });
+            expect(reply.isError).toBeFalsy();
+            const lean = parsePreviewFromContent(
+                reply.content as Array<{ type: string; text?: string }>,
+            ) as PreviewPayload;
+            const { kind: _kind, ...fields } = lean;
+            expect(Object.keys(fields).sort()).toEqual([...PREVIEW_MOUNT_FIELDS].sort());
+        } finally {
+            await close();
+        }
     });
 });
