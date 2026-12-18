@@ -8,6 +8,7 @@ import {
     type PlanPagesInput,
     parseMinTextSize,
     planPages,
+    splitNotice,
 } from '../src/page-plan.js';
 
 /** Pages for a roadmap whose lanes pack evenly: `lanesPx` of lanes at `headPx` per page overhead. */
@@ -124,8 +125,98 @@ describe('planPages', () => {
         const widthFit = 888 / (2180 * 0.75);
         expect(r.split).toBe(true);
         expect(r.scale).toBeCloseTo(widthFit);
+        expect(r.pages).toBe(4);
+        // One line: the width sentence is folded into the split notice.
+        expect(r.notices).toEqual([
+            'pptx: split into 4 slides; labels draw at 4.1 pt, below the 8 pt floor, because the roadmap is 2,180 px wide; try a wider --page-size, or --width',
+        ]);
+    });
+});
+
+describe('planPages split notice', () => {
+    const slide = (over: Partial<PlanPagesInput> = {}): PlanPagesInput => ({
+        format: 'pptx',
+        contentWidthPx: 600,
+        contentHeightPx: 900,
+        printableWidthPt: 888,
+        printableHeightPt: 468,
+        ptPerPx: 0.75,
+        split: true,
+        countPages: evenPacker(780, 120),
+        ...over,
+    });
+
+    it('says how many slides and the floor that keeps one slide, for a clean split', () => {
+        // k1 = 468 / 675 = 0.693: the single-slide label is 5.2 pt, so 5 keeps one.
+        const r = planPages(slide());
+        expect(r.split).toBe(true);
+        expect(r.pages).toBe(2);
+        expect(r.notices).toEqual([
+            'pptx: split into 2 slides to keep labels at 8 pt; --min-text-size 5 keeps one slide',
+        ]);
+    });
+
+    it('names the page count of the PDF in pages', () => {
+        const r = planPages(
+            pdfLetter({ contentHeightPx: 3000, countPages: evenPacker(2900, 100) }),
+        );
+        // k1 = 0.24: a 2.4 pt label, so 2 keeps one page.
+        expect(r.pages).toBe(3);
+        expect(r.notices).toEqual([
+            'pdf: split into 3 pages to keep labels at 6 pt; --min-text-size 2 keeps one page',
+        ]);
+    });
+
+    it('rounds the single-page size down and prints the floor in use', () => {
+        const r = planPages(slide({ floorPt: 7.5 }));
+        expect(r.notices).toEqual([
+            'pptx: split into 2 slides to keep labels at 7.5 pt; --min-text-size 5 keeps one slide',
+        ]);
+    });
+
+    it('leaves the keeps-one clause out when one page would print below 1 pt', () => {
+        // k1 = 720 / 100000 = 0.0072: a 0.07 pt label, under the 1 pt minimum.
+        const r = planPages(
+            pdfLetter({ contentHeightPx: 100000, countPages: evenPacker(99900, 100) }),
+        );
+        expect(r.split).toBe(true);
+        expect(r.notices).toEqual([`pdf: split into ${r.pages} pages to keep labels at 6 pt`]);
+    });
+
+    it('prints one line for a width-limited split, not the split and the width notice', () => {
+        const r = planPages(
+            slide({
+                contentWidthPx: 2220,
+                contentHeightPx: 4000,
+                countPages: evenPacker(3800, 150),
+            }),
+        );
+        expect(r.split).toBe(true);
+        expect(r.notices).toHaveLength(1);
         expect(r.notices[0]).toMatch(
-            /^pptx: labels draw at 4\.1 pt, below the 8 pt floor, because the roadmap is 2,180 px wide; try a wider --page-size, or --width$/,
+            /^pptx: split into \d+ slides; labels draw at 4\.0 pt, below the 8 pt floor, because the roadmap is 2,220 px wide; try a wider --page-size, or --width$/,
+        );
+    });
+
+    it("keeps today's notices for one page", () => {
+        expect(planPages(slide({ contentHeightPx: 300 })).notices).toEqual([]);
+        expect(planPages(slide({ split: false })).notices).toEqual([]);
+        const wide = planPages(slide({ contentWidthPx: 1700, contentHeightPx: 946 }));
+        expect(wide.split).toBe(false);
+        expect(wide.pages).toBe(1);
+        expect(wide.notices).toHaveLength(1);
+        expect(wide.notices[0]).toMatch(/^pptx: labels draw at /);
+    });
+
+    it('rebuilds with a page count the caller measured', () => {
+        const r = planPages(slide());
+        expect(r.noticeParts).toBeDefined();
+        if (!r.noticeParts) return;
+        expect(splitNotice('pptx', 3, r.noticeParts)).toBe(
+            'pptx: split into 3 slides to keep labels at 8 pt; --min-text-size 5 keeps one slide',
+        );
+        expect(splitNotice('pptx', 3, r.noticeParts, false)).toBe(
+            'pptx: split into 3 slides to keep labels at 8 pt',
         );
     });
 });
@@ -174,10 +265,13 @@ describe('planPages floorPt', () => {
         expect(at12.split).toBe(true);
         expect(at12.scale).toBeCloseTo(at10.scale, 9);
         expect(at12.pageHeightPx).toBeCloseTo(at10.pageHeightPx, 9);
-        expect(at10.notices).toEqual([]);
-        // The 500 px roadmap fits at the 1:1 cap (540 pt of width), so the cap is blamed.
+        expect(at10.notices).toEqual([
+            `pdf: split into ${at10.pages} pages to keep labels at 10 pt; --min-text-size 9 keeps one page`,
+        ]);
+        // The 500 px roadmap fits at the 1:1 cap (540 pt of width), so the cap is blamed,
+        // in the split notice's one line.
         expect(at12.notices).toEqual([
-            'pdf: the 12 pt floor is above the 10 pt a label draws at, because PDF never enlarges text; labels draw at 10 pt',
+            `pdf: split into ${at12.pages} pages; the 12 pt floor is above the 10 pt a label draws at, because PDF never enlarges text; labels draw at 10 pt`,
         ]);
     });
 

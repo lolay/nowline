@@ -41,6 +41,7 @@ import {
     type PagedFormat,
     planPages,
     type ResolvedFontPair,
+    splitNotice,
 } from '@nowline/export-core';
 import {
     CutoffBeforeStartError,
@@ -838,18 +839,28 @@ function planPagedExport(
                     .length,
         });
     });
-    const planNotices = results.flatMap((result) => result.notices);
-    for (const notice of stages.length > 1 ? new Set(planNotices) : planNotices) {
-        inputs.onNotice?.(notice);
-    }
     if (stages.length === 1) {
         const [result] = results;
-        if (!result.split) return null;
+        if (!result.split) {
+            for (const notice of result.notices) inputs.onNotice?.(notice);
+            return null;
+        }
         const plan = paginate(stages[0].model, {
             pageHeightPx: result.pageHeightPx,
             locale: inputs.locale,
         });
-        if (plan.pages.length < 2) return null;
+        if (plan.pages.length < 2) {
+            // The panel-as-a-block count said split; the real flow fits one page.
+            // Keep the width notice a one-page export prints.
+            const { noticeParts } = result;
+            if (noticeParts?.limit) inputs.onNotice?.(`${format}: ${noticeParts.limit}`);
+            return null;
+        }
+        // The notice counts the real pages: footnote entries can add one the
+        // planner's block count didn't.
+        if (result.noticeParts) {
+            inputs.onNotice?.(splitNotice(format, plan.pages.length, result.noticeParts));
+        }
         for (const notice of plan.notices) inputs.onNotice?.(`${format}: ${notice}`);
         return { scale: result.scale, plans: [plan] };
     }
@@ -858,6 +869,29 @@ function planPagedExport(
     const plans = stages.map((stage) =>
         paginate(stage.model, { pageHeightPx, locale: inputs.locale }),
     );
+    // One notice for the whole export, counting every page of every window. It
+    // prints only when some window the planner split really drew several pages
+    // (the planner counts the footnote panel as one block, so it can overcount).
+    // Any other window keeps its own width notice, as before. "Keeps one" is left
+    // out: windows are pages anyway.
+    const drawnSplit = results.flatMap((result, i) =>
+        result.noticeParts && plans[i].pages.length > 1
+            ? [{ scale: result.scale, parts: result.noticeParts }]
+            : [],
+    );
+    const own = results.flatMap((result, i) => {
+        if (!result.noticeParts) return result.notices;
+        if (plans[i].pages.length > 1 || !result.noticeParts.limit) return [];
+        return [`${format}: ${result.noticeParts.limit}`];
+    });
+    for (const notice of new Set(own)) inputs.onNotice?.(notice);
+    if (drawnSplit.length > 0) {
+        // The smallest scale is the one every page draws at, so its window's
+        // width sentence (if any) says what the labels are.
+        const { parts } = drawnSplit.reduce((a, b) => (b.scale < a.scale ? b : a));
+        const pages = plans.reduce((total, plan) => total + plan.pages.length, 0);
+        inputs.onNotice?.(splitNotice(format, pages, parts, false));
+    }
     const pageNotices = plans.flatMap((plan) => plan.notices.map((n) => `${format}: ${n}`));
     for (const notice of new Set(pageNotices)) inputs.onNotice?.(notice);
     return { scale, plans };
