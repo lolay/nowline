@@ -569,13 +569,25 @@ export function mountPreview(
         els.viewport.scrollTop = newScrollY;
     }
 
+    function fitPageScale(): number {
+        const sx = els.viewport.clientWidth / state.naturalWidth;
+        const sy = els.viewport.clientHeight / state.naturalHeight;
+        return Math.min(sx, sy);
+    }
+
+    function fitWidthScale(): number {
+        return els.viewport.clientWidth / state.naturalWidth;
+    }
+
+    function activeFitScale(): number {
+        return state.activeFit === 'fitWidth' ? fitWidthScale() : fitPageScale();
+    }
+
     function fitPage(): void {
         if (!state.naturalWidth || !state.naturalHeight) return;
         state.activeFit = 'fitPage';
         state.isDirty = false;
-        const sx = els.viewport.clientWidth / state.naturalWidth;
-        const sy = els.viewport.clientHeight / state.naturalHeight;
-        setScale(Math.min(sx, sy));
+        setScale(fitPageScale());
         els.viewport.scrollLeft = 0;
         els.viewport.scrollTop = 0;
     }
@@ -584,7 +596,7 @@ export function mountPreview(
         if (!state.naturalWidth) return;
         state.activeFit = 'fitWidth';
         state.isDirty = false;
-        setScale(els.viewport.clientWidth / state.naturalWidth);
+        setScale(fitWidthScale());
         els.viewport.scrollLeft = 0;
         els.viewport.scrollTop = 0;
     }
@@ -679,6 +691,14 @@ export function mountPreview(
                     els.viewport.clientWidth !== fitW || els.viewport.clientHeight !== fitH;
                 if (sizeChanged) applyDefaultFit();
             });
+        } else if (!state.isDirty && state.activeFit !== 'manual' && els.viewport.clientWidth) {
+            // Still in a fit mode: keep a diagram that changed size (a host
+            // loading another document, an edit widening the timeline) fitted,
+            // as a viewport resize does. Only the scale moves, anchored at the
+            // top-left, so a reader scrolled down a fit-width view stays put
+            // and a height-only change in fit-width does nothing. A manual
+            // zoom or pan opts out.
+            setScale(activeFitScale(), 0, 0);
         } else {
             applyTransform();
         }
