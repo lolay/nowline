@@ -162,11 +162,12 @@ function widthNotice(
 ): string[] {
     if (widthFit >= floorScale - 1e-9) return [];
     // A floor above the largest label the format prints (PDF never enlarges)
-    // is unreachable at any page size, so a wider page can't help: say so
-    // rather than blaming the roadmap's width.
-    const maxLabelPt = LABEL_PX * (input.maxScale ?? Number.POSITIVE_INFINITY) * input.ptPerPx;
+    // is unreachable at any page size. When the roadmap fits at that cap, a
+    // wider page can't help, so say so rather than blaming the roadmap's width.
+    const maxScale = input.maxScale ?? Number.POSITIVE_INFINITY;
+    const maxLabelPt = LABEL_PX * maxScale * input.ptPerPx;
     const uncappedWidthFit = input.printableWidthPt / (input.contentWidthPx * input.ptPerPx);
-    if (floorPt > maxLabelPt + 1e-9 && uncappedWidthFit >= floorScale - 1e-9) {
+    if (floorPt > maxLabelPt + 1e-9 && uncappedWidthFit >= maxScale - 1e-9) {
         return [
             `${input.format}: the ${floorPt} pt floor is above the ${maxLabelPt} pt a label draws at, because ${input.format === 'pdf' ? 'PDF never enlarges text' : 'the scale is capped'}; labels draw at ${maxLabelPt} pt`,
         ];

@@ -175,8 +175,17 @@ describe('planPages floorPt', () => {
         expect(at12.scale).toBeCloseTo(at10.scale, 9);
         expect(at12.pageHeightPx).toBeCloseTo(at10.pageHeightPx, 9);
         expect(at10.notices).toEqual([]);
+        // The 500 px roadmap fits at the 1:1 cap (540 pt of width), so the cap is blamed.
         expect(at12.notices).toEqual([
-            'pdf: labels draw at 10.0 pt, below the 12 pt floor, because the roadmap is 500 px wide; try a wider --page-size, --orientation landscape, or --width',
+            'pdf: the 12 pt floor is above the 10 pt a label draws at, because PDF never enlarges text; labels draw at 10 pt',
+        ]);
+    });
+
+    it('blames the width, not the cap, for a PDF floor above 10 pt when the roadmap is too wide for 1:1', () => {
+        // 540 pt of width over 2000 px is 0.27: below the 1:1 cap, so the width is the limit.
+        const r = planPages(pdfLetter({ contentWidthPx: 2000, contentHeightPx: 800, floorPt: 12 }));
+        expect(r.notices).toEqual([
+            'pdf: labels draw at 2.7 pt, below the 12 pt floor, because the roadmap is 2,000 px wide; try a wider --page-size, --orientation landscape, or --width',
         ]);
     });
 
