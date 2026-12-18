@@ -133,6 +133,12 @@ describeBuilt('npx @nowline/mcp flags (requires a build)', () => {
         expect(stderr).toMatch(/NOWLINE_SHARE_URL must be an absolute https URL/);
     });
 
+    it('--port=<bad> is refused at startup, not ignored', async () => {
+        const { code, stderr } = await runToExit(['--port=not-a-port']);
+        expect(code).toBe(1);
+        expect(stderr).toMatch(/port/i);
+    });
+
     it('--share-url <template> starts the server', async () => {
         const reply = (await firstReply(
             ['--share-url', 'https://app.example.test/open#text={text}'],

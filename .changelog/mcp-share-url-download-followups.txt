@@ -7,7 +7,7 @@ The MCP preview's Download draws what the preview drew: it skips `include` direc
 ```
 
 ```release-note:fixed
-A share URL is checked as written: a value with leading or trailing whitespace, a backslash, no host, or a scheme a URL parser would tidy (`https:x`) is refused instead of being put into every link. `npx @nowline/mcp` accepts `--share-url=<url>` as well as `--share-url <url>`; it used to ignore the `=` form and serve production links.
+A share URL is checked as written: a value with leading or trailing whitespace, a backslash, no host, or a scheme a URL parser would tidy (`https:x`) is refused instead of being put into every link. `npx @nowline/mcp` accepts `--share-url=<url>`, `--root=<path>` and `--port=<n>` as well as the space-separated forms; it used to ignore the `=` forms, which served production links and left the file tools on the working directory.
 ```
 
 ```release-note:fixed
