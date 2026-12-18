@@ -146,8 +146,8 @@ Note: b (after a before/after mockup of a short-lane empty-title roadmap)
 ### C2 m1.s1's slide-count check pins --now (D2)
 Kind: decision
 Rec: (a) keep D2: pin `--now`, assert one `pptx:` line with the count that date gives (b) assert 3 slides with today's date, as the spec reads
-Outcome: pending
-Note:
+Outcome: decided: (a) keep the pinned date, as merged
+Note: a (after the slide-1 comparison of today's date and --now 2026-02-09)
 
 ### C3 Merge PR 1: split notice
 Kind: merge
