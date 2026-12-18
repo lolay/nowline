@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-18 00:50 UTC. PRs 1, 2, 3 and 11 merged by root; PR 13 merged by the Owner. Root restacked PR 14 (#446) onto main, checks running before its push and merge. PRs 9 (#450) and 12 (#451) merging main after #444; PR 4 (#456) in its draft round. Next: 5 to 8 and 10 as drivers end. Owner: not needed, next sitting S1 (the close).
+Status: running, 2026-12-18 01:45 UTC. Merged: PRs 1, 2, 3, 9, 11, 12, 14 by root, PR 13 by the Owner. PR 4 (#456) green, waiting on its driver's report. Starting PRs 5 and 10; then 6, 8 and 7 (last: the outside draft #454 edits its file). Owner: not needed, next sitting S1 (the close).
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -100,17 +100,17 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 1 | [#441](https://github.com/lolay/nowline/pull/441) | `feature/m1-windowed-snapshots` | `main` | m1.s1 | `[check]` | merged by root, `023ebde` | session_01U87if5g4XCHxtbYcUMXAyN, archived |
 | 2 | [#443](https://github.com/lolay/nowline/pull/443) | `feature/m2-right-cut-fixes` | `main` (was PR 1's branch) | m2.s1-s2 | `[check]` | merged by root, `06294bd` | session_01U87if8UfzhAspxcxEQswCb, archived |
 | 3 | - | `feature/m3-pptx-paint-and-clip` | `main` (PR 1 merged before it started) | m3.s1-s2 | `[check]` | merged by root, `42c8a01` | session_01U87if6Pj2zyg3Lf9kjTpHf, archived |
-| 4 | - | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | - | session_01U87if4nC6BnMKVmn68CrCs |
+| 4 | [#456](https://github.com/lolay/nowline/pull/456) | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | draft, green; waiting on its driver's report | session_01U87if4nC6BnMKVmn68CrCs |
 | 5 | - | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | - | |
 | 6 | - | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | - | |
 | 7 | - | `feature/m7-mcp-preview-remount` | `main` | m7.s1 | `[check]` | - | |
 | 8 | - | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | - | |
-| 9 | - | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | - | session_01U87if799DvArVaaRwKpoZg |
+| 9 | [#450](https://github.com/lolay/nowline/pull/450) | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | merged by root, `5f88ce1` | session_01U87if799DvArVaaRwKpoZg, archived |
 | 10 | - | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | - | |
 | 11 | [#442](https://github.com/lolay/nowline/pull/442) | `feature/m11-window-rules` | `main` | m11.s1 | `[check]` | merged by root, `8a0773d` | session_01U87if6amZ6PbtSLgsEKwLP, archived (D7) |
-| 12 | - | `feature/m12-action-fixes` | `main` (PR 11 merged first) | m12.s1-s3 | `[check]` | - | session_01U87if7xfTZPuLEzZYgxrTT |
+| 12 | [#451](https://github.com/lolay/nowline/pull/451) | `feature/m12-action-fixes` | `main` (PR 11 merged first) | m12.s1-s3 | `[check]` | merged by root, `67e92ab` | session_01U87if7xfTZPuLEzZYgxrTT, archived |
 | 13 | [#444](https://github.com/lolay/nowline/pull/444) | `feature/m11b-kernel-cli` | `main` (was PR 11's branch) | m11.s2 | `[check]`, floor: package files | merged, `165fb62` (by the Owner, C3) | root (D7) |
-| 14 | [#446](https://github.com/lolay/nowline/pull/446) | `feature/m11c-mcp-vscode` | `main` (was PR 13's branch) | m11.s3 | `[check]` | ready, restacked by root to `ef42a2b`, checks running | root (D7) |
+| 14 | [#446](https://github.com/lolay/nowline/pull/446) | `feature/m11c-mcp-vscode` | `main` (was PR 13's branch) | m11.s3 | `[check]` | merged by root, `4934ed3` | root (D7) |
 
 Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`):
 
@@ -133,6 +133,8 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 - **D6, reversible (PR 11's driver): `SplitError`'s constructor takes a violation (PR 13).** It is exported from the published `@nowline/export`; nothing in the repo constructs one, and its message text is byte-identical. Undo: add a string overload. PR 13, in C3.
 - **D7, reversible: PR 11's driver archived with PRs 13 and 14 open.** Both are green and merge-ready (#444 restacked onto `main` cleanly at `16f950e`; #446 took it in at `2cc4b6d`); #444 waits for the Owner (C3) and #446 waits on #444, so the driver would hold one of three live slots until the sitting with nothing to do. The root restacks #446 itself once #444 merges (prs.md "Stacks" item 4, no driver alive) and merges it through the gate. Undo: start a replacement driver on `feature/m11c-mcp-vscode`. PRs 13, 14.
 - **D8, reversible (PR 3's driver): calls in PR 3.** An icon is kept or dropped as one group, judged by its viewport; a translucent slide-background rect draws but sets no slide color; a gradient stop's alpha digits are ignored. No determinism golden changed. Undo: each is local to `packages/export-pptx/src/translate.ts`. PR 3.
+- **D9, reversible (PR 9's driver): calls in PR 9.** A new W1101 message variant, `milestone-declared-later`, since the existing text is wrong for a milestone owner; a dated milestone with an `after:` is not warned, as layout never reads it; `@nowline/core/internal` exports `ignoredMilestoneAfterIds`. Undo: fold the variant into `floating-milestone`; drop the `isFloatingMilestone` early return in `evaluateFloatingReferences`. PR 9.
+- **D10, reversible (PR 12's driver): calls in PR 12.** The `include-root` refusal lives in `parseInputs`; the Action reuses config's wording through `checkWindowFormat` and `describeWindowViolation`, not only the lists; `theme`, `non-working` and `now` take `--name=value` too. Undo: call `checkMarkdownInputs` from `runMarkdownMode`; use the lists with the old text. PR 12. Follow-ups it recommends: how `asset-root` meets `logo:` paths in the CLI (a `../logo.svg` under a set `asset-root` is refused as escaping it); scanning the free-form `args` input for `--include-root`.
 
 ## Deviations
 
@@ -234,8 +236,8 @@ State: running session_01U87if4nC6BnMKVmn68CrCs, since 2026-12-18 00:23 UTC.
 
 ### ⬜ m9 - A milestone's ignored after: warns, and the exporters agree with the chart
 
-#### ⬜ s1 - [exec] r1.f14 Extend W1101 to milestone owners and drop the term in Mermaid and MS Project
-State: running session_01U87if799DvArVaaRwKpoZg, since 2026-12-17 22:17 UTC.
+#### ✅ s1 - [exec] r1.f14 Extend W1101 to milestone owners and drop the term in Mermaid and MS Project (done)
+State: done `e3ed00e`, PR 9. W1101 fires on a milestone's `after:` naming a later floating milestone (new variant `milestone-declared-later`); Mermaid and MS Project drop the term, count it as lossy and write the chart's day; the order rule lives once in core (`ignoredMilestoneAfterTerms`).
 
 `packages/core/src/language/waves-order.ts` `evaluateFloatingReferences` (`:866` and its doc comment): also check a milestone's own `after:` that names a floating milestone declared after it (layout resolves milestones in declaration order, `layout/src/schedule.ts:389`), raising NL.W1101 with a hint to declare the target first. `packages/export-mermaid/src/index.ts` (`:582`, `:764`) and `packages/export-msproj/src/index.ts` (`:795`) drop that term and count it in their lossy summaries, as they do for items since #344, and write the milestone at the day the chart gives it (the schedule's date for it), never leave it to the format's default: a Mermaid task with no start and no `after` begins where the line above it ends. Update `specs/dsl.md` WV12. Tests: the walk's file (`milestone m1 "Beta" after:m2` before `milestone m2 "Code freeze" after:x`) warns once, and both exports put Beta on the roadmap start like the chart; swapping the two declarations warns nothing and all three put Beta on Jan 19. Checks: `make pre-push`; the round-trip suite stays green. Changelog `fixed`.
 
@@ -268,18 +270,18 @@ State: done `03b1d11`, PR 14. MCP and VS Code call the shared rules; config valu
 
 Stacks on m11 until it merges.
 
-#### ⬜ s1 - [exec] r5.f32 Import the format lists into the Action
-State: running session_01U87if7xfTZPuLEzZYgxrTT, since 2026-12-17 23:48 UTC.
+#### ✅ s1 - [exec] r5.f32 Import the format lists into the Action (done)
+State: done `8884658`, PR 12. The Action calls `@nowline/config`'s `checkWindowFormat` and `describeWindowViolation` instead of its own lists.
 
 `packages/nowline-action/src/inputs.ts:189-194,220-228`: replace the literal format lists with the ones m11 exports. Checks: `make pre-push`.
 
-#### ⬜ s2 - [exec] r5.f9 Pass every value input as one argument
-State: running session_01U87if7xfTZPuLEzZYgxrTT, since 2026-12-17 23:48 UTC.
+#### ✅ s2 - [exec] r5.f9 Pass every value input as one argument (done)
+State: done `e503d45`, PR 12. Every value input is passed as `--name=value`; `timezone: -05:00` renders.
 
 `packages/nowline-action/src/cli.ts:140`: push `--${input}=${value}` for every value input. Test: `timezone: -05:00` builds `--timezone=-05:00` and renders (exit 0). Checks: `make pre-push`. Changelog `fixed`.
 
-#### ⬜ s3 - [exec] r5.f8 Make markdown blocks single-file
-State: running session_01U87if7xfTZPuLEzZYgxrTT, since 2026-12-17 23:48 UTC.
+#### ✅ s3 - [exec] r5.f8 Make markdown blocks single-file (done)
+State: done `8d37af6`, PR 12. Markdown blocks render with `--no-includes`; `include-root` in markdown mode is refused; docs and the Action smoke test updated.
 
 `packages/nowline-action/src/markdown-mode.ts` (`:190-203`): pass `--no-includes` to every block render, and refuse `include-root` in markdown mode with an input error naming it; the block's stdin path then sits in the markdown file's folder, so logos resolve beside the markdown file as `README.md:356-360` says. Update `action.yml`'s `include-root` and `asset-root` descriptions and `packages/nowline-action/README.md`: markdown blocks are single-file like the embed, and a logo above the markdown file's folder needs `asset-root`. Tests: a block with `include` fails with the include error; `include-root` with markdown mode is refused; a logo beside the markdown file renders. Checks: `make pre-push`. Changelog `changed`: a markdown block that used `include` now fails.
 
