@@ -657,6 +657,8 @@ export function mountPreview(
         els.canvas.innerHTML = svgString;
         const svgEl = els.canvas.querySelector('svg') as SVGSVGElement | null;
         if (!svgEl) return;
+        const prevWidth = state.naturalWidth;
+        const prevHeight = state.naturalHeight;
         extractNaturalSize(svgEl);
         // A fresh diagram means the window drew: no row is in error any more.
         markWindowRows([]);
@@ -679,6 +681,15 @@ export function mountPreview(
                     els.viewport.clientWidth !== fitW || els.viewport.clientHeight !== fitH;
                 if (sizeChanged) applyDefaultFit();
             });
+        } else if (
+            !state.isDirty &&
+            state.activeFit !== 'manual' &&
+            (state.naturalWidth !== prevWidth || state.naturalHeight !== prevHeight)
+        ) {
+            // Still in a fit mode and the diagram changed size (a host loads
+            // a different document, or an edit grows the timeline): keep it
+            // fitted, as a viewport resize does. A manual zoom or pan opts out.
+            reapplyActiveFit();
         } else {
             applyTransform();
         }

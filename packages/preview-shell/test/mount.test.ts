@@ -505,6 +505,49 @@ describe('mountPreview', () => {
         handle.dispose();
     });
 
+    // ===== Fit follows a resized diagram =====
+
+    const WIDE_SVG =
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300"><rect width="1200" height="300"/></svg>';
+
+    it('re-fits when a later SVG has a different size and the user has not zoomed', () => {
+        // A host renders a placeholder first, then the real document: the
+        // second diagram must be fitted, not shown at the first one's scale.
+        const root = mountRoot();
+        const handle = mountPreview(root, { initialFit: 'fitWidth' });
+        stubViewportDims(root, 600, 400);
+        handle.setSvg(SAMPLE_SVG);
+        expect(handle.getZoom()).toBeCloseTo(600 / 800, 5);
+
+        handle.setSvg(WIDE_SVG);
+        expect(handle.getZoom()).toBeCloseTo(600 / 1200, 5);
+        handle.dispose();
+    });
+
+    it('re-fits a resized diagram in fitPage mode too', () => {
+        const root = mountRoot();
+        const handle = mountPreview(root);
+        stubViewportDims(root, 600, 400);
+        handle.setSvg(SAMPLE_SVG);
+        handle.setSvg(WIDE_SVG);
+        // 1200x300 into 600x400: min(0.5, 1.333) = 0.5.
+        expect(handle.getZoom()).toBeCloseTo(0.5, 5);
+        handle.dispose();
+    });
+
+    it('keeps a manual zoom when a later SVG has a different size', () => {
+        const root = mountRoot();
+        const handle = mountPreview(root, { initialFit: 'fitWidth' });
+        stubViewportDims(root, 600, 400);
+        handle.setSvg(SAMPLE_SVG);
+        root.querySelector<HTMLButtonElement>('.zoom-in')?.click();
+        const manual = handle.getZoom();
+
+        handle.setSvg(WIDE_SVG);
+        expect(handle.getZoom()).toBeCloseTo(manual, 5);
+        handle.dispose();
+    });
+
     // ===== Dim / overlay regression (shell-fix) =====
 
     it('setDiagnostics([]) does not dim the canvas and hides the overlay', () => {
