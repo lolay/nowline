@@ -1,10 +1,10 @@
 # Deck export
 
-Status: running, 2026-12-18 07:18 UTC. PRs 2 and 3 wait for your merge on GitHub (C4, C5); PR 4 building; PR 5 starts from main once PR 2 merges. Owner: needed, merge #466 and #467.
+Status: running, 2026-12-18 07:36 UTC. PRs 1 to 3 merged; PR 4 building (told to merge main in); PR 5 waits for C7, the budget. Owner: needed, 2 items to walk (C7, C6).
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
-Budget: about $30 for the run (API-equivalent). Spent ~$27 as of 07:18 UTC (root and m5.s1 subagent $16.66, PR 1's driver $4.20, PR 3's driver ~$5.7; PR 2's driver unknown, likely ~$4). At the budget: C7.
+Budget: about $30 for the run (API-equivalent). Spent ~$36 as of 07:35 UTC (root and m5.s1 subagent $18.03, PR 1's driver $4.20, PR 2's $5.47, PR 3's $8.46; PR 4's driver still running). Over budget: C7.
 
 ## Goal
 
@@ -112,8 +112,8 @@ Chosen: agerpoint-plan-orchestrate, Opus high (2026-12-18)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#465](https://github.com/lolay/nowline/pull/465) | `feature/split-notice` | `main` | m1.s1 | `[check]` | merged, `7e8633e` | session_01U87if6tQx4hWtmLaYEUJEK |
-| 2 | [#466](https://github.com/lolay/nowline/pull/466) | `feature/empty-title-no-card` | `main` | m2.s1 | `[check]` | ready, waits for the engineer (C4); head `21970e6` | session_01U87if7WydNbw2mkSobNVFc |
-| 3 | [#467](https://github.com/lolay/nowline/pull/467) | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | ready, waits for the engineer (C5); head `0d1b86c` | session_01U87if8oy7JcyahEFeNWwdv |
+| 2 | [#466](https://github.com/lolay/nowline/pull/466) | `feature/empty-title-no-card` | `main` | m2.s1 | `[check]` | merged, `dd10bde` | session_01U87if7WydNbw2mkSobNVFc |
+| 3 | [#467](https://github.com/lolay/nowline/pull/467) | `feature/background-none` | `main` | m3.s1-s2 | `[check]` | merged, `434932c` | session_01U87if8oy7JcyahEFeNWwdv |
 | 4 | - | `feature/page-break` | `main` | m4.s1-s2 | `[check]` | - | session_01U87if59RXP62Zy5AUtR5x6 |
 | 5 | - | `feature/attribution-position` | `feature/empty-title-no-card` until #2 merges, then `main` | m5.s2-s3 | `[study]` | - | |
 | 6 | - | `feature/deck-recipe` | `main`, after 1 to 5 merge | m6.s1 | `[skim]` | - | |
@@ -123,10 +123,8 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 ## Decision log
 
 - **D1, reversible: m5.s1's design note runs in an Opus high subagent, not in the root.** Same tier as the root, but reading the layout and paginate code would sit in the root's context for the whole run. Undo: none needed (no code). No PR.
-- **D4, reversible (PR 2's driver): the empty-title card's edges.** A roadmap `icon:` keeps the card too, beside author, owner, link and logo. The card-less beside column is the widest top-level lane tab's right edge plus 10 px; lanes inside an isolated include region don't count. Only an authored `""` drops the card; no roadmap line or no title keeps today's card, so no snapshot or hash moves. Lane-tab geometry moved to `layout/src/lane-tab.ts` so `measure` can size the column; the printer now prints an authored `""` (round-trip), outside the Shape list. Undo: `!icon` in `HeaderNode.measure`, `laneColumnWidth`. PR 2.
 - **D5, one-way (engineer, 2026-12-18): m5 builds the m5.s1 design note without R1.** The answer to C1: the card-less lane-label column stays the widest tab plus padding, so an empty-title roadmap whose widest tab is under about 76 px draws the mark in the bottom band.
 
-- **D6, reversible (PR 3's driver): `--background` edges.** An explicit VS Code `nowline.export.background=none` on a pdf or html export fails it, like the flag (other window settings are ignored silently). `--serve`, the live preview, MCP `render_roadmap` and the app download keep the theme page; only `export_roadmap` takes it. The pptx background detection takes only the first drawn root element. Undo: the check in `vscode-extension/src/export/in-process.ts`; `backgroundFor('svg')` in `serve.ts`. PR 3.
 - **D7, reversible: m6.s1 trims `plugins/nowline/skills/roadmap/SKILL.md` to make room for its deck sentence.** The file is 5,115 of its 5,120-byte lint cap (PR 3's driver couldn't add its `background` line), and `specs/agent-skill.md` line 62 mirrors that text. m6.s1 shortens existing lines rather than raising the cap. Undo: raise the cap in `agent-skill.test.ts` instead. PR 6.
 
 ## Deviations
@@ -134,30 +132,19 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 1. **env: Node 22, not the `.nvmrc` 26.14.0.** Plan: Node 26. Reality: the cloud container has Node 22.23.5 and no version manager; `engines` asks for >=22 and `make init` succeeds. Did: build and test on 22 locally; CI's Node 26 cell is the gate for 26.
 2. **env: the agerpoint plugin loads in child sessions.** Plan: none stated. Reality: this root is itself a `create_session` child and has the plugin's skills and the `agerpoint:plan-worker` agent. Did: drivers load `agerpoint-ship-it` by name, no bok path in their prompts.
 3. **PR 4 starts after a driver slot frees, not with PRs 1 to 3.** Plan: m1 to m4 run at once. Reality: three live children is the pool cap, and PR 4's files overlap PR 1's (`page-plan.ts` `planPages`, `specs/paged-export.md` D6) and PR 3's (`@nowline/config` option tables, every CLI, MCP, VS Code and Action surface file, `specs/cli.md`). PRs 1, 2 and 3 touch disjoint code. Did: start PRs 2, 1 and 3; PR 4 starts from `main` when one of them merges, and its driver merges `main` in after the others land.
+4. **PR 5 waits for C7.** Plan: PR 5 starts once PR 2 merges. Reality: PR 2 merged at 07:33, with spend already past the $30 budget and C7 (raise it, or stop after m4) open. Did: PR 5, the run's costliest unit, starts only once C7 answers (a); a driver slot is free.
 
 ## Check-in queue
 
-### C4 Merge PR 2: an empty title draws no header card
-Kind: merge
-Rec: (a) merge [#466](https://github.com/lolay/nowline/pull/466) (`[check]`, CI 41 green, mergeable; Decisions to confirm in its body, logged as D4; PR 5 cuts from `main` once it lands) (b) send it back with a change
-Outcome: decided: merge
-Note: a (waits for the merge on GitHub)
-
-### C5 Merge PR 3: `--background none`
-Kind: merge
-Rec: (a) merge [#467](https://github.com/lolay/nowline/pull/467) (`[check]`, CI green, mergeable; Decisions to confirm in its body, logged as D6; PR 4 then merges `main` in) (b) send it back with a change
+### C7 The run's spend is past its $30 budget
+Kind: decision
+Rec: (a) raise it to $70: spend is ~$36 with PR 4 building, and PR 5 (`[study]`, every fixture's goldens) and PR 6 remain, roughly $25 to $35 more (b) stop after m4: land PRs 2 to 4, leave m5 and m6 for a later run
 Outcome: pending
 Note:
 
 ### C6 m6.s1 trims the roadmap skill to fit its byte cap (D7)
 Kind: decision
 Rec: (a) trim existing lines in `SKILL.md` to make room (b) raise the 5,120-byte cap in `agent-skill.test.ts`
-Outcome: pending
-Note:
-
-### C7 The run's spend is at its $30 budget
-Kind: decision
-Rec: (a) raise it to $60: PR 4 is building, and PR 5 (`[study]`, every fixture's goldens) and PR 6 remain, roughly $20 to $30 more (b) stop after m4: land PRs 2 to 4, leave m5 and m6 for a later run
 Outcome: pending
 Note:
 
@@ -169,32 +156,18 @@ Folded into [`deck-export-history.md`](deck-export-history.md).
 
 - ✅ s1 - [exec] Split notice in planPages: `0998ca4`, PR 1 ([#465](https://github.com/lolay/nowline/pull/465))
 
-### ⬜ m2 - An empty title draws no header card
+### ✅ m2 - An empty title draws no header card (done)
 
-`roadmap my-id ""` with no author, owner, logo or link draws no header card, and the lane-label column narrows to the lane tabs (walk t2). A missing title still falls back to the id.
+Folded into [`deck-export-history.md`](deck-export-history.md).
 
-#### ✅ s1 - [exec] Layout and renderer skip an empty card (done)
-State: done `88ff3fc`, PR 2. An empty title with no author, owner, logo or link draws no card; checkpoint posted.
+- ✅ s1 - [exec] Layout and renderer skip an empty card: `88ff3fc`, PR 2 ([#466](https://github.com/lolay/nowline/pull/466))
 
-Review: checkpoint
-In `packages/layout` (`phases/measure.ts:151` keeps `""` as is, `nodes/header-node.ts` `sizeBesideHeader` clamps the card to 120 px at :339-342 and sets `chartLeftX` at :156, finalize f15 `header`), an empty-string title with no author, owner, logo or link measures as no card: `beside` mode drops the 120 px minimum column and sizes the lane-label column by the lane tabs (and the marker-row labels' `chartLeftX` rule that reads the card's right edge), and `above` mode drops the 72 px band. The renderer's header layer (`packages/renderer/src/svg/header.ts` `renderHeader`, which always draws the card rect today) draws nothing for it. The pptx `dc:title` keeps its `'Nowline Roadmap'` fallback. Paged output repeats a head band without the card. Docs: `specs/dsl.md` (the roadmap declaration: an empty title draws no card; a missing one shows the id), `specs/rendering.md` § Roadmap Header. Add `tests/header-empty-title.nowline` (one lane, `roadmap header-empty ""`) so the case renders in the gallery. Changelog: `.changelog/feature-empty-title-no-card.txt`, `changed`.
-Checks: layout tests that an empty title gives no header box and a label column no wider than its widest lane tab plus padding, in both `beside` and `above`; that `""` with an `author:` still draws the card; that a missing title still draws the id. No existing snapshot or determinism hash changes (no fixture has an empty title); `make pre-push` green. The PR body shows before and after of the new fixture (before: today's empty 114 px card) per `AGENTS.md` "Visual changes", as a report.
+### ✅ m3 - `--background none` (done)
 
-### ⬜ m3 - `--background none`
+Folded into [`deck-export-history.md`](deck-export-history.md).
 
-A render option that leaves out the canvas background, so svg and png come out transparent and pptx writes no slide background, and the deck's own shows through (walk t1).
-
-#### ✅ s1 - [exec] The option and the renderer (done)
-State: done `dc75547`, PR 3. `background: theme | none` in `@nowline/config`; the renderer omits the canvas rect, png paints transparent, pptx writes no `p:bg`.
-
-Add `background` to `@nowline/config` (`src/export-options.ts` with its `CONFIG_KEY_DOCS` row in `src/option-docs.ts`, which `--print-config` reads; values `theme`, the default, and `none`; flag `--background`, rc key `background`, formats svg, png, pptx; any other format with `none` is an input error naming the formats, the same rule and wording as the other format-limited options). The renderer takes it (`RenderOptions`, `packages/renderer/src/svg/render.ts:70-87`) and, under `none`, omits the full-canvas background rect (`render.ts:149-158`; paged SVGs go through the same function); everything else keeps its theme colors. `@nowline/export`'s `RenderInputs` passes it, and its `exportPng` call passes `background: 'transparent'`, since `export-png` paints `options.background ?? model.backgroundColor` into Resvg whatever the SVG holds. HTML keeps its page color (not in the decided formats). With no background rect the pptx translator's background detection (`packages/export-pptx/src/translate.ts:1364-1410`: only the first root rect, if it covers the canvas) finds none, so the slide gets no `p:bg` and no `background` shape; check that a lane frame or the timeline panel is never mistaken for it, and harden the detection if it could be. Docs: `specs/cli.md`, `specs/rendering.md` (the background rect), `specs/pptx-export.md` element map row.
-Checks: renderer test that `none` emits no full-canvas rect and `theme` is byte-identical to today; png test that a corner pixel is transparent; export-pptx test that the slide XML has no `p:bg` and no shape named `background`; config tests for the format check; default output's determinism hashes unchanged.
-
-#### ✅ s2 - [exec] Surfaces (done)
-State: done `d6b0c03`, PR 3. CLI, MCP `export_roadmap`, VS Code and the Action take it; man pages en and fr.
-
-Wire `background` through every surface from the config spec, none restating its rule: CLI (`src/cli/argv-options.ts`, `args.ts`, `options.ts`, `commands/render.ts`, `help.ts`, `man/nowline.1`, `man/fr/nowline.1`, `README.md`), MCP (`src/server.ts` schema beside `nonWorkingSchema`, `src/options.ts`, `src/capabilities.ts` for the format limit), VS Code (`package.json` setting, `src/preview/option-resolver.ts`, `src/export/in-process.ts`, `src/export/export-targets.ts`, README), the Action (`action.yml`, `src/flags.ts`, `src/inputs.ts`, README; `make lint` runs its flag-parity check). Changelog: `.changelog/feature-background-none.txt` (`added`) and `packages/vscode-extension/.changelog/feature-background-none.txt`.
-Checks: each surface's existing option tests extended (CLI integration, MCP smoke, VS Code export-config, the Action's input lint); `make pre-push` green. The PR body shows a pptx slide before and after on a white page.
+- ✅ s1 - [exec] The option and the renderer: `dc75547`, PR 3 ([#467](https://github.com/lolay/nowline/pull/467))
+- ✅ s2 - [exec] Surfaces: `d6b0c03`, PR 3 ([#467](https://github.com/lolay/nowline/pull/467))
 
 ### ⬜ m4 - `--page-break <swimlane ids>`
 
@@ -225,7 +198,7 @@ Review: stop
 A design note, no code: for each slot, the box the mark takes and the room test. `swimlane`: the bottom of the lane-label column under the last lane's tab (on a paged render, each page's last lane), inset like the tab, when the column is at least the mark's width (`ATTRIBUTION_GLYPH_WIDTH`) plus insets wide and the gap between the tab's bottom and the lane's bottom holds its height plus insets; how nested lanes, an isolated include region as the last block, the footnote panel and `timeline-position: bottom` or `both` change the answer. `header`: the empty top-left cell when m2's rule leaves no card; with a card, its bottom-right inside the card, growing the card one row when the title, author or owner leaves no room, and whether that growth moves the chart (beside) or the band (above). `bottom`: today's band. `auto`: swimlane, then header, then bottom. An explicit slot with no room falls back to `bottom` with an info notice (wording given). What `paginate` changes: the foot band holds only the bottom timeline when the mark isn't in the band. Measure the note against the corpus (how many fixtures land in each slot under `auto`) and include the counts.
 
 #### ⬜ s2 - [exec] The key, the layout and the renderer
-State: todo, waits for PR 2's merge (C4); then PR 5's driver from `main`. C1 answered (b), D5.
+State: todo, waits for C7 (budget); PR 2 merged, so PR 5's driver cuts from `main`. C1 answered (b), D5.
 
 Build s1's note. The key: `@nowline/core`'s `src/language/value-tables.ts` (`STYLE_PROP_ENUMS`, `STYLE_PROP_KEYS`, `ROADMAP_ONLY_STYLE_KEYS`, so `NL.W0703` and `NL.E0804` apply and the value check and LSP completion read it with no edit of their own), the printer's key order (`src/convert/printer.ts`), layout's `src/style-resolution.ts` and `src/types.ts`, and both TextMate grammars (`grammars/nowline.tmLanguage.json`, `packages/vscode-extension/syntaxes/nowline.tmLanguage.json`). Layout: finalize f16 `attribution` (`phases/finalize.ts:1221-1240`) picks the slot and grows the canvas only for `bottom`; `paginate`'s `pageBands` (:128-161) and the renderer's per-page shift (`renderer/src/svg/page.ts:221-231`) follow. Renderer: `renderAttributionMark` (`svg/header.ts:199`) draws at the chosen box. Docs: `specs/dsl.md` (the style table row, the roadmap-only key list, rule 19's value list, rule 20's), `packages/cli/man/nowline.5` and its French page, `specs/rendering.md` (§ Roadmap Header's attribution line, which today wrongly puts the mark in the card's corner, and the attribution section), `specs/layout-phases.md` f16, `specs/paged-export.md` D6's foot band. Changelog: `.changelog/feature-attribution-position.txt`, `added` and `changed` (the default moves the mark).
 Checks: core validator tests for the values, `NL.W0703`, `NL.E0804`; LSP completion test; layout tests per slot and per fallback on small inputs (a one-lane roadmap, a nested lane, an include region last, footnotes, a long title for the card's growth); paginate test that a split's pages have no band when the slot is `swimlane`.

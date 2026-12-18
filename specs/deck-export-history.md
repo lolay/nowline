@@ -19,10 +19,40 @@ Preflight (outstanding, check at the run's start):
 In `packages/export-core/src/page-plan.ts`, `planPages` adds a notice whenever it returns more than one page: `pptx: split into 2 slides to keep labels at 8 pt; --min-text-size 5 keeps one slide` (PDF: `pages`), the value being the single-page label size at k1 rounded down to a whole point; the clause is left out when that value is below 1 pt (the floor's minimum). A width-limited split folds the width notice into the same line (`pptx: split into 16 slides; labels draw at 4.0 pt, below the 8 pt floor, because the roadmap is 2,220 px wide; try a wider --page-size, or --width`) instead of printing two. A single page keeps today's notices exactly. With `--split` pieces, one notice for the whole export, counting every page. Notices go through `onNotice`, so `--strict` doesn't fail on them. Update `specs/paged-export.md` D6 step 3 and 4 with the wording, and `specs/pptx-export.md`'s notice examples. Changelog: `.changelog/feature-split-notice.txt`, `changed`.
 Checks: unit tests in `packages/export-core/test/` for a clean split (`examples/platform-2026.nowline` shape: 2 slides, "keeps one" at 5), a width-limited split (one line, no second notice), a split whose single-page size is under 1 pt (no clause), and a one-page export (unchanged); a CLI integration test that `tests/paged-tall.nowline` at `--page-size google --margin title-only` prints exactly one `pptx:` line naming 3 slides; `make pre-push` green.
 
+
+### ✅ m2 - An empty title draws no header card (done)
+
+`roadmap my-id ""` with no author, owner, logo or link draws no header card, and the lane-label column narrows to the lane tabs (walk t2). A missing title still falls back to the id.
+
+#### ✅ s1 - [exec] Layout and renderer skip an empty card (done)
+State: done `88ff3fc`, PR 2. An empty title with no author, owner, logo or link draws no card; checkpoint posted.
+
+Review: checkpoint
+In `packages/layout` (`phases/measure.ts:151` keeps `""` as is, `nodes/header-node.ts` `sizeBesideHeader` clamps the card to 120 px at :339-342 and sets `chartLeftX` at :156, finalize f15 `header`), an empty-string title with no author, owner, logo or link measures as no card: `beside` mode drops the 120 px minimum column and sizes the lane-label column by the lane tabs (and the marker-row labels' `chartLeftX` rule that reads the card's right edge), and `above` mode drops the 72 px band. The renderer's header layer (`packages/renderer/src/svg/header.ts` `renderHeader`, which always draws the card rect today) draws nothing for it. The pptx `dc:title` keeps its `'Nowline Roadmap'` fallback. Paged output repeats a head band without the card. Docs: `specs/dsl.md` (the roadmap declaration: an empty title draws no card; a missing one shows the id), `specs/rendering.md` § Roadmap Header. Add `tests/header-empty-title.nowline` (one lane, `roadmap header-empty ""`) so the case renders in the gallery. Changelog: `.changelog/feature-empty-title-no-card.txt`, `changed`.
+Checks: layout tests that an empty title gives no header box and a label column no wider than its widest lane tab plus padding, in both `beside` and `above`; that `""` with an `author:` still draws the card; that a missing title still draws the id. No existing snapshot or determinism hash changes (no fixture has an empty title); `make pre-push` green. The PR body shows before and after of the new fixture (before: today's empty 114 px card) per `AGENTS.md` "Visual changes", as a report.
+
+### ✅ m3 - `--background none` (done)
+
+A render option that leaves out the canvas background, so svg and png come out transparent and pptx writes no slide background, and the deck's own shows through (walk t1).
+
+#### ✅ s1 - [exec] The option and the renderer (done)
+State: done `dc75547`, PR 3. `background: theme | none` in `@nowline/config`; the renderer omits the canvas rect, png paints transparent, pptx writes no `p:bg`.
+
+Add `background` to `@nowline/config` (`src/export-options.ts` with its `CONFIG_KEY_DOCS` row in `src/option-docs.ts`, which `--print-config` reads; values `theme`, the default, and `none`; flag `--background`, rc key `background`, formats svg, png, pptx; any other format with `none` is an input error naming the formats, the same rule and wording as the other format-limited options). The renderer takes it (`RenderOptions`, `packages/renderer/src/svg/render.ts:70-87`) and, under `none`, omits the full-canvas background rect (`render.ts:149-158`; paged SVGs go through the same function); everything else keeps its theme colors. `@nowline/export`'s `RenderInputs` passes it, and its `exportPng` call passes `background: 'transparent'`, since `export-png` paints `options.background ?? model.backgroundColor` into Resvg whatever the SVG holds. HTML keeps its page color (not in the decided formats). With no background rect the pptx translator's background detection (`packages/export-pptx/src/translate.ts:1364-1410`: only the first root rect, if it covers the canvas) finds none, so the slide gets no `p:bg` and no `background` shape; check that a lane frame or the timeline panel is never mistaken for it, and harden the detection if it could be. Docs: `specs/cli.md`, `specs/rendering.md` (the background rect), `specs/pptx-export.md` element map row.
+Checks: renderer test that `none` emits no full-canvas rect and `theme` is byte-identical to today; png test that a corner pixel is transparent; export-pptx test that the slide XML has no `p:bg` and no shape named `background`; config tests for the format check; default output's determinism hashes unchanged.
+
+#### ✅ s2 - [exec] Surfaces (done)
+State: done `d6b0c03`, PR 3. CLI, MCP `export_roadmap`, VS Code and the Action take it; man pages en and fr.
+
+Wire `background` through every surface from the config spec, none restating its rule: CLI (`src/cli/argv-options.ts`, `args.ts`, `options.ts`, `commands/render.ts`, `help.ts`, `man/nowline.1`, `man/fr/nowline.1`, `README.md`), MCP (`src/server.ts` schema beside `nonWorkingSchema`, `src/options.ts`, `src/capabilities.ts` for the format limit), VS Code (`package.json` setting, `src/preview/option-resolver.ts`, `src/export/in-process.ts`, `src/export/export-targets.ts`, README), the Action (`action.yml`, `src/flags.ts`, `src/inputs.ts`, README; `make lint` runs its flag-parity check). Changelog: `.changelog/feature-background-none.txt` (`added`) and `packages/vscode-extension/.changelog/feature-background-none.txt`.
+Checks: each surface's existing option tests extended (CLI integration, MCP smoke, VS Code export-config, the Action's input lint); `make pre-push` green. The PR body shows a pptx slide before and after on a white page.
+
 ## Decision log
 
 - **D2, reversible: m1.s1's CLI check pins `--now` and asserts one `pptx:` line with the count that date gives.** The spec says `tests/paged-tall.nowline` at google title-only names 3 slides; that holds only with today's date (a width-limited split, labels at 3.1 pt); with `--now 2026-02-09` it is 13. The point of the check is one notice, not the number. Undo: assert 3 with today's date (a test that changes as the calendar moves). PR 1.
 - **D3, reversible (PR 1's driver): the split notice's open edges.** Multi-window and `--split`: one line, only when a piece really draws more than one page, the width sentence from the smallest-scale split piece, and no "keeps one" clause; a piece that stays one page keeps its own width notice. PDF's "floor above 10 pt" sentence folds into the split line. The count is the pages `paginate` drew, through an exported `splitNotice`; `PagePlanResult` gained `pages` and `noticeParts` for m4.s2. PR tier `[check]`, not the planned `[skim]`. Undo: the multi-window branch of `planPagedExport`. PR 1.
+- **D4, reversible (PR 2's driver): the empty-title card's edges.** A roadmap `icon:` keeps the card too, beside author, owner, link and logo. The card-less beside column is the widest top-level lane tab's right edge plus 10 px; lanes inside an isolated include region don't count. Only an authored `""` drops the card; no roadmap line or no title keeps today's card, so no snapshot or hash moves. Lane-tab geometry moved to `layout/src/lane-tab.ts` so `measure` can size the column; the printer now prints an authored `""` (round-trip), outside the Shape list. Undo: `!icon` in `HeaderNode.measure`, `laneColumnWidth`. PR 2.
+- **D6, reversible (PR 3's driver): `--background` edges.** An explicit VS Code `nowline.export.background=none` on a pdf or html export fails it, like the flag (other window settings are ignored silently). `--serve`, the live preview, MCP `render_roadmap` and the app download keep the theme page; only `export_roadmap` takes it. The pptx background detection takes only the first drawn root element. Undo: the check in `vscode-extension/src/export/in-process.ts`; `backgroundFor('svg')` in `serve.ts`. PR 3.
 
 ## Deviations
 
@@ -45,3 +75,15 @@ Kind: merge
 Rec: (a) merge [#465](https://github.com/lolay/nowline/pull/465) (`[check]`, CI green, mergeable; Decisions to confirm in its body, logged as D3) (b) send it back with a change
 Outcome: decided: merge
 Note: merged (engineer, 2026-12-18 06:46 UTC)
+
+### C4 Merge PR 2: an empty title draws no header card
+Kind: merge
+Rec: (a) merge [#466](https://github.com/lolay/nowline/pull/466) (`[check]`, CI 41 green, mergeable; Decisions to confirm in its body, logged as D4; PR 5 cuts from `main` once it lands) (b) send it back with a change
+Outcome: decided: merge
+Note: a; merged on GitHub as `dd10bde`, 07:33 UTC
+
+### C5 Merge PR 3: `--background none`
+Kind: merge
+Rec: (a) merge [#467](https://github.com/lolay/nowline/pull/467) (`[check]`, CI green, mergeable; Decisions to confirm in its body, logged as D6; PR 4 then merges `main` in) (b) send it back with a change
+Outcome: decided: merge
+Note: merged by the engineer on GitHub, 07:33 UTC, before the walk reached it
