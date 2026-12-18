@@ -49,7 +49,73 @@ const initialize = {
     },
 };
 
+/** Runs the entry to completion and returns how it ended. */
+function runToExit(
+    args: string[],
+): Promise<{ code: number | null; stdout: string; stderr: string }> {
+    return new Promise((resolve, reject) => {
+        const child = spawn(process.execPath, [entry, ...args], {
+            stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        let stdout = '';
+        let stderr = '';
+        const timer = setTimeout(() => {
+            child.kill('SIGTERM');
+            reject(new Error(`${entry} did not exit: ${stderr}`));
+        }, 15000);
+        child.stdout.on('data', (d: Buffer) => {
+            stdout += d.toString();
+        });
+        child.stderr.on('data', (d: Buffer) => {
+            stderr += d.toString();
+        });
+        child.on('error', reject);
+        child.on('close', (code) => {
+            clearTimeout(timer);
+            resolve({ code, stdout, stderr });
+        });
+    });
+}
+
 describeBuilt('npx @nowline/mcp flags (requires a build)', () => {
+    it.each([
+        ['http://app.example.test/open#text={text}', /must be an absolute https URL/],
+        ['https://app.example.test/open', /exactly once \(found 0\)/],
+        ['https://app.example.test/open#text={text}&again={text}', /exactly once \(found 2\)/],
+    ])('--share-url %j is refused at startup', async (url, message) => {
+        const { code, stderr } = await runToExit(['--share-url', url]);
+        expect(code).toBe(1);
+        expect(stderr).toMatch(message);
+    });
+
+    it('--share-url with no value is refused rather than ignored', async () => {
+        const { code, stderr } = await runToExit(['--share-url']);
+        expect(code).toBe(1);
+        expect(stderr).toMatch(/--share-url must /);
+    });
+
+    it('--share-url followed by another flag does not swallow it', async () => {
+        const { code, stderr } = await runToExit(['--share-url', '--no-local-files']);
+        expect(code).toBe(1);
+        expect(stderr).toMatch(
+            /--share-url must contain \{text\} exactly once \(found 0\) \(got \)/,
+        );
+    });
+
+    it('--share-url <template> starts the server', async () => {
+        const reply = (await firstReply(
+            ['--share-url', 'https://app.example.test/open#text={text}'],
+            initialize,
+        )) as { result?: unknown };
+        expect(reply.result).toBeDefined();
+    });
+
+    it('--help lists --share-url', async () => {
+        const { code, stdout } = await runToExit(['--help']);
+        expect(code).toBe(0);
+        expect(stdout).toContain('--share-url <url>');
+    });
+
     it.each([
         [[], true],
         [['--no-skills'], false],

@@ -13,6 +13,9 @@ import { MCP_VERSION } from './generated/version.js';
 import { createMcpHttpHandler } from './http.js';
 import { expandRootPath } from './root-path.js';
 import { createMcpServer, type McpServerOptions } from './server.js';
+import { checkShareUrlFlag, InvalidShareUrlError } from './share-url.js';
+
+export { InvalidShareUrlError };
 
 export interface StartMcpServerOptions {
     /**
@@ -30,6 +33,12 @@ export interface StartMcpServerOptions {
      * the client for roots.
      */
     localFiles?: boolean;
+    /**
+     * `--share-url` as the user typed it: the URL template share links open (`{text}` once, https).
+     * Absent: the config file's `share-url`, else the production Free app. Rejects with
+     * {@link InvalidShareUrlError} before binding anything.
+     */
+    shareUrl?: string;
     /** `serverInfo.version`. Defaults to the @nowline/mcp package version. */
     version?: string;
     /** The streams stdio serves over. Defaults to the process's own; tests pass a pair. */
@@ -56,12 +65,13 @@ export function parsePort(raw: string): number {
     return port;
 }
 
-/** The {@link createMcpServer} options for a given `--root`, version, `--no-skills` and `--no-local-files`. */
+/** The {@link createMcpServer} options for a given `--root`, version, `--no-skills`, `--no-local-files` and `--share-url`. */
 export function mcpServerOptions(
     root: string | undefined,
     version?: string,
     skills?: boolean,
     localFiles?: boolean,
+    shareUrl?: string,
 ): McpServerOptions {
     // Expand mcpb tokens (${HOME}, ~, env vars) so a literal default from the
     // .mcpb directory picker resolves to a real path.
@@ -72,6 +82,7 @@ export function mcpServerOptions(
         version: version ?? MCP_VERSION,
         ...(skills === false ? { skills: false } : {}),
         ...(localFiles === false ? { localFiles: false } : {}),
+        ...(shareUrl !== undefined ? { shareUrl: checkShareUrlFlag(shareUrl) } : {}),
     };
 }
 
@@ -110,7 +121,13 @@ class ClosingStdioTransport extends StdioServerTransport {
  */
 export async function startMcpServer(opts: StartMcpServerOptions = {}): Promise<void> {
     const port = opts.port === undefined ? undefined : parsePort(opts.port);
-    const serverOptions = mcpServerOptions(opts.root, opts.version, opts.skills, opts.localFiles);
+    const serverOptions = mcpServerOptions(
+        opts.root,
+        opts.version,
+        opts.skills,
+        opts.localFiles,
+        opts.shareUrl,
+    );
 
     // One factory per transport. Nothing it builds differs by protocol era (the
     // tool handlers read the era from each request); the two differ in one
