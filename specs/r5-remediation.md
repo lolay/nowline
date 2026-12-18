@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-18 02:22 UTC. Merged: PRs 1, 2, 3, 9, 11, 12, 14 by root, PR 13 by the Owner. PRs 4 (#456), 5 (#458) and 10 (#459) merge-ready and wait for the Owner (C4: the root's merges are denied in this session). PR 6 building; PRs 8 and 7 starting. Owner: needed, to merge #456, #458 and #459, or allow the root's merges (C4).
+Status: running, 2026-12-18 02:22 UTC. Merged: PRs 1, 2, 3, 9, 11, 12, 14 by root, PR 13 by the Owner. PRs 4 (#456), 5 (#458) and 10 (#459) merge-ready and wait for the Owner (C4: the root's merges are denied in this session). PR 6 building; PR 8's driver started 02:19, pending a runner; PR 7 next. Owner: needed, to merge #456, #458 and #459, or allow the root's merges (C4).
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -104,7 +104,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 5 | [#458](https://github.com/lolay/nowline/pull/458) | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if7syvVTbDmdq5Pt99Q, archived (D12) |
 | 6 | - | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | - | session_01U87if6FVBbYaacrWtbLakt |
 | 7 | - | `feature/m7-mcp-preview-remount` | `main` | m7.s1 | `[check]` | - | |
-| 8 | - | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | - | |
+| 8 | - | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | - | session_01U87if5iMgSDPxsaDKHLSX1 |
 | 9 | [#450](https://github.com/lolay/nowline/pull/450) | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | merged by root, `5f88ce1` | session_01U87if799DvArVaaRwKpoZg, archived |
 | 10 | [#459](https://github.com/lolay/nowline/pull/459) | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if7hPCoqtqKiog7PrD4, archived (D12) |
 | 11 | [#442](https://github.com/lolay/nowline/pull/442) | `feature/m11-window-rules` | `main` | m11.s1 | `[check]` | merged by root, `8a0773d` | session_01U87if6amZ6PbtSLgsEKwLP, archived (D7) |
@@ -246,6 +246,7 @@ State: running session_01U87if6FVBbYaacrWtbLakt, since 2026-12-18 02:07 UTC.
 ### ⬜ m8 - The PDF floor notice gives the right advice
 
 #### ⬜ s1 - [fast] r4.f1 Test the floor notice against the scale cap
+State: running session_01U87if5iMgSDPxsaDKHLSX1, since 2026-12-18 02:19 UTC.
 
 `packages/export-core/src/page-plan.ts:168`: test `uncappedWidthFit >= maxScale - 1e-9` instead of `>= floorScale - 1e-9`. In `packages/export-core/test/page-plan.test.ts:178-180` the expected notice becomes `pdf: the 12 pt floor is above the 10 pt a label draws at, because PDF never enlarges text; labels draw at 10 pt`; add a case where the roadmap is too wide for 10 pt that still gets the width message. Checks: `make pre-push`. Changelog `fixed`.
 
