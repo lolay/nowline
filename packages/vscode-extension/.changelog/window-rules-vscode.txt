@@ -1,0 +1,3 @@
+```release-note:fixed
+Export errors about `nowline.export.split`, a content-sized page or a `from` or `until` beside a split now name the setting or the config key that caused them (`nowline.export.split`, `config split`, `config pptx.page-size`) instead of the flags and a list of places to look.
+```

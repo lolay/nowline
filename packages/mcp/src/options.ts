@@ -4,11 +4,16 @@
 // specs/paged-export.md D8). MCP keeps its own wording for a bad value.
 
 import {
+    checkSplitPage,
+    checkWindowDates,
+    checkWindowFormat,
+    describeWindowViolation,
     FROM_SPEC,
     isPageFormat,
     minTextSizeSpec,
     type OptionError,
     type OptionLayer,
+    type OptionSource,
     type PdfOrientation,
     type PdfPages,
     pageOptionSpecs,
@@ -20,13 +25,8 @@ import {
     SURFACE_OPTION_SPECS,
     type SurfaceOptions,
     UNTIL_SPEC,
+    type WindowSources,
 } from '@nowline/config';
-import {
-    SPLIT_FORMATS,
-    splitFormatMessage,
-    WINDOW_FORMATS,
-    windowFormatMessage,
-} from '@nowline/export';
 import type { PageMargin, PageSize } from '@nowline/export-core';
 import { type NormalizedZone, normalizeZone, type ThemeName, TimezoneError } from '@nowline/layout';
 import { type McpConfigFile, NO_CONFIG_FILE } from './config-file.js';
@@ -104,63 +104,55 @@ export interface McpWindow {
 }
 
 /**
+ * How a window error names a value: an argument is named by its flag
+ * (`--from`, as the tool descriptions and the kernel's notices do), a config
+ * file's key as `config from`.
+ */
+function windowSource(key: 'from' | 'until' | 'split', source: OptionSource): OptionSource {
+    return source.kind === 'argument' ? { kind: 'argument', name: `--${key}` } : source;
+}
+
+/**
  * Resolve `from` and `until`, the bounds of a drawn render
  * (specs/render-cutoff.md D5, D7; specs/render-from.md D3, D7, D8): each is
  * its argument (`YYYY-MM-DD`; `-` clears the config value) over the config
  * file's key of the same name. Only the drawn formats take them: an explicit
  * date with another format is an input error naming the drawn formats, and
  * the config keys are not read for those formats. A `from` after the `until`
- * it is drawn with is an input error too, naming the config file's key when
- * that is where a value came from. Unset bounds are undefined.
+ * it is drawn with is an input error too. `sources` says where each set value
+ * came from, for the errors the kernel throws once it has the axis
+ * (`describeWindowError`): `--from` for an argument, `config from` for the
+ * config file's key. Unset bounds are undefined.
  */
 export function resolveMcpWindow(
     format: string,
     args: { from?: string; until?: string },
     file: McpConfigFile = NO_CONFIG_FILE,
-): McpWindow {
-    const drawn = (WINDOW_FORMATS as readonly string[]).includes(format);
-    if (!drawn) {
-        for (const option of ['from', 'until'] as const) {
-            const argument = args[option];
-            if (argument !== undefined && argument !== '-') {
-                throw new InputRequiredError(windowFormatMessage(option, format));
-            }
+): { window: McpWindow; sources: WindowSources } {
+    for (const option of ['from', 'until'] as const) {
+        const argument = args[option];
+        const violation = checkWindowFormat(option, format);
+        if (violation && argument !== undefined && argument !== '-') {
+            throw new InputRequiredError(describeWindowViolation(violation));
         }
-        return {};
     }
+    if (checkWindowFormat('from', format)) return { window: {}, sources: {} };
     const specs = { from: FROM_SPEC, until: UNTIL_SPEC };
     const layer: OptionLayer<'from' | 'until'> = {
         source: (key) => ({ kind: 'argument', name: key }),
         values: { from: args.from, until: args.until },
     };
-    const { values, errors } = resolveOptions(specs, [layer, rcLayer(file.config, specs)]);
+    const { values, errors, sources } = resolveOptions(specs, [layer, rcLayer(file.config, specs)]);
     const [first] = errors;
     if (first) throw new InputRequiredError(describeOptionError(first, file.path));
     const from = values.from ?? undefined;
     const until = values.until ?? undefined;
-    if (from && until && from > until) {
-        const names = windowBoundNames(args);
-        throw new InputRequiredError(
-            `${names.from} ${isoDay(from)} is after ${names.until} ${isoDay(until)}`,
-        );
-    }
-    return { from, until };
-}
-
-/**
- * How a window error names `from` and `until`: `--from` for a value the call
- * gave, `config from` for one read from the config file (an omitted argument,
- * or `-`, which clears the file's value, leaves none to name), as the CLI
- * names them. Used for the orders `resolveMcpWindow` checks and for the
- * errors the kernel throws once it has the axis.
- */
-export function windowBoundNames(args: { from?: string; until?: string }): {
-    from: string;
-    until: string;
-} {
-    const name = (key: 'from' | 'until') =>
-        args[key] !== undefined && args[key] !== '-' ? `--${key}` : `config ${key}`;
-    return { from: name('from'), until: name('until') };
+    const named: WindowSources = {};
+    if (sources.from) named.from = windowSource('from', sources.from);
+    if (sources.until) named.until = windowSource('until', sources.until);
+    const violation = checkWindowDates({ from, until });
+    if (violation) throw new InputRequiredError(describeWindowViolation(violation, named));
+    return { window: { from, until }, sources: named };
 }
 
 /**
@@ -171,39 +163,37 @@ export function windowBoundNames(args: { from?: string; until?: string }): {
  * error (`--split applies to pdf and pptx, not svg.`), and the config key is
  * not read for those formats. A content-sized page cannot hold several
  * pieces. The order of the dates, and `from` and `until` beside them, are the
- * kernel's checks (`SplitError`). Undefined when unset.
+ * kernel's checks (`SplitError`). `sources` names where the split and the page
+ * size came from, for those errors. Undefined when unset.
  */
 export function resolveMcpSplit(
     format: string,
     args: { split?: readonly string[] },
     page: McpPageOptions = {},
     file: McpConfigFile = NO_CONFIG_FILE,
-): readonly Date[] | undefined {
-    if (!(SPLIT_FORMATS as readonly string[]).includes(format)) {
+): { split?: readonly Date[]; sources: WindowSources } {
+    const formatViolation = checkWindowFormat('split', format);
+    if (formatViolation) {
         if (args.split !== undefined && args.split.length > 0) {
-            throw new InputRequiredError(splitFormatMessage(format));
+            throw new InputRequiredError(describeWindowViolation(formatViolation));
         }
-        return undefined;
+        return { sources: {} };
     }
     const specs = { split: SPLIT_SPEC };
     const layer: OptionLayer<'split'> = {
         source: () => ({ kind: 'argument', name: 'split' }),
         values: { split: args.split },
     };
-    const { values, errors } = resolveOptions(specs, [layer, rcLayer(file.config, specs)]);
+    const { values, errors, sources } = resolveOptions(specs, [layer, rcLayer(file.config, specs)]);
     const [first] = errors;
     if (first) throw new InputRequiredError(describeOptionError(first, file.path));
     const split = values.split ?? undefined;
-    if (split && page.pageSize?.kind === 'content') {
-        throw new InputRequiredError(
-            `split needs a fixed page size, not ${format}.pageSize "content".`,
-        );
-    }
-    return split;
-}
-
-function isoDay(date: Date): string {
-    return date.toISOString().slice(0, 10);
+    const named: WindowSources = {};
+    if (sources.split) named.split = windowSource('split', sources.split);
+    if (page.pageSizeSource) named.pageSize = page.pageSizeSource;
+    const violation = checkSplitPage(split, page.pageSize?.kind === 'content');
+    if (violation) throw new InputRequiredError(describeWindowViolation(violation, named));
+    return { split, sources: named };
 }
 
 /** `export_roadmap`'s `pdf` block. */
@@ -235,6 +225,8 @@ export interface McpPageArguments {
 export interface McpPageOptions {
     /** In the format's grammar: a PDF page or a PowerPoint slide size. */
     pageSize?: PageSize;
+    /** Where `pageSize` came from (`pdf.pageSize`, or `config pdf.page-size`), for an error that names it. */
+    pageSizeSource?: OptionSource;
     /** PDF only. */
     orientation?: PdfOrientation;
     /** Four sides in points; for pptx also a named margin. */
@@ -273,11 +265,14 @@ export function resolveMcpPageOptions(
             minTextSize: block.minTextSize,
         },
     };
-    const { values, errors } = resolveOptions(specs, [layer, rcLayer(file.config, specs)]);
+    const { values, errors, sources } = resolveOptions(specs, [layer, rcLayer(file.config, specs)]);
     const [first] = errors;
     if (first) throw new InputRequiredError(describeOptionError(first, file.path));
     const resolved: McpPageOptions = {};
-    if (values.pageSize !== undefined) resolved.pageSize = values.pageSize;
+    if (values.pageSize !== undefined) {
+        resolved.pageSize = values.pageSize;
+        if (sources.pageSize) resolved.pageSizeSource = sources.pageSize;
+    }
     if (values.orientation !== undefined) resolved.orientation = values.orientation;
     if (values.margin !== undefined) resolved.margin = values.margin;
     if (values.pages !== undefined) resolved.pages = values.pages;

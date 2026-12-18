@@ -15,7 +15,13 @@ import {
     registerAppTool,
 } from '@modelcontextprotocol/ext-apps/server';
 import { isInputRequiredResult, McpServer, type ServerContext } from '@modelcontextprotocol/server';
-import type { SurfaceOptions } from '@nowline/config';
+import {
+    describeWindowError,
+    SPLIT_FORMATS,
+    type SurfaceOptions,
+    WINDOW_FORMATS,
+    type WindowSources,
+} from '@nowline/config';
 import {
     type IncludePolicy,
     type NowlineFile,
@@ -24,22 +30,13 @@ import {
 } from '@nowline/core';
 import {
     acceptStagedRoadmap,
-    CutoffBeforeStartError,
     cutsEverythingNotice,
-    describeCutoffBeforeStart,
-    describeStartBoundAfterCutoff,
-    describeStartBoundAfterEnd,
     type ExportFormat,
     exportDocument,
     exportStaged,
     type HostEnv,
     IncludeResolveError,
     type RenderInputs,
-    SPLIT_FORMATS,
-    SplitError,
-    StartBoundAfterCutoffError,
-    StartBoundAfterEndError,
-    WINDOW_FORMATS,
 } from '@nowline/export';
 import { createNodeHostEnv, readAssetUnder } from '@nowline/export/node';
 import { resolveFonts } from '@nowline/export-core/fonts/node';
@@ -78,7 +75,6 @@ import {
     resolveMcpPageOptions,
     resolveMcpSplit,
     resolveMcpWindow,
-    windowBoundNames,
 } from './options.js';
 import {
     type GuardedPath,
@@ -335,24 +331,6 @@ async function sourceAndPath(
         return { source, filePath: target.abs, target };
     }
     throw new InputRequiredError('At least one of `source` or `path` is required.');
-}
-
-/**
- * The sentence for a window the kernel refused (a cutoff before the roadmap's
- * start, a start bound after its end or after the cutoff), or undefined for
- * any other error.
- */
-function describeWindowError(
-    err: unknown,
-    args: { from?: string; until?: string },
-): string | undefined {
-    // A bound read from the config file is named as `config from`, one the call
-    // gave as `--from`, as the CLI names them.
-    const names = windowBoundNames(args);
-    if (err instanceof CutoffBeforeStartError) return describeCutoffBeforeStart(err, names);
-    if (err instanceof StartBoundAfterEndError) return describeStartBoundAfterEnd(err, names);
-    if (err instanceof StartBoundAfterCutoffError) return describeStartBoundAfterCutoff(err, names);
-    return undefined;
 }
 
 /** The root hosted mode reports paths under. Nothing is read from it. */
@@ -992,10 +970,15 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             // bubbles unchanged so it is never mislabeled as a path/IO failure.
             let resolved: McpResolvedOptions;
             let window: McpWindow;
+            let windowSources: WindowSources;
             try {
                 const file = await configFile(roots);
                 resolved = resolveMcpOptions(args, undefined, file);
-                window = resolveMcpWindow(args.format ?? 'svg', args, file);
+                ({ window, sources: windowSources } = resolveMcpWindow(
+                    args.format ?? 'svg',
+                    args,
+                    file,
+                ));
             } catch (err) {
                 return handleToolError(err);
             }
@@ -1045,7 +1028,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     includePolicy(target),
                 );
             } catch (err) {
-                const windowError = describeWindowError(err, args);
+                const windowError = describeWindowError(err, windowSources);
                 if (windowError) return handleToolError(new InputRequiredError(windowError));
                 throw err;
             }
@@ -1323,12 +1306,16 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             let page: McpPageOptions;
             let window: McpWindow;
             let split: readonly Date[] | undefined;
+            let windowSources: WindowSources;
             try {
                 const file = await configFile(roots);
                 ({ options } = resolveMcpOptions(args, undefined, file));
                 page = resolveMcpPageOptions(args.format, args, file);
-                window = resolveMcpWindow(args.format, args, file);
-                split = resolveMcpSplit(args.format, args, page, file);
+                const resolvedWindow = resolveMcpWindow(args.format, args, file);
+                const resolvedSplit = resolveMcpSplit(args.format, args, page, file);
+                window = resolvedWindow.window;
+                split = resolvedSplit.split;
+                windowSources = { ...resolvedWindow.sources, ...resolvedSplit.sources };
             } catch (err) {
                 return handleToolError(err);
             }
@@ -1392,11 +1379,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     bytes = await exportStaged(staged, format, inputs, host);
                 }
             } catch (err) {
-                const windowError = describeWindowError(err, args);
+                const windowError = describeWindowError(err, windowSources);
                 if (windowError) return handleToolError(new InputRequiredError(windowError));
-                if (err instanceof SplitError) {
-                    return handleToolError(new InputRequiredError(err.sentence));
-                }
                 if (!(err instanceof IncludeResolveError)) throw err;
                 return includeDiagnosticsResponse(
                     blocked.doc,
