@@ -1,0 +1,3 @@
+```release-note:fixed
+The PDF `--min-text-size` floor notice no longer blames the roadmap's width when the floor is above the 10 pt PDF label size and the roadmap fits at that size.
+```
