@@ -3,6 +3,9 @@
 // the view to hand to the host, with `export_roadmap`'s bytes for the same
 // source, and a host that honours `_meta.ui.visibility` never shows it to the model.
 
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import type { Client } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { previewActions } from '../src/preview-actions.js';
@@ -293,5 +296,58 @@ describe('export_roadmap_file in hosted mode', () => {
         expect(result.isError).not.toBe(true);
         const resource = result.content?.[0]?.resource as { uri: string };
         expect(resource.uri).toBe('file:///launch.pdf');
+    });
+});
+
+// The preview draws a source's own content and skips every `include` (the view holds no file to
+// resolve them against), so the Download file must too, in both modes: not read from the server's
+// root (Local), and not refused as an error (hosted, where every include is NL.E0209).
+describe.each(ERAS)('export_roadmap_file skips includes (%s)', (era) => {
+    const INCLUDING = SOURCE.replace('nowline v1\n', 'nowline v1\n\ninclude "./extra.nowline"\n');
+    const EXTRA = ['swimlane zz "Zebra Lane"', '  item z "Zebra Item" duration:1w'].join('\n');
+    let root: string;
+
+    beforeAll(() => {
+        root = mkdtempSync(path.join(os.tmpdir(), 'nowline-download-include-'));
+        // Where an inline source sits in Local mode: a same-named file here must not be drawn.
+        writeFileSync(path.join(root, 'extra.nowline'), `${EXTRA}\n`);
+    });
+
+    afterAll(() => {
+        rmSync(root, { recursive: true, force: true });
+    });
+
+    const svgOf = async (client: Client, tool: string, source: string): Promise<string> => {
+        const result = await callTool(client, tool, {
+            source,
+            format: 'svg',
+            ...(tool === 'export_roadmap' ? { delivery: 'inline' } : {}),
+        });
+        expect(result.isError, JSON.stringify(result)).not.toBe(true);
+        return exportedBytes(result).toString('utf-8');
+    };
+
+    it.each([
+        ['Local', () => ({ allowedRoot: root })],
+        ['hosted', () => ({ localFiles: false })],
+    ])('draws the source alone in %s mode', async (_mode, server) => {
+        const connected = await connectEra(era, { server: server() });
+        try {
+            const viaFile = await svgOf(connected.client, 'export_roadmap_file', INCLUDING);
+            expect(viaFile).not.toContain('Zebra');
+            // The same bytes as the source without the include line.
+            expect(viaFile).toBe(await svgOf(connected.client, 'export_roadmap', SOURCE));
+        } finally {
+            await connected.close();
+        }
+    });
+
+    it('still resolves the include for export_roadmap in Local mode', async () => {
+        const connected = await connectEra(era, { server: { allowedRoot: root } });
+        try {
+            expect(await svgOf(connected.client, 'export_roadmap', INCLUDING)).toContain('Zebra');
+        } finally {
+            await connected.close();
+        }
     });
 });

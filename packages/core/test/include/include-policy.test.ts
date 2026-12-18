@@ -230,6 +230,33 @@ describe('includePolicy: disabled', () => {
     });
 });
 
+describe('includePolicy: skipped', () => {
+    it('drops every include without a diagnostic and reads nothing', async () => {
+        const { result, reads } = await resolveWith(
+            {
+                'main.nowline': `include "./a.nowline"\ninclude "/etc/b.nowline" roadmap:isolate\n${ROADMAP}`,
+                'a.nowline': 'person p "P"\n',
+            },
+            { policy: { kind: 'skipped' } },
+        );
+        expect(result.diagnostics).toEqual([]);
+        expect(reads).toEqual([]);
+        expect(result.content.persons.has('p')).toBe(false);
+    });
+
+    it('defers the color check for a skipped merge include, as a failed one does', async () => {
+        const body =
+            'config\nstyle chip\n  bg: nope\nroadmap r\nswimlane s\n  item x duration:1w\n';
+        const withInclude = await resolveWith(
+            { 'main.nowline': `include "./brand.nowline"\n${body}` },
+            { policy: { kind: 'skipped' } },
+        );
+        // The skipped include may have declared the color, so its absence is not reported (the
+        // validator defers the check to the resolver for a file with a merge include).
+        expect(withInclude.result.diagnostics).toEqual([]);
+    });
+});
+
 describe('includePolicy: rooted', () => {
     it('resolves includes at any depth inside the root, naming each file by its real path', async () => {
         const files = {

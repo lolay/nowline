@@ -470,6 +470,12 @@ export interface RenderInputs {
      */
     onResolveDiagnostics?: (diagnostics: ResolveDiagnostic[]) => void;
     /**
+     * Where includes may be read from (`resolveIncludes`), for every stage this export runs,
+     * a split's pieces included. Omitted: anywhere the host reads. A caller that passes
+     * `stageForExport` an `includePolicy` of its own wins for that stage.
+     */
+    includePolicy?: IncludePolicy;
+    /**
      * Receives non-fatal notices about the artifact, such as the MS Project
      * lossy-feature summary. Never affects output. Omit to keep each
      * exporter's default (stderr), as before.
@@ -700,7 +706,7 @@ export function stageForExport(
         assetResolver: hostAssetResolver(host),
         document: options.document,
         layout: inputs,
-        includePolicy: options.includePolicy,
+        includePolicy: options.includePolicy ?? inputs.includePolicy,
     });
 }
 

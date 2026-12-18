@@ -385,9 +385,9 @@ const LOCAL_INSTRUCTIONS =
     "Render every `.nowline` file you write or are pointed at, by `path` (by `source` when the path is outside the server's roots). " +
     'Export files: binary formats (pdf, xlsx, pptx, png) are auto-saved to the configured folder — omit `delivery` ' +
     'and omit `output` to let the server save the file; never use `delivery:"inline"` for pdf/xlsx/pptx on Claude ' +
-    'Desktop (the host cannot display inline documents, so nothing appears). For svg/html/mermaid exports, ' +
+    'Desktop (the host cannot display inline documents, so nothing appears). For svg/html/mermaid/msproj exports, ' +
     'present the returned text to the user as a downloadable artifact of the matching type ' +
-    '(.svg / .html / .mermaid) so they can save it. ' +
+    '(.svg / .html / .md / .xml) so they can save it. ' +
     'Use the `share_roadmap` tool only when the user explicitly wants a link they can open or share ' +
     '(opens the free Nowline web app, where they can also export).';
 
@@ -396,8 +396,8 @@ const HOSTED_INSTRUCTIONS =
     INSTRUCTIONS_COMMON +
     'Render every `.nowline` file you write or are given, by `source` (hosted mode has no `path`). ' +
     'Export files: every format comes back in the response (pdf, xlsx and pptx as embedded documents, png as an image). ' +
-    'For svg/html/mermaid exports, present the returned text to the user as a downloadable artifact of the ' +
-    'matching type (.svg / .html / .mermaid) so they can save it. ' +
+    'For svg/html/mermaid/msproj exports, present the returned text to the user as a downloadable artifact of the ' +
+    'matching type (.svg / .html / .md / .xml) so they can save it. ' +
     'Use the `share_roadmap` tool only when the user explicitly wants a link they can open or share ' +
     '(opens the free Nowline web app, where they can also export).';
 
@@ -438,8 +438,9 @@ export interface McpServerOptions {
      * Where share links open (`--share-url`): a URL template with one `{text}`, which becomes the
      * encoded roadmap, and an absolute https URL once it is replaced (default
      * `https://free.nowline.io/open#text={text}`). Both the `share_roadmap` link and the preview
-     * strip's Nowline link use it. It ranks above the config file's `share-url` key; anything that
-     * isn't a share URL template throws `InvalidShareUrlError`. A hosted deployment passes its own.
+     * strip's Nowline link use it. It ranks above the config file's `share-url` key (the startup
+     * code fills it from `--share-url`, else `NOWLINE_SHARE_URL`); anything that isn't a share URL
+     * template throws `InvalidShareUrlError`. A hosted deployment passes its own.
      */
     shareUrl?: string;
 }
@@ -486,6 +487,9 @@ interface ExportRequest extends McpOptionArguments, McpPageArguments {
 type ExportRun =
     | { ok: true; format: ExportFormat; bytes: Uint8Array; notices: string[]; roadmapId: string }
     | { ok: false; response: ReturnType<typeof handleToolError> };
+
+/** The include policy the preview's Download exports under: no include is read or reported. */
+const SKIP_INCLUDES: IncludePolicy = { kind: 'skipped' };
 
 export function createMcpServer(opts: McpServerOptions = {}): McpServer {
     const localFiles = opts.localFiles ?? true;
@@ -1305,10 +1309,15 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
     /**
      * Export the roadmap in `args` to one format: the pipeline `export_roadmap`
      * and `export_roadmap_file` share, so the bytes are the same whichever
-     * tool asked. A refusal (bad option, diagnostics, a path outside the roots)
+     * tool asked. `skipIncludes` draws the source's own content only, the way the browser
+     * preview does (the preview's Download asks for it). A refusal (bad option, diagnostics, a path outside the roots)
      * comes back as the tool result to return.
      */
-    const runExport = async (args: ExportRequest, roots: WorkspaceRoots): Promise<ExportRun> => {
+    const runExport = async (
+        args: ExportRequest,
+        roots: WorkspaceRoots,
+        skipIncludes = false,
+    ): Promise<ExportRun> => {
         // Only the filesystem touchpoints (reading the input, writing the
         // output) map to structured NL.MCP.* errors; a kernel export fault
         // bubbles unchanged so it is never mislabeled as a path/IO failure.
@@ -1367,6 +1376,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             minTextSize: page.minTextSize,
             pageBreak,
             msprojStart: args.msprojStart,
+            // Set on the inputs too, so a config-file split stages its pieces under it as well.
+            ...(skipIncludes ? { includePolicy: SKIP_INCLUDES } : {}),
         };
         if (format === 'png' || format === 'pdf') {
             const result = await resolveFonts({ headless: true });
@@ -1381,7 +1392,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 source,
                 inputs,
                 host,
-                includePolicy(target),
+                skipIncludes ? SKIP_INCLUDES : includePolicy(target),
             );
             // Accepted first even for a split: the kernel stages each piece
             // without the root's include policy, so this stage is what
@@ -1430,7 +1441,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     ? 'For pdf/xlsx/pptx/png: omit `delivery` and omit `output` — the server auto-saves to the configured folder and returns the path. ' +
                       'Never use `delivery:"inline"` for binary formats on Claude Desktop (inline binary cannot be displayed). '
                     : 'Every format is returned in the response: pdf, xlsx and pptx as embedded documents, png as an image. ') +
-                'For svg/html/mermaid: the text is returned inline — present it to the user as a downloadable artifact of the matching type.',
+                'For svg/html/mermaid/msproj: the text is returned inline — present it to the user as a downloadable artifact of the matching type.',
             inputSchema: exportInput({
                 source: z.string().optional().describe('Inline .nowline source text.'),
                 ...pathField(LOCAL_PATH_DESCRIPTION),
@@ -1686,7 +1697,9 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         async (args, ctx) => {
             const roots = await workspaceRoots(ctx);
             if (isInputRequiredResult(roots)) return roots;
-            const run = await runExport(args, roots);
+            // The preview draws the source's own content and skips every include (the view has
+            // no file to resolve them against), so the file it hands out does too.
+            const run = await runExport(args, roots, true);
             if (!run.ok) return run.response;
             const { format, bytes, notices, roadmapId } = run;
             const fileName = `${roadmapId}${formatExtension(format)}`;
