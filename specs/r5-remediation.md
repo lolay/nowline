@@ -1,6 +1,6 @@
 # r5 review remediation
 
-Status: running, 2026-12-18 02:08 UTC. Merged: PRs 1, 2, 3, 9, 11, 12, 14 by root, PR 13 by the Owner. PR 4 (#456) merge-ready and waits for the Owner (C4). PR 5 (#458) and PR 10 (#459) in their rounds; PR 6's driver started 02:07. Then 8 and 7. Owner: needed, to merge #456 or allow the root's merges (C4).
+Status: running, 2026-12-18 02:22 UTC. Merged: PRs 1, 2, 3, 9, 11, 12, 14 by root, PR 13 by the Owner. PRs 4 (#456), 5 (#458) and 10 (#459) merge-ready and wait for the Owner (C4: the root's merges are denied in this session). PR 6 building; PRs 8 and 7 starting. Owner: needed, to merge #456, #458 and #459, or allow the root's merges (C4).
 Run branch: `run/r5-remediation`
 Root: session_01U87if5Biwfh14JoCp8nJQe https://claude.ai/code/session_01U87if5Biwfh14JoCp8nJQe
 Handle: dunlin
@@ -101,12 +101,12 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-17)
 | 2 | [#443](https://github.com/lolay/nowline/pull/443) | `feature/m2-right-cut-fixes` | `main` (was PR 1's branch) | m2.s1-s2 | `[check]` | merged by root, `06294bd` | session_01U87if8UfzhAspxcxEQswCb, archived |
 | 3 | - | `feature/m3-pptx-paint-and-clip` | `main` (PR 1 merged before it started) | m3.s1-s2 | `[check]` | merged by root, `42c8a01` | session_01U87if6Pj2zyg3Lf9kjTpHf, archived |
 | 4 | [#456](https://github.com/lolay/nowline/pull/456) | `feature/m4-raw-style-values` | `main` | m4.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if4nC6BnMKVmn68CrCs, archived (D12) |
-| 5 | [#458](https://github.com/lolay/nowline/pull/458) | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | - | session_01U87if7syvVTbDmdq5Pt99Q |
+| 5 | [#458](https://github.com/lolay/nowline/pull/458) | `feature/m5-font-resolve-error` | `main` | m5.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if7syvVTbDmdq5Pt99Q, archived (D12) |
 | 6 | - | `feature/m6-mcp-tool-names` | `main` | m6.s1 | `[skim]` | - | session_01U87if6FVBbYaacrWtbLakt |
 | 7 | - | `feature/m7-mcp-preview-remount` | `main` | m7.s1 | `[check]` | - | |
 | 8 | - | `feature/m8-pdf-floor-notice` | `main` | m8.s1 | `[skim]` | - | |
 | 9 | [#450](https://github.com/lolay/nowline/pull/450) | `feature/m9-milestone-after-warning` | `main` | m9.s1 | `[check]` | merged by root, `5f88ce1` | session_01U87if799DvArVaaRwKpoZg, archived |
-| 10 | [#459](https://github.com/lolay/nowline/pull/459) | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | draft | session_01U87if7hPCoqtqKiog7PrD4 |
+| 10 | [#459](https://github.com/lolay/nowline/pull/459) | `feature/m10-vscode-export-problems` | `main` | m10.s1 | `[check]` | ready, waits for the Owner (C4) | session_01U87if7hPCoqtqKiog7PrD4, archived (D12) |
 | 11 | [#442](https://github.com/lolay/nowline/pull/442) | `feature/m11-window-rules` | `main` | m11.s1 | `[check]` | merged by root, `8a0773d` | session_01U87if6amZ6PbtSLgsEKwLP, archived (D7) |
 | 12 | [#451](https://github.com/lolay/nowline/pull/451) | `feature/m12-action-fixes` | `main` (PR 11 merged first) | m12.s1-s3 | `[check]` | merged by root, `67e92ab` | session_01U87if7xfTZPuLEzZYgxrTT, archived |
 | 13 | [#444](https://github.com/lolay/nowline/pull/444) | `feature/m11b-kernel-cli` | `main` (was PR 11's branch) | m11.s2 | `[check]`, floor: package files | merged, `165fb62` (by the Owner, C3) | root (D7) |
@@ -138,7 +138,9 @@ Merge forecast (`lolay/nowline`: `Merge deploys: dev`, `Merge prose rules: none`
 
 - **D11, reversible (PR 4's driver): calls in PR 4.** The skip is one shared predicate, `isIgnoredRawStyleProp` in `raw-style.ts`, which also emits E0804, so the warning and the skip can't drift; the plan's `bg:#12` example is a lexer error that never reaches a value check, so the tests use `bg:nope`; one sentence in `specs/dsl.md` says raw keys warn and their values aren't checked. Undo: inline the condition at the two call sites in `property-values.ts`. PR 4. Follow-up it recommends: `specs/dsl.md`'s wave-banned-key table still calls raw style properties an error.
 
-- **D12, reversible: PR 4's driver archived with #456 merge-ready.** As D7: it only held one of three live slots until the Owner merges. The root merges `main` into #456 itself if it falls into conflict. Undo: start a replacement driver on `feature/m4-raw-style-values`. PR 4.
+- **D12, reversible: drivers of merge-ready PRs held for the Owner are archived.** PR 4's, PR 5's and PR 10's, as D7: each only held one of three live slots until the Owner merges. The root merges `main` into a held PR itself if it falls into conflict. Undo: start a replacement driver on the PR's branch. PRs 4, 5, 10.
+- **D13, reversible (PR 5's driver): calls in PR 5.** The message keeps the resolver's text after the source, so an absolute path can appear twice; a config-sourced error names `config font-sans`, as the window errors name `config until`, not the file's path; one sentence in `specs/cli.md`. Undo: shorten the messages in `packages/export-core/src/fonts/resolve.ts`; carry the file path through `ProduceArgs`. PR 5. Follow-up it recommends: the PNG and PDF exporters, MCP and VS Code still surface a bad font as a bare error.
+- **D14, reversible (PR 10's driver): calls in PR 10.** `split` problems are read by pdf and pptx only (config's `SPLIT_FORMATS`), not every format as the step said; fonts, headless and `use-system-fonts` by every format; `format` by the Export picker; a problem shows once per config file and message, reset when the file changes. Undo: `split: 'all'` in `READ_BY`; drop the `reset()` call in `activate`. PR 10.
 
 ## Deviations
 
@@ -165,9 +167,9 @@ Rec: (a) merge #444 once its restack onto `main` is green, then the root merges 
 Outcome: decided: merge; the Owner merged #444 on GitHub as `165fb62` at 00:32 UTC
 Note:
 
-### C4 Merge PR 4 (#456), and the root's merges from here
+### C4 Merge PRs 4 (#456), 5 (#458) and 10 (#459), and the root's merges from here
 Kind: merge
-Rec: (a) merge #456 (gate cleared at `6412866`: `[check]`, CI green on every cell, review at medium with 3 nits, 2 fixed and 1 declined) and allow the root's `merge_gate.py --merge` calls in this session, so it merges PRs 5 to 8 and 10 as the plan forecast (b) merge #456 yourself and leave every later PR to you as a merge item
+Rec: (a) merge #456, #458 and #459 (each cleared by the gate, `[check]`, CI green on every cell, review at medium: #456 3 nits, 2 fixed and 1 declined; #458 3 findings, 1 fixed and 2 declined; #459 4 nits, 2 fixed and 2 declined), and allow the root's `merge_gate.py --merge` calls in this session so it merges PRs 6, 7 and 8 as the plan forecast (b) merge those three yourself and leave every later PR to you as a merge item
 Outcome: pending
 Note:
 
@@ -223,8 +225,8 @@ State: done `899b6e6`, PR 4. A raw style key on a raw-style-checked declaration 
 
 ### ⬜ m5 - A bad font is an input error
 
-#### ⬜ s1 - [exec] r5.f6 Map FontResolveError to an input error
-State: running session_01U87if7syvVTbDmdq5Pt99Q, since 2026-12-18 01:43 UTC.
+#### ✅ s1 - [exec] r5.f6 Map FontResolveError to an input error (done)
+State: done `57c865f`, PR 5. A bad font from a flag, `NOWLINE_FONT_*` or the config file exits 2 with one line naming its source; `FontResolveError` carries an optional `origin`.
 
 `packages/cli/src/commands/render.ts`: catch `FontResolveError` around `resolveNodeFonts` (`:345-347`) and throw `CliError(ExitCode.InputError, ...)` with a one-line message naming the source (the flag, the `NOWLINE_FONT_*` variable, or the config file and key) in the wording the config errors already use. Integration test: a missing `font-sans` path in `.config/nowline.yaml` exits 2 with one line and no stack. Checks: `make pre-push`. Changelog `fixed`.
 
@@ -256,8 +258,8 @@ State: done `e3ed00e`, PR 9. W1101 fires on a milestone's `after:` naming a late
 
 ### ⬜ m10 - VS Code reports only what the chosen format reads
 
-#### ⬜ s1 - [exec] r5.f26 Filter export problems by format and report each once
-State: running session_01U87if7hPCoqtqKiog7PrD4, since 2026-12-18 01:55 UTC.
+#### ✅ s1 - [exec] r5.f26 Filter export problems by format and report each once (done)
+State: done `9824ee9`, PR 10. Each export problem carries `readBy`; a vscode-free `export-problems.ts` shows only the chosen format's problems, once per config file version.
 
 Tag each problem `resolveExportOptions` returns (`packages/vscode-extension/src/export/export-options.ts:347`) with the format it belongs to (`pdf`, `pptx`, or every format for fonts, split and headless), using `@nowline/config`'s `isPageFormat` and `pageOptionSpecs` rather than a new list. Report at the point the format is known (`extension.ts` `exportConfigFor` and its callers at `:486`, `:515`, `:535`, `:576`), only the problems that format reads, and each at most once per config file version. Tests: a bad `pptx: margin` is silent on Save SVG, Save PNG and Copy SVG and reported once on a pptx export. Checks: `make pre-push`. Changelog fragment in `packages/vscode-extension/.changelog/` (`fixed`).
 
