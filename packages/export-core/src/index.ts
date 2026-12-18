@@ -40,6 +40,8 @@ export {
     type PlanPagesInput,
     parseMinTextSize,
     planPages,
+    type SplitNoticeParts,
+    splitNotice,
 } from './page-plan.js';
 export {
     type ContentScale,

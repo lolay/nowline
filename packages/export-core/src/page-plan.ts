@@ -87,8 +87,60 @@ export interface PagePlanResult {
     pageHeightPx: number;
     /** False: one page, drawn exactly as a single-page export always was. */
     split: boolean;
-    /** Notices for `onNotice`: the width-limited case. */
+    /** How many pages the plan packs into (1 when unsplit): the count the split notice names. */
+    pages: number;
+    /**
+     * Notices for `onNotice`: the split notice (one line, with the width-limited
+     * sentence folded in) when `pages` is more than one, else the width-limited
+     * notice alone.
+     */
     notices: string[];
+    /**
+     * What {@link splitNotice} needs besides a page count, set when `split`: a
+     * caller that counts the real pages (a footnote can add one) rebuilds the
+     * notice with them.
+     */
+    noticeParts?: SplitNoticeParts;
+}
+
+/** The words of a split notice other than the page count (D6 step 3 and 4). */
+export interface SplitNoticeParts {
+    /** The floor the split keeps labels at, in points. */
+    floorPt: number;
+    /**
+     * The `--min-text-size` that keeps one page: the single-page label size
+     * rounded down to a whole point. Null below the floor's minimum.
+     */
+    keepOnePt: number | null;
+    /** The width-limited or capped-floor sentence, without its `format:` prefix; replaces the floor clause. */
+    limit: string | null;
+}
+
+const PAGE_WORDS = {
+    pdf: { one: 'page', many: 'pages' },
+    pptx: { one: 'slide', many: 'slides' },
+} as const;
+
+/**
+ * The one notice for a split export (D6 step 3 and 4):
+ * `pptx: split into 2 slides to keep labels at 8 pt; --min-text-size 5 keeps one slide`.
+ * A width-limited split says why instead of the floor clause, so the width
+ * notice never prints as a second line.
+ */
+export function splitNotice(
+    format: PagedFormat,
+    pages: number,
+    parts: SplitNoticeParts,
+    keepsOne = true,
+): string {
+    const words = PAGE_WORDS[format];
+    const head = `${format}: split into ${pages} ${pages === 1 ? words.one : words.many}`;
+    if (parts.limit) return `${head}; ${parts.limit}`;
+    const keep =
+        keepsOne && parts.keepOnePt !== null
+            ? `; --min-text-size ${parts.keepOnePt} keeps one ${words.one}`
+            : '';
+    return `${head} to keep labels at ${parts.floorPt} pt${keep}`;
 }
 
 /**
@@ -117,6 +169,7 @@ export function planPages(input: PlanPagesInput): PagePlanResult {
         scale: k1,
         pageHeightPx: heightAt(k1),
         split: false,
+        pages: 1,
         notices: [],
     };
     if (!input.split) return single;
@@ -146,11 +199,29 @@ export function planPages(input: PlanPagesInput): PagePlanResult {
     } else {
         lo = hi;
     }
+    const limit = widthLimit(input, widthFit, floorPt, floorScale);
+    if (n < 2) {
+        return {
+            scale: lo,
+            pageHeightPx: heightAt(lo),
+            split: false,
+            pages: 1,
+            notices: limit ? [`${input.format}: ${limit}`] : [],
+        };
+    }
+    const keepOnePt = Math.floor(labelAt(k1) + 1e-9);
+    const noticeParts: SplitNoticeParts = {
+        floorPt,
+        keepOnePt: keepOnePt >= MIN_TEXT_SIZE_RANGE_PT.min ? keepOnePt : null,
+        limit,
+    };
     return {
         scale: lo,
         pageHeightPx: heightAt(lo),
-        split: n > 1,
-        notices: widthNotice(input, widthFit, floorPt, floorScale),
+        split: true,
+        pages: n,
+        notices: [splitNotice(input.format, n, noticeParts)],
+        noticeParts,
     };
 }
 
@@ -160,7 +231,18 @@ function widthNotice(
     floorPt: number,
     floorScale: number,
 ): string[] {
-    if (widthFit >= floorScale - 1e-9) return [];
+    const limit = widthLimit(input, widthFit, floorPt, floorScale);
+    return limit ? [`${input.format}: ${limit}`] : [];
+}
+
+/** The sentence a width-limited export prints, without its `format:` prefix; null when width isn't the limit. */
+function widthLimit(
+    input: PlanPagesInput,
+    widthFit: number,
+    floorPt: number,
+    floorScale: number,
+): string | null {
+    if (widthFit >= floorScale - 1e-9) return null;
     // A floor above the largest label the format prints (PDF never enlarges)
     // is unreachable at any page size. When the roadmap fits at that cap, a
     // wider page can't help, so say so rather than blaming the roadmap's width.
@@ -168,9 +250,7 @@ function widthNotice(
     const maxLabelPt = LABEL_PX * maxScale * input.ptPerPx;
     const uncappedWidthFit = input.printableWidthPt / (input.contentWidthPx * input.ptPerPx);
     if (floorPt > maxLabelPt + 1e-9 && uncappedWidthFit >= maxScale - 1e-9) {
-        return [
-            `${input.format}: the ${floorPt} pt floor is above the ${maxLabelPt} pt a label draws at, because ${input.format === 'pdf' ? 'PDF never enlarges text' : 'the scale is capped'}; labels draw at ${maxLabelPt} pt`,
-        ];
+        return `the ${floorPt} pt floor is above the ${maxLabelPt} pt a label draws at, because ${input.format === 'pdf' ? 'PDF never enlarges text' : 'the scale is capped'}; labels draw at ${maxLabelPt} pt`;
     }
     const pt = LABEL_PX * widthFit * input.ptPerPx;
     const px = Math.round(input.contentWidthPx).toLocaleString('en-US');
@@ -178,7 +258,5 @@ function widthNotice(
         input.format === 'pdf'
             ? 'try a wider --page-size, --orientation landscape, or --width'
             : 'try a wider --page-size, or --width';
-    return [
-        `${input.format}: labels draw at ${pt.toFixed(1)} pt, below the ${floorPt} pt floor, because the roadmap is ${px} px wide; ${fixes}`,
-    ];
+    return `labels draw at ${pt.toFixed(1)} pt, below the ${floorPt} pt floor, because the roadmap is ${px} px wide; ${fixes}`;
 }
