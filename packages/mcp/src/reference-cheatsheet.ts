@@ -79,5 +79,5 @@ working crunch "Crunch Saturday" date:2026-01-10
 
 \`config\` blocks, \`include "path.nowline"\` — see full reference for ordering rules.
 
-Call \`reference\` with \`format: "full"\` for the complete man page, or \`examples\` for sample files.
+Call \`get_reference\` with \`format: "full"\` for the complete man page, or call \`get_examples\` for sample files.
 `;
