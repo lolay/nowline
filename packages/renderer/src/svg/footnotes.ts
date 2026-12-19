@@ -13,12 +13,13 @@ import {
 import { authoredTextAttrs, ownerGlyphMarkup } from './authored.js';
 import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
+import { castBoxShadow } from './primitives.js';
 import type { FontFamilies, RenderOptions } from './render.js';
+import { shadowGroup, shadowSink } from './shadow.js';
 import { num, tag, textTag } from './xml.js';
 
 export function renderFootnotes(
     f: PositionedFootnoteArea,
-    idPrefix: string,
     palette: Theme,
     fonts: FontFamilies,
     options: Pick<RenderOptions, 'noLinks'> = {},
@@ -31,6 +32,9 @@ export function renderFootnotes(
     const descColor = palette.footnotePanel.description;
     const numberColor = palette.footnotePanel.number;
     const parts: string[] = [];
+    // The panel always carries the subtle shadow, drawn ahead of its group.
+    const shadow = shadowSink('subtle');
+    castBoxShadow(shadow, { ...f.box, r: 6 }, { left: true, right: true }, panelFill);
     parts.push(
         tag('rect', {
             x: num(f.box.x),
@@ -42,7 +46,7 @@ export function renderFootnotes(
             fill: panelFill,
             stroke: borderColor,
             'stroke-width': 1,
-            filter: `url(#${idPrefix}-shadow-subtle)`,
+            'data-shadow': 'subtle',
         }),
     );
     parts.push(
@@ -186,5 +190,5 @@ export function renderFootnotes(
             );
         }
     }
-    return tag('g', { 'data-layer': 'footnotes' }, parts.join(''));
+    return shadowGroup(shadow) + tag('g', { 'data-layer': 'footnotes' }, parts.join(''));
 }

@@ -6,6 +6,7 @@
 import type { BoundingBox, ResolvedStyle } from '@nowline/layout';
 import { CORNER_RADIUS_PX, TEXT_SIZE_PX } from '@nowline/layout';
 import type { FontFamilies } from './render.js';
+import { fillCover, growBox, type ShadowSink, shadowCopies } from './shadow.js';
 import { num, tag } from './xml.js';
 
 // `TEXT_SIZE_PX`, `CORNER_RADIUS_PX`, `FONT_STACK` come from
@@ -49,17 +50,49 @@ export function strokeDash(style: ResolvedStyle): string | undefined {
     return undefined;
 }
 
+/**
+ * Adds the shadow copies of a box drawn by `draw` (a closed outline at a given
+ * position, size and corner radius) to `sink`. Defaults to a bar rounded on
+ * the `ends` that are its own.
+ */
+export function castBoxShadow(
+    sink: ShadowSink | null,
+    box: { x: number; y: number; width: number; height: number; r: number },
+    ends: { left: boolean; right: boolean },
+    fill: string,
+    draw: (x: number, y: number, w: number, h: number, r: number) => string = (x, y, w, h, r) =>
+        endsPath(x, y, w, h, r, ends),
+): void {
+    if (sink === null) return;
+    sink.copies.push(
+        shadowCopies(
+            sink.kind,
+            (grow, dx, dy) => {
+                const g = growBox(box, grow, dx, dy);
+                return draw(g.x, g.y, g.w, g.h, g.r);
+            },
+            { cover: fillCover(fill) },
+        ),
+    );
+}
+
 export function rectFrame(
     x: number,
     y: number,
     w: number,
     h: number,
     style: ResolvedStyle,
-    extra: Record<string, string | number | undefined | null | boolean> = {},
+    shadow: ShadowSink | null = null,
 ): string {
     // The radius is a maximum: a frame narrower than two radii, such as a
     // short bar drawn at its true width, rounds into a pill, then a line.
     const rx = Math.min(CORNER_RADIUS_PX[style.cornerRadius] ?? 4, h / 2, w / 2);
+    castBoxShadow(
+        shadow,
+        { x, y, width: w, height: h, r: rx },
+        { left: true, right: true },
+        style.bg,
+    );
     return tag('rect', {
         x: num(x),
         y: num(y),
@@ -71,7 +104,7 @@ export function rectFrame(
         stroke: style.fg,
         'stroke-width': 1,
         'stroke-dasharray': strokeDash(style) ?? null,
-        ...extra,
+        'data-shadow': shadow?.kind,
     });
 }
 
@@ -118,16 +151,17 @@ export function stretchFrame(
     h: number,
     style: ResolvedStyle,
     ends: { left: boolean; right: boolean },
-    extra: Record<string, string | number | undefined | null | boolean> = {},
+    shadow: ShadowSink | null = null,
 ): string {
     const r = Math.min(CORNER_RADIUS_PX[style.cornerRadius] ?? 4, h / 2, w / 2);
+    castBoxShadow(shadow, { x, y, width: w, height: h, r }, ends, style.bg);
     return tag('path', {
         d: endsPath(x, y, w, h, r, ends),
         fill: style.bg === 'none' ? 'transparent' : style.bg,
         stroke: style.fg,
         'stroke-width': 1,
         'stroke-dasharray': strokeDash(style) ?? null,
-        ...extra,
+        'data-shadow': shadow?.kind,
     });
 }
 

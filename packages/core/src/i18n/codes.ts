@@ -134,6 +134,7 @@ export type MessageCode =
     | 'NL.W0709' // schedule-reference-not-target
     | 'NL.W0710' // footnote-target-not-drawn
     | 'NL.W0711' // break-reference-not-schedulable
+    | 'NL.W0712' // soft-shadow-draws-as-subtle
 
     // Waves (NL.E1100–E1199)
     | 'NL.E1100' // wave-needs-id
@@ -264,6 +265,7 @@ export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.W0709',
     'NL.W0710',
     'NL.W0711',
+    'NL.W0712',
     'NL.E1100',
     'NL.E1101',
     'NL.E1102',

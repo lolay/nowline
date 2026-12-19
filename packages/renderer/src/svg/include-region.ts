@@ -200,8 +200,8 @@ export function renderIncludeRegion(
     const markers =
         anchors.map((a) => renderAnchorCutLine(a, palette)).join('') +
         milestones.map((m) => renderMilestoneCutLine(m, idPrefix, palette)).join('') +
-        anchors.map((a) => renderAnchor(a, idPrefix, palette, fonts, inks)).join('') +
-        milestones.map((m) => renderMilestone(m, idPrefix, palette, fonts, inks)).join('');
+        anchors.map((a) => renderAnchor(a, palette, fonts, inks)).join('') +
+        milestones.map((m) => renderMilestone(m, palette, fonts, inks)).join('');
 
     return tag(
         'g',

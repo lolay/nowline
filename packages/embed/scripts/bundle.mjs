@@ -398,6 +398,7 @@ const HIDDEN_MESSAGE_CODES = [
     'NL.W0709',
     'NL.W0710',
     'NL.W0711',
+    'NL.W0712',
     'NL.W1000',
     'NL.W1002',
     'NL.W1100',

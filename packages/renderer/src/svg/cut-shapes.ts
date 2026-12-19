@@ -8,7 +8,8 @@
 
 import type { ResolvedStyle } from '@nowline/layout';
 import { CORNER_RADIUS_PX } from '@nowline/layout';
-import { endsPath, type OpenSides, strokeDash } from './primitives.js';
+import { castBoxShadow, endsPath, type OpenSides, strokeDash } from './primitives.js';
+import type { ShadowSink } from './shadow.js';
 import { num, tag } from './xml.js';
 
 /**
@@ -54,7 +55,7 @@ export function openRightFillPath(
  * A bar cut on the right, as `rectFrame` draws a whole one: its fill with
  * square right corners and no stroke, then the open stroke (top, left,
  * bottom) over it. `leftRound` is false for a stretch that faces a gap on
- * the left. The fill carries `extra` (the shadow filter).
+ * the left. The shadow is cast by the fill's outline, drawn first.
  */
 export function openRightFrame(
     x: number,
@@ -63,15 +64,22 @@ export function openRightFrame(
     h: number,
     style: ResolvedStyle,
     leftRound: boolean,
-    extra: Record<string, string | number | undefined | null | boolean> = {},
+    shadow: ShadowSink | null = null,
 ): string {
     const r = Math.min(CORNER_RADIUS_PX[style.cornerRadius] ?? 4, h / 2, w / 2);
+    castBoxShadow(
+        shadow,
+        { x, y, width: w, height: h, r },
+        { left: leftRound, right: false },
+        style.bg,
+        (gx, gy, gw, gh, gr) => openRightFillPath(gx, gy, gw, gh, gr, leftRound),
+    );
     return (
         tag('path', {
             d: openRightFillPath(x, y, w, h, r, leftRound),
             fill: style.bg === 'none' ? 'transparent' : style.bg,
             stroke: 'none',
-            ...extra,
+            'data-shadow': shadow?.kind,
         }) +
         tag('path', {
             d: openRightPath(x, y, w, h, r, leftRound),
@@ -184,17 +192,23 @@ export function openFrame(
     style: ResolvedStyle,
     open: OpenSides,
     round: OpenSides,
-    extra: Record<string, string | number | undefined | null | boolean> = {},
+    shadow: ShadowSink | null = null,
 ): string {
-    if (!open.left) return openRightFrame(x, y, w, h, style, round.left, extra);
+    if (!open.left) return openRightFrame(x, y, w, h, style, round.left, shadow);
     const r = Math.min(CORNER_RADIUS_PX[style.cornerRadius] ?? 4, h / 2, w / 2);
     const rightRound = round.right && !open.right;
+    castBoxShadow(
+        shadow,
+        { x, y, width: w, height: h, r },
+        { left: false, right: rightRound },
+        style.bg,
+    );
     return (
         tag('path', {
             d: endsPath(x, y, w, h, r, { left: false, right: rightRound }),
             fill: style.bg === 'none' ? 'transparent' : style.bg,
             stroke: 'none',
-            ...extra,
+            'data-shadow': shadow?.kind,
         }) +
         tag('path', {
             d: openLeftPath(x, y, w, h, r, open, rightRound),

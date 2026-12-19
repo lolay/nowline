@@ -35,8 +35,10 @@ import {
 import { authoredTextAttrs, ownerGlyphMarkup } from './authored.js';
 import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import { LINK_REL, linkAnchor, linkTileMarkup } from './link-tile.js';
+import { castBoxShadow } from './primitives.js';
 import type { AssetBytes, AssetResolver, FontFamilies, RenderOptions } from './render.js';
 import { sanitizeSvg, svgIntrinsicSize } from './sanitize.js';
+import { shadowGroup, shadowSink } from './shadow.js';
 import { num, tag, textTag } from './xml.js';
 
 export function renderHeader(
@@ -59,6 +61,14 @@ export function renderHeader(
     const cardHeight = h.cardBox.height;
     const cardFill = h.style.bg === 'none' ? palette.surface.headerBox : h.style.bg;
     const borderColor = palette.header.cardBorder;
+    // The card always carries the subtle shadow, drawn ahead of the header group.
+    const shadow = shadowSink('subtle');
+    castBoxShadow(
+        shadow,
+        { x: cardX, y: cardY, width: cardWidth, height: cardHeight, r: 6 },
+        { left: true, right: true },
+        cardFill,
+    );
     const card = tag('rect', {
         x: num(cardX),
         y: num(cardY),
@@ -69,7 +79,7 @@ export function renderHeader(
         fill: cardFill,
         stroke: borderColor,
         'stroke-width': 1,
-        filter: `url(#${idPrefix}-shadow-subtle)`,
+        'data-shadow': 'subtle',
     });
     // Title and author baselines come from `@nowline/layout`'s
     // `header-card-geometry` module so the renderer paints with the
@@ -192,10 +202,13 @@ export function renderHeader(
         );
     });
     const authorText = authorParts.join('');
-    return tag(
-        'g',
-        { 'data-layer': 'header', 'data-id': `${idPrefix}-header` },
-        card + titleText + authorText,
+    return (
+        shadowGroup(shadow) +
+        tag(
+            'g',
+            { 'data-layer': 'header', 'data-id': `${idPrefix}-header` },
+            card + titleText + authorText,
+        )
     );
 }
 

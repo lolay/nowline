@@ -213,7 +213,7 @@ describe('renderSvg: background', () => {
         const themed = await renderSvg(model);
         const bare = await renderSvg(model, { background: 'none' });
         expect(canvasRect(bare)).toBeUndefined();
-        expect(bare).not.toContain(`fill="${model.backgroundColor}" height`);
+        expect(bare).not.toContain(canvasRect(themed) ?? 'no canvas rect');
         expect(bare).toBe(themed.replace(canvasRect(themed) ?? '', ''));
     });
 });
@@ -1376,12 +1376,12 @@ describe('renderSvg — waves', () => {
         expect(svg).not.toContain('data-layer="wave-bg"');
     });
 
-    it('a roadmap without waves has no wave layers and the unchanged <defs>', async () => {
+    it('a roadmap without waves has no wave layers and only the arrow marker in <defs>', async () => {
         const svg = await renderSvg(await parseToModel(BASIC_DSL));
         expect(svg).not.toContain('wave');
         const defs = svg.match(/<defs>.*?<\/defs>/)?.[0] ?? '';
         expect(defs).not.toContain('<pattern');
-        expect(defs.match(/<filter /g)).toHaveLength(3);
+        expect(defs).not.toContain('<filter');
         expect(defs.match(/<marker /g)).toHaveLength(1);
     });
 
@@ -1571,7 +1571,7 @@ swimlane a
             ),
         ).toBe(true);
         const [bar, hatch] = rectsOf(oncall);
-        expect(attrOf(bar, 'filter')).toBeDefined();
+        expect(attrOf(bar, 'data-shadow')).toBe('subtle');
         expect(attrOf(hatch, 'fill')).toBe('url(#nl-0-root-wave-hatch-dark)');
         // Inset by half the 1 px stroke, same corner radius.
         expect(Number(attrOf(hatch, 'x'))).toBeCloseTo(Number(attrOf(bar, 'x')) + 0.5, 5);

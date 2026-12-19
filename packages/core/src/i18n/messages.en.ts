@@ -452,6 +452,9 @@ export const messages = {
     'NL.W0711': (a: { key: 'after' | 'before'; ref: string; name: string; type: string }) =>
         `${a.key}:${a.ref} on a break of "${a.name}" names ${a.type} "${a.ref}", which nothing schedules against, so that term has no effect and the break reads its other terms.`,
 
+    'NL.W0712': () =>
+        'shadow:soft now draws as subtle: the soft shadow is gone, and the rest of the style stands. Write shadow:subtle to say so.',
+
     // Waves
     'NL.E1100': (a: E1100Args) =>
         `Wave ${

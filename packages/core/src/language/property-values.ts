@@ -337,10 +337,22 @@ export function checkPropertyValues(prop: EntityProperty, accept: ValidationAcce
                             key,
                             allowed: [...allowed].join(', '),
                         });
+                    } else {
+                        checkSoftShadow(prop, accept);
                     }
                 }
             }
             break;
+    }
+}
+
+// --- `shadow:soft` draws as `subtle` (NL.W0712) ---
+// `soft` stays a valid value, so no file breaks, but the renderer no longer
+// draws its own shadow. Dropping the term is not the test here (S4): the shadow
+// is still drawn, as `subtle`, which is what the warning says.
+function checkSoftShadow(prop: EntityProperty | StyleProperty, accept: ValidationAcceptor): void {
+    if (propKey(prop) === 'shadow' && prop.value === 'soft') {
+        acceptTr(accept, 'warning', { node: prop, property: 'value' }, 'NL.W0712');
     }
 }
 
@@ -396,6 +408,8 @@ export function checkStylePropertyEnum(
                 key,
                 allowed: [...allowed].join(', '),
             });
+        } else {
+            checkSoftShadow(prop, accept);
         }
     } else if (unknownKeys && !STYLE_PROP_KEYS.has(key)) {
         acceptTr(accept, 'warning', { node: prop, property: 'key' }, 'NL.E0803', { key });

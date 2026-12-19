@@ -9,6 +9,8 @@ import type { NonWorkingDisplay } from './non-working-display.js';
 
 export type SizeBucket = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 export type ShadowKind = 'none' | 'subtle' | 'soft' | 'hard';
+/** A shadow as drawn: `soft` is valid DSL but draws as `subtle`, and `none` draws nothing. */
+export type DrawnShadow = 'subtle' | 'hard';
 export type BorderKind = 'solid' | 'dashed' | 'dotted';
 export type FontFamily = 'sans' | 'serif' | 'mono';
 export type FontWeight = 'thin' | 'light' | 'normal' | 'bold';
