@@ -236,11 +236,32 @@ export function paginate(model: PositionedRoadmap, options: PaginateOptions): Pa
         band.plan.notices.push(
             tr(options.locale ?? 'en-US', 'NL.I1009', {
                 slot: 'swimlane',
-                pages: lanes.noRoom.map((i) => i + 1),
+                pages: drawnPages(lanes.plan.pages, lanes.noRoom, band.plan.pages),
             }),
         );
     }
     return band.plan;
+}
+
+/**
+ * The page numbers (1-based, ascending) the user sees for the lane pass's
+ * `noRoom` pages. The band pass that draws is packed against a shorter body
+ * (it holds the band's extra height), so its cuts, and the page count, can
+ * differ from the lane pass's: a lane pass index names the wrong slide. Each
+ * page with no room is named by the drawn page that now holds the bottom of
+ * its last lane.
+ */
+function drawnPages(
+    lanePages: readonly PageSlice[],
+    noRoom: readonly number[],
+    drawn: readonly PageSlice[],
+): number[] {
+    const numbers = noRoom.map((i) => {
+        const y = lanePages[i].y1;
+        const at = drawn.findIndex((p) => p.y0 < y && y <= p.y1);
+        return at >= 0 ? at + 1 : drawn.length;
+    });
+    return [...new Set(numbers)].sort((a, b) => a - b);
 }
 
 /** How the pages of one pass draw the attribution mark. */

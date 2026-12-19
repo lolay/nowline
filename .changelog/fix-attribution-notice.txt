@@ -1,0 +1,3 @@
+```release-note:fixed
+The `NL.I1009` notice for an explicit `attribution-position:swimlane` that had no room now names the pages of the export that draws, so a paged export's numbers match its slides (they came from the pass before the re-pack). Its text no longer says "under the last swimlane's tab", which was wrong with `header-position: above`: it reads "swimlane has no room in the last swimlane" (en and fr).
+```

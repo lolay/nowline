@@ -631,5 +631,5 @@ export const messages: MessageBundle = {
             ? `attribution-position\u00A0: header n'a pas de place\u00A0: la roadmap n'a pas de carte d'en-tête et le coin supérieur gauche est trop petit\u00A0; la marque ${q('Powered by nowline')} est dessinée en bas à la place.`
             : a.pages
               ? `attribution-position\u00A0: swimlane n'a pas de place dans la dernière swimlane ${a.pages.length === 1 ? 'de la' : 'des'} ${pagesText(a.pages)}\u00A0; la marque ${q('Powered by nowline')} est dessinée en bas de chaque page.`
-              : `attribution-position\u00A0: swimlane n'a pas de place sous l'onglet de la dernière swimlane\u00A0; la marque ${q('Powered by nowline')} est dessinée en bas à la place.`,
+              : `attribution-position\u00A0: swimlane n'a pas de place dans la dernière swimlane\u00A0; la marque ${q('Powered by nowline')} est dessinée en bas à la place.`,
 };

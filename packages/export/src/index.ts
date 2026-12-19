@@ -810,7 +810,7 @@ const ATTRIBUTION_FORMATS: ReadonlySet<ExportFormat> = new Set([
 
 /**
  * The notice for an explicit `attribution-position` that had no room (NL.I1009):
- * `swimlane` under the last swimlane's tab, or `header` with no card. Layout
+ * `swimlane` in the last swimlane, or `header` with no card. Layout
  * records it as `model.attribution.fallback`, as `cutsEverythingNotice` reads
  * the cut model; the wording is core's, once, in the render's locale. A paged
  * export's own (some page's last lane had no room) comes from `paginate`.

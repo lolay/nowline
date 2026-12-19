@@ -304,7 +304,7 @@ describe('attribution-position: fallback', () => {
         expect(insights).toHaveLength(1);
         expect(insights[0].severity).toBe('info');
         expect(insights[0].message).toBe(
-            `attribution-position: swimlane has no room under the last swimlane's tab; the "Powered by nowline" mark draws at the bottom instead.`,
+            `attribution-position: swimlane has no room in the last swimlane; the "Powered by nowline" mark draws at the bottom instead.`,
         );
     });
 
@@ -314,6 +314,11 @@ describe('attribution-position: fallback', () => {
         });
         expect(m.attribution.slot).toBe('bottom');
         expect(m.attribution.fallback).toEqual({ from: 'swimlane' });
+        // The wording holds here too: with the header above there is no tab column to sit under.
+        const [insight] = collectLayoutInsights(m).filter((i) => i.code === 'NL.I1009');
+        expect(insight.message).toBe(
+            `attribution-position: swimlane has no room in the last swimlane; the "Powered by nowline" mark draws at the bottom instead.`,
+        );
     });
 
     it('explicit header with no card and no room falls back to the band and says so', async () => {
@@ -516,6 +521,19 @@ describe('paginate: a lane page with no room for the mark', () => {
         const [notice] = plan.notices.filter((n) => n.startsWith('attribution-position'));
         expect(notice).toMatch(
             /^attribution-position: swimlane has no room in the last swimlane on pages? [\d, and]+; the "Powered by nowline" mark draws at the bottom of every page\.$/,
+        );
+    });
+
+    it('names the pages of the re-packed export, not of the pass before it', async () => {
+        const m = await region(style('swimlane'));
+        // 164 px: the lane pass found no room on its pages 2 and 5, but the band
+        // pass that draws (a shorter body) cuts the lanes differently, and the
+        // slide holding that last lane is page 7 of 7.
+        const plan = paginate(m, { pageHeightPx: 164, locale: 'en-US' });
+        expect(plan.pages).toHaveLength(7);
+        const [notice] = plan.notices.filter((n) => n.startsWith('attribution-position'));
+        expect(notice).toBe(
+            'attribution-position: swimlane has no room in the last swimlane on pages 2 and 7; the "Powered by nowline" mark draws at the bottom of every page.',
         );
     });
 

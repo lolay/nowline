@@ -630,5 +630,5 @@ export const messages = {
             ? `attribution-position: header has no room: the roadmap has no header card and the top-left corner is too small; the "Powered by nowline" mark draws at the bottom instead.`
             : a.pages
               ? `attribution-position: swimlane has no room in the last swimlane on ${pagesText(a.pages)}; the "Powered by nowline" mark draws at the bottom of every page.`
-              : `attribution-position: swimlane has no room under the last swimlane's tab; the "Powered by nowline" mark draws at the bottom instead.`,
+              : `attribution-position: swimlane has no room in the last swimlane; the "Powered by nowline" mark draws at the bottom instead.`,
 };
