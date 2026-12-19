@@ -1,6 +1,6 @@
 # Deck export
 
-Status: check-in, 2026-12-19 UTC. PRs 1 to 6 merged; every step done. C11 fix (a new PR), C12 deferred. Next: C13, then the new step, then the closing PR. Owner: needed, 1 item to walk.
+Status: running, 2026-12-19 17:53 UTC. PRs 1 to 6 merged; the walk is done (C11 fix, C12 deferred, C13 keep). PR 7's driver started from main. Next: PR 7 merge-ready, then the closing PR. Owner: not needed.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
@@ -38,6 +38,7 @@ Created:
 - `packages/vscode-extension/.changelog/feature-page-break.txt` (m4.s1): the extension's fragment for its new setting
 - `.changelog/feature-attribution-position.txt` (m5.s2): changelog fragment
 - `specs/handoffs/attribution-position-review/` (m5.s3): PR review images, deleted in the PR's last commit
+- `.changelog/fix-attribution-notice.txt` (m7.s1): changelog fragment
 
 Modified:
 
@@ -117,6 +118,7 @@ Chosen: agerpoint-plan-orchestrate, Opus high (2026-12-18)
 | 4 | [#468](https://github.com/lolay/nowline/pull/468) | `feature/page-break` | `main` | m4.s1-s2 | `[study]` | merged, `88d1ba1` | session_01U87if59RXP62Zy5AUtR5x6 |
 | 5 | [#470](https://github.com/lolay/nowline/pull/470) | `feature/attribution-position` | `main` (PR 2 merged before it started) | m5.s2-s3 | `[study]` | merged, `2b6a2fa` | session_01U87if97Wo8dXHDdfFBj8vD |
 | 6 | [#471](https://github.com/lolay/nowline/pull/471) | `feature/deck-recipe` | `main` (`2b6a2fa`, after 1 to 5 merged) | m6.s1 | `[skim]` | merged, `5d9ce9c` | session_01U87if5kCKFkED9CEfKm5X9 |
+| 7 | - | `fix/attribution-notice` | `main` (`9b81a2c`, after 1 to 6 merged) | m7.s1 | `[check]` | - | session_01U87if4nZuXYGX7XDaCpf8b |
 
 m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for the engineer (Q1) before PR 5 starts. PR 5 moves every fixture's render, snapshot, determinism hash and gallery image on purpose (`auto` is the default); its body names the bump and carries the before and after images `AGENTS.md` "Visual changes" asks for. PR 5's header slot reads the empty-title rule PR 2 adds, so it stacks on PR 2. PRs 4 and 5 both touch `packages/layout/src/paginate.ts` (4 the packing loop, 5 the foot band): the root lands 4 first and merges `main` into 5 before it reports merge-ready.
 
@@ -128,7 +130,7 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 - **D7, reversible (confirmed at C6): m6.s1 trims `plugins/nowline/skills/roadmap/SKILL.md` to make room for its deck sentence.** The file is 5,115 of its 5,120-byte lint cap (PR 3's driver couldn't add its `background` line), and `specs/agent-skill.md` line 62 mirrors that text. m6.s1 shortens existing lines rather than raising the cap. Undo: raise the cap in `agent-skill.test.ts` instead. PR 6.
 - **D8, one-way (engineer, 2026-12-18): the run's budget is $70.** The answer to C7, at ~$36 spent with PRs 4 to 6 left.
 
-- **D9, reversible (PR 4's driver): `--page-break` edges.** PDF with `pages` unset: an explicit flag, MCP argument or VS Code setting is an input error, while a config-only `page-break` is a stored preference the kernel leaves unused; an explicit or config `pages: 1` with ids always errors (so a project with a top-level `page-break:` and `pdf pages: 1` errors on every pdf export, the spec's literal reading). With forced breaks the notice reads `pptx: split into 3 slides at the --page-break swimlanes`, with no floor clause and no "keeps one". A listed first lane of an include region makes the region itself start the page. A forced cut can lower the count (`tests/paged-include.nowline` 16:9 blank: 5 slides, 4 with `--page-break certification`). Undo: `|| explicit` in `checkPageBreakPages` (`config/src/window-rules.ts`) and `effectivePageBreak` (`export/src/index.ts`); the `forced` branch in `splitNotice`. PR 4.
+- **D9, reversible (PR 4's driver; confirmed at C13): `--page-break` edges.** PDF with `pages` unset: an explicit flag, MCP argument or VS Code setting is an input error, while a config-only `page-break` is a stored preference the kernel leaves unused; an explicit or config `pages: 1` with ids always errors (so a project with a top-level `page-break:` and `pdf pages: 1` errors on every pdf export, the spec's literal reading). With forced breaks the notice reads `pptx: split into 3 slides at the --page-break swimlanes`, with no floor clause and no "keeps one". A listed first lane of an include region makes the region itself start the page. A forced cut can lower the count (`tests/paged-include.nowline` 16:9 blank: 5 slides, 4 with `--page-break certification`). Undo: `|| explicit` in `checkPageBreakPages` (`config/src/window-rules.ts`) and `effectivePageBreak` (`export/src/index.ts`); the `forced` branch in `splitNotice`. PR 4.
 
 - **D10, reversible (PR 5's driver): `attribution-position` edges.** `swimlane` went into the Langium `StylePropertyValue`/`PropertyAtom` too, since the value tables alone didn't parse it. `NL.I1009`'s text is left out of the embed bundle (`HIDDEN_MESSAGE_CODES`) to stay under its 202 KB budget, leaving 0.09 KB. The room test is strict, under 14 px from the mark's baseline; above-mode ignores logos in it. The slot lives on `MeasuredRoadmap.attribution`. An explicit `swimlane` on a lane-less roadmap draws at the bottom with no notice, and R7 stays (no mark when only include-region lanes). Undo: revert the grammar rule (the value then needs quotes); drop the code from `HIDDEN_MESSAGE_CODES`. PR 5.
 
@@ -145,26 +147,11 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 5. **PR 4 ran as `[study]`, not `[check]`.** Plan: `[check]`. Reality: the repo's PR template tiers a new CLI flag `[study]`; `/code-review` ran at high (one `[check]` and two `[skim]` findings fixed, one declined). Its worker's commits arrived with a Conventional prefix from a hook; the driver reworded them to the repo's style. Did: merged by the engineer at 08:07 UTC. Seen on PR 4's CI: `export-background.test.ts` "makes a png transparent" (PR 3) hit its 5,000 ms limit once on Node 22 (5.1 s), green on rerun; a longer timeout is a follow-up for the closing PR.
 6. **PR 5: the grammar needed an edit, and the corpus counts moved by one.** Plan: the value tables alone carry the key, and single-page `auto` gives 90 swimlane and 1 header. Reality: Langium didn't parse `swimlane` without a grammar rule (D10); single-page `auto` gives 91 swimlane and 1 header (`tests/header-empty-title.nowline`, added by PR 2). Two PR 4 tests moved with the mark (`partner-multi` min text size 5 to 6). The MCP harness gate caught an e2e frame cutoff that `make pre-push` can't (a browser leg). Did: fixed in `b9c06e4`; follow-ups for the closing PR: reword `NL.I1009` (its paged form names page numbers from the pass before re-pack, and "under the tab" reads oddly with `header-position: above`), and note the embed's 0.09 KB headroom.
 7. **The embed bundle has 0.09 KB of headroom after PR 5.** Plan: none stated. Reality: `NL.I1009`'s text was hidden from the embed to stay under 202 KB (D10). Did: nothing in this run; the next addition to an embed package needs a lever from `embed-bundle-size-review.md`.
+8. **m7 and PR 7 were added at the end of the run.** Plan: six PRs. Reality: PR 5's review found `NL.I1009` naming pages from the pass before the re-pack, and its swimlane wording wrong under `header-position: above`. Did: the engineer chose to fix it in this run (C11); m7.s1 and PR 7 start from `main`. C12 deferred the png test timeout; C13 kept D9.
 
 ## Check-in queue
 
-### C11 `NL.I1009`'s paged notice can name the wrong pages
-Kind: fix
-Rec: (a) deferred: the run is over budget and it is a notice, not a render; revisit when attribution or paginate is next touched; the root files a lolay/nowline issue citing #470's review (b) fix now: a new `[exec]` step and PR in this run, about $4 to $6; the notice lists page numbers from `paginate`'s pass before the re-pack, and its swimlane form says "under the tab" even with `header-position: above`
-Outcome: fix
-Note: b; fix it now in a new PR in this run (applied after the walk)
-
-### C12 PR 3's "makes a png transparent" test timed out once on CI
-Kind: fix
-Rec: (a) deferred: one 5.1 s run against its 5,000 ms limit on Node 22, green on rerun; revisit if it fails again (b) fix now: raise that test's timeout in a new `[fast]` step and PR, about $3
-Outcome: deferred: one 5.1 s run against a 5,000 ms limit, green on rerun; revisit when it fails again
-Note: a
-
-### C13 A project `page-break:` with `pdf pages: 1` errors on every pdf export (D9)
-Kind: decision
-Rec: (a) keep it: the two settings contradict each other, and the error names both, so the user fixes one line once (b) soften it: ignore a config-only `page-break` when pages is 1, as D9 already does when pages is unset; a new `[fast]` step and PR
-Outcome: open
-Note:
+None open.
 
 ## Steps
 
@@ -207,6 +194,16 @@ Folded into [`deck-export-history.md`](deck-export-history.md).
 Folded into [`deck-export-history.md`](deck-export-history.md).
 
 - ✅ s1 - [fast] README recipe and skill sentence: `fea90f0`, PR 6 ([#471](https://github.com/lolay/nowline/pull/471))
+
+### ⬜ m7 - `NL.I1009` says the right thing
+
+Added at C11: PR 5's review found the fallback notice wrong in two ways.
+
+#### ⬜ s1 - [exec] Fix the fallback notice's pages and wording
+State: running session_01U87if4nZuXYGX7XDaCpf8b (PR 7's driver), since 17:52 UTC.
+
+The paged `NL.I1009` lists page numbers from `paginate`'s pass before the re-pack (`packages/layout/src/paginate.ts`, the notices `planPagedExport` prefixes with `pptx: ` or `pdf: `); report the pages of the pass that draws, so the numbers match the slides. The swimlane form says "under the last swimlane's tab", which reads wrong under `header-position: above`, where the tab isn't beside the lane; word it for both header positions (en and fr in core's messages, the same code), and keep the C1 wording otherwise. Docs: wherever the wording is quoted (`specs/dsl.md`, `specs/rendering.md`, `packages/cli/man/nowline.5` and its French page). Changelog: `.changelog/fix-attribution-notice.txt` (`fixed`).
+Checks: a paginate test whose re-pack moves the last lane, asserting the notice names the drawn page; a test for the swimlane notice under `header-position: above`; `make pre-push` green.
 
 ## Open questions
 

@@ -242,3 +242,21 @@ Kind: merge
 Rec: (a) merge [#471](https://github.com/lolay/nowline/pull/471) (`[skim]`, docs only, `no-changelog`; CI 42 green on `fea90f0`, mergeable clean; no /code-review at `[skim]`; Decisions to confirm in its body, logged as D12) (b) send it back with a change
 Outcome: decided: merge
 Note: merged on GitHub as `5d9ce9c`, 18:49 UTC
+
+### C11 `NL.I1009`'s paged notice can name the wrong pages
+Kind: fix
+Rec: (a) deferred: the run is over budget and it is a notice, not a render; revisit when attribution or paginate is next touched; the root files a lolay/nowline issue citing #470's review (b) fix now: a new `[exec]` step and PR in this run, about $4 to $6; the notice lists page numbers from `paginate`'s pass before the re-pack, and its swimlane form says "under the tab" even with `header-position: above`
+Outcome: fix
+Note: b; fix it now in a new PR in this run (applied after the walk)
+
+### C12 PR 3's "makes a png transparent" test timed out once on CI
+Kind: fix
+Rec: (a) deferred: one 5.1 s run against its 5,000 ms limit on Node 22, green on rerun; revisit if it fails again (b) fix now: raise that test's timeout in a new `[fast]` step and PR, about $3
+Outcome: deferred: one 5.1 s run against a 5,000 ms limit, green on rerun; revisit when it fails again
+Note: a
+
+### C13 A project `page-break:` with `pdf pages: 1` errors on every pdf export (D9)
+Kind: decision
+Rec: (a) keep it: the two settings contradict each other, and the error names both, so the user fixes one line once (b) soften it: ignore a config-only `page-break` when pages is 1, as D9 already does when pages is unset; a new `[fast]` step and PR
+Outcome: decided: (a) keep the error
+Note: a; D9 confirmed
