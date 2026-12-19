@@ -1,6 +1,6 @@
 # Deck export
 
-Status: check-in, 2026-12-18 18:55 UTC. PRs 1 to 6 merged; every step done. Next: the end-of-run walk, then the closing PR. Owner: needed, 3 items to walk.
+Status: check-in, 2026-12-19 UTC. PRs 1 to 6 merged; every step done. C11 answered (fix, a new PR). Next: C12 and C13, then the new step, then the closing PR. Owner: needed, 2 items to walk.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
@@ -151,8 +151,8 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 ### C11 `NL.I1009`'s paged notice can name the wrong pages
 Kind: fix
 Rec: (a) deferred: the run is over budget and it is a notice, not a render; revisit when attribution or paginate is next touched; the root files a lolay/nowline issue citing #470's review (b) fix now: a new `[exec]` step and PR in this run, about $4 to $6; the notice lists page numbers from `paginate`'s pass before the re-pack, and its swimlane form says "under the tab" even with `header-position: above`
-Outcome: open
-Note:
+Outcome: fix
+Note: b; fix it now in a new PR in this run (applied after the walk)
 
 ### C12 PR 3's "makes a png transparent" test timed out once on CI
 Kind: fix
