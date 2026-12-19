@@ -378,7 +378,14 @@ const stubRendererCutShapes = {
 // the code), and layout's `insightData(code, 'warning' | 'info', ...)`
 // (`layout-insights.ts`). NL.W0710 shares a site with NL.E0506
 // (`othersRemain ? 'warning' : 'error'`) but each code keeps its own
-// severity, and E0506 is not listed. Nothing reads a message's text to
+// severity, and E0506 is not listed. A code's letter is not its severity
+// (specs/dsl.md "Diagnostic severity"): NL.E0104, E0413, E0803, E0804, E0809,
+// E0817, E0901, E0905, E1104, E1105, E1106 and E1201 are warnings at every
+// site that emits them (`validator/structure.ts`, `inline-date-pins.ts`,
+// `property-values.ts`, `raw-style.ts`, `validator/symbols.ts`,
+// `validator/colors.ts`, `validator/calendar.ts`, `waves.ts`, `breaks.ts`), so
+// they are listed too; NL.E0408 is not, because `property-values.ts` also emits it
+// as an error. Nothing reads a message's text to
 // decide anything for these rows: the one dedupe that includes `message`
 // (`include-waves.ts`) also keys on `args`. If the embed ever exposes
 // warnings or info, drop this plugin and add them to
@@ -386,6 +393,18 @@ const stubRendererCutShapes = {
 // in the bundle's `messages.en.js`, so a renamed or reshaped entry surfaces
 // here rather than silently skipping.
 const HIDDEN_MESSAGE_CODES = [
+    'NL.E0104',
+    'NL.E0413',
+    'NL.E0803',
+    'NL.E0804',
+    'NL.E0809',
+    'NL.E0817',
+    'NL.E0901',
+    'NL.E0905',
+    'NL.E1104',
+    'NL.E1105',
+    'NL.E1106',
+    'NL.E1201',
     'NL.W0700',
     'NL.W0701',
     'NL.W0702',

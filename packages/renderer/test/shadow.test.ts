@@ -54,11 +54,11 @@ function topEdge(copy: string): number {
 
 /** The group of a layer, with the shadow group right before it (if any). */
 function layerWithShadow(svg: string, layer: string, id: string): string {
-    const open = `<g data-id="${id}" data-layer="${layer}">`;
-    const at = svg.indexOf(open);
-    expect(at, `${layer} ${id}`).toBeGreaterThan(-1);
+    const open = new RegExp(`<g [^>]*data-id="${id}"[^>]*data-layer="${layer}"[^>]*>`).exec(svg);
+    expect(open, `${layer} ${id}`).not.toBeNull();
+    const at = open?.index ?? 0;
     const shadow = svg.slice(0, at).match(/<g data-layer="shadow">(?:(?!<g )[\s\S])*<\/g>$/);
-    return (shadow?.[0] ?? '') + open;
+    return (shadow?.[0] ?? '') + (open?.[0] ?? '');
 }
 
 describe('no filters', () => {

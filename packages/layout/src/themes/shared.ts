@@ -303,9 +303,7 @@ export const EDGE_CORNER_RADIUS = 4;
 // (NL.W0712), and `none` draws nothing. Every surface that draws or exports a
 // shadow reads the kind through `drawnShadow`, so that rule lives here once.
 export function drawnShadow(kind: ShadowKind | undefined): DrawnShadow | null {
-    if (kind === 'subtle' || kind === 'soft') return 'subtle';
-    if (kind === 'hard') return 'hard';
-    return null;
+    return kind === 'soft' ? 'subtle' : kind === 'subtle' || kind === 'hard' ? kind : null;
 }
 
 // What each drawn shadow looks like, as one offset blurred copy of the shape:

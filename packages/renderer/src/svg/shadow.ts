@@ -35,9 +35,8 @@ export type FillCover = 'opaque' | 'translucent' | 'none';
 export function fillCover(color: string): FillCover {
     if (color === 'none' || color === 'transparent') return 'none';
     // `#rgba` and `#rrggbbaa`: opaque only when the alpha digits are full.
-    if (/^#[0-9a-f]{4}$/i.test(color)) return /f$/i.test(color) ? 'opaque' : 'translucent';
-    if (/^#[0-9a-f]{8}$/i.test(color)) return /ff$/i.test(color) ? 'opaque' : 'translucent';
-    return 'opaque';
+    const alpha = /^#(?:[\da-f]{3}([\da-f])|[\da-f]{6}([\da-f]{2}))$/i.exec(color);
+    return alpha && !/^f+$/i.test(alpha[1] ?? alpha[2]) ? 'translucent' : 'opaque';
 }
 
 /** A shape's outline `grow` px outward on every side, moved by (`dx`, `dy`). */
@@ -90,10 +89,9 @@ export function shadowSink(kind: DrawnShadow | null): ShadowSink | null {
     return kind === null ? null : { kind, copies: [] };
 }
 
-/** The copies a layer's sinks gathered, as one `<g data-layer="shadow">` to draw before the layer's group. */
-export function shadowGroup(...sinks: Array<ShadowSink | null>): string {
-    const copies = sinks.flatMap((sink) => sink?.copies ?? []);
-    return copies.length === 0 ? '' : tag('g', { 'data-layer': 'shadow' }, copies.join(''));
+/** The copies a layer's sink gathered, as one `<g data-layer="shadow">` to draw before the layer's group. */
+export function shadowGroup(sink: ShadowSink | null): string {
+    return sink?.copies.length ? tag('g', { 'data-layer': 'shadow' }, sink.copies.join('')) : '';
 }
 
 /**
