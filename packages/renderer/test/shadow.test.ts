@@ -188,3 +188,31 @@ describe("the shadow's own geometry", () => {
         }
     });
 });
+
+describe('a bar the window cuts', () => {
+    it('casts no shadow past the cut, though its closed sides still do', async () => {
+        const model = await parseToModel(
+            `nowline v1
+
+config
+
+default item shadow:hard
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+swimlane s "S"
+  item long "Long" duration:8w
+`,
+            { today: new Date('2026-01-12T00:00:00Z'), until: new Date('2026-02-01T00:00:00Z') },
+        );
+        const cutX = model.cut?.right?.x ?? Number.NaN;
+        expect(cutX).not.toBeNaN();
+        const svg = await renderSvg(model);
+        const copies = shadowGroups(layerWithShadow(svg, 'item', 'long'))[0];
+        expect(copies).toHaveLength(1);
+        // The copy's edges run to the cut and no further, where a closed bar's
+        // would reach 2.5 px past its right edge.
+        const horizontal = [...copies[0].matchAll(/H(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+        expect(Math.max(...horizontal)).toBeCloseTo(cutX, 1);
+    });
+});

@@ -291,8 +291,11 @@ function drawnExtent(
     // `exact` takes each layer's own markup instead (`layerGroups`).
     const parts = exact && layers ? layerGroups(svg, layers) : svg.split(/(?=<g data-layer=")/);
     for (const raw of parts) {
+        // A shadow's copies are a halo a few px past their shape, not content
+        // the window cuts: a bar that starts at the bound casts one left of it.
+        const unshadowed = raw.replace(/<g data-layer="shadow">[\s\S]*?<\/g>/g, '');
         // A nested `<svg>` is an icon in its own coordinates; it is not on the axis.
-        const part = exact ? raw.replace(/<svg\b[\s\S]*?<\/svg>/g, '') : raw;
+        const part = exact ? unshadowed.replace(/<svg\b[\s\S]*?<\/svg>/g, '') : unshadowed;
         if (!(exact && layers)) {
             const layer = /^<g data-layer="([^"]*)"/.exec(part)?.[1];
             if (layers && (!layer || !layers.has(layer))) continue;

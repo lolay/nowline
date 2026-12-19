@@ -43,20 +43,28 @@ export function fillCover(color: string): FillCover {
 /** A shape's outline `grow` px outward on every side, moved by (`dx`, `dy`). */
 export type ShadowPath = (grow: number, dx: number, dy: number) => string;
 
-/** A box and its corner radius, grown `grow` px on every side and moved by (`dx`, `dy`). */
+/**
+ * A box and its corner radius, grown `grow` px on every side and moved by
+ * (`dx`, `dy`). A side the window cuts (`open`) neither grows nor moves, so a
+ * shadow never reaches past the cut (specs/render-cutoff.md: nothing is drawn
+ * outside the window).
+ */
 export function growBox(
     box: { x: number; y: number; width: number; height: number; r: number },
     grow: number,
     dx: number,
     dy: number,
+    open: { left: boolean; right: boolean } = { left: false, right: false },
 ): { x: number; y: number; w: number; h: number; r: number } {
+    const left = open.left ? box.x : box.x - grow + dx;
+    const right = open.right ? box.x + box.width : box.x + box.width + grow + dx;
     return {
-        x: box.x - grow + dx,
+        x: left,
         y: box.y - grow + dy,
-        w: Math.max(0, box.width + 2 * grow),
+        // A shrunk box is never narrower than a line.
+        w: Math.max(0, right - left),
         h: Math.max(0, box.height + 2 * grow),
-        // A square corner stays square as it grows; a shrunk box is never
-        // narrower than a line.
+        // A square corner stays square as it grows.
         r: box.r > 0 ? Math.max(0, box.r + grow) : 0,
     };
 }

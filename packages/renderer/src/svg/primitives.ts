@@ -53,7 +53,8 @@ export function strokeDash(style: ResolvedStyle): string | undefined {
 /**
  * Adds the shadow copies of a box drawn by `draw` (a closed outline at a given
  * position, size and corner radius) to `sink`. Defaults to a bar rounded on
- * the `ends` that are its own.
+ * the `ends` that are its own. A side the window cuts (`open`) casts no shadow
+ * past the cut.
  */
 export function castBoxShadow(
     sink: ShadowSink | null,
@@ -62,13 +63,14 @@ export function castBoxShadow(
     fill: string,
     draw: (x: number, y: number, w: number, h: number, r: number) => string = (x, y, w, h, r) =>
         endsPath(x, y, w, h, r, ends),
+    open: OpenSides = { left: false, right: false },
 ): void {
     if (sink === null) return;
     sink.copies.push(
         shadowCopies(
             sink.kind,
             (grow, dx, dy) => {
-                const g = growBox(box, grow, dx, dy);
+                const g = growBox(box, grow, dx, dy, open);
                 return draw(g.x, g.y, g.w, g.h, g.r);
             },
             { cover: fillCover(fill) },

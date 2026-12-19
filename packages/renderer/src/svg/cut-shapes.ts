@@ -73,6 +73,7 @@ export function openRightFrame(
         { left: leftRound, right: false },
         style.bg,
         (gx, gy, gw, gh, gr) => openRightFillPath(gx, gy, gw, gh, gr, leftRound),
+        { left: false, right: true },
     );
     return (
         tag('path', {
@@ -202,6 +203,8 @@ export function openFrame(
         { x, y, width: w, height: h, r },
         { left: false, right: rightRound },
         style.bg,
+        undefined,
+        open,
     );
     return (
         tag('path', {
