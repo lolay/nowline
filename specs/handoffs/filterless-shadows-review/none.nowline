@@ -1,0 +1,18 @@
+nowline v1
+
+config
+
+default item shadow:none
+default anchor shadow:none
+default milestone shadow:none
+
+roadmap r "Shadows: none" start:2026-01-05
+
+anchor kick "Kickoff" date:2026-01-12
+milestone launch "Launch" date:2026-02-23
+
+footnote n1 "Shadow note" on:[a]
+
+swimlane s "Lane"
+  item a "Alpha" duration:3w status:in-progress
+  item b "Beta" duration:3w status:planned
