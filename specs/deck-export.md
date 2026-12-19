@@ -1,10 +1,10 @@
 # Deck export
 
-Status: running, 2026-12-19 17:53 UTC. PRs 1 to 6 merged; the walk is done (C11 fix, C12 deferred, C13 keep). PR 7's driver started from main. Next: PR 7 merge-ready, then the closing PR. Owner: not needed.
+Status: running, 2026-12-19 18:20 UTC. PRs 1 to 6 merged; PR 7 merge-ready (#473). Next: the engineer merges PR 7 (C14), then the closing PR. Owner: needed, C14.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
-Budget: about $70 for the run (API-equivalent; raised from $30 at C7, D8; PR 6 runs past it at C9, D11). Spent ~$77 as of 18:57 UTC (root and m5.s1 subagent $28.19, PR 1's driver $4.20, PR 2's $5.47, PR 3's $8.46, PR 4's $13.23, PR 5's $15.23, PR 6's $2.03).
+Budget: about $70 for the run (API-equivalent; raised from $30 at C7, D8; PR 6 runs past it at C9, D11). Spent ~$85 as of 2026-12-19 18:20 UTC (root and m5.s1 subagent ~$34, PR 1's driver $4.20, PR 2's $5.47, PR 3's $8.46, PR 4's $13.23, PR 5's $15.23, PR 6's $2.03, PR 7's $2.93).
 
 ## Goal
 
@@ -118,7 +118,7 @@ Chosen: agerpoint-plan-orchestrate, Opus high (2026-12-18)
 | 4 | [#468](https://github.com/lolay/nowline/pull/468) | `feature/page-break` | `main` | m4.s1-s2 | `[study]` | merged, `88d1ba1` | session_01U87if59RXP62Zy5AUtR5x6 |
 | 5 | [#470](https://github.com/lolay/nowline/pull/470) | `feature/attribution-position` | `main` (PR 2 merged before it started) | m5.s2-s3 | `[study]` | merged, `2b6a2fa` | session_01U87if97Wo8dXHDdfFBj8vD |
 | 6 | [#471](https://github.com/lolay/nowline/pull/471) | `feature/deck-recipe` | `main` (`2b6a2fa`, after 1 to 5 merged) | m6.s1 | `[skim]` | merged, `5d9ce9c` | session_01U87if5kCKFkED9CEfKm5X9 |
-| 7 | - | `fix/attribution-notice` | `main` (`9b81a2c`, after 1 to 6 merged) | m7.s1 | `[check]` | - | session_01U87if4nZuXYGX7XDaCpf8b |
+| 7 | [#473](https://github.com/lolay/nowline/pull/473) | `fix/attribution-notice` | `main` (`9b81a2c`, after 1 to 6 merged) | m7.s1 | `[check]` | ready | session_01U87if4nZuXYGX7XDaCpf8b |
 
 m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for the engineer (Q1) before PR 5 starts. PR 5 moves every fixture's render, snapshot, determinism hash and gallery image on purpose (`auto` is the default); its body names the bump and carries the before and after images `AGENTS.md` "Visual changes" asks for. PR 5's header slot reads the empty-title rule PR 2 adds, so it stacks on PR 2. PRs 4 and 5 both touch `packages/layout/src/paginate.ts` (4 the packing loop, 5 the foot band): the root lands 4 first and merges `main` into 5 before it reports merge-ready.
 
@@ -138,6 +138,8 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 
 - **D12, reversible (PR 6's driver): the deck sentence's shape.** The skill names `pptx: { pageSize: "google", margin: "title-only" }`, since `export_roadmap` nests slide size and margin under `pptx`; `background` and `pageBreak` are top-level (the m6 text had them all top-level). The README had no option list, so `--page-break` is named in the new deck section and a new `specs/pptx-export.md` row; the README's stale "later milestone" line is fixed too. Undo: edit the sentence in `SKILL.md` and `specs/agent-skill.md`. PR 6.
 
+- **D13, reversible (PR 7's driver): the notice fix.** The swimlane form now reads `attribution-position: swimlane has no room in the last swimlane; the "Powered by nowline" mark draws at the bottom instead.`, one text for both header positions, en and fr. A paged no-room page is named by the re-packed page holding the bottom of that page's last lane (`drawnPages`), not by re-testing room after the re-pack, which can come out empty. The fragment is `fixed`, though `NL.I1009` is unreleased. Docs touched: `specs/rendering.md`, `specs/paged-export.md`; the man pages quote placement, not the notice, so they didn't change. Undo: restore "under the last swimlane's tab" in `messages.en.ts`/`fr.ts` and its tests; `drawnPages` back to `noRoom.map(i => i + 1)`. PR 7.
+
 ## Deviations
 
 1. **env: Node 22, not the `.nvmrc` 26.14.0.** Plan: Node 26. Reality: the cloud container has Node 22.23.5 and no version manager; `engines` asks for >=22 and `make init` succeeds. Did: build and test on 22 locally; CI's Node 26 cell is the gate for 26.
@@ -151,7 +153,11 @@ m5.s1 is a design note with no PR: the root pastes it under m5.s2 and stops for 
 
 ## Check-in queue
 
-None open.
+### C14 Merge PR 7: `NL.I1009`'s pages and wording
+Kind: merge
+Rec: (a) merge [#473](https://github.com/lolay/nowline/pull/473) (`[check]`, one commit; CI 41 green on `e24b460` with the determinism, embed-size and MCP harness gates, mergeable clean; no snapshot or hash moved; /code-review medium, 3 nits declined; the new wording and the page mapping are Decisions to confirm in its body, logged as D13) (b) send it back with a change
+Outcome: open
+Note:
 
 ## Steps
 
@@ -199,8 +205,8 @@ Folded into [`deck-export-history.md`](deck-export-history.md).
 
 Added at C11: PR 5's review found the fallback notice wrong in two ways.
 
-#### ⬜ s1 - [exec] Fix the fallback notice's pages and wording
-State: running session_01U87if4nZuXYGX7XDaCpf8b (PR 7's driver), since 17:52 UTC.
+#### ✅ s1 - [exec] Fix the fallback notice's pages and wording (done)
+State: done `e24b460`, PR 7. Paged notice names the re-packed pages ("pages 2 and 7" where it said "pages 2 and 5"); one swimlane wording for both header positions; no render moved.
 
 The paged `NL.I1009` lists page numbers from `paginate`'s pass before the re-pack (`packages/layout/src/paginate.ts`, the notices `planPagedExport` prefixes with `pptx: ` or `pdf: `); report the pages of the pass that draws, so the numbers match the slides. The swimlane form says "under the last swimlane's tab", which reads wrong under `header-position: above`, where the tab isn't beside the lane; word it for both header positions (en and fr in core's messages, the same code), and keep the C1 wording otherwise. Docs: wherever the wording is quoted (`specs/dsl.md`, `specs/rendering.md`, `packages/cli/man/nowline.5` and its French page). Changelog: `.changelog/fix-attribution-notice.txt` (`fixed`).
 Checks: a paginate test whose re-pack moves the last lane, asserting the notice names the drawn page; a test for the swimlane notice under `header-position: above`; `make pre-push` green.
