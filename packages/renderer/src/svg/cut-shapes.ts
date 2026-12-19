@@ -72,8 +72,11 @@ export function openRightFrame(
         { x, y, width: w, height: h, r },
         { left: leftRound, right: false },
         style.bg,
-        (gx, gy, gw, gh, gr) => openRightFillPath(gx, gy, gw, gh, gr, leftRound),
-        { left: false, right: true },
+        {
+            draw: (gx, gy, gw, gh, gr) => openRightFillPath(gx, gy, gw, gh, gr, leftRound),
+            strokeDraw: (gx, gy, gw, gh, gr) => openRightPath(gx, gy, gw, gh, gr, leftRound),
+            open: { left: false, right: true },
+        },
     );
     return (
         tag('path', {
@@ -203,8 +206,10 @@ export function openFrame(
         { x, y, width: w, height: h, r },
         { left: false, right: rightRound },
         style.bg,
-        undefined,
-        open,
+        {
+            strokeDraw: (gx, gy, gw, gh, gr) => openLeftPath(gx, gy, gw, gh, gr, open, rightRound),
+            open,
+        },
     );
     return (
         tag('path', {

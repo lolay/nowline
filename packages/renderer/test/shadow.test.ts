@@ -216,3 +216,33 @@ swimlane s "S"
         expect(Math.max(...horizontal)).toBeCloseTo(cutX, 1);
     });
 });
+
+describe('a bar with no fill that the window cuts', () => {
+    it('casts its open outline, with no edge on the cut', async () => {
+        const model = await parseToModel(
+            `nowline v1
+
+config
+
+style clear
+  bg: none
+  shadow: hard
+
+roadmap r "R" start:2026-01-05 scale:1w calendar:full
+
+swimlane s "S"
+  item long "Long" duration:8w style:clear
+`,
+            { today: new Date('2026-01-12T00:00:00Z'), until: new Date('2026-02-01T00:00:00Z') },
+        );
+        const cutX = model.cut?.right?.x ?? Number.NaN;
+        const copies = shadowGroups(layerWithShadow(await renderSvg(model), 'item', 'long'))[0];
+        expect(copies).toHaveLength(1);
+        expect(copies[0]).toContain('stroke="#000"');
+        // Top, left and bottom only: no `V` run down the cut edge, and nothing past the cut.
+        const d = copies[0].match(/d="([^"]*)"/)?.[1] ?? '';
+        expect(d).not.toMatch(/Z/);
+        const horizontal = [...d.matchAll(/H(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+        expect(Math.max(...horizontal)).toBeCloseTo(cutX, 1);
+    });
+});

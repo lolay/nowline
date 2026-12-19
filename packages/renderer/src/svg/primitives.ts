@@ -61,22 +61,33 @@ export function castBoxShadow(
     box: { x: number; y: number; width: number; height: number; r: number },
     ends: { left: boolean; right: boolean },
     fill: string,
-    draw: (x: number, y: number, w: number, h: number, r: number) => string = (x, y, w, h, r) =>
-        endsPath(x, y, w, h, r, ends),
-    open: OpenSides = { left: false, right: false },
+    {
+        draw = (x, y, w, h, r) => endsPath(x, y, w, h, r, ends),
+        strokeDraw = draw,
+        open = { left: false, right: false },
+    }: {
+        draw?: BoxPath;
+        /** The outline a shape with no fill casts: its stroke, open on the cut sides. */
+        strokeDraw?: BoxPath;
+        open?: OpenSides;
+    } = {},
 ): void {
     if (sink === null) return;
+    const cover = fillCover(fill);
+    const outline = cover === 'none' ? strokeDraw : draw;
     sink.copies.push(
         shadowCopies(
             sink.kind,
             (grow, dx, dy) => {
                 const g = growBox(box, grow, dx, dy, open);
-                return draw(g.x, g.y, g.w, g.h, g.r);
+                return outline(g.x, g.y, g.w, g.h, g.r);
             },
-            { cover: fillCover(fill) },
+            { cover },
         ),
     );
 }
+
+type BoxPath = (x: number, y: number, w: number, h: number, r: number) => string;
 
 export function rectFrame(
     x: number,
