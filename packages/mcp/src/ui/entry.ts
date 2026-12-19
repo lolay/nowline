@@ -47,6 +47,7 @@ import {
 } from './payload.js';
 import { desiredHeight, type HostSizing } from './sizing.js';
 import { mountStrip, type StripHandle } from './strip.js';
+import { toolErrorMessage } from './tool-error.js';
 
 function readPayload(): PreviewPayload | undefined {
     const el = document.getElementById('nl-preview-data');
@@ -134,9 +135,13 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
 // zoom does not resize the iframe (the report is viewBox-based, scale-free).
 // VS Code / embed own their panel height and never mount this entry.
 
-/** viewBox aspect of the rendered diagram, or null before the first paint. */
+/**
+ * viewBox aspect of the rendered diagram, or null before the first paint. Only the canvas's own
+ * svg counts: the shell's hidden menu icons are svgs too (a 16 px viewBox), and they are all
+ * there is while the canvas is empty (a first render with errors, or before the first paint).
+ */
 function diagramNaturalSize(): { w: number; h: number } | null {
-    const svg = document.querySelector('#nl-preview-root svg') as SVGSVGElement | null;
+    const svg = document.querySelector('#nl-preview-root .canvas > svg') as SVGSVGElement | null;
     const vb = svg?.viewBox?.baseVal;
     return vb && vb.width > 0 && vb.height > 0 ? { w: vb.width, h: vb.height } : null;
 }
@@ -199,6 +204,9 @@ function watchSize(app: App): void {
     if (typeof ResizeObserver !== 'undefined') {
         new ResizeObserver(trigger).observe(root);
     }
+    // The root's height is pinned to what we last reported, so it sees only width. A fill height
+    // (fullscreen with no dimensions from the host) is the window's, and only a resize says it moved.
+    window.addEventListener('resize', trigger);
 }
 
 /** The tool Download calls: app-only, one embedded file per call (specs/mcp.md). */
@@ -248,7 +256,7 @@ async function downloadContents(
     );
     if (result.isError) {
         const text = result.content.find((block) => block.type === 'text');
-        const message = text && 'text' in text ? text.text.replace(/\s+/g, ' ').trim() : '';
+        const message = text && 'text' in text ? toolErrorMessage(text.text) : '';
         return { reason: message ? `Couldn't export: ${message.slice(0, REASON_MAX)}` : undefined };
     }
     const files = result.content.filter((block) => block.type === 'resource');

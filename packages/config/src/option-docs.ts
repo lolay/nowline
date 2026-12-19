@@ -182,7 +182,7 @@ export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
         key: 'share-url',
         section: 'MCP',
         description:
-            "Where the MCP server's share links open: the share_roadmap link and the Nowline link under the in-chat preview. A URL template: {text} stands for the encoded roadmap and appears exactly once, and the URL is absolute https once it is replaced. A hosted deployment points it at its own Free app. Read by nowline --mcp and npx @nowline/mcp, below --share-url; the hosted mode (--no-local-files) reads no config file.",
+            "Where the MCP server's share links open: the share_roadmap link and the Nowline link under the in-chat preview. A URL template: {text} stands for the encoded roadmap and appears exactly once, and the URL is absolute https once it is replaced. A hosted deployment points it at its own Free app. Read by nowline --mcp and npx @nowline/mcp, below --share-url and NOWLINE_SHARE_URL; like the render keys, the first config file found wins, so a project's file can point its links at its own app and --share-url or NOWLINE_SHARE_URL overrides it. The hosted mode (--no-local-files) reads no config file.",
         values: ['an https URL template containing {text} once'],
         default: DEFAULT_SHARE_URL,
         sample: `"${DEFAULT_SHARE_URL}"`,

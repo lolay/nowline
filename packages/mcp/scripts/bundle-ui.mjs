@@ -78,7 +78,7 @@ const previewHtml = [
     '<style>html,body,#nl-app{margin:0;padding:0;height:100%;width:100%;overflow:hidden;}' +
         '#nl-app{display:flex;flex-direction:column;}' +
         '#nl-preview-root{flex:1 1 0;min-height:0;width:100%;}' +
-        // A diagram shorter than the frame (the menu floor, a pane, fullscreen) sits
+        // A diagram shorter than the frame (the toolbar floor, a pane, fullscreen) sits
         // at the top with plain background below, not centred in the frame.
         '#nl-preview-root .canvas{margin:0 auto auto;}</style>',
     '</head>',

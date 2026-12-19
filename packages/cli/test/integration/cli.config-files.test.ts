@@ -36,12 +36,16 @@ function isolatedEnv(dir: string): NodeJS.ProcessEnv {
     };
 }
 
-async function run(files: Record<string, string>, args: string[], options: { cwd?: string } = {}) {
+async function run(
+    files: Record<string, string>,
+    args: string[],
+    options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
+) {
     return withTempDir(async (dir) => {
         await writeFiles(dir, files);
         const result = await runCliBuilt(args, {
             cwd: path.join(dir, options.cwd ?? ''),
-            env: isolatedEnv(dir),
+            env: { ...isolatedEnv(dir), ...options.env },
         });
         return { ...result, dir };
     });
@@ -235,6 +239,36 @@ describeBuilt('--print-config and --init-config (requires `pnpm build`)', () => 
         expect(bad.exitCode).toBe(2);
         expect(bad.stderr).toBe(
             'nowline: config share-url must be an absolute https URL once {text} is replaced.\n',
+        );
+    });
+
+    it('--print-config effective ranks NOWLINE_SHARE_URL between the flag and the file', async () => {
+        const fromEnvUrl = 'https://env.example.test/open#text={text}';
+        const config = {
+            '.config/nowline.yaml': 'share-url: "https://file.example.test/open#text={text}"\n',
+        };
+        const env = { NOWLINE_SHARE_URL: fromEnvUrl };
+        const fromEnv = await run(config, ['--print-config', 'effective'], { env });
+        expect(fromEnv.stdout).toContain(`share-url: ${fromEnvUrl}  # env NOWLINE_SHARE_URL\n`);
+        const flagged = await run(
+            config,
+            [
+                '--print-config',
+                'effective',
+                '--share-url',
+                'https://flag.example.test/o#text={text}',
+            ],
+            { env },
+        );
+        expect(flagged.stdout).toContain(
+            'share-url: https://flag.example.test/o#text={text}  # flag --share-url\n',
+        );
+        const bad = await run(config, ['--print-config', 'effective'], {
+            env: { NOWLINE_SHARE_URL: 'http://x.test/#text={text}' },
+        });
+        expect(bad.exitCode).toBe(2);
+        expect(bad.stderr).toBe(
+            'nowline: NOWLINE_SHARE_URL must be an absolute https URL once {text} is replaced.\n',
         );
     });
 
