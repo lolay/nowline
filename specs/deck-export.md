@@ -1,6 +1,6 @@
 # Deck export
 
-Status: check-in, 2026-12-19 UTC. PRs 1 to 6 merged; every step done. C11 answered (fix, a new PR). Next: C12 and C13, then the new step, then the closing PR. Owner: needed, 2 items to walk.
+Status: check-in, 2026-12-19 UTC. PRs 1 to 6 merged; every step done. C11 fix (a new PR), C12 deferred. Next: C13, then the new step, then the closing PR. Owner: needed, 1 item to walk.
 Run branch: `run/deck-export`
 Root: session_01U87if65YtyPYfLK4uctH84 https://claude.ai/code/session_01U87if65YtyPYfLK4uctH84
 Handle: avocet
@@ -157,8 +157,8 @@ Note: b; fix it now in a new PR in this run (applied after the walk)
 ### C12 PR 3's "makes a png transparent" test timed out once on CI
 Kind: fix
 Rec: (a) deferred: one 5.1 s run against its 5,000 ms limit on Node 22, green on rerun; revisit if it fails again (b) fix now: raise that test's timeout in a new `[fast]` step and PR, about $3
-Outcome: open
-Note:
+Outcome: deferred: one 5.1 s run against a 5,000 ms limit, green on rerun; revisit when it fails again
+Note: a
 
 ### C13 A project `page-break:` with `pdf pages: 1` errors on every pdf export (D9)
 Kind: decision
