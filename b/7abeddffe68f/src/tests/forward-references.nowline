@@ -1,0 +1,31 @@
+nowline v1
+
+// Fixture for forward references: an after: or before: naming work that is
+// declared in a later swimlane, or in a later track of the same parallel.
+// Lane order is presentation, so layout honours them as if the lanes were
+// declared the other way round (specs/dsl.md "Dependencies and Anchoring").
+//
+// What to look for when rendering this:
+//   - "Integrate" starts the week "Partner API" ends (Mar 16), not right
+//     after "Prototype", and its arrow from "Partner API" runs forward in
+//     time, never back to an earlier column.
+//   - "Docs" (first parallel track) starts when "SDK" (second track) ends.
+//   - "Kickoff deck" (first lane) ends two weeks past "Contract"'s start:
+//     its red overflow tail runs from "Contract"'s left edge (Mar 16) to
+//     the deck's end.
+
+roadmap forward "Forward references" start:2026-01-05 scale:1w calendar:full
+
+swimlane gtm "Go-to-market"
+  item deck "Kickoff deck" duration:12w before:contract
+
+swimlane data "Data"
+  item prototype "Prototype" duration:2w
+  item integrate "Integrate" duration:2w after:partner-api
+  parallel release
+    item docs "Docs" duration:1w after:sdk
+    item sdk "SDK" duration:3w
+
+swimlane partner "Partner"
+  item partner-api "Partner API" duration:10w
+  item contract "Contract" duration:2w

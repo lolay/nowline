@@ -1,0 +1,57 @@
+nowline v1
+
+// Fixture for footnote superscripts on group and parallel headers: each
+// sits at the right end of the container's title row, with a `before:`
+// glyph one gap to its left, and the pair never slides onto the title.
+// Each scenario lives in its own swimlane.
+//
+// See specs/rendering.md "Parallel and Group Rendering" and "Inline-date glyph".
+
+config
+
+style unbracketed
+  bracket: none
+
+roadmap r "Container footnotes" start:2026-01-05 length:14w
+
+swimlane group-lane "Group, one footnote"
+
+  // The issue's repro: one superscript at the right end of the title row.
+  group research "Research"
+    item a "Spike A" duration:2w
+    item b "Spike B" duration:2w
+  item c "Other item" duration:2w
+
+swimlane before-lane "Group, before: glyph and two footnotes"
+
+  // The glyph moves one gap left of the two superscripts.
+  group discovery "Discovery" before:2026-03-02
+    item d "Interviews" duration:2w
+    item e "Synthesis" duration:2w
+
+swimlane parallel-lane "Parallel, both glyphs and a footnote"
+
+  parallel launch "Launch" after:2026-01-12 before:2026-02-23
+    item f "Web" duration:3w
+    item g "Mobile" duration:2w
+
+swimlane narrow-lane "Narrow parallel, long title"
+
+  // The title runs past the 2w box, so the glyph and superscript sit past
+  // it, beyond the bracket's end; the next item drops a row to clear them.
+  parallel rollout "Regional rollout waves" before:2026-02-02
+    item h "EU" duration:2w
+    item h2 "US" duration:1w
+  item i "Next" duration:2w
+
+swimlane bare-lane "Unbracketed group titled by its id"
+
+  group spikes style:unbracketed
+    item j "Spike" duration:2w
+
+footnote staffing "Waiting on staffing" on:research
+footnote item-note "Item note" on:c
+footnote vendor "Vendor dependency" on:[discovery, launch]
+footnote budget "Budget pending" on:discovery
+footnote regions "Region list not final" on:rollout
+footnote bare "Untitled container" on:spikes

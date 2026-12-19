@@ -1,0 +1,21 @@
+nowline v1
+
+// Fixture for `link:` beyond items: on the roadmap line, a swimlane and a
+// footnote. Each draws the item's link tile beside its title, inside an
+// <a href>; `--no-links` drops the tile and the anchor. Unlinked
+// neighbours sit beside each for comparison.
+//
+// See specs/rendering.md "Link icons".
+
+roadmap links "Entity links" start:2026-01-05 length:10w author:"Platform team" link:https://example.com/roadmap
+
+swimlane linked "Linked lane" link:https://github.com/acme/platform
+  item a "Auth" duration:2w link:https://linear.app/acme/issue/A-1
+  item b "API" duration:3w
+
+swimlane plain "Plain lane"
+  item c "Docs" duration:2w
+
+footnote linked-note "Vendor contract" on:a link:https://example.com/contract
+  description "Signed copy lives in the legal drive."
+footnote plain-note "Staffing" on:c

@@ -1,0 +1,37 @@
+nowline v1
+
+// One axis: a dependency from the first lane to the last crosses a page break; each page draws its end of the arrow.
+// Paged export fixture (specs/paged-export.md D6): render with
+// `-f pdf --pages auto` or `-f pptx` to see the pages; the SVG is one page.
+
+roadmap paged-arrow "Paged: arrow across a break" start:2026-01-05 scale:1w
+
+anchor kickoff date:2026-01-05
+
+swimlane upstream "Upstream"
+  item upstream-1 "Upstream 1" duration:2w after:kickoff
+  item upstream-2 "Upstream 2" duration:2w after:kickoff
+  item upstream-3 "Upstream 3" duration:2w after:kickoff
+  item upstream-4 "Upstream 4" duration:2w after:kickoff
+  item upstream-5 "Upstream 5" duration:2w after:kickoff
+  item upstream-6 "Upstream 6" duration:2w after:kickoff
+  item upstream-7 "Upstream 7" duration:2w after:kickoff
+
+swimlane midstream "Midstream"
+  item midstream-1 "Midstream 1" duration:2w after:kickoff
+  item midstream-2 "Midstream 2" duration:2w after:kickoff
+  item midstream-3 "Midstream 3" duration:2w after:kickoff
+  item midstream-4 "Midstream 4" duration:2w after:kickoff
+  item midstream-5 "Midstream 5" duration:2w after:kickoff
+  item midstream-6 "Midstream 6" duration:2w after:kickoff
+  item midstream-7 "Midstream 7" duration:2w after:kickoff
+
+swimlane downstream "Downstream"
+  item downstream-1 "Downstream 1" duration:2w after:kickoff
+  item downstream-2 "Downstream 2" duration:2w after:kickoff
+  item downstream-3 "Downstream 3" duration:2w after:kickoff
+  item downstream-4 "Downstream 4" duration:2w after:kickoff
+  item downstream-5 "Downstream 5" duration:2w after:kickoff
+  item downstream-6 "Downstream 6" duration:2w after:kickoff
+  item downstream-7 "Downstream 7" duration:2w after:upstream-1
+

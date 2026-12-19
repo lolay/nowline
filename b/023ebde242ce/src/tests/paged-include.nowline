@@ -1,0 +1,15 @@
+nowline v1
+
+// One axis: an isolated include region taller than a page, packed and broken
+// like a lane. Paged export fixture (specs/paged-export.md D6): render with
+// `-f pdf --pages auto` or `-f pptx`; the SVG is one page.
+
+include "./paged-include-child.nowline" roadmap:isolate
+
+roadmap paged-include "Paged: include" start:2026-01-05 scale:1w
+
+anchor kickoff date:2026-01-05
+
+swimlane core "Core"
+  item core-api "Core API" duration:3w after:kickoff
+  item core-sdk "Core SDK" duration:2w after:core-api

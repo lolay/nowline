@@ -1,0 +1,56 @@
+nowline v1
+
+// style: on the vocabulary and the markers. Sam and Core take owner-ink
+// (purple, bold) in the meta line and on the lane tab; the M size token
+// takes size-ink (orange, italic); on-hold tints API's bar, border and dot
+// from hold; Kickoff and GA take their style's diamond, label and cut line;
+// the Vendor footnote's number is purple on API and in the panel.
+
+config
+
+style owner-ink
+  text: purple
+  weight: bold
+
+style size-ink
+  text: orange
+  italic: true
+
+style hold
+  bg: #fef3c7
+  fg: #b45309
+  text: #78350f
+
+style gate
+  bg: orange
+  fg: orange
+  text: orange
+  weight: bold
+
+style launch
+  bg: green
+  fg: green
+  text: green
+
+style vendor-note
+  fg: purple
+  text: purple
+  italic: true
+
+roadmap vocab "Styled vocabulary" start:2026-01-05 scale:1w length:10w
+
+person sam "Sam" style:owner-ink
+team core "Core" style:owner-ink
+size med "M" effort:1w style:size-ink
+status on-hold "On hold" style:hold
+
+anchor kickoff "Kickoff" date:2026-01-05 style:gate
+milestone ga "GA" date:2026-02-16 style:launch
+
+swimlane build "Build" owner:core
+  item api "API" size:med owner:sam status:on-hold
+  item ui "UI" size:med owner:sam after:api
+  item docs "Docs" duration:1w status:in-progress remaining:50%
+
+footnote "Vendor" on:api style:vendor-note
+  description "Waiting on the vendor contract."
