@@ -172,6 +172,16 @@ State: done `fea90f0`, PR 6. Deck section in the export-pptx README, a `specs/pp
 In `packages/export-pptx/README.md`: fix the stale lines (it says the export is one slide, and that shadows, arrowheads, dashes, hatching, hyperlinks, icons and logos arrive later), and add about four lines under "Slide size" for a deck: `--page-size google` (or `widescreen` for PowerPoint) with `--margin title-only` and `--background none`; an empty roadmap title to leave out the header card; `--page-break` for chosen lanes; an explicit 3-value `--margin` for a tighter fit than `title-only`; import with Slides' File > Import slides or open the .pptx from Drive (the reporter found that paste from PowerPoint or Keynote lands as one image; say it's their report). In `plugins/nowline/skills/roadmap/SKILL.md` § 4, one sentence: for a deck, `export_roadmap` with `pageSize: "google"` or `"widescreen"`, `margin: "title-only"`, `background: "none"`, and `pageBreak` for chosen lanes (PR 4 left the skill without it); `packages/mcp/src/generated/skills.ts` is gitignored and regenerates at build. Also name `--page-break` in `specs/pptx-export.md` and in the export-pptx README's option list (PR 4 added neither). No changelog fragment (docs only; `no-changelog` label).
 Checks: `make pre-push` green; every flag the text names exists in `nowline --help`.
 
+### ✅ m7 - `NL.I1009` says the right thing (done)
+
+Added at C11: PR 5's review found the fallback notice wrong in two ways.
+
+#### ✅ s1 - [exec] Fix the fallback notice's pages and wording (done)
+State: done `e24b460`, PR 7. Paged notice names the re-packed pages ("pages 2 and 7" where it said "pages 2 and 5"); one swimlane wording for both header positions; no render moved.
+
+The paged `NL.I1009` lists page numbers from `paginate`'s pass before the re-pack (`packages/layout/src/paginate.ts`, the notices `planPagedExport` prefixes with `pptx: ` or `pdf: `); report the pages of the pass that draws, so the numbers match the slides. The swimlane form says "under the last swimlane's tab", which reads wrong under `header-position: above`, where the tab isn't beside the lane; word it for both header positions (en and fr in core's messages, the same code), and keep the C1 wording otherwise. Docs: wherever the wording is quoted (`specs/dsl.md`, `specs/rendering.md`, `packages/cli/man/nowline.5` and its French page). Changelog: `.changelog/fix-attribution-notice.txt` (`fixed`).
+Checks: a paginate test whose re-pack moves the last lane, asserting the notice names the drawn page; a test for the swimlane notice under `header-position: above`; `make pre-push` green.
+
 ## Decision log
 
 - **D2, reversible: m1.s1's CLI check pins `--now` and asserts one `pptx:` line with the count that date gives.** The spec says `tests/paged-tall.nowline` at google title-only names 3 slides; that holds only with today's date (a width-limited split, labels at 3.1 pt); with `--now 2026-02-09` it is 13. The point of the check is one notice, not the number. Undo: assert 3 with today's date (a test that changes as the calendar moves). PR 1.
@@ -260,3 +270,9 @@ Kind: decision
 Rec: (a) keep it: the two settings contradict each other, and the error names both, so the user fixes one line once (b) soften it: ignore a config-only `page-break` when pages is 1, as D9 already does when pages is unset; a new `[fast]` step and PR
 Outcome: decided: (a) keep the error
 Note: a; D9 confirmed
+
+### C14 Merge PR 7: `NL.I1009`'s pages and wording
+Kind: merge
+Rec: (a) merge [#473](https://github.com/lolay/nowline/pull/473) (`[check]`, one commit; CI 41 green on `e24b460` with the determinism, embed-size and MCP harness gates, mergeable clean; no snapshot or hash moved; /code-review medium, 3 nits declined; the new wording and the page mapping are Decisions to confirm in its body, logged as D13) (b) send it back with a change
+Outcome: decided: merge
+Note: merged on GitHub as `b7af4e8`, 2026-12-20 08:12 UTC
