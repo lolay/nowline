@@ -22,7 +22,7 @@ swimlane a "A"
   item one "One" duration:2w
 `;
 
-const SWIMLANE_NOTICE = `attribution-position: swimlane has no room under the last swimlane's tab; the "Powered by nowline" mark draws at the bottom instead.`;
+const SWIMLANE_NOTICE = `attribution-position: swimlane has no room in the last swimlane; the "Powered by nowline" mark draws at the bottom instead.`;
 
 const host = createNodeHost(path.dirname(SOURCE_PATH));
 

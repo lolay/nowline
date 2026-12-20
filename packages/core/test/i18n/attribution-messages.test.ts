@@ -16,7 +16,7 @@ describe('NL.I1009', () => {
 
     it('swimlane, on a single page export', () => {
         expect(en('NL.I1009', { slot: 'swimlane' })).toBe(
-            `attribution-position: swimlane has no room under the last swimlane's tab; the "Powered by nowline" mark draws at the bottom instead.`,
+            `attribution-position: swimlane has no room in the last swimlane; the "Powered by nowline" mark draws at the bottom instead.`,
         );
     });
 
