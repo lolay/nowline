@@ -1,3 +1,0 @@
-```release-note:added
-`nowline.export.pageBreak` lists the swimlanes that each start a new page or slide of a PDF or PowerPoint export (`--page-break` for an external CLI). A PDF needs `nowline.export.pdf.pages` set to `auto`, and an id the roadmap does not have is an export error that lists the swimlane ids.
-```

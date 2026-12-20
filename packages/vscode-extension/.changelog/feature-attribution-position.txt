@@ -1,3 +1,0 @@
-```release-note:added
-Syntax highlighting for the `attribution-position` style key and its values (`auto`, `swimlane`, `header`, `bottom`).
-```

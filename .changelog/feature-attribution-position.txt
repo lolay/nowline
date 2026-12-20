@@ -1,7 +1,0 @@
-```release-note:added
-`attribution-position: auto | swimlane | header | bottom`, a roadmap-only style key (`default roadmap attribution-position:header`, default `auto`), chooses where the "Powered by nowline" mark draws in every format. `swimlane` puts it at the bottom of the lane-label column under the last swimlane's tab (on a paged export, each page's last lane); `header` puts it at the bottom-right of the header card, which grows one row when its text leaves no room; `bottom` is the band under the content. An explicit `swimlane` or `header` with no room draws at the bottom and says so (`NL.I1009`, an info notice). There is no `none`.
-```
-
-```release-note:changed
-The "Powered by nowline" mark moved from a band under the content to the bottom of the lane-label column, so every render is 23.44 px shorter and a paged export fits more on each page (a split can lose a slide or page). `auto` takes the first slot with room (swimlane, then header, then the old bottom band); set `default roadmap attribution-position:bottom` to keep the old placement. An empty-title roadmap whose lane tabs are narrower than the mark keeps the bottom band.
-```

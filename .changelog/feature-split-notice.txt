@@ -1,3 +1,0 @@
-```release-note:changed
-A paged export that splits (every pptx split, and PDF with `--pages auto`) now prints one notice with the page count and the `--min-text-size` that keeps one page, such as `pptx: split into 2 slides to keep labels at 8 pt; --min-text-size 5 keeps one slide`. A split that is also limited by the roadmap's width says so in that same line instead of a second one. With `--split`, one notice counts every page.
-```

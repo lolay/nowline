@@ -1,3 +1,0 @@
-```release-note:added
-`--background none` (config `background`, MCP `background`, the Action's `background` input) leaves the canvas background out of an svg, png or pptx export, so an svg or png comes out transparent and a PowerPoint slide shows the background of the deck it is imported into. The default, `theme`, is unchanged; pdf and html keep their page color and refuse an explicit `none`.
-```

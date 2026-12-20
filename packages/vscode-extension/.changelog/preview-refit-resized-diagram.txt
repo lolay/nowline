@@ -1,3 +1,0 @@
-```release-note:changed
-The preview stays fitted (page or width) as an edit changes the diagram's size, until you zoom or pan by hand, the same way it already re-fits when the panel is resized.
-```

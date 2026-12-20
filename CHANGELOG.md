@@ -4,6 +4,41 @@ All notable changes to Nowline are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Packages in this monorepo share a single version and ship together. Don't edit this file in a PR: add a fragment to [`.changelog/`](./.changelog/README.md), and the release cut folds every pending fragment into a new `## [X.Y.Z]` section (see [`specs/releasing.md`](./specs/releasing.md#changelog-workflow)). The `## [Unreleased]` section below predates fragments; the next release folds it in and drops the heading.
 
+## [0.16.3] - 2026-12-20
+
+### Added
+
+- `--background none` (config `background`, MCP `background`, the Action's `background` input) leaves the canvas background out of an svg, png or pptx export, so an svg or png comes out transparent and a PowerPoint slide shows the background of the deck it is imported into. The default, `theme`, is unchanged; pdf and html keep their page color and refuse an explicit `none`.
+- `--page-break <id>[,<id>...]` (config key `page-break`, the `pageBreak` argument of the MCP `export_roadmap` tool, the `page-break` input of the GitHub Action) names the swimlanes that each start a new page or slide of a pdf or pptx render. `--page-break -` clears a config value, and `get_capabilities` lists `pageBreakFormats`. A pdf needs `--pages auto`, the page size must be fixed, not `content`, and an id the roadmap does not have is an error that lists the swimlane ids.
+- `attribution-position: auto | swimlane | header | bottom`, a roadmap-only style key (`default roadmap attribution-position:header`, default `auto`), chooses where the "Powered by nowline" mark draws in every format. `swimlane` puts it at the bottom of the lane-label column under the last swimlane's tab (on a paged export, each page's last lane); `header` puts it at the bottom-right of the header card, which grows one row when its text leaves no room; `bottom` is the band under the content. An explicit `swimlane` or `header` with no room draws at the bottom and says so (`NL.I1009`, an info notice). There is no `none`.
+- `nowline --mcp` and `npx @nowline/mcp` read `NOWLINE_SHARE_URL` as the share URL: it ranks below `--share-url` and above any config file's `share-url`, is checked the same way, and `nowline --print-config effective` shows it as `# env NOWLINE_SHARE_URL`. A project's `.config/nowline*.yaml` can still point its links at its own app (the first file found wins, as for the render keys); the flag or the variable overrides it.
+
+### Changed
+
+- A paged export that splits (every pptx split, and PDF with `--pages auto`) now prints one notice with the page count and the `--min-text-size` that keeps one page, such as `pptx: split into 2 slides to keep labels at 8 pt; --min-text-size 5 keeps one slide`. A split that is also limited by the roadmap's width says so in that same line instead of a second one. With `--split`, one notice counts every page.
+- A roadmap titled with an empty string (`roadmap id ""`) and no `author:`, `owner:`, `link:`, `logo:` or `icon:` draws no header card: the lane-label column narrows to the lane tabs, and `header-position:above` loses its 72 px band. A missing title still shows the id.
+- The "Powered by nowline" mark moved from a band under the content to the bottom of the lane-label column, so every render is 23.44 px shorter and a paged export fits more on each page (a split can lose a slide or page). `auto` takes the first slot with room (swimlane, then header, then the old bottom band); set `default roadmap attribution-position:bottom` to keep the old placement. An empty-title roadmap whose lane tabs are narrower than the mark keeps the bottom band.
+- PNG export of a roadmap with many items is several times faster. Item, anchor, milestone and footnote shadows are drawn as a few offset copies of the shape instead of an SVG filter, so the SVG carries no `<filter>` and the look is the same. The PowerPoint export keeps its shadows, and the PDF export now draws them too (it left them out before).
+
+### Deprecated
+
+- `shadow:soft` still parses, but draws as `subtle` and warns `NL.W0712`. Write `shadow:subtle`.
+
+### Fixed
+
+- A raw style key on an entity line that Rule 20 ignores (NL.E0804, a warning) no longer also fails the run over its value: `item a border:wavy`, `item a bg:nope` and `milestone m hide:bogus` now give the warning alone and exit 0, in the root file and in included files. A bad value in a `style` block or on a `default` line is still an error.
+- A font that cannot be loaded (a missing `--font-sans` or `--font-mono` path, `NOWLINE_FONT_SANS` or `NOWLINE_FONT_MONO`, or `font-sans` or `font-mono` in the config file) now exits 2 with a one-line error naming where the value came from, instead of a stack trace.
+- The MCP `fix-diagnostics` and `convert-to-nowline` prompts and the condensed reference told the model to call tools named `validate`, `reference` and `examples`; they now name `validate_roadmap`, `get_reference` and `get_examples`.
+- The PDF `--min-text-size` floor notice no longer blames the roadmap's width when the floor is above the 10 pt PDF label size and the roadmap fits at that size.
+- The in-chat MCP preview now follows the config file: when the tool result differs from the arguments the preview first drew from in the theme, width, now-line, non-working display or window, it redraws with the result's values, where before only a changed source, `from` or `until` did.
+- pptx export percent-encodes a `link:` URL that holds a space, `|`, `{` or non-ASCII text (such as a Jira `?jql=` search), so PowerPoint no longer offers to repair the deck and drop the link. A valid URL is written unchanged.
+- The preview keeps a diagram fitted when it changes size, as long as you haven't zoomed or panned by hand. Before, only the first diagram was fitted, so a host that showed a placeholder before the real document (such as a share link) kept the placeholder's zoom.
+- The MCP preview's Download draws what the preview drew: it skips `include` directives in both modes, instead of resolving them against the server's root (a different roadmap, or an error) or refusing them in hosted mode. When an export fails, the note beside Download shows the error's message, not the JSON it came in.
+- A share URL is checked as written: a value with leading or trailing whitespace, a backslash, no host, or a scheme a URL parser would tidy (`https:x`) is refused instead of being put into every link. `npx @nowline/mcp` accepts `--share-url=<url>`, `--root=<path>` and `--port=<n>` as well as the space-separated forms; it used to ignore the `=` forms, which served production links and left the file tools on the working directory.
+- The in-chat MCP preview sizes a roadmap with errors at its modest pre-paint height instead of a full-width square taken from a hidden menu icon, and a fullscreen preview with no host dimensions follows a window that changes height.
+- PNG export reads the 2.4 MB `resvg.wasm` once per process, not once per PNG. The MCP server's `instructions` name the Mermaid and MS Project downloads `.md` and `.xml`, as the files are.
+- The `NL.I1009` notice for an explicit `attribution-position:swimlane` that had no room now names the pages of the export that draws, so a paged export's numbers match its slides (they came from the pass before the re-pack). Its text no longer says "under the last swimlane's tab", which was wrong with `header-position: above`: it reads "swimlane has no room in the last swimlane" (en and fr).
+
 ## [0.16.2] - 2026-12-18
 
 ### Added

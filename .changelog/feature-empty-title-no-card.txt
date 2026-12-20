@@ -1,3 +1,0 @@
-```release-note:changed
-A roadmap titled with an empty string (`roadmap id ""`) and no `author:`, `owner:`, `link:`, `logo:` or `icon:` draws no header card: the lane-label column narrows to the lane tabs, and `header-position:above` loses its 72 px band. A missing title still shows the id.
-```

@@ -1,3 +1,0 @@
-```release-note:fixed
-The MCP `fix-diagnostics` and `convert-to-nowline` prompts and the condensed reference told the model to call tools named `validate`, `reference` and `examples`; they now name `validate_roadmap`, `get_reference` and `get_examples`.
-```

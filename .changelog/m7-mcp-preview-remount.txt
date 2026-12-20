@@ -1,3 +1,0 @@
-```release-note:fixed
-The in-chat MCP preview now follows the config file: when the tool result differs from the arguments the preview first drew from in the theme, width, now-line, non-working display or window, it redraws with the result's values, where before only a changed source, `from` or `until` did.
-```

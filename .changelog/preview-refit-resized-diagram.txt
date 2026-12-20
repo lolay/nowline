@@ -1,3 +1,0 @@
-```release-note:fixed
-The preview keeps a diagram fitted when it changes size, as long as you haven't zoomed or panned by hand. Before, only the first diagram was fitted, so a host that showed a placeholder before the real document (such as a share link) kept the placeholder's zoom.
-```

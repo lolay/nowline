@@ -1,3 +1,0 @@
-```release-note:fixed
-A bad export option in the config file or a `nowline.export.*` setting is now reported only by an export that reads it, and once per config file version. A bad `pptx: margin` is silent on Save SVG, Save PNG and Copy SVG and shows once on a PowerPoint export; a bad `split` shows on PDF and PowerPoint only. The same warning no longer repeats on every save or copy.
-```

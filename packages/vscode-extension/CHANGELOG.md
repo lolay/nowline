@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.16.3] - 2026-12-20
+
+### Added
+
+- `nowline.export.background` (`theme` or `none`) leaves the canvas background out of an SVG, PNG or PowerPoint export, so a slide shows the background of the deck it is imported into. Left unset, Export follows the config file's `background:` key. The live preview still draws the page color.
+- `nowline.export.pageBreak` lists the swimlanes that each start a new page or slide of a PDF or PowerPoint export (`--page-break` for an external CLI). A PDF needs `nowline.export.pdf.pages` set to `auto`, and an id the roadmap does not have is an export error that lists the swimlane ids.
+- Syntax highlighting for the `attribution-position` style key and its values (`auto`, `swimlane`, `header`, `bottom`).
+
+### Changed
+
+- The preview stays fitted (page or width) as an edit changes the diagram's size, until you zoom or pan by hand, the same way it already re-fits when the panel is resized.
+
+### Fixed
+
+- A bad export option in the config file or a `nowline.export.*` setting is now reported only by an export that reads it, and once per config file version. A bad `pptx: margin` is silent on Save SVG, Save PNG and Copy SVG and shows once on a PowerPoint export; a bad `split` shows on PDF and PowerPoint only. The same warning no longer repeats on every save or copy.
+
 ## [0.16.2] - 2026-12-18
 
 ### Fixed
