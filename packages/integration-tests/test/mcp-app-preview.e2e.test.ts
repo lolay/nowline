@@ -41,6 +41,7 @@ let STRIP_ACTIONS: { id: string; kind: string; href?: string }[];
 // Mirror the sizing constants in packages/mcp/src/ui/sizing.ts.
 const MIN_HEIGHT_PX = 44;
 const DEFAULT_MAX_HEIGHT_PX = 640;
+const PREPAINT_HEIGHT_PX = 360;
 
 const SOURCE = [
     'nowline v1',
@@ -112,7 +113,7 @@ interface WidgetResult {
         overflows: boolean;
     };
     /** The iframe's `document.activeElement` after `interact`: tag and `data-probe`. */
-    active: { tag: string; probe: string | null };
+    active: { tag: string; probe: string | null; frameFocused: boolean };
     displayModeRequests: string[];
     openedLinks: string[];
     /** `tools/call` requests the widget made through the host. */
@@ -320,8 +321,11 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
         ? await widgetFrame.evaluate(() => ({
               tag: document.activeElement?.tagName ?? '',
               probe: document.activeElement?.getAttribute('data-probe') ?? null,
+              // Whether the frame still holds the keyboard: a blur alone leaves it true, only
+              // handing focus to the host window (`parent.focus()`) makes it false.
+              frameFocused: document.hasFocus(),
           }))
-        : { tag: '', probe: null };
+        : { tag: '', probe: null, frameFocused: false };
     if (afterPaint) {
         await page.evaluate((change) => window.__setNowlineHostContext(change), afterPaint);
         await page.waitForTimeout(800);
@@ -343,7 +347,10 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
     const dom = frame
         ? await frame.evaluate(() => {
               const root = document.getElementById('nl-preview-root');
-              const svg = document.querySelector('#nl-preview-root svg') as SVGSVGElement | null;
+              // The diagram's own svg: the shell's hidden menu icons are svgs too.
+              const svg = document.querySelector(
+                  '#nl-preview-root .canvas > svg',
+              ) as SVGSVGElement | null;
               const vb = svg?.viewBox?.baseVal;
               return {
                   docHeight: Math.round(document.documentElement.getBoundingClientRect().height),
@@ -547,13 +554,15 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
 
     it('scrolls the More menu in a flat roadmap whose frame leaves little room under the toolbar', async () => {
         // A long axis in one lane draws wide and flat: the frame is its aspect (no menu floor).
+        // 34 weeks keeps the frame above the ~72 px where the menu has no room at all; the
+        // attribution mark no longer adds a band under the lane, so 40 weeks fell below it.
         const flat = [
             'nowline v1',
             '',
             'roadmap r "Flat" start:2026-01-05 scale:1w',
             '',
             'swimlane web "Web"',
-            '  item a "Design" duration:40w',
+            '  item a "Design" duration:34w',
         ].join('\n');
         let menu = { bottom: 0, overflowY: '', scrolls: false };
         const r = await renderWidget({
@@ -597,6 +606,49 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
         expect(r.hasSvg).toBe(true);
         expect(r.docHeight).toBe(700);
         expect(r.reportedHeights.at(-1)).toBe(700);
+    }, 60_000);
+
+    it('re-measures a fullscreen frame whose height changes alone, when the host gives no dimensions', async () => {
+        // The root's height is pinned to what the view last reported, so only a window resize
+        // says the frame it fills got taller or shorter. The shell's own re-fit on a resize also
+        // mutates the canvas today and so re-measures; the view's `resize` listener keeps this
+        // from resting on that side effect (this case cannot tell the two apart).
+        const r = await renderWidget({
+            csp: null,
+            displayMode: 'fullscreen',
+            containerDimensions: null,
+            interact: async ({ page }) => {
+                await page.evaluate(() => {
+                    (document.getElementById('f') as HTMLIFrameElement).style.height = '520px';
+                });
+                await page.waitForTimeout(500);
+            },
+        });
+        expect(r.errors, r.errors.join('\n')).toEqual([]);
+        expect(r.docHeight).toBe(520);
+        expect(r.reportedHeights.at(-1)).toBe(520);
+    }, 60_000);
+
+    it('sizes a source with errors at the pre-paint height, not from a hidden menu icon', async () => {
+        // No diagram paints, so the only svgs in the frame are the shell's hidden icons (16 px
+        // square): measuring one would make the frame a full-width square, up to the cap.
+        const invalid = SOURCE.replace('duration:3w', 'duration:nope');
+        const r = await renderWidget({
+            csp: null,
+            containerDimensions: { maxHeight: 900, maxWidth: 900 },
+            resultMeta: RESULT_META,
+            args: { source: invalid, now: '2026-07-05' },
+            leanPayload: JSON.stringify({
+                kind: 'nowline.preview',
+                source: invalid,
+                now: '2026-07-05',
+                locale: 'en-US',
+            }),
+        });
+        expect(r.errors, r.errors.join('\n')).toEqual([]);
+        expect(r.hasSvg).toBe(false);
+        expect(r.strip.shown).toBe(true);
+        expect(r.docHeight).toBe(PREPAINT_HEIGHT_PX + r.strip.height);
     }, 60_000);
 
     it('fills a fixed container height (a side pane) while inline', async () => {
@@ -966,7 +1018,10 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
                 });
                 expect(r.toolCalls).toHaveLength(1);
                 expect(r.downloads).toEqual([]);
-                expect(note).toMatch(/^Couldn't export: /);
+                // The tool's message, not the JSON envelope it travels in.
+                expect(note).toBe(
+                    `Couldn't export: after: reference "nope" does not resolve to any declared entity in this file.`,
+                );
             }, 90_000);
 
             it('opens the share link instead where the host does not save files', async () => {
@@ -1022,6 +1077,9 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
             });
             expect(r.errors, r.errors.join('\n')).toEqual([]);
             expect(r.active.tag).toBe('BODY');
+            // The blur alone leaves BODY active in a frame that still holds the keyboard
+            // ("Typing goes to <server>"); handing focus to the host is what lets go of it.
+            expect(r.active.frameFocused).toBe(false);
         }, 60_000);
 
         it('keeps the More menu open after a press on its toggle', async () => {
@@ -1062,6 +1120,7 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
             });
             expect(r.openedLinks).toHaveLength(1);
             expect(r.active.tag).toBe('BODY');
+            expect(r.active.frameFocused).toBe(false);
         }, 60_000);
 
         it('keeps focus in a text field the user is typing in', async () => {
@@ -1079,7 +1138,7 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
                     await click(ctx, '[data-probe="field"]');
                 },
             });
-            expect(r.active).toEqual({ tag: 'INPUT', probe: 'field' });
+            expect(r.active).toMatchObject({ tag: 'INPUT', probe: 'field' });
         }, 60_000);
 
         it('leaves a keyboard-focused control alone', async () => {

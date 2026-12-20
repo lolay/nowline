@@ -2,7 +2,13 @@
 // and the embedded logo that sits in the card, plus the base64 helper the logo
 // path uses.
 
-import type { PositionedHeader, PositionedLogo, PositionedRoadmap, Theme } from '@nowline/layout';
+import type {
+    BoundingBox,
+    PositionedHeader,
+    PositionedLogo,
+    PositionedRoadmap,
+    Theme,
+} from '@nowline/layout';
 import {
     ATTRIBUTION_BAR_LOGICAL_WIDTH,
     ATTRIBUTION_BAR_LOGICAL_X,
@@ -29,8 +35,10 @@ import {
 import { authoredTextAttrs, ownerGlyphMarkup } from './authored.js';
 import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import { LINK_REL, linkAnchor, linkTileMarkup } from './link-tile.js';
+import { castBoxShadow } from './primitives.js';
 import type { AssetBytes, AssetResolver, FontFamilies, RenderOptions } from './render.js';
 import { sanitizeSvg, svgIntrinsicSize } from './sanitize.js';
+import { shadowGroup, shadowSink } from './shadow.js';
 import { num, tag, textTag } from './xml.js';
 
 export function renderHeader(
@@ -40,6 +48,9 @@ export function renderHeader(
     fonts: FontFamilies,
     options: Pick<RenderOptions, 'noLinks'> = {},
 ): string {
+    // A roadmap with an empty title and nothing to put in a card has a
+    // zero-size card box (layout's `HeaderNode`): the header layer draws nothing.
+    if (h.cardBox.width === 0 && h.cardBox.height === 0) return '';
     // The layout has already sized the card to its (wrapped) text content
     // and stashed the bounds in `h.cardBox`, with `h.titleLines` /
     // `h.authorLines` ready to render line-by-line. See sizeBesideHeader
@@ -50,6 +61,14 @@ export function renderHeader(
     const cardHeight = h.cardBox.height;
     const cardFill = h.style.bg === 'none' ? palette.surface.headerBox : h.style.bg;
     const borderColor = palette.header.cardBorder;
+    // The card always carries the subtle shadow, drawn ahead of the header group.
+    const shadow = shadowSink('subtle');
+    castBoxShadow(
+        shadow,
+        { x: cardX, y: cardY, width: cardWidth, height: cardHeight, r: 6 },
+        { left: true, right: true },
+        cardFill,
+    );
     const card = tag('rect', {
         x: num(cardX),
         y: num(cardY),
@@ -60,7 +79,7 @@ export function renderHeader(
         fill: cardFill,
         stroke: borderColor,
         'stroke-width': 1,
-        filter: `url(#${idPrefix}-shadow-subtle)`,
+        'data-shadow': 'subtle',
     });
     // Title and author baselines come from `@nowline/layout`'s
     // `header-card-geometry` module so the renderer paints with the
@@ -183,25 +202,32 @@ export function renderHeader(
         );
     });
     const authorText = authorParts.join('');
-    return tag(
-        'g',
-        { 'data-layer': 'header', 'data-id': `${idPrefix}-header` },
-        card + titleText + authorText,
+    return (
+        shadowGroup(shadow) +
+        tag(
+            'g',
+            { 'data-layer': 'header', 'data-id': `${idPrefix}-header` },
+            card + titleText + authorText,
+        )
     );
 }
 
 // Paint the "Powered by nowline" attribution mark inside the
-// layout-supplied `attributionBox`. The whole mark — prefix text,
-// "now", red "l" bar, and "ine" — sits inside one <a href> so the
-// entire string is clickable. Glyph anatomy (positions, widths, scale)
-// lives in `themes/shared.ts` (`ATTRIBUTION_*`); the layout reserves a
-// box of exactly that size at canvas-bottom-right.
-export function renderAttributionMark(model: PositionedRoadmap, fonts: FontFamilies): string {
+// layout-supplied `attributionBox` (or `box`, a paged export's own for a page).
+// The whole mark — prefix text, "now", red "l" bar, and "ine" — sits inside
+// one <a href> so the entire string is clickable. Glyph anatomy (positions,
+// widths, scale) lives in `themes/shared.ts` (`ATTRIBUTION_*`); the layout
+// chose the slot (`attribution-position`) and reserved a box of exactly that size.
+export function renderAttributionMark(
+    model: PositionedRoadmap,
+    fonts: FontFamilies,
+    box: BoundingBox = model.header.attributionBox,
+): string {
     const muted = model.palette.attribution.mark;
     const accent = model.palette.attribution.link;
     if (model.swimlanes.length === 0) return '';
-    const tx = model.header.attributionBox.x;
-    const ty = model.header.attributionBox.y;
+    const tx = box.x;
+    const ty = box.y;
     // Both texts share the wordmark's baseline (y = wordmark font size)
     // so the smaller "Powered by" sits visually above the wordmark's
     // baseline without bumping the bar's bottom up.

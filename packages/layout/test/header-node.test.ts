@@ -57,8 +57,10 @@ async function measureAndLayout(
 ): Promise<{ node: HeaderNode; measured: MeasuredHeader; model: PositionedRoadmap }> {
     const { file, resolved } = await parseAndResolve(src);
     const node = headerNodeFor(file, resolved, logo);
-    const measured = node.measure();
     const model = layoutRoadmap(file, resolved, { today: TODAY, logo });
+    // The card carries the attribution mark when the layout chose the `header`
+    // slot (above mode under `auto`): measure it the way the layout did.
+    const measured = node.measure(0, model.attribution.slot === 'header');
     return { node, measured, model };
 }
 
@@ -219,4 +221,106 @@ describe('HeaderNode.place — above', () => {
             expect(placed).toEqual(headerParts(model));
         });
     }
+});
+
+// An authored empty title with nothing for a card to hold draws no card
+// (specs/rendering.md § Roadmap Header); a missing title still shows the id.
+describe('HeaderNode — an empty roadmap title', () => {
+    function emptyDsl(roadmapProps = '', config = '', title = '""', body = ''): string {
+        return `nowline v1
+${config ? `\nconfig\n\n${config}\n` : ''}
+roadmap r ${title} ${roadmapProps} start:2026-01-05
+${body}
+swimlane a "Alpha"
+  item x "Build" duration:2w
+`;
+    }
+
+    async function lay(src: string, logo?: LogoDimensions): Promise<PositionedRoadmap> {
+        const { file, resolved } = await parseAndResolve(src);
+        return layoutRoadmap(file, resolved, { today: TODAY, logo });
+    }
+
+    const NO_CARD = { x: 0, y: 0, width: 0, height: 0 };
+    const widestTabRightX = (model: PositionedRoadmap): number =>
+        Math.max(...model.swimlanes.map((lane) => lane.tab?.rightX ?? 0));
+
+    it('draws no card and sizes the beside column by the lane tabs', async (): Promise<void> => {
+        const model = await lay(emptyDsl());
+        expect(model.header.cardBox).toEqual(NO_CARD);
+        expect(model.header.titleLines).toEqual([]);
+        // The column is the widest tab plus the tab's own 10 px inset, well
+        // under the card's 120 px minimum.
+        expect(model.header.box.width).toBe(widestTabRightX(model) + 10);
+        expect(model.header.box.width).toBeLessThan(120);
+        expect(model.timeline.box.x).toBe(model.header.box.width + GUTTER_PX);
+        expect(model.timeline.box.y).toBe(8);
+    });
+
+    it('widens the beside column to a lane tab with an owner and a capacity badge', async (): Promise<void> => {
+        const src = `nowline v1
+
+roadmap r "" start:2026-01-05
+
+team platform-team "Platform Engineering Team"
+
+swimlane a "A much longer lane title" owner:platform-team capacity:5
+  item x "Build" duration:2w
+`;
+        const model = await lay(src);
+        const tabRightX = widestTabRightX(model);
+        expect(tabRightX).toBeGreaterThan(200);
+        expect(model.header.box.width).toBe(tabRightX + 10);
+    });
+
+    it('takes the widest tab of several lanes', async (): Promise<void> => {
+        const src = `nowline v1
+
+roadmap r "" start:2026-01-05
+
+swimlane a "A"
+  item x "Build" duration:2w
+
+swimlane b "A considerably longer lane title"
+  item y "Ship" duration:2w
+`;
+        const model = await lay(src);
+        const [a, b] = model.swimlanes;
+        expect(b.tab?.rightX).toBeGreaterThan(a.tab?.rightX ?? 0);
+        expect(model.header.box.width).toBe((b.tab?.rightX ?? 0) + 10);
+    });
+
+    it('drops the 72 px band above, so the chart starts at the canvas top gap', async (): Promise<void> => {
+        const model = await lay(emptyDsl('', ABOVE));
+        expect(model.header.position).toBe('above');
+        expect(model.header.box.height).toBe(0);
+        expect(model.header.cardBox).toEqual(NO_CARD);
+        expect(model.timeline.box.x).toBe(GUTTER_PX);
+        expect(model.timeline.box.y).toBe(8);
+    });
+
+    for (const position of ['beside', 'above']) {
+        it(`still draws the card for an author (${position})`, async (): Promise<void> => {
+            const config = `default roadmap header-position:${position}`;
+            const model = await lay(emptyDsl('author:"Acme"', config));
+            expect(model.header.position).toBe(position);
+            expect(model.header.cardBox.width).toBeGreaterThan(0);
+            expect(model.header.cardBox.height).toBeGreaterThan(0);
+            if (position === 'beside') expect(model.header.box.width).toBeGreaterThanOrEqual(120);
+            else expect(model.header.box.height).toBe(HEADER_ABOVE_HEIGHT_PX);
+        });
+    }
+
+    it('still draws the card for a logo', async (): Promise<void> => {
+        const model = await lay(emptyDsl('logo:"./acme.svg"'), LOGO);
+        expect(model.header.cardBox.width).toBeGreaterThan(0);
+        expect(model.header.logo).toBeDefined();
+    });
+
+    it('still falls back to the id for a missing title', async (): Promise<void> => {
+        const model = await lay(emptyDsl('', '', ''));
+        expect(model.header.titleLines).toEqual(['r']);
+        expect(model.header.cardBox.width).toBeGreaterThan(0);
+        expect(model.header.box.width).toBeGreaterThanOrEqual(120);
+    });
 });

@@ -109,6 +109,26 @@ export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
         flag: '--split',
     },
     {
+        key: 'page-break',
+        section: 'Output',
+        description:
+            'Start a new page or slide at each of these swimlanes, by id: the roadmap packs as usual, but each listed lane begins a page. Read only for pdf and pptx, so a project can set it and still render svg. A pdf needs pages: auto in its pdf: block, and a fixed page size is needed, not content. A swimlane inside an isolated include counts by its own id. The first lane on the roadmap is allowed and changes nothing. --page-break - clears it.',
+        values: ['a list of swimlane ids, or one comma-separated string'],
+        default: 'pages break only where the text needs it',
+        sample: '[docs, support]',
+        flag: '--page-break',
+    },
+    {
+        key: 'background',
+        section: 'Output',
+        description:
+            "The canvas background. theme paints the theme's page color. none leaves it out, so svg and png come out transparent and pptx writes no slide background and the deck's own shows through; everything else keeps its theme colors. none applies to svg, png and pptx, and the other formats ignore the key. --background theme overrides a config none.",
+        values: ['theme (the theme page color)', 'none (no background)'],
+        default: 'theme',
+        sample: 'theme',
+        flag: '--background',
+    },
+    {
         key: 'asset-root',
         section: 'Output',
         description:
@@ -162,7 +182,7 @@ export const CONFIG_KEY_DOCS: readonly ConfigKeyDoc[] = [
         key: 'share-url',
         section: 'MCP',
         description:
-            "Where the MCP server's share links open: the share_roadmap link and the Nowline link under the in-chat preview. A URL template: {text} stands for the encoded roadmap and appears exactly once, and the URL is absolute https once it is replaced. A hosted deployment points it at its own Free app. Read by nowline --mcp and npx @nowline/mcp, below --share-url; the hosted mode (--no-local-files) reads no config file.",
+            "Where the MCP server's share links open: the share_roadmap link and the Nowline link under the in-chat preview. A URL template: {text} stands for the encoded roadmap and appears exactly once, and the URL is absolute https once it is replaced. A hosted deployment points it at its own Free app. Read by nowline --mcp and npx @nowline/mcp, below --share-url and NOWLINE_SHARE_URL; like the render keys, the first config file found wins, so a project's file can point its links at its own app and --share-url or NOWLINE_SHARE_URL overrides it. The hosted mode (--no-local-files) reads no config file.",
         values: ['an https URL template containing {text} once'],
         default: DEFAULT_SHARE_URL,
         sample: `"${DEFAULT_SHARE_URL}"`,

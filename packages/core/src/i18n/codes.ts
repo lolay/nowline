@@ -134,6 +134,7 @@ export type MessageCode =
     | 'NL.W0709' // schedule-reference-not-target
     | 'NL.W0710' // footnote-target-not-drawn
     | 'NL.W0711' // break-reference-not-schedulable
+    | 'NL.W0712' // soft-shadow-draws-as-subtle
 
     // Waves (NL.E1100–E1199)
     | 'NL.E1100' // wave-needs-id
@@ -170,7 +171,8 @@ export type MessageCode =
     | 'NL.I1005' // lane-over-capacity
     | 'NL.I1006' // wave-empty
     | 'NL.I1007' // wave-overruns-milestone
-    | 'NL.I1008'; // pin-on-non-working-day
+    | 'NL.I1008' // pin-on-non-working-day
+    | 'NL.I1009'; // attribution-position-fallback
 
 export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.E0001',
@@ -263,6 +265,7 @@ export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.W0709',
     'NL.W0710',
     'NL.W0711',
+    'NL.W0712',
     'NL.E1100',
     'NL.E1101',
     'NL.E1102',
@@ -289,4 +292,5 @@ export const ALL_CODES: ReadonlyArray<MessageCode> = [
     'NL.I1006',
     'NL.I1007',
     'NL.I1008',
+    'NL.I1009',
 ] as const;

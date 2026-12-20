@@ -65,7 +65,12 @@ beforeAll(async () => {
 describe('styled markers', () => {
     it('fills, outlines and shadows the anchor diamond and styles its label', () => {
         const g = group(svg, 'anchor', 'k');
-        expect(g).toContain('fill="#fb8c00" filter="url(#nl-0-root-shadow-soft)"');
+        // `shadow: soft` draws as subtle: a shadow group right before the
+        // anchor's own, whose diamond names the shadow.
+        expect(svg).toMatch(
+            /<g data-layer="shadow">(<path [^>]*\/>){3}<\/g><g data-id="k" data-layer="anchor">/,
+        );
+        expect(g).toContain('data-shadow="subtle" fill="#fb8c00"');
         expect(g).toContain('stroke="#fb8c00"');
         expect(g).toMatch(/<text fill="#fb8c00"[^>]*font-style="italic"[^>]*>Kickoff/);
     });
@@ -98,7 +103,7 @@ describe('styled vocabulary', () => {
 
     it('tints the bar and colours the dot and border from the status', () => {
         const g = group(svg, 'item', 'a');
-        expect(g).toMatch(/<rect fill="#fef3c7"[^>]*stroke="#b45309"/);
+        expect(g).toMatch(/<rect [^>]*fill="#fef3c7"[^>]*stroke="#b45309"/);
         expect(g).toMatch(/<circle [^>]*fill="#b45309"/);
     });
 

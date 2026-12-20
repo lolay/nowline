@@ -228,6 +228,48 @@ export const SPLIT_SPEC: Readonly<OptionSpec<readonly Date[] | null>> = Object.f
     parse: parseSplit,
 });
 
+const PAGE_BREAK_DETAIL = 'must be swimlane ids, comma-separated';
+
+/**
+ * The swimlanes that each start a new page or slide: ids, as a flag gives them
+ * (one comma-separated string) or a config file does (a YAML list, one
+ * comma-separated string, or a single id). Duplicates are dropped, first
+ * occurrence kept. `-` is a parsed "unset" (`null`) so a flag can clear a
+ * config value; empty, and an empty list, are unset too. Whether the ids name
+ * lanes of the roadmap is the kernel's check, once includes have resolved.
+ */
+function parsePageBreak(raw: unknown): OptionParse<readonly string[] | null> {
+    if (raw === '' || raw === undefined) return { ok: true, value: undefined };
+    if (raw === '-') return { ok: true, value: null };
+    let parts: unknown[];
+    if (Array.isArray(raw)) {
+        parts = raw;
+    } else if (typeof raw === 'string') {
+        parts = raw.split(',');
+    } else {
+        parts = [raw];
+    }
+    if (parts.length === 0) return { ok: true, value: undefined };
+    const ids: string[] = [];
+    for (const part of parts) {
+        const id = typeof part === 'string' ? part.trim() : '';
+        if (id === '') return { ok: false, detail: PAGE_BREAK_DETAIL };
+        if (!ids.includes(id)) ids.push(id);
+    }
+    return { ok: true, value: ids };
+}
+
+/**
+ * How `--page-break` and the `page-break` key are read: the swimlanes that
+ * start a new page or slide (specs/paged-export.md D6). pdf and pptx only: a
+ * surface ignores the key for the other formats, and an explicit flag with one
+ * is its error. A top-level key, like `split`, not inside the `pdf:` or `pptx:` block.
+ */
+export const PAGE_BREAK_SPEC: Readonly<OptionSpec<readonly string[] | null>> = Object.freeze({
+    rcKey: 'page-break',
+    parse: parsePageBreak,
+});
+
 /** How `--orientation` and `pdf: orientation` are read. */
 export const ORIENTATION_PARSE = parseOrientation;
 /** How `--pages` and `pdf: pages` are read: `1` (a number or a string) or `auto`. */
@@ -290,6 +332,31 @@ export function minTextSizeSpec(format: PageFormat): Readonly<OptionSpec<number>
 export const LOCALE_SPEC: Readonly<OptionSpec<string>> = Object.freeze({
     rcKey: 'locale',
     parse: lenientString,
+});
+
+/** What `--background` and the `background` key take: the theme's page color, or none. */
+export const BACKGROUNDS = ['theme', 'none'] as const;
+export type Background = (typeof BACKGROUNDS)[number];
+
+function parseBackground(raw: unknown): OptionParse<Background> {
+    if (raw === '') return { ok: true, value: undefined };
+    const lower = typeof raw === 'string' ? raw.toLowerCase() : undefined;
+    const found = BACKGROUNDS.find((background) => background === lower);
+    if (found) return { ok: true, value: found };
+    return { ok: false, detail: 'must be a background', expected: BACKGROUNDS };
+}
+
+/**
+ * How `--background` and the `background` key are read: `theme` (the default)
+ * paints the canvas the theme's page color, `none` leaves it out so svg and
+ * png come out transparent and a slide shows the deck's own. The formats that
+ * take `none` are {@link BACKGROUND_FORMATS} in `background-rules.ts`; a
+ * surface ignores the key for the others, and an explicit flag with one is
+ * its error.
+ */
+export const BACKGROUND_SPEC: Readonly<OptionSpec<Background>> = Object.freeze({
+    rcKey: 'background',
+    parse: parseBackground,
 });
 
 export interface ExportOptionSpecs {

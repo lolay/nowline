@@ -64,6 +64,7 @@ function entityStyleToResolved(e: EntityStyle, theme: Theme): ResolvedStyle {
         // single-top-strip layout and keep the major-ticks-only grid.
         timelinePosition: 'top',
         minorGrid: false,
+        attributionPosition: 'auto',
         nonWorking: 'hide',
         hide: [],
     };
@@ -185,6 +186,17 @@ function applyProp(
         case 'minor-grid':
             target.minorGrid = value === 'true';
             return 'minorGrid';
+        case 'attribution-position':
+            if (
+                value === 'auto' ||
+                value === 'swimlane' ||
+                value === 'header' ||
+                value === 'bottom'
+            ) {
+                target.attributionPosition = value;
+                return 'attributionPosition';
+            }
+            return undefined;
         case 'non-working':
             if (isNonWorkingDisplay(value)) {
                 target.nonWorking = value;

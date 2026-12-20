@@ -101,6 +101,15 @@ RENDER OPTIONS
                           whole set. Needs a fixed --page-size, not content.
                           pdf and pptx only; any other format is an error.
                           Config: split. Use --split - to clear it.
+      --page-break <ids>  Start a new page or slide at each listed swimlane
+                          (comma-separated ids), so --page-break docs,support
+                          puts docs and support each at the top of a page.
+                          Everything else packs as usual; the first lane on the
+                          roadmap is allowed and changes nothing. A lane inside
+                          an isolated include counts by its own id. pdf needs
+                          --pages auto, and a fixed --page-size, not content.
+                          pdf and pptx only; any other format is an error.
+                          Config: page-break. Use --page-break - to clear it.
       --timezone <zone>   Timezone for the clock-based "today" default.
                           Only consulted when --now is omitted; ignored when --now
                           carries an explicit date or embedded ISO offset.
@@ -124,6 +133,13 @@ RENDER OPTIONS
                           'default roadmap non-working:' key; omit it to let
                           the key apply. Mermaid, MS Project, and XLSX output
                           is the same in both views.
+      --background <theme|none>
+                          The canvas background: theme (the default) paints the
+                          theme's page color, none leaves it out so svg and png
+                          come out transparent and pptx writes no slide
+                          background, and a deck's own shows through. svg, png
+                          and pptx only; none with another format is an error.
+                          Config: background.
       --asset-root <dir>  Root for logo / image assets (default: the
                           config 'asset-root' key, then the input dir).
       --include-root <dir>
@@ -213,9 +229,9 @@ MCP OPTIONS
                           arguments, every export returned inline, no Agent
                           Skill.
       --share-url <url>   --mcp: where share links open, an https URL template
-                          with {text} once for the encoded roadmap. Ranks
-                          above the config key share-url. Default
-                          https://free.nowline.io/open#text={text}.
+                          with {text} once for the encoded roadmap. Order:
+                          this flag, NOWLINE_SHARE_URL, config share-url.
+                          Default https://free.nowline.io/open#text={text}.
       --scope <s>         --mcp-install target: user (default, every
                           project) or project (config files in cwd).
       --server <s>        What --mcp-install registers: self (default, this

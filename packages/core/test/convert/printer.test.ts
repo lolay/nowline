@@ -45,6 +45,16 @@ describe('printNowlineFile: roadmap style keys', () => {
         expect(keys).toEqual(['header-position', 'timeline-position', 'minor-grid', 'non-working']);
     });
 
+    it('prints attribution-position with the roadmap style keys, ahead of non-working', async () => {
+        const out = await canonical(
+            `config\ndefault roadmap non-working:show attribution-position:header minor-grid:true\n${roadmap}`,
+        );
+        const line = out.split('\n').find((l) => l.includes('default roadmap')) ?? '';
+        const keys = [...line.matchAll(/([\w-]+):/g)].map((m) => m[1]);
+        expect(keys).toEqual(['minor-grid', 'attribution-position', 'non-working']);
+        expect(await canonical(out)).toBe(out);
+    });
+
     it('round-trips the key', async () => {
         const once = await canonical(`config\ndefault roadmap non-working:show\n${roadmap}`);
         expect(once).toContain('default roadmap non-working:show');
@@ -268,5 +278,29 @@ describe('printNowlineFile: unset keys', () => {
     it('keeps [none] bracketed', async () => {
         const out = await canonical(`${roadmap}  item x "X" duration:1w labels:[none]\n`);
         expect(out).toContain('labels:[none]');
+    });
+});
+
+describe('printNowlineFile: an empty title', () => {
+    const lane = 'swimlane s "S"\n  item x "X" duration:1w\n';
+
+    // `roadmap r ""` draws no header card, so the printer keeps the `""`.
+    it('keeps an authored empty roadmap title', async () => {
+        const out = await canonical(`roadmap r "" start:2026-01-05\n${lane}`);
+        expect(out).toContain('roadmap r "" start:2026-01-05');
+    });
+
+    // `declarationHeader` serves every keyword: an authored `""` survives on
+    // a swimlane too, where it draws a lane with no frame tab.
+    it('keeps an authored empty swimlane title', async () => {
+        const out = await canonical(
+            'roadmap r start:2026-01-05\nswimlane s ""\n  item x "X" duration:1w\n',
+        );
+        expect(out).toContain('swimlane s ""');
+    });
+
+    it('prints no title for a roadmap that has none', async () => {
+        const out = await canonical(`roadmap r start:2026-01-05\n${lane}`);
+        expect(out).toContain('roadmap r start:2026-01-05');
     });
 });

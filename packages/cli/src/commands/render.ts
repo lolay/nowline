@@ -147,7 +147,9 @@ export async function renderHandler(options: RenderHandlerOptions): Promise<void
         from: cliOptions.fromFor(format),
         until: cliOptions.untilFor(format),
         split: cliOptions.splitFor(format),
+        pageBreak: cliOptions.pageBreakFor(format),
         windowSources: cliOptions.windowSources(format),
+        background: cliOptions.backgroundFor(format),
         noLinks: args.noLinks,
         strict: args.strict,
         assetRoot: cliOptions.assetRoot,
@@ -246,8 +248,12 @@ interface ProduceArgs {
     until?: Date;
     /** `--split`, for pdf and pptx; the first day of each new piece (UTC midnight). */
     split?: readonly Date[];
+    /** `--page-break`, for pdf and pptx; the swimlane ids that each start a new page or slide. */
+    pageBreak?: readonly string[];
     /** Where each window value came from (a flag or the config file), so an error names it. */
     windowSources: WindowSources;
+    /** `none` leaves the canvas background out, for svg, png and pptx; unset draws the theme's. */
+    background?: 'none';
     noLinks: boolean;
     strict: boolean;
     assetRoot?: string;
@@ -351,12 +357,14 @@ async function produce(args: ProduceArgs): Promise<ProduceResult> {
         ...layoutInputs,
         fonts,
         noLinks: args.noLinks,
+        background: args.background,
         strict: args.strict,
         pageSize: args.pageSize,
         orientation: args.orientation,
         margin: args.margin,
         pages: args.pages,
         minTextSize: args.minTextSize,
+        pageBreak: args.pageBreak,
         pngScale: parseScale(args.scale),
         msprojStart: args.start,
         onNotice: (message) => args.log.notice(message),

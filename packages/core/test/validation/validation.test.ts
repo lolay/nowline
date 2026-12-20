@@ -417,6 +417,37 @@ swimlane s
         expect(hasError(errorMessages(r.diagnostics), /timeline-position|sideways/i)).toBe(true);
     });
 
+    it('Rule 19: attribution-position auto/swimlane/header/bottom are accepted', async () => {
+        for (const value of ['auto', 'swimlane', 'header', 'bottom']) {
+            const r = await parse(
+                `config\ndefault roadmap attribution-position:${value}\nroadmap r\nswimlane s\n  item x duration:1w\n`,
+            );
+            expect(errorMessages(r.diagnostics), value).toEqual([]);
+            expect(warningMessages(r.diagnostics), value).toEqual([]);
+        }
+    });
+
+    it('Rule 19: attribution-position has no none, and any other value is exactly one error', async () => {
+        for (const value of ['none', 'top']) {
+            const r = await parse(
+                `config\ndefault roadmap attribution-position:${value}\nroadmap r\nswimlane s\n  item x duration:1w\n`,
+            );
+            expect(errorMessages(r.diagnostics), value).toEqual([
+                `Invalid value "${value}" for "attribution-position". Allowed: auto, swimlane, header, bottom.`,
+            ]);
+        }
+    });
+
+    it('Rule 20: raw attribution-position on roadmap declaration is a warning', async () => {
+        const r = await parse(
+            `roadmap r attribution-position:header\nswimlane s\n  item x duration:1w\n`,
+        );
+        expect(
+            hasError(warningMessages(r.diagnostics), /Raw style property "attribution-position"/i),
+        ).toBe(true);
+        expect(errorMessages(r.diagnostics)).toEqual([]);
+    });
+
     it('Rule 18: minor-grid true/false are accepted', async () => {
         for (const value of ['true', 'false']) {
             const r = await parse(
@@ -1676,11 +1707,30 @@ swimlane s
         expect(hasError(errorMessages(r.diagnostics), /shadow/i)).toBe(true);
     });
 
-    it('accepts shadow:soft (canonical)', async () => {
+    it('accepts shadow:soft, which draws as subtle (NL.W0712)', async () => {
         const r = await parse(
             `config\nstyle elevated\n  shadow: soft\nroadmap r\nswimlane s\n  item x duration:1w style:elevated\n`,
         );
         expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([
+            'shadow:soft now draws as subtle: the soft shadow is gone, and the rest of the style stands. Write shadow:subtle to say so.',
+        ]);
+    });
+
+    it.each(['none', 'subtle', 'hard'])('draws no NL.W0712 for shadow:%s', async (kind) => {
+        const r = await parse(
+            `config\nstyle elevated\n  shadow: ${kind}\ndefault item shadow:${kind}\nroadmap r\nswimlane s\n  item x duration:1w style:elevated\n`,
+        );
+        expect(warningMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it('draws NL.W0712 once on a default line carrying shadow:soft', async () => {
+        const r = await parse(
+            `config\ndefault item shadow:soft\nroadmap r\nswimlane s\n  item x duration:1w\n`,
+        );
+        expect(r.diagnostics.map((d) => (d.data as { code?: string } | undefined)?.code)).toEqual([
+            'NL.W0712',
+        ]);
     });
 
     it('rejects the legacy "glyph" keyword (renamed to "symbol")', async () => {
@@ -2295,6 +2345,8 @@ describe('NL.W0703: roadmap-only style key on another default', () => {
         ['group', 'header-height:lg'],
         ['milestone', 'timeline-position:both'],
         ['swimlane', 'header-position:above'],
+        ['item', 'attribution-position:bottom'],
+        ['anchor', 'attribution-position:swimlane'],
     ])('warns on default %s %s', async (entity, prop) => {
         const key = prop.split(':')[0];
         const r = await parse(`config\ndefault ${entity} ${prop}\n${body}`);
@@ -2317,7 +2369,7 @@ describe('NL.W0703: roadmap-only style key on another default', () => {
 
     it('stays clean on default roadmap', async () => {
         const r = await parse(
-            `config\ndefault roadmap minor-grid:true non-working:show header-height:lg header-position:above timeline-position:both\n${body}`,
+            `config\ndefault roadmap minor-grid:true non-working:show header-height:lg header-position:above timeline-position:both attribution-position:swimlane\n${body}`,
         );
         expect(errorMessages(r.diagnostics)).toEqual([]);
         expect(warningMessages(r.diagnostics)).toEqual([]);
@@ -2369,7 +2421,7 @@ describe('NL.W0703: style keys a vocabulary or marker entity does not draw', () 
         ['anchor', 'corner-radius:full'],
         ['milestone', 'padding:lg'],
         ['footnote', 'bg:red'],
-        ['footnote', 'shadow:soft'],
+        ['footnote', 'shadow:hard'],
         ['anchor', 'padding:sm'],
     ])('warns on default %s %s', async (entity, prop) => {
         const key = prop.split(':')[0];
@@ -2383,7 +2435,7 @@ describe('NL.W0703: style keys a vocabulary or marker entity does not draw', () 
     it.each([
         [
             'anchor',
-            'bg:red fg:blue text:navy border:dashed icon:shield shadow:soft font:mono weight:bold italic:true',
+            'bg:red fg:blue text:navy border:dashed icon:shield shadow:hard font:mono weight:bold italic:true',
         ],
         [
             'milestone',
@@ -2408,7 +2460,7 @@ describe('NL.W0703: style keys a vocabulary or marker entity does not draw', () 
         expect(w0703(r)).toEqual([]);
     });
 
-    const loud = 'config\nstyle loud\n  bg: red\n  shadow: soft\n  text: navy\n  padding: lg\n';
+    const loud = 'config\nstyle loud\n  bg: red\n  shadow: hard\n  text: navy\n  padding: lg\n';
 
     it.each([
         ['person sam "Sam" style:loud', 'person "sam"', ['bg', 'shadow', 'padding']],

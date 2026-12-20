@@ -2,8 +2,9 @@
 // `argument` layer, and a bad value keeps MCP's own wording.
 
 import { describe, expect, it } from 'vitest';
+import type { McpConfigFile } from '../src/config-file.js';
 import { InputRequiredError } from '../src/diagnostics.js';
-import { resolveMcpOptions, resolveMcpPageOptions } from '../src/options.js';
+import { resolveMcpBackground, resolveMcpOptions, resolveMcpPageOptions } from '../src/options.js';
 
 describe('resolveMcpOptions', () => {
     it('defaults to light and keeps an omitted theme out of the preview payload', () => {
@@ -240,6 +241,50 @@ describe('resolveMcpPageOptions', () => {
         );
         expect(() => resolveMcpPageOptions('pdf', { pdf: { orientation: 'sideways' } })).toThrow(
             'Invalid pdf.orientation "sideways". Expected one of: portrait, landscape, auto.',
+        );
+    });
+});
+
+describe('resolveMcpBackground', () => {
+    const file = (background: unknown): McpConfigFile => ({
+        config: { background } as McpConfigFile['config'],
+        path: '/repo/.config/nowline.yaml',
+    });
+
+    it('is undefined unless none is asked for, by argument or by the config file', () => {
+        expect(resolveMcpBackground('svg', {})).toBeUndefined();
+        expect(resolveMcpBackground('svg', { background: 'theme' })).toBeUndefined();
+        expect(resolveMcpBackground('svg', { background: 'none' })).toBe('none');
+        expect(resolveMcpBackground('png', {}, file('none'))).toBe('none');
+        expect(resolveMcpBackground('pptx', {}, file('NONE'))).toBe('none');
+    });
+
+    it('lets the argument win over the config file', () => {
+        expect(resolveMcpBackground('svg', { background: 'theme' }, file('none'))).toBeUndefined();
+    });
+
+    it('words an explicit none with another format by the shared rule', () => {
+        for (const format of ['pdf', 'html', 'xlsx', 'json']) {
+            expect(() => resolveMcpBackground(format, { background: 'none' })).toThrow(
+                new InputRequiredError(
+                    `background none applies to svg, png and pptx, not ${format}.`,
+                ),
+            );
+        }
+        expect(resolveMcpBackground('pdf', { background: 'theme' })).toBeUndefined();
+    });
+
+    it('does not read the config key for another format, bad or not', () => {
+        expect(resolveMcpBackground('pdf', {}, file('none'))).toBeUndefined();
+        expect(resolveMcpBackground('pdf', {}, file('white'))).toBeUndefined();
+    });
+
+    it('names the key and the file for a bad config value, and the argument for a bad one', () => {
+        expect(() => resolveMcpBackground('svg', {}, file('white'))).toThrow(
+            'Invalid config background "white" in /repo/.config/nowline.yaml. Expected one of: theme, none.',
+        );
+        expect(() => resolveMcpBackground('pdf', { background: 'white' })).toThrow(
+            'Invalid background "white". Expected one of: theme, none.',
         );
     });
 });

@@ -13,6 +13,7 @@
 .Op Fl -from Ar date
 .Op Fl -until Ar date
 .Op Fl -split Ar dates
+.Op Fl -page-break Ar ids
 .Op Fl -timezone Ar zone
 .Op Ar options
 .Ar input
@@ -430,6 +431,40 @@ which cannot hold several pieces.
 Pass
 .Fl -split Sq -
 to clear a value from the config file.
+.It Fl -page-break Ar ids
+Start a new page or slide at each listed swimlane.
+.Ar ids
+are comma-separated swimlane ids: with
+.Fl -page-break Sq docs,support
+the swimlanes
+.Sy docs
+and
+.Sy support
+each begin a page, and everything else packs as usual.
+A swimlane inside an isolated include counts by its own id.
+The first swimlane on the roadmap is allowed and changes nothing.
+A lane taller than a page still breaks inside itself.
+Applies to
+.Sy pdf
+and
+.Sy pptx ;
+with any other format the flag exits with status 2.
+A PDF needs
+.Fl -pages Cm auto .
+With
+.Fl -pages Cm 1
+the flag exits with status 2, as it does with
+.Fl -page-size Cm content ,
+which cannot start new pages.
+An id that names no swimlane of the roadmap exits with status 2 and lists the
+swimlane ids.
+A config file's
+.Sy page-break
+key, a list of ids or one comma-separated string, is not read for formats that
+hold no pages.
+Pass
+.Fl -page-break Sq -
+to clear a value from the config file.
 .It Fl -timezone Ar zone
 Timezone used for the clock-based
 .Dq today
@@ -523,6 +558,21 @@ key; leave it unset and the key applies, then
 Any other value exits with status 2.
 The schedule is the same in both views, so Mermaid, MS Project, and XLSX output
 does not change.
+.It Fl -background Ar mode
+The canvas background:
+.Sy theme
+paints the theme's page color (the default),
+.Sy none
+leaves it out, so SVG and PNG come out transparent and a PowerPoint slide
+writes no background of its own, and the deck it is imported into shows through.
+Everything else keeps its theme colors.
+Only SVG, PNG and PowerPoint take
+.Sy none ;
+with another format it exits with status 2.
+Any other value exits with status 2.
+The config file's
+.Sy background
+key is not read for the other formats.
 .It Fl -asset-root Ar dir
 Directory from which logo / image assets may be loaded
 (default: the
@@ -778,10 +828,14 @@ Default
 A value without one
 .Sy {text} ,
 with two, or that is not an absolute https URL once it is replaced exits 2.
-It ranks above the config key
+It ranks above
+.Ev NOWLINE_SHARE_URL
+and the config key
 .Sy share-url
 (not read with
 .Fl -no-local-files ) .
+The config key follows the first-file-wins lookup of the render keys, so a project's config file can point its links at its own app;
+this flag or the variable overrides it.
 A hosted deployment passes its own URL so its links open its own Free app.
 .It Fl -scope Ar scope
 Where
@@ -861,6 +915,20 @@ or
 .Sy true
 forces the bundled DejaVu pair, like
 .Fl -headless .
+.It Ev NOWLINE_SHARE_URL
+Where
+.Fl -mcp
+share links open, an https URL template with
+.Sy {text}
+once, checked as
+.Fl -share-url
+is.
+Ranks below
+.Fl -share-url ,
+above the
+.Sy share-url
+config key.
+A config file in the project can set that key, so this variable is how a person keeps their own server there.
 .It Ev CI
 .Sy true
 or
@@ -937,6 +1005,10 @@ given, then the key, then the built-in default.
 .Pq Fl -until ,
 .Sy split
 .Pq Fl -split ,
+.Sy page-break
+.Pq Fl -page-break ,
+.Sy background
+.Pq Fl -background ,
 .Sy font-sans
 .Pq Fl -font-sans ,
 .Sy font-mono

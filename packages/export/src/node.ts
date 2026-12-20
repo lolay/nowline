@@ -69,7 +69,27 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
  * 3. The `@resvg/resvg-wasm` package, resolved from this module: the plain-Node
  *    path, and the one the `.mcpb` bundle takes (it keeps the package external).
  */
-export async function loadResvgWasm(wasmUrl?: URL): Promise<ArrayBuffer> {
+export function loadResvgWasm(wasmUrl?: URL): Promise<ArrayBuffer> {
+    // The kernel asks before every png and `initPngWasm` drops the bytes once the module is
+    // initialised, so without a cache each png re-reads 2.4 MB (a copy per png in the compiled
+    // binary, two on plain Node). A rejection is not kept: the next png tries again.
+    const key = `${(globalThis as BunWasmGlobals).__RESVG_WASM_PATH__ ?? ''}\0${wasmUrl?.href ?? ''}`;
+    let read = resvgWasmReads.get(key);
+    if (read === undefined) {
+        const started = readResvgWasm(wasmUrl);
+        read = started;
+        resvgWasmReads.set(key, started);
+        started.catch(() => {
+            if (resvgWasmReads.get(key) === started) resvgWasmReads.delete(key);
+        });
+    }
+    return read;
+}
+
+/** What {@link loadResvgWasm} has read, by where it looked: the Bun path and `wasmUrl`. */
+const resvgWasmReads = new Map<string, Promise<ArrayBuffer>>();
+
+async function readResvgWasm(wasmUrl?: URL): Promise<ArrayBuffer> {
     const globals = globalThis as BunWasmGlobals;
     if (globals.__RESVG_WASM_PATH__ && globals.Bun) {
         return globals.Bun.file(globals.__RESVG_WASM_PATH__).arrayBuffer();

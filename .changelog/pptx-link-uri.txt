@@ -1,0 +1,3 @@
+```release-note:fixed
+pptx export percent-encodes a `link:` URL that holds a space, `|`, `{` or non-ASCII text (such as a Jira `?jql=` search), so PowerPoint no longer offers to repair the deck and drop the link. A valid URL is written unchanged.
+```

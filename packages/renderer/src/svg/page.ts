@@ -17,6 +17,7 @@
 import type {
     BoundingBox,
     ContinuedHost,
+    PageAttribution,
     PagePlan,
     PageSlice,
     Point,
@@ -34,6 +35,7 @@ import type {
     Theme,
 } from '@nowline/layout';
 import {
+    ATTRIBUTION_BAND_EXTRA_PX,
     continuedHosts,
     FONT_STACK,
     FRAME_TAB_HEIGHT_PX,
@@ -116,9 +118,15 @@ async function renderPageSvg(
     page: PageSlice,
     options: RenderOptions,
 ): Promise<string> {
-    const bands = pageBands(model);
+    const bands = pageBands(model, plan.footExtraPx);
     const { laneTop, laneBottom } = bands;
     const { y0, y1, inset } = page;
+    // Where this page draws the mark. A plan that did not come from `paginate`
+    // draws it in the band, which a `swimlane` or `header` model did not reserve.
+    const mark: PageAttribution = page.attribution ?? {
+        kind: 'band',
+        extraPx: model.attribution.slot === 'bottom' ? 0 : ATTRIBUTION_BAND_EXTRA_PX,
+    };
     const sliceHeight = y1 - y0 + inset;
     const pageLaneBottom = laneTop + sliceHeight;
     /** Model y to page y inside the slice. */
@@ -137,7 +145,13 @@ async function renderPageSvg(
     const footBShift = footShift - panelHeight - bands.footnoteGap + gap + partHeight;
     const footA = bands.footA.y1 - bands.footA.y0;
     const footB = bands.footB ? bands.footB.y1 - bands.footB.y0 : 0;
-    const height = pageLaneBottom + footA + gap + partHeight + footB;
+    const height =
+        pageLaneBottom +
+        footA +
+        gap +
+        partHeight +
+        footB +
+        (mark.kind === 'band' ? mark.extraPx : 0);
 
     /** A y below the head band, mapped onto the page (clamped to the slice). */
     const mapY = (y: number): number => {
@@ -216,10 +230,18 @@ async function renderPageSvg(
     // ---- The foot band ----
     const foot =
         (footnotes
-            ? moved(footnoteShift, renderFootnotes(footnotes, idPrefix, palette, fonts, options))
+            ? moved(footnoteShift, renderFootnotes(footnotes, palette, fonts, options))
             : '') + moved(footShift, renderWaveLegend(model.waveLegend, idPrefix, palette, fonts));
     const attributionShift = bands.footB ? footBShift : footShift;
-    const attribution = moved(attributionShift, renderAttributionMark(model, fonts));
+    const attribution =
+        mark.kind === 'lane'
+            ? renderAttributionMark(model, fonts, mark.box)
+            : mark.kind === 'head'
+              ? renderAttributionMark(model, fonts)
+              : moved(
+                    attributionShift,
+                    renderAttributionMark(model, fonts, model.attribution.bottomBox),
+                );
 
     const layers: PageLayers = {
         laneBackgrounds,

@@ -296,6 +296,20 @@ interface Context {
     clip?: { x0: number; x1: number };
 }
 
+/**
+ * The renderer's shadows (`data-shadow`) as a PowerPoint shadow: offset in px,
+ * Gaussian blur sigma in px, black at `opacity`. The same numbers as
+ * `SHADOW_PARAMS` in `@nowline/layout`, which a test holds this table to
+ * (the exporter reads the SVG and takes no runtime dependency on layout).
+ */
+export const SHADOWS: Record<
+    string,
+    { dx: number; dy: number; stdDeviation: number; opacity: number }
+> = {
+    subtle: { dx: 0, dy: 1, stdDeviation: 1.5, opacity: 0.2 },
+    hard: { dx: 2, dy: 2, stdDeviation: 0, opacity: 0.45 },
+};
+
 /** Elements the design never draws, only reads by id (`defs`, `title`, `desc`, paint servers): skipped silently. */
 const SILENT = new Set([
     'defs',
@@ -308,6 +322,9 @@ const SILENT = new Set([
     'radialGradient',
     'stop',
 ]);
+
+/** Elements that draw nothing, so one ahead of the canvas rect does not stop it being the background. */
+const NON_DRAWING = new Set([...SILENT, 'style', 'metadata', 'script']);
 
 /** A length attribute in user units: a number, or a percentage of `reference`. */
 function lengthOf(value: string | undefined, reference: number): number | undefined {
@@ -605,33 +622,33 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
         );
     };
 
-    /** The renderer's shadow filter as `a:effectLst`: blur 2 sigma, offset as distance and angle, slope as alpha. */
+    /**
+     * The renderer's shadow as `a:effectLst`: the shape names it in
+     * `data-shadow` (its copies, in a `data-layer="shadow"` group before it,
+     * are skipped). Blur is 2 sigma, the offset is distance and angle, the
+     * opacity is alpha. Any other filter is a logo's own and has no form.
+     */
     const effectXml = (el: SvgElement, s: number): string => {
-        const filter = refOf(el.attrs.filter, ['filter']);
-        if (!filter) return '';
-        const blur = find(filter, 'feGaussianBlur');
-        const offset = find(filter, 'feOffset');
-        const func = find(filter, 'feFuncA');
-        if (!blur || !offset || !func) {
-            // A logo's own filter: only the renderer's shadow has a DrawingML form.
-            notice(
-                'filter',
-                (n) =>
-                    `pptx: dropped ${n} ${plural(n, 'filter', 'filters')} other than the shadow: no PowerPoint equivalent`,
-            );
+        const kind = el.attrs['data-shadow'];
+        const shadow =
+            kind !== undefined && Object.hasOwn(SHADOWS, kind) ? SHADOWS[kind] : undefined;
+        if (!shadow) {
+            if (refOf(el.attrs.filter, ['filter'])) {
+                notice(
+                    'filter',
+                    (n) =>
+                        `pptx: dropped ${n} ${plural(n, 'filter', 'filters')}: no PowerPoint equivalent`,
+                );
+            }
             return '';
         }
-        const sigma = number(blur?.attrs.stdDeviation) ?? 0;
-        const dx = number(offset?.attrs.dx) ?? 0;
-        const dy = number(offset?.attrs.dy) ?? 0;
-        const slope = number(func?.attrs.slope) ?? 1;
         const px = s * emuPerPx;
-        const blurRad = Math.round(2 * sigma * px);
-        const dist = Math.round(Math.hypot(dx, dy) * px);
-        let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+        const blurRad = Math.round(2 * shadow.stdDeviation * px);
+        const dist = Math.round(Math.hypot(shadow.dx, shadow.dy) * px);
+        let deg = (Math.atan2(shadow.dy, shadow.dx) * 180) / Math.PI;
         if (deg < 0) deg += 360;
         const dir = Math.round(deg * 60000) % 21600000;
-        const alpha = Math.max(0, Math.min(100000, Math.round(slope * 100000)));
+        const alpha = Math.max(0, Math.min(100000, Math.round(shadow.opacity * 100000)));
         return (
             `<a:effectLst><a:outerShdw blurRad="${blurRad}" dist="${dist}" dir="${dir}" rotWithShape="0">` +
             `<a:srgbClr val="000000"><a:alpha val="${alpha}"/></a:srgbClr></a:outerShdw></a:effectLst>`
@@ -1134,6 +1151,8 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
     const walk = (el: SvgElement, parent: Context, out: TreeNode[]): void => {
         const name = el.name;
         if (SILENT.has(name) || handledClipPaths.has(el)) return;
+        // The renderer's shadow copies: the shape after them carries the shadow.
+        if (name === 'g' && el.attrs['data-layer'] === 'shadow') return;
 
         let ctm = parent.ctm;
         if (el.attrs.transform !== undefined) {
@@ -1362,7 +1381,7 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
     };
 
     // The root: viewBox to viewport (identity for the renderer's own output),
-    // then the first root rect that covers the canvas is the background.
+    // then the first drawn root element, if it is a rect that covers the canvas, is the background.
     let rootMatrix: Matrix = IDENTITY;
     const viewBox = parseViewBox(root.attrs.viewBox);
     if (
@@ -1391,14 +1410,17 @@ export function translateSvg(svg: string, options: TranslateOptions): TranslateR
     let backgroundChecked = false;
     for (const child of root.children) {
         if (typeof child === 'string') continue;
-        if (child.name === 'rect' && !backgroundChecked) {
+        // Only the first drawn element can be the background, so a render
+        // with none (`--background none`) never takes a later canvas-sized
+        // rect for it.
+        if (!backgroundChecked && !NON_DRAWING.has(child.name)) {
             backgroundChecked = true;
             const covers =
                 Math.abs(number(child.attrs.x) ?? 0) < 0.5 &&
                 Math.abs(number(child.attrs.y) ?? 0) < 0.5 &&
                 (number(child.attrs.width) ?? 0) >= size.width - 0.5 &&
                 (number(child.attrs.height) ?? 0) >= size.height - 0.5;
-            if (covers) {
+            if (child.name === 'rect' && covers) {
                 const style = inherit(rootCtx.style, child.attrs);
                 const ink = parsePaint(style.fill);
                 const shape = rectShape(child, { ...rootCtx, style }, () => 'background');

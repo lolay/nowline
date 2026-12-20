@@ -102,6 +102,26 @@ describeBuilt('--split (requires `pnpm build`)', () => {
         expect(slideCount(r.out)).toBe(2);
     });
 
+    it('prints one split notice for the whole export, counting every slide (m1.s1)', async () => {
+        // Fourteen lanes are too tall for one slide at 8 pt, so each piece splits too.
+        const lanes = Array.from(
+            { length: 14 },
+            (_, i) =>
+                `swimlane l${i} "Lane ${i}"\n  item a${i} duration:2m\n  item b${i} duration:3m\n`,
+        );
+        const source = ['nowline v1', '', 'roadmap r "R" start:2027-03-01', '', ...lanes].join(
+            '\n',
+        );
+        const r = await run(['--split', '2027-05-15', '-f', 'pptx', '-o', 'tall.pptx'], { source });
+        expect(r.exitCode, r.stderr).toBe(0);
+        const lines = r.stderr.split('\n').filter((line) => line.startsWith('pptx: split into'));
+        expect(lines).toHaveLength(1);
+        const count = /^pptx: split into (\d+) slides to keep labels at 8 pt$/.exec(lines[0]);
+        expect(count, lines[0]).not.toBeNull();
+        expect(Number(count?.[1])).toBe(slideCount(r.out));
+        expect(slideCount(r.out)).toBeGreaterThan(2);
+    });
+
     it('has --from and --until bound the whole set', async () => {
         const r = await run([
             '--from',

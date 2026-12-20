@@ -11,15 +11,17 @@
 
 import type { NowlineFile, ResolveResult } from '@nowline/core';
 import { withDefaultProps } from '@nowline/core/internal';
+import { cellHoldsMark, chooseSlot, type SlotChoice } from '../attribution-slot.js';
 import { cappedPixelsPerDay } from '../canvas-width.js';
 import { propValue } from '../dsl-utils.js';
 import { resolveEntityIcon } from '../entity-icon.js';
 import { resolveHeaderLogo } from '../header-logo.js';
+import { widestLaneTabRightX } from '../lane-tab.js';
 import type { LayoutOptions } from '../layout.js';
 import { vocabularyStyles, withNestedTeams } from '../layout-context.js';
 import { resolveLinkTarget } from '../link-target.js';
 import { indexFootnotes } from '../nodes/footnote-node.js';
-import { HeaderNode, type MeasuredHeader } from '../nodes/header-node.js';
+import { HeaderNode, laneColumnWidth, type MeasuredHeader } from '../nodes/header-node.js';
 import {
     calendarMarkerEntries,
     type DatePinnedMarker,
@@ -40,7 +42,7 @@ import {
     WAVE_STRIP_HEIGHT_PX,
 } from '../themes/shared.js';
 import { TimeScale } from '../time-scale.js';
-import type { MarkerRowPlacement, PositionedTimelineScale } from '../types.js';
+import type { AttributionPosition, MarkerRowPlacement, PositionedTimelineScale } from '../types.js';
 import {
     buildHeaderTicks,
     buildNonWorkingRuns,
@@ -52,8 +54,15 @@ import type { DateWindow, RoadmapScope } from './date-window.js';
 /** Gap (px) between the header rows and the chart top. */
 const HEADER_ROWS_TO_CHART_GAP_PX = 8;
 
+/** The attribution mark's slot, decided with the header (a card's growth moves the chart). */
+export interface MeasuredAttribution extends SlotChoice {
+    requested: AttributionPosition;
+}
+
 export interface MeasuredRoadmap {
     header: MeasuredHeader;
+    /** Where the mark draws; finalize f16 computes its box. */
+    attribution: MeasuredAttribution;
     /** The node that measured the header; finalize places it (f15). */
     headerNode: HeaderNode;
     /**
@@ -153,12 +162,13 @@ export function measureRoadmap(
     const roadmapProps = withDefaultProps('roadmap', file.roadmapDecl?.properties ?? [], undefined);
     const authorStr = propValue(roadmapProps, 'author');
     const teams = withNestedTeams(resolved.content.teams);
-    const owner = resolveOwnerDisplay(propValue(roadmapProps, 'owner'), {
+    const actors = {
         teams,
         persons: resolved.content.persons,
         vocabularyStyles: vocabularyStyles(resolved.content, teams, styleCtx),
         symbols: resolved.config.symbols,
-    });
+    };
+    const owner = resolveOwnerDisplay(propValue(roadmapProps, 'owner'), actors);
     const link = resolveLinkTarget(propValue(roadmapProps, 'link'));
     const headerNode = new HeaderNode({
         title: titleStr,
@@ -168,8 +178,43 @@ export function measureRoadmap(
         style: headerStyle,
         icon: resolveEntityIcon(headerStyle.icon, resolved.config.symbols),
         logo: resolveHeaderLogo(file, options.logo),
+        // `roadmap id ""` (an authored empty title, not a missing one).
+        emptyTitle: file.roadmapDecl?.title === '',
     });
-    const measuredHeader = headerNode.measure();
+    // The footnote index also numbers the lane tabs' indicators, which the
+    // card-less beside header sizes its lane-label column by.
+    const footnotes = indexFootnotes(resolved.content.footnotes);
+    let measuredHeader = headerNode.measure();
+    if (!measuredHeader.hasCard && measuredHeader.position === 'beside') {
+        measuredHeader = headerNode.measure(
+            laneColumnWidth(
+                widestLaneTabRightX(resolved.content.swimlanes.values(), {
+                    ...actors,
+                    styleCtx,
+                    footnoteIndex: footnotes.index,
+                    footnoteHosts: footnotes.hosts,
+                }),
+            ),
+        );
+    }
+    // The attribution mark's slot (specs/rendering.md § Attribution). The
+    // header card takes the mark in its corner, and that may grow the card
+    // (it moves the chart), so the choice comes first; a card-less header's
+    // empty cell is tested once its rows are sized, below.
+    const requestedAttribution = headerStyle.attributionPosition;
+    const hasLane =
+        resolved.content.swimlanes.size > 0 ||
+        resolved.content.isolatedRegions.some((region) => region.content.swimlanes.size > 0);
+    const slotInput = {
+        requested: requestedAttribution,
+        hasLane,
+        beside: measuredHeader.position === 'beside',
+        hasCard: measuredHeader.hasCard,
+        chartLeftX: measuredHeader.chartLeftX,
+    };
+    if (measuredHeader.hasCard && chooseSlot(slotInput).slot === 'header') {
+        measuredHeader = headerNode.measure(0, true);
+    }
     const { chartLeftX } = measuredHeader;
 
     // The chart sizes to natural content width (date window × ppd) plus
@@ -266,7 +311,6 @@ export function measureRoadmap(
     // once their predecessors are known.
     // A marker's footnote run widens its label box (specs/rendering.md §
     // Footnotes), so the pack reserves it from the start.
-    const footnotes = indexFootnotes(resolved.content.footnotes);
     const datePinnedEntries = datePinnedMarkerEntries(
         resolved.content.anchors,
         resolved.content.milestones,
@@ -302,6 +346,12 @@ export function measureRoadmap(
     const headerRowsHeight = pillRowHeight + tickPanelHeight + waveStripHeight + markerRowHeight;
     const timelineHeightBudget = headerRowsHeight + HEADER_ROWS_TO_CHART_GAP_PX;
     const timelineY = headerRowsTimelineY(measuredHeader, headerRowsHeight);
+    // A card-less header's empty top-left cell takes the mark when the rows
+    // end low enough for it (finalize may grow the rows, never shrink them).
+    const attributionChoice = chooseSlot({
+        ...slotInput,
+        cellRoom: !measuredHeader.hasCard && cellHoldsMark(timelineY + headerRowsHeight),
+    });
     const tickPanelY = timelineY + pillRowHeight;
     const waveStripY = tickPanelY + tickPanelHeight;
     const markerRowY = waveStripY + waveStripHeight;
@@ -334,6 +384,7 @@ export function measureRoadmap(
 
     return {
         header: measuredHeader,
+        attribution: { requested: requestedAttribution, ...attributionChoice },
         headerNode,
         axis: { originX, ppd, naturalWidth, scale: timeScale, shiftX },
         naturalChartRightX,

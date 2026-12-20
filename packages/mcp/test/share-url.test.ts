@@ -17,6 +17,7 @@ import {
     InvalidShareUrlError,
     resolveShareOption,
     shareOptionFor,
+    startupShareUrl,
 } from '../src/share-url.js';
 import { mcpServerOptions, startMcpServer } from '../src/start.js';
 import { PREVIEW_META_KEY } from '../src/ui/payload.js';
@@ -37,6 +38,7 @@ const UI_CAPABILITIES = {
 
 const FLAG_URL = 'https://flag.example.test/nowline/open#text={text}';
 const FILE_URL = 'https://file.example.test/open?data={text}';
+const ENV_URL = 'https://env.example.test/open#text={text}';
 
 // A developer's own ~/.config/nowline.yaml must not leak in.
 const ENV_KEYS = ['HOME', 'USERPROFILE', 'XDG_CONFIG_HOME', 'APPDATA'] as const;
@@ -129,6 +131,30 @@ describe('startup', () => {
         ).toMatchObject({ shareUrl: FLAG_URL });
     });
 
+    it('mcpServerOptions takes NOWLINE_SHARE_URL below the flag', () => {
+        const env = { NOWLINE_SHARE_URL: ENV_URL };
+        expect(
+            mcpServerOptions(undefined, undefined, undefined, undefined, undefined, env),
+        ).toMatchObject({ shareUrl: ENV_URL });
+        expect(
+            mcpServerOptions(undefined, undefined, undefined, undefined, FLAG_URL, env),
+        ).toMatchObject({ shareUrl: FLAG_URL });
+        expect(
+            mcpServerOptions(undefined, undefined, undefined, undefined, undefined, {
+                NOWLINE_SHARE_URL: '',
+            }),
+        ).not.toHaveProperty('shareUrl');
+    });
+
+    it('refuses a bad NOWLINE_SHARE_URL naming the variable, unless the flag outranks it', () => {
+        const env = { NOWLINE_SHARE_URL: 'http://x.test/#text={text}' };
+        expect(() => startupShareUrl(undefined, env)).toThrow(InvalidShareUrlError);
+        expect(() => startupShareUrl(undefined, env)).toThrow(
+            'NOWLINE_SHARE_URL must be an absolute https URL once {text} is replaced (got http://x.test/#text={text}).',
+        );
+        expect(startupShareUrl(FLAG_URL, env)).toBe(FLAG_URL);
+    });
+
     it('refuses a bad template before binding anything', async () => {
         await expect(
             startMcpServer({ shareUrl: 'http://x.test/#text={text}' }),
@@ -188,6 +214,25 @@ describe.each(ERAS)('share links follow the share URL (%s)', (era: Era) => {
         });
         expect(url.startsWith('https://flag.example.test/nowline/open#text=')).toBe(true);
         expect(stripHref).toBe(url);
+    });
+
+    it('uses NOWLINE_SHARE_URL over a project config file, below the flag', async () => {
+        const fromEnv = await shareUrlOf({
+            server: mcpServerOptions(withConfig, undefined, undefined, undefined, undefined, {
+                NOWLINE_SHARE_URL: ENV_URL,
+            }),
+            capabilities: UI_CAPABILITIES,
+        });
+        expect(fromEnv.url.startsWith('https://env.example.test/open#text=')).toBe(true);
+        expect(fromEnv.stripHref).toBe(fromEnv.url);
+
+        const fromFlag = await shareUrlOf({
+            server: mcpServerOptions(withConfig, undefined, undefined, undefined, FLAG_URL, {
+                NOWLINE_SHARE_URL: ENV_URL,
+            }),
+            capabilities: UI_CAPABILITIES,
+        });
+        expect(fromFlag.url.startsWith('https://flag.example.test/nowline/open#text=')).toBe(true);
     });
 
     it('uses the config key when there is no flag', async () => {

@@ -80,6 +80,7 @@ export const STYLE_PROP_ENUMS: Readonly<Record<string, readonly string[]>> = {
     'header-position': ['beside', 'above'],
     'timeline-position': ['top', 'bottom', 'both'],
     'minor-grid': ['true', 'false'],
+    'attribution-position': ['auto', 'swimlane', 'header', 'bottom'],
 };
 
 /**
@@ -162,6 +163,7 @@ export const STYLE_PROP_KEYS: readonly string[] = [
     'timeline-position',
     'minor-grid',
     'non-working',
+    'attribution-position',
     'hide',
 ];
 
@@ -216,6 +218,7 @@ export const ROADMAP_ONLY_STYLE_KEYS: readonly string[] = [
     'timeline-position',
     'minor-grid',
     'non-working',
+    'attribution-position',
 ];
 
 /**

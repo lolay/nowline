@@ -45,6 +45,9 @@ export const ARGV_OPTIONS = {
     // file, each date the first day of a new piece; `-` clears a config file's
     // `split:`.
     split: { type: 'string' },
+    // `--page-break <id>[,<id>...]` starts a new page or slide at each listed
+    // swimlane of a pdf or pptx render; `-` clears a config file's `page-break:`.
+    'page-break': { type: 'string' },
     // `--timezone` controls which civil date is "today" when --now is
     // omitted. Accepts IANA names, ISO offsets, "UTC", "Z", or "local".
     timezone: { type: 'string' },
@@ -53,6 +56,8 @@ export const ARGV_OPTIONS = {
     strict: { type: 'boolean' },
     width: { type: 'string', short: 'w' },
     'non-working': { type: 'string' },
+    // `--background <theme|none>`: `none` leaves the canvas background out (svg, png, pptx).
+    background: { type: 'string' },
     'asset-root': { type: 'string' },
     'include-root': { type: 'string' },
     'no-includes': { type: 'boolean' },

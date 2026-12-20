@@ -285,7 +285,13 @@ export type IncludePolicy =
      * path must be absolute real paths (symlinks already resolved).
      * `realPath` resolves symlinks; Node's `fs.realpath` by default.
      */
-    | { kind: 'rooted'; root: string; realPath?: (absPath: string) => Promise<string> };
+    | { kind: 'rooted'; root: string; realPath?: (absPath: string) => Promise<string> }
+    /**
+     * Every include is dropped without a diagnostic and nothing is read, as a
+     * single-file preview draws the roadmap: the file's own content, none of
+     * its includes'. Unlike `disabled`, which reports each include as an error.
+     */
+    | { kind: 'skipped' };
 
 export interface ResolveIncludesOptions {
     services: NowlineServices;
@@ -426,6 +432,12 @@ async function resolveFile(
             if (configMode === 'merge') ctx.incompleteConfig.add(absPath);
         };
 
+        if (ctx.policy?.kind === 'skipped') {
+            // Dropped silently, but a merged include that never arrives may have held a config
+            // item, so the deferred color and symbol checks stay silent, as for a failed one.
+            if (configMode === 'merge') ctx.incompleteConfig.add(absPath);
+            continue;
+        }
         if (ctx.policy?.kind === 'disabled') {
             skip('NL.E0209', { path: childRelPath });
             continue;

@@ -31,6 +31,16 @@ describe('exportPptx with the renderer output', () => {
         );
     });
 
+    it('writes no slide background and no background shape when the render has none', async () => {
+        const inputs = await buildExportInputs(MINIMAL_FIXTURE);
+        const svg = await renderSvg(inputs.model, { background: 'none' });
+        const slide = decode(unzipSync(await exportPptx(inputs, svg))['ppt/slides/slide1.xml']);
+        assertWellFormed(slide, 'slide1.xml');
+        expect(slide).not.toContain('<p:bg>');
+        expect(slide).not.toContain('name="background"');
+        expect(slide).toContain('name="item:design"');
+    });
+
     it('keeps every shape inside the slide', async () => {
         const { inputs, svg } = await minimal();
         const files = unzipSync(await exportPptx(inputs, svg));
@@ -137,7 +147,7 @@ describe('exportPptx hyperlinks', () => {
         expect([...used]).toEqual(['rId2']);
     });
 
-    it('escapes an & in a URL in the relationship target', async () => {
+    it('escapes an & and percent-encodes a quote in the relationship target', async () => {
         const inputs = await buildExportInputs(MINIMAL_FIXTURE);
         const svg = (await renderSvg(inputs.model, {})).replace(
             '</svg>',
@@ -146,7 +156,7 @@ describe('exportPptx hyperlinks', () => {
         const { rels } = await slideOf(svg);
         assertWellFormed(rels, 'slide1.xml.rels');
         expect(rels).toContain(
-            'Target="https://x.example/?a=1&amp;b=&quot;2&quot;" TargetMode="External"',
+            'Target="https://x.example/?a=1&amp;b=%222%22" TargetMode="External"',
         );
     });
 });

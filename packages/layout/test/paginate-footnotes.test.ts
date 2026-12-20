@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+    ATTRIBUTION_BAND_EXTRA_PX,
     footnoteEntryTop,
     layoutRoadmap,
     type PagePlan,
@@ -133,9 +134,13 @@ describe('paginate: footnotes flow entry by entry', () => {
         const model = await lay(3);
         const bands = pageBands(model);
         // A body so short that no entry fits it (the lane breaks at the page edge too).
+        // Its lane page has no room for the mark, so the export takes the
+        // attribution band (`ATTRIBUTION_BAND_EXTRA_PX`) in the foot band.
         const frame = bands.laneTop + (bands.footA.y1 - bands.footA.y0);
         const footB = bands.footB ? bands.footB.y1 - bands.footB.y0 : 0;
-        const plan = paginate(model, { pageHeightPx: frame + footB + 20 });
+        const plan = paginate(model, {
+            pageHeightPx: frame + footB + ATTRIBUTION_BAND_EXTRA_PX + 20,
+        });
         const parts = shown(plan).filter((p) => p !== null);
         expect(parts).toEqual([
             [0, 1],

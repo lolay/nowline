@@ -175,6 +175,7 @@ export const TESTS = [
     { slug: 'nested-both-headers', theme: 'light', now: NOW },
     { slug: 'header-height-xl', theme: 'light', now: NOW },
     { slug: 'header-height-none', theme: 'light', now: NOW },
+    { slug: 'header-empty-title', theme: 'light', now: NOW },
     { slug: 'inline-date-corners', theme: 'light', now: NOW },
     { slug: 'container-footnotes', theme: 'light', now: NOW },
     { slug: 'footnote-runs', theme: 'light', now: NOW },

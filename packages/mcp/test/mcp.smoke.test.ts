@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { inflateRawSync, inflateSync } from 'node:zlib';
 import type { Client } from '@modelcontextprotocol/client';
 import { SKILLS_EXTENSION_ID, SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -1795,8 +1796,9 @@ for (const era of ERAS) {
                 const points = await exportBytes({ format: 'pdf', pdf: { margin: 72 } });
                 expect(inch.equals(points)).toBe(true);
                 // The small roadmap fits inside 1in margins unscaled, so a margin
-                // wide enough to shrink it shows the argument took effect.
-                const wide = await exportBytes({ format: 'pdf', pdf: { margin: '3in' } });
+                // wide enough to shrink it shows the argument took effect. (3in no
+                // longer shrinks it: the mark left its 23 px band, so it is shorter.)
+                const wide = await exportBytes({ format: 'pdf', pdf: { margin: '3.5in' } });
                 expect(wide.equals(await exportBytes({ format: 'pdf' }))).toBe(false);
             });
 
@@ -1930,6 +1932,126 @@ for (const era of ERAS) {
                             maximum: 24,
                         });
                     }
+                });
+            });
+
+            describe('background', () => {
+                const pptxSlide = (bytes: Buffer): string => {
+                    // The zip's local headers carry the sizes; the part may be deflated.
+                    const name = 'ppt/slides/slide1.xml';
+                    const at = bytes.indexOf(name);
+                    expect(at).toBeGreaterThan(-1);
+                    const method = bytes.readUInt16LE(at - 30 + 8);
+                    const size = bytes.readUInt32LE(at - 30 + 18);
+                    const start = at + name.length + bytes.readUInt16LE(at - 30 + 28);
+                    const data = bytes.subarray(start, start + size);
+                    return (method === 8 ? inflateRawSync(data) : data).toString('utf8');
+                };
+
+                async function exportSvg(args: Record<string, unknown>): Promise<string> {
+                    const result = await client.callTool({
+                        name: 'export_roadmap',
+                        arguments: { source: MINIMAL, now: '2025-01-15', format: 'svg', ...args },
+                    });
+                    expect(result.isError, textOf(result)).toBeFalsy();
+                    return result.content
+                        .map((c) =>
+                            c.type === 'resource' && 'text' in c.resource
+                                ? String(c.resource.text)
+                                : c.type === 'text'
+                                  ? c.text
+                                  : '',
+                        )
+                        .join('\n');
+                }
+
+                it('leaves the canvas rect out of an svg under none, and keeps theme as it was', async () => {
+                    const plain = await exportSvg({});
+                    expect(await exportSvg({ background: 'theme' })).toBe(plain);
+                    expect(plain).toMatch(/<\/defs><rect [^>]*x="0" y="0"/);
+                    expect(await exportSvg({ background: 'none' })).not.toMatch(/<\/defs><rect /);
+                });
+
+                it('makes a png transparent under none', async () => {
+                    // The top-left pixel is canvas, never drawing: alpha of an RGBA png.
+                    const cornerAlpha = (png: Buffer): number => {
+                        const idat: Buffer[] = [];
+                        for (let at = 8; at < png.length; ) {
+                            const length = png.readUInt32BE(at);
+                            if (png.toString('latin1', at + 4, at + 8) === 'IDAT') {
+                                idat.push(png.subarray(at + 8, at + 8 + length));
+                            }
+                            at += 12 + length;
+                        }
+                        return inflateSync(Buffer.concat(idat))[4];
+                    };
+                    // A png comes back as an inline image block.
+                    const exportPng = async (args: Record<string, unknown>): Promise<Buffer> => {
+                        const result = await client.callTool({
+                            name: 'export_roadmap',
+                            arguments: {
+                                source: MINIMAL,
+                                now: '2025-01-15',
+                                format: 'png',
+                                ...args,
+                            },
+                        });
+                        expect(result.isError, textOf(result)).toBeFalsy();
+                        const image = result.content.find((c) => c.type === 'image') as
+                            | { data: string }
+                            | undefined;
+                        expect(image).toBeDefined();
+                        return Buffer.from(image!.data, 'base64');
+                    };
+                    expect(cornerAlpha(await exportPng({}))).toBe(255);
+                    expect(cornerAlpha(await exportPng({ background: 'none' }))).toBe(0);
+                });
+
+                it('writes a pptx with no slide background under none', async () => {
+                    const plain = pptxSlide(await exportBytes({ format: 'pptx' }));
+                    const bare = pptxSlide(
+                        await exportBytes({ format: 'pptx', background: 'none' }),
+                    );
+                    expect(plain).toContain('<p:bg>');
+                    expect(bare).not.toContain('<p:bg>');
+                    expect(bare).not.toContain('name="background"');
+                });
+
+                it('refuses none for pdf and html as an input error naming the formats', async () => {
+                    for (const format of ['pdf', 'html']) {
+                        const result = await client.callTool({
+                            name: 'export_roadmap',
+                            arguments: { source: MINIMAL, format, background: 'none' },
+                        });
+                        const error = inputError(result);
+                        expect(error.code).toBe('NL.MCP.INPUT');
+                        expect(error.message).toBe(
+                            `background none applies to svg, png and pptx, not ${format}.`,
+                        );
+                    }
+                    const theme = await exportBytes({ format: 'pdf', background: 'theme' });
+                    expect(theme.equals(await exportBytes({ format: 'pdf' }))).toBe(true);
+                });
+
+                it('rejects a value other than theme or none in the input schema', async () => {
+                    const result = await client.callTool({
+                        name: 'export_roadmap',
+                        arguments: { source: MINIMAL, format: 'svg', background: 'white' },
+                    });
+                    expect(errorMessage(result)).toContain('background');
+                });
+
+                it('lists the values and formats in get_capabilities', async () => {
+                    const result = await client.callTool({
+                        name: 'get_capabilities',
+                        arguments: {},
+                    });
+                    const caps = result.structuredContent as {
+                        backgrounds: string[];
+                        backgroundFormats: string[];
+                    };
+                    expect(caps.backgrounds).toEqual(['theme', 'none']);
+                    expect(caps.backgroundFormats).toEqual(['svg', 'png', 'pptx']);
                 });
             });
 

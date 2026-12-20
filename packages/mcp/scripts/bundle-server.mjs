@@ -9,7 +9,7 @@
 //
 //   @resvg/resvg-wasm
 //     index_bg.wasm is loaded via createRequire(import.meta.url).resolve(...)
-//     in packages/export-png and packages/mcp/src/server.ts. Inlining the JS
+//     in `loadResvgWasm` (packages/export/src/node.ts). Inlining the JS
 //     without the wasm file on disk breaks PNG export.
 //
 //   pdfkit

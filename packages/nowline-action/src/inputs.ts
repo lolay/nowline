@@ -2,11 +2,16 @@ import * as path from 'node:path';
 
 import * as core from '@actions/core';
 import {
+    BACKGROUND_SPEC,
+    checkBackgroundFormat,
+    checkPageBreakPages,
     checkWindowFormat,
+    describeBackgroundViolation,
     describeWindowViolation,
     isPageFormat,
     minTextSizeSpec,
     type OptionSpec,
+    PAGE_BREAK_SPEC,
     type PageFormat,
     pageOptionSpecs,
 } from '@nowline/config';
@@ -193,6 +198,8 @@ const WINDOW_SOURCES = {
     from: { kind: 'input', name: 'from' },
     until: { kind: 'input', name: 'until' },
     split: { kind: 'input', name: 'split' },
+    pageBreak: { kind: 'input', name: 'page-break' },
+    pages: { kind: 'input', name: 'pages' },
 } as const;
 
 const PAGE_INPUT_FORMATS: Readonly<Record<string, string>> = {
@@ -223,6 +230,24 @@ export function checkPageInputs(format: Format, flags: FlagValues): void {
         if (!given(option) || flags[option] === '-') continue;
         const violation = checkWindowFormat(option, format);
         if (violation) throw new Error(describeWindowViolation(violation, WINDOW_SOURCES));
+    }
+    // `page-break` starts pages at lanes, so it takes the paged formats, as `split`
+    // does; `-` clears it. Which ids the roadmap has is the kernel's check.
+    if (given('page-break') && flags['page-break'] !== '-') {
+        const violation = checkWindowFormat('pageBreak', format);
+        if (violation) throw new Error(describeWindowViolation(violation, WINDOW_SOURCES));
+    }
+    // `background: none` is for the formats that can leave it out; the rule and
+    // its wording are config's. A bad value is the CLI's to report, and the
+    // config file's key is not read for the other formats.
+    if (given('background')) {
+        const verdict = BACKGROUND_SPEC.parse(flags.background);
+        const violation = verdict.ok ? checkBackgroundFormat(verdict.value, format) : undefined;
+        if (violation) {
+            throw new Error(
+                describeBackgroundViolation(violation, { kind: 'input', name: 'background' }),
+            );
+        }
     }
     if (format === 'pptx' && given('orientation')) {
         throw new Error(
@@ -263,6 +288,17 @@ export function checkPageInputs(format: Format, flags: FlagValues): void {
         if (pages?.ok && pages.value !== 'auto') {
             throw new Error('min-text-size applies to pdf with pages: auto, and to pptx.');
         }
+    }
+    // Likewise a page break needs a PDF that pages: `pages: 1` fails here, and with
+    // `pages` empty the config file's `pdf: pages` may still make it `auto`.
+    if (format === 'pdf' && given('page-break') && flags['page-break'] !== '-' && given('pages')) {
+        const ids = PAGE_BREAK_SPEC.parse(flags['page-break']);
+        const pages = specs.pages?.parse(flags.pages);
+        const violation =
+            ids.ok && pages?.ok
+                ? checkPageBreakPages(ids.value ?? undefined, pages.value, false)
+                : undefined;
+        if (violation) throw new Error(describeWindowViolation(violation, WINDOW_SOURCES));
     }
 }
 

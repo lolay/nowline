@@ -14,9 +14,12 @@ import {
     type PageFormat,
     pageOptionSpecs,
     parseShareUrl,
+    pickShareUrl,
     readConfigKey,
     renderDefaultConfig,
     renderEffectiveConfig,
+    SHARE_URL_ENV,
+    shareUrlFromEnv,
     userConfigFile,
     type ValueSource,
 } from '@nowline/config';
@@ -68,13 +71,13 @@ export async function configHandler(options: ConfigHandlerOptions): Promise<void
     await write(await effectiveConfig(args, cwd, env, options.homedir));
 }
 
-/** Throw a bad `--share-url`, or a bad config `share-url` when no flag outranks it. */
-function checkShareUrl(flag: string | undefined, fromFile: unknown): void {
-    const [raw, name] =
-        flag !== undefined ? [flag, '--share-url'] : [fromFile ?? undefined, 'config share-url'];
-    const parsed = parseShareUrl(raw);
+/** Throw the bad share URL that wins (`pickShareUrl`'s ranking), so a lower source's bad value stays unreported. */
+function checkShareUrl(flag: string | undefined, env: NodeJS.ProcessEnv, fromFile: unknown): void {
+    const pick = pickShareUrl(flag, env, fromFile);
+    if (pick === undefined) return;
+    const parsed = parseShareUrl(pick.raw);
     if (!parsed.ok) {
-        throw new CliError(ExitCode.InputError, `nowline: ${name} ${parsed.detail}.`);
+        throw new CliError(ExitCode.InputError, `nowline: ${pick.name} ${parsed.detail}.`);
     }
 }
 
@@ -101,6 +104,7 @@ async function writeNewFile(target: string, text: string): Promise<void> {
 const DEFAULT_VALUES: Readonly<Record<string, unknown>> = {
     format: 'svg',
     theme: 'light',
+    background: 'theme',
     headless: false,
     'use-system-fonts': false,
     'pdf.page-size': 'letter',
@@ -147,8 +151,11 @@ async function effectiveConfig(
             pinned === 'pdf' ? withoutPageFlags(args) : pinned ? args : pageFlagsFor(args, 'pptx'),
     };
     for (const format of pinned ? [pinned] : PAGE_FORMATS) {
-        resolveCliOptions(pageArgs[format], config, context).assertExportSettingsValid(format);
+        // The background rule is held against the format -f names, below.
+        const pageFormatArgs = { ...pageArgs[format], background: undefined };
+        resolveCliOptions(pageFormatArgs, config, context).assertExportSettingsValid(format);
     }
+    resolveCliOptions(args, config, context).assertBackgroundValid(args.format);
 
     const flags: Record<string, [string, unknown]> = {
         format: ['--format', args.format],
@@ -157,7 +164,9 @@ async function effectiveConfig(
         from: ['--from', args.from],
         until: ['--until', args.until],
         split: ['--split', args.split],
+        'page-break': ['--page-break', args.pageBreak],
         locale: ['--locale', args.locale],
+        background: ['--background', args.background],
         'asset-root': ['--asset-root', args.assetRoot],
         'share-url': ['--share-url', args.shareUrl],
         'font-sans': ['--font-sans', args.fontSans],
@@ -174,6 +183,7 @@ async function effectiveConfig(
         'pptx.min-text-size': ['--min-text-size', points(pageArgs.pptx.minTextSize)],
     };
     const envVars: Record<string, string | undefined> = {
+        'share-url': shareUrlFromEnv(env) !== undefined ? SHARE_URL_ENV : undefined,
         'font-sans': env.NOWLINE_FONT_SANS ? 'NOWLINE_FONT_SANS' : undefined,
         'font-mono': env.NOWLINE_FONT_MONO ? 'NOWLINE_FONT_MONO' : undefined,
         headless:
@@ -184,15 +194,18 @@ async function effectiveConfig(
 
     // The share URL is read by `--mcp`, not a render, but `effective` doubles as a check of the
     // setup, so the value that would win is checked here as the server checks it.
-    checkShareUrl(args.shareUrl, readConfigKey(config, 'share-url'));
+    checkShareUrl(args.shareUrl, env, readConfigKey(config, 'share-url'));
 
     const values: Record<string, EffectiveValue> = {};
     for (const { key } of CONFIG_KEY_DOCS) {
         const [flagName, flagValue] = flags[key] ?? ['', undefined];
         const fromFile = readConfigKey(config, key);
         let entry: EffectiveValue;
-        if ((key === 'from' || key === 'until' || key === 'split') && flagValue === '-') {
-            // `--from -`, `--until -` and `--split -` clear the config value.
+        if (
+            (key === 'from' || key === 'until' || key === 'split' || key === 'page-break') &&
+            flagValue === '-'
+        ) {
+            // `--from -`, `--until -`, `--split -` and `--page-break -` clear the config value.
             entry = { value: undefined, source: { kind: 'flag', name: flagName } };
         } else if (flagValue !== undefined && flagValue !== '') {
             entry = { value: flagValue, source: { kind: 'flag', name: flagName } };
@@ -271,6 +284,8 @@ function pageFlagsFor(args: ParsedArgs, format: PageFormat, splits = true): Pars
         // A floor given on the command line is an error for a PDF that stays
         // one page, and with no -f the PDF block is only a candidate.
         minTextSize: format === 'pdf' && !splits ? undefined : args.minTextSize,
+        // Likewise a page break: only a PDF that pages can take one.
+        pageBreak: format === 'pdf' && !splits ? undefined : args.pageBreak,
     };
 }
 

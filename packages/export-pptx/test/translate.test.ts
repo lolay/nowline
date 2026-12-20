@@ -1,6 +1,7 @@
+import { SHADOW_PARAMS } from '@nowline/layout';
 import { describe, expect, it } from 'vitest';
 import { fontTextWidth } from '../src/font-width.js';
-import { type TranslateOptions, translateSvg } from '../src/translate.js';
+import { SHADOWS, type TranslateOptions, translateSvg } from '../src/translate.js';
 import { assertWellFormed } from './xml.js';
 
 const PX = 9525; // EMU per px at scale 1
@@ -61,6 +62,26 @@ describe('background', () => {
         expect(r.background).toBeUndefined();
         expect(attr(r.xml, 'name')).toEqual(['background']);
         expect(r.xml).toContain('<a:alpha val="50196"/>');
+    });
+
+    it('takes no background from a canvas-sized rect that is not the first drawn element', () => {
+        const r = run(
+            '<defs/><g data-layer="timeline"><rect x="3" y="3" width="4" height="4" fill="#000"/></g><rect fill="#f8fafc" height="100" width="200" x="0" y="0"/>',
+        );
+        expect(r.background).toBeUndefined();
+        expect(attr(r.xml, 'name')).not.toContain('background');
+    });
+
+    it('looks past <style> and <metadata> for the background', () => {
+        const r = run(
+            '<style>.a{}</style><metadata/><rect fill="#f8fafc" height="100" width="200" x="0" y="0"/>',
+        );
+        expect(r.background).toBe('F8FAFC');
+    });
+
+    it('looks past <defs> for the background', () => {
+        const r = run('<defs/><rect fill="#f8fafc" height="100" width="200" x="0" y="0"/>');
+        expect(r.background).toBe('F8FAFC');
     });
 
     it('has no background when the covering rect has no fill', () => {
@@ -814,39 +835,56 @@ describe('paint', () => {
 });
 
 describe('shadows', () => {
-    const SHADOW =
-        '<defs><filter id="sh"><feGaussianBlur in="SourceAlpha" stdDeviation="1.5"/><feOffset dx="0" dy="1" result="o"/>' +
-        '<feComponentTransfer><feFuncA type="linear" slope="0.2"/></feComponentTransfer>' +
-        '<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
-        '<filter id="hard"><feGaussianBlur stdDeviation="0"/><feOffset dx="-2" dy="-2"/><feComponentTransfer><feFuncA type="linear" slope="0.45"/></feComponentTransfer></filter></defs>';
+    // What the renderer draws: the shadow's copies in a group, then the shape
+    // naming its shadow in `data-shadow`.
+    const copies = '<g data-layer="shadow"><path d="M0 0 H9 V9 Z" fill-opacity="0.06"/></g>';
 
-    it('turns the referenced filter into an outer shadow after the line', () => {
+    it("turns the shape's subtle shadow into an outer shadow after the line", () => {
         const xml = run(
-            `${SHADOW}<rect x="0" y="0" width="9" height="9" fill="#000" stroke="#111" filter="url(#sh)"/>`,
+            `${copies}<rect x="0" y="0" width="9" height="9" fill="#000" stroke="#111" data-shadow="subtle"/>`,
         ).xml;
-        // blur = 2 sigma = 3 px, dist = 1 px, dir = 90 degrees, alpha = slope
+        // blur = 2 sigma = 3 px, dist = 1 px, dir = 90 degrees, alpha = opacity
         expect(xml).toContain(
             `</a:ln><a:effectLst><a:outerShdw blurRad="${3 * PX}" dist="${PX}" dir="5400000" rotWithShape="0">` +
                 '<a:srgbClr val="000000"><a:alpha val="20000"/></a:srgbClr></a:outerShdw></a:effectLst></p:spPr>',
         );
     });
 
-    it('scales blur and distance with the slide, and wraps a negative angle', () => {
+    it('turns a hard shadow into a sharp one down and to the right, scaled with the slide', () => {
         const xml = run(
-            `${SHADOW}<rect x="0" y="0" width="9" height="9" fill="#000" filter="url(#hard)"/>`,
+            `${copies}<rect x="0" y="0" width="9" height="9" fill="#000" data-shadow="hard"/>`,
             { emuPerPx: PX * 2 },
         ).xml;
         const d = Math.round(Math.hypot(2, 2) * PX * 2);
-        expect(xml).toContain(`blurRad="0" dist="${d}" dir="${225 * 60000}"`);
+        expect(xml).toContain(`blurRad="0" dist="${d}" dir="${45 * 60000}"`);
         expect(xml).toContain('<a:alpha val="45000"/>');
+    });
+
+    it('draws the shadow copies as no shapes of their own', () => {
+        const withShadow = run(
+            `${copies}<rect x="0" y="0" width="9" height="9" fill="#000" data-shadow="subtle"/>`,
+        );
+        expect(attr(withShadow.xml, 'name')).toEqual(['rect 2']);
+        expect(withShadow.notices).toEqual([]);
     });
 
     it('puts the shadow on paths and lines too, and on none of the text', () => {
         const xml = run(
-            `${SHADOW}<path d="M0 0 H9 V9 Z" fill="#000" filter="url(#sh)"/><line x1="0" y1="0" x2="9" y2="0" stroke="#000" filter="url(#sh)"/>` +
-                '<text x="0" y="9" font-size="9" fill="#000" filter="url(#sh)">a</text>',
+            `${copies}<path d="M0 0 H9 V9 Z" fill="#000" data-shadow="subtle"/><line x1="0" y1="0" x2="9" y2="0" stroke="#000" data-shadow="subtle"/>` +
+                '<text x="0" y="9" font-size="9" fill="#000" data-shadow="subtle">a</text>',
         ).xml;
         expect((xml.match(/<a:effectLst>/g) ?? []).length).toBe(2);
+    });
+
+    it('draws no shadow for a shape that names none, or one it does not know', () => {
+        const xml = run(
+            '<rect x="0" y="0" width="9" height="9" fill="#000"/><rect x="0" y="0" width="9" height="9" fill="#000" data-shadow="constructor"/>',
+        ).xml;
+        expect(xml).not.toContain('effectLst');
+    });
+
+    it("keeps its table in step with the renderer's SHADOW_PARAMS", () => {
+        expect(SHADOWS).toEqual(SHADOW_PARAMS);
     });
 });
 
@@ -1221,19 +1259,19 @@ describe('nested svg: logo content', () => {
         expect(r.notices).toEqual([
             'pptx: ignored 1 clipPath reference: no PowerPoint equivalent',
             'pptx: ignored 1 mask reference: no PowerPoint equivalent',
-            'pptx: dropped 1 filter other than the shadow: no PowerPoint equivalent',
+            'pptx: dropped 1 filter: no PowerPoint equivalent',
             'pptx: dropped 1 <use> element: no PowerPoint equivalent',
             'pptx: dropped 1 <clipPath> element: no PowerPoint equivalent',
         ]);
     });
 
-    it('does not mistake the renderer shadow filter for a logo filter', () => {
+    it("drops a logo's blur-and-offset filter: only the renderer's own shadow has a form", () => {
         const r = run(
             '<defs><filter id="s"><feGaussianBlur stdDeviation="2"/><feOffset dx="0" dy="1"/><feComponentTransfer><feFuncA type="linear" slope="0.3"/></feComponentTransfer></filter></defs>' +
                 '<rect x="0" y="0" width="9" height="9" fill="#000" filter="url(#s)"/>',
         );
-        expect(r.xml).toContain('<a:outerShdw');
-        expect(r.notices).toEqual([]);
+        expect(r.xml).not.toContain('<a:outerShdw');
+        expect(r.notices).toEqual(['pptx: dropped 1 filter: no PowerPoint equivalent']);
     });
 });
 

@@ -77,6 +77,12 @@ describe('parseArgv — flags and short aliases', () => {
         expect(parseArgv(['foo.nowline']).nonWorking).toBeUndefined();
     });
 
+    it('--background maps to background, and unset stays undefined', () => {
+        expect(parseArgv(['foo.nowline', '--background', 'none']).background).toBe('none');
+        expect(parseArgv(['foo.nowline', '--background=theme']).background).toBe('theme');
+        expect(parseArgv(['foo.nowline']).background).toBeUndefined();
+    });
+
     it('--include-root and --no-includes map to includeRoot and noIncludes', () => {
         const rooted = parseArgv(['-', '--include-root', 'roadmaps']);
         expect(rooted.includeRoot).toBe('roadmaps');

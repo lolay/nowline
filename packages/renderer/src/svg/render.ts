@@ -1,6 +1,6 @@
 // Entry point of the SVG renderer: the option types, `renderSvg` and the
 // `__internal` test hook. `renderSvg` draws the layer modules bottom to top:
-//   shadow.ts defs, waves.ts hatch patterns, then the background;
+//   waves.ts hatch patterns, then the background;
 //   timeline.ts header strip; waves.ts strip; swimlanes.ts lane backgrounds;
 //   timeline.ts non-working bands; waves.ts tints; timeline.ts grid lines;
 //   waves.ts boundaries and labels; edges.ts dependency arrows;
@@ -29,7 +29,6 @@ import {
 } from './markers.js';
 import { renderNowline } from './nowline.js';
 import { renderCutLine } from './page.js';
-import { allShadowDefs } from './shadow.js';
 import { renderSwimlane, renderSwimlaneBg } from './swimlanes.js';
 import {
     renderGridLines,
@@ -86,6 +85,12 @@ export interface RenderOptions {
      * `FONT_STACK`. Set to a pinned family for raster/preview WYSIWYG.
      */
     fontFamilies?: FontFamilies;
+    /**
+     * The canvas background. `theme` (the default) paints the full-canvas rect
+     * in the theme's page color; `none` leaves it out, so everything else
+     * keeps its theme colors on a transparent canvas.
+     */
+    background?: 'theme' | 'none';
 }
 
 /**
@@ -127,7 +132,7 @@ export async function renderSvgLayers(
     const fonts: FontFamilies = options.fontFamilies ?? FONT_STACK;
     const parts: string[] = [];
 
-    // <defs> — shadows + the milestone arrow markers (palette-driven fill
+    // <defs> — the milestone arrow markers (palette-driven fill
     // baked in). Dependency arrows draw their own heads (`renderEdge`), so
     // the milestone slack line's dark marker is the only one. Their ids carry the per-render prefix: several SVGs
     // inlined in one HTML page share an id namespace and `url(#id)` resolves
@@ -136,7 +141,7 @@ export async function renderSvgLayers(
     const arrowDef = (id: string, fill: string): string =>
         `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="${fill}"/></marker>`;
     const defs =
-        `<defs>${allShadowDefs(idPrefix)}` +
+        `<defs>` +
         arrowDef(`${idPrefix}-arrow-dark`, palette.arrowhead.dark) +
         // Wave hatch patterns, only those a bar or the legend uses.
         usedWaveHatchKinds(model)
@@ -146,15 +151,17 @@ export async function renderSvgLayers(
     parts.push(defs);
 
     // Background
-    parts.push(
-        tag('rect', {
-            x: 0,
-            y: 0,
-            width: num(model.width),
-            height: num(model.height),
-            fill: model.backgroundColor,
-        }),
-    );
+    if (options.background !== 'none') {
+        parts.push(
+            tag('rect', {
+                x: 0,
+                y: 0,
+                width: num(model.width),
+                height: num(model.height),
+                fill: model.backgroundColor,
+            }),
+        );
+    }
 
     // Each footnote number whose footnote sets `fg`, for every superscript.
     const inks = footnoteInks(model);
@@ -252,9 +259,9 @@ export async function renderSvgLayers(
     parts.push(renderNonWorkingLabels(model.timeline, palette, fonts));
 
     // Marker-row diamonds + labels.
-    for (const a of model.anchors) parts.push(renderAnchor(a, idPrefix, palette, fonts, inks));
+    for (const a of model.anchors) parts.push(renderAnchor(a, palette, fonts, inks));
     for (const m of model.milestones) {
-        parts.push(renderMilestone(m, idPrefix, palette, fonts, inks));
+        parts.push(renderMilestone(m, palette, fonts, inks));
     }
 
     // Now-line
@@ -263,7 +270,7 @@ export async function renderSvgLayers(
     // Footnotes + header last (always on top)
     if (page) parts.push(page.footnotes);
     else {
-        parts.push(renderFootnotes(model.footnotes, idPrefix, palette, fonts, options));
+        parts.push(renderFootnotes(model.footnotes, palette, fonts, options));
         parts.push(renderWaveLegend(model.waveLegend, idPrefix, palette, fonts));
     }
     parts.push(renderHeader(model.header, idPrefix, palette, fonts, options));

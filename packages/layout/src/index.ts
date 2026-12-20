@@ -1,3 +1,4 @@
+export { ATTRIBUTION_BAND_EXTRA_PX, ATTRIBUTION_BAND_PX } from './attribution-slot.js';
 export type { CalendarConfig, CalendarMode } from './calendar.js';
 export { type ResolvedCalendar, resolveWorkingCalendar } from './calendar-resolver.js';
 export {
@@ -199,6 +200,7 @@ export {
     LEVEL_PREFERENCE_FILL,
     PAGE_TAB_GAP_PX,
     PAGE_TAB_TOP_PX,
+    type PageAttribution,
     type PageBands,
     type PagePlan,
     type PageSlice,
@@ -251,6 +253,7 @@ export {
     ATTRIBUTION_TEXT,
     ATTRIBUTION_WORDMARK_FONT_SIZE,
     CORNER_RADIUS_PX,
+    drawnShadow,
     EDGE_CORNER_RADIUS,
     FONT_STACK,
     FOOTNOTE_HEADER_BASELINE_OFFSET_PX,
@@ -270,6 +273,7 @@ export {
     NOW_PILL_WIDTH_PX,
     NOWLINE_STROKE_WIDTH_PX,
     PROGRESS_STRIP_HEIGHT_PX,
+    SHADOW_PARAMS,
     TEXT_SIZE_PX,
     TIMELINE_TICK_LABEL_BASELINE_OFFSET_PX,
     TIMELINE_TICK_LABEL_FONT_SIZE_PX,

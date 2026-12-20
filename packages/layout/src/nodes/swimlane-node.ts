@@ -17,64 +17,12 @@ import type {
     ParallelBlock,
     SwimlaneDeclaration,
 } from '@nowline/core';
-import { withDefaultProps } from '@nowline/core/internal';
-import {
-    capacityIconDxTerms,
-    estimateCapacitySuffixWidth,
-    formatCapacityNumber,
-    parseCapacityValue,
-    resolveCapacityIcon,
-} from '../capacity.js';
-import { propValue } from '../dsl-utils.js';
-import { resolveEntityIcon } from '../entity-icon.js';
-import { footnoteRunText, footnoteRunWidth } from '../footnote-run.js';
-import { frameTabGeometry } from '../frame-tab-geometry.js';
+import { resolveLaneTab } from '../lane-tab.js';
 import { computeLaneUtilization, resolveLaneUtilizationThresholds } from '../lane-utilization.js';
-import { footnoteNumbersOn, type LayoutContext, type LayoutHelpers } from '../layout-context.js';
-import { resolveLinkTarget } from '../link-target.js';
-import { type OwnerDisplay, resolveOwnerDisplay } from '../owner-display.js';
+import type { LayoutContext, LayoutHelpers } from '../layout-context.js';
 import { laneOverrun, resolveChildStart, resolvePinnedOrSequentialStart } from '../start-rules.js';
-import { entityHide, resolveStyle } from '../style-resolution.js';
-import type {
-    BoundingBox,
-    PositionedCapacity,
-    PositionedLinkTile,
-    PositionedSwimlane,
-} from '../types.js';
+import type { BoundingBox, PositionedLinkTile, PositionedSwimlane } from '../types.js';
 import { sequenceRowTrack } from './row-track.js';
-
-/**
- * Font size (px) the renderer uses for the lane capacity badge. Mirrors
- * the owner-badge font size in `renderSwimlane` so the two reads as a
- * single info row inside the chiclet. Width estimates here must use the
- * same value or the geometry-collision math diverges from the painted
- * footprint.
- */
-const LANE_CAPACITY_BADGE_FONT_SIZE_PX = 10;
-
-/**
- * Compute the lane's PositionedCapacity (or null when no `capacity:` is
- * declared / value is non-positive) plus the px width the badge will
- * occupy inside the frame tab. The width includes the bare badge —
- * leading-separator handling lives in `frameTabGeometry`.
- */
-function resolveLaneCapacity(
-    lane: SwimlaneDeclaration,
-    style: { capacityIcon: string },
-    symbols: LayoutContext['symbols'],
-): { capacity: PositionedCapacity | null; badgeWidthPx: number } {
-    const raw = propValue(lane.properties, 'capacity');
-    const value = parseCapacityValue(raw);
-    if (value === null) return { capacity: null, badgeWidthPx: 0 };
-    const text = formatCapacityNumber(value);
-    const icon = resolveCapacityIcon(style.capacityIcon, symbols);
-    const badgeWidthPx = estimateCapacitySuffixWidth(text, icon, LANE_CAPACITY_BADGE_FONT_SIZE_PX);
-    const iconDxTerms = capacityIconDxTerms(text, icon, LANE_CAPACITY_BADGE_FONT_SIZE_PX);
-    return {
-        capacity: { value, text, icon, ...(iconDxTerms !== undefined ? { iconDxTerms } : {}) },
-        badgeWidthPx,
-    };
-}
 
 export interface SwimlaneNodeInput {
     lane: SwimlaneDeclaration;
@@ -99,17 +47,6 @@ const TAB_BOTTOM_Y = 38; // tab (height 22) plus 6 px breathing room
 const TAB_GUTTER_PX = 8;
 /** The link tile's top, down from the tab's top: centred in the 22 px tab. */
 const LANE_LINK_TILE_INSET_Y_PX = 4;
-
-/**
- * The lane's owner as the frame tab shows it (`resolveOwnerDisplay`, through
- * `default swimlane owner:`), with the person's or team's own style.
- */
-function resolveLaneOwner(lane: SwimlaneDeclaration, ctx: LayoutContext): OwnerDisplay | undefined {
-    return resolveOwnerDisplay(
-        propValue(withDefaultProps('swimlane', lane.properties, ctx.styleCtx.defaults), 'owner'),
-        ctx,
-    );
-}
 
 /**
  * Desired starting x for the first non-description child of a lane.
@@ -149,7 +86,6 @@ export class SwimlaneNode {
     place(origin: SwimlaneOrigin, ctx: LayoutContext): PlacedSwimlaneGeometry {
         const { lane, bandIndex } = this.input;
         const { helpers } = this;
-        const style = resolveStyle('swimlane', lane.properties, ctx.styleCtx);
         // A lane's `after:` delays its first child, as a group's does
         // (specs/dsl.md "Dependencies and Anchoring"); it only ever delays.
         const laneLeftX = resolvePinnedOrSequentialStart(lane.properties, origin.x, ctx);
@@ -163,56 +99,21 @@ export class SwimlaneNode {
         const previousFlowKey = ctx.currentFlowKey;
         ctx.currentFlowKey = `lane:${lane.name ?? bandIndex}`;
 
-        // Resolve lane capacity early — its width feeds into the
-        // chiclet's right-edge collision calculation, which determines
-        // whether the first row sits at TAB_TOP_Y or TAB_BOTTOM_Y.
-        // `hide:` drops the owner badge and the capacity badge from the tab;
-        // the capacity still drives the utilization underline.
-        const hide = entityHide(lane.properties, style);
-        const { capacity, badgeWidthPx: capacityBadgeWidthPx } = resolveLaneCapacity(
-            lane,
-            style,
-            ctx.symbols,
-        );
-        const capacityShown = !hide.has('capacity');
-        const badgeWidthPx = capacityShown ? capacityBadgeWidthPx : 0;
-        // Footnote indicators (the small "1, 2" red text in the upper
-        // right of the chiclet) need to be reserved in the chiclet's
-        // width too, otherwise they paint on top of the owner / badge
-        // for shrink-wrapped chiclets. Computed up front from the
-        // pre-resolved footnote index/host map.
-        const footnoteIndicators = footnoteNumbersOn(lane.name, ctx);
-        const footnoteIndicatorWidthPx =
-            footnoteIndicators.length > 0
-                ? footnoteRunWidth(
-                      footnoteRunText(footnoteIndicators),
-                      LANE_CAPACITY_BADGE_FONT_SIZE_PX,
-                  )
-                : 0;
-        // Title-tab geometry, computed once from the owner's display
-        // title: the collision box below and the chiclet the renderer
-        // draws (`PositionedSwimlane.tab`) are the same rectangle. Every
-        // lane box sits at x 0 (`box` below); finalize sets only widths.
+        // Every lane box sits at x 0 (`box` below); finalize sets only widths.
+        // The collision box below and the chiclet the renderer draws
+        // (`PositionedSwimlane.tab`) are the same rectangle.
         const boxX = 0;
-        // A lane without its own `owner:` takes `default swimlane owner:`.
-        const owner = hide.has('owner') ? undefined : resolveLaneOwner(lane, ctx);
-        const linkTarget = resolveLinkTarget(propValue(lane.properties, 'link'));
-        const title = lane.title ?? lane.name ?? '';
-        // The lane's own `icon:` leads its title in the tab.
-        const icon = resolveEntityIcon(style.icon, ctx.symbols);
-        const tab = title
-            ? frameTabGeometry(
-                  boxX,
-                  title,
-                  owner?.text,
-                  badgeWidthPx,
-                  footnoteIndicatorWidthPx,
-                  Boolean(linkTarget),
-                  style.font,
-                  owner?.style,
-                  icon !== undefined,
-              )
-            : null;
+        const {
+            style,
+            title,
+            tab,
+            owner,
+            linkTarget,
+            icon,
+            capacity,
+            capacityShown,
+            footnoteIndicators,
+        } = resolveLaneTab(lane, boxX, ctx);
         // The tile sits in the tab as it sits in an item bar: inset from the
         // tab's top (22 px tab, 14 px tile, 4 px above and below).
         const link: PositionedLinkTile | undefined =

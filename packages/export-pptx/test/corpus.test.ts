@@ -104,6 +104,9 @@ function expected(root: SvgElement): Counts {
                 if (typeof child !== 'string') visit(child, false, true);
             return;
         }
+        if (el.name === 'g' && a['data-layer'] === 'shadow') {
+            return; // a shadow's copies: the shape after them carries the shadow
+        }
         if (el.name === 'image') {
             counts.pic++;
         } else if (el.name === 'g' || el.name === 'a') {
@@ -119,7 +122,7 @@ function expected(root: SvgElement): Counts {
             const drawn = el.name === 'line' ? stroked : sized && (fillVisible(a) || stroked);
             if (drawn) {
                 counts[el.name as 'rect']++;
-                if (a.filter?.includes('shadow')) counts.shadow++;
+                if (a['data-shadow'] !== undefined) counts.shadow++;
                 if (a.fill !== undefined && PATTERN.test(a.fill)) counts.hatch++;
                 if (stroked) {
                     if (a['marker-end']) counts.tail++;
@@ -184,7 +187,7 @@ function actual(xml: string): Counts {
 
 describe('corpus', () => {
     it('covers every example and test file', () => {
-        expect(files.length).toBe(98);
+        expect(files.length).toBe(99);
     });
 
     // A theme sample on top of the light render of every file: the dark

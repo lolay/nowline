@@ -1,8 +1,8 @@
 // Which focused element keeps focus after a pointer press (`ui/focus.ts`). The
 // real press-and-release is driven in the AppBridge e2e leg.
 
-import { describe, expect, it } from 'vitest';
-import { isTextEntry } from '../src/ui/focus.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isTextEntry, releaseFocusAfterPointer } from '../src/ui/focus.js';
 
 const el = (tagName: string, extra: Record<string, unknown> = {}) =>
     ({ tagName, isContentEditable: false, ...extra }) as unknown as Element;
@@ -22,5 +22,54 @@ describe('isTextEntry', () => {
         expect(isTextEntry(el('INPUT', { type: 'checkbox' }))).toBe(false);
         expect(isTextEntry(el('INPUT', { type: 'button' }))).toBe(false);
         expect(isTextEntry(null)).toBe(false);
+    });
+});
+
+describe('releaseFocusAfterPointer', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    /** A document and window that record the listener, the blur and the hand-off to the host. */
+    function setup(active: Element | null) {
+        const handlers: ((event: Event) => void)[] = [];
+        const body = el('BODY');
+        const doc = {
+            body,
+            activeElement: active ?? body,
+            addEventListener: (_type: string, fn: (event: Event) => void) => handlers.push(fn),
+            removeEventListener: () => undefined,
+        } as unknown as Document;
+        const focus = vi.fn();
+        const win = { parent: { focus } } as unknown as Window;
+        releaseFocusAfterPointer(doc, win);
+        const press = (onControl: boolean) => {
+            handlers[0]?.({
+                target: { closest: () => (onControl ? {} : null) },
+            } as unknown as Event);
+            vi.runAllTimers();
+        };
+        return { press, focus };
+    }
+
+    it('hands the frame focus to the host after a press on a control, so typing leaves the server', () => {
+        const blur = vi.fn();
+        const { press, focus } = setup(el('BUTTON', { blur }));
+        press(true);
+        expect(blur).toHaveBeenCalledOnce();
+        expect(focus).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the frame focus alone after a press on the canvas, so its shortcuts keep working', () => {
+        const { press, focus } = setup(el('DIV'));
+        press(false);
+        expect(focus).not.toHaveBeenCalled();
+    });
+
+    it('keeps a text field focused and hands nothing over', () => {
+        const blur = vi.fn();
+        const { press, focus } = setup(el('INPUT', { type: 'text', blur }));
+        press(true);
+        expect(blur).not.toHaveBeenCalled();
+        expect(focus).not.toHaveBeenCalled();
     });
 });

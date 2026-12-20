@@ -1,5 +1,16 @@
+export {
+    BACKGROUND_FORMATS,
+    type BackgroundFormat,
+    type BackgroundViolation,
+    checkBackgroundFormat,
+    describeBackgroundViolation,
+    isBackgroundFormat,
+} from './background-rules.js';
 export { checkConfigKeys, RENAMED_CONFIG_KEYS } from './config-keys.js';
 export {
+    BACKGROUND_SPEC,
+    BACKGROUNDS,
+    type Background,
     EXPORT_OPTION_SPECS,
     type ExportOptionSpecs,
     FROM_SPEC,
@@ -8,6 +19,7 @@ export {
     MARGIN_PARSE,
     minTextSizeSpec,
     ORIENTATION_PARSE,
+    PAGE_BREAK_SPEC,
     PAGE_FORMATS,
     PAGE_KEYS,
     PAGES_PARSE,
@@ -47,8 +59,12 @@ export {
 export {
     DEFAULT_SHARE_URL,
     parseShareUrl,
+    pickShareUrl,
+    SHARE_URL_ENV,
     SHARE_URL_PLACEHOLDER,
     SHARE_URL_SPEC,
+    type ShareUrlPick,
+    shareUrlFromEnv,
 } from './share-url.js';
 export {
     ASSET_ROOT_SPEC,
@@ -75,6 +91,9 @@ export {
     sourceName,
 } from './surface-options.js';
 export {
+    checkPageBreakIds,
+    checkPageBreakPage,
+    checkPageBreakPages,
     checkSplitPage,
     checkWindowDates,
     checkWindowFormat,
@@ -83,6 +102,9 @@ export {
     FLAG_SOURCES,
     isSplitFormat,
     isWindowFormat,
+    PAGE_BREAK_FORMATS,
+    PageBreakError,
+    type PageBreakViolation,
     SPLIT_FORMATS,
     SplitError,
     type SplitViolation,

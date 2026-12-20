@@ -130,6 +130,46 @@ describe('buildRenderArgs: split', () => {
     });
 });
 
+describe('buildRenderArgs: page-break', () => {
+    it('passes --page-break <ids> only when set, after --split', () => {
+        expect(buildRenderArgs({ ...BASE, flags: { 'page-break': 'docs,support' } })).toEqual([
+            ...HEAD,
+            '--page-break=docs,support',
+        ]);
+        expect(buildRenderArgs({ ...BASE, flags: { 'page-break': '-' } })).toEqual([
+            ...HEAD,
+            '--page-break=-',
+        ]);
+        expect(buildRenderArgs({ ...BASE, flags: { 'page-break': '' } })).toEqual(HEAD);
+        expect(
+            buildRenderArgs({ ...BASE, flags: { 'page-break': 'docs', split: '2027-05-01' } }),
+        ).toEqual([...HEAD, '--split=2027-05-01', '--page-break=docs']);
+    });
+
+    it('checkPageInputs refuses it with a format that holds no pages, naming the ones that do', () => {
+        for (const format of ['pdf', 'pptx'] as const) {
+            expect(() => checkPageInputs(format, { 'page-break': 'docs' })).not.toThrow();
+        }
+        for (const format of ['svg', 'png', 'html', 'xlsx', 'msproj', 'mermaid', 'json'] as const) {
+            expect(() => checkPageInputs(format, { 'page-break': 'docs' })).toThrow(
+                `page-break applies to pdf and pptx, not ${format}.`,
+            );
+        }
+        expect(() => checkPageInputs('svg', { 'page-break': '-' })).not.toThrow();
+        expect(() => checkPageInputs('svg', { 'page-break': '' })).not.toThrow();
+    });
+
+    it('checkPageInputs refuses a pdf with pages 1, and leaves an empty pages to the CLI', () => {
+        expect(() => checkPageInputs('pdf', { 'page-break': 'docs', pages: '1' })).toThrow(
+            'page-break needs pages auto for pdf.',
+        );
+        expect(() => checkPageInputs('pdf', { 'page-break': 'docs', pages: 'auto' })).not.toThrow();
+        expect(() => checkPageInputs('pdf', { 'page-break': 'docs' })).not.toThrow();
+        expect(() => checkPageInputs('pdf', { 'page-break': '-', pages: '1' })).not.toThrow();
+        expect(() => checkPageInputs('pptx', { 'page-break': 'docs' })).not.toThrow();
+    });
+});
+
 describe('buildRenderArgs: until', () => {
     it('passes --until <date> only when set', () => {
         expect(buildRenderArgs({ ...BASE, flags: { until: '2027-06-30' } })).toEqual([
@@ -239,6 +279,8 @@ describeBuilt('page inputs against the CLI', () => {
         'from',
         'until',
         'split',
+        'page-break',
+        'background',
     ];
     const CASES: [Format, Record<string, string>][] = [
         ['svg', {}],
@@ -296,6 +338,25 @@ describeBuilt('page inputs against the CLI', () => {
         ['msproj', { split: '2026-01-12' }],
         ['json', { split: '2026-01-12' }],
         ['svg', { split: '-' }],
+        ['pdf', { 'page-break': 'a', pages: 'auto' }],
+        ['pdf', { 'page-break': 'a', pages: '1' }],
+        ['pptx', { 'page-break': 'a' }],
+        ['svg', { 'page-break': 'a' }],
+        ['png', { 'page-break': 'a' }],
+        ['html', { 'page-break': 'a' }],
+        ['xlsx', { 'page-break': 'a' }],
+        ['msproj', { 'page-break': 'a' }],
+        ['json', { 'page-break': 'a' }],
+        ['svg', { 'page-break': '-' }],
+        ['svg', { background: 'none' }],
+        ['png', { background: 'none' }],
+        ['pptx', { background: 'none' }],
+        ['pdf', { background: 'none' }],
+        ['html', { background: 'none' }],
+        ['xlsx', { background: 'none' }],
+        ['json', { background: 'none' }],
+        ['pdf', { background: 'theme' }],
+        ['xlsx', { background: 'theme' }],
     ];
 
     it.each(CASES)('agrees with the CLI on %s %j', (format, flags) => {

@@ -390,8 +390,9 @@ describe('include regions across pages', () => {
             createNodeHost(path.dirname(file)),
         );
         const slides = unzipText(bytes, /^ppt\/slides\/slide(\d+)\.xml$/);
-        // The Core lane's slide, then the region over six slides (m4.20 D2).
-        expect(slides).toHaveLength(7);
+        // The Core lane's slide, then the region over five slides (m4.20 D2; six
+        // before the attribution mark left its band, which a slide no longer pays for).
+        expect(slides).toHaveLength(6);
         expect(slides[0]).not.toContain('Partner beta');
         slides.slice(1).forEach((xml, i) => {
             expect(xml.split('Partner beta').length - 1, `slide ${i + 2}`).toBe(1);
@@ -451,7 +452,11 @@ describe('footnotes across pages', () => {
                 const label = `${spec.sourceFile} @${share}`;
                 const pageHeightPx = laneTop + 60 + tall * share;
                 const plan = paginate(model, { pageHeightPx });
-                const body = pageBody(bands, pageHeightPx);
+                // A `swimlane` export's footnotes-only pages hold a band of their own
+                // (the mark has no lane there), so they pack against that much less.
+                const body = pageBody(pageBands(model, plan.footExtraPx), pageHeightPx);
+                const bodyOf = (page: PagePlan['pages'][number]): number =>
+                    body - (page.attribution?.kind === 'band' ? page.attribution.extraPx : 0);
                 const oversize = plan.notices.some((n) =>
                     n.includes('is taller than a page; it goes'),
                 );
@@ -473,7 +478,7 @@ describe('footnotes across pages', () => {
                             expect(
                                 slice + span(part.from, part.to),
                                 `${label}: page ${k}`,
-                            ).toBeLessThanOrEqual(body + 1e-6);
+                            ).toBeLessThanOrEqual(bodyOf(page) + 1e-6);
                         }
                         placed = part.to;
                     }
@@ -482,7 +487,7 @@ describe('footnotes across pages', () => {
                         expect(
                             slice + span(part?.from ?? placed, placed + 1),
                             `${label}: page ${k} stops early`,
-                        ).toBeGreaterThan(body);
+                        ).toBeGreaterThan(bodyOf(page));
                     }
                 }
                 expect(placed, label).toBe(entries.length);

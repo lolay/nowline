@@ -17,10 +17,15 @@ import * as path from 'node:path';
 export type { ExportFormat } from '@nowline/export';
 
 import {
+    checkBackgroundFormat,
+    checkPageBreakPage,
+    checkPageBreakPages,
     checkSplitPage,
+    describeBackgroundViolation,
     describeWindowViolation,
     isWindowFormat,
     type OptionSource,
+    PageBreakError,
     SplitError,
     type WindowSources,
 } from '@nowline/config';
@@ -34,7 +39,9 @@ import { readAssetUnder } from '@nowline/export/node';
 import { resolveFonts } from '@nowline/export-core/fonts/node';
 import { resolveExportWidth } from '../preview/option-resolver.js';
 import {
+    backgroundFor,
     type ExportSettings,
+    pageBreakFor,
     pageOptionsFor,
     type ResolvedExportOptions,
     splitFor,
@@ -114,7 +121,10 @@ function windowSources(
         ...(from ? { from } : {}),
         ...(until ? { until } : {}),
         ...(named?.split ? { split: named.split } : {}),
+        ...(named?.pageBreak ? { pageBreak: named.pageBreak } : {}),
         ...(pageSize ? { pageSize } : {}),
+        // PDF's page count, which a page break needs to be `auto`; unset reads as its setting.
+        pages: named?.pdfPages ?? { kind: 'setting', name: 'nowline.export.pdf.pages' },
     };
 }
 
@@ -155,6 +165,22 @@ export async function exportInProcess(
     const sources = windowSources(source, exportOptions, format);
     const violation = checkSplitPage(split, page.pageSize?.kind === 'content');
     if (violation) throw new Error(describeWindowViolation(violation, sources));
+    // Likewise the swimlanes that start a page; a PDF breaks only with `pages: auto`.
+    const pageBreak = pageBreakFor(exportOptions, format);
+    const breakViolation =
+        checkPageBreakPage(pageBreak, page.pageSize?.kind === 'content') ??
+        (format === 'pdf'
+            ? checkPageBreakPages(pageBreak, page.pages, sources.pageBreak?.kind === 'setting')
+            : undefined);
+    if (breakViolation) throw new Error(describeWindowViolation(breakViolation, sources));
+    // An explicit `none` from the setting with a format that cannot leave the
+    // background out is an error; the config file's key is not read for one.
+    const backgroundSource = exportOptions.sources?.background;
+    const backgroundViolation = checkBackgroundFormat(exportOptions.background, format);
+    if (backgroundViolation && backgroundSource?.kind === 'setting') {
+        throw new Error(describeBackgroundViolation(backgroundViolation, backgroundSource));
+    }
+    const background = backgroundFor(exportOptions, format);
     const inputs: RenderInputs = {
         sourcePath,
         // `null` suppresses the now-line (the kernel's "omitted").
@@ -169,6 +195,9 @@ export async function exportInProcess(
         from: isWindowFormat(format) ? options.from : undefined,
         until: isWindowFormat(format) ? options.until : undefined,
         split,
+        pageBreak,
+        // Only the formats that can show another background through the drawing.
+        ...(background ? { background } : {}),
         // Canvas width is a deliberate export setting (not preview-coupled):
         // a best-effort *maximum* cap under the shared width rule. `0`/unset
         // fits the content, keeping byte-for-byte parity with the CLI default.
@@ -207,6 +236,10 @@ export async function exportInProcess(
     } catch (err) {
         // A split the roadmap cannot make, worded for where each value is set.
         if (err instanceof SplitError) {
+            throw new Error(describeWindowViolation(err.violation, sources));
+        }
+        // A swimlane id the roadmap does not have, worded for the setting it came from.
+        if (err instanceof PageBreakError) {
             throw new Error(describeWindowViolation(err.violation, sources));
         }
         throw err;

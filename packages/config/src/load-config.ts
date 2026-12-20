@@ -21,6 +21,11 @@ export interface NowlineRc extends SurfaceRcValues {
      * dates, or one comma-separated string (YAML may hand over Dates).
      */
     split?: string | Date | readonly (string | Date)[];
+    /**
+     * The swimlanes that each start a new page or slide of a pdf or pptx
+     * render: a YAML list of ids, or one comma-separated string.
+     */
+    'page-break'?: string | readonly string[];
     'font-sans'?: string;
     'font-mono'?: string;
     headless?: boolean;

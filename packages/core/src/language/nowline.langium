@@ -69,9 +69,10 @@ ColorDeclaration:
 // such as `non-working-team` or `color-blind` still lex as ID. 'break' (BreakDeclaration
 // keyword) follows too; `breaks` and `break-1` lex as ID. 'size' and 'status' (SizeDeclaration
 // and StatusDeclaration keywords) follow too, so `hide:size` parses and `hide:status` reaches
-// the validator's value check.
+// the validator's value check. 'swimlane' (SwimlaneDeclaration keyword) follows for
+// `attribution-position:swimlane`.
 StylePropertyValue returns string:
-    ID | COLOR_HEX | STRING | 'person' | 'wave' | 'non-working' | 'working' | 'color' | 'break' | 'size' | 'status';
+    ID | COLOR_HEX | STRING | 'person' | 'wave' | 'non-working' | 'working' | 'color' | 'break' | 'size' | 'status' | 'swimlane';
 
 // Calendar declarations (specs/working-calendar.md). Id and title are optional; the
 // property shapes (date, start, end, every) are enforced by the validator, not the grammar.
@@ -236,9 +237,10 @@ StyleProperty:
 // listed for the same reason, so v1 values such as `after:wave` and `owner:wave` keep parsing.
 // 'non-working' and 'working' are listed for the same reason, so a bare value such as
 // `owner:working` keeps parsing. 'color' is listed for the same reason (`labels:[color]`),
-// and so is 'break' (`after:break`, `labels:[break]`), and 'size' and 'status' (`hide:[size]`).
+// and so is 'break' (`after:break`, `labels:[break]`), and 'size' and 'status' (`hide:[size]`),
+// and 'swimlane' (`default roadmap attribution-position:swimlane`).
 PropertyAtom returns string:
-    ID | STRING | DURATION_LITERAL | PERCENTAGE | URL | DATE_LITERAL | COLOR_HEX | DECIMAL | INTEGER | 'person' | 'wave' | 'non-working' | 'working' | 'color' | 'break' | 'size' | 'status';
+    ID | STRING | DURATION_LITERAL | PERCENTAGE | URL | DATE_LITERAL | COLOR_HEX | DECIMAL | INTEGER | 'person' | 'wave' | 'non-working' | 'working' | 'color' | 'break' | 'size' | 'status' | 'swimlane';
 
 // --- Terminals ---
 // INDENT/DEDENT must be declared before ID to avoid Chevrotain unreachable-token errors.

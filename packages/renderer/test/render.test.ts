@@ -7,11 +7,12 @@ import {
     grayscaleTheme,
     HEADER_HEIGHT_PX,
     lightTheme,
+    paginate,
     timelineTickLabelBaselineOffsetPx,
     WAVE_STRIP_LABEL_PAD_PX,
 } from '@nowline/layout';
 import { describe, expect, it } from 'vitest';
-import { renderSvg } from '../src/index.js';
+import { renderPageSvgs, renderSvg } from '../src/index.js';
 import { renderCapacitySuffix } from '../src/svg/item.js';
 import { parseFilesToModel, parseToModel } from './helpers.js';
 
@@ -121,6 +122,62 @@ swimlane a "A"
         expect(svg).toContain('data:image/png;base64');
     });
 
+    describe('attribution-position', () => {
+        const withSlot = (slot: string): string =>
+            BASIC_DSL.replace(
+                'roadmap r1',
+                `config\ndefault roadmap attribution-position:${slot}\n\nroadmap r1`,
+            );
+        const markAt = (svg: string): string =>
+            /translate\(([\d.]+ [\d.]+)\) scale\(0\.22\)/.exec(svg)?.[1] ?? '';
+
+        it('draws the mark at the box layout chose, whichever slot', async () => {
+            for (const slot of ['auto', 'swimlane', 'header', 'bottom']) {
+                const model = await parseToModel(withSlot(slot));
+                const svg = await renderSvg(model);
+                const { x, y } = model.header.attributionBox;
+                expect(markAt(svg), slot).toBe(`${Number(x.toFixed(2))} ${Number(y.toFixed(2))}`);
+            }
+        });
+
+        it('the swimlane slot costs no band: the canvas is 23.44 px shorter than bottom', async () => {
+            const lane = await parseToModel(withSlot('swimlane'));
+            const bottom = await parseToModel(withSlot('bottom'));
+            expect(lane.attribution.slot).toBe('swimlane');
+            expect(bottom.height - lane.height).toBeCloseTo(23.44, 9);
+        });
+
+        it('a paged export draws the mark in the last lane of each page, with no band', async () => {
+            const lanes = Array.from(
+                { length: 6 },
+                (_, i) => `swimlane l${i} "Lane ${i}"\n  item i${i} "Item ${i}" duration:2w`,
+            ).join('\n');
+            const model = await parseToModel(
+                `nowline v1\n\nroadmap r "R" author:"A" start:2026-01-05\n\n${lanes}\n`,
+            );
+            const plan = paginate(model, { pageHeightPx: 300 });
+            expect(plan.pages.length).toBeGreaterThan(1);
+            const svgs = await renderPageSvgs(model, plan);
+            svgs.forEach((svg, i) => {
+                const page = plan.pages[i];
+                if (page.attribution?.kind !== 'lane') throw new Error('expected a lane mark');
+                const { x, y } = page.attribution.box;
+                expect(markAt(svg), `page ${i + 1}`).toBe(
+                    `${Number(x.toFixed(2))} ${Number(y.toFixed(2))}`,
+                );
+                // No band: the page ends one gutter under its content.
+                const height = Number(/viewBox="0 0 [\d.]+ ([\d.]+)"/.exec(svg)?.[1]);
+                expect(height).toBeCloseTo(
+                    plan.laneTop +
+                        page.inset +
+                        (page.y1 - page.y0) +
+                        (model.height - plan.laneBottom),
+                    6,
+                );
+            });
+        });
+    });
+
     it('ships the Nowline attribution mark', async () => {
         const model = await parseToModel(BASIC_DSL);
         const svg = await renderSvg(model);
@@ -131,6 +188,33 @@ swimlane a "A"
         expect(svg).toContain('aria-label="Powered by nowline"');
         expect(svg).toContain('>Powered by</text>');
         expect(svg).toContain('https://nowline.io');
+    });
+});
+
+describe('renderSvg: background', () => {
+    // The full-canvas rect is the first drawn element after <defs>.
+    const canvasRect = (svg: string): string | undefined =>
+        /<\/defs>(<rect [^>]*\/>)/.exec(svg)?.[1];
+
+    it('paints the canvas in the theme color by default', async () => {
+        const model = await parseToModel(BASIC_DSL);
+        const rect = canvasRect(await renderSvg(model));
+        expect(rect).toContain(`fill="${model.backgroundColor}"`);
+        expect(rect).toContain('x="0" y="0"');
+    });
+
+    it('is byte-identical with `theme` and with no option', async () => {
+        const model = await parseToModel(BASIC_DSL);
+        expect(await renderSvg(model, { background: 'theme' })).toBe(await renderSvg(model));
+    });
+
+    it('leaves the canvas rect out under `none` and changes nothing else', async () => {
+        const model = await parseToModel(BASIC_DSL);
+        const themed = await renderSvg(model);
+        const bare = await renderSvg(model, { background: 'none' });
+        expect(canvasRect(bare)).toBeUndefined();
+        expect(bare).not.toContain(canvasRect(themed) ?? 'no canvas rect');
+        expect(bare).toBe(themed.replace(canvasRect(themed) ?? '', ''));
     });
 });
 
@@ -1292,12 +1376,12 @@ describe('renderSvg — waves', () => {
         expect(svg).not.toContain('data-layer="wave-bg"');
     });
 
-    it('a roadmap without waves has no wave layers and the unchanged <defs>', async () => {
+    it('a roadmap without waves has no wave layers and only the arrow marker in <defs>', async () => {
         const svg = await renderSvg(await parseToModel(BASIC_DSL));
         expect(svg).not.toContain('wave');
         const defs = svg.match(/<defs>.*?<\/defs>/)?.[0] ?? '';
         expect(defs).not.toContain('<pattern');
-        expect(defs.match(/<filter /g)).toHaveLength(3);
+        expect(defs).not.toContain('<filter');
         expect(defs.match(/<marker /g)).toHaveLength(1);
     });
 
@@ -1487,7 +1571,7 @@ swimlane a
             ),
         ).toBe(true);
         const [bar, hatch] = rectsOf(oncall);
-        expect(attrOf(bar, 'filter')).toBeDefined();
+        expect(attrOf(bar, 'data-shadow')).toBe('subtle');
         expect(attrOf(hatch, 'fill')).toBe('url(#nl-0-root-wave-hatch-dark)');
         // Inset by half the 1 px stroke, same corner radius.
         expect(Number(attrOf(hatch, 'x'))).toBeCloseTo(Number(attrOf(bar, 'x')) + 0.5, 5);
@@ -2406,5 +2490,32 @@ describe('renderSvg — a container `before:` overrun', () => {
             { theme: 'light' },
         );
         expect(await renderSvg(model)).not.toContain(TAIL_FILL);
+    });
+});
+
+describe('the header layer for an empty roadmap title', () => {
+    const src = (title: string, props = ''): string =>
+        `nowline v1\n\nroadmap r ${title} ${props} start:2026-01-05\n\nswimlane s "S"\n  item a "A" duration:2w\n`;
+
+    it('draws no header layer for `""` with no author, owner, link, logo or icon', async () => {
+        const svg = await renderSvg(await parseToModel(src('""'), { theme: 'light' }));
+        expect(svg).not.toContain('data-layer="header"');
+        // The rest of the chart is there, and the card's 114 px rect is gone.
+        expect(svg).toContain('data-layer="swimlane"');
+        expect(svg).not.toContain('rx="6"');
+    });
+
+    it('draws the card for `""` with an author', async () => {
+        const svg = await renderSvg(
+            await parseToModel(src('""', 'author:"Acme"'), { theme: 'light' }),
+        );
+        expect(svg).toContain('data-layer="header"');
+        expect(svg).toContain('>Acme<');
+    });
+
+    it('draws the id for a missing title', async () => {
+        const svg = await renderSvg(await parseToModel(src(''), { theme: 'light' }));
+        expect(svg).toContain('data-layer="header"');
+        expect(svg).toContain('>r<');
     });
 });

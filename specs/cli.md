@@ -124,6 +124,13 @@ Render options
                          --page-size, not content. pdf and pptx only.
                          Config: `split`. Pass `--split -` to clear a config
                          value. See "Splitting into pieces" below.
+  --page-break <ids>     Start a new page or slide at each listed swimlane
+                         (comma-separated ids). Everything else packs as
+                         usual. pdf needs --pages auto, and a fixed
+                         --page-size, not content. pdf and pptx only.
+                         Config: `page-break`. Pass `--page-break -` to clear
+                         a config value. See "Starting pages at swimlanes"
+                         below.
   --timezone <zone>      Timezone for the clock-based "today" default. Only
                          consulted when --now is omitted; ignored when --now
                          carries an explicit date or embedded ISO offset.
@@ -150,6 +157,14 @@ Render options
                          `nowline: invalid --non-working "x". Expected hide
                          or show.` Mermaid, MS Project, and XLSX output is the
                          same in both views. `--serve` takes it too.
+  --background <mode>    The canvas background: `theme` (the default) paints
+                         the theme's page color, `none` leaves it out so svg
+                         and png come out transparent and pptx writes no slide
+                         background, and a deck's own shows through. svg, png
+                         and pptx only; with another format `none` exits 2.
+                         Config: `background`. `--serve` ignores it: the preview
+                         keeps the page color. See "Leaving out the background"
+                         below.
   --asset-root <dir>     Directory from which logo / image assets may be loaded
                          (default: the config `asset-root` key, then the
                          input file's directory). A relative flag resolves
@@ -223,6 +238,14 @@ Standard
 
 `-V` (uppercase) is `--version`; lowercase `-v` is `--verbose`. Matches curl / ssh / wget / gpg convention.
 
+### Leaving out the background
+
+`--background none` (config `background`) draws a render without its canvas background, so what sits under it shows through. Everything else keeps its theme colors: lane bands, the timeline panel, bars and text are drawn as they are, and only the full-canvas rectangle in the theme's page color is left out. The default, `theme`, draws it, and the output is byte-identical to a render without the flag.
+
+- **Formats:** svg, png and pptx. An svg has no background rect. A png is transparent where nothing is drawn (RGBA, alpha 0), and `--background none` with `-s` scales it as before. A pptx writes no `p:bg` and no shape named `background` ([`pptx-export.md`](./pptx-export.md) element map), so the slide shows the background of the deck it is imported into. pdf and html carry the page color themselves, so an explicit `--background none` with them, or with xlsx, msproj, mermaid, json or nowline, is exit 2: `nowline: --background none applies to svg, png and pptx, not pdf.` A config file's `background: none` is not read for those formats, so a project can set it and still export pdf. `--background theme` is never an error. `--serve` always draws the theme background, since the browser page needs its color; it reads neither the flag nor the key. `--print-config effective` shows the resolved value and its source, and checks the value (and an explicit `none` against `-f`, when one is given).
+- **The value:** `theme` or `none`, in any case. Anything else is exit 2: `nowline: invalid --background "white". Expected theme or none.` (`config background` for a value from the config file.)
+- **Every surface:** MCP `export_roadmap` takes `background`, the VS Code extension takes `nowline.export.background`, and the GitHub Action takes a `background` input; the format rule is `@nowline/config`'s (`background-rules.ts`) and each surface words it with its own name for the value.
+
 ### Starting at a date
 
 `--from <YYYY-MM-DD>` (config `from`) starts a drawn render at a date, inclusive: the date is the first day drawn and the axis starts where that day starts ([`render-from.md`](./render-from.md)). It is the left half of the cut `--until` makes, and the two together draw a window. The roadmap is scheduled and laid out whole, then what lies wholly before the date is left out and what crosses it is clipped, so every date stays true and the `.nowline` file never changes. With the flag unset, or on or before the roadmap's natural start, the output is byte-identical to a render without it.
@@ -246,6 +269,16 @@ The name is not `--start`, because the repo has two starts already: `--from` is 
 - **Before the roadmap's start** (`start:`, else the now-line date, so `--now` moves it): exit 2, `nowline: --until 2026-01-01 is before the roadmap's start, 2026-03-02`; a value that came from the config file is named `config until`. It is checked after scheduling.
 - **Before every item** (on or after the start): the render draws the axis and the lanes, and a notice says so, `--until 2026-01-15 is before every item's start; only the axis and lanes are drawn.` It is a notice, not a warning, so `--strict` doesn't fail on it.
 - `--width` fits the visible window, so a cut render still uses the width it was given. Paged pdf and pptx read the narrower model as any other.
+
+### Starting pages at swimlanes
+
+`--page-break <id>[,<id>...]` (config `page-break`, a top-level key like `split`, not inside `pdf:` or `pptx:`) starts a new page or slide at each listed swimlane ([`paged-export.md`](./paged-export.md) D6): `--page-break docs,support` puts `docs` and `support` each at the top of a page, and everything else packs as it does without the flag. It is for putting a roadmap into a slide deck one lane group per slide.
+
+- **Formats:** pdf and pptx. An explicit `--page-break` with any other format is exit 2: `nowline: --page-break applies to pdf and pptx, not svg.` A config file's `page-break:` is not read for other formats, so a project can set it and still render svg. `--page-break -` with one of them is no error. `--serve` shows one window and ignores it.
+- **The value:** swimlane ids, comma-separated, or a YAML list in the config file. `--page-break -` is "unset" and clears a config value; an empty id (`docs,,support`) is exit 2: `nowline: --page-break must be swimlane ids, comma-separated`. Duplicates are fine, and so is the order.
+- **PDF needs `--pages auto`:** a PDF is one page unless it pages, so `--pages 1` (or `pdf: pages: 1`) with a page break is exit 2: `nowline: --page-break needs --pages auto for pdf.` (`config pdf.pages` names a value from the config file). A `--page-break` flag with `pages` unset is the same error; a config file's `page-break:` with `pages` unset is a stored preference, unused. pptx always pages.
+- **A page that cannot start new pages:** `--page-size content` is exit 2, `nowline: --page-break needs a fixed page size, not --page-size content.`
+- **The ids** are checked once includes have resolved: the top-level swimlanes, and the swimlanes inside an isolated include region. An id that is neither is exit 2, listing the valid ones: `nowline: --page-break names a swimlane the roadmap does not have: "docz"; the swimlane ids are: docs, support` (`config page-break` for a value from the config file). The first swimlane on the roadmap is allowed and changes nothing. The rules and the wording live once, in `@nowline/config`; the kernel checks the ids.
 
 ### Splitting into pieces
 
@@ -390,7 +423,7 @@ The server exposes snake_case tools named by the OSS/hosted contract in [`specs/
 
 `--mcp --no-local-files` runs the server in [hosted mode](./mcp.md#hosted-mode) (same flag as `npx @nowline/mcp --no-local-files`): it registers no file tools (`read_roadmap`, `create_roadmap`, `update_roadmap`, `delete_roadmap`, `list_roadmaps`), drops `path` and `output` (and `delivery: "file"`) from the tool schemas, returns every export inline, refuses `include` and `logo:` files, serves no Agent Skill, and never asks the client for roots. The hosted Nowline server starts the released CLI this way (with `--port` on loopback); `--mcp-install` doesn't write it, and `--root` has no effect with it.
 
-`--mcp --share-url <url>` sets where share links open (same flag as `npx @nowline/mcp --share-url`): the `share_roadmap` link and the preview strip's Nowline link. The value is a URL template: an absolute `https` URL with `{text}` exactly once, which the server replaces with the encoded roadmap, after the host (a path or a query is fine, and the tool builds nothing else); the default is `https://free.nowline.io/open#text={text}`. A value with no `{text}`, two, or a scheme other than `https` exits 2 at startup, before the server binds, as `nowline: --share-url must contain {text} exactly once (found 0) (got <value>).` or `... must be an absolute https URL once {text} is replaced ...`. It ranks above the config key `share-url`. A hosted deployment passes its own URL so its links open its own Free app; `--mcp-install` doesn't write it.
+`--mcp --share-url <url>` sets where share links open (same flag as `npx @nowline/mcp --share-url`): the `share_roadmap` link and the preview strip's Nowline link. The value is a URL template: an absolute `https` URL with `{text}` exactly once, which the server replaces with the encoded roadmap, after the host (a path or a query is fine, and the tool builds nothing else); the default is `https://free.nowline.io/open#text={text}`. A value with no `{text}`, two, or a scheme other than `https` exits 2 at startup, before the server binds, as `nowline: --share-url must contain {text} exactly once (found 0) (got <value>).` or `... must be an absolute https URL once {text} is replaced ...`. It ranks above `NOWLINE_SHARE_URL`, which is checked the same way (`nowline: NOWLINE_SHARE_URL must be ...`) and ranks above the config key `share-url`, the way `NOWLINE_FONT_SANS` ranks above `font-sans`. The config key keeps the render keys' first-file-wins lookup, so a project's `.config/nowline*.yaml` can point its company's links at its own app (and hides a user-level key), and the flag or the variable is how a person overrides it. A hosted deployment passes its own URL so its links open its own Free app; `--mcp-install` doesn't write it.
 
 `--mcp` rejects `--serve`, `--init`, and `--dry-run`.
 
@@ -541,7 +574,7 @@ A tall roadmap can go on several PDF pages or PowerPoint slides instead of one p
 - With a format that doesn't page, `--pages` is exit 2 like the other page flags (`nowline: --pages applies to pdf output, not png.`).
 - **`--min-text-size <pt>`** sets the floor: the size the smallest regular text (a 10 px label) prints at, in points, as a bare number or `<n>pt` (decimals allowed), from 1 to 24. The defaults are 6 pt for PDF and 8 pt for PowerPoint. A lower value allows smaller text and fewer pages; a higher one gives larger text and more. Config: `pdf: min-text-size` and `pptx: min-text-size`. Any other value is exit 2: `nowline: invalid --min-text-size "x". Expected a size in points from 1 to 24, like 8 or 7.5pt.` (a config key names itself: `invalid config pptx.min-text-size "x"`).
 - **`--min-text-size` with PDF** applies only when the PDF splits. On the command line with `--pages` resolving to `1` it is exit 2: `nowline: --min-text-size applies to pdf with --pages auto, and to pptx.` The config key is a stored preference and is simply unused then, with no error. With a format that doesn't page it is exit 2 like the other page flags (`nowline: --min-text-size applies to pdf and pptx output, not png.`).
-- Neither format splits on a `content` page, and neither splits when the width, not the height, keeps the labels small; a notice on stderr then names the cause and what to try (`pdf: labels draw at 2.4 pt, below the 6 pt floor, because the roadmap is 2,220 px wide; try a wider --page-size, --orientation landscape, or --width`).
+- Neither format splits on a `content` page, and neither splits when the width, not the height, keeps the labels small; a notice on stderr then names the cause and what to try (`pdf: labels draw at 2.4 pt, below the 6 pt floor, because the roadmap is 2,220 px wide; try a wider --page-size, --orientation landscape, or --width`). A split prints one notice too, with the page count and the `--min-text-size` that keeps one page (`pptx: split into 2 slides to keep labels at 8 pt; --min-text-size 5 keeps one slide`); a split that is also width-limited puts the cause in that same line (`pptx: split into 16 slides; labels draw at 4.0 pt, below the 8 pt floor, because the roadmap is 2,220 px wide; try a wider --page-size, or --width`). With `--split`, one notice counts every page. Notices don't fail `--strict`.
 
 ## Diagnostics
 
@@ -651,7 +684,8 @@ Each recognized key is the default for one flag, resolved flag > config file > b
 | `font-sans` / `font-mono` | `--font-sans` / `--font-mono` | Rank below `NOWLINE_FONT_SANS` / `NOWLINE_FONT_MONO` (see [Font resolution](#font-resolution)), not just below the flag. |
 | `headless` | `--headless` | Boolean; either source turns it on. |
 | `use-system-fonts` | `--use-system-fonts` | Boolean; either source turns it on. |
-| `share-url` | `--share-url` | `--mcp` only (and read by `npx @nowline/mcp`): the URL template share links open, `{text}` once and absolute `https` (default `https://free.nowline.io/open#text={text}`). Ranks below the flag; the hosted mode (`--no-local-files`) reads no config file. Not read by a render. `--print-config effective` shows it and checks the value that wins (`nowline: config share-url must be an absolute https URL once {text} is replaced.`). |
+| `background` | `--background` | `theme` (the default) or `none`, for svg, png and pptx only (see [Leaving out the background](#leaving-out-the-background)); not read for the other formats. |
+| `share-url` | `--share-url` | `--mcp` only (and read by `npx @nowline/mcp`): the URL template share links open, `{text}` once and absolute `https` (default `https://free.nowline.io/open#text={text}`). Ranks below the flag and `NOWLINE_SHARE_URL`, and, like the render keys, the first config file found wins; the hosted mode (`--no-local-files`) reads no config file. Not read by a render. `--print-config effective` shows it (`# env NOWLINE_SHARE_URL` when the variable wins) and checks the value that wins (`nowline: config share-url must be an absolute https URL once {text} is replaced.`). |
 | `pdf: page-size` | `--page-size` | PDF output only. |
 | `pdf: orientation` | `--orientation` | PDF output only. |
 | `pdf: margin` | `--margin` | PDF output only. 1 to 4 lengths (see [Lengths, page sizes and margins](#lengths-page-sizes-and-margins)); a bare number (YAML/JSON number or string) is points. |
