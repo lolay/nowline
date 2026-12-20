@@ -230,7 +230,7 @@ async function renderPageSvg(
     // ---- The foot band ----
     const foot =
         (footnotes
-            ? moved(footnoteShift, renderFootnotes(footnotes, idPrefix, palette, fonts, options))
+            ? moved(footnoteShift, renderFootnotes(footnotes, palette, fonts, options))
             : '') + moved(footShift, renderWaveLegend(model.waveLegend, idPrefix, palette, fonts));
     const attributionShift = bands.footB ? footBShift : footShift;
     const attribution =

@@ -197,12 +197,14 @@ if (!(RENDERER_CUT_SHAPES_STUB in iifeInputs)) {
 }
 // hidden-diagnostic-text drops the English text of warning and info codes
 // (the plugin fails the build when a listed entry is missing). One phrase
-// each from three of the larger entries stands for the rest: NL.W0704,
-// NL.W0702 and NL.W0705.
+// each from four of the larger entries stands for the rest: NL.W0704,
+// NL.W0702, NL.W0705 and NL.E1105 (a warning, like the other E-numbered
+// codes hidden with it).
 for (const phrase of [
     'removes every timeline date strip',
     'this roadmap declares no waves',
     'but the week leaves',
+    "A wave's span comes from its items",
 ]) {
     if (text.includes(phrase)) trimLeaks.push(`message text "${phrase}" (hidden-diagnostic-text)`);
 }

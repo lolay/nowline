@@ -3,6 +3,8 @@
 // value migrates into the Theme interface + both per-theme files. Nothing
 // in the layout engine assumes a particular split.
 
+import type { DrawnShadow, ShadowKind } from '../types.js';
+
 export const SPACING_PX: Record<'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl', number> = {
     none: 0,
     xs: 2,
@@ -297,9 +299,19 @@ export const ATTRIBUTION_GLYPH_HEIGHT = ATTRIBUTION_GLYPH_LOGICAL_HEIGHT * ATTRI
 // Dependency-edge rounded-corner radius (for Manhattan routing).
 export const EDGE_CORNER_RADIUS = 4;
 
-// Shadow filter parameters per shadow kind.
+// A shadow as drawn: `soft` is still valid DSL but draws as `subtle`
+// (NL.W0712), and `none` draws nothing. Every surface that draws or exports a
+// shadow reads the kind through `drawnShadow`, so that rule lives here once.
+export function drawnShadow(kind: ShadowKind | undefined): DrawnShadow | null {
+    return kind === 'soft' ? 'subtle' : kind === 'subtle' || kind === 'hard' ? kind : null;
+}
+
+// What each drawn shadow looks like, as one offset blurred copy of the shape:
+// offset in px, Gaussian blur sigma in px, black at `opacity`. The renderer
+// draws it as stacked offset copies (no SVG filter, which the png rasterizer
+// pays for on every shape); the PowerPoint export reads it as an outer shadow.
 export const SHADOW_PARAMS: Record<
-    'none' | 'subtle' | 'soft' | 'hard',
+    DrawnShadow,
     {
         dx: number;
         dy: number;
@@ -307,9 +319,7 @@ export const SHADOW_PARAMS: Record<
         opacity: number;
     }
 > = {
-    none: { dx: 0, dy: 0, stdDeviation: 0, opacity: 0 },
     subtle: { dx: 0, dy: 1, stdDeviation: 1.5, opacity: 0.2 },
-    soft: { dx: 0, dy: 3, stdDeviation: 5, opacity: 0.3 },
     hard: { dx: 2, dy: 2, stdDeviation: 0, opacity: 0.45 },
 };
 

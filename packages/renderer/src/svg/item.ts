@@ -6,6 +6,7 @@
 import type { InlineDatePin, PositionedCapacity, PositionedItem, Theme } from '@nowline/layout';
 import {
     CORNER_RADIUS_PX,
+    drawnShadow,
     ENTITY_ICON_GAP_PX,
     ITEM_CAPTION_META_FONT_SIZE_PX,
     ITEM_CAPTION_SPILL_GAP_PX,
@@ -39,7 +40,7 @@ import { BUILTIN_ICON_SVG, CAPACITY_ICON_SVG } from './icons.js';
 import { linkAnchor, linkTileMarkup } from './link-tile.js';
 import { cutAttr, fontAttrs, rectFrame, stretchFrame } from './primitives.js';
 import type { FontFamilies, RenderOptions } from './render.js';
-import { shadowFilterUrl } from './shadow.js';
+import { type ShadowSink, shadowGroup, shadowSink } from './shadow.js';
 import { hatchOverlay } from './waves.js';
 import { escAttr, escText, num, tag, textTag } from './xml.js';
 
@@ -301,9 +302,9 @@ function renderStretchedBar(
     i: PositionedItem,
     stretches: Array<{ x: number; width: number }>,
     idPrefix: string,
+    shadow: ShadowSink | null,
 ): string {
     const parts: string[] = [];
-    const shadow = shadowFilterUrl(idPrefix, i.style.shadow);
     const hatched = i.waveRole === 'background' && i.waveHatch;
     const last = stretches.length - 1;
     const bottom = i.box.y + i.box.height;
@@ -325,11 +326,9 @@ function renderStretchedBar(
                       i.style,
                       open,
                       { left: k === 0, right: k === last },
-                      { filter: shadow ?? null },
+                      shadow,
                   )
-                : stretchFrame(s.x, i.box.y, s.width, i.box.height, i.style, ends, {
-                      filter: shadow ?? null,
-                  }),
+                : stretchFrame(s.x, i.box.y, s.width, i.box.height, i.style, ends, shadow),
         );
         if (hatched && i.waveHatch) {
             const box = { x: s.x, y: i.box.y, width: s.width, height: i.box.height };
@@ -380,10 +379,9 @@ function gapLine(i: PositionedItem, fromX: number, toX: number): string {
 }
 
 /** The bar rect, plus background work's hatch overlay when the item is one. */
-function renderItemBar(i: PositionedItem, idPrefix: string): string {
-    if (i.stretches) return renderStretchedBar(i, i.stretches, idPrefix);
+function renderItemBar(i: PositionedItem, idPrefix: string, shadow: ShadowSink | null): string {
+    if (i.stretches) return renderStretchedBar(i, i.stretches, idPrefix, shadow);
     const parts: string[] = [];
-    const shadow = shadowFilterUrl(idPrefix, i.style.shadow);
     const open = {
         left: i.cutLeft !== undefined && i.leadGapFromX === undefined,
         right: i.cutRight !== undefined && i.trailGapToX === undefined,
@@ -400,11 +398,9 @@ function renderItemBar(i: PositionedItem, idPrefix: string): string {
                   i.style,
                   open,
                   { left: true, right: true },
-                  { filter: shadow ?? null },
+                  shadow,
               )
-            : rectFrame(i.box.x, i.box.y, i.box.width, i.box.height, i.style, {
-                  filter: shadow ?? null,
-              }),
+            : rectFrame(i.box.x, i.box.y, i.box.width, i.box.height, i.style, shadow),
     );
     if (i.trailGapToX !== undefined) parts.push(gapLine(i, i.box.x + i.box.width, i.trailGapToX));
     // Background work's hatch overlay: a second rect right after the bar
@@ -944,8 +940,11 @@ export function renderItem(
     inks: FootnoteInks,
 ): string {
     const parts: string[] = [];
+    // The bar casts its shadow into `shadow`; the copies go ahead of the item's
+    // group, so the group itself still opens with its title and bar.
+    const shadow = shadowSink(drawnShadow(i.style.shadow));
     parts.push(renderItemTooltip(i));
-    parts.push(renderItemBar(i, idPrefix));
+    parts.push(renderItemBar(i, idPrefix, shadow));
     parts.push(renderItemProgress(i));
     // The tail sits behind every decoration and the caption, so a late
     // item keeps its title, dot and footnotes readable.
@@ -970,16 +969,19 @@ export function renderItem(
     );
     parts.push(renderItemLinkIcon(i, options, palette));
     parts.push(renderItemLabelChips(i, palette, fonts));
-    return tag(
-        'g',
-        {
-            'data-layer': 'item',
-            'data-id': i.id ?? null,
-            'data-cut': cutAttr({
-                left: i.cutLeft !== undefined && i.leadGapFromX === undefined,
-                right: i.cutRight !== undefined && i.trailGapToX === undefined,
-            }),
-        },
-        parts.join(''),
+    return (
+        shadowGroup(shadow) +
+        tag(
+            'g',
+            {
+                'data-layer': 'item',
+                'data-id': i.id ?? null,
+                'data-cut': cutAttr({
+                    left: i.cutLeft !== undefined && i.leadGapFromX === undefined,
+                    right: i.cutRight !== undefined && i.trailGapToX === undefined,
+                }),
+            },
+            parts.join(''),
+        )
     );
 }

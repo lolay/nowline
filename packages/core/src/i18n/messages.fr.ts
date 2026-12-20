@@ -480,6 +480,9 @@ export const messages: MessageBundle = {
     'NL.W0711': (a: { key: 'after' | 'before'; ref: string; name: string; type: string }) =>
         `${a.key}:${a.ref} sur une pause de «\u00A0${a.name}\u00A0» désigne ${a.type} «\u00A0${a.ref}\u00A0», contre lequel rien n'est planifié\u00A0: ce terme est sans effet et la pause lit ses autres termes.`,
 
+    'NL.W0712': () =>
+        "shadow:soft est désormais dessiné comme subtle\u00A0: l'ombre douce n'existe plus, le reste du style est conservé. Écrivez shadow:subtle pour le dire.",
+
     // Vagues
     'NL.E1100': (a: E1100Args) =>
         `La vague ${

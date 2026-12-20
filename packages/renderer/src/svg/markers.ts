@@ -10,6 +10,7 @@ import type {
 } from '@nowline/layout';
 import {
     ACCENT_DASH_PATTERN,
+    drawnShadow,
     ENTITY_ICON_GAP_PX,
     MARKER_FOOTNOTE_BASELINE_ABOVE_CENTER_PX,
     MARKER_FOOTNOTE_FONT_SIZE_PX,
@@ -19,7 +20,7 @@ import {
 import { authoredTextAttrs, type FootnoteInks, footnoteRunMarkup } from './authored.js';
 import { entityIconMarkup, iconInk, iconTopForBaseline } from './entity-icon.js';
 import type { FontFamilies } from './render.js';
-import { shadowFilterUrl } from './shadow.js';
+import { fillCover, type ShadowSink, shadowCopies, shadowGroup, shadowSink } from './shadow.js';
 import { escText, num, tag } from './xml.js';
 
 /**
@@ -41,9 +42,32 @@ const ANCHOR_CUT_DASH = '1 3';
 const ANCHOR_CUT_DASHES = { dashed: '4 3', dotted: ANCHOR_CUT_DASH };
 const MILESTONE_CUT_DASHES = { dashed: ACCENT_DASH_PATTERN, dotted: '1 4' };
 
+/** The diamond of half-diagonal `size` at (`cx`, `cy`), as a closed path. */
+function diamondPath(cx: number, cy: number, size: number): string {
+    return `M${num(cx)} ${num(cy - size)} L${num(cx + size)} ${num(cy)} L${num(cx)} ${num(cy + size)} L${num(cx - size)} ${num(cy)} Z`;
+}
+
+/** Adds a diamond's shadow copies to `sink`: each grows `grow` px outward, a diamond's half-diagonal by `grow` * sqrt 2. */
+function castDiamondShadow(
+    sink: ShadowSink | null,
+    cx: number,
+    cy: number,
+    size: number,
+    strokeWidth: number,
+    fill: string,
+): void {
+    if (sink === null) return;
+    sink.copies.push(
+        shadowCopies(
+            sink.kind,
+            (grow, dx, dy) => diamondPath(cx + dx, cy + dy, size + grow * Math.SQRT2),
+            { cover: fillCover(fill), strokeWidth },
+        ),
+    );
+}
+
 export function renderAnchor(
     a: PositionedAnchor,
-    idPrefix: string,
     palette: Theme,
     fonts: FontFamilies,
     inks: FootnoteInks,
@@ -53,12 +77,14 @@ export function renderAnchor(
     const cy = a.center.y;
     const fill = a.authored?.bg ?? palette.anchorDiamond.fill;
     const stroke = a.authored?.fg ?? palette.anchorDiamond.stroke;
+    const shadow = shadowSink(drawnShadow(a.authored?.shadow));
+    castDiamondShadow(shadow, cx, cy, size, 1.25, fill);
     const diamond = tag('path', {
-        d: `M${num(cx)} ${num(cy - size)} L${num(cx + size)} ${num(cy)} L${num(cx)} ${num(cy + size)} L${num(cx - size)} ${num(cy)} Z`,
+        d: diamondPath(cx, cy, size),
         fill,
         stroke,
         'stroke-width': 1.25,
-        filter: a.authored?.shadow ? shadowFilterUrl(idPrefix, a.authored.shadow) : null,
+        'data-shadow': shadow?.kind,
     });
     const labelColor = palette.anchorDiamond.label;
     // For left-flipped labels, anchor the text at its RIGHT edge using
@@ -84,10 +110,13 @@ export function renderAnchor(
     };
     if (a.labelSide === 'left') labelAttrs['text-anchor'] = 'end';
     const label = markerLabel(labelAttrs, a.title, a.footnoteRun, inks);
-    return tag(
-        'g',
-        { 'data-layer': 'anchor', 'data-id': a.id ?? null },
-        hiddenDateTitle(a.hiddenDate) + diamond + iconMarkup + label,
+    return (
+        shadowGroup(shadow) +
+        tag(
+            'g',
+            { 'data-layer': 'anchor', 'data-id': a.id ?? null },
+            hiddenDateTitle(a.hiddenDate) + diamond + iconMarkup + label,
+        )
     );
 }
 
@@ -106,7 +135,6 @@ export function renderAnchorCutLine(a: PositionedAnchor, palette: Theme): string
 
 export function renderMilestone(
     m: PositionedMilestone,
-    idPrefix: string,
     palette: Theme,
     fonts: FontFamilies,
     inks: FootnoteInks,
@@ -115,17 +143,19 @@ export function renderMilestone(
     const cy = m.center.y;
     const r = m.radius;
     const overrun = palette.milestoneDiamond.cutLineOverrun;
-    const shadow = m.authored?.shadow ? shadowFilterUrl(idPrefix, m.authored.shadow) : null;
+    const shadow = shadowSink(drawnShadow(m.authored?.shadow));
     // The milestone's own diamond takes its `bg` fill and `fg` outline; the
     // overrun diamond on a missed date keeps the theme's overrun colour.
-    const diamond = (x: number, fill: string, stroke: string = fill): string =>
-        tag('path', {
-            d: `M${num(x)} ${num(cy - r)} L${num(x + r)} ${num(cy)} L${num(x)} ${num(cy + r)} L${num(x - r)} ${num(cy)} Z`,
+    const diamond = (x: number, fill: string, stroke: string = fill): string => {
+        castDiamondShadow(shadow, x, cy, r, 1, fill);
+        return tag('path', {
+            d: diamondPath(x, cy, r),
             fill,
             stroke,
             'stroke-width': 1,
-            filter: shadow,
+            'data-shadow': shadow?.kind,
         });
+    };
     const ownFill = m.authored?.bg ?? palette.milestoneDiamond.fill;
     const ownStroke = m.authored?.fg ?? ownFill;
     // An overrun dated milestone paints its diamond in the overrun colour
@@ -174,10 +204,13 @@ export function renderMilestone(
     if (overrunLabel) labelAttrs.fill = overrun;
     if (m.labelSide === 'left') labelAttrs['text-anchor'] = 'end';
     const label = markerLabel(labelAttrs, m.title, m.footnoteRun, inks);
-    return tag(
-        'g',
-        { 'data-layer': 'milestone', 'data-id': m.id ?? null },
-        hiddenDateTitle(m.hiddenDate) + flag + iconMarkup + label,
+    return (
+        shadowGroup(shadow) +
+        tag(
+            'g',
+            { 'data-layer': 'milestone', 'data-id': m.id ?? null },
+            hiddenDateTitle(m.hiddenDate) + flag + iconMarkup + label,
+        )
     );
 }
 

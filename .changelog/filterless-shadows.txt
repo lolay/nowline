@@ -1,0 +1,7 @@
+```release-note:changed
+PNG export of a roadmap with many items is several times faster. Item, anchor, milestone and footnote shadows are drawn as a few offset copies of the shape instead of an SVG filter, so the SVG carries no `<filter>` and the look is the same. The PowerPoint export keeps its shadows, and the PDF export now draws them too (it left them out before).
+```
+
+```release-note:deprecated
+`shadow:soft` still parses, but draws as `subtle` and warns `NL.W0712`. Write `shadow:subtle`.
+```

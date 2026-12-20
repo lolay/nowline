@@ -1707,11 +1707,30 @@ swimlane s
         expect(hasError(errorMessages(r.diagnostics), /shadow/i)).toBe(true);
     });
 
-    it('accepts shadow:soft (canonical)', async () => {
+    it('accepts shadow:soft, which draws as subtle (NL.W0712)', async () => {
         const r = await parse(
             `config\nstyle elevated\n  shadow: soft\nroadmap r\nswimlane s\n  item x duration:1w style:elevated\n`,
         );
         expect(errorMessages(r.diagnostics)).toEqual([]);
+        expect(warningMessages(r.diagnostics)).toEqual([
+            'shadow:soft now draws as subtle: the soft shadow is gone, and the rest of the style stands. Write shadow:subtle to say so.',
+        ]);
+    });
+
+    it.each(['none', 'subtle', 'hard'])('draws no NL.W0712 for shadow:%s', async (kind) => {
+        const r = await parse(
+            `config\nstyle elevated\n  shadow: ${kind}\ndefault item shadow:${kind}\nroadmap r\nswimlane s\n  item x duration:1w style:elevated\n`,
+        );
+        expect(warningMessages(r.diagnostics)).toEqual([]);
+    });
+
+    it('draws NL.W0712 once on a default line carrying shadow:soft', async () => {
+        const r = await parse(
+            `config\ndefault item shadow:soft\nroadmap r\nswimlane s\n  item x duration:1w\n`,
+        );
+        expect(r.diagnostics.map((d) => (d.data as { code?: string } | undefined)?.code)).toEqual([
+            'NL.W0712',
+        ]);
     });
 
     it('rejects the legacy "glyph" keyword (renamed to "symbol")', async () => {
@@ -2402,7 +2421,7 @@ describe('NL.W0703: style keys a vocabulary or marker entity does not draw', () 
         ['anchor', 'corner-radius:full'],
         ['milestone', 'padding:lg'],
         ['footnote', 'bg:red'],
-        ['footnote', 'shadow:soft'],
+        ['footnote', 'shadow:hard'],
         ['anchor', 'padding:sm'],
     ])('warns on default %s %s', async (entity, prop) => {
         const key = prop.split(':')[0];
@@ -2416,7 +2435,7 @@ describe('NL.W0703: style keys a vocabulary or marker entity does not draw', () 
     it.each([
         [
             'anchor',
-            'bg:red fg:blue text:navy border:dashed icon:shield shadow:soft font:mono weight:bold italic:true',
+            'bg:red fg:blue text:navy border:dashed icon:shield shadow:hard font:mono weight:bold italic:true',
         ],
         [
             'milestone',
@@ -2441,7 +2460,7 @@ describe('NL.W0703: style keys a vocabulary or marker entity does not draw', () 
         expect(w0703(r)).toEqual([]);
     });
 
-    const loud = 'config\nstyle loud\n  bg: red\n  shadow: soft\n  text: navy\n  padding: lg\n';
+    const loud = 'config\nstyle loud\n  bg: red\n  shadow: hard\n  text: navy\n  padding: lg\n';
 
     it.each([
         ['person sam "Sam" style:loud', 'person "sam"', ['bg', 'shadow', 'padding']],
