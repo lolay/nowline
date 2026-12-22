@@ -1,6 +1,6 @@
 {
     "name": "@nowline/export-mermaid",
-    "version": "0.16.3",
+    "version": "0.16.4",
     "description": "Exports a Nowline roadmap as a Mermaid Gantt chart in Markdown.",
     "license": "Apache-2.0",
     "repository": {
