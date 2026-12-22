@@ -48,6 +48,33 @@ const stubNodeReadFile = {
     },
 };
 
+// Ships only the Zod the view uses. ext-apps imports Zod as one object
+// (`import { z } from "zod/v4"`), which no bundler can tree-shake, so every
+// validator and all of Zod's locales come along: about 340 KB the view never runs,
+// its credit card validator included. Anthropic's directory scan reads this
+// page and refuses one with card fields, so that dead code is not harmless.
+// The namespace form binds the same names and does tree-shake. What is left is
+// Zod's English label for the credit card format, which its error messages
+// look up by format name; nothing here has that format, so the label goes too.
+// test/preview-page.test.ts checks the result, so if a dependency changes shape
+// and a pattern below stops matching, that test fails rather than the scan.
+const trimZod = {
+    name: 'trim-zod',
+    setup(buildApi) {
+        buildApi.onLoad({ filter: /[\\/]ext-apps[\\/]dist[\\/]src[\\/]app\.js$/ }, (args) => ({
+            contents: readFileSync(args.path, 'utf8').replace(
+                /\bimport\s*\{\s*z(?:\s+as\s+([\w$]+))?\s*\}\s*from\s*(["']zod\/v4["'])/g,
+                (_match, alias, from) => `import * as ${alias ?? 'z'} from ${from}`,
+            ),
+            loader: 'js',
+        }));
+        buildApi.onLoad({ filter: /[\\/]zod[\\/]v4[\\/]locales[\\/]en\.js$/ }, (args) => ({
+            contents: readFileSync(args.path, 'utf8').replace(/^\s*credit_card:.*\n/m, ''),
+            loader: 'js',
+        }));
+    },
+};
+
 const result = await build({
     entryPoints: [entry],
     bundle: true,
@@ -57,9 +84,13 @@ const result = await build({
     sourcemap: false,
     legalComments: 'none',
     minify: true,
+    // The document declares UTF-8. esbuild's default writes every non-ASCII
+    // character as an escape, 19,000 of them, which costs 70 KB and reads as
+    // obfuscation to a scanner.
+    charset: 'utf8',
     write: false,
     logLevel: 'silent',
-    plugins: [stubNodeReadFile],
+    plugins: [stubNodeReadFile, trimZod],
     define: { __MCP_VERSION__: JSON.stringify(pkg.version) },
 });
 
@@ -90,7 +121,7 @@ const previewHtml = [
     '',
 ].join('\n');
 
-// Stored brotli-compressed (1.5 MB of minified JS down to about 0.4 MB of
+// Stored brotli-compressed (1.2 MB of minified JS down to about 0.4 MB of
 // base64) because this string rides in every compiled CLI binary and is read
 // only when an MCP host fetches the ui:// resource. src/preview-html.ts
 // decompresses it once, lazily, and the SHA-256 lets a test prove the served
