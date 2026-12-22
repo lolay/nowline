@@ -33,27 +33,30 @@ afterEach(() => {
 /**
  * Lay out a project: `<dir>/.config/nowline.yaml`, the roadmap in `<dir>/roadmaps/`, and
  * a marker file in each directory an asset root could name. Renders from
- * `<dir>` and returns what the kernel's host reads for `marker.txt`, which
- * names the directory it resolved to.
+ * `<dir>`, or from `cwd` under it, and returns what the kernel's host reads for
+ * `marker.txt`, which names the directory it resolved to.
  */
 async function assetRootUsed(options: {
     rc?: string;
     flags?: (dir: string) => string[];
+    cwd?: string;
 }): Promise<string> {
     let used = '';
     await withTempDir(async (dir) => {
-        for (const sub of ['roadmaps', 'assets', 'flagged']) {
+        for (const sub of ['roadmaps', 'assets', 'flagged', 'work/flagged']) {
             await fs.mkdir(path.join(dir, sub), { recursive: true });
             await fs.writeFile(path.join(dir, sub, 'marker.txt'), sub);
         }
-        await fs.writeFile(path.join(dir, 'roadmaps', 'sample.nowline'), SAMPLE);
+        const sample = path.join(dir, 'roadmaps', 'sample.nowline');
+        await fs.writeFile(sample, SAMPLE);
         if (options.rc !== undefined) {
             await fs.mkdir(path.join(dir, '.config'), { recursive: true });
             await fs.writeFile(path.join(dir, '.config', 'nowline.yaml'), options.rc);
         }
         const flags = options.flags?.(dir) ?? [];
-        const args = parseArgv([path.join('roadmaps', 'sample.nowline'), '--dry-run', ...flags]);
-        await renderHandler({ args, cwd: dir });
+        const cwd = path.join(dir, options.cwd ?? '.');
+        const args = parseArgv([path.relative(cwd, sample), '--dry-run', ...flags]);
+        await renderHandler({ args, cwd });
         const bytes = await hosts[0].readAsset('marker.txt');
         used = new TextDecoder().decode(bytes);
     });
@@ -68,6 +71,15 @@ describe('render: rc asset-root', () => {
     it('resolves a relative config value against the config root', async () => {
         // The rc is in <dir>, the input in <dir>/roadmaps, `assets` is <dir>/assets.
         expect(await assetRootUsed({ rc: 'asset-root: assets\n' })).toBe('assets');
+    });
+
+    it('resolves a relative config value against the config root from another directory', async () => {
+        const used = await assetRootUsed({
+            rc: 'asset-root: assets\n',
+            flags: (dir) => ['--config', path.join(dir, '.config', 'nowline.yaml')],
+            cwd: 'work',
+        });
+        expect(used).toBe('assets');
     });
 
     it('accepts an absolute rc value', async () => {
@@ -96,14 +108,19 @@ describe('render: rc asset-root', () => {
     });
 
     it('resolves a relative --asset-root against the working directory, not the rc', async () => {
+        // `--config` keeps the config root at <dir> while the working directory is
+        // <dir>/work, and both hold a `flagged`.
         const used = await assetRootUsed({
             rc: 'asset-root: assets\n',
             flags: (dir) => [
+                '--config',
+                path.join(dir, '.config', 'nowline.yaml'),
                 '--asset-root',
-                path.relative(process.cwd(), path.join(dir, 'flagged')),
+                'flagged',
             ],
+            cwd: 'work',
         });
-        expect(used).toBe('flagged');
+        expect(used).toBe('work/flagged');
     });
 
     it('lets a valid flag hide a bad rc value', async () => {
