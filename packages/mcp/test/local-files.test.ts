@@ -107,6 +107,13 @@ describe.each(ERAS)('@nowline/mcp hosted mode (%s)', (era) => {
         expect(delivery.enum).toEqual(['inline']);
     });
 
+    it('marks every tool read-only, since none can write a file', () => {
+        for (const t of tools) {
+            expect(t.annotations?.readOnlyHint, t.name).toBe(true);
+            expect(t.annotations?.destructiveHint, t.name).toBeUndefined();
+        }
+    });
+
     it('server instructions carry no file-delivery guidance', () => {
         const instructions = client.getInstructions() ?? '';
         expect(instructions).toContain('render_roadmap');
