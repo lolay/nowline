@@ -132,7 +132,7 @@ Every tool also sets a human-readable `annotations.title` (Title Case, base-verb
 
 ¹ `create_roadmap` is marked `destructiveHint` because it silently overwrites an existing file at the same path (same posture as the CLI). Whole-document writes are idempotent (same args → same end state), so `idempotentHint` is also true.
 
-² `render_roadmap` and `export_roadmap` write a file when given an `output` (or `delivery: "file"`), replacing one that exists, so they are not read-only; the output extension must match the format (see [Path roots](#path-roots)).
+² `render_roadmap` and `export_roadmap` write a file when given an `output` (or `delivery: "file"`), replacing one that exists, so they are not read-only; the output extension must match the format (see [Path roots](#path-roots)). In [hosted mode](#hosted-mode) they have no `output` and write nothing, so there they are read-only like the rest: `readOnlyHint`, no `destructiveHint`.
 
 ### Structured output
 
@@ -225,6 +225,7 @@ No remote transport, no OAuth, no network calls to Lolay infrastructure. The ser
 
 - **No file tools.** `read_roadmap`, `create_roadmap`, `update_roadmap`, `delete_roadmap` and `list_roadmaps` are not registered, so `tools/list` carries the other 14, and the app-only `export_roadmap_file` ([Download from the preview](#download-from-the-preview)), which takes no file argument and writes no file.
 - **No file arguments.** `validate_roadmap`, `render_roadmap`, `export_roadmap`, `convert_roadmap` and `share_roadmap` lose `path`; `render_roadmap` and `export_roadmap` lose `output`; `export_roadmap`'s `delivery` accepts only `"inline"`. The input schemas are strict, so a call that still passes one is an input error rather than silently ignored.
+- **Read-only hints.** Every tool is `readOnlyHint: true`, `render_roadmap` and `export_roadmap` included ([Tool annotations](#tool-annotations)).
 - **Inline delivery.** Every binary export comes back in the response ([Structured output](#structured-output) § export delivery). `rootConfigured` is never true.
 - **No roots.** The server never asks the client for roots, and `--root` has no effect on what tools may read.
 - **No real paths.** Paths in diagnostics and in the AST's `uri` are under a made-up root (`/nowline`), so the server's own working directory is never reported.

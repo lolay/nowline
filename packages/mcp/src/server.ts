@@ -534,6 +534,14 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                   .meta({ additionalProperties: undefined }) as unknown as z.ZodObject<T>)
             : toolInput(shape);
 
+    // `render_roadmap` and `export_roadmap` can replace a file at `output`, so they
+    // are destructive with local files. Hosted mode has no `output` and writes
+    // nothing: there the hint would only make hosts ask before every render.
+    const exporterTool = (title: string) =>
+        localFiles
+            ? mutatingTool(title, { destructiveHint: true, idempotentHint: true })
+            : readOnlyTool(title);
+
     /** Input fields that exist only when the server touches local files: `path`, `output`. */
     const localOnly = <T extends z.ZodRawShape>(shape: T): T => (localFiles ? shape : ({} as T));
 
@@ -1060,10 +1068,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                     ),
             }),
             outputSchema: RenderOutputSchema,
-            annotations: mutatingTool('Render Roadmap', {
-                destructiveHint: true,
-                idempotentHint: true,
-            }),
+            annotations: exporterTool('Render Roadmap'),
             _meta: {
                 ui: { resourceUri: PREVIEW_UI_URI },
                 'openai/outputTemplate': PREVIEW_UI_URI,
@@ -1540,10 +1545,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                           ),
             }),
             outputSchema: ExportOutputSchema,
-            annotations: mutatingTool('Export Roadmap', {
-                destructiveHint: true,
-                idempotentHint: true,
-            }),
+            annotations: exporterTool('Export Roadmap'),
         },
         async (args, ctx) => {
             const roots = await workspaceRoots(ctx);
