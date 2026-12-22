@@ -4,6 +4,13 @@ All notable changes to Nowline are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Packages in this monorepo share a single version and ship together. Don't edit this file in a PR: add a fragment to [`.changelog/`](./.changelog/README.md), and the release cut folds every pending fragment into a new `## [X.Y.Z]` section (see [`specs/releasing.md`](./specs/releasing.md#changelog-workflow)). The `## [Unreleased]` section below predates fragments; the next release folds it in and drops the heading.
 
+## [0.16.4] - 2026-12-22
+
+### Fixed
+
+- MCP: the in-chat preview page no longer carries unused library code, including a credit card validator that a directory scan can take for a payment form. The page is about 350 KB smaller (1.6 MB to 1.3 MB) and looks and works the same.
+- MCP: with `--no-local-files`, `render_roadmap` and `export_roadmap` are marked read-only, not destructive. They write no file in that mode, so a client no longer has reason to ask before each render. With local files the hints are unchanged.
+
 ## [0.16.3] - 2026-12-20
 
 ### Added
