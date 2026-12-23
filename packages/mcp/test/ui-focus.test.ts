@@ -65,6 +65,25 @@ describe('releaseFocusAfterPointer', () => {
         expect(focus).not.toHaveBeenCalled();
     });
 
+    /** The preview's viewport, as the only element that matches its selector. */
+    const viewport = (blur: () => void) =>
+        el('DIV', { blur, matches: (s: string) => s === '.nl-preview-root .viewport' });
+
+    it('keeps the diagram focused after a press on the canvas, so its keys act', () => {
+        const blur = vi.fn();
+        const { press } = setup(viewport(blur));
+        press(false);
+        expect(blur).not.toHaveBeenCalled();
+    });
+
+    it('releases the diagram after a press on a control', () => {
+        const blur = vi.fn();
+        const { press, focus } = setup(viewport(blur));
+        press(true);
+        expect(blur).toHaveBeenCalledOnce();
+        expect(focus).toHaveBeenCalledOnce();
+    });
+
     it('keeps a text field focused and hands nothing over', () => {
         const blur = vi.fn();
         const { press, focus } = setup(el('INPUT', { type: 'text', blur }));

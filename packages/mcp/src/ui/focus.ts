@@ -8,9 +8,9 @@
 // the press was on a control (a toolbar button, a menu row, a strip action),
 // hand the frame's focus to the host window too (`Window.focus()` is one of the
 // few calls an opaque-origin iframe may make on its parent). A press on the
-// canvas (a pan, a click) leaves the frame's focus alone, so the diagram's
-// keyboard shortcuts keep working after it. A keyboard user who Tabs to a
-// control is not affected: only a pointer press releases focus.
+// canvas (a pan, a click) leaves the frame's focus alone and the viewport
+// focused, so the diagram's keyboard shortcuts work after it. A keyboard user
+// who Tabs to a control is not affected: only a pointer press releases focus.
 
 /// <reference lib="dom" />
 
@@ -42,6 +42,9 @@ export function releaseFocusAfterPointer(doc: Document, win: Window): () => void
         setTimeout(() => {
             const active = doc.activeElement;
             if (isTextEntry(active)) return;
+            // The preview's keys act only while its viewport is focused, so a
+            // press off the controls leaves it that way.
+            if (!onControl && active?.matches?.('.nl-preview-root .viewport')) return;
             if (active && active !== doc.body) (active as HTMLElement).blur?.();
             if (!onControl) return;
             try {

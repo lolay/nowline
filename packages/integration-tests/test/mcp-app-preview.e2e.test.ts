@@ -1097,18 +1097,34 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
         }, 60_000);
 
         it('leaves the frame focused after a press on the diagram, so its shortcuts keep working', async () => {
-            let zoom = '';
+            let before = '';
+            let after = '';
+            let focused = '';
             await renderWidget({
                 ...common(),
                 interact: async (ctx) => {
+                    const zoom = () =>
+                        ctx.frame.evaluate(
+                            () => document.querySelector('.zoom-reset')?.textContent ?? '',
+                        );
                     await click(ctx, '#nl-preview-root svg');
+                    // Past the release, which runs on a timeout after the press.
+                    await ctx.frame.evaluate(() => new Promise((done) => setTimeout(done, 50)));
+                    // Zoom away from 100%, so `2` has something to change.
+                    await ctx.frame.evaluate(() =>
+                        (document.querySelector('.zoom-in') as HTMLElement).click(),
+                    );
+                    before = await zoom();
                     await ctx.page.keyboard.press('2');
-                    zoom = await ctx.frame.evaluate(
-                        () => document.querySelector('.zoom-reset')?.textContent ?? '',
+                    after = await zoom();
+                    focused = await ctx.frame.evaluate(
+                        () => document.activeElement?.className ?? '',
                     );
                 },
             });
-            expect(zoom).toBe('100%');
+            expect(focused).toBe('viewport');
+            expect(before).not.toBe('100%');
+            expect(after).toBe('100%');
         }, 60_000);
 
         it('leaves nothing focused after a press on a strip action', async () => {

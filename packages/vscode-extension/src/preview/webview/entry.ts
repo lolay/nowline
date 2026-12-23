@@ -80,6 +80,21 @@ type IncomingMessage =
     | DiagnosticsMessage
     | FatalMessage;
 
+/**
+ * The shell's keys act only while its viewport has focus: take it on open, so
+ * `1` / `2` / `3` / `0` work without a click. No ring for focus nobody asked
+ * for; Tabbing back to the viewport shows it.
+ */
+function focusViewport(root: HTMLElement): void {
+    const viewport = root.querySelector<HTMLElement>('.viewport');
+    if (!viewport) return;
+    viewport.style.outline = 'none';
+    window.addEventListener('keydown', (e: KeyboardEvent) => {
+        if (e.key === 'Tab') viewport.style.outline = '';
+    });
+    viewport.focus({ preventScroll: true });
+}
+
 function bootstrap(): void {
     const vscode = acquireVsCodeApi();
     const root = document.getElementById('nl-preview-root');
@@ -137,6 +152,7 @@ function bootstrap(): void {
                         vscode.postMessage({ type: 'fatal', message });
                     },
                 });
+                focusViewport(root);
                 if (msg.defaultFit) handle.setDefaultFit(msg.defaultFit);
                 if (msg.showMinimap !== undefined) handle.setShowMinimap(!!msg.showMinimap);
                 handle.setViewBaseline(
