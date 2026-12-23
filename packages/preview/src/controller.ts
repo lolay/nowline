@@ -163,9 +163,9 @@ export function mountLivePreview(
 
     let renderOpts: LiveRenderOptions = initialRenderOpts;
     let currentSource: string = initialSource;
-    // With no source yet, the shell keeps its placeholder; once there has been
-    // one, an empty source clears the diagram.
-    let hasHadSource = initialSource !== '';
+    // Set by a source, spent by the clear that follows it: an empty source clears
+    // the diagram once, and with no source yet the shell keeps its placeholder.
+    let needsClear = initialSource !== '';
     // Bumped by each clear, so a render still running can't redraw what it removed.
     let clearCount = 0;
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -229,7 +229,8 @@ export function mountLivePreview(
         // after mount and have it take effect before the first render starts.
         await Promise.resolve();
         if (disposed) return;
-        if (!currentSource && hasHadSource) {
+        if (!currentSource && needsClear) {
+            needsClear = false;
             clearCount++;
             handle.setSvg('');
         }
@@ -274,7 +275,7 @@ export function mountLivePreview(
         handle,
         setSource(source: string): void {
             currentSource = source;
-            if (source) hasHadSource = true;
+            if (source) needsClear = true;
             scheduleRender(debounceMs > 0);
         },
         setRenderOptions(newOpts: LiveRenderOptions): void {
