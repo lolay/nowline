@@ -1233,6 +1233,17 @@ describe('mountPreview: the use-two-fingers hint', () => {
         expect(hint.hidden).toBe(true);
     });
 
+    it('goes when only the touches report the second finger', () => {
+        const { viewport, hint } = setupGestures('cooperative');
+        // The first finger moved first, so the browser cancelled it.
+        drag(viewport);
+        pointer(viewport, 'cancel', 1);
+        const touchstart = new TouchEvent('touchstart', { bubbles: true });
+        Object.defineProperty(touchstart, 'touches', { value: { length: 2 } });
+        viewport.dispatchEvent(touchstart);
+        expect(hint.hidden).toBe(true);
+    });
+
     it('never shows in full mode, which is the default', () => {
         const { root, viewport, hint } = setupGestures();
         expect(root.getAttribute('data-nl-gestures')).toBe('full');
@@ -1361,5 +1372,73 @@ describe('mountPreview: the minimap', () => {
         pointer(map, 'move', 1, 90, 45);
         vi.advanceTimersByTime(1900);
         expect(q('.minimap').classList.contains('faded')).toBe(false);
+    });
+});
+
+describe('mountPreview: wheel and arrow keys in a cooperative preview', () => {
+    beforeEach(resetShell);
+
+    function mountOn(pointer: 'coarse' | 'fine', gestures: 'full' | 'cooperative') {
+        vi.spyOn(window, 'matchMedia').mockImplementation(
+            (query) =>
+                ({
+                    matches: query === '(pointer: coarse)' && pointer === 'coarse',
+                    addEventListener: () => {},
+                    removeEventListener: () => {},
+                }) as unknown as MediaQueryList,
+        );
+        const root = mountRoot();
+        mountPreview(root, { gestures }).setSvg(SAMPLE_SVG);
+        return root.querySelector('.viewport') as HTMLElement;
+    }
+
+    function wheel(viewport: HTMLElement, init: WheelEventInit): WheelEvent {
+        const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init });
+        // happy-dom drops the modifier and mode fields of a WheelEvent's init.
+        for (const key of ['shiftKey', 'deltaMode'] as const) {
+            Object.defineProperty(event, key, {
+                value: init[key] ?? (key === 'shiftKey' ? false : 0),
+            });
+        }
+        viewport.dispatchEvent(event);
+        return event;
+    }
+
+    function press(viewport: HTMLElement, key: string): KeyboardEvent {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        viewport.dispatchEvent(event);
+        return event;
+    }
+
+    it('scrolls the diagram by wheel where the screen is touch-first', () => {
+        const viewport = mountOn('coarse', 'cooperative');
+        const event = wheel(viewport, { deltaX: 30, deltaY: 50 });
+        expect([viewport.scrollLeft, viewport.scrollTop]).toEqual([30, 50]);
+        expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('turns a Shift wheel sideways, and counts lines as pixels', () => {
+        const viewport = mountOn('coarse', 'cooperative');
+        wheel(viewport, { deltaY: 3, deltaMode: 1, shiftKey: true });
+        expect([viewport.scrollLeft, viewport.scrollTop]).toEqual([48, 0]);
+    });
+
+    it('scrolls the diagram by arrow key', () => {
+        const viewport = mountOn('coarse', 'cooperative');
+        const right = press(viewport, 'ArrowRight');
+        press(viewport, 'ArrowDown');
+        expect([viewport.scrollLeft, viewport.scrollTop]).toEqual([40, 40]);
+        expect(right.defaultPrevented).toBe(true);
+    });
+
+    it.each([
+        ['fine', 'cooperative'],
+        ['coarse', 'full'],
+    ] as const)('leaves both to the browser (%s pointer, %s)', (pointer, gestures) => {
+        const viewport = mountOn(pointer, gestures);
+        const scrolled = wheel(viewport, { deltaY: 50 });
+        const pressed = press(viewport, 'ArrowDown');
+        expect(viewport.scrollTop).toBe(0);
+        expect(scrolled.defaultPrevented || pressed.defaultPrevented).toBe(false);
     });
 });

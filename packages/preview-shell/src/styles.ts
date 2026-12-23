@@ -560,7 +560,8 @@ export const PREVIEW_SHELL_CSS = `
    to stay scrollable, and a one-finger drag still moves the diagram. */
 @media (pointer: coarse) {
     /* A scroll container takes a finger's drag before the page can. Hidden
-       overflow still scrolls from script, which is how two fingers move it. */
+       overflow still scrolls from script, which is how two fingers, the wheel
+       and the arrow keys move it (mount.ts). */
     .nl-preview-root[data-nl-gestures="cooperative"] .viewport { overflow: hidden; }
     .nl-preview-root .gesture-hint:not([hidden]) { display: block; }
 }

@@ -291,6 +291,14 @@ const PINCH_SLOP_PX = 8;
 const DRAG_SLOP_PX = 10;
 /** How long the use-two-fingers hint stays after the drag that asked for it. */
 const HINT_MS = 1500;
+/** How far one arrow key press scrolls where the shell scrolls for the browser. */
+const ARROW_STEP_PX = 40;
+const ARROW_DIRECTIONS: Record<string, [number, number] | undefined> = {
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+};
 
 /** Safari's trackpad and touch pinch event; no other engine has it, and neither does lib.dom. */
 type SafariGestureEvent = Event & { scale: number; clientX: number; clientY: number };
@@ -978,11 +986,38 @@ export function mountPreview(
     }
 
     // ===== Wheel zoom =====
+    /**
+     * A cooperative preview on a touch-first screen hides the viewport's
+     * overflow (styles.ts), which also takes the browser's scrolling from a
+     * trackpad, wheel or arrow key on that screen. The shell does it instead.
+     */
+    function scrollsFromScript(): boolean {
+        return gestures === 'cooperative' && win.matchMedia?.('(pointer: coarse)').matches === true;
+    }
+
+    /** False at an edge, where the scroll is left to the page. */
+    function scrollDiagram(dx: number, dy: number): boolean {
+        const { scrollLeft, scrollTop } = els.viewport;
+        els.viewport.scrollLeft += dx;
+        els.viewport.scrollTop += dy;
+        return els.viewport.scrollLeft !== scrollLeft || els.viewport.scrollTop !== scrollTop;
+    }
+
     on(
         els.viewport,
         'wheel',
         (e: WheelEvent) => {
-            if (!(e.ctrlKey || e.metaKey)) return;
+            if (!(e.ctrlKey || e.metaKey)) {
+                if (!scrollsFromScript()) return;
+                // deltaMode 1 counts lines, 2 counts pages.
+                const unit =
+                    e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? els.viewport.clientHeight : 1;
+                const sideways = e.shiftKey && !e.deltaX;
+                const dx = (sideways ? e.deltaY : e.deltaX) * unit;
+                const dy = sideways ? 0 : e.deltaY * unit;
+                if (scrollDiagram(dx, dy)) e.preventDefault();
+                return;
+            }
             e.preventDefault();
             state.activeFit = 'manual';
             state.isDirty = true;
@@ -1142,6 +1177,9 @@ export function mountPreview(
     let touches = 0;
     const countTouches = (e: TouchEvent): void => {
         touches = e.touches.length;
+        // When the first finger moved before the second landed, the browser has
+        // cancelled it and no pointer event reports the second.
+        if (touches > 1) hideHint();
     };
     for (const type of ['touchstart', 'touchend', 'touchcancel']) {
         on(doc, type, countTouches, { passive: true });
@@ -1201,6 +1239,12 @@ export function mountPreview(
             fitWidth();
         } else if (e.key === '0') {
             fitPage();
+        } else {
+            const arrow = ARROW_DIRECTIONS[e.key];
+            if (!arrow || !scrollsFromScript()) return;
+            if (scrollDiagram(arrow[0] * ARROW_STEP_PX, arrow[1] * ARROW_STEP_PX)) {
+                e.preventDefault();
+            }
         }
     });
     // A mouse press on the toolbar leaves focus where it was, so the keys still
