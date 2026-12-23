@@ -915,3 +915,432 @@ describe('mountPreview: setSvg with an empty string', () => {
         expect(root.querySelectorAll('.diag-table tbody tr')).toHaveLength(0);
     });
 });
+
+type Gestures = 'full' | 'cooperative';
+
+/**
+ * A preview of the 800 x 600 sample in a 400 x 300 viewport. happy-dom has no
+ * layout, so the viewport and the canvas sit at 0,0 and scroll is not clamped:
+ * the gesture arithmetic reads straight off the client coordinates.
+ */
+function setupGestures(gestures?: Gestures) {
+    const root = mountRoot();
+    const handle = mountPreview(root, gestures ? { gestures } : {});
+    stubViewportDims(root, 400, 300);
+    handle.setSvg(SAMPLE_SVG);
+    const q = <T extends Element = HTMLElement>(selector: string): T =>
+        root.querySelector(selector) as unknown as T;
+    const viewport = q('.viewport');
+    return { root, handle, viewport, hint: q('.gesture-hint'), q };
+}
+
+/** One pointer event; pointer 1 is the first finger down (the primary one). */
+function pointer(
+    target: EventTarget,
+    type: 'down' | 'move' | 'up' | 'cancel',
+    pointerId: number,
+    x = 0,
+    y = 0,
+    pointerType = 'touch',
+): void {
+    target.dispatchEvent(
+        new PointerEvent(`pointer${type}`, {
+            bubbles: true,
+            cancelable: true,
+            pointerId,
+            pointerType,
+            isPrimary: pointerId === 1,
+            clientX: x,
+            clientY: y,
+        }),
+    );
+}
+
+/** Two fingers down, 100 px apart around (150, 100). */
+function startPinch(viewport: HTMLElement): void {
+    pointer(viewport, 'down', 1, 100, 100);
+    pointer(viewport, 'down', 2, 200, 100);
+}
+
+function resetShell(): void {
+    document.head.innerHTML = '';
+    document.body.innerHTML = '';
+    __resetPreviewShellStylesheetForTests();
+}
+
+describe.each(['full', 'cooperative'] as const)('mountPreview: two fingers, %s', (gestures) => {
+    beforeEach(resetShell);
+    afterEach(() => vi.useRealTimers());
+
+    it('zooms around the midpoint and moves the diagram as the midpoint moves', () => {
+        const { handle, viewport } = setupGestures(gestures);
+        handle.setZoom(1);
+        startPinch(viewport);
+        // Twice as far apart (100 to 200), midpoint from 150 to 200.
+        pointer(viewport, 'move', 2, 300, 100);
+        expect(handle.getZoom()).toBe(2);
+        // The point held, (150, 100) at 100%, is now (300, 200) and sits under (200, 100).
+        expect(viewport.scrollLeft).toBe(100);
+        expect(viewport.scrollTop).toBe(100);
+    });
+
+    it('pans without zooming when both fingers move together', () => {
+        const { handle, viewport } = setupGestures(gestures);
+        handle.setZoom(2);
+        viewport.scrollLeft = 300;
+        viewport.scrollTop = 200;
+        startPinch(viewport);
+        // Along the line between them, one report at a time: the spread is
+        // 120 px between the two, and 100 again after both.
+        pointer(viewport, 'move', 1, 80, 100);
+        pointer(viewport, 'move', 2, 180, 100);
+        expect(handle.getZoom()).toBe(2);
+        const from = { left: viewport.scrollLeft, top: viewport.scrollTop };
+        pointer(viewport, 'move', 1, 50, 70);
+        pointer(viewport, 'move', 2, 150, 70);
+        expect(handle.getZoom()).toBe(2);
+        expect(viewport.scrollLeft - from.left).toBe(30);
+        expect(viewport.scrollTop - from.top).toBe(30);
+    });
+
+    it('stops at the zoom limits', () => {
+        const { handle, viewport } = setupGestures(gestures);
+        handle.setZoom(1);
+        startPinch(viewport);
+        pointer(viewport, 'move', 2, 100_000, 100);
+        expect(handle.getZoom()).toBe(20);
+        pointer(viewport, 'move', 2, 101, 100);
+        expect(handle.getZoom()).toBe(0.05);
+    });
+});
+
+describe('mountPreview: fingers', () => {
+    beforeEach(resetShell);
+    afterEach(() => vi.useRealTimers());
+
+    function resize(root: HTMLElement, width: number, height: number): void {
+        vi.useFakeTimers();
+        stubViewportDims(root, width, height);
+        window.dispatchEvent(new Event('resize'));
+        vi.advanceTimersByTime(60);
+    }
+
+    it('leaves the fit on after a two-finger tap', () => {
+        const { root, handle, viewport } = setupGestures();
+        pointer(viewport, 'down', 1, 100, 100);
+        pointer(viewport, 'down', 2, 200, 100);
+        pointer(viewport, 'move', 2, 203, 102);
+        pointer(viewport, 'up', 1);
+        pointer(viewport, 'up', 2);
+        expect(handle.getZoom()).toBe(0.5);
+        resize(root, 800, 600);
+        expect(handle.getZoom()).toBe(1);
+    });
+
+    it('is not re-fitted by a resize during a pinch', () => {
+        const { root, handle, viewport } = setupGestures();
+        startPinch(viewport);
+        pointer(viewport, 'move', 2, 300, 100);
+        const zoom = handle.getZoom();
+        expect(zoom).toBe(1);
+        // A re-fit to this size would be 200%.
+        resize(root, 1600, 1200);
+        expect(handle.getZoom()).toBe(zoom);
+    });
+
+    it('measures from the fit a resize made before the fingers moved', () => {
+        const { root, handle, viewport } = setupGestures();
+        pointer(viewport, 'down', 1, 100, 100);
+        pointer(viewport, 'down', 2, 200, 100);
+        resize(root, 800, 600);
+        pointer(viewport, 'move', 2, 300, 100);
+        expect(handle.getZoom()).toBe(2);
+    });
+
+    it("keeps the browser's own pinch zoom off the viewport, and only there", () => {
+        const { root, viewport } = setupGestures();
+        expect(getComputedStyle(viewport).touchAction).toBe('pan-x pan-y');
+        expect(getComputedStyle(root).touchAction).not.toBe('pan-x pan-y');
+    });
+
+    it('leaves one finger to the browser', () => {
+        const { handle, viewport } = setupGestures();
+        pointer(viewport, 'down', 1, 100, 100);
+        pointer(viewport, 'move', 1, 300, 250);
+        expect(handle.getZoom()).toBe(0.5);
+        expect(viewport.scrollLeft).toBe(0);
+        const move = new TouchEvent('touchmove', { bubbles: true, cancelable: true });
+        viewport.dispatchEvent(move);
+        expect(move.defaultPrevented).toBe(false);
+    });
+
+    it('keeps the browser from panning with two', () => {
+        const { viewport } = setupGestures();
+        pointer(viewport, 'down', 1, 100, 100);
+        pointer(viewport, 'down', 2, 200, 100);
+        const move = new TouchEvent('touchmove', { bubbles: true, cancelable: true });
+        viewport.dispatchEvent(move);
+        expect(move.defaultPrevented).toBe(true);
+    });
+
+    it.each(['up', 'cancel'] as const)(
+        'ends the pinch on a finger %s, and starts afresh',
+        (end) => {
+            const { handle, viewport } = setupGestures();
+            handle.setZoom(1);
+            startPinch(viewport);
+            pointer(viewport, 'move', 2, 300, 100);
+            pointer(viewport, end, 2, 300, 100);
+            pointer(viewport, 'move', 1, 20, 100);
+            expect(handle.getZoom()).toBe(2);
+            // A new second finger pairs from where it lands: no jump.
+            pointer(viewport, 'down', 3, 120, 100);
+            pointer(viewport, 'move', 3, 123, 100);
+            expect(handle.getZoom()).toBe(2);
+            pointer(viewport, 'move', 3, 220, 100);
+            expect(handle.getZoom()).toBe(4);
+        },
+    );
+
+    it('ignores a third finger, and takes it up without a jump when one of two lifts', () => {
+        const { handle, viewport } = setupGestures();
+        handle.setZoom(1);
+        startPinch(viewport);
+        pointer(viewport, 'down', 3, 100, 300);
+        pointer(viewport, 'move', 3, 390, 290);
+        pointer(viewport, 'move', 3, 100, 300);
+        expect(handle.getZoom()).toBe(1);
+        // The first two still pinch; then one of them goes.
+        pointer(viewport, 'move', 2, 250, 100);
+        expect(handle.getZoom()).toBe(1.5);
+        pointer(viewport, 'up', 2);
+        pointer(viewport, 'move', 3, 100, 303);
+        expect(handle.getZoom()).toBe(1.5);
+        // Fingers 1 and 3 are now the pair: 200 px apart, then 400.
+        pointer(viewport, 'move', 3, 100, 500);
+        expect(handle.getZoom()).toBe(3);
+    });
+
+    it('does not pinch with a finger that started on the toolbar or the minimap', () => {
+        const { handle, viewport, q } = setupGestures();
+        handle.setZoom(1);
+        for (const elsewhere of [q('.chrome'), q('.minimap-canvas')]) {
+            pointer(elsewhere, 'down', 1, 100, 100);
+            pointer(viewport, 'down', 2, 200, 100);
+            pointer(viewport, 'move', 2, 220, 100);
+            pointer(viewport, 'move', 2, 340, 100);
+            expect(handle.getZoom()).toBe(1);
+            pointer(viewport, 'up', 2);
+            pointer(elsewhere, 'up', 1);
+        }
+    });
+
+    it('drops a finger whose lift never arrived when the next first finger lands', () => {
+        const { handle, viewport, q } = setupGestures();
+        handle.setZoom(1);
+        pointer(viewport, 'down', 1, 100, 100);
+        // A redraw took the finger's target away; its pointerup is never heard.
+        pointer(q('.chrome'), 'down', 1, 10, 10);
+        pointer(viewport, 'down', 2, 200, 100);
+        pointer(viewport, 'move', 2, 220, 100);
+        pointer(viewport, 'move', 2, 340, 100);
+        expect(handle.getZoom()).toBe(1);
+    });
+
+    it('swallows the click a gesture ends in, and no later one', () => {
+        const { viewport, q } = setupGestures();
+        const target = q('.canvas rect');
+        const clicked = vi.fn();
+        target.addEventListener('click', clicked);
+        const click = (detail: number): MouseEvent => {
+            const event = new MouseEvent('click', { bubbles: true, cancelable: true, detail });
+            target.dispatchEvent(event);
+            return event;
+        };
+        startPinch(viewport);
+        pointer(viewport, 'up', 2);
+        pointer(viewport, 'up', 1);
+        expect(click(1).defaultPrevented).toBe(true);
+        expect(clicked).not.toHaveBeenCalled();
+        // Enter on a focused link is not the gesture's click.
+        click(0);
+        expect(clicked).toHaveBeenCalledTimes(1);
+        // Nor is the next tap's.
+        pointer(viewport, 'down', 1, 100, 100);
+        pointer(viewport, 'up', 1);
+        expect(click(1).defaultPrevented).toBe(false);
+        expect(clicked).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('mountPreview: the use-two-fingers hint', () => {
+    beforeEach(resetShell);
+    afterEach(() => vi.useRealTimers());
+
+    function drag(viewport: HTMLElement): void {
+        pointer(viewport, 'down', 1, 100, 100);
+        pointer(viewport, 'move', 1, 100, 140);
+    }
+
+    it('shows when one finger drags a cooperative preview, then goes', () => {
+        const { viewport, hint } = setupGestures('cooperative');
+        vi.useFakeTimers();
+        pointer(viewport, 'down', 1, 100, 100);
+        pointer(viewport, 'move', 1, 102, 103);
+        expect(hint.hidden).toBe(true);
+        pointer(viewport, 'move', 1, 100, 140);
+        expect(hint.hidden).toBe(false);
+        expect(hint.textContent).toBe('Use two fingers to move the diagram');
+        pointer(viewport, 'up', 1);
+        vi.advanceTimersByTime(1500);
+        expect(hint.hidden).toBe(true);
+    });
+
+    it('shows when the browser takes the drag to scroll the page', () => {
+        const { viewport, hint } = setupGestures('cooperative');
+        pointer(viewport, 'down', 1, 100, 100);
+        pointer(viewport, 'cancel', 1, 100, 100);
+        expect(hint.hidden).toBe(false);
+    });
+
+    it('goes when a second finger lands, and stays away as the fingers lift', () => {
+        const { viewport, hint } = setupGestures('cooperative');
+        drag(viewport);
+        pointer(viewport, 'down', 2, 200, 100);
+        expect(hint.hidden).toBe(true);
+        pointer(viewport, 'up', 2);
+        pointer(viewport, 'move', 1, 100, 300);
+        pointer(viewport, 'cancel', 1);
+        expect(hint.hidden).toBe(true);
+    });
+
+    it('never shows in full mode, which is the default', () => {
+        const { root, viewport, hint } = setupGestures();
+        expect(root.getAttribute('data-nl-gestures')).toBe('full');
+        drag(viewport);
+        pointer(viewport, 'cancel', 1);
+        expect(hint.hidden).toBe(true);
+    });
+
+    it('follows setGestures', () => {
+        const { root, handle, viewport, hint } = setupGestures('full');
+        handle.setGestures('cooperative');
+        expect(root.getAttribute('data-nl-gestures')).toBe('cooperative');
+        drag(viewport);
+        expect(hint.hidden).toBe(false);
+        handle.setGestures('full');
+        expect(root.getAttribute('data-nl-gestures')).toBe('full');
+        expect(hint.hidden).toBe(true);
+        handle.dispose();
+        expect(root.hasAttribute('data-nl-gestures')).toBe(false);
+    });
+});
+
+describe("mountPreview: Safari's gesture events", () => {
+    beforeEach(resetShell);
+
+    function gesture(target: Element, phase: 'start' | 'change' | 'end', scale: number): Event {
+        const event = new Event(`gesture${phase}`, { bubbles: true, cancelable: true });
+        Object.assign(event, { scale, clientX: 100, clientY: 50 });
+        target.dispatchEvent(event);
+        return event;
+    }
+
+    function touch(target: Element, type: 'start' | 'end', contacts: number): void {
+        const touches = Array.from({ length: contacts }, () => ({}) as Touch);
+        const event = new TouchEvent(`touch${type}`, { bubbles: true });
+        Object.defineProperty(event, 'touches', { value: touches });
+        target.dispatchEvent(event);
+    }
+
+    it('zooms with a trackpad pinch, around the pointer, and keeps the page unzoomed', () => {
+        const { handle, viewport } = setupGestures();
+        handle.setZoom(1);
+        expect(gesture(viewport, 'start', 1).defaultPrevented).toBe(true);
+        expect(gesture(viewport, 'change', 1.5).defaultPrevented).toBe(true);
+        // `scale` counts from the start of the gesture, not from the last event.
+        gesture(viewport, 'change', 2);
+        expect(handle.getZoom()).toBe(2);
+        expect(viewport.scrollLeft).toBe(100);
+        expect(viewport.scrollTop).toBe(50);
+        expect(gesture(viewport, 'end', 2).defaultPrevented).toBe(true);
+        gesture(viewport, 'change', 4);
+        expect(handle.getZoom()).toBe(2);
+    });
+
+    it('leaves a pinch by fingers to the pointers (iOS sends both)', () => {
+        const { handle, viewport } = setupGestures();
+        handle.setZoom(1);
+        startPinch(viewport);
+        gesture(viewport, 'start', 1);
+        gesture(viewport, 'change', 3);
+        expect(handle.getZoom()).toBe(1);
+    });
+
+    it('leaves it too when the browser has taken the pointers to scroll', () => {
+        const { handle, viewport } = setupGestures();
+        handle.setZoom(1);
+        touch(viewport, 'start', 2);
+        gesture(viewport, 'start', 1);
+        expect(gesture(viewport, 'change', 3).defaultPrevented).toBe(true);
+        expect(handle.getZoom()).toBe(1);
+        touch(viewport, 'end', 0);
+        gesture(viewport, 'start', 1);
+        gesture(viewport, 'change', 3);
+        expect(handle.getZoom()).toBe(3);
+    });
+});
+
+describe('mountPreview: the minimap', () => {
+    beforeEach(resetShell);
+    afterEach(() => vi.useRealTimers());
+
+    /** At 200% the diagram is 1600 x 1200; the map is 120 x 90. */
+    function setup() {
+        const s = setupGestures();
+        s.handle.setZoom(2);
+        const map = s.q('.minimap-canvas');
+        vi.spyOn(map, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 120, 90));
+        const at = () => [s.viewport.scrollLeft, s.viewport.scrollTop];
+        return { ...s, map, at };
+    }
+
+    it.each(['touch', 'mouse'])('drags the view by %s, off the map too', (type) => {
+        const { map, at } = setup();
+        pointer(map, 'down', 1, 60, 45, type);
+        expect(at()).toEqual([600, 450]);
+        pointer(document.body, 'move', 1, 90, 45, type);
+        expect(at()).toEqual([1000, 450]);
+        pointer(document.body, 'up', 1, 90, 45, type);
+        pointer(document.body, 'move', 1, 30, 45, type);
+        expect(at()).toEqual([1000, 450]);
+    });
+
+    it('stops on a cancelled finger', () => {
+        const { map, at } = setup();
+        pointer(map, 'down', 1, 60, 45);
+        pointer(map, 'cancel', 1);
+        pointer(map, 'move', 1, 90, 45);
+        expect(at()).toEqual([600, 450]);
+    });
+
+    it('takes one finger: a second neither jumps the view nor drags on', () => {
+        const { map, at } = setup();
+        pointer(map, 'down', 1, 60, 45);
+        pointer(map, 'down', 2, 90, 45);
+        expect(at()).toEqual([600, 450]);
+        pointer(map, 'move', 1, 30, 45);
+        pointer(map, 'move', 2, 30, 45);
+        expect(at()).toEqual([600, 450]);
+    });
+
+    it('stays unfaded while a finger drags it', () => {
+        vi.useFakeTimers();
+        const { map, q } = setup();
+        pointer(map, 'down', 1, 60, 45);
+        vi.advanceTimersByTime(1900);
+        pointer(map, 'move', 1, 90, 45);
+        vi.advanceTimersByTime(1900);
+        expect(q('.minimap').classList.contains('faded')).toBe(false);
+    });
+});

@@ -1,0 +1,7 @@
+```release-note:added
+The preview works by touch: two fingers zoom and pan the diagram without zooming the page, and the minimap drags by finger. Safari's trackpad pinch zooms it too.
+```
+
+```release-note:added
+`mountPreview` and `mountLivePreview` take `gestures: 'full' | 'cooperative'`, changed later with `handle.setGestures()`. `cooperative` leaves one finger to scroll the page around the preview, as the in-chat preview does inline.
+```

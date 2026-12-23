@@ -54,6 +54,14 @@ export function fillHeight(host: HostSizing): number | null {
 }
 
 /**
+ * What a finger on the diagram does. Inline, the view sits in a chat that
+ * scrolls, so one finger is the chat's; fullscreen, the diagram has them all.
+ */
+export function gesturesFor(displayMode: string | undefined): 'full' | 'cooperative' {
+    return displayMode === 'fullscreen' ? 'full' : 'cooperative';
+}
+
+/**
  * The height to report: fill the space a pane or fullscreen gives; otherwise
  * the diagram at the view's width (`width × h ÷ w`), never below the toolbar's
  * floor and never above the host's limit, plus the strip under it.

@@ -45,7 +45,7 @@ import {
     toNowOverride,
     toUntilDate,
 } from './payload.js';
-import { desiredHeight, type HostSizing } from './sizing.js';
+import { desiredHeight, gesturesFor, type HostSizing } from './sizing.js';
 import { mountStrip, type StripHandle } from './strip.js';
 import { toolErrorMessage } from './tool-error.js';
 
@@ -112,6 +112,7 @@ function mountFromPayload(payload: PreviewPayload, app: App): void {
         exportControls: 'hide',
         // A short inline frame: an open menu scrolls in it, it doesn't run past it.
         clampMoreMenu: true,
+        gestures: gesturesFor(app.getHostContext()?.displayMode),
         locale: payload.locale,
         // Inline chat widget: fill the width and take the diagram's natural
         // height (reportHeight sizes the iframe to match), rather than fitPage
@@ -338,6 +339,7 @@ async function bootstrap(): Promise<void> {
     // Re-report when the host changes our width / available height / theme.
     app.onhostcontextchanged = () => {
         live?.handle.setMode(hostTheme(app) ?? 'system');
+        live?.handle.setGestures(gesturesFor(app.getHostContext()?.displayMode));
         strip?.refresh();
         reportHeight(app);
     };

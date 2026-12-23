@@ -122,6 +122,15 @@ export interface MountPreviewOptions {
      */
     themeControl?: 'show' | 'hide';
     /**
+     * What a finger on the diagram does. `'full'` (default): one finger pans
+     * the diagram, two zoom and pan it. `'cooperative'`, for a preview inside a
+     * page that scrolls: one finger scrolls the page around the diagram (with a
+     * hint to use two), two zoom and pan it. That needs a coarse primary pointer
+     * (a phone or tablet); a touchscreen laptop behaves as `'full'`. Mouse,
+     * wheel, trackpad and keys work the same in both.
+     */
+    gestures?: 'full' | 'cooperative';
+    /**
      * Whether to show Format / Copy / Export in the more-menu.
      * Defaults to `'show'`. Hide in sandboxed hosts (e.g. MCP Apps)
      * where clipboard/download are unreliable and export is tool-owned.
@@ -200,6 +209,8 @@ export interface PreviewHandle {
      * host environment; `'light'`/`'dark'` pin explicitly.
      */
     setMode(mode: 'light' | 'dark' | 'system'): void;
+    /** Change what a finger on the diagram does (see `MountPreviewOptions.gestures`). */
+    setGestures(gestures: 'full' | 'cooperative'): void;
     /**
      * Replace the list of selectable diagram themes. **Auto** is
      * always prepended. Rebuilds the Theme dropdown immediately.
@@ -273,6 +284,23 @@ const WINDOW_ERROR_ROWS: Record<string, WindowKey | 'both'> = {
     'cutoff-before-start': 'until',
     'start-bound-after-cutoff': 'both',
 };
+
+/** How far a pair of fingers moves before it is a pinch and not a tap or a resting hand. */
+const PINCH_SLOP_PX = 8;
+/** How far one finger moves before it is a drag and not a tap. */
+const DRAG_SLOP_PX = 10;
+/** How long the use-two-fingers hint stays after the drag that asked for it. */
+const HINT_MS = 1500;
+
+/** Safari's trackpad and touch pinch event; no other engine has it, and neither does lib.dom. */
+type SafariGestureEvent = Event & { scale: number; clientX: number; clientY: number };
+
+/** Two fingers' spread and midpoint, in client coordinates. */
+interface FingerPair {
+    dist: number;
+    x: number;
+    y: number;
+}
 
 let stylesheetMounted = false;
 
@@ -907,18 +935,25 @@ export function mountPreview(
         els.viewport.scrollTop = Math.max(0, y * totalH - els.viewport.clientHeight / 2);
     }
 
-    let miniDragging = false;
-    on(els.minimapCanvas, 'mousedown', (e: MouseEvent) => {
-        miniDragging = true;
+    let miniPointer: number | null = null;
+    on<PointerEvent>(els.minimapCanvas, 'pointerdown', (e) => {
+        // A second finger is part of a pinch, not a place to jump to.
+        if (!e.isPrimary) return;
+        miniPointer = e.pointerId;
         panToMinimapPoint(e.clientX, e.clientY);
         e.preventDefault();
     });
-    on(doc, 'mousemove', (e: MouseEvent) => {
-        if (miniDragging) panToMinimapPoint(e.clientX, e.clientY);
+    on<PointerEvent>(doc, 'pointermove', (e) => {
+        if (e.pointerId !== miniPointer) return;
+        panToMinimapPoint(e.clientX, e.clientY);
+        // A dragging finger sends no mousemove, which is what holds off the fade.
+        showFloatingUI();
     });
-    on(doc, 'mouseup', () => {
-        miniDragging = false;
-    });
+    const endMinimapDrag = (e: PointerEvent): void => {
+        if (e.pointerId === miniPointer) miniPointer = null;
+    };
+    on<PointerEvent>(doc, 'pointerup', endMinimapDrag);
+    on<PointerEvent>(doc, 'pointercancel', endMinimapDrag);
 
     on(els.viewport, 'scroll', updateMinimapRect);
 
@@ -959,6 +994,190 @@ export function mountPreview(
         },
         { passive: false },
     );
+
+    // ===== Touch and trackpad gestures =====
+    // One finger is left to the browser: it scrolls the viewport in 'full', and
+    // the page around it in 'cooperative' (styles.ts). Two fingers are ours.
+    let gestures: 'full' | 'cooperative' = 'full';
+    /** The fingers down on the viewport: where each is, and where it landed. */
+    const fingers = new Map<number, { x: number; y: number; downX: number; downY: number }>();
+    /** The first two fingers as they were when they became a pair. */
+    let pairStart: FingerPair | null = null;
+    /** A pair that has moved: what it started with. `x`, `y` are diagram units. */
+    let pinch: { dist: number; scale: number; x: number; y: number } | null = null;
+    /** Two fingers have been down since the last first press. */
+    let multiFinger = false;
+    let hintTimer: ReturnType<typeof setTimeout> | null = null;
+
+    function hideHint(): void {
+        if (hintTimer) clearTimeout(hintTimer);
+        hintTimer = null;
+        els.gestureHint.hidden = true;
+    }
+
+    /** One finger dragged where it takes two. */
+    function showHint(): void {
+        if (gestures !== 'cooperative' || multiFinger || !state.svgString) return;
+        hideHint();
+        els.gestureHint.hidden = false;
+        hintTimer = setTimeout(hideHint, HINT_MS);
+    }
+
+    function setGestures(next: 'full' | 'cooperative'): void {
+        gestures = next;
+        rootEl.setAttribute('data-nl-gestures', next);
+        if (next === 'full') hideHint();
+    }
+    setGestures(options.gestures ?? 'full');
+
+    function fingerPair(): FingerPair | null {
+        const [a, b] = fingers.values();
+        if (!a || !b) return null;
+        return { dist: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    }
+
+    /** A finger arrived or left: measure from the pair there is now, so nothing jumps. */
+    function pairFingers(): void {
+        pinch = null;
+        pairStart = fingerPair();
+    }
+
+    function movePinch(): void {
+        const now = fingerPair();
+        if (!now || !pairStart || !state.naturalWidth) return;
+        const rect = els.viewport.getBoundingClientRect();
+        if (!pinch) {
+            const still =
+                Math.abs(now.dist - pairStart.dist) < PINCH_SLOP_PX &&
+                Math.hypot(now.x - pairStart.x, now.y - pairStart.y) < PINCH_SLOP_PX;
+            if (still) return;
+            state.activeFit = 'manual';
+            state.isDirty = true;
+            // The spread and midpoint are those the pair formed with: the two
+            // fingers report one at a time, and measuring between the reports
+            // would read a pan as a zoom. The scroll and scale are read now, so
+            // a re-fit for a resize in between is kept.
+            const x = pairStart.x - rect.left - els.canvas.offsetLeft;
+            const y = pairStart.y - rect.top - els.canvas.offsetTop;
+            pinch = {
+                dist: Math.max(pairStart.dist, 1),
+                scale: state.scale,
+                x: (els.viewport.scrollLeft + x) / state.scale,
+                y: (els.viewport.scrollTop + y) / state.scale,
+            };
+        }
+        // The diagram point the fingers hold stays under their midpoint.
+        setScale((pinch.scale * now.dist) / pinch.dist);
+        els.viewport.scrollLeft =
+            pinch.x * state.scale + els.canvas.offsetLeft - (now.x - rect.left);
+        els.viewport.scrollTop = pinch.y * state.scale + els.canvas.offsetTop - (now.y - rect.top);
+    }
+
+    on<PointerEvent>(
+        doc,
+        'pointerdown',
+        (e) => {
+            showFloatingUI();
+            if (!e.isPrimary) {
+                miniPointer = null;
+                return;
+            }
+            multiFinger = false;
+            // A first finger means no other is down: drop any whose lift never came
+            // (its target was redrawn away).
+            if (e.pointerType === 'touch') {
+                fingers.clear();
+                pairFingers();
+            }
+        },
+        true,
+    );
+    on<PointerEvent>(els.viewport, 'pointerdown', (e) => {
+        if (e.pointerType !== 'touch') return;
+        const { clientX: x, clientY: y } = e;
+        fingers.set(e.pointerId, { x, y, downX: x, downY: y });
+        pairFingers();
+        if (fingers.size > 1) {
+            multiFinger = true;
+            hideHint();
+        }
+    });
+    on<PointerEvent>(els.viewport, 'pointermove', (e) => {
+        const finger = fingers.get(e.pointerId);
+        if (!finger) return;
+        finger.x = e.clientX;
+        finger.y = e.clientY;
+        if (fingers.size > 1) movePinch();
+        else if (Math.hypot(finger.x - finger.downX, finger.y - finger.downY) > DRAG_SLOP_PX) {
+            showHint();
+        }
+    });
+    function liftFinger(e: PointerEvent): void {
+        if (!fingers.delete(e.pointerId)) return;
+        pairFingers();
+    }
+    on<PointerEvent>(els.viewport, 'pointerup', liftFinger);
+    on<PointerEvent>(els.viewport, 'pointercancel', (e) => {
+        // The browser takes a finger's drag to scroll the page, often before it
+        // has moved far enough for pointermove to say so.
+        if (fingers.has(e.pointerId) && fingers.size === 1) showHint();
+        liftFinger(e);
+    });
+    // A pinch must not also press what was under a finger (a link in the diagram).
+    // `detail` is 0 for a click from the keyboard, which is let through.
+    on<MouseEvent>(
+        els.viewport,
+        'click',
+        (e) => {
+            if (!multiFinger || e.detail === 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+        },
+        true,
+    );
+
+    // Contacts on the screen, wherever they are: not zero means Safari's gesture
+    // events below come from fingers (iOS), not a trackpad. A browser that has
+    // taken a drag to scroll cancels the pointers but goes on counting touches.
+    let touches = 0;
+    const countTouches = (e: TouchEvent): void => {
+        touches = e.touches.length;
+    };
+    for (const type of ['touchstart', 'touchend', 'touchcancel']) {
+        on(doc, type, countTouches, { passive: true });
+    }
+    on<TouchEvent>(
+        els.viewport,
+        'touchmove',
+        (e) => {
+            countTouches(e);
+            // `touch-action` still allows panning, which a browser may do with
+            // two fingers as well, taking the pointers with it.
+            if (fingers.size > 1 && e.cancelable) e.preventDefault();
+        },
+        { passive: false },
+    );
+
+    // Safari reports a trackpad pinch as gesture events, not as Ctrl+wheel.
+    let gestureStartScale: number | null = null;
+    on<SafariGestureEvent>(els.viewport, 'gesturestart', (e) => {
+        // Also stops Safari zooming the page.
+        e.preventDefault();
+        // On iOS the pointer pinch above already zooms.
+        gestureStartScale = touches > 0 || fingers.size > 0 ? null : state.scale;
+    });
+    on<SafariGestureEvent>(els.viewport, 'gesturechange', (e) => {
+        e.preventDefault();
+        if (gestureStartScale === null) return;
+        state.activeFit = 'manual';
+        state.isDirty = true;
+        const rect = els.viewport.getBoundingClientRect();
+        setScale(gestureStartScale * e.scale, e.clientX - rect.left, e.clientY - rect.top);
+    });
+    on<SafariGestureEvent>(els.viewport, 'gestureend', (e) => {
+        e.preventDefault();
+        gestureStartScale = null;
+    });
 
     // ===== Spacebar pan + keyboard fit presets =====
     let spaceDown = false;
@@ -1744,6 +1963,7 @@ export function mountPreview(
             const resolved = mode === 'system' ? resolveSystemMode() : mode;
             applyMode(resolved);
         },
+        setGestures,
         setAvailableThemes(themes) {
             buildThemeMenu(themes);
         },
@@ -1769,11 +1989,13 @@ export function mountPreview(
         dispose() {
             if (fadeTimer) clearTimeout(fadeTimer);
             if (resizeTimer) clearTimeout(resizeTimer);
+            hideHint();
             if (firstFitRaf !== null) win.cancelAnimationFrame(firstFitRaf);
             for (const c of cleanups) c();
             cleanups.length = 0;
             rootEl.classList.remove('nl-preview-root');
             rootEl.removeAttribute('data-nl-mode');
+            rootEl.removeAttribute('data-nl-gestures');
             rootEl.innerHTML = '';
         },
     };

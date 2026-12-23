@@ -92,6 +92,15 @@ const HOST_SHELL = `<!doctype html><html><head><meta charset="utf-8"></head><bod
 <iframe id="f" sandbox="allow-scripts" style="width:900px;height:0px;border:0;display:block"></iframe>
 </body></html>`;
 
+// The same host as a phone page: it honours a viewport width (so a pinch can
+// zoom it) and has a screenful of chat above and below the view (so it scrolls).
+const TOUCH_HOST_SHELL = HOST_SHELL.replace(
+    '<meta charset="utf-8">',
+    '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
+)
+    .replace('<body>', '<body style="margin:0"><div style="height:300px"></div>')
+    .replace('</body>', '<div style="height:2000px"></div></body>');
+
 interface WidgetResult {
     docHeight: number;
     rootChildren: number;
@@ -158,6 +167,8 @@ interface RenderWidgetOptions {
     /** The tool result's `_meta` (the strip's actions). */
     resultMeta?: Record<string, unknown>;
     hostTheme?: 'light' | 'dark';
+    /** A phone: a touch screen, a coarse pointer and a page that zooms and scrolls. */
+    touch?: boolean;
 }
 
 /** Expected fit-width content height for a viewBox at a given width, clamped. */
@@ -245,8 +256,11 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
         interact,
         downloadFile,
         refuseDownload,
+        touch = false,
     } = options;
-    const page = await browser.newPage();
+    const page = await browser.newPage(
+        touch ? { hasTouch: true, isMobile: true, viewport: { width: 400, height: 700 } } : {},
+    );
     const errors: string[] = [];
     page.on('console', (msg) => {
         const t = msg.text();
@@ -257,7 +271,7 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
     page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
 
     await page.exposeFunction('__callTool', (params: ToolCallParams) => mcpClient.callTool(params));
-    await page.setContent(HOST_SHELL, { waitUntil: 'load' });
+    await page.setContent(touch ? TOUCH_HOST_SHELL : HOST_SHELL, { waitUntil: 'load' });
     await page.addScriptTag({ content: bridgeBundle });
 
     await page.evaluate(
@@ -431,6 +445,73 @@ async function renderWidget(options: RenderWidgetOptions): Promise<WidgetResult>
     }));
     await page.close();
     return { ...dom, ...host, active, reportedHeights, menuBottom, errors };
+}
+
+type Point = { x: number; y: number };
+
+/**
+ * Real touch input, through the browser's own hit testing and gesture
+ * recognition: the fingers land one after another, move in straight lines
+ * together, then lift.
+ */
+async function swipe(page: Page, fingers: { from: Point; to: Point }[]): Promise<void> {
+    const cdp = await page.context().newCDPSession(page);
+    const steps = 12;
+    const at = (step: number) =>
+        fingers.map(({ from, to }, id) => ({
+            id,
+            x: from.x + ((to.x - from.x) * step) / steps,
+            y: from.y + ((to.y - from.y) * step) / steps,
+        }));
+    for (let down = 1; down <= fingers.length; down++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: at(0).slice(0, down),
+        });
+    }
+    for (let step = 1; step <= steps; step++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(step) });
+        await page.waitForTimeout(16);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+    // Momentum and the scroll it drives outlive the finger.
+    await page.waitForTimeout(500);
+}
+
+/** Two fingers spreading apart around `mid`, from `from` px to `to` px. */
+function spread(mid: Point, from: number, to: number): { from: Point; to: Point }[] {
+    return [-1, 1].map((side) => ({
+        from: { x: mid.x + (side * from) / 2, y: mid.y },
+        to: { x: mid.x + (side * to) / 2, y: mid.y },
+    }));
+}
+
+/** What a gesture can move: the diagram (inside the view) and the page around it. */
+async function gestureState(page: Page, frame: Frame) {
+    const inside = await frame.evaluate(() => {
+        const viewport = document.querySelector('.viewport') as HTMLElement;
+        const hint = document.querySelector('.gesture-hint') as HTMLElement;
+        return {
+            gestures: document.getElementById('nl-preview-root')?.getAttribute('data-nl-gestures'),
+            width: (document.querySelector('.canvas') as HTMLElement).getBoundingClientRect().width,
+            left: viewport.scrollLeft,
+            top: viewport.scrollTop,
+            hint: hint && getComputedStyle(hint).display !== 'none' ? hint.textContent : '',
+        };
+    });
+    const outside = await page.evaluate(() => ({
+        pageScale: window.visualViewport?.scale ?? 0,
+        pageTop: window.scrollY,
+    }));
+    return { ...inside, ...outside };
+}
+
+/** A point in the view's frame, as a fraction of its box, in page coordinates. */
+async function pointInView(page: Page, fx: number, fy: number): Promise<Point> {
+    const box = await page.locator('#f').boundingBox();
+    if (!box) throw new Error('the view has no box');
+    return { x: box.x + box.width * fx, y: box.y + box.height * fy };
 }
 
 describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
@@ -680,6 +761,101 @@ describe('MCP Apps live preview in a Claude-like sandboxed iframe', () => {
         expect(back.docHeight).toBeLessThan(760);
         expect(back.docHeight).toBeGreaterThanOrEqual(MIN_HEIGHT_PX);
     }, 90_000);
+
+    describe('touch', () => {
+        const phone = (extra: Partial<RenderWidgetOptions>) =>
+            renderWidget({
+                csp: STRICT_CSP,
+                containerDimensions: { maxHeight: 900, maxWidth: 400 },
+                frameWidth: 400,
+                touch: true,
+                ...extra,
+            });
+        type State = Awaited<ReturnType<typeof gestureState>>;
+
+        it('inline, one finger scrolls the page and two zoom and pan the diagram', async () => {
+            const seen: Record<string, State> = {};
+            const r = await phone({
+                interact: async ({ page, frame }) => {
+                    seen.start = await gestureState(page, frame);
+                    const mid = await pointInView(page, 0.5, 0.5);
+                    await swipe(page, spread(mid, 60, 180));
+                    seen.pinched = await gestureState(page, frame);
+                    // Up and left: upwards the page could scroll, so the browser must not.
+                    await swipe(
+                        page,
+                        spread(mid, 100, 100).map(({ from }) => ({
+                            from,
+                            to: { x: from.x - 60, y: from.y - 40 },
+                        })),
+                    );
+                    seen.panned = await gestureState(page, frame);
+                    // Upwards, as a reader scrolling the chat: the diagram could take it too.
+                    await swipe(page, [{ from: mid, to: { x: mid.x - 40, y: mid.y - 120 } }]);
+                    seen.dragged = await gestureState(page, frame);
+                },
+            });
+            expect(r.errors, r.errors.join('\n')).toEqual([]);
+            const { start, pinched, panned, dragged } = seen;
+            expect(start.gestures).toBe('cooperative');
+            expect(start.pageScale).toBe(1);
+            // Three times the spread.
+            expect(pinched.width).toBeGreaterThan(start.width * 2.5);
+            expect(pinched.pageScale).toBe(1);
+            expect(pinched.pageTop).toBe(start.pageTop);
+            expect(pinched.hint).toBe('');
+            expect(panned.left - pinched.left).toBeGreaterThan(30);
+            expect(panned.top).toBeGreaterThan(pinched.top);
+            expect(panned.width).toBeCloseTo(pinched.width, 0);
+            expect(panned.pageScale).toBe(1);
+            expect(panned.pageTop).toBe(start.pageTop);
+            expect(dragged.pageTop).toBeGreaterThan(panned.pageTop + 50);
+            expect(dragged.left).toBe(panned.left);
+            expect(dragged.top).toBe(panned.top);
+            expect(dragged.hint).toBe('Use two fingers to move the diagram');
+        }, 60_000);
+
+        it('fullscreen, one finger pans the diagram and the minimap drags it', async () => {
+            const seen: Record<string, State> = {};
+            const r = await phone({
+                interact: async ({ page, frame }) => {
+                    await page.evaluate(() =>
+                        window.__setNowlineHostContext({
+                            displayMode: 'fullscreen',
+                            containerDimensions: { height: 300, maxWidth: 400 },
+                        }),
+                    );
+                    await page.waitForTimeout(800);
+                    seen.start = await gestureState(page, frame);
+                    const mid = await pointInView(page, 0.5, 0.5);
+                    await swipe(page, spread(mid, 40, 240));
+                    seen.pinched = await gestureState(page, frame);
+                    await swipe(page, [{ from: mid, to: { x: mid.x - 80, y: mid.y } }]);
+                    seen.dragged = await gestureState(page, frame);
+                    // Long enough for the minimap to fade: a finger still gets it.
+                    await page.waitForTimeout(2500);
+                    const map = await frame.locator('.minimap-canvas').boundingBox();
+                    if (!map) throw new Error('no minimap');
+                    const y = map.y + map.height / 2;
+                    await swipe(page, [
+                        { from: { x: map.x + 8, y }, to: { x: map.x + map.width - 8, y } },
+                    ]);
+                    seen.mapped = await gestureState(page, frame);
+                },
+            });
+            expect(r.errors, r.errors.join('\n')).toEqual([]);
+            const { start, pinched, dragged, mapped } = seen;
+            expect(start.gestures).toBe('full');
+            expect(pinched.width).toBeGreaterThan(start.width * 2);
+            expect(pinched.pageScale).toBe(1);
+            expect(dragged.left - pinched.left).toBeGreaterThan(30);
+            expect(dragged.hint).toBe('');
+            expect(dragged.pageTop).toBe(start.pageTop);
+            expect(mapped.left).toBeGreaterThan(dragged.left + 100);
+            expect(mapped.pageTop).toBe(start.pageTop);
+            expect(mapped.pageScale).toBe(1);
+        }, 60_000);
+    });
 
     describe('the strip under the diagram', () => {
         const withStrip = (extra: Partial<RenderWidgetOptions> = {}) =>

@@ -1,0 +1,3 @@
+```release-note:added
+On a touch screen, two fingers zoom and pan the preview, and a finger drags the minimap.
+```

@@ -110,6 +110,8 @@ export const PREVIEW_SHELL_CSS = `
     position: absolute; inset: 0;
     overflow: auto;
     display: flex;
+    /* A finger pans; a pinch is the shell's, not the browser's page zoom. */
+    touch-action: pan-x pan-y;
 }
 .nl-preview-root .viewport:focus-visible {
     outline: 1px solid var(--nl-preview-focus);
@@ -356,9 +358,15 @@ export const PREVIEW_SHELL_CSS = `
     box-shadow: 0 2px 6px var(--nl-chrome-shadow);
     z-index: 8;
     transition: opacity 200ms ease;
+    /* A finger dragging the map moves the diagram, not the page. */
+    touch-action: none;
 }
 .nl-preview-root .minimap.hidden { display: none; }
 .nl-preview-root .minimap.faded { opacity: 0.2; pointer-events: none; }
+/* A finger has no hover to bring the map back before it lands. */
+@media (any-pointer: coarse) {
+    .nl-preview-root .minimap.faded { pointer-events: auto; }
+}
 .nl-preview-root .minimap-canvas {
     display: block;
     cursor: pointer;
@@ -529,6 +537,32 @@ export const PREVIEW_SHELL_CSS = `
     color: var(--nl-preview-description, var(--nl-panel-description));
     font-style: italic;
     font-size: 0.95em;
+}
+
+/* === Touch: cooperative gestures === */
+.nl-preview-root .gesture-hint {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    display: none;
+    width: max-content; max-width: 90%;
+    box-sizing: border-box;
+    padding: 6px 12px;
+    text-align: center;
+    background: var(--nl-chrome-bg);
+    border: 1px solid var(--nl-chrome-border);
+    border-radius: 6px;
+    box-shadow: 0 2px 8px var(--nl-chrome-shadow);
+    color: var(--nl-chrome-fg);
+    pointer-events: none;
+    z-index: 11;
+}
+/* Only where fingers are the main pointer: elsewhere a mouse needs the viewport
+   to stay scrollable, and a one-finger drag still moves the diagram. */
+@media (pointer: coarse) {
+    /* A scroll container takes a finger's drag before the page can. Hidden
+       overflow still scrolls from script, which is how two fingers move it. */
+    .nl-preview-root[data-nl-gestures="cooperative"] .viewport { overflow: hidden; }
+    .nl-preview-root .gesture-hint:not([hidden]) { display: block; }
 }
 
 /* === Empty state === */
