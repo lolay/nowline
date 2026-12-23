@@ -250,6 +250,19 @@ describe('mountLivePreview', () => {
         expect(root.querySelector('.canvas svg')).toBeNull();
     });
 
+    it('clears once, leaving rows the host shows while the source stays empty', async () => {
+        const render = vi.fn().mockResolvedValue(SVG_RESULT);
+        const root = mountRoot();
+        const lp = mountLivePreview(root, { source: 'roadmap v1 ...', render });
+        await vi.waitUntil(() => root.querySelector('.canvas svg'));
+        lp.setSource('');
+        await vi.waitUntil(() => !root.querySelector('.canvas svg'));
+        lp.handle.setDiagnostics([ERROR_ROW]);
+        lp.setRenderOptions({ width: 2560 });
+        await new Promise((r) => setTimeout(r, 5));
+        expect(root.querySelector('.diagnostics')?.classList.contains('show')).toBe(true);
+    });
+
     it('keeps the placeholder while there has been no source', async () => {
         const root = mountRoot();
         const lp = mountLivePreview(root, { render: vi.fn() });
