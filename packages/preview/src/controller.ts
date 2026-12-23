@@ -166,8 +166,10 @@ export function mountLivePreview(
     // Set by a source, spent by the clear that follows it: an empty source clears
     // the diagram once, and with no source yet the shell keeps its placeholder.
     let needsClear = initialSource !== '';
-    // Bumped by each clear, so a render still running can't redraw what it removed.
-    let clearCount = 0;
+    // Renders can finish out of order. A pass may replace what an earlier one
+    // put on screen, never what a later one did.
+    let passes = 0;
+    let shownPass = 0;
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     let disposed = false;
     let booted = false;
@@ -229,27 +231,33 @@ export function mountLivePreview(
         // after mount and have it take effect before the first render starts.
         await Promise.resolve();
         if (disposed) return;
+        const pass = ++passes;
         if (!currentSource && needsClear) {
             needsClear = false;
-            clearCount++;
+            shownPass = pass;
             handle.setSvg('');
         }
         const gate = beforeRender?.();
         if (gate !== null && gate !== undefined) {
+            shownPass = pass;
             handle.setDiagnostics(gate);
             return;
         }
         if (!currentSource) return;
-        const clearsBefore = clearCount;
-        const isStale = (): boolean => disposed || clearCount !== clearsBefore;
+        // Claims the preview for this pass, unless a later one has it.
+        const mayShow = (): boolean => {
+            if (disposed || pass < shownPass) return false;
+            shownPass = pass;
+            return true;
+        };
         try {
             const result = await renderFn(currentSource, buildRenderOpts());
-            if (!isStale()) {
+            if (mayShow()) {
                 applyFn(handle, result);
                 booted = true;
             }
         } catch (err) {
-            if (!isStale()) {
+            if (mayShow()) {
                 handle.setFatal(err instanceof Error ? err.message : String(err));
             }
         }

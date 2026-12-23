@@ -1185,6 +1185,8 @@ export function mountPreview(
     // Keys belong to the focused viewport: on a host page, Space still presses
     // the page's own buttons and types in its fields.
     on(els.viewport, 'keydown', (e: KeyboardEvent) => {
+        // Ctrl+0, Cmd+1 and the like are the browser's or the host's.
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.key === ' ') {
             // Auto-repeats too, or the focused viewport scrolls while Space is held.
             e.preventDefault();

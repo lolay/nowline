@@ -319,6 +319,25 @@ describe('mountPreview', () => {
         expect(handle.getZoom()).toBeGreaterThan(0.1);
     });
 
+    it.each(['ctrlKey', 'metaKey', 'altKey'])('leaves a key held with %s alone', (modifier) => {
+        const root = mountRoot();
+        const handle = mountPreview(root);
+        handle.setSvg(SAMPLE_SVG);
+        stubViewportDims(root, 600, 400);
+        handle.setZoom(2);
+        for (const key of ['0', '1', '2', '3', ' ']) {
+            const event = new KeyboardEvent('keydown', {
+                key,
+                bubbles: true,
+                cancelable: true,
+                [modifier]: true,
+            });
+            root.querySelector('.viewport')?.dispatchEvent(event);
+            expect(handle.getZoom()).toBe(2);
+            expect(event.defaultPrevented).toBe(false);
+        }
+    });
+
     it('setFatal renders a single error row even without prior SVG', () => {
         const root = mountRoot();
         const handle = mountPreview(root);

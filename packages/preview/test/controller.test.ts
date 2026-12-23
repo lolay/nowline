@@ -250,6 +250,37 @@ describe('mountLivePreview', () => {
         expect(root.querySelector('.canvas svg')).toBeNull();
     });
 
+    it('never lets an older render replace a newer one', async () => {
+        const finish: Record<string, (label: string) => void> = {};
+        const render = vi.fn(
+            (source: string) =>
+                new Promise<RenderResult>((resolve) => {
+                    finish[source] = (label) =>
+                        resolve({
+                            kind: 'svg',
+                            svg: `<svg viewBox="0 0 80 60" data-label="${label}"></svg>`,
+                            warnings: [],
+                        });
+                }),
+        );
+        const root = mountRoot();
+        const label = () => root.querySelector('.canvas svg')?.getAttribute('data-label') ?? null;
+        const lp = mountLivePreview(root, { source: 'one', render });
+        await vi.waitUntil(() => finish.one);
+        lp.setSource('two');
+        await vi.waitUntil(() => finish.two);
+        lp.setSource('three');
+        await vi.waitUntil(() => finish.three);
+        // An earlier one still shows while a later one is on its way.
+        finish.one?.('one');
+        await vi.waitUntil(() => label() === 'one');
+        finish.three?.('three');
+        await vi.waitUntil(() => label() === 'three');
+        finish.two?.('two');
+        await new Promise((r) => setTimeout(r, 5));
+        expect(label()).toBe('three');
+    });
+
     it('clears once, leaving rows the host shows while the source stays empty', async () => {
         const render = vi.fn().mockResolvedValue(SVG_RESULT);
         const root = mountRoot();
