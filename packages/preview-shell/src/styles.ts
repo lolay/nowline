@@ -51,14 +51,7 @@ export const PREVIEW_SHELL_CSS = `
     --nl-preview-fg: #d4d4d4;
     --nl-preview-font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --nl-preview-font-size: 13px;
-    --nl-preview-widget-bg: rgba(40,40,40,0.9);
-    --nl-preview-widget-border: rgba(255,255,255,0.1);
-    --nl-preview-description: #999;
-    --nl-preview-error: #f48771;
-    --nl-preview-warning: #cca700;
-    --nl-preview-link: #3794ff;
     --nl-preview-focus: #007acc;
-    --nl-preview-code-bg: rgba(255,255,255,0.05);
     --nl-preview-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 .nl-preview-root {
@@ -80,6 +73,16 @@ export const PREVIEW_SHELL_CSS = `
     --nl-chrome-muted: #888;
     --nl-chrome-chip-bg: rgba(255, 255, 255, 0.07);
     --nl-chrome-shadow: rgba(0, 0, 0, 0.32);
+    /* Diagnostics panel palette. Declared here, so it follows data-nl-mode; a
+       host's --nl-preview-* token, wherever it is set, wins over it. */
+    --nl-panel-bg: rgba(40,40,40,0.9);
+    --nl-panel-border: rgba(255,255,255,0.1);
+    --nl-panel-description: #999;
+    --nl-panel-error: #f48771;
+    --nl-panel-warning: #cca700;
+    --nl-panel-link: #3794ff;
+    --nl-panel-code-bg: rgba(255,255,255,0.05);
+    --nl-panel-hover: rgba(255,255,255,0.04);
 }
 /* Chrome + viewport palette — light mode override (driven by data-nl-mode, never by workbench) */
 .nl-preview-root[data-nl-mode="light"] {
@@ -94,11 +97,23 @@ export const PREVIEW_SHELL_CSS = `
     --nl-chrome-muted: #717171;
     --nl-chrome-chip-bg: rgba(0, 0, 0, 0.06);
     --nl-chrome-shadow: rgba(0, 0, 0, 0.14);
+    --nl-panel-bg: #f8f8f8;
+    --nl-panel-border: rgba(0, 0, 0, 0.13);
+    --nl-panel-description: #5f5f5f;
+    --nl-panel-error: #b3261e;
+    --nl-panel-warning: #7a5d00;
+    --nl-panel-link: #0066bf;
+    --nl-panel-code-bg: rgba(0, 0, 0, 0.05);
+    --nl-panel-hover: rgba(0, 0, 0, 0.04);
 }
 .nl-preview-root .viewport {
     position: absolute; inset: 0;
     overflow: auto;
     display: flex;
+}
+.nl-preview-root .viewport:focus-visible {
+    outline: 1px solid var(--nl-preview-focus);
+    outline-offset: -1px;
 }
 .nl-preview-root .canvas {
     /* flex-shrink:0 + margin:auto: centers the diagram when it fits,
@@ -254,10 +269,10 @@ export const PREVIEW_SHELL_CSS = `
    while the last good diagram stays under the diagnostics. */
 .nl-preview-root .window-row.invalid .more-label,
 .nl-preview-root .window-row.invalid .more-sub-toggle {
-    color: var(--nl-preview-error);
+    color: var(--nl-preview-error, var(--nl-panel-error));
 }
 .nl-preview-root .window-row.invalid .more-sub-toggle {
-    box-shadow: inset 0 0 0 1px var(--nl-preview-error);
+    box-shadow: inset 0 0 0 1px var(--nl-preview-error, var(--nl-panel-error));
 }
 .nl-preview-root .more-sub-menu {
     position: absolute; top: calc(100% + 2px); left: 0;
@@ -435,8 +450,8 @@ export const PREVIEW_SHELL_CSS = `
 .nl-preview-root .diagnostics {
     position: absolute; left: 0; right: 0; bottom: 0;
     max-height: 60%;
-    background: var(--nl-preview-widget-bg);
-    border-top: 1px solid var(--nl-preview-widget-border);
+    background: var(--nl-preview-widget-bg, var(--nl-panel-bg));
+    border-top: 1px solid var(--nl-preview-widget-border, var(--nl-panel-border));
     overflow: auto;
     z-index: 12;
     padding: 0;
@@ -448,21 +463,21 @@ export const PREVIEW_SHELL_CSS = `
     display: flex; align-items: center; justify-content: space-between;
     padding: 6px 12px;
     background: inherit;
-    border-bottom: 1px solid var(--nl-preview-widget-border);
+    border-bottom: 1px solid var(--nl-preview-widget-border, var(--nl-panel-border));
     font-weight: 600;
 }
 .nl-preview-root .diag-summary {
-    color: var(--nl-preview-error);
+    color: var(--nl-preview-error, var(--nl-panel-error));
 }
 .nl-preview-root .diag-summary.warn-only {
-    color: var(--nl-preview-warning);
+    color: var(--nl-preview-warning, var(--nl-panel-warning));
 }
 .nl-preview-root .diag-summary.clean {
-    color: var(--nl-preview-description);
+    color: var(--nl-preview-description, var(--nl-panel-description));
     font-weight: normal;
 }
 .nl-preview-root .open-problems {
-    color: var(--nl-preview-link);
+    color: var(--nl-preview-link, var(--nl-panel-link));
     cursor: pointer;
     text-decoration: none;
     font-weight: normal;
@@ -474,10 +489,10 @@ export const PREVIEW_SHELL_CSS = `
 }
 .nl-preview-root .diag-table tr {
     cursor: pointer;
-    border-bottom: 1px solid var(--nl-preview-widget-border);
+    border-bottom: 1px solid var(--nl-preview-widget-border, var(--nl-panel-border));
 }
 .nl-preview-root .diag-table tr:hover {
-    background: rgba(255,255,255,0.04);
+    background: var(--nl-panel-hover);
 }
 .nl-preview-root .diag-table td {
     padding: 6px 8px;
@@ -487,11 +502,11 @@ export const PREVIEW_SHELL_CSS = `
     width: 24px; text-align: center;
     font-weight: bold;
 }
-.nl-preview-root .sev-error { color: var(--nl-preview-error); }
-.nl-preview-root .sev-warning { color: var(--nl-preview-warning); }
+.nl-preview-root .sev-error { color: var(--nl-preview-error, var(--nl-panel-error)); }
+.nl-preview-root .sev-warning { color: var(--nl-preview-warning, var(--nl-panel-warning)); }
 .nl-preview-root .loc-cell {
     white-space: nowrap;
-    color: var(--nl-preview-description);
+    color: var(--nl-preview-description, var(--nl-panel-description));
     font-variant-numeric: tabular-nums;
     width: 90px;
 }
@@ -503,15 +518,15 @@ export const PREVIEW_SHELL_CSS = `
     display: inline-block;
     padding: 1px 6px;
     border-radius: 3px;
-    background: var(--nl-preview-code-bg);
-    color: var(--nl-preview-description);
+    background: var(--nl-preview-code-bg, var(--nl-panel-code-bg));
+    color: var(--nl-preview-description, var(--nl-panel-description));
     font-family: var(--nl-preview-mono);
     font-size: 0.9em;
 }
 .nl-preview-root .msg-cell { word-break: break-word; }
 .nl-preview-root .suggestion {
     display: block; margin-top: 2px;
-    color: var(--nl-preview-description);
+    color: var(--nl-preview-description, var(--nl-panel-description));
     font-style: italic;
     font-size: 0.95em;
 }
@@ -520,7 +535,7 @@ export const PREVIEW_SHELL_CSS = `
 .nl-preview-root .empty {
     position: absolute; inset: 0;
     display: flex; align-items: center; justify-content: center;
-    color: var(--nl-preview-description);
+    color: var(--nl-preview-description, var(--nl-panel-description));
     pointer-events: none;
 }
 .nl-preview-root .empty.hidden { display: none; }

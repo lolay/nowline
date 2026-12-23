@@ -219,6 +219,45 @@ describe('mountLivePreview', () => {
         expect((opts as { width?: unknown }).width).toBe(2560);
     });
 
+    // ===== Empty source =====
+
+    it('clears the diagram when the source is emptied', async () => {
+        const render = vi.fn().mockResolvedValue(WARN_SVG_RESULT);
+        const root = mountRoot();
+        const lp = mountLivePreview(root, { source: 'roadmap v1 ...', render });
+        await vi.waitUntil(() => root.querySelector('.canvas svg'));
+        lp.setSource('');
+        await vi.waitUntil(() => !root.querySelector('.canvas svg'));
+        expect(root.querySelector('.diagnostics')?.classList.contains('show')).toBe(false);
+        expect(render).toHaveBeenCalledOnce();
+    });
+
+    it('does not let a render still running redraw a cleared diagram', async () => {
+        let finish: (result: RenderResult) => void = () => {};
+        const render = vi.fn(
+            () =>
+                new Promise<RenderResult>((resolve) => {
+                    finish = resolve;
+                }),
+        );
+        const root = mountRoot();
+        const lp = mountLivePreview(root, { source: 'roadmap v1 ...', render });
+        await vi.waitUntil(() => render.mock.calls.length > 0);
+        lp.setSource('');
+        await new Promise((r) => setTimeout(r, 5));
+        finish(SVG_RESULT);
+        await new Promise((r) => setTimeout(r, 5));
+        expect(root.querySelector('.canvas svg')).toBeNull();
+    });
+
+    it('keeps the placeholder while there has been no source', async () => {
+        const root = mountRoot();
+        const lp = mountLivePreview(root, { render: vi.fn() });
+        lp.setSource('');
+        await new Promise((r) => setTimeout(r, 5));
+        expect(root.querySelector('.empty')?.classList.contains('hidden')).toBe(false);
+    });
+
     // ===== dispose =====
 
     it('dispose prevents further render calls', async () => {

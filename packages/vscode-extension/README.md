@@ -43,7 +43,7 @@ Keybindings (mirroring VS Code's markdown preview):
 - **Toolbar** (top-right of the preview) — zoom −/+, zoom %, *Fit Width* (`↔`), *Fit Page* (`⛶`), *Save ▾*, *Copy ▾*. Fades after 2 s of inactivity; reappears on mouse move.
 - **`Cmd/Ctrl + scroll wheel`** zooms centered on the cursor. Trackpad pinch fires the same path on macOS.
 - **Spacebar + drag** pans (useful for trackpad-only setups).
-- **Keyboard presets** (when the preview has focus): `1` Fit Page, `2` 100%, `3` Fit Width, `0` Fit Page (alias). Matches Figma.
+- **Keyboard presets** (while the diagram has focus, as it does on open; click it to return): `1` Fit Page, `2` 100%, `3` Fit Width, `0` Fit Page (alias). Matches Figma.
 - The current zoom and scroll position survive a re-render so live editing doesn't snap back to the top-left.
 
 ### Save & Copy

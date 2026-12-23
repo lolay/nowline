@@ -86,7 +86,7 @@ const DOWNLOAD_ICON =
     '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5"></path><path d="M4.75 7 8 10.25 11.25 7"></path><path d="M3 13.25h10"></path></svg>';
 
 const TEMPLATE = `
-<div class="viewport"><div class="canvas"></div></div>
+<div class="viewport" tabindex="0" role="group" aria-label="Roadmap diagram"><div class="canvas"></div></div>
 <div class="empty">Rendering preview\u2026</div>
 <div class="chrome">
     <div class="toolbar">

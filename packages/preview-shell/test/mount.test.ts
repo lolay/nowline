@@ -303,7 +303,7 @@ describe('mountPreview', () => {
         stubViewportDims(root, 600, 400);
         handle.setZoom(2);
         const event = new KeyboardEvent('keydown', { key: '1', bubbles: true });
-        document.dispatchEvent(event);
+        root.querySelector('.viewport')?.dispatchEvent(event);
         // fitPage on 800x600 in 600x400 viewport → min(0.75, 0.667) ≈ 0.667
         expect(handle.getZoom()).toBeLessThan(2);
     });
@@ -315,7 +315,7 @@ describe('mountPreview', () => {
         stubViewportDims(root, 600, 400);
         handle.setZoom(0.1);
         const event = new KeyboardEvent('keydown', { key: '3', bubbles: true });
-        document.dispatchEvent(event);
+        root.querySelector('.viewport')?.dispatchEvent(event);
         expect(handle.getZoom()).toBeGreaterThan(0.1);
     });
 
@@ -750,5 +750,168 @@ describe('Copy SVG', () => {
         copy.click();
         await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(SAMPLE_SVG));
         handle.dispose();
+    });
+});
+
+describe('mountPreview on a host page: keys', () => {
+    beforeEach(() => {
+        document.head.innerHTML = '';
+        document.body.innerHTML = '';
+        __resetPreviewShellStylesheetForTests();
+    });
+
+    function setup() {
+        const button = document.createElement('button');
+        document.body.appendChild(button);
+        const root = mountRoot();
+        const handle = mountPreview(root);
+        stubViewportDims(root, 400, 300);
+        handle.setSvg(SAMPLE_SVG);
+        const viewport = root.querySelector('.viewport') as HTMLElement;
+        return { button, root, handle, viewport };
+    }
+
+    /** Press `key` on `target`; returns whether its default was prevented. */
+    function press(target: Element, key: string): boolean {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        return event.defaultPrevented;
+    }
+
+    it('leaves Space and the fit keys alone outside the viewport', () => {
+        const { button, handle, viewport } = setup();
+        handle.setZoom(2);
+        for (const target of [button, document.body]) {
+            expect(press(target, ' ')).toBe(false);
+            press(target, '1');
+        }
+        expect(viewport.style.cursor).toBe('');
+        expect(handle.getZoom()).toBe(2);
+    });
+
+    it('takes Space and the fit keys while the viewport has focus', () => {
+        const { handle, viewport } = setup();
+        expect(viewport.tabIndex).toBe(0);
+        handle.setZoom(2);
+        press(viewport, '1');
+        expect(handle.getZoom()).toBe(0.5);
+        expect(press(viewport, ' ')).toBe(true);
+        expect(viewport.style.cursor).toBe('grab');
+        // Auto-repeat is prevented too, or the focused viewport would scroll.
+        expect(press(viewport, ' ')).toBe(true);
+        viewport.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', bubbles: true }));
+        expect(viewport.style.cursor).toBe('');
+    });
+
+    it('does not move focus on a mouse press on the toolbar', () => {
+        const { root } = setup();
+        const zoomIn = root.querySelector('.zoom-in') as HTMLElement;
+        const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+        zoomIn.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+    });
+});
+
+describe('mountPreview: the diagnostics panel follows the mode', () => {
+    beforeEach(() => {
+        document.head.innerHTML = '';
+        document.body.innerHTML = '';
+        __resetPreviewShellStylesheetForTests();
+    });
+
+    type Rgba = [number, number, number, number];
+
+    function parseColor(value: string): Rgba {
+        const short = value.replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, '#$1$1$2$2$3$3');
+        const hex = /^#([0-9a-f]{6})$/i.exec(short)?.[1];
+        if (hex) {
+            const n = Number.parseInt(hex, 16);
+            return [n >> 16, (n >> 8) & 255, n & 255, 1];
+        }
+        const parts = /^rgba?\(([^)]+)\)$/.exec(value)?.[1]?.split(',').map(Number);
+        if (!parts) throw new Error(`unreadable color "${value}"`);
+        return [parts[0], parts[1], parts[2], parts[3] ?? 1];
+    }
+
+    /** WCAG contrast of `fg` on `panel` composited over the preview's background. */
+    function contrast(fg: string, panel: string, behind: string): number {
+        const [r, g, b, a] = parseColor(panel);
+        const base = parseColor(behind);
+        const bg = [r, g, b].map((c, i) => c * a + base[i] * (1 - a));
+        const luminance = (rgb: number[]): number => {
+            const [x, y, z] = rgb.map((c) => {
+                const s = c / 255;
+                return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * x + 0.7152 * y + 0.0722 * z;
+        };
+        const l1 = luminance(parseColor(fg).slice(0, 3));
+        const l2 = luminance(bg);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+
+    function styles(mode: 'light' | 'dark') {
+        const root = mountRoot();
+        const handle = mountPreview(root, { mode });
+        handle.setDiagnostics([SAMPLE_DIAGNOSTIC, { ...SAMPLE_DIAGNOSTIC, severity: 'warning' }]);
+        const color = (selector: string): string =>
+            getComputedStyle(root.querySelector(selector) as HTMLElement).color;
+        return {
+            color,
+            panel: getComputedStyle(root.querySelector('.diagnostics') as HTMLElement)
+                .backgroundColor,
+            behind: getComputedStyle(root).backgroundColor,
+        };
+    }
+
+    it.each(['light', 'dark'] as const)('reads at 4.5:1 or better in %s mode', (mode) => {
+        const { color, panel, behind } = styles(mode);
+        for (const selector of [
+            '.msg-cell',
+            '.loc-cell',
+            '.diag-summary',
+            '.sev-error',
+            '.sev-warning',
+            '.open-problems',
+        ]) {
+            expect(contrast(color(selector), panel, behind), selector).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+    it("keeps a host's own --nl-preview-* tokens in both modes", () => {
+        const host = document.createElement('style');
+        host.textContent =
+            ':root { --nl-preview-widget-bg: #010203; --nl-preview-error: #040506; }';
+        mountPreview(mountRoot());
+        document.head.appendChild(host);
+        for (const mode of ['light', 'dark'] as const) {
+            const { color, panel } = styles(mode);
+            expect(panel).toBe('#010203');
+            expect(color('.sev-error')).toBe('#040506');
+        }
+    });
+});
+
+describe('mountPreview: setSvg with an empty string', () => {
+    beforeEach(() => {
+        document.head.innerHTML = '';
+        document.body.innerHTML = '';
+        __resetPreviewShellStylesheetForTests();
+    });
+
+    it('clears the diagram, its minimap and the rows about it', () => {
+        const root = mountRoot();
+        const handle = mountPreview(root);
+        stubViewportDims(root, 400, 300);
+        handle.setSvg(SAMPLE_SVG);
+        handle.setZoom(3);
+        handle.setDiagnostics([SAMPLE_DIAGNOSTIC]);
+        handle.setSvg('');
+        expect(root.querySelector('.canvas svg')).toBeNull();
+        expect(root.querySelector('.minimap-canvas svg')).toBeNull();
+        expect(root.querySelector('.minimap')?.classList.contains('hidden')).toBe(true);
+        expect(root.querySelector('.diagnostics')?.classList.contains('show')).toBe(false);
+        expect(root.querySelector('.canvas')?.classList.contains('dimmed')).toBe(false);
+        expect(root.querySelectorAll('.diag-table tbody tr')).toHaveLength(0);
     });
 });

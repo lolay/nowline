@@ -183,7 +183,7 @@ export interface MountPreviewOptions {
 }
 
 export interface PreviewHandle {
-    /** Replace the diagram with new SVG markup. */
+    /** Replace the diagram with new SVG markup. An empty string clears it. */
     setSvg(svg: string): void;
     /** Switch to the diagnostics overlay; dims any prior SVG. */
     setDiagnostics(rows: DiagnosticRow[]): void;
@@ -664,7 +664,26 @@ export function mountPreview(
     // Tracks the deferred first-fit frame so dispose() can cancel it.
     let firstFitRaf: number | null = null;
 
+    /** No diagram: nothing to fit, export or map, and no rows about the old one. */
+    function clearDiagram(): void {
+        state.svgString = null;
+        state.naturalWidth = 0;
+        state.naturalHeight = 0;
+        els.canvas.innerHTML = '';
+        els.canvas.style.width = '';
+        els.canvas.style.height = '';
+        els.minimapCanvas.innerHTML = '';
+        updateMinimapVisibility();
+        markWindowRows([]);
+        populateDiagnostics([]);
+        showSvgMode();
+    }
+
     function setSvg(svgString: string): void {
+        if (!svgString) {
+            clearDiagram();
+            return;
+        }
         state.svgString = svgString;
         els.canvas.innerHTML = svgString;
         const svgEl = els.canvas.querySelector('svg') as SVGSVGElement | null;
@@ -944,19 +963,15 @@ export function mountPreview(
     // ===== Spacebar pan + keyboard fit presets =====
     let spaceDown = false;
     let dragOrigin: { x: number; y: number; sx: number; sy: number } | null = null;
-    function isInputFocus(target: EventTarget | null): boolean {
-        if (!target) return false;
-        const el = target as HTMLElement;
-        if (!el.tagName) return false;
-        const t = el.tagName.toUpperCase();
-        return t === 'INPUT' || t === 'TEXTAREA' || el.isContentEditable;
-    }
-    on(doc, 'keydown', (e: KeyboardEvent) => {
-        if (isInputFocus(e.target)) return;
-        if (e.key === ' ' && !spaceDown) {
+    // Keys belong to the focused viewport: on a host page, Space still presses
+    // the page's own buttons and types in its fields.
+    on(els.viewport, 'keydown', (e: KeyboardEvent) => {
+        if (e.key === ' ') {
+            // Auto-repeats too, or the focused viewport scrolls while Space is held.
+            e.preventDefault();
+            if (spaceDown) return;
             spaceDown = true;
             els.viewport.style.cursor = 'grab';
-            e.preventDefault();
         } else if (e.key === '1') {
             fitPage();
         } else if (e.key === '2') {
@@ -967,6 +982,9 @@ export function mountPreview(
             fitPage();
         }
     });
+    // A mouse press on the toolbar leaves focus where it was, so the keys still
+    // work after a zoom button.
+    on(els.chrome, 'mousedown', (e: MouseEvent) => e.preventDefault());
     on(doc, 'keyup', (e: KeyboardEvent) => {
         if (e.key === ' ') {
             spaceDown = false;

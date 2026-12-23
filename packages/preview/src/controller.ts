@@ -98,7 +98,7 @@ export interface MountLivePreviewOptions
 export interface LivePreviewHandle {
     /** The raw shell handle. Use directly for zoom, fit, mode, etc. */
     handle: PreviewHandle;
-    /** Replace the rendered source and trigger a re-render. */
+    /** Replace the rendered source and trigger a re-render. An empty source clears the diagram. */
     setSource(source: string): void;
     /**
      * Update static render options (locale, width, the `from` and `until`
@@ -163,6 +163,11 @@ export function mountLivePreview(
 
     let renderOpts: LiveRenderOptions = initialRenderOpts;
     let currentSource: string = initialSource;
+    // With no source yet, the shell keeps its placeholder; once there has been
+    // one, an empty source clears the diagram.
+    let hasHadSource = initialSource !== '';
+    // Bumped by each clear, so a render still running can't redraw what it removed.
+    let clearCount = 0;
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     let disposed = false;
     let booted = false;
@@ -224,20 +229,26 @@ export function mountLivePreview(
         // after mount and have it take effect before the first render starts.
         await Promise.resolve();
         if (disposed) return;
+        if (!currentSource && hasHadSource) {
+            clearCount++;
+            handle.setSvg('');
+        }
         const gate = beforeRender?.();
         if (gate !== null && gate !== undefined) {
             handle.setDiagnostics(gate);
             return;
         }
         if (!currentSource) return;
+        const clearsBefore = clearCount;
+        const isStale = (): boolean => disposed || clearCount !== clearsBefore;
         try {
             const result = await renderFn(currentSource, buildRenderOpts());
-            if (!disposed) {
+            if (!isStale()) {
                 applyFn(handle, result);
                 booted = true;
             }
         } catch (err) {
-            if (!disposed) {
+            if (!isStale()) {
                 handle.setFatal(err instanceof Error ? err.message : String(err));
             }
         }
@@ -263,6 +274,7 @@ export function mountLivePreview(
         handle,
         setSource(source: string): void {
             currentSource = source;
+            if (source) hasHadSource = true;
             scheduleRender(debounceMs > 0);
         },
         setRenderOptions(newOpts: LiveRenderOptions): void {
