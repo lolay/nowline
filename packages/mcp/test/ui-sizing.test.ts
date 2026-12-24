@@ -7,6 +7,7 @@ import {
     DEFAULT_MAX_HEIGHT_PX,
     desiredHeight,
     fillHeight,
+    gesturesFor,
     type HostSizing,
     MIN_HEIGHT_PX,
     PREPAINT_HEIGHT_PX,
@@ -90,5 +91,13 @@ describe('in-chat preview sizing', () => {
 
     it('does not fill when the host gives only a ceiling', () => {
         expect(fillHeight(inline(900))).toBeNull();
+    });
+});
+
+describe('in-chat preview gestures', () => {
+    it('leaves one finger to the chat unless the view is fullscreen', () => {
+        expect(gesturesFor('inline')).toBe('cooperative');
+        expect(gesturesFor(undefined)).toBe('cooperative');
+        expect(gesturesFor('fullscreen')).toBe('full');
     });
 });

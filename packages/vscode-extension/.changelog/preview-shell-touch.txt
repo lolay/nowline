@@ -1,0 +1,7 @@
+```release-note:added
+On a touch screen, two fingers zoom and pan the preview, and a finger drags the minimap.
+```
+
+```release-note:fixed
+In the preview, Ctrl, Cmd or Alt with `0`, `1`, `2`, `3` or Space no longer moves the diagram.
+```

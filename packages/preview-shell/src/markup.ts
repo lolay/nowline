@@ -8,6 +8,8 @@ export interface ViewportElements {
     viewport: HTMLElement;
     canvas: HTMLElement;
     empty: HTMLElement;
+    /** Shown when one finger drags a cooperative preview, where it takes two. */
+    gestureHint: HTMLElement;
     chrome: HTMLElement;
     /** Drag grip at the leading edge of the toolbar — initiates chrome repositioning. */
     toolbarHandle: HTMLElement;
@@ -88,6 +90,7 @@ const DOWNLOAD_ICON =
 const TEMPLATE = `
 <div class="viewport" tabindex="0" role="group" aria-label="Roadmap diagram"><div class="canvas"></div></div>
 <div class="empty">Rendering preview\u2026</div>
+<div class="gesture-hint" role="status" hidden>Use two fingers to move the diagram</div>
 <div class="chrome">
     <div class="toolbar">
         <span class="toolbar-handle" aria-hidden="true" title="Drag to reposition toolbar">\u2838</span>
@@ -201,6 +204,7 @@ export function buildViewport(rootEl: HTMLElement): ViewportElements {
         viewport: q<HTMLElement>(rootEl, '.viewport'),
         canvas: q<HTMLElement>(rootEl, '.canvas'),
         empty: q<HTMLElement>(rootEl, '.empty'),
+        gestureHint: q<HTMLElement>(rootEl, '.gesture-hint'),
         chrome: q<HTMLElement>(rootEl, '.chrome'),
         toolbarHandle: q<HTMLElement>(rootEl, '.toolbar-handle'),
         restoreBtn: q<HTMLButtonElement>(rootEl, '.restore-btn'),
