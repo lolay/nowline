@@ -1,3 +1,0 @@
-```release-note:changed
-The preview's keys (`1`, `2`, `3`, `0` and Space-drag) act while the diagram has focus. It takes focus when the preview opens; click or Tab to it to get the keys back.
-```

@@ -4,6 +4,24 @@ All notable changes to Nowline are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Packages in this monorepo share a single version and ship together. Don't edit this file in a PR: add a fragment to [`.changelog/`](./.changelog/README.md), and the release cut folds every pending fragment into a new `## [X.Y.Z]` section (see [`specs/releasing.md`](./specs/releasing.md#changelog-workflow)). The `## [Unreleased]` section below predates fragments; the next release folds it in and drops the heading.
 
+## [0.17.0] - 2026-12-25
+
+### Added
+
+- The preview works by touch: two fingers zoom and pan the diagram without zooming the page, and the minimap drags by finger. Safari's trackpad pinch zooms it too.
+- `mountPreview` and `mountLivePreview` take `gestures: 'full' | 'cooperative'`, changed later with `handle.setGestures()`. `cooperative` leaves one finger to scroll the page around the preview, as the in-chat preview does inline.
+
+### Changed
+
+- Preview keys (`1`, `2`, `3`, `0` and Space-drag) act only while the diagram has focus, so a page that embeds the preview keeps Space for its own buttons and fields. Click or Tab to the diagram to use them.
+
+### Fixed
+
+- In light mode the preview's diagnostics panel is light too, so error messages are readable.
+- `mountLivePreview` clears the diagram when the source is emptied, instead of leaving the old one on screen.
+- `mountLivePreview` no longer lets a slow, older render replace a newer one.
+- Ctrl, Cmd or Alt with `0`, `1`, `2`, `3` or Space no longer moves the preview; those stay the browser's shortcuts.
+
 ## [0.16.4] - 2026-12-22
 
 ### Fixed

@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.17.0] - 2026-12-25
+
+### Added
+
+- On a touch screen, two fingers zoom and pan the preview, and a finger drags the minimap.
+
+### Changed
+
+- The preview's keys (`1`, `2`, `3`, `0` and Space-drag) act while the diagram has focus. It takes focus when the preview opens; click or Tab to it to get the keys back.
+
+### Fixed
+
+- In the preview, Ctrl, Cmd or Alt with `0`, `1`, `2`, `3` or Space no longer moves the diagram.
+
 ## [0.16.4] - 2026-12-22
 
 ## [0.16.3] - 2026-12-20
