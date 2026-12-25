@@ -468,6 +468,22 @@ const hiddenDiagnosticText = {
     },
 };
 
+// Replaces `@nowline/layout`'s insights with none. Insights are `info` or
+// `warning` rows (`LayoutInsightSeverity`), and `@nowline/browser`'s
+// pipeline drops those unless the caller raises `diagnosticLevel` or sets
+// `strict`; the embed's `renderSource` does neither and returns only the
+// SVG, or the error rows. A future embed option that surfaces warnings has
+// to drop this stub. Saves ~1 KB gzipped.
+const stubLayoutInsights = {
+    name: 'stub-layout-insights',
+    setup(build) {
+        build.onLoad({ filter: /[\\/]layout[\\/]dist[\\/]layout-insights\.js$/ }, () => ({
+            contents: 'export function collectLayoutInsights() { return []; }',
+            loader: 'js',
+        }));
+    },
+};
+
 const shared = {
     bundle: true,
     sourcemap: true,
@@ -490,6 +506,7 @@ const shared = {
         stubRendererCutShapes,
         stubHydrator,
         hiddenDiagnosticText,
+        stubLayoutInsights,
     ],
     logLevel: 'info',
 };

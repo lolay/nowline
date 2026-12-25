@@ -13,6 +13,7 @@
 // whose rows came out uneven is placed again with each row's floor
 // (`sequenceRowTrack`).
 
+import type { MapWrite } from '../journaled-map.js';
 import type { LayoutContext } from '../layout-context.js';
 import type { PositionedItem, PositionedTrackChild } from '../types.js';
 import type { ItemMeasure } from './item-measure.js';
@@ -95,13 +96,16 @@ export function withBarFloor(measure: ItemMeasure, floor: number, bandwidth: num
 /**
  * What placing a track writes into the context. A track placed a second
  * time starts from this state, so an `after:` that named a sibling not yet
- * placed reads the same edge on both passes.
+ * placed reads the same edge on both passes. The maps are held as marks
+ * (`JournaledMap`), so a snapshot costs nothing to take and restoring it
+ * costs what was placed since; it stays good until an earlier snapshot is
+ * restored.
  */
 export interface SequencingSnapshot {
-    entityLeftEdges: Map<string, number>;
-    entityRightEdges: Map<string, number>;
-    itemFlowKey: Map<string, string>;
-    placedItems: Map<string, PositionedItem>;
+    entityLeftEdges: number;
+    entityRightEdges: number;
+    itemFlowKey: number;
+    placedItems: number;
     nextParallelId: number;
     nextGroupId: number;
     currentFlowKey: string;
@@ -109,28 +113,73 @@ export interface SequencingSnapshot {
 
 export function snapshotSequencing(ctx: LayoutContext): SequencingSnapshot {
     return {
-        entityLeftEdges: new Map(ctx.entityLeftEdges),
-        entityRightEdges: new Map(ctx.entityRightEdges),
-        itemFlowKey: new Map(ctx.itemFlowKey),
-        placedItems: new Map(ctx.placedItems),
+        entityLeftEdges: ctx.entityLeftEdges.mark(),
+        entityRightEdges: ctx.entityRightEdges.mark(),
+        itemFlowKey: ctx.itemFlowKey.mark(),
+        placedItems: ctx.placedItems.mark(),
         nextParallelId: ctx.nextParallelId,
         nextGroupId: ctx.nextGroupId,
         currentFlowKey: ctx.currentFlowKey,
     };
 }
 
-/** Put the context back as `snapshot` found it, keeping each map's identity. */
-export function restoreSequencing(ctx: LayoutContext, snapshot: SequencingSnapshot): void {
-    refill(ctx.entityLeftEdges, snapshot.entityLeftEdges);
-    refill(ctx.entityRightEdges, snapshot.entityRightEdges);
-    refill(ctx.itemFlowKey, snapshot.itemFlowKey);
-    refill(ctx.placedItems, snapshot.placedItems);
+/** Map writes taken back by `rewindSequencing`. */
+export interface SequencingWrites {
+    entityLeftEdges: MapWrite<string, number>[];
+    entityRightEdges: MapWrite<string, number>[];
+    itemFlowKey: MapWrite<string, string>[];
+    placedItems: MapWrite<string, PositionedItem>[];
+}
+
+/** Put the context back as `snapshot` found it. */
+export function restoreSequencing(
+    ctx: LayoutContext,
+    snapshot: SequencingSnapshot,
+    taken?: SequencingWrites,
+): void {
+    ctx.entityLeftEdges.rewind(snapshot.entityLeftEdges, taken?.entityLeftEdges);
+    ctx.entityRightEdges.rewind(snapshot.entityRightEdges, taken?.entityRightEdges);
+    ctx.itemFlowKey.rewind(snapshot.itemFlowKey, taken?.itemFlowKey);
+    ctx.placedItems.rewind(snapshot.placedItems, taken?.placedItems);
     ctx.nextParallelId = snapshot.nextParallelId;
     ctx.nextGroupId = snapshot.nextGroupId;
     ctx.currentFlowKey = snapshot.currentFlowKey;
 }
 
-function refill<K, V>(target: Map<K, V>, source: ReadonlyMap<K, V>): void {
-    target.clear();
-    for (const [k, v] of source) target.set(k, v);
+/**
+ * Run `place` as if the work named `ids` were not placed yet: an `after:` or
+ * `before:` naming one reads its scheduled span, as a forward reference does.
+ */
+export function withUnplaced<T>(ctx: LayoutContext, ids: ReadonlySet<string>, place: () => T): T {
+    if (ids.size === 0) return place();
+    return ctx.entityLeftEdges.withHidden(ids, () => ctx.entityRightEdges.withHidden(ids, place));
+}
+
+/**
+ * `restoreSequencing`, keeping what it takes back, for a placement that is
+ * tried over an earlier one and may be given up (`packTracks`).
+ */
+export function rewindSequencing(
+    ctx: LayoutContext,
+    snapshot: SequencingSnapshot,
+): SequencingWrites {
+    const taken: SequencingWrites = {
+        entityLeftEdges: [],
+        entityRightEdges: [],
+        itemFlowKey: [],
+        placedItems: [],
+    };
+    restoreSequencing(ctx, snapshot, taken);
+    return taken;
+}
+
+/**
+ * Make the writes `rewindSequencing` took back again, once the context is
+ * back at the snapshot it rewound to. The counters are not part of them.
+ */
+export function replaySequencing(ctx: LayoutContext, taken: SequencingWrites): void {
+    ctx.entityLeftEdges.replay(taken.entityLeftEdges);
+    ctx.entityRightEdges.replay(taken.entityRightEdges);
+    ctx.itemFlowKey.replay(taken.itemFlowKey);
+    ctx.placedItems.replay(taken.placedItems);
 }

@@ -20,6 +20,7 @@ import type { BandScale } from './band-scale.js';
 import { type BreakRefLookup, breakRefLookup } from './break-inputs.js';
 import { type resolveCalendar, resolveSizes } from './calendar.js';
 import { DEFAULT_LOCALE, localeStrings } from './i18n.js';
+import { JournaledMap } from './journaled-map.js';
 import type { FootnoteIndex } from './nodes/footnote-node.js';
 import type { RoadmapSchedule, ScheduledSpan } from './schedule.js';
 import {
@@ -160,8 +161,8 @@ export interface LayoutContext {
      */
     axisShiftX: number;
     bandScale: BandScale;
-    entityLeftEdges: Map<string, number>;
-    entityRightEdges: Map<string, number>;
+    entityLeftEdges: JournaledMap<string, number>;
+    entityRightEdges: JournaledMap<string, number>;
     /**
      * Engine C's span of every named item, group and parallel in this
      * context's scope. An `after:` or `before:` naming work not placed yet
@@ -200,7 +201,7 @@ export interface LayoutContext {
      * `item-port-geometry.ts`), never captured as absolute coordinates
      * while the item is placed.
      */
-    placedItems: Map<string, PositionedItem>;
+    placedItems: JournaledMap<string, PositionedItem>;
     /**
      * Flow key for each item, used to dedupe milestone slack arrows.
      * A "flow" is the deepest enclosing single-track container —
@@ -209,7 +210,7 @@ export interface LayoutContext {
      * (file order already encodes their ordering, so only the
      * latest predecessor in each flow contributes a slack arrow).
      */
-    itemFlowKey: Map<string, string>;
+    itemFlowKey: JournaledMap<string, string>;
     /**
      * The flow key currently being built by the swimlane walk.
      * Container nodes (`SwimlaneNode`, `GroupNode`, `ParallelNode`)
@@ -400,14 +401,14 @@ export function createLayoutContext(
         ...(shared.axisColumns ? { axisColumns: shared.axisColumns } : {}),
         axisShiftX: shared.axisShiftX ?? 0,
         bandScale: shared.bandScale,
-        entityLeftEdges: new Map(),
-        entityRightEdges: new Map(),
+        entityLeftEdges: new JournaledMap(),
+        entityRightEdges: new JournaledMap(),
         aheadSpans: shared.schedule.spansByContent.get(source.content) ?? new Map(),
         breakRefs: breakRefLookup(source.content, shared.schedule.plan),
         entityMidpoints: new Map(),
         markerIds: new Set([...source.content.anchors.keys(), ...source.content.milestones.keys()]),
-        placedItems: new Map(),
-        itemFlowKey: new Map(),
+        placedItems: new JournaledMap(),
+        itemFlowKey: new JournaledMap(),
         currentFlowKey: '',
         slackCorridors: [],
         markerRowPlacements: init.markerRowPlacements ?? new Map(),

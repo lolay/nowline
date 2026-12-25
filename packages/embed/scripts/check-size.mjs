@@ -26,6 +26,8 @@
 //     (hidden-diagnostic-text, ~1.7 KB). The layout cut stub also covers the
 //     helpers moved into `cut.ts` for it (the capped and bounded axis, the
 //     cut's model window, the date window's bounds, its errors).
+//   - the layout insights the embed computes and then drops are stubbed out
+//     (stub-layout-insights, ~1 KB).
 //
 // Budget rationale: the m4 plan started at 150 KB gzipped (vs.
 // Mermaid's ~200 KB) and named 200 KB as the line for a serious review.
@@ -164,6 +166,8 @@ const TRIM_LEAK_PATTERNS = [
     // The stub class minifies to ~130 bytes; the real hydrator is ~3.8 KB.
     [/langium\/lib\/serializer\/hydrator\.js$/, 'stub-hydrator', 256],
     [/vscode-jsonrpc\/lib\/common\/messages\.js$/, 'narrow-lsp-protocol (ResponseError)', 0],
+    // The stub is one empty function; the real module is ~2.8 KB.
+    [/layout\/dist\/layout-insights\.js$/, 'stub-layout-insights', 256],
 ];
 const iifeInputs =
     meta.outputs[Object.keys(meta.outputs).find((k) => k.endsWith('nowline.min.js'))]?.inputs ?? {};

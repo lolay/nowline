@@ -35,9 +35,12 @@ import { waveFloorX } from '../wave-layout.js';
 import {
     firstBarOffsetY,
     firstRowBars,
+    replaySequencing,
     restoreSequencing,
+    rewindSequencing,
     type SequencingSnapshot,
     snapshotSequencing,
+    withUnplaced,
 } from './row-equalize.js';
 import { headerClearX, reservedRightX } from './row-track.js';
 
@@ -134,7 +137,7 @@ export class ParallelNode {
         let minTimeLeft = Math.min(...placed.map((t) => t.cursor.startX));
         let maxTimeRight = Math.max(...placed.map((t) => t.cursor.x));
         const accumulatedHeight =
-            rows.length === 0 ? 0 : rowBottomY(rows[rows.length - 1], ctx) - firstTrackY;
+            rows.length === 0 ? 0 : rows[rows.length - 1].bottom - firstTrackY;
         if (children.length === 0) {
             // Under `show` an empty box still opens on a working day.
             minTimeLeft = ctx.scale.showsNonWorking ? ctx.scale.startX(startX) : startX;
@@ -232,6 +235,16 @@ export class ParallelNode {
     }
 }
 
+let appendInPlace = true;
+
+/**
+ * Test hook: `false` places every row again for each track that joins one,
+ * the result `appendToRow` must match. On by default.
+ */
+export function setRowAppendInPlace(enabled: boolean): void {
+    appendInPlace = enabled;
+}
+
 /** One child of a parallel, in DSL order, with the flow key its track runs under. */
 interface TrackInput {
     child: ItemDeclaration | GroupBlock | ParallelBlock;
@@ -249,13 +262,52 @@ interface PlacedTrack {
     offset: number;
 }
 
-/** A row of tracks, and the context state from before its first track. */
+/** A track to put on a row: its place in DSL order and its first bar's offset. */
+type RowMember = Pick<PlacedTrack, 'order' | 'input' | 'offset'>;
+
+/** A row of tracks, and what tells whether another can join it. */
 interface TrackRow {
     y: number;
-    floor: number;
-    before: SequencingSnapshot;
     tracks: PlacedTrack[];
+    /** `rowClearX` of the tracks. */
+    clearX: number;
+    /** Where the row below starts: under the deepest track, inter-row gap included. */
+    bottom: number;
+    /** Set when placing the row again would leave these tracks as they are (`appendToRow`). */
+    settled?: SettledRow;
 }
+
+interface SettledRow {
+    /** The largest first-bar offset, which the tracks' tops are set from. */
+    offset: number;
+    /** The row's placement passes. */
+    passes: readonly BarPass[];
+    /** The first track with bars, which the others sit level with. */
+    level: PlacedTrack | undefined;
+}
+
+/** One placement pass of a row: its bar floor and the tallest bar it made. */
+interface BarPass {
+    floor: number;
+    tallest: number;
+}
+
+/** The ids a track declares, and those its properties name. */
+interface TrackIds {
+    own: string[];
+    refs: string[];
+}
+
+/** Which row declares each id placed so far, and every id a placed track names. */
+interface PlacedIds {
+    rowOf: Map<string, number>;
+    named: Set<string>;
+    /** True when a declared id reads like the handle of an unnamed block. */
+    hasHandleId: boolean;
+}
+
+/** The flow-key handle an unnamed block gets (`ParallelNode`, `GroupNode`). */
+const BLOCK_HANDLE = /^(group|parallel)-\d+$/;
 
 interface PackTracksOptions {
     startX: number;
@@ -287,21 +339,35 @@ const BAR_LEVEL_TOLERANCE_PX = 0.01;
  * one. A join that would leave the bars off level (a slack arrow that drops
  * a group's first item to an inner row at the new height) is undone, and
  * the track opens its own row.
+ *
+ * Placing every row again per join grows with the square of the tracks, so
+ * a track is added to a row in place where that gives the same result
+ * (`appendToRow`), and the rows are placed again only where it may not.
  */
 function packTracks(inputs: readonly TrackInput[], opts: PackTracksOptions): TrackRow[] {
     const { ctx } = opts;
     const start = snapshotSequencing(ctx);
     let rows: TrackRow[] = [];
+    const placed: PlacedIds = { rowOf: new Map(), named: new Set(), hasHandleId: false };
     inputs.forEach((input, order) => {
         const before = snapshotSequencing(ctx);
         const last = rows[rows.length - 1];
+        const ids = trackIds(input.child);
         if (last) {
             ctx.currentFlowKey = input.flowKey;
             const trial = opts.sequenceOne(input.child, newCursor(opts.startX, last.y), ctx, 0);
             restoreSequencing(ctx, before);
             const member = { order, input, offset: firstBarOffsetY(trial) };
             for (let r = 0; r < rows.length; r++) {
-                if (trial.box.x < rowClearX(rows[r].tracks)) continue;
+                if (trial.box.x < rows[r].clearX) continue;
+                const appended = appendToRow(rows, r, member, ids, placed, opts);
+                if (appended === 'joined') {
+                    recordIds(placed, ids, r);
+                    return;
+                }
+                if (appended === 'refused') continue;
+                // Place every row again, the track on row `r`.
+                const rowWrites = rewindSequencing(ctx, start);
                 const plan = rows.map((row, i) => (i === r ? [...row.tracks, member] : row.tracks));
                 const laid = layoutRows(plan, start, opts);
                 const joined = laid[r].tracks;
@@ -311,22 +377,95 @@ function packTracks(inputs: readonly TrackInput[], opts: PackTracksOptions): Tra
                     added.positioned.box.x >= rowClearX(joined.slice(0, -1))
                 ) {
                     rows = laid;
+                    recordIds(placed, ids, r);
                     return;
                 }
+                // The rows stand as first placed.
+                restoreSequencing(ctx, start);
+                replaySequencing(ctx, rowWrites);
+                restoreSequencing(ctx, before);
             }
-            // The rows stand as first placed.
-            restoreSequencing(ctx, before);
         }
-        const y = last ? rowBottomY(last, ctx) : opts.firstTrackY;
+        const y = last ? last.bottom : opts.firstTrackY;
         const floor = last ? 0 : opts.firstRowBarFloor;
-        rows.push({
-            y,
-            floor,
-            before,
-            tracks: placeRow(y, before, floor, [{ order, input, offset: 0 }], opts),
-        });
+        recordIds(placed, ids, rows.length);
+        rows.push(placeRow(y, before, floor, [{ order, input, offset: 0 }], opts));
     });
     return rows;
+}
+
+/**
+ * Add `member` to row `r` without placing what is on the rows again. It can
+ * when the row's own tracks would stay where they are with it beside them,
+ * and, for a row above the last, when the rows below would too: the track
+ * makes the row no deeper and declares no id they may have read. `unknown`
+ * when it can't tell, `refused` when the join would not hold; either way the
+ * context is left as found.
+ *
+ * Unnamed blocks are numbered in another order than placing every row again
+ * would give. The numbers only tell flows apart (`itemFlowKey`), and each
+ * track's flow has its own prefix, so no flow merges or splits, unless an id
+ * in the track reads like one of those handles.
+ */
+function appendToRow(
+    rows: readonly TrackRow[],
+    r: number,
+    member: RowMember,
+    ids: TrackIds,
+    placed: PlacedIds,
+    opts: PackTracksOptions,
+): 'joined' | 'refused' | 'unknown' {
+    const { ctx } = opts;
+    const row = rows[r];
+    const { settled } = row;
+    if (!appendInPlace || !settled || member.offset > settled.offset) return 'unknown';
+    const isLast = r === rows.length - 1;
+    const isBelow = (id: string) => (placed.rowOf.get(id) ?? -1) > r;
+    if (
+        !isLast &&
+        (placed.hasHandleId ||
+            ids.own.some((id) => placed.named.has(id) || isBelow(id) || BLOCK_HANDLE.test(id)))
+    ) {
+        return 'unknown';
+    }
+
+    const here = snapshotSequencing(ctx);
+    const top = row.y + settled.offset - member.offset;
+    // A row placed again is placed before the rows below it, so the track
+    // reads what they hold as still ahead.
+    const added = withUnplaced(ctx, new Set(ids.refs.filter(isBelow)), () => {
+        let track: PlacedTrack | undefined;
+        for (const { floor, tallest } of settled.passes) {
+            restoreSequencing(ctx, here);
+            track = placeTrack(member, top, floor, opts);
+            const bars = firstRowBars(track.positioned);
+            if (bars.some((b) => b.box.height > tallest)) return undefined;
+        }
+        return track;
+    });
+    const tallest = settled.passes[settled.passes.length - 1].tallest;
+    const bottom = added ? trackBottomY(added, ctx) : 0;
+    if (
+        !added ||
+        firstRowBars(added.positioned).some((b) => b.box.height < tallest) ||
+        (!isLast && bottom > row.bottom)
+    ) {
+        restoreSequencing(ctx, here);
+        return 'unknown';
+    }
+    if (
+        !barsLevel(settled.level ? [settled.level, added] : [added]) ||
+        added.positioned.box.x < row.clearX
+    ) {
+        restoreSequencing(ctx, here);
+        return 'refused';
+    }
+    row.tracks.push(added);
+    row.clearX = Math.max(row.clearX, rowClearX([added]));
+    row.bottom = Math.max(row.bottom, bottom);
+    if (added.offset !== member.offset) row.settled = undefined;
+    else if (!settled.level && firstRowBars(added.positioned).length > 0) settled.level = added;
+    return 'joined';
 }
 
 /**
@@ -334,7 +473,7 @@ function packTracks(inputs: readonly TrackInput[], opts: PackTracksOptions): Tra
  * each row under the one above it.
  */
 function layoutRows(
-    plan: readonly (readonly Pick<PlacedTrack, 'order' | 'input' | 'offset'>[])[],
+    plan: readonly (readonly RowMember[])[],
     start: SequencingSnapshot,
     opts: PackTracksOptions,
 ): TrackRow[] {
@@ -342,13 +481,26 @@ function layoutRows(
     const rows: TrackRow[] = [];
     let y = opts.firstTrackY;
     plan.forEach((members, i) => {
-        const before = snapshotSequencing(opts.ctx);
         const floor = i === 0 ? opts.firstRowBarFloor : 0;
-        const row = { y, floor, before, tracks: placeRow(y, before, floor, members, opts) };
+        const row = placeRow(y, snapshotSequencing(opts.ctx), floor, members, opts);
         rows.push(row);
-        y = rowBottomY(row, opts.ctx);
+        y = row.bottom;
     });
     return rows;
+}
+
+/** Place one track with its top at `top` and its first-row bars at least `barFloor` tall. */
+function placeTrack(
+    member: RowMember,
+    top: number,
+    barFloor: number,
+    opts: PackTracksOptions,
+): PlacedTrack {
+    const { ctx } = opts;
+    ctx.currentFlowKey = member.input.flowKey;
+    const cursor = newCursor(opts.startX, top);
+    const positioned = opts.sequenceOne(member.input.child, cursor, ctx, barFloor);
+    return { ...member, positioned, cursor, top, offset: firstBarOffsetY(positioned) };
 }
 
 /**
@@ -360,29 +512,73 @@ function placeRow(
     y: number,
     before: SequencingSnapshot,
     floor: number,
-    members: readonly Pick<PlacedTrack, 'order' | 'input' | 'offset'>[],
+    members: readonly RowMember[],
     opts: PackTracksOptions,
-): PlacedTrack[] {
+): TrackRow {
     const { ctx } = opts;
     const rowOffset = Math.max(...members.map((m) => m.offset));
     let barFloor = floor;
-    let placed: PlacedTrack[] = [];
+    let tracks: PlacedTrack[] = [];
+    const passes: BarPass[] = [];
+    let isEven = false;
     for (let pass = 0; pass < MAX_ROW_PLACEMENTS; pass++) {
         restoreSequencing(ctx, before);
-        placed = members.map((m) => {
-            ctx.currentFlowKey = m.input.flowKey;
-            const top = y + rowOffset - m.offset;
-            const cursor = newCursor(opts.startX, top);
-            const positioned = opts.sequenceOne(m.input.child, cursor, ctx, barFloor);
-            return { ...m, positioned, cursor, top, offset: firstBarOffsetY(positioned) };
-        });
-        if (placed.length === 1) break;
-        const bars = placed.flatMap((t) => firstRowBars(t.positioned));
+        tracks = members.map((m) => placeTrack(m, y + rowOffset - m.offset, barFloor, opts));
+        const bars = tracks.flatMap((t) => firstRowBars(t.positioned));
         const tallest = Math.max(barFloor, ...bars.map((b) => b.box.height));
-        if (bars.every((b) => b.box.height >= tallest)) break;
+        passes.push({ floor: barFloor, tallest });
+        isEven = bars.every((b) => b.box.height >= tallest);
+        if (tracks.length === 1 || isEven) break;
         barFloor = tallest;
     }
-    return placed;
+
+    const offset = Math.max(...tracks.map((t) => t.offset));
+    const isSettled = isEven && tracks.every((t) => y + offset - t.offset === t.top);
+    return {
+        y,
+        tracks,
+        clearX: rowClearX(tracks),
+        bottom: Math.max(y + ctx.bandScale.step(), ...tracks.map((t) => trackBottomY(t, ctx))),
+        ...(isSettled
+            ? {
+                  settled: {
+                      offset,
+                      passes,
+                      level: tracks.find((t) => firstRowBars(t.positioned).length > 0),
+                  },
+              }
+            : {}),
+    };
+}
+
+/** Where the row below a track may start: under it, inter-row gap included. */
+function trackBottomY(track: PlacedTrack, ctx: LayoutContext): number {
+    return track.top + Math.max(ctx.bandScale.step(), track.cursor.height);
+}
+
+function recordIds(placed: PlacedIds, ids: TrackIds, row: number): void {
+    for (const id of ids.own) {
+        placed.rowOf.set(id, Math.max(row, placed.rowOf.get(id) ?? row));
+        if (BLOCK_HANDLE.test(id)) placed.hasHandleId = true;
+    }
+    for (const ref of ids.refs) placed.named.add(ref);
+}
+
+/** Every name a track declares and every property value in it, which covers its refs. */
+function trackIds(node: unknown, ids: TrackIds = { own: [], refs: [] }): TrackIds {
+    if (Array.isArray(node)) {
+        for (const child of node) trackIds(child, ids);
+    } else if (typeof node === 'object' && node !== null && '$type' in node) {
+        for (const [key, value] of Object.entries(node)) {
+            // `$container` points back up the tree.
+            if (key.startsWith('$')) continue;
+            if (key === 'name' && typeof value === 'string') ids.own.push(value);
+            else if (key === 'value' && typeof value === 'string') ids.refs.push(value);
+            else if (key === 'values' && Array.isArray(value)) ids.refs.push(...value);
+            else trackIds(value, ids);
+        }
+    }
+    return ids;
 }
 
 /** True when every track on the row has its first bars at one height. */
@@ -399,14 +595,5 @@ function rowClearX(tracks: readonly PlacedTrack[]): number {
         ...tracks.map((t) =>
             Math.max(reservedRightX(t.positioned), headerClearX(t.positioned) ?? -Infinity),
         ),
-    );
-}
-
-/** Where the row below `row` starts: under its deepest track, inter-row gap included. */
-function rowBottomY(row: TrackRow, ctx: LayoutContext): number {
-    const step = ctx.bandScale.step();
-    return Math.max(
-        row.y + step,
-        ...row.tracks.map((t) => t.top + Math.max(step, t.cursor.height)),
     );
 }
