@@ -247,6 +247,10 @@ m4.21 added three more, again for code the embed cannot reach:
 - `stub-hydrator` replaces Langium's AST hydrator with a class that throws when constructed (~1 KB gzipped). Only worker-thread parsing reads it, and the embed parses on the main thread.
 - `narrow-lsp-protocol` defines Langium's `ResponseError` as a class that throws when constructed instead of carrying vscode-jsonrpc's `messages.js` for it (~1 KB gzipped). Only `DocumentBuilder.waitUntil` with a document URI, an LSP request path, constructs one.
 
+Keeping a wide `parallel` in bounded memory cost about 1 KB gzipped, and one more stub paid for it:
+
+- `stub-layout-insights` replaces `@nowline/layout`'s layout insights with an empty list (~1 KB gzipped). Insights are `info` or `warning` rows, which the browser pipeline drops unless the caller raises `diagnosticLevel` or sets `strict`; the embed's `renderSource` does neither. An embed option that surfaces warnings has to drop this stub.
+
 `check-size.mjs` fails if any trimmed module contributes bytes again (or, for the cut, if the real module is an input or the stub is not), and `packages/embed/test/bundle-parity.test.ts` renders and parses every `.nowline` under `examples/` and `tests/` and a set of broken sources through both `src/` and the built bundle, in the default locale and `fr-CA`, and requires identical output. If a change ever makes French diagnostics, documentation or a cut visible through the embed, that test fails; then decide whether the embed should ship the text (and pay for it) rather than dropping the plugin silently.
 
 What is left, largest first (raw bytes, `make bundle-size` prints the current list): `@nowline/core` (~162 KB, a fifth of it the serialized grammar), `@nowline/layout` (~158 KB), the Langium runtime (~111 KB), chevrotain and its deps (~132 KB, including lodash-es), the renderer (~57 KB), and the `vscode-*` URI and text-document helpers Langium needs (~19 KB).
