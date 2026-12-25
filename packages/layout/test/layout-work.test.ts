@@ -72,3 +72,67 @@ describe('layout work', () => {
         expect(await measuresForOneLayout()).toBe(first);
     });
 });
+
+// Placement work, as the number of `Map.set` calls one layout makes. Placing a
+// child records it in the sequencing maps, so placing children again, or
+// copying those maps, shows up here. It depends only on the input, like the
+// measurement count. A wide block has to cost in proportion to its children.
+describe('placement work', () => {
+    const lane = (block: string[]): string =>
+        ['nowline v1', '', 'roadmap r "R" start:2026-01-05', '', 'swimlane a', ...block, ''].join(
+            '\n',
+        );
+    const each = (n: number, line: (i: number) => string): string[] =>
+        Array.from({ length: n }, (_, i) => line(i));
+    const previous = (i: number): string => (i > 0 ? ` after:i${i - 1}` : '');
+
+    const shapes: [string, (n: number) => string][] = [
+        ['a parallel of items', (n) => lane(['  parallel', ...each(n, (i) => `    item i${i}`)])],
+        [
+            'a parallel of groups',
+            (n) => lane(['  parallel', ...each(n, (i) => `    group g${i}\n      item i${i}`)]),
+        ],
+        ['a lane of parallels', (n) => lane(each(n, (i) => `  parallel\n    item i${i}`))],
+        ['a lane of groups', (n) => lane(each(n, (i) => `  group g${i}\n    item i${i}`))],
+        [
+            'a parallel of chained items',
+            (n) =>
+                lane(['  parallel', ...each(n, (i) => `    item i${i} duration:1d${previous(i)}`)]),
+        ],
+        [
+            'a parallel of chained groups',
+            (n) =>
+                lane([
+                    '  parallel',
+                    ...each(
+                        n,
+                        (i) => `    group g${i}\n      item i${i} duration:1d${previous(i)}`,
+                    ),
+                ]),
+        ],
+    ];
+
+    async function writesForOneLayout(source: string): Promise<number> {
+        const { file, resolved } = await parseAndResolve(source);
+        const original = Map.prototype.set;
+        let writes = 0;
+        Map.prototype.set = function (this: Map<unknown, unknown>, key, value) {
+            writes++;
+            return original.call(this, key, value);
+        };
+        try {
+            layoutRoadmap(file, resolved, { theme: 'light', today: TODAY });
+        } finally {
+            Map.prototype.set = original;
+        }
+        return writes;
+    }
+
+    it.each(shapes)('grows with the children of %s, not their square', async (_name, shape) => {
+        const small = await writesForOneLayout(shape(60));
+        const large = await writesForOneLayout(shape(240));
+        expect(small, 'the count wrapper saw no writes').toBeGreaterThan(0);
+        // Four times the children; the square would be sixteen times the work.
+        expect(large, `${small} writes for 60 children, ${large} for 240`).toBeLessThan(small * 6);
+    });
+});

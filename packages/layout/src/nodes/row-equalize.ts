@@ -147,6 +147,15 @@ export function restoreSequencing(
 }
 
 /**
+ * Run `place` as if the work named `ids` were not placed yet: an `after:` or
+ * `before:` naming one reads its scheduled span, as a forward reference does.
+ */
+export function withUnplaced<T>(ctx: LayoutContext, ids: ReadonlySet<string>, place: () => T): T {
+    if (ids.size === 0) return place();
+    return ctx.entityLeftEdges.withHidden(ids, () => ctx.entityRightEdges.withHidden(ids, place));
+}
+
+/**
  * `restoreSequencing`, keeping what it takes back, for a placement that is
  * tried over an earlier one and may be given up (`packTracks`).
  */

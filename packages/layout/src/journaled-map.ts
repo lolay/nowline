@@ -16,6 +16,7 @@ export type MapWrite<K, V> = readonly [key: K, value: V];
 export class JournaledMap<K, V extends NonNullable<unknown>> extends Map<K, V> {
     /** Per `set`: the key, and its value before (undefined for a new key). */
     private readonly log: [K, V | undefined][] = [];
+    private hidden: ReadonlySet<K> | undefined;
 
     constructor(entries?: Iterable<readonly [K, V]>) {
         super();
@@ -23,8 +24,23 @@ export class JournaledMap<K, V extends NonNullable<unknown>> extends Map<K, V> {
         for (const [key, value] of entries ?? []) super.set(key, value);
     }
 
+    override get(key: K): V | undefined {
+        return this.hidden?.has(key) ? undefined : super.get(key);
+    }
+
+    /** Run `read` with `get` answering as if `keys` had never been set. */
+    withHidden<T>(keys: ReadonlySet<K>, read: () => T): T {
+        const outer = this.hidden;
+        this.hidden = outer ? new Set([...outer, ...keys]) : keys;
+        try {
+            return read();
+        } finally {
+            this.hidden = outer;
+        }
+    }
+
     override set(key: K, value: V): this {
-        this.log.push([key, this.get(key)]);
+        this.log.push([key, super.get(key)]);
         return super.set(key, value);
     }
 
@@ -44,7 +60,7 @@ export class JournaledMap<K, V extends NonNullable<unknown>> extends Map<K, V> {
     rewind(mark: number, taken?: MapWrite<K, V>[]): void {
         while (this.log.length > mark) {
             const [key, before] = this.log.pop() as [K, V | undefined];
-            taken?.push([key, this.get(key) as V]);
+            taken?.push([key, super.get(key) as V]);
             if (before === undefined) super.delete(key);
             else super.set(key, before);
         }
