@@ -1,0 +1,26 @@
+nowline v1
+
+// Fixture for a render stopped at a date that lands inside a break's gap
+// (specs/render-cutoff.md, the right-bound twin of `cut-gap-crossings`). The
+// build draws it with `--until 2026-01-26`, inside the pause of "Paused work"
+// (2026-01-19 to 2026-02-09). Stresses: a gapped item whose last visible
+// stretch is before the cut, so the stretch keeps its closed gap edge and the
+// gap's dotted line runs from it to the cut. "Two pauses" is cut through its
+// second stretch and keeps its open end, and "Steady" is a plain bar beside
+// them.
+//
+// See specs/rendering.md "Windowing the time axis".
+
+roadmap until-gap-crossings "Cut inside a gap" start:2026-01-05 scale:1w
+
+swimlane gap "In the gap"
+  item paused "Paused work" duration:8w
+    break after:2w duration:3w
+
+swimlane stretch "In a stretch"
+  item twice "Two pauses" duration:6w
+    break after:1w duration:1w
+    break after:3w duration:3w
+
+swimlane plain "Plain"
+  item steady "Steady" duration:10w

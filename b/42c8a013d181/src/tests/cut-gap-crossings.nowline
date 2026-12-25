@@ -1,0 +1,17 @@
+nowline v1
+
+// Fixture for a render started at a date that lands inside a break's gap
+// (specs/render-from.md D9, as changed by C6). The build draws it with
+// `--from 2026-01-26`, inside the pause of "Paused work" (2026-01-19 to
+// 2026-02-09). Stresses: a gapped item whose first stretch is before the
+// start bound, so its dotted gap line runs from the cut to the first visible
+// stretch, and the bar starts closed there. "Steady" is a plain bar beside it.
+//
+// See specs/rendering.md "Windowing the time axis".
+
+roadmap cut-gap-crossings "Cut inside a gap" start:2026-01-05 scale:1w
+
+swimlane work "Work"
+  item paused "Paused work" duration:8w
+    break after:2w duration:3w
+  item steady "Steady" duration:10w

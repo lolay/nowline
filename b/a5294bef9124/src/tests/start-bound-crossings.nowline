@@ -1,0 +1,55 @@
+nowline v1
+
+// Fixture for a render started at a date (specs/render-from.md): the build
+// draws it with `--from 2026-02-16`, a Monday, the first day drawn. The whole
+// roadmap is scheduled first, so every date stays true; what ends before the
+// start bound is left out and what crosses it begins there, open on the left.
+//
+// Across the bound: bars, a group and a parallel, a wave, a bar with progress
+// whose done part is mostly hidden, and a sliver (a bar with a few days left
+// after the bound and a caption too long for them, so it spills right). Before
+// it: an item that ends early, a footnote that sits only on it, and a
+// milestone. On it: a milestone dated on the start bound. After it: an item
+// with its dependency arrow (the arrow from an item before the bound enters at
+// the cut with its head). Without `--from` the same file draws every item.
+//
+// See specs/rendering.md "Windowing the time axis".
+
+roadmap start-bound-crossings "Start bound crossings" start:2026-01-05 scale:1w
+
+wave w1 "Foundations"
+wave w2 "Build"
+wave w3 "Launch"
+
+anchor kickoff "Kickoff" date:2026-01-12
+milestone before-bound "Early gate" date:2026-01-30
+milestone on-bound "Start day" date:2026-02-16
+milestone launch "Launch" date:2026-04-06
+
+swimlane platform "Platform"
+  item design "Design" duration:2w wave:w1
+  item discovery "Discovery" duration:3w after:design wave:w1
+  item build "Build the platform and its release tooling" duration:6w after:discovery wave:w2
+  item pilot "Pilot" duration:2w after:[design, build] wave:w3
+
+swimlane delivery "Delivery"
+  group checkout "Checkout"
+    item flows "Flows" duration:2w wave:w1
+    item ui "UI" duration:5w after:flows wave:w2
+
+swimlane gateway "Gateway"
+  item hardening "Hardening and security review of the legacy gateway" duration:27d after:kickoff
+
+swimlane data "Data"
+  item migration "Data migration" duration:8w after:kickoff status:in-progress remaining:30%
+
+swimlane streams "Streams"
+  parallel work "Parallel work"
+    item docs "Docs" duration:3w wave:w2
+    item sdk "SDK" duration:7w wave:w2
+    item rollout "Rollout" duration:2w after:build wave:w3
+
+footnote spec "Spec frozen" on:design
+  description "Signed off before the start bound, so its entry is left out of the windowed render."
+footnote vendor "Vendor sign-off" on:pilot
+  description "On an item after the bound, so its entry is kept."
