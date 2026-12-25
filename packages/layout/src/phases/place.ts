@@ -17,6 +17,7 @@ import type { ResolveResult, SwimlaneDeclaration } from '@nowline/core';
 import { AxisColumns } from '../axis-columns.js';
 import { defaultRowBand } from '../band-scale.js';
 import { localeStrings } from '../i18n.js';
+import { JournaledMap } from '../journaled-map.js';
 import { createLayoutContext, type LayoutContext, type LayoutHelpers } from '../layout-context.js';
 import { indexFootnotes } from '../nodes/footnote-node.js';
 import { buildIncludeRegions } from '../nodes/include-node.js';
@@ -148,14 +149,14 @@ export function placeChart(
     // S_k`) on top of the baseline. A forward reference, to work a pass
     // has not placed yet, reads engine C's span instead (`aheadEdgeX`).
     const resetEntityMaps = (): void => {
-        ctx.entityLeftEdges = new Map(baselineEntityLeft);
-        ctx.entityRightEdges = new Map(baselineEntityRight);
+        ctx.entityLeftEdges = new JournaledMap(baselineEntityLeft);
+        ctx.entityRightEdges = new JournaledMap(baselineEntityRight);
         ctx.entityMidpoints = new Map(baselineEntityMid);
         // placedItems and itemFlowKey only ever hold item entries
         // (markers never write to them), so a fresh map is the right
         // reset: the next pass's items will repopulate.
-        ctx.placedItems = new Map();
-        ctx.itemFlowKey = new Map();
+        ctx.placedItems = new JournaledMap();
+        ctx.itemFlowKey = new JournaledMap();
         ctx.currentFlowKey = '';
         if (ctx.waves) seedWaveEdges(ctx.waves, ctx.entityLeftEdges, ctx.entityRightEdges);
     };

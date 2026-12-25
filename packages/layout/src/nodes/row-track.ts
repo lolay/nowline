@@ -33,7 +33,6 @@ import {
     itemBarsUnder,
     restoreSequencing,
     rowBarTargets,
-    type SequencingSnapshot,
     snapshotSequencing,
     withBarFloor,
 } from './row-equalize.js';
@@ -371,15 +370,12 @@ function placeRowTrack(
                 ? measure.breaks.end
                 : predictedStart + itemSpanPx(ctx, predictedStart, measure.durationDays);
         if (!packer.itemFitsLastRow(itemPlacement)) {
-            // Snapshot only once a lower level is tried: most rows have none,
-            // and a snapshot copies every roadmap-wide sequencing map.
-            let beforeItem: SequencingSnapshot | undefined;
+            const beforeItem = snapshotSequencing(ctx);
             const lower = placeOnLowerLevel(
                 packer,
                 () => exemptIdsFor(item, pendingIds),
                 (top) => {
-                    if (beforeItem) restoreSequencing(ctx, beforeItem);
-                    else beforeItem = snapshotSequencing(ctx);
+                    restoreSequencing(ctx, beforeItem);
                     const measure = withBarFloor(
                         natural,
                         floorOf(childIndex, LOWER_LEVEL_ROW),
@@ -399,7 +395,7 @@ function placeRowTrack(
                 commitLower(lower);
                 continue;
             }
-            if (beforeItem) restoreSequencing(ctx, beforeItem);
+            restoreSequencing(ctx, beforeItem);
         }
         const { rowIndex, y: rowY } = packer.placeItem(itemPlacement);
         rowOpener[rowIndex] ??= childIndex;

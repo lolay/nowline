@@ -35,8 +35,11 @@ import { waveFloorX } from '../wave-layout.js';
 import {
     firstBarOffsetY,
     firstRowBars,
+    replaySequencing,
     restoreSequencing,
+    rewindSequencing,
     type SequencingSnapshot,
+    type SequencingWrites,
     snapshotSequencing,
 } from './row-equalize.js';
 import { headerClearX, reservedRightX } from './row-track.js';
@@ -249,12 +252,11 @@ interface PlacedTrack {
     offset: number;
 }
 
-/** A row of tracks, and the context state from before its first track. */
+/** A row of tracks, and where the next track on it may start (`rowClearX`). */
 interface TrackRow {
     y: number;
-    floor: number;
-    before: SequencingSnapshot;
     tracks: PlacedTrack[];
+    clearX: number;
 }
 
 interface PackTracksOptions {
@@ -300,8 +302,11 @@ function packTracks(inputs: readonly TrackInput[], opts: PackTracksOptions): Tra
             const trial = opts.sequenceOne(input.child, newCursor(opts.startX, last.y), ctx, 0);
             restoreSequencing(ctx, before);
             const member = { order, input, offset: firstBarOffsetY(trial) };
+            // The rows' own writes, taken back once a join is tried.
+            let rowWrites: SequencingWrites | undefined;
             for (let r = 0; r < rows.length; r++) {
-                if (trial.box.x < rowClearX(rows[r].tracks)) continue;
+                if (trial.box.x < rows[r].clearX) continue;
+                rowWrites ??= rewindSequencing(ctx, start);
                 const plan = rows.map((row, i) => (i === r ? [...row.tracks, member] : row.tracks));
                 const laid = layoutRows(plan, start, opts);
                 const joined = laid[r].tracks;
@@ -315,16 +320,15 @@ function packTracks(inputs: readonly TrackInput[], opts: PackTracksOptions): Tra
                 }
             }
             // The rows stand as first placed.
+            if (rowWrites) {
+                restoreSequencing(ctx, start);
+                replaySequencing(ctx, rowWrites);
+            }
             restoreSequencing(ctx, before);
         }
         const y = last ? rowBottomY(last, ctx) : opts.firstTrackY;
         const floor = last ? 0 : opts.firstRowBarFloor;
-        rows.push({
-            y,
-            floor,
-            before,
-            tracks: placeRow(y, before, floor, [{ order, input, offset: 0 }], opts),
-        });
+        rows.push(trackRow(y, placeRow(y, before, floor, [{ order, input, offset: 0 }], opts)));
     });
     return rows;
 }
@@ -342,9 +346,9 @@ function layoutRows(
     const rows: TrackRow[] = [];
     let y = opts.firstTrackY;
     plan.forEach((members, i) => {
-        const before = snapshotSequencing(opts.ctx);
         const floor = i === 0 ? opts.firstRowBarFloor : 0;
-        const row = { y, floor, before, tracks: placeRow(y, before, floor, members, opts) };
+        const before = snapshotSequencing(opts.ctx);
+        const row = trackRow(y, placeRow(y, before, floor, members, opts));
         rows.push(row);
         y = rowBottomY(row, opts.ctx);
     });
@@ -383,6 +387,10 @@ function placeRow(
         barFloor = tallest;
     }
     return placed;
+}
+
+function trackRow(y: number, tracks: PlacedTrack[]): TrackRow {
+    return { y, tracks, clearX: rowClearX(tracks) };
 }
 
 /** True when every track on the row has its first bars at one height. */
