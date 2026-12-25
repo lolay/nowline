@@ -1,3 +1,3 @@
 ```release-note:fixed
-Laying out a `parallel` with thousands of children took far too much time and memory since 0.16.0; it is fast again.
+Laying out a `parallel` with thousands of children, or a lane with thousands of `group` or `parallel` blocks, took far too much time and memory since 0.16.0; it is fast again.
 ```
