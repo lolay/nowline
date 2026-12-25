@@ -4,6 +4,12 @@ All notable changes to Nowline are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Packages in this monorepo share a single version and ship together. Don't edit this file in a PR: add a fragment to [`.changelog/`](./.changelog/README.md), and the release cut folds every pending fragment into a new `## [X.Y.Z]` section (see [`specs/releasing.md`](./specs/releasing.md#changelog-workflow)). The `## [Unreleased]` section below predates fragments; the next release folds it in and drops the heading.
 
+## [0.17.1] - 2026-12-25
+
+### Fixed
+
+- Laying out a `parallel` with thousands of children, or a lane with thousands of `group` or `parallel` blocks, took far too much time and memory since 0.16.0; it is fast again.
+
 ## [0.17.0] - 2026-12-25
 
 ### Added
