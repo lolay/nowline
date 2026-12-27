@@ -244,7 +244,7 @@ export const DEFAULT_RENDER_WIDTH = 1280;
 export const MCP_PNG_SCALE = 2;
 
 export const DSL_SYNTAX_POINTER =
-    'Source is `.nowline` DSL (not JSON/YAML); call the `get_reference`/`get_examples` tools for full syntax.';
+    'Source is `.nowline` DSL text (not JSON/YAML). `get_reference` returns the full syntax and `get_examples` returns sample files.';
 
 export const DSL_SYNTAX_EXAMPLE = `nowline v1
 

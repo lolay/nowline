@@ -1,0 +1,3 @@
+```release-note:changed
+MCP: tool descriptions say only what each tool does and returns. Guidance on which tool to use and how to present a result is in the server's `instructions`.
+```
