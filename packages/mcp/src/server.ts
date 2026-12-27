@@ -389,7 +389,8 @@ const LOCAL_INSTRUCTIONS =
     'present the returned text to the user as a downloadable artifact of the matching type ' +
     '(.svg / .html / .md / .xml) so they can save it. ' +
     'Use the `share_roadmap` tool only when the user explicitly wants a link they can open or share ' +
-    '(opens the free Nowline web app, where they can also export).';
+    '(opens the free Nowline web app, where they can also export). ' +
+    'Show that link as the markdown link the tool returns, not as the bare URL.';
 
 // Hosted mode (`--no-local-files`): the server has no filesystem to point at.
 const HOSTED_INSTRUCTIONS =
@@ -399,7 +400,8 @@ const HOSTED_INSTRUCTIONS =
     'For svg/html/mermaid/msproj exports, present the returned text to the user as a downloadable artifact of the ' +
     'matching type (.svg / .html / .md / .xml) so they can save it. ' +
     'Use the `share_roadmap` tool only when the user explicitly wants a link they can open or share ' +
-    '(opens the free Nowline web app, where they can also export).';
+    '(opens the free Nowline web app, where they can also export). ' +
+    'Show that link as the markdown link the tool returns, not as the bare URL.';
 
 // ---- Server factory ---------------------------------------------------------
 
@@ -1018,7 +1020,7 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             description: toolDescriptionWithSyntax(
                 'Validate then render a .nowline roadmap to SVG or PNG (combined validate+render). ' +
                     'Returns structured diagnostics on error-severity input instead of a raw kernel error. ' +
-                    "On MCP Apps hosts, the preview's Download button hands the file to the host (PDF, PNG, SVG, PowerPoint, Excel, HTML, Mermaid, MS Project or the .nowline source); use `export_roadmap` on hosts with no preview, and the `share_roadmap` tool for an openable link.",
+                    "On MCP Apps hosts, the preview's Download button hands the file to the host (PDF, PNG, SVG, PowerPoint, Excel, HTML, Mermaid, MS Project or the .nowline source). `export_roadmap` produces the same export formats without the preview, and `share_roadmap` returns a link.",
             ),
             inputSchema: toolInput({
                 source: z.string().optional().describe('Inline .nowline source text.'),
@@ -1443,10 +1445,11 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
             description:
                 'Export a .nowline roadmap to any of the eight canonical formats. Byte-identical to `nowline -f <format>` for the same source and inputs. ' +
                 (localFiles
-                    ? 'For pdf/xlsx/pptx/png: omit `delivery` and omit `output` — the server auto-saves to the configured folder and returns the path. ' +
-                      'Never use `delivery:"inline"` for binary formats on Claude Desktop (inline binary cannot be displayed). '
-                    : 'Every format is returned in the response: pdf, xlsx and pptx as embedded documents, png as an image. ') +
-                'For svg/html/mermaid/msproj: the text is returned inline — present it to the user as a downloadable artifact of the matching type.',
+                    ? 'When an output folder is configured, pdf, xlsx, pptx and png are saved there by default and the path is returned; ' +
+                      'otherwise they come back in the response. Claude Desktop does not display a pdf, xlsx or pptx returned in the response. ' +
+                      'By default svg, html, mermaid and msproj are returned as text.'
+                    : 'Every format is returned in the response: pdf, xlsx and pptx as embedded documents, png as an image, ' +
+                      'and svg, html, mermaid and msproj as text.'),
             inputSchema: exportInput({
                 source: z.string().optional().describe('Inline .nowline source text.'),
                 ...pathField(LOCAL_PATH_DESCRIPTION),
@@ -1673,8 +1676,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
         {
             description:
                 'Export a .nowline roadmap to a format and return it as one embedded file, for the in-chat preview ' +
-                "to hand to the host's save dialog. Called by the preview's Download only: it is not for the model " +
-                '(use `export_roadmap`).',
+                "to hand to the host's save dialog. Used by the preview's Download button and visible only to the preview. " +
+                '`export_roadmap` is the equivalent in a conversation.',
             // `{source, format}` alone is valid. The rest is the view the preview shows
             // (theme, now-line, non-working days, window), with `export_roadmap`'s own
             // names, values and checks, so a download matches the screen. No `path`:
@@ -1730,9 +1733,8 @@ export function createMcpServer(opts: McpServerOptions = {}): McpServer {
                 'Generate a shareable link for a roadmap. The roadmap source is encoded into the URL fragment ' +
                 '(client-side; no upload, no account, no network call) and opens in the free Nowline web app ' +
                 '(the configured share URL, free.nowline.io by default), where anyone with the link can view it and export to PDF/PNG/SVG. ' +
-                'Prefer `render_roadmap` to show a roadmap in chat — that is the default. Use `share_roadmap` only when the user ' +
-                'explicitly asks for a link to open, send, or export elsewhere. Show the link to the user as the returned ' +
-                'markdown link (`[Open "<title>" in Nowline](<url>)`), not as the bare URL.',
+                'Suits a request for a link to open or send; `render_roadmap` shows a roadmap in chat. ' +
+                'Returns the link as markdown, `[Open "<title>" in Nowline](<url>)`, and as a plain URL in `shareUrl`.',
             inputSchema: toolInput({
                 source: z.string().optional().describe('Inline .nowline source text.'),
                 ...pathField(LOCAL_PATH_DESCRIPTION),
