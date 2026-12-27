@@ -389,7 +389,8 @@ const LOCAL_INSTRUCTIONS =
     'present the returned text to the user as a downloadable artifact of the matching type ' +
     '(.svg / .html / .md / .xml) so they can save it. ' +
     'Use the `share_roadmap` tool only when the user explicitly wants a link they can open or share ' +
-    '(opens the free Nowline web app, where they can also export).';
+    '(opens the free Nowline web app, where they can also export). ' +
+    'Show that link as the markdown link the tool returns, not as the bare URL.';
 
 // Hosted mode (`--no-local-files`): the server has no filesystem to point at.
 const HOSTED_INSTRUCTIONS =
@@ -399,7 +400,8 @@ const HOSTED_INSTRUCTIONS =
     'For svg/html/mermaid/msproj exports, present the returned text to the user as a downloadable artifact of the ' +
     'matching type (.svg / .html / .md / .xml) so they can save it. ' +
     'Use the `share_roadmap` tool only when the user explicitly wants a link they can open or share ' +
-    '(opens the free Nowline web app, where they can also export).';
+    '(opens the free Nowline web app, where they can also export). ' +
+    'Show that link as the markdown link the tool returns, not as the bare URL.';
 
 // ---- Server factory ---------------------------------------------------------
 

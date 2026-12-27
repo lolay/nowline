@@ -34,4 +34,15 @@ describe.each([
             await close();
         }
     });
+
+    it('leave how to show a share link to the server instructions', async () => {
+        const { client, close } = await connectEra('2026', { server: { localFiles } });
+        try {
+            expect(client.getInstructions()).toContain(
+                'Show that link as the markdown link the tool returns, not as the bare URL.',
+            );
+        } finally {
+            await close();
+        }
+    });
 });
