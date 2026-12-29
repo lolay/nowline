@@ -206,8 +206,6 @@ Because both sides use the same library and the same zlib (RFC 1950) framing, en
 
 `@nowline/embed` is published to npm on every release. **jsDelivr** is the documented CDN channel — the bytes are byte-identical to the npm registry because jsDelivr serves directly from the npm tarball.
 
-> **Decision record (wave-1).** The earlier plan specified a branded `embed.nowline.{io,dev}` Firebase Hosting CDN (infrastructure repository m7). That approach was reversed: the sole material loss is branding (`embed.nowline.io` goes away in favour of `cdn.jsdelivr.net/npm/@nowline/embed@…`), but it severs the only `nowline → nowline-infra` deploy dependency and eliminates the Firebase Hosting stack, the WIF wiring, the CDN history-reconstruction scripts, and the dev auth gate entirely. The `canary.yml` workflow publishes `0.0.0-dev.*` canaries to the `@next` dist-tag on every push to `main`, providing a live HEAD-tracking channel in place of `embed.nowline.dev`.
-
 ### URL patterns
 
 | URL | Stability | Audience |
