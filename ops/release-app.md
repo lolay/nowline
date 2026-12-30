@@ -40,14 +40,13 @@ The rule behind the App, for any workflow choosing between `GITHUB_TOKEN`, an Ap
 
 1. **Needs a user identity** (Copilot assignment, anything billed to a seat): a fine-grained PAT from a seated user.
 2. **Needs an automation identity on GitHub** (tag pushes that must chain, commits as `<app>[bot]`, contents write without a personal PAT): an App installation token. This is what `release.yml`'s tag push and `editor-release-monitor.yml`'s daily commit want.
-3. **Authenticates to another service** (npm, VS Marketplace, Open VSX, Homebrew tap, Firebase Hosting): that service's token. GitHub Apps don't authenticate to non-GitHub APIs.
+3. **Authenticates to another service** (VS Marketplace, Open VSX, Homebrew tap, Firebase Hosting): that service's token. GitHub Apps don't authenticate to non-GitHub APIs. npm takes no token here: it trusts the workflow's OIDC identity ([`specs/releasing.md` § npm trusted publishing](../specs/releasing.md#npm-trusted-publishing)).
 4. **Only touches its own run** (reads its checkout, posts a check): `GITHUB_TOKEN`.
 
 So the rest of `release.yml`'s tokens stay as they are:
 
 | Secret | Authenticates to |
 |---|---|
-| `NPM_TOKEN` | npm registry |
 | `VSCE_PAT` | Visual Studio Marketplace |
 | `OVSX_PAT` | Open VSX Registry |
 | `HOMEBREW_TAP_TOKEN` | `lolay/homebrew-tap` (could in theory be an App, but it's a separate repo and concern) |

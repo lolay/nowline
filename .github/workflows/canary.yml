@@ -40,8 +40,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      # `make publish-npm` publishes with --provenance, which signs with the
-      # job's OIDC token.
+      # npm trusted publishing: `npm publish` trades the job's OIDC token for
+      # a registry credential, and signs --provenance with it. No npm secret.
       id-token: write
 
     steps:
@@ -50,14 +50,6 @@ jobs:
 
       - name: Setup Node + pnpm
         uses: ./.github/actions/setup-node-pnpm
-
-      # actions/setup-node with registry-url writes the .npmrc that wires
-      # NODE_AUTH_TOKEN into `npm publish`. Must run after setup-node-pnpm
-      # so the cache key is already set.
-      - name: Configure npm registry auth
-        uses: actions/setup-node@v7
-        with:
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Compute snapshot version
         id: snap
@@ -73,8 +65,6 @@ jobs:
         run: make pack
 
       - name: Publish to npm (@next)
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: CONFIRM_PUBLISH=1 NPM_DIST_TAG=next make publish-npm
 
       # Purge jsDelivr's `@next` cache for @nowline/embed so the CDN

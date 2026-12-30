@@ -171,7 +171,7 @@ A single job with one matrix of four cells. `needs: build` means every cell of t
 
 | Cell id | Action |
 |---|---|
-| `npm` | Downloads `npm-tarballs`, runs `npm publish <tarball> --access public --provenance` for each tarball in dependency order (`make publish-npm`; the Makefile owns the flag, `NPM_PROVENANCE=` empties it for a manual run outside CI). Uses `NPM_TOKEN`, and `id-token: write` so npm can sign the provenance statement: each version's npm page shows the source commit and this workflow run. |
+| `npm` | Downloads `npm-tarballs`, runs `npm publish <tarball> --access public --provenance` for each tarball in dependency order (`make publish-npm`; the Makefile owns the flag, `NPM_PROVENANCE=` empties it for a manual run outside CI). Authenticates by [npm trusted publishing](#npm-trusted-publishing), and `id-token: write` also lets npm sign the provenance statement: each version's npm page shows the source commit and this workflow run. |
 | `vscode` | Installs the frozen lockfile, downloads `nowline-vscode.vsix`, runs `vsce publish --packagePath …` then `ovsx publish …` (both from `packages/vscode-extension`'s devDependencies, via `make publish-vscode`). Uses `VSCE_PAT` and `OVSX_PAT`. |
 | `github-release` | Downloads binary + deb artifacts, stages them with the man page (`nowline.1`) and any `nowline.<locale>.1` overlays, writes `SHA256SUMS` (`sha256sum` format, file names only, one line per binary and `.deb`; the man pages are not listed), attests build provenance for those same files with `actions/attest-build-provenance` (`subject-checksums: release-assets/SHA256SUMS`, pinned to a commit SHA like the other third-party actions), publishes the GitHub Release via `softprops/action-gh-release` (pinned to a commit SHA, [`specs/ci.md` § Action and tool pinning](./ci.md#action-and-tool-pinning)) with the release's `CHANGELOG.md` section as its text (`make release-notes`, relative links made absolute against the tag; GitHub's generated PR list only when the section is missing or empty), **then** commits a refreshed `Formula/nowline.rb` to [`lolay/homebrew-tap`](https://github.com/lolay/homebrew-tap). `HOMEBREW_TAP_TOKEN` is used to check the tap out (not persisted) and, in a separate last step, to push it. The formula references the release-asset URLs that the same cell just published and embeds SHA256s computed on the fly. The cell fails loudly if any expected artifact is missing rather than emitting an all-zero SHA. See [`specs/homebrew-tap.md`](./homebrew-tap.md) for the formula structure and seed-repo bootstrap. |
 
@@ -228,6 +228,26 @@ When a released line needs a fix without dragging in newer work from `main`:
 4. After CI passes, merge. `.github/workflows/backport.yml` (using `korthout/backport-action`) auto-opens a follow-up PR cherry-picking the squash-commit onto `main`. Reviewer validates CI on the backport PR and merges it. Auto-merge is intentionally off because cherry-picks can conflict with newer work on `main`.
 5. Cut a new tag from `release/vX.Y` (`v0.1.1`) via the manual `Release` workflow dispatch (run it from the `release/v0.1` branch via the **Use workflow from** dropdown). The tag itself does not need to live on `main`; the published binaries / packages just need the right code at the right SHA.
 
+## npm trusted publishing
+
+The `@nowline/*` publishes hold no npm token. npm trusts a named workflow file in `lolay/nowline`, and `npm publish` exchanges the job's OIDC token (`id-token: write`) for a short-lived credential. Each of the twenty-two packages trusts two files: `canary.yml` (`@next`) and `release.yml` (`latest`).
+
+The trust lives on npmjs.com, one entry per package per workflow file, and takes a maintainer's 2FA login to create, so no workflow can do it. npm drops an entry that has not published within 48 hours of being created. Create `canary.yml`'s and then run Canary; create `release.yml`'s shortly before the next release. After an entry's first publish it stays.
+
+```fish
+set -gx NPM_CONFIG_USERCONFIG (mktemp) # keeps the login out of ~/.npmrc
+npx -y npm@11 login --auth-type=web
+and for p in core share-link layout renderer browser embed preview-shell preview lsp lsp-worker export-core export-png export-pdf export-html export-mermaid export-xlsx export-msproj export-pptx export config mcp cli
+    npx -y npm@11 trust github @nowline/$p --repo lolay/nowline --file canary.yml --allow-publish --yes; or break
+    sleep 2
+end
+rm $NPM_CONFIG_USERCONFIG; set -e NPM_CONFIG_USERCONFIG
+```
+
+Run it again with `--file release.yml` for the release entries. On the first 2FA prompt, tick the option that skips 2FA for five minutes so the rest of the loop runs through. `npx -y npm@11 trust list @nowline/core` shows what a package trusts.
+
+A package that does not exist yet cannot trust a workflow, so publish a new package's first version by hand (`npm login`, then `npm publish`), add its two entries, and add it to the loop above and to `make publish-npm`. Renaming either workflow file breaks its entries.
+
 ## Required secrets
 
 All secrets live under **Settings → Secrets and variables → Actions** on `lolay/nowline`.
@@ -235,7 +255,6 @@ All secrets live under **Settings → Secrets and variables → Actions** on `lo
 | Secret | Used by | Purpose |
 |---|---|---|
 | `RELEASE_APP_PRIVATE_KEY` | `cut-release`, `editor-release-monitor.yml` | Private key of the `lolay-nowline-release` GitHub App (id `3789687`, a literal in the workflows). Mints a one-hour token that pushes the release commit + tag, and the daily editor-history commit. `GITHUB_TOKEN`-pushed tags do not trigger downstream workflow runs, which would prevent the build/publish jobs from firing. Rotation: [`ops/release-app.md`](../ops/release-app.md). |
-| `NPM_TOKEN` | `publish` (npm cell) | npm publish for `@nowline/*` packages. Use an automation token. |
 | `VSCE_PAT` | `publish` (vscode cell) | Azure DevOps personal access token with **Marketplace → Manage** scope, scoped to the `nowline` publisher. |
 | `OVSX_PAT` | `publish` (vscode cell) | Open VSX personal access token. |
 | `HOMEBREW_TAP_TOKEN` | `publish` (github-release cell) | Fine-grained PAT with `contents: write` on `lolay/homebrew-tap` for committing the refreshed formula. |
