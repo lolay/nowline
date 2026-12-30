@@ -1,0 +1,3 @@
+```release-note:fixed
+A comment indented less than the block around it no longer ends the block, so a `//` line at column 0 between two items of a lane parses instead of failing with "Expecting token of type 'EOF'".
+```
