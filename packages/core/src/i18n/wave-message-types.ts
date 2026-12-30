@@ -110,8 +110,7 @@ export type E1104Args =
     | { reason: 'other'; type: WaveKind; name: string };
 
 export type E1105Args =
-    | { reason: 'before'; name: string }
-    | { reason: 'other'; key: string; name: string };
+    { reason: 'before'; name: string } | { reason: 'other'; key: string; name: string };
 
 export type E1106Args = { name: string; ref: string; kind: WaveKind };
 

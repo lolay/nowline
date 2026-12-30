@@ -61,13 +61,7 @@ import { isFloatingMilestone } from './waves-order.js';
 
 /** Codes the break rules emit. */
 export type BreakFindingCode =
-    | 'NL.E1200'
-    | 'NL.E1201'
-    | 'NL.E1202'
-    | 'NL.E1203'
-    | 'NL.E1204'
-    | 'NL.E1205'
-    | 'NL.W0711';
+    'NL.E1200' | 'NL.E1201' | 'NL.E1202' | 'NL.E1203' | 'NL.E1204' | 'NL.E1205' | 'NL.W0711';
 
 type FindingBase = {
     /** `NL.E1201` alone is a warning: the stray key is ignored and the break stands. */

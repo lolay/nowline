@@ -47,8 +47,8 @@
         "compile:local": "node scripts/compile.mjs --target=local"
     },
     "dependencies": {
-        "@babel/code-frame": "^8.1.5",
-        "@modelcontextprotocol/server": "^2.4.0",
+        "@babel/code-frame": "^8.1.8",
+        "@modelcontextprotocol/server": "^2.5.0",
         "@nowline/config": "workspace:*",
         "@nowline/core": "workspace:*",
         "@nowline/export": "workspace:*",
@@ -65,12 +65,12 @@
         "@nowline/renderer": "workspace:*",
         "chalk": "^6.0.1",
         "jsonc-parser": "^3.3.1",
-        "langium": "~4.4.2"
+        "langium": "~4.5.0"
     },
     "devDependencies": {
         "@resvg/resvg-wasm": "^2.6.2",
         "@types/babel__code-frame": "^7.27.0",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "typescript": "^7.0.2",
         "vitest": "^5.1.2"
     }

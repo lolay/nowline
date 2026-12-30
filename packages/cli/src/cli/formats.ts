@@ -1,16 +1,7 @@
 import * as path from 'node:path';
 
 export type OutputFormat =
-    | 'svg'
-    | 'png'
-    | 'pdf'
-    | 'html'
-    | 'mermaid'
-    | 'xlsx'
-    | 'pptx'
-    | 'msproj'
-    | 'json'
-    | 'nowline';
+    'svg' | 'png' | 'pdf' | 'html' | 'mermaid' | 'xlsx' | 'pptx' | 'msproj' | 'json' | 'nowline';
 
 export type InputFormat = 'nowline' | 'json';
 

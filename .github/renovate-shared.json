@@ -71,7 +71,7 @@
             ],
             "matchUpdateTypes": ["major"],
             "dependencyDashboardApproval": true,
-            "description": "Langium pins vscode-languageserver (langium 4.4 needs ~10.1) and our connection is handed to its types, so a major ahead of Langium's range fails the lsp build with two copies of the protocol types (lolay/nowline#222). A major waits under Pending Approval on the Dependency Dashboard until a Langium release accepts it; tick it then. Patches inside the current major still flow without approval."
+            "description": "Langium pins vscode-languageserver (langium 4.5 needs ~11.0) and our connection is handed to its types, so a major ahead of Langium's range fails the lsp build with two copies of the protocol types (lolay/nowline#222). A major waits under Pending Approval on the Dependency Dashboard until a Langium release accepts it; tick it then. Patches inside the current major still flow without approval."
         },
         {
             "matchPackageNames": ["@types/vscode"],

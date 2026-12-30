@@ -65,9 +65,7 @@ export interface PageSlice {
  * page of a `swimlane` export has no lane to hold the mark, so it takes a band).
  */
 export type PageAttribution =
-    | { kind: 'lane'; box: BoundingBox }
-    | { kind: 'head' }
-    | { kind: 'band'; extraPx: number };
+    { kind: 'lane'; box: BoundingBox } | { kind: 'head' } | { kind: 'band'; extraPx: number };
 
 export interface PagePlan {
     /** The model's lane area: the first lane's top and the last lane's (or region's) bottom. */

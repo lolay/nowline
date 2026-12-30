@@ -24,16 +24,7 @@ import { splitArgs } from './split-args.js';
 export type Mode = 'file' | 'markdown';
 /** A format file mode renders: any CLI output format (`FILE_MODE_FORMATS`). */
 export type Format =
-    | 'svg'
-    | 'png'
-    | 'pdf'
-    | 'html'
-    | 'mermaid'
-    | 'xlsx'
-    | 'pptx'
-    | 'msproj'
-    | 'json'
-    | 'nowline';
+    'svg' | 'png' | 'pdf' | 'html' | 'mermaid' | 'xlsx' | 'pptx' | 'msproj' | 'json' | 'nowline';
 export type Theme = ThemeName;
 /** A non-working display. Duplicates layout's `NonWorkingDisplay`, which the Action could now import as it does themes. */
 export type NonWorking = 'hide' | 'show';
