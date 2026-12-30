@@ -1,0 +1,3 @@
+```release-note:changed
+Requires VS Code 1.147 or later (Cursor has embedded 1.147 since 3.32.4). Editors on an older engine keep the extension version they already have.
+```
