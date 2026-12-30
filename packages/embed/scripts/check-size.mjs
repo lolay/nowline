@@ -28,6 +28,8 @@
 //     cut's model window, the date window's bounds, its errors).
 //   - the layout insights the embed computes and then drops are stubbed out
 //     (stub-layout-insights, ~1 KB).
+//   - Langium's find-references, workspace-scan, workspace-lock and
+//     client-settings services are stubs (stub-editor-services, ~1.7 KB).
 //
 // Budget rationale: the m4 plan started at 150 KB gzipped (vs.
 // Mermaid's ~200 KB) and named 200 KB as the line for a serious review.
@@ -165,6 +167,12 @@ const TRIM_LEAK_PATTERNS = [
     [/i18n\/messages\.fr(-[A-Z]{2})?\.js$/, 'english-only-diagnostics', 16],
     // The stub class minifies to ~130 bytes; the real hydrator is ~3.8 KB.
     [/langium\/lib\/serializer\/hydrator\.js$/, 'stub-hydrator', 256],
+    // Each stub class minifies to ~130 bytes; the real modules are 1.2 to 2 KB.
+    [
+        /langium\/lib\/(references\/references|workspace\/(workspace-manager|workspace-lock|configuration))\.js$/,
+        'stub-editor-services',
+        256,
+    ],
     [/vscode-jsonrpc\/lib\/common\/messages\.js$/, 'narrow-lsp-protocol (ResponseError)', 0],
     // The stub is one empty function; the real module is ~2.8 KB.
     [/layout\/dist\/layout-insights\.js$/, 'stub-layout-insights', 256],
