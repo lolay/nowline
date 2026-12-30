@@ -56,7 +56,7 @@ This repo runs a **two-tier Node policy**: a low floor for what we ship to consu
 | `engines.pnpm` | every `@nowline/*` `package.json` | **`>=11`** | Soft floor matching the `packageManager` pin below. |
 | `make doctor` | `version:` on the `node` and `pnpm` checks in `triage.yaml` | **`>=22`**, **`>=11`** | Triage can't read `engines`, so the floors are repeated here: `make doctor` fails below them. Node also has `recommended_from: .nvmrc`, so it only warns between the floor and Tier 2's pin, which it follows on its own. CI's `triage` job runs on the pin with `STRICT=1`, where that warning fails. |
 | `runs.using` | `packages/nowline-action/action.yml` | **`node24`** | GitHub controls the GitHub Action runtime ladder separately. `node26` is not yet available; revisit when GitHub adds it. |
-| `engines.vscode` | `packages/vscode-extension/package.json` | **`^1.128.0`** | VS Code bundles its own Node ABI. Independent of the policy above. Tracks Cursor's embedded VS Code engine + 30-day grace; see [VS Code extension engine floor policy](#vs-code-extension-engine-floor-policy). |
+| `engines.vscode` | `packages/vscode-extension/package.json` | **`^1.147.0`** | VS Code bundles its own Node ABI. Independent of the policy above. Tracks Cursor's embedded VS Code engine + 30-day grace; see [VS Code extension engine floor policy](#vs-code-extension-engine-floor-policy). |
 
 Tightening any of these — e.g. moving the consumer floor from `>=22` to `>=24` — is a **breaking change** for users still on the dropped version. Bump it alongside the EOL date of the floor LTS, and bundle it into a minor or major version bump of every `@nowline/*` package in the same release.
 
@@ -87,7 +87,7 @@ Tightening any of these — e.g. moving the consumer floor from `>=22` to `>=24`
 
 The `engines.vscode` field in `packages/vscode-extension/package.json` **tracks the VS Code engine embedded in the latest stable Cursor release**, with a 30-day grace period so users have time to update before the extension requires the newer engine. The floor is expressed as `^MAJOR.MINOR.0` — patch is never floor-specific.
 
-The `@types/vscode` devDependency is set to the **newest published `@types/vscode` at or below `engines.vscode`** and never runs ahead of it, so the compiler rejects APIs the floor engine lacks. Usually that is the same `^MAJOR.MINOR.0`, but DefinitelyTyped does not publish every minor (nothing between 1.125.0 and 1.134.0, for example), so when the floor lands on a skipped minor the types stay on the nearest published one below it. With `engines.vscode` at `^1.128.0`, `@types/vscode` is `^1.125.0`.
+The `@types/vscode` devDependency is set to the **newest published `@types/vscode` at or below `engines.vscode`** and never runs ahead of it, so the compiler rejects APIs the floor engine lacks. Usually that is the same `^MAJOR.MINOR.0`, but DefinitelyTyped does not publish every minor (nothing between 1.146.0 and 1.150.0, for example), so when the floor lands on a skipped minor the types stay on the nearest published one below it. With `engines.vscode` at `^1.147.0`, `@types/vscode` is `^1.146.0`.
 
 **What drives changes:**
 
