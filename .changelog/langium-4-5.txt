@@ -1,3 +1,7 @@
 ```release-note:fixed
 A comment indented less than the block around it no longer ends the block, so a `//` line at column 0 between two items of a lane parses instead of failing with "Expecting token of type 'EOF'".
 ```
+
+```release-note:changed
+In the JSON export, `$position.end` of a block followed by a comment now points at the next statement after the comment. It used to point at the comment.
+```
