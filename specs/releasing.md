@@ -57,7 +57,8 @@ What stays with you:
    lolay/nowline#209 is what this pass looks like when the [authoring rule](#changelog-workflow) wasn't followed.
 2. **Examples render cleanly.** `pnpm build` (which runs `pnpm samples` and `pnpm fixtures`) should produce the expected SVGs without warnings.
 3. **Smoke-test the standalone binary locally** with `pnpm --filter @nowline/cli compile:local`, then run `examples/minimal.nowline` through every export format using the platform-suffixed binary the script produces — `./packages/cli/dist-bin/nowline-<platform>-<arch>` (e.g. `nowline-macos-arm64` on Apple Silicon, `nowline-linux-x64` on Linux/amd64). CI smoke-tests all six binaries on native runners (`make smoke` runs the same checks); the local run is a last check against the exact toolchain on your machine.
-4. **Choose the level and dispatch** ([Cutting the release](#cutting-the-release)).
+4. **`release.yml`'s npm trust entries exist.** `make release-check` cannot see them. An entry that has never published expires after 48 hours, so create any missing one just before the dispatch ([npm trusted publishing](#npm-trusted-publishing)).
+5. **Choose the level and dispatch** ([Cutting the release](#cutting-the-release)).
 
 The first-ever release also needed the `lolay/homebrew-tap` repo seeded and the Marketplace / Open VSX namespaces created — that one-time setup is now done; subsequent releases skip it. (Forking maintainers can recreate the namespaces from each registry's "create publisher" flow; the formula seed lives at [`scripts/homebrew-tap/`](../scripts/homebrew-tap/).)
 
@@ -179,7 +180,7 @@ A single job with one matrix of four cells. `needs: build` means every cell of t
 
 #### Permissions
 
-The workflow-wide grant is `contents: write`. The `publish` job adds `id-token: write` (the OIDC token npm `--provenance` and the attestation sign with) and `attestations: write` (storing the attestation). GitHub applies a job's `permissions` to every cell of its matrix, so the `vscode` and `action-mirror` cells hold them too; none of their steps requests a token. The `cut-release` and `build` jobs get neither. A reader who wants the grant on one cell only would split `github-release` and `npm` out of the matrix.
+The workflow-wide grant is `contents: write`. The `publish` job adds `id-token: write` (the OIDC token the npm cell authenticates with, and npm `--provenance` and the attestation sign with) and `attestations: write` (storing the attestation). GitHub applies a job's `permissions` to every cell of its matrix, so the `vscode` and `action-mirror` cells hold them too; none of their steps requests a token. The `cut-release` and `build` jobs get neither. A reader who wants the grant on one cell only would split `github-release` and `npm` out of the matrix.
 
 Provenance needs two things of every publisher. The job needs `id-token: write`: the `canary.yml` job that runs `make publish-npm` for `@next` has it too. And each published package's `package.json` needs `repository.url` set to `https://github.com/lolay/nowline.git` with its `directory`, or npm rejects the statement; `scripts/test/npm-provenance.test.mjs` checks that for every `@nowline/*` package.
 
@@ -238,15 +239,15 @@ The trust lives on npmjs.com, one entry per package per workflow file, and takes
 set -gx NPM_CONFIG_USERCONFIG (mktemp) # keeps the login out of ~/.npmrc
 npx -y npm@11 login --auth-type=web
 and for p in core share-link layout renderer browser embed preview-shell preview lsp lsp-worker export-core export-png export-pdf export-html export-mermaid export-xlsx export-msproj export-pptx export config mcp cli
-    npx -y npm@11 trust github @nowline/$p --repo lolay/nowline --file canary.yml --allow-publish --yes; or break
+    npx -y npm@11 trust github @nowline/$p --repo lolay/nowline --file canary.yml --allow-publish --yes; or echo "FAILED @nowline/$p"
     sleep 2
 end
 rm $NPM_CONFIG_USERCONFIG; set -e NPM_CONFIG_USERCONFIG
 ```
 
-Run it again with `--file release.yml` for the release entries. On the first 2FA prompt, tick the option that skips 2FA for five minutes so the rest of the loop runs through. `npx -y npm@11 trust list @nowline/core` shows what a package trusts.
+Run it again with `--file release.yml` for the release entries. On the first 2FA prompt, tick the option that skips 2FA for five minutes so the rest of the loop runs through. Check the output for `FAILED` lines before going on. `npx -y npm@11 trust list @nowline/core` shows what a package trusts, and `npx -y npm@11 trust revoke @nowline/core --id <id>` removes an entry, which an expired one may need before it can be created again.
 
-A package that does not exist yet cannot trust a workflow, so publish a new package's first version by hand (`npm login`, then `npm publish`), add its two entries, and add it to the loop above and to `make publish-npm`. Renaming either workflow file breaks its entries.
+A package that does not exist yet cannot trust a workflow, so publish a new package's first version by hand: add it to `make pack` and `make publish-npm`, build and pack, then `npm login` and `npm publish ./dist-pack/<tarball> --access public`. Publish the packed tarball, because only `pnpm pack` rewrites `workspace:*`. Then add its `canary.yml` entry now and its `release.yml` entry before the next release, and add it to the loop above. Renaming either workflow file breaks its entries.
 
 ## Required secrets
 
