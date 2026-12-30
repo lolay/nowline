@@ -57,7 +57,8 @@ What stays with you:
    lolay/nowline#209 is what this pass looks like when the [authoring rule](#changelog-workflow) wasn't followed.
 2. **Examples render cleanly.** `pnpm build` (which runs `pnpm samples` and `pnpm fixtures`) should produce the expected SVGs without warnings.
 3. **Smoke-test the standalone binary locally** with `pnpm --filter @nowline/cli compile:local`, then run `examples/minimal.nowline` through every export format using the platform-suffixed binary the script produces — `./packages/cli/dist-bin/nowline-<platform>-<arch>` (e.g. `nowline-macos-arm64` on Apple Silicon, `nowline-linux-x64` on Linux/amd64). CI smoke-tests all six binaries on native runners (`make smoke` runs the same checks); the local run is a last check against the exact toolchain on your machine.
-4. **Choose the level and dispatch** ([Cutting the release](#cutting-the-release)).
+4. **`release.yml`'s npm trust entries exist.** `make release-check` cannot see them. An entry that has never published expires after 48 hours, so create any missing one just before the dispatch ([npm trusted publishing](#npm-trusted-publishing)).
+5. **Choose the level and dispatch** ([Cutting the release](#cutting-the-release)).
 
 The first-ever release also needed the `lolay/homebrew-tap` repo seeded and the Marketplace / Open VSX namespaces created — that one-time setup is now done; subsequent releases skip it. (Forking maintainers can recreate the namespaces from each registry's "create publisher" flow; the formula seed lives at [`scripts/homebrew-tap/`](../scripts/homebrew-tap/).)
 
@@ -171,7 +172,7 @@ A single job with one matrix of four cells. `needs: build` means every cell of t
 
 | Cell id | Action |
 |---|---|
-| `npm` | Downloads `npm-tarballs`, runs `npm publish <tarball> --access public --provenance` for each tarball in dependency order (`make publish-npm`; the Makefile owns the flag, `NPM_PROVENANCE=` empties it for a manual run outside CI). Uses `NPM_TOKEN`, and `id-token: write` so npm can sign the provenance statement: each version's npm page shows the source commit and this workflow run. |
+| `npm` | Downloads `npm-tarballs`, runs `npm publish <tarball> --access public --provenance` for each tarball in dependency order (`make publish-npm`; the Makefile owns the flag, `NPM_PROVENANCE=` empties it for a manual run outside CI). Authenticates by [npm trusted publishing](#npm-trusted-publishing), and `id-token: write` also lets npm sign the provenance statement: each version's npm page shows the source commit and this workflow run. |
 | `vscode` | Installs the frozen lockfile, downloads `nowline-vscode.vsix`, runs `vsce publish --packagePath …` then `ovsx publish …` (both from `packages/vscode-extension`'s devDependencies, via `make publish-vscode`). Uses `VSCE_PAT` and `OVSX_PAT`. |
 | `github-release` | Downloads binary + deb artifacts, stages them with the man page (`nowline.1`) and any `nowline.<locale>.1` overlays, writes `SHA256SUMS` (`sha256sum` format, file names only, one line per binary and `.deb`; the man pages are not listed), attests build provenance for those same files with `actions/attest-build-provenance` (`subject-checksums: release-assets/SHA256SUMS`, pinned to a commit SHA like the other third-party actions), publishes the GitHub Release via `softprops/action-gh-release` (pinned to a commit SHA, [`specs/ci.md` § Action and tool pinning](./ci.md#action-and-tool-pinning)) with the release's `CHANGELOG.md` section as its text (`make release-notes`, relative links made absolute against the tag; GitHub's generated PR list only when the section is missing or empty), **then** commits a refreshed `Formula/nowline.rb` to [`lolay/homebrew-tap`](https://github.com/lolay/homebrew-tap). `HOMEBREW_TAP_TOKEN` is used to check the tap out (not persisted) and, in a separate last step, to push it. The formula references the release-asset URLs that the same cell just published and embeds SHA256s computed on the fly. The cell fails loudly if any expected artifact is missing rather than emitting an all-zero SHA. See [`specs/homebrew-tap.md`](./homebrew-tap.md) for the formula structure and seed-repo bootstrap. |
 
@@ -179,7 +180,7 @@ A single job with one matrix of four cells. `needs: build` means every cell of t
 
 #### Permissions
 
-The workflow-wide grant is `contents: write`. The `publish` job adds `id-token: write` (the OIDC token npm `--provenance` and the attestation sign with) and `attestations: write` (storing the attestation). GitHub applies a job's `permissions` to every cell of its matrix, so the `vscode` and `action-mirror` cells hold them too; none of their steps requests a token. The `cut-release` and `build` jobs get neither. A reader who wants the grant on one cell only would split `github-release` and `npm` out of the matrix.
+The workflow-wide grant is `contents: write`. The `publish` job adds `id-token: write` (the OIDC token the npm cell authenticates with, and npm `--provenance` and the attestation sign with) and `attestations: write` (storing the attestation). GitHub applies a job's `permissions` to every cell of its matrix, so the `vscode` and `action-mirror` cells hold them too; none of their steps requests a token. The `cut-release` and `build` jobs get neither. A reader who wants the grant on one cell only would split `github-release` and `npm` out of the matrix.
 
 Provenance needs two things of every publisher. The job needs `id-token: write`: the `canary.yml` job that runs `make publish-npm` for `@next` has it too. And each published package's `package.json` needs `repository.url` set to `https://github.com/lolay/nowline.git` with its `directory`, or npm rejects the statement; `scripts/test/npm-provenance.test.mjs` checks that for every `@nowline/*` package.
 
@@ -228,6 +229,26 @@ When a released line needs a fix without dragging in newer work from `main`:
 4. After CI passes, merge. `.github/workflows/backport.yml` (using `korthout/backport-action`) auto-opens a follow-up PR cherry-picking the squash-commit onto `main`. Reviewer validates CI on the backport PR and merges it. Auto-merge is intentionally off because cherry-picks can conflict with newer work on `main`.
 5. Cut a new tag from `release/vX.Y` (`v0.1.1`) via the manual `Release` workflow dispatch (run it from the `release/v0.1` branch via the **Use workflow from** dropdown). The tag itself does not need to live on `main`; the published binaries / packages just need the right code at the right SHA.
 
+## npm trusted publishing
+
+The `@nowline/*` publishes hold no npm token. npm trusts a named workflow file in `lolay/nowline`, and `npm publish` exchanges the job's OIDC token (`id-token: write`) for a short-lived credential. Each of the twenty-two packages trusts two files: `canary.yml` (`@next`) and `release.yml` (`latest`).
+
+The trust lives on npmjs.com, one entry per package per workflow file, and takes a maintainer's 2FA login to create, so no workflow can do it. npm drops an entry that has not published within 48 hours of being created. Create `canary.yml`'s and then run Canary; create `release.yml`'s shortly before the next release. After an entry's first publish it stays.
+
+```fish
+set -gx NPM_CONFIG_USERCONFIG (mktemp) # keeps the login out of ~/.npmrc
+npx -y npm@11 login --auth-type=web
+and for p in core share-link layout renderer browser embed preview-shell preview lsp lsp-worker export-core export-png export-pdf export-html export-mermaid export-xlsx export-msproj export-pptx export config mcp cli
+    npx -y npm@11 trust github @nowline/$p --repo lolay/nowline --file canary.yml --allow-publish --yes; or echo "FAILED @nowline/$p"
+    sleep 2
+end
+rm $NPM_CONFIG_USERCONFIG; set -e NPM_CONFIG_USERCONFIG
+```
+
+Run it again with `--file release.yml` for the release entries. On the first 2FA prompt, tick the option that skips 2FA for five minutes so the rest of the loop runs through. Check the output for `FAILED` lines before going on. `npx -y npm@11 trust list @nowline/core` shows what a package trusts, and `npx -y npm@11 trust revoke @nowline/core --id <id>` removes an entry, which an expired one may need before it can be created again.
+
+A package that does not exist yet cannot trust a workflow, so publish a new package's first version by hand: add it to `make pack` and `make publish-npm`, build and pack, then `npm login` and `npm publish ./dist-pack/<tarball> --access public`. Publish the packed tarball, because only `pnpm pack` rewrites `workspace:*`. Then add its `canary.yml` entry now and its `release.yml` entry before the next release, and add it to the loop above. Renaming either workflow file breaks its entries.
+
 ## Required secrets
 
 All secrets live under **Settings → Secrets and variables → Actions** on `lolay/nowline`.
@@ -235,7 +256,6 @@ All secrets live under **Settings → Secrets and variables → Actions** on `lo
 | Secret | Used by | Purpose |
 |---|---|---|
 | `RELEASE_APP_PRIVATE_KEY` | `cut-release`, `editor-release-monitor.yml` | Private key of the `lolay-nowline-release` GitHub App (id `3789687`, a literal in the workflows). Mints a one-hour token that pushes the release commit + tag, and the daily editor-history commit. `GITHUB_TOKEN`-pushed tags do not trigger downstream workflow runs, which would prevent the build/publish jobs from firing. Rotation: [`ops/release-app.md`](../ops/release-app.md). |
-| `NPM_TOKEN` | `publish` (npm cell) | npm publish for `@nowline/*` packages. Use an automation token. |
 | `VSCE_PAT` | `publish` (vscode cell) | Azure DevOps personal access token with **Marketplace → Manage** scope, scoped to the `nowline` publisher. |
 | `OVSX_PAT` | `publish` (vscode cell) | Open VSX personal access token. |
 | `HOMEBREW_TAP_TOKEN` | `publish` (github-release cell) | Fine-grained PAT with `contents: write` on `lolay/homebrew-tap` for committing the refreshed formula. |

@@ -133,8 +133,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     # Job-level on purpose: the workflow-wide grant stays `contents: write`.
-    # `id-token: write` is what npm's `--provenance` (npm cell) and the
-    # attestation (github-release cell) sign with; `attestations: write`
+    # `id-token: write` is what the npm cell authenticates with (trusted
+    # publishing) and signs `--provenance` with, and what the attestation
+    # (github-release cell) signs with; `attestations: write`
     # stores the attestation. Matrix cells share their job's permissions, so
     # the vscode and action-mirror cells hold them too, though no step there
     # asks for a token. See specs/releasing.md.
@@ -174,7 +175,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          registry-url: 'https://registry.npmjs.org'
 
       # The vscode cell runs `vsce` and `ovsx` from the lockfile (both are
       # devDependencies of packages/vscode-extension), not from `npx --yes`,
@@ -196,13 +196,12 @@ jobs:
       # `make publish-npm` publishes the downloaded dist-pack/ tarballs in
       # dependency order (the digit-anchored glob + `./` path prefix logic
       # lives in the Makefile). CONFIRM_PUBLISH=1 satisfies the friction guard
-      # that refuses an accidental manual run. Auth stays here via the registry
-      # token; only the command is sourced from the Makefile, which also adds
-      # `--provenance` (signed with this job's `id-token: write`).
+      # that refuses an accidental manual run. Auth is npm trusted publishing
+      # off this job's `id-token: write` (specs/releasing.md), so there is no
+      # npm secret. The command comes from the Makefile, which also adds
+      # `--provenance`.
       - name: Publish to npm (dependency order)
         if: matrix.kind == 'npm'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: CONFIRM_PUBLISH=1 make publish-npm
 
       # ===== vscode cell =====
