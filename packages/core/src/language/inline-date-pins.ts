@@ -27,9 +27,7 @@ import { entityTypeLabel } from './validator-utils.js';
 
 /** A roadmap `start:` as the date rules see it. */
 export type StartState =
-    | { kind: 'valid'; iso: string; date: Date }
-    | { kind: 'invalid' }
-    | { kind: 'missing' };
+    { kind: 'valid'; iso: string; date: Date } | { kind: 'invalid' } | { kind: 'missing' };
 
 /**
  * A start that is not judged: rules 27 and 28 (NL.E0412, NL.E0413) stay

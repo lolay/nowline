@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import {
+    isItemDeclaration,
+    isParallelBlock,
+    isSwimlaneDeclaration,
+} from '../../src/generated/ast.js';
 import { errorMessages, parse } from '../helpers.js';
 
 describe('indentation', () => {
@@ -51,5 +56,24 @@ describe('indentation', () => {
             validate: false,
         });
         expect(r.parserErrors).toEqual([]);
+    });
+
+    // Before Langium 4.5, the dedented comment closed the block and the next
+    // item failed with "Expecting token of type 'EOF'".
+    it.each([
+        ['a // comment at column 0', '// note\n'],
+        ['a block comment at column 0', '/* one\n two */\n'],
+        ['a comment one level out', '  // note\n'],
+    ])('keeps the block open across %s', async (_name, comment) => {
+        const r = await parse(
+            `roadmap r\nswimlane s\n  parallel p\n    item a duration:1w\n${comment}    item b duration:1w\n`,
+            { validate: false },
+        );
+        expect(r.lexerErrors).toEqual([]);
+        expect(r.parserErrors).toEqual([]);
+        const parallel = r.ast.roadmapEntries
+            .find(isSwimlaneDeclaration)
+            ?.content.find(isParallelBlock);
+        expect(parallel?.content.filter(isItemDeclaration).map((i) => i.name)).toEqual(['a', 'b']);
     });
 });

@@ -1378,6 +1378,8 @@ item auth "Auth refactor" duration:2w status:in-progress \
    multi-line comment */
 ```
 
+A comment's own indentation has no meaning: on a line of its own it neither opens nor closes a block, so a comment at column 0 can sit between two items of a lane.
+
 ## Validation Rules
 
 The parser enforces these rules and produces clear error messages with file position and suggestions (e.g., fuzzy-match "did you mean X?").

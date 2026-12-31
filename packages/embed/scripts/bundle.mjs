@@ -359,6 +359,48 @@ const stubRendererCutShapes = {
     },
 };
 
+// Replaces four Langium default services with classes that throw when
+// constructed. Langium's DI builds a service on first access, and nothing a
+// browser render runs reads these:
+//   - `references.References` (find-references and rename): read only by
+//     `langium/lib/lsp/` and Langium's own grammar tooling (`langium/grammar`).
+//   - `workspace.WorkspaceManager` (workspace folder scan): outside
+//     `langium/lib/lsp/`, read only by `DocumentBuilder.findChangedUris`, which
+//     `DocumentBuilder.update` calls once per changed URI. Core's one call is
+//     `update([], [uri])`, to drop a finished document
+//     (`transient-document.ts`), so it has no changed URI to look up.
+//   - `workspace.WorkspaceLock`: outside `langium/lib/lsp/`, read only by
+//     the workspace manager.
+//   - `workspace.ConfigurationProvider` (client settings): outside
+//     `langium/lib/lsp/`, read only by Langium's grammar tooling.
+// The LSP's `eagerLoad` of every service never runs in the embed. Saves
+// ~1.7 KB gzipped.
+const EDITOR_SERVICES = {
+    'references/references.js': 'DefaultReferences',
+    'workspace/workspace-manager.js': 'DefaultWorkspaceManager',
+    'workspace/workspace-lock.js': 'DefaultWorkspaceLock',
+    'workspace/configuration.js': 'DefaultConfigurationProvider',
+};
+const stubEditorServices = {
+    name: 'stub-editor-services',
+    setup(build) {
+        build.onLoad(
+            {
+                filter: /[\\/]langium[\\/]lib[\\/](references[\\/]references|workspace[\\/](workspace-manager|workspace-lock|configuration))\.js$/,
+            },
+            (args) => {
+                const file = args.path.split(/[\\/]/).slice(-2).join('/');
+                return {
+                    contents:
+                        `export class ${EDITOR_SERVICES[file]} { constructor() { ` +
+                        'throw new Error("nowline: editor services are unavailable in the browser embed"); } }',
+                    loader: 'js',
+                };
+            },
+        );
+    },
+};
+
 // Drops the English text of the warning and info codes the embed never
 // shows. `tr` (`@nowline/core`'s i18n) returns the code itself for a code
 // with no entry, "rather than throwing", so a removed entry costs nothing at
@@ -505,6 +547,7 @@ const shared = {
         stubLayoutCut,
         stubRendererCutShapes,
         stubHydrator,
+        stubEditorServices,
         hiddenDiagnosticText,
         stubLayoutInsights,
     ],

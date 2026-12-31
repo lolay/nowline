@@ -31,11 +31,7 @@ export type TrackNode = ItemDeclaration | GroupBlock | ParallelBlock;
 
 /** Any declaration the walk visits. */
 export type DeclarationNode =
-    | RoadmapDeclaration
-    | RoadmapEntry
-    | TrackNode
-    | TeamDeclaration
-    | ConfigEntry;
+    RoadmapDeclaration | RoadmapEntry | TrackNode | TeamDeclaration | ConfigEntry;
 
 export interface WalkOptions {
     /** Visit `roadmapDecl` first. Default false. */

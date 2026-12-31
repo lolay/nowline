@@ -218,8 +218,7 @@ const DOWNLOAD_TIMEOUT_MS = 600_000;
 
 /** What `downloadContents` makes: the files to hand the host, or why there are none. */
 type DownloadContents =
-    | { files: Parameters<App['downloadFile']>[0]['contents'] }
-    | { reason?: string };
+    { files: Parameters<App['downloadFile']>[0]['contents'] } | { reason?: string };
 
 /** The note's room: a tool's own error text, cut to fit beside the button. */
 const REASON_MAX = 140;

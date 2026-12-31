@@ -114,15 +114,7 @@ export class IncludeResolveError extends Error {
 
 /** The nine canonical export formats. Every surface produces exactly these. */
 export type ExportFormat =
-    | 'svg'
-    | 'png'
-    | 'pdf'
-    | 'html'
-    | 'mermaid'
-    | 'xlsx'
-    | 'msproj'
-    | 'json'
-    | 'pptx';
+    'svg' | 'png' | 'pdf' | 'html' | 'mermaid' | 'xlsx' | 'msproj' | 'json' | 'pptx';
 
 /**
  * The formats that draw the chart, so the ones `RenderInputs.from` and

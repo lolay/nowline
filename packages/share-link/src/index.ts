@@ -172,9 +172,7 @@ export function decodeText(payload: string): string {
  * - `none`: neither (empty hash, another key, or an unusable `#url=`).
  */
 export type LocationHashResult =
-    | { kind: 'text'; source: string }
-    | { kind: 'url'; url: string }
-    | { kind: 'none' };
+    { kind: 'text'; source: string } | { kind: 'url'; url: string } | { kind: 'none' };
 
 /**
  * Read a share link out of `location.hash`. The leading `#` is optional.

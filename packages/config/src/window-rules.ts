@@ -87,8 +87,7 @@ export type SplitViolation =
     | { rule: 'split-not-after-start'; date: Date; start: Date };
 
 export type WindowDatesViolation =
-    | { rule: 'from-after-until'; from: Date; until: Date }
-    | SplitViolation;
+    { rule: 'from-after-until'; from: Date; until: Date } | SplitViolation;
 
 /**
  * A `page-break` that names no swimlane of the roadmap: the ids it names that

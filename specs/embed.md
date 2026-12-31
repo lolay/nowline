@@ -249,6 +249,10 @@ Keeping a wide `parallel` in bounded memory cost about 1 KB gzipped, and one mor
 
 - `stub-layout-insights` replaces `@nowline/layout`'s layout insights with an empty list (~1 KB gzipped). Insights are `info` or `warning` rows, which the browser pipeline drops unless the caller raises `diagnosticLevel` or sets `strict`; the embed's `renderSource` does neither. An embed option that surfaces warnings has to drop this stub.
 
+Langium 4.5 added about 1 KB gzipped to its parser runtime, and one more stub paid for it:
+
+- `stub-editor-services` replaces four Langium default services with classes that throw when constructed (~1.7 KB gzipped): find-references, the workspace folder scan, its lock, and client settings. Only a language server, Langium's grammar tooling, or a `DocumentBuilder.update` with changed files reads them; the embed's one `update` call passes none.
+
 `check-size.mjs` fails if any trimmed module contributes bytes again (or, for the cut, if the real module is an input or the stub is not), and `packages/embed/test/bundle-parity.test.ts` renders and parses every `.nowline` under `examples/` and `tests/` and a set of broken sources through both `src/` and the built bundle, in the default locale and `fr-CA`, and requires identical output. If a change ever makes French diagnostics, documentation or a cut visible through the embed, that test fails; then decide whether the embed should ship the text (and pay for it) rather than dropping the plugin silently.
 
 What is left, largest first (raw bytes, `make bundle-size` prints the current list): `@nowline/core` (~162 KB, a fifth of it the serialized grammar), `@nowline/layout` (~158 KB), the Langium runtime (~111 KB), chevrotain and its deps (~132 KB, including lodash-es), the renderer (~57 KB), and the `vscode-*` URI and text-document helpers Langium needs (~19 KB).
