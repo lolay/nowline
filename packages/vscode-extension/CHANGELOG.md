@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.17.3] - 2026-12-31
+
+### Changed
+
+- Requires VS Code 1.147 or later (Cursor has embedded 1.147 since 3.32.4). Editors on an older engine keep the extension version they already have.
+
 ## [0.17.2] - 2026-12-27
 
 ## [0.17.1] - 2026-12-25
