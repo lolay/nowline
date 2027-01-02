@@ -1,0 +1,28 @@
+nowline v1
+
+// Fixture for `hide:` on items: each row hides a different part of the
+// meta line, set on `default item`, in a style, or on the item's own line.
+// The nearest one wins whole: an item's `hide:` replaces its style's, and a
+// style's replaces the default's. Bars and progress strips stay the same
+// in every row; only the last row drops its status dot (`hide:status`),
+// keeping the status tint.
+
+config
+
+default item hide:remaining
+
+style quiet
+  hide: [owner, duration]
+
+style no-capacity
+  hide: capacity
+
+roadmap item-hide "Item hide" start:2026-01-05
+
+swimlane eng "Engineering"
+  item baseline "Baseline (hide:none)" duration:3w status:in-progress owner:sam remaining:25% capacity:2 hide:none
+  item from-default "Default hides remaining" duration:3w status:in-progress owner:sam remaining:25% capacity:2
+  item from-style "Style hides owner and duration" duration:3w status:in-progress owner:sam remaining:25% capacity:2 style:quiet
+  item style-capacity "Style hides capacity" duration:3w status:in-progress owner:sam remaining:25% capacity:2 style:no-capacity
+  item own-line "Own line hides all" duration:3w status:in-progress owner:sam remaining:25% capacity:2 style:quiet hide:[remaining, duration, owner, capacity]
+  item no-dot "Own line hides status" duration:3w status:in-progress owner:sam remaining:25% capacity:2 hide:[remaining, status]

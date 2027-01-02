@@ -1,0 +1,64 @@
+nowline v1
+
+// Consecutive titled groups share one row when each starts at or past the
+// previous one's end and header text, and their first bars sit level.
+//
+// What to look for when rendering this:
+//   - "Field": three groups back to back read as one row, each under its own
+//     bracket, with a break where two brackets meet. "v1 (MVP)" splits across
+//     two waves, so its body shows the wait for "Hardware" before M5.
+//   - "Lab": "Calibrate" overruns its before: cap, so its right-aligned
+//     "past" caption sits where "Deploy"'s title would start: "Deploy" drops
+//     a row rather than run its title into the caption.
+//   - "Ops": an item before a titled group. The group's bars would sit a
+//     header band below the item's, so the group drops a row.
+//   - "Models": tracks of a parallel. "Robotics" starts once "Fruit" and
+//     "Pilot farm" have ended, so it joins the topmost of their rows, beside
+//     "Fruit". "Pilot farm" and "Soil" start with the parallel, so each
+//     opens its own row.
+
+roadmap orchard "Orchard sensors" start:2026-01-05 scale:1w calendar:full
+
+wave plan "Plan"
+wave mvp-a "MVP A"
+wave mvp-b "MVP B"
+wave grow "Grow"
+
+swimlane field "Field"
+  group foundation "Research, Specs, Setup" wave:plan
+    item m1 "M1\nResearch &\nDraft Specs" duration:4w status:in-progress remaining:25%
+    item m2 "M2\nv1 Specs,\nSetup" duration:4w
+  group v1 "v1 (MVP)"
+    item m3 "M3\nReadings" duration:4w wave:mvp-a
+    item m4 "M4\nPlots" duration:4w wave:mvp-a
+    item m5 "M5\nMaps" duration:4w wave:mvp-b
+    item m6 "M6\nInvoicing" duration:4w wave:mvp-b
+  group v2 "v2" wave:grow
+    item m7 "M7\nSchedules" duration:4w
+    item m8 "M8\nAlerts" duration:4w
+
+swimlane hardware "Hardware"
+  item probes "Probe batch" duration:12w wave:mvp-a
+
+swimlane lab "Lab"
+  group calibrate "Calibrate" before:2026-02-02
+    item bench "Bench tests" duration:6w
+  group deploy "Deploy"
+    item pilot "Pilot sites" duration:4w
+
+swimlane ops "Ops"
+  item kickoff "Kickoff" duration:2w
+  group support "Support"
+    item runbook "Runbook" duration:4w
+
+swimlane models "Models"
+  parallel
+    group fruit "Fruit" wave:plan
+      item f1 "F1\nApples" duration:4w
+      item f2 "F2\nPears" duration:4w
+    item pilot-farm "Pilot farm" duration:4w wave:plan status:done
+    group robotics "Robotics" wave:mvp-a
+      item r1 "R1\nGripper" duration:4w status:blocked
+      item r2 "R2\nPicker" duration:4w
+    group soil "Soil" wave:plan
+      item s1 "S1" duration:4w

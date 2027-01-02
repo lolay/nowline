@@ -1,0 +1,78 @@
+nowline v1
+
+// One axis: many lanes, so pages break between swimlanes and the footnotes follow the last lane.
+// Paged export fixture (specs/paged-export.md D6): render with
+// `-f pdf --pages auto` or `-f pptx` to see the pages; the SVG is one page.
+
+roadmap paged-tall "Paged: tall" start:2026-01-05 scale:1w
+
+anchor kickoff date:2026-01-05
+
+swimlane identity "Identity"
+  item identity-a "Identity discovery" duration:2w after:kickoff
+  item identity-b "Identity build" duration:3w after:identity-a
+  item identity-c "Identity hardening" duration:2w after:kickoff
+
+swimlane payments "Payments"
+  item payments-a "Payments discovery" duration:2w after:kickoff
+  item payments-b "Payments build" duration:3w after:payments-a
+  item payments-c "Payments hardening" duration:2w after:kickoff
+
+swimlane search "Search"
+  item search-a "Search discovery" duration:2w after:kickoff
+  item search-b "Search build" duration:3w after:search-a
+  item search-c "Search hardening" duration:2w after:kickoff
+
+swimlane mobile "Mobile"
+  item mobile-a "Mobile discovery" duration:2w after:kickoff
+  item mobile-b "Mobile build" duration:3w after:mobile-a
+  item mobile-c "Mobile hardening" duration:2w after:kickoff
+
+swimlane web "Web"
+  item web-a "Web discovery" duration:2w after:kickoff
+  item web-b "Web build" duration:3w after:web-a
+  item web-c "Web hardening" duration:2w after:kickoff
+
+swimlane data "Data"
+  item data-a "Data discovery" duration:2w after:kickoff
+  item data-b "Data build" duration:3w after:data-a
+  item data-c "Data hardening" duration:2w after:kickoff
+
+swimlane infra "Infra"
+  item infra-a "Infra discovery" duration:2w after:kickoff
+  item infra-b "Infra build" duration:3w after:infra-a
+  item infra-c "Infra hardening" duration:2w after:kickoff
+
+swimlane support "Support"
+  item support-a "Support discovery" duration:2w after:kickoff
+  item support-b "Support build" duration:3w after:support-a
+  item support-c "Support hardening" duration:2w after:kickoff
+
+swimlane growth "Growth"
+  item growth-a "Growth discovery" duration:2w after:kickoff
+  item growth-b "Growth build" duration:3w after:growth-a
+  item growth-c "Growth hardening" duration:2w after:kickoff
+
+swimlane security "Security"
+  item security-a "Security discovery" duration:2w after:kickoff
+  item security-b "Security build" duration:3w after:security-a
+  item security-c "Security hardening" duration:2w after:kickoff
+
+swimlane platform "Platform"
+  item platform-a "Platform discovery" duration:2w after:kickoff
+  item platform-b "Platform build" duration:3w after:platform-a
+  item platform-c "Platform hardening" duration:2w after:kickoff
+
+swimlane docs "Docs"
+  item docs-a "Docs discovery" duration:2w after:kickoff
+  item docs-b "Docs build" duration:3w after:docs-a
+  item docs-c "Docs hardening" duration:2w after:kickoff
+
+milestone beta "Beta" date:2026-02-16
+
+footnote fn-identity "Identity vendor" on:identity-b
+  description "Contract renewal lands in February."
+footnote fn-data "Data residency" on:data
+  description "EU storage must be live before the Data build starts."
+footnote fn-docs "Docs freeze" on:docs-c
+  description "Docs freeze one week before Beta."

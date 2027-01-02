@@ -1,0 +1,33 @@
+nowline v1
+
+// Fixture for `hide:` on containers: a swimlane can hide its owner badge
+// and capacity badge, a group or parallel its header owner. Each row sets
+// it a different way: on `default group`, in a style, or on the
+// container's own line. A hidden capacity still drives the lane's
+// utilization underline.
+
+config
+
+default group hide:owner
+
+style quiet-lane
+  hide: [owner, capacity]
+
+roadmap container-hide "Container hide" start:2026-01-05
+
+swimlane shown "Shows owner and capacity" owner:sam capacity:2
+  item s1 "Build" duration:3w capacity:3
+  item s2 "Ship" duration:2w capacity:1
+
+swimlane quiet "Style hides both" owner:sam capacity:2 style:quiet-lane
+  item q1 "Build" duration:3w capacity:3
+  item q2 "Ship" duration:2w capacity:1
+
+swimlane blocks "Own line hides owner" owner:sam capacity:2 hide:owner
+  group from-default "Default hides owner" owner:kim
+    item g1 "Design" duration:2w
+  group opt-out "Opts back in" owner:kim hide:none
+    item g2 "Review" duration:2w
+  parallel own-line "Hides owner" owner:lee hide:owner
+    item p1 "iOS" duration:3w
+    item p2 "Android" duration:3w

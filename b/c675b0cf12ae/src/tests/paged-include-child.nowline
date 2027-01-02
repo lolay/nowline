@@ -1,0 +1,32 @@
+nowline v1
+
+// The partner roadmap tests/paged-include.nowline pulls in, isolated.
+
+roadmap partner "Partner program" start:2026-01-05 scale:1w
+
+anchor partner-kickoff date:2026-01-05
+
+swimlane onboarding "Onboarding"
+  item onboarding-1 "Onboarding 1" duration:2w after:partner-kickoff
+  item onboarding-2 "Onboarding 2" duration:2w after:partner-kickoff
+  item onboarding-3 "Onboarding 3" duration:2w after:partner-kickoff
+  item onboarding-4 "Onboarding 4" duration:2w after:partner-kickoff
+  item onboarding-5 "Onboarding 5" duration:2w after:partner-kickoff
+  item onboarding-6 "Onboarding 6" duration:2w after:partner-kickoff
+
+swimlane integration "Integration"
+  item integration-1 "Integration 1" duration:2w after:partner-kickoff
+  item integration-2 "Integration 2" duration:2w after:partner-kickoff
+  item integration-3 "Integration 3" duration:2w after:partner-kickoff
+  item integration-4 "Integration 4" duration:2w after:partner-kickoff
+  item integration-5 "Integration 5" duration:2w after:partner-kickoff
+  item integration-6 "Integration 6" duration:2w after:partner-kickoff
+
+swimlane certification "Certification"
+  item certification-1 "Certification 1" duration:2w after:partner-kickoff
+  item certification-2 "Certification 2" duration:2w after:partner-kickoff
+  item certification-3 "Certification 3" duration:2w after:partner-kickoff
+  item certification-4 "Certification 4" duration:2w after:partner-kickoff
+  item certification-5 "Certification 5" duration:2w after:partner-kickoff
+  item certification-6 "Certification 6" duration:2w after:partner-kickoff
+

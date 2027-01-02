@@ -1,0 +1,33 @@
+nowline v1
+
+// Fixture for a swimlane's own `after:`: the lane's first child starts no
+// earlier than every element, the rest follow in order, and a child's own
+// `after:` still applies on top. No arrow is drawn for a lane's `after:`.
+//
+// See specs/dsl.md "Dependencies and Anchoring".
+
+roadmap r "Swimlane after" start:2026-01-05 length:12w
+
+milestone beta "Beta" date:2026-02-02
+
+swimlane core "Core"
+  item design "Design" duration:2w
+  item build "Build" duration:3w
+
+// Waits for a dated milestone.
+swimlane docs "Docs after Beta" after:beta
+  item write "Write docs" duration:2w
+  item publish "Publish" duration:1w
+
+// Waits for the later of a milestone and an item; the first child's own
+// after: (build) is later still, so it wins.
+swimlane launch "Launch after Beta and Design" after:[beta, design]
+  item announce "Announce" duration:1w after:build
+  item follow "Follow-up" duration:1w
+
+// Waits for work in a later lane (a forward reference).
+swimlane support "Support after Training" after:training
+  item ready "Ready" duration:1w
+
+swimlane enablement "Enablement"
+  item training "Training" duration:3w

@@ -1,0 +1,64 @@
+nowline v1
+
+// Fixture for collapsed breaks (specs/break.md §4.2). Stresses: a break that
+// opens no gap draws nothing, and moves no pixels. Each item below has a
+// break, and each draws as ONE plain bar with normal rounded corners, no
+// seam, no dotted line and no extra tooltip line, exactly as the "Plain bar"
+// control does. Items outside a wave draw hatched, as background work.
+//
+// What to look for when rendering this:
+//   - Every lane is one plain bar. A pause that covers the start only
+//     delays it: "Pause over the start" begins a week late, "Two pauses
+//     over the start" two weeks late (the second extends the first).
+//   - "Wallet integration" crosses the Foundations/Build boundary as one bar:
+//     its break collapses, yet the last 4w belong to Build (specs/break.md
+//     Example 2), so Foundations closes at 5w, not 9w.
+//   - "Tail hold" stays inside Foundations: a pause that names a wave but
+//     comes after all the work moves nothing.
+//
+// What collapses:
+//   offset past the work    break after:10w duration:1w
+//   stop at the end         break after:4w duration:1w
+//   resume before the stop  break after:2w before:2026-01-12
+//   pause over the start    break before:4w duration:1w
+//   pauses over the start   break before:4w duration:1w  (twice: extends)
+//   a pause at the start of an after: date
+
+roadmap break-collapse "Collapsed breaks" start:2026-01-05 scale:1w calendar:full
+
+wave foundations "Foundations"
+wave build "Build"
+
+swimlane control "Plain bar"
+  item plain "Plain bar" duration:4w
+
+swimlane past "Offset past the work"
+  item past-work "Offset past the work" duration:4w
+    break after:10w duration:1w
+
+swimlane at-end "Stop at the end"
+  item stop-end "Stop at the end" duration:4w
+    break after:4w duration:1w
+
+swimlane before-stop "Resume before the stop"
+  item resume-early "Resume before the stop" duration:4w
+    break after:2w before:2026-01-12
+
+swimlane over-start "Pause over the start"
+  item start-gap "Pause over the start" duration:4w
+    break before:4w duration:1w
+  item two-windows "Two pauses over the start" duration:4w
+    break before:4w duration:1w
+    break before:4w duration:1w
+
+swimlane dated-start "Pause over a dated start"
+  item dated "Pause over a dated start" duration:3w after:2026-01-19
+    break duration:1w before:2026-01-26
+
+swimlane moves "Moves membership"
+  item wallet "Wallet integration" duration:9w wave:foundations status:in-progress
+    break after:5w before:build
+
+swimlane stays "Pause after all the work"
+  item tail "Tail hold" duration:3w wave:foundations
+    break after:3w before:build

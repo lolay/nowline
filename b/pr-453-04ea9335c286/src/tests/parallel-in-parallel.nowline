@@ -1,0 +1,31 @@
+nowline v1
+
+// Parallel-in-parallel fixture: a parallel nests directly inside another
+// parallel, as a group can. `platform-work` is a titled parallel track of
+// `product-work` with its own header, holding an item and a group; the inner
+// parallel `exports` sits inside a group inside the outer parallel;
+// `clients` is a parallel track that waits on `report-builder` with its own
+// `after:`. `integration` joins on the latest end of every track, however
+// deep.
+
+roadmap parallel-in-parallel "Parallel in parallel" start:2026-01-05 scale:1w
+
+swimlane product "Product"
+  item kickoff "Kickoff" duration:1w
+  parallel product-work
+    item onboarding "Onboarding" duration:3w
+    group reporting "Reporting"
+      item report-builder "Report builder" duration:2w
+      parallel exports "Exports"
+        item csv-export "CSV export" duration:2w
+        item pdf-export "PDF export" duration:3w
+    parallel platform-work "Platform Work"
+      item load-tests "Load tests" duration:2w
+      group data-layer
+        item schema-cleanup "Schema cleanup" duration:2w
+        item api-gateway "API gateway" duration:2w
+        item search-index "Search index" duration:2w
+    parallel clients after:report-builder
+      item ios "iOS" duration:4w
+      item android "Android" duration:5w
+  item integration "Integration" duration:1w

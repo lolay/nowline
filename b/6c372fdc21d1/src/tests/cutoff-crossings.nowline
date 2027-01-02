@@ -1,0 +1,46 @@
+nowline v1
+
+// Fixture for a render stopped at a date (specs/render-cutoff.md): the build
+// draws it with `--until 2026-03-06`, a Friday, the last day drawn. The
+// whole roadmap is scheduled first, so every date stays true; what lies past
+// the cutoff is left out and what crosses it ends there, open on the right.
+//
+// Across the cut: bars, a group and a parallel, and a wave. Past it: an item
+// with its dependency arrow (the arrow from the item that finishes before the
+// cutoff stays as a stub with no head), a footnote that sits only on a
+// dropped item, and a milestone. On it: a milestone dated on the cutoff day.
+// Without `--until` the same file draws every item to its end.
+//
+// See specs/rendering.md "Stopping at a date".
+
+roadmap cutoff-crossings "Cutoff crossings" start:2026-01-05 scale:1w
+
+wave w1 "Foundations"
+wave w2 "Build"
+wave w3 "Launch"
+
+anchor kickoff "Kickoff" date:2026-01-12
+milestone on-cutoff "Cutoff day" date:2026-03-06
+milestone launch "Launch" date:2026-04-06
+
+swimlane platform "Platform"
+  item design "Design" duration:2w wave:w1
+  item discovery "Discovery" duration:3w after:design wave:w1
+  item build "Build the platform and its release tooling" duration:6w after:discovery wave:w2
+  item pilot "Pilot" duration:2w after:[design, build] wave:w3
+
+swimlane delivery "Delivery"
+  group checkout "Checkout"
+    item flows "Flows" duration:2w wave:w1
+    item ui "UI" duration:5w after:flows wave:w2
+
+swimlane streams "Streams"
+  parallel work "Parallel work"
+    item docs "Docs" duration:3w wave:w2
+    item sdk "SDK" duration:7w wave:w2
+    item rollout "Rollout" duration:2w after:build wave:w3
+
+footnote spec "Spec frozen" on:design
+  description "Signed off before the cutoff."
+footnote vendor "Vendor sign-off" on:pilot
+  description "Only on an item past the cutoff, so its entry is left out of the cut render."

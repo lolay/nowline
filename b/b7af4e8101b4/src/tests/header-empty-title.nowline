@@ -1,0 +1,7 @@
+nowline v1
+
+roadmap header-empty "" start:2026-01-05
+
+swimlane platform "Platform"
+  item auth "Authentication" duration:3w
+  item billing "Billing" duration:2w
